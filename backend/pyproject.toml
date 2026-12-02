@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI, bloque A (esqueleto sin base de datos)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "asyncpg>=0.32.0",
     "fastapi>=0.165.0",
     "uvicorn>=0.55.0",
 ]
@@ -18,6 +19,7 @@ dev = [
     "httpx2>=2.17.0",
     "pyyaml>=6.0.4",
     "types-pyyaml>=6.0.12.20261122",
+    "asyncpg-stubs>=0.32.0",
 ]
 
 [build-system]

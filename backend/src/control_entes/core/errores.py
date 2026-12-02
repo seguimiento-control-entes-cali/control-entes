@@ -17,6 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import HTTPConnection
 
 TIPO_CONTENIDO = "application/problem+json"
 PREFIJO_TIPO = "https://control-entes.cali.gov.co/errores/"  # identificador (no se consulta; no es una dirección real)
@@ -87,7 +88,7 @@ class ErrorApi(Exception):
         self.cabeceras = cabeceras or {}
 
 
-def id_de_peticion(request: Request) -> str:
+def id_de_peticion(request: HTTPConnection) -> str:
     """Id de la petición que puso el middleware de registro (vacío si no corrió)."""
     valor = getattr(request.state, "id_peticion", "")
     return valor if isinstance(valor, str) else ""
