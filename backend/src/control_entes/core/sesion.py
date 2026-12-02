@@ -102,7 +102,10 @@ def sesion_desde_claims(claims: Mapping[str, Any], ahora: datetime | None = None
     exp = claims.get("exp")
     if isinstance(exp, bool) or not isinstance(exp, int | float):
         raise TokenInvalido("El token no trae vencimiento (exp).")
-    vence = datetime.fromtimestamp(exp, UTC)
+    try:
+        vence = datetime.fromtimestamp(exp, UTC)
+    except (OverflowError, OSError, ValueError) as exc:  # fuera de rango o NaN: no es un vencimiento válido (no 500)
+        raise TokenInvalido("El vencimiento del token (exp) no es válido.") from exc
     if vence <= (ahora or datetime.now(UTC)):
         raise TokenVencido("El token venció.")
 

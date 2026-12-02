@@ -113,6 +113,9 @@ location / {
 Importante: uvicorn solo confía en las cabeceras `X-Forwarded-*` de las direcciones que se le indiquen; por defecto
 `127.0.0.1` y `::1` (verificado en `uvicorn --help` de la versión instalada). Si el proxy está en otro equipo o en otro
 contenedor, defina la variable `FORWARDED_ALLOW_IPS` con **la dirección del proxy** (nunca `*` en producción).
+Con Docker (camino A), aunque el proxy esté en el mismo servidor, dentro del contenedor la petición suele llegar desde
+la puerta de enlace de la red de Docker y no desde `127.0.0.1`; qué dirección exacta ve el contenedor: **por verificar**
+en el servidor (por ejemplo con `docker network inspect bridge`, campo `Gateway`).
 La dirección que debe aparecer en `CE_ORIGENES_PERMITIDOS` es la de la **aplicación web** (no la del backend).
 
 ## 7. Ruta de salud

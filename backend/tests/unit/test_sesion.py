@@ -164,6 +164,9 @@ def test_sesion_desde_claims_valida_y_normaliza() -> None:
         {"sub": str(uuid.uuid4())},
         {"sub": str(uuid.uuid4()), "exp": "mañana"},
         {"sub": str(uuid.uuid4()), "exp": True},
+        {"sub": str(uuid.uuid4()), "exp": 1e20},  # fuera de rango: antes daba 500 (hallazgo del validador)
+        {"sub": str(uuid.uuid4()), "exp": float("nan")},
+        {"sub": str(uuid.uuid4()), "exp": float("inf")},
     ],
 )
 def test_sesion_desde_claims_rechaza_datos_incompletos(claims: dict[str, object]) -> None:
