@@ -139,5 +139,9 @@ def test_formato_json_una_linea_por_registro() -> None:
 
 
 def test_plantilla_de_ruta_con_parametro_de_varios_segmentos() -> None:
-    scope = {"route": object(), "path": "/a/soportes/2026/03/archivo.pdf", "path_params": {"ruta": "2026/03/archivo.pdf"}}
+    scope = {
+        "route": object(),
+        "path": "/a/soportes/2026/03/archivo.pdf",
+        "path_params": {"ruta": "2026/03/archivo.pdf"},
+    }
     assert plantilla_de_ruta(scope) == "/a/soportes/{ruta}"

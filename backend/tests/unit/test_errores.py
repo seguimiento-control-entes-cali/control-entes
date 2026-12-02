@@ -19,7 +19,7 @@ def _verificar_formato(r: Any, estado: int, codigo: str) -> dict[str, Any]:
     assert r.status_code == estado
     assert r.headers["content-type"].startswith("application/problem+json")
     cuerpo = r.json()
-    assert CAMPOS <= set(cuerpo)
+    assert set(cuerpo) >= CAMPOS
     assert cuerpo["status"] == estado
     assert cuerpo["codigo"] == codigo
     assert cuerpo["type"].endswith(codigo)
@@ -82,4 +82,3 @@ def test_los_codigos_compartidos_son_los_de_la_3_0() -> None:
     del_frontend = set(re.findall(r"'([a-z_]+)'", coincidencia.group(1)))
     assert del_frontend == {c.value for c in CODIGOS_COMPARTIDOS_CON_LA_3_0}
     assert del_frontend == {"credenciales", "codigo", "sin_permiso", "cuenta_inactiva", "red", "otro"}
-

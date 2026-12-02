@@ -77,9 +77,7 @@ def test_la_negativa_se_registra_sin_datos_personales(cliente: TestClient, caplo
     caplog.set_level(logging.INFO, logger="control_entes")
     cliente.get("/prueba/sin-regla", headers={"X-Request-ID": "id-denegado-001"})
     formato = FormatoJson()
-    denegados = [
-        json.loads(formato.format(r)) for r in caplog.records if getattr(r, "datos", {}).get("estado") == 403
-    ]
+    denegados = [json.loads(formato.format(r)) for r in caplog.records if getattr(r, "datos", {}).get("estado") == 403]
     assert denegados
     assert denegados[0]["evento"] == "acceso_denegado"
     assert denegados[0]["id_peticion"] == "id-denegado-001"
@@ -159,9 +157,7 @@ def test_en_produccion_no_hay_documentacion_ni_openapi_publicos() -> None:
 
 def test_en_desarrollo_la_documentacion_es_la_unica_excepcion_permitida() -> None:
     app = crear_app(config_de_prueba("desarrollo"))
-    fuera_de_la_matriz = {
-        c.path for c in iter_route_contexts(app.routes) if not isinstance(c.original_route, APIRoute)
-    }
+    fuera_de_la_matriz = {c.path for c in iter_route_contexts(app.routes) if not isinstance(c.original_route, APIRoute)}
     assert fuera_de_la_matriz == {"/openapi.json", "/docs", "/docs/oauth2-redirect"}
 
 

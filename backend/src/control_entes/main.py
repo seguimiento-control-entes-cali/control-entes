@@ -97,8 +97,8 @@ def app_desde_entorno() -> FastAPI:
     try:
         config = Config.desde_entorno(os.environ)
     except ErrorConfiguracion as exc:
-        print("No se pudo iniciar el backend. Corrija la configuración:", file=sys.stderr)
+        sys.stderr.write("No se pudo iniciar el backend. Corrija la configuración:\n")
         for problema in exc.problemas:
-            print(f"  - {problema}", file=sys.stderr)
+            sys.stderr.write(f"  - {problema}\n")
         raise SystemExit(2) from exc
     return crear_app(config)

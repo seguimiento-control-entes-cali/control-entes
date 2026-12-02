@@ -127,13 +127,11 @@ def _validar_origenes(texto: str, entorno: Entorno) -> tuple[tuple[str, ...], li
             continue
         if "*" in origen:
             problemas.append(f"{VAR_ORIGENES} no admite comodines (*)")
-        elif _ORIGEN_HTTPS.match(origen):
-            origenes.append(origen)
-        elif _ORIGEN_LOCAL.match(origen) and entorno != "produccion":
+        elif _ORIGEN_HTTPS.match(origen) or (_ORIGEN_LOCAL.match(origen) and entorno != "produccion"):
             origenes.append(origen)
         else:
             problemas.append(
-                f"{VAR_ORIGENES} trae una dirección no válida (use https://…; http://localhost solo fuera de producción)"
+                f"{VAR_ORIGENES} trae una dirección no válida (https://…; http://localhost solo fuera de producción)"
             )
     return tuple(origenes), problemas
 

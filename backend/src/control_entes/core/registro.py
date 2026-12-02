@@ -116,7 +116,7 @@ class MiddlewareRegistro:
 
         try:
             await self.app(scope, receive, enviar)
-        except Exception as exc:  # noqa: BLE001 - última red de seguridad: se responde 500 uniforme
+        except Exception as exc:
             registrar(
                 logging.ERROR,
                 "error_no_controlado",

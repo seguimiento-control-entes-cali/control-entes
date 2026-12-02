@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, cast
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.params import Depends as ParamDepends
@@ -45,9 +45,7 @@ TipoAcceso = Literal["publico", "sesion", "cualquier_rol", "roles"]
 
 # Rutas que FastAPI agrega por su cuenta y que no son ``APIRoute``; solo existen en desarrollo
 # (``Config.documentacion_visible``).
-RUTAS_DE_DOCUMENTACION: Final[frozenset[str]] = frozenset(
-    {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
-)
+RUTAS_DE_DOCUMENTACION: Final[frozenset[str]] = frozenset({"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,19 +139,19 @@ class Politica:
 
 
 def acceso_publico() -> ParamDepends:
-    return Depends(Politica("publico"))
+    return cast(ParamDepends, Depends(Politica("publico")))
 
 
 def acceso_sesion() -> ParamDepends:
-    return Depends(Politica("sesion"))
+    return cast(ParamDepends, Depends(Politica("sesion")))
 
 
 def acceso_cualquier_rol() -> ParamDepends:
-    return Depends(Politica("cualquier_rol"))
+    return cast(ParamDepends, Depends(Politica("cualquier_rol")))
 
 
 def acceso_roles(*roles: Rol) -> ParamDepends:
-    return Depends(Politica("roles", frozenset(roles)))
+    return cast(ParamDepends, Depends(Politica("roles", frozenset(roles))))
 
 
 def politicas_de_ruta(ruta: BaseRoute | None) -> list[Politica]:
