@@ -2,10 +2,13 @@
 
 ## 1. Base de datos (Supabase)
 
-**Instalación nueva:** en SQL Editor ejecutar `supabase/00_instalar_todo.sql` en un proyecto vacío. Contiene los
-scripts 01 a 24 en una sola transacción, salvo el 11 (datos reales, en `datos_privados/`), el 15 (ya no hace nada),
-el 21 y el 25 (programan las tareas: ejecutarlos aparte después, ver "Seguridad y resumen semanal" y "Aviso diario"). Lo genera
-`node scripts/generar-instalador.mjs` a partir de los scripts; no se edita a mano.
+**Instalación nueva:** en SQL Editor ejecutar `supabase/00_instalar_todo.sql` en un proyecto vacío. Contiene
+todos los scripts de `supabase/` (hoy del 01 al 34) en una sola transacción, **salvo cuatro**: el 11 (datos reales, en
+`datos_privados/`), el 15 (ya no hace nada), el 21 y el 25 (programan las tareas: ejecutarlos aparte después, ver
+"Seguridad y resumen semanal" y "Aviso diario"). Esa lista de exclusiones está en `EXCLUIDOS`
+(`scripts/generar-instalador.mjs:24`) y el generador toma todos los archivos `NN_*.sql` que existan, así que cada
+script numerado nuevo entra solo, sin tocar el generador. Lo genera `node scripts/generar-instalador.mjs` a partir de
+los scripts; no se edita a mano.
 **Instalación existente:** ejecutar solo los scripts que falten, en orden (por ejemplo `08_cruces_temas.sql` y `09_hoja_excel.sql`).
 
 Cargar datos (desde `datos_privados/`, nunca desde el repositorio):

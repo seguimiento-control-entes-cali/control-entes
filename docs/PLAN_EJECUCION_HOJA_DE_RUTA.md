@@ -61,6 +61,12 @@ Resultado de A4: _(pendiente)_
   cuentas).
 - [E] B9. Erika ensaya 32→34 en `control-entes-prueba`, luego producción; `npm run bd:huella` en `frontend/` después.
 - [B] B10. Retirar el texto viejo. **Bloqueado:** solo cuando la app nueva escriba el id y esté publicada.
+- [x] B11. Nota de restauración en RESPALDOS.md: tras restaurar una copia hecha antes del script 32 hay que volver a
+  ejecutar `supabase/32_ids_dependencia_ente.sql` para llenar los ids (la restauración apaga los disparadores con
+  `session_replication_role = replica`, `scripts/restaurar-respaldo.mjs:94`). Hecho en `docs/RESPALDOS.md` (hallazgo del
+  validador). Además se corrigió en `docs/DESPLIEGUE.md`, `docs/MODELO_DE_DATOS.md`, `docs/migracion/F4_BASE_BAJO_CONTROL.md`
+  y `docs/ENTREGA_DATIC.md` la lista de scripts que contiene el 00 (todos los numerados, hoy 01 a 34, salvo 11, 15, 21 y 25,
+  según `scripts/generar-instalador.mjs:24`).
 - No se toca: `audit_log`, `hist_key`, `tema_manual.row_key`, `cruce_revision.clave` (P24).
 
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
@@ -74,8 +80,10 @@ Resultado de A4: _(pendiente)_
 - [B] C5. App 2.x y 3.0 leen por la función. **Publicación nueva: requiere aprobación de Erika** y prueba del WhatsApp.
 - [B] C6. Vaciar la columna en claro y ajustar índice y restricción. **Solo después de C5.**
 - [B] C7. Cifrar la copia semanal de Supabase (P27). **Bloqueado:** decisión de dónde vive la clave.
-- [ ] C8. Propuesta para no guardar el texto completo del WhatsApp (P12) y revisión de datos sensibles en texto libre
-  (P16): documento, sin cambiar datos.
+- [x] C8. Propuesta para no guardar el texto completo del WhatsApp (P12) y revisión de datos sensibles en texto libre
+  (P16): documento, sin cambiar datos. Hecho en el repositorio: `docs/PROPUESTA_MINIMIZACION_DATOS.md`, consulta de solo
+  lectura `supabase/consultas/medir_p16_textos.sql` (solo conteos) y `tests/medir-p16.test.mjs`. Falta que Erika ejecute la
+  consulta y decida (A.5 de la propuesta).
 
 ### Bloque D · Documentos (P1 a P7) · Jurídica, en paralelo
 
@@ -87,16 +95,23 @@ Resultado de A4: _(pendiente)_
 
 ## FASE 2 · Backend como intermediario
 
-> **Bloqueado por la pregunta abierta 1** de la hoja de ruta: ¿lo construimos nosotros o sigue para DATIC (decisión del
-> 11-nov-2026)? Mientras no se decida, solo se avanza en **documentos** que DATIC pueda usar.
+> **Decidido el 1-dic-2026 (Erika): el backend lo construimos nosotros**, con meta de unos 80 usuarios simultáneos.
+> Esto reemplaza la decisión del 11-nov-2026 (F5 a F8 para DATIC). Va **después de la Fase 1** y falta saber **dónde se
+> instala** (lo decide DATIC). Mientras tanto se avanza en los documentos E1 y E2.
 
-- [ ] E1. Matriz de permisos por endpoint (rol × recurso × operación), sacada de las políticas RLS **reales** de los
-  scripts (no de MODELO_DE_DATOS.md), en `docs/migracion/`.
-- [ ] E2. Agregar a la F5 de [migracion/README.md](migracion/README.md) y a [ENTREGA_DATIC.md](ENTREGA_DATIC.md) los
-  requisitos de cifrado, enmascarado y llaves (P29, P30).
-- [B] E3. Meta de usuarios simultáneos. **Falta el dato** (pregunta abierta 2).
-- [B] E4. Prueba de carga con datos ficticios ×10 y ×100 (P28) y medir auditoría (P25) y RLS (P26).
-- [B] E5. Construir el backend. **Bloqueado por la pregunta abierta 1.**
+- [x] E1. Matriz de permisos por endpoint (rol × recurso × operación), sacada de las políticas RLS **reales** de los
+  scripts (no de MODELO_DE_DATOS.md), en `docs/migracion/`. Hecha: [migracion/MATRIZ_PERMISOS.md](migracion/MATRIZ_PERMISOS.md),
+  con las 5 reglas y las diferencias con la tabla «Quién escribe» de la hoja de ruta (la principal: desde el script 28 la
+  dependencia también escribe en planes de mejoramiento).
+- [x] E2. Agregar a la F5 de [migracion/README.md](migracion/README.md) y a [ENTREGA_DATIC.md](ENTREGA_DATIC.md) los
+  requisitos de cifrado, enmascarado y llaves (P29, P30). Hecho: sección «Requisitos de protección de datos y modelo
+  (Ley 1581)» en ambos documentos.
+- [~] E3. Meta de usuarios simultáneos: **unos 80 hoy** (Erika, 1-dic-2026), anotada en la hoja de ruta. Falta confirmar el
+  crecimiento a 2 años y el margen de prueba (propuesta: 3 veces, unos 240).
+- [B] E4. Prueba de carga con datos ficticios ×10 y ×100 (P28) y con 80 y 240 usuarios simultáneos; medir auditoría
+  (P25) y RLS (P26). **Bloqueado:** necesita el backend o al menos la base de prueba, y confirmar E3.
+- [B] E5. Construir el backend. **Decidido que lo hacemos nosotros.** Bloqueado por: Fase 1 terminada (B y C) y por saber
+  dónde se instala (DATIC, D-19). Antes de empezar, plan corto con archivos y aprobación de Erika.
 
 ---
 
@@ -105,5 +120,8 @@ Resultado de A4: _(pendiente)_
 | Fecha | Paso | Quién | Evidencia |
 |---|---|---|---|
 | 1-dic-2026 | Creación del plan | Claude, a pedido de Erika | — |
+| 1-dic-2026 | Decisión de Erika: Fase 2 la construimos nosotros; meta de unos 80 usuarios simultáneos. E3 pasa a `[~]`, E5 sigue `[B]` por la Fase 1 y el alojamiento | Claude | Solo cambian estos dos documentos y la hoja de ruta; sin código ni Supabase |
 | 1-dic-2026 | A1, A2, A3, B1 a B6 (hechos en el repositorio, sin validar) | Agente implementador | Archivos nuevos: `supabase/consultas/medir_p20_nombres.sql`, `supabase/consultas/medir_p22_indices.sql`, `supabase/32_ids_dependencia_ente.sql`, `supabase/33_llaves_dependencia_ente.sql`, `supabase/34_indices_llaves.sql`, `tests/ayuda-pglite.mjs`, `tests/medir-p20-p22.test.mjs` (30 verificaciones) y `tests/llaves-foraneas.test.mjs` (87), estas dos registradas en `tests/ejecutar-pruebas.cjs`. Regenerados en local, sin Supabase: `supabase/00_instalar_todo.sql` (`node scripts/generar-instalador.mjs`; el generador toma solo los scripts 32 a 34), `supabase/huella_esquema.json` (`npm run bd:huella` en `frontend/`) y `frontend/src/datos/supabase/tipos.generados.ts` (`npm run tipos:bd`). Con `CE_PGLITE` apuntando a `frontend/`: `npm run formato:revisar` OK; `npm run lint` OK; `npm test` OK en UTC y America/Bogota (RLS 172, instalador 45, permisos-sobrantes 18, medir-p20-p22 30, llaves-foraneas 87); `npm run verificar` en `frontend/` OK (390 pruebas de vitest, tipos, huella al día, build). Nada se ejecutó contra Supabase. Faltan: B9 (Erika ensaya 32 a 34 en `control-entes-prueba` y luego producción; la huella ya está recalculada en el repositorio, hay que compararla con producción) y la validación por el agente validador |
 | 1-dic-2026 | Validación de A1 a A3 y B1 a B6: en `[x]` A1, A2, A3, B1, B2, B4, B5 y B6; B3 queda en `[~]` (costo del disparador en la carga de Excel, por medir en `control-entes-prueba`) | Agente validador | Ejecutado por el validador, sin Supabase: `npm run formato:revisar` OK; `npm run lint` OK; `npm test` con `CE_PGLITE` apuntando a `frontend/` OK en UTC y America/Bogota (RLS 172, instalador 45, permisos-sobrantes 18, medir-p20-p22 30, llaves-foraneas 88); `node scripts/generar-instalador.mjs --revisar` «al día»; `npm run verificar` en `frontend/` OK (390/390 de vitest, tipos y huella al día, build; una primera pasada dio 3 fallas de espera en pruebas de pantalla por carga del equipo y la repetición salió 390/390). `git diff` del 00: solo cambia la línea «Contiene» y se agregan 32 a 34 al final; la huella y los tipos solo agregan. Sensibilidad (copia en la carpeta temporal): quitar el recálculo al actualizar, el apagado de `trg_dir_validar`, el `revoke` o el `validate` hace fallar `llaves-foraneas`; quitar la regla «una sola pareja» no fallaba, así que se agregó esa verificación (ahora 88 y falla). Comprobado aparte en PGlite: una falla durante el llenado deja `trg_dir_validar` encendido (se deshace la transacción); con `session_replication_role = replica` (restaurar una copia) los id quedan vacíos y repetir el 32 los llena. Corregido por el validador: comentario del 32 sobre por qué la validación no queda apagada (00 regenerado) y la verificación nueva en `tests/llaves-foraneas.test.mjs` |
+| 1-dic-2026 | E1, E2, C8 y B11 (hechos en el repositorio, sin validar), más corrección de la lista de scripts del 00 en la documentación | Agente implementador (2.ª tanda) | Archivos nuevos: `docs/migracion/MATRIZ_PERMISOS.md`, `docs/PROPUESTA_MINIMIZACION_DATOS.md`, `supabase/consultas/medir_p16_textos.sql` (solo `select`, solo conteos) y `tests/medir-p16.test.mjs` (19 verificaciones en PGlite, registrada en `tests/ejecutar-pruebas.cjs`). Archivos modificados (solo documentación): `docs/migracion/README.md` (F5), `docs/ENTREGA_DATIC.md`, `docs/RESPALDOS.md`, `docs/DESPLIEGUE.md`, `docs/MODELO_DE_DATOS.md`, `docs/migracion/F4_BASE_BAJO_CONTROL.md` y este plan. La matriz sale de los `create policy`, `grant` y funciones de `supabase/01` a `34` y se cruzó con las 60 políticas de `supabase/huella_esquema.json`. Nada se ejecutó contra Supabase; no se tocaron `src/`, `frontend/` ni scripts SQL numerados. Salida de las comprobaciones: ver el informe de la tanda (formato, lint y `npm test`) |
+| 2-dic-2026 | Validación de E1, E2, C8 y B11: los cuatro en `[x]`. Hallazgo nuevo (O6 de la matriz): `cerrar_requerimiento` no rechaza una sesión con rol nulo (`22:99` y `22:105`); queda para decisión de Erika (script numerado nuevo con su prueba) | Agente validador (2.ª tanda) | Ejecutado por el validador, sin Supabase: `npm run formato:revisar` OK; `npm run lint` OK; `node scripts/generar-instalador.mjs --revisar` «al día»; `npm test` con `CE_PGLITE` apuntando a `frontend/` OK en UTC y America/Bogota (RLS 172, instalador 45, permisos-sobrantes 18, medir-p20-p22 30, medir-p16 19, llaves-foraneas 88). Matriz: más de 60 citas comprobadas contra los scripts (todas las de los hallazgos O1, O2, `auth.uid() is null`, `current_rol()` del 27 y planes 28/29/31) y la última versión de cada política (drop/create de 05, 13, 28, 29, 30 y 31); `huella_esquema.json`: 27 tablas, 3 vistas, 48 funciones, 60 políticas. Sin citas falsas; imprecisiones corregidas: `28:163` (reemplazada por `31:28`) y rangos `28:196-202` / `28:205-206`. Comprobado en PGlite con datos inventados y `rollback` (script fuera del repositorio): una cuenta inactiva y un admin con `aal1` cierran un requerimiento de otra dependencia. `medir_p16_textos.sql`: solo `select` y solo conteos; sensibilidad (cambios temporales revertidos, archivo idéntico al original): devolver texto, agregar una escritura o dejar de excluir @cali.gov.co hace fallar `medir-p16`. P12: citas de escritura y lectura de `notificaciones.mensaje` en 2.x, 3.0 y funciones correctas. «Qué contiene el 00» coincide con `scripts/generar-instalador.mjs:24` y la cabecera del 00. Corregido: «Contiene los todos los» en `docs/DESPLIEGUE.md` |
