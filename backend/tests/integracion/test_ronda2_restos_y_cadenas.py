@@ -23,6 +23,7 @@ import asyncpg
 import pytest
 
 from control_entes.core.bd import reiniciar_conexion
+from control_entes.core.config import Config
 from control_entes.core.contexto_bd import (
     ConexionContaminada,
     IdentidadNoVerificada,
@@ -30,6 +31,7 @@ from control_entes.core.contexto_bd import (
     contexto_de_usuario,
 )
 from control_entes.core.sesion import Sesion
+from control_entes.main import crear_app
 from tests.integracion.preparar_bd import BaseDePrueba, Cuenta
 
 pytestmark = pytest.mark.anyio
@@ -398,3 +400,56 @@ async def test_con_la_opcion_una_sesion_normal_funciona_igual(
         assert await bd.fetchval("select auth.uid()::text") == base.cuentas["admin"].id
     assert await conexion_admin.fetchval("select dias_rojo from public.config where id = 1") == original + 1
     await conexion_admin.execute("update public.config set dias_rojo = $1 where id = 1", original)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# E conectada (ronda 3): la variable de entorno llega a contexto_de_usuario SIN pasar la opción en la llamada
+# ---------------------------------------------------------------------------------------------------------------------
+async def test_con_la_variable_encendida_el_cambio_de_identidad_se_detiene_sin_pasar_la_opcion(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    config = Config(
+        entorno="prueba", origenes_permitidos=("https://app.ejemplo.test",), bd_verificar_identidad_por_sentencia=True
+    )
+    crear_app(config)  # lo que hace el arranque real con CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA=1
+    antes = await conexion_admin.fetchval("select dias_rojo from public.config where id = 1")
+    ejecutadas: list[str] = []
+    with pytest.raises(IdentidadNoVerificada):
+        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"], "aal2")) as bd:  # sin la opción
+            await bd.execute("reset role")
+            ejecutadas.append("lo que venía después")
+            await bd.execute("update public.config set dias_rojo = $1 where id = 1", antes + 5)
+    assert ejecutadas == []  # se cortó en la misma sentencia
+    assert await conexion_admin.fetchval("select dias_rojo from public.config where id = 1") == antes
+
+
+async def test_con_la_variable_apagada_el_cambio_de_identidad_solo_se_ve_al_final(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba
+) -> None:
+    crear_app(Config(entorno="prueba", origenes_permitidos=("https://app.ejemplo.test",)))
+    ejecutadas: list[str] = []
+    with pytest.raises(IdentidadNoVerificada):
+        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"], "aal2")) as bd:
+            await bd.execute("reset role")
+            ejecutadas.append("después del cambio de rol")
+    assert ejecutadas == ["después del cambio de rol"]
+
+
+async def test_la_opcion_explicita_en_la_llamada_manda_sobre_la_variable(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba
+) -> None:
+    crear_app(
+        Config(
+            entorno="prueba",
+            origenes_permitidos=("https://app.ejemplo.test",),
+            bd_verificar_identidad_por_sentencia=True,
+        )
+    )
+    ejecutadas: list[str] = []
+    with pytest.raises(IdentidadNoVerificada):
+        async with contexto_de_usuario(
+            pool, sesion_de(base.cuentas["admin"], "aal2"), verificar_cada_sentencia=False
+        ) as bd:
+            await bd.execute("reset role")
+            ejecutadas.append("después del cambio de rol")
+    assert ejecutadas == ["después del cambio de rol"]

@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
+from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
 from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro
@@ -58,6 +59,12 @@ def crear_app(
 ) -> FastAPI:
     """Crea la aplicación. ``verificador`` y ``perfiles`` solo los inyectan las pruebas (por defecto, niegan todo)."""
     configurar_registro(config.nivel_registro)
+    if config.bd_verificar_identidad_por_sentencia and config.entorno == "produccion":
+        # Defensa en profundidad: Config.desde_entorno ya lo rechaza, pero una Config armada a mano no pasa por ahí.
+        raise RuntimeError("La verificación de identidad por sentencia no se permite en producción")
+    # CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA: desde aquí toda transacción de usuario la usa por defecto
+    # (core/contexto_bd.py)
+    configurar_verificacion_por_sentencia(config.bd_verificar_identidad_por_sentencia)
     visible = config.documentacion_visible
     app = FastAPI(
         title="Control de Entes · backend",

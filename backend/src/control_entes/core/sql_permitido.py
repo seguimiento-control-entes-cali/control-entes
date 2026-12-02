@@ -25,13 +25,31 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
 5. (La regla 5, «las cadenas SQL son literales», la vigila el candado de código ``tests/unit/test_candados_sql.py``
    sobre el árbol sintáctico de Python; este módulo solo revisa el texto que le llega.)
 
-Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección de observaciones): el usuario final
-NUNCA controla texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra un error o un
-código malicioso del propio backend. Un analizador de texto no sustituye a PostgreSQL: por eso se rechaza ante la
-duda (una
-cadena con barra invertida, un ``$`` raro, un comentario sin cerrar...) y la barrera real sigue siendo la base (rol sin
-permisos, RLS, verificación de identidad al empezar y antes de confirmar, ``DISCARD ALL`` al devolver la conexión).
-Si un módulo necesita algo que esta lista rechaza, se agrega aquí con revisión y su prueba; no se esquiva.
+6. (Ronda 3) Dos cadenas de texto seguidas, separadas solo por espacios o comentarios, se rechazan: PostgreSQL las une
+   en una sola cuando hay un salto de línea entre ellas (``'p'`` + salto + ``'g_authid'`` es ``'pg_authid'``) y las
+   menciones prohibidas (regla 4) se buscan en cada cadena por separado.
+7. (Ronda 3) La notación de atributo ``alias.nombre`` llama a una función de un solo argumento de tipo fila sin
+   paréntesis (``t.row_to_json`` es ``row_to_json(t)``) y se salta la regla 3. Se rechaza ``alias.nombre`` si el nombre
+   está en ``FUNCIONES_DE_UNA_FILA`` (las funciones de ``pg_catalog`` con esa firma, sin ``pg_`` en el nombre ni
+   estar ya permitidas). LÍMITE: no se puede saber por texto si ``t.nombre`` es una columna o una función, así que
+   la lista es cerrada; lo que realmente protege es que ninguna función alcanzable así tiene efectos (volátil o
+   ``security definer``), cosa que una prueba contra PostgreSQL comprueba (``test_sql_notacion_de_atributo.py``).
+
+Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección 13): el usuario final NUNCA controla
+texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra ERRORES y descuidos del propio
+código del backend (una consulta armada con texto, una función que se cuela por un camino que nadie revisó). NO
+protegen contra código malicioso: quien ejecuta Python dentro del backend con la credencial de ``ce_app`` puede
+suplantar a cualquier usuario sin pasar por aquí. Contra código malicioso valen la revisión de cada PR, las
+dependencias fijadas por huella (``uv.lock``), los permisos mínimos de ``ce_app`` (``supabase/37_rol_aplicacion.sql``) y
+la RLS. Un analizador de texto no sustituye a PostgreSQL: por eso se rechaza ante la duda (una cadena con barra
+invertida, un ``$`` raro, un comentario sin cerrar...) y la barrera real sigue siendo la base (rol sin permisos, RLS,
+verificación de identidad al empezar y antes de confirmar, ``DISCARD ALL`` al devolver la conexión). Si un módulo
+necesita algo que esta lista rechaza, se agrega aquí con revisión y su prueba; no se esquiva.
+
+Consultas recursivas costosas: una CTE ``with recursive`` sin fin o que duplica texto PASA la lista blanca (es SQL
+válido y no cambia la identidad). La barrera es ``statement_timeout`` (``TIMEOUT_SENTENCIA_MS`` en
+``core/contexto_bd.py``, 8 segundos por defecto, local a cada transacción): el validador comprobó que corta una CTE sin
+fin a los 3 segundos pedidos. La memoria de una sola sentencia la limita PostgreSQL, no este módulo.
 """
 
 from __future__ import annotations
@@ -188,6 +206,32 @@ PALABRAS_CON_PARENTESIS: Final = frozenset(
         "partition",
         "order",
         "as",
+    }
+)
+
+# Funciones de ``pg_catalog`` que reciben UN argumento de tipo fila (``record``, ``anyelement``, ``"any"``) y que la
+# notación de atributo ``t.nombre`` llama sin paréntesis (regla 7). Sin las de nombre ``pg_*`` (la regla 4 ya las
+# rechaza) ni las que ya están permitidas. Sale de PostgreSQL 17.12; la prueba de integración vuelve a calcularla y
+# falla si la base trae una nueva (hay que revisarla y agregarla aquí).
+FUNCIONES_DE_UNA_FILA: Final = frozenset(
+    {
+        "any_out",
+        "anycompatible_out",
+        "anycompatiblenonarray_out",
+        "anyelement_out",
+        "anynonarray_out",
+        "hash_record",
+        "json_build_array",
+        "json_build_object",
+        "jsonb_build_array",
+        "num_nonnulls",
+        "num_nulls",
+        "quote_literal",
+        "quote_nullable",
+        "record_out",
+        "record_send",
+        "row_to_json",
+        "to_json",
     }
 )
 
@@ -399,6 +443,25 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
             and nombre_compuesto in {("request", "jwt"), ("pm", "interno")}
         ):
             problemas.append(f"mención prohibida: «{a.valor}.{b.valor}»")
+
+    # Regla 6: dos cadenas seguidas (PostgreSQL las une si hay un salto de línea entre ellas)
+    for k in range(len(cuerpo) - 1):
+        if cuerpo[k].tipo == "texto" and cuerpo[k + 1].tipo == "texto":
+            problemas.append("dos cadenas de texto seguidas (PostgreSQL las une en una sola)")
+            break
+
+    # Regla 7: notación de atributo que llama a una función de una fila (t.row_to_json)
+    for k in range(2, len(cuerpo)):
+        t = cuerpo[k]
+        if (
+            t.tipo == "palabra"
+            and t.valor.lower() in FUNCIONES_DE_UNA_FILA
+            and cuerpo[k - 1].tipo == "simbolo"
+            and cuerpo[k - 1].valor == "."
+            and cuerpo[k - 2].tipo == "palabra"
+            and not (k + 1 < len(cuerpo) and cuerpo[k + 1].valor == "(" and cuerpo[k + 1].tipo == "simbolo")
+        ):
+            problemas.append(f"notación de atributo que llama a una función: «{cuerpo[k - 2].valor}.{t.valor}»")
 
     # Regla 3: llamadas a función
     for k, t in enumerate(cuerpo):

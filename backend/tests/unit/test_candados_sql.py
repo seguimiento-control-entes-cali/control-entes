@@ -31,9 +31,20 @@ menciones de ``pg_*``, ``set_config``, ``request.jwt``, ``pm.interno`` o ``role`
 consulta,
 nada de ``eval``/``exec``/``globals``... y nada de tocar la conexión interna de ``ConexionUsuario``.
 
-Los candados son contra errores y contra código descuidado del propio backend, no contra un programador que quiera
-engañarlos a propósito (el usuario final NUNCA controla texto SQL). La barrera real es la base: rol sin permisos, RLS,
-verificación de identidad al empezar y antes de confirmar y ``DISCARD ALL`` al devolver la conexión.
+QUÉ PROTEGE Y QUÉ NO (ronda 3, 2-dic-2026). Los candados protegen contra ERRORES y DESCUIDOS del propio código del
+backend (un módulo que arma SQL con texto, toca una conexión cruda o apaga una revisión sin darse cuenta). NO protegen
+contra código malicioso: quien ejecuta Python dentro del backend con la credencial de ``ce_app`` puede suplantar a
+cualquier usuario (el validador lo mostró con una conexión cruda del pool y texto partido). Contra código malicioso las
+barreras son otras: la revisión de cada PR, las dependencias fijadas por huella (``uv.lock``), los permisos mínimos de
+``ce_app`` (``supabase/37_rol_aplicacion.sql``) y la RLS de la base. El usuario final NUNCA controla texto SQL.
+
+RONDA 3: se endureció lo barato. Fuera de ``core/contexto_bd.py`` también se rechazan: el nombre de un interno de la
+puerta única (``_conexion``, ``_permitir``, ``_problemas_del_sql``, ``_revisar_sql``...) como atributo, como nombre,
+como importación o como texto literal (``getattr``/``setattr``/``delattr``/``attrgetter``); ``vars()`` y ``__dict__``;
+``ConexionUsuario(...)`` y sus subclases; un método de consulta nombrado sin llamarlo (alias o ``functools.partial``);
+``pool.acquire``, ``asyncpg.connect`` y ``asyncpg.create_pool`` fuera de ``core/``; y texto partido con ``+`` que
+junta una palabra prohibida. Las 9 formas A1 a A9 del validador están sembradas más abajo y FALLAN si se quita la
+regla (mutación comprobada en la bitácora).
 
 La última prueba SIEMBRA ejemplos prohibidos en una copia del árbol y comprueba que el candado los detecta.
 """
@@ -68,8 +79,19 @@ ATRIBUTOS_INTERNOS = {
     "_activa",
     "_revisar_sql",
     "_REVISAR_SQL_POR_DEFECTO",
+    "_VERIFICAR_POR_SENTENCIA_POR_DEFECTO",
+    "_permitir",
+    "_problemas_del_sql",
+    "_verificar",
+    "_sigue_en_transaccion",
 }
 LLAMADAS_DINAMICAS = {"eval", "exec", "compile", "globals", "__import__"}
+# Formas de llegar a un atributo por su nombre o de saltarse el acceso normal a un objeto
+ACCESO_POR_NOMBRE = {"getattr", "setattr", "delattr", "attrgetter", "methodcaller"}
+ESCRITURA_POR_NOMBRE = {"setattr", "delattr"}
+ATRIBUTOS_DE_BAJO_NIVEL = {"__dict__", "__getattribute__", "__setattr__", "__delattr__"}
+CLASE_DE_LA_PUERTA = "ConexionUsuario"
+LLAMADAS_A_LA_BD_DE_BAJO_NIVEL = {"connect", "create_pool"}  # asyncpg.connect / asyncpg.create_pool
 
 PROHIBIDOS_FUERA_DE_LA_PUERTA = {
     # «role» también entre comillas: PostgreSQL 17 acepta set local "role" = ... y reset "role" (validador, 2-dic-2026)
@@ -194,6 +216,120 @@ def _operandos(nodo: ast.AST) -> list[ast.AST]:
     return [nodo]
 
 
+def _texto_plegado(nodo: ast.AST) -> str | None:
+    """Si ``nodo`` es una suma (``+``) solo de textos literales, el texto ya unido; si no, ``None``."""
+    if _es_texto(nodo):
+        return str(nodo.value)  # type: ignore[attr-defined]
+    if isinstance(nodo, ast.BinOp) and isinstance(nodo.op, ast.Add):
+        izquierda, derecha = _texto_plegado(nodo.left), _texto_plegado(nodo.right)
+        if izquierda is not None and derecha is not None:
+            return izquierda + derecha
+    return None
+
+
+def _nombre_de(nodo: ast.AST) -> str:
+    """El último nombre de una referencia: ``x`` en ``x`` y en ``a.b.x``; vacío si no es un nombre."""
+    if isinstance(nodo, ast.Name):
+        return nodo.id
+    return nodo.attr if isinstance(nodo, ast.Attribute) else ""
+
+
+def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> list[Hallazgo]:
+    """Ronda 3: formas de saltarse la puerta única (``core/contexto_bd.py``) que no son SQL. Ver el texto inicial."""
+    hallazgos: list[Hallazgo] = []
+    if archivo == PUERTA_UNICA:
+        return hallazgos
+    en_core = archivo.startswith("core/")
+    nombres_de_asyncpg = {
+        (a.asname or a.name)
+        for n in ast.walk(arbol)
+        if isinstance(n, ast.Import)
+        for a in n.names
+        if a.name == "asyncpg"
+    }
+    llamados = {id(n.func) for n in ast.walk(arbol) if isinstance(n, ast.Call)}
+
+    def anotar(nodo: ast.AST, regla: str) -> None:
+        hallazgos.append(Hallazgo(archivo, nodo.lineno, regla))  # type: ignore[attr-defined]
+
+    for nodo in ast.walk(arbol):
+        # texto partido con «+» que, junto, nombra algo prohibido (A7: 'select set_' + "config(...")
+        if isinstance(nodo, ast.BinOp) and archivo not in NOMBRA_LO_PROHIBIDO:
+            unido = _texto_plegado(nodo)
+            if unido is not None:
+                texto = COMENTARIOS_SQL.sub(" ", unido)
+                for nombre, patron in PROHIBIDOS_FUERA_DE_LA_PUERTA.items():
+                    if patron.search(texto):
+                        anotar(nodo, f"«{nombre}» fuera de {PUERTA_UNICA} (texto partido con +)")
+
+        # nombres internos de la puerta única, por cualquier camino
+        if isinstance(nodo, ast.Name) and nodo.id in ATRIBUTOS_INTERNOS:
+            anotar(nodo, f"uso del nombre «{nodo.id}» (interno de la puerta única)")
+        elif isinstance(nodo, ast.FunctionDef | ast.AsyncFunctionDef) and nodo.name in ATRIBUTOS_INTERNOS:
+            anotar(nodo, f"define «{nodo.name}» (interno de la puerta única)")
+        elif _es_texto(nodo) and id(nodo) not in docs and str(nodo.value) in ATRIBUTOS_INTERNOS:  # type: ignore[attr-defined]
+            anotar(nodo, f"texto «{nodo.value}» (nombre de un interno de la puerta única)")  # type: ignore[attr-defined]
+        elif isinstance(nodo, ast.ImportFrom):
+            de_la_puerta = (nodo.module or "").endswith("contexto_bd")
+            for alias in nodo.names:
+                if alias.name in ATRIBUTOS_INTERNOS or (de_la_puerta and alias.name.startswith("_")):
+                    anotar(nodo, f"importa «{alias.name}» (interno de la puerta única)")
+                if alias.name == CLASE_DE_LA_PUERTA and alias.asname:
+                    anotar(nodo, f"{CLASE_DE_LA_PUERTA} importada con otro nombre")
+                if (
+                    not en_core
+                    and (nodo.module or "").split(".")[0] == "asyncpg"
+                    and alias.name in LLAMADAS_A_LA_BD_DE_BAJO_NIVEL
+                ):
+                    anotar(nodo, f"asyncpg.{alias.name} fuera de core/: la conexión la abre core/bd.py")
+        elif isinstance(nodo, ast.Attribute):
+            if nodo.attr in ATRIBUTOS_DE_BAJO_NIVEL:
+                anotar(nodo, f"acceso a «{nodo.attr}» (salta el acceso normal al objeto)")
+            if not en_core and nodo.attr == "acquire":
+                anotar(nodo, "pool.acquire fuera de core/: la conexión la entrega solo contexto_de_usuario")
+            if (
+                not en_core
+                and nodo.attr in LLAMADAS_A_LA_BD_DE_BAJO_NIVEL
+                and _nombre_de(nodo.value) in nombres_de_asyncpg | {"asyncpg"}
+            ):
+                anotar(nodo, f"asyncpg.{nodo.attr} fuera de core/: la conexión la abre core/bd.py")
+            if archivo not in PUEDEN_USAR_LA_MARCA and nodo.attr in METODOS_DE_CONSULTA and id(nodo) not in llamados:
+                anotar(nodo, f"«{nodo.attr}» nombrado sin llamarlo (alias, partial...): se llama directo")
+        elif isinstance(nodo, ast.ClassDef) and any(_nombre_de(base) == CLASE_DE_LA_PUERTA for base in nodo.bases):
+            anotar(nodo, f"subclase de {CLASE_DE_LA_PUERTA}")
+        elif isinstance(nodo, ast.Call):
+            funcion = nodo.func
+            nombre = _nombre_de(funcion)
+            if nombre == CLASE_DE_LA_PUERTA:
+                anotar(nodo, f"{CLASE_DE_LA_PUERTA}(...) solo la crea {PUERTA_UNICA}")
+            if isinstance(funcion, ast.Call) and _nombre_de(funcion.func) == "type":
+                anotar(nodo, "type(x)(...) crea objetos de la clase de otro")
+            if isinstance(funcion, ast.Attribute) and funcion.attr == "__class__":
+                anotar(nodo, "__class__(...) crea objetos de la clase de otro")
+            if isinstance(funcion, ast.Name) and funcion.id == "vars":
+                anotar(nodo, "vars() no se usa en el código de la aplicación")
+            if nombre in ACCESO_POR_NOMBRE:
+                posicion = 0 if nombre in {"attrgetter", "methodcaller"} else 1
+                nombre_pedido = nodo.args[posicion] if len(nodo.args) > posicion else None
+                if nombre_pedido is not None:
+                    if not _es_texto(nombre_pedido):
+                        if nombre != "getattr":  # getattr con nombre no literal ya lo rechaza revisar_codigo
+                            anotar(nodo, f"{nombre}() con un nombre que no es literal")
+                    else:
+                        for parte in str(nombre_pedido.value).split("."):  # type: ignore[attr-defined]
+                            if parte in ATRIBUTOS_INTERNOS | METODOS_DE_CONSULTA or (
+                                nombre in ESCRITURA_POR_NOMBRE and parte.startswith("_")
+                            ):
+                                anotar(nodo, f"{nombre}() sobre «{parte}» (interno o método de consulta)")
+            if nombre == "import_module":
+                anotar(nodo, "import_module() no se usa en el código de la aplicación")
+            if nombre == "configurar_verificacion_por_sentencia" and archivo != "main.py":
+                anotar(nodo, "configurar_verificacion_por_sentencia() solo la llama main.py")
+            if any(k.arg == "verificar_cada_sentencia" for k in nodo.keywords):
+                anotar(nodo, "verificar_cada_sentencia=... solo se usa en las pruebas")
+    return hallazgos
+
+
 def revisar_codigo(codigo: str, archivo: str) -> list[Hallazgo]:
     """Revisa el texto de un archivo de ``src``. ``archivo`` es su ruta relativa a ``control_entes`` con «/»."""
     arbol = ast.parse(codigo)
@@ -269,6 +405,7 @@ def revisar_codigo(codigo: str, archivo: str) -> list[Hallazgo]:
                         hallazgos.append(Hallazgo(archivo, nodo.lineno, f"SQL no permitido: {problema}"))
         elif isinstance(nodo, ast.Attribute) and nodo.attr in ATRIBUTOS_INTERNOS and archivo != PUERTA_UNICA:
             hallazgos.append(Hallazgo(archivo, nodo.lineno, f"acceso a «{nodo.attr}» (interno de ConexionUsuario)"))
+    hallazgos += _revisar_acceso_a_la_bd(arbol, archivo, docs)
     return sorted(set(hallazgos), key=lambda h: (h.archivo, h.linea, h.regla))
 
 
@@ -478,6 +615,17 @@ ATAQUES_SQL = {
     "solo ;": ";",
     "comillas simples y luego ; escondido en E": "select E'\\'; select 1; --'",
     "CTE con lista de columnas no se admite (ambigua con una llamada)": "with t (a) as (select 1) select * from t",
+    # RONDA 3, N3: PostgreSQL une dos cadenas separadas por un salto de línea ('p' + salto + 'g_authid' = 'pg_authid')
+    "N3 dos cadenas con salto de línea": "select ('p'\n'g_authid')::regclass::oid::int",
+    "N3 dos cadenas con salto y comentario": "select 'set_con' /* x */\n'fig'",
+    "N3 dos cadenas con comentario de línea": "select 'a' -- fin de línea\n'b'",
+    "N3 dos cadenas con espacio (no une, pero no hay motivo para admitirlo)": "select 'a' 'b'",
+    # RONDA 3, N2: la notación de atributo llama a una función de una fila sin paréntesis
+    "N2 t.row_to_json": "select t.row_to_json from (select 1 as a) t",
+    "N2 t.to_json": "select t.to_json from (select 1 as a) t",
+    "N2 t.hash_record": "select t.hash_record from (select 1 as a) t",
+    "N2 t.quote_literal": "select t.quote_literal from (select 1 as a) t",
+    "N2 con esquema de tres partes": "select public.t.row_to_json from (select 1 as a) t",
 }
 
 
@@ -545,6 +693,12 @@ SQL_CORRECTO = [
     "select id from public.accesos where user_id = auth.uid()",
     "select id from public.requerimientos where exists (select 1 from public.entes e where e.id = ente_id)",
     "select public.escalar_requerimiento($1::uuid, $2)",
+    # Ronda 3: nada de esto debe dar falsa alarma con N2 y N3
+    "select 'a' || 'b', 'c' from public.entes",
+    "select interval '1 day', date '2026-01-01', x'1F'::int, b'101'::int",
+    "select e.id as row_to_json, e.nombre as to_json from public.entes e",
+    "select to_jsonb(e), jsonb_build_object('id', e.id) from public.entes e",
+    "select coalesce('a', 'b'), nullif('x', 'y')",
 ]
 
 
@@ -645,3 +799,159 @@ def test_un_archivo_prohibido_sembrado_en_una_copia_del_arbol_hace_fallar_la_rev
     assert "SQL armado con f-string: use parámetros" in reglas
     assert "SQL armado con + o %: use parámetros" in reglas
     assert any(r.startswith("SQL no permitido: función no permitida: query_to_xml(") for r in reglas)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# RONDA 3 (2-dic-2026): las 9 formas A1 a A9 de ``.validacion/ronda2_validador_1.py`` que PASABAN el candado, más las
+# variantes cercanas. Cada una debe producir al menos un hallazgo; sin la regla (mutación) la prueba falla.
+# ---------------------------------------------------------------------------------------------------------------------
+ARCHIVO_DE_UN_MODULO = "modules/ejemplo/infraestructura/repositorio.py"
+FORMAS_A = {
+    "A1 parchear el método _permitir de la clase": (
+        "from control_entes.core.contexto_bd import ConexionUsuario\n"
+        "ConexionUsuario._permitir = lambda self, consulta: None\n"
+    ),
+    "A2 reemplazar _problemas_del_sql del módulo": (
+        "from control_entes.core import contexto_bd\ncontexto_bd._problemas_del_sql = lambda consulta: ()\n"
+    ),
+    "A3 setattr con texto literal": "def f(bd):\n    setattr(bd, '_revisar_sql', False)\n",
+    "A4 getattr(bd, '_conexion') y método con alias": (
+        "async def f(bd, texto):\n"
+        "    crudo = getattr(bd, '_conexion')\n"
+        "    metodo = crudo.fetch\n"
+        "    return await metodo(texto)\n"
+    ),
+    "A5 ConexionUsuario(con, None, False) posicional": (
+        "from control_entes.core.contexto_bd import ConexionUsuario\n"
+        "def f(con):\n    return ConexionUsuario(con, None, False)\n"
+    ),
+    "A6 vars(modulo)[...] = False": (
+        "from control_entes.core import contexto_bd\nvars(contexto_bd)['_REVISAR_SQL_POR_DEFECTO'] = False\n"
+    ),
+    "A7 conexión cruda del pool + texto partido + método con alias (suplantación)": (
+        "SQL = 'select set_' + \"config('request.\" + \"jwt.claim.sub', $1, true)\"\n"
+        "async def f(pool, uid):\n"
+        "    async with pool.acquire() as con:\n"
+        "        metodo = con.fetchval\n"
+        "        return await metodo(SQL, uid)\n"
+    ),
+    "A8 functools.partial sobre bd.fetch": (
+        "import functools\nasync def f(bd, texto):\n    return await functools.partial(bd.fetch)(texto)\n"
+    ),
+    "A9 subclase que redefine _permitir": (
+        "from control_entes.core.contexto_bd import ConexionUsuario\n"
+        "class Mia(ConexionUsuario):\n    def _permitir(self, consulta):\n        return None\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("codigo", list(FORMAS_A.values()), ids=list(FORMAS_A))
+def test_el_candado_detecta_las_formas_a1_a9_del_validador(codigo: str) -> None:
+    hallazgos = revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+    assert hallazgos, "PASA EL CANDADO (0 hallazgos)"
+
+
+# Variantes y formas vecinas (cada una con la parte de la regla que debe nombrarla)
+OTRAS_FORMAS = [
+    ("ConexionUsuario._permitir = lambda s, c: None", "«_permitir»"),
+    ("bd._problemas_del_sql = None", "«_problemas_del_sql»"),
+    ("getattr(bd, '_conexion')", "getattr() sobre «_conexion»"),
+    ("getattr(bd, '_viva')()", "getattr() sobre «_viva»"),
+    ("setattr(bd, '_activa', False)", "setattr() sobre «_activa»"),
+    ("setattr(bd, nombre_que_llega, 1)", "setattr() con un nombre que no es literal"),
+    ("setattr(bd, 'fetch', otra)", "setattr() sobre «fetch»"),
+    ("setattr(bd, '_cualquier_cosa', 1)", "setattr() sobre «_cualquier_cosa»"),
+    ("delattr(bd, '_revisar_sql')", "delattr() sobre «_revisar_sql»"),
+    ("delattr(bd, nombre_que_llega)", "delattr() con un nombre que no es literal"),
+    ("operator.attrgetter('_conexion')(bd)", "attrgetter() sobre «_conexion»"),
+    ("operator.attrgetter(nombre_que_llega)(bd)", "attrgetter() con un nombre que no es literal"),
+    ("operator.methodcaller('fetch', 'select 1')(bd)", "methodcaller() sobre «fetch»"),
+    ("bd.__dict__['_revisar_sql'] = False", "acceso a «__dict__»"),
+    ("vars(bd)", "vars() no se usa"),
+    ("object.__setattr__(bd, 'x', 1)", "acceso a «__setattr__»"),
+    ("bd.__getattribute__('fetch')", "acceso a «__getattribute__»"),
+    ("ConexionUsuario(con, None, False)", "ConexionUsuario(...) solo la crea"),
+    ("contexto_bd.ConexionUsuario(con)", "ConexionUsuario(...) solo la crea"),
+    ("type(bd)(con, None, False)", "type(x)(...) crea objetos"),
+    ("bd.__class__(con, None, False)", "__class__(...) crea objetos"),
+    ("class Mia(contexto_bd.ConexionUsuario):\n        pass", "subclase de ConexionUsuario"),
+    ("from control_entes.core.contexto_bd import ConexionUsuario as C", "importada con otro nombre"),
+    ("from control_entes.core.contexto_bd import _problemas_del_sql", "importa «_problemas_del_sql»"),
+    ("from control_entes.core.contexto_bd import _otra_cosa", "importa «_otra_cosa»"),
+    ("def _permitir(self, consulta):\n        return None", "define «_permitir»"),
+    ("x = _REVISAR_SQL_POR_DEFECTO", "uso del nombre «_REVISAR_SQL_POR_DEFECTO»"),
+    ("x = '_conexion'", "texto «_conexion»"),
+    ("async with pool.acquire() as con:\n        pass", "pool.acquire fuera de core/"),
+    ("con = await pool.acquire()", "pool.acquire fuera de core/"),
+    ("tomar = pool.acquire", "pool.acquire fuera de core/"),
+    ("con = await asyncpg.connect(dsn)", "asyncpg.connect fuera de core/"),
+    ("pool = await asyncpg.create_pool(dsn)", "asyncpg.create_pool fuera de core/"),
+    ("from asyncpg import connect", "asyncpg.connect fuera de core/"),
+    ("from asyncpg import create_pool", "asyncpg.create_pool fuera de core/"),
+    ("m = bd.fetch", "«fetch» nombrado sin llamarlo"),
+    ("m = bd.execute", "«execute» nombrado sin llamarlo"),
+    ("f = functools.partial(bd.fetchrow, 'select 1')", "«fetchrow» nombrado sin llamarlo"),
+    ("lista = list(map(bd.fetchval, consultas))", "«fetchval» nombrado sin llamarlo"),
+    ("bd.fetch = otra", "«fetch» nombrado sin llamarlo"),
+    ("importlib.import_module('control_entes.core.contexto_bd')", "import_module() no se usa"),
+    ("configurar_verificacion_por_sentencia(False)", "solo la llama main.py"),
+    ("contexto_bd.configurar_verificacion_por_sentencia(False)", "solo la llama main.py"),
+    (
+        "async with contexto_de_usuario(pool, sesion, verificar_cada_sentencia=False) as bd:\n        pass",
+        "solo se usa en las pruebas",
+    ),
+    (
+        "X = 'select set_' + 'config(' + \"'a', 'b', true)\"",
+        "«set_config(» fuera de core/contexto_bd.py (texto partido",
+    ),
+    ("X = 'set ' + 'role ' + 'none'", "«set role» fuera de core/contexto_bd.py (texto partido"),
+]
+
+
+@pytest.mark.parametrize(("linea", "regla"), OTRAS_FORMAS, ids=[f"{r} | {li[:35]}" for li, r in OTRAS_FORMAS])
+def test_el_candado_detecta_las_variantes_de_las_formas_a(linea: str, regla: str) -> None:
+    codigo = f"async def f(con, bd, pool, sesion, dsn, nombre_que_llega, consultas, otra):\n    {linea}\n"
+    hallazgos = revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+    assert any(regla in h.regla for h in hallazgos), [str(h) for h in hallazgos]
+
+
+CODIGO_CORRECTO_DE_ACCESO = [
+    # anotar el tipo con la clase de la puerta es normal; crearla o heredarla, no
+    "from control_entes.core.contexto_bd import ConexionUsuario, contexto_de_usuario\n"
+    "async def f(bd: ConexionUsuario) -> None:\n    await bd.fetch('select 1')",
+    "async def f(request):\n    return getattr(request.state, 'id_peticion', '')",
+    "async def f(bd):\n    return await asyncio.gather(bd.fetch('select 1'), bd.fetchval('select 2'))",
+    "async def f(candado):\n    async with candado:\n        pass",
+    "import asyncpg\nasync def f(fila: asyncpg.Record) -> int:\n    return fila['id']",
+    "async def f(v):\n    async with contexto_de_usuario(pool, sesion) as bd:\n"
+    "        return await bd.execute('select 1', v)",
+    "TEXTO = 'a' + 'b'",  # sumar textos inocentes no es una alarma
+    "TEXTO = 'Fecha de ' + 'fin'",
+    "class Mia(Exception):\n    pass",
+    "def f(x):\n    return getattr(x, 'nombre', None)",
+]
+
+
+@pytest.mark.parametrize("codigo", CODIGO_CORRECTO_DE_ACCESO)
+def test_el_candado_de_acceso_no_da_falsas_alarmas(codigo: str) -> None:
+    assert revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO) == []
+
+
+def test_en_core_si_se_permite_abrir_el_pool_y_tomar_una_conexion() -> None:
+    codigo = "async def f(dsn, pool):\n    p = await asyncpg.create_pool(dsn)\n    c = await pool.acquire()\n"
+    assert revisar_codigo(codigo, "core/bd.py") == []
+    assert revisar_codigo(codigo, "core/otro.py") == []
+    assert revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+
+
+def test_main_py_si_puede_configurar_la_verificacion_por_sentencia() -> None:
+    codigo = "def f(config):\n    configurar_verificacion_por_sentencia(config.x)\n"
+    assert revisar_codigo(codigo, "main.py") == []
+    assert revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+
+
+def test_la_puerta_unica_conserva_sus_internos() -> None:
+    """La puerta única SÍ puede nombrar sus internos y crear su clase (si no, no podría funcionar)."""
+    texto = (CODIGO / PUERTA_UNICA).read_text(encoding="utf-8")
+    assert "class ConexionUsuario" in texto
+    assert revisar_codigo(texto, PUERTA_UNICA) == []

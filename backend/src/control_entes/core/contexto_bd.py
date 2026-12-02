@@ -32,7 +32,10 @@ Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados
   base, con ``SqlNoPermitido``;
 * opción ``verificar_cada_sentencia`` (solo pruebas y desarrollo; en producción apagada): comprueba la identidad
   después de CADA consulta. Cuesta una consulta más por sentencia (ver ``docs/backend/DISENO_BACKEND.md``,
-  observaciones).
+  observaciones). Su valor por defecto lo fija ``CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`` (``core/config.py``): al
+  armar la aplicación, ``main.crear_app`` llama a ``configurar_verificacion_por_sentencia`` con ese valor y desde
+  entonces TODA transacción de usuario que no diga lo contrario la usa (una prueba falla si se desconecta:
+  ``tests/unit/test_config.py``).
 
 Este es el único archivo de ``src/`` que puede contener ``set_config``, ``set role``, ``request.jwt`` o ``pm.interno``.
 """
@@ -66,6 +69,10 @@ ESPERA_POR_CONEXION_S: Final = 5.0
 # Revisión del SQL en tiempo de ejecución (lista blanca). Siempre encendida en producción; SOLO las pruebas de
 # integración, que mandan SQL de ataque a propósito, la apagan cambiando este valor (``tests/integracion/conftest.py``).
 _REVISAR_SQL_POR_DEFECTO = True
+# Verificación de identidad tras CADA sentencia. Apagada por defecto; la enciende la variable de entorno
+# ``CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA=1`` (solo desarrollo y prueba) por medio de
+# ``configurar_verificacion_por_sentencia``, que llama ``main.crear_app`` al armar la aplicación.
+_VERIFICAR_POR_SENTENCIA_POR_DEFECTO = False
 MAXIMO_BYTES_CLAIMS: Final = 16_384
 
 _SQL_FIJAR_CLAIMS: Final = (
@@ -192,6 +199,14 @@ def _armar_claims(sesion: Sesion, sub: str, aal: str) -> str:
     if len(texto.encode("ascii")) > MAXIMO_BYTES_CLAIMS:
         raise UsuarioInvalido("Los claims del token son demasiado grandes.")
     return texto
+
+
+def configurar_verificacion_por_sentencia(activa: bool) -> None:
+    """Fija si, por defecto, cada transacción de usuario verifica la identidad tras CADA sentencia (variable
+    ``CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA``). La llama ``main.crear_app`` con el valor de la configuración; el
+    candado de código prohíbe llamarla desde otro archivo de ``src/``."""
+    global _VERIFICAR_POR_SENTENCIA_POR_DEFECTO
+    _VERIFICAR_POR_SENTENCIA_POR_DEFECTO = bool(activa)
 
 
 @lru_cache(maxsize=4096)
@@ -365,7 +380,7 @@ async def contexto_de_usuario(
     timeout_sentencia_ms: int = TIMEOUT_SENTENCIA_MS,
     solo_lectura: bool = False,
     espera_s: float = ESPERA_POR_CONEXION_S,
-    verificar_cada_sentencia: bool = False,
+    verificar_cada_sentencia: bool | None = None,
     revisar_sql: bool | None = None,
 ) -> AsyncIterator[ConexionUsuario]:
     """Transacción explícita que actúa como el usuario de ``sesion``. Confirma al salir sin error; si no, deshace.
@@ -375,10 +390,11 @@ async def contexto_de_usuario(
         async with contexto_de_usuario(pool, sesion) as bd:
             filas = await bd.fetch(CONSULTA, parametro)
 
-    ``verificar_cada_sentencia`` (por defecto apagado; la configuración lo rechaza en producción) comprueba usuario, rol
-    y transacción después de CADA consulta, no solo al empezar y antes de confirmar. ``revisar_sql`` (por
-    defecto, SIEMPRE
-    encendido) rechaza antes de enviarla cualquier consulta que no pase la lista blanca de ``core/sql_permitido.py``.
+    ``verificar_cada_sentencia`` comprueba usuario, rol y transacción después de CADA consulta, no solo al empezar y
+    antes de confirmar. ``None`` (lo normal) toma el valor de ``CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`` (apagado por
+    defecto; la configuración lo rechaza en producción); solo las pruebas lo pasan explícito (el candado de código lo
+    prohíbe en ``src/``). ``revisar_sql`` (por defecto, SIEMPRE encendido) rechaza antes de enviarla cualquier
+    consulta que no pase la lista blanca de ``core/sql_permitido.py``.
     """
     sub = validar_sub(sesion.sub)
     aal = _validar_aal(sesion.aal)
@@ -399,7 +415,10 @@ async def contexto_de_usuario(
                 await _verificar_identidad(conexion, sub, "tras la sentencia", inicio)
 
             revisar = _REVISAR_SQL_POR_DEFECTO if revisar_sql is None else revisar_sql
-            envoltura = ConexionUsuario(conexion, comprobar if verificar_cada_sentencia else None, revisar)
+            verificar = (
+                _VERIFICAR_POR_SENTENCIA_POR_DEFECTO if verificar_cada_sentencia is None else verificar_cada_sentencia
+            )
+            envoltura = ConexionUsuario(conexion, comprobar if verificar else None, revisar)
             try:
                 yield envoltura
                 await _verificar_identidad(conexion, sub, "antes de confirmar", inicio)

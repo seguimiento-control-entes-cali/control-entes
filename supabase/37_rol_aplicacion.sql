@@ -148,7 +148,26 @@ select
       cross join lateral unnest(s.setconfig) as c
      where r.rolname = 'authenticated'
        and split_part(c, '=', 1) not in ('statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout')
-  )                                                                                           as authenticated_sin_ajustes_peligrosos;
+  )                                                                                           as authenticated_sin_ajustes_peligrosos,
+  -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
+  -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 2-dic-2026).
+  -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
+  -- pm.*); los demás (p. ej. app.settings.* que Supabase pueda traer) no. Si sale false, mire la última consulta del script.
+  not exists (
+    select 1
+      from pg_db_role_setting s
+      cross join lateral unnest(s.setconfig) as c
+     where s.setrole = 0
+       and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_database d where d.datname = current_database()))
+       and (split_part(c, '=', 1) in ('search_path', 'role', 'session_authorization')
+            or split_part(c, '=', 1) like 'request.%' or split_part(c, '=', 1) like 'pm.%')
+  )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
+  -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 2-dic-2026).
+  not exists (
+    select 1 from pg_namespace n
+     where n.nspname not in ('public', 'information_schema') and left(n.nspname, 3) <> 'pg_'
+       and has_schema_privilege('ce_app', n.oid, 'create')
+  )                                                                                           as sin_crear_en_otros_esquemas;
 
 -- Lista (V-03): funciones de public que ce_app puede ejecutar sin cambiar de rol. Es información, no una prueba.
 select p.oid::regprocedure::text as funcion,
@@ -158,6 +177,17 @@ select p.oid::regprocedure::text as funcion,
  where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
    and has_function_privilege('ce_app', p.oid, 'execute')
  order by 1;
+
+-- Información (ronda 3): tablas, vistas y vistas materializadas de OTROS esquemas (auth, storage...) sobre las que ce_app
+-- tiene algún permiso sin cambiar de rol (por el permiso por defecto de PUBLIC). Lo esperado es que no salga ninguna fila.
+-- POR VERIFICAR en Supabase (P-19): no se sabe qué da Supabase a PUBLIC en esos esquemas.
+select n.nspname::text as esquema, c.relname::text as objeto, c.relkind::text as tipo
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname not in ('public', 'information_schema') and left(n.nspname, 3) <> 'pg_'
+   and c.relkind in ('r', 'p', 'v', 'm', 'f')
+   and has_table_privilege('ce_app', c.oid, 'select, insert, update, delete, truncate, references, trigger')
+ order by 1, 2;
 
 -- Información (V-05, P-14): ajustes persistentes por rol y por base de datos (pg_db_role_setting). De solo lectura, se
 -- puede correr ANTES de instalar el script. En Supabase, authenticated puede traer, por ejemplo, statement_timeout: por

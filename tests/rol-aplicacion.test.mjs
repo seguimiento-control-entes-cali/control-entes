@@ -24,7 +24,7 @@ const VERIFICACION = S37.slice(i, S37.indexOf(';\n', i));
 const verificar = async () => (await db.query(VERIFICACION)).rows[0];
 {
   const v = await verificar();
-  eq(Object.keys(v).length, 13, 'la verificación tiene 13 columnas');
+  eq(Object.keys(v).length, 15, 'la verificación tiene 15 columnas');
   for (const [k, val] of Object.entries(v)) ok(val === true, `verificación del 37: ${k}`);
 }
 
@@ -41,6 +41,32 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     await db.exec(`alter role ${rol} reset all`);
     ok(Object.values(await verificar()).every(v => v === true), `tras limpiar ${rol}, todo vuelve a true`);
   }
+}
+
+// ---- Ronda 3: ajustes para TODOS los roles (setrole = 0), creación en otros esquemas y permisos fuera de public
+{
+  const COL_TODOS = 'sin_ajustes_peligrosos_para_todos_los_roles';
+  for (const [ajuste, esperado] of [
+    ["search_path = pg_temp, public", false], ["role = 'postgres'", false], ["request.jwt.claim.sub = 'x'", false],
+    ["pm.interno = '1'", false], ["statement_timeout = '8s'", true], ["app.settings.algo = 'x'", true],
+  ]) {
+    await db.exec(`alter role all set ${ajuste}`);
+    eq((await verificar())[COL_TODOS], esperado, `alter role all set ${ajuste}: ${COL_TODOS}`);
+    await db.exec('alter role all reset all');
+    ok(Object.values(await verificar()).every(v => v === true), 'tras limpiar «all», todo vuelve a true');
+  }
+  await db.exec('create schema extra_ajeno');
+  eq((await verificar()).sin_crear_en_otros_esquemas, true, 'un esquema nuevo (sin permisos a PUBLIC) no preocupa');
+  await db.exec('grant create on schema extra_ajeno to public');
+  eq((await verificar()).sin_crear_en_otros_esquemas, false, 'create concedido a PUBLIC en otro esquema se detecta');
+  await db.exec('revoke create on schema extra_ajeno from public');
+  const j = S37.indexOf('select n.nspname::text as esquema');
+  const INFO = S37.slice(j, S37.indexOf(';\n', j));
+  eq((await db.query(INFO)).rows, [], 'ce_app no tiene permisos sobre tablas de otros esquemas');
+  await db.exec('create table extra_ajeno.t (a int); grant select on extra_ajeno.t to public');
+  eq((await db.query(INFO)).rows, [{ esquema: 'extra_ajeno', objeto: 't', tipo: 'r' }], 'la consulta de información lista lo que ce_app puede leer');
+  await db.exec('drop schema extra_ajeno cascade');
+  ok(Object.values(await verificar()).every(v => v === true), 'tras limpiar, todo vuelve a true');
 }
 
 // ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)

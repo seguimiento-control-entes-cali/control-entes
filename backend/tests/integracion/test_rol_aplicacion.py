@@ -51,8 +51,13 @@ async def _verificacion(con: asyncpg.Connection[asyncpg.Record]) -> dict[str, bo
 
 async def test_la_verificacion_del_script_sale_toda_en_true(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
     resultado = await _verificacion(conexion_admin)
-    assert len(resultado) == 13
-    assert {"ce_app_sin_ajustes_propios", "authenticated_sin_ajustes_peligrosos"} <= set(resultado)
+    assert len(resultado) == 15
+    assert {
+        "ce_app_sin_ajustes_propios",
+        "authenticated_sin_ajustes_peligrosos",
+        "sin_ajustes_peligrosos_para_todos_los_roles",
+        "sin_crear_en_otros_esquemas",
+    } <= set(resultado)
     assert all(v is True for v in resultado.values()), resultado
 
 
@@ -350,3 +355,51 @@ async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
     finally:
         await conexion_admin.execute(f"{alcance} reset all")
     assert all((await _verificacion(conexion_admin)).values())  # y limpia, vuelve a true
+
+
+@pytest.mark.parametrize(
+    ("ajuste", "esperado"),
+    [
+        ("search_path = pg_temp, public", False),
+        ("role = 'postgres'", False),
+        ("session_authorization = 'postgres'", False),
+        ("request.jwt.claim.sub = 'x'", False),
+        ("pm.interno = '1'", False),
+        ("statement_timeout = '8s'", True),
+        ("app.settings.algo = 'x'", True),
+    ],
+)
+async def test_la_verificacion_detecta_ajustes_para_todos_los_roles(
+    conexion_admin: asyncpg.Connection[asyncpg.Record], ajuste: str, esperado: bool
+) -> None:
+    """Ronda 3: ``alter role all in database ... set`` (setrole = 0) vale para ce_app y authenticated
+    sin fila propia."""
+    base_actual = await conexion_admin.fetchval("select current_database()")
+    alcance = f'alter role all in database "{base_actual}"'
+    try:
+        await conexion_admin.execute(f"{alcance} set {ajuste}")
+        assert (await _verificacion(conexion_admin))["sin_ajustes_peligrosos_para_todos_los_roles"] is esperado
+    finally:
+        await conexion_admin.execute(f"{alcance} reset all")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_la_verificacion_detecta_create_en_otros_esquemas_y_la_consulta_lista_los_permisos_ajenos(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    _i = SCRIPT_37.index("select n.nspname::text as esquema")
+    consulta_info = SCRIPT_37[_i : SCRIPT_37.index(";\n", _i)]
+    await conexion_admin.execute("create schema extra_ajeno")
+    try:
+        assert (await _verificacion(conexion_admin))["sin_crear_en_otros_esquemas"] is True
+        await conexion_admin.execute("grant create on schema extra_ajeno to public")
+        assert (await _verificacion(conexion_admin))["sin_crear_en_otros_esquemas"] is False
+        await conexion_admin.execute("revoke create on schema extra_ajeno from public")
+        assert [dict(r) for r in await conexion_admin.fetch(consulta_info)] == []
+        await conexion_admin.execute("create table extra_ajeno.t (a int); grant select on extra_ajeno.t to public")
+        assert [dict(r) for r in await conexion_admin.fetch(consulta_info)] == [
+            {"esquema": "extra_ajeno", "objeto": "t", "tipo": "r"}
+        ]
+    finally:
+        await conexion_admin.execute("drop schema extra_ajeno cascade")
+    assert all((await _verificacion(conexion_admin)).values())
