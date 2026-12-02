@@ -56,7 +56,7 @@ begin
   end if;
 end $$;
 
--- 2. Pertenencias: solo authenticated (si ya es miembro de otro rol, se detiene SIN cambiar nada)
+-- 2. Pertenencias: solo authenticated y sin ADMIN OPTION (si no es así, se detiene SIN cambiar nada)
 do $$
 declare v_otros text;
 begin
@@ -67,6 +67,11 @@ begin
    where u.rolname = 'ce_app' and g.rolname <> 'authenticated';
   if v_otros is not null then
     raise exception 'El rol ce_app ya es miembro de otros roles (%). Revíselo a mano: no se cambió nada.', v_otros;
+  end if;
+  -- Con ADMIN OPTION, ce_app podría dar o quitar authenticated a otros roles (por ejemplo, quitárselo al de la Data API).
+  if exists (select 1 from pg_auth_members m join pg_roles u on u.oid = m.member
+              where u.rolname = 'ce_app' and m.admin_option) then
+    raise exception 'El rol ce_app tiene ADMIN OPTION sobre authenticated. Revíselo a mano: no se cambió nada.';
   end if;
 
   if current_setting('server_version_num')::int >= 160000 then
@@ -87,6 +92,7 @@ select
   (select not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication or rolinherit)
      from pg_roles where rolname = 'ce_app')                                                  as sin_privilegios_de_mas,
   (select coalesce(array_agg(g.rolname order by g.rolname), '{}') = array['authenticated']::name[]
+          and not coalesce(bool_or(m.admin_option), false)
      from pg_auth_members m
      join pg_roles g on g.oid = m.roleid
      join pg_roles u on u.oid = m.member

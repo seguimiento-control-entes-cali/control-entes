@@ -294,3 +294,21 @@ async def test_el_script_se_detiene_si_el_rol_es_miembro_de_otro_rol(
         await conexion_admin.execute("rollback")
         await conexion_admin.execute("drop role ce_prueba_extra")
     assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_el_script_se_detiene_si_el_rol_tiene_admin_option_y_la_verificacion_lo_marca(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Hallazgo del validador (2-dic-2026): con ADMIN OPTION, ce_app podría quitar authenticated a otros roles."""
+    await conexion_admin.execute("grant authenticated to ce_app with admin option")
+    try:
+        assert not (await _verificacion(conexion_admin))["solo_miembro_de_authenticated"]
+        with pytest.raises(asyncpg.RaiseError, match="ADMIN OPTION"):
+            await conexion_admin.execute(SCRIPT_37)
+        await conexion_admin.execute("rollback")
+        assert await conexion_admin.fetchval(
+            "select admin_option from pg_auth_members where member = 'ce_app'::regrole"
+        )  # no cambió nada
+    finally:
+        await conexion_admin.execute("revoke admin option for authenticated from ce_app")
+    assert all((await _verificacion(conexion_admin)).values())

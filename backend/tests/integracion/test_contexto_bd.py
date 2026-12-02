@@ -22,6 +22,7 @@ from control_entes.core.contexto_bd import (
     ErrorContextoBd,
     IdentidadNoVerificada,
     TransaccionAbortada,
+    TransaccionTerminada,
     UsuarioInvalido,
     contexto_de_usuario,
     validar_sub,
@@ -358,8 +359,17 @@ async def test_un_pool_sin_reinicio_si_deja_pasar_la_identidad_con_set_config_de
         "select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', false)",
         "select set_config('pm.interno', '1', false)",
         "set role authenticated",
+        "create temp table tabla_de_un_usuario (x int)",
+        "prepare sentencia_de_un_usuario as select 1",
     ],
-    ids=["claims_de_sesion", "sub_de_sesion", "pm_interno_de_sesion", "set_role_de_sesion"],
+    ids=[
+        "claims_de_sesion",
+        "sub_de_sesion",
+        "pm_interno_de_sesion",
+        "set_role_de_sesion",
+        "tabla_temporal",
+        "sentencia_preparada",
+    ],
 )
 async def test_el_pool_descarta_una_conexion_contaminada(pool: asyncpg.Pool[asyncpg.Record], sentencia: str) -> None:
     antes = await estado_crudo(pool)
@@ -410,6 +420,33 @@ async def test_si_el_codigo_cambia_el_usuario_dentro_del_contexto_no_se_confirma
             await bd.execute("select set_config('request.jwt.claim.sub', $1, true)", base.cuentas["admin"].id)
             await bd.execute("update public.config set dias_rojo = $1 where id = 1", antes + 5)
     assert await conexion_admin.fetchval("select dias_rojo from public.config where id = 1") == antes
+
+
+async def test_una_tabla_temporal_de_un_usuario_no_llega_al_siguiente(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba
+) -> None:
+    """Hallazgo del validador (2-dic-2026): la tabla temporal sobrevive al RESET ALL; la conexión se descarta."""
+    antes = await estado_crudo(pool)
+    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secA"])) as bd:
+        await bd.execute("create temp table copia as select radicado from public.requerimientos")
+        assert await bd.fetchval("select count(*) from copia") == 1
+    despues = await estado_crudo(pool)
+    assert despues["pid"] != antes["pid"]
+    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secB"])) as bd:
+        assert await bd.fetchval("select to_regclass('pg_temp.copia')::text") is None
+
+
+async def test_un_commit_del_llamador_detiene_todo_lo_que_viene_despues(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba
+) -> None:
+    """Hallazgo del validador (2-dic-2026): un ``commit`` dentro del contexto termina la transacción; lo siguiente
+    correría como ce_app fuera de ella. La envoltura lo detecta en esa misma sentencia y no deja ejecutar nada más."""
+    with pytest.raises(TransaccionTerminada):
+        async with contexto_de_usuario(pool, sesion_de(base.cuentas["secA"])) as bd:
+            await bd.execute("commit")
+    with pytest.raises(ErrorContextoBd, match="ya terminó"):
+        await bd.fetchval("select 1")
+    assert_limpia(await estado_crudo(pool))
 
 
 async def test_si_el_codigo_enciende_la_marca_interna_de_planes_no_se_confirma_nada(

@@ -60,12 +60,16 @@ _SQL_VERIFICAR_IDENTIDAD: Final = (
     "select auth.uid()::text as uid, current_user::text as usuario,"
     " coalesce(current_setting('pm.interno', true), '') as pm_interno"
 )
-# Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes.
+# Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes,
+# y sin tablas temporales ni sentencias preparadas con nombre (sobreviven al RESET ALL de asyncpg y quedarían a la vista
+# del siguiente usuario de la misma conexión: hallazgo del validador, 2-dic-2026).
 _SQL_ESTADO_LIMPIO: Final = (
     "select current_user::text as usuario, session_user::text as sesion,"
     " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
     " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
-    " coalesce(current_setting('pm.interno', true), '') as pm_interno"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " (select count(*) from pg_catalog.pg_class where relnamespace = pg_catalog.pg_my_temp_schema()) as temporales,"
+    " (select count(*) from pg_catalog.pg_prepared_statements) as preparadas"
 )
 
 
@@ -87,6 +91,14 @@ class ConexionContaminada(ErrorContextoBd):
 
 class TransaccionAbortada(ErrorContextoBd):
     """Un error de SQL abortó la transacción y la aplicación lo atrapó: no se confirma nada."""
+
+
+class TransaccionTerminada(ErrorContextoBd):
+    """Una sentencia del llamador (``commit``, ``rollback``...) terminó la transacción del contexto.
+
+    Lo ya ejecutado pudo quedar confirmado sin la verificación final; lo que se detiene es todo lo que vendría después,
+    que correría fuera de la transacción y sin la identidad del usuario.
+    """
 
 
 class BdNoDisponible(ErrorContextoBd):
@@ -151,19 +163,36 @@ class ConexionUsuario:
         self._activa = False
         self._conexion = None
 
+    def _sigue_en_transaccion(self, conexion: ConexionBd) -> None:
+        if not conexion.is_in_transaction():
+            self._cerrar()
+            raise TransaccionTerminada("Una sentencia terminó la transacción del usuario: no se ejecuta nada más.")
+
     # Las consultas llegan como constantes del código del llamador (el candado de código exige que sean literales o
     # constantes de módulo); los valores SIEMPRE por parámetros ($1, $2, ...).
     async def fetch(self, consulta: str, *parametros: object) -> list[asyncpg.Record]:
-        return await self._viva().fetch(consulta, *parametros)  # sql-literal-ok
+        conexion = self._viva()
+        resultado = await conexion.fetch(consulta, *parametros)  # sql-literal-ok
+        self._sigue_en_transaccion(conexion)
+        return resultado
 
     async def fetchrow(self, consulta: str, *parametros: object) -> asyncpg.Record | None:
-        return await self._viva().fetchrow(consulta, *parametros)  # sql-literal-ok
+        conexion = self._viva()
+        resultado = await conexion.fetchrow(consulta, *parametros)  # sql-literal-ok
+        self._sigue_en_transaccion(conexion)
+        return resultado
 
     async def fetchval(self, consulta: str, *parametros: object) -> Any:
-        return await self._viva().fetchval(consulta, *parametros)  # sql-literal-ok
+        conexion = self._viva()
+        resultado = await conexion.fetchval(consulta, *parametros)  # sql-literal-ok
+        self._sigue_en_transaccion(conexion)
+        return resultado
 
     async def execute(self, consulta: str, *parametros: object) -> str:
-        return await self._viva().execute(consulta, *parametros)  # sql-literal-ok
+        conexion = self._viva()
+        resultado = await conexion.execute(consulta, *parametros)  # sql-literal-ok
+        self._sigue_en_transaccion(conexion)
+        return resultado
 
 
 async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str) -> None:
@@ -196,6 +225,8 @@ async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) ->
         problemas.append("claims de usuario sin limpiar")
     if fila["pm_interno"] != "":
         problemas.append("marca interna de planes encendida")
+    if fila["temporales"] or fila["preparadas"]:
+        problemas.append("tablas temporales o sentencias preparadas de un usuario")
     if conexion.is_in_transaction():
         problemas.append("transacción abierta")
     if problemas:

@@ -12,6 +12,14 @@ docstrings no cuentan):
    constante de módulo. Solo ``core/contexto_bd.py`` y ``core/bd.py`` pueden usar la marca ``# sql-literal-ok`` en
    la línea.
 
+Endurecido por el validador (2-dic-2026), porque estas formas pasaban sin aviso y PostgreSQL 17 las ejecutó: comentarios
+de SQL entre palabras (``set/**/role``), identificadores con escapes ``U&"..."`` (cambian ``request.jwt.claim.sub`` sin
+escribirlo), bloques ``do`` con SQL dinámico partido, ``commit``/``rollback`` del llamador (confirman sin la
+verificación final), ``pg_settings``, la consulta como argumento con nombre (``query=``), ``getattr`` y los métodos
+``prepare``, ``cursor``, ``fetchmany`` y ``copy_from_query``. Los candados son contra errores, no contra código
+malicioso: la barrera real sigue siendo la base (rol sin permisos, RLS y la verificación de identidad al empezar y
+antes de confirmar).
+
 La última prueba SIEMBRA ejemplos prohibidos en una copia del árbol y comprueba que el candado los detecta.
 """
 
@@ -39,7 +47,16 @@ PROHIBIDOS_FUERA_DE_LA_PUERTA = {
     "set_config(": re.compile(r"\bset_config\s*\(", re.IGNORECASE),
     "request.jwt": re.compile(r"request\.jwt", re.IGNORECASE),
     "pm.interno": re.compile(r"\bpm\.interno\b", re.IGNORECASE),
+    "pg_settings": re.compile(r"\bpg_settings\b", re.IGNORECASE),
+    "U&": re.compile(r"\bU&[\"']", re.IGNORECASE),
+    "do": re.compile(r"(^|;)\s*do\b", re.IGNORECASE),
+    "control de transacción": re.compile(
+        r"(^|;)\s*(begin|start\s+transaction|commit|end|abort|rollback(?!\s+to\b)|prepare\s+transaction|discard)\b",
+        re.IGNORECASE,
+    ),
 }
+# Los comentarios de SQL separan palabras igual que un espacio: se cambian por un espacio antes de buscar.
+COMENTARIOS_SQL = re.compile(r"/\*.*?\*/|--[^\n]*", re.DOTALL)
 INICIO_DE_SQL = re.compile(
     r"^\s*(select|insert|update|delete|with|set|reset|call|create|alter|drop|grant|revoke|truncate|copy|do|execute"
     r"|lock|begin|commit|rollback|savepoint|show|explain|values|listen|notify)\b",
@@ -53,6 +70,10 @@ METODOS_DE_CONSULTA = {
     "executemany",
     "copy_records_to_table",
     "copy_to_table",
+    "copy_from_query",
+    "prepare",
+    "cursor",
+    "fetchmany",
 }
 
 
@@ -113,7 +134,7 @@ def revisar_codigo(codigo: str, archivo: str) -> list[Hallazgo]:
     for nodo in ast.walk(arbol):
         # 1. identidad y guardas: solo en la puerta única
         if _es_texto(nodo) and id(nodo) not in docs and archivo != PUERTA_UNICA:
-            texto = str(nodo.value)  # type: ignore[attr-defined]
+            texto = COMENTARIOS_SQL.sub(" ", str(nodo.value))  # type: ignore[attr-defined]
             for nombre, patron in PROHIBIDOS_FUERA_DE_LA_PUERTA.items():
                 if patron.search(texto):
                     hallazgos.append(Hallazgo(archivo, nodo.lineno, f"«{nombre}» fuera de {PUERTA_UNICA}"))  # type: ignore[attr-defined]
@@ -141,9 +162,15 @@ def revisar_codigo(codigo: str, archivo: str) -> list[Hallazgo]:
             ):
                 hallazgos.append(Hallazgo(archivo, nodo.lineno, "SQL armado con .format(): use parámetros"))
 
-            # 3. el primer argumento de una consulta debe ser literal o constante de módulo
-            if isinstance(f, ast.Attribute) and f.attr in METODOS_DE_CONSULTA and nodo.args:
-                primero = nodo.args[0]
+            # 3. el primer argumento de una consulta debe ser literal o constante de módulo (también si va con nombre);
+            #    y nada de llamar a esos métodos por getattr
+            if isinstance(f, ast.Name) and f.id == "getattr" and len(nodo.args) >= 2:
+                metodo = nodo.args[1]
+                if not _es_texto(metodo) or str(metodo.value) in METODOS_DE_CONSULTA:  # type: ignore[attr-defined]
+                    hallazgos.append(Hallazgo(archivo, nodo.lineno, "getattr() sobre un método de consulta"))
+            con_nombre = [k.value for k in nodo.keywords if k.arg == "query"]
+            if isinstance(f, ast.Attribute) and f.attr in METODOS_DE_CONSULTA and (nodo.args or con_nombre):
+                primero = nodo.args[0] if nodo.args else con_nombre[0]
                 literal = _es_texto(primero) or (isinstance(primero, ast.Name) and primero.id in constantes)
                 marcada = MARCA in lineas[nodo.lineno - 1]
                 if marcada and archivo not in PUEDEN_USAR_LA_MARCA:
@@ -193,6 +220,23 @@ PROHIBIDOS = [
     ("await con.fetch(consulta_que_llega_de_fuera)", "con una consulta que no es literal"),
     ("await con.execute(construir(), 1)", "con una consulta que no es literal"),
     ("await con.fetchrow(cache[1])  # sql-literal-ok", "la marca «sql-literal-ok» solo vale"),
+    # Formas que pasaban antes del 2-dic-2026 (el validador las ejecutó en PostgreSQL 17)
+    ('await con.execute("set/**/local/**/role/**/none")', "«set role»"),
+    ('await con.execute("set -- comentario\\n role none")', "«set role»"),
+    ("await con.execute(\"update pg_settings set setting = $1 where name = 'role'\", v)", "«pg_settings»"),
+    ("await con.execute('set local U&\"request\\\\002Ejwt\\\\002Eclaim\\\\002Esub\" = $$x$$')", "«U&»"),
+    ("await con.execute(\"do $x$ begin execute 'se'||'t ro'||'le none'; end $x$\")", "«do»"),
+    ('await con.execute("commit")', "«control de transacción»"),
+    ('await con.execute("insert into t values (1); COMMIT")', "«control de transacción»"),
+    ('await con.execute("rollback")', "«control de transacción»"),
+    ('await con.execute("begin")', "«control de transacción»"),
+    ('await con.execute("discard all")', "«control de transacción»"),
+    ("await con.fetch(query=consulta_que_llega_de_fuera)", "con una consulta que no es literal"),
+    ('await getattr(con, "fetch")(consulta_que_llega_de_fuera)', "getattr() sobre un método de consulta"),
+    ("await con.prepare(consulta_que_llega_de_fuera)", "prepare() con una consulta que no es literal"),
+    ("con.cursor(consulta_que_llega_de_fuera)", "cursor() con una consulta que no es literal"),
+    ("await con.fetchmany(consulta_que_llega_de_fuera, [])", "fetchmany() con una consulta que no es literal"),
+    ("await con.copy_from_query(consulta_que_llega_de_fuera, output=v)", "copy_from_query() con una consulta"),
 ]
 
 
@@ -209,6 +253,9 @@ PERMITIDOS = [
     'async def f(con):\n    """Menciona set_config( y request.jwt y set role."""\n    await con.execute("select 1")',
     'MENSAJE = f"Falta el valor {1}"',  # f-string que no es SQL
     'async def f(con):\n    # set_config( en un comentario no cuenta\n    await con.execute("select 1")',
+    'async def f(con):\n    await con.execute("savepoint s")\n    await con.execute("rollback to savepoint s")',
+    'MENSAJE = "Fecha de fin (end) del plan; se revisa al comenzar (begin no es SQL aquí)"',
+    'async def f(con):\n    await con.fetch(query="select 1")',
 ]
 
 
