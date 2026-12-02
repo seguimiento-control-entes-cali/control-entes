@@ -40,13 +40,16 @@
 ## 3. Cambios de base necesarios (aditivos; sin escribir SQL aquí)
 
 **Numeración:** los scripts existentes llegan al 34 (`supabase/34_indices_llaves.sql`). El **35 ya está reservado** en el plan
-para el cifrado del celular (C1, `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:69`). Por eso los del backend se proponen como
-**36 en adelante**, a confirmar (PREGUNTAS_ABIERTAS P-07).
+para el cifrado del celular (C1, `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:69`) y el **36** para la corrección O6 de
+`cerrar_requerimiento`, que no niega `current_rol()` nulo (`supabase/22_fecha_colombia.sql:99`, `:105`; hallazgo de la
+validación de `docs/migracion/MATRIZ_PERMISOS.md`, en otra rama: **por verificar** en este repositorio cuando se una).
+Por eso los del backend se proponen como **37 en adelante**, a confirmar (PREGUNTAS_ABIERTAS P-07). *(Corregido por el
+agente validador, 1-dic-2026: antes decía «36 en adelante».)*
 
 | Script propuesto | Qué hace | ¿Afecta lo publicado? | Cuándo |
 |---|---|---|---|
-| **36 · rol de la aplicación** | Crea el rol `ce_app`: con inicio de sesión, sin `BYPASSRLS`, sin permisos propios en tablas ni funciones, con permiso solo para cambiarse a `authenticated` sin heredar sus permisos (DISENO §4.2). **No incluye contraseña**: Erika la fija aparte en el SQL Editor y la guarda solo en los secretos del alojamiento. Verificación al final: rol existe, sin `BYPASSRLS`, sin permisos directos, puede cambiarse a `authenticated` | No: las apps usan `anon`/`authenticated` por la Data API; un rol nuevo sin permisos no les cambia nada | Etapa B, primero en `control-entes-prueba` |
-| **37 · (solo si hace falta) permisos del pooler** | Lo que el pooler de Supabase requiera para un rol propio | No | **Por verificar** si hace falta |
+| **37 · rol de la aplicación** | Crea el rol `ce_app`: con inicio de sesión, sin `BYPASSRLS`, sin permisos propios en tablas ni funciones, con permiso solo para cambiarse a `authenticated` sin heredar sus permisos (DISENO §4.2). **No incluye contraseña**: Erika la fija aparte en el SQL Editor y la guarda solo en los secretos del alojamiento. Verificación al final: rol existe, sin `BYPASSRLS`, sin permisos directos, puede cambiarse a `authenticated` | No: las apps usan `anon`/`authenticated` por la Data API; un rol nuevo sin permisos no les cambia nada | Etapa B, primero en `control-entes-prueba` |
+| **38 · (solo si hace falta) permisos del pooler** | Lo que el pooler de Supabase requiera para un rol propio | No | **Por verificar** si hace falta |
 | **(después) rol para tareas** | Solo cuando el worker reemplace las Edge Functions: rol con los permisos mínimos de `respaldo_lote` (hoy solo `service_role`, `supabase/23_respaldo_texto.sql:40-41`) y de escritura en `pm_avisos`, `config`, `eventos_sistema`. Alternativa: seguir usando la llave de servicio desde el worker | No | Etapa E |
 
 **Lo que NO se cambia:** tablas, políticas, funciones RPC, disparadores, depósitos y tareas de pg_cron siguen iguales.
@@ -93,8 +96,8 @@ antes, el backend desplegado y probado en el alojamiento que defina DATIC.
 |---|---|---|
 | Un módulo conectado por API falla | Quitar ese módulo de la lista de la variable de entorno y volver a publicar la 3.0: vuelve a `datos/supabase/` | Una publicación |
 | El backend se cae entero | Lista vacía y publicar; la 2.x nunca dependió del backend | Una publicación |
-| Publicación nueva con errores | Volver a la etiqueta anterior (existe el precedente `v3.0-piloto`, `docs/migracion/README.md:729`) y publicar | Una publicación |
-| Script 36 con problema | El rol no tiene permisos; se puede eliminar con un script nuevo sin afectar las apps (lo ejecuta Erika) | Minutos |
+| Publicación nueva con errores | Volver al estado de la etiqueta anterior (existe el precedente `v3.0-piloto`, `docs/migracion/README.md:729`) **con un PR de reversión a `main`** y publicar: `scripts/publicar-pages.mjs` solo publica `origin/main` (`scripts/publicar-pages.mjs:24-30`, `:56`), no una etiqueta | Un PR + CI + una publicación |
+| Script 37 con problema | El rol no tiene permisos; se puede eliminar con un script nuevo sin afectar las apps (lo ejecuta Erika) | Minutos |
 | Auditoría con `ok = false` tras una prueba en `control-entes-prueba` | Detener; restaurar la copia del proyecto de prueba (procedimiento probado, CLAUDE.md bloqueo 4) | Horas |
 
 Condición para que la vuelta atrás sea posible: **mientras el backend conviva, la base no recibe cambios que solo el
@@ -106,8 +109,8 @@ backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se 
 | Etapa | Qué se logra | Sale cuando (evidencia) |
 |---|---|---|
 | **A · Esqueleto sin base** | `backend/` con FastAPI, salud, errores, registro, matriz de permisos vacía que niega todo | Pruebas unitarias en verde en el equipo y en Actions; contenedor construido en Actions; `npm test` de la raíz y `npm run verificar` de `frontend/` sin cambios |
-| **B · Base local** | Conexión como `ce_app` con usuario por transacción; módulos `identidad` y `auditoria` | Script 36 probado en PostgreSQL local; matriz endpoint × rol en verde; misma matriz RLS que `tests/rls.test.mjs` a través del backend; auditoría con usuario real y `ok = true` |
+| **B · Base local** | Conexión como `ce_app` con usuario por transacción; módulos `identidad` y `auditoria` | Script 37 probado en PostgreSQL local (con el 36 de la corrección O6 ya instalado); matriz endpoint × rol en verde; misma matriz RLS que `tests/rls.test.mjs` a través del backend; auditoría con usuario real y `ok = true` |
 | **C · Módulos** | Endpoints de la §11 de DISENO con paridad | Por módulo: pruebas de contrato, permisos y paridad en verde; 0 rutas sin regla; carga de 80 usuarios con datos ficticios dentro de las metas acordadas (P-05) |
-| **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 36 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
+| **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
 | **E · Conexión por módulos** | La 3.0 de producción usa el backend módulo a módulo | Una semana sin errores por módulo; vuelta atrás ensayada; aprobación de Erika en cada paso |
 | **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:15`) |

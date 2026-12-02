@@ -145,7 +145,7 @@ desarrollo. Sin comodines.
 - El backend se conecta con un rol **`ce_app`** (nombre del plan, `README.md:434`): con inicio de sesión, **sin**
   `BYPASSRLS`, sin ser dueño de tablas, **sin permisos propios sobre tablas ni funciones** y con permiso solo para
   **cambiarse** al rol `authenticated` (sin heredar sus permisos). Así, si un error del backend olvidara fijar el usuario,
-  la consulta falla con «permiso denegado» en vez de ejecutarse sin control. Esto importa por las tres funciones que
+  la consulta falla con «permiso denegado» en vez de ejecutarse sin control. Esto importa por las cinco funciones y las guardas de planes que
   saltan su control cuando no hay usuario (INVENTARIO §10.2). La forma de declarar «puede cambiarse pero no hereda»
   depende de la versión de PostgreSQL de producción (**por verificar**).
 - **En cada transacción**, antes de cualquier consulta: fijar (con alcance local a la transacción) `request.jwt.claims`
@@ -326,8 +326,8 @@ Convención: `/api/v1/<grupo>/…`. «Roles» = quién pasa el filtro del backen
 | `POST /planes/documentos`, `GET /planes/documentos/{id}/contenido`, `PATCH /planes/documentos/{id}` (papelera), `DELETE /planes/documentos/{id}` | `contratos:337-343` | `index.ts:723-773` | subir: admin, control_interno, Dep con plan (`20:196`, `29:119`); papelera: admin, control_interno (`20:199`); borrar: admin (`20:204`) |
 | `POST /planes/prorrogas/{id}/resolucion` | `contratos:345` | RPC `pm_resolver_prorroga` `index.ts:776` | admin, control_interno (`22:214`) |
 | `GET /planes/archivos`, `GET /planes/archivos/contenido` | `contratos:352-354` | `index.ts:788-852` | Sup (Configuración); filas por políticas |
-| `POST /planes/hallazgos/{id}/envio`, `POST /planes/hallazgos/{id}/revision` | `contratos:357-359` | RPC `pm_enviar_formulacion`, `pm_revisar_formulacion` `index.ts:694-698` | admin o Dep del hallazgo (`28:275`); Control Interno (`28:303`) |
-| `POST /planes/{id}/sia` | `contratos:361` | RPC `pm_marcar_sia` `index.ts:706` | por verificar el detalle (`28:326-337`) |
+| `POST /planes/hallazgos/{id}/envio`, `POST /planes/hallazgos/{id}/revision` | `contratos:357-359` | RPC `pm_enviar_formulacion`, `pm_revisar_formulacion` `index.ts:694-698` | admin o Dep del hallazgo (`28:275`); admin o Control Interno (`28:302`) |
+| `POST /planes/{id}/sia` | `contratos:361` | RPC `pm_marcar_sia` `index.ts:706` | admin, control_interno, secretario, enlace (`28:329`); Dep solo sus hallazgos (`28:336-337`) |
 | `GET /planes/informes/buscar` | `contratos:363` | RPC `pm_buscar_informe` `index.ts:711` | Act (`28:351`) |
 | `GET /planes/papelera`, `POST /planes/papelera/{auditId}/restauracion` | `contratos:368-370` | RPC `pm_papelera`, `pm_restaurar` `index.ts:855`, `:863` | admin, control_interno (`20:317`, `20:342`) |
 
@@ -343,3 +343,38 @@ Convención: `/api/v1/<grupo>/…`. «Roles» = quién pasa el filtro del backen
 | `GET /sistema/cargas` | `contratos:302` | `historico_cargas` `index.ts:946` | Sup (`16:26`) |
 
 Total: unos 75 endpoints. La lista se congela al empezar cada módulo, contra el contrato vigente en ese momento.
+
+---
+
+## 12. Observaciones del validador (1-dic-2026)
+
+> **Quién:** agente validador (perfil seguridad, datos y sistemas), sobre el commit `55c8bfd` de `feat/backend-diseno`.
+> **Método:** se comprobaron más de 200 citas `archivo:línea` del INVENTARIO, del DISEÑO y de los demás documentos
+> (todas las del modelo de conexión): **ninguna cita falsa**. Las faltas son de contenido, no de citas. Lo que se pudo
+> corregir sin cambiar el diseño ya está corregido en los documentos (numeración 37+, roles de `pm_marcar_sia` y
+> `pm_revisar_formulacion`, escrituras de `resumen-semanal`, «cinco funciones», nota de `pm_avisos`, vuelta atrás por
+> PR, dependencias del plan). Lo de abajo debe resolverse **antes de escribir el código del bloque B**. Lo que depende
+> de Supabase dice «por verificar en la documentación de Supabase».
+
+| # | Gravedad | Observación | Corrección propuesta |
+|---|---|---|---|
+| V-01 | **Alta** | `ce_app` sin permisos solo protege si el backend **olvida cambiar de rol**. Si cambia a `authenticated` **sin** fijar un `sub` válido, `auth.uid()` queda nulo y cinco funciones (`16:49`, `22:130`, `29:27`, `19:122`, `19:154`) y cuatro guardas (`28:77`, `28:105`, `28:123`, `31:28`) se saltan su control, con el permiso de ejecución de `authenticated` (`12:76`, `13:385`, `13:387`, `16:128`, `29:114`). La frase de §4.2 «la consulta falla con permiso denegado» no cubre este caso | Una sola función de `core/contexto_bd.py` hace todo (claims + `claim.sub` + `set local role`) y **se niega** si `sub` no es un UUID; justo después ejecuta `select auth.uid()` y aborta si no coincide. Prueba obligatoria en B-22 y candado de código en B-22b |
+| V-02 | **Alta** | Reutilización de conexiones: el pooler en modo transacción y el pool propio del backend reutilizan conexiones. `set local` y `set_config(…, true)` terminan con la transacción (comportamiento documentado de PostgreSQL), pero un `SET ROLE` o `set_config(…, false)` de sesión **pasaría la identidad al siguiente usuario**. En modo «autocommit» del controlador, `set_config(…, true)` dura una sola sentencia | Regla escrita: solo `set local` y `set_config(…, true)`, siempre en una transacción explícita; el pool devuelve las conexiones con `rollback`. Pruebas en B-22: después de `commit` y de un error, `current_user` vuelve a `ce_app` y `request.jwt.claims` queda vacío. Si el pooler de Supabase acepta `set local role` en modo transacción: **por verificar en la documentación de Supabase** y en B-43 |
+| V-03 | Media | «Sin permisos propios en funciones» no es exacto: PostgreSQL da `EXECUTE` a `PUBLIC` en toda función nueva y los scripts solo lo quitaron en algunas (INVENTARIO §3.4). `ce_app` podrá ejecutar, sin cambiar de rol, p. ej. `escalar_requerimiento` y `verificar_cadena_auditoria`. Hoy es inofensivo porque niegan sin rol (`19:106`, `01:257`), pero una función futura podría no hacerlo | La verificación del script 37 lista las funciones ejecutables por `ce_app` y la prueba de B-20 falla si alguna es `security definer` y no niega sin usuario. No revocar a `PUBLIC` en funciones compartidas sin un script aparte aprobado (cambiaría permisos de producción) |
+| V-04 | **Alta** | La identidad vive en variables de sesión (`request.jwt.claims`, `request.jwt.claim.sub`) y las guardas de planes se apagan con `pm.interno = '1'` (`28:68-70`). Una inyección SQL en el backend permitiría `set_config` y **suplantar a cualquier usuario, incluido el admin con `aal2`**, o saltar las guardas. Con PostgREST no se puede ejecutar SQL libre; con el backend sí, si hay un error | Solo SQL con parámetros; prohibido armar SQL con cadenas; nombres de tabla solo desde listas cerradas (como `TABLA_PLANES`, `frontend/src/datos/supabase/index.ts:108-115`). Candado automático B-22b |
+| V-05 | Media | Fidelidad con PostgREST: el backend fija claims con solo `sub`, `role`, `aal`. Los scripts solo leen `aal` (`14:18`, `27:32`, `27:35`) y no usan `auth.role()`, `auth.email()` ni `request.headers` (búsqueda sin resultados): basta **hoy**. Por verificar: (a) la definición real de `auth.uid()` en Supabase (se fijan las dos variables, bien); (b) los ajustes propios del rol `authenticated` (p. ej. `statement_timeout`): en PostgreSQL los `ALTER ROLE … SET` se aplican al iniciar sesión, no con `SET ROLE`, así que el backend **no heredaría** ese tiempo máximo; si PostgREST lo aplica por su cuenta: por verificar en la documentación de Supabase | Fijar `statement_timeout` local en cada transacción con el valor que tenga `authenticated` en producción (dato que Erika obtiene con una consulta de solo lectura; agregar a P-14). Pasar el **payload completo** del token validado en `request.jwt.claims`, para que una función futura que lea otro claim funcione igual |
+| V-06 | Media | Validar el token preguntando a Supabase Auth en cada petición: con 80 usuarios, una llamada de red por petición suma latencia y puede chocar con límites de Auth (latencia y límites: **por verificar en la documentación de Supabase**). La caché por huella del token retrasa la revocación unos segundos; la desactivación igual rige al instante porque `current_rol()` exige `p.activo` (`27:41`) | Usar (a) solo en el bloque B; la prueba de carga (B-44) no sale con (a) sin medirla. Si el proyecto firma con claves asimétricas, verificar localmente con las claves públicas (no requiere secreto); si firma con secreto compartido, ese secreto es tan sensible como `service_role`. Tipo de firma: por verificar en el panel (P-01). El `aal` se toma **del mismo token ya validado**, nunca de otra cabecera |
+| V-07 | Baja | B-27 decía repetir `tests/rls.test.mjs` «llamando a la API», pero esas verificaciones son sentencias SQL sueltas que pasan por el ayudante `como(quien, sql)` (`tests/rls.test.mjs:85`) y no tienen endpoint | Corregido en PLAN_CONSTRUCCION: se repiten con el contexto de usuario del backend; los endpoints se cubren en B-26 |
+| V-08 | Media | Vuelta atrás: es real (cada contrato es una propiedad independiente, `frontend/src/datos/contratos/index.ts:374-386`, y `crearDatos` elige la implementación, `frontend/src/datos/index.ts:7-12`), pero la elección se fija **al construir**: las variables salen de `publicar.yml` (`.github/workflows/publicar.yml:66-72`) y solo se publica `origin/main` (`scripts/publicar-pages.mjs:24-30`). Volver atrás = PR + CI + publicación. El service worker de la 3.0 toma la versión nueva enseguida (`frontend/vite.config.ts:59-60`), eso ayuda | Para la etapa E, evaluar un interruptor leído **al abrir la app** desde un archivo que no quede en caché (como el `config.js` de la 2.x) o desde `config` en la base, para apagar un módulo por API sin publicar. Decisión de Erika (pregunta nueva) |
+| V-09 | Media | Hallazgo O6 (`cerrar_requerimiento` no niega `current_rol()` nulo, `22:99`, `22:105`): un admin sin `aal2` o una cuenta inactiva podría cerrar requerimientos si el backend no los frena | El filtro del backend niega esos casos (§5.3) **y** las pruebas del bloque B corren con el script 36 instalado. Prueba explícita: admin sin `aal2` → 403 en `POST /requerimientos/{id}/cierre` y, en SQL con el contexto, error de la base tras el 36 |
+| V-10 | Baja | Documentos del plan general desactualizados frente a la decisión del 1-dic: `docs/migracion/README.md:208` dice que `backend/` «no se crea antes de 2026-12-14» y `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:90-91` y `:99` mantienen la Fase 2 «bloqueada por la pregunta abierta 1» | Actualizarlos (o anotar que los reemplaza la decisión del 1-dic de CLAUDE.md) antes de crear `backend/`. Confirmar con Erika la fecha de inicio |
+| V-11 | Baja | La matriz de §11 se armó sin `docs/migracion/MATRIZ_PERMISOS.md` (validada en otra rama; en esta no existe) | Al unir esa rama, cotejar §11 con la matriz y dejar una sola fuente para la prueba endpoint × rol (B-26) |
+
+**Convivencia (punto 4 del encargo):** confirmado que nada del plan obliga a cambiar la 2.x, la 3.0 publicada ni la base
+de producción antes de la etapa D: los scripts nuevos (37+) son aditivos y primero van a `control-entes-prueba`; la 3.0
+solo cambia en B-50 (con el ajuste de `publicar.yml` de V-08) y con la lista vacía queda igual que hoy. Para que siga
+así, el 36 (O6) y el 37 llegan a producción solo en la etapa D/E y con aprobación de Erika.
+
+**Veredicto del validador:** *aprobado con correcciones*. Las citas son fieles y el diseño es sólido. Antes de escribir
+el código del bloque B deben quedar resueltas V-01, V-02 y V-04 (en el diseño de `core/contexto_bd.py` y sus pruebas) y
+decididas P-01 y P-14 (con el dato de `statement_timeout` de V-05). El bloque A puede empezar.

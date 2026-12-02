@@ -19,7 +19,7 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 
 | Paso | Qué | Necesita a Erika | Bloquea |
 |---|---|---|---|
-| `[E]` B-00a | Aprobar este diseño y la numeración 36+ para los scripts del backend (P-07) | Sí, decisión | B-20 |
+| `[E]` B-00a | Aprobar este diseño y la numeración 37+ para los scripts del backend (P-07; el 35 es el celular cifrado y el 36 la corrección O6) | Sí, decisión | B-20 |
 | `[E]` B-00b | Confirmar la meta: 80 usuarios simultáneos y tiempos de respuesta aceptables (P-05) | Sí, decisión | B-60 |
 | `[E]` B-00c | Decidir el método de validación del token (P-01): preguntar a Auth o verificar firma local | Sí, con dato del panel de Supabase | B-21 |
 
@@ -46,14 +46,18 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 
 | Paso | Qué se hace | Archivos | Prueba | Riesgo | Erika |
 |---|---|---|---|---|---|
-| `[ ]` B-20 | Script **36** del rol `ce_app` (sin contraseña), idempotente, con verificación; instalador y huella regenerados | `supabase/36_rol_aplicacion.sql` (nombre a confirmar), `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json` | Prueba en PGlite/PostgreSQL local: el rol existe, sin `BYPASSRLS`, sin permisos directos; sin cambiar al rol `authenticated` no puede leer tablas **ni** ejecutar `cargar_historico`, `sembrar_desde_historico`, `pm_importar`; RLS 172 sin cambios | Medio (toca `supabase/`, aditivo) | Sí: aprobar; luego `[E]` ejecutar en `control-entes-prueba` (B-40) |
+| `[ ]` B-20 | Script **37** del rol `ce_app` (sin contraseña), idempotente, con verificación; instalador y huella regenerados | `supabase/37_rol_aplicacion.sql` (nombre a confirmar), `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json` | Prueba en PGlite/PostgreSQL local: el rol existe, sin `BYPASSRLS`, sin permisos directos; sin cambiar al rol `authenticated` no puede leer tablas **ni** ejecutar `cargar_historico`, `sembrar_desde_historico`, `pm_importar`, `pm_revisar_avance`, `pm_eliminar_plan`; lista de las funciones que `ce_app` **sí** puede ejecutar por el permiso por defecto de PUBLIC y comprobación de que ninguna se salta su control sin usuario (Observación V-03 de DISENO); RLS 172 sin cambios. **Depende de** B-21 (base local) y de P-14 (sintaxis «cambiarse sin heredar» según la versión de producción) | Medio (toca `supabase/`, aditivo) | Sí: aprobar; luego `[E]` ejecutar en `control-entes-prueba` (B-40) |
 | `[ ]` B-21 | Preparar la base local: instalar `00_instalar_todo.sql` con los esquemas de Supabase simulados (como `tests/ayuda-pglite.mjs:22-28`) y datos ficticios | `backend/tests/integracion/preparar_bd.*` | La instalación termina sin error; `verificar_cadena_auditoria()` `ok = true` | Bajo | No |
-| `[ ]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null` | **Alto** (corazón de la seguridad) | No |
+| `[ ]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null`; **`sub` vacío o nulo → el contexto se niega a cambiar de rol** (V-01); tras `commit` y tras error, la conexión devuelta al pool ya no tiene rol ni claims (V-02); en modo «autocommit» nada se ejecuta como usuario | **Alto** (corazón de la seguridad) | No |
+| `[ ]` B-22b | **Candados de código** (V-04): prueba que falla si aparece `set role`, `set_config(` o `request.jwt` fuera de `core/contexto_bd.py`, o SQL armado con cadenas (f-strings/concatenación) en vez de parámetros | `backend/tests/unit/test_candados_sql.py` | La prueba detecta un ejemplo prohibido sembrado a propósito | Bajo | No |
 | `[ ]` B-23 | Validación real del token (método de B-00c) | `core/supabase_auth.py` | Pruebas con tokens ficticios (firma válida, inválida, vencido, sin `aal`) | Alto | Depende de B-00c |
 | `[ ]` B-24 | Módulo `identidad`: `GET /identidad/yo`, `POST /identidad/acceso` | `modules/identidad/...` | Contrato contra `RepositorioIdentidad` (`contratos/index.ts:97-101`); `accesos.user_id` queda con el usuario real | Medio | No |
 | `[ ]` B-25 | Módulo `auditoria`: eventos (300) y verificación | `modules/auditoria/...` | Permisos: Sup ve eventos, Dep 403; verificación con límite de frecuencia | Medio | No |
 | `[ ]` B-26 | **Matriz endpoint × rol** automatizada (5 roles + sin sesión + admin sin `aal2`) | `backend/tests/permisos/` | Todas las combinaciones con el código esperado | Bajo | No |
-| `[ ]` B-27 | **RLS a través del backend**: repetir las verificaciones de `tests/rls.test.mjs` llamando a la API | `backend/tests/integracion/` | Mismo resultado que en PGlite | Medio | No |
+| `[ ]` B-27 | **RLS a través del backend**: repetir las verificaciones de `tests/rls.test.mjs` usando el contexto de usuario del backend (`core/contexto_bd.py`, conectado como `ce_app`), no la API: muchas de esas verificaciones son operaciones SQL sin endpoint propio (V-07). Las que sí tienen endpoint se cubren además en B-26 | `backend/tests/integracion/` | Mismo resultado que en PGlite | Medio | No |
+
+**Nota de CI (validador):** desde el bloque B, el flujo `backend.yml` (B-10) necesita un PostgreSQL de servicio en
+Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equipo. Agregarlo al pasar de A a B.
 
 ## Bloque C · Módulos (orden de `docs/HOJA_DE_RUTA_README.md:148-150`)
 
@@ -75,7 +79,7 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 
 | Paso | Qué | Erika |
 |---|---|---|
-| `[E]` B-40 | Ejecutar el script 36 en `control-entes-prueba` y fijar la contraseña de `ce_app` allí (fuera del repositorio) | Sí |
+| `[E]` B-40 | Ejecutar el script 37 en `control-entes-prueba` y fijar la contraseña de `ce_app` allí (fuera del repositorio) | Sí |
 | `[E]` B-41 | Dar al backend de prueba los secretos de conexión de `control-entes-prueba` (en el alojamiento de prueba o en Actions), nunca en el repositorio | Sí |
 | `[B]` B-42 | Alojamiento de preproducción (D-19, `docs/migracion/README.md:135`) | Sí, con DATIC |
 | `[ ]` B-43 | Ingreso real con `aal2`, Storage real, pooler real en `control-entes-prueba` | Supervisión de Erika |
@@ -85,7 +89,7 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 
 | Paso | Qué | Erika |
 |---|---|---|
-| `[ ]` B-50 | `frontend/src/datos/api/` y variable con la lista de módulos por API (vacía = igual que hoy) | Aprobar el cambio en `frontend/` |
+| `[ ]` B-50 | `frontend/src/datos/api/` y variable con la lista de módulos por API (vacía = igual que hoy). **Dependencia oculta:** la 3.0 institucional se construye con las variables que arma `publicar.yml` desde `configuracion.json` (`.github/workflows/publicar.yml:66-72`), así que este paso también cambia `publicar.yml` (y quizá `configuracion.json`); ver V-08 sobre un interruptor que no exija publicar | Aprobar el cambio en `frontend/` y en `publicar.yml` |
 | `[E]` B-51… | Encender un módulo a la vez en el orden de CONVIVENCIA §4.3; una semana de observación cada uno | Sí, cada módulo |
 | `[B]` B-60 | Cierre (F7): Data API pública, claves rotadas; requiere la 2.x retirada y otra forma de mantener activo el proyecto | Sí |
 

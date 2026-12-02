@@ -48,6 +48,11 @@ Todas tienen RLS activo (`enable row level security` en la línea indicada). Rol
 | 26 | `pm_restauraciones` | `20:257` | `20:262` | admin, control_interno (`20:264`) | solo por RPC `pm_restaurar` | — |
 | 27 | `pm_avisos` | `24_avisos_planes.sql:22` | `24:34` | admin, control_interno (`24:36`) | solo la Edge Function `avisos-planes` con service_role (`24:7`) | `trg_audit_pm_avisos` `24:43` |
 
+**Nota del validador:** según la comparación de huellas del 17-nov, `pm_avisos` y las columnas `config.avisos_*` **no
+están en producción** porque el script 24 no se ha ejecutado (`docs/migracion/README.md:728`): en producción son 26
+tablas. La 3.0 también detecta qué scripts están instalados y oculta funciones si faltan (19, 20, 28, 31:
+`frontend/src/datos/supabase/index.ts:597-615`); el backend debe devolver las mismas banderas en `GET /planes/datos`.
+
 **Columnas que se llenan solas con `auth.uid()`** (el backend debe fijar el usuario o quedarán vacías o fallarán):
 `requerimientos.created_by` (`01:104`), `alertas_log.enviado_por` (`01:144`), `accesos.user_id` (`05:8`, `not null`),
 `informes.generado_por` (`05:16`, `not null`), `archivo_documentos.subido_por` (`20:184`),
@@ -86,7 +91,7 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 | RPC (firma) | Vigente | Definer | Quién puede (control dentro de la función) | Grant |
 |---|---|---|---|---|
-| `cerrar_requerimiento(p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text)` | `22:90` | sí | admin, secretario, enlace; no admin solo su dependencia (`22:99`, `22:105`) | `26:17-18` (sin public/anon) |
+| `cerrar_requerimiento(p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text)` | `22:90` | sí | admin, secretario, enlace; no admin solo su dependencia (`22:99`, `22:105`). **Hallazgo O6** (validador): con `current_rol()` nulo, `v_rol not in (...)` y `v_rol <> 'admin'` dan nulo y **no** niegan; lo corrige el script 36 (otra rama, por verificar al unirla) | `26:17-18` (sin public/anon) |
 | `escalar_requerimiento(p_id uuid, p_canal text)` | `19_planes_calificacion_cgsc.sql:103` | sí | admin, alcalde, control_interno, enlace (`19:106`) | `01:382` |
 | `verificar_cadena_auditoria()` → `(ok, total, primer_id_roto)` | `01:248` | sí | toda cuenta activa (`01:257`); recorre todo `audit_log` (`01:260`) | `01:383` |
 | `cargar_historico(p jsonb)` → jsonb | `16_carga_excel.sql:34` | sí | admin **si hay usuario** (`16:49`: `auth.uid() is not null and current_rol() is distinct from 'admin'`); borra y reinserta por vigencia (`16:63`); llama `sembrar_desde_historico()` (`16:106`) | `16:128` |
@@ -100,8 +105,8 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 | `pm_papelera()` → tabla | `20:300` | sí | admin, control_interno (`20:317`) | `20:331` |
 | `pm_restaurar(p_audit_id bigint)` → text | `20:334` | sí | admin, control_interno (`20:342`) | `20:375` |
 | `pm_enviar_formulacion(p_hallazgo uuid)` | `28:266` | sí | admin o la dependencia del hallazgo (`28:275`) | `28:357-359` |
-| `pm_revisar_formulacion(p_hallazgo uuid, p_estado text, p_observacion text)` | `28:295` | sí | Control Interno (mensaje en `28:303`; condición exacta por verificar en `28:298-303`) | `28:357-359` |
-| `pm_marcar_sia(p_plan uuid, p_fecha date)` → int | `28:323` | sí | por verificar el detalle (`28:326-337`: admin/control_interno o su dependencia) | `28:357-359` |
+| `pm_revisar_formulacion(p_hallazgo uuid, p_estado text, p_observacion text)` | `28:295` | sí | admin, control_interno (`28:302`: `coalesce(v_rol,'') not in ('admin','control_interno')`) | `28:357-359` |
+| `pm_marcar_sia(p_plan uuid, p_fecha date)` → int | `28:323` | sí | admin, control_interno, secretario, enlace (`28:329`); dependencia solo sus hallazgos (`28:336-337`) | `28:357-359` |
 | `pm_buscar_informe(p_contraloria text, p_numero text)` | `28:345` | sí | toda cuenta activa (`28:351`) | `28:357-359` |
 | `respaldo_lote(p_tabla text, p_orden text, p_desde int, p_cantidad int)` → text | `23_respaldo_texto.sql:12` | sí | **solo `service_role`** (`23:40-41`) | `23:41` |
 
@@ -117,7 +122,13 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 ### 3.4 Permisos generales
 
-- `revoke execute on all functions in schema public from anon` (`01:375`).
+- `revoke execute on all functions in schema public from anon` (`01:375`). **Ojo (validador):** eso no quita el
+  permiso de ejecución que PostgreSQL da por defecto a `PUBLIC` en cada función nueva. Solo se le quitó a `PUBLIC` en
+  las funciones de `12:75`, `13:380-383`, `16:127`, `17:62`, `20:150`, `20:297`, `20:330`, `20:374`, `22:64`, `23:40`,
+  `26:17`, `28:357-358`, `29:113` y `32:129-130`. Las demás (p. ej. `escalar_requerimiento`, `verificar_cadena_auditoria`,
+  `current_rol`, `current_dep`) siguen ejecutables por cualquier rol, **incluido un rol nuevo como `ce_app`**; hoy niegan
+  solas sin usuario (`19:106`, `01:257`). Si Supabase cambia ese permiso por defecto: por verificar en la documentación
+  de Supabase.
 - Supabase da por defecto permisos a `anon` en tablas y funciones nuevas; por eso los scripts los quitan uno a uno
   (`32:129-130`, `26_permisos_sobrantes.sql:13-18`). Hallazgo de producción: `docs/migracion/README.md:728`.
 - **No existe ningún rol propio de aplicación** (`ce_app` u otro) en `supabase/*.sql`: búsqueda de `ce_app`,
@@ -164,7 +175,7 @@ leen `profiles` y exigen `aal2` decodificando el JWT (`nivelSesion`/`exigeCodigo
 |---|---|---|---|---|
 | `gestion-cuentas` | Acciones `invitar`, `preparar`, `activar_invitar`, `cambiar_correo`, `enlace_clave`, `clave_temporal`, `activar`, `desactivar` (`gestion-cuentas/index.ts:91-243`) con la API de administración de Auth (`inviteUserByEmail` `:102`, `createUser` `:129`, `updateUserById` `:150`, `getUserById` `:217`); crea dependencias si no existen (`:74-81`) | admin activo con `aal2` (`:56-62`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITIO_URL` (`:49-51`) | `profiles`, `dependencias`, `cuentas_eventos`, `auth.users` |
 | `respaldo` | Lee las 27 tablas por lotes con `respaldo_lote` (formato 3, `respaldo/index.ts:88-101`) o con select (formato 2, `:109`), comprime, sube a `respaldos` (`:143`), conserva las 12 más recientes (`:147-149`), anota en `config` (`:153`) | tarea con `x-cron-clave` o admin con `aal2` (`:73-82`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE` (`:64-66`) | depósito `respaldos`, `config`, `eventos_sistema` |
-| `resumen-semanal` | Correo semanal por dependencia con requerimientos por vencer y acciones de planes (`resumen-semanal/index.ts:150-161`); SMTP `smtp.gmail.com:465` con denomailer 1.6.0 (`:21`, `:176`) | tarea con `x-cron-clave` (solo si `config.resumen_activo`, `:140-141`) o admin `aal2` en modo prueba (`:124-136`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` (`:113-118`) | `config`, `eventos_sistema` (por verificar el detalle) |
+| `resumen-semanal` | Correo semanal por dependencia con requerimientos por vencer y acciones de planes (`resumen-semanal/index.ts:150-161`); SMTP `smtp.gmail.com:465` con denomailer 1.6.0 (`:21`, `:176`) | tarea con `x-cron-clave` (solo si `config.resumen_activo`, `:140-141`) o admin `aal2` en modo prueba (`:124-136`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` (`:113-118`) | `notificaciones` (`resumen-semanal/index.ts:239`), `config` (`:269`), `eventos_sistema` (`:260`) |
 | `avisos-planes` | Aviso diario por dependencia (vence el próximo día hábil y atrasadas); reglas en `reglas.js`; reserva en `pm_avisos` con `upsert ... ignoreDuplicates` antes de enviar y la libera si el correo falla (`avisos-planes/index.ts:131-152`) | tarea con `x-cron-clave` o admin `aal2` en vista previa (`:58-69`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` (`:47-50`, `:109-110`) | `pm_avisos`, `notificaciones`, `config`, `eventos_sistema` |
 
 ## 7. Depósitos de Storage (4, todos privados)
@@ -248,12 +259,20 @@ código, solo los usa la 3.0. Por verificar si la 2.x tiene esas funciones por o
 
 1. **El usuario de cada operación** debe llegar a la base: `current_rol()`, `current_dep()`, los `default auth.uid()`,
    la firma de decisiones y la auditoría dependen de `auth.uid()` y de `auth.jwt() ->> 'aal'` (sección 3.1).
-2. **Tres funciones se saltan su control de rol cuando no hay usuario** (`auth.uid() is null`): `cargar_historico`
-   (`16:49`), `sembrar_desde_historico` (`22:130`) y `pm_importar` (`29:27`). Una conexión del backend sin usuario fijado
-   las ejecutaría sin restricción. Además, sin usuario la auditoría firma «sistema» (`01:185`). Hoy las tres tienen
-   quitada la ejecución a `public` y `anon` (`12:75`, `16:127`, `29:113`) y solo la tiene `authenticated`: por eso el
-   rol del backend **no debe heredar** los permisos de `authenticated` sin fijar antes el usuario (ver
-   DISENO_BACKEND.md §4).
+2. **Cinco funciones se saltan su control de rol cuando no hay usuario** (`auth.uid() is null`) *(corregido por el
+   validador: antes decía «tres»)*: `cargar_historico` (`16:49`), `sembrar_desde_historico` (`22:130`), `pm_importar`
+   (`29:27`), `pm_revisar_avance` (`19:122`) y `pm_eliminar_plan` (`19:154`). **Además, cuatro guardas de planes no se
+   aplican sin usuario o con `pm.interno = '1'`**: `pm_planes_rol_guard` (`28:77`), `pm_hallazgos_rol_guard` (`28:105`,
+   `28:123`) y `pm_acciones_rol_guard` vigente (`31:28`); `pm_interno()` solo lee la variable de sesión `pm.interno`
+   (`28:68-70`), que cualquier sesión puede fijar con `set_config`. Una conexión del backend sin usuario fijado (pero
+   con el rol `authenticated`) ejecutaría esas funciones sin restricción. Sin usuario la auditoría firma «sistema»
+   (`01:185`). Las cinco tienen quitada la ejecución a `public` y `anon` (`12:75`, `13:381`, `13:383`, `16:127`,
+   `29:113`) y solo la tiene `authenticated`: por eso el rol del backend **no debe heredar** los permisos de
+   `authenticated` y **nunca debe cambiarse a `authenticated` sin fijar antes un `sub` válido** (DISENO §4 y
+   Observaciones del validador V-01).
+2b. **Funciones que no niegan un `current_rol()` nulo** (cuenta inactiva, admin sin `aal2`): `cerrar_requerimiento`
+   (`22:99`, `22:105`, hallazgo O6, se corrige con el script 36). La primera capa del backend debe negar esos casos
+   aunque la base no lo haga.
 3. **La cadena SHA-256** no se toca: el backend nunca escribe en `audit_log` (`docs/ARQUITECTURA.md:95`).
 4. **El nivel `aal2`** es parte del permiso (script 27). El backend debe pasar el `aal` real de la sesión.
 5. **Las reglas de negocio de las RPC** (cierre, avances, importación, papelera, prórrogas) viven hoy en la base; el
