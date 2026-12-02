@@ -51,7 +51,8 @@ async def _verificacion(con: asyncpg.Connection[asyncpg.Record]) -> dict[str, bo
 
 async def test_la_verificacion_del_script_sale_toda_en_true(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
     resultado = await _verificacion(conexion_admin)
-    assert len(resultado) == 11
+    assert len(resultado) == 13
+    assert {"ce_app_sin_ajustes_propios", "authenticated_sin_ajustes_peligrosos"} <= set(resultado)
     assert all(v is True for v in resultado.values()), resultado
 
 
@@ -312,3 +313,40 @@ async def test_el_script_se_detiene_si_el_rol_tiene_admin_option_y_la_verificaci
     finally:
         await conexion_admin.execute("revoke admin option for authenticated from ce_app")
     assert all((await _verificacion(conexion_admin)).values())
+
+
+@pytest.mark.parametrize(
+    ("rol", "ajuste", "columna", "esperado"),
+    [
+        ("ce_app", "search_path = pg_temp, public", "ce_app_sin_ajustes_propios", False),
+        ("ce_app", "statement_timeout = '1s'", "ce_app_sin_ajustes_propios", False),
+        ("authenticated", "search_path = pg_temp, public", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "role = 'postgres'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "request.jwt.claim.sub = 'x'", "authenticated_sin_ajustes_peligrosos", False),
+        # lo que Supabase puede traer: un tiempo máximo (por verificar) NO es peligroso
+        ("authenticated", "statement_timeout = '8s'", "authenticated_sin_ajustes_peligrosos", True),
+    ],
+    ids=[
+        "ce_app_search_path",
+        "ce_app_statement_timeout",
+        "authenticated_search_path",
+        "authenticated_role",
+        "authenticated_request_jwt",
+        "authenticated_statement_timeout_se_acepta",
+    ],
+)
+async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
+    conexion_admin: asyncpg.Connection[asyncpg.Record], rol: str, ajuste: str, columna: str, esperado: bool
+) -> None:
+    """Hallazgo del 2.º validador: ``alter role authenticated set search_path = pg_temp`` valdría para todos.
+
+    Se prueba con ``alter role ... in database <esta base>`` para no tocar el rol de otras bases del servidor de prueba.
+    """
+    base_actual = await conexion_admin.fetchval("select current_database()")
+    alcance = f'alter role {rol} in database "{base_actual}"'
+    try:
+        await conexion_admin.execute(f"{alcance} set {ajuste}")
+        assert (await _verificacion(conexion_admin))[columna] is esperado
+    finally:
+        await conexion_admin.execute(f"{alcance} reset all")
+    assert all((await _verificacion(conexion_admin)).values())  # y limpia, vuelve a true

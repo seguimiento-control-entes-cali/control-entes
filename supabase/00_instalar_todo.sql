@@ -4094,7 +4094,25 @@ select
        and p.proname in ('cargar_historico', 'sembrar_desde_historico', 'pm_importar', 'pm_revisar_avance',
                          'pm_eliminar_plan', 'cerrar_requerimiento', 'pm_enviar_formulacion')
        and has_function_privilege('ce_app', p.oid, 'execute')
-  )                                                                                           as sin_ejecucion_privilegiada;
+  )                                                                                           as sin_ejecucion_privilegiada,
+  -- Ajustes PERSISTENTES por rol (pg_db_role_setting; los que crea «alter role ... set»). Un «alter role authenticated set
+  -- search_path = pg_temp, public» (hallazgo del 2.º validador, 2-dic-2026) quedaría para TODOS los usuarios futuros.
+  -- ce_app no debe tener ninguno propio.
+  not exists (
+    select 1 from pg_db_role_setting s join pg_roles r on r.oid = s.setrole where r.rolname = 'ce_app'
+  )                                                                                           as ce_app_sin_ajustes_propios,
+  -- authenticated lo crea Supabase y PUEDE traer ajustes propios (p. ej. statement_timeout): POR VERIFICAR en producción.
+  -- Aquí se aceptan solo los tiempos máximos; cualquier otro (search_path, role, session_authorization, request.*...)
+  -- hace que esta columna salga false. Antes de ejecutar el script, Erika corre la consulta de solo lectura del final
+  -- (la segunda) para ver qué ajustes trae hoy authenticated.
+  not exists (
+    select 1
+      from pg_db_role_setting s
+      join pg_roles r on r.oid = s.setrole
+      cross join lateral unnest(s.setconfig) as c
+     where r.rolname = 'authenticated'
+       and split_part(c, '=', 1) not in ('statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout')
+  )                                                                                           as authenticated_sin_ajustes_peligrosos;
 
 -- Lista (V-03): funciones de public que ce_app puede ejecutar sin cambiar de rol. Es información, no una prueba.
 select p.oid::regprocedure::text as funcion,
@@ -4104,6 +4122,17 @@ select p.oid::regprocedure::text as funcion,
  where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
    and has_function_privilege('ce_app', p.oid, 'execute')
  order by 1;
+
+-- Información (V-05, P-14): ajustes persistentes por rol y por base de datos (pg_db_role_setting). De solo lectura, se
+-- puede correr ANTES de instalar el script. En Supabase, authenticated puede traer, por ejemplo, statement_timeout: por
+-- verificar. Lo que no debe aparecer jamás: search_path, role, session_authorization ni nombres que empiecen por request.
+select coalesce(r.rolname::text, '(todos los roles)') as rol,
+       coalesce(d.datname::text, '(todas las bases)') as base,
+       s.setconfig                                    as ajustes
+  from pg_db_role_setting s
+  left join pg_roles r on r.oid = s.setrole
+  left join pg_database d on d.oid = s.setdatabase
+ order by 1, 2;
 
 commit;
 

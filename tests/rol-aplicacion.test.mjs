@@ -18,14 +18,29 @@ const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const S37 = leerScript('37_rol_aplicacion.sql');
 await db.exec(leerScript('00_instalar_todo.sql')); // ya trae el 37
 
-// ---- La consulta de verificación del propio script: 11 columnas, todas en true
+// ---- La consulta de verificación del propio script: 13 columnas, todas en true
 const i = S37.indexOf("select\n  exists (select 1 from pg_roles where rolname = 'ce_app')");
 const VERIFICACION = S37.slice(i, S37.indexOf(';\n', i));
 const verificar = async () => (await db.query(VERIFICACION)).rows[0];
 {
   const v = await verificar();
-  eq(Object.keys(v).length, 11, 'la verificación tiene 11 columnas');
+  eq(Object.keys(v).length, 13, 'la verificación tiene 13 columnas');
   for (const [k, val] of Object.entries(v)) ok(val === true, `verificación del 37: ${k}`);
+}
+
+// ---- Ajustes persistentes de rol (alter role ... set): ce_app no puede traerlos; authenticated solo tiempos máximos
+{
+  for (const [rol, ajuste, columna, esperado] of [
+    ['ce_app', "search_path = pg_temp, public", 'ce_app_sin_ajustes_propios', false],
+    ['authenticated', "search_path = pg_temp, public", 'authenticated_sin_ajustes_peligrosos', false],
+    ['authenticated', "role = 'postgres'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['authenticated', "statement_timeout = '8s'", 'authenticated_sin_ajustes_peligrosos', true], // lo que Supabase puede traer
+  ]) {
+    await db.exec(`alter role ${rol} set ${ajuste}`);
+    eq((await verificar())[columna], esperado, `${rol} con «${ajuste}»: ${columna}`);
+    await db.exec(`alter role ${rol} reset all`);
+    ok(Object.values(await verificar()).every(v => v === true), `tras limpiar ${rol}, todo vuelve a true`);
+  }
 }
 
 // ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)
