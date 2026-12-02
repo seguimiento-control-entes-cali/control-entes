@@ -8,7 +8,7 @@ const ZONAS = ['UTC', 'America/Bogota'];
 const PRUEBAS = ['reglas.test.cjs', 'planes.test.cjs', 'excel-control.test.cjs', 'dependencias.test.cjs', 'fecha-colombia.test.cjs',
   'respaldo.test.cjs', 'instalador.test.cjs', 'avisos-planes.test.cjs', 'funciones.test.cjs',
   'mantener-activo.test.mjs', 'copia-externa.test.mjs', 'rls.test.mjs', 'permisos-sobrantes.test.mjs',
-  'medir-p20-p22.test.mjs', 'medir-p16.test.mjs', 'llaves-foraneas.test.mjs']; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
+  'medir-p20-p22.test.mjs', 'medir-p16.test.mjs', 'llaves-foraneas.test.mjs', 'rol-nulo-niega.test.mjs']; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
 
 let fallas = 0;
 for (const TZ of ZONAS) {

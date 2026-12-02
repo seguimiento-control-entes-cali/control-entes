@@ -2919,7 +2919,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "33f3daf9abb9a3d37db5be767bfaaec7",
+      "md5": "37c894c82b4b753b3e4eb41059c7d462",
       "nombre": "cerrar_requerimiento",
       "devuelve": "requerimientos",
       "argumentos": "p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text",
@@ -3139,7 +3139,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "de0c4046d23fb5a08b74602002e8a613",
+      "md5": "20ffa30b49872d61f9e3cc867c3f0818",
       "nombre": "pm_enviar_formulacion",
       "devuelve": "void",
       "argumentos": "p_hallazgo uuid",
