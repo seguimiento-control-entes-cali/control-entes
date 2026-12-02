@@ -285,6 +285,7 @@ export interface Database {
           updated_by: string | null;
           updated_at: string;
           correo: string;
+          dependencia_id: number | null;
         };
         Insert: {
           id?: never;
@@ -295,6 +296,7 @@ export interface Database {
           updated_by?: string | null;
           updated_at?: string;
           correo?: string;
+          dependencia_id?: number | null;
         };
         Update: {
           id?: never;
@@ -305,6 +307,7 @@ export interface Database {
           updated_by?: string | null;
           updated_at?: string;
           correo?: string;
+          dependencia_id?: number | null;
         };
         Relationships: [];
       };
@@ -431,6 +434,8 @@ export interface Database {
           observaciones: string | null;
           fila_excel: number | null;
           hoja_excel: string;
+          dependencia_id: number | null;
+          ente_id: number | null;
         };
         Insert: {
           id?: never;
@@ -455,6 +460,8 @@ export interface Database {
           observaciones?: string | null;
           fila_excel?: number | null;
           hoja_excel?: string;
+          dependencia_id?: number | null;
+          ente_id?: number | null;
         };
         Update: {
           id?: never;
@@ -479,6 +486,8 @@ export interface Database {
           observaciones?: string | null;
           fila_excel?: number | null;
           hoja_excel?: string;
+          dependencia_id?: number | null;
+          ente_id?: number | null;
         };
         Relationships: [];
       };
@@ -492,6 +501,7 @@ export interface Database {
           n_registros: number;
           huella: string;
           created_at: string;
+          dependencia_id: number | null;
         };
         Insert: {
           id?: never;
@@ -502,6 +512,7 @@ export interface Database {
           n_registros?: number;
           huella: string;
           created_at?: string;
+          dependencia_id?: number | null;
         };
         Update: {
           id?: never;
@@ -512,6 +523,7 @@ export interface Database {
           n_registros?: number;
           huella?: string;
           created_at?: string;
+          dependencia_id?: number | null;
         };
         Relationships: [];
       };
@@ -528,6 +540,7 @@ export interface Database {
           enviado_por: string | null;
           created_at: string;
           correo: string;
+          dependencia_id: number | null;
         };
         Insert: {
           id?: never;
@@ -541,6 +554,7 @@ export interface Database {
           enviado_por?: string | null;
           created_at?: string;
           correo?: string;
+          dependencia_id?: number | null;
         };
         Update: {
           id?: never;
@@ -554,6 +568,7 @@ export interface Database {
           enviado_por?: string | null;
           created_at?: string;
           correo?: string;
+          dependencia_id?: number | null;
         };
         Relationships: [];
       };
@@ -1303,6 +1318,18 @@ export interface Database {
       current_rol: {
         Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      dependencia_id_de: {
+        Args: {
+          t: string;
+        };
+        Returns: number;
+      };
+      ente_id_de: {
+        Args: {
+          t: string;
+        };
+        Returns: number;
       };
       escalar_requerimiento: {
         Args: {
