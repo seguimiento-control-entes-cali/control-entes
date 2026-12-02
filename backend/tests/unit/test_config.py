@@ -182,3 +182,36 @@ def test_env_example_no_trae_secretos() -> None:
             continue
         _, _, valor = linea.partition("=")
         assert "service_role" not in valor.lower()
+
+
+# --- B-22b ronda 2 (E): verificar la identidad tras cada sentencia, solo pruebas y desarrollo -------------------------
+def test_verificar_identidad_por_sentencia_esta_apagada_por_defecto() -> None:
+    assert Config.desde_entorno(BASE).bd_verificar_identidad_por_sentencia is False
+    assert (
+        Config.desde_entorno(
+            {**BASE, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "0"}
+        ).bd_verificar_identidad_por_sentencia
+        is False
+    )
+
+
+@pytest.mark.parametrize("entorno", ["desarrollo", "prueba"])
+def test_verificar_identidad_por_sentencia_se_puede_encender_fuera_de_produccion(entorno: str) -> None:
+    cfg = Config.desde_entorno({**BASE, "CE_ENTORNO": entorno, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "1"})
+    assert cfg.bd_verificar_identidad_por_sentencia is True
+
+
+@pytest.mark.parametrize("valor", ["1", "true", "TRUE", "si"])
+def test_verificar_identidad_por_sentencia_en_produccion_no_arranca(valor: str) -> None:
+    entorno = {
+        "CE_ENTORNO": "produccion",
+        "CE_ORIGENES_PERMITIDOS": "https://app.ejemplo.test",
+        "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": valor,
+    }
+    with pytest.raises(ErrorConfiguracion, match="no se permite en producción"):
+        Config.desde_entorno(entorno)
+
+
+def test_verificar_identidad_por_sentencia_con_un_valor_raro_se_rechaza() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA debe ser"):
+        Config.desde_entorno({**BASE, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "quizás"})

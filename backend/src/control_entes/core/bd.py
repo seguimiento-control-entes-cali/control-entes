@@ -10,9 +10,15 @@ Lo que hace el pool, y por qué:
 * ``init``: al abrir cada conexión comprueba que es el rol esperado (por defecto ``ce_app``) y que NO es superusuario
   ni tiene ``BYPASSRLS``. Si por error se configurara la cadena de conexión de ``postgres`` o de ``service_role``, el
   backend no arranca (V-01: el rol de conexión no puede saltarse la RLS).
-* ``reset`` (al devolver la conexión al pool): primero verifica que no quedó rol, claims ni marcas de ningún usuario
-  (V-02); si quedaron, la conexión se descarta (asyncpg la termina) y se registra; si todo está limpio, aplica el
-  reinicio estándar de asyncpg. La verificación va ANTES del reinicio para que este no tape el error.
+* ``reset`` (al devolver la conexión al pool), en tres pasos: (1) verifica que no quedó rol, claims ni marcas de ningún
+  usuario (V-02) y la registra si quedaron; (2) ``DISCARD ALL``, que borra TODO el estado de la sesión: variables,
+  tablas, funciones, tipos y dominios temporales, sentencias preparadas, cursores (también ``WITH HOLD``), ``LISTEN`` y
+  candados de aviso (hallazgo del 2.º validador: el reinicio estándar de asyncpg dejaba funciones y tipos temporales que
+  veía el usuario siguiente); (3) comprueba que no quedó ni el esquema temporal (``pg_my_temp_schema() <> 0``): si algún
+  usuario creó objetos temporales, la conexión se descarta aunque ya esté limpia. Cualquier fallo termina la conexión
+  (asyncpg la cierra) y el pool abre otra; la verificación va ANTES del reinicio para que este no tape el error.
+  ``DISCARD ALL`` es compatible con ``statement_cache_size=0`` (abajo): sin caché, asyncpg no mantiene sentencias
+  preparadas con nombre que el comando pudiera invalidar. Con el pooler de Supabase en modo transacción, por verificar.
 
 Quién fija el usuario: SOLO ``core/contexto_bd.py``. Este archivo no toca claims ni roles.
 """
@@ -24,11 +30,18 @@ from typing import Final
 
 import asyncpg
 
-from control_entes.core.contexto_bd import ErrorContextoBd, verificar_estado_limpio
+from control_entes.core.contexto_bd import (
+    ConexionBd,
+    ErrorContextoBd,
+    verificar_estado_limpio,
+    verificar_tras_reinicio,
+)
 from control_entes.core.registro import registrar
 
 ROL_DE_CONEXION: Final = "ce_app"
 NOMBRE_DE_APLICACION: Final = "control-entes-backend"
+# Borra todo el estado de la sesión (variables, objetos temporales, preparadas, cursores, LISTEN, candados de aviso).
+_SQL_REINICIO: Final = "discard all"
 
 _SQL_QUIEN_SOY: Final = (
     "select current_user::text as usuario, session_user::text as sesion,"
@@ -49,11 +62,15 @@ async def _inicializar(conexion: asyncpg.Connection[asyncpg.Record], rol_de_cone
         raise ConexionNoPermitida(f"El rol {rol_de_conexion} no puede ser superusuario ni tener BYPASSRLS.")
 
 
+async def reiniciar_conexion(conexion: ConexionBd) -> None:
+    """Borra el estado de la sesión con ``DISCARD ALL`` (no puede correr dentro de una transacción)."""
+    await conexion.execute(_SQL_REINICIO)
+
+
 async def _al_devolver(conexion: asyncpg.Connection[asyncpg.Record], rol_de_conexion: str) -> None:
     await verificar_estado_limpio(conexion, rol_de_conexion)
-    reinicio = conexion.get_reset_query()  # RESET ALL, CLOSE ALL, UNLISTEN *, liberar candados de aviso
-    if reinicio:
-        await conexion.execute(reinicio)  # sql-literal-ok
+    await reiniciar_conexion(conexion)
+    await verificar_tras_reinicio(conexion, rol_de_conexion)
 
 
 async def crear_pool(
