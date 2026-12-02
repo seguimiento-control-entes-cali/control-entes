@@ -41,10 +41,12 @@ PUEDEN_USAR_LA_MARCA = {"core/contexto_bd.py", "core/bd.py"}
 MARCA = "sql-literal-ok"
 
 PROHIBIDOS_FUERA_DE_LA_PUERTA = {
-    "set role": re.compile(r"\bset\s+(local\s+|session\s+)?role\b", re.IGNORECASE),
+    # «role» también entre comillas: PostgreSQL 17 acepta set local "role" = ... y reset "role" (validador, 2-dic-2026)
+    "set role": re.compile(r"\bset\s+(local\s+|session\s+)?\"?role\b", re.IGNORECASE),
     "set session authorization": re.compile(r"\bset\s+(local\s+|session\s+)?session\s+authorization\b", re.IGNORECASE),
-    "reset role": re.compile(r"\breset\s+(role|session\s+authorization)\b", re.IGNORECASE),
-    "set_config(": re.compile(r"\bset_config\s*\(", re.IGNORECASE),
+    "reset role": re.compile(r"\breset\s+\"?(role|session\s+authorization)\b", re.IGNORECASE),
+    # sin exigir el paréntesis: "set_config"(...) entre comillas también es una llamada válida
+    "set_config(": re.compile(r"\bset_config\b", re.IGNORECASE),
     "request.jwt": re.compile(r"request\.jwt", re.IGNORECASE),
     "pm.interno": re.compile(r"\bpm\.interno\b", re.IGNORECASE),
     "pg_settings": re.compile(r"\bpg_settings\b", re.IGNORECASE),
@@ -223,6 +225,9 @@ PROHIBIDOS = [
     # Formas que pasaban antes del 2-dic-2026 (el validador las ejecutó en PostgreSQL 17)
     ('await con.execute("set/**/local/**/role/**/none")', "«set role»"),
     ('await con.execute("set -- comentario\\n role none")', "«set role»"),
+    ('await con.execute("set local \\"role\\" = \'none\'")', "«set role»"),
+    ('await con.execute("reset \\"role\\"")', "«reset role»"),
+    ('await con.execute("select \\"set_config\\"(\'x\', $1, true)", v)', "«set_config(»"),
     ("await con.execute(\"update pg_settings set setting = $1 where name = 'role'\", v)", "«pg_settings»"),
     ("await con.execute('set local U&\"request\\\\002Ejwt\\\\002Eclaim\\\\002Esub\" = $$x$$')", "«U&»"),
     ("await con.execute(\"do $x$ begin execute 'se'||'t ro'||'le none'; end $x$\")", "«do»"),

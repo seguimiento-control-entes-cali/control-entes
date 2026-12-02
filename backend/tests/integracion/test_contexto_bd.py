@@ -627,3 +627,18 @@ async def test_la_cadena_de_auditoria_sigue_integra_y_firma_con_el_usuario_real(
         fila = await bd.fetchrow("select ok from public.verificar_cadena_auditoria()")
     assert fila is not None
     assert fila["ok"] is True
+
+
+async def test_el_pool_no_arranca_si_el_rol_esperado_es_superusuario_o_tiene_bypassrls(
+    base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Hallazgo del validador (2-dic-2026): la prueba anterior fallaba antes por el NOMBRE del rol, así que quitar la
+    revisión de privilegios de ``core/bd.py`` no hacía fallar ninguna prueba. Aquí el nombre coincide."""
+    with pytest.raises(ConexionNoPermitida, match="superusuario"):
+        await crear_pool(base.url_admin, rol_de_conexion="postgres", min_size=1, max_size=1)
+    await conexion_admin.execute("alter role ce_app bypassrls")
+    try:
+        with pytest.raises(ConexionNoPermitida, match="BYPASSRLS"):
+            await crear_pool(base.url_app, min_size=1, max_size=1)
+    finally:
+        await conexion_admin.execute("alter role ce_app nobypassrls")
