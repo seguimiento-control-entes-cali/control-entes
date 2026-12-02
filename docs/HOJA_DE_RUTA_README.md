@@ -12,6 +12,11 @@
 2. **Fase 2:** el **backend como intermediario**. La base de datos queda como lo que debe ser: almacenamiento.
 3. El backend **restringe por rol cada endpoint**: quien no tiene el rol adecuado no puede llamar a ese endpoint.
 4. Se diseña pensando en **seguridad, estabilidad, crecimiento y alta concurrencia de usuarios**.
+5. **La Fase 2 la construimos nosotros** (decisión de Erika, 1-dic-2026). Esto **cambia** la decisión del 11-nov-2026
+   (migración hasta la F4 y F5 a F8 como hoja de ruta para DATIC). Sigue en pie que **el alojamiento lo decide DATIC**
+   (D-19) y que la Fase 1 va primero.
+6. **Meta de carga: unos 80 usuarios simultáneos** (secretarios, despachos y enlaces de cada secretaría), dato dado por
+   Erika el 1-dic-2026.
 
 ## Reglas que valen en las dos fases
 
@@ -83,9 +88,12 @@ paralelo**; no dependen del código.
 
 ## FASE 2 · Backend como intermediario
 
-> **Alcance por confirmar.** La decisión del 11-nov-2026 dejó el backend (F5 a F8 del plan de migración) como hoja de
-> ruta para DATIC. Hoy **no existe código de backend** en el repositorio. Esta fase deja escrito **qué debe cumplir** ese
-> backend. El plan técnico base es la sección 9 de [migracion/README.md](migracion/README.md).
+> **Alcance decidido el 1-dic-2026: la construimos nosotros.** La decisión del 11-nov-2026 había dejado el backend
+> (F5 a F8 del plan de migración) como hoja de ruta para DATIC; esa parte queda reemplazada. Hoy **no existe código de
+> backend** en el repositorio. Esta fase deja escrito **qué debe cumplir** ese backend y se construye **después de la
+> Fase 1**. El plan técnico base es la sección 9 de [migracion/README.md](migracion/README.md).
+> **Sigue abierto:** dónde se instala el backend. GitHub Pages solo sirve páginas estáticas; un backend necesita un
+> servidor o servicio aparte, y el alojamiento lo decide DATIC (D-19).
 
 ### 2.1 Qué hace cada pieza
 
@@ -133,7 +141,7 @@ Cada punto trae algo que se **mide**; sin una meta no se sabe si alcanza.
 
 | Tema | Qué se necesita |
 |---|---|
-| **Meta de carga** | Definir con DATIC cuántos usuarios simultáneos se esperan hoy y en 2 años. **Falta este dato** |
+| **Meta de carga** | **Hoy: unos 80 usuarios simultáneos** (dato de Erika, 1-dic-2026). Propuesta, por confirmar: probar con 3 veces esa cifra (unos 240) como margen de crecimiento. Falta confirmar el crecimiento esperado a 2 años |
 | **Sin estado** | El backend no guarda nada en memoria; se pueden correr varias copias detrás de un balanceador |
 | **Conexiones** | Usar el pooler de la base y un tope de conexiones por copia (el plan ya contempla el modo transacción) |
 | **La auditoría no debe hacer fila** | Hoy cada escritura toma un candado global ([01_schema.sql:188](../supabase/01_schema.sql#L188)); medir y rediseñar (P25) |
@@ -159,13 +167,16 @@ la base y se rotan las claves.
 
 ## Preguntas abiertas
 
-1. ¿La Fase 2 la construimos nosotros o sigue siendo hoja de ruta para DATIC (decisión del 11-nov)?
-2. ¿Cuántos usuarios simultáneos se esperan (hoy y a futuro)? Define las pruebas de carga.
+1. ~~¿La Fase 2 la construimos nosotros o sigue para DATIC?~~ **Respondida 1-dic-2026: la construimos nosotros.**
+2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** Falta: ¿cuántos a 2 años y se acepta probar con 3 veces esa cifra?
 3. ¿Estás de acuerdo con que la base conserve llaves, restricciones, RLS y auditoría (sección 2.1)?
 4. ¿Quién aprueba el cifrado y el criterio de seguridad por parte de la Alcaldía (Jurídica, DATIC)?
+5. ¿Dónde se instala el backend? Lo decide DATIC (D-19); hay que preguntarles antes de construir.
+6. ~~¿Se actualiza `CLAUDE.md`?~~ **Respondida 1-dic-2026: actualizado** (secciones «Backend» y «NO ALUCINAR»).
 
 ## Bitácora
 
 | Fecha | Cambio |
 |---|---|
 | 1-dic-2026 | Creación: orden de las dos fases, método compatible para llaves y cifrado, reglas de permisos por endpoint y de concurrencia |
+| 1-dic-2026 | Erika decide: la Fase 2 la construimos nosotros y la meta es unos 80 usuarios simultáneos. Se actualizan decisiones, alcance de la Fase 2, meta de carga y preguntas abiertas (5 y 6 nuevas) |

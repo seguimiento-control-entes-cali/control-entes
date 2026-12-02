@@ -62,7 +62,7 @@ Fases del plan de migración (`docs/migracion/README.md`):
 |---|---|
 | Código de la 2.x | `src/`, `public/`, `scripts/`, `vendor/` |
 | Código de la 3.0 | `frontend/` (React 18, TypeScript estricto, Vite) |
-| Base de datos | `supabase/01` a `26` (scripts numerados) y `supabase/00_instalar_todo.sql` (instalador completo) |
+| Base de datos | `supabase/01` a `34` (scripts numerados) y `supabase/00_instalar_todo.sql` (instalador completo) |
 | Funciones del servidor | `supabase/functions/` (`gestion-cuentas`, `respaldo`, `resumen-semanal`, `avisos-planes`) |
 | Pruebas | `tests/` (2.x, base de datos y funciones) y `frontend/pruebas/` + `frontend/src/**/*.test.*` (3.0) |
 | Revisión automática | `.github/workflows/` (pruebas en dos zonas horarias, compilación y publicación) |
@@ -189,6 +189,25 @@ datos lo exige, pasar a B1 o B2 por fases, con la 2.x y la 3.0 conviviendo hasta
 | F8 · Retiro del legado | Retirar la 2.x, el ETL y las funciones; mover los scripts a `docs/historico/`. | Una sola versión. |
 
 El detalle técnico (capas, seguridad, base y tareas programadas del backend) está en `docs/migracion/README.md` §9.
+
+### Requisitos de protección de datos y modelo (Ley 1581)
+
+El plan técnico de F5 a F8 no mencionaba la Ley 1581 de 2012; estos requisitos se agregan el 1-dic-2026 (detalle en
+`docs/migracion/README.md`, F5, y en `docs/LEY_1581_README.md`, puntos P8, P13, P21, P29 y P30):
+
+- **Cifrado de columnas (P8).** El celular se cifra y la clave no vive en el repositorio ni en el navegador; el backend
+  cifra, descifra y entrega el número solo a los roles autorizados. Método y quién ve el número: decisión pendiente.
+- **Enmascarado en el servidor (P13).** Hoy `maskPII` oculta los datos personales solo en el navegador; el backend debe
+  devolverlos ya ocultos a quien no necesita verlos completos.
+- **Llaves foráneas (P21, P30).** Ya iniciadas en el repositorio: scripts `supabase/32` a `34` (ids de dependencia y ente,
+  llaves e índices). Falta ensayarlos en el proyecto de prueba y ejecutarlos en producción. Conviene terminarlas **antes**
+  de escribir el backend, para que no quede escrito sobre nombres de texto.
+- **Matriz de permisos por endpoint (P29).** Rol × recurso × operación, sacada de las políticas reales de la base:
+  [`docs/migracion/MATRIZ_PERMISOS.md`](migracion/MATRIZ_PERMISOS.md). Marca también las diferencias con lo que decía la
+  hoja de ruta (por ejemplo, desde el script 28 las dependencias también escriben en planes de mejoramiento).
+- **Metas de concurrencia.** Hoy: unos 80 usuarios simultáneos (dato de Erika, 1-dic-2026). **Por definir:** el crecimiento
+  esperado a dos años y si se prueba con 3 veces esa cifra; con esa meta se definen las pruebas de carga y los ajustes de
+  auditoría y RLS (P25, P26, P28).
 
 ---
 

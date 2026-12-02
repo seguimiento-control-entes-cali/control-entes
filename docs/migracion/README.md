@@ -598,6 +598,31 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 - [ ] Suite RLS a través del backend; OpenAPI → `frontend/src/datos/api/`.
 - [ ] Decidir D-19 (alojamiento) y desplegar en preproducción.
 
+**Requisitos de protección de datos y modelo (Ley 1581)** · agregado el 1-dic-2026. Este plan (§9 y F5 a F8) no mencionaba la
+Ley 1581 (hallazgo P29 en [../LEY_1581_README.md](../LEY_1581_README.md)); el backend debe cumplir lo siguiente, que se
+define en [../HOJA_DE_RUTA_README.md](../HOJA_DE_RUTA_README.md) (Fase 2, §2.5):
+- **P8 · Cifrado de columnas en el servidor.** El celular (`directorio.telefono`, `notificaciones.telefono`,
+  `dependencias.telefono`) se cifra con una clave que **no** vive en el repositorio ni en el navegador; el backend es quien
+  cifra y descifra, y entrega el número solo a los roles autorizados. La decisión del método está pendiente (Erika, C0 del
+  [plan de ejecución](../PLAN_EJECUCION_HOJA_DE_RUTA.md)). Hay que cuidar el índice único del teléfono (se necesita una huella
+  para la unicidad) y el envío de WhatsApp.
+- **P13 · Enmascarado en el servidor.** Hoy `maskPII` oculta nombres y documentos solo en el navegador. El backend debe
+  devolver ya enmascarado el dato personal (por ejemplo el asunto) a quien no necesita verlo completo.
+- **P21 y P30 · Llaves foráneas antes del backend.** Los repositorios y modelos del backend se escriben sobre las tablas; por
+  eso la normalización va **antes**. Ya iniciada en el repositorio: `supabase/32_ids_dependencia_ente.sql`,
+  `33_llaves_dependencia_ente.sql` y `34_indices_llaves.sql` (columnas `dependencia_id` y `ente_id` vacías y opcionales, llaves
+  y índices). Falta ensayarlos en `control-entes-prueba` y ejecutarlos en producción (lo hace Erika, B9 del plan). Quedan
+  pendientes: `pm_planes.ente_id` obligatorio, los uuid sueltos hacia `profiles(id)` y retirar el texto viejo.
+  **Las políticas RLS siguen filtrando por nombre de texto** en histórico, directorio y notificaciones; el backend debe
+  filtrar por el id de la dependencia de la sesión.
+- **P29 · Matriz de permisos por endpoint** (rol × recurso × operación) sacada de las políticas reales de la base:
+  [MATRIZ_PERMISOS.md](MATRIZ_PERMISOS.md). Cada fila × cada rol no autorizado debe tener su prueba de 403; todo intento
+  denegado se registra sin datos personales. El rol efectivo depende del segundo factor (`current_rol()`, script 27).
+- **Metas de concurrencia.** Hoy: unos 80 usuarios simultáneos (dato de Erika, 1-dic-2026; `HOJA_DE_RUTA_README.md`, sección
+  2.3). **Por definir:** el crecimiento esperado a dos años y si se prueba con 3 veces esa cifra (unos 240, propuesta por
+  confirmar; E3 del plan). Con esa meta se fijan las pruebas de carga (P28) y se decide sobre la auditoría (P25) y sobre
+  RLS (P26).
+
 #### F6 · Módulos del backend y cambio de la capa de datos
 Por cada módulo, en este orden: `catalogos`, `directorio`, `historico`, `analitica`, `archivo`,
 `requerimientos`, `notificaciones`, `planes`, `respaldos`:

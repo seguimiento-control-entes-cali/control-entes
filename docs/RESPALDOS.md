@@ -82,6 +82,17 @@ mensajes.
    datos). Ejecutarla antes de crear la copia y después de restaurar: las dos filas deben ser idénticas, con
    `huellas_distintas` y `eslabones_rotos` en 0. El script avisa si la copia es del formato 2.
 
+5. **Si la copia es anterior al script 32** (hecha antes de que existieran las columnas `dependencia_id` y `ente_id`),
+   después de restaurar hay que **volver a ejecutar `supabase/32_ids_dependencia_ente.sql`** en el SQL Editor. Motivo:
+   el SQL de restauración se ejecuta con `set local session_replication_role = replica`
+   (`scripts/restaurar-respaldo.mjs:94`), que apaga los disparadores mientras se restaura. Los disparadores del 32
+   (`trg_hist_ids`, `trg_dir_ids`, `trg_notif_ids`, `trg_informes_ids`, `supabase/32_ids_dependencia_ente.sql:132-143`)
+   son los que rellenan los ids al insertar, así que con la restauración esas columnas quedan vacías (`null`). El
+   script 32 es idempotente («se puede ejecutar más de una vez», `supabase/32_ids_dependencia_ente.sql:32`) y su paso de llenado
+   (sección 4, línea 145) los vuelve a llenar emparejando el texto. Después, `supabase/consultas/medir_p20_nombres.sql`
+   (solo lectura) muestra si algún nombre quedó sin pareja. Una copia hecha **después** del 32 ya trae los ids y no
+   necesita este paso. Aviso: el llenado del directorio queda en la auditoría (`supabase/32_ids_dependencia_ente.sql:26`), así que el conteo de filas de auditoría puede subir después de correr el 32; por eso la comparación «antes» y «después» de `tests/sql/verificar_respaldo.sql` se hace **antes** de ejecutar el 32.
+
 **Prueba de punta a punta (proyecto de PRUEBA, nunca producción):** instalar `00_instalar_todo.sql` en un proyecto
 vacío, cargar `tests/sql/datos_ficticios_respaldo.sql` (se detiene si la base no está vacía), ejecutar la
 comprobación, crear una copia, restaurarla y volver a ejecutar la comprobación.

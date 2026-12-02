@@ -9,8 +9,8 @@ de GitHub verifica en cada cambio.
 
 | Pieza | Dónde | Para qué |
 |---|---|---|
-| Scripts numerados `01` a `26` | `supabase/` | Cada cambio de la base es un script nuevo, con número, que se ejecuta una sola vez. |
-| Instalador completo | `supabase/00_instalar_todo.sql` | Instala una base nueva en una transacción (lo genera `scripts/generar-instalador.mjs`). |
+| Scripts numerados `01` a `34` (y los que se agreguen) | `supabase/` | Cada cambio de la base es un script nuevo, con número, que se ejecuta una sola vez. |
+| Instalador completo | `supabase/00_instalar_todo.sql` | Instala una base nueva en una transacción (lo genera `scripts/generar-instalador.mjs`). Incluye todos los scripts numerados salvo el 11, el 15, el 21 y el 25 (`scripts/generar-instalador.mjs:24`). |
 | Consulta de huella (solo lectura) | `supabase/consultas/huella_esquema.sql` | Describe el esquema `public` sin leer datos: tablas y RLS, columnas, restricciones, índices, vistas, funciones (con la huella md5 de su código), disparadores, políticas RLS y permisos de `anon`, `authenticated` y `service_role`. |
 | Huella de los scripts | `supabase/huella_esquema.json` | La misma consulta sobre los scripts, instalados en un PostgreSQL local en memoria (PGlite). |
 | Programa | `frontend/scripts/huella-bd.mjs` | Calcula la huella, la revisa y compara con producción. |
