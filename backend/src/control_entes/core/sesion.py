@@ -1,0 +1,127 @@
+"""Sesión del usuario y rol efectivo (paso B-07; sin base de datos ni Supabase real).
+
+Contrato:
+* Un ``VerificadorToken`` convierte un token en ``Sesion`` o falla con ``TokenInvalido``. La implementación real
+  (preguntar a Supabase Auth o verificar la firma, decisión P-01 / B-23) llega en el bloque B; por ahora el
+  verificador de la aplicación RECHAZA todo, y las pruebas firman tokens ficticios con una clave generada en la
+  propia prueba (``tests/ayudas.py``).
+* Del token solo se toman ``sub`` (usuario), ``aal`` y el vencimiento ``exp``. El rol y la dependencia NUNCA se
+  aceptan del cliente: salen del perfil (DISENO_BACKEND §3.2, punto 2).
+* ``rol_efectivo`` repite la regla de ``public.current_rol()`` de ``supabase/27_admin_exige_codigo.sql:30-39``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any, Literal, Protocol
+from uuid import UUID
+
+Aal = Literal["aal1", "aal2"]
+
+
+class Rol(StrEnum):
+    """Los cinco roles (``check`` de ``supabase/01_schema.sql:49-50``)."""
+
+    ADMIN = "admin"
+    ALCALDE = "alcalde"
+    SECRETARIO = "secretario"
+    ENLACE = "enlace"
+    CONTROL_INTERNO = "control_interno"
+
+
+@dataclass(frozen=True, slots=True)
+class Perfil:
+    """Lo que el backend lee de ``profiles`` (y de ``auth.mfa_factors``) para decidir el rol efectivo."""
+
+    rol: Rol
+    activo: bool
+    tiene_factor_verificado: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Sesion:
+    """Sesión ya validada. ``claims`` guarda la carga completa (V-05) y no se imprime."""
+
+    sub: str
+    aal: Aal
+    vence: datetime
+    claims: Mapping[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+
+class TokenInvalido(Exception):
+    """Token ausente, mal formado, con firma inválida o sin los datos mínimos."""
+
+
+class TokenVencido(TokenInvalido):
+    """Token válido pero vencido."""
+
+
+class VerificadorToken(Protocol):
+    """Valida un token de acceso y devuelve la sesión (o falla con ``TokenInvalido``)."""
+
+    async def verificar(self, token: str) -> Sesion: ...
+
+
+class ProveedorPerfiles(Protocol):
+    """Busca el perfil de un usuario (en el bloque B: ``profiles`` dentro de la transacción del usuario)."""
+
+    async def obtener(self, sub: str) -> Perfil | None: ...
+
+
+class VerificadorRechazaTodo:
+    """Verificador por defecto del bloque A: no hay forma real de validar tokens todavía, así que niega."""
+
+    async def verificar(self, token: str) -> Sesion:
+        raise TokenInvalido("La validación de tokens no está configurada.")
+
+
+class PerfilesVacios:
+    """Proveedor por defecto del bloque A: no conoce a nadie."""
+
+    async def obtener(self, sub: str) -> Perfil | None:
+        return None
+
+
+def sesion_desde_claims(claims: Mapping[str, Any], ahora: datetime | None = None) -> Sesion:
+    """Convierte claims YA verificados (firma incluida) en ``Sesion``; exige ``sub`` UUID y ``exp`` vigente.
+
+    ``aal`` falta o es desconocido -> ``aal1`` (igual que ``coalesce(auth.jwt() ->> 'aal', 'aal1')``). Cualquier
+    claim de rol o dependencia que traiga el token se ignora.
+    """
+    sub = claims.get("sub")
+    if not isinstance(sub, str):
+        raise TokenInvalido("El token no trae usuario (sub).")
+    try:
+        sub_normalizado = str(UUID(sub))
+    except ValueError as exc:
+        raise TokenInvalido("El usuario del token (sub) no es un UUID válido.") from exc
+
+    exp = claims.get("exp")
+    if isinstance(exp, bool) or not isinstance(exp, int | float):
+        raise TokenInvalido("El token no trae vencimiento (exp).")
+    vence = datetime.fromtimestamp(exp, UTC)
+    if vence <= (ahora or datetime.now(UTC)):
+        raise TokenVencido("El token venció.")
+
+    aal: Aal = "aal2" if claims.get("aal") == "aal2" else "aal1"
+    return Sesion(sub=sub_normalizado, aal=aal, vence=vence, claims=dict(claims))
+
+
+def rol_efectivo(perfil: Perfil, aal: Aal) -> Rol | None:
+    """Rol con el que puede actuar la sesión, o ``None``: misma regla que ``current_rol()`` (script 27).
+
+    * perfil inactivo -> sin rol (``where p.id = auth.uid() and p.activo``, 27:41);
+    * admin sin ``aal2`` -> sin rol (27:32-34);
+    * alcalde o control interno sin ``aal2`` y con factor verificado -> sin rol (27:35-38);
+    * en los demás casos, su rol.
+    """
+    if not perfil.activo:
+        return None
+    if perfil.rol is Rol.ADMIN and aal != "aal2":
+        return None
+    if perfil.rol in (Rol.ALCALDE, Rol.CONTROL_INTERNO) and aal != "aal2" and perfil.tiene_factor_verificado:
+        return None
+    return perfil.rol

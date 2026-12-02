@@ -1,0 +1,159 @@
+"""Errores en formato RFC 9457 (``application/problem+json``) con ``codigo`` estable (paso B-04).
+
+Los códigos compartidos con la 3.0 son los de ``CodigoError`` en ``frontend/src/datos/contratos/index.ts:32``
+(``credenciales``, ``codigo``, ``sin_permiso``, ``cuenta_inactiva``, ``red``, ``otro``); una prueba los compara con
+ese archivo. Los demás (``no_encontrado``, ``conflicto``, ``datos_invalidos``, ``error_interno``) son propios del
+backend: la 3.0 los trata como ``otro``. Los mensajes de la base (en español) se pasan tal cual, como hace hoy
+la 3.0 (DISENO_BACKEND §9).
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from http import HTTPStatus
+from typing import Any, cast
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+TIPO_CONTENIDO = "application/problem+json"
+PREFIJO_TIPO = "https://control-entes.cali.gov.co/errores/"  # identificador (no se consulta; no es una dirección real)
+
+
+class Codigo(StrEnum):
+    """Código estable de error."""
+
+    # Compartidos con la 3.0 (frontend/src/datos/contratos/index.ts:32)
+    CREDENCIALES = "credenciales"
+    CODIGO = "codigo"
+    SIN_PERMISO = "sin_permiso"
+    CUENTA_INACTIVA = "cuenta_inactiva"
+    RED = "red"
+    OTRO = "otro"
+    # Propios del backend
+    NO_ENCONTRADO = "no_encontrado"
+    CONFLICTO = "conflicto"
+    DATOS_INVALIDOS = "datos_invalidos"
+    ERROR_INTERNO = "error_interno"
+
+
+CODIGOS_COMPARTIDOS_CON_LA_3_0: frozenset[Codigo] = frozenset(
+    {
+        Codigo.CREDENCIALES,
+        Codigo.CODIGO,
+        Codigo.SIN_PERMISO,
+        Codigo.CUENTA_INACTIVA,
+        Codigo.RED,
+        Codigo.OTRO,
+    }
+)
+
+_CODIGO_POR_ESTADO: dict[int, Codigo] = {
+    401: Codigo.CREDENCIALES,
+    403: Codigo.SIN_PERMISO,
+    404: Codigo.NO_ENCONTRADO,
+    409: Codigo.CONFLICTO,
+    422: Codigo.DATOS_INVALIDOS,
+    500: Codigo.ERROR_INTERNO,
+}
+
+_TITULOS: dict[int, str] = {
+    401: "No autenticado",
+    403: "Sin permiso",
+    404: "No encontrado",
+    405: "Método no permitido",
+    409: "Conflicto",
+    422: "Datos inválidos",
+    500: "Error interno",
+}
+
+
+class ErrorApi(Exception):
+    """Error de negocio o de acceso que se responde como problema RFC 9457."""
+
+    def __init__(
+        self,
+        estado: int,
+        detalle: str,
+        codigo: Codigo | None = None,
+        cabeceras: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(detalle)
+        self.estado = estado
+        self.detalle = detalle
+        self.codigo = codigo or _CODIGO_POR_ESTADO.get(estado, Codigo.OTRO)
+        self.cabeceras = cabeceras or {}
+
+
+def id_de_peticion(request: Request) -> str:
+    """Id de la petición que puso el middleware de registro (vacío si no corrió)."""
+    valor = getattr(request.state, "id_peticion", "")
+    return valor if isinstance(valor, str) else ""
+
+
+def cuerpo_problema(
+    estado: int,
+    detalle: str,
+    codigo: Codigo,
+    ruta: str,
+    id_peticion: str,
+    errores: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Arma el cuerpo del problema; ``errores`` (opcional) lista los campos inválidos sin sus valores."""
+    titulo = _TITULOS.get(estado) or HTTPStatus(estado).phrase
+    cuerpo: dict[str, Any] = {
+        "type": f"{PREFIJO_TIPO}{codigo.value}",
+        "title": titulo,
+        "status": estado,
+        "detail": detalle,
+        "instance": ruta,
+        "codigo": codigo.value,
+        "id_peticion": id_peticion,
+    }
+    if errores:
+        cuerpo["errores"] = errores
+    return cuerpo
+
+
+def respuesta_problema(
+    request: Request,
+    estado: int,
+    detalle: str,
+    codigo: Codigo,
+    cabeceras: dict[str, str] | None = None,
+    errores: list[dict[str, Any]] | None = None,
+) -> JSONResponse:
+    cuerpo = cuerpo_problema(estado, detalle, codigo, request.url.path, id_de_peticion(request), errores)
+    return JSONResponse(cuerpo, status_code=estado, headers=cabeceras, media_type=TIPO_CONTENIDO)
+
+
+async def _manejar_error_api(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(ErrorApi, exc)
+    return respuesta_problema(request, exc.estado, exc.detalle, exc.codigo, exc.cabeceras)
+
+
+async def _manejar_http(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(StarletteHTTPException, exc)
+    codigo = _CODIGO_POR_ESTADO.get(exc.status_code, Codigo.OTRO)
+    detalle = str(exc.detail) if exc.detail else HTTPStatus(exc.status_code).phrase
+    return respuesta_problema(request, exc.status_code, detalle, codigo, dict(exc.headers or {}))
+
+
+async def _manejar_validacion(request: Request, exc: Exception) -> JSONResponse:
+    exc = cast(RequestValidationError, exc)
+    # Solo ubicación y tipo del fallo; nunca el valor recibido (podría traer datos personales).
+    campos = [
+        {"campo": ".".join(str(p) for p in e.get("loc", ())), "tipo": str(e.get("type", ""))} for e in exc.errors()
+    ]
+    return respuesta_problema(
+        request, 422, "Los datos enviados no son válidos.", Codigo.DATOS_INVALIDOS, errores=campos
+    )
+
+
+def registrar_manejadores(app: FastAPI) -> None:
+    """Instala los manejadores de errores. El 500 inesperado lo responde el middleware de ``registro``."""
+    app.add_exception_handler(ErrorApi, _manejar_error_api)
+    app.add_exception_handler(StarletteHTTPException, _manejar_http)
+    app.add_exception_handler(RequestValidationError, _manejar_validacion)

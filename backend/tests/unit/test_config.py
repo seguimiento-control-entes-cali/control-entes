@@ -1,0 +1,184 @@
+"""B-03: configuración por variables de entorno validada al arrancar; rechaza claves secretas."""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+
+import pytest
+
+from control_entes.core import config as modulo_config
+from control_entes.core.config import Config, ErrorConfiguracion
+from control_entes.main import app_desde_entorno
+from tests.conftest import RAIZ_BACKEND
+
+BASE = {"CE_ENTORNO": "desarrollo", "CE_ORIGENES_PERMITIDOS": "http://localhost:5173"}
+PROYECTO = "abcdefghij0123456789"  # 20 caracteres, como exige el patrón de la dirección de Supabase
+
+
+def _jwt_con_rol(rol: str) -> str:
+    """JWT ficticio (sin firma real) con ``role`` dado, solo para probar el rechazo por contenido."""
+
+    def parte(d: dict[str, str]) -> str:
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+
+    return f"{parte({'alg': 'HS256', 'typ': 'JWT'})}.{parte({'role': rol})}.firmaficticia"
+
+
+def test_configuracion_minima_valida() -> None:
+    cfg = Config.desde_entorno(BASE)
+    assert cfg.entorno == "desarrollo"
+    assert cfg.origenes_permitidos == ("http://localhost:5173",)
+    assert cfg.nivel_registro == "INFO"
+    assert cfg.documentacion_visible is True
+
+
+def test_configuracion_completa_valida() -> None:
+    cfg = Config.desde_entorno(
+        {
+            "CE_ENTORNO": "produccion",
+            "CE_ORIGENES_PERMITIDOS": "https://seguimiento-control-entes-cali.github.io/, https://otro.ejemplo.test",
+            "CE_SUPABASE_URL": f"https://{PROYECTO}.supabase.co/",
+            "CE_SUPABASE_CLAVE_PUBLICABLE": "sb_publishable_ABCDEFGHIJ_1234",
+            "CE_NIVEL_REGISTRO": "warning",
+        }
+    )
+    assert cfg.entorno == "produccion"
+    assert cfg.documentacion_visible is False
+    assert cfg.origenes_permitidos == (
+        "https://seguimiento-control-entes-cali.github.io",
+        "https://otro.ejemplo.test",
+    )
+    assert cfg.supabase_url == f"https://{PROYECTO}.supabase.co"
+    assert cfg.nivel_registro == "WARNING"
+
+
+def test_falta_variable_da_error_claro_con_el_nombre() -> None:
+    with pytest.raises(ErrorConfiguracion) as e:
+        Config.desde_entorno({})
+    texto = str(e.value)
+    assert "CE_ENTORNO" in texto
+    assert "CE_ORIGENES_PERMITIDOS" in texto
+    assert len(e.value.problemas) == 2  # junta todos los problemas, no solo el primero
+
+
+def test_entorno_desconocido() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_ENTORNO debe ser uno de"):
+        Config.desde_entorno({**BASE, "CE_ENTORNO": "staging"})
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        "sb_secret_abcdefghijklmnop",
+        "SERVICE_ROLE-algo",
+        _jwt_con_rol("service_role"),
+    ],
+    ids=["sb_secret", "texto_service_role", "jwt_con_rol_service_role"],
+)
+def test_clave_secreta_se_rechaza_y_no_se_imprime(valor: str) -> None:
+    with pytest.raises(ErrorConfiguracion) as e:
+        Config.desde_entorno({**BASE, "CE_SUPABASE_CLAVE_PUBLICABLE": valor})
+    texto = str(e.value)
+    assert "CE_SUPABASE_CLAVE_PUBLICABLE" in texto
+    assert "clave secreta" in texto
+    assert valor not in texto  # el valor nunca aparece en el mensaje
+
+
+def test_clave_secreta_se_rechaza_en_cualquier_variable_ce() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_OTRA"):
+        Config.desde_entorno({**BASE, "CE_OTRA": "sb_secret_abcdefghijklmnop"})
+
+
+def test_variables_ajenas_no_se_revisan() -> None:
+    cfg = Config.desde_entorno({**BASE, "OTRA_COSA": "sb_secret_loquesea"})  # no empieza con CE_
+    assert cfg.entorno == "desarrollo"
+
+
+def test_jwt_anon_se_acepta_como_clave_publica() -> None:
+    cfg = Config.desde_entorno({**BASE, "CE_SUPABASE_CLAVE_PUBLICABLE": _jwt_con_rol("anon")})
+    assert cfg.clave_publicable
+
+
+def test_clave_publicable_con_formato_incorrecto() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_CLAVE_PUBLICABLE debe ser"):
+        Config.desde_entorno({**BASE, "CE_SUPABASE_CLAVE_PUBLICABLE": "cualquier-cosa"})
+
+
+def test_url_de_supabase_con_formato_incorrecto() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):
+        Config.desde_entorno({**BASE, "CE_SUPABASE_URL": "http://localhost:54321"})
+
+
+@pytest.mark.parametrize("origenes", ["*", "https://*.ejemplo.test", "https://a.test,*"])
+def test_origenes_sin_comodines(origenes: str) -> None:
+    with pytest.raises(ErrorConfiguracion, match="comodines"):
+        Config.desde_entorno({**BASE, "CE_ORIGENES_PERMITIDOS": origenes})
+
+
+def test_http_local_solo_fuera_de_produccion() -> None:
+    Config.desde_entorno({**BASE, "CE_ENTORNO": "prueba"})
+    with pytest.raises(ErrorConfiguracion, match="no válida"):
+        Config.desde_entorno({**BASE, "CE_ENTORNO": "produccion"})
+
+
+def test_origen_http_no_local_se_rechaza() -> None:
+    with pytest.raises(ErrorConfiguracion, match="no válida"):
+        Config.desde_entorno({**BASE, "CE_ORIGENES_PERMITIDOS": "http://app.ejemplo.test"})
+
+
+def test_nivel_de_registro_invalido() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_NIVEL_REGISTRO"):
+        Config.desde_entorno({**BASE, "CE_NIVEL_REGISTRO": "charla"})
+
+
+def test_arranque_con_configuracion_invalida_sale_con_codigo_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for nombre in ("CE_ENTORNO", "CE_ORIGENES_PERMITIDOS"):
+        monkeypatch.delenv(nombre, raising=False)
+    with pytest.raises(SystemExit) as e:
+        app_desde_entorno()
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert "CE_ENTORNO" in err
+    assert "Traceback" not in err
+
+
+def test_arranque_con_configuracion_valida(monkeypatch: pytest.MonkeyPatch) -> None:
+    for nombre, valor in BASE.items():
+        monkeypatch.setenv(nombre, valor)
+    assert app_desde_entorno().title
+
+
+def _leer_env_example() -> dict[str, str]:
+    valores: dict[str, str] = {}
+    for linea in (RAIZ_BACKEND / ".env.example").read_text(encoding="utf-8").splitlines():
+        if linea.strip() and not linea.lstrip().startswith("#"):
+            nombre, _, valor = linea.partition("=")
+            valores[nombre.strip()] = valor.strip()
+    return valores
+
+
+def test_env_example_menciona_todas_las_variables_y_funciona() -> None:
+    texto = (RAIZ_BACKEND / ".env.example").read_text(encoding="utf-8")
+    nombres = {
+        valor for nombre, valor in vars(modulo_config).items() if nombre.startswith("VAR_") and isinstance(valor, str)
+    }
+    assert nombres  # la prueba no es vacía
+    for nombre in nombres:
+        assert re.search(rf"^#?\s*{nombre}=", texto, re.MULTILINE), f"{nombre} no está en .env.example"
+    # Las variables activas del ejemplo producen una configuración válida (sin valores secretos).
+    Config.desde_entorno(_leer_env_example())
+
+
+def test_env_example_no_trae_secretos() -> None:
+    texto = (RAIZ_BACKEND / ".env.example").read_text(encoding="utf-8")
+    assert "sb_secret_" not in texto
+    assert not re.search(r"eyJ[\w-]+\.[\w-]+\.[\w-]+", texto)  # ningún JWT
+    for linea in texto.splitlines():
+        if linea.strip().startswith("#"):
+            continue
+        _, _, valor = linea.partition("=")
+        assert "service_role" not in valor.lower()

@@ -1,0 +1,208 @@
+"""Matriz de permisos que NIEGA POR DEFECTO (paso B-06; DISENO_BACKEND §5).
+
+Cada ruta debe declarar su acceso con una de estas cuatro formas, en ``dependencies=[...]``:
+
+* ``acceso_publico()``        sin sesión (solo ``/salud``);
+* ``acceso_sesion()``         token válido, sin exigir rol (p. ej. activar la verificación en dos pasos);
+* ``acceso_cualquier_rol()``  token válido y rol efectivo (cualquier cuenta activa);
+* ``acceso_roles(Rol.X, …)``  token válido y uno de esos roles efectivos.
+
+Una ruta SIN declaración responde 403: lo garantiza ``guardia_negar_por_defecto``, instalada en toda la aplicación.
+Además ``rutas_sin_politica`` permite a una prueba recorrer todas las rutas y fallar si alguna no declara su acceso.
+
+El rol sale del perfil (no del token) y con la misma regla que ``current_rol()`` (``sesion.rol_efectivo``). La
+base sigue siendo la última defensa: aquí solo se filtra por rol; la dependencia y las filas las recorta la base.
+Todo intento denegado se registra (rol, ruta, hora, id de petición) sin datos personales.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Collection
+from dataclasses import dataclass
+from typing import Final, Literal
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.params import Depends as ParamDepends
+from fastapi.routing import APIRoute, iter_route_contexts
+from starlette.routing import BaseRoute
+
+from control_entes.core.errores import Codigo, ErrorApi, id_de_peticion
+from control_entes.core.registro import plantilla_de_ruta, registrar
+from control_entes.core.sesion import (
+    PerfilesVacios,
+    ProveedorPerfiles,
+    Rol,
+    Sesion,
+    TokenInvalido,
+    TokenVencido,
+    VerificadorRechazaTodo,
+    VerificadorToken,
+    rol_efectivo,
+)
+
+TipoAcceso = Literal["publico", "sesion", "cualquier_rol", "roles"]
+
+# Rutas que FastAPI agrega por su cuenta y que no son ``APIRoute``; solo existen en desarrollo
+# (``Config.documentacion_visible``).
+RUTAS_DE_DOCUMENTACION: Final[frozenset[str]] = frozenset(
+    {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ContextoAcceso:
+    """Resultado de evaluar la política de una ruta."""
+
+    sesion: Sesion | None
+    rol: Rol | None
+
+
+def _token_de_cabecera(request: Request) -> str | None:
+    partes = request.headers.get("authorization", "").split()
+    if len(partes) == 2 and partes[0].lower() == "bearer":
+        return partes[1]
+    return None
+
+
+def _denegar(request: Request, estado: int, detalle: str, codigo: Codigo, rol: Rol | None = None) -> ErrorApi:
+    """Registra el intento denegado (sin datos personales) y devuelve el error a lanzar."""
+    registrar(
+        logging.WARNING,
+        "acceso_denegado",
+        id_peticion=id_de_peticion(request),
+        ruta=plantilla_de_ruta(request.scope),
+        metodo=request.method,
+        estado=estado,
+        codigo=codigo.value,
+        rol=rol.value if rol else None,
+    )
+    cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else None
+    return ErrorApi(estado, detalle, codigo, cabeceras)
+
+
+@dataclass(frozen=True, slots=True)
+class Politica:
+    """Dependencia que evalúa el acceso de una ruta. Una instancia por declaración."""
+
+    tipo: TipoAcceso
+    roles: frozenset[Rol] = frozenset()
+
+    def __post_init__(self) -> None:
+        if self.tipo == "roles" and not self.roles:
+            raise ValueError("acceso_roles() necesita al menos un rol: sin roles nadie podría entrar.")
+
+    def describir(self) -> str:
+        if self.tipo != "roles":
+            return self.tipo
+        return "roles: " + ", ".join(sorted(r.value for r in self.roles))
+
+    async def __call__(self, request: Request) -> ContextoAcceso:
+        if self.tipo == "publico":
+            return ContextoAcceso(None, None)
+
+        token = _token_de_cabecera(request)
+        if token is None:
+            raise _denegar(
+                request, 401, "Falta el token de acceso (cabecera Authorization: Bearer).", Codigo.CREDENCIALES
+            )
+        verificador: VerificadorToken = getattr(request.app.state, "verificador", None) or VerificadorRechazaTodo()
+        try:
+            sesion = await verificador.verificar(token)
+        except TokenVencido as exc:
+            raise _denegar(request, 401, "El token venció; vuelva a ingresar.", Codigo.CREDENCIALES) from exc
+        except TokenInvalido as exc:
+            raise _denegar(request, 401, "El token de acceso no es válido.", Codigo.CREDENCIALES) from exc
+
+        if self.tipo == "sesion":
+            return self._entregar(request, ContextoAcceso(sesion, None))
+
+        perfiles: ProveedorPerfiles = getattr(request.app.state, "perfiles", None) or PerfilesVacios()
+        perfil = await perfiles.obtener(sesion.sub)
+        if perfil is None:
+            raise _denegar(request, 403, "La cuenta no tiene perfil en la aplicación.", Codigo.SIN_PERMISO)
+        if not perfil.activo:
+            raise _denegar(request, 403, "La cuenta está inactiva.", Codigo.CUENTA_INACTIVA)
+        rol = rol_efectivo(perfil, sesion.aal)
+        if rol is None:
+            raise _denegar(
+                request, 403, "La sesión no tiene rol efectivo: falta la verificación en dos pasos.", Codigo.SIN_PERMISO
+            )
+        if self.tipo == "roles" and rol not in self.roles:
+            raise _denegar(request, 403, "Su rol no tiene permiso para esta operación.", Codigo.SIN_PERMISO, rol)
+        return self._entregar(request, ContextoAcceso(sesion, rol))
+
+    @staticmethod
+    def _entregar(request: Request, contexto: ContextoAcceso) -> ContextoAcceso:
+        request.state.contexto = contexto
+        if contexto.rol is not None:
+            request.state.rol = contexto.rol.value  # lo lee el registro de peticiones
+        return contexto
+
+
+def acceso_publico() -> ParamDepends:
+    return Depends(Politica("publico"))
+
+
+def acceso_sesion() -> ParamDepends:
+    return Depends(Politica("sesion"))
+
+
+def acceso_cualquier_rol() -> ParamDepends:
+    return Depends(Politica("cualquier_rol"))
+
+
+def acceso_roles(*roles: Rol) -> ParamDepends:
+    return Depends(Politica("roles", frozenset(roles)))
+
+
+def politicas_de_ruta(ruta: BaseRoute | None) -> list[Politica]:
+    """Políticas declaradas en una ruta (buscadas también dentro de dependencias anidadas)."""
+    if not isinstance(ruta, APIRoute):
+        return []
+    encontradas: list[Politica] = []
+    pendientes = list(ruta.dependant.dependencies)
+    while pendientes:
+        dep = pendientes.pop()
+        if isinstance(dep.call, Politica):
+            encontradas.append(dep.call)
+        pendientes.extend(dep.dependencies)
+    return encontradas
+
+
+async def guardia_negar_por_defecto(request: Request) -> None:
+    """Dependencia GLOBAL: si la ruta que se va a ejecutar no declara su acceso, responde 403."""
+    if not politicas_de_ruta(request.scope.get("route")):
+        raise _denegar(
+            request, 403, "La ruta no tiene reglas de acceso declaradas; se niega por defecto.", Codigo.SIN_PERMISO
+        )
+
+
+def rutas_sin_politica(app: FastAPI, permitidas: Collection[str] = RUTAS_DE_DOCUMENTACION) -> list[str]:
+    """Rutas registradas que NO declaran acceso (vacía = bien). Las de documentación se permiten por nombre.
+
+    Una declaración cuenta si está en la ruta o en su ``APIRouter(dependencies=...)``. Las dependencias que se pasan
+    en ``include_router(dependencies=...)`` NO cuentan: es el mismo criterio con el que decide la guardia en
+    ejecución (``scope["route"]`` es la ruta original), así la prueba y el servidor nunca discrepan.
+    """
+    faltan: list[str] = []
+    for contexto in iter_route_contexts(app.routes):
+        original = contexto.original_route
+        ruta = contexto.path or "?"
+        if isinstance(original, APIRoute):
+            if not politicas_de_ruta(original):
+                faltan.append(f"{sorted(contexto.methods or [])} {ruta}")
+        elif ruta not in permitidas:
+            faltan.append(f"{type(original).__name__} {ruta}")
+    return faltan
+
+
+def describir_permisos(app: FastAPI) -> list[tuple[str, str, str]]:
+    """Matriz (método, ruta, acceso) de las rutas de la API; base de la prueba endpoint × rol (B-26)."""
+    filas: list[tuple[str, str, str]] = []
+    for contexto in iter_route_contexts(app.routes):
+        original = contexto.original_route
+        if isinstance(original, APIRoute):
+            acceso = " + ".join(p.describir() for p in politicas_de_ruta(original)) or "SIN DECLARAR"
+            filas.extend((metodo, contexto.path or "?", acceso) for metodo in sorted(contexto.methods or []))
+    return sorted(filas, key=lambda f: (f[1], f[0]))

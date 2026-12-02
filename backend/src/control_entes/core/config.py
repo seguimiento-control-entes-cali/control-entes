@@ -1,0 +1,163 @@
+"""Configuración por variables de entorno, validada al arrancar (paso B-03).
+
+Mismas reglas que ``frontend/src/config/entorno.ts:28-53``: una clave secreta (``sb_secret_…`` o ``service_role``) se
+rechaza siempre, porque el backend nunca debe recibir la llave de servicio al principio (DISENO_BACKEND §4.3).
+Además se revisa el contenido de los JWT (un ``service_role`` no contiene ese texto a simple vista: viene en la
+carga útil codificada).
+
+Los mensajes de error nombran la variable, nunca su valor.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from importlib import metadata
+from typing import Final, Literal
+
+Entorno = Literal["desarrollo", "prueba", "produccion"]
+ENTORNOS: Final[tuple[Entorno, ...]] = ("desarrollo", "prueba", "produccion")
+NIVELES_REGISTRO: Final[tuple[str, ...]] = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+
+PREFIJO: Final = "CE_"
+VAR_ENTORNO: Final = "CE_ENTORNO"
+VAR_ORIGENES: Final = "CE_ORIGENES_PERMITIDOS"
+VAR_SUPABASE_URL: Final = "CE_SUPABASE_URL"
+VAR_CLAVE_PUBLICABLE: Final = "CE_SUPABASE_CLAVE_PUBLICABLE"
+VAR_NIVEL_REGISTRO: Final = "CE_NIVEL_REGISTRO"
+
+# Mismos patrones que frontend/src/config/entorno.ts:43-47.
+_URL_SUPABASE = re.compile(r"^https://[a-z0-9]{20}\.supabase\.co$")
+_CLAVE_PUBLICABLE = re.compile(r"^sb_publishable_[A-Za-z0-9_-]{10,}$")
+_JWT = re.compile(r"^eyJ[\w-]+\.([\w-]+)\.[\w-]+$")
+_ORIGEN_HTTPS = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?$")
+_ORIGEN_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+
+
+class ErrorConfiguracion(Exception):
+    """La configuración es inválida; ``problemas`` lista todos los motivos (sin valores)."""
+
+    def __init__(self, problemas: list[str]) -> None:
+        self.problemas = problemas
+        super().__init__("Configuración inválida: " + "; ".join(problemas))
+
+
+def version_de_la_app() -> str:
+    """Versión instalada del paquete (sale de ``pyproject.toml``)."""
+    try:
+        return metadata.version("control-entes-backend")
+    except metadata.PackageNotFoundError:  # pragma: no cover - solo si se ejecuta sin instalar
+        return "desconocida"
+
+
+@dataclass(frozen=True, slots=True)
+class Config:
+    """Configuración ya validada del backend."""
+
+    entorno: Entorno
+    origenes_permitidos: tuple[str, ...]
+    supabase_url: str = ""
+    clave_publicable: str = ""
+    nivel_registro: str = "INFO"
+
+    @property
+    def documentacion_visible(self) -> bool:
+        """``/docs`` y ``/openapi.json`` solo se ofrecen en desarrollo (negar por defecto)."""
+        return self.entorno == "desarrollo"
+
+    @classmethod
+    def desde_entorno(cls, env: Mapping[str, str]) -> Config:
+        """Lee y valida las variables ``CE_*``; junta todos los problemas en un solo error."""
+        problemas: list[str] = []
+        problemas.extend(_problemas_de_claves_secretas(env))
+
+        entorno_txt = env.get(VAR_ENTORNO, "").strip()
+        entorno: Entorno = "desarrollo"
+        if not entorno_txt:
+            problemas.append(f"Falta la variable {VAR_ENTORNO} (valores: {', '.join(ENTORNOS)})")
+        else:
+            valido = next((e for e in ENTORNOS if e == entorno_txt), None)
+            if valido is None:
+                problemas.append(f"{VAR_ENTORNO} debe ser uno de: {', '.join(ENTORNOS)}")
+            else:
+                entorno = valido
+
+        origenes: tuple[str, ...] = ()
+        if VAR_ORIGENES not in env:
+            problemas.append(
+                f"Falta la variable {VAR_ORIGENES} (direcciones de la app separadas por comas, sin comodines)"
+            )
+        else:
+            origenes, errores = _validar_origenes(env[VAR_ORIGENES], entorno)
+            problemas.extend(errores)
+
+        supabase_url = env.get(VAR_SUPABASE_URL, "").strip().rstrip("/")
+        if supabase_url and not _URL_SUPABASE.match(supabase_url):
+            problemas.append(f"{VAR_SUPABASE_URL} debe ser https://<proyecto>.supabase.co")
+
+        clave = env.get(VAR_CLAVE_PUBLICABLE, "").strip()
+        if clave and not _CLAVE_PUBLICABLE.match(clave) and not _JWT.match(clave):
+            problemas.append(f"{VAR_CLAVE_PUBLICABLE} debe ser la clave publicable del proyecto (sb_publishable_…)")
+
+        nivel = env.get(VAR_NIVEL_REGISTRO, "INFO").strip().upper() or "INFO"
+        if nivel not in NIVELES_REGISTRO:
+            problemas.append(f"{VAR_NIVEL_REGISTRO} debe ser uno de: {', '.join(NIVELES_REGISTRO)}")
+
+        if problemas:
+            raise ErrorConfiguracion(problemas)
+        return cls(
+            entorno=entorno,
+            origenes_permitidos=origenes,
+            supabase_url=supabase_url,
+            clave_publicable=clave,
+            nivel_registro=nivel,
+        )
+
+
+def _validar_origenes(texto: str, entorno: Entorno) -> tuple[tuple[str, ...], list[str]]:
+    origenes: list[str] = []
+    problemas: list[str] = []
+    for bruto in texto.split(","):
+        origen = bruto.strip().rstrip("/")
+        if not origen:
+            continue
+        if "*" in origen:
+            problemas.append(f"{VAR_ORIGENES} no admite comodines (*)")
+        elif _ORIGEN_HTTPS.match(origen):
+            origenes.append(origen)
+        elif _ORIGEN_LOCAL.match(origen) and entorno != "produccion":
+            origenes.append(origen)
+        else:
+            problemas.append(
+                f"{VAR_ORIGENES} trae una dirección no válida (use https://…; http://localhost solo fuera de producción)"
+            )
+    return tuple(origenes), problemas
+
+
+def _es_clave_secreta(valor: str) -> bool:
+    """True si el valor es una clave de servicio: ``sb_secret_…``, el texto ``service_role`` o un JWT con ese rol."""
+    v = valor.strip()
+    if v.startswith("sb_secret_") or "service_role" in v.lower():
+        return True
+    coincide = _JWT.match(v)
+    if coincide is None:
+        return False
+    carga = coincide.group(1)
+    try:
+        datos = json.loads(base64.urlsafe_b64decode(carga + "=" * (-len(carga) % 4)))
+    except (binascii.Error, ValueError):
+        return False
+    return isinstance(datos, dict) and datos.get("role") == "service_role"
+
+
+def _problemas_de_claves_secretas(env: Mapping[str, str]) -> list[str]:
+    return [
+        f"{nombre} contiene una clave secreta (service_role / sb_secret_): el backend no la acepta; "
+        "use solo la clave publicable (sb_publishable_…)"
+        for nombre, valor in sorted(env.items())
+        if nombre.startswith(PREFIJO) and _es_clave_secreta(valor)
+    ]
