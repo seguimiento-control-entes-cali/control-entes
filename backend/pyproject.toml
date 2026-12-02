@@ -4,17 +4,17 @@ version = "0.1.0"
 description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI, bloque A (esqueleto sin base de datos)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi",
-    "uvicorn",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest",
-    "pyjwt",
-    "ruff",
-    "mypy",
-    "import-linter",
+    "pytest>=9.2.0",
+    "pyjwt>=2.15.1",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "import-linter>=2.17",
     "httpx2>=2.17.0",
     "pyyaml>=6.0.4",
     "types-pyyaml>=6.0.12.20261122",

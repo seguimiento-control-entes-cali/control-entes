@@ -27,20 +27,44 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 
 | Paso | Qué se hace | Archivos | Prueba que lo demuestra | Riesgo | Erika |
 |---|---|---|---|---|---|
-| `[ ]` B-01 | Proyecto Python con uv: dependencias fijadas (FastAPI, uvicorn, pytest; el resto se agrega cuando se use) | `backend/pyproject.toml`, `backend/uv.lock`, `backend/.python-version` | `uv sync` y `uv run pytest` con 0 pruebas sin error | Bajo | No (Python ya instalado) |
-| `[ ]` B-02 | `main.py` con `GET /salud` y versión de la app | `backend/src/control_entes/main.py`, `core/config.py` | Prueba con el cliente de pruebas de FastAPI: 200 y `{estado, version}` | Bajo | No |
-| `[ ]` B-03 | Configuración por variables de entorno validadas al arrancar; rechaza claves `service_role`/`sb_secret_` como hace `frontend/src/config/entorno.ts:37` | `core/config.py`, `backend/.env.example` (sin valores) | Pruebas: falta variable → error claro; clave secreta → rechazo | Bajo | No |
-| `[ ]` B-04 | Errores RFC 9457 con `codigo` estable alineado con `frontend/src/datos/contratos/index.ts:32` | `core/errores.py` | Pruebas: 401, 403, 404, 409, 422, 500 con el formato | Bajo | No |
-| `[ ]` B-05 | Registro estructurado con id de petición | `core/registro.py` | Prueba: cada respuesta trae el id y la línea de registro lo contiene; sin datos personales | Bajo | No |
-| `[ ]` B-06 | **Matriz de permisos que niega por defecto**: cada ruta declara sus roles; una ruta sin declaración responde 403 | `core/permisos.py` | Prueba que recorre todas las rutas registradas y falla si alguna no declara roles | Bajo | No |
-| `[ ]` B-07 | Sesión simulada para pruebas (token ficticio firmado en la prueba), con `sub`, `aal` y vencimiento | `core/sesion.py`, `tests/unit/` | Pruebas: sin token 401; vencido 401; admin sin `aal2` → sin rol (regla de `supabase/27_admin_exige_codigo.sql:30-39`) | Bajo | No |
-| `[ ]` B-08 | Reglas de capas (api → aplicacion → dominio ← infraestructura) verificadas automáticamente | configuración del verificador de importaciones | Prueba: una importación prohibida hace fallar la revisión | Bajo | No |
-| `[ ]` B-09 | Formato, lint y tipos de Python | `pyproject.toml` | Comandos en verde (herramientas del plan: `ruff`, `mypy --strict`, `docs/migracion/README.md:626`; versiones por verificar) | Bajo | No |
-| `[ ]` B-10 | Flujo de GitHub Actions solo para `backend/`: pruebas en UTC y America/Bogota (como la CI actual, `docs/migracion/README.md:503-505`) y construcción del contenedor | `.github/workflows/backend.yml`, `backend/Dockerfile` | Ejecución en verde en la rama; los flujos actuales intactos | Bajo-medio (CI nueva) | No para la rama; sí para volverlo obligatorio en `main` |
-| `[ ]` B-11 | Exportar OpenAPI a un archivo versionado | `backend/openapi.json` | Prueba: el archivo coincide con la app (falla si se olvida regenerar) | Bajo | No |
+| `[~]` B-01 | Proyecto Python con uv: dependencias fijadas (FastAPI, uvicorn, pytest; el resto se agrega cuando se use) | `backend/pyproject.toml`, `backend/uv.lock`, `backend/.python-version` | `uv sync` y `uv run pytest` con 0 pruebas sin error | Bajo | No (Python ya instalado) |
+| `[~]` B-02 | `main.py` con `GET /salud` y versión de la app | `backend/src/control_entes/main.py`, `core/config.py` | Prueba con el cliente de pruebas de FastAPI: 200 y `{estado, version}` | Bajo | No |
+| `[~]` B-03 | Configuración por variables de entorno validadas al arrancar; rechaza claves `service_role`/`sb_secret_` como hace `frontend/src/config/entorno.ts:37` | `core/config.py`, `backend/.env.example` (sin valores) | Pruebas: falta variable → error claro; clave secreta → rechazo | Bajo | No |
+| `[~]` B-04 | Errores RFC 9457 con `codigo` estable alineado con `frontend/src/datos/contratos/index.ts:32` | `core/errores.py` | Pruebas: 401, 403, 404, 409, 422, 500 con el formato | Bajo | No |
+| `[~]` B-05 | Registro estructurado con id de petición | `core/registro.py` | Prueba: cada respuesta trae el id y la línea de registro lo contiene; sin datos personales | Bajo | No |
+| `[~]` B-06 | **Matriz de permisos que niega por defecto**: cada ruta declara sus roles; una ruta sin declaración responde 403 | `core/permisos.py` | Prueba que recorre todas las rutas registradas y falla si alguna no declara roles | Bajo | No |
+| `[~]` B-07 | Sesión simulada para pruebas (token ficticio firmado en la prueba), con `sub`, `aal` y vencimiento | `core/sesion.py`, `tests/unit/` | Pruebas: sin token 401; vencido 401; admin sin `aal2` → sin rol (regla de `supabase/27_admin_exige_codigo.sql:30-39`) | Bajo | No |
+| `[~]` B-08 | Reglas de capas (api → aplicacion → dominio ← infraestructura) verificadas automáticamente | configuración del verificador de importaciones | Prueba: una importación prohibida hace fallar la revisión | Bajo | No |
+| `[~]` B-09 | Formato, lint y tipos de Python | `pyproject.toml` | Comandos en verde (herramientas del plan: `ruff`, `mypy --strict`, `docs/migracion/README.md:626`; versiones por verificar) | Bajo | No |
+| `[~]` B-10 | Flujo de GitHub Actions solo para `backend/`: pruebas en UTC y America/Bogota (como la CI actual, `docs/migracion/README.md:503-505`) y construcción del contenedor | `.github/workflows/backend.yml`, `backend/Dockerfile` | Ejecución en verde en la rama; los flujos actuales intactos | Bajo-medio (CI nueva) | No para la rama; sí para volverlo obligatorio en `main` |
+| `[~]` B-11 | Exportar OpenAPI a un archivo versionado | `backend/openapi.json` | Prueba: el archivo coincide con la app (falla si se olvida regenerar) | Bajo | No |
+| `[~]` B-12 | Publicar la imagen del contenedor en `ghcr.io` **solo en un envío a `main`** (no en solicitudes de cambios), con permisos mínimos (`packages: write` solo en el trabajo `publicar`), etiquetas por commit (`sha-…`) y `latest`, sin secretos propios (usa el `GITHUB_TOKEN` del flujo) | `.github/workflows/backend.yml` (trabajo `publicar`) | `tests/unit/test_empaquetado.py` revisa el texto del flujo; la publicación real solo se comprueba en Actions al unir a `main` (**por verificar**) | Bajo-medio (publica un paquete) | Sí: confirmar visibilidad del paquete en GitHub |
+| `[~]` B-13 | Guía de instalación para DATIC: requisitos, dos caminos (Docker con la imagen de `ghcr.io`; Python 3.12 + uv), variables (solo nombres), HTTPS con proxy inverso, ruta de salud, actualizar y volver atrás, registros y lo que falta | `docs/backend/INSTALACION_SERVIDOR.md` | Revisión de lectura por otro agente; lo que depende del servidor de la Alcaldía queda «por verificar» | Bajo | DATIC completa lo «por verificar» |
 
 **Salida del bloque A:** `uv run pytest` en verde en el equipo y en Actions; contenedor construido en Actions; `npm test`
 (raíz) y `npm run verificar` (`frontend/`) iguales que antes (no se tocaron).
+
+**Evidencia del bloque A** (agente implementador, 2-dic-2026; **sin validar**: lo valida otro agente que repite las pruebas). En
+`backend/` con Python 3.12.16 y uv 0.13.12:
+
+| Paso | Evidencia (salida real) |
+|---|---|
+| B-01 | `uv sync --locked` ok; `uv.lock` con 39 paquetes (fastapi 0.165.0, uvicorn 0.55.0, pytest 9.2.0, ruff 0.17.6, mypy 2.4.1, import-linter 2.17, httpx2 2.17.0, pyjwt 2.15.1). Starlette 1.10.0 exige `httpx2` en lugar de `httpx` para su cliente de pruebas |
+| B-02 | `tests/contrato/test_salud.py` (4 pruebas); arranque real con uvicorn: `GET /salud` → 200 `{"estado":"ok","version":"0.1.0"}` |
+| B-03 | `tests/unit/test_config.py` (variable faltante, clave `sb_secret_`, texto `service_role`, JWT con rol `service_role`, sin comodines, `.env.example` válido); sin variables, uvicorn sale con código 2 |
+| B-04 | `tests/unit/test_errores.py`: 401, 403, 404, 405, 409, 422, 500 en `application/problem+json`; los códigos compartidos coinciden con `CodigoError` de `frontend/src/datos/contratos/index.ts:32` (la prueba lee ese archivo) |
+| B-05 | `tests/unit/test_registro.py` (15 pruebas): id en respuesta, errores y línea de registro; sin consulta, cuerpo, `Authorization`, id de usuario ni mensaje de excepciones |
+| B-06 | `tests/permisos/test_matriz_negar_por_defecto.py`: recorre todas las rutas (3 entornos), detecta la ruta sembrada sin regla, esta responde 403 incluso para admin con `aal2`; `crear_app` no arranca con una ruta sin regla; matriz política × 5 roles |
+| B-07 | `tests/unit/test_sesion.py` (44 pruebas): sin token 401, vencido 401, admin sin `aal2` 403, rol del token ignorado, `alg: none` 401, tabla de `rol_efectivo` |
+| B-08 | `tests/unit/test_capas.py`: el paquete real cumple 4 contratos; 9 importaciones prohibidas sembradas hacen fallar `lint-imports` (1 contrato roto cada una) y una copia correcta pasa |
+| B-09 | `ruff check` All checks passed; `ruff format --check` 29 files already formatted; `mypy` (strict) Success: no issues found in 29 source files |
+| B-10 | `.github/workflows/backend.yml` y `backend/Dockerfile`; **por verificar**: ejecución en verde en Actions (no se pudo correr aquí, sin Docker); `tests/unit/test_empaquetado.py` (10 pruebas) revisa el texto |
+| B-11 | `backend/openapi.json`; `tests/contrato/test_openapi.py` falla si no coincide; `--revisar` → «está al día» |
+| B-12, B-13 | Ver filas de arriba; la primera publicación en `ghcr.io` queda **por verificar** |
+
+Totales: `uv run pytest` → **143 passed** (también con `TZ=America/Bogota`: 143 passed). En la raíz, `npm ci` y
+`npm test` (con `CE_PGLITE` apuntando a `control-entes/frontend`) → «Todas las pruebas pasaron en UTC y America/Bogota»,
+172 verificaciones de permisos RLS incluidas; no se modificó `src/`, `frontend/`, `supabase/`, `tests/` ni los flujos existentes.
 
 ## Bloque B · Base local con RLS (PostgreSQL 17 portátil, datos ficticios)
 
