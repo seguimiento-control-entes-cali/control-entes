@@ -50,6 +50,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "src/control_entes/herramientas/*" = ["T201"]  # herramientas de línea de comandos: imprimen en pantalla
+"tests/integracion/**" = ["PT012"]  # `pytest.raises` envuelve gestores de contexto asíncronos a propósito
 "tests/integracion/preparar_bd.py" = ["E501", "S608"]  # datos ficticios con SQL en texto; sin entrada externa
 "tests/**" = ["S101", "S105", "S106", "S404", "S603"]  # aserciones y credenciales ficticias son normales en pruebas
 

@@ -40,7 +40,7 @@ from control_entes.core.registro import registrar
 from control_entes.core.sesion import Sesion
 
 # Lo que entrega el pool al tomar una conexión (un proxy que se comporta como asyncpg.Connection)
-ConexionBd = asyncpg.Connection[asyncpg.Record] | asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
+type ConexionBd = asyncpg.Connection[asyncpg.Record] | asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
 
 ROL_DE_TRABAJO: Final = "authenticated"  # el mismo que usa la Data API; el literal vive en _SQL_CAMBIAR_ROL
 # Tiempo máximo de cada sentencia. PROVISIONAL: el valor real que PostgREST aplica al rol authenticated en producción
@@ -83,6 +83,10 @@ class IdentidadNoVerificada(ErrorContextoBd):
 
 class ConexionContaminada(ErrorContextoBd):
     """Una conexión volvió al pool con rol, claims o marcas de un usuario: es un error de programación (V-02)."""
+
+
+class TransaccionAbortada(ErrorContextoBd):
+    """Un error de SQL abortó la transacción y la aplicación lo atrapó: no se confirma nada."""
 
 
 class BdNoDisponible(ErrorContextoBd):
@@ -163,7 +167,12 @@ class ConexionUsuario:
 
 
 async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str) -> None:
-    fila = await conexion.fetchrow(_SQL_VERIFICAR_IDENTIDAD)
+    try:
+        fila = await conexion.fetchrow(_SQL_VERIFICAR_IDENTIDAD)
+    except asyncpg.InFailedSQLTransactionError as exc:
+        raise TransaccionAbortada("Un error de SQL abortó la transacción: no se confirma nada.") from exc
+    except asyncpg.InsufficientPrivilegeError as exc:  # p. ej. el código hizo reset role y ce_app no ve el esquema auth
+        raise IdentidadNoVerificada(f"El rol actual ya no es {ROL_DE_TRABAJO} ({cuando}).") from exc
     if fila is None or fila["uid"] != sub:
         raise IdentidadNoVerificada(f"auth.uid() no coincide con el usuario pedido ({cuando}).")
     if fila["usuario"] != ROL_DE_TRABAJO:
