@@ -1,0 +1,431 @@
+"""Lista blanca del SQL que el código de la aplicación puede mandar a la base (B-22b, ronda 2 del 2-dic-2026).
+
+Por qué existe. El rol ``ce_app`` no puede nada por sí mismo; el backend actúa como el usuario con ``set local role``
+(``core/contexto_bd.py``). La ronda 1 vigilaba el SQL con una LISTA NEGRA (palabras prohibidas) y el segundo
+validador la rompió con funciones que ejecutan SQL dentro de otra consulta (``query_to_xml``, ``ts_stat``), con
+``alter role ... set``, con ``commit and chain``, con funciones y tipos temporales... Una lista negra siempre deja una
+forma sin nombrar. Esta lista es BLANCA: todo lo que no esté permitido expresamente se rechaza.
+
+Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``tokenizar``):
+
+1. Una sola sentencia por consulta: ningún ``;`` salvo uno final opcional.
+2. La primera palabra (sin comentarios) es ``select``, ``insert``, ``update``, ``delete`` o ``with``. Nada de ``set``,
+   ``reset``, ``create``, ``alter``, ``do``, ``begin``, ``commit``, ``end``, ``abort``, ``discard``, ``prepare``,
+   ``listen``, ``copy``, ``call``, ``savepoint``... Además ``into`` solo después de ``insert`` (``select ... into`` crea
+   una tabla) y ``merge`` no se usa.
+3. Toda llamada ``nombre(`` (con o sin esquema) debe estar en ``FUNCIONES_PERMITIDAS`` (funciones inocuas de
+   PostgreSQL) o ``FUNCIONES_PUBLIC`` (funciones de ``public`` que la app llama, según ``docs/backend/INVENTARIO.md``).
+   Las formas de la sintaxis SQL que llevan paréntesis (``in (``, ``values (``, ``over (``...) están en
+   ``PALABRAS_CON_PARENTESIS``. Se aceptan además el nombre de un alias o de un tipo justo después de ``as`` o ``::``
+   y la lista de columnas de un ``insert into tabla (...)``.
+4. Sin identificadores entre comillas dobles ni cadenas ``U&``, ``E'...'`` (sus escapes cambian lo que dice el texto);
+   ninguna palabra que empiece por ``pg_`` ni ``information_schema``; y ninguna mención (ni dentro de cadenas) de
+   ``pg_temp``, ``set_config``, ``request.jwt``, ``pm.interno`` ni ``role``.
+5. (La regla 5, «las cadenas SQL son literales», la vigila el candado de código ``tests/unit/test_candados_sql.py``
+   sobre el árbol sintáctico de Python; este módulo solo revisa el texto que le llega.)
+
+Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección de observaciones): el usuario final
+NUNCA controla texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra un error o un
+código malicioso del propio backend. Un analizador de texto no sustituye a PostgreSQL: por eso se rechaza ante la
+duda (una
+cadena con barra invertida, un ``$`` raro, un comentario sin cerrar...) y la barrera real sigue siendo la base (rol sin
+permisos, RLS, verificación de identidad al empezar y antes de confirmar, ``DISCARD ALL`` al devolver la conexión).
+Si un módulo necesita algo que esta lista rechaza, se agrega aquí con revisión y su prueba; no se esquiva.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Final
+
+# --- Qué se permite -------------------------------------------------------------------------------------------------
+PRIMERAS_PALABRAS: Final = frozenset({"select", "insert", "update", "delete", "with"})
+
+# Funciones de public que la app llama (INVENTARIO §3.1 y §3.2). Se aceptan sin esquema y como ``public.nombre``.
+# No están: ``respaldo_lote`` (solo service_role), ``auth.*`` (el usuario lo fija core/contexto_bd.py), ``pm_interno``
+# ni las funciones de disparador. Una prueba comprueba que cada nombre existe en ``supabase/*.sql``.
+FUNCIONES_PUBLIC: Final = frozenset(
+    {
+        "current_rol",
+        "current_dep",
+        "current_dep_name",
+        "org_oficial",
+        "org_key",
+        "hoy_colombia",
+        "fecha_colombia",
+        "cerrar_requerimiento",
+        "escalar_requerimiento",
+        "verificar_cadena_auditoria",
+        "cargar_historico",
+        "sembrar_desde_historico",
+        "registrar_error_app",
+        "pm_reportar_avance",
+        "pm_revisar_avance",
+        "pm_importar",
+        "pm_eliminar_plan",
+        "pm_resolver_prorroga",
+        "pm_papelera",
+        "pm_restaurar",
+        "pm_enviar_formulacion",
+        "pm_revisar_formulacion",
+        "pm_marcar_sia",
+        "pm_buscar_informe",
+    }
+)
+
+# Conjunto mínimo de funciones de PostgreSQL sin efectos (agregados, texto, fechas, JSON). Se agrega UNA por UNA cuando
+# un módulo la necesita. Quedan fuera a propósito: set_config, current_setting, query_to_xml, ts_stat, lo_*, pg_*,
+# nextval, generate_series (consumo de recursos) y cualquier función que ejecute SQL, lea archivos o cambie la sesión.
+FUNCIONES_PERMITIDAS: Final = frozenset(
+    {
+        "count",
+        "sum",
+        "min",
+        "max",
+        "avg",
+        "bool_and",
+        "bool_or",
+        "array_agg",
+        "string_agg",
+        "jsonb_agg",
+        "jsonb_build_object",
+        "to_jsonb",
+        "coalesce",
+        "nullif",
+        "greatest",
+        "least",
+        "lower",
+        "upper",
+        "length",
+        "char_length",
+        "trim",
+        "btrim",
+        "ltrim",
+        "rtrim",
+        "substr",
+        "substring",
+        "position",
+        "overlay",
+        "replace",
+        "split_part",
+        "left",
+        "right",
+        "concat",
+        "concat_ws",
+        "abs",
+        "round",
+        "trunc",
+        "ceil",
+        "floor",
+        "now",
+        "date_trunc",
+        "extract",
+        "make_date",
+        "age",
+        "to_char",
+        "cast",
+        "unnest",
+        "array_length",
+        "cardinality",
+        "row_number",
+        "rank",
+        "dense_rank",
+        "gen_random_uuid",
+    }
+)
+
+# Palabras de la sintaxis SQL que van seguidas de «(» sin ser una llamada a función.
+PALABRAS_CON_PARENTESIS: Final = frozenset(
+    {
+        "select",
+        "from",
+        "join",
+        "where",
+        "and",
+        "or",
+        "not",
+        "in",
+        "exists",
+        "any",
+        "all",
+        "some",
+        "values",
+        "on",
+        "using",
+        "over",
+        "filter",
+        "group",
+        "by",
+        "having",
+        "set",
+        "returning",
+        "conflict",
+        "lateral",
+        "case",
+        "when",
+        "then",
+        "else",
+        "between",
+        "like",
+        "ilike",
+        "is",
+        "distinct",
+        "union",
+        "intersect",
+        "except",
+        "limit",
+        "offset",
+        "with",
+        "materialized",
+        "array",
+        "row",
+        "partition",
+        "order",
+        "as",
+    }
+)
+
+# Menciones prohibidas, también dentro de cadenas de texto (regla 4).
+MENCIONES_PROHIBIDAS: Final = re.compile(
+    r"pg_temp|set_config|request\s*\.\s*jwt|pm\s*\.\s*interno|\brole\b|information_schema|\bpg_[a-z0-9_]*",
+    re.IGNORECASE,
+)
+
+_LETRA_INICIAL = "A-Za-z_\u0080-\U0010ffff"
+_LETRA = "A-Za-z0-9_$\u0080-\U0010ffff"
+_PALABRA = re.compile(f"[{_LETRA_INICIAL}][{_LETRA}]*")
+_NUMERO = re.compile(r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+_PARAMETRO = re.compile(r"\$\d+")
+_ETIQUETA_DOLAR = re.compile(f"\\$(?:[{_LETRA_INICIAL}][A-Za-z0-9_\u0080-\U0010ffff]*)?\\$")
+_PREFIJOS_DE_CADENA = frozenset({"b", "x", "n"})
+# Los únicos espacios que PostgreSQL reconoce. Los demás (p. ej. U+00A0) son letras de identificador para PostgreSQL: si
+# Python los tomara por espacios, el analizador leería un texto distinto del que ejecuta la base.
+_ESPACIOS = frozenset(" \t\n\r\f\v")
+
+
+class SqlNoAnalizable(Exception):
+    """El texto tiene algo que este analizador no sabe leer con seguridad (comentario o cadena sin cerrar...)."""
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """Un componente del SQL: ``palabra``, ``texto`` (cadena), ``numero``, ``parametro`` o ``simbolo``."""
+
+    tipo: str
+    valor: str
+
+
+def tokenizar(sql: str) -> list[Token]:
+    """Parte el SQL en componentes quitando comentarios y espacios (un comentario separa palabras igual que un espacio).
+
+    Entiende: comentarios ``--`` y ``/* */`` (anidados, como PostgreSQL), cadenas ``'...'`` (con ``''``), cadenas entre
+    dólares ``$$...$$`` y ``$etiqueta$...$etiqueta$``, parámetros ``$1`` y palabras (con letras no ASCII y ``$``
+    dentro). Lo que no se permite en absoluto (identificadores entre comillas dobles, ``U&``, ``E'...'`` y barras
+    invertidas en una cadena) se devuelve como un token de tipo ``prohibido`` para que ``revisar_sql`` informe el
+    motivo.
+    """
+    tokens: list[Token] = []
+    i, n = 0, len(sql)
+    while i < n:
+        c = sql[i]
+        if c in _ESPACIOS:
+            i += 1
+        elif sql.startswith("--", i):
+            fin = i
+            while fin < n and sql[fin] not in "\r\n":
+                fin += 1
+            i = fin
+        elif sql.startswith("/*", i):
+            i = _fin_de_comentario(sql, i)
+        elif c == "'":
+            i = _leer_cadena(sql, i, tokens)
+        elif c == '"':
+            tokens.append(Token("prohibido", 'identificador entre comillas dobles ("...")'))
+            return tokens  # no se sigue: el resto ya no se puede leer con seguridad
+        elif c == "$":
+            i = _leer_dolar(sql, i, tokens)
+        elif (palabra := _PALABRA.match(sql, i)) is not None:
+            texto = palabra.group()
+            i = palabra.end()
+            sigue = sql[i : i + 2]
+            if texto.lower() == "u" and sigue in ("&'", '&"'):
+                tokens.append(Token("prohibido", "cadena o identificador U&"))
+                return tokens
+            if texto.lower() == "e" and sigue[:1] == "'":
+                tokens.append(Token("prohibido", "cadena E'...' (sus escapes cambian el texto)"))
+                return tokens
+            if texto.lower() in _PREFIJOS_DE_CADENA and sigue[:1] == "'":
+                continue  # B'0101', X'1F', N'texto': el prefijo no es una palabra; sigue la cadena
+            tokens.append(Token("palabra", texto))
+        elif (numero := _NUMERO.match(sql, i)) is not None:
+            tokens.append(Token("numero", numero.group()))
+            i = numero.end()
+        elif sql.startswith("::", i):
+            tokens.append(Token("simbolo", "::"))
+            i += 2
+        else:
+            tokens.append(Token("simbolo", c))
+            i += 1
+    return tokens
+
+
+def _fin_de_comentario(sql: str, i: int) -> int:
+    profundidad = 0
+    n = len(sql)
+    while i < n:
+        if sql.startswith("/*", i):
+            profundidad += 1
+            i += 2
+        elif sql.startswith("*/", i):
+            profundidad -= 1
+            i += 2
+            if profundidad == 0:
+                return i
+        else:
+            i += 1
+    raise SqlNoAnalizable("comentario /* sin cerrar")
+
+
+def _leer_cadena(sql: str, i: int, tokens: list[Token]) -> int:
+    n = len(sql)
+    partes: list[str] = []
+    i += 1
+    while i < n:
+        if sql[i] == "'":
+            if sql[i : i + 2] == "''":
+                partes.append("'")
+                i += 2
+                continue
+            texto = "".join(partes)
+            if "\\" in texto:
+                # con standard_conforming_strings apagado la barra invertida sería un escape: se rechaza siempre
+                tokens.append(Token("prohibido", "barra invertida dentro de una cadena (use parámetros)"))
+            else:
+                tokens.append(Token("texto", texto))
+            return i + 1
+        partes.append(sql[i])
+        i += 1
+    raise SqlNoAnalizable("cadena sin cerrar")
+
+
+def _leer_dolar(sql: str, i: int, tokens: list[Token]) -> int:
+    parametro = _PARAMETRO.match(sql, i)
+    if parametro is not None:
+        tokens.append(Token("parametro", parametro.group()))
+        return parametro.end()
+    etiqueta = _ETIQUETA_DOLAR.match(sql, i)
+    if etiqueta is None:
+        raise SqlNoAnalizable("«$» que no es un parámetro ni una cadena entre dólares")
+    marca = etiqueta.group()
+    fin = sql.find(marca, etiqueta.end())
+    if fin < 0:
+        raise SqlNoAnalizable("cadena entre dólares sin cerrar")
+    tokens.append(Token("texto", sql[etiqueta.end() : fin]))
+    return fin + len(marca)
+
+
+def _cadena_calificada_hacia_atras(tokens: list[Token], i: int) -> tuple[int, str | None]:
+    """Para el token ``palabra`` en ``i`` devuelve (índice de inicio, esquema) si va como ``esquema.nombre``."""
+    if i >= 2 and tokens[i - 1].valor == "." and tokens[i - 1].tipo == "simbolo" and tokens[i - 2].tipo == "palabra":
+        if i >= 4 and tokens[i - 3].valor == "." and tokens[i - 3].tipo == "simbolo":
+            return i - 4, "?"  # tres partes: no se admite
+        return i - 2, tokens[i - 2].valor.lower()
+    return i, None
+
+
+def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
+    """Devuelve los motivos por los que el texto NO pasa la lista blanca (lista vacía = pasa).
+
+    ``solo_una_sentencia=True`` aplica únicamente la regla 1 (y que el texto se pueda leer): es lo que se exige a
+    ``core/bd.py`` y ``core/contexto_bd.py``, que por diseño ejecutan SQL propio (``set_config``, ``discard all``...).
+    """
+    try:
+        tokens = tokenizar(sql)
+    except SqlNoAnalizable as exc:
+        return [f"no se puede analizar el SQL: {exc}"]
+    problemas: list[str] = []
+    prohibido = next((t for t in tokens if t.tipo == "prohibido"), None)
+    if prohibido is not None:
+        return [f"prohibido: {prohibido.valor}"]
+    if not tokens:
+        return ["consulta vacía"]
+
+    # Regla 1: una sola sentencia
+    for k, t in enumerate(tokens):
+        if t.tipo == "simbolo" and t.valor == ";" and k != len(tokens) - 1:
+            problemas.append("más de una sentencia (un «;» antes del final)")
+            break
+    if solo_una_sentencia:
+        return problemas
+    cuerpo = tokens[:-1] if tokens[-1].valor == ";" and tokens[-1].tipo == "simbolo" else tokens
+
+    # Regla 2: primera palabra
+    primero = cuerpo[0] if cuerpo else tokens[0]
+    if primero.tipo != "palabra" or primero.valor.lower() not in PRIMERAS_PALABRAS:
+        problemas.append(
+            f"la sentencia debe empezar por select, insert, update, delete o with (empieza por «{primero.valor}»)"
+        )
+    for k, t in enumerate(cuerpo):
+        if t.tipo != "palabra":
+            continue
+        palabra = t.valor.lower()
+        if palabra == "into" and not (
+            k > 0 and cuerpo[k - 1].tipo == "palabra" and cuerpo[k - 1].valor.lower() == "insert"
+        ):
+            problemas.append("«into» solo se admite después de «insert» (select ... into crea una tabla)")
+        elif palabra == "merge":
+            problemas.append("«merge» no está permitido")
+
+    # Regla 4: menciones, comillas y esquemas del sistema (en palabras y dentro de cadenas)
+    for t in cuerpo:
+        if t.tipo in ("palabra", "texto"):
+            hallada = MENCIONES_PROHIBIDAS.search(t.valor)
+            if hallada is not None:
+                problemas.append(f"mención prohibida: «{hallada.group().strip()}»")
+
+    for k in range(len(cuerpo) - 2):
+        a, punto, b = cuerpo[k], cuerpo[k + 1], cuerpo[k + 2]
+        nombre_compuesto = (a.valor.lower(), b.valor.lower())
+        if (
+            punto.tipo == "simbolo"
+            and punto.valor == "."
+            and a.tipo == b.tipo == "palabra"
+            and nombre_compuesto in {("request", "jwt"), ("pm", "interno")}
+        ):
+            problemas.append(f"mención prohibida: «{a.valor}.{b.valor}»")
+
+    # Regla 3: llamadas a función
+    for k, t in enumerate(cuerpo):
+        if t.tipo != "palabra" or k + 1 >= len(cuerpo) or cuerpo[k + 1].valor != "(" or cuerpo[k + 1].tipo != "simbolo":
+            continue
+        problema = _problema_de_llamada(cuerpo, k)
+        if problema is not None:
+            problemas.append(problema)
+    return sorted(set(problemas))
+
+
+def _problema_de_llamada(tokens: list[Token], k: int) -> str | None:
+    nombre = tokens[k].valor.lower()
+    inicio, esquema = _cadena_calificada_hacia_atras(tokens, k)
+    anterior = tokens[inicio - 1] if inicio > 0 else None
+    if esquema is None:
+        if nombre in PALABRAS_CON_PARENTESIS:
+            return None
+        if anterior is not None and anterior.tipo == "simbolo" and anterior.valor == "::":
+            return None  # modificador de tipo: x::numeric(10,2)
+        if anterior is not None and anterior.tipo == "palabra" and anterior.valor.lower() == "as":
+            return None  # alias con columnas (as t(a, b)) o tipo en cast(x as numeric(10,2))
+        if anterior is not None and anterior.tipo == "palabra" and anterior.valor.lower() == "into":
+            return None  # insert into tabla (columnas)
+        if nombre in FUNCIONES_PERMITIDAS or nombre in FUNCIONES_PUBLIC:
+            return None
+        return f"función no permitida: {tokens[k].valor}("
+    # con esquema
+    if esquema == "?":
+        return f"nombre de función con tres partes: {tokens[k].valor}("
+    if anterior is not None and anterior.tipo == "palabra" and anterior.valor.lower() == "into":
+        return None  # insert into public.tabla (columnas)
+    if esquema == "public" and nombre in FUNCIONES_PUBLIC:
+        return None
+    return f"función no permitida: {esquema}.{tokens[k].valor}("
