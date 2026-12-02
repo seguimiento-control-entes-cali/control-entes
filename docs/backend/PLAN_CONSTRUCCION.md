@@ -127,3 +127,13 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 3. **Storage y Auth no se pueden simular del todo en local**: sus pruebas reales dependen de B-40/B-41.
 4. **Calendario:** sin cambios en producción del 19-dic al 6-ene y pausa del 23-dic al 7-ene
    (`docs/migracion/README.md:469-473`): los bloques A a C se pueden avanzar; D y E esperan.
+
+## Pendientes del validador del bloque A (2-dic-2026) · resolver al empezar el bloque B
+
+| Paso | Qué | Origen |
+|---|---|---|
+| `[ ]` B-14 | La guardia de permisos debe aceptar `HTTPConnection` (hoy un websocket se rechaza por un error de tipo, no por diseño: `core/permisos.py:275`) y una prueba que lo demuestre | Observación 2 |
+| `[ ]` B-15 | Regla de código: todo `app.mount` va dentro de `crear_app` (uno hecho después salta la guardia); agregar una prueba o candado que lo detecte | Observación 1 |
+| `[ ]` B-16 | Revisar si una regla pública declarada dentro de una dependencia auxiliar debe contar como «declarada» (`core/permisos.py:261-272`) | Observación 3 |
+| `[ ]` B-17 | Fijar la imagen base del Dockerfile por digest; vigilar `httpx2` (publicado el 30-nov-2026, solo desarrollo) | Observaciones 5 y 6 |
+| `[x]` B-18 | Acciones de GitHub de `backend.yml` fijadas por huella SHA (antes por etiqueta; el trabajo `publicar` tiene `packages: write`). Huellas consultadas por la API de GitHub el 2-dic-2026: checkout v4.4.0, setup-buildx v4.4.1, build-push v7.4.0, login v4.8.0, metadata v6.2.0 | Observación 4 (corregida por el coordinador) |
