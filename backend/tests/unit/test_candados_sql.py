@@ -60,7 +60,15 @@ MARCA = "sql-literal-ok"
 TEXTOS_PROPIOS = {"core/bd.py": {"discard all"}}
 # Este archivo ES la lista de lo permitido y por eso nombra lo prohibido (set_config, request.jwt...) en su patrón.
 NOMBRA_LO_PROHIBIDO = {"core/sql_permitido.py"}
-ATRIBUTOS_INTERNOS = {"_conexion", "_viva", "_cerrar", "_activa"}  # de ConexionUsuario: solo contexto_bd.py los toca
+# Internos de ConexionUsuario y de contexto_bd: solo contexto_bd.py los toca (p. ej. para apagar la revisión de SQL)
+ATRIBUTOS_INTERNOS = {
+    "_conexion",
+    "_viva",
+    "_cerrar",
+    "_activa",
+    "_revisar_sql",
+    "_REVISAR_SQL_POR_DEFECTO",
+}
 LLAMADAS_DINAMICAS = {"eval", "exec", "compile", "globals", "__import__"}
 
 PROHIBIDOS_FUERA_DE_LA_PUERTA = {
@@ -239,6 +247,8 @@ def revisar_codigo(codigo: str, archivo: str) -> list[Hallazgo]:
                     hallazgos.append(Hallazgo(archivo, nodo.lineno, "getattr() sobre un método de consulta"))
             if isinstance(f, ast.Name) and f.id in LLAMADAS_DINAMICAS and archivo not in PUEDEN_USAR_LA_MARCA:
                 hallazgos.append(Hallazgo(archivo, nodo.lineno, f"{f.id}() no se usa en el código de la aplicación"))
+            if any(k.arg == "revisar_sql" for k in nodo.keywords) and archivo != PUERTA_UNICA:
+                hallazgos.append(Hallazgo(archivo, nodo.lineno, "revisar_sql=... solo se usa en las pruebas"))
             con_nombre = [k.value for k in nodo.keywords if k.arg == "query"]
             if isinstance(f, ast.Attribute) and f.attr in METODOS_DE_CONSULTA and (nodo.args or con_nombre):
                 primero = nodo.args[0] if nodo.args else con_nombre[0]
@@ -336,6 +346,9 @@ PROHIBIDOS = [
     ("await con.fetch(*v)", "con una consulta que no es literal"),
     ("await con.fetch(bd._conexion)", "acceso a «_conexion»"),
     ("x = bd._viva()", "acceso a «_viva»"),
+    ("async with contexto_de_usuario(pool, sesion, revisar_sql=False) as bd: pass", "revisar_sql=... solo se usa"),
+    ("contexto_bd._REVISAR_SQL_POR_DEFECTO = False", "acceso a «_REVISAR_SQL_POR_DEFECTO»"),
+    ("bd._revisar_sql = False", "acceso a «_revisar_sql»"),
     ('eval("1")', "eval() no se usa"),
     ('globals()["X"] = 1', "globals() no se usa"),
 ]
@@ -438,7 +451,7 @@ ATAQUES_SQL = {
     "dos ; seguidos": "select 1;;",
     "identificador entre comillas": 'select 1 from "public"."entes"',
     "función entre comillas": "select \"set_config\"('x', 'y', true)",
-    "función de otro esquema": "select auth.uid()",
+    "función de otro esquema": "select auth.jwt()",
     "función de pg_catalog": "select pg_catalog.count(*)",
     "función con tres partes": "select a.b.current_rol()",
     "función no listada": "select pg_sleep(1)",
@@ -447,7 +460,7 @@ ATAQUES_SQL = {
     "current_setting": "select current_setting('request.jwt.claims', true)",
     "mención de role en una cadena": "select 1 where $1 = 'role'",
     "mención de pm.interno en una cadena": "select 'pm.interno'",
-    "mención de pg_temp en un comentario partido no vale": "select * from pg_temp.t",
+    "referencia a una tabla del esquema pg_temp": "select * from pg_temp.t",
     "comentario sin cerrar": "select 1 /* sin cerrar",
     "cadena sin cerrar": "select 'sin cerrar",
     "cadena entre dólares sin cerrar": "select $a$ sin cerrar",
@@ -529,6 +542,7 @@ SQL_CORRECTO = [
     "select 'dato -- no es comentario; ni /* esto */' as texto, $$otra; cadena$$ as otra",
     "select cast($1 as numeric(10,2)), extract(year from now()), substring($2 from 1 for 3)",
     "select * from public.verificar_cadena_auditoria()",
+    "select id from public.accesos where user_id = auth.uid()",
     "select id from public.requerimientos where exists (select 1 from public.entes e where e.id = ente_id)",
     "select public.escalar_requerimiento($1::uuid, $2)",
 ]

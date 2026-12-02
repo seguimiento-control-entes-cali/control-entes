@@ -14,7 +14,8 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
    ``listen``, ``copy``, ``call``, ``savepoint``... Además ``into`` solo después de ``insert`` (``select ... into`` crea
    una tabla) y ``merge`` no se usa.
 3. Toda llamada ``nombre(`` (con o sin esquema) debe estar en ``FUNCIONES_PERMITIDAS`` (funciones inocuas de
-   PostgreSQL) o ``FUNCIONES_PUBLIC`` (funciones de ``public`` que la app llama, según ``docs/backend/INVENTARIO.md``).
+   PostgreSQL), ``FUNCIONES_PUBLIC`` (funciones de ``public`` que la app llama, según ``docs/backend/INVENTARIO.md``)
+   o ``FUNCIONES_CON_ESQUEMA`` (solo ``auth.uid``, que únicamente lee el usuario de la transacción).
    Las formas de la sintaxis SQL que llevan paréntesis (``in (``, ``values (``, ``over (``...) están en
    ``PALABRAS_CON_PARENTESIS``. Se aceptan además el nombre de un alias o de un tipo justo después de ``as`` o ``::``
    y la lista de columnas de un ``insert into tabla (...)``.
@@ -73,6 +74,10 @@ FUNCIONES_PUBLIC: Final = frozenset(
         "pm_buscar_informe",
     }
 )
+
+# Funciones de otros esquemas (``esquema.nombre``) que se permiten. ``auth.uid()`` solo LEE el usuario de la
+# transacción (el que fijó core/contexto_bd.py); no hay ninguna otra función de ``auth`` en la lista.
+FUNCIONES_CON_ESQUEMA: Final = frozenset({"auth.uid"})
 
 # Conjunto mínimo de funciones de PostgreSQL sin efectos (agregados, texto, fechas, JSON). Se agrega UNA por UNA cuando
 # un módulo la necesita. Quedan fuera a propósito: set_config, current_setting, query_to_xml, ts_stat, lo_*, pg_*,
@@ -426,6 +431,6 @@ def _problema_de_llamada(tokens: list[Token], k: int) -> str | None:
         return f"nombre de función con tres partes: {tokens[k].valor}("
     if anterior is not None and anterior.tipo == "palabra" and anterior.valor.lower() == "into":
         return None  # insert into public.tabla (columnas)
-    if esquema == "public" and nombre in FUNCIONES_PUBLIC:
+    if (esquema == "public" and nombre in FUNCIONES_PUBLIC) or f"{esquema}.{nombre}" in FUNCIONES_CON_ESQUEMA:
         return None
     return f"función no permitida: {esquema}.{tokens[k].valor}("

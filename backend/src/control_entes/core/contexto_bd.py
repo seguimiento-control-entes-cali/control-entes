@@ -25,6 +25,11 @@ Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados
   ``commit and chain`` (u otra forma de cerrar y abrir otra transacción sin que la envoltura lo note) cambia ese valor y
   se detecta como ``TransaccionEncadenada``. Detecta DESPUÉS de los hechos: lo que se confirmó antes de la cadena no se
   puede deshacer; lo que impide que ocurra es la lista blanca de SQL (``core/sql_permitido.py``).
+* el texto de CADA consulta que llega a ``ConexionUsuario`` se revisa otra vez, en tiempo de ejecución, con la misma
+  lista blanca que usa el candado de código (``core/sql_permitido.py``; resultado en caché, así que cuesta una
+  búsqueda en un diccionario). Lo que el candado de código ya aprobó nunca se rechaza aquí; lo que se arme o se
+  cuele de otra forma (``query_to_xml``, ``alter role``, ``commit and chain``...) se rechaza ANTES de enviarse a la
+  base, con ``SqlNoPermitido``;
 * opción ``verificar_cada_sentencia`` (solo pruebas y desarrollo; en producción apagada): comprueba la identidad
   después de CADA consulta. Cuesta una consulta más por sentencia (ver ``docs/backend/DISENO_BACKEND.md``,
   observaciones).
@@ -39,6 +44,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from functools import lru_cache
 from typing import Any, Final
 from uuid import UUID
 
@@ -46,6 +52,7 @@ import asyncpg
 
 from control_entes.core.registro import registrar
 from control_entes.core.sesion import Sesion
+from control_entes.core.sql_permitido import revisar_sql
 
 # Lo que entrega el pool al tomar una conexión (un proxy que se comporta como asyncpg.Connection)
 type ConexionBd = asyncpg.Connection[asyncpg.Record] | asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
@@ -56,6 +63,9 @@ ROL_DE_TRABAJO: Final = "authenticated"  # el mismo que usa la Data API; el lite
 TIMEOUT_SENTENCIA_MS: Final = 8_000
 TIMEOUT_MAXIMO_MS: Final = 600_000
 ESPERA_POR_CONEXION_S: Final = 5.0
+# Revisión del SQL en tiempo de ejecución (lista blanca). Siempre encendida en producción; SOLO las pruebas de
+# integración, que mandan SQL de ataque a propósito, la apagan cambiando este valor (``tests/integracion/conftest.py``).
+_REVISAR_SQL_POR_DEFECTO = True
 MAXIMO_BYTES_CLAIMS: Final = 16_384
 
 _SQL_FIJAR_CLAIMS: Final = (
@@ -74,6 +84,11 @@ _SQL_ESTADO_DE_TRANSACCION: Final = (
     " transaction_timestamp() as inicio"
 )
 _SQL_QUIEN_ES: Final = "select auth.uid()::text as uid"
+# Al EMPEZAR (el rol acaba de cambiarse y aún no hay con qué comparar) basta una sola consulta: se ahorra un viaje.
+_SQL_IDENTIDAD_INICIAL: Final = (
+    "select auth.uid()::text as uid, current_user::text as usuario,"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno, transaction_timestamp() as inicio"
+)
 # Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes,
 # y sin tablas temporales ni sentencias preparadas con nombre (sobreviven al RESET ALL de asyncpg y quedarían a la vista
 # del siguiente usuario de la misma conexión: hallazgo del validador, 2-dic-2026).
@@ -131,6 +146,10 @@ class TransaccionEncadenada(IdentidadNoVerificada):
     """La transacción cambió durante el contexto (``commit and chain`` o equivalente): no se confirma nada más."""
 
 
+class SqlNoPermitido(ErrorContextoBd):
+    """El texto de una consulta no está en la lista blanca (``core/sql_permitido.py``): no se envió a la base."""
+
+
 class BdNoDisponible(ErrorContextoBd):
     """No hubo una conexión libre dentro del tiempo de espera (pool saturado)."""
 
@@ -175,20 +194,38 @@ def _armar_claims(sesion: Sesion, sub: str, aal: str) -> str:
     return texto
 
 
+@lru_cache(maxsize=4096)
+def _problemas_del_sql(consulta: str) -> tuple[str, ...]:
+    """Motivos por los que la consulta no pasa la lista blanca (vacío = pasa). En caché: son constantes."""
+    return tuple(revisar_sql(consulta))
+
+
 class ConexionUsuario:
     """La conexión de UNA transacción de usuario. Solo ofrece consultas con parámetros y deja de servir al terminar."""
 
-    __slots__ = ("_activa", "_conexion", "_verificar")
+    __slots__ = ("_activa", "_conexion", "_revisar_sql", "_verificar")
 
-    def __init__(self, conexion: ConexionBd, verificar: Callable[[], Awaitable[None]] | None = None) -> None:
+    def __init__(
+        self,
+        conexion: ConexionBd,
+        verificar: Callable[[], Awaitable[None]] | None = None,
+        revisar_sql: bool = True,
+    ) -> None:
         self._conexion: ConexionBd | None = conexion
         self._activa = True
         self._verificar = verificar  # solo con ``verificar_cada_sentencia`` (pruebas y desarrollo)
+        self._revisar_sql = revisar_sql
 
     def _viva(self) -> ConexionBd:
         if not self._activa or self._conexion is None:
             raise ErrorContextoBd("La conexión del usuario ya terminó: no se puede usar fuera de su transacción.")
         return self._conexion
+
+    def _permitir(self, consulta: str) -> None:
+        if self._revisar_sql:
+            problemas = _problemas_del_sql(consulta)
+            if problemas:
+                raise SqlNoPermitido("Consulta rechazada por la lista blanca de SQL: " + "; ".join(problemas[:3]))
 
     def _cerrar(self) -> None:
         self._activa = False
@@ -205,24 +242,28 @@ class ConexionUsuario:
     # constantes de módulo); los valores SIEMPRE por parámetros ($1, $2, ...).
     async def fetch(self, consulta: str, *parametros: object) -> list[asyncpg.Record]:
         conexion = self._viva()
+        self._permitir(consulta)
         resultado = await conexion.fetch(consulta, *parametros)  # sql-literal-ok
         await self._sigue_en_transaccion(conexion)
         return resultado
 
     async def fetchrow(self, consulta: str, *parametros: object) -> asyncpg.Record | None:
         conexion = self._viva()
+        self._permitir(consulta)
         resultado = await conexion.fetchrow(consulta, *parametros)  # sql-literal-ok
         await self._sigue_en_transaccion(conexion)
         return resultado
 
     async def fetchval(self, consulta: str, *parametros: object) -> Any:
         conexion = self._viva()
+        self._permitir(consulta)
         resultado = await conexion.fetchval(consulta, *parametros)  # sql-literal-ok
         await self._sigue_en_transaccion(conexion)
         return resultado
 
     async def execute(self, consulta: str, *parametros: object) -> str:
         conexion = self._viva()
+        self._permitir(consulta)
         resultado = await conexion.execute(consulta, *parametros)  # sql-literal-ok
         await self._sigue_en_transaccion(conexion)
         return resultado
@@ -234,7 +275,10 @@ async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str, inic
     ``inicio`` es el marcador tomado al empezar (``None`` la primera vez, que es cuando se toma).
     """
     try:
-        estado = await conexion.fetchrow(_SQL_ESTADO_DE_TRANSACCION)
+        if inicio is None:  # la primera vez: una sola consulta
+            estado = await conexion.fetchrow(_SQL_IDENTIDAD_INICIAL)
+        else:
+            estado = await conexion.fetchrow(_SQL_ESTADO_DE_TRANSACCION)
         if estado is None:  # pragma: no cover - un SELECT sin FROM siempre devuelve una fila
             raise IdentidadNoVerificada(f"No se pudo leer el estado de la transacción ({cuando}).")
         marcador: datetime = estado["inicio"]
@@ -246,7 +290,7 @@ async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str, inic
             raise IdentidadNoVerificada(f"El rol actual no es {ROL_DE_TRABAJO} ({cuando}).")
         if estado["pm_interno"] != "":
             raise IdentidadNoVerificada(f"La marca interna de planes quedó encendida ({cuando}).")
-        uid = await conexion.fetchval(_SQL_QUIEN_ES)
+        uid = estado["uid"] if inicio is None else await conexion.fetchval(_SQL_QUIEN_ES)
     except asyncpg.InFailedSQLTransactionError as exc:
         raise TransaccionAbortada("Un error de SQL abortó la transacción: no se confirma nada.") from exc
     except asyncpg.InsufficientPrivilegeError as exc:  # el rol cambió entre las dos consultas (no debería pasar)
@@ -322,6 +366,7 @@ async def contexto_de_usuario(
     solo_lectura: bool = False,
     espera_s: float = ESPERA_POR_CONEXION_S,
     verificar_cada_sentencia: bool = False,
+    revisar_sql: bool | None = None,
 ) -> AsyncIterator[ConexionUsuario]:
     """Transacción explícita que actúa como el usuario de ``sesion``. Confirma al salir sin error; si no, deshace.
 
@@ -331,7 +376,9 @@ async def contexto_de_usuario(
             filas = await bd.fetch(CONSULTA, parametro)
 
     ``verificar_cada_sentencia`` (por defecto apagado; la configuración lo rechaza en producción) comprueba usuario, rol
-    y transacción después de CADA consulta, no solo al empezar y antes de confirmar.
+    y transacción después de CADA consulta, no solo al empezar y antes de confirmar. ``revisar_sql`` (por
+    defecto, SIEMPRE
+    encendido) rechaza antes de enviarla cualquier consulta que no pase la lista blanca de ``core/sql_permitido.py``.
     """
     sub = validar_sub(sesion.sub)
     aal = _validar_aal(sesion.aal)
@@ -351,7 +398,8 @@ async def contexto_de_usuario(
             async def comprobar() -> None:
                 await _verificar_identidad(conexion, sub, "tras la sentencia", inicio)
 
-            envoltura = ConexionUsuario(conexion, comprobar if verificar_cada_sentencia else None)
+            revisar = _REVISAR_SQL_POR_DEFECTO if revisar_sql is None else revisar_sql
+            envoltura = ConexionUsuario(conexion, comprobar if verificar_cada_sentencia else None, revisar)
             try:
                 yield envoltura
                 await _verificar_identidad(conexion, sub, "antes de confirmar", inicio)

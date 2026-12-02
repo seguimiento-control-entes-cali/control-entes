@@ -14,6 +14,7 @@ from collections.abc import AsyncIterator, Iterator
 import asyncpg
 import pytest
 
+from control_entes.core import contexto_bd
 from control_entes.core.bd import crear_pool
 from tests.integracion.preparar_bd import (
     BaseDePrueba,
@@ -77,6 +78,15 @@ async def pool(base: BaseDePrueba) -> AsyncIterator[asyncpg.Pool[asyncpg.Record]
         yield p
     finally:
         await p.close()
+
+
+@pytest.fixture(autouse=True)
+def sql_libre_en_las_pruebas_de_integracion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Estas pruebas mandan a propósito SQL que la lista blanca rechaza (``set_config``, ``commit``, objetos temporales)
+    para comprobar las OTRAS barreras (rol, identidad, ``DISCARD ALL``). Por eso la revisión de SQL
+    en ejecución se apaga aquí; ``test_sql_en_ejecucion.py`` la enciende y comprueba que, encendida (como en
+    producción), rechaza todo."""
+    monkeypatch.setattr(contexto_bd, "_REVISAR_SQL_POR_DEFECTO", False)
 
 
 __all__ = ["ejecutar"]
