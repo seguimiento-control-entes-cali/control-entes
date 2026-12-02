@@ -76,6 +76,7 @@ Totales: `uv run pytest` → **143 passed** (también con `TZ=America/Bogota`: 1
 | `[x]` B-21 | Preparar la base local: instalar `00_instalar_todo.sql` con los esquemas de Supabase simulados (como `tests/ayuda-pglite.mjs:22-28`) y datos ficticios | `backend/tests/integracion/preparar_bd.py`, `supabase_simulado.sql`, `conftest.py` | La instalación termina sin error; `verificar_cadena_auditoria()` `ok = true` | Bajo | No |
 | `[x]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null`; **`sub` vacío o nulo → el contexto se niega a cambiar de rol** (V-01); tras `commit` y tras error, la conexión devuelta al pool ya no tiene rol ni claims (V-02); en modo «autocommit» nada se ejecuta como usuario | **Alto** (corazón de la seguridad) | No |
 | `[x]` B-22b | **Candados de código** (V-04): prueba que falla si aparece `set role`, `set_config(` o `request.jwt` fuera de `core/contexto_bd.py`, o SQL armado con cadenas (f-strings/concatenación) en vez de parámetros | `backend/tests/unit/test_candados_sql.py` | La prueba detecta un ejemplo prohibido sembrado a propósito | Bajo | No |
+| `[~]` B-22c | **Ronda 2 del bloque B1** (segundo validador, 2-dic-2026): (A) `DISCARD ALL` al devolver la conexión y descarte si queda el esquema temporal; (B) lista blanca de SQL en el candado y en ejecución; (C) marcador de transacción contra `commit and chain`; (D) el 37 verifica `pg_db_role_setting`; (E) opción de pruebas que verifica la identidad tras cada sentencia (apagada en producción); (F) modelo de amenaza | `core/sql_permitido.py`, `core/bd.py`, `core/contexto_bd.py`, `core/config.py`, `supabase/37_rol_aplicacion.sql`, `tests/unit/test_candados_sql.py`, `tests/integracion/test_ronda2_restos_y_cadenas.py`, `tests/integracion/test_sql_en_ejecucion.py` | Cada ataque de `.validacion/ataques_b1*.py` está sembrado como prueba que falla sin la corrección; los 5 scripts, vueltos a correr, ya no logran el efecto (DISENO_BACKEND §13.3) | **Alto** (corazón de la seguridad) | No; falta la validación por otro agente. Por verificar en Supabase: DISENO_BACKEND §13.6 y P-18 |
 | `[ ]` B-23 | Validación real del token: **verificación local de la firma con las claves públicas (JWKS) en memoria, renovadas periódicamente** (B-00c, decidido el 2-dic-2026; respaldo: preguntar a Auth con caché corta). **Todavía no implementado** | `core/supabase_auth.py` | Pruebas con tokens ficticios (firma válida, inválida, vencido, sin `aal`) | Alto | Depende de B-00c |
 | `[ ]` B-24 | Módulo `identidad`: `GET /identidad/yo`, `POST /identidad/acceso` | `modules/identidad/...` | Contrato contra `RepositorioIdentidad` (`contratos/index.ts:97-101`); `accesos.user_id` queda con el usuario real | Medio | No |
 | `[ ]` B-25 | Módulo `auditoria`: eventos (300) y verificación | `modules/auditoria/...` | Permisos: Sup ve eventos, Dep 403; verificación con límite de frecuencia | Medio | No |
@@ -176,6 +177,28 @@ git). Veredicto: **aprobado con las correcciones de abajo** (commits `18dfa30` y
   raíz y frontend en verde (ver la fila de la bitácora). Actions del commit `56c0a5a`: Backend (calidad UTC y Bogotá con
   «281 passed» y PostgreSQL 17.12 por digest, contenedor success, publicar skipped), Pruebas (script 37: 93 verificaciones en las
   dos zonas) y Frontend 3.0 en success.
+
+### Ronda 2 del bloque B1 (agente implementador, 2-dic-2026) · por validar
+
+Respuesta a los huecos del segundo validador (A a F; detalle, límites y costos en
+`docs/backend/DISENO_BACKEND.md` §13). Commits de la rama: lista blanca y candado (`2c34513`), ``DISCARD ALL``, marcador y
+verificación por sentencia (`7379340`), script 37 (`056ecd3`) y los que siguen en el historial. Sin Supabase.
+
+- **A** restos entre usuarios: al devolver la conexión, verificación → `DISCARD ALL` → verificación; si `pg_my_temp_schema() <> 0` se descarta
+  (`core/bd.py:44-72`, `core/contexto_bd.py:326-347`). 13 restos × 3 formas de comprobarlo en `tests/integracion/test_ronda2_restos_y_cadenas.py`: la
+  misma conexión física queda limpia tras `reiniciar_conexion`; el reinicio anterior de asyncpg NO limpiaba funciones, tipos, dominios (incluido
+  `pg_temp.int4`), vistas, secuencias, tablas temporales ni sentencias preparadas (la prueba lo demuestra); con el pool completo el usuario
+  siguiente no ve nada (conexión descartada si hubo objetos temporales, reutilizada si no).
+- **B** lista blanca: `core/sql_permitido.py`; `tests/unit/test_candados_sql.py` pasó de 25 a 168 pruebas: 81 ataques sembrados que
+  antes pasaban, 18 SQL correctos sin falsas alarmas y casos de constantes reasignadas, ``**``, ``eval`` y acceso a internos.
+  En ejecución: `tests/integracion/test_sql_en_ejecucion.py` manda esos mismos 81 ataques con la revisión encendida y ninguno llega a la base.
+- **C** cadenas de transacción: `TransaccionEncadenada` para `commit and chain`, `rollback and chain`, `end and chain` y `commit; begin`, también con el rol y el
+  usuario restablecidos después. Límite: lo confirmado antes de la cadena queda confirmado (DISENO §13.4).
+- **D** el 37 sale con 13 columnas en true; con `alter role ... set` de `ce_app` o peligroso de `authenticated` la columna correspondiente sale
+  false (PGlite 105 verificaciones y PostgreSQL 17.12). **Por verificar:** qué ajustes trae hoy `authenticated` en Supabase (P-18).
+- **E** `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`: apagada por defecto, se rechaza con `CE_ENTORNO=produccion`; cuesta 0,68 ms por sentencia (×2,3 con 20
+  inserciones).
+- **F** modelo de amenaza: DISENO_BACKEND §13.1.
 
 ## Bloque C · Módulos (orden de `docs/HOJA_DE_RUTA_README.md:148-150`)
 

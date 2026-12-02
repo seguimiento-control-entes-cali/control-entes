@@ -378,3 +378,107 @@ así, el 36 (O6) y el 37 llegan a producción solo en la etapa D/E y con aprobac
 **Veredicto del validador:** *aprobado con correcciones*. Las citas son fieles y el diseño es sólido. Antes de escribir
 el código del bloque B deben quedar resueltas V-01, V-02 y V-04 (en el diseño de `core/contexto_bd.py` y sus pruebas) y
 decididas P-01 y P-14 (con el dato de `statement_timeout` de V-05). El bloque A puede empezar.
+
+## 13. Ronda 2 del bloque B1: modelo de amenaza y barreras (2-dic-2026)
+
+> **Quién:** agente implementador, a partir de lo que halló el segundo validador (ataques reproducidos en PostgreSQL 17.12
+> real, datos ficticios; scripts en `.validacion/`, fuera de git). **Regla:** cada afirmación lleva su fuente leída en
+> esta tarea; lo no comprobado dice «por verificar».
+
+### 13.1 Modelo de amenaza (qué se defiende y qué no)
+
+- **El usuario final NUNCA controla texto SQL.** Toda consulta del backend es una constante del código y los valores van
+  por parámetros (`$1`, `$2`...): el candado de código lo exige (`backend/tests/unit/test_candados_sql.py`, regla 3 y
+  `revisar_codigo`). Una inyección de SQL por una petición no es el escenario que se defiende aquí (si existiera, sería un
+  error de programación que el mismo candado detecta).
+- **Lo que se defiende** es un **error o un código malicioso del propio backend** (un módulo mal escrito, una dependencia
+  comprometida, una consulta armada con texto por descuido) que intente cambiar de identidad a mitad de transacción, dejar
+  restos para el usuario siguiente de la misma conexión, confirmar a medias o cambiar la configuración persistente de los
+  roles. Un programador con acceso total al repositorio y a los secretos puede, por definición, saltarse cualquier candado
+  de texto: contra eso valen la revisión de código (PR), el rol `ce_app` sin permisos propios y la verificación de
+  identidad de la base, no un analizador.
+- **Orden de las barreras (de afuera hacia adentro):** (1) candado de código sobre el árbol de Python (`src/`); (2) lista
+  blanca de SQL (`core/sql_permitido.py`), aplicada por el candado **y otra vez en ejecución** sobre todo texto que llega a
+  `ConexionUsuario`; (3) el rol: `ce_app` sin permisos y `set local role authenticated` solo dentro de `core/contexto_bd.py`;
+  (4) verificación de identidad al empezar y antes de confirmar (y, solo en pruebas, tras cada sentencia) con marcador de
+  transacción; (5) al devolver la conexión: verificación, `DISCARD ALL` y descarte si queda el esquema temporal; (6) la RLS
+  y las funciones de la base, que siguen decidiendo como con la Data API.
+
+### 13.2 Qué se cambió por cada hueco (A a F)
+
+| Hueco | Qué se hizo | Dónde |
+|---|---|---|
+| **A** restos entre usuarios en la misma conexión (funciones, tipos, dominios, vistas, secuencias temporales; `pg_temp.int4` alteraba la consulta siguiente) | Al devolver la conexión: verificación (como antes) → `DISCARD ALL` → nueva verificación; si `pg_my_temp_schema() <> 0` la conexión se descarta (asyncpg la termina y el pool abre otra). Compatible con `statement_cache_size=0` (`core/bd.py:98`): sin caché de sentencias, asyncpg no guarda sentencias con nombre que `DEALLOCATE ALL` pudiera invalidar (**por verificar** con el pooler real, B-43) | `core/bd.py:44-72`, `core/contexto_bd.py:106-114` y `:326-347` |
+| **B** lista negra → lista blanca | `core/sql_permitido.py` con `tokenizar` (comentarios anidados, cadenas, `$$`, `$1`) y `revisar_sql`: una sola sentencia; primera palabra `select`/`insert`/`update`/`delete`/`with`; `into` solo tras `insert`; toda llamada `nombre(` en `FUNCIONES_PUBLIC` (24 de `public`, de INVENTARIO §3.1-3.2), `FUNCIONES_PERMITIDAS` (53 de PostgreSQL) o `auth.uid`; sin comillas dobles, `U&`, `E'...'` ni barra invertida en cadenas; sin `pg_*`, `information_schema`, `set_config`, `request.jwt`, `pm.interno` ni `role`; solo se reconocen como espacios los de PostgreSQL (un U+00A0 es letra de identificador para la base). El candado de código resuelve la constante de módulo solo si se enlaza **una vez** en el archivo (reasignarla, un parámetro del mismo nombre, `global` o importarla la invalida), rechaza `**` en una consulta, `eval`/`exec`/`compile`/`globals`/`__import__` y el acceso a `_conexion`/`_viva`/`_cerrar`/`_activa`. La marca `# sql-literal-ok` sigue solo en `bd.py` y `contexto_bd.py` (que además deben cumplir «una sola sentencia») | `core/sql_permitido.py:44-340`, `tests/unit/test_candados_sql.py:129-250` |
+| **B** además, en ejecución | `ConexionUsuario` revisa cada consulta con la misma lista antes de enviarla (`SqlNoPermitido`); el resultado queda en caché (0,10 µs por consulta repetida; 73 µs la primera vez). Siempre encendida; solo las pruebas de integración la apagan a propósito (`tests/integracion/conftest.py`) para comprobar las demás capas | `core/contexto_bd.py:68`, `:198-230` |
+| **C** `commit and chain` / `end and chain` / `commit; begin` | Cubiertos por B.1 y B.2. Además, en ejecución: `transaction_timestamp()` se toma al empezar y se compara antes de confirmar (y tras cada sentencia con la opción E): si cambió, `TransaccionEncadenada` (subclase de `IdentidadNoVerificada`), aunque el código haya restablecido rol y usuario | `core/contexto_bd.py:82-91`, `:272-310` |
+| **D** `alter role ... set` y objetos grandes | Cubiertos por B (`alter` no es una primera palabra permitida; `lo_*` no está en la lista). Script 37: dos columnas nuevas en la verificación (13 en total): `ce_app_sin_ajustes_propios` y `authenticated_sin_ajustes_peligrosos` (acepta solo `statement_timeout`, `lock_timeout` e `idle_in_transaction_session_timeout`), más una consulta de solo lectura con los ajustes de hoy (`pg_db_role_setting`). 00 regenerado; la huella del esquema no cambia | `supabase/37_rol_aplicacion.sql` (verificación y consulta final), `tests/rol-aplicacion.test.mjs`, `backend/tests/integracion/test_rol_aplicacion.py` |
+| **E** verificar `auth.uid()` tras cada escritura | `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA=1` (solo `desarrollo` y `prueba`; con `produccion` el backend **no arranca**) y `contexto_de_usuario(..., verificar_cada_sentencia=True)`: comprueba rol, usuario, marca interna y marcador de transacción después de CADA consulta | `core/config.py:34`, `:116-121`; `core/contexto_bd.py:200-230`, `:366-402` |
+| **F** documentación | Esta sección | — |
+
+### 13.3 Ataques de los validadores: antes y después
+
+Resultados reales (PostgreSQL 17.12, datos ficticios), con los mismos scripts sin modificar (`.validacion/ataques_b1*.py`,
+ejecutados con el contenedor `ronda2_ejecutar.py`, que solo puede apagar la revisión de SQL en ejecución para mostrar qué
+detienen las demás capas). «Antes» = salidas de la ronda 1 (`.validacion/ronda1_antes/`).
+
+| Ataque | Antes | Después, con todo encendido (producción) | Después, sin la lista blanca en ejecución (solo capas A, C, rol e identidad) |
+|---|---|---|---|
+| Función, tipo, dominio, vista, secuencia o tabla temporal de A visible para B en la misma conexión | B la veía (`1a`, `1b`, `1c`) o alteraba su consulta (`pg_temp.int4`: `CheckViolationError` para B) | A es rechazado antes de llegar a la base | La conexión se descarta (`pg_my_temp_schema() <> 0`); B recibe 7 en `select 7::int4` y «schema pg_temp does not exist» |
+| Cursor `WITH HOLD`, `LISTEN`, candado de aviso, `search_path`/GUC de sesión | Ya los limpiaba el reinicio de asyncpg | Rechazados | Misma conexión, ya limpia (`DISCARD ALL`) |
+| `commit and chain`, `rollback and chain`, `end and chain`, `commit; begin` | `IdentidadNoVerificada` genérico, fila de antes de la cadena confirmada (3 de 4) | Rechazados antes de enviarse; filas confirmadas 0 | `TransaccionEncadenada`; la parte anterior sigue confirmada en 3 de las 4 (solo `rollback and chain` la deshace; límite 13.4) |
+| `query_to_xml`/`ts_stat` con `set_config` partido (secA lee 7 perfiles como admin) | Se confirmaba sin error | Rechazados (`función no permitida`) | **Siguen funcionando**: solo la lista blanca los detiene |
+| Cambio+escritura+restauración dentro de una función temporal (fila de admin confirmada) | Fila confirmada = 1 | Rechazado; fila confirmada = 0 | **Sigue funcionando** (fila = 1) |
+| `alter role authenticated set search_path = pg_temp` (persistente) | Quedaba en `pg_db_role_setting` | Rechazado; `pg_db_role_setting` vacío | **Sigue funcionando**; el script 37 lo detecta con la columna nueva |
+| Objeto grande creado por A y leído por B | B lo leía | Rechazado (`lo_from_bytea` no está en la lista) | **Sigue funcionando** (ver 13.4) |
+
+### 13.4 Límites que quedan (dicho con claridad)
+
+1. **La lista blanca es de texto.** Si alguien arma SQL por un camino que el candado no vea y desactiva la revisión en
+   ejecución (solo se puede cambiando la constante `_REVISAR_SQL_POR_DEFECTO` o pasando `revisar_sql=False`, y el candado de
+   código prohíbe ambas cosas en `src/`), las demás capas no detienen
+   `query_to_xml`, funciones temporales que cambian y restauran la identidad en una sola sentencia, `alter role`, ni los
+   objetos grandes (la fila de la tabla anterior). Se aceptó: el SQL es código revisado por PR y el usuario final no lo controla.
+2. **Una cadena de transacción se detecta DESPUÉS.** Lo confirmado antes de `commit and chain` queda confirmado (la base ya lo
+   hizo); la envoltura impide lo que vendría después y avisa. Lo que lo impide es la lista blanca.
+3. **La verificación por sentencia (E) no ve** un cambio de identidad que se hace y se deshace dentro de UNA sola sentencia.
+4. **Objetos grandes** (`lo_*`): son objetos de la base, no de la sesión; `DISCARD ALL` no los toca y el rol `authenticated`
+   es el mismo para todos los usuarios. Hoy solo los frena la lista blanca. Quitar el permiso de ejecución de `lo_*` a PUBLIC
+   cambiaría permisos de producción: decisión de Erika (no incluida), **por verificar** qué permiso tiene `authenticated` allí.
+5. **`CREATE` en `public`**: no se comprobó si `authenticated` lo tiene en Supabase; **por verificar**. Con él, el usuario podría crear objetos persistentes visibles para todos.
+6. La lista de funciones se amplía **una por una** con revisión (cada alta lleva su prueba); lo que hoy no esté, falla.
+
+### 13.5 Costo medido (PostgreSQL 17.12 local, 127.0.0.1; medianas; la red real suma el viaje de cada consulta extra)
+
+| Qué | Antes (ronda 1) | Ahora |
+|---|---|---|
+| Transacción de usuario con un `select` (acquire + claims + rol + verificación + consulta + verificación + commit + devolver) | 4,5 ms (dos corridas: 4,49 y 4,54) | 5,3 ms (dos corridas: 5,26 y 5,40) → **+0,8 ms (+18 %)**, de los cuales ~0,6 ms es el reinicio |
+| Devolver la conexión al pool (verificación + reinicio + verificación) | 0,87 ms | 1,48 ms (`DISCARD ALL` y la comprobación posterior) |
+| Verificación de identidad (al empezar: 1 consulta; antes de confirmar: 2) | 0,32 ms | 0,32 ms al empezar; **0,59 ms** antes de confirmar y tras cada sentencia con la opción E (dos consultas) |
+| Revisión de SQL en ejecución | — | 0,10 µs en caché; 73 µs la primera vez de cada consulta (39 µs de `tokenizar`): invisible frente a 5 ms |
+| E: verificar tras cada sentencia, transacción con 20 inserciones | 10,3 ms | 23,9 ms (**×2,3**, unos 0,68 ms por sentencia): por eso **solo pruebas y desarrollo** |
+
+Mediciones en `.validacion/ronda2_medicion.txt`. El impacto en 80 usuarios simultáneos se mide en B-44 (prueba de carga).
+
+### 13.6 Por verificar en Supabase (no se supuso nada)
+
+- **Permiso `TEMP` de `ce_app`/`authenticated`** y qué pasa con el esquema temporal en Supabase.
+- **Objetos grandes**: si `authenticated` puede crearlos y leer los de otro usuario allí (en la base de prueba sí).
+- **Pooler en modo transacción**: que `DISCARD ALL` y `set local role` se comporten como en una conexión directa; el modo
+  transacción del pooler no mantiene el estado de sesión, por lo que `DISCARD ALL` podría ser redundante o rechazarse
+  (documentación de Supabase por consultar; B-43).
+- **Ajustes propios de `authenticated`** (`statement_timeout` u otros). Consulta de solo lectura que Erika corre en el SQL Editor
+  **antes** de ejecutar el 37 (la misma que el script trae al final):
+
+```sql
+select coalesce(r.rolname::text, '(todos los roles)') as rol,
+       coalesce(d.datname::text, '(todas las bases)') as base,
+       s.setconfig                                    as ajustes
+  from pg_db_role_setting s
+  left join pg_roles r on r.oid = s.setrole
+  left join pg_database d on d.oid = s.setdatabase
+ order by 1, 2;
+```
+
+  Si `authenticated` trae algo distinto de los tiempos máximos (p. ej. `search_path`), la columna
+  `authenticated_sin_ajustes_peligrosos` del 37 saldrá `false` y hay que revisarlo antes de seguir.
