@@ -24,8 +24,27 @@ jobs:
       fail-fast: false
       matrix:
         tz: [UTC, America/Bogota]
+
+    # PostgreSQL 17 de servicio para las pruebas de integración (B-21): imagen oficial fijada por versión Y huella
+    # (docker-content-digest de Docker Hub, consultado el 2-dic-2026). Datos ficticios; la contraseña es de un contenedor
+    # que se destruye al terminar el trabajo (no es un secreto).
+    services:
+      postgres:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: prueba-ficticia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TZ: ${{ matrix.tz }}
+      CE_PG_ADMIN_URL: postgresql://postgres:prueba-ficticia@localhost:5432/postgres
+      # En Actions las pruebas de integración NO se pueden omitir: sin base, fallan.
+      CE_EXIGIR_BD: '1'
     defaults:
       run:
         working-directory: backend

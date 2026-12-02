@@ -1,0 +1,117 @@
+/* Script 37 (rol ce_app del backend; paso B-20) en un PostgreSQL real (PGlite), sin Supabase y con datos inventados.
+   La misma batería corre contra PostgreSQL 17 portátil desde backend/tests/integracion/test_rol_aplicacion.py.
+   Comprueba: el rol existe sin privilegios (sin BYPASSRLS, sin herencia, solo miembro de authenticated); es idempotente;
+   sin cambiar de rol no lee tablas ni ejecuta cargar_historico, sembrar_desde_historico, pm_importar, pm_revisar_avance,
+   pm_eliminar_plan (ni cerrar_requerimiento ni pm_enviar_formulacion); solo puede cambiarse a authenticated; y la LISTA de
+   funciones que ejecuta por el permiso por defecto de PUBLIC (observación V-03): ninguna se salta su control sin usuario,
+   salvo org_oficial (hallazgo documentado: solo devuelve un nombre).
+   Como rls.test.mjs, se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
+import assert from 'node:assert';
+import { abrirPglite, leerScript } from './ayuda-pglite.mjs';
+
+const db = await abrirPglite('script 37 (rol ce_app)');
+if (!db) process.exit(0);
+let n = 0;
+const eq = (real, esperado, msg) => { assert.deepStrictEqual(real, esperado, msg); n++; };
+const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
+
+const S37 = leerScript('37_rol_aplicacion.sql');
+await db.exec(leerScript('00_instalar_todo.sql')); // ya trae el 37
+
+// ---- La consulta de verificación del propio script: 11 columnas, todas en true
+const i = S37.indexOf("select\n  exists (select 1 from pg_roles where rolname = 'ce_app')");
+const VERIFICACION = S37.slice(i, S37.indexOf(';\n', i));
+const verificar = async () => (await db.query(VERIFICACION)).rows[0];
+{
+  const v = await verificar();
+  eq(Object.keys(v).length, 11, 'la verificación tiene 11 columnas');
+  for (const [k, val] of Object.entries(v)) ok(val === true, `verificación del 37: ${k}`);
+}
+
+// ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)
+await db.exec(S37); await db.exec(S37);
+for (const [k, val] of Object.entries(await verificar())) ok(val === true, `tras repetirlo: ${k}`);
+
+// ---- Atributos y pertenencias
+{
+  const r = (await db.query(`select rolcanlogin, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication, rolinherit
+                               from pg_roles where rolname = 'ce_app'`)).rows[0];
+  eq(r, { rolcanlogin: true, rolsuper: false, rolbypassrls: false, rolcreatedb: false, rolcreaterole: false,
+          rolreplication: false, rolinherit: false }, 'atributos de ce_app');
+  const m = (await db.query(`select g.rolname from pg_auth_members m join pg_roles g on g.oid = m.roleid
+                               join pg_roles u on u.oid = m.member where u.rolname = 'ce_app'`)).rows.map(x => x.rolname);
+  eq(m, ['authenticated'], 'solo es miembro de authenticated');
+  ok(!/\bpassword\b/i.test(S37.split('\n').filter(l => !l.trim().startsWith('--')).join('\n')), 'el script no trae contraseña');
+}
+
+// ---- Como ce_app SIN cambiar de rol (set role en una transacción que se deshace)
+async function comoApp(sql, params = []) {
+  await db.exec('begin');
+  try { await db.exec('set local role ce_app'); const r = await db.query(sql, params); return { filas: r.rows }; }
+  catch (e) { return { error: e.message }; }
+  finally { await db.exec('rollback'); }
+}
+{
+  const tablas = (await db.query(`select format('%I.%I', n.nspname, c.relname) as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                                    where n.nspname in ('public', 'auth', 'storage') and c.relkind in ('r', 'p', 'v', 'm', 'f')`)).rows;
+  ok(tablas.length >= 27, 'hay tablas que probar');
+  for (const { t } of tablas) {
+    const r = await comoApp(`select count(*) from ${t}`);
+    ok(r.error && /permission denied|permiso denegado/i.test(r.error), `ce_app no lee ${t}: ${r.error}`);
+  }
+  for (const s of ['insert into public.config default values', 'update public.config set dias_rojo = 1', 'delete from public.audit_log',
+                   'create table public.intruso (x int)', 'create schema intruso']) {
+    const r = await comoApp(s);
+    ok(r.error && /permission denied|permiso denegado/i.test(r.error), `ce_app no puede: ${s}`);
+  }
+}
+
+// ---- Funciones privilegiadas: sin permiso de ejecución para ce_app
+const PRIVILEGIADAS = ['cargar_historico', 'sembrar_desde_historico', 'pm_importar', 'pm_revisar_avance', 'pm_eliminar_plan',
+                       'cerrar_requerimiento', 'pm_enviar_formulacion'];
+{
+  const f = (await db.query(`select p.proname, p.oid::regprocedure::text as firma,
+      'select * from ' || p.oid::regproc::text || '(' || coalesce((select string_agg('null::' || format_type(a, null), ', ')
+        from unnest(string_to_array(p.proargtypes::text, ' ')::oid[]) a where p.proargtypes::text <> ''), '') || ')' as llamada,
+      has_function_privilege('ce_app', p.oid, 'execute') as puede
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.proname = any($1::text[])`, [PRIVILEGIADAS])).rows;
+  eq([...new Set(f.map(x => x.proname))].sort(), [...PRIVILEGIADAS].sort(), 'existen las siete funciones');
+  for (const x of f) {
+    ok(x.puede === false, `ce_app no tiene EXECUTE sobre ${x.firma}`);
+    const r = await comoApp(x.llamada);
+    ok(r.error && /permission denied|permiso denegado/i.test(r.error), `ce_app no ejecuta ${x.firma}: ${r.error}`);
+  }
+}
+
+// ---- Cambio de rol: solo a authenticated
+{
+  await db.exec('begin'); await db.exec('set local role ce_app'); await db.exec('set local role authenticated');
+  eq((await db.query('select current_user as u')).rows[0].u, 'authenticated', 'ce_app se cambia a authenticated');
+  await db.exec('rollback');
+  // (En PGlite la sesión es de superusuario y SET ROLE se decide por el usuario de la sesión; que ce_app no pueda llegar a
+  // otros roles con un inicio de sesión real se prueba en backend/tests/integracion/test_rol_aplicacion.py.)
+  for (const rol of ['anon', 'service_role', 'postgres']) {
+    ok(!(await db.query("select pg_has_role('ce_app', $1, 'member') as m", [rol])).rows[0].m, `ce_app no es miembro de ${rol}`);
+  }
+}
+
+// ---- V-03: lista de funciones ejecutables por ce_app (permiso por defecto de PUBLIC) y qué hacen sin usuario
+{
+  const fs = (await db.query(`select p.proname, p.prosecdef, p.prorettype = 'trigger'::regtype as disparador
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('ce_app', p.oid, 'execute')`)).rows;
+  eq([...new Set(fs.filter(x => x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
+    ['current_dep', 'current_dep_name', 'current_rol', 'escalar_requerimiento', 'org_oficial', 'verificar_cadena_auditoria'],
+    'security definer ejecutables (revisar V-03 si cambia)');
+  eq([...new Set(fs.filter(x => !x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
+    ['audit_hash', 'org_key', 'pm_interno', 'pm_misma_operacion', 'pm_resolucion_de'], 'funciones sin security definer ejecutables');
+
+  eq((await comoApp('select public.current_rol() as r')).filas[0].r, null, 'current_rol() sin usuario es nulo');
+  eq((await comoApp('select public.current_dep() as r')).filas[0].r, null, 'current_dep() sin usuario es nulo');
+  eq((await comoApp('select public.current_dep_name() as r')).filas[0].r, null, 'current_dep_name() sin usuario es nulo');
+  ok(/Sin permiso/.test((await comoApp('select * from public.verificar_cadena_auditoria()')).error), 'verificar_cadena_auditoria niega sin usuario');
+  ok(/Tu rol no puede escalar alertas/.test((await comoApp('select public.escalar_requerimiento(gen_random_uuid())')).error), 'escalar_requerimiento niega sin usuario');
+  const nombre = (await db.query('select nombre from public.dependencias order by id limit 1')).rows[0].nombre;
+  eq((await comoApp('select public.org_oficial($1) as r', [nombre])).filas[0].r, nombre, 'HALLAZGO V-03: org_oficial no exige usuario (solo devuelve un nombre)');
+}
+
+console.log(`OK: ${n} verificaciones del script 37 (rol ce_app)`);

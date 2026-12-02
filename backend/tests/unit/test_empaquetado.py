@@ -97,3 +97,15 @@ def test_las_pruebas_corren_en_utc_y_bogota() -> None:
 def test_las_acciones_externas_estan_fijadas_a_una_version() -> None:
     for uso in re.findall(r"uses:\s*(\S+)", TEXTO_FLUJO):
         assert re.search(r"@(v\d+|[0-9a-f]{40})$", uso), f"{uso} no tiene versión fijada"
+
+
+def test_el_flujo_levanta_postgresql_17_fijado_y_exige_las_pruebas_de_integracion() -> None:
+    """B-21: en Actions las pruebas de integración corren (con PostgreSQL de servicio) y no se pueden omitir."""
+    calidad = cast(dict[str, Any], FLUJO["jobs"]["calidad"])
+    imagen = cast(str, calidad["services"]["postgres"]["image"])
+    assert re.fullmatch(r"postgres:17\.\d+@sha256:[0-9a-f]{64}", imagen), imagen  # versión exacta Y huella
+    env = cast(dict[str, str], calidad["env"])
+    assert env["CE_EXIGIR_BD"] == "1"
+    assert env["CE_PG_ADMIN_URL"].startswith("postgresql://postgres:")
+    assert "localhost:5432" in env["CE_PG_ADMIN_URL"]
+    assert "secrets." not in env["CE_PG_ADMIN_URL"]  # contraseña de un contenedor desechable, no un secreto
