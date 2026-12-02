@@ -1,0 +1,56 @@
+{
+  "components": {
+    "schemas": {
+      "Salud": {
+        "description": "Respuesta de ``GET /salud``.",
+        "properties": {
+          "estado": {
+            "const": "ok",
+            "title": "Estado",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "version"
+        ],
+        "title": "Salud",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "summary": "API del backend de Control de Entes (Alcaldía Distrital de Santiago de Cali).",
+    "title": "Control de Entes · backend",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/salud": {
+      "get": {
+        "description": "Responde si el proceso está vivo. No consulta la base (``/salud/lista`` llega con el bloque B).",
+        "operationId": "salud_salud_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "El proceso está vivo",
+        "tags": [
+          "salud"
+        ]
+      }
+    }
+  }
+}

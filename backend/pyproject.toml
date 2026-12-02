@@ -1,0 +1,99 @@
+[project]
+name = "control-entes-backend"
+version = "0.1.0"
+description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI, bloque A (esqueleto sin base de datos)."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pyjwt>=2.15.1",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "import-linter>=2.17",
+    "httpx2>=2.17.0",
+    "pyyaml>=6.0.4",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "control_entes"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ASYNC", "RUF", "S", "C4", "PT", "PIE", "T20"]
+ignore = [
+    "RUF001",  # el texto del proyecto está en español (tildes, signos ¿¡ y «»)
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/control_entes/herramientas/*" = ["T201"]  # herramientas de línea de comandos: imprimen en pantalla
+"tests/**" = ["S101", "S105", "S106", "S404", "S603"]  # aserciones y credenciales ficticias son normales en pruebas
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+# Reglas de capas (paso B-08). Los módulos de negocio serán control_entes.modules.<módulo>.{api,aplicacion,dominio,
+# infraestructura}; el diagrama de DISENO_BACKEND §2.1 es  api -> aplicacion -> dominio <- infraestructura.
+# Los comodines (*) cubren cada módulo que se agregue; la prueba tests/unit/test_capas.py siembra una importación
+# prohibida y demuestra que la revisión falla.
+[tool.importlinter]
+root_package = "control_entes"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Capas de cada módulo: api > aplicacion | infraestructura > dominio"
+type = "layers"
+layers = ["api", "aplicacion | infraestructura", "dominio"]
+containers = ["control_entes.modules.*"]
+
+[[tool.importlinter.contracts]]
+name = "dominio y aplicacion no conocen la web ni la base"
+type = "forbidden"
+source_modules = [
+    "control_entes.modules.*.dominio",
+    "control_entes.modules.*.aplicacion",
+]
+forbidden_modules = ["fastapi", "starlette", "uvicorn", "httpx", "httpx2", "sqlalchemy", "asyncpg", "psycopg"]
+
+[[tool.importlinter.contracts]]
+name = "dominio y shared no importan core"
+type = "forbidden"
+source_modules = [
+    "control_entes.modules.*.dominio",
+    "control_entes.shared",
+]
+forbidden_modules = ["control_entes.core", "control_entes.main"]
+
+[[tool.importlinter.contracts]]
+name = "core y shared no importan los módulos de negocio"
+type = "forbidden"
+source_modules = ["control_entes.core", "control_entes.shared"]
+forbidden_modules = ["control_entes.modules"]

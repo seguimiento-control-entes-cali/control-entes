@@ -1,0 +1,126 @@
+# Backend (docs/backend/PLAN_CONSTRUCCION.md, B-10 y B-12): calidad, pruebas en dos zonas horarias, construcción del
+# contenedor y, SOLO en un envío a main, publicación en ghcr.io (GitHub Packages).
+# Corre únicamente cuando cambia backend/** o este archivo; no toca los flujos actuales ni sus comprobaciones obligatorias.
+# Sin secretos propios: la publicación usa el GITHUB_TOKEN que GitHub entrega a cada ejecución.
+name: Backend
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+# Permisos mínimos para todo el flujo; el único que escribe paquetes es el trabajo «publicar».
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [UTC, America/Bogota]
+    env:
+      TZ: ${{ matrix.tz }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Versión fijada por su huella (la misma que muestra la documentación de la acción: v10.4.1).
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - name: Dependencias (exactas, de uv.lock)
+        run: uv sync --locked
+      - name: Lint (ruff)
+        run: uv run ruff check
+      - name: Formato (ruff)
+        run: uv run ruff format --check
+      - name: Tipos (mypy --strict)
+        run: uv run mypy
+      - name: Reglas de capas (import-linter)
+        run: uv run lint-imports
+      - name: Pruebas
+        run: uv run pytest
+      - name: openapi.json al día
+        run: uv run python -m control_entes.herramientas.openapi --revisar
+
+  contenedor:
+    needs: calidad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construir la imagen (sin publicar)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          push: false
+          load: true
+          tags: control-entes-backend:prueba
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: La imagen no corre como administrador
+        run: |
+          uid="$(docker run --rm --entrypoint id control-entes-backend:prueba -u)"
+          echo "UID dentro del contenedor: $uid"
+          test "$uid" != "0"
+      - name: Sin configuración, el contenedor se detiene con un mensaje claro (código 2)
+        run: |
+          set +e
+          docker run --rm control-entes-backend:prueba
+          codigo=$?
+          echo "código de salida: $codigo"
+          test "$codigo" = "2"
+      - name: Con configuración, responde en /salud
+        run: |
+          docker run -d --name ce -p 8000:8000 \
+            -e CE_ENTORNO=prueba -e CE_ORIGENES_PERMITIDOS=https://app.ejemplo.test \
+            control-entes-backend:prueba
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/salud; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/salud | grep -q '"estado":"ok"'
+          docker logs ce
+          docker rm -f ce
+
+  # Solo en un envío (push) a main, nunca en una solicitud de cambios. Es el único trabajo con permiso de escribir paquetes.
+  publicar:
+    needs: contenedor
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Etiquetas y datos de la imagen
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # Nombre en minúsculas: ghcr.io/<organización>/<repositorio>/backend
+          images: ghcr.io/${{ github.repository }}/backend
+          tags: |
+            type=sha
+            type=raw,value=latest
+      - name: Construir y publicar
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
