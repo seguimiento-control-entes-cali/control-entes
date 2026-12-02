@@ -34,7 +34,7 @@ def test_las_imagenes_base_estan_fijadas_por_digest() -> None:
     bases = _instrucciones("FROM")
     assert len(bases) == 3
     for base in bases:
-        assert re.search(r"@sha256:[0-9a-f]{64}( AS w+)?$", base), f"{base} no está fijada por digest"
+        assert re.search(r"@sha256:[0-9a-f]{64}( AS \w+)?$", base), f"{base} no está fijada por digest"
 
 
 def test_dockerfile_no_trae_claves_ni_archivos_de_entorno() -> None:
