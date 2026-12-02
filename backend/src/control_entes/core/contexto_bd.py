@@ -1,0 +1,243 @@
+"""Usuario por transacción: la ÚNICA puerta para ejecutar consultas como un usuario (B-22; DISENO_BACKEND §4.2).
+
+El backend se conecta con el rol ``ce_app``, que no puede nada por sí mismo (``supabase/37_rol_aplicacion.sql``). Para
+trabajar abre una transacción explícita y, dentro de ella, en este orden:
+
+1. fija con alcance LOCAL a la transacción (``set_config(..., true)``) ``request.jwt.claims`` (el payload completo del
+   token ya validado, con ``sub``, ``role = authenticated`` y ``aal`` impuestos por esta función, V-05) y
+   ``request.jwt.claim.sub`` (se fijan las dos variables porque cuál lee el ``auth.uid()`` real de Supabase está por
+   verificar) y el ``statement_timeout`` (V-05);
+2. cambia al rol de trabajo con ``set local role authenticated``;
+3. comprueba, en la misma transacción, que ``auth.uid()`` es el ``sub`` pedido y que el rol actual es ``authenticated``
+   (V-01): si no coincide, aborta. Lo mismo se comprueba otra vez justo antes de confirmar (si el código del llamador
+   cambió de rol o dejó ``pm.interno`` encendido, no se confirma nada).
+
+Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados_sql.py`` vigila (V-02, V-04):
+
+* solo ``set local`` y ``set_config(..., true)``; NUNCA de sesión: un ``SET ROLE`` o ``set_config(..., false)`` pasaría
+  la identidad al siguiente usuario de la misma conexión;
+* siempre dentro de una transacción explícita; jamás en modo autocommit (donde ``set_config(..., true)`` duraría una
+  sola sentencia);
+* ``sub`` debe ser un UUID canónico: vacío, nulo o de otro formato → ``UsuarioInvalido`` ANTES de tocar la base. Sin un
+  ``sub`` válido ``auth.uid()`` sería nulo y varias funciones se saltan su control (V-01);
+* solo SQL con parámetros; ninguna sentencia de este archivo se arma con texto.
+
+Este es el único archivo de ``src/`` que puede contener ``set_config``, ``set role``, ``request.jwt`` o ``pm.interno``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any, Final
+from uuid import UUID
+
+import asyncpg
+
+from control_entes.core.registro import registrar
+from control_entes.core.sesion import Sesion
+
+# Lo que entrega el pool al tomar una conexión (un proxy que se comporta como asyncpg.Connection)
+ConexionBd = asyncpg.Connection[asyncpg.Record] | asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
+
+ROL_DE_TRABAJO: Final = "authenticated"  # el mismo que usa la Data API; el literal vive en _SQL_CAMBIAR_ROL
+# Tiempo máximo de cada sentencia. PROVISIONAL: el valor real que PostgREST aplica al rol authenticated en producción
+# está por verificar (V-05, pregunta P-14); Erika lo obtiene con una consulta de solo lectura.
+TIMEOUT_SENTENCIA_MS: Final = 8_000
+TIMEOUT_MAXIMO_MS: Final = 600_000
+ESPERA_POR_CONEXION_S: Final = 5.0
+MAXIMO_BYTES_CLAIMS: Final = 16_384
+
+_SQL_FIJAR_CLAIMS: Final = (
+    "select set_config('request.jwt.claims', $1, true),"
+    " set_config('request.jwt.claim.sub', $2, true),"
+    " set_config('statement_timeout', $3, true)"
+)
+_SQL_CAMBIAR_ROL: Final = "set local role authenticated"
+_SQL_VERIFICAR_IDENTIDAD: Final = (
+    "select auth.uid()::text as uid, current_user::text as usuario,"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno"
+)
+# Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes.
+_SQL_ESTADO_LIMPIO: Final = (
+    "select current_user::text as usuario, session_user::text as sesion,"
+    " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
+    " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno"
+)
+
+
+class ErrorContextoBd(Exception):
+    """No se pudo (o no se debe) ejecutar nada como ese usuario."""
+
+
+class UsuarioInvalido(ErrorContextoBd):
+    """``sub``, ``aal``, claims o tiempo máximo inválidos: se rechaza antes de tocar la base."""
+
+
+class IdentidadNoVerificada(ErrorContextoBd):
+    """La base no reconoce al usuario pedido (``auth.uid()`` o el rol actual no coinciden): se aborta la transacción."""
+
+
+class ConexionContaminada(ErrorContextoBd):
+    """Una conexión volvió al pool con rol, claims o marcas de un usuario: es un error de programación (V-02)."""
+
+
+class BdNoDisponible(ErrorContextoBd):
+    """No hubo una conexión libre dentro del tiempo de espera (pool saturado)."""
+
+
+def validar_sub(sub: object) -> str:
+    """Devuelve el UUID canónico (minúsculas, con guiones) o falla. Rechaza vacío, nulo, UUID nulo y otros formatos."""
+    if not isinstance(sub, str) or not sub:
+        raise UsuarioInvalido("El usuario (sub) falta o está vacío.")
+    try:
+        canonico = str(UUID(sub))
+    except ValueError as exc:
+        raise UsuarioInvalido("El usuario (sub) no es un UUID válido.") from exc
+    if sub.lower() != canonico:  # rechaza 32 hex sin guiones, llaves, «urn:uuid:», espacios y dígitos no ASCII
+        raise UsuarioInvalido("El usuario (sub) no está en formato UUID canónico.")
+    if int(UUID(canonico)) == 0:
+        raise UsuarioInvalido("El usuario (sub) no puede ser el UUID nulo.")
+    return canonico
+
+
+def _validar_aal(aal: object) -> str:
+    if aal not in ("aal1", "aal2"):
+        raise UsuarioInvalido("El nivel de verificación (aal) debe ser aal1 o aal2.")
+    return str(aal)
+
+
+def _validar_timeout(timeout_ms: object) -> str:
+    if isinstance(timeout_ms, bool) or not isinstance(timeout_ms, int) or not 1 <= timeout_ms <= TIMEOUT_MAXIMO_MS:
+        raise UsuarioInvalido(f"El tiempo máximo por sentencia debe ser un entero de 1 a {TIMEOUT_MAXIMO_MS} ms.")
+    return str(timeout_ms)
+
+
+def _armar_claims(sesion: Sesion, sub: str, aal: str) -> str:
+    """Payload completo del token (V-05) con ``sub``, ``role`` y ``aal`` impuestos: el token no decide su propio rol."""
+    claims: dict[str, Any] = dict(sesion.claims)
+    claims.update({"sub": sub, "role": ROL_DE_TRABAJO, "aal": aal})
+    try:
+        texto = json.dumps(claims, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+    except (TypeError, ValueError) as exc:
+        raise UsuarioInvalido("Los claims del token no se pueden convertir a JSON.") from exc
+    if len(texto.encode("ascii")) > MAXIMO_BYTES_CLAIMS:
+        raise UsuarioInvalido("Los claims del token son demasiado grandes.")
+    return texto
+
+
+class ConexionUsuario:
+    """La conexión de UNA transacción de usuario. Solo ofrece consultas con parámetros y deja de servir al terminar."""
+
+    __slots__ = ("_activa", "_conexion")
+
+    def __init__(self, conexion: ConexionBd) -> None:
+        self._conexion: ConexionBd | None = conexion
+        self._activa = True
+
+    def _viva(self) -> ConexionBd:
+        if not self._activa or self._conexion is None:
+            raise ErrorContextoBd("La conexión del usuario ya terminó: no se puede usar fuera de su transacción.")
+        return self._conexion
+
+    def _cerrar(self) -> None:
+        self._activa = False
+        self._conexion = None
+
+    # Las consultas llegan como constantes del código del llamador (el candado de código exige que sean literales o
+    # constantes de módulo); los valores SIEMPRE por parámetros ($1, $2, ...).
+    async def fetch(self, consulta: str, *parametros: object) -> list[asyncpg.Record]:
+        return await self._viva().fetch(consulta, *parametros)  # sql-literal-ok
+
+    async def fetchrow(self, consulta: str, *parametros: object) -> asyncpg.Record | None:
+        return await self._viva().fetchrow(consulta, *parametros)  # sql-literal-ok
+
+    async def fetchval(self, consulta: str, *parametros: object) -> Any:
+        return await self._viva().fetchval(consulta, *parametros)  # sql-literal-ok
+
+    async def execute(self, consulta: str, *parametros: object) -> str:
+        return await self._viva().execute(consulta, *parametros)  # sql-literal-ok
+
+
+async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str) -> None:
+    fila = await conexion.fetchrow(_SQL_VERIFICAR_IDENTIDAD)
+    if fila is None or fila["uid"] != sub:
+        raise IdentidadNoVerificada(f"auth.uid() no coincide con el usuario pedido ({cuando}).")
+    if fila["usuario"] != ROL_DE_TRABAJO:
+        raise IdentidadNoVerificada(f"El rol actual no es {ROL_DE_TRABAJO} ({cuando}).")
+    if fila["pm_interno"] != "":
+        raise IdentidadNoVerificada(f"La marca interna de planes quedó encendida ({cuando}).")
+
+
+async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) -> None:
+    """Falla con ``ConexionContaminada`` si la conexión conserva rol, claims o marcas de un usuario (V-02).
+
+    Lo llama el ``reset`` del pool al devolver cada conexión, ANTES del ``RESET ALL`` estándar (que taparía el error).
+    """
+    fila = await conexion.fetchrow(_SQL_ESTADO_LIMPIO)
+    if fila is None:  # pragma: no cover - un SELECT sin FROM siempre devuelve una fila
+        raise ConexionContaminada("No se pudo leer el estado de la conexión.")
+    problemas: list[str] = []
+    if fila["usuario"] != rol_de_conexion or fila["sesion"] != rol_de_conexion:
+        problemas.append("rol distinto del de conexión")
+    if fila["claims"] != "" or fila["sub"] != "":
+        problemas.append("claims de usuario sin limpiar")
+    if fila["pm_interno"] != "":
+        problemas.append("marca interna de planes encendida")
+    if conexion.is_in_transaction():
+        problemas.append("transacción abierta")
+    if problemas:
+        raise ConexionContaminada("Conexión contaminada al volver al pool: " + ", ".join(problemas) + ".")
+
+
+async def _devolver(
+    pool: asyncpg.Pool[asyncpg.Record], conexion: asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
+) -> None:
+    try:
+        await pool.release(conexion)
+    except ConexionContaminada:
+        # asyncpg ya terminó esa conexión (no se reutiliza). Se avisa; la petición en curso no debe fallar por esto.
+        registrar(logging.ERROR, "conexion_descartada", motivo="contaminada")
+
+
+@asynccontextmanager
+async def contexto_de_usuario(
+    pool: asyncpg.Pool[asyncpg.Record],
+    sesion: Sesion,
+    *,
+    timeout_sentencia_ms: int = TIMEOUT_SENTENCIA_MS,
+    solo_lectura: bool = False,
+    espera_s: float = ESPERA_POR_CONEXION_S,
+) -> AsyncIterator[ConexionUsuario]:
+    """Transacción explícita que actúa como el usuario de ``sesion``. Confirma al salir sin error; si no, deshace.
+
+    Uso::
+
+        async with contexto_de_usuario(pool, sesion) as bd:
+            filas = await bd.fetch(CONSULTA, parametro)
+    """
+    sub = validar_sub(sesion.sub)
+    aal = _validar_aal(sesion.aal)
+    timeout = _validar_timeout(timeout_sentencia_ms)
+    claims = _armar_claims(sesion, sub, aal)
+
+    try:
+        conexion = await pool.acquire(timeout=espera_s)
+    except TimeoutError as exc:
+        raise BdNoDisponible("No hay conexiones libres a la base de datos.") from exc
+    try:
+        async with conexion.transaction(readonly=solo_lectura):
+            await conexion.fetchrow(_SQL_FIJAR_CLAIMS, claims, sub, timeout)
+            await conexion.execute(_SQL_CAMBIAR_ROL)
+            await _verificar_identidad(conexion, sub, "al empezar")
+            envoltura = ConexionUsuario(conexion)
+            try:
+                yield envoltura
+                await _verificar_identidad(conexion, sub, "antes de confirmar")
+            finally:
+                envoltura._cerrar()
+    finally:
+        await _devolver(pool, conexion)
