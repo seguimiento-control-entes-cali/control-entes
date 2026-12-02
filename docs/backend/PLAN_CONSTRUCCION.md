@@ -1,0 +1,103 @@
+# Plan de construcción del backend · pasos pequeños
+
+> **Qué es:** la lista de pasos B-01, B-02… para construir el backend según [DISENO_BACKEND.md](DISENO_BACKEND.md) y
+> [CONVIVENCIA_SIN_RIESGO.md](CONVIVENCIA_SIN_RIESGO.md). Cada paso dice qué se hace, qué archivos toca, qué prueba lo
+> demuestra, su riesgo y si necesita a Erika.
+> **Fecha:** 1-dic-2026 · **Autor:** agente arquitecto (Claude).
+> **Marcas** (las mismas de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:10-16`): `[ ]` pendiente · `[~]` hecho sin validar ·
+> `[x]` validado por el agente validador · `[E]` le toca a Erika · `[B]` bloqueado.
+> **Regla:** ningún paso está «listo» sin la salida real de su prueba, y lo valida otro agente (CLAUDE.md, regla NO ALUCINAR).
+
+**Requisitos del entorno** (dato del coordinador, 1-dic-2026): Python 3.12.16 y uv 0.13.12 instalados por usuario
+(`C:\Users\erika.torres\Herramientas\...`); PostgreSQL 17.12 portátil en instalación (`localhost:54329`); Docker **no**
+disponible sin administrador → el contenedor se construye en GitHub Actions. Las versiones de las librerías se fijan en
+`backend/uv.lock` al crearlo; ninguna versión se da por buena sin la salida de instalación.
+
+---
+
+## Bloque 0 · Decisiones previas (no se escribe código)
+
+| Paso | Qué | Necesita a Erika | Bloquea |
+|---|---|---|---|
+| `[E]` B-00a | Aprobar este diseño y la numeración 37+ para los scripts del backend (P-07; el 35 es el celular cifrado y el 36 la corrección O6) | Sí, decisión | B-20 |
+| `[E]` B-00b | Confirmar la meta: 80 usuarios simultáneos y tiempos de respuesta aceptables (P-05) | Sí, decisión | B-60 |
+| `[E]` B-00c | Decidir el método de validación del token (P-01): preguntar a Auth o verificar firma local | Sí, con dato del panel de Supabase | B-21 |
+
+## Bloque A · Esqueleto que no toca ninguna base
+
+| Paso | Qué se hace | Archivos | Prueba que lo demuestra | Riesgo | Erika |
+|---|---|---|---|---|---|
+| `[ ]` B-01 | Proyecto Python con uv: dependencias fijadas (FastAPI, uvicorn, pytest; el resto se agrega cuando se use) | `backend/pyproject.toml`, `backend/uv.lock`, `backend/.python-version` | `uv sync` y `uv run pytest` con 0 pruebas sin error | Bajo | No (Python ya instalado) |
+| `[ ]` B-02 | `main.py` con `GET /salud` y versión de la app | `backend/src/control_entes/main.py`, `core/config.py` | Prueba con el cliente de pruebas de FastAPI: 200 y `{estado, version}` | Bajo | No |
+| `[ ]` B-03 | Configuración por variables de entorno validadas al arrancar; rechaza claves `service_role`/`sb_secret_` como hace `frontend/src/config/entorno.ts:37` | `core/config.py`, `backend/.env.example` (sin valores) | Pruebas: falta variable → error claro; clave secreta → rechazo | Bajo | No |
+| `[ ]` B-04 | Errores RFC 9457 con `codigo` estable alineado con `frontend/src/datos/contratos/index.ts:32` | `core/errores.py` | Pruebas: 401, 403, 404, 409, 422, 500 con el formato | Bajo | No |
+| `[ ]` B-05 | Registro estructurado con id de petición | `core/registro.py` | Prueba: cada respuesta trae el id y la línea de registro lo contiene; sin datos personales | Bajo | No |
+| `[ ]` B-06 | **Matriz de permisos que niega por defecto**: cada ruta declara sus roles; una ruta sin declaración responde 403 | `core/permisos.py` | Prueba que recorre todas las rutas registradas y falla si alguna no declara roles | Bajo | No |
+| `[ ]` B-07 | Sesión simulada para pruebas (token ficticio firmado en la prueba), con `sub`, `aal` y vencimiento | `core/sesion.py`, `tests/unit/` | Pruebas: sin token 401; vencido 401; admin sin `aal2` → sin rol (regla de `supabase/27_admin_exige_codigo.sql:30-39`) | Bajo | No |
+| `[ ]` B-08 | Reglas de capas (api → aplicacion → dominio ← infraestructura) verificadas automáticamente | configuración del verificador de importaciones | Prueba: una importación prohibida hace fallar la revisión | Bajo | No |
+| `[ ]` B-09 | Formato, lint y tipos de Python | `pyproject.toml` | Comandos en verde (herramientas del plan: `ruff`, `mypy --strict`, `docs/migracion/README.md:626`; versiones por verificar) | Bajo | No |
+| `[ ]` B-10 | Flujo de GitHub Actions solo para `backend/`: pruebas en UTC y America/Bogota (como la CI actual, `docs/migracion/README.md:503-505`) y construcción del contenedor | `.github/workflows/backend.yml`, `backend/Dockerfile` | Ejecución en verde en la rama; los flujos actuales intactos | Bajo-medio (CI nueva) | No para la rama; sí para volverlo obligatorio en `main` |
+| `[ ]` B-11 | Exportar OpenAPI a un archivo versionado | `backend/openapi.json` | Prueba: el archivo coincide con la app (falla si se olvida regenerar) | Bajo | No |
+
+**Salida del bloque A:** `uv run pytest` en verde en el equipo y en Actions; contenedor construido en Actions; `npm test`
+(raíz) y `npm run verificar` (`frontend/`) iguales que antes (no se tocaron).
+
+## Bloque B · Base local con RLS (PostgreSQL 17 portátil, datos ficticios)
+
+| Paso | Qué se hace | Archivos | Prueba | Riesgo | Erika |
+|---|---|---|---|---|---|
+| `[ ]` B-20 | Script **37** del rol `ce_app` (sin contraseña), idempotente, con verificación; instalador y huella regenerados | `supabase/37_rol_aplicacion.sql` (nombre a confirmar), `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json` | Prueba en PGlite/PostgreSQL local: el rol existe, sin `BYPASSRLS`, sin permisos directos; sin cambiar al rol `authenticated` no puede leer tablas **ni** ejecutar `cargar_historico`, `sembrar_desde_historico`, `pm_importar`, `pm_revisar_avance`, `pm_eliminar_plan`; lista de las funciones que `ce_app` **sí** puede ejecutar por el permiso por defecto de PUBLIC y comprobación de que ninguna se salta su control sin usuario (Observación V-03 de DISENO); RLS 172 sin cambios. **Depende de** B-21 (base local) y de P-14 (sintaxis «cambiarse sin heredar» según la versión de producción) | Medio (toca `supabase/`, aditivo) | Sí: aprobar; luego `[E]` ejecutar en `control-entes-prueba` (B-40) |
+| `[ ]` B-21 | Preparar la base local: instalar `00_instalar_todo.sql` con los esquemas de Supabase simulados (como `tests/ayuda-pglite.mjs:22-28`) y datos ficticios | `backend/tests/integracion/preparar_bd.*` | La instalación termina sin error; `verificar_cadena_auditoria()` `ok = true` | Bajo | No |
+| `[ ]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null`; **`sub` vacío o nulo → el contexto se niega a cambiar de rol** (V-01); tras `commit` y tras error, la conexión devuelta al pool ya no tiene rol ni claims (V-02); en modo «autocommit» nada se ejecuta como usuario | **Alto** (corazón de la seguridad) | No |
+| `[ ]` B-22b | **Candados de código** (V-04): prueba que falla si aparece `set role`, `set_config(` o `request.jwt` fuera de `core/contexto_bd.py`, o SQL armado con cadenas (f-strings/concatenación) en vez de parámetros | `backend/tests/unit/test_candados_sql.py` | La prueba detecta un ejemplo prohibido sembrado a propósito | Bajo | No |
+| `[ ]` B-23 | Validación real del token (método de B-00c) | `core/supabase_auth.py` | Pruebas con tokens ficticios (firma válida, inválida, vencido, sin `aal`) | Alto | Depende de B-00c |
+| `[ ]` B-24 | Módulo `identidad`: `GET /identidad/yo`, `POST /identidad/acceso` | `modules/identidad/...` | Contrato contra `RepositorioIdentidad` (`contratos/index.ts:97-101`); `accesos.user_id` queda con el usuario real | Medio | No |
+| `[ ]` B-25 | Módulo `auditoria`: eventos (300) y verificación | `modules/auditoria/...` | Permisos: Sup ve eventos, Dep 403; verificación con límite de frecuencia | Medio | No |
+| `[ ]` B-26 | **Matriz endpoint × rol** automatizada (5 roles + sin sesión + admin sin `aal2`) | `backend/tests/permisos/` | Todas las combinaciones con el código esperado | Bajo | No |
+| `[ ]` B-27 | **RLS a través del backend**: repetir las verificaciones de `tests/rls.test.mjs` usando el contexto de usuario del backend (`core/contexto_bd.py`, conectado como `ce_app`), no la API: muchas de esas verificaciones son operaciones SQL sin endpoint propio (V-07). Las que sí tienen endpoint se cubren además en B-26 | `backend/tests/integracion/` | Mismo resultado que en PGlite | Medio | No |
+
+**Nota de CI (validador):** desde el bloque B, el flujo `backend.yml` (B-10) necesita un PostgreSQL de servicio en
+Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equipo. Agregarlo al pasar de A a B.
+
+## Bloque C · Módulos (orden de `docs/HOJA_DE_RUTA_README.md:148-150`)
+
+Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permisos, integración y auditoría.
+
+| Paso | Módulo | Riesgo principal | Erika |
+|---|---|---|---|
+| `[ ]` B-30 | `catalogos` (incluye plantillas en Storage, simulado en local) | Bajo | No |
+| `[ ]` B-31 | `directorio` | Bajo (dependencia por nombre, `04:36`) | No |
+| `[ ]` B-32 | `historico` (lectura + carga) | **Alto**: `cargar_historico` borra y reinserta por vigencia (`16_carga_excel.sql:63`) y salta su control sin usuario (`16:49`) | No |
+| `[ ]` B-33 | `actividad` y `cruces` (analitica, notificaciones) | Bajo | No |
+| `[ ]` B-34 | `archivo` (adaptador de Storage con el token del usuario) | Medio (no se puede simular Storage completo en local: por verificar cómo) | No |
+| `[ ]` B-35 | `requerimientos` (lista, crear, cierre con PDF, escalar, enlace) | Medio: cierre en dos pasos (Storage + RPC) y borrar el PDF si falla, igual que `frontend/src/datos/supabase/index.ts:1042-1055` | No |
+| `[ ]` B-36 | `planes` en 4 partes: lectura → escrituras → avances y documentos → importación, papelera, prórrogas, formulación | Alto (el más grande; políticas del script 28) | No |
+| `[ ]` B-37 | `sistema` y `cuentas` como **proxy a las Edge Functions** con el token del usuario | Medio | No |
+| `[ ]` B-38 | Enmascarado en el servidor (P13) con paridad contra `maskPII` de la 2.x | Medio | Sí: quién ve el dato completo (P-09) |
+
+## Bloque D · Prueba real (necesita a Erika)
+
+| Paso | Qué | Erika |
+|---|---|---|
+| `[E]` B-40 | Ejecutar el script 37 en `control-entes-prueba` y fijar la contraseña de `ce_app` allí (fuera del repositorio) | Sí |
+| `[E]` B-41 | Dar al backend de prueba los secretos de conexión de `control-entes-prueba` (en el alojamiento de prueba o en Actions), nunca en el repositorio | Sí |
+| `[B]` B-42 | Alojamiento de preproducción (D-19, `docs/migracion/README.md:135`) | Sí, con DATIC |
+| `[ ]` B-43 | Ingreso real con `aal2`, Storage real, pooler real en `control-entes-prueba` | Supervisión de Erika |
+| `[B]` B-44 | Prueba de carga 80 usuarios, datos ficticios ×10 y ×100 (P28) y medición del candado de auditoría (P25) | Sí (usa el proyecto de prueba) |
+
+## Bloque E · Conexión de la 3.0 por módulos (cada paso es una publicación)
+
+| Paso | Qué | Erika |
+|---|---|---|
+| `[ ]` B-50 | `frontend/src/datos/api/` y variable con la lista de módulos por API (vacía = igual que hoy). **Dependencia oculta:** la 3.0 institucional se construye con las variables que arma `publicar.yml` desde `configuracion.json` (`.github/workflows/publicar.yml:66-72`), así que este paso también cambia `publicar.yml` (y quizá `configuracion.json`); ver V-08 sobre un interruptor que no exija publicar | Aprobar el cambio en `frontend/` y en `publicar.yml` |
+| `[E]` B-51… | Encender un módulo a la vez en el orden de CONVIVENCIA §4.3; una semana de observación cada uno | Sí, cada módulo |
+| `[B]` B-60 | Cierre (F7): Data API pública, claves rotadas; requiere la 2.x retirada y otra forma de mantener activo el proyecto | Sí |
+
+## Riesgos del plan (resumen)
+
+1. **B-22** mal hecho = acceso sin control (por eso `ce_app` sin permisos propios y pruebas de «sin usuario → negado»).
+2. **Diferencias local vs. producción** (versión de PostgreSQL por verificar; huella con 5 funciones distintas,
+   `docs/migracion/README.md:728`).
+3. **Storage y Auth no se pueden simular del todo en local**: sus pruebas reales dependen de B-40/B-41.
+4. **Calendario:** sin cambios en producción del 19-dic al 6-ene y pausa del 23-dic al 7-ene
+   (`docs/migracion/README.md:469-473`): los bloques A a C se pueden avanzar; D y E esperan.
