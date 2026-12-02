@@ -96,8 +96,9 @@ Resultado de A4: _(pendiente)_
 ## FASE 2 · Backend como intermediario
 
 > **Decidido el 1-dic-2026 (Erika): el backend lo construimos nosotros**, con meta de unos 80 usuarios simultáneos, en paralelo y sin tocar lo publicado.
-> Esto reemplaza la decisión del 11-nov-2026 (F5 a F8 para DATIC). Va **después de la Fase 1** y falta saber **dónde se
-> instala** (lo decide DATIC). Mientras tanto se avanza en los documentos E1 y E2.
+> Esto reemplaza la decisión del 11-nov-2026 (F5 a F8 para DATIC). Por indicación de Erika (1 y 2-dic-2026) se construye
+> **ya, en paralelo con la Fase 1**, en `backend/`. Falta saber **dónde se instala** (lo decide DATIC; hace falta solo
+> para el bloque D del plan de construcción).
 
 - [x] E1. Matriz de permisos por endpoint (rol × recurso × operación), sacada de las políticas RLS **reales** de los
   scripts (no de MODELO_DE_DATOS.md), en `docs/migracion/`. Hecha: [migracion/MATRIZ_PERMISOS.md](migracion/MATRIZ_PERMISOS.md),
@@ -110,8 +111,10 @@ Resultado de A4: _(pendiente)_
   crecimiento a 2 años y el margen de prueba (propuesta: 3 veces, unos 240).
 - [B] E4. Prueba de carga con datos ficticios ×10 y ×100 (P28) y con 80 y 240 usuarios simultáneos; medir auditoría
   (P25) y RLS (P26). **Bloqueado:** necesita el backend o al menos la base de prueba, y confirmar E3.
-- [B] E5. Construir el backend. **Decidido que lo hacemos nosotros.** Bloqueado por: Fase 1 terminada (B y C) y por saber
-  dónde se instala (DATIC, D-19). Antes de empezar, plan corto con archivos y aprobación de Erika.
+- [~] E5. Construir el backend, sin tocar la 2.6.2, la 3.0 ni la base de producción. Diseño validado (aprobado con
+  correcciones) en [backend/](backend/): [DISENO_BACKEND.md](backend/DISENO_BACKEND.md), inventario, convivencia y
+  preguntas. Los pasos y su estado se marcan en [backend/PLAN_CONSTRUCCION.md](backend/PLAN_CONSTRUCCION.md). El bloque A
+  (esqueleto sin base) empieza ya; el bloque B necesita las decisiones B-00a a B-00c.
 
 ---
 
