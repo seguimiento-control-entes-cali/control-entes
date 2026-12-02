@@ -205,7 +205,7 @@ control-entes/
 │   │   └── styles/                        # tokens (docs/tokens.json) y temas
 │   └── e2e/                               # Playwright
 │
-├── backend/                               # ◄ ETAPA 2 (no se crea antes de 2026-12-14)
+├── backend/                               # ◄ ETAPA 2 (se construye desde el 2-dic-2026; ver docs/backend/)
 │
 └── docs/migracion/
     ├── README.md                          # este documento
