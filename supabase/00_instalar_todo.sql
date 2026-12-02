@@ -1,7 +1,7 @@
 -- =====================================================================
 -- INSTALADOR COMPLETO · Control de Entes · Alcaldía de Santiago de Cali
 -- GENERADO por scripts/generar-instalador.mjs: no editar a mano; editar los scripts y volver a generarlo.
--- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31.
+-- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34.
 -- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas).
 -- Ejecutar UNA sola vez en el SQL Editor de un proyecto de Supabase VACÍO. Va en una sola transacción: si algo
 -- falla, no queda nada instalado. No trae datos reales: solo los catálogos de entes y dependencias (02).
@@ -3447,6 +3447,340 @@ end $$;
 drop trigger if exists trg_pm_acciones_rol_guard on public.pm_acciones;
 create trigger trg_pm_acciones_rol_guard before insert or update or delete on public.pm_acciones
   for each row execute function public.pm_acciones_rol_guard();
+
+-- >>>>>>>>>>>>>>>>>>>> 32_ids_dependencia_ente.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 32 · Llaves foráneas por pasos compatibles · PASO 1: columnas con el id, llenado inicial y disparadores
+-- (hoja de ruta del 1-dic-2026, Fase 1, bloque B: pasos 1, 2 y 3; ver docs/HOJA_DE_RUTA_README.md y P20 a P22
+--  en docs/LEY_1581_README.md).
+--
+-- Hoy el histórico, el directorio, las notificaciones y los informes guardan el NOMBRE de la dependencia (y el
+-- histórico también el del ente) como texto. Una llave foránea haría que la base rechace un nombre que no existe
+-- y que el nombre se corrija en un solo lugar (Ley 1581, art. 4 d y art. 8 b). Pero la app publicada (2.x en la
+-- raíz y 3.0 en /v3/) sigue escribiendo SOLO el texto. Por eso este paso NO quita ni cambia el texto:
+--   1. Agrega columnas con el id, VACÍAS y OPCIONALES (sin llave todavía; la llave es el script 33):
+--        historico_requerimientos.dependencia_id y .ente_id · directorio.dependencia_id ·
+--        notificaciones.dependencia_id · informes.dependencia_id (vacío = «todas las dependencias»).
+--   2. Las llena emparejando el texto con los catálogos. Lo que no empareje queda en null (no es un error:
+--      una fila con null no viola la llave). Para ver la lista de lo que no empareja, ejecutar de nuevo
+--      supabase/consultas/medir_p20_nombres.sql.
+--   3. Un disparador por tabla rellena el id cuando la app inserta o cambia el texto (la app no se entera).
+--      Reglas: al insertar, si no viene id se calcula desde el texto; al actualizar, si el texto cambió y nadie
+--      tocó el id, se recalcula; si alguien (la app nueva) escribe el id, se respeta y la llave lo vigila.
+-- Cómo se empareja (funciones dependencia_id_de y ente_id_de): primero el nombre exacto; si no, por el nombre
+-- normalizado de org_key() (sin tildes, minúsculas, sin paréntesis ni signos; 06_directorio_validaciones.sql:16-20),
+-- solo si hay una única pareja. Es lo mismo que busca org_oficial() (06:24-29: nombre del histórico o de
+-- dependencias con la misma org_key) y luego ubicar esa dependencia, sin recorrer el histórico en cada fila.
+--
+-- Qué NO hace: no toca el texto, ni los permisos (RLS) ni las políticas; no toca audit_log, requerimientos.hist_key,
+-- tema_manual.row_key ni cruce_revision.clave; no apunta al id del histórico.
+-- Auditoría: el llenado del directorio queda en la cadena (disparador trg_audit_dir). Las notificaciones y los
+-- informes solo se auditan al insertar (04:56 y 05:42), así que su llenado no genera filas de auditoría; las filas
+-- de auditoría ya escritas no se tocan y la cadena sigue íntegra. El histórico no se audita.
+-- El llenado del directorio apaga unos instantes trg_dir_validar para no revalidar ni cambiar updated_at (solo se
+-- agrega el id). Si algo falla, PostgreSQL deshace todo el bloque (también el apagado), así que la validación no
+-- queda apagada; mientras dura, las demás sesiones no pueden escribir en el directorio (candado de la tabla).
+-- Requiere: scripts 01 a 31. Se puede ejecutar más de una vez. No cambia el texto de ningún dato existente.
+-- =====================================================================
+
+-- 1. Columnas nuevas (vacías y opcionales, sin llave todavía) ------------------------------------------------
+alter table public.historico_requerimientos add column if not exists dependencia_id bigint;
+alter table public.historico_requerimientos add column if not exists ente_id bigint;
+alter table public.directorio               add column if not exists dependencia_id bigint;
+alter table public.notificaciones           add column if not exists dependencia_id bigint;
+alter table public.informes                 add column if not exists dependencia_id bigint;
+
+-- 2. Funciones de emparejamiento ----------------------------------------------------------------------------
+-- Devuelven el id del catálogo o null si no hay pareja (o si hay más de una por el nombre normalizado).
+create or replace function public.dependencia_id_de(t text)
+returns bigint language plpgsql stable security definer set search_path = public as $$
+declare
+  v_id bigint;
+  v_k  text;
+begin
+  if length(trim(coalesce(t, ''))) = 0 then return null; end if;
+  select d.id into v_id from public.dependencias d where d.nombre = t;          -- exacto (nombre es único)
+  if v_id is not null then return v_id; end if;
+  v_k := public.org_key(t);
+  if v_k = '' then return null; end if;
+  select min(d.id) into v_id from public.dependencias d where public.org_key(d.nombre) = v_k
+   having count(*) = 1;                                                         -- sin pareja o con varias: null
+  return v_id;
+end $$;
+
+create or replace function public.ente_id_de(t text)
+returns bigint language plpgsql stable security definer set search_path = public as $$
+declare
+  v_id bigint;
+  v_k  text;
+begin
+  if length(trim(coalesce(t, ''))) = 0 then return null; end if;
+  select e.id into v_id from public.entes e where e.nombre = t;
+  if v_id is not null then return v_id; end if;
+  v_k := public.org_key(t);
+  if v_k = '' then return null; end if;
+  select min(e.id) into v_id from public.entes e where public.org_key(e.nombre) = v_k
+   having count(*) = 1;
+  return v_id;
+end $$;
+
+-- 3. Disparadores que rellenan el id desde el texto -----------------------------------------------------------
+-- Histórico: organismo -> dependencia_id y ente -> ente_id
+create or replace function public.hist_ids_desde_texto()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.dependencia_id is null then new.dependencia_id := public.dependencia_id_de(new.organismo); end if;
+    if new.ente_id is null then new.ente_id := public.ente_id_de(new.ente); end if;
+  else
+    if new.organismo is distinct from old.organismo and new.dependencia_id is not distinct from old.dependencia_id then
+      new.dependencia_id := public.dependencia_id_de(new.organismo);   -- cambió el texto y nadie tocó el id
+    elsif new.dependencia_id is null then
+      new.dependencia_id := public.dependencia_id_de(new.organismo);
+    end if;
+    if new.ente is distinct from old.ente and new.ente_id is not distinct from old.ente_id then
+      new.ente_id := public.ente_id_de(new.ente);
+    elsif new.ente_id is null then
+      new.ente_id := public.ente_id_de(new.ente);
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Directorio y notificaciones: organismo -> dependencia_id
+create or replace function public.dependencia_desde_organismo()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.dependencia_id is null then new.dependencia_id := public.dependencia_id_de(new.organismo); end if;
+  elsif new.organismo is distinct from old.organismo and new.dependencia_id is not distinct from old.dependencia_id then
+    new.dependencia_id := public.dependencia_id_de(new.organismo);     -- cambió el texto y nadie tocó el id
+  elsif new.dependencia_id is null then
+    new.dependencia_id := public.dependencia_id_de(new.organismo);
+  end if;
+  return new;
+end $$;
+
+-- Informes: alcance -> dependencia_id ('Todas las dependencias' no tiene pareja: queda vacío, que significa «todas»)
+create or replace function public.informe_dependencia_desde_alcance()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.dependencia_id is null then new.dependencia_id := public.dependencia_id_de(new.alcance); end if;
+  elsif new.alcance is distinct from old.alcance and new.dependencia_id is not distinct from old.dependencia_id then
+    new.dependencia_id := public.dependencia_id_de(new.alcance);
+  elsif new.dependencia_id is null then
+    new.dependencia_id := public.dependencia_id_de(new.alcance);
+  end if;
+  return new;
+end $$;
+
+-- Estas funciones solo las usan los disparadores: nadie las llama desde la API (Supabase da ejecución a anon y
+-- authenticated por defecto en las funciones nuevas; se quita, como en el script 26)
+revoke execute on function public.dependencia_id_de(text), public.ente_id_de(text), public.hist_ids_desde_texto(),
+  public.dependencia_desde_organismo(), public.informe_dependencia_desde_alcance() from public, anon, authenticated;
+
+drop trigger if exists trg_hist_ids on public.historico_requerimientos;
+create trigger trg_hist_ids before insert or update on public.historico_requerimientos
+  for each row execute function public.hist_ids_desde_texto();
+drop trigger if exists trg_dir_ids on public.directorio;
+create trigger trg_dir_ids before insert or update on public.directorio
+  for each row execute function public.dependencia_desde_organismo();
+drop trigger if exists trg_notif_ids on public.notificaciones;
+create trigger trg_notif_ids before insert or update on public.notificaciones
+  for each row execute function public.dependencia_desde_organismo();
+drop trigger if exists trg_informes_ids on public.informes;
+create trigger trg_informes_ids before insert or update on public.informes
+  for each row execute function public.informe_dependencia_desde_alcance();
+
+-- 4. Llenado inicial: solo donde hay pareja; el resto queda en null ------------------------------------------
+update public.historico_requerimientos h
+   set dependencia_id = coalesce(h.dependencia_id, public.dependencia_id_de(h.organismo)),
+       ente_id        = coalesce(h.ente_id, public.ente_id_de(h.ente))
+ where (h.dependencia_id is null and public.dependencia_id_de(h.organismo) is not null)
+    or (h.ente_id is null and public.ente_id_de(h.ente) is not null);
+
+-- Directorio: sin revalidar ni cambiar updated_at (la validación de 07_correo_institucional.sql:44 pone updated_at en now() en cada update)
+do $$
+begin
+  alter table public.directorio disable trigger trg_dir_validar;
+  update public.directorio d
+     set dependencia_id = public.dependencia_id_de(d.organismo)
+   where d.dependencia_id is null and public.dependencia_id_de(d.organismo) is not null;
+  alter table public.directorio enable trigger trg_dir_validar;
+end $$;
+
+update public.notificaciones n
+   set dependencia_id = public.dependencia_id_de(n.organismo)
+ where n.dependencia_id is null and public.dependencia_id_de(n.organismo) is not null;
+
+update public.informes i
+   set dependencia_id = public.dependencia_id_de(i.alcance)
+ where i.dependencia_id is null and public.dependencia_id_de(i.alcance) is not null;
+
+-- 5. Verificación -------------------------------------------------------------------------------------------
+-- Las primeras cuatro columnas deben salir en true. Las de «sin_pareja» son INFORMATIVAS (cuántas filas quedaron
+-- con el id vacío porque su texto no empareja con el catálogo; no es un error y no impide el script 33).
+-- Para ver cuáles son: supabase/consultas/medir_p20_nombres.sql
+select
+  (select count(*) from information_schema.columns where table_schema = 'public' and is_nullable = 'YES'
+     and (table_name, column_name) in (('historico_requerimientos', 'dependencia_id'), ('historico_requerimientos', 'ente_id'),
+          ('directorio', 'dependencia_id'), ('notificaciones', 'dependencia_id'), ('informes', 'dependencia_id'))) = 5
+                                                                                  as columnas_opcionales,
+  (select count(*) from pg_trigger where not tgisinternal
+     and tgname in ('trg_hist_ids', 'trg_dir_ids', 'trg_notif_ids', 'trg_informes_ids')) = 4
+                                                                                  as disparadores_instalados,
+  (select tgenabled = 'O' from pg_trigger where tgname = 'trg_dir_validar' and tgrelid = 'public.directorio'::regclass)
+                                                                                  as validacion_directorio_encendida,
+  not (has_function_privilege('anon', 'public.dependencia_id_de(text)', 'execute')
+       or has_function_privilege('authenticated', 'public.dependencia_id_de(text)', 'execute')
+       or has_function_privilege('anon', 'public.ente_id_de(text)', 'execute')
+       or has_function_privilege('authenticated', 'public.ente_id_de(text)', 'execute'))
+                                                                                  as funciones_cerradas,
+  (select count(*) from public.historico_requerimientos where dependencia_id is null)  as hist_organismo_sin_pareja,
+  (select count(*) from public.historico_requerimientos where ente_id is null and coalesce(ente, '') <> '') as hist_ente_sin_pareja,
+  (select count(*) from public.directorio where dependencia_id is null)                as directorio_sin_pareja,
+  (select count(*) from public.notificaciones where dependencia_id is null)            as notificaciones_sin_pareja,
+  (select count(*) from public.informes where dependencia_id is null and alcance <> 'Todas las dependencias')
+                                                                                  as informes_sin_pareja;
+
+-- >>>>>>>>>>>>>>>>>>>> 33_llaves_dependencia_ente.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 33 · Llaves foráneas por pasos compatibles · PASO 2: las llaves (primero «not valid», luego «validate»)
+-- (hoja de ruta del 1-dic-2026, Fase 1, bloque B: paso 4; ver docs/HOJA_DE_RUTA_README.md).
+--
+-- Crea la llave foránea de cada columna que agregó el script 32 y la valida:
+--   historico_requerimientos.dependencia_id -> dependencias(id)    historico_requerimientos.ente_id -> entes(id)
+--   directorio.dependencia_id               -> dependencias(id)    notificaciones.dependencia_id    -> dependencias(id)
+--   informes.dependencia_id                 -> dependencias(id)
+-- Desde ahora la base rechaza un id que no exista en el catálogo (error 23503). Una fila con el id VACÍO (null) no
+-- viola la llave: las filas cuyo nombre no emparejó en el script 32 no impiden crearla ni validarla. La app
+-- publicada sigue escribiendo solo el texto, y los disparadores del 32 completan el id: no cambia su comportamiento.
+-- La llave no lleva «on delete»: las dependencias y los entes no se borran (authenticated solo recibe
+-- select, insert y update sobre ellas: 01_schema.sql:378) y, si algún día se intentara, la base lo impide mientras existan filas que los usan.
+-- Nota: en el editor SQL de Supabase todo el script va en una sola transacción, así que «not valid» y «validate»
+-- no se separan en el tiempo; con unos miles de filas por tabla el bloqueo dura una fracción de segundo.
+-- Requiere: scripts 01 a 32. Se puede ejecutar más de una vez (no repite una llave que ya existe). No cambia datos.
+-- =====================================================================
+
+do $$
+declare
+  r record;
+  v_nombre text;
+begin
+  for r in
+    select * from (values
+      ('historico_requerimientos', 'dependencia_id', 'dependencias'),
+      ('historico_requerimientos', 'ente_id',        'entes'),
+      ('directorio',               'dependencia_id', 'dependencias'),
+      ('notificaciones',           'dependencia_id', 'dependencias'),
+      ('informes',                 'dependencia_id', 'dependencias')
+    ) as v (tabla, columna, destino)
+  loop
+    v_nombre := r.tabla || '_' || r.columna || '_fkey';
+    if not exists (select 1 from pg_constraint
+                    where conrelid = format('public.%I', r.tabla)::regclass and conname = v_nombre) then
+      execute format('alter table public.%I add constraint %I foreign key (%I) references public.%I (id) not valid',
+                     r.tabla, v_nombre, r.columna, r.destino);
+    end if;
+    -- Si ya estaba validada, no hace nada
+    execute format('alter table public.%I validate constraint %I', r.tabla, v_nombre);
+  end loop;
+end $$;
+
+-- Verificación: las dos primeras columnas deben salir en true. Las «sin_pareja» son INFORMATIVAS (filas con el id
+-- vacío; no son un error). La lista de cuáles son: supabase/consultas/medir_p20_nombres.sql
+select
+  (select count(*) from pg_constraint
+    where contype = 'f' and convalidated
+      and conname in ('historico_requerimientos_dependencia_id_fkey', 'historico_requerimientos_ente_id_fkey',
+                      'directorio_dependencia_id_fkey', 'notificaciones_dependencia_id_fkey',
+                      'informes_dependencia_id_fkey')) = 5                          as cinco_llaves_validadas,
+  not exists (select 1 from pg_constraint where contype = 'f' and not convalidated
+               and connamespace = 'public'::regnamespace)                           as ninguna_llave_sin_validar,
+  (select count(*) from public.historico_requerimientos where dependencia_id is null)   as hist_organismo_sin_pareja,
+  (select count(*) from public.historico_requerimientos where ente_id is null and coalesce(ente, '') <> '') as hist_ente_sin_pareja,
+  (select count(*) from public.directorio where dependencia_id is null)                 as directorio_sin_pareja,
+  (select count(*) from public.notificaciones where dependencia_id is null)             as notificaciones_sin_pareja,
+  (select count(*) from public.informes where dependencia_id is null and alcance <> 'Todas las dependencias')
+                                                                                   as informes_sin_pareja;
+
+-- >>>>>>>>>>>>>>>>>>>> 34_indices_llaves.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 34 · Índices en las columnas con llave foránea (P22; hoja de ruta del 1-dic-2026, Fase 1, bloque B, paso 5)
+--
+-- PostgreSQL no crea solo el índice de una llave foránea. Sin él, borrar o cambiar la fila del catálogo obliga a
+-- recorrer toda la tabla que la usa, y las uniones por esa columna se vuelven lentas al crecer los datos.
+-- Este script crea el índice de cada una de estas columnas, SOLO si todavía no existe un índice completo (sin
+-- condición «where») que empiece por esa columna (así no deja índices repetidos si ya se creó alguno a mano):
+--   · las 5 columnas nuevas del script 32 (historico_requerimientos.dependencia_id y .ente_id,
+--     directorio.dependencia_id, notificaciones.dependencia_id, informes.dependencia_id);
+--   · las llaves que la lectura de los scripts 01 a 31 deja sin índice (comprobado con
+--     supabase/consultas/medir_p22_indices.sql sobre una instalación completa): requerimientos.ente_id,
+--     alertas_log.requerimiento_id, profiles.dependencia_id, pm_planes.ente_id, pm_planes.plan_origen_id,
+--     pm_avances.plan_id, pm_avances.dependencia_id, pm_avisos.dependencia_id, pm_traslados.plan_id,
+--     pm_informes_avance.documento_id, archivo_documentos.requerimiento_id, pm_acciones.hallazgo_id, y
+--     pm_prorrogas.plan_id y .accion_id (hoy solo tienen índices parciales, que no sirven para toda la llave).
+-- No cambia datos ni permisos. Se puede ejecutar más de una vez.
+-- En producción conviene ejecutar antes supabase/consultas/medir_p22_indices.sql: si allí ya hay una llave
+-- «cubierta», este script no crea nada para ella.
+-- Requiere: scripts 01 a 33.
+-- =====================================================================
+
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      ('historico_requerimientos', 'dependencia_id'),
+      ('historico_requerimientos', 'ente_id'),
+      ('directorio',               'dependencia_id'),
+      ('notificaciones',           'dependencia_id'),
+      ('informes',                 'dependencia_id'),
+      ('requerimientos',           'ente_id'),
+      ('alertas_log',              'requerimiento_id'),
+      ('profiles',                 'dependencia_id'),
+      ('pm_planes',                'ente_id'),
+      ('pm_planes',                'plan_origen_id'),
+      ('pm_acciones',              'hallazgo_id'),
+      ('pm_avances',               'plan_id'),
+      ('pm_avances',               'dependencia_id'),
+      ('pm_avisos',                'dependencia_id'),
+      ('pm_traslados',             'plan_id'),
+      ('pm_informes_avance',       'documento_id'),
+      ('archivo_documentos',       'requerimiento_id'),
+      ('pm_prorrogas',             'plan_id'),
+      ('pm_prorrogas',             'accion_id')
+    ) as v (tabla, columna)
+  loop
+    if not exists (
+      select 1
+        from pg_index i
+        join pg_attribute a on a.attrelid = i.indrelid
+                           and a.attnum = (string_to_array(i.indkey::text, ' ')::int2[])[1]
+       where i.indrelid = format('public.%I', r.tabla)::regclass
+         and i.indisvalid and i.indpred is null and i.indexprs is null
+         and a.attname = r.columna
+    ) then
+      execute format('create index if not exists %I on public.%I (%I)',
+                     'idx_' || r.tabla || '_' || r.columna, r.tabla, r.columna);
+    end if;
+  end loop;
+end $$;
+
+-- Verificación: debe salir true (ninguna llave foránea del esquema public queda sin un índice completo que la cubra).
+select
+  not exists (
+    select 1
+      from pg_constraint c
+     where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+       and not exists (
+         select 1 from pg_index i
+          where i.indrelid = c.conrelid and i.indisvalid and i.indpred is null and i.indexprs is null
+            and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] @> c.conkey
+            and c.conkey @> (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)])
+  )                                                                       as ninguna_llave_sin_indice;
 
 commit;
 

@@ -215,6 +215,11 @@
       "definicion": "CREATE UNIQUE INDEX alertas_log_pkey ON public.alertas_log USING btree (id)"
     },
     {
+      "tabla": "alertas_log",
+      "nombre": "idx_alertas_log_requerimiento_id",
+      "definicion": "CREATE INDEX idx_alertas_log_requerimiento_id ON public.alertas_log USING btree (requerimiento_id)"
+    },
+    {
       "tabla": "archivo_documentos",
       "nombre": "archivo_doc_plan",
       "definicion": "CREATE INDEX archivo_doc_plan ON public.archivo_documentos USING btree (plan_id)"
@@ -228,6 +233,11 @@
       "tabla": "archivo_documentos",
       "nombre": "archivo_documentos_pkey",
       "definicion": "CREATE UNIQUE INDEX archivo_documentos_pkey ON public.archivo_documentos USING btree (id)"
+    },
+    {
+      "tabla": "archivo_documentos",
+      "nombre": "idx_archivo_documentos_requerimiento_id",
+      "definicion": "CREATE INDEX idx_archivo_documentos_requerimiento_id ON public.archivo_documentos USING btree (requerimiento_id)"
     },
     {
       "tabla": "audit_log",
@@ -268,6 +278,11 @@
       "tabla": "directorio",
       "nombre": "directorio_pkey",
       "definicion": "CREATE UNIQUE INDEX directorio_pkey ON public.directorio USING btree (id)"
+    },
+    {
+      "tabla": "directorio",
+      "nombre": "idx_directorio_dependencia_id",
+      "definicion": "CREATE INDEX idx_directorio_dependencia_id ON public.directorio USING btree (dependencia_id)"
     },
     {
       "tabla": "directorio",
@@ -315,6 +330,21 @@
       "definicion": "CREATE INDEX idx_hist_org ON public.historico_requerimientos USING btree (organismo, vigencia)"
     },
     {
+      "tabla": "historico_requerimientos",
+      "nombre": "idx_historico_requerimientos_dependencia_id",
+      "definicion": "CREATE INDEX idx_historico_requerimientos_dependencia_id ON public.historico_requerimientos USING btree (dependencia_id)"
+    },
+    {
+      "tabla": "historico_requerimientos",
+      "nombre": "idx_historico_requerimientos_ente_id",
+      "definicion": "CREATE INDEX idx_historico_requerimientos_ente_id ON public.historico_requerimientos USING btree (ente_id)"
+    },
+    {
+      "tabla": "informes",
+      "nombre": "idx_informes_dependencia_id",
+      "definicion": "CREATE INDEX idx_informes_dependencia_id ON public.informes USING btree (dependencia_id)"
+    },
+    {
       "tabla": "informes",
       "nombre": "informes_pkey",
       "definicion": "CREATE UNIQUE INDEX informes_pkey ON public.informes USING btree (id)"
@@ -323,6 +353,11 @@
       "tabla": "notificaciones",
       "nombre": "idx_notif_org",
       "definicion": "CREATE INDEX idx_notif_org ON public.notificaciones USING btree (organismo, created_at DESC)"
+    },
+    {
+      "tabla": "notificaciones",
+      "nombre": "idx_notificaciones_dependencia_id",
+      "definicion": "CREATE INDEX idx_notificaciones_dependencia_id ON public.notificaciones USING btree (dependencia_id)"
     },
     {
       "tabla": "notificaciones",
@@ -341,6 +376,11 @@
     },
     {
       "tabla": "pm_acciones",
+      "nombre": "idx_pm_acciones_hallazgo_id",
+      "definicion": "CREATE INDEX idx_pm_acciones_hallazgo_id ON public.pm_acciones USING btree (hallazgo_id)"
+    },
+    {
+      "tabla": "pm_acciones",
       "nombre": "pm_acciones_pkey",
       "definicion": "CREATE UNIQUE INDEX pm_acciones_pkey ON public.pm_acciones USING btree (id)"
     },
@@ -356,8 +396,23 @@
     },
     {
       "tabla": "pm_avances",
+      "nombre": "idx_pm_avances_dependencia_id",
+      "definicion": "CREATE INDEX idx_pm_avances_dependencia_id ON public.pm_avances USING btree (dependencia_id)"
+    },
+    {
+      "tabla": "pm_avances",
+      "nombre": "idx_pm_avances_plan_id",
+      "definicion": "CREATE INDEX idx_pm_avances_plan_id ON public.pm_avances USING btree (plan_id)"
+    },
+    {
+      "tabla": "pm_avances",
       "nombre": "pm_avances_pkey",
       "definicion": "CREATE UNIQUE INDEX pm_avances_pkey ON public.pm_avances USING btree (id)"
+    },
+    {
+      "tabla": "pm_avisos",
+      "nombre": "idx_pm_avisos_dependencia_id",
+      "definicion": "CREATE INDEX idx_pm_avisos_dependencia_id ON public.pm_avisos USING btree (dependencia_id)"
     },
     {
       "tabla": "pm_avisos",
@@ -396,6 +451,11 @@
     },
     {
       "tabla": "pm_informes_avance",
+      "nombre": "idx_pm_informes_avance_documento_id",
+      "definicion": "CREATE INDEX idx_pm_informes_avance_documento_id ON public.pm_informes_avance USING btree (documento_id)"
+    },
+    {
+      "tabla": "pm_informes_avance",
       "nombre": "pm_informes_avance_pkey",
       "definicion": "CREATE UNIQUE INDEX pm_informes_avance_pkey ON public.pm_informes_avance USING btree (id)"
     },
@@ -406,6 +466,16 @@
     },
     {
       "tabla": "pm_planes",
+      "nombre": "idx_pm_planes_ente_id",
+      "definicion": "CREATE INDEX idx_pm_planes_ente_id ON public.pm_planes USING btree (ente_id)"
+    },
+    {
+      "tabla": "pm_planes",
+      "nombre": "idx_pm_planes_plan_origen_id",
+      "definicion": "CREATE INDEX idx_pm_planes_plan_origen_id ON public.pm_planes USING btree (plan_origen_id)"
+    },
+    {
+      "tabla": "pm_planes",
       "nombre": "pm_planes_pkey",
       "definicion": "CREATE UNIQUE INDEX pm_planes_pkey ON public.pm_planes USING btree (id)"
     },
@@ -413,6 +483,16 @@
       "tabla": "pm_planes",
       "nombre": "pm_planes_req",
       "definicion": "CREATE INDEX pm_planes_req ON public.pm_planes USING btree (requerimiento_id)"
+    },
+    {
+      "tabla": "pm_prorrogas",
+      "nombre": "idx_pm_prorrogas_accion_id",
+      "definicion": "CREATE INDEX idx_pm_prorrogas_accion_id ON public.pm_prorrogas USING btree (accion_id)"
+    },
+    {
+      "tabla": "pm_prorrogas",
+      "nombre": "idx_pm_prorrogas_plan_id",
+      "definicion": "CREATE INDEX idx_pm_prorrogas_plan_id ON public.pm_prorrogas USING btree (plan_id)"
     },
     {
       "tabla": "pm_prorrogas",
@@ -441,6 +521,11 @@
     },
     {
       "tabla": "pm_traslados",
+      "nombre": "idx_pm_traslados_plan_id",
+      "definicion": "CREATE INDEX idx_pm_traslados_plan_id ON public.pm_traslados USING btree (plan_id)"
+    },
+    {
+      "tabla": "pm_traslados",
       "nombre": "pm_traslados_hallazgo",
       "definicion": "CREATE INDEX pm_traslados_hallazgo ON public.pm_traslados USING btree (hallazgo_id)"
     },
@@ -448,6 +533,11 @@
       "tabla": "pm_traslados",
       "nombre": "pm_traslados_pkey",
       "definicion": "CREATE UNIQUE INDEX pm_traslados_pkey ON public.pm_traslados USING btree (id)"
+    },
+    {
+      "tabla": "profiles",
+      "nombre": "idx_profiles_dependencia_id",
+      "definicion": "CREATE INDEX idx_profiles_dependencia_id ON public.profiles USING btree (dependencia_id)"
     },
     {
       "tabla": "profiles",
@@ -463,6 +553,11 @@
       "tabla": "requerimientos",
       "nombre": "idx_req_vigencia",
       "definicion": "CREATE INDEX idx_req_vigencia ON public.requerimientos USING btree (vigencia, estado, fecha_limite)"
+    },
+    {
+      "tabla": "requerimientos",
+      "nombre": "idx_requerimientos_ente_id",
+      "definicion": "CREATE INDEX idx_requerimientos_ente_id ON public.requerimientos USING btree (ente_id)"
     },
     {
       "tabla": "requerimientos",
@@ -968,6 +1063,13 @@
       "defecto": "''::text"
     },
     {
+      "nula": true,
+      "tipo": "bigint",
+      "tabla": "directorio",
+      "columna": "dependencia_id",
+      "defecto": null
+    },
+    {
       "nula": false,
       "tipo": "bigint",
       "tabla": "directorio",
@@ -1186,6 +1288,13 @@
     },
     {
       "nula": true,
+      "tipo": "bigint",
+      "tabla": "historico_requerimientos",
+      "columna": "dependencia_id",
+      "defecto": null
+    },
+    {
+      "nula": true,
       "tipo": "integer",
       "tabla": "historico_requerimientos",
       "columna": "dias_habiles_responder",
@@ -1196,6 +1305,13 @@
       "tipo": "text",
       "tabla": "historico_requerimientos",
       "columna": "ente",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "bigint",
+      "tabla": "historico_requerimientos",
+      "columna": "ente_id",
       "defecto": null
     },
     {
@@ -1353,6 +1469,13 @@
       "defecto": "now()"
     },
     {
+      "nula": true,
+      "tipo": "bigint",
+      "tabla": "informes",
+      "columna": "dependencia_id",
+      "defecto": null
+    },
+    {
       "nula": false,
       "tipo": "uuid",
       "tabla": "informes",
@@ -1407,6 +1530,13 @@
       "tabla": "notificaciones",
       "columna": "created_at",
       "defecto": "now()"
+    },
+    {
+      "nula": true,
+      "tipo": "bigint",
+      "tabla": "notificaciones",
+      "columna": "dependencia_id",
+      "defecto": null
     },
     {
       "nula": false,
@@ -2829,10 +2959,40 @@
       "seguridad_definidor": true
     },
     {
+      "md5": "7e312c977ee60620e32eb761b5115588",
+      "nombre": "dependencia_desde_organismo",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "d0f149ffeb2281a865943f1c8f6789c9",
+      "nombre": "dependencia_id_de",
+      "devuelve": "bigint",
+      "argumentos": "t text",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "1551911ea14aca204fef48080f7b6bf6",
       "nombre": "directorio_validar",
       "devuelve": "trigger",
       "argumentos": "",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "29d946b65805e77d52ce817b2d10473a",
+      "nombre": "ente_id_de",
+      "devuelve": "bigint",
+      "argumentos": "t text",
       "configuracion": [
         "search_path=public"
       ],
@@ -2879,6 +3039,16 @@
       "seguridad_definidor": true
     },
     {
+      "md5": "3d06453cc40f80a4c33ab6f504bb4c0a",
+      "nombre": "hist_ids_desde_texto",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "8a8e628aa71239f8d630b6cf7a6453ef",
       "nombre": "hoy_colombia",
       "devuelve": "date",
@@ -2887,6 +3057,16 @@
         "search_path=\"\""
       ],
       "seguridad_definidor": false
+    },
+    {
+      "md5": "b496f6f9f469a952b468d55fb63430e3",
+      "nombre": "informe_dependencia_desde_alcance",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": true
     },
     {
       "md5": "747c2fedebbb142d5a82b81000259b2c",
@@ -3862,6 +4042,11 @@
     },
     {
       "tabla": "directorio",
+      "nombre": "trg_dir_ids",
+      "definicion": "CREATE TRIGGER trg_dir_ids BEFORE INSERT OR UPDATE ON public.directorio FOR EACH ROW EXECUTE FUNCTION dependencia_desde_organismo()"
+    },
+    {
+      "tabla": "directorio",
       "nombre": "trg_dir_validar",
       "definicion": "CREATE TRIGGER trg_dir_validar BEFORE INSERT OR UPDATE ON public.directorio FOR EACH ROW EXECUTE FUNCTION directorio_validar()"
     },
@@ -3876,14 +4061,29 @@
       "definicion": "CREATE TRIGGER trg_audit_hcargas AFTER INSERT ON public.historico_cargas FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
     },
     {
+      "tabla": "historico_requerimientos",
+      "nombre": "trg_hist_ids",
+      "definicion": "CREATE TRIGGER trg_hist_ids BEFORE INSERT OR UPDATE ON public.historico_requerimientos FOR EACH ROW EXECUTE FUNCTION hist_ids_desde_texto()"
+    },
+    {
       "tabla": "informes",
       "nombre": "trg_audit_informes",
       "definicion": "CREATE TRIGGER trg_audit_informes AFTER INSERT ON public.informes FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
     },
     {
+      "tabla": "informes",
+      "nombre": "trg_informes_ids",
+      "definicion": "CREATE TRIGGER trg_informes_ids BEFORE INSERT OR UPDATE ON public.informes FOR EACH ROW EXECUTE FUNCTION informe_dependencia_desde_alcance()"
+    },
+    {
       "tabla": "notificaciones",
       "nombre": "trg_audit_notif",
       "definicion": "CREATE TRIGGER trg_audit_notif AFTER INSERT ON public.notificaciones FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "notificaciones",
+      "nombre": "trg_notif_ids",
+      "definicion": "CREATE TRIGGER trg_notif_ids BEFORE INSERT OR UPDATE ON public.notificaciones FOR EACH ROW EXECUTE FUNCTION dependencia_desde_organismo()"
     },
     {
       "tabla": "pm_acciones",
@@ -4109,6 +4309,11 @@
     },
     {
       "tabla": "directorio",
+      "nombre": "directorio_dependencia_id_fkey",
+      "definicion": "FOREIGN KEY (dependencia_id) REFERENCES dependencias(id)"
+    },
+    {
+      "tabla": "directorio",
       "nombre": "directorio_organismo_cargo_key",
       "definicion": "UNIQUE (organismo, cargo)"
     },
@@ -4149,6 +4354,16 @@
     },
     {
       "tabla": "historico_requerimientos",
+      "nombre": "historico_requerimientos_dependencia_id_fkey",
+      "definicion": "FOREIGN KEY (dependencia_id) REFERENCES dependencias(id)"
+    },
+    {
+      "tabla": "historico_requerimientos",
+      "nombre": "historico_requerimientos_ente_id_fkey",
+      "definicion": "FOREIGN KEY (ente_id) REFERENCES entes(id)"
+    },
+    {
+      "tabla": "historico_requerimientos",
       "nombre": "historico_requerimientos_hoja_excel_check",
       "definicion": "CHECK ((hoja_excel = ANY (ARRAY['CONTROL'::text, 'NO RESPUESTA'::text])))"
     },
@@ -4174,6 +4389,11 @@
     },
     {
       "tabla": "informes",
+      "nombre": "informes_dependencia_id_fkey",
+      "definicion": "FOREIGN KEY (dependencia_id) REFERENCES dependencias(id)"
+    },
+    {
+      "tabla": "informes",
       "nombre": "informes_pkey",
       "definicion": "PRIMARY KEY (id)"
     },
@@ -4181,6 +4401,11 @@
       "tabla": "notificaciones",
       "nombre": "notificaciones_canal_check",
       "definicion": "CHECK ((canal = ANY (ARRAY['whatsapp'::text, 'correo'::text])))"
+    },
+    {
+      "tabla": "notificaciones",
+      "nombre": "notificaciones_dependencia_id_fkey",
+      "definicion": "FOREIGN KEY (dependencia_id) REFERENCES dependencias(id)"
     },
     {
       "tabla": "notificaciones",
