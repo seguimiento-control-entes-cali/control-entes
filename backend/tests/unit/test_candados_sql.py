@@ -31,7 +31,7 @@ menciones de ``pg_*``, ``set_config``, ``request.jwt``, ``pm.interno`` o ``role`
 consulta,
 nada de ``eval``/``exec``/``globals``... y nada de tocar la conexión interna de ``ConexionUsuario``.
 
-QUÉ PROTEGE Y QUÉ NO (ronda 3, 2-dic-2026). Los candados protegen contra ERRORES y DESCUIDOS del propio código del
+QUÉ PROTEGE Y QUÉ NO (ronda 3, 4-dic-2026). Los candados protegen contra ERRORES y DESCUIDOS del propio código del
 backend (un módulo que arma SQL con texto, toca una conexión cruda o apaga una revisión sin darse cuenta). NO protegen
 contra código malicioso: quien ejecuta Python dentro del backend con la credencial de ``ce_app`` puede suplantar a
 cualquier usuario (el validador lo mostró con una conexión cruda del pool y texto partido). Contra código malicioso las
@@ -802,7 +802,7 @@ def test_un_archivo_prohibido_sembrado_en_una_copia_del_arbol_hace_fallar_la_rev
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# RONDA 3 (2-dic-2026): las 9 formas A1 a A9 de ``.validacion/ronda2_validador_1.py`` que PASABAN el candado, más las
+# RONDA 3 (4-dic-2026): las 9 formas A1 a A9 de ``.validacion/ronda2_validador_1.py`` que PASABAN el candado, más las
 # variantes cercanas. Cada una debe producir al menos un hallazgo; sin la regla (mutación) la prueba falla.
 # ---------------------------------------------------------------------------------------------------------------------
 ARCHIVO_DE_UN_MODULO = "modules/ejemplo/infraestructura/repositorio.py"

@@ -150,7 +150,7 @@ select
        and split_part(c, '=', 1) not in ('statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout')
   )                                                                                           as authenticated_sin_ajustes_peligrosos,
   -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
-  -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 2-dic-2026).
+  -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 4-dic-2026).
   -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
   -- pm.*); los demás (p. ej. app.settings.* que Supabase pueda traer) no. Si sale false, mire la última consulta del script.
   not exists (
@@ -162,7 +162,7 @@ select
        and (split_part(c, '=', 1) in ('search_path', 'role', 'session_authorization')
             or split_part(c, '=', 1) like 'request.%' or split_part(c, '=', 1) like 'pm.%')
   )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
-  -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 2-dic-2026).
+  -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 4-dic-2026).
   not exists (
     select 1 from pg_namespace n
      where n.nspname not in ('public', 'information_schema') and left(n.nspname, 3) <> 'pg_'
