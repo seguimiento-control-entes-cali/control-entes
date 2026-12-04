@@ -35,6 +35,9 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     ['authenticated', "search_path = pg_temp, public", 'authenticated_sin_ajustes_peligrosos', false],
     ['authenticated', "role = 'postgres'", 'authenticated_sin_ajustes_peligrosos', false],
     ['authenticated', "statement_timeout = '8s'", 'authenticated_sin_ajustes_peligrosos', true], // lo que Supabase puede traer
+    ['authenticated', "\"Statement_Timeout\" = '8s'", 'authenticated_sin_ajustes_peligrosos', true], // ronda 4: mayúsculas
+    ['authenticated', "\"PM.interno\" = '1'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['authenticated', "\"Search_Path\" = 'pg_temp, public'", 'authenticated_sin_ajustes_peligrosos', false],
   ]) {
     await db.exec(`alter role ${rol} set ${ajuste}`);
     eq((await verificar())[columna], esperado, `${rol} con «${ajuste}»: ${columna}`);
@@ -49,6 +52,10 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
   for (const [ajuste, esperado] of [
     ["search_path = pg_temp, public", false], ["role = 'postgres'", false], ["request.jwt.claim.sub = 'x'", false],
     ["pm.interno = '1'", false], ["statement_timeout = '8s'", true], ["app.settings.algo = 'x'", true],
+    // Ronda 4: los nombres de ajustes no distinguen mayúsculas; pg_db_role_setting guarda el texto tal cual se escribió
+    ["\"PM.interno\" = '1'", false], ["\"Pm.Interno\" = '1'", false], ["\"REQUEST.jwt.claim.sub\" = 'x'", false],
+    ["\"Request.JWT.claims\" = '{}'", false], ["\"Search_Path\" = 'pg_temp, public'", false], ["\"ROLE\" = 'postgres'", false],
+    ["\"Statement_Timeout\" = '8s'", true],
   ]) {
     await db.exec(`alter role all set ${ajuste}`);
     eq((await verificar())[COL_TODOS], esperado, `alter role all set ${ajuste}: ${COL_TODOS}`);

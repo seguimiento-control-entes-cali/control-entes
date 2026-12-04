@@ -112,7 +112,7 @@ async def test_el_sql_correcto_sigue_funcionando(pool: asyncpg.Pool[asyncpg.Reco
 
 def test_los_ejemplos_correctos_del_candado_no_se_rechazan_en_ejecucion() -> None:
     for sql in SQL_CORRECTO:
-        assert contexto_bd._problemas_del_sql(sql) == (), sql
+        assert contexto_bd._cebd_problemas_del_sql(sql) == (), sql
 
 
 async def test_por_defecto_la_revision_en_ejecucion_esta_encendida(

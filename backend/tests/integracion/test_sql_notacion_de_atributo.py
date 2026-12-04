@@ -1,100 +1,221 @@
-"""B-22c, ronda 3 (N2): la notación de atributo llama a funciones sin paréntesis.
+"""B-22c, ronda 3 (N2) y ronda 4: la notación de atributo llama a funciones SIN paréntesis.
 
-En PostgreSQL ``t.row_to_json`` equivale a ``row_to_json(t)`` cuando ``t`` es una fila y la función recibe UN
-argumento de tipo fila. La lista blanca de SQL (``core/sql_permitido.py``, regla 3) mira las llamadas con paréntesis,
-así que esta forma las esquivaba (``.validacion/ronda2_validador_1.py``, B1).
+En PostgreSQL ``x.nombre`` equivale a ``nombre(x)`` cuando ``x`` no tiene una columna con ese nombre, y vale para
+CUALQUIER función de un solo argumento, de cualquier tipo: ``t.row_to_json``, ``(expr).ts_stat``, ``$1.ts_stat``,
+``(array[t])[1].to_json``, ``(0::oid).lo_create``, ``x.ts_stat`` con ``x`` el alias de ``unnest(...)``. La lista blanca
+de funciones (regla 3 de ``core/sql_permitido.py``) mira las llamadas con paréntesis, así que esas formas la esquivaban:
+``ts_stat(text)`` ejecuta el SQL que recibe y el validador hizo que un usuario «enlace» se pasara por admin y
+confirmara un UPDATE sin que la verificación final lo notara (``.validacion/ronda3_validador_2.py``, B1).
 
-Lo que realmente protege no es un analizador de texto sino que NINGUNA función alcanzable así tenga efectos. Estas
-pruebas lo comprueban contra PostgreSQL con el esquema del repositorio:
+La ronda 3 lo cerró con una lista negra de 17 funciones de una fila y se rompió el mismo día. La ronda 4 lo cierra con
+dos reglas por LISTA BLANCA (regla 7): un ``.`` solo va tras una palabra (nunca tras ``)``, ``]``, un parámetro, una
+cadena o un número) y lo que sigue al punto debe ser una columna conocida del esquema
+(``core/esquema_conocido.py``) o, con ``public.``, una tabla o vista conocida.
 
-1. en ``public`` (y en cualquier esquema que no sea ``pg_catalog``) no existe ninguna función de un solo argumento
-   obligatorio de tipo fila, ``record`` o polimórfico: si alguien la agrega en un script nuevo, la prueba falla y
-   obliga a revisarla;
-2. las de ``pg_catalog`` con esa firma son todas inmutables o estables y ninguna es ``security definer``;
-3. la lista cerrada ``FUNCIONES_DE_UNA_FILA`` de ``core/sql_permitido.py`` coincide con lo que trae esta versión de
-   PostgreSQL (si una versión nueva agrega una, la prueba falla y se revisa).
+Estas pruebas, contra PostgreSQL con el esquema del repositorio:
+
+1. toman TODAS las funciones de un argumento obligatorio, de cualquier tipo y de cualquier esquema (``pg_catalog``,
+   ``public``, ``information_schema``...; funciones, agregados y de ventana), y comprueban que cada una se rechaza en
+   cada forma de notación de atributo (sobre una expresión, un parámetro, un alias, con esquema, con espacios,
+   comentarios y mayúsculas);
+2. comprueban que, con la revisión de SQL en ejecución encendida, ninguna de esas formas llega a la base;
+3. demuestran que el riesgo era real: SIN la revisión, la base ejecuta ``ts_stat``, crea un objeto grande, etc.
 
 Por verificar: los esquemas de extensiones de Supabase (``extensions``...) y la versión de PostgreSQL de producción;
-aquí solo se revisa la base de prueba (PostgreSQL 17.12 con ``supabase_simulado.sql``).
+aquí solo se revisa la base de prueba (PostgreSQL 17.12 con ``supabase_simulado.sql``). Como la regla 7 no depende de
+qué funciones existan (solo de los nombres de columnas), una función nueva de una extensión no la rompe.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import asyncpg
 import pytest
 
-from control_entes.core.sql_permitido import FUNCIONES_DE_UNA_FILA, FUNCIONES_PERMITIDAS, revisar_sql
+from control_entes.core import contexto_bd
+from control_entes.core.contexto_bd import SqlNoPermitido, contexto_de_usuario
+from control_entes.core.esquema_conocido import COLUMNAS_CONOCIDAS, RELACIONES
+from control_entes.core.sesion import Sesion
+from control_entes.core.sql_permitido import COLUMNAS_ADICIONALES, revisar_sql
+from tests.integracion.preparar_bd import BaseDePrueba, Cuenta
 
 pytestmark = pytest.mark.anyio
 
-# Funciones que reciben UN argumento obligatorio de tipo fila o polimórfico (una fila encaja en todos ellos).
-CONSULTA_DE_FUNCIONES_DE_UNA_FILA = """
-select n.nspname::text as esquema, p.proname::text as nombre, p.oid::regprocedure::text as firma,
-       p.provolatile::text as volatilidad, p.prosecdef as security_definer
+# Toda función (también agregados y de ventana, de cualquier esquema) que se pueda llamar con UN solo argumento.
+CONSULTA_DE_FUNCIONES_DE_UN_ARGUMENTO = """
+select distinct p.proname::text as nombre
   from pg_catalog.pg_proc p
-  join pg_catalog.pg_namespace n on n.oid = p.pronamespace
- where p.prokind = 'f'
-   and p.pronargs >= 1
+ where p.pronargs >= 1
    and p.pronargs - p.pronargdefaults <= 1
-   and n.nspname not in ('information_schema', 'pg_toast')
-   and (
-        p.proargtypes[0] = any (array['record'::regtype, 'anyelement'::regtype, '"any"'::regtype,
-                                      'anynonarray'::regtype, 'anycompatible'::regtype,
-                                      'anycompatiblenonarray'::regtype])
-        or exists (select 1 from pg_catalog.pg_type t where t.oid = p.proargtypes[0] and t.typtype = 'c')
-   )
- order by 1, 2
+   and p.prokind in ('f', 'a', 'w')
+ order by 1
 """
 
+# Formas que NUNCA se admiten, sea cual sea el nombre (el punto va tras una expresión, un parámetro, un número...).
+FORMAS_SIEMPRE_RECHAZADAS = (
+    "select (t).{n} from (select 1 as a) t",
+    "select ( t ) . {n} from (select 1 as a) t",
+    "select $1.{n}",
+    "select ($1::text).{n}",
+    "select (array[t])[1].{n} from (select 1 as a) t",
+    "select ('x').{n}",
+    "select 'x'.{n}",
+    "select 1 .{n}",
+    "select (0::oid).{n}",
+    "select ('a' || 'b').{n}",
+    "select (select 1).{n}",
+    "select ($1::text)/**/./**/{n}",
+    "select ($1::text) -- x\n.{n}",
+    "SELECT ($1::TEXT).{N}",
+)
+# Formas con un alias (``alias.nombre``): se admiten SOLO si el nombre es una columna conocida.
+FORMAS_CON_ALIAS = (
+    "select t.{n} from (select 1 as a) t",
+    "select t . {n} from public.entes t",
+    "select x.{n} from unnest(array[$1::text]) x",
+    "SELECT T./* c */{N} FROM (SELECT 1 AS a) T",
+    "select e.id.{n} from public.entes e",  # tras un nombre de columna: lo único válido sería una columna
+)
+# Con esquema, tres partes (``public.t.nombre``): igual que con alias, solo se admite una columna conocida
+FORMAS_CON_ESQUEMA = (
+    "select public.t.{n} from (select 1 as a) t",
+    "select public.entes.{n} from public.entes",
+)
 
-async def _funciones(conexion: asyncpg.Connection[asyncpg.Record]) -> list[asyncpg.Record]:
-    return await conexion.fetch(CONSULTA_DE_FUNCIONES_DE_UNA_FILA)
+
+def sesion_de(cuenta: Cuenta, aal: str = "aal1") -> Sesion:
+    return Sesion(
+        sub=cuenta.id,
+        aal=aal,  # type: ignore[arg-type]
+        vence=datetime.now(UTC) + timedelta(hours=1),
+        claims={"sub": cuenta.id, "aal": aal},
+    )
 
 
-async def test_fuera_de_pg_catalog_no_hay_funciones_de_un_solo_argumento_de_tipo_fila(
+@pytest.fixture
+def revision_encendida(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deja la revisión como en producción (la fixture automática de ``conftest.py`` la apagaba)."""
+    monkeypatch.setattr(contexto_bd, "_REVISAR_SQL_POR_DEFECTO", True)
+
+
+async def _nombres_de_funciones(conexion: asyncpg.Connection[asyncpg.Record]) -> list[str]:
+    filas = await conexion.fetch(CONSULTA_DE_FUNCIONES_DE_UN_ARGUMENTO)
+    return [r["nombre"] for r in filas]
+
+
+def _admitidos_tras_un_punto() -> frozenset[str]:
+    return COLUMNAS_CONOCIDAS | COLUMNAS_ADICIONALES
+
+
+def _forma(plantilla: str, nombre: str) -> str:
+    return plantilla.replace("{n}", nombre).replace("{N}", nombre.upper())
+
+
+async def test_hay_muchas_funciones_de_un_argumento_para_probar(
     conexion_admin: asyncpg.Connection[asyncpg.Record],
 ) -> None:
-    """Un script nuevo que cree ``public.f(una_tabla)`` o ``f(record)`` haría que ``t.f`` la llame sin paréntesis."""
-    otras = [f"{r['esquema']}: {r['firma']}" for r in await _funciones(conexion_admin) if r["esquema"] != "pg_catalog"]
-    assert otras == []
+    nombres = await _nombres_de_funciones(conexion_admin)
+    assert len(nombres) > 500, "la consulta no encontró lo esperado: la prueba estaría vacía"
+    assert {"ts_stat", "lo_create", "nextval", "current_setting", "row_to_json", "to_json", "lower"} <= set(nombres)
 
 
-async def test_las_de_pg_catalog_no_tienen_efectos(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
-    filas = [r for r in await _funciones(conexion_admin) if r["esquema"] == "pg_catalog"]
-    assert filas, "la consulta no encontró nada: la prueba estaría vacía"
-    con_efectos = [r["firma"] for r in filas if r["volatilidad"] not in ("i", "s") or r["security_definer"]]
-    assert con_efectos == []
-
-
-async def test_la_lista_cerrada_coincide_con_la_base(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
-    """Las que no empiezan por ``pg_`` (la regla 4 ya rechaza esas palabras) y no están ya permitidas."""
-    nombres = {
-        r["nombre"]
-        for r in await _funciones(conexion_admin)
-        if r["esquema"] == "pg_catalog"
-        and not r["nombre"].startswith("pg_")
-        and r["nombre"] not in FUNCIONES_PERMITIDAS
-    }
-    assert nombres == set(FUNCIONES_DE_UNA_FILA), (
-        sorted(nombres - set(FUNCIONES_DE_UNA_FILA)),
-        sorted(set(FUNCIONES_DE_UNA_FILA) - nombres),
-    )
-
-
-@pytest.mark.parametrize("nombre", sorted(FUNCIONES_DE_UNA_FILA))
-async def test_la_lista_blanca_rechaza_la_notacion_de_atributo_de_cada_una(
-    conexion_admin: asyncpg.Connection[asyncpg.Record], nombre: str
+async def test_cada_funcion_de_un_argumento_se_rechaza_en_cada_forma_de_notacion_de_atributo(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
 ) -> None:
-    """Rechazada por texto Y, para demostrar que el riesgo era real, la base SÍ la acepta cuando la forma es válida."""
-    sql = f"select t.{nombre} from (select 1 as a) t"  # noqa: S608 - nombre sale de la lista cerrada del código
-    assert revisar_sql(sql) != []
-    # Sin la lista blanca, la base ENTREGA la fila a la función (puede devolver o quejarse del argumento, pero no dice
-    # que la columna o la función no existen): ese era el camino abierto.
-    error: asyncpg.PostgresError | None = None
-    try:
-        await conexion_admin.fetch(sql)
-    except asyncpg.PostgresError as exc:
-        error = exc
-    assert not isinstance(
+    """Todas las funciones de un argumento obligatorio, de cualquier tipo, en todas las formas."""
+    admitidos = _admitidos_tras_un_punto()
+    fallas: list[str] = []
+    for nombre in await _nombres_de_funciones(conexion_admin):
+        formas = [_forma(f, nombre) for f in FORMAS_SIEMPRE_RECHAZADAS]
+        if nombre.lower() not in admitidos:
+            formas += [_forma(f, nombre) for f in FORMAS_CON_ALIAS + FORMAS_CON_ESQUEMA]
+        fallas += [f"PASA: {sql!r}" for sql in formas if revisar_sql(sql) == []]
+    assert fallas == [], fallas[:10]
+
+
+async def test_las_funciones_que_coinciden_con_una_columna_conocida_solo_se_admiten_con_alias(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Para las pocas coincidencias (hoy ``path`` y ``sha256``) la forma con alias se admite y las demás no."""
+    coincidencias = [n for n in await _nombres_de_funciones(conexion_admin) if n.lower() in _admitidos_tras_un_punto()]
+    for nombre in coincidencias:
+        assert revisar_sql(_forma("select t.{n} from public.entes t", nombre)) == [], nombre
+        assert revisar_sql(_forma("select (t).{n} from public.entes t", nombre)) != [], nombre
+        assert revisar_sql(_forma("select $1.{n}", nombre)) != [], nombre
+
+
+@pytest.mark.usefixtures("revision_encendida")
+async def test_con_la_revision_encendida_ninguna_forma_llega_a_la_base(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Como en producción: cada forma se rechaza ANTES de enviarse (``SqlNoPermitido``), en una sola transacción que
+    sigue sana al final (nada llegó a la base)."""
+    nombres = await _nombres_de_funciones(conexion_admin)
+    objetos_grandes = await conexion_admin.fetchval("select count(*) from pg_largeobject_metadata")
+    async with contexto_de_usuario(pool, sesion_de(base.cuentas["enlA"])) as bd:
+        for nombre in nombres:
+            for plantilla in FORMAS_SIEMPRE_RECHAZADAS:
+                sql = _forma(plantilla, nombre)
+                with pytest.raises(SqlNoPermitido):
+                    await bd.fetch(sql)
+        assert await bd.fetchval("select public.current_rol()") == "enlace"  # la transacción sigue sana
+    assert await conexion_admin.fetchval("select count(*) from pg_largeobject_metadata") == objetos_grandes
+
+
+def _no_dice_que_falta_la_funcion(error: asyncpg.PostgresError | None) -> bool:
+    return not isinstance(
         error, asyncpg.UndefinedColumnError | asyncpg.UndefinedFunctionError | asyncpg.PostgresSyntaxError
     )
+
+
+async def test_sin_la_revision_la_base_si_ejecuta_estas_formas_ese_era_el_riesgo(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Demuestra que el hueco era real (todo dentro de una transacción que se deshace, con la conexión de administrador
+    de la base de prueba; nada de esto lo hace el backend)."""
+    transaccion = conexion_admin.transaction()
+    await transaccion.start()
+    try:
+        # 1. ts_stat(text) EJECUTA el SQL que recibe: aquí cambia un ajuste local de la transacción
+        await conexion_admin.fetch(
+            "select ($1::text).ts_stat", "select to_tsvector(set_config('ce.prueba', 'ejecutado', true))"
+        )
+        assert await conexion_admin.fetchval("select current_setting('ce.prueba', true)") == "ejecutado"
+        # 2. lo_create(oid) crea un objeto grande
+        antes = await conexion_admin.fetchval("select count(*) from pg_largeobject_metadata")
+        await conexion_admin.fetch("select (0::oid).lo_create")
+        assert await conexion_admin.fetchval("select count(*) from pg_largeobject_metadata") == antes + 1
+        # 3. current_setting(text) sobre una cadena
+        assert await conexion_admin.fetchval("select ('search_path').current_setting") is not None
+        # 4. row_to_json sobre una fila entre paréntesis y to_json sobre un arreglo de filas
+        assert await conexion_admin.fetchval("select (t).row_to_json from (select 1 as a) t") is not None
+        assert await conexion_admin.fetchval("select (array[t])[1].to_json from (select 1 as a) t") is not None
+        # 5. el alias de una función escalar: x.ts_stat llama a ts_stat(x)
+        error: asyncpg.PostgresError | None = None
+        await conexion_admin.execute("savepoint s")
+        try:
+            await conexion_admin.fetch("select x.ts_stat from unnest(array['select 1']) x")
+        except asyncpg.PostgresError as exc:
+            error = exc
+        await conexion_admin.execute("rollback to savepoint s")
+        assert error is not None  # ts_stat se ejecutó y se quejó de lo que devolvió el SQL (no de que faltara)
+        assert _no_dice_que_falta_la_funcion(error), error
+    finally:
+        await transaccion.rollback()
+    # y todas esas formas las rechaza la lista blanca
+    for sql in (
+        "select ($1::text).ts_stat",
+        "select (0::oid).lo_create",
+        "select ('search_path').current_setting",
+        "select (t).row_to_json from (select 1 as a) t",
+        "select (array[t])[1].to_json from (select 1 as a) t",
+        "select x.ts_stat from unnest(array['select 1']) x",
+    ):
+        assert revisar_sql(sql) != [], sql
+
+
+def test_las_relaciones_de_public_se_admiten_pero_solo_con_public() -> None:
+    for relacion in sorted(RELACIONES)[:5]:
+        assert revisar_sql(f"select 1 from public.{relacion}") == []  # noqa: S608 - nombre de la lista del código
+        assert revisar_sql(f"select 1 from otro_esquema.{relacion}") != []  # noqa: S608

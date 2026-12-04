@@ -28,12 +28,28 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
 6. (Ronda 3) Dos cadenas de texto seguidas, separadas solo por espacios o comentarios, se rechazan: PostgreSQL las une
    en una sola cuando hay un salto de línea entre ellas (``'p'`` + salto + ``'g_authid'`` es ``'pg_authid'``) y las
    menciones prohibidas (regla 4) se buscan en cada cadena por separado.
-7. (Ronda 3) La notación de atributo ``alias.nombre`` llama a una función de un solo argumento de tipo fila sin
-   paréntesis (``t.row_to_json`` es ``row_to_json(t)``) y se salta la regla 3. Se rechaza ``alias.nombre`` si el nombre
-   está en ``FUNCIONES_DE_UNA_FILA`` (las funciones de ``pg_catalog`` con esa firma, sin ``pg_`` en el nombre ni
-   estar ya permitidas). LÍMITE: no se puede saber por texto si ``t.nombre`` es una columna o una función, así que
-   la lista es cerrada; lo que realmente protege es que ninguna función alcanzable así tiene efectos (volátil o
-   ``security definer``), cosa que una prueba contra PostgreSQL comprueba (``test_sql_notacion_de_atributo.py``).
+7. (Ronda 3 y 4) NOTACIÓN DE ATRIBUTO, por lista blanca. En PostgreSQL ``x.nombre`` llama a la función ``nombre(x)``
+   cuando ``x`` no tiene una columna con ese nombre, SIN paréntesis y para CUALQUIER función de un solo argumento
+   (``t.row_to_json``, ``(expr).ts_stat``, ``$1.ts_stat``, ``(array[t])[1].to_json``, ``(0::oid).lo_create``...):
+   se salta la regla 3, y ``ts_stat(text)`` ejecuta el SQL que recibe. La ronda 3 la cerró con una lista negra de 17
+   funciones y el validador la rompió el mismo día con ``(expr).ts_stat``. Ahora cada ``.`` debe cumplir TODO esto:
+
+   * lo anterior es una palabra (alias o esquema): un ``.`` tras ``)``, ``]``, un parámetro ``$n``, una cadena o un
+     número se rechaza (así la notación de atributo no puede aplicarse a una expresión). La única excepción es ``.*``;
+   * lo que sigue al punto es una palabra (o ``*``);
+   * si esa palabra va seguida de ``(`` es una llamada ``esquema.función(...)`` y la decide la regla 3;
+   * si no, la palabra debe ser el nombre de una COLUMNA conocida (``COLUMNAS_CONOCIDAS``, que sale de
+     ``core/esquema_conocido.py``, generado de ``supabase/huella_esquema.json``) o, cuando lo anterior es ``public``,
+     el nombre de una tabla o vista conocida (``RELACIONES``). Con esa lista, ``algo.nombre`` solo puede llegar a una
+     función si una columna se llama igual que ella Y el alias no tiene esa columna (si la tiene, PostgreSQL usa la
+     columna; verificado con ``select t.to_json from (select 1 as to_json) t``). Ese riesgo restante lo vigila una
+     prueba contra PostgreSQL (``tests/integracion/test_esquema_conocido_en_bd.py``): toda función de un argumento
+     que se llame como una columna conocida debe ser inmutable o estable y no ``security definer`` (hoy solo
+     coinciden ``path`` y ``sha256``, las dos inmutables).
+
+   LÍMITE (a propósito): no se admiten columnas de subconsultas, CTE ni alias que no existan en el esquema
+   (``select t.total from (select count(*) as total ...) t`` se rechaza) ni la selección de un campo de una expresión
+   (``(f(x)).campo``): se usa un alias de FROM o se agrega el nombre a ``COLUMNAS_ADICIONALES`` con revisión y prueba.
 
 Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección 13): el usuario final NUNCA controla
 texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra ERRORES y descuidos del propio
@@ -57,6 +73,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Final
+
+from control_entes.core.esquema_conocido import COLUMNAS_CONOCIDAS, RELACIONES
 
 # --- Qué se permite -------------------------------------------------------------------------------------------------
 PRIMERAS_PALABRAS: Final = frozenset({"select", "insert", "update", "delete", "with"})
@@ -209,31 +227,12 @@ PALABRAS_CON_PARENTESIS: Final = frozenset(
     }
 )
 
-# Funciones de ``pg_catalog`` que reciben UN argumento de tipo fila (``record``, ``anyelement``, ``"any"``) y que la
-# notación de atributo ``t.nombre`` llama sin paréntesis (regla 7). Sin las de nombre ``pg_*`` (la regla 4 ya las
-# rechaza) ni las que ya están permitidas. Sale de PostgreSQL 17.12; la prueba de integración vuelve a calcularla y
-# falla si la base trae una nueva (hay que revisarla y agregarla aquí).
-FUNCIONES_DE_UNA_FILA: Final = frozenset(
-    {
-        "any_out",
-        "anycompatible_out",
-        "anycompatiblenonarray_out",
-        "anyelement_out",
-        "anynonarray_out",
-        "hash_record",
-        "json_build_array",
-        "json_build_object",
-        "jsonb_build_array",
-        "num_nonnulls",
-        "num_nulls",
-        "quote_literal",
-        "quote_nullable",
-        "record_out",
-        "record_send",
-        "row_to_json",
-        "to_json",
-    }
-)
+# Nombres que pueden ir tras un punto (``alias.nombre``) además de las columnas del esquema (regla 7): columnas de
+# subconsultas o CTE que el código de un módulo defina con ``as``. VACÍO a propósito. Agregar uno exige revisión y pasa
+# por ``tests/integracion/test_esquema_conocido_en_bd.py``, que comprueba que ninguna función de PostgreSQL de un solo
+# argumento con ese nombre tenga efectos (volátil o ``security definer``).
+COLUMNAS_ADICIONALES: Final[frozenset[str]] = frozenset()
+_NOMBRES_TRAS_UN_PUNTO: Final = COLUMNAS_CONOCIDAS | COLUMNAS_ADICIONALES
 
 # Menciones prohibidas, también dentro de cadenas de texto (regla 4).
 MENCIONES_PROHIBIDAS: Final = re.compile(
@@ -450,18 +449,8 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
             problemas.append("dos cadenas de texto seguidas (PostgreSQL las une en una sola)")
             break
 
-    # Regla 7: notación de atributo que llama a una función de una fila (t.row_to_json)
-    for k in range(2, len(cuerpo)):
-        t = cuerpo[k]
-        if (
-            t.tipo == "palabra"
-            and t.valor.lower() in FUNCIONES_DE_UNA_FILA
-            and cuerpo[k - 1].tipo == "simbolo"
-            and cuerpo[k - 1].valor == "."
-            and cuerpo[k - 2].tipo == "palabra"
-            and not (k + 1 < len(cuerpo) and cuerpo[k + 1].valor == "(" and cuerpo[k + 1].tipo == "simbolo")
-        ):
-            problemas.append(f"notación de atributo que llama a una función: «{cuerpo[k - 2].valor}.{t.valor}»")
+    # Regla 7: notación de atributo (``x.nombre`` puede ser una llamada ``nombre(x)``): lista blanca de columnas
+    problemas += _problemas_de_notacion_de_atributo(cuerpo)
 
     # Regla 3: llamadas a función
     for k, t in enumerate(cuerpo):
@@ -471,6 +460,42 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
         if problema is not None:
             problemas.append(problema)
     return sorted(set(problemas))
+
+
+def _es_simbolo(token: Token | None, valor: str) -> bool:
+    return token is not None and token.tipo == "simbolo" and token.valor == valor
+
+
+def _problemas_de_notacion_de_atributo(cuerpo: list[Token]) -> list[str]:
+    """Regla 7: cada «.» debe ir entre dos palabras y la segunda debe ser una columna o tabla conocida (ver el texto
+    inicial del módulo)."""
+    problemas: list[str] = []
+    for k, t in enumerate(cuerpo):
+        if not _es_simbolo(t, "."):
+            continue
+        antes = cuerpo[k - 1] if k > 0 else None
+        despues = cuerpo[k + 1] if k + 1 < len(cuerpo) else None
+        if _es_simbolo(despues, "*"):
+            continue  # ``t.*`` o ``(f(x)).*``: expande las columnas de una fila, no llama a ninguna función
+        if antes is None or antes.tipo != "palabra":
+            problemas.append(
+                "notación de atributo sobre una expresión (un «)», «]», parámetro, cadena o número antes del"
+                " «.»): llama a cualquier función de un argumento sin paréntesis; use un alias de FROM"
+            )
+            continue
+        if despues is None or despues.tipo != "palabra":
+            problemas.append(f"un «.» después de «{antes.valor}» que no va seguido de un nombre")
+            continue
+        if _es_simbolo(cuerpo[k + 2] if k + 2 < len(cuerpo) else None, "("):
+            continue  # esquema.función(...): la decide la regla 3
+        nombre = despues.valor.lower()
+        if nombre in _NOMBRES_TRAS_UN_PUNTO or (antes.valor.lower() == "public" and nombre in RELACIONES):
+            continue
+        problemas.append(
+            f"«{antes.valor}.{despues.valor}»: tras el punto debe ir una columna o tabla conocida del esquema"
+            " (si no lo es, PostgreSQL lo toma por una llamada a la función de ese nombre)"
+        )
+    return problemas
 
 
 def _problema_de_llamada(tokens: list[Token], k: int) -> str | None:

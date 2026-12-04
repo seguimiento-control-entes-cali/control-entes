@@ -330,6 +330,11 @@ async def test_el_script_se_detiene_si_el_rol_tiene_admin_option_y_la_verificaci
         ("authenticated", "request.jwt.claim.sub = 'x'", "authenticated_sin_ajustes_peligrosos", False),
         # lo que Supabase puede traer: un tiempo máximo (por verificar) NO es peligroso
         ("authenticated", "statement_timeout = '8s'", "authenticated_sin_ajustes_peligrosos", True),
+        # ronda 4: los nombres de ajustes no distinguen mayúsculas, pero pg_db_role_setting guarda el texto tal cual
+        ("authenticated", "\"Statement_Timeout\" = '8s'", "authenticated_sin_ajustes_peligrosos", True),
+        ("authenticated", "\"PM.interno\" = '1'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "\"Search_Path\" = 'pg_temp, public'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "\"ROLE\" = 'postgres'", "authenticated_sin_ajustes_peligrosos", False),
     ],
     ids=[
         "ce_app_search_path",
@@ -338,6 +343,10 @@ async def test_el_script_se_detiene_si_el_rol_tiene_admin_option_y_la_verificaci
         "authenticated_role",
         "authenticated_request_jwt",
         "authenticated_statement_timeout_se_acepta",
+        "authenticated_Statement_Timeout_con_mayusculas_se_acepta",
+        "authenticated_PM_interno_con_mayusculas",
+        "authenticated_Search_Path_con_mayusculas",
+        "authenticated_ROLE_con_mayusculas",
     ],
 )
 async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
@@ -367,6 +376,16 @@ async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
         ("pm.interno = '1'", False),
         ("statement_timeout = '8s'", True),
         ("app.settings.algo = 'x'", True),
+        # ronda 4: con mayúsculas (el validador mostró que `"PM.interno"` se guardaba como PM.interno=1 y salía true)
+        ("\"PM.interno\" = '1'", False),
+        ("\"Pm.Interno\" = '1'", False),
+        ("\"REQUEST.jwt.claim.sub\" = 'x'", False),
+        ("\"Request.JWT.claims\" = '{}'", False),
+        ("\"Search_Path\" = 'pg_temp, public'", False),
+        ("\"ROLE\" = 'postgres'", False),
+        ("\"Session_Authorization\" = 'postgres'", False),
+        ("\"Statement_Timeout\" = '8s'", True),
+        ("\"App.Settings.Algo\" = 'x'", True),
     ],
 )
 async def test_la_verificacion_detecta_ajustes_para_todos_los_roles(

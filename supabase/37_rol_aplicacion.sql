@@ -147,20 +147,22 @@ select
       join pg_roles r on r.oid = s.setrole
       cross join lateral unnest(s.setconfig) as c
      where r.rolname = 'authenticated'
-       and split_part(c, '=', 1) not in ('statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout')
+       and lower(split_part(c, '=', 1)) not in ('statement_timeout', 'lock_timeout', 'idle_in_transaction_session_timeout')
   )                                                                                           as authenticated_sin_ajustes_peligrosos,
   -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
   -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 4-dic-2026).
   -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
   -- pm.*); los demás (p. ej. app.settings.* que Supabase pueda traer) no. Si sale false, mire la última consulta del script.
+  -- Los nombres de ajustes no distinguen mayúsculas ("PM.interno" y pm.interno son el mismo ajuste), pero pg_db_role_setting
+  -- guarda el texto tal cual se escribió: por eso se compara con lower() (ronda 4, 4-dic-2026).
   not exists (
     select 1
       from pg_db_role_setting s
       cross join lateral unnest(s.setconfig) as c
      where s.setrole = 0
        and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_database d where d.datname = current_database()))
-       and (split_part(c, '=', 1) in ('search_path', 'role', 'session_authorization')
-            or split_part(c, '=', 1) like 'request.%' or split_part(c, '=', 1) like 'pm.%')
+       and (lower(split_part(c, '=', 1)) in ('search_path', 'role', 'session_authorization')
+            or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%')
   )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
   -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 4-dic-2026).
   not exists (

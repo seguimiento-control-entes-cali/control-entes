@@ -210,15 +210,20 @@ def configurar_verificacion_por_sentencia(activa: bool) -> None:
 
 
 @lru_cache(maxsize=4096)
-def _problemas_del_sql(consulta: str) -> tuple[str, ...]:
+def _cebd_problemas_del_sql(consulta: str) -> tuple[str, ...]:
     """Motivos por los que la consulta no pasa la lista blanca (vacío = pasa). En caché: son constantes."""
     return tuple(revisar_sql(consulta))
 
 
 class ConexionUsuario:
-    """La conexión de UNA transacción de usuario. Solo ofrece consultas con parámetros y deja de servir al terminar."""
+    """La conexión de UNA transacción de usuario. Solo ofrece consultas con parámetros y deja de servir al terminar.
 
-    __slots__ = ("_activa", "_conexion", "_revisar_sql", "_verificar")
+    Todos sus nombres internos llevan el prefijo ``_cebd_`` (``_cebd_conexion``, ``_cebd_viva``...). El candado de
+    código (``tests/unit/test_candados_sql.py``) rechaza fuera de este archivo cualquier nombre con ese prefijo; así
+    reconoce lo suyo sin dar falsas alarmas con nombres genéricos como ``_activa`` o ``_cerrar`` en el código ajeno.
+    """
+
+    __slots__ = ("_cebd_activa", "_cebd_conexion", "_cebd_revisar_sql", "_cebd_verificar")
 
     def __init__(
         self,
@@ -226,61 +231,61 @@ class ConexionUsuario:
         verificar: Callable[[], Awaitable[None]] | None = None,
         revisar_sql: bool = True,
     ) -> None:
-        self._conexion: ConexionBd | None = conexion
-        self._activa = True
-        self._verificar = verificar  # solo con ``verificar_cada_sentencia`` (pruebas y desarrollo)
-        self._revisar_sql = revisar_sql
+        self._cebd_conexion: ConexionBd | None = conexion
+        self._cebd_activa = True
+        self._cebd_verificar = verificar  # solo con ``verificar_cada_sentencia`` (pruebas y desarrollo)
+        self._cebd_revisar_sql = revisar_sql
 
-    def _viva(self) -> ConexionBd:
-        if not self._activa or self._conexion is None:
+    def _cebd_viva(self) -> ConexionBd:
+        if not self._cebd_activa or self._cebd_conexion is None:
             raise ErrorContextoBd("La conexión del usuario ya terminó: no se puede usar fuera de su transacción.")
-        return self._conexion
+        return self._cebd_conexion
 
-    def _permitir(self, consulta: str) -> None:
-        if self._revisar_sql:
-            problemas = _problemas_del_sql(consulta)
+    def _cebd_permitir(self, consulta: str) -> None:
+        if self._cebd_revisar_sql:
+            problemas = _cebd_problemas_del_sql(consulta)
             if problemas:
                 raise SqlNoPermitido("Consulta rechazada por la lista blanca de SQL: " + "; ".join(problemas[:3]))
 
-    def _cerrar(self) -> None:
-        self._activa = False
-        self._conexion = None
+    def _cebd_cerrar(self) -> None:
+        self._cebd_activa = False
+        self._cebd_conexion = None
 
-    async def _sigue_en_transaccion(self, conexion: ConexionBd) -> None:
+    async def _cebd_sigue_en_transaccion(self, conexion: ConexionBd) -> None:
         if not conexion.is_in_transaction():
-            self._cerrar()
+            self._cebd_cerrar()
             raise TransaccionTerminada("Una sentencia terminó la transacción del usuario: no se ejecuta nada más.")
-        if self._verificar is not None:
-            await self._verificar()
+        if self._cebd_verificar is not None:
+            await self._cebd_verificar()
 
     # Las consultas llegan como constantes del código del llamador (el candado de código exige que sean literales o
     # constantes de módulo); los valores SIEMPRE por parámetros ($1, $2, ...).
     async def fetch(self, consulta: str, *parametros: object) -> list[asyncpg.Record]:
-        conexion = self._viva()
-        self._permitir(consulta)
+        conexion = self._cebd_viva()
+        self._cebd_permitir(consulta)
         resultado = await conexion.fetch(consulta, *parametros)  # sql-literal-ok
-        await self._sigue_en_transaccion(conexion)
+        await self._cebd_sigue_en_transaccion(conexion)
         return resultado
 
     async def fetchrow(self, consulta: str, *parametros: object) -> asyncpg.Record | None:
-        conexion = self._viva()
-        self._permitir(consulta)
+        conexion = self._cebd_viva()
+        self._cebd_permitir(consulta)
         resultado = await conexion.fetchrow(consulta, *parametros)  # sql-literal-ok
-        await self._sigue_en_transaccion(conexion)
+        await self._cebd_sigue_en_transaccion(conexion)
         return resultado
 
     async def fetchval(self, consulta: str, *parametros: object) -> Any:
-        conexion = self._viva()
-        self._permitir(consulta)
+        conexion = self._cebd_viva()
+        self._cebd_permitir(consulta)
         resultado = await conexion.fetchval(consulta, *parametros)  # sql-literal-ok
-        await self._sigue_en_transaccion(conexion)
+        await self._cebd_sigue_en_transaccion(conexion)
         return resultado
 
     async def execute(self, consulta: str, *parametros: object) -> str:
-        conexion = self._viva()
-        self._permitir(consulta)
+        conexion = self._cebd_viva()
+        self._cebd_permitir(consulta)
         resultado = await conexion.execute(consulta, *parametros)  # sql-literal-ok
-        await self._sigue_en_transaccion(conexion)
+        await self._cebd_sigue_en_transaccion(conexion)
         return resultado
 
 
@@ -423,6 +428,6 @@ async def contexto_de_usuario(
                 yield envoltura
                 await _verificar_identidad(conexion, sub, "antes de confirmar", inicio)
             finally:
-                envoltura._cerrar()
+                envoltura._cebd_cerrar()
     finally:
         await _devolver(pool, conexion)
