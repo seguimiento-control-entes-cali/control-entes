@@ -35,6 +35,7 @@ Están en `backend/.env.example` con su explicación. **Nunca** se escriben valo
 | `CE_ORIGENES_PERMITIDOS` | Sí | Direcciones de la app web que pueden llamar al backend, separadas por comas. Sin comodines; en producción solo `https://`. |
 | `CE_SUPABASE_URL` | No (bloque A) | Dirección del proyecto de Supabase (`https://<proyecto>.supabase.co`). |
 | `CE_SUPABASE_CLAVE_PUBLICABLE` | No (bloque A) | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública. |
+| `CE_AUTH_MODO` | No | `apagado` (por defecto: el backend rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta). Necesita `CE_SUPABASE_URL` (y la clave publicable para el respaldo) y la biblioteca `pyjwt[crypto]`, **todavía no incluida en la imagen** (`DISENO_BACKEND.md` §14.8, P-20). No encender antes de responder P-20. Otras `CE_AUTH_*` (emisor, audiencia, JWKS, algoritmos, tiempos): ver `backend/.env.example`. |
 | `CE_NIVEL_REGISTRO` | No | `DEBUG`, `INFO` (por defecto), `WARNING`, `ERROR` o `CRITICAL`. |
 | `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No | `0` (por defecto) o `1`. SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (cuesta una consulta más por sentencia, unas 2,3 veces más lento con 20 inserciones). En `produccion` el backend no arranca si está en `1`. La aplicación la aplica al armarse (`crear_app`) a todas las transacciones de usuario. |
 
