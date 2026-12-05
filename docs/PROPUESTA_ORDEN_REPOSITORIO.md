@@ -234,3 +234,22 @@ Otras observaciones (no son de orden, se reportan para no esconderlas):
 | Fecha | Qué | Quién | Evidencia |
 |---|---|---|---|
 | 5-dic-2026 | Fase 1: propuesta de orden (este documento). Sin mover ni borrar nada | Agente «ingeniero de configuración» (Claude) | `git ls-tree`, `git grep`, `git log`, `git apply --check` sobre `61ec4d9`; sin builds ni pruebas (cambio solo en `.md`). **Sin validar por otro agente** |
+
+---
+
+## 9. Ejecución de la fase 2 (5-dic-2026, con el «sí» de Erika)
+
+Rama `docs/orden-repositorio` (PR #87), actualizada con `origin/main` (`420b446`) conservando todas las filas de la
+bitácora.
+
+| Hecho | Detalle |
+|---|---|
+| Movidos con `git mv` | `m_plan.png` → `docs/imagenes/demo-2x/planes-detalle-vista-supervision.png`; `m_sec.png` → `docs/imagenes/demo-2x/planes-detalle-vista-dependencia.png`; `m_resumen.png` → `docs/imagenes/demo-2x/planes-resumen.png`; `docs/tokens.json` → `docs/diseno/tokens.json` |
+| Borrado con `git rm` | `correccion_lector_planes_2.6.1.patch` (ya incorporado; sigue en el historial, commit `e5e4f0c`) |
+| Referencias ajustadas | `docs/GUIA_DESARROLLO.md:118`; `docs/migracion/README.md:205`, `:331`, `:533` |
+| README nuevos | `frontend/`, `supabase/`, `tests/`, `scripts/`, `src/`, `vendor/`, `datos/`, `.github/workflows/`, `docs/` (índice), `docs/imagenes/`, `docs/diseno/` |
+| Actualizados | `README.md` (estructura con `frontend/` y `backend/`; se retiró la cifra «34 verificaciones», que ya no era cierta: hoy son 19 archivos de prueba con sus propios conteos); `docs/DESPLIEGUE.md:6` y `docs/MODELO_DE_DATOS.md:4` («del 01 al 37; el 35 está reservado»); `docs/datic/DOCUMENTO_DATIC.md` §4 y §4.1 (mapa, y corrección: la plantilla `MEDE01.05.02.P019.F002` es el formato de análisis de causas, no un formulario de la CGR, según `frontend/scripts/preparar-formato-causas.mjs:1-3`); AD-26 en `docs/backend/AUDITORIA_DATIC.md:96` (parte cerrada) |
+| Nombres viejos | `git grep` de `m_plan.png`, `m_sec.png`, `m_resumen.png`, `correccion_lector_planes` y `docs/tokens.json`: solo quedan en registros históricos (este documento, la bitácora, AD-26 y §4.1 del documento para DATIC, que cuentan el traslado) |
+| Comprobación local | `npm run formato:revisar`: «All matched files use Prettier code style!» (salida 0). `npm run lint`: construcción demo y ESLint sin errores (salida 0). `npm test`: salida 0, «Todas las pruebas pasaron en UTC y America/Bogota.», 0 líneas `FALLA`; las 8 pruebas con PGlite quedaron OMITIDAS (sin `CE_PGLITE` en este equipo), las corren los flujos de GitHub según su configuración (por verificar en los checks del PR) |
+
+No se tocó código, Supabase ni `main`. Falta la validación por otro agente.
