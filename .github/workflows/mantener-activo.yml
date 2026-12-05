@@ -8,6 +8,12 @@
 #   2. Cada ejecución se vuelve a «encender» a sí misma por la API de GitHub. GitHub apaga las tareas programadas de un
 #      repositorio público tras 60 días sin cambios; al reactivarse en cada corrida, ese plazo nunca se cumple.
 #      Solo usa el permiso actions: write del propio repositorio (sin claves externas).
+#
+# Segundo proyecto (control-entes-prueba, autorizado por la responsable el 4-dic-2026): un paso aparte consulta ese proyecto con
+# las VARIABLES de Actions (no secretos) CE_PRUEBA_URL y CE_PRUEBA_CLAVE_PUBLICABLE (solo clave sb_publishable_...). Si falta alguna,
+# el paso se omite con un aviso y la consulta de producción no se afecta. Cada consulta es independiente: si una falla, la otra
+# se ejecuta igual y el trabajo termina en rojo (GitHub avisa por correo).
+# actions/checkout y actions/setup-node van fijadas por SHA completo de commit (la etiqueta v4 apunta a v4.4.0 en ambas, 4-dic-2026).
 name: Mantener activo Supabase
 on:
   schedule:
@@ -21,8 +27,8 @@ jobs:
   consulta:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Consulta de solo lectura a Supabase (hasta 3 intentos)
@@ -33,6 +39,23 @@ jobs:
             sleep 60
           done
           exit 1
+      - name: Consulta de solo lectura al proyecto de prueba (hasta 3 intentos)
+        # !cancelled(): corre aunque la consulta de producción haya fallado, para que una no oculte a la otra.
+        if: ${{ !cancelled() && vars.CE_PRUEBA_URL != '' && vars.CE_PRUEBA_CLAVE_PUBLICABLE != '' }}
+        env:
+          CE_URL: ${{ vars.CE_PRUEBA_URL }}
+          CE_CLAVE: ${{ vars.CE_PRUEBA_CLAVE_PUBLICABLE }}
+        run: |
+          echo "::add-mask::$CE_CLAVE"
+          for i in 1 2 3; do
+            node scripts/mantener-activo.mjs && exit 0
+            echo "Intento $i falló; se reintenta en 60 segundos"
+            sleep 60
+          done
+          exit 1
+      - name: Proyecto de prueba omitido (faltan variables)
+        if: ${{ !cancelled() && (vars.CE_PRUEBA_URL == '' || vars.CE_PRUEBA_CLAVE_PUBLICABLE == '') }}
+        run: echo "::warning title=Proyecto de prueba omitido::Faltan las variables de Actions CE_PRUEBA_URL o CE_PRUEBA_CLAVE_PUBLICABLE; solo se consultó producción."
       - name: Mantener encendida esta tarea (evita el apagado de GitHub por inactividad)
         if: always()
         env:

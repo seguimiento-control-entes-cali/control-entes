@@ -113,4 +113,4 @@ backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se 
 | **C · Módulos** | Endpoints de la §11 de DISENO con paridad | Por módulo: pruebas de contrato, permisos y paridad en verde; 0 rutas sin regla; carga de 80 usuarios con datos ficticios dentro de las metas acordadas (P-05) |
 | **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
 | **E · Conexión por módulos** | La 3.0 de producción usa el backend módulo a módulo | Una semana sin errores por módulo; vuelta atrás ensayada; aprobación de Erika en cada paso |
-| **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:15`) |
+| **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:19`) |
