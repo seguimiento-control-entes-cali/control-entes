@@ -672,3 +672,18 @@ se construye con `--no-dev` (`Dockerfile:21` y `:24`). Verificar firmas ES256/RS
 `cryptography` (y su `cffi`). Mientras no se decida: el modo por defecto (`apagado`) no importa nada de esto, y si alguien
 enciende `jwks` sin la biblioteca el backend se niega a arrancar con un mensaje claro (no queda abierto). Las pruebas que
 firman con claves asimétricas se omiten si falta `cryptography` y lo dicen.
+
+### 14.9 Resultados medidos y lo que falta (5-dic-2026, implementador; SIN validar por otro agente; trabajo PAUSADO por temperatura del portátil)
+**Comprobaciones con salida real, en `backend/` (rama `feat/backend-b23-token`, commit `18f5e9a`):**
+- `uv sync --locked`: sin cambios (no se agregó ninguna dependencia; `uv.lock` intacto).
+- `ruff check`: «All checks passed!»; `ruff format --check`: archivos ya formateados; `mypy`: «Success: no issues found in 58 source files»; `lint-imports`: «4 kept, 0 broken».
+- `pytest` completo (proyecto SIN `cryptography`, con PostgreSQL local propio en el puerto 54330, `CE_EXIGIR_BD=1`, TZ=UTC): **1036 passed, 13 skipped, 3 xfailed** en 605 s. Los 13 omitidos son las pruebas que firman con ES256/RS256 y dicen «falta cryptography (pyjwt[crypto])».
+- Las pruebas de firmas, de la descarga real contra un servidor local, de la aplicación y de punta a punta con la base se ejecutaron por separado en un entorno FUERA del repositorio con `cryptography` 51.0.1 (carpeta temporal): `test_supabase_auth_firmas.py` 44 passed, `test_supabase_auth_http.py` 20 passed, `test_supabase_auth_app.py` 17 passed, `test_token_a_base.py` (contra PostgreSQL local) 5 passed, y los cinco archivos de B-23 juntos 218 passed (línea «base (sin mutar)» de las mutaciones).
+- Raíz: `npm run formato:revisar` («All matched files use Prettier code style!»), `npm run lint` (ESLint sin errores) y `npm test` (exit 0, «Todas las pruebas pasaron en UTC y America/Bogota», 146 verificaciones del script 37).
+**Mutaciones** (`python -m tests.mutaciones_auth`, archivo propio; el control M0 pasa limpio): 13 de 16 detectadas. NO detectadas, con su motivo: M0 (es el control: debe pasar); **M8** (no comparar el `alg` del token con el de la clave) y **M14** (el JWKS acepta claves `oct`): son defensa en profundidad, porque `jwt.decode(..., algorithms=[alg de la clave])` y el filtro de algoritmos de `_clave_desde_jwk` las rechazan igual; ninguna prueba depende solo de esas líneas.
+**Lo que NO se pudo cerrar (por pausa):**
+1. La batería final de 4 corridas (con y sin `cryptography`, UTC y America/Bogota) se interrumpió: solo la primera (sin `cryptography`, UTC) terminó. Faltan: la misma suite en America/Bogota, y la suite COMPLETA con `cryptography` en las dos zonas (con la base local).
+2. Un intento anterior dio 295 errores de integración porque varias sesiones (otros agentes) compartían la base del puerto 54329 y una corrida interrumpida dejó una base temporal; por eso las corridas se hicieron en una instancia propia. Conviene repetir sin otras sesiones usando la base.
+3. Decisión pendiente: agregar `pyjwt[crypto]` a las dependencias de ejecución (hoy `pyjwt` es solo de desarrollo y `cryptography` no está en `uv.lock`); sin ella el modo `jwks` no arranca (por diseño, no queda abierto) y las 13 pruebas de firmas se omiten en CI.
+4. P-20 (proyecto real: tipo de firma, `iss`/`aud` reales, JWKS con claves *standby*, forma de `/auth/v1/user`) sin responder; el modo queda `apagado` por defecto.
+5. Validación por otro agente (nadie ha repetido las pruebas ni buscado errores).
