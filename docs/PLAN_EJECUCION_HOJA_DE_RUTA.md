@@ -38,10 +38,59 @@ nuevos; `00_instalar_todo.sql` regenerado; la 2.x y la 3.0 sin cambios de compor
   la lista de los que no emparejan.
 - [x] A2. Consulta de solo lectura `supabase/consultas/medir_p22_indices.sql`: llaves foráneas sin índice.
 - [x] A3. Prueba de que A1 y A2 corren sin error y no escriben nada (PGlite con datos ficticios).
-- [E] A4. Erika ejecuta A1 y A2 en **producción** (son de solo lectura) y pega el resultado aquí abajo.
+- [~] A4. Ejecutar A1 y A2 en **producción** (son de solo lectura) y pegar el resultado aquí abajo. **Ejecutado el
+  4-dic-2026 por Claude con el «sí» de Erika (conector de Supabase, usuario `postgres`, solo lectura)** y pegado abajo. Queda
+  en `[~]` y no en `[x]` porque la leyenda reserva `[x]` al agente validador, que todavía no repitió la medición ni revisó la
+  transcripción (y `[E]` era para cuando lo ejecutara Erika).
 - [ ] A5. Con el resultado de A1: lista de nombres que hay que emparejar a mano (sin datos personales en el repositorio).
+  Dato disponible desde A4: 38 textos de `historico_requerimientos.organismo` sin pareja (detalle abajo); falta decidir a qué
+  dependencia corresponde cada uno (decisión de Erika / Control Interno).
 
-Resultado de A4: _(pendiente)_
+**Resultado de A4** (producción `control-entes`, `xnerfqmjgunqddpwpoep`, 4-dic-2026; ejecutado por Claude con el «sí» de
+Erika, conector de Supabase; son conteos y nombres de organizaciones, sin datos personales). Fuente: salida literal del
+conector `execute_sql`, sin validar.
+
+*P20 · nombres como texto (A1):*
+
+| Columna | Filas | Exactas | Por `org_oficial()` | Sin pareja |
+|---|---|---|---|---|
+| `directorio.organismo` | 31 | 31 | — | 0 |
+| `historico_requerimientos.ente` | 3651 (1 vacía) | 3650 | — | 0 |
+| `historico_requerimientos.organismo` | 3651 | 3613 | 0 | **38** |
+| `notificaciones.organismo` | 34 | 34 | — | — |
+| `pm_planes.contraloria` | 3 | 3 | — | — |
+| `informes.alcance` | 2 | — | — | ambas «Todas las dependencias» |
+
+(El «—» significa que el resultado recibido no da ese dato; no se rellenó.) Planes sin `ente_id`: **0**.
+
+Detalle de los 38 sin pareja (texto → filas): Todos los organismos 8; Emcali 7; privada 5; Sin dato 3; Alcaldía Distrital de
+Santiago de Cali 2; y 1 fila cada uno: C.A.L.I. 19; CDAV LTDA; Concejo Distrital; Concejo Distrital de Santiago de Cali;
+Corfecali.; Curadora Urbana Tres de Cali; Distrito Especial; Metro Cali; Personería Municipal de Santiago de Cali; Secre;
+Seguimiento; Subdirección de Ecosistemas y UMATA; Unidad Administrativa Especial de Serviciios Públicos. `org_oficial()`
+devuelve el mismo texto: no los reconoce como dependencia del catálogo.
+
+*P22 · llaves foráneas sin índice (A2), 13 candidatas:*
+
+- **Sin ningún índice (11):** `alertas_log.requerimiento_id`; `archivo_documentos.requerimiento_id`; `pm_acciones.hallazgo_id`;
+  `pm_avances.dependencia_id`; `pm_avances.plan_id`; `pm_informes_avance.documento_id`; `pm_planes.ente_id`;
+  `pm_planes.plan_origen_id`; `pm_traslados.plan_id`; `profiles.dependencia_id`; `requerimientos.ente_id`.
+- **Solo índice parcial (2):** `pm_prorrogas.accion_id` (`pm_prorrogas_una_accion`); `pm_prorrogas.plan_id`
+  (`pm_prorrogas_una_informe`, `pm_prorrogas_una_present`).
+- **Cubiertas (12):** `archivo_documentos.plan_id`; `pm_acciones.dependencia_id`; `pm_acciones.plan_id`;
+  `pm_avances.accion_id`; `pm_hallazgos.dependencia_id`; `pm_hallazgos.plan_id`; `pm_informes_avance.plan_id`;
+  `pm_planes.requerimiento_id`; `pm_restauraciones.audit_id`; `pm_traslados.hallazgo_id`; `profiles.id`;
+  `requerimientos.dependencia_id`.
+
+*Lectura prudente:* el único desajuste de nombres con peso es `historico_requerimientos.organismo` (38 de 3651 filas, el
+1 %); en las demás columnas todo coincide exacto. Las 13 llaves sin índice completo (11 sin índice y 2 con solo índice
+parcial) están todas en la lista del script 34 (`supabase/34_indices_llaves.sql:28-46`); además el 34 incluye
+`pm_avisos.dependencia_id` (`34:41`), tabla del script 24, que según esta medición **no está instalado en producción**
+(24 NO, a propósito). El 34 hace `format('public.%I', r.tabla)::regclass` sobre cada tabla de su lista (`34:54`): con una
+tabla inexistente esa línea daría error. **Por verificar** (ensayar el 34 en una copia sin el 24 antes de producción; no se
+ejecutó nada).
+
+**Estado de los scripts 32 a 34 según la medición del 4-dic-2026:** producción: 32 NO, 33 NO (0 de 5 llaves); el 34 **no
+se midió** (por verificar). `control-entes-prueba`: faltan 26, 30, 31, 32, 33 y 34 (en la prueba están 24, 27, 28 y 29).
 
 ### Bloque B · Llaves foráneas por pasos compatibles (P21, P22, P23)
 
@@ -56,10 +105,15 @@ Resultado de A4: _(pendiente)_
 - [x] B5. Script **34**: índices de las columnas con llave (P22, lista del Resumen sencillo parte C).
 - [x] B6. Pruebas en `tests/` (PGlite): columnas, llenado, disparador al insertar/actualizar texto, rechazo de id
   inexistente, auditoría `ok = true`, RLS sin cambios, idempotencia (correr dos veces).
-- [B] B7. `pm_planes.ente_id` obligatorio. **Bloqueado por A4** (saber si hay planes sin `ente_id`).
+- [B] B7. `pm_planes.ente_id` obligatorio. **Bloqueado por A4** (saber si hay planes sin `ente_id`). Dato recibido el
+  4-dic-2026 (A4, sin validar): planes sin `ente_id` = 0 (`pm_planes.contraloria`: 3 filas, 3 exactas). Sigue en `[B]`
+  hasta que el validador confirme A4 y se decida el paso; la columna hoy admite nulo (`supabase/13_planes_mejoramiento.sql:22`).
 - [B] B8. uuid sueltos hacia `profiles(id)` (P23). **Bloqueado:** decisión pendiente (`on delete set null` o no borrar
   cuentas).
 - [E] B9. Erika ensaya 32→34 en `control-entes-prueba`, luego producción; `npm run bd:huella` en `frontend/` después.
+  Estado medido el 4-dic-2026: ninguno de los tres está en `control-entes-prueba` (faltan 32, 33 y 34); en producción 32 NO y
+  33 NO (0 de 5 llaves), 34 no medido (por verificar). Antes de producción, ver la advertencia sobre el 34 y `pm_avisos`
+  (script 24 no instalado) en «Resultado de A4».
 - [B] B10. Retirar el texto viejo. **Bloqueado:** solo cuando la app nueva escriba el id y esté publicada.
 - [x] B11. Nota de restauración en RESPALDOS.md: tras restaurar una copia hecha antes del script 32 hay que volver a
   ejecutar `supabase/32_ids_dependencia_ente.sql` para llenar los ids (la restauración apaga los disparadores con
@@ -71,7 +125,23 @@ Resultado de A4: _(pendiente)_
   `pm_enviar_formulacion` (28:275) dejaban pasar una sesión sin rol (cuenta desactivada o Super administrador sin código de
   dos pasos, `current_rol()` nulo) porque `NULL not in (...)` y `NULL <> 'admin'` no entran al `if`; el 36 las vuelve a
   definir cambiando solo la comparación. Prueba: `tests/rol-nulo-niega.test.mjs` (reproduce el problema sin el 36).
-- [E] B13. Erika ejecuta el 36 en `control-entes-prueba` y luego en producción (después de que el validador lo marque `[x]`).
+- [~] B13. Ejecutar el 36 en `control-entes-prueba` y luego en producción (después de que el validador lo marque `[x]`;
+  B12 ya lo está). **Ejecutado el 4-dic-2026 por Claude con el «sí» de Erika (conector de Supabase, usuario `postgres`), en
+  los dos proyectos y en ese orden, sin error** (`begin … commit`). Se marca `[~]` y no `[E]`/`[x]`: no lo ejecutó Erika
+  en el SQL Editor y la leyenda reserva `[x]` al validador, que aún no repitió esta ejecución. Resultado (fuente:
+  salida del conector, sin validar):
+  - `control-entes-prueba` (`znyodmfsuqegjhaknggt`, estaba pausado; reactivado con `restore_project` hasta ACTIVE_HEALTHY):
+    PostgreSQL 17.11; scripts presentes 24, 27, 28, 29; faltan 26, 30, 31, 32, 33 y 34 (el 33: 0 de 5 llaves). Huellas
+    antes del 36: `cerrar_requerimiento` = `33f3daf9abb9a3d37db5be767bfaaec7`, `pm_enviar_formulacion` =
+    `de0c4046d23fb5a08b74602002e8a613`. Verificación del 36: 6/6 `true` (funciones_security_definer, cerrar_niega_rol_nulo,
+    enviar_niega_rol_nulo, sin_permiso_public, sin_permiso_anon, authenticated_puede). Huellas después:
+    `37c894c82b4b753b3e4eb41059c7d462` y `20ffa30b49872d61f9e3cc867c3f0818`.
+  - Producción (`xnerfqmjgunqddpwpoep`): PostgreSQL 17.11; scripts 27, 28, 29, 30 y 31 sí, 24 no (a propósito), 32 no, 33 no.
+    Huellas antes del 36 iguales a las de la prueba (`33f3daf9…` y `de0c4046…`), con `security definer` y
+    `search_path=public`, y `anon` ya sin EXECUTE en las dos. Verificación del 36: 6/6 `true`. Huellas después:
+    `37c894c8…` y `20ffa30b…`, las mismas que registró el validador el 2-dic-2026 para el repositorio (bitácora, fila de
+    la validación de B12). **Hallazgos O6 y O7 cerrados en producción** (según estas verificaciones; sin validar).
+  - Pendiente: que el validador repita la verificación (solo lectura) y marque `[x]`.
 - No se toca: `audit_log`, `hist_key`, `tema_manual.row_key`, `cruce_revision.clave` (P24).
 
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
@@ -87,8 +157,9 @@ Resultado de A4: _(pendiente)_
 - [B] C7. Cifrar la copia semanal de Supabase (P27). **Bloqueado:** decisión de dónde vive la clave.
 - [x] C8. Propuesta para no guardar el texto completo del WhatsApp (P12) y revisión de datos sensibles en texto libre
   (P16): documento, sin cambiar datos. Hecho en el repositorio: `docs/PROPUESTA_MINIMIZACION_DATOS.md`, consulta de solo
-  lectura `supabase/consultas/medir_p16_textos.sql` (solo conteos) y `tests/medir-p16.test.mjs`. Falta que Erika ejecute la
-  consulta y decida (A.5 de la propuesta).
+  lectura `supabase/consultas/medir_p16_textos.sql` (solo conteos) y `tests/medir-p16.test.mjs`. La consulta se ejecutó el
+  4-dic-2026 en producción (Claude con el «sí» de Erika, conector de Supabase; resultado pegado en «Resultado de la medición»
+  de la propuesta, sin validar). Falta que Erika decida (A.5 de la propuesta) y la revisión manual de las filas con señales.
 
 ### Bloque D · Documentos (P1 a P7) · Jurídica, en paralelo
 
@@ -119,7 +190,10 @@ Resultado de A4: _(pendiente)_
 - [~] E5. Construir el backend, sin tocar la 2.6.2, la 3.0 ni la base de producción. Diseño validado (aprobado con
   correcciones) en [backend/](backend/): [DISENO_BACKEND.md](backend/DISENO_BACKEND.md), inventario, convivencia y
   preguntas. Los pasos y su estado se marcan en [backend/PLAN_CONSTRUCCION.md](backend/PLAN_CONSTRUCCION.md). El bloque A
-  (esqueleto sin base) empieza ya; el bloque B necesita las decisiones B-00a a B-00c.
+  (esqueleto sin base) empieza ya; el bloque B necesita las decisiones B-00a a B-00c. Datos de producción del 4-dic-2026 para el backend (solo lectura, sin
+  validar): PostgreSQL 17.11 (P-14), `authenticated` solo con `statement_timeout = 8s` (P-18), `postgres` con
+  `admin_option = true` sobre `authenticated` (requisito del script 37) y pgTAP no instalado (P-19); detalle en
+  [backend/PREGUNTAS_ABIERTAS.md](backend/PREGUNTAS_ABIERTAS.md). El script 37 **no** se ejecutó.
 
 ---
 
@@ -142,3 +216,4 @@ Resultado de A4: _(pendiente)_
 | 2-dic-2026 | Backend, bloque B1, **ronda 2 de correcciones** (huecos A a F del segundo validador): `[~]` B-22c, hecho en el repositorio, sin validar | Agente implementador, B1 ronda 2 | Rama `feat/backend-bloque-b1`, commits `2c34513`, `7379340`, `056ecd3`, `4a23f6d` y el de documentación. (A) al devolver la conexión: verificación, `DISCARD ALL` y descarte si `pg_my_temp_schema() <> 0` (`core/bd.py`); (B) lista blanca de SQL `core/sql_permitido.py` aplicada por el candado de código y también en ejecución (`SqlNoPermitido`); (C) `transaction_timestamp()` contra `commit and chain` (`TransaccionEncadenada`); (D) script 37 con 13 columnas (ajustes persistentes de `ce_app` y `authenticated`); (E) `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` solo pruebas y desarrollo (en producción no arranca); (F) `docs/backend/DISENO_BACKEND.md` §13 (modelo de amenaza, límites, costos). Archivos nuevos: `backend/src/control_entes/core/sql_permitido.py`, `backend/tests/integracion/test_ronda2_restos_y_cadenas.py` y `test_sql_en_ejecucion.py`. Modificados: `core/bd.py`, `core/contexto_bd.py`, `core/config.py`, `.env.example`, `pyproject.toml` (solo una excepción de ruff en una prueba), `supabase/37_rol_aplicacion.sql`, `supabase/00_instalar_todo.sql` (regenerado), `tests/rol-aplicacion.test.mjs` y los documentos de `docs/backend/` (nueva P-18). Sin Supabase; PostgreSQL 17.12 local con datos ficticios. **Los 5 scripts de ataque de los validadores, vueltos a correr sin modificar** (`.validacion/ronda2_despues_*.txt`): con todo encendido ninguno logra el efecto; con la lista blanca en ejecución apagada, los restos temporales y las cadenas de transacción siguen detenidos, pero `query_to_xml`, la función temporal que cambia y restaura la identidad, `alter role` y los objetos grandes SÍ funcionan (solo los frena la lista blanca; límite documentado en §13.4). El candado de la ronda 1 no detectaba 61 de los 81 ataques sembrados; el nuevo detecta los 81 y no da falsa alarma en 18 SQL correctos. Costo medido (local): transacción de usuario con un select 4,5 → 5,3 ms (+0,8 ms), devolver la conexión 0,87 → 1,48 ms, revisión de SQL en caché 0,10 µs, verificar tras cada sentencia ×2,3 con 20 inserciones (por eso solo pruebas). 10 mutaciones, todas detectadas y revertidas. Comprobación: `uv sync --locked` ok; `ruff check`, `ruff format --check`, `mypy` (42 archivos), `lint-imports` (4 kept) y `openapi --revisar` en verde; `pytest` **588 passed** en UTC y en America/Bogota con la base encendida; en la raíz `generar-instalador --revisar` al día, `npm run formato:revisar`, `npm run lint` y `npm test` con `CE_PGLITE` en verde en UTC y America/Bogota (script 37: 105 verificaciones), `bd:huella:revisar` y `tipos:bd:revisar` al día. Por verificar en Supabase (P-18 y DISENO §13.6): permiso TEMP, objetos grandes, `CREATE` en `public`, ajustes propios de `authenticated` y `DISCARD ALL` con el pooler en modo transacción. Falta la validación por otro agente |
 | 4-dic-2026 | Backend, bloque B1, **ronda 4 de correcciones** (respuesta al validador de la ronda 3): `[~]` B-22c, hecho en el repositorio, sin validar | Agente implementador, B1 ronda 4 | Rama `feat/backend-bloque-b1`, commit de código `3ae4ef2` y el de documentación. (1) Bloqueante N2: el validador de la ronda 3 demostró que `x.nombre` equivale a `nombre(x)` para cualquier función de un argumento (`($1::text).ts_stat` ejecutaba SQL); se eliminó la lista negra y la regla 7 pasó a lista blanca: sin palabra antes del punto se rechaza y tras un alias solo valen columnas o tablas conocidas del esquema (`core/sql_permitido.py:469`, módulo generado `core/esquema_conocido.py` desde `supabase/huella_esquema.json`). Pruebas: módulo == huella, módulo == PostgreSQL vivo, colisiones de nombres con funciones, toda función de un argumento en todas las formas contra la base real, y las 8 formas del validador con variantes en `ATAQUES_SQL`. Los validadores de la ronda 3 (`.validacion/ronda3_validador_1.py` a `_4.py`), vueltos a correr: `ts_stat` rechazado (`SqlNoPermitido`); E01 a E17 detectados. (2) Script 37 con `lower(split_part(...))` (`"PM.interno"` ya se detecta); `00` regenerado. (3) Candado: asyncpg fuera de `core/` solo tipos, métodos de consulta sobre el pool, prefijo `_cebd_` (sin falsas alarmas con nombres genéricos), formas baratas de mala intención; `ctypes`, `psycopg` y `subprocess` quedan como límite conocido. **Mutaciones (M1 a M11, restauradas, `git status` limpio):** 10 detectadas; M8 (`.decode()` de bytes) sin prueba propia (otra regla lo detecta). **Comprobación:** `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy` (48 archivos), `lint-imports` (4 kept), `openapi --revisar` y `esquema_conocido --revisar` en verde; `pytest` **873 passed, 3 xfailed** con base y `CE_EXIGIR_BD=1` con `TZ=UTC` y `TZ=America/Bogota` (en Windows el valor de `TZ` puede no tener efecto en Python: por verificar); en la raíz `npm run formato:revisar`, `npm run lint`, `npm test` (UTC y Bogotá, 146 verificaciones del 37 en PGlite), `generar-instalador --revisar`, `bd:huella:revisar` y `tipos:bd:revisar` en verde. Por verificar en Supabase: extensiones y permisos (P-19), versión de PostgreSQL de producción (P-14). Falta la validación por otro agente |
 | 4-dic-2026 | Backend, bloque B1, **ronda 3 de correcciones** (respuesta al validador de la ronda 2): `[~]` B-22c, hecho en el repositorio, sin validar | Agente implementador, B1 ronda 3 | Rama `feat/backend-bloque-b1`, commit de código `fdcb551` y el de documentación. (1) Bloqueante 1: la variable `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` ahora SÍ llega a `contexto_de_usuario` (`main.crear_app` -> `configurar_verificacion_por_sentencia`, `core/contexto_bd.py:204-209` y `:418-420`, `main.py:62-67`). (2) Bloqueante 2: texto corregido (los candados protegen contra errores y descuidos, no contra código malicioso: DISENO §13.1, `core/sql_permitido.py`, `tests/unit/test_candados_sql.py`) y candado endurecido (`_revisar_acceso_a_la_bd`: internos, `getattr`/`setattr`/`vars`/`__dict__`, `ConexionUsuario(...)` y subclases, alias o `partial` de métodos de consulta, `pool.acquire`, `asyncpg.connect`/`create_pool` fuera de `core/`, texto partido con `+`); las 9 formas A1 a A9 son casos de prueba. (3) N2 (`t.row_to_json`): prueba contra PostgreSQL (`tests/integracion/test_sql_notacion_de_atributo.py`) y regla 7 con 17 funciones; límite documentado. N3 (cadenas seguidas): regla 6. N4: documentado. (4) Script 37: 15 columnas (`sin_ajustes_peligrosos_para_todos_los_roles`, `sin_crear_en_otros_esquemas`) y una consulta de información; `00_instalar_todo.sql` regenerado, huella del esquema sin cambio; pregunta nueva P-19. **Mutaciones (16, todas detectadas y revertidas, `git diff` vacío después):** E-1, E-2, E-3, C-1 a C-8 (con C-2 = candado de la ronda 2: 9 de 9 formas A1 a A9 fallan), N3, N2, N2b, 37-a y 37-c, más una función `public` de argumento de fila creada a propósito. **Comprobación:** `uv sync --locked`, `ruff check`, `ruff format --check`, `mypy` (43 archivos), `lint-imports` (4 kept) y `openapi --revisar` en verde; `pytest` **715 passed** con la base encendida y `CE_EXIGIR_BD=1`, con `TZ=UTC` y `TZ=America/Bogota` (en Windows el valor de `TZ` puede no tener efecto en Python: por verificar; el código del backend no depende de la zona horaria y la matriz real corre en GitHub Actions). PGlite del 37: 126 verificaciones. Por verificar en Supabase: P-18 y P-19. Falta la validación por otro agente |
+| 4-dic-2026 | Mediciones y script 36 en Supabase: A4 en `[~]` (medidas P20 y P22 en producción), B13 en `[~]` (36 ejecutado en prueba y producción), C8 con su medición P16 pegada, y respuestas a P-14, P-18 y admin_option del script 37 (P-19 parcial) | Claude, **con el «sí» de Erika** (conector de Supabase, usuario `postgres`); documentación por agente implementador | Todo con el conector `execute_sql`, solo lectura salvo el script 36. `control-entes-prueba` (`znyodmfsuqegjhaknggt`, pausado y reactivado con `restore_project`): PostgreSQL 17.11, 36 sin error, 6/6 `true`, huellas antes `33f3daf9…`/`de0c4046…` y después `37c894c8…`/`20ffa30b…`. Producción (`xnerfqmjgunqddpwpoep`): PostgreSQL 17.11 (P-14); scripts 27 a 31 sí, 24 no (a propósito), 32 y 33 no; 36 sin error, 6/6 `true`, mismas huellas antes y después que en la prueba; O6 y O7 cerrados en producción. P20: 38 de 3651 `historico_requerimientos.organismo` sin pareja; demás columnas todo exacto; planes sin `ente_id` = 0. P22: 11 llaves sin índice, 2 con índice parcial, 12 cubiertas. P16: 91 documentos con etiqueta, 54 otros sensibles, 44 con puntos, 30 salud, 18 menor de edad, 16 correo no Cali, 7 nombre con tratamiento, 5 celular (casi todo en el asunto del histórico). `admin_option` de `postgres` sobre `authenticated`: true. P-18: `authenticated` solo `statement_timeout=8s`. Extensiones: pg_cron 1.6.4, pg_net 0.20.4 (en `public`), pg_stat_statements 1.11, pgcrypto 1.3, plpgsql 1.0, supabase_vault 0.3.1, uuid-ossp 1.1; pgTAP no está. Fuente de los datos: salida literal del conector de ese día. **Sin validar por otro agente.** Por verificar: 34 en producción (no medido), el 34 con `pm_avisos` sin el 24, y lo de P-18 y P-19 que la medición no cubre (TEMP, CREATE en `public`, objetos grandes, `DISCARD ALL` con el pooler, permisos fuera de `public`). El script 37 no se ejecutó |
