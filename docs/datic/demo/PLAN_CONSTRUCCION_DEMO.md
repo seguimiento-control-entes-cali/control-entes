@@ -1,5 +1,7 @@
 # Plan de construcción de la demo para DATIC (fase 2)
 
+**Validado por otro agente el 5-dic-2026** (informes `validacion-pr88.md` y `validacion-pr88-ronda2.md`, en `pruebas-ramas/informes/`, fuera del repositorio); correcciones de ambas rondas aplicadas.
+
 La fase 1 dejó el guion verificado (`GUION_DEMO_DATIC.md`) y la matriz de permisos de Planes
 (`MATRIZ_PERMISOS_PLANES.md`). Este documento dice cómo se construye la demo con voz en la fase 2, qué falta y qué
 riesgos tiene. **No se construyó nada todavía.**
@@ -64,7 +66,7 @@ existe: `frontend/src/features/navegacion/Marco.tsx:191-193`). La voz ya prefier
 | F2 | Diapositiva de seguridad (código de administrador, permisos en la base) | 5.2, 5.4 | Confirmar el número de tablas con RLS antes de decirlo (26 o 27) |
 | F3 | Diapositivas de «Lo que no se ve» | 6.1 a 6.9 | Deben coincidir con el documento para DATIC (programas, agentes); por verificar al construir |
 | F4 | Un avance de la Secretaría de Salud Pública que se reporte y se revise en vivo | 4.3.1 y 4.3.2 | En la semilla el avance pendiente es de otra dependencia (`frontend/src/datos/demo/planes-semilla.ts:150-167`); el guion usa el que reporta el enlace en vivo. Resuelto por código (ronda 2): la acción «Implementar lista de chequeo…» de Salud tiene 60 % validado y ningún avance pendiente (`planes-semilla.ts:128-141`), así que admite uno nuevo; falta verlo en la app |
-| F5 | Soporte PDF al reportar avance o cerrar con ORFEO | 3.2.6 y 4.3.1 | El navegador no deja al motor elegir un archivo: se simula el clic (como en la 3.3). Por verificar si el formulario exige el PDF o acepta el radicado ORFEO solo (`frontend/src/features/planes/Formularios.tsx:829-831` dice «al menos uno de los dos») |
+| F5 | Soporte PDF al reportar avance o cerrar con ORFEO | 3.2.6 y 4.3.1 | **Resuelto** (leído en el código): para reportar avance basta el PDF **o** el radicado ORFEO (`frontend/src/dominio/planes.ts:688`), así que en 4.3.1 se puede escribir el radicado ficticio sin elegir archivo. Para cerrar un requerimiento (3.2.6) la pantalla sí exige el PDF (`frontend/src/features/requerimientos/PantallaCarga.tsx:69`): ahí el guion solo marca el campo con el halo, como en la 3.3 |
 | F6 | Nombre del ente «Personería» en la semilla | 1.2 y pantallas de requerimientos | La semilla dice «Personería Municipal Santiago de Cali» (`frontend/src/datos/demo/catalogos-semilla.ts:41-43`); la denominación correcta es Personería Distrital. Cambiar la semilla toca pruebas de paridad: **decisión de Erika** |
 | F7 | Vigencias del histórico de la demo | 3.4.1 | El selector ofrece 2024, 2025 y 2026 (`frontend/src/features/historico/PantallaHistorico.tsx:82-89`); cuántos registros trae cada vigencia en `datos/demo/historico.json`: por verificar |
 | F8 | Datos ficticios para las ventanas (radicado de entrada y de salida, asunto, causa raíz, observación de devolución, puntaje) | 3.2, 4.1, 4.2, 4.3 | Usar los de la demo 3.3 (radicados ficticios con prefijo de ejemplo) y la observación «Falta precisar la meta y el indicador»; ningún dato real |
@@ -80,7 +82,7 @@ existe: `frontend/src/features/navegacion/Marco.tsx:191-193`). La voz ya prefier
 | R4 · Recargar la página a mitad de camino | Se pierden los datos en memoria que dejó cada perfil | El motor cambia de perfil sin recargar; en la cita no recargar. Botón para reiniciar desde un capítulo (por construir) |
 | R5 · Duración | Más de 15 minutos | Medición real (paso 5); recortar primero 3.3 a 3.7 |
 | R6 · Temperatura del portátil | El build completo calienta el equipo | Build en GitHub Actions o una sola vez; nada de pruebas pesadas en paralelo |
-| R7 · Preguntas de DATIC sobre los hallazgos H1 a H8 | Erika no tiene la respuesta a mano | Llevar `MATRIZ_PERMISOS_PLANES.md` impresa y decidir antes de la cita qué se corrige y qué se explica |
+| R7 · Preguntas de DATIC sobre los hallazgos H1 a H12 | Erika no tiene la respuesta a mano | Llevar `MATRIZ_PERMISOS_PLANES.md` impresa y decidir antes de la cita qué se corrige y qué se explica |
 | R8 · Datos visibles que parezcan reales | Un correo o un nombre ficticio confundido con uno real | Las cuentas de la demo tienen nombres genéricos por perfil (`frontend/src/datos/demo/index.ts:50-95`); no mostrar en subtítulos ni diapositivas ninguna dirección de correo |
 | R9 · Copia diaria | Decir «diaria» cuando la pantalla dice «cada domingo» | No decirlo mientras `feat/respaldo-diario` no esté unida y publicada (`frontend/src/features/configuracion/PantallaConfiguracion.tsx:410`) |
 | R10 · No hay un workflow para construir la demo | El paso 2 propone construir en GitHub Actions, pero en `.github/workflows/` no existe uno para la demo (están `backend.yml`, `copia-externa.yml`, `frontend.yml`, `mantener-activo.yml`, `pruebas.yml`, `publicar.yml`) | Crearlo es un cambio en `.github/` con su propio PR, validación de otro agente y pruebas en verde; o construir una sola vez en el portátil en reposo |

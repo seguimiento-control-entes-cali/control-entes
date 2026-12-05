@@ -1,5 +1,7 @@
 # Matriz de permisos · Planes de mejoramiento (rol × acción)
 
+**Validado por otro agente el 5-dic-2026** (informes `validacion-pr88.md` y `validacion-pr88-ronda2.md`, en `pruebas-ramas/informes/`, fuera del repositorio); correcciones de ambas rondas aplicadas.
+
 Documento de apoyo de la demostración para DATIC (cita del 11-dic-2026). Dice, acción por acción, **quién puede y
 quién no** en el módulo de Planes de mejoramiento de la versión 3.0, con **doble fuente**: la regla en la base de datos
 (políticas RLS, funciones y disparadores de guarda de `supabase/`) y la regla en la pantalla (`frontend/src/`).

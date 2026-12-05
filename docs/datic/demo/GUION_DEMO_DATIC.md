@@ -1,5 +1,7 @@
 # Guion de la demostración para DATIC · Control de Entes 3.0
 
+**Validado por otro agente el 5-dic-2026** (informes `validacion-pr88.md` y `validacion-pr88-ronda2.md`, en `pruebas-ramas/informes/`, fuera del repositorio); correcciones de ambas rondas aplicadas.
+
 Fase 1 de la demo para la cita con DATIC (11-dic-2026): **guion verificado contra el código**. La construcción con voz
 es la fase 2 (`PLAN_CONSTRUCCION_DEMO.md`). Los permisos de Planes de mejoramiento, con su doble fuente, están en
 `MATRIZ_PERMISOS_PLANES.md`.
