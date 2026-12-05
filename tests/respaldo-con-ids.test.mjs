@@ -64,16 +64,23 @@ async function poblar(db) {
       ('${U[0]}', 'Todas las dependencias', '2026', 'huella-1'),
       ('${U[0]}', 'Secretaría de Gobierno', '2026', 'huella-2'),
       ('${U[0]}', 'Otra cosa',              '2026', 'huella-3');`);
-  // Una fila ficticia en cada tabla que los datos de tests/sql dejan vacía (así una restauración que se salte una se nota).
+  // Dos filas ficticias en cada tabla que los datos de tests/sql dejan vacía (así una restauración que se salte una se nota).
+  // Son DOS y no una porque, con una sola, el mayor id sería 1 y un contador que quedara «un valor atrás» (setval a max - 1,
+  // que se queda en 1) seguiría dando 2 y pasaría inadvertido; con dos, el mayor id es 2 y ese error se detecta.
   // Llaves y checks de supabase/01, 05, 08, 10, 16, 17, 18 y 20; pm_avisos (script 24) va aparte, en poblarAvisos.
   await db.exec(`
-    insert into public.alertas_log (requerimiento_id, canal) select id, 'correo' from public.requerimientos limit 1;
-    insert into public.accesos (user_id) values ('${U[0]}');
-    insert into public.historico_cargas (usuario, archivos, vigencias, registros, corte, resultado)
-      values ('${U[1]}', '{"PRUEBA.xlsx"}', '{2026}', 5, date '2026-12-01', '{"nuevos": 5.50}'::jsonb);
-    insert into public.tema_manual (row_key, tema) values ('2026|PRUEBA|2026-01-01|Secretaría de Cultura', 'fiscal');
-    insert into public.cruce_revision (clave, estado, nota) values ('PRUEBA-cruce-1', 'confirmado', 'PRUEBA nota con coma, y "comillas"');
-    insert into public.cuentas_eventos (accion, actor, detalle) values ('invitar', 'admin.ficticio@cali.gov.co', '{"correo": "persona.ficticia@cali.gov.co"}');
+    insert into public.alertas_log (requerimiento_id, canal) select id, c from public.requerimientos, unnest(array['correo', 'whatsapp']) c;
+    insert into public.accesos (user_id) values ('${U[0]}'), ('${U[0]}');
+    insert into public.historico_cargas (usuario, archivos, vigencias, registros, corte, resultado) values
+      ('${U[1]}', '{"PRUEBA.xlsx"}', '{2026}', 5, date '2026-12-01', '{"nuevos": 5.50}'::jsonb),
+      ('${U[1]}', '{"PRUEBA2.xlsx"}', '{2026}', 3, date '2026-12-02', '{"nuevos": 3.25}'::jsonb);
+    insert into public.tema_manual (row_key, tema) values
+      ('2026|PRUEBA|2026-01-01|Secretaría de Cultura', 'fiscal'), ('2026|PRUEBA|2026-01-02|Secretaría de Gobierno', 'obras');
+    insert into public.cruce_revision (clave, estado, nota) values
+      ('PRUEBA-cruce-1', 'confirmado', 'PRUEBA nota con coma, y "comillas"'), ('PRUEBA-cruce-2', 'descartado', 'PRUEBA nota dos');
+    insert into public.cuentas_eventos (accion, actor, detalle) values
+      ('invitar', 'admin.ficticio@cali.gov.co', '{"correo": "persona.ficticia@cali.gov.co"}'),
+      ('activar', 'admin.ficticio@cali.gov.co', '{"correo": "persona.ficticia@cali.gov.co"}');
     insert into public.pm_traslados (plan_id, hallazgo_id, tipo, destino)
       values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000011', 'fiscal', 'PRUEBA · destino ficticio');
     insert into public.pm_prorrogas (plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva)
@@ -82,14 +89,39 @@ async function poblar(db) {
       values ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'otro', 'PRUEBA.pdf', 'prueba/ficticio/PRUEBA.pdf', repeat('ab', 32));
     insert into public.pm_informes_avance (plan_id, corte, fecha_envio, documento_id)
       values ('00000000-0000-4000-8000-000000000001', date '2026-06-30', date '2026-07-10', '00000000-0000-4000-8000-000000000031');
-    insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario)
-      values ('respaldo', 'info', 'PRUEBA evento ficticio', '{"filas": 100.00}'::jsonb, 'sistema');
-    insert into public.pm_restauraciones (audit_id) select min(id) from public.audit_log;`);
+    insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario) values
+      ('respaldo', 'info', 'PRUEBA evento ficticio', '{"filas": 100.00}'::jsonb, 'sistema'),
+      ('respaldo', 'aviso', 'PRUEBA evento ficticio dos', '{"filas": 7.50}'::jsonb, 'sistema');`);
+  // pm_restauraciones: una fila REAL de la papelera (supabase/20). Como administrador, la app crea un traslado, lo elimina (el
+  // disparador de auditoría anota un DELETE en audit_log) y pm_restaurar() lo repone y anota en pm_restauraciones el audit_id de
+  // ese DELETE. Cada paso va en su propia orden, como en la app (una orden = una transacción = un txid distinto).
+  const T = '00000000-0000-4000-8000-000000000041';
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${U[0]}', false), set_config('request.jwt.claims', '{"aal": "aal2"}', false);`);
+  try {
+    await db.exec(`insert into public.pm_traslados (id, plan_id, hallazgo_id, tipo, destino)
+      values ('${T}', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000011', 'penal', 'PRUEBA · traslado eliminado y restaurado');`);
+    await db.exec(`delete from public.pm_traslados where id = '${T}';`);
+    const aid = (await db.query(`select audit_id from public.pm_papelera() where registro_id = $1`, [T])).rows[0].audit_id;
+    eq((await db.query('select public.pm_restaurar($1) as r', [aid])).rows[0].r, '1 registro(s) restaurado(s)', 'la papelera restaura el traslado eliminado');
+  } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false);`); }
+}
+// pm_restauraciones debe apuntar a un DELETE real de audit_log (y la restauración debe respetar esa relación)
+const restauraciones = async db => (await db.query(`select a.accion, a.tabla, a.registro_id from public.pm_restauraciones r join public.audit_log a on a.id = r.audit_id`)).rows;
+const T_TRASLADO = '00000000-0000-4000-8000-000000000041';
+// Cada tabla con contador debe tener al menos 2 filas y un mayor id de al menos 2 (si no, un contador un valor atrás no se nota)
+async function conDosFilas(db) {
+  const pocas = [];
+  for (const [t] of await conContador(db)) {
+    const r = (await db.query(`select count(*)::int as c, max(id) as m from public.${t}`)).rows[0];
+    if (r.c < 2 || !(num(r.m) >= 2)) pocas.push(`${t} (${r.c} filas, mayor id ${r.m})`);
+  }
+  return pocas;
 }
 // pm_avisos es del script 24: solo existe en el caso A (la base de producción de hoy no lo tiene)
 async function poblarAvisos(db) {
   await db.exec(`insert into public.pm_avisos (accion_id, tipo, fecha_fin, dependencia_id, correo, copia)
-    select '00000000-0000-4000-8000-000000000021', 'previo', date '2026-12-31', min(id), 'persona.ficticia@cali.gov.co', 'copia.ficticia@cali.gov.co' from public.dependencias;`);
+    select '00000000-0000-4000-8000-000000000021', t, date '2026-12-31', min(d.id), 'persona.ficticia@cali.gov.co', 'copia.ficticia@cali.gov.co'
+      from public.dependencias d, unnest(array['previo', 'atraso']) t group by t;`);
 }
 const id = async (db, tabla, nombre) => num((await db.query(`select id from public.${tabla} where nombre = $1`, [nombre])).rows[0].id);
 
@@ -240,6 +272,9 @@ await db1.exec(`update public.directorio set organismo = 'Secretaría de Salud P
 }
 const antesA = await huellaTablas(db1);
 eq(sinFilas(antesA, TABLAS.map(([t]) => t)), [], 'A: ANTES del daño las 27 tablas de la copia tienen al menos una fila (ninguna vacía)');
+eq(await conDosFilas(db1), [], 'A: ANTES del daño toda tabla con contador de id tiene al menos 2 filas y un mayor id de 2 o más (un contador un valor atrás se notaría en todas)');
+const PAPELERA = [{ accion: 'DELETE', tabla: 'pm_traslados', registro_id: T_TRASLADO }];
+eq(await restauraciones(db1), PAPELERA, 'A: ANTES del daño pm_restauraciones apunta a un DELETE real de audit_log (el del traslado eliminado y restaurado)');
 const verAntesA = await verificar(db1);
 eq([num(verAntesA.huellas_distintas), num(verAntesA.eslabones_rotos)], [0, 0], 'A: la cadena de auditoría de partida es íntegra');
 ok(num(verAntesA.registros_auditoria) >= 10, 'A: la auditoría de partida tiene filas');
@@ -262,6 +297,7 @@ eq(tablasA.length, 27, 'A: el daño recorre las 27 tablas de la copia');
 eq(await sinTocar(db1, antesA, tablasA), [], 'A: el daño cambia TODAS las tablas que tenían filas (ninguna queda igual)');
 await db1.exec(sqlA); // sin error: ni las llaves ni los disparadores lo impiden
 eq(distintas(await huellaTablas(db1), antesA), [], 'A: después de restaurar, TODAS las tablas son idénticas (columna por columna, incluidos los ids)');
+eq(await restauraciones(db1), PAPELERA, 'A: después de restaurar, pm_restauraciones sigue apuntando a ese DELETE de audit_log');
 {
   const verDespues = await verificar(db1);
   eq([verDespues.registros_auditoria, verDespues.huellas_distintas, verDespues.eslabones_rotos, verDespues.huella_numeros, verDespues.huella_auditoria],
@@ -318,6 +354,8 @@ await db2.exec(leerScript('33_llaves_dependencia_ente.sql'));
 const v34 = await ejecutarYVerificar(db2, leerScript('34_indices_llaves.sql'));
 eq(v34.ninguna_llave_sin_indice, true, 'B: el 34 se ejecuta sin pm_avisos');
 const conIds = await huellaTablas(db2);
+eq(await conDosFilas(db2), [], 'B: ANTES del daño toda tabla con contador de id tiene al menos 2 filas y un mayor id de 2 o más');
+eq(await restauraciones(db2), [{ accion: 'DELETE', tabla: 'pm_traslados', registro_id: T_TRASLADO }], 'B: ANTES del daño pm_restauraciones apunta a un DELETE real de audit_log');
 eq(sinFilas(conIds, TABLAS.map(([t]) => t).filter(t => t !== 'pm_avisos')), [], 'B: ANTES del daño las 26 tablas que existen (todas menos pm_avisos) tienen al menos una fila');
 const nulosConIds = await nulos(db2);
 const sqlB = restaurarSql(copiaB);
@@ -340,6 +378,7 @@ await db2.exec(sqlB); // sin error
   eq(t.historico_requerimientos.c, 5, 'B: el histórico recupera sus 5 filas');
   eq((await db2.query(`select organismo from public.historico_requerimientos order by id`)).rows.map(x => x.organismo)[1], 'SECRETARIA DE SALUD PUBLICA ', 'B: el texto del histórico vuelve igual (con su espacio final)');
   eq(await cadena(db2), [0, 0], 'B: la cadena de auditoría sigue íntegra');
+  eq(await restauraciones(db2), [{ accion: 'DELETE', tabla: 'pm_traslados', registro_id: T_TRASLADO }], 'B: después de restaurar, pm_restauraciones sigue apuntando a ese DELETE de audit_log');
 }
 // Paso 5 de docs/RESPALDOS.md: volver a ejecutar el 32 llena los ids como estaban
 const auditoriaAntes32 = num((await db2.query('select count(*) as c from public.audit_log')).rows[0].c);
