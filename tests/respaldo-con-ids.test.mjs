@@ -110,14 +110,52 @@ function restaurarSql(copia) {
   assert.strictEqual(r.status, 0, r.stderr); n++;
   return fs.readFileSync(salida, 'utf8');
 }
-// Daño: borra y cambia datos con los disparadores apagados (así los ids dañados no se corrigen solos)
-const danar = db => db.exec(`
-  begin; set local session_replication_role = replica;
-  delete from public.historico_requerimientos where id in (select id from public.historico_requerimientos order by id limit 3);
-  update public.historico_requerimientos set organismo = 'DAÑADO', dependencia_id = null, ente_id = null;
-  delete from public.directorio; delete from public.notificaciones; delete from public.informes;
-  update public.pm_hallazgos set cuantia = 1; delete from public.pm_avances;
-  commit;`);
+// Daño: toca TODAS las tablas de la copia con los disparadores apagados (así los ids dañados no se corrigen solos y la
+// auditoría, que es inmutable, se puede vaciar igual que lo hace la restauración: session_replication_role = replica).
+// El histórico pierde 3 filas y queda con textos e ids dañados; pm_hallazgos queda con la cuantía cambiada; todas las
+// demás tablas se vacían. Además se reinician los contadores de id (como si la base se hubiera recreado vacía): solo la
+// restauración puede dejarlos otra vez por encima del último id restaurado.
+const conId = TABLAS.filter(([, orden]) => orden === 'id').map(([t]) => t); // pm_restauraciones, tema_manual y cruce_revision no tienen columna id
+const existentes = async db => {
+  const r = [];
+  for (const [t] of TABLAS) if ((await db.query(`select to_regclass('public.${t}') is not null as e`)).rows[0].e) r.push(t);
+  return r;
+};
+async function danar(db) {
+  const tablas = await existentes(db);
+  const secuencias = [];
+  for (const t of tablas.filter(x => conId.includes(x))) {
+    const s = (await db.query(`select pg_get_serial_sequence('public.${t}', 'id') as s`)).rows[0].s;
+    if (s) secuencias.push(s);
+  }
+  await db.exec(`begin; set local session_replication_role = replica;
+    delete from public.historico_requerimientos where id in (select id from public.historico_requerimientos order by id limit 3);
+    update public.historico_requerimientos set organismo = 'DAÑADO', dependencia_id = null, ente_id = null;
+    update public.pm_hallazgos set cuantia = 1;`);
+  for (const t of tablas.filter(x => !['historico_requerimientos', 'pm_hallazgos'].includes(x))) await db.exec(`delete from public.${t};`);
+  for (const s of secuencias) await db.exec(`select setval('${s}', 1, false);`);
+  await db.exec('commit;');
+  return tablas;
+}
+// Cada tabla que tenía filas antes del daño debe verse distinta después (si no, saltarse esa tabla en la restauración pasaría inadvertido)
+async function sinTocar(db, antes, tablas) {
+  const ahora = await huellaTablas(db);
+  return tablas.filter(t => antes[t] && antes[t].c > 0 && antes[t].m === ahora[t].m);
+}
+// Contadores de id al día: cada tabla con contador y filas tiene su último valor igual o por encima del mayor id (sin gastar valores)
+async function contadores(db) {
+  const r = { revisadas: [], atrasadas: [] };
+  for (const t of (await existentes(db)).filter(x => conId.includes(x))) {
+    const s = (await db.query(`select pg_get_serial_sequence('public.${t}', 'id') as s`)).rows[0].s;
+    if (!s) continue; // sin contador (id uuid o escrito a mano)
+    const max = num((await db.query(`select max(id) as m from public.${t}`)).rows[0].m);
+    if (max === null) continue;
+    const ultimo = num((await db.query(`select last_value as v from pg_sequences where schemaname || '.' || sequencename = $1`, [s.replace(/"/g, '')])).rows[0]?.v);
+    r.revisadas.push(t);
+    if (ultimo === null || ultimo < max) r.atrasadas.push(`${t} (contador ${ultimo}, máximo ${max})`);
+  }
+  return r;
+}
 const nulos = async db => (await db.query(`select
   (select count(*) from public.historico_requerimientos where dependencia_id is null)::int as hd,
   (select count(*) from public.historico_requerimientos where ente_id is null)::int as he,
@@ -173,16 +211,15 @@ const copiaA = await hacerCopia(db1, 'con 32');
   for (const t of ['directorio', 'notificaciones', 'informes'])
     ok(JSON.parse(copiaA.tablas_texto[t]).every(f => 'dependencia_id' in f), `A: la copia de ${t} trae dependencia_id en cada fila`);
   eq(JSON.parse(copiaA.tablas_texto.informes).map(f => f.dependencia_id === null), [true, false, true], 'A: «Todas las dependencias» y «Otra cosa» van con id null; «Secretaría de Gobierno» con id');
-  const dir = JSON.parse(copiaA.tablas_texto.directorio);
-  ok(dir.every(f => 'dependencia_id' in f), 'A: el directorio trae el id');
   ok(copiaA.tablas_texto.pm_hallazgos.includes('"cuantia":9876543210987654.32') && copiaA.tablas_texto.pm_hallazgos.includes('"cuantia":100.00'), 'A: los decimales exactos siguen en la copia');
   eq(Object.keys(copiaA.tablas_texto).length, 27, 'A: la copia trae las 27 tablas (la base tiene el script 24)');
 }
 const sqlA = restaurarSql(copiaA);
 ok(sqlA.includes('set local session_replication_role = replica'), 'A: la restauración apaga los disparadores solo dentro de su transacción');
-await danar(db1);
-ok(JSON.stringify(await huellaTablas(db1)) !== JSON.stringify(antesA), 'A: el daño se nota (las huellas cambian)');
-await db1.exec(sqlA); n++; // sin error: ni las llaves ni los disparadores lo impiden
+const tablasA = await danar(db1);
+eq(tablasA.length, 27, 'A: el daño recorre las 27 tablas de la copia');
+eq(await sinTocar(db1, antesA, tablasA), [], 'A: el daño cambia TODAS las tablas que tenían filas (ninguna queda igual)');
+await db1.exec(sqlA); // sin error: ni las llaves ni los disparadores lo impiden
 eq(await huellaTablas(db1), antesA, 'A: después de restaurar, TODAS las tablas son idénticas (columna por columna, incluidos los ids)');
 {
   const verDespues = await verificar(db1);
@@ -191,6 +228,9 @@ eq(await huellaTablas(db1), antesA, 'A: después de restaurar, TODAS las tablas 
     'A: tests/sql/verificar_respaldo.sql da lo mismo antes y después (cadena íntegra, mismas huellas)');
   eq(await estadoLlavesYDisparadores(db1), { llaves_validadas: 5, disparadores_encendidos: 5, rol_replicacion: 'origin' },
     'A: las 5 llaves siguen validadas, los 5 disparadores encendidos y la sesión vuelve a la normalidad');
+  const cont = await contadores(db1);
+  ok(cont.revisadas.length >= 5 && cont.revisadas.includes('historico_requerimientos'), `A: se revisaron los contadores de id de ${cont.revisadas.length} tablas (${cont.revisadas.join(', ')})`);
+  eq(cont.atrasadas, [], 'A: tras restaurar, el contador de id de cada tabla queda en el último id restaurado o más');
   eq(await huerfanos(db1), 0, 'A: ningún id restaurado apunta a algo que no existe');
   eq(num((await db1.query(`select count(*) as c from pg_constraint where contype = 'f' and not convalidated and connamespace = 'public'::regnamespace`)).rows[0].c), 0, 'A: ninguna llave sin validar');
 }
@@ -213,7 +253,7 @@ eq(await huellaTablas(db1), antesA, 'A: después de restaurar, TODAS las tablas 
   fs.writeFileSync(archivo, JSON.stringify(copiaA));
   const r = spawnSync(process.execPath, [RESTAURAR, archivo, '--salida', salida, '--tablas', 'directorio'], { encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.stderr); n++;
-  await db1.exec(fs.readFileSync(salida, 'utf8')); n++;
+  await db1.exec(fs.readFileSync(salida, 'utf8'));
   eq((await huellaTablas(db1)).directorio, antesA.directorio, 'A: restaurar solo el directorio (--tablas) repone sus ids');
 }
 
@@ -240,9 +280,13 @@ const conIds = await huellaTablas(db2);
 const nulosConIds = await nulos(db2);
 const sqlB = restaurarSql(copiaB);
 ok(!sqlB.includes('pm_avisos'), 'B: el SQL de restauración no nombra pm_avisos');
-await danar(db2);
-await db2.exec(sqlB); n++; // sin error
+const tablasB = await danar(db2);
+eq(await sinTocar(db2, conIds, tablasB), [], 'B: el daño cambia TODAS las tablas que tenían filas (ninguna queda igual)');
+await db2.exec(sqlB); // sin error
 {
+  const cont = await contadores(db2);
+  ok(cont.revisadas.length >= 5 && cont.revisadas.includes('historico_requerimientos'), `B: se revisaron los contadores de id de ${cont.revisadas.length} tablas (${cont.revisadas.join(', ')})`);
+  eq(cont.atrasadas, [], 'B: tras restaurar, el contador de id de cada tabla queda en el último id restaurado o más');
   eq(await estadoLlavesYDisparadores(db2), { llaves_validadas: 5, disparadores_encendidos: 5, rol_replicacion: 'origin' },
     'B: tras restaurar la copia vieja, las 5 llaves siguen validadas y los disparadores encendidos');
   eq(await huerfanos(db2), 0, 'B: ningún id apunta a algo inexistente');
@@ -257,12 +301,12 @@ await db2.exec(sqlB); n++; // sin error
 }
 // Paso 5 de docs/RESPALDOS.md: volver a ejecutar el 32 llena los ids como estaban
 const auditoriaAntes32 = num((await db2.query('select count(*) as c from public.audit_log')).rows[0].c);
-await db2.exec(s32); n++;
+await db2.exec(s32);
 {
   const t = await huellaTablas(db2);
   for (const tabla of ['historico_requerimientos', 'notificaciones', 'informes'])
     eq(t[tabla].m, conIds[tabla].m, `B: tras volver a ejecutar el 32, ${tabla} queda igual que antes`);
-  // El directorio vuelve a tener sus ids; su huella puede diferir de la anterior solo por updated_at (la copia vieja lo trae igual): se compara con ese dato incluido
+  // El directorio vuelve a tener sus ids; la huella completa (ids y updated_at) debe coincidir con la de antes de restaurar
   eq(t.directorio.m, conIds.directorio.m, 'B: tras volver a ejecutar el 32, el directorio queda igual que antes (ids y updated_at)');
   eq(await nulos(db2), nulosConIds, 'B: mismos ids vacíos que antes (los que no tienen pareja)');
   eq(num((await db2.query('select count(*) as c from public.audit_log')).rows[0].c), auditoriaAntes32 + 2, 'B: el llenado del directorio agrega 2 filas a la auditoría (una por fila del directorio), como avisa docs/RESPALDOS.md');
