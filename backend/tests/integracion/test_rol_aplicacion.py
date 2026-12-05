@@ -376,6 +376,13 @@ async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
         ("pm.interno = '1'", False),
         ("statement_timeout = '8s'", True),
         ("app.settings.algo = 'x'", True),
+        # ronda 5 (O-6): la zona horaria y el formato de fechas cambian cómo se leen y escriben las fechas
+        ("timezone = 'America/Bogota'", False),
+        ("timezone = 'UTC'", False),
+        ("datestyle = 'SQL, DMY'", False),
+        ("intervalstyle = 'sql_standard'", True),
+        ("\"TimeZone\" = 'UTC'", False),
+        ("\"DATESTYLE\" = 'ISO, MDY'", False),
         # ronda 4: con mayúsculas (el validador mostró que `"PM.interno"` se guardaba como PM.interno=1 y salía true)
         ("\"PM.interno\" = '1'", False),
         ("\"Pm.Interno\" = '1'", False),

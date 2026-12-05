@@ -90,7 +90,7 @@ async def _datos_ficticios(con: asyncpg.Connection[asyncpg.Record]) -> dict[str,
     cuentas: dict[str, Cuenta] = {}
     for clave, (uid, rol, letra, activo, factor) in CUENTAS_FICTICIAS.items():
         await con.execute(
-            "insert into auth.users (id, email) values ($1::uuid, $2)", uid, f"{clave.lower()}.ficticio@cali.gov.co"
+            "insert into auth.users (id, email) values ($1::uuid, $2)", uid, f"{clave.lower()}.ficticio@ficticio.test"
         )
         dep_id = dep[letra] if letra else None
         await con.execute(
