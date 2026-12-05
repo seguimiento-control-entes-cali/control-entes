@@ -361,9 +361,12 @@ control-entes/
 │   ├── Dockerfile          imagen del contenedor
 │   └── pyproject.toml, uv.lock, .python-version, .env.example (sin valores), openapi.json, README.md
 ├── datos/demo/             directorio.json, historico.json: datos FICTICIOS de la demostración
-├── docs/                   documentación
+├── docs/                   documentación (índice en docs/README.md)
 │   ├── backend/            diseño, plan de construcción, inventario, convivencia, instalación, preguntas abiertas,
 │   │                       auditoría DATIC
+│   ├── datic/              documento, presentación, registro de agentes y demo/ para DATIC
+│   ├── diseno/             tokens.json (colores del diseño)
+│   ├── imagenes/demo-2x/   capturas de la demo de planes (antes sueltas en la raíz)
 │   ├── manuales/           5 manuales en Word y PDF (instalación, manejo, módulos, técnico, planes)
 │   ├── migracion/          plan de migración 2.x → 3.0, matriz de permisos, F4, adr/ (3 decisiones)
 │   └── *.md                arquitectura, despliegue, modelo de datos, reglas, seguridad, respaldos, Ley 1581, hoja de ruta
@@ -371,7 +374,7 @@ control-entes/
 ├── frontend/               Versión 3.0 (React + TypeScript + Vite)
 │   ├── src/                app/, config/, datos/, dominio/, features/, shared/, styles/
 │   ├── pruebas/            pruebas de datos y de paridad con la 2.x
-│   ├── plantillas/         formatos base: PM_01 CGSC, formulario de la CGR, oficio de ejemplo
+│   ├── plantillas/         formatos base: PM_01 CGSC, análisis de causas (Calidad, MEDE01.05.02.P019.F002), oficio de ejemplo
 │   └── public/, scripts/   íconos; scripts de tipos y huella de la base
 ├── public/                 sw.js (service worker), manifest.webmanifest, icons/ (2.6.2)
 ├── scripts/                build, servidor local, publicar-pages, generar-instalador, copia externa,
@@ -385,16 +388,14 @@ control-entes/
                             LICENCIAS-TERCEROS.md, .editorconfig, .eslintrc.json, .prettierrc.json, .gitignore
 ```
 
-### 4.1 Archivos que parecen fuera de lugar (solo se señalan; no se mueve nada sin el «sí» de Erika)
+### 4.1 Orden del repositorio (5-dic-2026)
 
-| Archivo | Qué es | ¿Quién lo usa? (`git grep` en `origin/main`) | Propuesta |
-|---|---|---|---|
-| `m_plan.png`, `m_resumen.png`, `m_sec.png` (raíz) | Capturas de la demostración (`CLAUDE.md`, plan de traslado: «m_*.png son capturas de la demo») | Ningún archivo los menciona | Mover a `docs/imagenes/` o retirar |
-| `correccion_lector_planes_2.6.1.patch` (raíz) | Parche suelto desde el commit inicial `e5e4f0c` (28-oct-2026) | Ningún archivo lo menciona | Retirar o archivar (AD-26) |
-| `docs/tokens.json` | Colores y medidas del diseño | `docs/GUIA_DESARROLLO.md:118`; `docs/migracion/README.md:205`, `:331`, `:533` | Se usa como referencia: se puede dejar; por verificar si `frontend/` lo importa |
-| `etl/requirements.txt` | Dependencias del ETL sin versión fija | El ETL se retira en la fase F8 | Fijar versiones o retirar con el ETL (AD-26) |
-
-La propuesta de orden completa va en otro PR (#87, borrador) y requiere la aprobación de Erika.
+Ya no hay archivos sueltos. Con el «sí» de Erika (PR #87, `docs/PROPUESTA_ORDEN_REPOSITORIO.md`): las tres capturas
+de la raíz (`m_plan.png`, `m_resumen.png`, `m_sec.png`) pasaron a `docs/imagenes/demo-2x/` con nombres que dicen
+qué muestran; `docs/tokens.json` pasó a `docs/diseno/tokens.json` (ningún código lo importa; se ajustaron sus 4
+referencias en documentos), y se retiró `correccion_lector_planes_2.6.1.patch`, que ya estaba incorporado en
+`src/js/19-planes-de-mejoramiento.js` (queda en el historial, commit `e5e4f0c`). Cada carpeta principal tiene su
+`README.md`. Queda abierto: `etl/requirements.txt` sin versiones fijas (AD-26; se fija o se retira con el ETL en F8).
 
 ---
 
@@ -667,7 +668,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-23 | `org_oficial(text)` ejecutable sin usuario (efecto acotado) | Media | Script numerado |
 | AD-24 | Calendario de conexión corto frente a lo pendiente | Media | Atar el inicio a criterios de salida |
 | AD-25 | `/salud` muestra la versión | Baja | Aceptar o limitar |
-| AD-26 | Archivos sueltos y ETL sin versiones fijas | Baja | §4.1 |
+| AD-26 | Archivos sueltos (cerrado el 5-dic-2026, PR #87) y ETL sin versiones fijas (abierto) | Baja | §4.1 |
 | F-1 | Producción en plan gratuito, sin copias del proveedor ni acuerdo de servicio | Alta | **Decisión de DATIC el 11-dic** |
 | F-2 | Protección de `main`: administradores pueden saltarse las reglas y 0 aprobaciones | Alta | Ver decisión abajo |
 | F-5 | Copia externa en repositorio público, cifrado sin autenticación | Media | Cifrado autenticado y almacenamiento institucional |
