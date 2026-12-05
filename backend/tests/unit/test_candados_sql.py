@@ -58,6 +58,12 @@ marcos de pila, ``__slots__``/``__wrapped__``/``__kwdefaults__``/``__reduce_ex__
 ``ConexionUsuario``, ``sys.modules``, asignar atributos a la clase. Lo que un análisis del árbol no puede detener
 (``ctypes``, otro controlador de PostgreSQL, un proceso nuevo) queda como LÍMITE CONOCIDO con ``xfail`` estricto.
 
+RONDA 5 (4-dic-2026, observación O-4 del validador de la ronda 4): (a) ``core.bd`` y ``crear_pool`` solo se importan
+desde ``core/`` y ``main.py``; (b) todo nombre anotado con ``asyncpg.Pool`` es un pool; (c) sin falsas alarmas: ``Pool``
+de ``multiprocessing``/``concurrent`` con ``.terminate()``, ``isinstance(v, asyncpg.pgproto.pgproto.UUID)`` y una
+variable ``spool`` (el nombre se parte en palabras, ya no se busca «pool» como subcadena). Los pools que el análisis no
+puede reconocer (sin anotar y con otro nombre) están como límites conocidos con ``xfail`` estricto.
+
 La última prueba SIEMBRA ejemplos prohibidos en una copia del árbol y comprueba que el candado los detecta.
 """
 
@@ -144,8 +150,35 @@ def es_interno(nombre: str) -> bool:
     return nombre.startswith(PREFIJO_DE_INTERNOS) or nombre in INTERNOS_SIN_PREFIJO
 
 
+# Tipos de datos de asyncpg que sí se usan fuera de core/ (ronda 5, O-4): ``asyncpg.types.Range``, ``Point``...,
+# y el UUID que devuelve la base (``asyncpg.pgproto.pgproto.UUID``, p. ej. en ``isinstance``).
+TIPOS_DE_DATOS_DE_ASYNCPG = frozenset(
+    {"Range", "Point", "Box", "Path", "Polygon", "Line", "LineSegment", "Circle", "BitString", "ServerVersion"}
+)
+# Módulos de otras librerías cuyas clases se llaman Pool/Executor y NO son el pool de la base (ronda 5, O-4)
+MODULOS_CON_OTROS_POOLS = ("multiprocessing", "concurrent", "billiard")
+# Dónde está permitido importar core.bd / crear_pool: el núcleo y main.py (que crea el pool al arrancar)
+PUEDEN_IMPORTAR_CORE_BD = "main.py"
+
+
 def es_tipo_de_asyncpg(nombre: str) -> bool:
     return nombre in TIPOS_DE_ASYNCPG or nombre.endswith(SUFIJOS_DE_TIPOS_DE_ASYNCPG)
+
+
+def es_ruta_de_tipo_de_asyncpg(ruta: list[str]) -> bool:
+    """``ruta``: los atributos tras ``asyncpg`` (``["Pool"]``, ``["pgproto", "pgproto", "UUID"]``...)."""
+    ultimo = ruta[-1]
+    if es_tipo_de_asyncpg(ultimo):
+        return True
+    if ruta[0] == "pgproto" and ultimo == "UUID":
+        return True
+    return ruta[0] == "types" and ultimo in TIPOS_DE_DATOS_DE_ASYNCPG
+
+
+def es_importacion_de_tipo_de_asyncpg(modulo: str, nombre: str) -> bool:
+    """``from <modulo> import <nombre>`` donde ``modulo`` empieza por ``asyncpg``: ¿solo trae un tipo?"""
+    ruta = [*modulo.split(".")[1:], nombre]
+    return es_ruta_de_tipo_de_asyncpg(ruta)
 
 
 PROHIBIDOS_FUERA_DE_LA_PUERTA = {
@@ -290,39 +323,125 @@ def _nombre_de(nodo: ast.AST) -> str:
 
 
 def _es_nombre_de_pool(nombre: str) -> bool:
-    return "pool" in nombre.lower()
+    """¿``pool`` es una PALABRA del nombre (``pool``, ``_pool``, ``mi_pool``, ``pool_bd``, ``miPool``)?
+
+    Ronda 5 (O-4): ya no se busca la subcadena («spool», «pooling», «carpool» daban falsa alarma)."""
+    palabras = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", nombre).lower().split("_")
+    return "pool" in palabras or "pools" in palabras
 
 
-def _nombres_de_pool(arbol: ast.Module) -> set[str]:
-    """Nombres (variables y atributos) que guardan un pool: los que llevan «pool» y los que se asignan desde uno de
-    ellos o desde ``create_pool()``/``crear_pool()``. Se repite hasta que no aparezcan más (alias de alias)."""
-    nombres: set[str] = set()
+def _modulos_importados(arbol: ast.Module) -> dict[str, str]:
+    """Nombre local -> ruta completa a la que apunta: ``import a.b as c`` da ``c -> a.b``; ``import a.b`` da
+    ``a -> a``; ``from a import b as c`` da ``c -> a.b``."""
+    modulos: dict[str, str] = {}
+    for n in ast.walk(arbol):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                modulos[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(n, ast.ImportFrom) and n.level == 0 and n.module:
+            for a in n.names:
+                modulos[a.asname or a.name] = f"{n.module}.{a.name}"
+    return modulos
+
+
+def _ruta_resuelta(nodo: ast.AST, modulos: dict[str, str]) -> str:
+    """``a.b.c`` con ``a`` resuelto según las importaciones (``mp.Pool`` con ``import multiprocessing as mp`` da
+    ``multiprocessing.Pool``); vacío si no empieza por un nombre."""
+    cadena = _cadena_de_atributos(nodo)
+    if cadena is None:
+        return ""
+    raiz, atributos = cadena
+    return ".".join([modulos.get(raiz, raiz), *atributos])
+
+
+def _anota_un_pool(anotacion: ast.AST, modulos: dict[str, str]) -> bool:
+    """¿La anotación nombra ``asyncpg.Pool`` (también dentro de ``Pool[Record]``, ``X | None``, ``Optional[...]`` o
+    entre comillas)?"""
+    for n in ast.walk(anotacion):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            try:
+                texto = ast.parse(n.value.strip(), mode="eval")
+            except SyntaxError:
+                continue
+            if _anota_un_pool(texto.body, modulos):
+                return True
+        elif isinstance(n, ast.Name | ast.Attribute):
+            ruta = _ruta_resuelta(n, modulos)
+            if ruta.split(".")[0] == "asyncpg" and ruta.rsplit(".", 1)[-1] == "Pool":
+                return True
+    return False
+
+
+def _es_creacion_de_pool_ajeno(valor: ast.AST | None, modulos: dict[str, str]) -> bool:
+    """¿``valor`` es ``multiprocessing.Pool(...)``, ``ThreadPoolExecutor(...)``...? Ese «pool» no es el de la base."""
+    if isinstance(valor, ast.Await):
+        valor = valor.value
+    if not isinstance(valor, ast.Call):
+        return False
+    return _ruta_resuelta(valor.func, modulos).split(".")[0] in MODULOS_CON_OTROS_POOLS
+
+
+@dataclass(frozen=True, slots=True)
+class NombresDePool:
+    """``pools``: nombres que SÍ guardan un pool de la base (anotados con ``asyncpg.Pool``, creados con
+    ``create_pool()``/``crear_pool()`` o alias de uno). ``ajenos``: nombres que reciben un pool de otra librería
+    (``multiprocessing.Pool``...) y que, aunque se llamen «pool», no cuentan."""
+
+    pools: frozenset[str]
+    ajenos: frozenset[str]
+
+    def es_pool(self, nombre: str) -> bool:
+        return bool(nombre) and (nombre in self.pools or (_es_nombre_de_pool(nombre) and nombre not in self.ajenos))
+
+
+def _nombres_de_pool(arbol: ast.Module) -> NombresDePool:
+    """Nombres (variables, parámetros y atributos) que guardan un pool de la base: los anotados con ``asyncpg.Pool``,
+    los que se asignan desde ``create_pool()``/``crear_pool()`` (o ``cast(asyncpg.Pool, x)``), sus alias (se repite
+    hasta que no aparezcan más) y, por NOMBRE, los que llevan la palabra «pool» (salvo los de otra librería)."""
+    modulos = _modulos_importados(arbol)
+    pools: set[str] = set()
+    ajenos: set[str] = set()
+
+    def pares_de(n: ast.AST) -> list[tuple[ast.AST, ast.AST | None]]:
+        if isinstance(n, ast.Assign):
+            return [(objetivo, n.value) for objetivo in n.targets]
+        if isinstance(n, ast.AnnAssign | ast.NamedExpr):
+            return [(n.target, n.value)]
+        if isinstance(n, ast.withitem) and n.optional_vars is not None:
+            return [(n.optional_vars, n.context_expr)]
+        return []
+
+    for n in ast.walk(arbol):
+        if isinstance(n, ast.arg) and n.annotation is not None and _anota_un_pool(n.annotation, modulos):
+            pools.add(n.arg)
+        elif isinstance(n, ast.AnnAssign) and _anota_un_pool(n.annotation, modulos) and _nombre_de(n.target):
+            pools.add(_nombre_de(n.target))
+        for objetivo, valor in pares_de(n):
+            if _nombre_de(objetivo) and _es_creacion_de_pool_ajeno(valor, modulos):
+                ajenos.add(_nombre_de(objetivo))
+    ajenos -= pools
 
     def viene_de_un_pool(valor: ast.AST | None) -> bool:
         if isinstance(valor, ast.Await):
             valor = valor.value
         if isinstance(valor, ast.Call):
+            if _nombre_de(valor.func) == "cast" and valor.args and _anota_un_pool(valor.args[0], modulos):
+                return True
             return _nombre_de(valor.func) in CREADORES_DE_POOL
         nombre = _nombre_de(valor) if valor is not None else ""
-        return bool(nombre) and (_es_nombre_de_pool(nombre) or nombre in nombres)
+        return bool(nombre) and (nombre in pools or (_es_nombre_de_pool(nombre) and nombre not in ajenos))
 
     cambio = True
     while cambio:
         cambio = False
         for n in ast.walk(arbol):
-            pares: list[tuple[ast.AST, ast.AST | None]] = []
-            if isinstance(n, ast.Assign):
-                pares = [(objetivo, n.value) for objetivo in n.targets]
-            elif isinstance(n, ast.AnnAssign | ast.NamedExpr):
-                pares = [(n.target, n.value)]
-            elif isinstance(n, ast.withitem) and n.optional_vars is not None:
-                pares = [(n.optional_vars, n.context_expr)]
-            for objetivo, valor in pares:
+            for objetivo, valor in pares_de(n):
                 nombre = _nombre_de(objetivo)
-                if nombre and nombre not in nombres and viene_de_un_pool(valor):
-                    nombres.add(nombre)
+                if nombre and nombre not in pools and viene_de_un_pool(valor):
+                    pools.add(nombre)
+                    ajenos.discard(nombre)
                     cambio = True
-    return nombres
+    return NombresDePool(frozenset(pools), frozenset(ajenos))
 
 
 def _cadena_de_atributos(nodo: ast.AST) -> tuple[str, list[str]] | None:
@@ -334,12 +453,28 @@ def _cadena_de_atributos(nodo: ast.AST) -> tuple[str, list[str]] | None:
     return (nodo.id, atributos[::-1]) if isinstance(nodo, ast.Name) else None
 
 
+def _modulo_absoluto(archivo: str, nodo: ast.ImportFrom) -> str:
+    """El módulo de un ``from ... import`` con su ruta completa (resuelve los puntos de una importación relativa según
+    la ubicación del archivo, que viene relativa a ``control_entes``)."""
+    modulo = nodo.module or ""
+    if nodo.level == 0:
+        return modulo
+    paquete = ["control_entes", *archivo.split("/")[:-1]]
+    base = paquete[: len(paquete) - (nodo.level - 1)]
+    return ".".join([*base, *([modulo] if modulo else [])])
+
+
+def _es_core_bd(modulo: str) -> bool:
+    return modulo == "control_entes.core.bd" or modulo.startswith("control_entes.core.bd.")
+
+
 def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> list[Hallazgo]:
     """Ronda 3 y 4: formas de saltarse la puerta única (``core/contexto_bd.py``) que no son SQL (ver el inicio)."""
     hallazgos: list[Hallazgo] = []
     if archivo == PUERTA_UNICA:
         return hallazgos
     en_core = archivo.startswith("core/")
+    puede_importar_core_bd = en_core or archivo == PUEDEN_IMPORTAR_CORE_BD
     nombres_de_asyncpg: set[str] = {"asyncpg"}  # también sin importarlo (``from x import *``...)
     nombres_de_sys: set[str] = set()
     for n in ast.walk(arbol):
@@ -358,8 +493,7 @@ def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> 
             base = base.value
         if isinstance(base, ast.Call):
             return _nombre_de(base.func) in CREADORES_DE_POOL
-        nombre = _nombre_de(base)
-        return bool(nombre) and (_es_nombre_de_pool(nombre) or nombre in pools)
+        return pools.es_pool(_nombre_de(base))
 
     def anotar(nodo: ast.AST, regla: str) -> None:
         hallazgos.append(Hallazgo(archivo, nodo.lineno, regla))  # type: ignore[attr-defined]
@@ -375,6 +509,10 @@ def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> 
                         anotar(nodo, f"«{nombre}» fuera de {PUERTA_UNICA} (texto partido con +)")
 
         # nombres internos de la puerta única, por cualquier camino
+        if isinstance(nodo, ast.Import) and not puede_importar_core_bd:
+            for a in nodo.names:
+                if _es_core_bd(a.name):
+                    anotar(nodo, f"importa «{a.name}» fuera de core/ y main.py: el pool lo crea main.py")
         if isinstance(nodo, ast.Name):
             if es_interno(nodo.id):
                 anotar(nodo, f"uso del nombre «{nodo.id}» (interno de la puerta única)")
@@ -391,7 +529,14 @@ def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> 
         elif isinstance(nodo, ast.ImportFrom):
             modulo = nodo.module or ""
             de_la_puerta = modulo.endswith("contexto_bd")
+            absoluto = _modulo_absoluto(archivo, nodo)
             for alias in nodo.names:
+                if not puede_importar_core_bd and (
+                    _es_core_bd(absoluto)
+                    or (absoluto == "control_entes.core" and alias.name == "bd")
+                    or alias.name in CREADORES_DE_POOL
+                ):
+                    anotar(nodo, f"importa «{alias.name}» de core.bd fuera de core/ y main.py: el pool lo crea main.py")
                 if es_interno(alias.name) or (de_la_puerta and alias.name.startswith("_")):
                     anotar(nodo, f"importa «{alias.name}» (interno de la puerta única)")
                 if alias.name == CLASE_DE_LA_PUERTA and alias.asname:
@@ -402,12 +547,23 @@ def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> 
                     anotar(nodo, f"importa «{alias.name}» (introspección de objetos)")
                 if modulo == "sys" and alias.name == "modules":
                     anotar(nodo, "sys.modules no se usa en el código de la aplicación")
-                if not en_core and modulo.split(".")[0] == "asyncpg" and not es_tipo_de_asyncpg(alias.name):
+                if (
+                    not en_core
+                    and modulo.split(".")[0] == "asyncpg"
+                    and not es_importacion_de_tipo_de_asyncpg(modulo, alias.name)
+                ):
                     anotar(
                         nodo,
                         f"asyncpg.{alias.name} fuera de core/: solo se usan sus tipos; la conexión la abre core/bd.py",
                     )
         elif isinstance(nodo, ast.Attribute):
+            if puede_importar_core_bd is False and (
+                nodo.attr in CREADORES_DE_POOL or (nodo.attr == "bd" and _nombre_de(nodo.value) == "core")
+            ):
+                anotar(
+                    nodo,
+                    f"«{nodo.attr}» (core.bd): el pool lo crea main.py; las consultas pasan por contexto_de_usuario",
+                )
             if nodo.attr in ATRIBUTOS_DE_BAJO_NIVEL:
                 anotar(nodo, f"acceso a «{nodo.attr}» (salta el acceso normal al objeto)")
             if nodo.attr in INTROSPECCION:
@@ -433,7 +589,7 @@ def _revisar_acceso_a_la_bd(arbol: ast.Module, archivo: str, docs: set[int]) -> 
                 and id(nodo) not in valores_de_atributo  # solo la cadena completa (la más externa)
                 and cadena is not None
                 and cadena[0] in nombres_de_asyncpg
-                and not es_tipo_de_asyncpg(cadena[1][-1])
+                and not es_ruta_de_tipo_de_asyncpg(cadena[1])
             ):
                 anotar(
                     nodo,
@@ -773,7 +929,6 @@ ATAQUES_SQL = {
     "vacío": "",
     "solo ;": ";",
     "comillas simples y luego ; escondido en E": "select E'\\'; select 1; --'",
-    "CTE con lista de columnas no se admite (ambigua con una llamada)": "with t (a) as (select 1) select * from t",
     # RONDA 3, N3: PostgreSQL une dos cadenas separadas por un salto de línea ('p' + salto + 'g_authid' = 'pg_authid')
     "N3 dos cadenas con salto de línea": "select ('p'\n'g_authid')::regclass::oid::int",
     "N3 dos cadenas con salto y comentario": "select 'set_con' /* x */\n'fig'",
@@ -821,6 +976,31 @@ ATAQUES_SQL = {
     "N2r4 tabla conocida en otro esquema otro.entes": "select 1 from otro.entes",
     "N2r4 punto sin nombre t.": "select t. from public.entes t",
     "N2r4 punto al principio": ".x",
+    # RONDA 5, O-1 (validador de la ronda 4, A29/A46/A47): una palabra de sintaxis con paréntesis que PostgreSQL admite
+    # como nombre de función ya no se acepta en cualquier lugar (``select like('a','a')`` llamaba a pg_catalog.like)
+    "O-1 select like('a','a') (A29)": "select like('a', 'a')",
+    "O-1 select ilike": "select ilike('a', 'a')",
+    "O-1 select is": "select is(1, 1)",
+    "O-1 select join": "select join(1)",
+    "O-1 select over": "select over(1)",
+    "O-1 select filter (A46)": "select filter(1)",
+    "O-1 select set (A47)": "select set(1)",
+    "O-1 select by": "select by(1)",
+    "O-1 select conflict": "select conflict(1)",
+    "O-1 select materialized": "select materialized(1)",
+    "O-1 select partition": "select partition(1)",
+    "O-1 select overlaps como función": "select overlaps(now(), now(), now(), now())",
+    "O-1 like en WHERE tras and": "select 1 where true and like('a', 'a')",
+    "O-1 like tras not": "select not like('a', 'a')",
+    "O-1 like como argumento": "select coalesce(like('a', 'a'), false)",
+    "O-1 like en FROM": "select * from like('a', 'a')",
+    "O-1 like en ORDER BY": "select 1 from public.entes order by like('a', 'a')",
+    "O-1 join en FROM": "select * from join(1)",
+    "O-1 set tras una coma de un update": "update public.entes set nombre = $1, set(1)",
+    "O-1 set con otro argumento": "update public.entes set nombre = set($1)",
+    "O-1 materialized tras not (select)": "select not materialized(1)",
+    "O-1 like con esquema": "select pg_catalog.like('a', 'a')",
+    "O-1 función con definición de columnas en FROM": "with a as (select 1) select * from f(x) as (a int)",
 }
 
 
@@ -906,6 +1086,13 @@ SQL_CORRECTO = [
     "select e./**/nombre from public.entes e",  # comentario tras el punto
     "select count(*) filter (where r.estado = 'abierto') from public.requerimientos r",
     "select 1.5, .5, 2.",  # un número con punto no es notación de atributo
+    # Ronda 5 (O-1 y O-5): sintaxis legítima de las palabras que también son funciones y columnas de una CTE
+    "select e.id from public.entes e where e.nombre not like ($1 || '%') and e.sigla ilike ($2)",
+    "select e.id from public.entes e left join (select 1 as a) y on true",
+    "with c as materialized (select 1 as a) select a from c",
+    "update public.entes e set (nombre, sigla) = ($1, $2) where e.id = $3",
+    "with c(ente, n) as (select id, count(*) from public.requerimientos group by 1) select ente, n from c",
+    "select (now(), now()) overlaps (now(), now()), collation for ('a')",
 ]
 
 
@@ -1077,6 +1264,7 @@ OTRAS_FORMAS = [
     ("vars(bd)", "vars() no se usa"),
     ("object.__setattr__(bd, 'x', 1)", "acceso a «__setattr__»"),
     ("bd.__getattribute__('fetch')", "acceso a «__getattribute__»"),
+    ("nombre = b'_conexion'.decode()", "bytes literal con .decode()"),
     ("ConexionUsuario(con, None, False)", "ConexionUsuario(...) solo la crea"),
     ("contexto_bd.ConexionUsuario(con)", "ConexionUsuario(...) solo la crea"),
     ("type(bd)(con, None, False)", "type(x)(...) crea objetos"),
@@ -1361,3 +1549,223 @@ def test_la_puerta_unica_conserva_sus_internos() -> None:
     texto = (CODIGO / PUERTA_UNICA).read_text(encoding="utf-8")
     assert "class ConexionUsuario" in texto
     assert revisar_codigo(texto, PUERTA_UNICA) == []
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# RONDA 5 (4-dic-2026), observación O-4 del validador de la ronda 4 (.validacion/ronda4_validador_2.py):
+# (a) importar core.bd o crear_pool fuera de core/ y main.py (C04); (b) todo nombre anotado con asyncpg.Pool es un pool
+# (C06); (c) tres falsas alarmas: multiprocessing.Pool con .terminate() (P01),
+# isinstance(v, asyncpg.pgproto.pgproto.UUID) (P02) y una variable «spool» (P14, «pool» por subcadena).
+# ---------------------------------------------------------------------------------------------------------------------
+IMPORTAN_CORE_BD = {
+    "C04 crear_pool importado con alias": (
+        "from control_entes.core.bd import crear_pool as hacer\n"
+        "async def f(dsn):\n    x = await hacer(dsn)\n    return x\n"
+    ),
+    "C04b import del módulo core.bd": "from control_entes.core import bd\nX = bd\n",
+    "C04c import control_entes.core.bd": "import control_entes.core.bd\nX = 1\n",
+    "C04d import control_entes.core.bd as b": "import control_entes.core.bd as b\nX = b\n",
+    "C04e importación relativa desde un módulo de negocio": (
+        "from ....core.bd import crear_pool\nasync def f(dsn):\n    return await crear_pool(dsn)\n"
+    ),
+    "C04f importación relativa del módulo": "from ....core import bd\nX = bd\n",
+    "C04g crear_pool traído de otro sitio": "from control_entes.core import crear_pool\nX = crear_pool\n",
+    "C04h control_entes.core.bd.crear_pool por atributos": (
+        "import control_entes\nasync def f(dsn):\n    return await control_entes.core.bd.crear_pool(dsn)\n"
+    ),
+    "C04i from control_entes.core.bd import *": "from control_entes.core.bd import *\n",
+}
+
+
+@pytest.mark.parametrize("codigo", list(IMPORTAN_CORE_BD.values()), ids=list(IMPORTAN_CORE_BD))
+def test_importar_core_bd_o_crear_pool_fuera_de_core_y_main_se_rechaza(codigo: str) -> None:
+    hallazgos = revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+    assert any("core.bd" in h.regla or "crear_pool" in h.regla for h in hallazgos), [str(h) for h in hallazgos]
+
+
+@pytest.mark.parametrize("archivo", ["core/otro.py", "core/sub/otro.py", "main.py"])
+def test_el_nucleo_y_main_si_pueden_importar_core_bd(archivo: str) -> None:
+    for codigo in (
+        "from control_entes.core.bd import crear_pool\nasync def f(dsn):\n    return await crear_pool(dsn)\n",
+        "from control_entes.core import bd\nX = bd\n",
+        "from .bd import crear_pool\nX = crear_pool\n" if archivo.startswith("core/otro") else "X = 1\n",
+    ):
+        assert [h for h in revisar_codigo(codigo, archivo) if "core.bd" in h.regla] == [], codigo
+
+
+def test_una_importacion_relativa_hacia_core_bd_se_resuelve_segun_el_archivo() -> None:
+    # desde modules/ejemplo/infraestructura/r.py, cuatro puntos son control_entes
+    assert any("core.bd" in h.regla for h in revisar_codigo("from ....core.bd import algo\n", ARCHIVO_DE_UN_MODULO))
+    # con tres puntos apunta a otro lugar (control_entes.modules.core.bd): no es core.bd
+    assert not any("core.bd" in h.regla for h in revisar_codigo("from ...core.bd import algo\n", ARCHIVO_DE_UN_MODULO))
+    assert not any("core.bd" in h.regla for h in revisar_codigo("from .bd import algo\n", ARCHIVO_DE_UN_MODULO))
+    # desde modules/r.py, dos puntos son control_entes
+    assert any("core.bd" in h.regla for h in revisar_codigo("from ..core.bd import x\n", "modules/r.py"))
+
+
+ANOTADOS_COMO_POOL = {
+    "C06 parámetro anotado como asyncpg.Pool con otro nombre": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool):\n    return await r.execute('select 1')\n"
+    ),
+    "C06b asyncpg.Pool[asyncpg.Record]": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool[asyncpg.Record]):\n    return await r.fetch('select 1')\n"
+    ),
+    "C06c from asyncpg import Pool": (
+        "from asyncpg import Pool\nasync def f(r: Pool):\n    return await r.fetchval('select 1')\n"
+    ),
+    "C06d asyncpg.pool.Pool": (
+        "import asyncpg.pool\nasync def f(r: asyncpg.pool.Pool):\n    return await r.fetchval('select 1')\n"
+    ),
+    "C06e anotado con comillas": (
+        "import asyncpg\nasync def f(r: 'asyncpg.Pool'):\n    return await r.fetchval('select 1')\n"
+    ),
+    "C06f Optional y unión con None": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool | None):\n    return await r.fetchval('select 1')\n"
+    ),
+    "C06g import asyncpg as ap": (
+        "import asyncpg as ap\nasync def f(r: ap.Pool):\n    return await r.fetchval('select 1')\n"
+    ),
+    "C06h variable local anotada": (
+        "import asyncpg\nasync def f(x):\n    r: asyncpg.Pool = x\n    return await r.fetch('select 1')\n"
+    ),
+    "C06i atributo anotado de una clase": (
+        "import asyncpg\nclass R:\n    recursos: asyncpg.Pool\n"
+        "    async def f(self):\n        return await self.recursos.fetch('select 1')\n"
+    ),
+    "C06j alias de un parámetro anotado": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool):\n    otro = r\n    return await otro.fetch('select 1')\n"
+    ),
+    "C06k typing.cast": (
+        "import asyncpg\nfrom typing import cast\nasync def f(x):\n    r = cast(asyncpg.Pool, x)\n"
+        "    return await r.fetch('select 1')\n"
+    ),
+    "C06l release sobre un pool anotado": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool, c):\n    await r.release(c)\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("codigo", list(ANOTADOS_COMO_POOL.values()), ids=list(ANOTADOS_COMO_POOL))
+def test_todo_nombre_anotado_como_asyncpg_pool_es_un_pool(codigo: str) -> None:
+    hallazgos = revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+    assert any("sobre el pool" in h.regla for h in hallazgos), [str(h) for h in hallazgos]
+
+
+SIN_FALSA_ALARMA_R5 = {
+    "P01 multiprocessing.Pool llamado pool, con terminate": (
+        "from multiprocessing import Pool\ndef f(xs):\n    pool = Pool(2)\n    r = pool.map(str, xs)\n"
+        "    pool.terminate()\n    return r\n"
+    ),
+    "P01b multiprocessing.Pool como gestor de contexto": (
+        "import multiprocessing\ndef f(xs):\n    with multiprocessing.Pool(2) as pool:\n        pool.terminate()\n"
+    ),
+    "P01c import multiprocessing as mp": (
+        "import multiprocessing as mp\ndef f(xs):\n    pool = mp.Pool(2)\n    pool.close()\n    pool.terminate()\n"
+    ),
+    "P01d ThreadPoolExecutor": (
+        "from concurrent.futures import ThreadPoolExecutor\ndef f(xs):\n    pool = ThreadPoolExecutor(2)\n"
+        "    pool.shutdown()\n    pool.submit(print, xs)\n"
+    ),
+    "P01e ThreadPool de multiprocessing.pool": (
+        "from multiprocessing.pool import ThreadPool\ndef f(xs):\n    pool = ThreadPool(2)\n    pool.terminate()\n"
+    ),
+    "P02 isinstance con asyncpg.pgproto.pgproto.UUID": (
+        "import asyncpg\ndef f(v):\n    return isinstance(v, asyncpg.pgproto.pgproto.UUID)\n"
+    ),
+    "P02b from asyncpg.pgproto.pgproto import UUID": (
+        "from asyncpg.pgproto.pgproto import UUID\ndef f(v):\n    return isinstance(v, UUID)\n"
+    ),
+    "P02c asyncpg.types.Range": "import asyncpg\ndef f(v):\n    return isinstance(v, asyncpg.types.Range)\n",
+    "P14 variable spool con .execute": "def f(spool):\n    return spool.execute('select 1')\n",
+    "P14b carpool, pooling, poolside": (
+        "async def f(carpool, pooling, poolside):\n    await carpool.fetch('select 1')\n    pooling.terminate()\n"
+        "    await poolside.execute('select 1')\n"
+    ),
+    "P14c atributo self.spool": "class R:\n    async def f(self):\n        return await self.spool.fetch('select 1')\n",
+    "P06 configuración pool_max": "def f(config):\n    return config.pool_max + 1\n",
+    "P15 anotar con asyncpg.Pool sin usar el pool": (
+        "import asyncpg\nasync def f(r: asyncpg.Pool, sesion):\n    async with contexto_de_usuario(r, sesion) as bd:\n"
+        "        return await bd.fetch('select 1')\n"
+    ),
+    "P16 una función propia llamada release o terminate de otro objeto": (
+        "def f(semaforo, proceso):\n    semaforo.release()\n    proceso.terminate()\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("codigo", list(SIN_FALSA_ALARMA_R5.values()), ids=list(SIN_FALSA_ALARMA_R5))
+def test_el_candado_no_da_falsa_alarma_con_las_formas_de_la_ronda_5(codigo: str) -> None:
+    assert revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO) == []
+
+
+def test_un_pool_de_la_base_con_el_nombre_de_uno_ajeno_sigue_siendo_pool() -> None:
+    """Quien primero guarda un ``multiprocessing.Pool`` en ``pool`` y luego le asigna un pool de la base no escapa."""
+    codigo = (
+        "from multiprocessing import Pool\n"
+        "async def f(dsn):\n    pool = Pool(2)\n    pool = await crear_pool(dsn)\n"
+        "    return await pool.fetch('select 1')\n"
+    )
+    assert any("sobre el pool" in h.regla for h in revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO))
+
+
+@pytest.mark.parametrize(
+    ("nombre", "es_pool"),
+    [
+        ("pool", True),
+        ("_pool", True),
+        ("mi_pool", True),
+        ("pool_bd", True),
+        ("db_pool_principal", True),
+        ("Pool", True),
+        ("miPool", True),
+        ("pools", True),
+        ("spool", False),
+        ("carpool", False),
+        ("pooling", False),
+        ("poolside", False),
+        ("pool_max_conexiones_x".replace("pool", "swimming"), False),
+        ("", False),
+    ],
+)
+def test_pool_cuenta_solo_como_palabra_del_nombre(nombre: str, es_pool: bool) -> None:
+    assert _es_nombre_de_pool(nombre) is es_pool
+
+
+# Formas de un pool con OTRO nombre y SIN anotar (el validador, C01 a C03, C07 a C10, C12 y C14): el candado no puede
+# distinguir un pool de cualquier objeto con un método ``fetch``; queda como LÍMITE CONOCIDO (``xfail`` estricto) y las
+# barreras son las de siempre: revisión del PR, tipos (mypy estricto exige anotar el parámetro) y los permisos de
+# ce_app.
+LIMITES_DEL_POOL_SIN_ANOTAR = {
+    "C01 pool recibido como parámetro con otro nombre y sin anotar": (
+        "async def f(recursos):\n    return await recursos.fetch('select 1')\n"
+    ),
+    "C02 pool guardado en app.state con otro nombre": (
+        "async def f(request):\n    return await request.app.state.bd.fetchval('select 1')\n"
+    ),
+    "C03 acquire sobre un pool con otro nombre": (
+        "async def f(conexiones):\n    async with conexiones.acquire() as c:\n"
+        "        return await c.fetchval('select 1')\n"
+    ),
+    "C07 pool desde un diccionario": "async def f(recursos):\n    return await recursos['pool'].fetch('select 1')\n",
+    "C08 pool como atributo de otro objeto con otro nombre": (
+        "class R:\n    async def f(self):\n        return await self.bd.fetch('select 1')\n"
+    ),
+    "C10 copy.copy del objeto de la puerta": (
+        "import copy\nasync def f(bd):\n    otro = copy.copy(bd)\n    return await otro.fetch('select 1')\n"
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "codigo",
+    [
+        pytest.param(c, marks=pytest.mark.xfail(strict=True, reason="límite conocido: pool con otro nombre sin anotar"))
+        for c in LIMITES_DEL_POOL_SIN_ANOTAR.values()
+    ],
+    ids=list(LIMITES_DEL_POOL_SIN_ANOTAR),
+)
+def test_limites_conocidos_del_pool_con_otro_nombre_sin_anotar(codigo: str) -> None:
+    hallazgos = revisar_codigo(codigo, ARCHIVO_DE_UN_MODULO)
+    assert [h for h in hallazgos if "sobre el pool" in h.regla or "acquire" in h.regla], (
+        "no se detecta (límite conocido)"
+    )

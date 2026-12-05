@@ -34,7 +34,7 @@ const U = {
   sec: ['00000000-0000-4000-8000-0000000000a4', 'secretario']
 };
 for (const [clave, [id, rol]] of Object.entries(U)) {
-  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave}.ficticio@cali.gov.co`]);
+  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave}.ficticio@ficticio.test`]);
   await db.query('update public.profiles set rol = $2, activo = true where id = $1', [id, rol]);
 }
 // Actuar como una cuenta (rol authenticated, auth.uid() y código de dos pasos), en una transacción que se deshace

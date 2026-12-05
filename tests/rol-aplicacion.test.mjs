@@ -56,6 +56,9 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     ["\"PM.interno\" = '1'", false], ["\"Pm.Interno\" = '1'", false], ["\"REQUEST.jwt.claim.sub\" = 'x'", false],
     ["\"Request.JWT.claims\" = '{}'", false], ["\"Search_Path\" = 'pg_temp, public'", false], ["\"ROLE\" = 'postgres'", false],
     ["\"Statement_Timeout\" = '8s'", true],
+    // Ronda 5 (O-6): zona horaria y formato de fechas
+    ["timezone = 'America/Bogota'", false], ["timezone = 'UTC'", false], ["datestyle = 'SQL, DMY'", false],
+    ["\"TimeZone\" = 'UTC'", false], ["\"DATESTYLE\" = 'ISO, MDY'", false], ["intervalstyle = 'sql_standard'", true],
   ]) {
     await db.exec(`alter role all set ${ajuste}`);
     eq((await verificar())[COL_TODOS], esperado, `alter role all set ${ajuste}: ${COL_TODOS}`);
