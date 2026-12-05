@@ -98,9 +98,10 @@ Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equip
   `publicar`: falla si `cambios` no terminó en éxito, si cualquier trabajo falló o se canceló, si el backend cambió y
   calidad o contenedor no terminaron en éxito, o si no cambió y no se omitieron. `publicar` (solo en envío a `main`)
   puede estar en éxito u omitido, por eso no hace fallar la puerta en un PR.
-- Pruebas: `tests/detectar-cambios-backend.test.mjs` (39 verificaciones con un repositorio de git temporal; entra en
+- Pruebas: `tests/detectar-cambios-backend.test.mjs` (39 verificaciones con un repositorio de git temporal, ejecutadas en las dos zonas; entra en
   `npm test`) y `backend/tests/unit/test_empaquetado.py` (reemplaza `test_el_flujo_solo_corre_con_cambios_en_backend`,
   que exigía el filtro `paths`, por dos pruebas: flujo sin `paths` con trabajo `cambios`, y puerta con `always()`).
+- Verificado en GitHub (5-dic-2026, commits b79df78 y 953c519): PR que toca el backend (PR #90): `cambios` true, `calidad` ×2, `contenedor` y `backend-puerta` en éxito, `publicar` omitido. PR que solo toca un `.md` (PR temporal #93, cerrado sin unir): `cambios` false, `calidad`, `contenedor` y `publicar` omitidos, `backend-puerta` en éxito. **Por verificar:** el comportamiento en un envío a `main` (primera unión del PR #90: `before` válido, `publicar` debe quedar en éxito).
 - **Pendiente de Erika (no lo hace el agente):** agregar SOLO `backend-puerta` como comprobación obligatoria de `main`.
   No agregar `calidad (UTC)`, `calidad (America/Bogota)` ni `contenedor` (quedarían esperando en los PR sin cambios del
   backend). La protección de `main` no se tocó en este trabajo.
