@@ -203,9 +203,85 @@ Los Excel (`archivo_documentos.tipo = 'plan_excel'`) se revisan con el mismo mue
 
 ---
 
-## Resultado de la medición (pendiente)
+## Resultado de la medición
 
-_Pendiente: lo pega Erika después de ejecutar `supabase/consultas/medir_p16_textos.sql` en producción (parte 1 a 4)._
+**Medido el 4-dic-2026 en producción (`xnerfqmjgunqddpwpoep`), con `supabase/consultas/medir_p16_textos.sql`. Lo ejecutó
+Claude con el «sí» de Erika (conector de Supabase, usuario `postgres`, solo lectura), no Erika en el SQL Editor.** Fuente:
+salida literal del conector; solo conteos, ningún texto ni nombre de archivo. **Sin validar por otro agente.**
+
+**Parte 1 · filas con texto en cada columna** (solo se listan las que el resultado trajo):
+
+| Columna | Filas con texto |
+|---|---|
+| `historico_requerimientos.asunto` | 3648 |
+| `historico_requerimientos.observaciones` | 547 |
+| `requerimientos.asunto` | 204 |
+| `notificaciones.mensaje` | 34 |
+| `archivo_documentos.nombre` | 7 |
+| `archivo_documentos.observaciones` | 7 |
+| `pm_acciones.accion`, `.fuente_verificacion`, `.meta` | 7 cada una |
+| `pm_acciones.obs_ci` | 3 |
+| `pm_avances.descripcion` | 4 |
+| `pm_avances.observacion` | 3 |
+| `pm_hallazgos.causa` | 3 |
+| `pm_hallazgos.causa_detalle` | 5 |
+| `pm_hallazgos.descripcion` | 5 |
+| `pm_planes.observaciones` | 3 |
+
+**Parte 2 · filas con la señal, por patrón (total):**
+
+| Patrón | Total |
+|---|---|
+| `documento_con_etiqueta` | 91 |
+| `otros_sensibles` | 54 |
+| `numero_con_puntos` | 44 |
+| `salud` | 30 |
+| `menor_de_edad` | 18 |
+| `correo_no_cali` | 16 |
+| `nombre_con_tratamiento` | 7 |
+| `celular` | 5 |
+
+**Parte 3 · dónde está cada señal (solo las columnas con coincidencias):**
+
+| Columna | Señales (filas) |
+|---|---|
+| `historico_requerimientos.asunto` | documento_con_etiqueta 82, otros_sensibles 52, numero_con_puntos 37, salud 30, menor_de_edad 18, correo_no_cali 12, nombre_con_tratamiento 7, celular 5 |
+| `historico_requerimientos.observaciones` | correo_no_cali 4, otros_sensibles 1 |
+| `notificaciones.mensaje` | documento_con_etiqueta 4, numero_con_puntos 1 |
+| `requerimientos.asunto` | documento_con_etiqueta 5, numero_con_puntos 2, otros_sensibles 1 |
+| `pm_hallazgos.descripcion` | numero_con_puntos 4 |
+
+Comprobación de las sumas (hecha al pegar, con los números del resultado): por patrón, las columnas de la parte 3 suman el
+total de la parte 2 (documento_con_etiqueta 82+4+5 = 91; otros_sensibles 52+1+1 = 54; numero_con_puntos 37+1+4+2 = 44;
+correo_no_cali 12+4 = 16).
+
+**Parte 4 · archivos:** `archivo_documentos` por tipo: formato_exportado 4, informe_final 1, plan_excel 2. `pm_avances` con
+soporte: 1. `requerimientos` con soporte: 0. Archivos por depósito de Storage: archivo 7, plantillas 1, respaldos 7,
+soportes 1. (La base no lee el contenido de los PDF: B.2.)
+
+### Lectura (señales, no veredictos)
+
+- Son **señales**, no hallazgos confirmados: el patrón puede acertar por casualidad (por ejemplo, `numero_con_puntos`
+  también coincide con valores en pesos, como dice B.1) y puede no ver un dato escrito de otra forma. Nada de lo que sigue
+  confirma que haya un dato sensible; indica **dónde mirar primero**.
+- **Casi todo está en el histórico.** `historico_requerimientos.asunto` concentra la mayoría de cada patrón (82 de 91
+  `documento_con_etiqueta`, 52 de 54 `otros_sensibles`, 37 de 44 `numero_con_puntos`) y **todas** las de `salud` (30),
+  `menor_de_edad` (18), `nombre_con_tratamiento` (7) y `celular` (5). Son 3648 asuntos con texto: las señales de salud o de
+  menores son pocas frente al total, pero 30 y 18 filas bastan para justificar una revisión manual de esas filas.
+- `requerimientos.asunto` (la base viva, 204 filas con texto) tiene pocas señales: 5 de documento con etiqueta, 2 de
+  número con puntos y 1 de otros sensibles; ninguna de salud, menores, celular ni nombre con tratamiento.
+- Las observaciones del histórico traen sobre todo correos que no son de la Alcaldía (4), que pueden ser de entes o de
+  particulares: sin ver las filas no se sabe cuál.
+- Los textos propios de los planes de mejoramiento (`pm_*`) casi no traen señales: solo 4 `numero_con_puntos` en
+  `pm_hallazgos.descripcion`, que bien podrían ser cifras de dinero (por verificar a mano).
+- `notificaciones.mensaje` (el texto completo del WhatsApp, tema de la parte A) trae 4 señales de documento con etiqueta y 1
+  de número con puntos entre 34 filas: apoya la parte A, pero con 34 filas la muestra es pequeña.
+- **Archivos:** hay pocos (en total 4+1+2 documentos del archivo, 1 soporte de avance y 0 de requerimientos); el contenido de
+  los PDF **no se midió** y sigue por verificar con el muestreo de B.2.
+- **Lo que sigue (decisión de Erika con Jurídica y Control Interno, B.3 y A.5):** revisar a mano, en la aplicación y sin
+  copiar el texto fuera, las filas con `salud`, `menor_de_edad` y `otros_sensibles` del histórico; decidir si se pide la
+  variante que devuelva solo identificadores de fila (B.1, «Para ubicar las filas»); y definir el enmascarado en el servidor
+  (P13) para los asuntos con documento. Nada de esto se ha hecho.
 
 ---
 
@@ -220,3 +296,4 @@ _Pendiente: lo pega Erika después de ejecutar `supabase/consultas/medir_p16_tex
 | Fecha | Cambio |
 |---|---|
 | 1-dic-2026 | Creación (tarea C8). Consulta `supabase/consultas/medir_p16_textos.sql` y prueba `tests/medir-p16.test.mjs` |
+| 4-dic-2026 | Se pega el resultado de la medición en producción (partes 1 a 4) y una lectura prudente. Ejecutado por Claude con el «sí» de Erika (conector de Supabase, solo lectura); sin validar por otro agente |

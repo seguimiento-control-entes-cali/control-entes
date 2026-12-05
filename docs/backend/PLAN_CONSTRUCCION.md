@@ -124,7 +124,9 @@ America/Bogota» (incluye `rol-aplicacion` 93); `frontend`: `npm run verificar` 
    `grant authenticated to ce_app` (en PostgreSQL 16+ exige ADMIN OPTION sobre `authenticated`); el nombre de usuario de conexión del
    pooler para un rol propio; que `set local role` y las consultas con parámetros funcionen en el pooler en modo transacción
    (`statement_cache_size=0` aplicado; comportamiento real sin comprobar); la definición real de `auth.uid()`; el `statement_timeout` del
-   rol `authenticated` (el contexto usa 8000 ms **provisionales**; P-14).
+   rol `authenticated` (el contexto usa 8000 ms **provisionales**; P-14). **Medido el 4-dic-2026 en producción** (Claude con el «sí»
+   de Erika, conector de Supabase, solo lectura; sin validar): `authenticated` tiene `statement_timeout = 8s`, así que el valor
+   coincide; PostgreSQL 17.11; `admin_option` de `postgres` sobre `authenticated` = true. Lo demás de este punto sigue por verificar.
 5. **Limitación de PGlite:** su sesión es de superusuario y `SET ROLE` se decide por el usuario de la sesión, por eso «ce_app no puede
    pasar a otro rol» solo se prueba con un inicio de sesión real (PostgreSQL 17).
 6. Si el código dentro de `contexto_de_usuario` atrapa un error de SQL y sigue, la transacción ya está abortada: el contexto lanza
@@ -165,7 +167,8 @@ git). Veredicto: **aprobado con las correcciones de abajo** (commits `18dfa30` y
   el catálogo queda idéntico; con SELECT sobre una tabla → `sin_permisos_sobre_tablas` false; contraseña existente se conserva.
   Simulación del SQL Editor (rol con CREATEROLE sin ADMIN OPTION sobre authenticated): «permission denied to grant role
   "authenticated"» y no queda ce_app; con ADMIN OPTION funciona. **Por verificar en `control-entes-prueba`** si el usuario
-  `postgres` de Supabase tiene ADMIN OPTION sobre `authenticated`; consulta de solo lectura para antes de ejecutar:
+  `postgres` de Supabase tiene ADMIN OPTION sobre `authenticated` (**medido el 4-dic-2026 en producción: true**; en
+  `control-entes-prueba` no se midió); consulta de solo lectura para antes de ejecutar:
   `select admin_option from pg_auth_members where roleid = 'authenticated'::regrole and member = current_user::regrole;`
 - **Mutaciones (revertidas, `git diff` vacío):** claims de sesión, sin verificación final, sin revisar temporales, `execute` sin
   revisar la transacción, pool que acepta un rol privilegiado (sobrevivió hasta agregar la prueba nueva), candado sin quitar
@@ -195,7 +198,7 @@ verificación por sentencia (`7379340`), script 37 (`056ecd3`) y los que siguen 
 - **C** cadenas de transacción: `TransaccionEncadenada` para `commit and chain`, `rollback and chain`, `end and chain` y `commit; begin`, también con el rol y el
   usuario restablecidos después. Límite: lo confirmado antes de la cadena queda confirmado (DISENO §13.4).
 - **D** el 37 sale con 13 columnas en true; con `alter role ... set` de `ce_app` o peligroso de `authenticated` la columna correspondiente sale
-  false (PGlite 105 verificaciones y PostgreSQL 17.12). **Por verificar:** qué ajustes trae hoy `authenticated` en Supabase (P-18).
+  false (PGlite 105 verificaciones y PostgreSQL 17.12). **Medido el 4-dic-2026 en producción (P-18, sin validar):** `authenticated` solo trae `statement_timeout = 8s`; el resto de P-18 (TEMP, CREATE en `public`, objetos grandes, `DISCARD ALL` con el pooler) sigue por verificar.
 - **E** `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`: apagada por defecto, se rechaza con `CE_ENTORNO=produccion`; cuesta 0,68 ms por sentencia (×2,3 con 20
   inserciones).
 - **F** modelo de amenaza: DISENO_BACKEND §13.1.
@@ -210,7 +213,7 @@ verificación por sentencia (`7379340`), script 37 (`056ecd3`) y los que siguen 
     **N3** (cadenas seguidas): regla 6. **N4:** documentado (`statement_timeout`).
   - **Script 37:** 15 columnas (dos nuevas) y una consulta de información; PGlite 126 verificaciones (antes 105); `00_instalar_todo.sql` regenerado;
     `bd:huella:revisar` y `tipos:bd:revisar` al día. Pregunta nueva P-19.
-  - **Por verificar:** esquemas de extensiones y permisos de PUBLIC fuera de `public` en Supabase (P-19); versión de PostgreSQL de producción (P-14).
+  - **Por verificar:** permisos de PUBLIC fuera de `public` en Supabase (P-19). **Medido el 4-dic-2026 en producción (sin validar):** PostgreSQL 17.11 (P-14); extensiones con su esquema (`pg_net` en `public`, `pg_cron` en `pg_catalog`, `pg_stat_statements`, `pgcrypto` y `uuid-ossp` en `extensions`, `supabase_vault` en `vault`) y pgTAP no instalado (P-19).
 - **Ronda 4 (4-dic-2026, respuesta al validador de la ronda 3; hecho en el repositorio, SIN validar)**, detalle en DISENO_BACKEND §13.8:
   - **N2 cerrado de verdad:** la lista negra `FUNCIONES_DE_UNA_FILA` se eliminó. Regla 7 (`core/sql_permitido.py:469`): cada «.» va entre dos
     palabras (se admite `.*`) y tras un alias solo una columna o tabla conocida, de `core/esquema_conocido.py` (generado desde
@@ -225,7 +228,7 @@ verificación por sentencia (`7379340`), script 37 (`056ecd3`) y los que siguen 
   - **Mutaciones M1 a M11** (`.validacion/ronda4/mutaciones.txt`): 10 detectadas; M8 (regla de `.decode()` de `bytes`) no tiene prueba propia porque otra
     regla detecta lo mismo (dicho en §13.8).
   - **Comprobación:** `pytest` 873 passed y 3 xfailed con base y `CE_EXIGIR_BD=1` (UTC y America/Bogota); ruff, mypy, lint-imports, openapi y `esquema_conocido --revisar` en verde.
-  - **Por verificar:** extensiones y permisos de Supabase (P-19), versión de PostgreSQL de producción (P-14); falta la validación por otro agente.
+  - **Por verificar:** permisos de Supabase fuera de `public` (P-19); falta la validación por otro agente. Versión de PostgreSQL (17.11) y extensiones: medidas el 4-dic-2026 en producción (P-14, P-19; ver `PREGUNTAS_ABIERTAS.md`).
 
 ## Bloque C · Módulos (orden de `docs/HOJA_DE_RUTA_README.md:148-150`)
 
