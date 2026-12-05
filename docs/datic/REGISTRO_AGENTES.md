@@ -9,21 +9,21 @@
 
 ## Cifra
 
-**61 agentes del proyecto** al 5-dic-2026.
+**62 agentes del proyecto** al 5-dic-2026.
 
 | Rol | Modelo | Cantidad |
 |---|---|---|
 | Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet | 24 |
 | Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus | 26 |
-| Análisis, diseño, auditoría, documentos y demo | Opus | 11 |
-| **Total** | | **61** |
+| Análisis, diseño, auditoría, documentos y demo | Opus | 12 |
+| **Total** | | **62** |
 
-Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 34.
+Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 35.
 
 **Cómo se contó y límites (dicho con franqueza):**
 - Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
   este proyecto** y se excluye: quedan 60. Se suma el agente «Validar guion de la demo DATIC (PR #88)», validador, Opus, lanzado
-  por el coordinador el 5-dic-2026 después de esa lectura: **61**.
+  por el coordinador el 5-dic-2026 después de esa lectura, y el agente «Plan para alinear base y pantalla (permisos de Planes)», análisis y diseño, Opus, también del 5-dic-2026: **62**.
 - Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
   de la 3.0): **por verificar**. La cifra es un mínimo.
 - Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
@@ -92,7 +92,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 25 | 5-dic-2026 | Opus | Validar documento DATIC PR 86 |
 | 26 | 5-dic-2026 | Opus | Validar guion de la demo DATIC (PR #88) |
 
-## Análisis, diseño, auditoría, documentos y demo (Opus) · 11
+## Análisis, diseño, auditoría, documentos y demo (Opus) · 12
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -107,6 +107,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 9 | 5-dic-2026 | Opus | Demo DATIC: guion y roles |
 | 10 | 5-dic-2026 | Opus | Documento y presentación DATIC |
 | 11 | 5-dic-2026 | Opus | Propuesta de orden del repositorio |
+| 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
 
 ## Excluido (no es de este proyecto)
 
