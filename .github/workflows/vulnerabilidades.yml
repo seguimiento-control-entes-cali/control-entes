@@ -1,0 +1,61 @@
+# Revisión de vulnerabilidades (hallazgo AD-9 del auditor DATIC, 5-dic-2026). EN CURSO: borrador sin probar en Actions.
+# Corre en cada PR, en cada envío a main, cada lunes y a mano. NO es una comprobación obligatoria (lo decide Erika).
+# Política provisional: npm audit y Trivy fallan con vulnerabilidades ALTAS o CRÍTICAS; pip-audit falla con cualquiera
+# (no informa gravedad). POR VERIFICAR: filtrar por «con arreglo disponible» (npm audit --audit-level no lo hace).
+name: Vulnerabilidades
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 12 * * 1' # lunes 7:00 a. m. de Colombia
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        carpeta: ['.', 'frontend']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: npm audit (todas las dependencias, falla con alta o crítica)
+        working-directory: ${{ matrix.carpeta }}
+        run: npm audit --package-lock-only --audit-level=high
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - name: Dependencias exactas de uv.lock (sin desarrollo)
+        working-directory: backend
+        run: uv export --locked --no-dev --no-emit-project --format requirements-txt --no-header -o "$RUNNER_TEMP/req-backend.txt"
+      - name: pip-audit sobre esas dependencias
+        run: uv tool run --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/req-backend.txt" --no-deps --disable-pip --progress-spinner off
+  contenedor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construir la imagen (sin publicar)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          push: false
+          load: true
+          tags: control-entes-backend:vulnerabilidades
+      - name: Trivy sobre la imagen (falla con alta o crítica que ya tenga arreglo)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: control-entes-backend:vulnerabilidades
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
