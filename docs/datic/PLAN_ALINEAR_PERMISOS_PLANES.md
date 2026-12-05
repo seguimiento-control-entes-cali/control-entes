@@ -378,13 +378,34 @@ nombre. Lo que importa aquí:
 **Recomendación: Variante A.** Afecta solo al Super administrador y el Super administrador no es quien formula
 (formula la dependencia) ni quien valida (valida Control Interno).
 
+**Comparar por id de usuario, no por correo (observación de la ronda 2).** Verificado:
+- Formulación: **no existe** una columna con el id de quien envió. `formulacion_enviado_por` es texto con el correo
+  (`28:36`), y `pm_enviar_formulacion` guarda ahí el correo (`36:127`). Búsqueda de `_uid` en `supabase/13` a `36`:
+  sin resultados.
+- Avances: **sí existe**: `pm_avances.reportado_por uuid default auth.uid()` (`13_planes_mejoramiento.sql:98`). La
+  regla de avances compara `v.reportado_por = auth.uid()`, sin correo.
+
+Propuesta para la formulación (script 40, variante A): columna nueva `pm_hallazgos.formulacion_enviado_uid uuid`
+(`add column if not exists`, sin valor por defecto). La llena la guarda del hallazgo (`pm_hallazgos_rol_guard`, que el
+40 ya reemplaza) cuando `formulacion_estado` pasa a «enviado» dentro de una función del módulo:
+`new.formulacion_enviado_uid := auth.uid()` (`auth.uid()` es el usuario de la sesión también dentro de una función
+`security definer`; por verificar en PGlite con la prueba de abajo). Así **no** se toca `pm_enviar_formulacion`, que
+está protegida por la huella del 36. `pm_revisar_formulacion` compara: si `h.formulacion_enviado_uid` no es nulo,
+`= auth.uid()`; si es nulo (hallazgos enviados antes del 40), con el correo, como hasta ahora. Límite que queda escrito:
+en esos hallazgos viejos, si la cuenta cambia de correo, la comparación por correo no la reconoce. Hay que agregar la
+columna a `huella_esquema.json`, a `esquema_conocido.py` y a `tipos.generados.ts` (regeneraciones de §11) y la copia
+de seguridad no hay que tocarla: `respaldo_lote` copia `select *` de cada tabla (`23_respaldo_texto.sql:36`). Alternativa,
+si se prefiere no agregar columnas: dejar la comparación por correo con ese límite escrito.
+
+**Prueba:** el Super administrador envía (queda su id), cambia su correo en `profiles` y trata de validar → error.
+
 **Hueco que la variante A debe cerrar también (validador del PR #89):** el Super administrador puede **modificar** el
 análisis de causa o las acciones de un hallazgo que la dependencia ya envió (la guarda lo deja pasar: `28:123` para el
 hallazgo y `31:28-30` para la acción) y después validarlo. No valida «su envío», pero sí su propio cambio. Propuesta en
 el script 40 (variante A): mientras un hallazgo está «enviado», **nadie** cambia su análisis de causa
 (`causa_metodo`, `causa_raiz`, `causa_documento`, `causa_detalle`) ni crea, cambia o borra sus acciones, tampoco el
 Super administrador. Si hay que corregir, Control Interno lo devuelve y se corrige en «devuelto». Cambio:
-`create or replace` de `pm_hallazgos_rol_guard` (copia de `28:96-150`, la misma de la sección H1) y de
+`create or replace` de `pm_hallazgos_rol_guard` (copia de la del 39, §1.6; la misma de la sección H1) y de
 `pm_acciones_rol_guard` (copia de `31:22-64`): antes de la salida temprana del Super administrador (`28:123`,
 `31:28-30`), comprobar el estado «enviado» del hallazgo. Las funciones del módulo (`pm.interno`) y las tareas sin
 usuario siguen pasando. Prueba: Super administrador cambia la causa raíz de un hallazgo enviado → error; agrega una
@@ -401,6 +422,27 @@ de la base. Sin cambio.
 **Pruebas (variante A):** `tests/rls.test.mjs`: admin envía y luego valida → error; admin envía y Control Interno
 valida → bien; admin reporta avance y lo valida → error; `p_validar = true` → error. Vitest: la casilla ya no aparece
 (`pruebas/paridad-planes-formularios.test.ts`, por verificar qué caso cubre la casilla).
+
+### 2.3 Hallazgos ya validados: ¿el Super administrador puede cambiarlos sin que se vuelvan a validar?
+
+**Hoy sí.** Con un hallazgo «validado», el Super administrador puede cambiar el análisis de causa (la guarda lo deja
+salir en `28:123`) y crear, cambiar o borrar sus acciones (`31:28-30`); el hallazgo sigue «validado» y Control Interno
+no se entera, salvo por la bitácora. La dependencia no puede (`28:135-137`) y Control Interno solo cambia lo suyo
+(`28:142-147`, `31:37-45`).
+
+| Opción | Qué pasa | A favor | En contra |
+|---|---|---|---|
+| **1. Vuelve a revisión (recomendada)** | Si el Super administrador (con usuario y sin `pm.interno`) cambia `causa_*` de un hallazgo validado, o crea, borra o cambia una acción suya en columnas de formulación, el hallazgo vuelve a «enviado», con su id como quien envió; Control Interno lo valida de nuevo (con H3-A, no el mismo Super administrador) | Lo validado es siempre lo que Control Interno vio; congruente con «nadie se valida a sí mismo» | Mientras se revalida, la pantalla no deja reportar avances de ese hallazgo (`formulacion.ts:77-78`) y, con H2, tampoco la base |
+| 2. Dejar igual | El cambio queda en la bitácora | Cero fricción para correcciones | Lo validado puede no ser lo que Control Interno validó |
+| 3. Negarlo | Nadie cambia un hallazgo validado | Lo más estricto | No hay forma de «reabrir» un validado (`pm_revisar_formulacion` solo actúa sobre «enviado», `28:308-310`); haría falta una función nueva |
+
+Columnas de la acción que cuentan como «formulación» en la opción 1: todas **menos** las de seguimiento que la guarda
+ya separa para Control Interno (`31:40-42`: `obs_ci*`, `cal_*`, `dependencia_id`, `updated_at`, `daci_*`) y las de
+avance (`avance`, `fecha_corte`; por verificar la lista exacta de columnas de avance al implementar). El cambio del
+estado del hallazgo desde la guarda de la acción se hace activando `pm.interno` solo para ese `update`, para que H13
+no lo frene. Cambios en `pm_hallazgos_rol_guard` y `pm_acciones_rol_guard` (ambas ya se reemplazan en el 40).
+
+**Decisión de Erika** (no bloquea el 39). Recomendación: opción 1, dentro de la variante A de H3.
 
 ---
 
@@ -434,7 +476,7 @@ hallazgo. La pantalla 3.0 oculta el botón a Control Interno con `ctx.rol !== 'c
 `puedeReportar`, queda alineada sola; agregar plan suscrito y hallazgo validado.
 
 **2.6.2.** `pmCanReport` incluye a quien edita, o sea a Control Interno (`src/js/19-planes-de-mejoramiento.js:84-85`):
-en la 2.x Control Interno sí tiene el botón. **No es bloqueante** porque la 2.x está retirada (`src/index.html:6-21`),
+en la 2.x Control Interno sí tiene el botón. **No es bloqueante** porque la 2.x está retirada (`src/index.html:6-23`),
 **salvo** la copia de `sentisalud.github.io` (ver §0, punto 2). Desde la 2.x tampoco se revisa el estado del hallazgo:
 la base daría el mensaje.
 
@@ -568,7 +610,7 @@ Interno o el Super administrador validan o devuelven la formulación». Si Erika
 reemplazar esta función con la regla de §2 (mismo texto).
 
 **Pantalla 3.0.** `datos/demo/index.ts:835`, mismo texto. **2.6.2:** no tiene formulación (búsqueda de
-`pm_revisar_formulacion` en `src/js`: sin resultados). **Pruebas:** `tests/rls.test.mjs:249` busca `/Solo Control
+`pm_revisar_formulacion` en `src/js`: sin resultados). **Pruebas:** `tests/rls.test.mjs:264` busca `/Solo Control
 Interno/`: sigue coincidiendo con el texto nuevo.
 
 ---
@@ -603,7 +645,7 @@ que la demo muestre lo mismo que la app real.
 **Backend.** Las columnas de la función no cambian, así que `backend/src/control_entes/core/esquema_conocido.py`
 (columnas de funciones) queda igual; la huella de la función sí cambia (ver §10).
 
-**Pruebas.** `tests/rls.test.mjs:240` y `:268`: además de encontrar el plan, comprobar que `creado_por` **no** contiene
+**Pruebas.** `tests/rls.test.mjs:240` (paso 23, la búsqueda) y `:274` (su comprobación): además de encontrar el plan, comprobar que `creado_por` **no** contiene
 `@` y sí contiene la fecha. Prueba del mensaje de `pm_importar` repetido, sin `@`.
 
 ---
@@ -622,7 +664,7 @@ que la demo muestre lo mismo que la app real.
 **Dónde va la revisión nueva (obligatorio, para no cambiar los mensajes de error que ya esperan las pruebas):**
 DESPUÉS de todas las revisiones actuales y justo antes de escribir.
 - En `cerrar_requerimiento`: después de rol, existencia, dependencia, estado, radicado y fechas
-  (`36_rol_nulo_niega.sql:77-89`) y antes del `update` (`36:90-95`).
+  (`36_rol_nulo_niega.sql:77-89`) y antes del bloque `begin … update` (`36:91-99`; el `update` está en `36:92-96`).
 - En `pm_reportar_avance`: después de las revisiones de rol, dependencia, fecha, cantidad, descripción y avance
   pendiente (`22_fecha_colombia.sql:182-192`; con H2, también después de las nuevas de plan suscrito y hallazgo
   validado) y antes del `insert` (`22:194-198`).
@@ -659,12 +701,88 @@ publicado en `sentisalud` sea idéntico a ese commit: por verificar.
 **Pruebas que se repiten (y deben seguir pasando sin cambiar sus mensajes esperados):**
 `backend/tests/integracion/test_contexto_bd.py:575-610` (llama `cerrar_requerimiento` sin ruta y espera el error de
 rol) y `tests/rol-nulo-niega.test.mjs:163-168` (inexistente, ya cerrado, radicado mal, fecha futura). Con la revisión
-en el lugar indicado arriba sus errores no cambian. Lo que SÍ cambia en `tests/rol-nulo-niega.test.mjs`: los cierres que
-esperan salir bien no llevan ruta y hay que agregarles ruta y huella ficticias: el ayudante `cerrar` (`:96-99`, se
-espera `estado: 'cerrado'` para admin, secretario y enlace en `:175-176`) y el primer cierre de «cerrar ya cerrado»
-(`:165`); el segundo (`:166`) sigue dando «ya está cerrado». `tests/rls.test.mjs:165-169`: el cierre bueno de
-`secA` (`:168-169`) pasa a llevar ruta y huella ficticias, y se agrega «sin PDF → error». Avance: sin soporte → error;
+en el lugar indicado arriba sus errores no cambian. `tests/rol-nulo-niega.test.mjs` cambia solo en la fase 4 (detalle
+en §11): las fases 1 a 3 se instalan sin el 36, el 39 ni el 40, así que sus cierres sin ruta (`:96-99`, `:165`,
+`:175-176`) siguen como están. `tests/rls.test.mjs:165-169` instala el 00 completo (`:41`): el cierre bueno de `secA`
+(`:168-169`) pasa a llevar ruta y huella ficticias, y se agrega «sin PDF → error». Avance: sin soporte → error;
 radicado de 5 dígitos → error; con PDF → bien; con radicado válido → bien.
+
+### 9.1 Un requerimiento no puede quedar cerrado sin pasar por `cerrar_requerimiento` (bloqueante 2 de la ronda 2)
+
+**Verificación.** Exigir el PDF dentro de `cerrar_requerimiento` no basta, porque hay dos caminos que no pasan por ella:
+- **Crear ya cerrado:** `req_ins` deja insertar al Super administrador y al enlace de la dependencia
+  (`01_schema.sql:358-361`) y no mira el estado; la única regla de la tabla es `requerimientos_cierre_ok`
+  (`01:112-116`), que pide radicado y fecha si está cerrado, **no** PDF.
+- **Cerrar directo:** `req_upd` deja al Super administrador actualizar cualquier columna (`01:362-363`), también
+  `estado`, `orfeo_salida`, `fecha_cierre` y `soporte_*`.
+- La tabla no tiene hoy ningún disparador «antes de» (el único es `trg_audit_req`, después de escribir,
+  `01:228-229`).
+
+**Base (script 39, sección H10).** Función y disparador nuevos (no reemplaza ninguno), más una marca interna en
+`cerrar_requerimiento`, igual que `pm.interno` en los planes (`28:68-70`):
+```sql
+create or replace function public.req_cierre_guard()
+returns trigger language plpgsql as $$
+begin
+  -- El SQL Editor, las tareas sin usuario y la función de cierre (marca req.interno) pasan
+  if auth.uid() is null or coalesce(current_setting('req.interno', true), '') = '1' then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.estado <> 'abierto' or new.orfeo_salida is not null or new.fecha_cierre is not null
+       or new.soporte_path is not null or new.soporte_hash is not null then
+      raise exception 'Un requerimiento nuevo empieza abierto: la respuesta ORFEO se registra al cerrarlo, con su PDF.';
+    end if;
+  elsif new.estado is distinct from old.estado or new.orfeo_salida is distinct from old.orfeo_salida
+        or new.fecha_cierre is distinct from old.fecha_cierre or new.soporte_path is distinct from old.soporte_path
+        or new.soporte_hash is distinct from old.soporte_hash then
+    raise exception 'La respuesta ORFEO se registra solo con «Cerrar con respuesta», que exige el PDF.';
+  end if;
+  return new;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_req_cierre_guard'
+                   and tgrelid = 'public.requerimientos'::regclass) then
+    create trigger trg_req_cierre_guard before insert or update on public.requerimientos
+      for each row execute function public.req_cierre_guard();
+  end if;
+end $$;
+```
+- En `cerrar_requerimiento` (la del 39, §9): `perform set_config('req.interno', '1', true);` justo antes del `update`
+  (dentro del bloque `begin`, antes de `36:92`) y `perform set_config('req.interno', '', true);` después, como hace `pm_enviar_formulacion`
+  (`36:125-129`). La excepción de radicado repetido (`36:97-98`) sigue igual: si falla, la transacción se deshace.
+- Valor por defecto de `estado` = 'abierto' (`01:98`): PostgreSQL pone los valores por defecto antes de los
+  disparadores «antes de insertar», así que una inserción que no manda `estado` llega como «abierto».
+- Reabrir (cerrado → abierto) tampoco se puede desde la app: hoy ninguna app lo ofrece (ver la lista de abajo); si
+  hiciera falta, se hace por el SQL Editor (`auth.uid() is null`), con registro en la bitácora (`trg_audit_req`).
+- Backend: agregar `req\s*\.\s*interno` a las menciones prohibidas de
+  `backend/src/control_entes/core/sql_permitido.py:388` (junto a `pm\s*\.\s*interno`) y a la documentación de `:30`.
+  `set_config` ya está prohibido ahí, así que es una segunda barrera.
+
+**Caminos que deben seguir funcionando (verificados uno por uno):**
+
+| Camino | Qué escribe | ¿Lo frena la regla? |
+|---|---|---|
+| 3.0 «Nuevo requerimiento» | `insert` sin `estado` ni columnas de cierre (`frontend/src/features/requerimientos/PantallaRequerimientos.tsx:250-258` → `datos/supabase/index.ts:1035-1036`) | No (llega «abierto») |
+| 3.0 «Cerrar con respuesta» | `rpc('cerrar_requerimiento', …)` con ruta y huella (`datos/supabase/index.ts:1039-1052`) | No (marca interna) |
+| 3.0 escalar | `rpc('escalar_requerimiento')` (`datos/supabase/index.ts:1061`), que solo cambia `escalado_at` (`19_planes_calificacion_cgsc.sql:113`) | No (no toca columnas de cierre) |
+| 2.6.2 y 2.6.0 crear | `insert(o)` (`src/js/04-capa-de-datos.js:366`, igual en `e5e4f0c`), formulario de `src/js/07-vistas-operacion.js:204-212` sin `estado` | No |
+| 2.6.2 y 2.6.0 cerrar y escalar | `rpc('cerrar_requerimiento')` (`04:404`) y `rpc('escalar_requerimiento')` (`04:431`), iguales en `e5e4f0c` | No |
+| Sembrar desde el histórico | `sembrar_desde_historico` (vigente en `22:125-160`), `insert` en `22:145-146` sin `estado` (columnas listadas en `:146`; el `select` siguiente no agrega columnas) | No |
+| Cargue de Excel del histórico (`16_carga_excel.sql:89`) | `delete` de requerimientos sembrados; los `insert` del 16 son en `historico_requerimientos` | No (la regla es de `insert` y `update`) |
+| Restaurar una copia | `session_replication_role = replica` (`scripts/restaurar-respaldo.mjs:94`): los disparadores no corren | No |
+| ETL (`etl/run_etl.py`) | Solo escribe CSV | No toca la base |
+| Edición de otros campos por el Super administrador (por ejemplo, `asunto`) | `update` de columnas que no son de cierre (lo usan `backend/tests/integracion/test_contexto_bd.py:93-95` y `tests/rls.test.mjs:150`) | No |
+| Datos de prueba (`tests/sql/datos_ficticios_respaldo.sql:23`, `backend/tests/integracion/preparar_bd.py:111`, `tests/rls.test.mjs:62`, `tests/rol-nulo-niega.test.mjs:58`) | `insert` sin `estado`, sin usuario | No |
+
+Ninguno escribe `estado`, `orfeo_salida`, `fecha_cierre` ni `soporte_*` fuera de `cerrar_requerimiento`. La función
+vieja `12_operativo_desde_historico.sql:51` la reemplazó `22:125` (mismo nombre) y tampoco manda `estado`.
+
+**Pruebas nuevas (`tests/rls.test.mjs`, 00 completo):** el enlace crea un requerimiento ya «cerrado» (con radicado y
+fecha válidos) → error «Un requerimiento nuevo empieza abierto…»; el Super administrador `update … set estado =
+'cerrado', orfeo_salida = …, fecha_cierre = …` → error «La respuesta ORFEO se registra solo…»; el Super administrador
+cambia `soporte_path` de uno cerrado → el mismo error; `cerrar_requerimiento` con PDF → bien; escalar → bien;
+`sembrar_desde_historico` del Super administrador → bien; `update` de `asunto` por el Super administrador → bien; y,
+sin usuario (como el SQL Editor), cerrar directo → bien (la puerta de mantenimiento queda abierta a propósito).
+Backend: `backend/tests/unit/test_candados_sql.py`, caso nuevo: una consulta que mencione `req.interno` se rechaza.
 
 ---
 
@@ -709,73 +827,104 @@ tercero y el guion no podría decir «datos 100 % ficticios».
 
 **Script 39 · `supabase/39_alinear_permisos_planes.sql`** (provisional) · una sola transacción, idempotente:
 1. Protección, como el 36 (`36:38-66`): cada función que se reemplaza debe tener una huella conocida (la vigente o la
-   que deja este script) y seguir siendo `security definer` con `search_path=public`; si no, se detiene sin cambiar
-   nada. Funciones: `pm_reportar_avance` (22), `cerrar_requerimiento` (36), `pm_revisar_formulacion` (28),
-   `pm_buscar_informe` (28), `pm_importar` (29). Las huellas se calculan en PGlite al implementar y se comparan, solo
-   lectura, con prueba y producción antes de ejecutar.
+   que deja este script); si no, se detiene sin cambiar nada. Funciones `security definer` (además se comprueba que lo
+   sigan siendo, con `search_path=public`): `pm_reportar_avance` (22), `cerrar_requerimiento` (36),
+   `pm_revisar_formulacion` (28), `pm_buscar_informe` (28), `pm_importar` (29). Función de disparador, solo huella
+   (no es `security definer`): `pm_hallazgos_rol_guard` (28, por H13). Las huellas se calculan en PGlite al
+   implementar y se comparan, solo lectura, con prueba y producción antes de ejecutar.
 2. `alter policy` de `pm_acc_del`, `pm_planes_ins`, `pm_planes_upd`, `pm_hall_ins`, `pm_hall_del` (y opcional
    `soportes_ins_pm`).
-3. `create or replace` de las cinco funciones; permisos reaplicados tal cual (`22`/`13:380-387`, `26:17-18`,
+3. `create or replace` de las seis funciones; permisos reaplicados tal cual (`22`/`13:380-387`, `26:17-18`,
    `28:357-360`, `29:113-114`), sin dar ninguno más.
-4. Verificación final, todo `true`: textos de las políticas nuevas (`pg_policies`), huellas nuevas, y pruebas dentro
-   de la transacción con una cuenta ficticia simulada (como `36`): Control Interno no reporta, sin soporte no reporta,
-   sin PDF no cierra, `pm_buscar_informe` sin `@`. Si alguna falla, se deshace todo.
-5. Sin la palabra que rechaza el conector, tampoco en comentarios.
-6. Reversa: `supabase/consultas/deshacer_39.sql` (vuelve a las versiones de 22, 28, 29 y 36 y a los textos de las
-   políticas del 28), como `deshacer_28.sql`.
+4. Objetos nuevos (no reemplazan nada): función `req_cierre_guard` y disparador `trg_req_cierre_guard` (H10, §9.1),
+   creado solo si no existe.
+5. Verificación final, todo `true`: textos de las políticas nuevas (`pg_policies`), huellas nuevas, el disparador
+   nuevo existe, y pruebas dentro de la transacción con una cuenta ficticia simulada (como `36`): Control Interno no
+   reporta, sin soporte no reporta, sin PDF no cierra, crear un requerimiento ya cerrado falla, el Super administrador
+   no pone «validado» directo (H13), `pm_buscar_informe` sin `@`. Si alguna falla, se deshace todo.
+6. Sin la palabra que rechaza el conector, tampoco en comentarios.
+7. Reversa: `supabase/consultas/deshacer_39.sql` (vuelve a las versiones de 22, 28, 29 y 36 y a los textos de las
+   políticas del 28; el disparador nuevo se desactiva con `alter table … disable trigger trg_req_cierre_guard`, sin
+   borrarlo), como `deshacer_28.sql`.
 
 **Script 40 · `supabase/40_suscribir_y_autovalidacion.sql`** (solo tras la decisión de Erika): H1 (§1.5) y, si elige
-A, H3 (§2.2). Mismas protecciones; reemplaza `pm_revisar_formulacion` (la del 39), `pm_revisar_avance` (19) y
-`pm_reportar_avance` (la del 39).
+A, H3 (§2.2-§2.3). Mismas protecciones; reemplaza `pm_hallazgos_rol_guard` (la del 39), `pm_revisar_formulacion` (la
+del 39), `pm_revisar_avance` (19), `pm_reportar_avance` (la del 39) y, con la opción 1 de §2.3, `pm_acciones_rol_guard`
+(31); crea `pm_planes_suscribir_guard` y su disparador y, con H3-A, la columna `formulacion_enviado_uid`.
+
+**En qué fase entra cada script:** el 39 en la fase de implementación de este plan (paso 1 de §12), sin esperar
+decisiones; el 40 solo después de la decisión de Erika sobre H1, H3, la excepción de «Importar Excel» y los hallazgos
+validados (paso 3 de §12). Si el 40 no se aprueba, no se escribe y nada de lo demás cambia.
 
 **Lo que hay que regenerar en el repositorio** (comandos ya usados en la bitácora del 1-dic, fila de A1 a B6):
 `node scripts/generar-instalador.mjs` (el 00 incluye todo script numerado salvo 11, 15, 21 y 25,
 `scripts/generar-instalador.mjs:23-33`); `npm run bd:huella` en `frontend/` (`supabase/huella_esquema.json` guarda las
 huellas de funciones y los textos de políticas); el generador de `backend/.../core/esquema_conocido.py`
-(`backend/src/control_entes/herramientas/esquema_conocido.py`); `npm run tipos:bd` (las firmas no cambian: por
-verificar que el archivo quede igual).
+(`backend/src/control_entes/herramientas/esquema_conocido.py`); `npm run tipos:bd` (las firmas no cambian; con H3-A
+aparece la columna nueva: por verificar que no cambie nada más).
 
 **Pruebas que se rompen si no se ajustan (además de las de cada hallazgo):**
-- `tests/rol-nulo-niega.test.mjs:110-121` instala todo **sin el 36** y espera que `cerrar_requerimiento` tenga la
-  huella del 22. Con el 39 instalado, la huella sería la del 39 y la prueba fallaría. Ajuste: instalar sin el 36 y sin
-  los scripts posteriores (`instaladorSin(['36','39','40'])` o «hasta el 34»). **No afecta producción**, solo la
-  prueba.
-- Volver a ejecutar el 36 después del 39 se detiene sin cambiar nada (su protección no reconocerá la huella nueva de
-  `cerrar_requerimiento`). Es el comportamiento correcto; se anota en el encabezado del 39.
-- `tests/rol-nulo-niega.test.mjs:96-99`, `:165`: cierres válidos sin ruta (H10, §9).
+- `tests/rol-nulo-niega.test.mjs`, fases 1 a 3: la fase 1 instala `instaladorSin(['36'])` (`:112`) para reproducir
+  producción antes del 36 y espera la huella del 22 en `cerrar_requerimiento` (`:110-121`). Con el 39 dentro del 00,
+  la fase 1 tendría la función del 39 (y la protección del 39 ni siquiera pasaría sin el 36). Ajuste: `instaladorSin(['36',
+  '39'])` (y `'40'` cuando exista: `instaladorSin` falla si se le pide quitar un script que el 00 no trae,
+  `tests/ayuda-pglite.mjs:43-51`). Las fases 2 y 3 siguen sobre esa misma base, así que sus cierres sin ruta (`:96-99`,
+  `:165`, `:175-176`) no cambian. **No afecta producción**, solo la prueba.
+- `tests/rol-nulo-niega.test.mjs`, fase 4 (00 completo, `:291-312`), que sí trae el 39:
+  - `:306`: `cerrar(d2, 'secA', 'A')` espera «cerrado» y no manda ruta: con H10 daría «Adjunta el soporte en PDF».
+    Ajuste: el ayudante `cerrar` (`:96-99`) recibe ruta y huella opcionales y aquí se le pasan unas ficticias válidas
+    (`<vigencia>/…pdf` y 64 caracteres hexadecimales). Los cierres de `:300-305` siguen dando «Tu rol no puede» (la
+    revisión del PDF va después de la del rol, §9).
+  - `:308-310`: vuelve a ejecutar el 36 sobre el 00 completo y espera todo `true`. Con el 39, la protección del 36
+    (`36:40-58`) no reconoce la huella de `cerrar_requerimiento` del 39 y se detiene con «La función
+    public.cerrar_requerimiento no coincide con ninguna versión esperada. No se cambió nada.» (`36:57`). Es lo
+    correcto (el 36 no debe pisar al 39). Ajuste: esperar ese error y comprobar, después, que la huella de
+    `cerrar_requerimiento` sigue siendo la del 39 (nada cambió). Se anota en el encabezado del 39.
 - `backend/tests/integracion/test_contexto_bd.py:575-610`: debe seguir dando «Tu rol no puede registrar respuestas
   ORFEO» (H10 va después de las revisiones de rol; §9).
+- `tests/rls.test.mjs:168-169`: cierre válido sin ruta (H10, §9).
 - `tests/rls.test.mjs:214-219`: prepara el flujo con inserciones de la dependencia que H5 niega (§5).
 - `pruebas/paridad-planes-formularios.test.ts:174` (H2) y `pruebas/paridad-planes-oficio.test.ts:79-94` (H1).
 - Pruebas de «Nuevo plan» que esperen el estado por defecto «en ejecución» (H1): por verificar al implementar.
 - `tests/rol-aplicacion.test.mjs:151-156` y `backend/tests/integracion/test_rol_aplicacion.py:204-208` dejan fuera los
   disparadores (revisión del validador); los `create or replace` conservan permisos: no deberían cambiar (se repiten).
+  Las funciones de disparador nuevas (`req_cierre_guard`, `pm_planes_suscribir_guard`): por verificar que esas pruebas
+  no las cuenten como funciones nuevas sin permiso declarado.
 
-**Pruebas nuevas que no pueden faltar (lista del validador del PR #89):**
+**Pruebas nuevas que no pueden faltar (listas del validador del PR #89, rondas 1 y 2):**
 1. H1 en dos pasos: formulación → cerrado → en ejecución, con hallazgos sin validar → error (§1.5).
 2. H10 en el backend: `test_contexto_bd.py:575-610` repetida tal cual, sin cambiar el mensaje esperado (§9).
 3. Cascada de H4: antes y después del 39, Control Interno borra un hallazgo y sus acciones se van; por qué no se puede
    usar `pm_avances` para esto (§4).
 4. Funciones nuevas sin `current_date`: `tests/fecha-colombia.test.cjs:66-75` ya lo revisa para toda definición
    vigente; se repite y debe pasar.
+5. H13: el Super administrador no pone «validado» ni la fecha del SIA directo; las funciones del módulo siguen (§1.6).
+6. H10 ampliado: crear ya cerrado y cerrar directo fallan; todos los caminos de la tabla de §9.1 siguen (§9.1).
+7. Textos de H1 iguales en base y pantalla (vitest, §1.5) y orden de los disparadores de `pm_planes` (§1.7).
+8. `backend/tests/unit/test_candados_sql.py`: `req.interno` rechazado (§9.1).
 
 ---
 
 ## 12. Orden de ejecución y esfuerzo
 
-1. **Implementación** en `fix/alinear-permisos-planes` (agente implementador): script 39, reversa, pruebas
+1. **Implementación** en `fix/alinear-permisos-planes` (agente implementador): script 39 (con H13 y el disparador de
+   requerimientos de §9.1), reversa, pruebas
    (`tests/rls.test.mjs`, `tests/rol-nulo-niega.test.mjs`, vitest), regeneraciones, cambios de la 3.0 (H2 limpieza,
    H4 y H5 en la demo, H6, H7 demo, H8 demo, H12) y `docs/PLANES_DE_MEJORAMIENTO.md:60-82` al día. Commit y push en
    cada paso. ≈ 1,5 días de agente.
 2. **Validación** por otro agente que repite las pruebas y busca errores. ≈ 0,5 día.
-3. **Decisión de Erika sobre H1 y H3** → script 40 con sus pruebas y su validación. ≈ 0,5 día + 0,5 día.
-4. **`control-entes-prueba`**: lectura previa (huellas de las cinco funciones, textos de las cinco políticas), script
+3. **Decisión de Erika sobre H1, H3, la excepción de «Importar Excel» (§1.4) y los hallazgos validados (§2.3)** →
+   script 40 con sus pruebas y su validación. ≈ 0,5 día + 0,5 día.
+4. **`control-entes-prueba`**: lectura previa (huellas de las seis funciones, textos de las cinco políticas, que
+   `requerimientos` no tenga disparadores «antes de» y que `trg_req_cierre_guard` no exista), script
    39, verificación todo `true`; luego 40. Regla de Supabase del 4-dic-2026 (autorización permanente para scripts ya
    validados).
 5. **Producción**: lectura previa (huellas iguales a las de prueba; y, solo lectura, cuántos planes en formulación
    tienen hallazgos sin validar, para saber a quién le aparecerá el bloqueo de H1:
    `select p.id, count(*) filter (where h.formulacion_estado <> 'validado') from pm_planes p join pm_hallazgos h on
-   h.plan_id = p.id where p.estado = 'formulacion' group by p.id`), script 39, verificación; después 40.
+   h.plan_id = p.id where p.estado = 'formulacion' group by p.id`; y, para el documento de DATIC, cuántos
+   requerimientos cerrados hay sin soporte: `select count(*) from requerimientos where estado = 'cerrado' and soporte_path
+   is null`; la regla nueva no los cambia, solo impide que aparezcan más), script 39, verificación; después 40.
    **Antes:** avisar a Control Interno y decidir sobre la copia de `sentisalud.github.io` (§0, punto 2).
 6. **Publicar la 3.0** con `node scripts/publicar-pages.mjs`. La base puede ir primero sin riesgo: todo lo que niega,
    la 3.0 ya no lo ofrece, y la 3.0 ya manda PDF y soporte; lo nuevo de pantalla (H1 bloqueo, H6) llega al publicar.
@@ -806,6 +955,8 @@ lo publicado en `sentisalud` (construido el 25-oct-2026): **por verificar**. Con
 | Control Interno borra una acción | `pmDelete` (`e5e4f0c:…19…:710-724`) la borra | La base borra **0 filas sin error**: la 2.6.0 no revisa filas y dirá «Acción eliminada»; al recargar la acción vuelve a aparecer (H4). Es el efecto más confuso: avisar | Igual |
 | Dependencia reporta avance en un plan en formulación o de un hallazgo sin validar | Funciona (la 2.6.0 no conoce la formulación) | Error de la base (H2), que es lo correcto. Los planes anteriores al 28 tienen hallazgos «validado» (`28:33`) y siguen funcionando | Igual |
 | Avance sin soporte / cierre sin PDF | La 2.6.0 ya los exige (§9) | Sin efecto (H10) | Igual |
+| Crear y cerrar requerimientos | Crea sin estado y cierra por la función (`e5e4f0c:src/js/04-capa-de-datos.js:366`, `:404`) | Sin efecto (H10 ampliado, §9.1) | Igual |
+| Estado de la formulación o fecha del SIA | La 2.6.0 no los escribe (búsqueda en `e5e4f0c -- src/js`: sin resultados) | Sin efecto (H13) | Igual |
 | «Aprobar y suscribir» | Existe (`e5e4f0c:…19…:1333-1336`) | Sin cambio | Error de H1 si hay hallazgos sin validar. La 2.6.0 no tiene formulación: esos hallazgos solo se pueden validar en la 3.0 |
 | «Validar de inmediato» al reportar | Casilla para quien edita (`e5e4f0c:…19…:2390`) | Control Interno ya no reporta (H2) | Error con H3-A |
 | Crear plan con «Nuevo plan» ya en ejecución | Funciona | Sin cambio | Error de H1 («Un plan nuevo empieza en formulación…») |
