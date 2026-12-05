@@ -10,7 +10,7 @@ Secretaría Privada, al servicio de la Administración Distrital de Santiago de 
 
 > **Cómo leer este documento.** Cada afirmación técnica lleva su fuente (`archivo:línea` del repositorio, o la consulta que
 > la produjo). Lo que no se pudo comprobar dice **«por verificar»**. No contiene claves, correos, identificadores de proyectos
-> ni datos reales. Este documento **no está validado** todavía: lo revisa otro agente antes de entregarlo (regla del
+> ni datos reales. **Validado por otro agente el 5-dic-2026** (informe `validacion-pr86-ronda2.md`; regla del
 > proyecto: nadie valida su propio trabajo). Complementa y actualiza a `docs/ENTREGA_DATIC.md` (16-nov-2026); las partes de
 > ese documento que quedaron desactualizadas se listan en el §11.2.
 

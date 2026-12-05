@@ -3,8 +3,8 @@
 > 15 diapositivas, unos 25 minutos de exposición más la demostración y las preguntas. Cada diapositiva dice su **mensaje
 > clave**, el **contenido** y el **diagrama** que lleva. Todo sale de `docs/datic/DOCUMENTO_DATIC.md` (mismas fuentes y mismos
 > «por verificar»); los diagramas se reutilizan de ese documento. Sin claves, correos, identificadores de proyectos ni datos
-> reales. **Sin validar:** lo revisa otro agente antes de la cita. La versión en PowerPoint con diseño institucional es la fase 2.
-> **Regla de Erika:** la diapositiva 12 (agentes) se actualiza cada 2 días desde `docs/datic/REGISTRO_AGENTES.md`.
+> reales. **Validado por otro agente el 5-dic-2026** (informe `validacion-pr86-ronda2.md`). La versión en PowerPoint con diseño institucional es la fase 2.
+> **Regla de Erika:** la diapositiva 11 (agentes) se actualiza cada 2 días desde `docs/datic/REGISTRO_AGENTES.md`.
 
 ---
 
@@ -80,13 +80,7 @@
   Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento).
 - **Diagrama:** tabla resumida por grupo.
 
-### 11. Datos y continuidad
-- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
-- **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
-  scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
-- **Diagrama:** ninguno (tabla del §7).
-
-### 12. Cómo trabajan los agentes
+### 11. Cómo trabajan los agentes
 - **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
 - **Contenido:** **62 agentes del proyecto** (actualizado el 5-dic-2026): 24 implementadores (Sonnet), 26 validadores
   independientes (Opus) y 12 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
@@ -94,6 +88,12 @@
   cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
   validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
+
+### 12. Datos y continuidad
+- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
+- **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
+  scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
+- **Diagrama:** ninguno (tabla del §7).
 
 ### 13. Seguridad: lo hecho y lo que falta
 - **Mensaje:** decimos todo lo que falta, con su severidad y su plan.
