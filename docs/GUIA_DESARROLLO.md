@@ -115,7 +115,7 @@ clasificaciones reales con la versión privada.
 ### Cambiar colores o tipografía
 
 Variables en `src/css/01-base-y-variables.css` y, para el tema oscuro, en `src/css/11-tema-sala-de-control.css`; los colores del semáforo, en `src/css/13-tablero-solido.css`.
-Los tokens de diseño también están en `docs/tokens.json` (para una futura app nativa).
+Los tokens de diseño también están en `docs/diseno/tokens.json` (para una futura app nativa).
 
 ### Cambiar la conexión a Supabase o el remitente de correos
 
