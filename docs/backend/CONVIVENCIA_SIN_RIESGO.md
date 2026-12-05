@@ -1,9 +1,9 @@
 # Convivencia sin riesgo · Construir el backend sin tocar lo que corre
 
 > **Qué es:** cómo se construye y prueba el backend sin afectar la 2.6.2 (raíz) ni la 3.0 (`/v3/`), que hoy están en
-> producción conectadas directo a Supabase; qué cambios de base hacen falta; cómo se conecta después la 3.0, módulo por
-> módulo; cómo se vuelve atrás; y los criterios de salida de cada etapa.
-> **Fecha:** 1-dic-2026 · **Autor:** agente arquitecto (Claude). Fuentes con `archivo:línea`; lo no comprobado dice
+> producción conectadas directo a Supabase; qué cambios de base hacen falta; cómo se conecta después la 3.0 (en semana
+> y media, 8 días hábiles, en cuatro grupos; decisión de Erika del 5-dic-2026); cómo se vuelve atrás; y los criterios de salida de cada etapa.
+> **Fecha:** 1-dic-2026 (§4.3 a §4.8, §5 y etapa E actualizados el 5-dic-2026 por decisión de Erika) · **Autor:** agente arquitecto (Claude). Fuentes con `archivo:línea`; lo no comprobado dice
 > **«por verificar»**. Sin código ni SQL.
 
 ## 1. Reglas fijas
@@ -58,7 +58,7 @@ Después de cada script: regenerar el instalador (`node scripts/generar-instalad
 aparece** en la huella si esta solo describe `public` y los permisos de `anon`, `authenticated` y `service_role`
 (`F4_BASE_BAJO_CONTROL.md:14`): por verificar si conviene agregarlo a la consulta de huella.
 
-## 4. Cómo se conecta luego la 3.0, módulo por módulo
+## 4. Cómo se conecta luego la 3.0: cuatro grupos en semana y media (8 días hábiles)
 
 ### 4.1 Lo que el código ya permite (verificado)
 - `crearDatos` arma el objeto completo desde `datosSupabase(...)` (`frontend/src/datos/index.ts:11`).
@@ -72,37 +72,117 @@ aparece** en la huella si esta solo describe `public` y los permisos de `anon`, 
 1. Carpeta `frontend/src/datos/api/` con un cliente HTTP y una implementación por contrato.
 2. Una variable de entorno nueva, por ejemplo la dirección del backend y la lista de módulos que van por API. Hoy
    `config/entorno.ts` solo conoce `VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_REMITENTE`
-   (`frontend/src/config/entorno.ts:29-34`). Con la lista vacía la 3.0 queda exactamente como hoy.
+   (`frontend/src/config/entorno.ts:29-34`). Con la lista vacía la 3.0 queda exactamente como hoy. *(Actualizado el
+   5-dic-2026: la lista de módulos que van por API ya no se fija al construir sino en tiempo de ejecución, §4.7; la
+   variable de entorno solo quedaría para la dirección del backend. Por diseñar, P-22.)*
 3. En convivencia, la implementación de API **pide el token a la sesión de `supabase-js`** (que sigue haciendo el ingreso,
    `frontend/src/datos/supabase/index.ts:167`) y lo manda al backend. Así no se cambia el ingreso hasta el final.
 
-### 4.3 Orden sugerido de conexión
-Primero lo de **solo lectura y bajo riesgo**, después escrituras, al final lo de cuentas y archivos:
-1. `catalogos` (lecturas), `auditoria` (eventos y verificación).
-2. `directorio`, `historico` (lectura), `actividad`, `cruces`.
-3. `requerimientos` (incluye archivo y cierre), `planes` por partes (lectura → escrituras → documentos → importación).
-4. `sistema` y `cuentas` (proxy a Edge Functions).
-5. `auth` (cookie httpOnly, D-21) — último, porque cambia el ingreso.
+### 4.3 Conexión en semana y media, cuatro grupos (decisión de Erika, 5-dic-2026)
+**Cambio frente a la versión anterior de este documento (1-dic-2026):** antes se conectaba un módulo a la vez, con una
+semana de observación cada uno. Erika decidió el 5-dic-2026 que la conexión de la 3.0 al backend se hace **en semana y
+media (8 días hábiles)**, en cuatro grupos, con vigilancia por grupo. *(Esa misma decisión se había anotado primero como
+«una semana», con un día de uso real por grupo; Erika la cambió el mismo 5-dic a 8 días hábiles.)* **Motivo escrito por
+Erika:** dar a cada grupo **al menos dos días de uso real** para cubrir más picos, y a planes un día más. Lo que antes era
+«una semana por módulo» se reparte así: la vigilancia larga pasa **antes** (comparación automática y modo sombra, §4.5 y
+§4.6) y los procesos poco frecuentes se ensayan **antes** (§4.8), para que los días de uso real no sean la primera vez que
+algo corre.
 
-La 2.x **no** se conecta al backend: sigue directo a Supabase hasta su retiro (F8, `docs/migracion/README.md:616`).
+| Días hábiles | Grupo | Contratos de la 3.0 (`frontend/src/datos/contratos/index.ts:374-386`) | Tipo |
+|---|---|---|---|
+| 2 (días 1 y 2) | 1 · Solo lectura | `catalogos`, `auditoria`, `directorio`, `historico` (lectura), `actividad`, `cruces` | Lectura; riesgo bajo |
+| 2 (días 3 y 4) | 2 · Requerimientos | `requerimientos` (incluye archivo y cierre) | Escritura; cierre en dos pasos (PDF + función de la base) |
+| 3 (días 5 a 7) | 3 · Planes | `planes` | Escritura; es el contrato más grande; **incluye un día con escrituras de avances y prórrogas** (cuál de los tres días: por definir) |
+| 1 (día 8) | 4 · Sistema y cuentas | `sistema`, `cuentas` (proxy a las Edge Functions, plan B-37) | Funciones con privilegio |
+| Aparte, al final | `auth` | `auth` (cookie httpOnly, D-21) | Cambia el ingreso; ver P-02 |
 
-### 4.4 Cada conexión es una publicación nueva de la 3.0
-Requiere aprobación de Erika, la publicación con `node scripts/publicar-pages.mjs` (CLAUDE.md, «Forma de trabajar») y,
-antes, el backend desplegado y probado en el alojamiento que defina DATIC.
+Total: 2 + 2 + 3 + 1 = **8 días hábiles**. A qué días de la semana caen (por ejemplo, lunes a viernes y lunes a miércoles
+siguientes) se define al fijar la fecha (P-24). **Cada grupo se enciende solo después del informe diario de §4.9 y de la
+aprobación de Erika.**
+
+Notas:
+- **`auth` queda aparte y al final**, como ya decía el plan (P-02 de `PREGUNTAS_ABIERTAS.md`: «Al final»): no entra en
+  los 8 días, porque cambia el ingreso (MFA, invitaciones, recuperación) y es lo más delicado.
+- **`identidad`** es el segundo contrato de la lista (`frontend/src/datos/contratos/index.ts:376`) y la decisión del
+  5-dic no lo nombra en ningún grupo. **Por verificar con Erika** en qué grupo va (P-24 de `PREGUNTAS_ABIERTAS.md`);
+  mientras no se decida, no se enciende.
+- **Las fechas no se fijan todavía.** Los 8 días hábiles deben caer fuera de «sin cambios en producción del 19-dic-2026 al
+  6-ene-2027» y de la pausa por vacaciones del 23-dic al 7-ene (`docs/migracion/README.md:469-473`), y sin festivos que
+  quiten un día hábil. Fecha **por definir** con Erika (P-24).
+- **Riesgo declarado por Erika:** unos días de uso real **no cubren todos los picos** de uso (con dos días por grupo se
+  cubren más que con uno, pero no todos). Lo compensan: el apagado automático (§4.7), la vuelta atrás en segundos (§5),
+  la sombra previa (§4.6), el informe diario (§4.9) y que la 2.x sigue independiente. Además, el grupo 4 (día 8) no tiene
+  un día hábil de vigilancia posterior dentro de la ventana: **por verificar** quién vigila el día siguiente y el fin de
+  semana (P-24).
+- **Sin cambios respecto a antes:** Erika aprueba **antes de encender cada grupo**; la 2.x **nunca** se conecta al
+  backend (sigue directo a Supabase hasta su retiro, F8, `docs/migracion/README.md:640`); y mientras el backend
+  conviva, la base no recibe cambios que solo el backend entienda (§5).
+- Los módulos del plan que no son contratos (p. ej. `archivo`, `analitica`, `notificaciones`, `docs/migracion/README.md:627-628`)
+  van con el grupo del contrato que los usa; **por verificar** la correspondencia exacta al armar B-56 a B-59.
+
+### 4.4 Cada grupo se enciende desde la configuración, sin publicar la 3.0 de nuevo
+Hasta el 4-dic, este documento decía que cada conexión era una publicación nueva. **Ya no.** Con el interruptor de §4.7:
+- **Una sola publicación previa** (B-50) lleva a la 3.0 el código de `datos/api/` y la lectura del interruptor, con **todos
+  los módulos apagados**: la 3.0 queda exactamente como hoy. Esa publicación sí requiere aprobación de Erika y
+  `node scripts/publicar-pages.mjs` (CLAUDE.md, «Forma de trabajar»), y cambia `publicar.yml` (observación V-08,
+  `docs/backend/DISENO_BACKEND.md:368`; las variables hoy salen de `.github/workflows/publicar.yml:66-72`).
+- **Encender o apagar un grupo** durante los 8 días de conexión es cambiar el interruptor en tiempo de ejecución, sin PR ni
+  publicación. Cada encendido sigue necesitando la aprobación de Erika, dada en esa conversación.
+- Antes de encender el primer grupo deben estar el backend desplegado y probado en el alojamiento que defina DATIC (B-42).
+
+### 4.5 Comparación automática previa (paridad)
+Antes de conectar cualquier grupo, un programa ejecuta **las mismas operaciones** por el backend y **directo a Supabase**,
+en `control-entes-prueba` con datos ficticios, y compara **respuesta por respuesta**. La paridad ya figuraba en el plan
+(etapa C de §6: «pruebas de contrato, permisos y paridad»); aquí se vuelve además condición de salida de la etapa E. No toca
+producción. Qué se compara y con qué tolerancia (orden, fechas, campos calculados): **por definir** en el paso B-51.
+
+### 4.6 Modo sombra de solo lectura en producción (semanas previas)
+Durante las semanas previas a los 8 días de conexión (mientras se terminan otros módulos; **no suma días a esos 8**), el
+backend recibe **una copia de las consultas de LECTURA reales** de los usuarios y compara su respuesta con la de Supabase,
+**sin que el usuario lo note ni dependa del backend**.
+- **Solo lecturas. Nunca escrituras en sombra** (una escritura en sombra duplicaría datos o cierres).
+- **Cómo se implementa: por diseñar** (P-21). No existe nada de esto en el código hoy.
+- **Riesgos de privacidad y de carga: por verificar.** Una copia de consultas reales lleva datos personales a otro
+  sistema y a su registro (ver `docs/LEY_1581_README.md`), y la sombra duplica las lecturas sobre la base con unos 80
+  usuarios (meta P-05). Qué se guarda de la comparación (idealmente solo huellas y diferencias, sin datos personales) y qué
+  carga se tolera se deciden antes de encender la sombra (P-21).
+- Necesita el backend leyendo producción, lo que hoy **no está permitido** (CLAUDE.md, «Backend»: «nunca contra producción»
+  hasta la conexión final): requiere aprobación expresa de Erika, y el rol `ce_app` no existe todavía en producción (script 37
+  sin ejecutar).
+
+### 4.7 Interruptor en tiempo de ejecución y monitor con apagado
+- **Interruptor por módulo,** leído **al abrir la app** (o cada cierto tiempo) desde un lugar que no dependa de publicar. Es
+  la opción que V-08 dejó pendiente («un archivo que no quede en caché, como el `config.js` de la 2.x, o `config` en la
+  base», `docs/backend/DISENO_BACKEND.md:368`). Hoy la elección se fija al construir (`frontend/src/datos/index.ts:7-12`,
+  `frontend/src/config/entorno.ts:29-34`). Dónde vive y quién puede cambiarlo: **por diseñar** (P-22). Observación: la
+  tabla `config` ya existe y solo el administrador la actualiza (`docs/backend/INVENTARIO.md:23`); si el monitor debe
+  apagar solo, necesita algo que pueda escribir: **por verificar**, sin cambios de base que solo el backend entienda (§5).
+- **Monitor automático con apagado:** vigila errores, lentitud (referencia: menos de 2 s con 80 usuarios, P-05) y que
+  `verificar_cadena_auditoria()` devuelva ok (función existente: `supabase/00_instalar_todo.sql:260`). Si un módulo supera el
+  límite, **apaga solo ese módulo** y la 3.0 vuelve a Supabase directo. **Umbrales: por definir** (P-23). Por qué canal
+  se avisa al responsable: también por definir.
+
+### 4.8 Ensayo previo de los procesos poco frecuentes
+Un día de uso real puede no incluir procesos que casi nadie ejecuta. Por eso se ensayan **antes**, con datos ficticios en
+`control-entes-prueba`, comparando backend contra Supabase directo: carga del Excel del histórico
+(`cargar_historico`, `frontend/src/datos/contratos/index.ts:162`), cortes de planes (**por verificar** a qué operaciones se
+refiere exactamente; el contrato usa `fecha_corte` en el avance, `:324`), prórrogas (`:344`), importación de planes
+(`:335`) y papelera y restauración (`:367-369`). Cada ensayo debe dejar `verificar_cadena_auditoria()` en ok.
 
 ## 5. Plan de vuelta atrás
 
 | Qué falló | Cómo se vuelve | Tiempo |
 |---|---|---|
-| Un módulo conectado por API falla | Quitar ese módulo de la lista de la variable de entorno y volver a publicar la 3.0: vuelve a `datos/supabase/` | Una publicación |
-| El backend se cae entero | Lista vacía y publicar; la 2.x nunca dependió del backend | Una publicación |
-| Publicación nueva con errores | Volver al estado de la etiqueta anterior (existe el precedente `v3.0-piloto`, `docs/migracion/README.md:729`) **con un PR de reversión a `main`** y publicar: `scripts/publicar-pages.mjs` solo publica `origin/main` (`scripts/publicar-pages.mjs:24-30`, `:56`), no una etiqueta | Un PR + CI + una publicación |
+| Un módulo conectado por API falla (o el monitor lo apaga solo) | **Apagar ese módulo en el interruptor de tiempo de ejecución (§4.7), sin publicar:** la 3.0 vuelve a `datos/supabase/` la próxima vez que lee el interruptor. *Antes del 5-dic-2026* la vuelta era quitarlo de la variable de entorno y publicar de nuevo; eso solo sigue valiendo si el interruptor mismo no responde. **Por verificar:** cuánto tarda en notar el cambio una pestaña ya abierta (depende de cada cuánto se lea el interruptor, P-22) | Segundos (por verificar: ensayarlo, B-55) |
+| Todos los módulos fallan o el backend se cae entero | Apagar todos los módulos en el interruptor; el monitor lo hace solo si cae el backend. La 2.x nunca dependió del backend | Segundos (por verificar) |
+| El interruptor mismo no responde o la 3.0 con el código de `datos/api/` falla | Interruptor leído con valor de seguridad «todo apagado» si no se puede leer (**por diseñar**, P-22); si aun así falla, lista vacía y publicar | Una publicación |
+| Publicación nueva con errores | Volver al estado de la etiqueta anterior (existe el precedente `v3.0-piloto`, `docs/migracion/README.md:754`) **con un PR de reversión a `main`** y publicar: `scripts/publicar-pages.mjs` solo publica `origin/main` (`scripts/publicar-pages.mjs:24-30`, `:56`), no una etiqueta | Un PR + CI + una publicación |
 | Script 37 con problema | El rol no tiene permisos; se puede eliminar con un script nuevo sin afectar las apps (lo ejecuta Erika) | Minutos |
 | Auditoría con `ok = false` tras una prueba en `control-entes-prueba` | Detener; restaurar la copia del proyecto de prueba (procedimiento probado, CLAUDE.md bloqueo 4) | Horas |
 
 Condición para que la vuelta atrás sea posible: **mientras el backend conviva, la base no recibe cambios que solo el
 backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se quite, se quita al final (F7-F8,
-`docs/migracion/README.md:610-617`).
+`docs/migracion/README.md:635-642`).
 
 ## 6. Criterios de salida por etapa
 
@@ -112,5 +192,5 @@ backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se 
 | **B · Base local** | Conexión como `ce_app` con usuario por transacción; módulos `identidad` y `auditoria` | Script 37 probado en PostgreSQL local (con el 36 de la corrección O6 ya instalado); matriz endpoint × rol en verde; misma matriz RLS que `tests/rls.test.mjs` a través del backend; auditoría con usuario real y `ok = true` |
 | **C · Módulos** | Endpoints de la §11 de DISENO con paridad | Por módulo: pruebas de contrato, permisos y paridad en verde; 0 rutas sin regla; carga de 80 usuarios con datos ficticios dentro de las metas acordadas (P-05) |
 | **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
-| **E · Conexión por módulos** | La 3.0 de producción usa el backend módulo a módulo | Una semana sin errores por módulo; vuelta atrás ensayada; aprobación de Erika en cada paso |
+| **E · Conexión en una semana, por cuatro grupos** | La 3.0 de producción usa el backend en cuatro grupos durante una semana (§4.3): lunes y martes solo lectura, miércoles requerimientos, jueves planes, viernes sistema y cuentas; `auth` aparte, al final | **Todo esto, con evidencia:** (1) comparación automática previa (§4.5) en verde en `control-entes-prueba`; (2) modo sombra de lectura (§4.6) en verde durante las semanas previas, con sus riesgos de privacidad y carga resueltos; (3) ensayos previos de los procesos poco frecuentes (§4.8) hechos; (4) interruptor y monitor con apagado (§4.7) probados, y vuelta atrás ensayada (apagar un módulo y volver a Supabase directo, sin publicar); (5) **un día hábil de uso real sin errores por grupo, con el monitor vigilando** (el grupo 1 son dos días: lunes y martes); (6) aprobación de Erika **antes de encender cada grupo** |
 | **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:15`) |

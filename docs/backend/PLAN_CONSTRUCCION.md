@@ -256,12 +256,28 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 | `[ ]` B-43 | Ingreso real con `aal2`, Storage real, pooler real en `control-entes-prueba` | Supervisión de Erika |
 | `[B]` B-44 | Prueba de carga 80 usuarios, datos ficticios ×10 y ×100 (P28) y medición del candado de auditoría (P25) | Sí (usa el proyecto de prueba) |
 
-## Bloque E · Conexión de la 3.0 por módulos (cada paso es una publicación)
+## Bloque E · Conexión de la 3.0 al backend: una semana, cuatro grupos (decisión de Erika, 5-dic-2026)
+
+> **Cambio del 5-dic-2026:** antes este bloque encendía un módulo a la vez con una semana de observación cada uno
+> (B-51… del 1-dic). Ahora la conexión se hace **en una semana**, en cuatro grupos, con un día hábil de uso real y
+> vigilancia por grupo; la vigilancia larga y los ensayos pasan **antes** (B-51 a B-55). Detalle y razones:
+> [CONVIVENCIA_SIN_RIESGO.md](CONVIVENCIA_SIN_RIESGO.md) §4.3 a §4.8 y §6 (etapa E). Todos los pasos nuevos están
+> pendientes (`[ ]`): nada de esto existe en el código hoy. Las preguntas abiertas nuevas son P-21 a P-24 de
+> [PREGUNTAS_ABIERTAS.md](PREGUNTAS_ABIERTAS.md).
 
 | Paso | Qué | Erika |
 |---|---|---|
-| `[ ]` B-50 | `frontend/src/datos/api/` y variable con la lista de módulos por API (vacía = igual que hoy). **Dependencia oculta:** la 3.0 institucional se construye con las variables que arma `publicar.yml` desde `configuracion.json` (`.github/workflows/publicar.yml:66-72`), así que este paso también cambia `publicar.yml` (y quizá `configuracion.json`); ver V-08 sobre un interruptor que no exija publicar | Aprobar el cambio en `frontend/` y en `publicar.yml` |
-| `[E]` B-51… | Encender un módulo a la vez en el orden de CONVIVENCIA §4.3; una semana de observación cada uno | Sí, cada módulo |
+| `[ ]` B-50 | `frontend/src/datos/api/` y **lectura del interruptor por módulo en tiempo de ejecución** (todos apagados = igual que hoy). Es **la única publicación** de la 3.0 que exige el bloque E. **Dependencia oculta:** la 3.0 institucional se construye con las variables que arma `publicar.yml` desde `configuracion.json` (`.github/workflows/publicar.yml:66-72`), así que este paso también cambia `publicar.yml` (y quizá `configuracion.json`). Resuelve la observación V-08 de `DISENO_BACKEND.md:368` (interruptor que no exige publicar). Dónde vive el interruptor: P-22 | Aprobar el cambio en `frontend/` y en `publicar.yml` y la publicación |
+| `[ ]` B-51 | **Comparación automática previa (paridad):** un programa ejecuta las mismas operaciones por el backend y directo a Supabase en `control-entes-prueba` con datos ficticios y compara respuesta por respuesta. Salida: informe de diferencias en 0 para los cuatro grupos | Supervisión de Erika (usa el proyecto de prueba) |
+| `[ ]` B-52 | **Ensayo previo de procesos poco frecuentes**, con datos ficticios en `control-entes-prueba`: carga del Excel del histórico, cortes de planes, prórrogas, importación de planes, papelera y restauración; cada uno deja `verificar_cadena_auditoria()` en ok | Supervisión de Erika |
+| `[ ]` B-53 | **Monitor automático con apagado:** vigila errores, lentitud y `verificar_cadena_auditoria()`; si supera el límite apaga solo ese módulo y la 3.0 vuelve a Supabase directo. Umbrales y canal de aviso: P-23 (por definir). Prueba: simular el fallo y comprobar el apagado | Aprobar los umbrales (P-23) |
+| `[ ]` B-54 | **Modo sombra de solo lectura en producción**, durante las semanas previas (no suma días a la semana): el backend recibe copia de las consultas de LECTURA reales y compara con Supabase, sin que el usuario lo note; **nunca escrituras en sombra**. Cómo se implementa: por diseñar. Riesgos de privacidad y de carga: por verificar (P-21). Necesita el backend leyendo producción y el rol `ce_app` (script 37) allí | Sí, aprobación expresa (hoy el backend no toca producción) |
+| `[ ]` B-55 | **Vuelta atrás ensayada:** apagar un módulo (a mano y por el monitor) y comprobar que la 3.0 vuelve a Supabase directo sin publicar; medir en cuánto tiempo lo nota una pestaña abierta | Supervisión de Erika |
+| `[E]` B-56 | **Grupo 1 · lunes y martes, solo lectura:** `catalogos`, `auditoria`, `directorio`, `historico` (lectura), `actividad`, `cruces`. Dos días hábiles de uso real con el monitor vigilando; sale sin errores | Sí, antes de encender |
+| `[E]` B-57 | **Grupo 2 · miércoles, requerimientos** (incluye archivo y cierre). Un día hábil de uso real con vigilancia | Sí, antes de encender |
+| `[E]` B-58 | **Grupo 3 · jueves, planes.** Un día hábil de uso real con vigilancia | Sí, antes de encender |
+| `[E]` B-59 | **Grupo 4 · viernes, sistema y cuentas** (proxy a las Edge Functions, B-37). Un día hábil de uso real con vigilancia; quién vigila el fin de semana: por verificar (P-24) | Sí, antes de encender |
+| `[ ]` B-59b | **`auth` (cookie httpOnly, D-21) aparte, al final**, como ya decía el plan (P-02): no entra en la semana. Verificar y conservar ese orden. `identidad` no figura en ningún grupo de la decisión del 5-dic: por verificar con Erika (P-24) | Sí |
 | `[B]` B-60 | Cierre (F7): Data API pública, claves rotadas; requiere la 2.x retirada y otra forma de mantener activo el proyecto | Sí |
 
 ## Riesgos del plan (resumen)
