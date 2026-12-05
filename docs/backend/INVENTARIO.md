@@ -151,12 +151,12 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 | Tarea | Horario (UTC) | Hora Colombia | Estado según los scripts | Programada en |
 |---|---|---|---|---|
-| `respaldo-semanal` | `0 4 * * 1` | domingo 11:00 p. m. | activa | `21_programar_tareas_boveda.sql:55-57` |
-| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:64-66` |
+| `respaldo-semanal` (nombre histórico) | `0 4 * * 1` hoy en producción; `0 4 * * *` con el script 38 y en el 21 actual | domingo 11:00 p. m. hoy; todos los días 11:00 p. m. con el 38 (preparado, sin ejecutar) | activa | `21_programar_tareas_boveda.sql:57-59` (diario) y `38_respaldo_diario.sql` (pasa la existente a diaria) |
+| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:66-68` |
 | `avisos-planes` | `0 12 * * 1-5` | lunes a viernes 7:00 a. m. | **siempre desactivada**; fuera del instalador | `25_programar_avisos.sql:41-44` |
 
 Cada tarea hace `net.http_post` a `<ce_proyecto_url>/functions/v1/<función>` con la cabecera `x-cron-clave`, leyendo de la
-bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:22-34`, `25:19-24`). Estado real en producción:
+bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:24-36`, `25:19-24`). Estado real en producción:
 **por verificar** (CLAUDE.md anota que en oct-2026 había dos tareas y que `resumen-semanal` se desactivó).
 
 Tareas **fuera de Supabase** (GitHub Actions), que el backend no debe romper:

@@ -82,7 +82,7 @@
 
 ### 11. Cómo trabajan los agentes
 - **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
-- **Contenido:** **62 agentes del proyecto** (actualizado el 5-dic-2026): 24 implementadores (Sonnet), 26 validadores
+- **Contenido:** **68 agentes del proyecto** (actualizado el 5-dic-2026, cierre del día): 27 implementadores (Sonnet), 29 validadores
   independientes (Opus) y 12 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
   de las sesiones con registro pudo haber otros. 88 PR, 81 unidos (API de GitHub, 5-dic-2026 15:41 UTC; actualizar antes de la
   cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
@@ -126,4 +126,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio) | §8.1 |
 | ¿Qué pasa si Supabase falla? | Copia externa cifrada semanal y restauración probada; falta acordar tiempos | §7, §9 punto 5 |
 | ¿Se puede instalar en casa? | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6 |
-| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 62 agentes registrados | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 68 agentes registrados | §6; `REGISTRO_AGENTES.md` |

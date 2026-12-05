@@ -1,6 +1,6 @@
 # tests/ · pruebas de la 2.6.2 y de la base de datos
 
-`npm test` construye la app y corre `tests/ejecutar-pruebas.cjs`, que ejecuta 19 archivos de prueba en dos zonas
+`npm test` construye la app y corre `tests/ejecutar-pruebas.cjs`, que ejecuta 20 archivos de prueba en dos zonas
 horarias, UTC y America/Bogota (`tests/ejecutar-pruebas.cjs:7-11`).
 
 | Contenido | Qué es |

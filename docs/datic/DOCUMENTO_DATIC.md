@@ -39,7 +39,7 @@ auditoría en línea; el seguimiento sigue a cargo de Control Interno.
 
 **Qué se necesita de DATIC (detalle en el §9).**
 1. **Decidir dónde vive la producción.** Hoy está en el plan gratuito de Supabase: sin acuerdo de servicio, sin copias del
-   proveedor y con pausa por inactividad que se evita con una tarea de GitHub dos veces al día (`docs/RESPALDOS.md:140`;
+   proveedor y con pausa por inactividad que se evita con una tarea de GitHub dos veces al día (`docs/RESPALDOS.md:247`;
    `.github/workflows/mantener-activo.yml:20-21`).
 2. **Dónde se instala el backend** (servidor o servicio de contenedores) y quién lo opera.
 3. **Correo institucional (SMTP)** para los avisos automáticos, hoy apagados.
@@ -212,8 +212,8 @@ flowchart LR
 
 Fuentes: `docs/ARQUITECTURA.md:3-12`, `:26-43`; `docs/ENTREGA_DATIC.md:84-94`; depósitos en `supabase/01_schema.sql:389-390`,
 `supabase/17_respaldos_y_monitoreo.sql:18-19`, `supabase/20_norma_cgsc_y_memoria.sql:154-155`,
-`supabase/30_proyectar_respuesta.sql:19-21`; tareas en `supabase/21_programar_tareas_boveda.sql:15-16`, `:23-29`, `:55`, `:64`;
-copia externa en `.github/workflows/copia-externa.yml:1-6` y `docs/RESPALDOS.md:135-141`; `avisos-planes`: el script 24 y su
+`supabase/30_proyectar_respuesta.sql:19-21`; tareas en `supabase/21_programar_tareas_boveda.sql:17-18`, `:25-31`, `:57`, `:66`;
+copia externa en `.github/workflows/copia-externa.yml:1-6` y `docs/RESPALDOS.md:242-248`; `avisos-planes`: el script 24 y su
 tabla no se instalaron en producción a propósito (`CLAUDE.md`, traslado de GitHub), y si la función está desplegada allí está
 **por verificar**.
 
@@ -394,8 +394,8 @@ Ya no hay archivos sueltos. Con el «sí» de Erika (PR #87, `docs/PROPUESTA_ORD
 de la raíz (`m_plan.png`, `m_resumen.png`, `m_sec.png`) pasaron a `docs/imagenes/demo-2x/` con nombres que dicen
 qué muestran; `docs/tokens.json` pasó a `docs/diseno/tokens.json` (ningún código lo importa; se ajustaron sus 4
 referencias en documentos), y se retiró `correccion_lector_planes_2.6.1.patch`, que ya estaba incorporado en
-`src/js/19-planes-de-mejoramiento.js` (queda en el historial, commit `e5e4f0c`). Cada carpeta principal tiene su
-`README.md`. Queda abierto: `etl/requirements.txt` sin versiones fijas (AD-26; se fija o se retira con el ETL en F8).
+`src/js/19-planes-de-mejoramiento.js` (queda en el historial, commit `e5e4f0c`). Cada carpeta principal de código, base,
+pruebas, scripts, datos y documentos tiene su `README.md` (`public/` y `.vscode/` no lo necesitan). Queda abierto: `etl/requirements.txt` sin versiones fijas (AD-26; se fija o se retira con el ETL en F8).
 
 ---
 
@@ -480,7 +480,7 @@ proyecto), cada una con su huella.
 
 | Componente | Versión | Para qué | Dónde corre | Costo | Fuente |
 |---|---|---|---|---|---|
-| Supabase (plataforma) | — | Base, usuarios, archivos y funciones | Nube de Supabase, región Este de EE. UU. | Plan gratuito hoy (por verificar en el panel, F-1) | `docs/RESPALDOS.md:140`; `docs/LEY_1581_README.md:111`, `:176` (East US) |
+| Supabase (plataforma) | — | Base, usuarios, archivos y funciones | Nube de Supabase, región Este de EE. UU. | Plan gratuito hoy (por verificar en el panel, F-1) | `docs/RESPALDOS.md:247`; `docs/LEY_1581_README.md:111`, `:176` (East US) |
 | PostgreSQL | 17.11 en producción y en prueba | Base de datos | Supabase | incluido | `docs/backend/PREGUNTAS_ABIERTAS.md:21` |
 | Supabase Auth | por verificar | Ingreso con contraseña y código de dos pasos | Supabase | incluido | `supabase/27_admin_exige_codigo.sql:1-12` |
 | Supabase Storage | — | 4 depósitos privados: `soportes` (PDF, 10 MB), `respaldos` (50 MB), `archivo` (50 MB), `plantillas` (Word, 5 MB) | Supabase | incluido | `supabase/01_schema.sql:389-390`; `17_…:18-19`; `20_…:154-155`; `30_…:19-21` |
@@ -488,7 +488,7 @@ proyecto), cada una con su huella.
 | denomailer | 1.6.0 | Envío de correo por SMTP desde las funciones | Supabase | por verificar | `supabase/functions/resumen-semanal/index.ts:21`; `avisos-planes/index.ts:20` |
 | pg_cron | 1.6.4 | Tareas programadas | Supabase | incluido | `docs/backend/PREGUNTAS_ABIERTAS.md:27` |
 | pg_net | 0.20.4 (en el esquema `public`, F-8) | Llamar a las funciones desde las tareas | Supabase | incluido | mismo |
-| Supabase Vault | 0.3.1 | Guardar la dirección y la clave de las tareas | Supabase | incluido | mismo; `supabase/21_programar_tareas_boveda.sql:23-29` |
+| Supabase Vault | 0.3.1 | Guardar la dirección y la clave de las tareas | Supabase | incluido | mismo; `supabase/21_programar_tareas_boveda.sql:25-31` |
 | pgcrypto | 1.3 | Huellas SHA-256 de la auditoría | Supabase | incluido | mismo; `supabase/01_schema.sql:11`, `:171-174` |
 | pg_stat_statements 1.11, uuid-ossp 1.1, plpgsql 1.0 | — | Extensiones presentes en producción | Supabase | incluido | `docs/backend/PREGUNTAS_ABIERTAS.md:27` |
 
@@ -553,7 +553,7 @@ Las funciones `resumen-semanal` y `avisos-planes` envían por SMTP con denomaile
 La aplicación se construyó con **IA generativa (Claude, de Anthropic)** usada como equipo de agentes especialistas, bajo la
 dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y se copian en cada encargo.
 
-**Cifra:** **62 agentes del proyecto al 5-dic-2026**: 24 implementadores (modelo Sonnet), 26 validadores independientes (Opus)
+**Cifra:** **68 agentes del proyecto al 5-dic-2026**: 27 implementadores (modelo Sonnet), 29 validadores independientes (Opus)
 y 12 de análisis, diseño, auditoría, documentos y demo (Opus). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
 actualiza cada vez que se crea un agente.
@@ -613,11 +613,11 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | Auditoría encadenada | Cada cambio en tablas sensibles queda en `audit_log` con huella SHA-256 encadenada; la app nunca escribe ahí; `verificar_cadena_auditoria()` comprueba la cadena | `supabase/01_schema.sql:153`, `:171-174`; `docs/ARQUITECTURA.md:95`; `docs/SEGURIDAD.md:12-13` |
 | Scripts | 35 scripts numerados (01 a 37; el 11 no existe y el 35 está reservado al cifrado del celular), idempotentes y con verificación al final; `00_instalar_todo.sql` lo genera `scripts/generar-instalador.mjs` | listado de `supabase/`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:198-201`; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:42-47` |
 | Huella del esquema | Describe tablas, funciones, políticas y permisos; GitHub la exige al día | `docs/ENTREGA_DATIC.md:108-113` |
-| Copia de seguridad | Automática **semanal** (domingo 11:00 p. m.), 27 tablas, formato 3 con decimales exactos; se conservan 12; manual desde Configuración | `docs/RESPALDOS.md:4-7`, `:9-12`, `:22-23`; `supabase/21_programar_tareas_boveda.sql:55` |
-| Copia diaria | **En preparación** (decisión de Erika del 5-dic-2026, hallazgo AD-6): script nuevo numerado, primero en prueba, sin borrar copias viejas sin su «sí» | `CLAUDE.md` («Decisiones de Erika sobre la auditoría DATIC») |
-| Copia externa | Lunes: datos y todos los archivos, cifrados AES-256, en GitHub por 90 días; aviso si la copia tiene más de 9 días | `docs/RESPALDOS.md:135-141` |
-| Restauración probada | En el proyecto de prueba (7-nov-2026): las huellas de datos y de auditoría quedaron idénticas antes y después; antes, prueba con 1.869 registros borrados y restaurados con huellas idénticas | `CLAUDE.md` (bloqueo 4); `docs/RESPALDOS.md:103-106` |
-| Archivos | Inventario con huella SHA-256; verificación y descarga en ZIP con manifiesto | `docs/RESPALDOS.md:109-116` |
+| Copia de seguridad | Automática **semanal** (domingo 11:00 p. m.), 27 tablas, formato 3 con decimales exactos; se conservan 12 hoy (14 cuando se despliegue la función del PR #92); manual desde Configuración | `docs/RESPALDOS.md:4-8`, `:10-13`, `:24-27`; `supabase/21_programar_tareas_boveda.sql:57` |
+| Copia diaria | **En preparación** (decisión de Erika del 5-dic-2026, hallazgo AD-6): script nuevo numerado, primero en prueba. Preparado en el PR #92 (`supabase/38_respaldo_diario.sql`, sin ejecutar). Erika decidió conservar 14 copias (la función `respaldo` cambia de 12 a 14) y aceptó que las copias semanales de hoy se reemplacen por las diarias en dos semanas, porque la copia externa de GitHub guarda la historia más vieja. Orden: primero desplegar la función, después ejecutar el 38 (`docs/RESPALDOS.md`, «Copia diaria (script 38)») | `CLAUDE.md` («Decisiones de Erika sobre la auditoría DATIC») |
+| Copia externa | Lunes: datos y todos los archivos, cifrados AES-256, en GitHub por 90 días; aviso si la copia tiene más de 9 días | `docs/RESPALDOS.md:242-248` |
+| Restauración probada | En el proyecto de prueba (7-nov-2026): las huellas de datos y de auditoría quedaron idénticas antes y después; antes, prueba con 1.869 registros borrados y restaurados con huellas idénticas | `CLAUDE.md` (bloqueo 4); `docs/RESPALDOS.md:210-213` |
+| Archivos | Inventario con huella SHA-256; verificación y descarga en ZIP con manifiesto | `docs/RESPALDOS.md:216-223` |
 | Datos en el repositorio | Ninguno real; la demostración usa datos ficticios | `docs/ENTREGA_DATIC.md:129` |
 
 ---
@@ -632,7 +632,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | Código de dos pasos | Obligatorio para el Super administrador: sin el código (aal2) la base no le reconoce el rol. Para supervisión, si la cuenta lo activó | `supabase/27_admin_exige_codigo.sql:1-12`; `docs/ENTREGA_DATIC.md:121-122` |
 | Cuentas | Solo por invitación y solo correos institucionales; la función verifica en el servidor que quien la llama es Super administrador | `docs/SEGURIDAD.md:15-18` |
 | Claves en el código | En el código solo la clave pública; la construcción se niega si detecta una clave de servicio; el backend no arranca con claves secretas | `docs/SEGURIDAD.md:5-6`; `docs/backend/PLAN_CONSTRUCCION.md:32` |
-| **Dónde están las claves con privilegio** (solo nombres, nunca valores) | (1) **Secretos de GitHub Actions:** `SUPABASE_SERVICE_ROLE_KEY` (clave de servicio de Supabase, salta la RLS) y `RESPALDO_CLAVE_CIFRADO` (frase de la copia externa), usados por «Copia externa cifrada». (2) **Secretos de las Edge Functions en Supabase:** `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL` y, cuando DATIC los entregue, `SMTP_USER` y `SMTP_PASS`. (3) **Vault de Supabase:** la dirección del proyecto y la clave con que las tareas programadas llaman a las funciones. Quién los rota y cada cuánto: **por definir con DATIC** | `.github/workflows/copia-externa.yml:7-10`; `supabase/functions/*/index.ts` (`Deno.env.get`, p. ej. `respaldo/index.ts:64-66`, `resumen-semanal/index.ts:113-118`); `supabase/21_programar_tareas_boveda.sql:23-29` |
+| **Dónde están las claves con privilegio** (solo nombres, nunca valores) | (1) **Secretos de GitHub Actions:** `SUPABASE_SERVICE_ROLE_KEY` (clave de servicio de Supabase, salta la RLS) y `RESPALDO_CLAVE_CIFRADO` (frase de la copia externa), usados por «Copia externa cifrada». (2) **Secretos de las Edge Functions en Supabase:** `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL` y, cuando DATIC los entregue, `SMTP_USER` y `SMTP_PASS`. (3) **Vault de Supabase:** la dirección del proyecto y la clave con que las tareas programadas llaman a las funciones. Quién los rota y cada cuánto: **por definir con DATIC** | `.github/workflows/copia-externa.yml:7-10`; `supabase/functions/*/index.ts` (`Deno.env.get`, p. ej. `respaldo/index.ts:64-66`, `resumen-semanal/index.ts:113-118`); `supabase/21_programar_tareas_boveda.sql:25-31` |
 | Auditoría inmutable | Cadena SHA-256; los disparadores impiden modificarla o borrarla | `docs/SEGURIDAD.md:12-13` |
 | Datos personales | `maskPII` oculta nombres y documentos en listas, informes y exportaciones | `docs/SEGURIDAD.md:9-11` |
 | Dependencias fijadas | Versiones exactas en `package.json`, `package-lock.json` y `uv.lock`; imágenes del contenedor por huella; contenedor sin root | `frontend/package.json:25-51`; `backend/Dockerfile:10-40` |
@@ -736,7 +736,7 @@ D en adelante: **por definir** con DATIC tras la cita.
 
 | Riesgo | Mitigación | Fuente |
 |---|---|---|
-| Pérdida o pausa del proyecto gratuito | Copia externa cifrada semanal; tarea que lo mantiene activo; decisión de alojamiento (F-1) | `docs/RESPALDOS.md:135-141` |
+| Pérdida o pausa del proyecto gratuito | Copia externa cifrada semanal; tarea que lo mantiene activo; decisión de alojamiento (F-1) | `docs/RESPALDOS.md:242-248` |
 | El backend rompe lo que corre | Vive aparte, no se publica, la 2.x nunca se conecta, vuelta atrás por módulo diseñada para tomar segundos (por ensayar) | `docs/backend/CONVIVENCIA_SIN_RIESGO.md:20-38`, §5 |
 | Un error del backend salta permisos | `ce_app` sin permisos, RLS intacta, lista blanca de SQL, negar por defecto | §3.6 |
 | Pocos días de uso real no cubren todos los picos | Sombra previa, ensayos, monitor con apagado, informe diario | CONVIVENCIA §4.3 (PR #82) |
@@ -775,7 +775,7 @@ D en adelante: **por definir** con DATIC tras la cita.
 | `docs/ENTREGA_DATIC.md:101-102` | «ningún cambio entra a `main` sin las seis revisiones» | Obligatorias solo 3 (F-2) |
 | `docs/ARQUITECTURA.md:11-12` | supabase-js e íconos por CDN | Todo va en `vendor/`; nada se descarga de internet (`vendor/web/LEEME.md:3`) |
 | `docs/ARQUITECTURA.md:14` | «los 21 archivos de `src/js/`» | Son 22 (dos con el número 19) |
-| `docs/backend/PLAN_CONSTRUCCION.md:264` | Un módulo a la vez, una semana cada uno | Semana y media en 4 grupos (decisión del 5-dic-2026; PR #82 sin unir) |
+| `docs/backend/PLAN_CONSTRUCCION.md:264` | Un módulo a la vez, una semana cada uno | Semana y media en 4 grupos (decisión del 5-dic-2026; PR #82, unido el 5-dic-2026) |
 | `CLAUDE.md` («Qué es la aplicación») | 21 archivos en `src/js/`, scripts 01 a 23 y 26 tablas | 22 archivos; scripts hasta el 37; 27 tablas en el repositorio (26 en producción) |
 | `README.md:20` | Node.js 18 o superior | Actions usa Node 22; la 3.0 exige 20 o más (`frontend/package.json:7-9`) |
 | `docs/LEY_1581_README.md:218` | «no hay código de backend» (P31) | Existe `backend/` (AD-13) |

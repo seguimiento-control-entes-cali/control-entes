@@ -1,7 +1,9 @@
 -- =====================================================================
 -- 21 · Programar las tareas leyendo la dirección y la clave de la bóveda (Vault)
 -- Reemplaza la programación de los scripts 15 y 17, que tenían la dirección fija y la clave a mano.
---  * respaldo-semanal: domingos 11:00 p. m. hora de Colombia (04:00 UTC del lunes), ACTIVA.
+--  * respaldo-semanal: TODOS LOS DÍAS 11:00 p. m. hora de Colombia (04:00 UTC), ACTIVA. Nació semanal (domingos); el
+--    script 38 (AD-6, 5-dic-2026) la pasó a diaria y por eso este script ya la programa diaria: si se vuelve a
+--    ejecutar el 21 no debe devolverla a semanal. El nombre se conserva para no duplicar la tarea.
 --  * resumen-semanal:  lunes 7:00 a. m. hora de Colombia (12:00 UTC), SIEMPRE DESACTIVADA. Se activa aparte,
 --    cuando DATIC autorice el piloto: select cron.alter_job(jobid, active := true)
 --    from cron.job where jobname = 'resumen-semanal';
@@ -49,12 +51,12 @@ begin
     raise exception 'Hay tareas repetidas con el mismo nombre. Revisar cron.job antes de seguir. No se cambió ninguna tarea.';
   end if;
 
-  -- 2. Respaldo semanal: domingos 11:00 p. m. en Colombia (04:00 UTC del lunes), activo
+  -- 2. Respaldo (nombre histórico «respaldo-semanal»): todos los días 11:00 p. m. en Colombia (04:00 UTC), activo
   select jobid into v_id from cron.job where jobname = 'respaldo-semanal';
   if v_id is null then
-    perform cron.schedule('respaldo-semanal', '0 4 * * 1', v_cmd_respaldo);
+    perform cron.schedule('respaldo-semanal', '0 4 * * *', v_cmd_respaldo);
   else
-    perform cron.alter_job(v_id, schedule := '0 4 * * 1', command := v_cmd_respaldo, active := true);
+    perform cron.alter_job(v_id, schedule := '0 4 * * *', command := v_cmd_respaldo, active := true);
   end if;
 
   -- 3. Resumen semanal: lunes 7:00 a. m. en Colombia (12:00 UTC), DESACTIVADO hasta que DATIC autorice el piloto.
