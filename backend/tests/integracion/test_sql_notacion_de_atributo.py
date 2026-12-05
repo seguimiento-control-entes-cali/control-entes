@@ -21,9 +21,16 @@ Estas pruebas, contra PostgreSQL con el esquema del repositorio:
 2. comprueban que, con la revisión de SQL en ejecución encendida, ninguna de esas formas llega a la base;
 3. demuestran que el riesgo era real: SIN la revisión, la base ejecuta ``ts_stat``, crea un objeto grande, etc.
 
-Por verificar: los esquemas de extensiones de Supabase (``extensions``...) y la versión de PostgreSQL de producción;
-aquí solo se revisa la base de prueba (PostgreSQL 17.12 con ``supabase_simulado.sql``). Como la regla 7 no depende de
-qué funciones existan (solo de los nombres de columnas), una función nueva de una extensión no la rompe.
+Por verificar: los esquemas de extensiones de Supabase (``extensions``...), el ``search_path`` de los roles y la versión
+de PostgreSQL de producción; aquí solo se revisa la base de prueba (PostgreSQL 17.12 con ``supabase_simulado.sql``).
+
+Lo que la regla 7 SÍ depende de las funciones que existan: deja pasar ``alias.nombre`` cuando ``nombre`` es una columna
+conocida, y si un alias escalar (``unnest(...) t``) no tiene esa columna y existe una función de un argumento con ese
+nombre, PostgreSQL la llama. Hoy solo coinciden ``path`` y ``sha256`` (inmutables), pero una extensión de Supabase puede
+traer más (por verificar, no hay ninguna instalada aquí: pgTAP traería ``ok(...)`` e ``is(...)`` y ``ok`` es una
+columna conocida). Esa coincidencia en producción está POR VERIFICAR (P-20 en
+``docs/backend/PREGUNTAS_ABIERTAS.md``); aquí la vigila ``tests/integracion/test_esquema_conocido_en_bd.py`` solo en la
+base de prueba.
 """
 
 from __future__ import annotations
