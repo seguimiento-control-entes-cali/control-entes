@@ -8,6 +8,13 @@
   lo debe revisar otro agente antes de implementar.
 - Todas las citas son `archivo:línea` de `origin/main` en el commit `61ec4d9` (5-dic-2026), leídas en esta tarea.
   Las de la matriz y del informe de validación del PR #88 se volvieron a leer en este commit.
+- **Ronda 2 (5-dic-2026)**, tras la validación del PR #89 (`pruebas-ramas/informes/validacion-pr89.md`, «no apruebo
+  todavía»): rama al día con `origin/main` `420b446`. Entre `61ec4d9` y `420b446` cambiaron, de lo citado, solo
+  pruebas (correos ficticios a `@ficticio.test` y casos nuevos del backend); las citas que se movieron se corrigieron
+  (`tests/rol-aplicacion.test.mjs`). Correcciones: H1 actúa en cualquier entrada a ejecución, cierra «Nuevo plan» ya en
+  ejecución y el plan sin hallazgos (§1.3-§1.5); H10 dice dónde va la regla y qué pruebas se repiten (§9); H3-A cierra
+  el cambio del Super administrador a un hallazgo enviado (§2.2); cascada de H4 (§4); lista de pruebas (§11); efectos
+  sobre la 2.6.0 (§14); H9 y H11 (§0); el «38 reservado», por verificar (§0).
 - Trabajo ligero: solo lectura de archivos y `git`; no se corrieron pruebas, compilaciones ni PostgreSQL (hay otro
   agente con pruebas pesadas). Por eso todo lo que dependa de ejecutar algo queda «por verificar».
 
@@ -32,15 +39,19 @@ Lo más importante:
 
 1. **Nada de esto daña datos.** Las reglas nuevas se aplican hacia adelante: no cambian planes, hallazgos ni avances
    que ya existen.
-2. **La 2.x ya está retirada** (salida de emergencia `?version=2` vencida el 5-dic-2026, `src/index.html:6-21`). Los
+2. **La 2.x ya está retirada** (salida de emergencia `?version=2` vencida el 5-dic-2026, `src/index.html:6-23`). Los
    cambios de la base solo le quitarían a Control Interno, en la 2.x, cosas que ya no debe hacer. **Pero** hay una
-   copia vieja de la 2.x en `sentisalud.github.io` conectada a producción (memoria «enlaces-correo-filtro»): quien
-   entre por ahí como Control Interno verá un error al reportar avances o borrar acciones. Recomendación: retirar
-   esa copia (decisión suya; no es nuestro repositorio) o avisar a Control Interno antes de ejecutar en producción.
+   copia vieja de la 2.x (la 2.6.0) en `sentisalud.github.io` conectada a producción (memoria «enlaces-correo-filtro»):
+   quien entre por ahí verá los efectos que se detallan en §14. Recomendación: retirar esa copia (decisión suya; no es
+   nuestro repositorio) o avisar a Control Interno antes de ejecutar en producción.
 3. Se proponen **dos scripts nuevos**: el **39** con lo acordado (H2, H4, H5, H7, H8, H10) y el **40** con H1 y H3
-   (solo cuando usted elija). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`),
-   el 37 es el rol del backend y la rama `feat/respaldo-diario` reservó el 38; al unir se usa el siguiente libre.
-4. Ninguno usa la palabra que el conector de Supabase rechaza: las políticas se cambian con `alter policy` y el
+   (solo cuando usted elija). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`)
+   y el 37 es el rol del backend. Que la rama `feat/respaldo-diario` haya reservado el 38 me lo dijo el coordinador,
+   pero esa rama no tiene un script 38 ni lo menciona en sus documentos (revisión del validador): **por verificar**.
+   No cambia nada, porque al unir se usa el siguiente número libre.
+4. H9 y H11 de la matriz no piden ningún cambio de código ni de base (H9: la memoria coincide con el código; H11: es
+   un texto del guion de la demo).
+5. Ninguno usa la palabra que el conector de Supabase rechaza: las políticas se cambian con `alter policy` y el
    disparador nuevo se crea solo si no existe.
 
 ---
@@ -104,7 +115,7 @@ Lo más importante:
 
 | Caso | ¿Lo rompe la regla propuesta? | Cómo se maneja |
 |---|---|---|
-| Planes que **ya** están en ejecución con hallazgos sin validar | No | La regla mira solo el **paso** de «en formulación» a «en ejecución». Lo que ya está en ejecución no se toca. Antes de ejecutar en producción se cuenta, solo lectura, cuántos hay (consulta en §8) |
+| Planes que **ya** están en ejecución con hallazgos sin validar | No | La regla mira solo la **entrada** a «en ejecución» (desde cualquier otro estado). Lo que ya está en ejecución no se toca. Antes de ejecutar en producción se cuenta, solo lectura, cuántos hay (consulta en §12) |
 | Planes importados antes del script 28 | No | Sus hallazgos quedaron «validado» por el valor por defecto `28:33` y ya están en ejecución |
 | Plan YA formulado que Control Interno importa desde Excel (paso 1b) | No | Entra directo en ejecución (es un `insert`, no un cambio de estado) y sus hallazgos quedan validados (`28:104-108`) |
 | Restaurar desde la papelera | No | `pm_restaurar` vuelve a insertar con `pm.interno` (`20_norma_cgsc_y_memoria.sql:354-367`); la regla es sobre `update` y además se salta con `pm.interno` |
@@ -112,13 +123,18 @@ Lo más importante:
 | Hallazgo agregado a un plan que ya está en ejecución (por ejemplo, un traslado o uno nuevo de Control Interno) | No | Queda en borrador (`28:111-112`), se formula y valida después; mientras tanto no se le reportan avances (con H2, tampoco en la base) |
 | Prórrogas | No | Se piden sobre acciones de planes en ejecución (`22:206-225`); no cambian el estado del plan |
 | Devolver el plan a «en formulación» con «Editar plan» y volver a suscribir | No | Volver a suscribir exige lo mismo; es lo correcto |
-| Pasar un plan de «en formulación» a «cerrado» (por ejemplo, la Contraloría archivó el proceso) | No | La regla solo frena el paso a «en ejecución» |
+| Pasar un plan de «en formulación» a «cerrado» (por ejemplo, la Contraloría archivó el proceso) | No | Se permite cerrarlo. Pero **no** se puede usar como atajo: el selector «Estado» de «Editar plan» ofrece los tres estados (`Formularios.tsx:271-279`, opciones de `frontend/src/dominio/planes.ts:34-38`), y «formulación → cerrado → en ejecución» saltaría una regla que solo mirara el paso directo (hallazgo del validador del PR #89). Por eso la regla actúa en **cualquier entrada** a «en ejecución»: `new.estado = 'en_ejecucion' and old.estado is distinct from 'en_ejecucion'` |
+| Reabrir un plan cerrado (cerrado → en ejecución) | Sí, si tiene hallazgos sin validar o sin acciones | Es coherente: un plan en ejecución debe tener todo validado. Los planes viejos (hallazgos «validado» por el 28) se reabren sin problema, salvo que tengan un hallazgo sin acciones |
+| Crear con «Nuevo plan» un plan que ya nace «en ejecución» y después agregarle hallazgos | Hoy sí lo permite; se propone cerrarlo | Hoy «Nuevo plan» propone «en ejecución» por defecto (`Formularios.tsx:119`, `:134`). Al crearlo no tiene hallazgos, así que ninguna regla de conteo lo frena; luego los hallazgos que agrega Control Interno entran en borrador (`28:111-112`) y los plazos corren; los que agrega el Super administrador entran **validados sin formular** (`28:104-108`: si el plan no está en formulación). Propuesta (ver §1.5): un plan creado desde la app nace en formulación; para registrar un plan ya suscrito está «Importar Excel» (función del módulo, `pm.interno`) |
+| Plan sin hallazgos (o con un hallazgo sin acciones) | Hoy la base lo deja pasar a ejecución | La ventana de aprobar lo frena (`planes-oficio.ts:63-64`), pero «Editar plan» no. Propuesta: la base exige al menos un hallazgo y que cada hallazgo tenga al menos una acción, con los mismos textos de la pantalla |
 | Corrección de datos por el Super administrador | Sí, a propósito | Si de verdad hace falta, se hace con un script revisado (las funciones del módulo activan `pm.interno`) o validando los hallazgos; no desde la pantalla |
 
 ### 1.4 Recomendación para H1 (una sola)
 
-**Bloquear en la base y en la pantalla, para todos los roles (también el Super administrador), el paso de
-«en formulación» a «en ejecución» mientras el plan tenga algún hallazgo que no esté «validado».**
+**Bloquear en la base y en la pantalla, para todos los roles (también el Super administrador), toda entrada de un
+plan a «en ejecución» (venga de «en formulación», de «cerrado» o al crearlo) mientras el plan no tenga hallazgos,
+tenga un hallazgo sin acciones o tenga algún hallazgo que no esté «validado».** Un plan creado desde la app nace
+siempre en formulación.
 
 - Mensaje (igual en base y pantalla): «Faltan N hallazgo(s) por validar por Control Interno: 3, 5. Valídelos antes de
   suscribir el plan.»
@@ -137,7 +153,8 @@ Alternativas que se consideraron:
 
 ### 1.5 Cambio exacto de H1
 
-**Base (script 40, sección H1).** Función nueva de disparador y disparador nuevo (no reemplaza ningún objeto):
+**Base (script 40, sección H1).** Función nueva de disparador y disparador nuevo (no reemplaza ningún objeto), para
+`insert` y para `update` del estado:
 
 ```sql
 create or replace function public.pm_planes_suscribir_guard()
@@ -145,7 +162,24 @@ returns trigger language plpgsql as $$
 declare v_n int; v_lista text;
 begin
   if public.pm_interno() or auth.uid() is null then return new; end if;
-  if old.estado = 'formulacion' and new.estado = 'en_ejecucion' then
+  -- Un plan creado desde la app nace en formulación (para un plan ya suscrito: «Importar Excel», que usa pm.interno)
+  if tg_op = 'INSERT' then
+    if new.estado = 'en_ejecucion' then
+      raise exception 'Un plan nuevo empieza en formulación. Para registrar un plan ya suscrito use «Importar Excel».';
+    end if;
+    return new;
+  end if;
+  -- Cualquier ENTRADA a ejecución (desde formulación, desde cerrado, en uno o en dos pasos)
+  if new.estado = 'en_ejecucion' and old.estado is distinct from 'en_ejecucion' then
+    if not exists (select 1 from public.pm_hallazgos where plan_id = new.id) then
+      raise exception 'El plan no tiene hallazgos: no se puede poner en ejecución.';
+    end if;
+    select count(*), string_agg(numero, ', ' order by orden, numero) into v_n, v_lista
+      from public.pm_hallazgos h
+     where h.plan_id = new.id and not exists (select 1 from public.pm_acciones a where a.hallazgo_id = h.id);
+    if v_n > 0 then
+      raise exception 'Hallazgos sin acciones: %. Formule sus acciones antes de suscribir el plan.', v_lista;
+    end if;
     select count(*), string_agg(numero, ', ' order by orden, numero) into v_n, v_lista
       from public.pm_hallazgos where plan_id = new.id and formulacion_estado <> 'validado';
     if v_n > 0 then
@@ -158,11 +192,24 @@ end $$;
 do $$ begin
   if not exists (select 1 from pg_trigger where tgname = 'trg_pm_planes_suscribir_guard'
                    and tgrelid = 'public.pm_planes'::regclass) then
-    create trigger trg_pm_planes_suscribir_guard before update of estado on public.pm_planes
+    create trigger trg_pm_planes_suscribir_guard before insert or update of estado on public.pm_planes
       for each row execute function public.pm_planes_suscribir_guard();
   end if;
 end $$;
 ```
+
+- Cubre los tres caminos: «Aprobar y suscribir» (`Oficio.tsx:136-140`), «Editar plan» (`Formularios.tsx:271-279`) y
+  la API directa (es la misma tabla), y también el atajo en dos pasos pasando por «cerrado».
+- El importador (`pm_importar`, `29:53`) y la papelera (`pm_restaurar`, `20:354`) activan `pm.interno`: no les aplica.
+  La restauración de copias usa `session_replication_role = replica` (`scripts/restaurar-respaldo.mjs:94`): los
+  disparadores no corren.
+- Mismo script, sección H1, en la guarda del hallazgo (`create or replace` de `pm_hallazgos_rol_guard`, copia de
+  `28:96-150`): hoy un hallazgo que el **Super administrador** agrega a mano a un plan que no está en formulación queda
+  «validado» sin formular (`28:105-108`). Propuesta: esa validación automática solo para las funciones del módulo y
+  las tareas sin usuario (`public.pm_interno() or auth.uid() is null`); el Super administrador sigue el camino de
+  todos (borrador, `28:111-114`). El importador no cambia (usa `pm.interno`).
+- Funciones nuevas: sin `current_date` (usar `public.hoy_colombia()` si hiciera falta una fecha); lo exige
+  `tests/fecha-colombia.test.cjs:66-75` para toda definición vigente.
 
 - `auth.uid() is null` (SQL Editor, tareas del servidor) y `pm.interno` (funciones del módulo) pasan, igual que en las
   guardas del 28 (`28:77`, `:105`, `:123`). `pm_hallazgos.numero` y `orden` existen (`13_planes_mejoramiento.sql:47`, `:55`).
@@ -174,17 +221,24 @@ end $$;
   `estadoDe(h) !== 'validado'` (`formulacion.ts:34-35`) solo si `d.v28`; y el aviso amarillo del SIA.
 - `features/planes/Oficio.tsx:185-188`: el mensaje verde dice «Todos los hallazgos tienen acciones…»; cambiar a
   «Todos los hallazgos están validados y tienen acciones…».
-- `features/planes/Formularios.tsx:271-279`: con el plan en formulación y hallazgos sin validar, no ofrecer
-  «En ejecución» en el selector (o mostrar la misma nota). La base lo niega de todos modos.
-- Demo (`frontend/src/datos/demo/index.ts:229-305`): misma regla al guardar el plan con ese cambio de estado.
+- `features/planes/Formularios.tsx:271-279`: la misma regla para **cualquier** entrada a «En ejecución» (también
+  desde «Cerrado»): si `revisionAprobacion` tiene bloqueos, no ofrecer «En ejecución» y mostrar la nota con los mismos
+  textos. Al crear (`p` nulo), el estado por defecto pasa de `'en_ejecucion'` a `'formulacion'` (`Formularios.tsx:119`,
+  `:134`) y «En ejecución» no se ofrece. La base lo niega de todos modos.
+- Demo (`frontend/src/datos/demo/index.ts:229-305`): mismas reglas al guardar el plan (crear y cambiar de estado) y al
+  agregar un hallazgo como Super administrador.
 
 **2.6.2:** retirada; no se cambia. Si alguien la usa, la base rechaza con el mensaje y la 2.x lo muestra con
 `pmErr` → `dbErr` (`src/js/19-planes-de-mejoramiento.js:974-980`).
 
 **Pruebas:** `tests/rls.test.mjs` (bloque del 28, `:208-275`): suscribir con un hallazgo en borrador → error con
-«Faltan 1 hallazgo(s)»; validar y suscribir → bien; Super administrador también rechazado; plan importado por Control
-Interno ya en ejecución → bien; `update` de otro campo de un plan en ejecución con hallazgos sin validar → bien
-(la regla no mira planes ya suscritos). Vitest: `pruebas/paridad-planes-oficio.test.ts:79-94` agrega el caso nuevo y
+«Faltan 1 hallazgo(s)»; **camino en dos pasos: formulación → cerrado (bien) → en ejecución (error)**; reabrir un plan
+cerrado con todo validado → bien; plan sin hallazgos → error; hallazgo sin acciones → error; crear un plan «en
+ejecución» desde la app (Control Interno y Super administrador) → error; crearlo en formulación → bien; validar y
+suscribir → bien; Super administrador también rechazado; plan importado por Control Interno ya en ejecución → bien;
+hallazgo agregado a mano por el Super administrador a un plan en ejecución → queda en borrador; `update` de otro campo
+de un plan en ejecución con hallazgos sin validar → bien (la regla no mira planes ya suscritos).
+`tests/fecha-colombia.test.cjs:66-75` debe seguir pasando (funciones nuevas sin `current_date`). Vitest: `pruebas/paridad-planes-oficio.test.ts:79-94` agrega el caso nuevo y
 se marca como diferencia intencional con la 2.x (como hizo el commit `a44c4ee`).
 
 ---
@@ -219,6 +273,23 @@ se marca como diferencia intencional con la 2.x (como hizo el commit `a44c4ee`).
 
 **Recomendación: Variante A.** Afecta solo al Super administrador y el Super administrador no es quien formula
 (formula la dependencia) ni quien valida (valida Control Interno).
+
+**Hueco que la variante A debe cerrar también (validador del PR #89):** el Super administrador puede **modificar** el
+análisis de causa o las acciones de un hallazgo que la dependencia ya envió (la guarda lo deja pasar: `28:123` para el
+hallazgo y `31:28-30` para la acción) y después validarlo. No valida «su envío», pero sí su propio cambio. Propuesta en
+el script 40 (variante A): mientras un hallazgo está «enviado», **nadie** cambia su análisis de causa
+(`causa_metodo`, `causa_raiz`, `causa_documento`, `causa_detalle`) ni crea, cambia o borra sus acciones, tampoco el
+Super administrador. Si hay que corregir, Control Interno lo devuelve y se corrige en «devuelto». Cambio:
+`create or replace` de `pm_hallazgos_rol_guard` (copia de `28:96-150`, la misma de la sección H1) y de
+`pm_acciones_rol_guard` (copia de `31:22-64`): antes de la salida temprana del Super administrador (`28:123`,
+`31:28-30`), comprobar el estado «enviado» del hallazgo. Las funciones del módulo (`pm.interno`) y las tareas sin
+usuario siguen pasando. Prueba: Super administrador cambia la causa raíz de un hallazgo enviado → error; agrega una
+acción a un hallazgo enviado → error; en «devuelto» → bien.
+
+**Nota para el documento de DATIC (no es un cambio):** los avances que trae un archivo importado por Control Interno o
+el Super administrador entran ya «validados» por quien importa (`29:99-104`). Es la carga de la historia de planes que
+ya estaban en ejecución (la dependencia no los trae, `29:99`), no una autovalidación de trabajo nuevo; queda en la
+bitácora con la observación «Importado del archivo …» (`29:101-104`).
 
 **2.6.2:** retirada. Si se usara, «Validar de inmediato» (`src/js/19-planes-de-mejoramiento.js:2449`) daría el error
 de la base. Sin cambio.
@@ -302,6 +373,16 @@ Con la base nueva, Control Interno vería «Acción eliminada» sin que se borre
 
 **Pruebas.** `tests/rls.test.mjs`: Control Interno `delete` de una acción → 0 filas; Control Interno borra el hallazgo
 → se borran sus acciones (cascada); dependencia borra su acción en borrador → bien; en validado → 0 filas.
+
+**Prueba de que la cascada no pasa por RLS (pedida por el validador).** La idea era probarla HOY con `pm_avances`, que
+no tiene política de borrado (`13:220-222`). No se puede por la pantalla ni con una cuenta: la guarda de borrado
+impide borrar una acción o un hallazgo con avances (`13:147-160`), y la única forma de borrar un plan con avances es
+`pm_eliminar_plan`, que es `security definer` y borra los avances antes (`19:151-165`), así que ahí no hay RLS que
+probar. Se prueba entonces con el mismo caso de H4, en dos tiempos: (1) ANTES del 39, en PGlite, una cuenta de Control
+Interno borra un hallazgo con una acción sin avances y la acción desaparece (hoy `pm_acc_del` lo permite); (2)
+DESPUÉS del 39, el mismo borrado sigue funcionando aunque `pm_acc_del` ya no nombre a Control Interno y el `delete`
+directo de la acción da 0 filas. Si (2) falla, la cascada SÍ pasa por RLS y hay que cambiar el enfoque (guarda con
+excepción para la cascada) antes de seguir.
 
 ---
 
@@ -433,6 +514,18 @@ que la demo muestre lo mismo que la app real.
   `features/requerimientos/PantallaCarga.tsx:69`) y la 2.6.2 también lo exige (`src/js/07-vistas-operacion.js:294`).
 
 **Base (script 39).**
+
+**Dónde va la revisión nueva (obligatorio, para no cambiar los mensajes de error que ya esperan las pruebas):**
+DESPUÉS de todas las revisiones actuales y justo antes de escribir.
+- En `cerrar_requerimiento`: después de rol, existencia, dependencia, estado, radicado y fechas
+  (`36_rol_nulo_niega.sql:77-89`) y antes del `update` (`36:90-95`).
+- En `pm_reportar_avance`: después de las revisiones de rol, dependencia, fecha, cantidad, descripción y avance
+  pendiente (`22_fecha_colombia.sql:182-192`; con H2, también después de las nuevas de plan suscrito y hallazgo
+  validado) y antes del `insert` (`22:194-198`).
+- Así, una llamada sin ruta de un rol sin permiso sigue recibiendo «Tu rol no puede registrar respuestas ORFEO», que es
+  lo que esperan `backend/tests/integracion/test_contexto_bd.py:575-610` y `tests/rol-nulo-niega.test.mjs:163-168`
+  (requerimiento inexistente, radicado mal, fecha futura).
+
 - En `pm_reportar_avance` (la misma de H2): radicado, si viene, de 10 a 20 dígitos (como la pantalla); y «al menos uno»:
   ```sql
   if coalesce(trim(p_orfeo), '') <> '' and trim(p_orfeo) !~ '^[0-9]{10,20}$' then
@@ -453,12 +546,21 @@ que la demo muestre lo mismo que la app real.
 
 **Pantalla.** Sin cambios (ya lo exigen). **2.6.2:** ya lo exige en las dos (citas arriba): sin riesgo.
 
-**Riesgo propio:** la versión de la 2.x en `sentisalud.github.io` es la 2.6.0, que no está en este repositorio: por
-verificar que también suba el PDF al cerrar (la 2.6.2 sí).
+**2.6.0 de `sentisalud`:** corrección a la ronda 1 (decía que no estaba en el repositorio): sí está, en el commit
+`e5e4f0c` (`package.json` 2.6.0). Exige el PDF al cerrar (`e5e4f0c:src/js/07-vistas-operacion.js:294`), lo sube a
+`${vigencia}/…` (`e5e4f0c:src/js/04-capa-de-datos.js:398`) y en avances exige PDF o radicado
+(`e5e4f0c:src/js/19-planes-de-mejoramiento.js:2421-2423`) con ruta `pm/<plan>/…` (`:781`). H10 no la afecta. Que lo
+publicado en `sentisalud` sea idéntico a ese commit: por verificar.
 
-**Pruebas.** `tests/rls.test.mjs:165-169` cierra sin ruta: pasar ruta y huella ficticias y agregar «sin PDF → error».
-`tests/rol-nulo-niega.test.mjs:98`, `:163-168` llaman `cerrar_requerimiento` sin ruta: agregar ruta y huella. Avance:
-sin soporte → error; radicado de 5 dígitos → error; con PDF → bien; con radicado válido → bien.
+**Pruebas que se repiten (y deben seguir pasando sin cambiar sus mensajes esperados):**
+`backend/tests/integracion/test_contexto_bd.py:575-610` (llama `cerrar_requerimiento` sin ruta y espera el error de
+rol) y `tests/rol-nulo-niega.test.mjs:163-168` (inexistente, ya cerrado, radicado mal, fecha futura). Con la revisión
+en el lugar indicado arriba sus errores no cambian. Lo que SÍ cambia en `tests/rol-nulo-niega.test.mjs`: los cierres que
+esperan salir bien no llevan ruta y hay que agregarles ruta y huella ficticias: el ayudante `cerrar` (`:96-99`, se
+espera `estado: 'cerrado'` para admin, secretario y enlace en `:175-176`) y el primer cierre de «cerrar ya cerrado»
+(`:165`); el segundo (`:166`) sigue dando «ya está cerrado». `tests/rls.test.mjs:165-169`: el cierre bueno de
+`secA` (`:168-169`) pasa a llevar ruta y huella ficticias, y se agrega «sin PDF → error». Avance: sin soporte → error;
+radicado de 5 dígitos → error; con PDF → bien; con radicado válido → bien.
 
 ---
 
@@ -479,8 +581,16 @@ incompleto» y no dejaría preparar cuentas: la demo dejaría de mostrar lo que 
 **Recomendación.**
 1. Dominio reservado para ejemplos `ejemplo.test` (el nombre `.test` está reservado y nunca existe en internet):
    cuentas `admin.demo@ejemplo.test`, etc.; semilla y directorio igual (y corregir `secretario` → `secretaria`).
-2. Aceptar `@ejemplo.test` **solo en la variante demo**: `normalizarCorreo` y `CORREO_CALI` consultan la variante
-   (`frontend/src/config/entorno.ts:7`, `:29`). En la variante institucional nada cambia; una prueba lo comprueba.
+   Alternativa equivalente: `ficticio.test`, que el repositorio ya usa desde `420b446` en las pruebas de la base
+   (`tests/rls.test.mjs:54`, `tests/rol-nulo-niega.test.mjs`, `backend/tests/integracion/preparar_bd.py:93`); usar el
+   mismo dominio en todo el repositorio es más ordenado. Lo decide el implementador; ambos son seguros.
+2. Aceptar ese dominio **solo en la variante demo**, sin que las funciones puras dependan del entorno (observación
+   del validador): `normalizarCorreo` (`dominio/directorio.ts:49-54`) y `CORREO_CALI` (`dominio/configuracion.ts:28`)
+   reciben el dominio extra como parámetro desde la capa de datos de la demo; no leen `VITE_VARIANTE`, cuyo valor por
+   defecto es «demo» (`frontend/src/config/entorno.ts:29`). En la variante institucional nada cambia; una prueba lo
+   comprueba. La base y la función `gestion-cuentas` siguen exigiendo `@cali.gov.co` (`supabase/07_correo_institucional.sql:39`;
+   `supabase/functions/gestion-cuentas/index.ts:95`, citas del validador): aunque la pantalla aceptara otro dominio por
+   error, la app real no lo guardaría.
 3. Reemplazo en las 48 pruebas con un solo cambio mecánico y revisión del diff.
 4. La 2.x: retirada; no se cambia.
 5. Por verificar en la pasada técnica de la demo: que «Notificar» por correo en la demo no abra un correo a un buzón
@@ -528,8 +638,22 @@ verificar que el archivo quede igual).
   prueba.
 - Volver a ejecutar el 36 después del 39 se detiene sin cambiar nada (su protección no reconocerá la huella nueva de
   `cerrar_requerimiento`). Es el comportamiento correcto; se anota en el encabezado del 39.
-- `tests/rol-aplicacion.test.mjs` y `backend/tests/...` usan los nombres de las funciones (por verificar que no fijen
-  huellas).
+- `tests/rol-nulo-niega.test.mjs:96-99`, `:165`: cierres válidos sin ruta (H10, §9).
+- `backend/tests/integracion/test_contexto_bd.py:575-610`: debe seguir dando «Tu rol no puede registrar respuestas
+  ORFEO» (H10 va después de las revisiones de rol; §9).
+- `tests/rls.test.mjs:214-219`: prepara el flujo con inserciones de la dependencia que H5 niega (§5).
+- `pruebas/paridad-planes-formularios.test.ts:174` (H2) y `pruebas/paridad-planes-oficio.test.ts:79-94` (H1).
+- Pruebas de «Nuevo plan» que esperen el estado por defecto «en ejecución» (H1): por verificar al implementar.
+- `tests/rol-aplicacion.test.mjs:151-156` y `backend/tests/integracion/test_rol_aplicacion.py:204-208` dejan fuera los
+  disparadores (revisión del validador); los `create or replace` conservan permisos: no deberían cambiar (se repiten).
+
+**Pruebas nuevas que no pueden faltar (lista del validador del PR #89):**
+1. H1 en dos pasos: formulación → cerrado → en ejecución, con hallazgos sin validar → error (§1.5).
+2. H10 en el backend: `test_contexto_bd.py:575-610` repetida tal cual, sin cambiar el mensaje esperado (§9).
+3. Cascada de H4: antes y después del 39, Control Interno borra un hallazgo y sus acciones se van; por qué no se puede
+   usar `pm_avances` para esto (§4).
+4. Funciones nuevas sin `current_date`: `tests/fecha-colombia.test.cjs:66-75` ya lo revisa para toda definición
+   vigente; se repite y debe pasar.
 
 ---
 
@@ -555,7 +679,7 @@ verificar que el archivo quede igual).
 Riesgos que quedan:
 - Que la copia de `sentisalud` siga en uso por Control Interno (errores nuevos para ellos).
 - Lo «por verificar»: cascada sin RLS (H4), `pm_importar` sin RLS (H5), alterar políticas de `storage.objects` (H2
-  opcional), comportamiento de la 2.6.0 al cerrar requerimientos (H10). Todos se comprueban en PGlite y en
+  opcional), que lo publicado en `sentisalud` sea el commit `e5e4f0c`. Lo técnico se comprueba en PGlite y en
   `control-entes-prueba` antes de producción.
 - H1 puede dejar planes en formulación «atascados» si Control Interno no valida: es lo que el proceso pide, pero
   conviene que la bandeja «Pendientes de su revisión» (`PantallaPlanes.tsx:550`) quede a la vista.
@@ -566,3 +690,22 @@ Riesgos que quedan:
   pendientes de la auditoría del 20-nov (memoria «pendientes-21-nov»: «soportes_read por dependencia»).
 - `docs/PLANES_DE_MEJORAMIENTO.md:62-81` describe los permisos de antes del script 28.
 - La semilla de la demo usa `secretario.demo@…` donde la cuenta es `secretaria.demo@…` (§10).
+
+## 14. Efectos exactos sobre la 2.6.0 de `sentisalud.github.io`
+
+La 2.6.0 está en el repositorio en el commit `e5e4f0c` («Estado inicial: Control de Entes 2.6.0»). Que sea idéntica a
+lo publicado en `sentisalud` (construido el 25-oct-2026): **por verificar**. Con ese código:
+
+| Acción en la 2.6.0 | Hoy | Con el 39 | Con el 40 |
+|---|---|---|---|
+| Control Interno «Reportar avance» | Tiene el botón (`e5e4f0c:src/js/19-planes-de-mejoramiento.js:84-85`, `pmCanReport` incluye a quien edita) y funciona | Error de la base: «Los avances los reporta la dependencia responsable…» (H2) | Igual |
+| Control Interno borra una acción | `pmDelete` (`e5e4f0c:…19…:710-724`) la borra | La base borra **0 filas sin error**: la 2.6.0 no revisa filas y dirá «Acción eliminada»; al recargar la acción vuelve a aparecer (H4). Es el efecto más confuso: avisar | Igual |
+| Dependencia reporta avance en un plan en formulación o de un hallazgo sin validar | Funciona (la 2.6.0 no conoce la formulación) | Error de la base (H2), que es lo correcto. Los planes anteriores al 28 tienen hallazgos «validado» (`28:33`) y siguen funcionando | Igual |
+| Avance sin soporte / cierre sin PDF | La 2.6.0 ya los exige (§9) | Sin efecto (H10) | Igual |
+| «Aprobar y suscribir» | Existe (`e5e4f0c:…19…:1333-1336`) | Sin cambio | Error de H1 si hay hallazgos sin validar. La 2.6.0 no tiene formulación: esos hallazgos solo se pueden validar en la 3.0 |
+| «Validar de inmediato» al reportar | Casilla para quien edita (`e5e4f0c:…19…:2390`) | Control Interno ya no reporta (H2) | Error con H3-A |
+| Crear plan con «Nuevo plan» ya en ejecución | Funciona | Sin cambio | Error de H1 («Un plan nuevo empieza en formulación…») |
+
+Conclusión: ninguno de estos efectos daña datos, pero dos confunden (el borrado que no borra y los errores nuevos de
+Control Interno). Por eso, antes del 39 en producción: retirar la copia de `sentisalud` o avisar a Control Interno
+(§0, punto 2; decisión de Erika).
