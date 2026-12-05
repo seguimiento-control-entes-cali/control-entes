@@ -11,8 +11,7 @@
      11  correos del directorio: tiene datos reales y vive en datos_privados/, nunca en el repositorio.
      15  ya no hace nada (la programación de tareas pasó al 21).
      21  programa las tareas (pg_cron) leyendo la bóveda: se ejecuta aparte, solo donde haya que programarlas.
-     25  programa el aviso diario de planes (pg_cron, apagado): igual que el 21, se ejecuta aparte.
-     38  pasa la copia de seguridad de semanal a diaria (cambia el horario de una tarea de pg_cron): igual que el 21.
+     25  aviso diario de planes (pg_cron, apagado); 38  copia de seguridad diaria (cambia una tarea de pg_cron): igual que el 21.
    Los begin; y commit; propios de cada script se quitan: todo el instalador va en una sola transacción.
    ===================================================================== */
 import fs from 'node:fs';

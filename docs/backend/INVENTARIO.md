@@ -151,7 +151,7 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 | Tarea | Horario (UTC) | Hora Colombia | Estado según los scripts | Programada en |
 |---|---|---|---|---|
-| `respaldo-semanal` | `0 4 * * 1` | domingo 11:00 p. m. | activa | `21_programar_tareas_boveda.sql:55-57` |
+| `respaldo-semanal` (nombre histórico) | `0 4 * * 1` hoy en producción; `0 4 * * *` con el script 38 y en el 21 actual | domingo 11:00 p. m. hoy; todos los días 11:00 p. m. con el 38 (preparado, sin ejecutar) | activa | `21_programar_tareas_boveda.sql:55-57` (diario) y `38_respaldo_diario.sql` (pasa la existente a diaria) |
 | `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:64-66` |
 | `avisos-planes` | `0 12 * * 1-5` | lunes a viernes 7:00 a. m. | **siempre desactivada**; fuera del instalador | `25_programar_avisos.sql:41-44` |
 
