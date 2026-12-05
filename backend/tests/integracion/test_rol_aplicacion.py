@@ -1,0 +1,424 @@
+"""B-20: el script supabase/37_rol_aplicacion.sql, probado en PostgreSQL REAL (versión en ``show server_version``).
+
+La misma batería corre en PGlite desde la raíz (``tests/rol-aplicacion.test.mjs``).
+Hallazgo V-03 (observación del validador): ``ce_app`` puede ejecutar, sin cambiar de rol, las funciones que PUBLIC puede
+ejecutar. Aquí se listan TODAS y se comprueba qué hace cada una sin usuario; una nueva obliga a revisar esta lista.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import AsyncIterator
+
+import asyncpg
+import pytest
+
+from tests.integracion.preparar_bd import RAIZ_REPOSITORIO, BaseDePrueba
+
+pytestmark = pytest.mark.anyio
+
+SCRIPT_37 = (RAIZ_REPOSITORIO / "supabase" / "37_rol_aplicacion.sql").read_text(encoding="utf-8")
+# La primera consulta de verificación del script (una fila, todas las columnas en true)
+_i = SCRIPT_37.index("select\n  exists (select 1 from pg_roles where rolname = 'ce_app')")
+VERIFICACION_37 = SCRIPT_37[_i : SCRIPT_37.index(";\n", _i)]
+
+CINCO_Y_DOS_PRIVILEGIADAS = (
+    "cargar_historico",
+    "sembrar_desde_historico",
+    "pm_importar",
+    "pm_revisar_avance",
+    "pm_eliminar_plan",
+    "cerrar_requerimiento",
+    "pm_enviar_formulacion",
+)
+
+
+@pytest.fixture
+async def como_app(base: BaseDePrueba) -> AsyncIterator[asyncpg.Connection[asyncpg.Record]]:
+    """Conexión como ce_app, SIN cambiar de rol (autocommit: cada consulta es una sentencia suelta)."""
+    con = await asyncpg.connect(base.url_app)
+    try:
+        yield con
+    finally:
+        await con.close()
+
+
+async def _verificacion(con: asyncpg.Connection[asyncpg.Record]) -> dict[str, bool]:
+    fila = await con.fetchrow(VERIFICACION_37)
+    assert fila is not None
+    return dict(fila.items())
+
+
+async def test_la_verificacion_del_script_sale_toda_en_true(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
+    resultado = await _verificacion(conexion_admin)
+    assert len(resultado) == 15
+    assert {
+        "ce_app_sin_ajustes_propios",
+        "authenticated_sin_ajustes_peligrosos",
+        "sin_ajustes_peligrosos_para_todos_los_roles",
+        "sin_crear_en_otros_esquemas",
+    } <= set(resultado)
+    assert all(v is True for v in resultado.values()), resultado
+
+
+async def test_el_script_es_idempotente(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
+    for _ in range(2):
+        await conexion_admin.execute(SCRIPT_37)
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+def test_el_script_no_trae_contrasena_ni_secretos() -> None:
+    sin_comentarios = "\n".join(linea for linea in SCRIPT_37.splitlines() if not linea.lstrip().startswith("--"))
+    assert not re.search(r"\bpassword\b|\bencrypted\b", sin_comentarios, re.IGNORECASE)
+    assert "service_role" not in sin_comentarios
+    assert "sb_secret" not in SCRIPT_37
+
+
+async def test_atributos_del_rol(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
+    r = await conexion_admin.fetchrow(
+        "select rolcanlogin, rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication, rolinherit"
+        " from pg_roles where rolname = 'ce_app'"
+    )
+    assert r is not None
+    assert dict(r) == {
+        "rolcanlogin": True,
+        "rolsuper": False,
+        "rolbypassrls": False,
+        "rolcreatedb": False,
+        "rolcreaterole": False,
+        "rolreplication": False,
+        "rolinherit": False,
+    }
+    miembro_de = [
+        x["rolname"]
+        for x in await conexion_admin.fetch(
+            "select g.rolname from pg_auth_members m join pg_roles g on g.oid = m.roleid"
+            " join pg_roles u on u.oid = m.member where u.rolname = 'ce_app'"
+        )
+    ]
+    assert miembro_de == ["authenticated"]
+
+
+async def test_sin_cambiar_de_rol_no_lee_ninguna_tabla_ni_vista(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    consultas = await conexion_admin.fetch(
+        "select format('select count(*) from %I.%I', n.nspname, c.relname) as q"
+        " from pg_class c join pg_namespace n on n.oid = c.relnamespace"
+        " where n.nspname in ('public', 'auth', 'storage') and c.relkind in ('r', 'p', 'v', 'm', 'f') order by 1"
+    )
+    assert len(consultas) >= 27
+    for fila in consultas:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await como_app.fetchval(fila["q"])
+
+
+async def test_sin_cambiar_de_rol_no_escribe_ni_crea_nada(como_app: asyncpg.Connection[asyncpg.Record]) -> None:
+    for sentencia in (
+        "insert into public.config default values",
+        "update public.config set dias_rojo = 1",
+        "delete from public.audit_log",
+        "truncate public.requerimientos",
+        "create table public.intruso (x int)",
+        "create schema intruso",
+    ):
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await como_app.execute(sentencia)
+
+
+async def test_no_ejecuta_las_funciones_privilegiadas_sin_cambiar_de_rol(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    llamadas = await conexion_admin.fetch(
+        """
+        select p.proname,
+               'select * from ' || p.oid::regproc::text || '(' || coalesce(
+                 (select string_agg('null::' || format_type(a, null), ', ')
+                    from unnest(string_to_array(p.proargtypes::text, ' ')::oid[]) as a where p.proargtypes::text <> ''),
+                 '') || ')' as llamada
+          from pg_proc p
+         where p.pronamespace = 'public'::regnamespace and p.proname = any ($1::text[]) and p.prokind = 'f'
+        """,
+        list(CINCO_Y_DOS_PRIVILEGIADAS),
+    )
+    assert {f["proname"] for f in llamadas} == set(CINCO_Y_DOS_PRIVILEGIADAS)
+    for f in llamadas:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match=r"permiso denegado|permission denied"):
+            await como_app.fetch(f["llamada"])
+
+
+async def test_solo_puede_cambiarse_a_authenticated(como_app: asyncpg.Connection[asyncpg.Record]) -> None:
+    async with como_app.transaction():
+        await como_app.execute("set local role authenticated")
+        assert await como_app.fetchval("select current_user") == "authenticated"
+    for rol in ("anon", "service_role", "postgres", "pg_read_all_data"):
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            async with como_app.transaction():
+                await como_app.execute(f"set local role {rol}")  # nombres fijos de esta prueba, sin entrada externa
+
+
+async def test_cambiado_a_authenticated_sin_usuario_la_rls_no_deja_ver_nada(
+    como_app: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        await como_app.fetchval("select count(*) from public.requerimientos")
+    async with como_app.transaction():
+        await como_app.execute("set local role authenticated")
+        # sin usuario fijado, la RLS no deja ver nada (auth.uid() es nulo)
+        assert await como_app.fetchval("select count(*) from public.requerimientos") == 0
+        assert await como_app.fetchval("select public.current_rol()") is None
+
+
+# --- V-03: funciones ejecutables sin cambiar de rol (permiso por defecto de PUBLIC) ----------------------------
+async def _ejecutables(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> list[asyncpg.Record]:
+    return await conexion_admin.fetch(
+        "select p.oid::regprocedure::text as firma, p.proname, p.prosecdef,"
+        " p.prorettype = 'trigger'::regtype as trigger"
+        " from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'"
+        " and has_function_privilege('ce_app', p.oid, 'execute') order by 1"
+    )
+
+
+# Funciones security definer de public que ce_app ejecuta por PUBLIC y qué hacen SIN usuario (revisado el 2-dic-2026):
+SECURITY_DEFINER_REVISADAS = {
+    "current_dep": "devuelve nulo",
+    "current_dep_name": "devuelve nulo",
+    "current_rol": "devuelve nulo",
+    "escalar_requerimiento": "niega: Tu rol no puede escalar alertas",
+    "verificar_cadena_auditoria": "niega: Sin permiso",
+    "org_oficial": "HALLAZGO: no niega (ver prueba aparte)",
+}
+SIN_SECURITY_DEFINER_NI_DISPARADOR = {
+    "audit_hash",
+    "org_key",
+    "pm_interno",
+    "pm_misma_operacion",
+    "pm_resolucion_de",
+}
+
+
+async def test_la_lista_de_funciones_ejecutables_por_ce_app_es_la_revisada(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    filas = await _ejecutables(conexion_admin)
+    definer = {f["proname"] for f in filas if f["prosecdef"] and not f["trigger"]}
+    puras = {f["proname"] for f in filas if not f["prosecdef"] and not f["trigger"]}
+    assert definer == set(SECURITY_DEFINER_REVISADAS), "función security definer nueva: revisar V-03"
+    assert puras == SIN_SECURITY_DEFINER_NI_DISPARADOR, "función nueva ejecutable por PUBLIC: revisar V-03"
+    assert any(f["trigger"] for f in filas)
+
+
+async def test_ninguna_security_definer_ejecutable_se_salta_su_control_sin_usuario(
+    como_app: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    assert await como_app.fetchval("select public.current_rol()") is None
+    assert await como_app.fetchval("select public.current_dep()") is None
+    assert await como_app.fetchval("select public.current_dep_name()") is None
+    with pytest.raises(asyncpg.RaiseError, match="Sin permiso"):
+        await como_app.fetch("select * from public.verificar_cadena_auditoria()")
+    with pytest.raises(asyncpg.RaiseError, match="Tu rol no puede escalar alertas"):
+        await como_app.execute("select public.escalar_requerimiento(gen_random_uuid())")
+
+
+async def test_hallazgo_org_oficial_no_exige_usuario_pero_solo_devuelve_un_nombre(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """HALLAZGO V-03 (media-baja): ``org_oficial(text)`` es security definer, la ejecuta PUBLIC y NO niega sin usuario.
+
+    Lee ``historico_requerimientos`` y ``dependencias`` saltándose la RLS, pero solo devuelve el nombre oficial de un
+    organismo cuyo nombre el llamador ya conoce (normalizado por ``org_key``); no devuelve filas ni otros datos. No se
+    corrige aquí (cambiaría permisos de producción): decisión de Erika en un script aparte. Esta prueba fija el
+    comportamiento conocido para que cualquier cambio (a favor o en contra) se note.
+    """
+    nombre = await conexion_admin.fetchval("select nombre from public.dependencias order by id limit 1")
+    assert await como_app.fetchval("select public.org_oficial($1)", nombre) == nombre
+    assert await como_app.fetchval("select public.org_oficial($1)", "No existe este organismo ficticio") is None
+
+
+async def test_las_funciones_de_disparador_no_se_pueden_llamar_a_mano(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    llamadas = 0
+    for f in await _ejecutables(conexion_admin):
+        if f["trigger"]:
+            llamadas += 1
+            with pytest.raises(asyncpg.PostgresError, match=r"trigger|disparador"):
+                await como_app.execute(f"select {f['firma'].split('(')[0]}()")  # nombres que salen del catálogo
+    assert llamadas > 0
+
+
+# --- los dos caminos de «cambiarse sin heredar» y la protección del script --------------------------------------
+async def test_camino_para_postgresql_15_o_anterior_tambien_deja_sin_herencia(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """La pertenencia a secas (sin opciones por concesión) NO hereda gracias al atributo NOINHERIT del rol."""
+    await conexion_admin.execute("revoke authenticated from ce_app")
+    try:
+        await conexion_admin.execute("grant authenticated to ce_app")  # lo que ejecuta el script en PostgreSQL <= 15
+        assert not await conexion_admin.fetchval("select pg_has_role('ce_app', 'authenticated', 'usage')")
+        assert await conexion_admin.fetchval("select pg_has_role('ce_app', 'authenticated', 'member')")
+    finally:
+        await conexion_admin.execute(SCRIPT_37)
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_reejecutar_corrige_una_pertenencia_con_herencia(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    version = int(await conexion_admin.fetchval("show server_version_num"))
+    if version < 160000:
+        pytest.skip("Las opciones por concesión (WITH INHERIT) existen desde PostgreSQL 16.")
+    await conexion_admin.execute("grant authenticated to ce_app with inherit true")
+    assert await conexion_admin.fetchval("select pg_has_role('ce_app', 'authenticated', 'usage')")
+    await conexion_admin.execute(SCRIPT_37)
+    assert not await conexion_admin.fetchval("select pg_has_role('ce_app', 'authenticated', 'usage')")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_el_script_se_detiene_si_el_rol_trae_privilegios_de_mas(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    await conexion_admin.execute("alter role ce_app bypassrls")
+    try:
+        with pytest.raises(asyncpg.RaiseError, match="privilegios de más"):
+            await conexion_admin.execute(SCRIPT_37)
+    finally:
+        await conexion_admin.execute("rollback")  # el script abrió su transacción y falló a propósito
+        await conexion_admin.execute("alter role ce_app nobypassrls")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_el_script_se_detiene_si_el_rol_es_miembro_de_otro_rol(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    await conexion_admin.execute("create role ce_prueba_extra nologin")
+    try:
+        await conexion_admin.execute("grant ce_prueba_extra to ce_app")
+        with pytest.raises(asyncpg.RaiseError, match="miembro de otros roles"):
+            await conexion_admin.execute(SCRIPT_37)
+    finally:
+        await conexion_admin.execute("rollback")
+        await conexion_admin.execute("drop role ce_prueba_extra")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_el_script_se_detiene_si_el_rol_tiene_admin_option_y_la_verificacion_lo_marca(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Hallazgo del validador (2-dic-2026): con ADMIN OPTION, ce_app podría quitar authenticated a otros roles."""
+    await conexion_admin.execute("grant authenticated to ce_app with admin option")
+    try:
+        assert not (await _verificacion(conexion_admin))["solo_miembro_de_authenticated"]
+        with pytest.raises(asyncpg.RaiseError, match="ADMIN OPTION"):
+            await conexion_admin.execute(SCRIPT_37)
+        await conexion_admin.execute("rollback")
+        assert await conexion_admin.fetchval(
+            "select admin_option from pg_auth_members where member = 'ce_app'::regrole"
+        )  # no cambió nada
+    finally:
+        await conexion_admin.execute("revoke admin option for authenticated from ce_app")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+@pytest.mark.parametrize(
+    ("rol", "ajuste", "columna", "esperado"),
+    [
+        ("ce_app", "search_path = pg_temp, public", "ce_app_sin_ajustes_propios", False),
+        ("ce_app", "statement_timeout = '1s'", "ce_app_sin_ajustes_propios", False),
+        ("authenticated", "search_path = pg_temp, public", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "role = 'postgres'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "request.jwt.claim.sub = 'x'", "authenticated_sin_ajustes_peligrosos", False),
+        # lo que Supabase puede traer: un tiempo máximo (por verificar) NO es peligroso
+        ("authenticated", "statement_timeout = '8s'", "authenticated_sin_ajustes_peligrosos", True),
+        # ronda 4: los nombres de ajustes no distinguen mayúsculas, pero pg_db_role_setting guarda el texto tal cual
+        ("authenticated", "\"Statement_Timeout\" = '8s'", "authenticated_sin_ajustes_peligrosos", True),
+        ("authenticated", "\"PM.interno\" = '1'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "\"Search_Path\" = 'pg_temp, public'", "authenticated_sin_ajustes_peligrosos", False),
+        ("authenticated", "\"ROLE\" = 'postgres'", "authenticated_sin_ajustes_peligrosos", False),
+    ],
+    ids=[
+        "ce_app_search_path",
+        "ce_app_statement_timeout",
+        "authenticated_search_path",
+        "authenticated_role",
+        "authenticated_request_jwt",
+        "authenticated_statement_timeout_se_acepta",
+        "authenticated_Statement_Timeout_con_mayusculas_se_acepta",
+        "authenticated_PM_interno_con_mayusculas",
+        "authenticated_Search_Path_con_mayusculas",
+        "authenticated_ROLE_con_mayusculas",
+    ],
+)
+async def test_la_verificacion_detecta_ajustes_persistentes_de_rol(
+    conexion_admin: asyncpg.Connection[asyncpg.Record], rol: str, ajuste: str, columna: str, esperado: bool
+) -> None:
+    """Hallazgo del 2.º validador: ``alter role authenticated set search_path = pg_temp`` valdría para todos.
+
+    Se prueba con ``alter role ... in database <esta base>`` para no tocar el rol de otras bases del servidor de prueba.
+    """
+    base_actual = await conexion_admin.fetchval("select current_database()")
+    alcance = f'alter role {rol} in database "{base_actual}"'
+    try:
+        await conexion_admin.execute(f"{alcance} set {ajuste}")
+        assert (await _verificacion(conexion_admin))[columna] is esperado
+    finally:
+        await conexion_admin.execute(f"{alcance} reset all")
+    assert all((await _verificacion(conexion_admin)).values())  # y limpia, vuelve a true
+
+
+@pytest.mark.parametrize(
+    ("ajuste", "esperado"),
+    [
+        ("search_path = pg_temp, public", False),
+        ("role = 'postgres'", False),
+        ("session_authorization = 'postgres'", False),
+        ("request.jwt.claim.sub = 'x'", False),
+        ("pm.interno = '1'", False),
+        ("statement_timeout = '8s'", True),
+        ("app.settings.algo = 'x'", True),
+        # ronda 4: con mayúsculas (el validador mostró que `"PM.interno"` se guardaba como PM.interno=1 y salía true)
+        ("\"PM.interno\" = '1'", False),
+        ("\"Pm.Interno\" = '1'", False),
+        ("\"REQUEST.jwt.claim.sub\" = 'x'", False),
+        ("\"Request.JWT.claims\" = '{}'", False),
+        ("\"Search_Path\" = 'pg_temp, public'", False),
+        ("\"ROLE\" = 'postgres'", False),
+        ("\"Session_Authorization\" = 'postgres'", False),
+        ("\"Statement_Timeout\" = '8s'", True),
+        ("\"App.Settings.Algo\" = 'x'", True),
+    ],
+)
+async def test_la_verificacion_detecta_ajustes_para_todos_los_roles(
+    conexion_admin: asyncpg.Connection[asyncpg.Record], ajuste: str, esperado: bool
+) -> None:
+    """Ronda 3: ``alter role all in database ... set`` (setrole = 0) vale para ce_app y authenticated
+    sin fila propia."""
+    base_actual = await conexion_admin.fetchval("select current_database()")
+    alcance = f'alter role all in database "{base_actual}"'
+    try:
+        await conexion_admin.execute(f"{alcance} set {ajuste}")
+        assert (await _verificacion(conexion_admin))["sin_ajustes_peligrosos_para_todos_los_roles"] is esperado
+    finally:
+        await conexion_admin.execute(f"{alcance} reset all")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_la_verificacion_detecta_create_en_otros_esquemas_y_la_consulta_lista_los_permisos_ajenos(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    _i = SCRIPT_37.index("select n.nspname::text as esquema")
+    consulta_info = SCRIPT_37[_i : SCRIPT_37.index(";\n", _i)]
+    await conexion_admin.execute("create schema extra_ajeno")
+    try:
+        assert (await _verificacion(conexion_admin))["sin_crear_en_otros_esquemas"] is True
+        await conexion_admin.execute("grant create on schema extra_ajeno to public")
+        assert (await _verificacion(conexion_admin))["sin_crear_en_otros_esquemas"] is False
+        await conexion_admin.execute("revoke create on schema extra_ajeno from public")
+        assert [dict(r) for r in await conexion_admin.fetch(consulta_info)] == []
+        await conexion_admin.execute("create table extra_ajeno.t (a int); grant select on extra_ajeno.t to public")
+        assert [dict(r) for r in await conexion_admin.fetch(consulta_info)] == [
+            {"esquema": "extra_ajeno", "objeto": "t", "tipo": "r"}
+        ]
+    finally:
+        await conexion_admin.execute("drop schema extra_ajeno cascade")
+    assert all((await _verificacion(conexion_admin)).values())

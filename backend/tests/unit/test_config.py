@@ -9,8 +9,9 @@ import re
 import pytest
 
 from control_entes.core import config as modulo_config
+from control_entes.core import contexto_bd
 from control_entes.core.config import Config, ErrorConfiguracion
-from control_entes.main import app_desde_entorno
+from control_entes.main import app_desde_entorno, crear_app
 from tests.conftest import RAIZ_BACKEND
 
 BASE = {"CE_ENTORNO": "desarrollo", "CE_ORIGENES_PERMITIDOS": "http://localhost:5173"}
@@ -182,3 +183,76 @@ def test_env_example_no_trae_secretos() -> None:
             continue
         _, _, valor = linea.partition("=")
         assert "service_role" not in valor.lower()
+
+
+# --- B-22b ronda 2 (E): verificar la identidad tras cada sentencia, solo pruebas y desarrollo -------------------------
+def test_verificar_identidad_por_sentencia_esta_apagada_por_defecto() -> None:
+    assert Config.desde_entorno(BASE).bd_verificar_identidad_por_sentencia is False
+    assert (
+        Config.desde_entorno(
+            {**BASE, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "0"}
+        ).bd_verificar_identidad_por_sentencia
+        is False
+    )
+
+
+@pytest.mark.parametrize("entorno", ["desarrollo", "prueba"])
+def test_verificar_identidad_por_sentencia_se_puede_encender_fuera_de_produccion(entorno: str) -> None:
+    cfg = Config.desde_entorno({**BASE, "CE_ENTORNO": entorno, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "1"})
+    assert cfg.bd_verificar_identidad_por_sentencia is True
+
+
+@pytest.mark.parametrize("valor", ["1", "true", "TRUE", "si"])
+def test_verificar_identidad_por_sentencia_en_produccion_no_arranca(valor: str) -> None:
+    entorno = {
+        "CE_ENTORNO": "produccion",
+        "CE_ORIGENES_PERMITIDOS": "https://app.ejemplo.test",
+        "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": valor,
+    }
+    with pytest.raises(ErrorConfiguracion, match="no se permite en producción"):
+        Config.desde_entorno(entorno)
+
+
+def test_verificar_identidad_por_sentencia_con_un_valor_raro_se_rechaza() -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA debe ser"):
+        Config.desde_entorno({**BASE, "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA": "quizás"})
+
+
+# --- Bloqueante 1 de la ronda 3: la variable DEBE llegar a la puerta única (antes se leía y nadie la usaba) -----------
+VARIABLE_VERIFICAR = "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA"
+
+
+def test_la_puerta_unica_arranca_con_la_verificacion_por_sentencia_apagada() -> None:
+    assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is False
+
+
+@pytest.mark.parametrize("valor", [True, False])
+def test_crear_app_pasa_la_configuracion_a_la_puerta_unica(valor: bool) -> None:
+    config = Config(
+        entorno="prueba", origenes_permitidos=("https://app.ejemplo.test",), bd_verificar_identidad_por_sentencia=valor
+    )
+    crear_app(config)
+    assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is valor
+
+
+def test_la_variable_de_entorno_llega_a_la_puerta_unica_por_el_arranque_real(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Camino completo: variable de entorno, ``app_desde_entorno``, ``Config``, ``crear_app`` y ``contexto_bd``."""
+    for nombre, valor in {**BASE, "CE_ENTORNO": "prueba", VARIABLE_VERIFICAR: "1"}.items():
+        monkeypatch.setenv(nombre, valor)
+    app_desde_entorno()
+    assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is True
+    monkeypatch.setenv(VARIABLE_VERIFICAR, "0")
+    app_desde_entorno()
+    assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is False
+
+
+def test_crear_app_se_niega_a_encender_la_verificacion_en_produccion() -> None:
+    """Una ``Config`` armada a mano no pasa por ``desde_entorno``: ``crear_app`` repite la regla."""
+    config = Config(
+        entorno="produccion",
+        origenes_permitidos=("https://app.ejemplo.test",),
+        bd_verificar_identidad_por_sentencia=True,
+    )
+    with pytest.raises(RuntimeError, match="no se permite en producción"):
+        crear_app(config)
+    assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is False

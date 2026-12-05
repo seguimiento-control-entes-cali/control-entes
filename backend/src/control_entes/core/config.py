@@ -29,6 +29,11 @@ VAR_ORIGENES: Final = "CE_ORIGENES_PERMITIDOS"
 VAR_SUPABASE_URL: Final = "CE_SUPABASE_URL"
 VAR_CLAVE_PUBLICABLE: Final = "CE_SUPABASE_CLAVE_PUBLICABLE"
 VAR_NIVEL_REGISTRO: Final = "CE_NIVEL_REGISTRO"
+# Solo desarrollo y prueba: comprueba el usuario de la base después de CADA consulta (core/contexto_bd.py). Cuesta una
+# consulta más por sentencia; en producción debe estar apagada y la configuración se niega a arrancar si se enciende.
+VAR_VERIFICAR_IDENTIDAD: Final = "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA"
+_VERDADEROS: Final = ("1", "true", "si", "sí")
+_FALSOS: Final = ("", "0", "false", "no")
 
 # Mismos patrones que frontend/src/config/entorno.ts:43-47.
 _URL_SUPABASE = re.compile(r"^https://[a-z0-9]{20}\.supabase\.co$")
@@ -63,6 +68,7 @@ class Config:
     supabase_url: str = ""
     clave_publicable: str = ""
     nivel_registro: str = "INFO"
+    bd_verificar_identidad_por_sentencia: bool = False
 
     @property
     def documentacion_visible(self) -> bool:
@@ -107,6 +113,13 @@ class Config:
         if nivel not in NIVELES_REGISTRO:
             problemas.append(f"{VAR_NIVEL_REGISTRO} debe ser uno de: {', '.join(NIVELES_REGISTRO)}")
 
+        verificar_txt = env.get(VAR_VERIFICAR_IDENTIDAD, "").strip().lower()
+        verificar = verificar_txt in _VERDADEROS
+        if verificar_txt not in _VERDADEROS + _FALSOS:
+            problemas.append(f"{VAR_VERIFICAR_IDENTIDAD} debe ser 1 o 0 (solo desarrollo y prueba)")
+        elif verificar and entorno == "produccion":
+            problemas.append(f"{VAR_VERIFICAR_IDENTIDAD} no se permite en producción (solo desarrollo y prueba)")
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -115,6 +128,7 @@ class Config:
             supabase_url=supabase_url,
             clave_publicable=clave,
             nivel_registro=nivel,
+            bd_verificar_identidad_por_sentencia=verificar,
         )
 
 

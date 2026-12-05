@@ -25,7 +25,10 @@ from typing import Final, Literal, cast
 from fastapi import Depends, FastAPI, Request
 from fastapi.params import Depends as ParamDepends
 from fastapi.routing import APIRoute, iter_route_contexts
+from starlette.exceptions import WebSocketException
+from starlette.requests import HTTPConnection
 from starlette.routing import BaseRoute
+from starlette.status import WS_1008_POLICY_VIOLATION
 
 from control_entes.core.errores import Codigo, ErrorApi, id_de_peticion
 from control_entes.core.registro import plantilla_de_ruta, registrar
@@ -63,18 +66,27 @@ def _token_de_cabecera(request: Request) -> str | None:
     return None
 
 
-def _denegar(request: Request, estado: int, detalle: str, codigo: Codigo, rol: Rol | None = None) -> ErrorApi:
-    """Registra el intento denegado (sin datos personales) y devuelve el error a lanzar."""
+def _denegar(
+    conexion: HTTPConnection, estado: int, detalle: str, codigo: Codigo, rol: Rol | None = None
+) -> ErrorApi | WebSocketException:
+    """Registra el intento denegado (sin datos personales) y devuelve el error a lanzar.
+
+    Acepta cualquier ``HTTPConnection`` (B-14): una conexión websocket no tiene método ni respuesta HTTP, así que se
+    devuelve un ``WebSocketException`` con código 1008 (violación de política) y se registra ``metodo=WEBSOCKET``.
+    """
+    es_websocket = conexion.scope["type"] == "websocket"
     registrar(
         logging.WARNING,
         "acceso_denegado",
-        id_peticion=id_de_peticion(request),
-        ruta=plantilla_de_ruta(request.scope),
-        metodo=request.method,
+        id_peticion=id_de_peticion(conexion),
+        ruta=plantilla_de_ruta(conexion.scope),
+        metodo="WEBSOCKET" if es_websocket else str(conexion.scope.get("method", "")),
         estado=estado,
         codigo=codigo.value,
         rol=rol.value if rol else None,
     )
+    if es_websocket:
+        return WebSocketException(code=WS_1008_POLICY_VIOLATION, reason=detalle)
     cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else None
     return ErrorApi(estado, detalle, codigo, cabeceras)
 
@@ -155,24 +167,35 @@ def acceso_roles(*roles: Rol) -> ParamDepends:
 
 
 def politicas_de_ruta(ruta: BaseRoute | None) -> list[Politica]:
-    """Políticas declaradas en una ruta (buscadas también dentro de dependencias anidadas)."""
+    """Políticas que CUENTAN como declaradas en una ruta.
+
+    Regla (B-16): una política restrictiva (``sesion``, ``cualquier_rol`` o ``roles``) cuenta aunque venga dentro de
+    una dependencia auxiliar, porque se ejecuta igual y solo puede restringir. La política ``publico`` cuenta SOLO si
+    está declarada directamente en la ruta (``dependencies=[...]``, el ``APIRouter`` o un parámetro de la función): una
+    ruta no puede quedar abierta por una declaración escondida en una dependencia auxiliar, que nadie vería al revisar
+    la ruta. Si es lo único que hay, la ruta se considera sin declarar y se niega.
+    """
     if not isinstance(ruta, APIRoute):
         return []
     encontradas: list[Politica] = []
-    pendientes = list(ruta.dependant.dependencies)
+    pendientes = [(dep, 1) for dep in ruta.dependant.dependencies]  # (dependencia, profundidad)
     while pendientes:
-        dep = pendientes.pop()
-        if isinstance(dep.call, Politica):
+        dep, profundidad = pendientes.pop()
+        if isinstance(dep.call, Politica) and (dep.call.tipo != "publico" or profundidad == 1):
             encontradas.append(dep.call)
-        pendientes.extend(dep.dependencies)
+        pendientes.extend((sub, profundidad + 1) for sub in dep.dependencies)
     return encontradas
 
 
-async def guardia_negar_por_defecto(request: Request) -> None:
-    """Dependencia GLOBAL: si la ruta que se va a ejecutar no declara su acceso, responde 403."""
-    if not politicas_de_ruta(request.scope.get("route")):
+async def guardia_negar_por_defecto(conexion: HTTPConnection) -> None:
+    """Dependencia GLOBAL: si la ruta que se va a ejecutar no declara su acceso, responde 403.
+
+    Recibe ``HTTPConnection`` (y no ``Request``) para que también valga en websockets (B-14): una ruta websocket nunca
+    declara acceso (no es ``APIRoute``), así que se rechaza con el código 1008 en lugar de fallar por un error de tipo.
+    """
+    if not politicas_de_ruta(conexion.scope.get("route")):
         raise _denegar(
-            request, 403, "La ruta no tiene reglas de acceso declaradas; se niega por defecto.", Codigo.SIN_PERMISO
+            conexion, 403, "La ruta no tiene reglas de acceso declaradas; se niega por defecto.", Codigo.SIN_PERMISO
         )
 
 

@@ -20,8 +20,8 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 | Paso | Qué | Necesita a Erika | Bloquea |
 |---|---|---|---|
 | `[E]` B-00a | Aprobar este diseño y la numeración 37+ para los scripts del backend (P-07; el 35 es el celular cifrado y el 36 la corrección O6) | Sí, decisión | B-20 |
-| `[E]` B-00b | Confirmar la meta: 80 usuarios simultáneos y tiempos de respuesta aceptables (P-05) | Sí, decisión | B-60 |
-| `[E]` B-00c | Decidir el método de validación del token (P-01): preguntar a Auth o verificar firma local | Sí, con dato del panel de Supabase | B-21 |
+| `[x]` B-00b | **Decidido por Erika el 2-dic-2026:** meta de **menos de 2 segundos** de respuesta para una pantalla normal con **80 usuarios simultáneos** (P-05 respondida). Falta definir cómo se mide «pantalla normal» al preparar B-44 | Decidido | B-44 y B-60 |
+| `[x]` B-00c | **Decidido el 2-dic-2026** (Erika delegó en Claude con la condición «rápido, ágil, eficaz y seguro, que no trabe al usuario»; P-01 respondida): **verificar la firma del token EN EL SERVIDOR con las claves públicas del proyecto (JWKS)**, guardadas en memoria y renovadas cada cierto tiempo, sin llamar a Supabase en cada petición. Requiere «JWT signing keys» asimétricas: **por verificar en el panel**; si el proyecto usa el secreto legacy, Erika cambiaría a signing keys (pasos **por verificar** en la documentación de Supabase). Mientras tanto, respaldo: preguntar a Supabase Auth con caché corta por token. El `aal` sale del token ya validado. **B-23 todavía no se implementa** | Decidido (queda el dato del panel) | B-23 |
 
 ## Bloque A · Esqueleto que no toca ninguna base
 
@@ -38,7 +38,7 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 | `[x]` B-09 | Formato, lint y tipos de Python | `pyproject.toml` | Comandos en verde (herramientas del plan: `ruff`, `mypy --strict`, `docs/migracion/README.md:626`; versiones por verificar) | Bajo | No |
 | `[x]` B-10 | Flujo de GitHub Actions solo para `backend/`: pruebas en UTC y America/Bogota (como la CI actual, `docs/migracion/README.md:503-505`) y construcción del contenedor | `.github/workflows/backend.yml`, `backend/Dockerfile` | Ejecución en verde en la rama; los flujos actuales intactos | Bajo-medio (CI nueva) | No para la rama; sí para volverlo obligatorio en `main` |
 | `[x]` B-11 | Exportar OpenAPI a un archivo versionado | `backend/openapi.json` | Prueba: el archivo coincide con la app (falla si se olvida regenerar) | Bajo | No |
-| `[~]` B-12 | Publicar la imagen del contenedor en `ghcr.io` **solo en un envío a `main`** (no en solicitudes de cambios), con permisos mínimos (`packages: write` solo en el trabajo `publicar`), etiquetas por commit (`sha-…`) y `latest`, sin secretos propios (usa el `GITHUB_TOKEN` del flujo) | `.github/workflows/backend.yml` (trabajo `publicar`) | `tests/unit/test_empaquetado.py` revisa el texto del flujo; la publicación real solo se comprueba en Actions al unir a `main` (**por verificar**) | Bajo-medio (publica un paquete) | Sí: confirmar visibilidad del paquete en GitHub |
+| `[x]` B-12 | Publicar la imagen del contenedor en `ghcr.io` **solo en un envío a `main`** (no en solicitudes de cambios), con permisos mínimos (`packages: write` solo en el trabajo `publicar`), etiquetas por commit (`sha-…`) y `latest`, sin secretos propios (usa el `GITHUB_TOKEN` del flujo) | `.github/workflows/backend.yml` (trabajo `publicar`) | `tests/unit/test_empaquetado.py` revisa el texto del flujo; la publicación real solo se comprueba en Actions al unir a `main`. **Hecho (dato del coordinador, 2-dic-2026):** al unir el PR #73 el trabajo «publicar» terminó en success sobre `f3cbe1d`; la **visibilidad del paquete queda por verificar** (el token del equipo no puede listar paquetes: respuesta 403) | Bajo-medio (publica un paquete) | Sí: confirmar visibilidad del paquete en GitHub |
 | `[x]` B-13 | Guía de instalación para DATIC: requisitos, dos caminos (Docker con la imagen de `ghcr.io`; Python 3.12 + uv), variables (solo nombres), HTTPS con proxy inverso, ruta de salud, actualizar y volver atrás, registros y lo que falta | `docs/backend/INSTALACION_SERVIDOR.md` | Revisión de lectura por otro agente; lo que depende del servidor de la Alcaldía queda «por verificar» | Bajo | DATIC completa lo «por verificar» |
 
 **Salida del bloque A:** `uv run pytest` en verde en el equipo y en Actions; contenedor construido en Actions; `npm test`
@@ -60,7 +60,7 @@ disponible sin administrador → el contenedor se construye en GitHub Actions. L
 | B-09 | `ruff check` All checks passed; `ruff format --check` 29 files already formatted; `mypy` (strict) Success: no issues found in 29 source files |
 | B-10 | `.github/workflows/backend.yml` y `backend/Dockerfile`; **por verificar**: ejecución en verde en Actions (no se pudo correr aquí, sin Docker); `tests/unit/test_empaquetado.py` (10 pruebas) revisa el texto |
 | B-11 | `backend/openapi.json`; `tests/contrato/test_openapi.py` falla si no coincide; `--revisar` → «está al día» |
-| B-12, B-13 | Ver filas de arriba; la primera publicación en `ghcr.io` queda **por verificar** |
+| B-12, B-13 | Ver filas de arriba; la publicación en `ghcr.io` corrió con éxito el 2-dic-2026 al unir el PR #73 (dato del coordinador); la visibilidad del paquete sigue **por verificar** |
 
 **Validación del bloque A** (agente validador, 2-dic-2026; repitió todo, commit `51a4ae3`): B-01 a B-11 y B-13 en `[x]`; B-12 sigue en `[~]` hasta ver la primera publicación en `ghcr.io` al unir a `main`. Evidencia: `uv sync --locked` ok; `ruff check` All checks passed; `ruff format --check` 30 files already formatted; `mypy` Success (29 archivos); `lint-imports` 4 kept, 0 broken; `openapi --revisar` al día; `pytest` 146 passed en UTC y en America/Bogota; `npm test` (raíz, `CE_PGLITE`) exit 0. Actions del PR #73 (commit dd153eb): `calidad (UTC)`, `calidad (America/Bogota)`, `contenedor` en success y `publicar` skipped; el registro de `contenedor` muestra UID 10001, salida 2 sin configuración y `/salud` → `{"estado":"ok","version":"0.1.0"}`. Sensibilidad (revertida): quitar la negación por defecto, no revisar `exp`, dar rol a admin sin `aal2`, registrar `Authorization`, aceptar `sb_secret_`/`service_role` o tomar el rol del token hacen fallar las pruebas. Corregido: un `exp` fuera de rango (1e20, NaN, inf) daba 500; ahora 401 (3 pruebas nuevas). Observaciones (no bloquean): un `app.mount` hecho FUERA de `crear_app` no pasa por la guardia (dentro de `crear_app` lo detiene el arranque); un websocket se rechaza por un error de tipo de la guardia, no por diseño; acciones de Docker fijadas por etiqueta y no por huella.
 
@@ -72,18 +72,160 @@ Totales: `uv run pytest` → **143 passed** (también con `TZ=America/Bogota`: 1
 
 | Paso | Qué se hace | Archivos | Prueba | Riesgo | Erika |
 |---|---|---|---|---|---|
-| `[ ]` B-20 | Script **37** del rol `ce_app` (sin contraseña), idempotente, con verificación; instalador y huella regenerados | `supabase/37_rol_aplicacion.sql` (nombre a confirmar), `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json` | Prueba en PGlite/PostgreSQL local: el rol existe, sin `BYPASSRLS`, sin permisos directos; sin cambiar al rol `authenticated` no puede leer tablas **ni** ejecutar `cargar_historico`, `sembrar_desde_historico`, `pm_importar`, `pm_revisar_avance`, `pm_eliminar_plan`; lista de las funciones que `ce_app` **sí** puede ejecutar por el permiso por defecto de PUBLIC y comprobación de que ninguna se salta su control sin usuario (Observación V-03 de DISENO); RLS 172 sin cambios. **Depende de** B-21 (base local) y de P-14 (sintaxis «cambiarse sin heredar» según la versión de producción) | Medio (toca `supabase/`, aditivo) | Sí: aprobar; luego `[E]` ejecutar en `control-entes-prueba` (B-40) |
-| `[ ]` B-21 | Preparar la base local: instalar `00_instalar_todo.sql` con los esquemas de Supabase simulados (como `tests/ayuda-pglite.mjs:22-28`) y datos ficticios | `backend/tests/integracion/preparar_bd.*` | La instalación termina sin error; `verificar_cadena_auditoria()` `ok = true` | Bajo | No |
-| `[ ]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null`; **`sub` vacío o nulo → el contexto se niega a cambiar de rol** (V-01); tras `commit` y tras error, la conexión devuelta al pool ya no tiene rol ni claims (V-02); en modo «autocommit» nada se ejecuta como usuario | **Alto** (corazón de la seguridad) | No |
-| `[ ]` B-22b | **Candados de código** (V-04): prueba que falla si aparece `set role`, `set_config(` o `request.jwt` fuera de `core/contexto_bd.py`, o SQL armado con cadenas (f-strings/concatenación) en vez de parámetros | `backend/tests/unit/test_candados_sql.py` | La prueba detecta un ejemplo prohibido sembrado a propósito | Bajo | No |
-| `[ ]` B-23 | Validación real del token (método de B-00c) | `core/supabase_auth.py` | Pruebas con tokens ficticios (firma válida, inválida, vencido, sin `aal`) | Alto | Depende de B-00c |
+| `[~]` B-20 | Script **37** del rol `ce_app` (sin contraseña), idempotente, con verificación; instalador y huella regenerados | `supabase/37_rol_aplicacion.sql` (nombre a confirmar), `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json` | Prueba en PGlite/PostgreSQL local: el rol existe, sin `BYPASSRLS`, sin permisos directos; sin cambiar al rol `authenticated` no puede leer tablas **ni** ejecutar `cargar_historico`, `sembrar_desde_historico`, `pm_importar`, `pm_revisar_avance`, `pm_eliminar_plan`; lista de las funciones que `ce_app` **sí** puede ejecutar por el permiso por defecto de PUBLIC y comprobación de que ninguna se salta su control sin usuario (Observación V-03 de DISENO); RLS 172 sin cambios. **Depende de** B-21 (base local) y de P-14 (sintaxis «cambiarse sin heredar» según la versión de producción) | Medio (toca `supabase/`, aditivo) | Sí: aprobar; luego `[E]` ejecutar en `control-entes-prueba` (B-40). **Validado en local por el validador el 2-dic-2026; sigue en `[~]` hasta la aprobación de Erika y B-40** |
+| `[x]` B-21 | Preparar la base local: instalar `00_instalar_todo.sql` con los esquemas de Supabase simulados (como `tests/ayuda-pglite.mjs:22-28`) y datos ficticios | `backend/tests/integracion/preparar_bd.py`, `supabase_simulado.sql`, `conftest.py` | La instalación termina sin error; `verificar_cadena_auditoria()` `ok = true` | Bajo | No |
+| `[x]` B-22 | Conexión y **usuario por transacción** (DISENO §4.2): fijar claims (`sub`, `role`, `aal`) y `request.jwt.claim.sub`, cambiar a `authenticated`; nada se ejecuta sin esto | `core/bd.py`, `core/contexto_bd.py` | Pruebas: sin usuario → permiso denegado; con usuario → `current_rol()` correcto; admin sin `aal2` → `null`; **`sub` vacío o nulo → el contexto se niega a cambiar de rol** (V-01); tras `commit` y tras error, la conexión devuelta al pool ya no tiene rol ni claims (V-02); en modo «autocommit» nada se ejecuta como usuario | **Alto** (corazón de la seguridad) | No |
+| `[x]` B-22b | **Candados de código** (V-04): prueba que falla si aparece `set role`, `set_config(` o `request.jwt` fuera de `core/contexto_bd.py`, o SQL armado con cadenas (f-strings/concatenación) en vez de parámetros | `backend/tests/unit/test_candados_sql.py` | La prueba detecta un ejemplo prohibido sembrado a propósito | Bajo | No |
+| `[~]` B-22c | **Ronda 2 del bloque B1** (segundo validador, 2-dic-2026): (A) `DISCARD ALL` al devolver la conexión y descarte si queda el esquema temporal; (B) lista blanca de SQL en el candado y en ejecución; (C) marcador de transacción contra `commit and chain`; (D) el 37 verifica `pg_db_role_setting`; (E) opción de pruebas que verifica la identidad tras cada sentencia (apagada en producción); (F) modelo de amenaza | `core/sql_permitido.py`, `core/bd.py`, `core/contexto_bd.py`, `core/config.py`, `supabase/37_rol_aplicacion.sql`, `tests/unit/test_candados_sql.py`, `tests/integracion/test_ronda2_restos_y_cadenas.py`, `tests/integracion/test_sql_en_ejecucion.py` | Cada ataque de `.validacion/ataques_b1*.py` está sembrado como prueba que falla sin la corrección; los 5 scripts, vueltos a correr, ya no logran el efecto (DISENO_BACKEND §13.3) | **Alto** (corazón de la seguridad) | No; falta la validación por otro agente. Por verificar en Supabase: DISENO_BACKEND §13.6, P-18 y P-19. Ronda 3 (4-dic-2026): DISENO_BACKEND §13.7. Ronda 4 (4-dic-2026): DISENO_BACKEND §13.8 (N2 cerrado con lista blanca; sigue sin validar) |
+| `[ ]` B-23 | Validación real del token: **verificación local de la firma con las claves públicas (JWKS) en memoria, renovadas periódicamente** (B-00c, decidido el 2-dic-2026; respaldo: preguntar a Auth con caché corta). **Todavía no implementado** | `core/supabase_auth.py` | Pruebas con tokens ficticios (firma válida, inválida, vencido, sin `aal`) | Alto | Depende de B-00c |
 | `[ ]` B-24 | Módulo `identidad`: `GET /identidad/yo`, `POST /identidad/acceso` | `modules/identidad/...` | Contrato contra `RepositorioIdentidad` (`contratos/index.ts:97-101`); `accesos.user_id` queda con el usuario real | Medio | No |
 | `[ ]` B-25 | Módulo `auditoria`: eventos (300) y verificación | `modules/auditoria/...` | Permisos: Sup ve eventos, Dep 403; verificación con límite de frecuencia | Medio | No |
 | `[ ]` B-26 | **Matriz endpoint × rol** automatizada (5 roles + sin sesión + admin sin `aal2`) | `backend/tests/permisos/` | Todas las combinaciones con el código esperado | Bajo | No |
 | `[ ]` B-27 | **RLS a través del backend**: repetir las verificaciones de `tests/rls.test.mjs` usando el contexto de usuario del backend (`core/contexto_bd.py`, conectado como `ce_app`), no la API: muchas de esas verificaciones son operaciones SQL sin endpoint propio (V-07). Las que sí tienen endpoint se cubren además en B-26 | `backend/tests/integracion/` | Mismo resultado que en PGlite | Medio | No |
 
 **Nota de CI (validador):** desde el bloque B, el flujo `backend.yml` (B-10) necesita un PostgreSQL de servicio en
-Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equipo. Agregarlo al pasar de A a B.
+Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equipo. **Hecho en la parte 1 del bloque B** (ver la evidencia de abajo; la ejecución en Actions queda **por verificar**).
+
+## Evidencia del bloque B, parte 1 (agente implementador, 2-dic-2026; **validada el 2-dic-2026**, ver «Validación del bloque B1»)
+
+Rama `feat/backend-bloque-b1` desde `main` f3cbe1d. PostgreSQL 17.12 portátil (`127.0.0.1:54329`), Python 3.12.16, uv 0.13.12.
+Librería de base: **asyncpg 0.32.0** (más `asyncpg-stubs` 0.32.0 para `mypy --strict`), versiones de `backend/uv.lock`. Se eligió asyncpg
+por el SQL explícito que pide el diseño (§4.2), su modo asíncrono y porque funciona con el bucle de eventos por defecto de Windows.
+
+| Paso | Qué se hizo | Evidencia |
+|---|---|---|
+| B-14 | `guardia_negar_por_defecto` recibe `HTTPConnection`; en un websocket cierra con el código 1008 y registra `metodo=WEBSOCKET` (`core/permisos.py`, `core/errores.py`) | Antes: `TypeError guardia_negar_por_defecto() missing 1 required positional argument: 'request'`. Ahora `tests/permisos/test_guardia_conexiones.py` (3 pruebas de websocket) |
+| B-15 | Candado: todo `mount`, `Mount`, `add_route`, `add_websocket_route` o `routes.append` de `src/` debe estar dentro de `crear_app` (revisión del árbol sintáctico) | `tests/unit/test_candados_codigo.py` (3 pruebas): pasa en `src/`, detecta 5 montajes sembrados y una prueba muestra el hueco (un montaje posterior responde sin guardia) |
+| B-16 | **Decisión:** una regla `publico` escondida en una dependencia auxiliar NO cuenta (solo vale declarada directamente en la ruta o su `APIRouter`); las restrictivas (`sesion`, `cualquier_rol`, `roles`) sí cuentan, porque solo pueden restringir | `tests/permisos/test_guardia_conexiones.py` (4 pruebas); sensibilidad: con `or True` en el cálculo, 2 de ellas fallan |
+| B-17 | Las 3 líneas `FROM` del Dockerfile llevan etiqueta y digest: `python:3.12.16-slim@sha256:5b5fe805…5016` (consultado en la API pública de Docker Hub `/v2/repositories/library/python/tags/3.12.16-slim` y comprobado en `registry-1.docker.io`, mismo valor) y `ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616…6fbb` (cabecera `docker-content-digest` del registro ghcr.io). **No se pudo construir la imagen aquí (sin Docker): por verificar en Actions** | `tests/unit/test_empaquetado.py::test_las_imagenes_base_estan_fijadas_por_digest`. `httpx2` (publicado el 30-nov-2026) sigue siendo solo de desarrollo (grupo `dev` de `pyproject.toml`): vigilar al actualizar |
+| B-20 | `supabase/37_rol_aplicacion.sql`: rol `ce_app` con `LOGIN` y **sin contraseña**, sin superusuario/BYPASSRLS/CREATEDB/CREATEROLE/REPLICATION y `NOINHERIT`, miembro solo de `authenticated`: en PostgreSQL 16+ con `grant authenticated to ce_app with inherit false, set true` y en 15 o anterior con el `grant` a secas (el atributo NOINHERIT del rol impide heredar). Se detiene sin cambiar nada si el rol ya existe con privilegios de más o con otras pertenencias. Verificación final de 11 columnas y lista de funciones ejecutables (V-03). `00_instalar_todo.sql` regenerado; `huella_esquema.json` y los tipos **no cambian** (`npm run bd:huella` no deja diferencias en git) | PostgreSQL 17.12: `tests/integracion/test_rol_aplicacion.py` (17 pruebas: 11/11 en true, idempotente, atributos, sin leer 27 tablas ni vistas, sin las 7 funciones privilegiadas, solo `set role authenticated` con un inicio de sesión real, ambos caminos de «sin heredar», se detiene ante privilegios de más). PGlite: `tests/rol-aplicacion.test.mjs` (93 verificaciones, registrada en `ejecutar-pruebas.cjs`). La rama de PostgreSQL ≤ 15 solo se probó imitando su `grant` a secas en PostgreSQL 17: **por verificar en un PostgreSQL 15** y la versión de producción (P-14) |
+| B-21 | Fixture de sesión (`tests/integracion/conftest.py`, `preparar_bd.py`): crea una base temporal `ce_prueba_<aleatorio>`, instala los esquemas de Supabase simulados y el `00_instalar_todo.sql` (incluye 36 y 37), 7 cuentas ficticias (una por rol, un inactivo, factores verificados para alcalde y control interno), datos ficticios, fija una contraseña aleatoria a `ce_app` (solo en memoria) y borra todo al terminar. Sin `CE_PG_ADMIN_URL` se omite; con `CE_EXIGIR_BD=1` (Actions) falla | `tests/integracion/test_base_local.py` (4 pruebas): 27 tablas con RLS, `verificar_cadena_auditoria()` con `ok = true` y total > 0; tras correr no queda base ni rol `ce_app` en el servidor |
+| B-22 | `core/bd.py` (pool asyncpg: `statement_cache_size=0`, comprueba al abrir que es `ce_app` y no superusuario ni BYPASSRLS, verifica y descarta una conexión contaminada al devolverla) y `core/contexto_bd.py` (**la única puerta**: transacción explícita; `set_config(..., true)` de `request.jwt.claims` con el payload completo y `sub`/`role`/`aal` impuestos, de `request.jwt.claim.sub` y de `statement_timeout`; `set local role authenticated`; comprueba `auth.uid()`, rol y `pm.interno` al empezar y **otra vez antes de confirmar**; se niega si `sub` no es un UUID canónico no nulo o `aal` no es aal1/aal2, sin pedir conexión a la base) | `tests/integracion/test_contexto_bd.py` (77 pruebas): sin usuario → permiso denegado; `current_rol()` correcto para los 5 roles y con aal1/aal2 (admin aal1, alcalde y control interno aal1 con factor, inactivo → nulo); 15 `sub`, 6 `aal`, 8 tiempos y 3 claims inválidos rechazados; tras commit, tras excepción y tras error de SQL la **misma conexión física** (mismo `pg_backend_pid`) vuelve como `ce_app` con claims vacíos, también con un pool cuyo `reset` no hace nada; 4 tipos de contaminación sembrados (`set_config` de sesión, `set role`, `pm.interno`) hacen que el pool descarte la conexión; cambiar de rol, de usuario o encender `pm.interno` dentro del contexto impide confirmar; `statement_timeout` corta y es local; usuarios simultáneos no se mezclan; pool saturado → `BdNoDisponible`; las funciones del 36 rechazan sin usuario y a un admin sin aal2; la auditoría firma con el id real y sigue íntegra. Sensibilidad (revertida): `set_config(..., false)`, no validar `sub` y quitar la verificación final hacen fallar pruebas |
+| B-22b | `tests/unit/test_candados_sql.py` (25 pruebas): lee el árbol sintáctico de `src/` y falla con `set role`, `set session authorization`, `reset role`, `set_config(`, `request.jwt` o `pm.interno` fuera de `core/contexto_bd.py`; con SQL armado con f-string, `+`, `%` o `.format()` (también dentro de `contexto_bd.py`); y con una consulta no literal en `fetch/execute`, salvo la marca `# sql-literal-ok` (solo en `bd.py` y `contexto_bd.py`) | 15 ejemplos prohibidos sembrados detectados, 5 ejemplos correctos sin falsas alarmas, y una copia del árbol de `src/` con un archivo prohibido hace fallar la revisión |
+| CI | `.github/workflows/backend.yml`: servicio `postgres:17.12@sha256:97fb5337…f1a9` (versión exacta y digest; digest comprobado en la API de Docker Hub y en el registro) en el trabajo `calidad`, `CE_PG_ADMIN_URL` y `CE_EXIGIR_BD=1` (sin base, las pruebas de integración fallan en vez de omitirse). **Verificado en Actions (validador, commit `56c0a5a`): «281 passed» en las dos zonas con el servicio PostgreSQL** | `tests/unit/test_empaquetado.py::test_el_flujo_levanta_postgresql_17_fijado_y_exige_las_pruebas_de_integracion` |
+
+**Comprobación final** (2-dic-2026, esta rama): `uv sync --locked` ok; `ruff check` All checks passed; `ruff format --check` ok; `mypy` Success;
+`lint-imports` 4 kept, 0 broken; `openapi --revisar` al día; `pytest` **281 passed** en UTC y en America/Bogota con PostgreSQL 17.12 encendido;
+raíz: `generar-instalador --revisar` al día, `npm run formato:revisar` ok, `npm run lint` ok, `npm test` con `CE_PGLITE` «Todas las pruebas pasaron en UTC y
+America/Bogota» (incluye `rol-aplicacion` 93); `frontend`: `npm run verificar` ok (97 archivos, 390 pruebas de vitest, tipos y huella al día, build).
+
+### Hallazgos del bloque B1 (para el validador y para Erika)
+
+1. **V-03, función `org_oficial(text)`** (security definer, PUBLIC): **no exige usuario**. `ce_app` la ejecuta sin cambiar de rol y lee
+   `historico_requerimientos` y `dependencias` saltándose la RLS, pero solo devuelve el nombre oficial de un organismo cuyo nombre ya se
+   conoce. Las otras 5 security definer ejecutables (`current_dep`, `current_dep_name`, `current_rol`, `escalar_requerimiento`,
+   `verificar_cadena_auditoria`) niegan o devuelven nulo sin usuario. No se corrigió (cambiaría permisos de producción): pregunta
+   **P-17**. La prueba fija la lista exacta; una función nueva ejecutable por PUBLIC la hace fallar.
+2. **V-01 demostrado:** como `authenticated` sin `sub`, `pm_eliminar_plan` (`19:154`, `auth.uid() is not null and ...`) **borra un plan sin
+   rol** (la prueba lo deshace). Con un `sub` válido sin perfil sí rechaza. Por eso el contexto se niega antes de cambiar de rol.
+3. **El script 37 crea un objeto de clúster** (un rol). Para una base de pruebas, el `00_instalar_todo.sql` lo crea al instalar; el rol
+   vive más que la base, así que el fixture lo borra al terminar (solo si no existía antes).
+4. **Por verificar en Supabase** (`control-entes-prueba`, B-40/B-43): que el usuario del SQL Editor pueda ejecutar
+   `grant authenticated to ce_app` (en PostgreSQL 16+ exige ADMIN OPTION sobre `authenticated`); el nombre de usuario de conexión del
+   pooler para un rol propio; que `set local role` y las consultas con parámetros funcionen en el pooler en modo transacción
+   (`statement_cache_size=0` aplicado; comportamiento real sin comprobar); la definición real de `auth.uid()`; el `statement_timeout` del
+   rol `authenticated` (el contexto usa 8000 ms **provisionales**; P-14).
+5. **Limitación de PGlite:** su sesión es de superusuario y `SET ROLE` se decide por el usuario de la sesión, por eso «ce_app no puede
+   pasar a otro rol» solo se prueba con un inicio de sesión real (PostgreSQL 17).
+6. Si el código dentro de `contexto_de_usuario` atrapa un error de SQL y sigue, la transacción ya está abortada: el contexto lanza
+   `TransaccionAbortada` al salir y no confirma nada (comportamiento deliberado, con prueba).
+
+### Validación del bloque B1 (agente validador, 2-dic-2026)
+
+Ejecutado por el validador, sin Supabase, con PostgreSQL 17.12 portátil y datos ficticios (scripts en `.validacion/`, fuera de
+git). Veredicto: **aprobado con las correcciones de abajo** (commits `18dfa30` y `f69c251`). Ataques y resultado real:
+
+- **ce_app sin contexto:** 30 tablas y vistas de `public` → 0 legibles; sin USAGE en `auth`, `storage` ni `extensions`; `set role`
+  a postgres, service_role y anon → `permission denied`; `set session authorization postgres` → negado; `set_config('role', ...)` →
+  negado; `create table public.x` y `create schema` → negados. Sí puede: `set role authenticated`, crear tablas temporales y
+  funciones en `pg_temp`, `prepare`, y ejecutar `current_rol/current_dep/current_dep_name/pm_interno` (nulo o false sin usuario),
+  `org_oficial` (P-17); `verificar_cadena_auditoria` → «Sin permiso». `RESET ALL` **no** deshace un `set role` de sesión: la
+  revisión de `_al_devolver` antes del reinicio es imprescindible. Claims fijados a nivel de sesión antes del contexto: dentro
+  manda el usuario del contexto (secA, secretario) y al devolver la conexión se descarta.
+- **Dentro del contexto:** SAVEPOINT + `set local role none` + ROLLBACK TO → vuelve a authenticated y confirma; con RELEASE →
+  `IdentidadNoVerificada`; excepción de SQL atrapada → `TransaccionAbortada`; ROLLBACK del llamador → `IdentidadNoVerificada`;
+  cancelación con `wait_for` y con `task.cancel()` a mitad de `pg_sleep` → misma conexión (mismo `pg_backend_pid`) y limpia;
+  `statement_timeout` corta `pg_sleep(20)` a los 8,0 s; `update pg_settings` sobre `request.jwt.claim.sub` o `pm.interno` no
+  cambia nada (no aparecen en `pg_settings`).
+- **Huecos encontrados y corregidos:** (1) **tabla temporal entre usuarios**: secA creó una tabla temporal con su requerimiento y
+  secB, en la misma conexión, la leyó (`RESET ALL` no la borra) → ahora la conexión con tablas temporales o sentencias
+  preparadas se descarta (prueba nueva; después del arreglo, secB recibe «relation pg_temp.robado does not exist»). (2) **COMMIT
+  del llamador**: la escritura quedó confirmada sin la verificación final y lo siguiente corría como ce_app fuera de la
+  transacción → `TransaccionTerminada` en esa misma sentencia; lo ya ejecutado sigue confirmado (límite documentado) y el
+  candado prohíbe `commit/rollback/begin/end/abort/discard`. (3) **Candado de SQL**: pasaban `set/**/role`, `set local "role"`,
+  `reset "role"`, `"set_config"(...)`, `set local U&"request\002Ejwt\002Eclaim\002Esub" = ...` (secA se volvió admin y leyó los
+  7 perfiles, restauró el usuario y la transacción se confirmó), `do $$ ... execute 'se'||'t ro'||'le none' $$`, `pg_settings`,
+  `query=`, `getattr` y `prepare/cursor/fetchmany/copy_from_query` → todos detectados ahora (ejemplos sembrados). (4) **Script 37
+  con ADMIN OPTION**: con `grant authenticated to ce_app with admin option` la verificación salía 11/11 en true → ahora se
+  detiene sin cambiar nada y `solo_miembro_de_authenticated` sale false. (5) **Prueba ausente**: quitar la revisión de
+  superusuario/BYPASSRLS de `core/bd.py` no hacía fallar nada → prueba nueva.
+- **Script 37:** dos ejecuciones seguidas sin error (la segunda con NOTICE «already been granted»); catálogo de permisos (286
+  líneas: tablas, funciones, esquemas, base, roles, pertenencias, políticas, permisos por defecto) sin ce_app y después del 37:
+  solo 2 líneas nuevas (el rol y su pertenencia `f,f,t`); ce_app con CREATEDB, o con herencia y miembro de anon → se detiene y
+  el catálogo queda idéntico; con SELECT sobre una tabla → `sin_permisos_sobre_tablas` false; contraseña existente se conserva.
+  Simulación del SQL Editor (rol con CREATEROLE sin ADMIN OPTION sobre authenticated): «permission denied to grant role
+  "authenticated"» y no queda ce_app; con ADMIN OPTION funciona. **Por verificar en `control-entes-prueba`** si el usuario
+  `postgres` de Supabase tiene ADMIN OPTION sobre `authenticated`; consulta de solo lectura para antes de ejecutar:
+  `select admin_option from pg_auth_members where roleid = 'authenticated'::regrole and member = current_user::regrole;`
+- **Mutaciones (revertidas, `git diff` vacío):** claims de sesión, sin verificación final, sin revisar temporales, `execute` sin
+  revisar la transacción, pool que acepta un rol privilegiado (sobrevivió hasta agregar la prueba nueva), candado sin quitar
+  comentarios, 37 sin detenerse por ADMIN OPTION y UUID nulo aceptado → cada una hace fallar al menos una prueba.
+- **Riesgo residual (sin corregir):** el cambio de identidad a mitad de transacción con SQL ofuscado solo lo frena el candado
+  (estático); la base lo detecta únicamente si sigue cambiado al confirmar. Propuesta: revisar `auth.uid()` también después de
+  cada sentencia de escritura, o aceptar el riesgo porque el SQL es código revisado. Pendiente P-17 (`org_oficial`).
+- **Comandos:** backend `pytest` **309 passed** en UTC y en America/Bogota; ruff, formato, mypy, lint-imports y openapi en verde;
+  raíz y frontend en verde (ver la fila de la bitácora). Actions del commit `56c0a5a`: Backend (calidad UTC y Bogotá con
+  «281 passed» y PostgreSQL 17.12 por digest, contenedor success, publicar skipped), Pruebas (script 37: 93 verificaciones en las
+  dos zonas) y Frontend 3.0 en success.
+
+### Ronda 2 del bloque B1 (agente implementador, 2-dic-2026) · por validar
+
+Respuesta a los huecos del segundo validador (A a F; detalle, límites y costos en
+`docs/backend/DISENO_BACKEND.md` §13). Commits de la rama: lista blanca y candado (`2c34513`), ``DISCARD ALL``, marcador y
+verificación por sentencia (`7379340`), script 37 (`056ecd3`) y los que siguen en el historial. Sin Supabase.
+
+- **A** restos entre usuarios: al devolver la conexión, verificación → `DISCARD ALL` → verificación; si `pg_my_temp_schema() <> 0` se descarta
+  (`core/bd.py:44-72`, `core/contexto_bd.py:326-347`). 13 restos × 3 formas de comprobarlo en `tests/integracion/test_ronda2_restos_y_cadenas.py`: la
+  misma conexión física queda limpia tras `reiniciar_conexion`; el reinicio anterior de asyncpg NO limpiaba funciones, tipos, dominios (incluido
+  `pg_temp.int4`), vistas, secuencias, tablas temporales ni sentencias preparadas (la prueba lo demuestra); con el pool completo el usuario
+  siguiente no ve nada (conexión descartada si hubo objetos temporales, reutilizada si no).
+- **B** lista blanca: `core/sql_permitido.py`; `tests/unit/test_candados_sql.py` pasó de 25 a 168 pruebas: 81 ataques sembrados que
+  antes pasaban, 18 SQL correctos sin falsas alarmas y casos de constantes reasignadas, ``**``, ``eval`` y acceso a internos.
+  En ejecución: `tests/integracion/test_sql_en_ejecucion.py` manda esos mismos 81 ataques con la revisión encendida y ninguno llega a la base.
+- **C** cadenas de transacción: `TransaccionEncadenada` para `commit and chain`, `rollback and chain`, `end and chain` y `commit; begin`, también con el rol y el
+  usuario restablecidos después. Límite: lo confirmado antes de la cadena queda confirmado (DISENO §13.4).
+- **D** el 37 sale con 13 columnas en true; con `alter role ... set` de `ce_app` o peligroso de `authenticated` la columna correspondiente sale
+  false (PGlite 105 verificaciones y PostgreSQL 17.12). **Por verificar:** qué ajustes trae hoy `authenticated` en Supabase (P-18).
+- **E** `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`: apagada por defecto, se rechaza con `CE_ENTORNO=produccion`; cuesta 0,68 ms por sentencia (×2,3 con 20
+  inserciones).
+- **F** modelo de amenaza: DISENO_BACKEND §13.1.
+- **Ronda 3 (4-dic-2026, respuesta al validador de la ronda 2; hecho en el repositorio, SIN validar)**, detalle en DISENO_BACKEND §13.7:
+  - **E conectada:** `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` llega a `contexto_de_usuario` por `main.crear_app` y
+    `configurar_verificacion_por_sentencia` (`core/contexto_bd.py:204-209`, `:418-420`; `main.py:62-67`); pruebas en `tests/unit/test_config.py` y
+    `tests/integracion/test_ronda2_restos_y_cadenas.py`. Mutaciones: sin el valor por defecto o sin la llamada de `crear_app`, fallan.
+  - **Candado:** texto corregido (protege contra errores y descuidos, no contra código malicioso) y `_revisar_acceso_a_la_bd`
+    (`tests/unit/test_candados_sql.py:237`) con las formas A1 a A9 del validador como casos que fallan sin la regla (mutación C-2: 9 failed) más 46
+    variantes y 10 ejemplos correctos; `tests/unit/test_candados_sql.py` pasó de 168 a 250 pruebas.
+  - **N2** (`t.row_to_json`): `tests/integracion/test_sql_notacion_de_atributo.py` (20 pruebas) y regla 7 con 17 funciones; límite documentado.
+    **N3** (cadenas seguidas): regla 6. **N4:** documentado (`statement_timeout`).
+  - **Script 37:** 15 columnas (dos nuevas) y una consulta de información; PGlite 126 verificaciones (antes 105); `00_instalar_todo.sql` regenerado;
+    `bd:huella:revisar` y `tipos:bd:revisar` al día. Pregunta nueva P-19.
+  - **Por verificar:** esquemas de extensiones y permisos de PUBLIC fuera de `public` en Supabase (P-19); versión de PostgreSQL de producción (P-14).
+- **Ronda 4 (4-dic-2026, respuesta al validador de la ronda 3; hecho en el repositorio, SIN validar)**, detalle en DISENO_BACKEND §13.8:
+  - **N2 cerrado de verdad:** la lista negra `FUNCIONES_DE_UNA_FILA` se eliminó. Regla 7 (`core/sql_permitido.py:469`): cada «.» va entre dos
+    palabras (se admite `.*`) y tras un alias solo una columna o tabla conocida, de `core/esquema_conocido.py` (generado desde
+    `supabase/huella_esquema.json` con `herramientas/esquema_conocido.py`, con `--revisar`). Pruebas: módulo == huella
+    (`tests/unit/test_esquema_conocido.py`), módulo == esquema vivo en PostgreSQL y colisiones con funciones (`tests/integracion/test_esquema_conocido_en_bd.py`),
+    toda función de un argumento en todas las formas (`tests/integracion/test_sql_notacion_de_atributo.py`) y las 8 formas del validador y variantes en `ATAQUES_SQL`
+    (claves «N2r4 ...», `tests/unit/test_candados_sql.py:791-823`).
+  - **Script 37:** `lower(split_part(...))` (`"PM.interno"` ahora detectado); `00_instalar_todo.sql` regenerado; PGlite 146 verificaciones.
+  - **Candado:** asyncpg fuera de `core/` solo tipos; métodos de consulta sobre el pool; prefijo único `_cebd_` en `ConexionUsuario` (sin falsas alarmas
+    con `_verificar`, `_cerrar`, `_activa` ni `asyncio.Lock().acquire()`); formas baratas de mala intención; `ctypes`, `psycopg` y `subprocess` como límite
+    conocido (`xfail` estricto).
+  - **Mutaciones M1 a M11** (`.validacion/ronda4/mutaciones.txt`): 10 detectadas; M8 (regla de `.decode()` de `bytes`) no tiene prueba propia porque otra
+    regla detecta lo mismo (dicho en §13.8).
+  - **Comprobación:** `pytest` 873 passed y 3 xfailed con base y `CE_EXIGIR_BD=1` (UTC y America/Bogota); ruff, mypy, lint-imports, openapi y `esquema_conocido --revisar` en verde.
+  - **Por verificar:** extensiones y permisos de Supabase (P-19), versión de PostgreSQL de producción (P-14); falta la validación por otro agente.
 
 ## Bloque C · Módulos (orden de `docs/HOJA_DE_RUTA_README.md:148-150`)
 
@@ -132,8 +274,8 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 
 | Paso | Qué | Origen |
 |---|---|---|
-| `[ ]` B-14 | La guardia de permisos debe aceptar `HTTPConnection` (hoy un websocket se rechaza por un error de tipo, no por diseño: `core/permisos.py:275`) y una prueba que lo demuestre | Observación 2 |
-| `[ ]` B-15 | Regla de código: todo `app.mount` va dentro de `crear_app` (uno hecho después salta la guardia); agregar una prueba o candado que lo detecte | Observación 1 |
-| `[ ]` B-16 | Revisar si una regla pública declarada dentro de una dependencia auxiliar debe contar como «declarada» (`core/permisos.py:261-272`) | Observación 3 |
-| `[ ]` B-17 | Fijar la imagen base del Dockerfile por digest; vigilar `httpx2` (publicado el 30-nov-2026, solo desarrollo) | Observaciones 5 y 6 |
+| `[x]` B-14 | La guardia de permisos debe aceptar `HTTPConnection` (hoy un websocket se rechaza por un error de tipo, no por diseño: `core/permisos.py:275`) y una prueba que lo demuestre | Observación 2 |
+| `[x]` B-15 | Regla de código: todo `app.mount` va dentro de `crear_app` (uno hecho después salta la guardia); agregar una prueba o candado que lo detecte | Observación 1 |
+| `[x]` B-16 | Revisar si una regla pública declarada dentro de una dependencia auxiliar debe contar como «declarada» (`core/permisos.py:261-272`) | Observación 3 |
+| `[x]` B-17 | Fijar la imagen base del Dockerfile por digest; vigilar `httpx2` (publicado el 30-nov-2026, solo desarrollo) | Observaciones 5 y 6 |
 | `[x]` B-18 | Acciones de GitHub de `backend.yml` fijadas por huella SHA (antes por etiqueta; el trabajo `publicar` tiene `packages: write`). Huellas consultadas por la API de GitHub el 2-dic-2026: checkout v4.4.0, setup-buildx v4.4.1, build-push v7.4.0, login v4.8.0, metadata v6.2.0 | Observación 4 (corregida por el coordinador) |
