@@ -16,9 +16,15 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
 3. Toda llamada ``nombre(`` (con o sin esquema) debe estar en ``FUNCIONES_PERMITIDAS`` (funciones inocuas de
    PostgreSQL), ``FUNCIONES_PUBLIC`` (funciones de ``public`` que la app llama, según ``docs/backend/INVENTARIO.md``)
    o ``FUNCIONES_CON_ESQUEMA`` (solo ``auth.uid``, que únicamente lee el usuario de la transacción).
-   Las formas de la sintaxis SQL que llevan paréntesis (``in (``, ``values (``, ``over (``...) están en
-   ``PALABRAS_CON_PARENTESIS``. Se aceptan además el nombre de un alias o de un tipo justo después de ``as`` o ``::``
-   y la lista de columnas de un ``insert into tabla (...)``.
+   Las formas de la sintaxis SQL que llevan paréntesis se dividen en dos (ronda 5, observación O-1):
+   ``PALABRAS_CON_PARENTESIS`` son palabras que PostgreSQL no admite como nombre de función (``in (``, ``values (``,
+   ``from (``...; reservadas o de nombre de columna, comprobado contra ``pg_get_keywords()``) y valen en cualquier
+   lugar. ``PALABRAS_CON_PARENTESIS_EN_CONTEXTO`` (``like``, ``ilike``, ``join``, ``over``, ``filter``, ``overlaps``,
+   ``by``, ``conflict``, ``materialized``, ``set``) SÍ pueden ser una función (``select like('a', 'a')`` la llama; una
+   función propia o de una extensión con ese nombre también) y solo se aceptan en su lugar de la sintaxis
+   (``CONTEXTOS_DE_SINTAXIS``). Se aceptan además el nombre de un alias o de un tipo justo después de ``as`` o ``::``,
+   la lista de columnas de un ``insert into tabla (...)`` y la de una CTE ``with c(a, b) as (...)`` (que declara ``c``,
+   no la llama; ver ``_es_cte_con_columnas``).
 4. Sin identificadores entre comillas dobles ni cadenas ``U&``, ``E'...'`` (sus escapes cambian lo que dice el texto);
    ninguna palabra que empiece por ``pg_`` ni ``information_schema``; y ninguna mención (ni dentro de cadenas) de
    ``pg_temp``, ``set_config``, ``request.jwt``, ``pm.interno`` ni ``role``.
@@ -44,12 +50,26 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
      función si una columna se llama igual que ella Y el alias no tiene esa columna (si la tiene, PostgreSQL usa la
      columna; verificado con ``select t.to_json from (select 1 as to_json) t``). Ese riesgo restante lo vigila una
      prueba contra PostgreSQL (``tests/integracion/test_esquema_conocido_en_bd.py``): toda función de un argumento
-     que se llame como una columna conocida debe ser inmutable o estable y no ``security definer`` (hoy solo
-     coinciden ``path`` y ``sha256``, las dos inmutables).
+     que se llame como una columna conocida debe ser INMUTABLE, no ``security definer`` y estar en la lista explícita
+     de coincidencias revisadas (hoy solo ``path`` y ``sha256``). Funciones de extensiones de Supabase (pgTAP trae
+     ``ok`` e ``is``; ``ok`` es una columna conocida) y su ``search_path``: POR VERIFICAR (P-20 en
+     ``docs/backend/PREGUNTAS_ABIERTAS.md``).
 
    LÍMITE (a propósito): no se admiten columnas de subconsultas, CTE ni alias que no existan en el esquema
    (``select t.total from (select count(*) as total ...) t`` se rechaza) ni la selección de un campo de una expresión
-   (``(f(x)).campo``): se usa un alias de FROM o se agrega el nombre a ``COLUMNAS_ADICIONALES`` con revisión y prueba.
+   (``(f(x)).campo``).
+
+   CÓMO ESCRIBIR LAS COLUMNAS CALCULADAS (ronda 5, observación O-5): NO se califican. Un nombre sin alias delante
+   (``total``) nunca es una llamada a función: o es una columna o es un error. Se les da un nombre propio con ``as``
+   y se usan sin el alias de la subconsulta o CTE:
+
+   * ``select cuantos from (select count(*) as cuantos from public.entes) x`` (no ``x.cuantos``);
+   * ``with c(ente, n) as (select ente_id, count(*) from public.requerimientos group by 1) select ente, n from c``;
+   * ``select vencidos from (select count(*) filter (where r.dias_restantes < 0) as vencidos from ...) s``;
+   * si dos subconsultas calculan algo parecido, nombres distintos (``n_a``, ``n_b``) en lugar de ``a.n`` y ``b.n``;
+   * las columnas del esquema (``e.nombre``) y las de una función de ``public`` en el ``from`` (``s.ok``) sí se
+     califican. Si de verdad hace falta calificar un nombre calculado, se agrega a ``COLUMNAS_ADICIONALES`` con revisión
+     y prueba.
 
 Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección 13): el usuario final NUNCA controla
 texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra ERRORES y descuidos del propio
@@ -71,6 +91,7 @@ fin a los 3 segundos pedidos. La memoria de una sola sentencia la limita Postgre
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
@@ -176,12 +197,15 @@ FUNCIONES_PERMITIDAS: Final = frozenset(
     }
 )
 
-# Palabras de la sintaxis SQL que van seguidas de «(» sin ser una llamada a función.
+# Palabras de la sintaxis SQL que van seguidas de «(» y que PostgreSQL NO admite como nombre de función: son palabras
+# «reservadas» o «de nombre de columna» (``pg_get_keywords()``: ``catcode`` R o C; sin comillas, que se prohíben, no
+# hay forma de nombrar una función así). Valen en cualquier lugar. Una prueba contra PostgreSQL comprueba que cada una
+# es R o C y que, aunque exista una función con su nombre, ``select palabra(1)`` no la llama.
+# «for» entra por ``collation for (x)``, ``substring(x from 1 for (n))`` y ``overlay(... for (n))``.
 PALABRAS_CON_PARENTESIS: Final = frozenset(
     {
         "select",
         "from",
-        "join",
         "where",
         "and",
         "or",
@@ -194,23 +218,15 @@ PALABRAS_CON_PARENTESIS: Final = frozenset(
         "values",
         "on",
         "using",
-        "over",
-        "filter",
         "group",
-        "by",
         "having",
-        "set",
         "returning",
-        "conflict",
         "lateral",
         "case",
         "when",
         "then",
         "else",
         "between",
-        "like",
-        "ilike",
-        "is",
         "distinct",
         "union",
         "intersect",
@@ -218,13 +234,184 @@ PALABRAS_CON_PARENTESIS: Final = frozenset(
         "limit",
         "offset",
         "with",
-        "materialized",
         "array",
         "row",
-        "partition",
         "order",
         "as",
+        "for",
     }
+)
+
+# Palabras con forma de sintaxis ``palabra (`` que PostgreSQL SÍ admite como nombre de función (``catcode`` U, no
+# reservada, o T, «reservada pero puede ser función»): ``select like('a', 'a')`` la llama, y también lo haría una
+# función propia o de una extensión con ese nombre (``is`` de pgTAP, por verificar en Supabase). Cada una solo se acepta
+# en su lugar de la sintaxis (``CONTEXTOS_DE_SINTAXIS``, más abajo): ``over``/``filter``/``overlaps`` tras «)»; ``by``
+# tras ``group``/``order``/``partition``; ``conflict`` tras ``on``; ``materialized`` tras ``as``/``not``; ``join`` tras
+# una palabra de unión, un nombre o «)»; ``like``/``ilike`` tras una expresión (operador) y ``set`` en un
+# ``update ... set (a, b) = ...``. ``partition`` e ``is`` ya no se aceptan en ningún lugar: no hay forma de sintaxis
+# permitida que los lleve seguidos de «(». (Ronda 5, observación O-1 del validador de la ronda 4.)
+
+# Palabras tras las cuales NO termina una expresión: las reservadas, «tipo-función» y de nombre de columna de PostgreSQL
+# 17 (``pg_get_keywords()``, catcode R, T o C) que no son un valor (``null``, ``current_user``...) ni un tipo
+# (``varchar``...), más ``PALABRAS_DE_CLAUSULA_NO_RESERVADAS``. Sirven para saber si ``like (`` o ``join (`` vienen
+# tras una expresión o un nombre (forma de operador o de unión) o tras algo que pide una expresión (llamada a
+# función). Una prueba contra ``pg_get_keywords()`` comprueba la lista; ante la duda se RECHAZA (una falsa alarma no
+# abre nada).
+PALABRAS_DE_CLAUSULA_NO_RESERVADAS: Final = frozenset(
+    {
+        "by",
+        "conflict",
+        "escape",
+        "filter",
+        "groups",
+        "materialized",
+        "nothing",
+        "ordinality",
+        "over",
+        "partition",
+        "range",
+        "recursive",
+        "rows",
+        "set",
+        "share",
+        "update",
+        "within",
+        "zone",
+    }
+)
+PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = (
+    frozenset(
+        {
+            "all",
+            "analyse",
+            "analyze",
+            "and",
+            "any",
+            "array",
+            "as",
+            "asc",
+            "asymmetric",
+            "authorization",
+            "between",
+            "binary",
+            "both",
+            "case",
+            "cast",
+            "check",
+            "coalesce",
+            "collate",
+            "collation",
+            "column",
+            "concurrently",
+            "constraint",
+            "create",
+            "cross",
+            "default",
+            "deferrable",
+            "desc",
+            "distinct",
+            "do",
+            "else",
+            "except",
+            "exists",
+            "extract",
+            "fetch",
+            "for",
+            "foreign",
+            "freeze",
+            "from",
+            "full",
+            "grant",
+            "greatest",
+            "group",
+            "grouping",
+            "having",
+            "ilike",
+            "in",
+            "initially",
+            "inner",
+            "inout",
+            "intersect",
+            "into",
+            "is",
+            "isnull",
+            "join",
+            "json_array",
+            "json_arrayagg",
+            "json_exists",
+            "json_object",
+            "json_objectagg",
+            "json_query",
+            "json_scalar",
+            "json_serialize",
+            "json_table",
+            "json_value",
+            "lateral",
+            "leading",
+            "least",
+            "left",
+            "like",
+            "limit",
+            "merge_action",
+            "natural",
+            "none",
+            "normalize",
+            "not",
+            "notnull",
+            "nullif",
+            "offset",
+            "on",
+            "only",
+            "or",
+            "order",
+            "out",
+            "outer",
+            "overlaps",
+            "overlay",
+            "placing",
+            "position",
+            "primary",
+            "references",
+            "returning",
+            "right",
+            "row",
+            "select",
+            "setof",
+            "similar",
+            "some",
+            "substring",
+            "symmetric",
+            "table",
+            "tablesample",
+            "then",
+            "to",
+            "trailing",
+            "treat",
+            "trim",
+            "union",
+            "unique",
+            "using",
+            "values",
+            "variadic",
+            "verbose",
+            "when",
+            "where",
+            "window",
+            "with",
+            "xmlattributes",
+            "xmlconcat",
+            "xmlelement",
+            "xmlexists",
+            "xmlforest",
+            "xmlnamespaces",
+            "xmlparse",
+            "xmlpi",
+            "xmlroot",
+            "xmlserialize",
+            "xmltable",
+        }
+    )
+    | PALABRAS_DE_CLAUSULA_NO_RESERVADAS
 )
 
 # Nombres que pueden ir tras un punto (``alias.nombre``) además de las columnas del esquema (regla 7): columnas de
@@ -466,6 +653,166 @@ def _es_simbolo(token: Token | None, valor: str) -> bool:
     return token is not None and token.tipo == "simbolo" and token.valor == valor
 
 
+def _es_palabra(token: Token | None, *valores: str) -> bool:
+    return token is not None and token.tipo == "palabra" and token.valor.lower() in valores
+
+
+def _termina_una_expresion(token: Token | None) -> bool:
+    """¿Puede ``token`` ser el último componente de una expresión o de un nombre (columna, alias, tabla, tipo)?
+
+    Cierto para un parámetro, una cadena, un número, «)», «]» y una palabra que no está en
+    ``PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION``. Tras algo que termina una expresión, ``like (`` es el operador y
+    ``join (`` es una unión; tras algo que NO la termina (``select``, ``where``, «,», «(», un operador...) la misma
+    palabra con paréntesis es una llamada a función."""
+    if token is None:
+        return False
+    if token.tipo in ("parametro", "texto", "numero"):
+        return True
+    if token.tipo == "simbolo":
+        return token.valor in (")", "]")
+    return token.tipo == "palabra" and token.valor.lower() not in PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION
+
+
+def _anterior(tokens: list[Token], k: int, atras: int = 1) -> Token | None:
+    return tokens[k - atras] if k - atras >= 0 else None
+
+
+def _contexto_tras_parentesis(tokens: list[Token], k: int) -> bool:
+    """``count(*) over (...)``, ``count(*) filter (where ...)``, ``(a, b) overlaps (c, d)``: la palabra va tras «)»."""
+    return _es_simbolo(_anterior(tokens, k), ")")
+
+
+def _contexto_by(tokens: list[Token], k: int) -> bool:
+    """``group by (...)``, ``order by (...)`` y ``partition by (...)``."""
+    return _es_palabra(_anterior(tokens, k), "group", "order", "partition")
+
+
+def _contexto_conflict(tokens: list[Token], k: int) -> bool:
+    """``insert ... on conflict (columnas)``."""
+    return _es_palabra(_anterior(tokens, k), "on")
+
+
+def _contexto_materialized(tokens: list[Token], k: int) -> bool:
+    """``with c as materialized (...)`` y ``with c as not materialized (...)``; ``select not materialized(1)`` es una
+    llamada."""
+    anterior = _anterior(tokens, k)
+    if _es_palabra(anterior, "not"):
+        return _es_palabra(_anterior(tokens, k, 2), "as")
+    return _es_palabra(anterior, "as")
+
+
+PALABRAS_DE_UNION: Final = frozenset({"inner", "left", "right", "full", "outer", "cross", "natural"})
+
+
+def _contexto_join(tokens: list[Token], k: int) -> bool:
+    """``left join (select ...) x``, ``from t x join (...)``, ``from (select ...) q join (...)``: tras una palabra de
+    unión o tras un nombre, un alias o «)». Con ``select``, ``where``, «,», un operador... delante es una llamada."""
+    anterior = _anterior(tokens, k)
+    return _es_palabra(anterior, *PALABRAS_DE_UNION) or _termina_una_expresion(anterior)
+
+
+def _contexto_like(tokens: list[Token], k: int) -> bool:
+    """``x like ($1)``, ``x not like ($1)``, ``x ilike (...)``: la palabra va tras una expresión (operador). ``not``
+    solo vale si ANTES de él hay una expresión: ``select not like('a','a')`` es una llamada."""
+    anterior = _anterior(tokens, k)
+    if _es_palabra(anterior, "not"):
+        anterior = _anterior(tokens, k, 2)
+    return _termina_una_expresion(anterior)
+
+
+def _contexto_set(tokens: list[Token], k: int) -> bool:
+    """``update [only] tabla [[as] alias] set (a, b) = (...)`` y ``... on conflict ... do update set (a, b) = ...``.
+
+    Se mira la estructura: desde el ``update`` más cercano hasta la palabra solo puede haber el nombre de la tabla
+    (con esquema) y un alias. Cualquier otra cosa (``select set(1)``, ``update t set a = 1, set(2)``...) es una
+    llamada."""
+    if _es_palabra(_anterior(tokens, k), "update") and _es_palabra(_anterior(tokens, k, 2), "do"):
+        return True
+    inicio = next((i for i in range(k - 1, -1, -1) if _es_palabra(tokens[i], "update")), None)
+    if inicio is None:
+        return False
+    resto = tokens[inicio + 1 : k]
+    i = 1 if resto and _es_palabra(resto[0], "only") else 0
+
+    def es_nombre(j: int) -> bool:
+        return j < len(resto) and resto[j].tipo == "palabra" and _termina_una_expresion(resto[j])
+
+    if not es_nombre(i):
+        return False
+    i += 1
+    if i < len(resto) and _es_simbolo(resto[i], "."):
+        if not es_nombre(i + 1):
+            return False
+        i += 2
+    if i < len(resto) and _es_palabra(resto[i], "as"):
+        if not es_nombre(i + 1):
+            return False
+        i += 2
+    elif es_nombre(i):
+        i += 1
+    return i == len(resto)
+
+
+# Palabra -> función que decide si ``palabra (`` está en su lugar de la sintaxis (ver ``PALABRAS_CON_PARENTESIS``).
+# ``overlaps`` existe como función de ``pg_catalog`` (inmutable o estable, sin ``security definer``: lo comprueba una
+# prueba contra PostgreSQL), pero se acepta solo como operador de filas: ``(a, b) overlaps (c, d)``.
+CONTEXTOS_DE_SINTAXIS: Final[dict[str, Callable[[list[Token], int], bool]]] = {
+    "over": _contexto_tras_parentesis,
+    "filter": _contexto_tras_parentesis,
+    "overlaps": _contexto_tras_parentesis,
+    "by": _contexto_by,
+    "conflict": _contexto_conflict,
+    "materialized": _contexto_materialized,
+    "join": _contexto_join,
+    "like": _contexto_like,
+    "ilike": _contexto_like,
+    "set": _contexto_set,
+}
+PALABRAS_CON_PARENTESIS_EN_CONTEXTO: Final = frozenset(CONTEXTOS_DE_SINTAXIS)
+
+_SENTENCIAS_PRINCIPALES: Final = frozenset({"select", "insert", "update", "delete", "values", "table", "from"})
+
+
+def _es_cte_con_columnas(tokens: list[Token], k: int) -> bool:
+    """¿``tokens[k]`` es el nombre de una CTE con lista de columnas, ``with c(a, b) as (...)``?
+
+    Eso NO es una llamada: ``c`` se declara ahí y ``a`` y ``b`` son nombres de columna. Para no confundirla con una
+    función (``from f(x) as (a int)``, ``select f(x) as t``) se exige TODO esto: la sentencia empieza por ``with``;
+    antes de la palabra, a profundidad 0, solo hay palabras, comas y grupos entre paréntesis (la lista de CTE, sin
+    ``select``/``insert``/``update``/``delete`` de la consulta principal) y la anterior es ``with``, ``recursive`` o una
+    coma; entre los paréntesis solo hay nombres separados por comas; y tras el «)» viene ``as``."""
+    if k < 1 or not _es_palabra(tokens[0], "with"):
+        return False
+    if not (_es_palabra(tokens[k - 1], "with", "recursive") or _es_simbolo(tokens[k - 1], ",")):
+        return False
+    profundidad = 0
+    for t in tokens[1:k]:
+        if _es_simbolo(t, "("):
+            profundidad += 1
+        elif _es_simbolo(t, ")"):
+            profundidad -= 1
+            if profundidad < 0:
+                return False
+        elif profundidad == 0:
+            if t.tipo == "palabra":
+                if t.valor.lower() in _SENTENCIAS_PRINCIPALES:
+                    return False
+            elif not _es_simbolo(t, ","):
+                return False
+    if profundidad != 0:
+        return False
+    j = k + 2  # primer componente tras «(»
+    esperando_nombre = True
+    while j < len(tokens) and not _es_simbolo(tokens[j], ")"):
+        if esperando_nombre != (tokens[j].tipo == "palabra"):
+            return False
+        if not esperando_nombre and not _es_simbolo(tokens[j], ","):
+            return False
+        esperando_nombre = not esperando_nombre
+        j += 1
+    return j > k + 2 and not esperando_nombre and _es_palabra(tokens[j + 1] if j + 1 < len(tokens) else None, "as")
+
+
 def _problemas_de_notacion_de_atributo(cuerpo: list[Token]) -> list[str]:
     """Regla 7: cada «.» debe ir entre dos palabras y la segunda debe ser una columna o tabla conocida (ver el texto
     inicial del módulo)."""
@@ -505,6 +852,10 @@ def _problema_de_llamada(tokens: list[Token], k: int) -> str | None:
     if esquema is None:
         if nombre in PALABRAS_CON_PARENTESIS:
             return None
+        if nombre in CONTEXTOS_DE_SINTAXIS and CONTEXTOS_DE_SINTAXIS[nombre](tokens, k):
+            return None  # la palabra está en su lugar de la sintaxis (``count(*) over (...)``, ``x like (...)``...)
+        if _es_cte_con_columnas(tokens, k):
+            return None  # with c(a, b) as (...): ``c`` se declara, no se llama
         if anterior is not None and anterior.tipo == "simbolo" and anterior.valor == "::":
             return None  # modificador de tipo: x::numeric(10,2)
         if anterior is not None and anterior.tipo == "palabra" and anterior.valor.lower() == "as":
@@ -513,6 +864,11 @@ def _problema_de_llamada(tokens: list[Token], k: int) -> str | None:
             return None  # insert into tabla (columnas)
         if nombre in FUNCIONES_PERMITIDAS or nombre in FUNCIONES_PUBLIC:
             return None
+        if nombre in CONTEXTOS_DE_SINTAXIS:
+            return (
+                f"«{tokens[k].valor}(» fuera de su lugar en la sintaxis SQL: PostgreSQL lo toma por una llamada a la"
+                f" función «{nombre}»"
+            )
         return f"función no permitida: {tokens[k].valor}("
     # con esquema
     if esquema == "?":
