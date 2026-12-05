@@ -6,6 +6,10 @@
   si el rol DEBE poder hacerlo, la pantalla lo muestra; si NO debe, la base lo niega.
 - **FASE 1: solo plan.** No se cambió código, base ni Supabase. Autor: agente arquitecto (Claude). **Sin validar**:
   lo debe revisar otro agente antes de implementar.
+- **FASE 2 (implementación, 5-dic-2026): rama `feat/permisos-planes-39-40`** con los scripts
+  `supabase/39_alinear_permisos_planes.sql` y `supabase/40_suscribir_y_autovalidacion.sql`, sus pruebas y los cambios de
+  la 3.0. **Sin validar**: la validará otro agente (regla «ningún agente marca su propio trabajo como validado»). Nada se
+  ejecutó en Supabase (ni prueba ni producción). Estado detallado en §16.
 - Citas `archivo:línea` válidas en `origin/main` `d16c45b` (5-dic-2026). Se leyeron en `61ec4d9`, `420b446`, `b997309`
   y `d16c45b` según la ronda; entre `b997309` y `d16c45b` las carpetas de código (`supabase`, `frontend/src`, `src`,
   `tests`, `backend`) solo cambiaron en archivos `README.md` (`git diff --stat b997309 d16c45b`), así que las citas
@@ -41,9 +45,9 @@
 
 | # | Qué pasa hoy | Qué se propone | Dónde se cambia | Decisión |
 |---|---|---|---|---|
-| H1 | Se puede «Aprobar y suscribir» un plan aunque Control Interno no haya validado todos sus hallazgos | Que **nadie** pueda suscribirlo mientras falte validar un hallazgo; el aviso dice cuáles | Base + pantalla 3.0 | **Falta su «sí»** (recomendado: bloquear) |
+| H1 | Se puede «Aprobar y suscribir» un plan aunque Control Interno no haya validado todos sus hallazgos | Que **nadie** pueda suscribirlo mientras falte validar un hallazgo; el aviso dice cuáles | Base + pantalla 3.0 | **Aprobada por Erika (5-dic): bloquear** |
 | H2 | La base deja a Control Interno reportar avances (la pantalla no) y no revisa que el plan esté suscrito ni el hallazgo validado | La base lo niega a Control Interno y exige plan suscrito y hallazgo validado | Base (+ limpieza en 3.0) | Acordado |
-| H3 | El Super administrador puede enviar y validar su propio trabajo | Que nadie valide lo que él mismo envió o reportó | Base + pantalla 3.0 | **Falta su «sí»** (recomendado: bloquear) |
+| H3 | El Super administrador puede enviar y validar su propio trabajo | Que nadie valide lo que él mismo envió o reportó | Base + pantalla 3.0 | **Aprobada por Erika (5-dic): variante A** |
 | H4 | La base deja a Control Interno borrar acciones (la pantalla no) | La base lo niega; borrar un hallazgo completo sigue funcionando | Base | Acordado |
 | H5 | La base deja a la dependencia crear planes y hallazgos «a mano» (la pantalla solo por el cargue del informe) | Solo por el cargue del informe | Base | Acordado |
 | H6 | La dependencia puede subir y ver sus documentos en la base, pero la pantalla le oculta la pestaña | Mostrarle la pestaña «Documentos» (solo los suyos, sin papelera) | Pantalla 3.0 | Acordado |
@@ -51,8 +55,25 @@
 | H8 | El aviso de informe repetido muestra el **correo** de quien lo cargó | Mostrar la dependencia (o «Control Interno») y la fecha, sin correo | Base | Acordado |
 | H10 | La base no exige soporte al reportar avance ni PDF al cerrar un requerimiento (solo la pantalla); además, un requerimiento puede **crearse ya cerrado** o el Super administrador puede **cerrarlo directo**, sin PDF y sin pasar por la función de cierre | La base exige el soporte, y un requerimiento solo se cierra con la función de cierre | Base | Acordado |
 | H13 (nuevo, ronda 3) | El Super administrador puede poner directo un hallazgo en «validado» o anotar la fecha del SIA, sin pasar por enviar y validar | Esas columnas solo cambian con las funciones del módulo, para **todos** los roles | Base | Acordado (es la regla que ya rige para los demás roles) |
-| H14 (nuevo, ronda 5) | El Super administrador puede cambiar directo el correo de una cuenta en `profiles`; algunas comparaciones usan el correo | Que el correo solo cambie por «Cambio de titular» y que las comparaciones usen el id (§15) | Base (script aparte, después del 39 y el 40) | **Falta su «sí»** (recomendado) |
+| H14 (nuevo, ronda 5) | El Super administrador puede cambiar directo el correo de una cuenta en `profiles`; algunas comparaciones usan el correo | Que el correo solo cambie por «Cambio de titular» y que las comparaciones usen el id (§15) | Base (script aparte, después del 39 y el 40) | **Erika (5-dic): no se hace nada** |
 | H12 | Las cuentas ficticias de la demo usan el dominio real `@cali.gov.co` | Dominio reservado de ejemplo `@ejemplo.test` | Demo 3.0 + pruebas | Acordado, con un ajuste (§H12) |
+
+### Decisiones de Erika (5-dic-2026), que mandan sobre las opciones de este plan
+
+| Tema | Decisión | Dónde queda |
+|---|---|---|
+| H1 | **APROBADA**: el plan se suscribe con sus hallazgos, pero **solo cuando Control Interno validó la formulación de todos** (bloqueo en base y pantalla, todos los roles) | Script 40 (§1.5) y pantalla 3.0 |
+| H3 | **APROBADA, variante A** (§2.2): nadie valida su propio trabajo; el Super administrador conserva la opción de validar como respaldo, **nunca sobre lo que él mismo envió o reportó** | Script 40 (§2.2) y pantalla 3.0 |
+| §2.3 | Un hallazgo **validado** que el Super administrador modifica (causa o acciones) **vuelve a «enviado»** para que Control Interno lo revalide (opción 1) | Script 40 (§2.3) |
+| §1.4 «Importar Excel» | **Se queda como está** (opción 1: mantener la excepción; no se agrega ninguna regla en `pm_importar`) | Sin cambio; se escribe como excepción del proceso en el documento para DATIC |
+| H14 (§15) | **NO se hace nada** («déjalo como está»): no se implementa el disparador de `profiles` | Sin cambio |
+| H12 (§10) | Se usa el dominio reservado `@ficticio.test` (alternativa que el plan propone, la misma de las pruebas de la base) | Demo 3.0 y pruebas; estado en §16 |
+| Resto | H2, H4, H5, H6, H7, H8, H10 ampliado, H13, `formulacion_enviado_uid` con sus tres puntos, orden de disparadores, textos iguales base/pantalla y orden de la lista de hallazgos: **tal como dice este plan** | Scripts 39 y 40 y pantalla 3.0 |
+
+Consecuencia sobre el reparto de scripts: como H1 y H3-A ya están decididos, el **40 sí se escribe**. El **39** lleva lo
+que no depende de decisiones (H2, H4, H5, H7, H8, H10, H13) y el **40** lleva H1, H3-A, §2.3 y `formulacion_enviado_uid`.
+El 38 lo tomó la rama `feat/respaldo-diario` (`supabase/38_respaldo_diario.sql`, verificado en esa rama el 5-dic-2026),
+por eso aquí van el 39 y el 40.
 
 Lo más importante:
 
@@ -63,8 +84,8 @@ Lo más importante:
    copia vieja de la 2.x (la 2.6.0) en `sentisalud.github.io` conectada a producción (memoria «enlaces-correo-filtro»):
    quien entre por ahí verá los efectos que se detallan en §14. Recomendación: retirar esa copia (decisión suya; no es
    nuestro repositorio) o avisar a Control Interno antes de ejecutar en producción.
-3. Se proponen **dos scripts nuevos**: el **39** con lo acordado (H2, H4, H5, H7, H8, H10, H13) y el **40** con H1 y H3
-   (solo cuando usted elija). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`)
+3. Se escriben **dos scripts nuevos**: el **39** con lo acordado (H2, H4, H5, H7, H8, H10, H13) y el **40** con H1 y H3
+   (ya decididos por Erika el 5-dic). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`)
    y el 37 es el rol del backend. Que la rama `feat/respaldo-diario` haya reservado el 38 me lo dijo el coordinador,
    pero esa rama no tiene un script 38 ni lo menciona en sus documentos (revisión del validador): **por verificar**.
    No cambia nada, porque al unir se usa el siguiente número libre.
@@ -497,7 +518,7 @@ avance (`avance`, `fecha_corte`; por verificar la lista exacta de columnas de av
 estado del hallazgo desde la guarda de la acción se hace activando `pm.interno` solo para ese `update`, para que H13
 no lo frene. Cambios en `pm_hallazgos_rol_guard` y `pm_acciones_rol_guard` (ambas ya se reemplazan en el 40).
 
-**Decisión de Erika** (no bloquea el 39). Recomendación: opción 1, dentro de la variante A de H3.
+**Decisión de Erika (5-dic-2026): opción 1**, dentro de la variante A de H3.
 
 ---
 
@@ -1064,4 +1085,5 @@ comparaciones de identidad.
 3. Anotar en el documento para DATIC que «Cambio de titular» conserva el id de la cuenta: la bitácora identifica la
    **cuenta**, y el correo guardado en cada registro dice qué titular la tenía en ese momento.
 
-**Decisión de Erika:** pendiente (1 y 3 recomendados; 2 ya está en este plan).
+**Decisión de Erika (5-dic-2026): «déjalo como está».** No se implementa el disparador; queda este hallazgo como riesgo
+conocido (la comparación por correo de los hallazgos enviados antes del 40 y el límite de §2.2 siguen escritos).
