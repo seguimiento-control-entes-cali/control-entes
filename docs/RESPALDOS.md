@@ -4,8 +4,8 @@
 La función `respaldo` (supabase/functions/respaldo) guarda en el bucket privado `respaldos` un archivo
 `respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (27 tablas: requerimientos, histórico,
 planes de mejoramiento, directorio, notificaciones, cuentas, configuración, auditoría, etc.) y la lista de
-carpetas de soportes PDF. Se conservan las **12 copias más recientes** (con la copia diaria del script 38, 12 copias son
-12 días, no 12 semanas: ver «Copia diaria (script 38)» y la decisión pendiente sobre cuántas conservar).
+carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`, decisión de Erika del
+5-dic-2026; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
 
 **Formato 3 (desde la versión 2.6.1, requiere `supabase/23_respaldo_texto.sql`).** Cada tabla se guarda como el
 texto JSON que genera PostgreSQL (función `respaldo_lote`), sin pasar por números de JavaScript. Así los decimales
@@ -46,36 +46,45 @@ desde las 11:00 p. m. anteriores). Esto es solo la frecuencia de la copia: el ti
 periódico siguen pendientes con DATIC (AD-6). La copia sigue viviendo en el mismo proyecto de Supabase (hallazgo F-1): la
 protege de errores y borrados, no de la pérdida del proyecto; para eso está la copia externa.
 
-**Decisión pendiente de Erika: cuántas copias conservar.** La función `respaldo` borra todo lo que pase de las 12 copias más
-recientes (`CONSERVAR = 12`, `supabase/functions/respaldo/index.ts:40`; borrado en `:146-149`; ordena por nombre, que lleva la
-fecha). Con una copia por día, a partir de las 12 ejecuciones diarias **ya no quedaría ninguna de las copias semanales
-actuales** y la historia llegaría solo 12 días atrás. Como la regla es no borrar copias viejas sin el «sí» de Erika, el 38 NO
-cambia eso y por eso **no debe ejecutarse en producción hasta que ella decida**. Opciones (no aplicadas):
-- A) Subir `CONSERVAR` (por ejemplo a 35: un mes de copias diarias y margen). Exige cambiar la constante y volver a desplegar
-  la función (paso aparte, con su propio «sí»). Es lo recomendado por el redactor de este documento: poder volver a un punto
-  de hace semanas es lo que protege de un error que se descubre tarde.
-- B) Dejar 12 y aceptar que la historia llega 12 días atrás (las copias semanales actuales se perderían al día 13).
-- C) Conservar las diarias recientes y además una por semana (requiere código nuevo en la función).
+**Cuántas copias se conservan (decisión de Erika, 5-dic-2026): 14, dos semanas.** La función `respaldo` borra todo lo que
+pase de `CONSERVAR` copias (`supabase/functions/respaldo/index.ts:40`; borrado en `:146-149`): lista el depósito, lo ordena por
+nombre (que lleva la fecha, de la más nueva a la más vieja) y borra lo que pase del límite. Cuenta **todas** las copias, también las
+manuales. Con el valor de antes (12) y una copia por día, el borrado empezaba en cuanto hubiera más de 12 copias: si hoy hay N, desde
+la ejecución diaria 13 − N (con 12 copias, desde la primera), y tras 12 ejecuciones no quedaba ninguna copia semanal. Por eso Erika
+decidió **14** (cambiado en `index.ts:40`, con su prueba en `tests/respaldo.test.cjs`, sección 6, que falla con 12 y con 35).
+Qué pasa con 14 si hoy hay 12 copias semanales: las dos primeras copias diarias no borran nada (12 + 2 = 14); desde la tercera se va
+reemplazando la más vieja, y tras 14 corridas diarias solo quedan copias diarias. **Erika aceptó expresamente** que las copias
+semanales que hoy hay en Supabase se vayan reemplazando por las diarias en las primeras dos semanas, porque la historia más vieja
+la conserva la copia externa de GitHub (semanal, artefacto por 90 días; ver «Copia externa»). Se descartó conservar 35 (un mes).
 
-**Cuánto ocupa (cuentas; por verificar con la consulta de abajo).** Una copia reciente pesó 352 KB (`respaldo_2026-11-08_2300.json.gz`,
+**ORDEN OBLIGATORIO.** (1) Desplegar la función `respaldo` con `CONSERVAR = 14`: primero en `control-entes-prueba` y luego en producción.
+(2) Solo después, ejecutar el script 38 (primero en prueba y luego en producción). Si el 38 se ejecutara antes del despliegue, la regla
+de 12 borraría copias semanales antes de lo decidido. Desde SQL no se puede ver qué versión de la función está desplegada: lo
+comprueba quien ejecuta (el 38 lo recuerda con un aviso al inicio y en su encabezado). (3) Después, bajar `MAX_DIAS` de la copia
+externa y actualizar el texto de la app (ver abajo).
+
+**Cuánto ocupa (cuentas; por verificar con la consulta 5 de abajo).** Una copia reciente pesó 352 KB (`respaldo_2026-11-08_2300.json.gz`,
 dato de las instrucciones del proyecto; una sola muestra, y crece con los datos). El plan gratuito de Supabase tiene una cuota
 de 1 GB de almacenamiento de archivos ([documentación de Supabase, «Manage Storage size usage»](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size),
-consultada el 5-dic-2026), que se comparte con los depósitos `soportes` y `archivo` (cuánto ocupan hoy: por verificar):
+consultada el 5-dic-2026), medida por organización: `control-entes` y `control-entes-prueba` están en la misma organización y
+comparten la cuota. También se comparte con los depósitos `soportes` y `archivo` (cuánto ocupan hoy: por verificar). Cuentas en KB y MB
+binarios (1 MB = 1024 KB; 1 GB = 1024 MB):
 
 | Copias conservadas | Cuenta | Tamaño aproximado | Parte de 1 GB |
 |---|---|---|---|
-| 12 (hoy) | 12 × 352 KB | 4,1 MB | 0,4 % |
-| 35 | 35 × 352 KB | 12,0 MB | 1,2 % |
-| 90 | 90 × 352 KB | 30,9 MB | 3,0 % |
-| 365 (un año) | 365 × 352 KB | 125,5 MB | 12,3 % |
+| 12 (antes) | 12 × 352 KB = 4.224 KB | 4,1 MB | 0,4 % |
+| **14 (decidido)** | 14 × 352 KB = 4.928 KB | **4,8 MB** | 0,5 % |
+| 35 (descartado) | 35 × 352 KB = 12.320 KB | 12,0 MB | 1,2 % |
+| 365 (un año, solo como referencia) | 365 × 352 KB = 128.480 KB | 125,5 MB | 12,3 % |
 
-Aun con un año de copias diarias, el plan gratuito lo aguanta (con las copias de hoy). Si los datos crecen 10 veces, la
-última fila sería de unos 1,2 GB y ya no cabría: por eso conviene revisar el tamaño de vez en cuando.
+Con 14 copias el plan gratuito lo aguanta con mucho margen: aun si los datos crecieran 10 veces serían unos 48 MB.
 
 **Consulta de solo lectura recomendada ANTES de ejecutar el 38** (en el SQL Editor; no cambia nada):
 ```sql
--- 1. Las tareas tal como están (esperado: respaldo-semanal 0 4 * * 1 activa; resumen-semanal 0 12 * * 1 desactivada)
-select jobid, jobname, schedule, active,
+-- 1. Las tareas tal como están (esperado: respaldo-semanal 0 4 * * 1 activa; resumen-semanal 0 12 * * 1 desactivada).
+--    Se muestran username y database porque cron.alter_job solo encuentra las tareas del usuario que la llama (si no
+--    es superusuario): el usuario del SQL Editor debe ser el mismo de la tarea (por verificar; en Supabase suele ser postgres).
+select jobid, jobname, schedule, active, username, database,
        command like '%vault.decrypted_secrets%' as lee_boveda,
        command !~ 'https?://'                  as sin_direccion_escrita,
        command like '%/functions/v1/respaldo%' as llama_a_respaldo
@@ -94,6 +103,9 @@ select count(*) as copias, min(name) as la_mas_vieja, max(name) as la_mas_nueva,
 from storage.objects where bucket_id = 'respaldos';
 ```
 Si la consulta 1 no devuelve la tarea o su horario no es `0 4 * * 1`, no ejecutar el 38 y avisar: el script se detendría igual.
+Si `username` no es el usuario con el que se ejecuta el SQL Editor (`select current_user;`), `cron.alter_job` no encontraría la tarea y el 38
+fallaría sin cambiar nada (se deshace todo): avisar antes de seguir. La consulta 5 dice cuántas copias hay hoy (N): con 14 de límite, el
+borrado empieza en la ejecución diaria 15 − N.
 Si el 21 nunca se ejecutó en ese proyecto, el 38 se detiene con el mensaje «No existe la tarea respaldo-semanal».
 
 **Cómo se comprueba después.** El propio 38 termina con una consulta de verificación de 7 columnas que deben salir en `true`
@@ -103,17 +115,22 @@ de ejecutarlo: Configuración → Copias de seguridad debe mostrar una copia nue
 **Pruebas del repositorio.** `tests/respaldo-diario.test.mjs` (PGlite con un pg_cron y una bóveda SIMULADOS; no prueba el pg_cron real,
 eso se verifica ejecutándolo en `control-entes-prueba`).
 
-**Copia externa (GitHub) y la copia diaria.** El flujo `.github/workflows/copia-externa.yml` sigue siendo semanal (lunes 7:00 a. m.):
-toma la copia de datos más reciente del depósito, que con la diaria tendrá menos de un día. No usa secretos nuevos. Propuesta, sin aplicar
-(Erika decide): (1) pasarlo a diario es solo cambiar su `cron`, pero guarda cada día un artefacto de 90 días que incluye todos los PDF; el
-espacio de artefactos que tiene el repositorio y el tamaño de los PDF hoy: por verificar; (2) con la copia diaria, bajar `MAX_DIAS` de 9 a 2 o 3
-en `scripts/copia-externa.mjs:28` (y el texto de su error, línea 131), para que un fallo de la copia diaria se note en días y no en 9; hacerlo
-solo después de ejecutar el 38, porque con la copia semanal esa alarma sería falsa.
+**Copia externa (GitHub) y la copia diaria (decisión de Erika, 5-dic-2026: sigue SEMANAL).** El flujo `.github/workflows/copia-externa.yml`
+sigue siendo semanal (lunes 7:00 a. m.): toma la copia de datos más reciente del depósito, que con la diaria tendrá menos de un día, y la
+guarda cifrada 90 días; es la que conserva la historia más vieja que la función ya no guarda. No usa secretos nuevos y no se cambió ahora.
+**Paso posterior (después de ejecutar el 38):** bajar `MAX_DIAS` de 9 a 2 o 3 en `scripts/copia-externa.mjs:28` (y el texto de su error,
+línea 131: dice «copia semanal»), para que un fallo de la copia diaria se note en días y no en 9. No se baja antes: mientras la copia
+siga siendo semanal, la del domingo 11:00 p. m. tiene 1 día el lunes, pero una ejecución manual a mitad de semana vería una copia de
+hasta 7 días y daría una falsa alarma. Pasar la copia externa a diaria queda descartado por ahora (guardaría cada día un artefacto de
+90 días con todos los PDF; espacio de artefactos y tamaño de los PDF: por verificar).
 
-**Texto de la app.** Configuración → Copias de seguridad dice «Cada domingo a las 11:00 p. m. … se conservan las 12 más recientes»
+**Texto de la app (se actualiza cuando se ejecute el 38).** Configuración → Copias de seguridad dice «Cada domingo a las 11:00 p. m. … se conservan las 12 más recientes»
 (`src/js/08-vistas-catalogos-y-seguridad.js:762`, 2.6.2; `frontend/src/features/configuracion/PantallaConfiguracion.tsx:410`, 3.0), y la nota de
-instalación dice «para la copia semanal» (`src/js/08…:810`, `PantallaConfiguracion.tsx:372`). No se cambiaron: dependen de la decisión de arriba
-(cuántas copias) y de ejecutar el 38; cambiarlos antes mostraría a los usuarios algo que todavía no es cierto. Hay que actualizarlos juntos (y volver a publicar) cuando se ejecute el 38.
+instalación dice «para la copia semanal» (`src/js/08…:810`, `PantallaConfiguracion.tsx:372`). No se cambiaron en este PR: el texto correcto
+(«cada día… las 14 más recientes») solo es cierto cuando estén desplegadas la función con 14 y el 38; cambiarlo antes mostraría a los usuarios algo
+que todavía no es cierto, y cambiarlo exige subir versión y volver a publicar la 2.6.2 y la 3.0. Se hace junto, después del paso 2 del orden obligatorio.
+Lo mismo con `docs/datic/DOCUMENTO_DATIC.md:616` («semanal… se conservan 12»). La lista de copias de la app muestra solo las 20 más recientes
+(`src/js/08…:815`, `frontend/src/datos/supabase/index.ts:909`): con 14 copias caben todas.
 
 ## Instalación
 1. Ejecutar `supabase/17_respaldos_y_monitoreo.sql` (bucket `respaldos` y tabla de eventos; ya no programa la copia)

@@ -46,6 +46,8 @@ const SEMANAL = '0 4 * * 1';
   eq((S38.match(/^begin;$/gm) || []).length, 1, 'un begin');
   eq((S38.match(/^commit;$/gm) || []).length, 1, 'un commit');
   ok(!/\b(insert|update|delete|truncate)\b/i.test(codigo), 'no cambia datos de la aplicación');
+  // El orden obligatorio (primero la función con 14 copias, después el 38) está escrito en el encabezado y en un aviso
+  ok(/ORDEN OBLIGATORIO/.test(S38) && /CONSERVAR = 14/.test(S38) && /raise notice[^;]*CONSERVAR = 14/.test(S38), 'el 38 avisa que primero va la función con CONSERVAR = 14');
   // La verificación final devuelve 7 columnas booleanas
   const verif = codigo.slice(codigo.lastIndexOf('\nselect\n'));
   eq((verif.match(/\bas (una_sola_tarea|es_diaria|activa|lee_boveda|sin_direccion_escrita|llama_a_respaldo|resumen_no_activo)\b/g) || []).length, 7, 'siete columnas de verificación');

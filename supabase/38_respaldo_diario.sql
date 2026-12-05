@@ -23,11 +23,17 @@
 --     final comprueba que su horario, su comando y su estado son idénticos a los de antes.
 --   * La función `respaldo` ni las copias ya guardadas: este script no borra nada.
 --
--- ATENCIÓN (decisión pendiente de Erika, ver docs/RESPALDOS.md): la función `respaldo` conserva solo las 12
--- copias más recientes (CONSERVAR = 12, supabase/functions/respaldo/index.ts:40, borrado en :146-149). Con una
--- copia por día, 12 copias son 12 DÍAS y no 12 semanas: a partir del día 13 la función borraría las copias
--- semanales más viejas. Este script no cambia eso. Antes de ejecutarlo en producción, Erika debe decidir cuántas
--- copias conservar (cambiar la constante exige volver a desplegar la función; es otro paso aparte).
+-- ORDEN OBLIGATORIO (decisión de Erika, 5-dic-2026): PRIMERO desplegar la función `respaldo` con CONSERVAR = 14
+-- (supabase/functions/respaldo/index.ts:40; primero en control-entes-prueba y luego en producción) y DESPUÉS ejecutar
+-- este script. Motivo: la función borra todo lo que pase de CONSERVAR copias, contando TODAS las del depósito (también
+-- las manuales), de la más vieja a la más nueva (index.ts:146-149). Con el valor anterior (12) y copia diaria, el
+-- borrado empieza en cuanto haya más de 12 copias: si hoy hay N, desde la ejecución diaria 13 - N (con 12 copias,
+-- desde la primera), y tras 12 ejecuciones no quedaría ninguna copia semanal. Con 14 (dos semanas, unos 4,8 MB a
+-- 352 KB por copia) y hoy 12 copias semanales, las dos primeras copias diarias no borran nada; desde la tercera se va
+-- reemplazando la más vieja, y tras 14 corridas diarias solo quedan copias diarias. Erika aceptó expresamente ese
+-- reemplazo: la historia más vieja la conserva la copia externa de GitHub (semanal, 90 días). Este script no cambia la
+-- función ni borra nada; si se ejecuta ANTES del despliegue, la regla de 12 borraría copias semanales antes de lo
+-- decidido. SQL no puede ver qué versión de la función está desplegada: esa comprobación es de quien ejecuta.
 --
 -- Protección: antes de cambiar algo comprueba que existan los secretos de la bóveda, que haya UNA sola tarea
 -- «respaldo-semanal», que su horario sea el de hoy (`0 4 * * 1`) o ya el diario, que esté activa, que su comando
@@ -50,6 +56,9 @@ declare
   v_antes    jsonb;
   v_despues  jsonb;
 begin
+  -- 0. Recordatorio (no puede comprobarse desde SQL): la función respaldo debe estar desplegada con CONSERVAR = 14
+  raise notice 'Antes de seguir: la función respaldo debe estar ya desplegada con CONSERVAR = 14 (ver el encabezado de este script).';
+
   -- 1. La programación de tareas debe existir
   if to_regclass('cron.job') is null then
     raise exception 'No existe cron.job: falta la extensión pg_cron. No se cambió nada.';
