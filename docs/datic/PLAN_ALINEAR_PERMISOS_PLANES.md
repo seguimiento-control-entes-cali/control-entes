@@ -1087,3 +1087,56 @@ comparaciones de identidad.
 
 **Decisión de Erika (5-dic-2026): «déjalo como está».** No se implementa el disparador; queda este hallazgo como riesgo
 conocido (la comparación por correo de los hallazgos enviados antes del 40 y el límite de §2.2 siguen escritos).
+
+---
+
+## 16. Estado de la implementación (5-dic-2026, rama `feat/permisos-planes-39-40`)
+
+Hecho en el repositorio por el agente implementador, **sin validar por otro agente**. Nada se ejecutó en Supabase
+(prueba ni producción); todo se probó en PGlite con datos inventados.
+
+**Qué se entregó**
+- `supabase/39_alinear_permisos_planes.sql`: H2, H4, H5, H7, H8, H10 y H13. Protección por huellas, `alter policy`
+  (sin borrar políticas), funciones `pm_reportar_avance`, `cerrar_requerimiento`, `pm_revisar_formulacion`,
+  `pm_buscar_informe`, `pm_importar` y `pm_hallazgos_rol_guard`; disparador nuevo `trg_req_cierre_guard` (marca
+  `req.interno`); autopruebas que se deshacen solas y verificación final true/false.
+- `supabase/40_suscribir_y_autovalidacion.sql`: H1, H3-A (variante A) y §2.3. Columna `formulacion_enviado_uid`,
+  guardas de hallazgos y acciones, `pm_revisar_formulacion`, `pm_revisar_avance`, `pm_reportar_avance` y el disparador
+  `trg_pm_planes_suscribir_guard`.
+- Reversas `supabase/consultas/deshacer_39.sql` y `deshacer_40.sql` (primero el 40) y lectura previa de solo lectura
+  `supabase/consultas/lectura_previa_39_40.sql`. Ningún archivo nuevo contiene la palabra «drop».
+- `00_instalar_todo.sql` y `huella_esquema.json` regenerados; tipos de la 3.0 y lista de columnas del backend al día.
+- Backend: `sql_permitido.py` rechaza `req.interno` igual que `pm.interno` (4 casos nuevos en `test_candados_sql.py`).
+- 3.0: Oficio, formularios y pantallas de Planes; la demo aplica las mismas reglas. Sin cambios de diseño.
+
+**Decisiones de Erika aplicadas:** H1 aprobada; H3 variante A (el Super administrador valida solo lo que no envió);
+§2.3 (lo validado que él modifica vuelve a «enviado»); «Importar Excel» igual; H14 no se hace.
+
+**H12 (correos `@ficticio.test`): NO se hizo.** La app exige `@cali.gov.co` en el directorio, las cuentas y la
+configuración (`frontend/src/dominio/directorio.ts`, `cuentas.ts`, `configuracion.ts`), así que cambiar solo los datos
+rompería esas pantallas; hay que parametrizar el dominio y cambiar unos 50 archivos (más de 160 apariciones). Es un
+cambio de otro tamaño y riesgo: queda para una tarea aparte con su decisión (ver §10).
+
+**Pruebas (salida real, 5-dic-2026, equipo con pruebas livianas; lo completo lo corre GitHub Actions)**
+- `node tests/permisos-planes-39-40.test.mjs` con `CE_PGLITE`: tres bases (sin 39 ni 40, con 39, con 40) de 124
+  verificaciones cada una y la sección de protección, repetición, reversa y texto de funciones: 564 verificaciones OK.
+- Las pruebas FALLAN sin los scripts: con `CE_PROBAR_COMO=con40 CE_LISTAR_FALLAS=1` la base sin scripts leída como
+  «con40» da 65 fallas y la base solo con 39 da 36, en total 101. Sin los scripts fallan, por ejemplo, H1 (12 casos),
+  H3-A (13), H10 (11) y H13 (4), además de H2 (4), H5 (4), H8 (4), H4 (1) y H7 (1).
+- Frontend: `prettier --check`, `eslint` y `tsc` sin errores; 39 pruebas de vitest en 4 archivos (`permisos-planes-39-40`,
+  `PlanesPermisos`, `datos-planes-escritura`, `paridad-planes-formularios`). Con `frontend/src` de `b6407fb` fallaban 18.
+- Backend: `test_candados_sql.py` 423 passed, 9 xfailed; `ruff`, `ruff format --check` y `esquema_conocido --revisar` OK.
+- `generar-instalador --revisar`, `bd:huella:revisar` y `tipos:bd:revisar`: al día.
+
+**Hallazgo anterior a este trabajo (se reporta, no se corrige aquí; por verificar su efecto en la pantalla):** Control
+Interno no puede conceder una prórroga de una acción. `pm_resolver_prorroga` (`supabase/22_fecha_colombia.sql:206-232`)
+actualiza `fecha_fin` y `fecha_fin_original` sin activar `pm.interno`, y la guarda `pm_acciones_rol_guard`
+(`supabase/31:28-45`) le responde «Control Interno no modifica la acción (fecha_fin, fecha_fin_original)». Comprobado
+en PGlite sobre la base sin 39 ni 40, con el 39 y con el 40: el mismo error en las tres. Funciona para el Super
+administrador. La pantalla ofrece la acción (`frontend/src/features/planes/Norma.tsx:403`). Corrección propuesta: un
+script aparte que active `pm.interno` dentro de `pm_resolver_prorroga` (decide Erika).
+
+**Para ejecutar en Supabase (cuando corresponda; no se ha hecho):** lectura previa
+`supabase/consultas/lectura_previa_39_40.sql` (las 8 funciones deben salir «antes del 39»), luego el 39, luego el 40, en
+`control-entes-prueba` primero; la copia vieja 2.6.0 de `sentisalud.github.io` se retira antes de producción (decisión
+de Erika del 5-dic-2026).
