@@ -11,7 +11,7 @@ es la fase 2 (`PLAN_CONSTRUCCION_DEMO.md`). Los permisos de Planes de mejoramien
   ejemplo» (`frontend/src/features/navegacion/Marco.tsx:229`).
 - Cada perfil entra con su **cuenta ficticia** de la semilla (`frontend/src/datos/demo/index.ts:50-95`). En este
   documento se nombran por perfil, no por su dirección. El Super administrador pide además el código de verificación
-  ficticio de la demo (`index.ts:2-3`, `:47`).
+  ficticio de la demo (`index.ts:2-3`, `:51`).
 - Todas las citas son `archivo:línea` de `origin/main` en el commit `084f3cd` (5-dic-2026). Lo que no se pudo
   comprobar en esta tarea dice **por verificar**. La demo **no muestra nada que la app no haga**.
 - Estilo de la demo aprobada 3.3: tono ejecutivo-técnico, frases cortas (18 palabras o menos para la voz), halo que
@@ -69,7 +69,7 @@ Nota: el «antes» se dice **exactamente así** (lo corrigió Erika dos veces); 
 |---|---|---|---|---|
 | 2.1 | Super administrador · `/cuentas` | «Hay cinco perfiles. El Super administrador tiene el menú completo y crea las cuentas.» | Halo en el menú; luego en «Cuentas por dependencia» | Menú `menu.ts:77-80`; `frontend/src/features/cuentas/PantallaCuentas.tsx:491` |
 | 2.2 | Igual | «La matriz de permisos se aplica en la base de datos, no solo en la pantalla.» | Bajar a «Matriz de permisos por rol» | `PantallaCuentas.tsx:681-682`; datos `cuentas.ts:101-107` |
-| 2.3 | Alcalde / Despacho · `/mando` | «El Alcalde y su Despacho ven toda la Administración y su cola de acción, sin modificar registros.» | Cambiar de perfil; halo en «Cola de acción» | `frontend/src/features/mando/PantallaMando.tsx:477`; `cuentas.ts:103` |
+| 2.3 | Alcalde / Despacho · `/mando` | «El Alcalde y su Despacho ven toda la Administración y su cola de acción, sin registrar ni cerrar requerimientos.» | Cambiar de perfil; halo en «Cola de acción» | `frontend/src/features/mando/PantallaMando.tsx:477`; `cuentas.ts:103` |
 | 2.4 | Control Interno · `/alertas` | «Control Interno vigila los requerimientos y hace seguimiento a los planes de mejoramiento.» | Cambiar de perfil; halo en el menú | Menú `menu.ts:43-46`, `:52`; `cuentas.ts:104` |
 | 2.5 | Secretario · `/dependencia` | «Cada secretario o director ve solo su dependencia. Aquí, la Secretaría de Salud Pública.» | Cambiar de perfil; halo en el título | `menu.ts:31`, `:85-91`; dependencia de la cuenta `datos/demo/index.ts:81-83`; nombre `datos/demo/catalogos-semilla.ts:179-180` |
 | 2.6 | Enlace · `/dependencia` | «Su enlace operativo registra los requerimientos de la dependencia, carga respuestas y reporta avances.» | Cambiar de perfil; halo en «Cargar respuesta ORFEO» y «Mis acciones de mejora» | `frontend/src/features/requerimientos/comun.tsx:81-82`; `menu.ts:41`, `:52` |
@@ -205,7 +205,7 @@ la matriz; la demo no debe mostrarlo al revés).
 
 | # | Pantalla | Voz | Acción | Fuente |
 |---|---|---|---|---|
-| 4.3.1 | Enlace · plan en ejecución | «En un plan ya suscrito, la dependencia reporta su avance con soporte.» | Abrir «Auditoría de cumplimiento…»; «Reportar avance»; adjuntar el PDF ficticio | `PantallaPlanes.tsx:225-229`, `:319-323`; soporte o radicado obligatorio `Formularios.tsx:829-831`; base `22_fecha_colombia.sql:182-192` |
+| 4.3.1 | Enlace · plan en ejecución | «En un plan ya suscrito, la dependencia reporta su avance con soporte.» | Abrir «Auditoría de cumplimiento…»; «Reportar avance»; adjuntar el PDF ficticio | `PantallaPlanes.tsx:225-229`, `:319-323`; soporte o radicado obligatorio **solo en la pantalla** (`frontend/src/dominio/planes.ts:688`, aviso `Formularios.tsx:829-831`); permisos en la base `22_fecha_colombia.sql:182-186` (la base no exige el soporte: H10 de la matriz) |
 | 4.3.2 | Control Interno · mismo plan | «Control Interno revisa cada soporte y valida o devuelve.» | Cambiar de perfil; «Revisar avance» | `PantallaPlanes.tsx:324-331`; base `19_planes_calificacion_cgsc.sql:122-123` |
 | 4.3.3 | Igual | «Verifica las metas cumplidas y califica cada acción.» | Halo en «Seguimiento del DACI» y en «Calificar» | `SeguimientoDaci.tsx:37`, `:86-93`; `PantallaPlanes.tsx:345-349`; base `31:47-59` |
 | 4.3.4 | Igual | «Y registra la evaluación de la Contraloría: quien califica oficialmente es la Contraloría.» | «Registrar evaluación»; puntaje ficticio | `Evaluacion.tsx:52-56`, `:174`; base `28:84-87`, `:138-141` |
@@ -222,7 +222,7 @@ acciones en `:115-140`. Lo seguro es revisar el que acaba de reportar el enlace.
 |---|---|---|---|---|
 | 4.4.1 | Secretario · `/planes` | «El secretario tiene en planes los mismos permisos que su enlace, solo en su dependencia.» | Cambiar de perfil; halo en «Mis acciones de mejora» | `formulacion.ts:37`; `planes.ts:705`; base `28:198` |
 | 4.4.2 | Alcalde / Despacho · `/planes` | «El Despacho ve todos los planes y el informe de incumplimiento, pero no cambia nada.» | Cambiar de perfil; abrir el mismo plan: sin botones de edición | `PantallaPlanes.tsx:96-97`, `:788`; base: no reporta avances `22:183`, no importa `29:27-28` |
-| 4.4.3 | Super administrador · ficha | «El Super administrador puede corregir todo, y cada corrección queda en la auditoría.» | Cambiar de perfil; halo en «Editar plan» | `PantallaPlanes.tsx:1553-1557`; regla `28:16`; auditoría `01_schema.sql:151` |
+| 4.4.3 | Super administrador · ficha | «El Super administrador puede corregir todo, y cada corrección queda en la auditoría.» | Cambiar de perfil; halo en «Editar plan» | `PantallaPlanes.tsx:1553-1557`; regla `28:16`; auditoría: disparadores de `pm_*` `13_planes_mejoramiento.sql:171-177`, cadena `01_schema.sql:149-151` |
 
 No decir «nadie se valida a sí mismo» (H3 de la matriz: el Super administrador puede formular y validar).
 
@@ -230,7 +230,7 @@ No decir «nadie se valida a sí mismo» (H3 de la matriz: el Super administrado
 
 | # | Pantalla | Voz | Acción | Fuente |
 |---|---|---|---|---|
-| 5.1 | Ingreso | «El Super administrador entra con contraseña y con un código de verificación de seis dígitos.» | Salir; entrar con la cuenta ficticia; pantalla del código | `frontend/src/features/sesion/PantallaIngreso.tsx:61-65`, `:153`; demo `datos/demo/index.ts:47` |
+| 5.1 | Ingreso | «El Super administrador entra con contraseña y con un código de verificación de seis dígitos.» | Salir; entrar con la cuenta ficticia; pantalla del código | `frontend/src/features/sesion/PantallaIngreso.tsx:61-65`, `:152`; demo `datos/demo/index.ts:51` |
 | 5.2 | Igual | «Sin ese código, la base de datos no le reconoce el perfil de administrador.» | Diapositiva corta | `supabase/27_admin_exige_codigo.sql:2`, `:10-12`, `:31-35` |
 | 5.3 | Mi cuenta | «Cualquier usuario puede activar la verificación en dos pasos desde Mi cuenta.» | Abrir Mi cuenta; halo en el paso 3 | `frontend/src/features/sesion/MiCuenta.tsx:196-203` |
 | 5.4 | Diapositiva | «Los permisos los aplica la base de datos, en las veintiséis tablas operativas, no solo la pantalla.» | Ítem | `roles.ts:2-3`; RLS por tabla (`docs/migracion/MATRIZ_PERMISOS.md`). Número de tablas: por verificar al construir (CLAUDE.md dice 26; `pm_avisos` hace 27 donde se instaló el 24) |
@@ -244,7 +244,7 @@ Diapositivas (vidrio), una frase por ítem. Solo afirmaciones con respaldo en el
 |---|---|---|
 | 6.1 | «Por dentro: una aplicación web instalable, en React y TypeScript, conectada a una base PostgreSQL en Supabase.» | `frontend/package.json:26-28`, `:47`; `docs/ARQUITECTURA.md` |
 | 6.2 | «Las reglas de negocio están separadas de las pantallas y tienen pruebas automáticas.» | `frontend/src/dominio/` (archivos `*.test.ts`, p. ej. `dominio.test.ts`, `incumplimiento.test.ts`) |
-| 6.3 | «Cada cambio pasa por pruebas en GitHub antes de unirse.» | `.github/workflows/frontend.yml`, `pruebas.yml`, `backend.yml` |
+| 6.3 | «Los cambios se unen por solicitud de cambio, con pruebas automáticas obligatorias en GitHub.» | `.github/workflows/frontend.yml`, `pruebas.yml`, `backend.yml`. No decir «cada cambio» ni «siempre»: hoy los administradores pueden saltarse las reglas de `main` (hallazgo F-2, CLAUDE.md, «Decisiones de Erika sobre la auditoría DATIC»); se explica en el documento para DATIC |
 | 6.4 | «Está en construcción un servicio propio en Python, con FastAPI, que hará de intermediario con la base.» | `backend/pyproject.toml:2-8`; `docs/backend/DISENO_BACKEND.md`; reglas de capas `backend/pyproject.toml:77-101` |
 | 6.5 | «Se prueba solo con datos ficticios. La conexión de la aplicación se hará por módulos, reversible.» | CLAUDE.md, sección «Backend (decisión de Erika, 1-dic-2026)»; `docs/backend/CONVIVENCIA_SIN_RIESGO.md` |
 | 6.6 | «Hay copias de seguridad programadas y se ha probado restaurarlas con datos ficticios.» | `PantallaConfiguracion.tsx:408-411`; `docs/RESPALDOS.md`; restauración probada en `control-entes-prueba` (CLAUDE.md, bloqueo 4). No decir «diaria» (ver 3.9.3) |
@@ -265,6 +265,12 @@ diapositivas 6.x deben coincidir con él, palabra por palabra en las cifras.
 ## Lo que la demo NO debe decir ni mostrar
 
 - «Funciona sin conexión»: sin internet no carga datos (memoria `demo-guiada`, 24-nov).
+- Hacer clic en «Probar chat» del directorio (`frontend/src/features/directorio/PantallaDirectorio.tsx:283-285`) ni en
+  el envío por WhatsApp de 3.2.9: abren `wa.me` con números de la semilla, que podrían ser reales. Solo se marcan con
+  el halo.
+- «Sin modificar registros» para el Despacho: escala y notifica (`comun.tsx:83`, `PantallaExpediente.tsx:181`); se
+  dice «sin registrar ni cerrar requerimientos» (H11 de la matriz).
+- Correos de las cuentas ficticias en el campo de ingreso al cambiar de perfil: decisión pendiente (H12 de la matriz).
 - «Copia diaria» mientras no esté en `main` y publicada (3.9.3).
 - «Nadie se valida a sí mismo» (H3) ni aprobar un plan con hallazgos sin validar (H1).
 - El aviso de informe duplicado con un correo en pantalla (H8).

@@ -47,7 +47,7 @@ Convenciones: **SÍ** · **NO** · **Propia** = solo en su dependencia · **Lect
 | 3 | Crear plan a mano, editarlo o eliminarlo | SÍ | NO | SÍ | NO en pantalla (ver H5) | Insertar `28:205-206` (A C S E); actualizar `28:208-212` (A C; S/E solo el que crearon y en formulación); borrar `28:214-215` y `pm_eliminar_plan` `19:154` (A C) | «Nuevo plan», «Editar plan», «Eliminar» solo con `edita` = A o C (`PantallaPlanes.tsx:97`, `:539-541`, `:1553-1560`, `:1853`) |
 | 4 | Agregar, editar o eliminar un hallazgo | SÍ | NO | SÍ | NO en pantalla (ver H5) | Insertar `28:226-228`; actualizar `28:230-234`; borrar `28:236-238` (A C; S/E en su dependencia) | «Agregar hallazgo», lápiz y papelera del hallazgo solo con `edita` (`PantallaPlanes.tsx:1503-1508`, `:1700-1720`) |
 | 5 | Escribir el análisis de causa (5 porqués, espina de pescado, árbol) | SÍ | NO | NO | Propia, en borrador o devuelto | Guarda: C no lo cambia `28:142-146`; S/E no cambian un hallazgo enviado o validado `28:134-137` | `puedeFormular` (`formulacion.ts:40-52`); botón «Análisis de causa» o «Ver análisis de causa» (`Formulacion.tsx:83`, `:131`). Demo: `datos/demo/index.ts:253-255` |
-| 6 | Ver el análisis de causa y descargar el «Formato de Calidad» | SÍ | SÍ (lectura) | SÍ (lectura) | SÍ | Lectura de hallazgos (fila 1) | «Ver análisis de causa» cuando no formula (`Formulacion.tsx:131`); «Formato de Calidad» (`Formulacion.tsx:137-141`). L: **por verificar** en pantalla con el perfil Despacho |
+| 6 | Ver el análisis de causa y descargar el «Formato de Calidad» | SÍ | SÍ (lectura) | SÍ (lectura) | SÍ | Lectura de hallazgos (fila 1) | «Ver análisis de causa» cuando no formula (`Formulacion.tsx:131`); «Formato de Calidad» (`Formulacion.tsx:137-141`). El bloque de formulación se muestra sin condición de rol (`PantallaPlanes.tsx:1757-1758`), así que L ve «Ver análisis de causa» (`Formulacion.tsx:130-131`); falta solo comprobarlo en la app |
 | 7 | Formular acciones (crear, editar, eliminar) | SÍ (corrige) | NO | NO crear ni reescribir (sí puede borrar, ver H4) | Propia, con el hallazgo en borrador o devuelto | Políticas `28:244-262`; guarda: C no inserta `31:34-35`, solo cambia observación, calificación, dependencia y verificación DACI `31:37-45`, y sí puede borrar `31:33` | Botón «Acción» (`Formulacion.tsx:143-147`), «Formular con sugerencias» (`PantallaPlanes.tsx:1778-1783`), lápiz y papelera de la acción (`:361-385`), «+ Acción» solo para A (`:1703-1706`). Demo: `index.ts:236-238`, `:245-247` |
 | 8 | Enviar la formulación a Control Interno | SÍ | NO | NO | Propia | `pm_enviar_formulacion` vigente `36:113`; estado `36:116`; requisitos (método, causa raíz ≥ 10, al menos una acción) `28:281-286` | `puedeEnviar` (`formulacion.ts:59-63`), mismos requisitos en `faltaParaEnviar` (`formulacion.ts:94-103`); botón «Enviar a Control Interno» (`Formulacion.tsx:148-164`) |
 | 9 | Validar o devolver la formulación (devolver exige observación) | SÍ | NO | SÍ | NO | `pm_revisar_formulacion` `28:302-304`; solo si está enviada `28:308-310`; observación ≥ 5 caracteres `28:311-313` | `puedeRevisarFormulacion` (`formulacion.ts:55-56`); «Validar» y «Devolver» (`Formulacion.tsx:170-190`), ventana de devolución (`:630-656`). Demo: `index.ts:834-835` |
@@ -60,10 +60,10 @@ Convenciones: **SÍ** · **NO** · **Propia** = solo en su dependencia · **Lect
 | 16 | Calificar la acción (cumplimiento y efectividad, seguimiento CGSC) | SÍ | NO | SÍ | NO | S/E no cambian la calificación `31:52-55`; escala de la Resolución 24.043 `20:66-67` | «Calificar» con `edita`, formato PM_01 y plan suscrito (`PantallaPlanes.tsx:345-349`) |
 | 17 | Verificación del DACI a las metas cumplidas | SÍ | NO | SÍ | NO | S/E no la escriben `31:47-49`, `:57-59` | `verifica` = A o C (`PantallaPlanes.tsx:1620-1626`); botón «Verificar» (`SeguimientoDaci.tsx:86-93`). Demo: `index.ts:278` |
 | 18 | Registrar la evaluación de la Contraloría (puntaje del plan y efectividad por hallazgo) | SÍ | NO | SÍ | NO | Plan: S/E no cambian el puntaje `28:84-87`; hallazgo: `28:138-141` | `registra` = A o C (`PantallaPlanes.tsx:1630-1634`); «Registrar evaluación» (`Evaluacion.tsx:52-56`); puntaje 0 a 100 (`Evaluacion.tsx:174`). Demo: `index.ts:280` |
-| 19 | Prórrogas | SÍ | Lectura | SÍ | NO | `pm_prorrogas` lectura A L C `20:103-104`, escritura A C `20:106-108`; resolver A C `20:126` | `puedeProrrogar` exige `edita` (`dominio/planes-norma.ts:183-189`); botón (`PantallaPlanes.tsx:336-344`) |
+| 19 | Prórrogas | SÍ | Lectura | SÍ | NO | `pm_prorrogas` lectura A L C `20:103-104`, escritura A C `20:106-108`; resolver A C: `pm_resolver_prorroga` vigente `22:206-215` (misma regla que `20:126`) | `puedeProrrogar` exige `edita` (`dominio/planes-norma.ts:183-189`); botón (`PantallaPlanes.tsx:336-344`) |
 | 20 | Traslados de hallazgos a otra dependencia | SÍ | Lectura | SÍ | NO | Lectura A L C `18:32-33`; escritura A C `18:35-37` | Botones con `edita` (`Traslados.tsx:66`, `:86`) |
 | 21 | Documentos del plan (archivo documental) | SÍ | Lectura | SÍ | Pestaña oculta (ver H6) | Lectura A L C `20:193-194`; subir A C `20:196-197`; S/E suben y ven solo lo propio `29:119-134` | Pestaña «Documentos» oculta para S/E (`PantallaPlanes.tsx:1283-1289`) |
-| 22 | Papelera y restaurar | SÍ | NO | SÍ | NO | `pm_restaurar` A C `20:341`; borrar definitivo solo A y solo lo que está en papelera `20:204-205` | «Papelera» con `edita` (`PantallaPlanes.tsx:543-547`); purga solo admin (`:1964`) |
+| 22 | Papelera y restaurar | SÍ | NO | SÍ | NO | `pm_restaurar` A C `20:341`; borrar definitivo de **documentos** solo A y solo lo que está en papelera `20:204-205` | «Papelera» con `edita` (`PantallaPlanes.tsx:543-547`); la purga de la papelera es de documentos y solo para admin (`PantallaPlanes.tsx:1964`, `Memoria.tsx:390-403`, `planes.purgarDocumento`) |
 | 23 | Exportar el formato (Excel con la plantilla de la Contraloría) | SÍ | SÍ | SÍ | SÍ (con lo que ve) | Depende de la lectura (fila 1) | «Exportar formato» sin condición de rol (`PantallaPlanes.tsx:1545-1547`). Qué hallazgos salen en el de S/E: **por verificar** en la app |
 | 24 | Bandeja «Pendientes de su revisión» | SÍ | NO | SÍ | NO | — (solo muestra) | `edita && v28` (`PantallaPlanes.tsx:550`), título (`:1107`) |
 | 25 | Alerta e informe de incumplimiento por dependencia; «Notificar» | SÍ | SÍ | SÍ | NO | — (solo muestra; el aviso sale por WhatsApp o correo desde el equipo del usuario) | `SUPERVISION` = A L C (`PantallaPlanes.tsx:96`, `:551`, `:770-776`, `:788`) |
@@ -103,19 +103,41 @@ portátil); los marcados «por verificar» necesitan esa prueba.
   pantalla no tiene «Nuevo plan» ni «Agregar hallazgo» para ellos (`PantallaPlanes.tsx:534`, `:1503`). Es coherente
   con «carga el informe con SUS hallazgos», pero la superficie de la base es mayor que la de la pantalla.
 - **H6 · Documentos del plan: la base deja a la dependencia subir y ver sus documentos, la pantalla les oculta la
-  pestaña.** `29:119-134` contra `PantallaPlanes.tsx:1283-1289`. Por verificar si la dependencia sube documentos por
-  otra vía (por ejemplo, el PDF del informe al importar).
+  pestaña.** `29:119-134` contra `PantallaPlanes.tsx:1283-1289`. Ampliado (ronda 2, leído en el código): la
+  dependencia **sí** sube un documento por otra vía, la copia del archivo original del informe que carga al importar
+  (comentario `29:116-117`; `Importar.tsx:29`, `:64`, `useCopiaDocumento`). Lo que no tiene es la pestaña para verlo:
+  sube un documento que luego no ve en pantalla, aunque la base se lo deja leer (`29:124-125`).
 - **H7 · Texto de error que no coincide con la regla.** `pm_revisar_formulacion` dice «Solo Control Interno valida o
   devuelve la formulación» pero también deja al Super administrador (`28:302-303`). Lo mismo en la demo
   (`datos/demo/index.ts:834-835`). Solo es el mensaje.
 - **H8 · Lectura de otra dependencia al buscar un informe duplicado.** Ya registrado como **O3** en
   `docs/migracion/MATRIZ_PERMISOS.md:108`: `pm_buscar_informe` devuelve a cualquier rol activo el ejercicio y el correo
   de quien cargó el plan. La pantalla lo muestra a la dependencia (`Importar.tsx:245-246`). Para la demo: no mostrar
-  ese mensaje con un correo en pantalla, o mostrarlo solo con la cuenta ficticia.
+  ese mensaje con un correo en pantalla, o mostrarlo solo con la cuenta ficticia. Ampliado (ronda 2): la consulta
+  une `profiles` y devuelve el correo de quien creó el plan (`28:345-355`), y además el **error** de `pm_importar`
+  cuando la dependencia intenta cargar un informe duplicado incluye ese correo («…por <correo>», `29:48-50`). Son dos
+  vías por las que una dependencia ve el correo de una persona de otra dependencia.
 - **H9 · Memoria contra código (sin diferencia de fondo).** La memoria de decisiones dice «Alcalde/Despacho: NO carga;
   solo consulta» y «Super admin: carga y corrige»: el código coincide (`29:27-28`, `28:15-16`). Dice que la calificación
   oficial es de la Contraloría y Control Interno la registra: coincide (`28:138-141`, `Evaluacion.tsx:52-56`). No se
   encontró ninguna otra diferencia entre la memoria y el código en Planes.
+- **H10 · La base no exige soporte; solo la pantalla.** `pm_reportar_avance` (`supabase/22_fecha_colombia.sql:170-204`)
+  no exige el PDF (`p_path`) ni el radicado ORFEO (`p_orfeo`, `default ''`); la regla «al menos uno de los dos» está
+  solo en la pantalla (`frontend/src/dominio/planes.ts:688`). Igual al cerrar un requerimiento: `cerrar_requerimiento`
+  tiene `p_path text default null` (`supabase/36_rol_nulo_niega.sql:68-69`) y solo la pantalla exige el PDF
+  (`frontend/src/features/requerimientos/PantallaCarga.tsx:69`). Misma clase que H2: la base es más permisiva que la
+  pantalla. (Encontrado por el validador del PR #88, ronda 2; verificado en el código.)
+- **H11 · Texto del Despacho en el guion.** El guion decía que el Alcalde/Despacho ve todo «sin modificar registros»,
+  pero escala requerimientos (`frontend/src/features/requerimientos/comun.tsx:83`; `cuentas.ts:103`, «Escala: Sí») y
+  notifica (`PantallaExpediente.tsx:181`). Corregido en el guion (paso 2.3): «sin registrar ni cerrar requerimientos».
+  En Planes sigue siendo cierto que no cambia nada (fila 1 y fila 25 solo muestran).
+- **H12 · Correos ficticios con dominio institucional visibles en la demo.** Las cuentas de la demo tienen direcciones
+  `*.demo@` del dominio institucional (`frontend/src/datos/demo/index.ts:56-90`) y la semilla de planes guarda una de
+  ellas como remitente de la formulación (`frontend/src/datos/demo/planes-semilla.ts:309`). El motor cambia de perfil
+  escribiendo el correo en el campo de ingreso (HTML aprobado, línea 1116-1131), así que puede verse en pantalla. El
+  guion prohíbe correos en subtítulos y diapositivas, no en la pantalla de la app. **Decisión de Erika antes de la
+  fase 2**: ocultar el formulario de ingreso durante el cambio de perfil (cortina) o cambiar el dominio de las cuentas
+  de la demo. Si esos buzones existen en la Alcaldía: **no lo sé, por verificar** con DATIC.
 
 ## Lo que la demo puede afirmar sin riesgo (resumen para el guion)
 
