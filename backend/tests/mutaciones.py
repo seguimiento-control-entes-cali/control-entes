@@ -455,6 +455,40 @@ MUTACIONES: list[Mutacion] = [
         "    return True",
         UNITARIAS_PALABRAS,
     ),
+    # --- ronda 7: el «)» de ``distinct on (...)`` no termina una expresión ---
+    Mutacion(
+        "M41",
+        "ronda 7: todo «)» termina una expresión otra vez (select distinct on (e.id) like(1))",
+        SQL_PERMITIDO,
+        "            return _cierra_un_grupo_que_termina_una_expresion(tokens, k)\n",
+        "            return True\n",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M41b",
+        "ronda 7: todo «)» termina una expresión otra vez; solo la prueba diferencial contra PostgreSQL",
+        SQL_PERMITIDO,
+        "            return _cierra_un_grupo_que_termina_una_expresion(tokens, k)\n",
+        "            return True\n",
+        [DIFERENCIAL_EN_BD],
+        necesita_base=True,
+    ),
+    Mutacion(
+        "M42",
+        "ronda 7: over, filter y overlaps vuelven a aceptarse tras cualquier «)» (sin mirar si termina una expresión)",
+        SQL_PERMITIDO,
+        '    return _es_simbolo(_anterior(tokens, k), ")") and _termina_una_expresion(tokens, k - 1)\n',
+        '    return _es_simbolo(_anterior(tokens, k), ")")\n',
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M43",
+        "ronda 7: un «)» sin su «(» vuelve a contar como final de expresión",
+        SQL_PERMITIDO,
+        "    if abre is None:\n        return False\n",
+        "    if abre is None:\n        return True\n",
+        UNITARIAS_PALABRAS,
+    ),
 ]
 
 

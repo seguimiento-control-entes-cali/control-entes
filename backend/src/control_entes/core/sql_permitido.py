@@ -94,6 +94,20 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
    * un identificador con caracteres que no son ASCII se rechaza: Python pasa el signo Kelvin (U+212A) a ``k``, y
      ``t.oK`` pasaba la regla 7 como la columna ``ok`` mientras PostgreSQL llamaba a la función ``"oK"(t)``.
 
+9. (Ronda 7, bloqueante del validador de la ronda 6) El «)» que cierra ``distinct on (...)`` NO termina una expresión:
+   lo que sigue es la lista del ``select`` y ``select distinct on (e.id) like(1)`` LLAMA a la función ``like`` (también
+   ``ilike``, ``join``, ``over``, ``filter`` y ``overlaps``). ``_termina_una_expresion`` trataba todo «)» como final de
+   expresión; ahora no cuentan el «)» de ``distinct on (...)`` ni uno sin su «(» (ver
+   ``_cierra_un_grupo_que_termina_una_expresion``) y ``over``/``filter``/``overlaps`` usan la misma función. La prueba
+   diferencial inserta una llamada trampa tras CADA «)» de 118 sentencias de muestra, con el ``search_path`` por
+   defecto.
+
+   LO QUE SE ACEPTA A PROPÓSITO: ``select ... for update [of ...] [nowait | skip locked]`` pasa la lista blanca. No
+   llama a ninguna función ni crea objetos; solo pide bloquear filas (si PostgreSQL exige para eso el permiso de
+   UPDATE al rol ``ce_app`` es POR VERIFICAR). ``docs/backend/`` no dice nada en contra (revisado con ``grep`` de
+   «for update», «nowait» y «skip locked»); si el diseño decide prohibirlo, se agrega ``for`` seguido de
+   ``update``/``share`` a la regla 2 con su prueba.
+
 Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección 13): el usuario final NUNCA controla
 texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra ERRORES y descuidos del propio
 código del backend (una consulta armada con texto, una función que se cuela por un camino que nadie revisó). NO
@@ -616,7 +630,8 @@ def _es_palabra(token: Token | None, *valores: str) -> bool:
 def _termina_una_expresion(tokens: list[Token], k: int) -> bool:
     """¿Puede ``tokens[k]`` ser el último componente de una expresión o de un nombre (columna, alias, tabla, tipo)?
 
-    Cierto para un parámetro, una cadena, un número, «)», «]», una palabra que NO es de PostgreSQL (un alias, una
+    Cierto para un parámetro, una cadena, un número, «)» (salvo el que cierra ``distinct on (...)`` o no tiene su
+    «(»; ver ``_cierra_un_grupo_que_termina_una_expresion``), «]», una palabra que NO es de PostgreSQL (un alias, una
     columna, una tabla), un valor o un tipo (``PALABRAS_DE_VALOR``, ``PALABRAS_DE_TIPO``) y una palabra de PostgreSQL
     solo si es parte de un nombre calificado (``e.path``) o un tipo tras «::» (``x::text``). Cualquier otra palabra de
     PostgreSQL (``select``, ``where``, ``first``, ``next``... de cualquier categoría) pide una expresión o una cláusula
@@ -629,7 +644,9 @@ def _termina_una_expresion(tokens: list[Token], k: int) -> bool:
     if token.tipo in ("parametro", "texto", "numero"):
         return True
     if token.tipo == "simbolo":
-        return token.valor in (")", "]")
+        if token.valor == ")":
+            return _cierra_un_grupo_que_termina_una_expresion(tokens, k)
+        return token.valor == "]"
     palabra = token.valor.lower()
     if palabra in PALABRAS_DE_VALOR or palabra in PALABRAS_DE_TIPO or palabra not in PALABRAS_DE_POSTGRESQL:
         return True
@@ -637,13 +654,45 @@ def _termina_una_expresion(tokens: list[Token], k: int) -> bool:
     return _es_simbolo(anterior, ".") or _es_simbolo(anterior, "::")
 
 
+def _abre_el_parentesis(tokens: list[Token], k: int) -> int | None:
+    """Índice del «(» que cierra el «)» de ``tokens[k]`` (cuenta los paréntesis anidados), o ``None`` si no hay."""
+    profundidad = 0
+    for i in range(k, -1, -1):
+        if _es_simbolo(tokens[i], ")"):
+            profundidad += 1
+        elif _es_simbolo(tokens[i], "("):
+            profundidad -= 1
+            if profundidad == 0:
+                return i
+    return None
+
+
+def _cierra_un_grupo_que_termina_una_expresion(tokens: list[Token], k: int) -> bool:
+    """¿El «)» de ``tokens[k]`` puede ser el final de una expresión (un paréntesis de agrupar, de subconsulta, de
+    llamada o de tipo) y no el de una cláusula tras la cual PostgreSQL espera EL COMIENZO de otra expresión?
+
+    Ronda 7 (validador de la ronda 6): en ``select distinct on (e.id) like(1) from ...`` el «)» cierra la cláusula
+    ``distinct on`` y lo que sigue es la lista del ``select``: ``like(1)`` es una LLAMADA a la función ``like``. Antes
+    todo «)» contaba como final de expresión y ``like(``, ``ilike(``, ``join(``, ``over(``, ``filter(`` y ``overlaps(``
+    pasaban. Es la única forma con «)» seguida, sin coma ni palabra, de una expresión que se encontró al probar 118
+    sentencias de muestra contra PostgreSQL (``tests/integracion/test_sql_diferencial_en_bd.py``: se inserta una llamada
+    trampa tras CADA «)»); no se afirma que la gramática no tenga otra: si aparece, se agrega aquí y a esa prueba. Un
+    «)» sin su «(» (texto desbalanceado) tampoco cuenta: ante la duda se rechaza."""
+    abre = _abre_el_parentesis(tokens, k)
+    if abre is None:
+        return False
+    return not (_es_palabra(_anterior(tokens, abre), "on") and _es_palabra(_anterior(tokens, abre, 2), "distinct"))
+
+
 def _anterior(tokens: list[Token], k: int, atras: int = 1) -> Token | None:
     return tokens[k - atras] if k - atras >= 0 else None
 
 
 def _contexto_tras_parentesis(tokens: list[Token], k: int) -> bool:
-    """``count(*) over (...)``, ``count(*) filter (where ...)``, ``(a, b) overlaps (c, d)``: la palabra va tras «)»."""
-    return _es_simbolo(_anterior(tokens, k), ")")
+    """``count(*) over (...)``, ``count(*) filter (where ...)``, ``(a, b) overlaps (c, d)``: la palabra va tras el «)»
+    de una llamada, de un paréntesis de agrupar o de una subconsulta. NO tras el de ``distinct on (...)`` (ahí lo que
+    sigue es la lista del ``select`` y ``over(1)`` es una llamada)."""
+    return _es_simbolo(_anterior(tokens, k), ")") and _termina_una_expresion(tokens, k - 1)
 
 
 def _contexto_by(tokens: list[Token], k: int) -> bool:

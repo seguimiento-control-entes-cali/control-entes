@@ -20,6 +20,7 @@ justo esos textos. Todo dentro de una transacción que se deshace; nada toca Sup
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -38,7 +39,9 @@ pytestmark = pytest.mark.anyio
 CODIGO = "CE999"
 PALABRAS_TRAMPA = sorted(PALABRAS_CON_PARENTESIS | frozenset(CONTEXTOS_DE_SINTAXIS) | {"is", "partition"})
 # Lo que puede ir antes de la trampa y NO es una palabra de PostgreSQL (un alias, un cierre, un valor, un nombre).
-ANTERIORES_QUE_NO_SON_PALABRAS = [")", "]", "1", "'a'", "zz", "e.id", "e.nombre", "e.first", "e.id::text", "(e.id)"]
+ANTERIORES_QUE_NO_SON_PALABRAS = [
+    "", ",", ")", "]", "1", "'a'", "zz", "e.id", "e.nombre", "e.first", "e.id::text", "(e.id)",
+]  # fmt: skip
 
 # (prefijo; la palabra anterior K va en «{K}», la trampa en «{W}», sufijo, argumento). El argumento es del tipo que pide
 # el lugar de la consulta (``true`` en un where; ``1`` en un limit): si el tipo no cuadra, PostgreSQL falla ANTES de
@@ -75,6 +78,21 @@ PLANTILLAS: list[tuple[str, str, str]] = [
     ("delete from public.entes {K} {W}", "1", ""),
     ("with c as (select {K} {W}", "1", ") select 1 from c"),
     ("select 1 from (select 1) q {K} {W}", "true", ""),
+    # Ronda 7 (validador de la ronda 6): ``distinct on (...)`` y otros prefijos que terminan en «)» donde PostgreSQL
+    # espera el comienzo de una expresión. La palabra anterior vacía ("") es el ataque directo
+    # ``distinct on (e.id) like(1)``.
+    ("select distinct on (e.id) {K} {W}", "1", " from public.entes e"),
+    ("select distinct on (e.id, e.nombre) {K} {W}", "1", " from public.entes e"),
+    ("insert into public.entes (nombre) select distinct on (e.id) {K} {W}", "'a'", " from public.entes e"),
+    ("with c as (select distinct on (e.id) {K} {W}", "1", " as x from public.entes e) select x from c"),
+    (
+        "select e.nombre from public.entes e where e.id in (select distinct on (d.id) {K} {W}",
+        "1",
+        " from public.dependencias d)",
+    ),
+    ("select e.nombre from public.entes e where e.id in (1) {K} {W}", "true", ""),
+    ("select count(*) filter (where true) {K} {W}", "1", " from public.entes e"),
+    ("select e.id from public.entes e group by (e.id) {K} {W}", "1", ""),
 ]
 
 # La prueba de las palabras que PostgreSQL no admite como función usa solo estas plantillas (por el tiempo).
@@ -100,6 +118,27 @@ OTROS_ATAQUES = [
     "select e.nombre from public.entes e offset 0 rows fetch next ilike(1) rows only",
     "select e.nombre from public.entes e order by e.nombre fetch first like(1) rows only",
 ]
+# Ronda 7 (validador de la ronda 6, bloqueante 1): la tabla de ataques de ``distinct on (...)`` y variantes con la
+# fila (``like(e)``)
+ATAQUES_TRAS_DISTINCT_ON = [
+    "select distinct on (e.id) like(1) from public.entes e",
+    "select distinct on (e.id) ilike(1) from public.entes e",
+    "select distinct on (e.id) join(1) from public.entes e",
+    "select distinct on (e.id) over(1) from public.entes e",
+    "select distinct on (e.id) filter(1) from public.entes e",
+    "select distinct on (e.id) overlaps(1) from public.entes e",
+    "select distinct on (e.id) not like(true) from public.entes e",
+    "SeLeCt DiStInCt On (e.id) LiKe(1) FrOm public.entes e",
+    "select distinct on (e.id) /* c */ join /* c */ (1) from public.entes e",
+    "with c as (select distinct on (e.id) like(1) as x from public.entes e) select x from c",
+    "insert into public.entes (nombre) select distinct on (e.id) like(e.nombre) from public.entes e",
+    "delete from public.entes d where d.id in (select distinct on (e.id) join(e.id) from public.entes e)",
+    "update public.entes x set nombre = 'a' where x.id in (select distinct on (e.id) over(e.id) from public.entes e)",
+    "select distinct on (e.id, e.nombre) filter(e.id) from public.entes e",
+    "select distinct on ((e.id)) overlaps(e.id) from public.entes e",
+    "select distinct on (e.id) like(e) from public.entes e",
+    "select distinct on (e.id) ilike(e) from public.entes e",
+]
 
 
 async def _crear_trampas(con: asyncpg.Connection[asyncpg.Record], nombres: list[str]) -> None:
@@ -110,6 +149,12 @@ async def _crear_trampas(con: asyncpg.Connection[asyncpg.Record], nombres: list[
             await con.execute(
                 f'create function public."{nombre}"({argumentos}) returns anyelement language plpgsql as $f$ {cuerpo} $f$'  # noqa: E501
             )
+        # Ronda 7: con el tipo fila (``like(e)`` con ``e`` un alias de public.entes) la resolución de PostgreSQL escoge
+        # esta
+        # firma, más específica que ``anyelement``
+        await con.execute(
+            f'create function public."{nombre}"(public.entes) returns boolean language plpgsql as $f$ {cuerpo} $f$'
+        )
 
 
 async def _llamo_a_la_trampa(con: asyncpg.Connection[asyncpg.Record], sql: str) -> bool:
@@ -145,6 +190,24 @@ async def con_trampas(
         await transaccion.rollback()
 
 
+@pytest.fixture
+async def con_trampas_ruta_por_defecto(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> AsyncIterator[asyncpg.Connection[asyncpg.Record]]:
+    """Igual que ``con_trampas`` pero SIN fijar el ``search_path`` (ronda 7): con el valor por defecto de la base,
+    ``pg_catalog`` va primero y una función de ``pg_catalog`` con la misma firma (``like(text, text)``) le gana a la
+    trampa; la ruta ``public, pg_catalog`` de ``con_trampas`` solo prueba la otra mitad."""
+    transaccion = conexion_admin.transaction()
+    await transaccion.start()
+    ruta = await conexion_admin.fetchval("show search_path")
+    assert "pg_catalog" not in ruta, f"la ruta por defecto ya no es la esperada: {ruta!r}"
+    await _crear_trampas(conexion_admin, PALABRAS_TRAMPA)
+    try:
+        yield conexion_admin
+    finally:
+        await transaccion.rollback()
+
+
 async def test_las_trampas_y_las_plantillas_funcionan_el_metodo_si_detecta_la_llamada(
     con_trampas: asyncpg.Connection[asyncpg.Record],
 ) -> None:
@@ -163,6 +226,7 @@ async def test_las_trampas_y_las_plantillas_funcionan_el_metodo_si_detecta_la_ll
         "",
         "where", "and", "or", "not", "select", "from", "on", "limit", "offset", "fetch", "first", "next", "join", "by",
         "as", "then", "else", "when", "in", "any", "all", "distinct", "values", "using", "set", "like", "is",
+        ",", "having",
     ]  # fmt: skip
     muertas = []
     for prefijo, argumento, sufijo in PLANTILLAS:
@@ -183,7 +247,7 @@ async def test_las_trampas_y_las_plantillas_funcionan_el_metodo_si_detecta_la_ll
     assert muertas == [], f"plantillas que nunca llaman a la trampa (la prueba no vería nada): {muertas}"
 
 
-@pytest.mark.parametrize("ataque", [*ATAQUES_DEL_VALIDADOR, *OTROS_ATAQUES])
+@pytest.mark.parametrize("ataque", [*ATAQUES_DEL_VALIDADOR, *OTROS_ATAQUES, *ATAQUES_TRAS_DISTINCT_ON])
 async def test_los_ataques_conocidos_ejecutan_la_trampa_en_postgresql_y_la_lista_blanca_los_rechaza(
     con_trampas: asyncpg.Connection[asyncpg.Record], ataque: str
 ) -> None:
@@ -197,6 +261,18 @@ async def test_los_ataques_conocidos_ejecutan_la_trampa_en_postgresql_y_la_lista
     assert await _llamo_a_la_trampa(con_trampas, en_crudo), f"PostgreSQL no ejecutó la trampa con {en_crudo!r}"
     assert revisar_sql(ataque), f"PASA la lista blanca: {ataque!r}"
     assert revisar_sql(en_crudo), f"PASA la lista blanca: {en_crudo!r}"
+
+
+@pytest.mark.parametrize("ataque", ATAQUES_TRAS_DISTINCT_ON)
+async def test_los_ataques_tras_distinct_on_con_la_ruta_de_busqueda_por_defecto(
+    con_trampas_ruta_por_defecto: asyncpg.Connection[asyncpg.Record], ataque: str
+) -> None:
+    """Lo mismo con el ``search_path`` por defecto de la base (``pg_catalog`` primero, como en producción): la trampa
+    de ``public`` también se ejecuta y la lista blanca también rechaza el texto."""
+    assert await _llamo_a_la_trampa(con_trampas_ruta_por_defecto, ataque), (
+        f"PostgreSQL no ejecutó la trampa: {ataque!r}"
+    )
+    assert revisar_sql(ataque), f"PASA la lista blanca: {ataque!r}"
 
 
 async def test_el_signo_kelvin_no_se_cuela_como_una_columna_conocida(
@@ -278,7 +354,7 @@ async def _recorrer(
                 pasan += 1
                 # PASA la lista blanca: PostgreSQL no puede llamar a la trampa (ni con el argumento de la plantilla ni
                 # con los de los otros tipos, por si el lugar de la consulta admite otro)
-                argumentos = (argumento, "1", "true", "'a'") if variantes_de_argumento else (argumento,)
+                argumentos = (argumento, "1", "true", "'a'", "e", "e.id") if variantes_de_argumento else (argumento,)
                 for otro in dict.fromkeys(argumentos):
                     variante = prefijo.format(K=k, W=f"{w}({otro})") + sufijo
                     if revisar_sql(variante):
@@ -343,3 +419,175 @@ async def test_diferencial_palabras_que_no_pueden_ser_funcion_postgresql_nunca_e
     )
     assert r.ejecutaron_la_trampa == [], f"PostgreSQL ejecutó la trampa: {r.ejecutaron_la_trampa[:10]}"
     assert r.combinaciones == len(anteriores) * len(no_pueden) * len(cuatro)
+
+
+# Sentencias de muestra con paréntesis en las formas de la gramática que se pudieron escribir (ronda 7). Se inserta una
+# llamada a la trampa tras CADA «)» de cada una (ver la prueba diferencial C, más abajo).
+SENTENCIAS_DE_MUESTRA = [
+    "select distinct on (e.id) e.nombre from public.entes e",
+    "select distinct on (e.id, e.nombre) e.id from public.entes e",
+    "select distinct on ((e.id)) e.id from public.entes e",
+    "select distinct (e.id) from public.entes e",
+    "select all (e.id) from public.entes e",
+    "select (e.id) from public.entes e",
+    "select e.id, (e.id + 1) as x from public.entes e",
+    "select count(*) from public.entes e",
+    "select count(distinct (e.id)) from public.entes e",
+    "select count(*) filter (where e.id > 0) from public.entes e",
+    "select count(*) over (partition by e.id order by e.id) from public.entes e",
+    "select row_number() over (order by e.id) as n from public.entes e",
+    "select e.id from public.entes e where e.id in (1, 2)",
+    "select e.id from public.entes e where e.id not in (select d.id from public.dependencias d)",
+    "select e.id from public.entes e where exists (select 1 from public.dependencias d)",
+    "select e.id from public.entes e where e.id = any (array[1, 2])",
+    "select e.id from public.entes e where (e.id, e.nombre) = (1, 'a')",
+    "select e.id from public.entes e where (e.id, 1) overlaps (2, 3)",
+    "select e.id from public.entes e where e.id between (1) and (2)",
+    "select e.id from public.entes e where case when (e.id > 1) then true else (false) end",
+    "select e.id from public.entes e group by (e.id)",
+    "select e.id from public.entes e group by e.id having (count(*) > 1)",
+    "select e.id from public.entes e order by (e.id)",
+    "select e.id from public.entes e order by e.id limit (1)",
+    "select e.id from public.entes e order by e.id offset (1)",
+    "select e.id from public.entes e order by e.id fetch first (1) rows only",
+    "select e.id from public.entes e join public.dependencias d on (e.id = d.id)",
+    "select e.id from public.entes e join public.dependencias d using (id)",
+    "select e.id from public.entes e left join (select 1 as id) q on true",
+    "select e.id from (select 1 as id) e",
+    "select e.id from (select 1 as id) as e",
+    "select e.id from public.entes e, lateral (select 1) q",
+    "select e.id from (values (1), (2)) as e(id)",
+    "select e.id from unnest(array[1]) as e(id)",
+    "select e.id from public.entes e window w as (partition by e.id)",
+    "select e.id from public.entes e union (select 1)",
+    "select e.id from public.entes e union all (select 1)",
+    "(select e.id from public.entes e) union (select 2)",
+    "select e.id from public.entes e where e.id = (select 1)",
+    "select cast(e.id as numeric(10, 2)) from public.entes e",
+    "select e.id::numeric(10, 2) from public.entes e",
+    "select e.id::varchar(10) from public.entes e",
+    "select e.nombre::character varying(10) from public.entes e",
+    "select e.nombre from public.entes e where e.nombre like ('a')",
+    "select coalesce(e.id, 1) from public.entes e",
+    "select substring(e.nombre from 1 for (2)) from public.entes e",
+    "select extract(year from now()) from public.entes e",
+    "select e.id from public.entes e where e.id = (e.id)",
+    "select array(select 1) from public.entes e",
+    "select row(e.id, 1) from public.entes e",
+    "select (e.id, 1) from public.entes e",
+    "select e.id from public.entes e where (e.id) is not null",
+    "select e.id from public.entes e where e.id is distinct from (1)",
+    "select e.id from public.entes e where e.id is not distinct from (1)",
+    "select e.id from public.entes e where e.nombre similar to ('a')",
+    "select e.id from public.entes e for update of e nowait",
+    "select string_agg(e.nombre, ',' order by e.id) from public.entes e",
+    "select jsonb_build_object('a', e.id) from public.entes e",
+    "select e.id from public.entes e tablesample system (10)",
+    "with c as (select 1 as a) select a from c",
+    "with c as materialized (select 1 as a) select a from c",
+    "with c as not materialized (select 1 as a) select a from c",
+    "with c(a, b) as (select 1, 2) select a from c",
+    "with c as (select 1 as a), d as (select 2 as b) select a from c",
+    "with recursive c(n) as (select 1 union all select n + 1 from c where n < 3) select n from c",
+    "insert into public.entes (nombre) values ('a')",
+    "insert into public.entes (nombre) values ('a'), ('b')",
+    "insert into public.entes (nombre) select e.nombre from public.entes e",
+    "insert into public.entes (nombre) select distinct on (e.id) e.nombre from public.entes e",
+    "insert into public.entes as x (nombre) values ('a') on conflict (id) do nothing",
+    "insert into public.entes (nombre) values ('a') on conflict (id) do update set nombre = 'x'",
+    "insert into public.entes (nombre) values ('a') on conflict (id) do update set (nombre) = ('x')",
+    "insert into public.entes (nombre) values ('a') on conflict (id) where (id > 0) do nothing",
+    "insert into public.entes (nombre) values ('a') returning (id)",
+    "insert into public.entes (nombre) (select 'a')",
+    "update public.entes e set nombre = 'x' where e.id in (select 1)",
+    "update public.entes e set (nombre) = ('x') where e.id = 1",
+    "update public.entes e set (nombre, activo) = (select 'x', true) where e.id = 1",
+    "update public.entes e set nombre = (select 'x') where e.id = 1",
+    "update public.entes e set nombre = 'x' from public.dependencias d where (e.id = d.id)",
+    "update public.entes e set nombre = 'x' where e.id = 1 returning (e.id)",
+    "delete from public.entes e where e.id in (select 1)",
+    "delete from public.entes e using public.dependencias d where (e.id = d.id)",
+    "delete from public.entes e where e.id = 1 returning (e.id)",
+    "with i as (insert into public.entes (nombre) values ('x') returning id) select id from i",
+    "with d as (delete from public.entes where id = 1 returning id) select id from d",
+    "select e.id from public.entes e where e.id in (select distinct on (d.id) d.id from public.dependencias d)",
+    "select e.id from public.entes e cross join lateral (select distinct on (d.id) d.id from public.dependencias d) q",
+    "select (select distinct on (d.id) d.id from public.dependencias d) from public.entes e",
+    "select e.id from public.entes e where e.id = (select distinct on (d.id) d.id from public.dependencias d)",
+    "select e.id from public.entes e order by e.id using <",
+    "select e.id from public.entes e where e.id = all (select 1)",
+    "select e.id from public.entes e where e.id = some (select 1)",
+    "select e.nombre from public.entes e where e.nombre = any ($1)",
+    "select e.id from public.entes e where e.id in ($1)",
+    "select e.id from public.entes e where e.id = ($1)",
+    "select e.id from public.entes e limit ($1)",
+    "select e.id from public.entes e where e.id in (select unnest($1::bigint[]))",
+    "select * from public.entes e where e.id = 1",
+    "select e.* from public.entes e",
+    "select e.id from public.entes e where e.id = 1 and (e.id = 2 or e.id = 3)",
+    "select e.id from public.entes e where not (e.id = 1)",
+    "select interval '1 day' from public.entes e",
+    "select e.id from public.entes e where e.creado > now() - interval '1 day'",
+    "select date_trunc('day', e.creado) from public.entes e",
+    "select e.id from public.entes e where (e.id) in (1)",
+    "select e.id from public.entes e fetch first row only",
+    "select e.id from public.entes e window w as (order by e.id) ",
+    "select sum(e.id) over w from public.entes e window w as (order by e.id)",
+    "select e.id from public.entes e where e.id > 0 for update",
+    "select e.id from public.entes e group by grouping sets ((e.id), ())",
+    "select e.id from public.entes e group by rollup (e.id)",
+    "select e.id from public.entes e group by cube (e.id)",
+    "select e.id from public.entes e group by e.id, (e.nombre)",
+    "select percentile_cont(0.5) within group (order by e.id) from public.entes e",
+    "select e.id from public.entes e where e.nombre ~ ('a')",
+    "select e.id from public.entes e where e.id = 1 or (e.id = 2)",
+    "select e.id from public.entes e where e.id = coalesce((select 1), 2)",
+]
+
+
+async def test_diferencial_tras_cada_parentesis_de_las_sentencias_de_muestra(
+    con_trampas_ruta_por_defecto: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Ronda 7 (validador de la ronda 6, bloqueante 1): el «)» de ``distinct on (...)`` no termina una expresión y
+    ``like(1)`` justo detrás es una llamada. Para no depender de haber pensado en esa forma, aquí se toma cada «)» de
+    las sentencias de muestra, se inserta ``palabra(argumento)`` justo detrás (con varios finales posibles, para que la
+    sentencia resultante sea válida) y se exige: SI LA LISTA BLANCA DICE «PASA», POSTGRESQL NO EJECUTA LA TRAMPA. Con el
+    ``search_path`` por defecto. Control positivo: el ataque ``distinct on (e.id) like(1)`` sí ejecuta la trampa."""
+    con = con_trampas_ruta_por_defecto
+    assert await _llamo_a_la_trampa(con, "select distinct on (e.id) like(1) from public.entes e")
+    pueden, _ = await _palabras_por_categoria(con)
+    argumentos = ("1", "true", "'a'", "e", "e.id")
+    ejecutaron: list[str] = []
+    combinaciones = pasan = 0
+    for sentencia in SENTENCIAS_DE_MUESTRA:
+        for cierre in re.finditer(r"\)", sentencia):
+            posicion = cierre.end()
+            finales = dict.fromkeys(
+                [
+                    sentencia[posicion:],
+                    "",
+                    " from public.entes e",
+                    " as x from public.entes e",
+                    " , 1 from public.entes e",
+                    " rows only",
+                    " where true",
+                    " select 1",
+                ]
+            )
+            for palabra in pueden:
+                for argumento in argumentos:
+                    for final in finales:
+                        sql = f"{sentencia[:posicion]} {palabra}({argumento}){final}"
+                        combinaciones += 1
+                        if revisar_sql(sql):
+                            continue
+                        pasan += 1
+                        if await _llamo_a_la_trampa(con, sql):
+                            ejecutaron.append(sql)
+    print(  # noqa: T201 - cifras para el informe de la ronda
+        f"\nDIFERENCIAL C:{len(SENTENCIAS_DE_MUESTRA)} sentencias de muestra, una llamada tras cada «)» con"
+        f" {len(pueden)} palabras x {len(argumentos)} argumentos x varios finales = {combinaciones} combinaciones;"
+        f" pasan la lista blanca {pasan}; trampas ejecutadas {len(ejecutaron)}"
+    )
+    assert ejecutaron == [], f"PASAN la lista blanca y PostgreSQL ejecutó la trampa: {ejecutaron[:10]}"
+    assert pasan > 1000, "casi nada pasa la lista blanca: la prueba no ejercita lo importante"

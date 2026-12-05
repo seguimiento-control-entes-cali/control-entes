@@ -530,3 +530,75 @@ def test_todo_caracter_que_python_pasa_a_ascii_con_lower_esta_cubierto() -> None
     assert chr(0x212A) in raros
     for c in raros:
         assert revisar_sql(f"select t.o{c} from public.entes t"), hex(ord(c))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ronda 7 (validador de la ronda 6): ``select distinct on (lista) like(1)``. El «)» de ``distinct on (...)`` no termina
+# una expresión: lo que sigue es la lista del ``select`` y ``like(1)`` es una LLAMADA a la función.
+# ---------------------------------------------------------------------------------------------------------------------
+ATAQUES_TRAS_DISTINCT_ON = [
+    # la tabla del informe del validador de la ronda 6 (validacion-pr78-ronda6.md, «Bloqueante 1»), una por una
+    "select distinct on (e.id) like(1) from public.entes e",
+    "select distinct on (e.id) ilike(1) from public.entes e",
+    "select distinct on (e.id) join(1) from public.entes e",
+    "select distinct on (e.id) over(1) from public.entes e",
+    "select distinct on (e.id) filter(1) from public.entes e",
+    "select distinct on (e.id) overlaps(1) from public.entes e",
+    "select distinct on (e.id) not like(true) from public.entes e",
+    "SeLeCt DiStInCt On (e.id) LiKe(1) FrOm public.entes e",
+    "select distinct on (e.id) /* c */ join /* c */ (1) from public.entes e",
+    "with c as (select distinct on (e.id) like(1) as x from public.entes e) select x from c",
+    "insert into public.entes (nombre) select distinct on (e.id) like(e.nombre) from public.entes e",
+    "delete from public.entes d where d.id in (select distinct on (e.id) join(e.id) from public.entes e)",
+    "update public.entes x set nombre = 'a' where x.id in (select distinct on (e.id) over(e.id) from public.entes e)",
+    "select distinct on (e.id, e.nombre) filter(e.id) from public.entes e",
+    "select distinct on ((e.id)) overlaps(e.id) from public.entes e",
+    "select distinct on (e.id) like($1, $2) from public.entes e",
+    # variantes: con la fila como argumento, en una lista con otra columna antes, tras otro paréntesis, con comentarios
+    "select distinct on (e.id) like(e) from public.entes e",
+    "select distinct on (e.id) -- c\n like(1) from public.entes e",
+    "select distinct on (e.id) like(1), e.nombre from public.entes e",
+    "select e.id from public.entes e union select distinct on (e.id) like(1) from public.entes e",
+    "select distinct on (e.id) not ilike(true) from public.entes e",
+    "select distinct on (e.id) filter (1) from public.entes e",
+]
+
+
+@pytest.mark.parametrize("sql", ATAQUES_TRAS_DISTINCT_ON)
+def test_una_llamada_tras_el_parentesis_de_distinct_on_se_rechaza(sql: str) -> None:
+    assert revisar_sql(sql), f"PASA la lista blanca: {sql!r}"
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "select distinct on (e.id) e.nombre from public.entes e",
+        "select distinct on (e.id, e.nombre) e.id, e.nombre from public.entes e order by e.id",
+        "select distinct on (e.id) e.nombre like ($1) as x from public.entes e",
+        "select distinct on (e.id) count(*) filter (where e.id > 0) as n from public.entes e group by e.id",
+        "select distinct on (e.id) e.id from public.entes e where e.id in (1, 2) and e.nombre like ($1)",
+        "select distinct on (e.id) (e.id) from public.entes e",
+        "insert into public.entes (nombre) select distinct on (e.id) e.nombre from public.entes e",
+    ],
+)
+def test_distinct_on_legitimo_sigue_pasando(sql: str) -> None:
+    assert revisar_sql(sql) == [], (sql, revisar_sql(sql))
+
+
+def test_el_parentesis_de_distinct_on_no_termina_una_expresion_y_los_demas_si() -> None:
+    from control_entes.core.sql_permitido import _termina_una_expresion
+
+    def cierre(sql: str) -> bool:
+        tokens = tokenizar(sql)
+        k = max(i for i, t in enumerate(tokens) if t.valor == ")")
+        return _termina_una_expresion(tokens, k)
+
+    assert not cierre("select distinct on (e.id)")
+    assert not cierre("select distinct on ((e.id))")
+    assert not cierre("select distinct /* c */ on /* c */ (e.id, e.nombre)")
+    assert not cierre("select e.id)")  # un «)» sin su «(» se rechaza ante la duda
+    assert cierre("select (e.id)")
+    assert cierre("select count(*)")
+    assert cierre("select e.id from public.entes e where e.id in (1)")
+    assert cierre("select distinct (e.id)")  # ``distinct (e.id)``: agrupa una expresión, no es ``distinct on``
+    assert cierre("select on (e.id)")  # ``on`` sin ``distinct`` delante: no es la cláusula
