@@ -12,5 +12,6 @@
 | `restaurar-archivos.mjs` | Restaura los PDF y documentos desde el ZIP de archivos |
 | `copia-externa.mjs` | Descarga la copia y los archivos para la copia cifrada semanal (`.github/workflows/copia-externa.yml`) |
 | `mantener-activo.mjs` | Consulta diaria para que el proyecto gratuito de Supabase no se pause (`.github/workflows/mantener-activo.yml`) |
+| `detectar-cambios-backend.mjs` | Dice si una solicitud de cambios o un envío toca `backend/**` (trabajo `cambios` de `.github/workflows/backend.yml`, hallazgo AD-11); ante la duda responde que sí. Pruebas: `tests/detectar-cambios-backend.test.mjs` |
 
 Los scripts de la 3.0 están en `frontend/scripts/`.
