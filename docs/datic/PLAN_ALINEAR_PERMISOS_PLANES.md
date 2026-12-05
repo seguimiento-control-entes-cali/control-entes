@@ -6,8 +6,10 @@
   si el rol DEBE poder hacerlo, la pantalla lo muestra; si NO debe, la base lo niega.
 - **FASE 1: solo plan.** No se cambió código, base ni Supabase. Autor: agente arquitecto (Claude). **Sin validar**:
   lo debe revisar otro agente antes de implementar.
-- Todas las citas son `archivo:línea` de `origin/main` en el commit `61ec4d9` (5-dic-2026), leídas en esta tarea.
-  Las de la matriz y del informe de validación del PR #88 se volvieron a leer en este commit.
+- Citas `archivo:línea` válidas en `origin/main` `d16c45b` (5-dic-2026). Se leyeron en `61ec4d9`, `420b446`, `b997309`
+  y `d16c45b` según la ronda; entre `b997309` y `d16c45b` las carpetas de código (`supabase`, `frontend/src`, `src`,
+  `tests`, `backend`) solo cambiaron en archivos `README.md` (`git diff --stat b997309 d16c45b`), así que las citas
+  de la ronda 3 siguen iguales. Las de la matriz y del informe de validación del PR #88 se leyeron en `61ec4d9`.
 - **Ronda 2 (5-dic-2026)**, tras la validación del PR #89 (`pruebas-ramas/informes/validacion-pr89.md`, «no apruebo
   todavía»): rama al día con `origin/main` `420b446`. Entre `61ec4d9` y `420b446` cambiaron, de lo citado, solo
   pruebas (correos ficticios a `@ficticio.test` y casos nuevos del backend); las citas que se movieron se corrigieron
@@ -15,6 +17,11 @@
   ejecución y el plan sin hallazgos (§1.3-§1.5); H10 dice dónde va la regla y qué pruebas se repiten (§9); H3-A cierra
   el cambio del Super administrador a un hallazgo enviado (§2.2); cascada de H4 (§4); lista de pruebas (§11); efectos
   sobre la 2.6.0 (§14); H9 y H11 (§0); el «38 reservado», por verificar (§0).
+- **Ronda 4 (5-dic-2026)**, tras la tercera validación (`pruebas-ramas/informes/validacion-pr89-ronda3.md`): rama al
+  día con `origin/main` `d16c45b` (une el PR #87, que solo movió imágenes, `tokens.json` y documentos; ninguno de los
+  archivos citados aquí cambió de lugar). Las citas nuevas de esta ronda se leyeron en `d16c45b`. Correcciones: la
+  columna `formulacion_enviado_uid` de H3-A queda protegida (§2.2), el orden de la lista de hallazgos es igual en base
+  y pantalla (§1.5) y la excepción de «Importar Excel» menciona los avances importados (§1.4).
 - **Ronda 3 (5-dic-2026)**, tras la segunda validación (`pruebas-ramas/informes/validacion-pr89-ronda2.md`, «no
   apruebo»): rama al día con `origin/main` `b997309`; las citas de esta ronda se leyeron en ese commit. Correcciones:
   **H13 nuevo** (el Super administrador escribe directo el estado de la formulación o la fecha del SIA; §1.6);
@@ -160,6 +167,13 @@ siempre en formulación.
   3. Quitarla: todo plan importado entra en formulación y se valida hallazgo por hallazgo (mucho trabajo para planes
      viejos, sin ganancia de control).
 
+  Además (ronda 4): el archivo puede traer **avances ya validados y sin soporte**. `pm_importar` los inserta
+  directamente en `pm_avances` con estado «validado», quien importa como revisor y la observación «Importado del
+  archivo …» (`29:99-104`); ese `insert` no lleva PDF ni radicado (columnas de `29:100-101`) y no pasa por
+  `pm_reportar_avance`, así que la exigencia de soporte de H10 tampoco le aplica (solo a la dependencia no se le
+  importan avances, `29:99`). Las opciones de arriba valen igual para ellos: con la 1 se mantienen como historia, con
+  la 2 solo el Super administrador, con la 3 se dejarían de importar avances (cada uno se reportaría con su soporte).
+
   Con la opción 1 no cambia nada del importador; con la 2 o la 3 se agrega una regla en `pm_importar` en el script 40.
 - El cargue en el SIA **no** bloquea; se muestra como aviso amarillo («N hallazgos validados aún sin anotar el cargue
   en el SIA»). Pregunta para Control Interno (no bloquea este plan): ¿el plan se suscribe antes o después de cargarlo
@@ -198,7 +212,7 @@ begin
     if not exists (select 1 from public.pm_acciones where plan_id = new.id) then
       raise exception 'El plan no tiene acciones.';
     end if;
-    select count(*), string_agg(numero, ', ' order by orden, numero) into v_n, v_lista
+    select count(*), string_agg(numero, ', ' order by orden, numero collate "C") into v_n, v_lista
       from public.pm_hallazgos h
      where h.plan_id = new.id and not exists (select 1 from public.pm_acciones a where a.hallazgo_id = h.id);
     if v_n > 0 then
@@ -208,7 +222,7 @@ begin
     if v_n > 0 then
       raise exception '% observación(es) de Control Interno pendientes.', v_n;
     end if;
-    select count(*), string_agg(numero, ', ' order by orden, numero) into v_n, v_lista
+    select count(*), string_agg(numero, ', ' order by orden, numero collate "C") into v_n, v_lista
       from public.pm_hallazgos where plan_id = new.id and formulacion_estado <> 'validado';
     if v_n > 0 then
       raise exception 'Faltan % hallazgo(s) por validar por Control Interno: %.', v_n, v_lista;
@@ -248,6 +262,15 @@ end $$;
   `` `Faltan ${n} hallazgo(s) por validar por Control Interno: ${lista}.` `` (lista con `h.numero` unida con `', '`, como
   `:64`), contando `estadoDe(h) !== 'validado'` (`formulacion.ts:34-35`) solo si `d.v28`; y el aviso amarillo del SIA.
   Los tres textos de `:63-65` no cambian: la base usa esos mismos.
+- **Mismo orden de la lista de hallazgos (ronda 4).** La base ordena por `orden` y, si empatan, por `numero` con
+  `collate "C"` (orden por código de carácter, igual en cualquier servidor). La pantalla hoy usa el orden en que llegan
+  los hallazgos: la capa de datos los pide ordenados solo por `orden` (`datos/supabase/index.ts:585`, `todo(…, 'orden')`)
+  y `revisionAprobacion` los filtra sin reordenar (`planes-oficio.ts:54`, `:56`); con dos hallazgos del mismo `orden`
+  la lista podría salir en otro orden que la de la base. Cambio: en `planes-oficio.ts:56` (y en la lista nueva de
+  hallazgos sin validar) ordenar con `(a, b) => a.orden - b.orden || (a.numero < b.numero ? -1 : a.numero > b.numero ? 1 : 0)`,
+  que en JavaScript también compara por código de carácter. `orden` es entero y `numero` texto
+  (`13_planes_mejoramiento.sql:55`, `:47`). La prueba de vitest de los textos (abajo) incluye dos hallazgos con el
+  mismo `orden` y números «10» y «9» para fijarlo (orden por carácter: «10» antes que «9», en los dos lados).
 - `features/planes/Oficio.tsx:185-188`: el mensaje verde dice «Todos los hallazgos tienen acciones…»; cambiar a
   «Todos los hallazgos están validados y tienen acciones…».
 - `features/planes/Formularios.tsx:271-279`: la misma regla para **cualquier** entrada a «En ejecución» (también
@@ -386,10 +409,22 @@ nombre. Lo que importa aquí:
   regla de avances compara `v.reportado_por = auth.uid()`, sin correo.
 
 Propuesta para la formulación (script 40, variante A): columna nueva `pm_hallazgos.formulacion_enviado_uid uuid`
-(`add column if not exists`, sin valor por defecto). La llena la guarda del hallazgo (`pm_hallazgos_rol_guard`, que el
-40 ya reemplaza) cuando `formulacion_estado` pasa a «enviado» dentro de una función del módulo:
-`new.formulacion_enviado_uid := auth.uid()` (`auth.uid()` es el usuario de la sesión también dentro de una función
-`security definer`; por verificar en PGlite con la prueba de abajo). Así **no** se toca `pm_enviar_formulacion`, que
+(`add column if not exists`, sin valor por defecto). La maneja **solo** la guarda del hallazgo
+(`pm_hallazgos_rol_guard`, que el 40 vuelve a reemplazar partiendo de la del 39, §1.6), en tres puntos (corrección de
+la ronda 4: sin ellos el Super administrador podía enviar, cambiar la columna con un `update` directo y luego validar):
+1. **Se llena antes de la salida por `pm_interno()`.** `pm_enviar_formulacion` activa `pm.interno` antes de su
+   `update` (`36:125-128`), así que la guarda saldría temprano sin llenarla. Por eso, al comienzo de la rama `UPDATE`
+   y antes de cualquier salida: `if new.formulacion_estado = 'enviado' and old.formulacion_estado is distinct from
+   'enviado' then new.formulacion_enviado_uid := auth.uid(); end if;` (`auth.uid()` es el usuario de la sesión también
+   dentro de una función `security definer`; por verificar en PGlite con la prueba de abajo).
+2. **Nadie la escribe directo.** Se agrega `or new.formulacion_enviado_uid is distinct from old.formulacion_enviado_uid`
+   a la lista de columnas del bloque de H13 (§1.6), que en el 39 ya corre antes de la salida del Super
+   administrador; la asignación del punto 1 ocurre solo con `pm.interno` activo, cuando ese bloque no se aplica. Con
+   usuario y sin `pm.interno`, cambiarla da «El estado de la formulación cambia al enviarla, validarla o devolverla».
+3. **Nula al crear.** En la rama `INSERT`, para todos los que tienen usuario y no usan `pm.interno` (dependencia,
+   Control Interno y Super administrador, el reinicio de §1.6 que copia `28:112-114`): `new.formulacion_enviado_uid :=
+   null`. Con `pm.interno` (importador, papelera) también se pone nula: un hallazgo importado no lo «envió» nadie en
+   la app; uno restaurado de la papelera que estaba «enviado» vuelve sin id y se compara por correo, como los viejos. Así **no** se toca `pm_enviar_formulacion`, que
 está protegida por la huella del 36. `pm_revisar_formulacion` compara: si `h.formulacion_enviado_uid` no es nulo,
 `= auth.uid()`; si es nulo (hallazgos enviados antes del 40), con el correo, como hasta ahora. Límite que queda escrito:
 en esos hallazgos viejos, si la cuenta cambia de correo, la comparación por correo no la reconoce. Hay que agregar la
@@ -397,7 +432,11 @@ columna a `huella_esquema.json`, a `esquema_conocido.py` y a `tipos.generados.ts
 de seguridad no hay que tocarla: `respaldo_lote` copia `select *` de cada tabla (`23_respaldo_texto.sql:36`). Alternativa,
 si se prefiere no agregar columnas: dejar la comparación por correo con ese límite escrito.
 
-**Prueba:** el Super administrador envía (queda su id), cambia su correo en `profiles` y trata de validar → error.
+**Pruebas:** el Super administrador envía (queda su id), cambia su correo en `profiles` y trata de validar → error;
+el Super administrador envía y después hace `update … set formulacion_enviado_uid = <otro id>` → error «El estado de la
+formulación cambia…»; lo mismo con `= null` → error; `insert` de un hallazgo con `formulacion_enviado_uid` lleno (como
+Super administrador y como Control Interno) → queda nulo; `pm_enviar_formulacion` de la dependencia → la columna queda
+con el id de la dependencia que envió.
 
 **Hueco que la variante A debe cerrar también (validador del PR #89):** el Super administrador puede **modificar** el
 análisis de causa o las acciones de un hallazgo que la dependencia ya envió (la guarda lo deja pasar: `28:123` para el
@@ -850,7 +889,10 @@ tercero y el guion no podría decir «datos 100 % ficticios».
 **Script 40 · `supabase/40_suscribir_y_autovalidacion.sql`** (solo tras la decisión de Erika): H1 (§1.5) y, si elige
 A, H3 (§2.2-§2.3). Mismas protecciones; reemplaza `pm_hallazgos_rol_guard` (la del 39), `pm_revisar_formulacion` (la
 del 39), `pm_revisar_avance` (19), `pm_reportar_avance` (la del 39) y, con la opción 1 de §2.3, `pm_acciones_rol_guard`
-(31); crea `pm_planes_suscribir_guard` y su disparador y, con H3-A, la columna `formulacion_enviado_uid`.
+(31); crea `pm_planes_suscribir_guard` y su disparador y, con H3-A, la columna `formulacion_enviado_uid`, protegida en la
+guarda del hallazgo como dice §2.2 (se llena antes de la salida por `pm_interno()`, está en la lista de columnas que
+nadie escribe directo y queda nula al crear). La verificación final del 40 incluye: el Super administrador no la
+cambia con un `update` directo.
 
 **En qué fase entra cada script:** el 39 en la fase de implementación de este plan (paso 1 de §12), sin esperar
 decisiones; el 40 solo después de la decisión de Erika sobre H1, H3, la excepción de «Importar Excel» y los hallazgos
@@ -888,8 +930,9 @@ aparece la columna nueva: por verificar que no cambie nada más).
 - Pruebas de «Nuevo plan» que esperen el estado por defecto «en ejecución» (H1): por verificar al implementar.
 - `tests/rol-aplicacion.test.mjs:151-156` y `backend/tests/integracion/test_rol_aplicacion.py:204-208` dejan fuera los
   disparadores (revisión del validador); los `create or replace` conservan permisos: no deberían cambiar (se repiten).
-  Las funciones de disparador nuevas (`req_cierre_guard`, `pm_planes_suscribir_guard`): por verificar que esas pruebas
-  no las cuenten como funciones nuevas sin permiso declarado.
+  Las funciones de disparador nuevas (`req_cierre_guard`, `pm_planes_suscribir_guard`) no cuentan en esas listas: las
+  dos pruebas filtran por tipo de retorno `trigger` (`tests/rol-aplicacion.test.mjs:151`, `:153`, `:156`;
+  `backend/tests/integracion/test_rol_aplicacion.py:176`, `:204-205`), leído en `d16c45b`.
 
 **Pruebas nuevas que no pueden faltar (listas del validador del PR #89, rondas 1 y 2):**
 1. H1 en dos pasos: formulación → cerrado → en ejecución, con hallazgos sin validar → error (§1.5).
@@ -902,6 +945,8 @@ aparece la columna nueva: por verificar que no cambie nada más).
 6. H10 ampliado: crear ya cerrado y cerrar directo fallan; todos los caminos de la tabla de §9.1 siguen (§9.1).
 7. Textos de H1 iguales en base y pantalla (vitest, §1.5) y orden de los disparadores de `pm_planes` (§1.7).
 8. `backend/tests/unit/test_candados_sql.py`: `req.interno` rechazado (§9.1).
+9. H3-A (script 40): `formulacion_enviado_uid` no se cambia con `update` directo y queda nula al crear (§2.2).
+10. Orden de la lista de hallazgos igual en base y pantalla, con dos hallazgos del mismo `orden` (§1.5).
 
 ---
 
