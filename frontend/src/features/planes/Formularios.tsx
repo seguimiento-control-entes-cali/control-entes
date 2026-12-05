@@ -40,6 +40,7 @@ import {
   type Hallazgo,
   type Plan
 } from '../../dominio/planes';
+import { revisionAprobacion } from '../../dominio/planes-oficio';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
@@ -116,7 +117,7 @@ export function VentanaPlan({
     formato: 'PM_01_CGSC',
     contraloria: FORMATOS.PM_01_CGSC?.contraloria,
     entidad: 'Distrito Especial de Santiago de Cali',
-    estado: 'en_ejecucion'
+    estado: 'formulacion' // un plan nuevo empieza en formulación (script 40, H1); uno ya suscrito entra con «Importar Excel»
   };
   const [f, setF] = useState({
     formato: e.formato ?? 'PM_01_CGSC',
@@ -131,7 +132,7 @@ export function VentanaPlan({
     numero_informe: e.numero_informe ?? '',
     fecha_informe: e.fecha_informe ?? '',
     radicado_orfeo: e.radicado_orfeo ?? '',
-    estado: e.estado ?? 'en_ejecucion',
+    estado: e.estado ?? 'formulacion',
     resolucion: e.resolucion ?? '',
     fecha_radicacion_informe: e.fecha_radicacion_informe ?? '',
     direccion_tecnica: e.direccion_tecnica ?? '',
@@ -142,6 +143,11 @@ export function VentanaPlan({
     observaciones: e.observaciones ?? ''
   });
   const [ocupado, setOcupado] = useState(false);
+  // H1: toda ENTRADA a «En ejecución» (al crear, desde formulación o desde cerrado) pide los mismos requisitos que
+  // «Aprobar y suscribir»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
+  const entraAEjecucion = !p || p.estado !== 'en_ejecucion';
+  const bloqueosEjecucion = p && entraAEjecucion ? revisionAprobacion(p, d).bloqueos : [];
+  const ofrecerEjecucion = !entraAEjecucion || (!!p && bloqueosEjecucion.length === 0);
   const cambiar = (k: keyof typeof f) => (ev: { target: { value: string } }) =>
     setF({ ...f, [k]: ev.target.value });
   const guardar = async () => {
@@ -270,14 +276,24 @@ export function VentanaPlan({
         </Campo>
         <Campo id="pmPEst" label="Estado">
           <select id="pmPEst" value={f.estado} onChange={cambiar('estado')}>
-            {Object.entries(ESTADO_PLAN).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
+            {Object.entries(ESTADO_PLAN)
+              .filter(([k]) => k !== 'en_ejecucion' || ofrecerEjecucion)
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
           </select>
         </Campo>
       </div>
+      {p && entraAEjecucion && bloqueosEjecucion.length > 0 && (
+        <div className="pm-note r" style={{ marginBottom: 8 }}>
+          <b>Para pasar a «En ejecución» antes:</b>
+          {bloqueosEjecucion.map(b => (
+            <div key={b}>{b}</div>
+          ))}
+        </div>
+      )}
       {d.v19 && (
         <div className="row2">
           <Campo
@@ -663,17 +679,7 @@ export function VentanaAccion({
 }
 
 // ---------- reportar avance ----------
-export function VentanaAvance({
-  a,
-  d,
-  edita,
-  alCerrar
-}: {
-  a: Accion;
-  d: DatosPlanes;
-  edita: boolean;
-  alCerrar: () => void;
-}) {
+export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; alCerrar: () => void }) {
   const { planes } = useDatos();
   const refrescar = useRefrescar();
   const avisar = useAvisos();
@@ -686,7 +692,6 @@ export function VentanaAvance({
   const [desc, setDesc] = useState('');
   const [orfeo, setOrfeo] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
-  const [validar, setValidar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const v = numero(cant);
   const p = Number(a.cantidad) > 0 ? v / Number(a.cantidad) : 0;
@@ -695,8 +700,7 @@ export function VentanaAvance({
       fecha_corte: txt(fecha),
       cantidad: numero(cant),
       descripcion: txt(desc),
-      radicado_orfeo: txt(orfeo).replace(/\s+/g, ''),
-      validar: validar && edita
+      radicado_orfeo: txt(orfeo).replace(/@@Ss+/g, '')
     };
     const cabecera = archivo
       ? String.fromCharCode(...new Uint8Array(await archivo.slice(0, 5).arrayBuffer()))
@@ -720,12 +724,8 @@ export function VentanaAvance({
     setOcupado(true);
     try {
       await planes.reportar(a, o, archivo);
-      avisar(
-        o.validar
-          ? 'Avance registrado y validado'
-          : 'Avance enviado. Queda pendiente de validación por Control Interno.',
-        'ok'
-      );
+      // H3-A: un avance siempre lo valida otra persona (Control Interno); ya no existe «validar de inmediato»
+      avisar('Avance enviado. Queda pendiente de validación por Control Interno.', 'ok');
       await refrescar();
       alCerrar();
     } catch (er) {
@@ -830,12 +830,6 @@ export function VentanaAvance({
         Adjunte el PDF del soporte o indique el radicado ORFEO donde reposa: al menos uno de los dos es
         obligatorio.
       </div>
-      {edita && (
-        <label className="pm-checks" style={{ marginTop: 12 }}>
-          <input type="checkbox" checked={validar} onChange={e => setValidar(e.target.checked)} /> Validar de
-          inmediato (lo registra Control Interno o el Super administrador)
-        </label>
-      )}
     </Modal>
   );
 }

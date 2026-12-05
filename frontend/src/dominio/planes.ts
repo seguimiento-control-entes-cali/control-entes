@@ -92,6 +92,8 @@ export interface Hallazgo {
   formulacion_obs?: string;
   formulacion_enviado_por?: string;
   formulacion_enviado_at?: string | null;
+  /** Id de la cuenta que envió la formulación (script 40); nulo en los enviados antes del script 40. */
+  formulacion_enviado_uid?: string | null;
   formulacion_revisado_por?: string;
   formulacion_revisado_at?: string | null;
   sia_cargado_at?: string | null;
@@ -143,6 +145,8 @@ export interface Avance {
   soporte_hash?: string | null;
   observacion?: string;
   reportado_email?: string;
+  /** Id de la cuenta que reportó el avance (pm_avances.reportado_por). */
+  reportado_por?: string | null;
   revisado_email?: string;
   revisado_at?: string | null;
   created_at: string;
@@ -698,10 +702,13 @@ export const validarDevolucion = (estado: string, obs: string) =>
   estado === 'devuelto' && txt(obs).length < 5
     ? 'Indica a la dependencia por qué se devuelve el avance'
     : null;
-/** ¿Puede reportar avance? (pmCanReport): quien edita planes, o secretaría y enlace en su dependencia. */
+/**
+ * ¿Puede reportar avance? El Super administrador, o secretaría y enlace en su dependencia. Control Interno NO reporta:
+ * valida (script 39, H2; en la 2.x sí tenía el botón, pmCanReport, pero la base ya no se lo permite).
+ */
 export const puedeReportar = (a: Pick<Accion, 'dependencia_id'> | null, rol: string, dep: number | null) =>
   !!a &&
-  (['admin', 'control_interno'].includes(rol) ||
+  (rol === 'admin' ||
     (['secretario', 'enlace'].includes(rol) && !!dep && String(a.dependencia_id) === String(dep)));
 export const puedeEditarPlanes = (rol: string) => ['admin', 'control_interno'].includes(rol);
 /**

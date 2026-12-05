@@ -72,6 +72,37 @@ Convenciones: **SÍ** · **NO** · **Propia** = solo en su dependencia · **Lect
 | 26 | Cambiar la «Fecha de evaluación» de los indicadores | SÍ | SÍ | SÍ | NO | — (cálculo en pantalla) | `PantallaPlanes.tsx:1605-1616` |
 | 27 | «Lo que le toca hacer» (formular, corregir, anotar SIA) | — | — | — | SÍ | — | `PantallaPlanes.tsx:1036-1080`, pasos en `formulacion.ts:83-91` |
 
+## Estado de los hallazgos tras los scripts 39 y 40 (5-dic-2026)
+
+Los hallazgos de abajo se escribieron ANTES de corregir nada y se dejan tal cual como historia. Erika decidió el
+5-dic-2026 (detalle en `docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md`, «Decisiones de Erika») y los scripts
+`supabase/39_alinear_permisos_planes.sql` y `supabase/40_suscribir_y_autovalidacion.sql` (rama
+`feat/permisos-planes-39-40`) lo implementan. **Los scripts están escritos y probados en PostgreSQL local (PGlite),
+pero NO se han ejecutado en Supabase** (ni en prueba ni en producción): hasta entonces, la base de producción sigue
+como describen la matriz y los hallazgos. La pantalla 3.0 y la demo de esa rama ya aplican las mismas reglas.
+
+| Hallazgo | Estado | Dónde queda |
+|---|---|---|
+| H1 · suscribir con hallazgos sin validar | Corregido (decisión de Erika): el plan pasa a «en ejecución» solo con acciones en todos los hallazgos, sin observaciones pendientes y con todo validado por Control Interno; un plan nuevo nace en formulación; «Importar Excel» se queda como excepción | 40; `planes-oficio.ts`, `Formularios.tsx`, `Oficio.tsx` |
+| H2 · Control Interno reporta avances en la base | Corregido: no reporta; el plan debe estar suscrito y el hallazgo validado | 39; `puedeReportar` |
+| H3 · reportar y validar de inmediato; validar lo propio | Corregido (variante A, decisión de Erika): nadie valida lo que él mismo envió o reportó; el Super administrador conserva validar como respaldo; se quita «Validar de inmediato». Un hallazgo validado que el Super administrador modifica vuelve a «enviado» | 40 (columna `formulacion_enviado_uid`); `formulacion.ts`, `PantallaPlanes.tsx` |
+| H4 · Control Interno borra acciones en la base | Corregido: solo borran el Super administrador y la dependencia (en borrador o devuelto) | 39 |
+| H5 · la dependencia crea planes y hallazgos a mano | Corregido: solo el Super administrador y Control Interno; la dependencia usa «Importar Excel» | 39 |
+| H6 · pestaña de documentos oculta a la dependencia | Corregido en la pantalla: «Mis documentos» (sube y ve lo suyo; sin papelera) | `PantallaPlanes.tsx`, `Memoria.tsx` |
+| H7 · texto del error | Corregido: «Solo Control Interno o el Super administrador validan o devuelven la formulación» | 39 y demo |
+| H8 · correo de otra dependencia en el aviso de informe repetido | Corregido: se muestra dependencia (o «Control Interno», «el Super administrador») y fecha, sin correo | 39 y demo |
+| H9 · memoria contra código | Sin cambio (coincide) | — |
+| H10 · la base no exige soporte | Corregido y ampliado: avances con PDF (`pm/<plan>/…` con huella) o radicado de 10 a 20 dígitos; `cerrar_requerimiento` con PDF de la vigencia y huella; no se crea un requerimiento ya cerrado ni se cierra con un `update` directo | 39 (disparador `trg_req_cierre_guard`) |
+| H11 · texto del guion | Ya estaba corregido en el guion | — |
+| H12 · correos ficticios con dominio institucional | **Sin hacer en esta entrega** (ver el estado en `PLAN_ALINEAR_PERMISOS_PLANES.md` §16) | — |
+| H13 · el Super administrador escribe directo el estado de la formulación o la fecha del SIA | Corregido: esas columnas solo cambian con las funciones del módulo, para todos los roles | 39 |
+| H14 · cambio de correo de una cuenta | Decisión de Erika: no se hace nada (queda como riesgo conocido) | — |
+
+**Qué cambia en las filas de la matriz cuando se ejecuten los scripts:** fila 3 (crear plan: A y C), fila 4 (hallazgo:
+A y C), fila 7 (borrar acción: ya no C), fila 9 (validar: nunca la propia), fila 10 (suscribir con todo validado),
+fila 12 (reportar: C pasa a NO también en la base), fila 13 (revisar avance: nunca el propio), fila 14 («Validar de
+inmediato»: ya no existe), fila 21 (documentos: S/E ven «Mis documentos»).
+
 ## Hallazgos (no se corrigió nada; para decisión de Erika)
 
 Cada hallazgo dice qué se leyó y dónde. Ninguno se probó ejecutando la app o la base en esta tarea (límite del

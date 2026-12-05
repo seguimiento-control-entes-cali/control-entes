@@ -171,7 +171,8 @@ describe('validaciones de los formularios de planes (mensajes de la 2.x)', () =>
   it('quién reporta y quién edita (pmCanReport y pmCanEdit)', () => {
     const a = { dependencia_id: 21 };
     expect(puedeReportar(a, 'admin', null)).toBe(true);
-    expect(puedeReportar(a, 'control_interno', null)).toBe(true);
+    // Diferencia intencional con la 2.x (script 39, H2): Control Interno valida pero no reporta avances
+    expect(puedeReportar(a, 'control_interno', null)).toBe(false);
     expect(puedeReportar(a, 'enlace', 21)).toBe(true);
     expect(puedeReportar(a, 'secretario', 22)).toBe(false);
     expect(puedeReportar(a, 'consulta', 21)).toBe(false);

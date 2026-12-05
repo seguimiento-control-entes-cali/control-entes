@@ -157,6 +157,10 @@ interface Ctx {
   rol: string;
   /** Correo de quien usa la app (queda en la verificación del DACI). */
   correo: string;
+  /** Id de quien usa la app: nadie valida lo que él mismo reportó o envió (script 40, H3-A). */
+  uid: string;
+  /** ¿El avance lo puede revisar esta cuenta? Quien lo reportó no (la base también lo niega). */
+  puedeRevisar: (v: Avance) => boolean;
   depPropia: number | null;
   verHistorial: (a: Accion) => void;
   abrir: (v: VentanaPlanes) => void;
@@ -223,10 +227,7 @@ function FilaAccion({
   // Plan en formulación: sus plazos aún no corren (no se muestra «vencida»)
   const enForm = plan?.estado === 'formulacion';
   const reporta =
-    puedeReportar(a, ctx.rol, ctx.depPropia) &&
-    ctx.rol !== 'control_interno' &&
-    !enForm &&
-    (!ctx.d.v28 || reportarHabilitado(h));
+    puedeReportar(a, ctx.rol, ctx.depPropia) && !enForm && (!ctx.d.v28 || reportarHabilitado(h));
   return (
     <div className={'pm-a s-' + (enForm ? 'curso' : e.k)} id={'pmA-' + a.id}>
       <div className="pm-a-main">
@@ -321,7 +322,7 @@ function FilaAccion({
               <Icono nombre="fa-chart-line" /> Reportar avance
             </button>
           )}
-          {pend && ctx.edita && (
+          {pend && ctx.edita && ctx.puedeRevisar(pend) && (
             <button
               type="button"
               className="btn sm primary"
@@ -399,7 +400,6 @@ function Historial({ a, ctx, demo, alCerrar }: { a: Accion; ctx: Ctx; demo: bool
       pie={
         <>
           {puedeReportar(a, ctx.rol, ctx.depPropia) &&
-            ctx.rol !== 'control_interno' &&
             ctx.d.planes.find(x => x.id === a.plan_id)?.estado !== 'formulacion' &&
             (!ctx.d.v28 || reportarHabilitado(ctx.d.hallazgos.find(x => x.id === a.hallazgo_id))) &&
             !pendiente(a, ctx.d.avances) && (
@@ -1280,13 +1280,14 @@ function DetallePlan({
     ['calidad', 'Alertas del plan', issues.length],
     ['historial', 'Historial de avances', d.avances.filter(v => v.plan_id === p.id).length]
   ];
-  // pmPlanView: el archivo documental no lo ven secretario ni enlace
-  if (!['secretario', 'enlace'].includes(ctx.rol))
-    tabs.push([
-      'documentos',
-      'Documentos',
-      (d.documentos ?? []).filter(x => x.plan_id === p.id && !x.eliminado_at).length
-    ]);
+  // H6 (script 29): la dependencia (secretario y enlace) sube documentos a los planes que ve y la base le muestra solo los
+  // que ella subió: ve la pestaña como «Mis documentos». No los envía a la papelera (eso lo hacen los dos que editan).
+  const esDependencia = ['secretario', 'enlace'].includes(ctx.rol);
+  tabs.push([
+    'documentos',
+    esDependencia ? 'Mis documentos' : 'Documentos',
+    (d.documentos ?? []).filter(x => x.plan_id === p.id && !x.eliminado_at).length
+  ]);
   const accDe = (id: string | undefined) => d.acciones.find(a => a.id === id);
 
   let cuerpo: ReactNode;
@@ -1327,13 +1328,19 @@ function DetallePlan({
                     </td>
                     {ctx.edita && (
                       <td>
-                        <button
-                          type="button"
-                          className="btn sm primary"
-                          onClick={() => ctx.abrir({ t: 'revision', v })}
-                        >
-                          Revisar
-                        </button>
+                        {ctx.puedeRevisar(v) ? (
+                          <button
+                            type="button"
+                            className="btn sm primary"
+                            onClick={() => ctx.abrir({ t: 'revision', v })}
+                          >
+                            Revisar
+                          </button>
+                        ) : (
+                          <span className="muted" style={{ fontSize: '.74rem' }}>
+                            Lo revisa otra persona
+                          </span>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -1440,7 +1447,14 @@ function DetallePlan({
     );
   } else if (tab === 'documentos') {
     cuerpo = (
-      <TabDocumentos p={p} d={d} edita={ctx.edita} subir={() => ctx.abrir({ t: 'doc', planId: p.id })} />
+      <TabDocumentos
+        p={p}
+        d={d}
+        edita={ctx.edita}
+        puedeSubir={ctx.edita || esDependencia}
+        soloPropios={esDependencia}
+        subir={() => ctx.abrir({ t: 'doc', planId: p.id })}
+      />
     );
   } else {
     const secciones = hall
@@ -1760,6 +1774,7 @@ function SeccionHallazgo({
           acciones={l}
           rol={ctx.rol}
           depPropia={ctx.depPropia}
+          quien={{ id: ctx.uid, correo: ctx.correo }}
           nuevaAccion={() => ctx.abrir({ t: 'acc', a: null, h })}
         />
       )}
@@ -1853,6 +1868,8 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
     edita: EDITA.includes(perfil.rol),
     rol: perfil.rol,
     correo: perfil.correo,
+    uid: perfil.id,
+    puedeRevisar: v => !(v.reportado_por && v.reportado_por === perfil.id),
     depPropia: perfil.dependenciaId,
     verHistorial: setHistorial,
     abrir: setVentana,
@@ -1901,7 +1918,7 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
         ) : null;
       })()
     ) : w?.t === 'avance' ? (
-      <VentanaAvance a={w.a} d={datos.data} edita={ctx.edita} alCerrar={cerrarVentana} />
+      <VentanaAvance a={w.a} d={datos.data} alCerrar={cerrarVentana} />
     ) : w?.t === 'revision' ? (
       <VentanaRevision v={w.v} d={datos.data} dep={ctx.dep} alCerrar={cerrarVentana} />
     ) : w?.t === 'cal' ? (
