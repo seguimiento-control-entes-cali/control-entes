@@ -50,7 +50,7 @@ Se **reemplazan dos archivos** y no se toca nada más:
 | `index.html` | Aviso «La aplicación se trasladó», con botón a `https://seguimiento-control-entes-cali.github.io/control-entes/` y tres pasos (mismo correo y contraseña; guardar la dirección nueva; si la tenía instalada, instalar la nueva y quitar la vieja). Una sola página: sin Supabase, sin librerías, sin llamadas a otros sitios, sin `config.js`, sin datos de personas. | Es la página que ve todo el que entre a la dirección vieja |
 | `sw.js` | Mismo nombre de archivo que registra la 2.6.0, así que el navegador de quien tenía la app instalada lo descarga solo. Se instala sin esperar, borra las cachés que empiezan con `control-entes-`, se da de baja (`unregister`), recarga las ventanas abiertas de esa carpeta y, mientras exista, pide las páginas a la red sin usar la copia guardada (si no hay conexión muestra un aviso con el enlace). No guarda nada. | Sin esto, quien tiene la app instalada seguiría viendo la 2.6.0 guardada en su equipo |
 
-Dos detalles de diseño, para que los conozca (se pueden cambiar):
+Tres detalles de diseño, para que los conozca (se pueden cambiar):
 1. **Cachés:** se pidió «borrar todas las cachés»; se borran solo las de nombre `control-entes-…`. La caché del navegador
    es por dirección de sitio (`sentisalud.github.io`), no por carpeta; borrar todas podría afectar a otro sitio publicado
    en esa misma dirección. Hoy la cuenta solo tiene este repositorio público (sección 2), así que la diferencia es
@@ -199,3 +199,14 @@ responsable indicada en el CLAUDE.md; es una decisión suya y se cambia en `inde
 - El CLAUDE.md menciona «borrador del aviso de traslado en la carpeta temporal» (revisión del 5-nov): ese borrador no está en el repositorio; este aviso lo reemplaza y ahora sí queda versionado.
 - El navegador guarda 10 minutos los archivos del sitio (`max-age=600`): por eso el aviso puede tardar hasta 10 minutos en verse para quien visitó la página justo antes. El navegador revisa el `sw.js` por separado (por verificar en la práctica).
 - No se probó nada en un navegador real ni en el sitio viejo; solo la simulación en Node de la prueba automática.
+  Validación (otro agente, 5-dic-2026): ensayo en Microsoft Edge sin interfaz, con perfil temporal propio y un servidor
+  local que imitaba la 2.6.0 (página falsa sin Supabase que registra `sw.js`, con el `sw.js` real de `e5e4f0c`) y luego
+  publicaba estos dos archivos. Con `max-age=0` y con `max-age=600` (visita justo antes de publicar): la pestaña terminó en
+  el aviso, 0 service workers, 0 cachés y la llave `sb-…-auth-token` borrada, con una sola recarga (sin bucle). Un
+  navegador que nunca tuvo la 2.6.0: aviso, sin service worker. Sigue **por verificar**: Chrome con la app instalada,
+  Firefox, Safari/iPhone y Android.
+- Enlaces de correo con otra ruta: el aviso solo corre en `…/control-entes/` (y `index.html`). Si las plantillas de correo
+  de Supabase arman el enlace como Site URL + `/v3/#confirmar=1…` y la Site URL sigue en sentisalud, el enlace llega a
+  `https://sentisalud.github.io/control-entes/v3/`, que hoy responde **404** (comprobado con `curl` el 5-dic-2026) y no pasa
+  por el aviso. Contenido real de las plantillas: **por verificar**. Si fuera así, se resuelve con el paso 1 (Site URL) o
+  publicando también una copia del aviso como `404.html` (propuesta, necesita su «sí»).
