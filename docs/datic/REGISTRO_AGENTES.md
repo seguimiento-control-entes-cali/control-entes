@@ -9,21 +9,25 @@
 
 ## Cifra
 
-**62 agentes del proyecto** al 5-dic-2026.
+**68 agentes del proyecto** al 5-dic-2026 (segundo corte, al cierre del día).
 
 | Rol | Modelo | Cantidad |
 |---|---|---|
-| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet | 24 |
-| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus | 26 |
+| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet | 27 |
+| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus | 29 |
 | Análisis, diseño, auditoría, documentos y demo | Opus | 12 |
-| **Total** | | **62** |
+| **Total** | | **68** |
 
-Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 35.
+Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 41.
 
 **Cómo se contó y límites (dicho con franqueza):**
 - Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
   este proyecto** y se excluye: quedan 60. Se suma el agente «Validar guion de la demo DATIC (PR #88)», validador, Opus, lanzado
   por el coordinador el 5-dic-2026 después de esa lectura, y el agente «Plan para alinear base y pantalla (permisos de Planes)», análisis y diseño, Opus, también del 5-dic-2026: **62**.
+- Segundo corte (5-dic-2026, cierre del día, misma fuente: 68 registros menos el excluido = 67, más el implementador de los
+  scripts 39 y 40 lanzado después de esa lectura): se suman 3 validadores («Validar plan permisos PR 89», «Validar PR 87 orden
+  repositorio» y «Validar PR 89 ronda 2», que revisó las rondas 2 a 5 del PR #89) y 3 implementadores (AD-11, AD-6 y scripts
+  39 y 40): **68**. Uno de los 62 aparece en los registros como «Validar guion demo DATIC PR 88»; aquí figura con su nombre completo.
 - Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
   de la 3.0): **por verificar**. La cifra es un mínimo.
 - Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
@@ -32,7 +36,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 - La clasificación por rol sigue el modelo y la descripción: Sonnet = implementador; Opus con «Validar» o «Revalidar» = validador;
   el resto de Opus = análisis, diseño, auditoría, documentos y demo.
 
-## Implementadores (Sonnet) · 24
+## Implementadores (Sonnet) · 27
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -60,8 +64,11 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 22 | 5-dic-2026 | Sonnet | Observaciones B1 (O-1 a O-6) |
 | 23 | 5-dic-2026 | Sonnet | Plan conexión en una semana |
 | 24 | 5-dic-2026 | Sonnet | Registrar mediciones en docs |
+| 25 | 5-dic-2026 | Sonnet | AD-11 puerta del backend |
+| 26 | 5-dic-2026 | Sonnet | AD-6 copia de seguridad diaria |
+| 27 | 5-dic-2026 | Sonnet | Implementar scripts 39 y 40 de planes |
 
-## Validadores independientes (Opus) · 26
+## Validadores independientes (Opus) · 29
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -91,6 +98,9 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 24 | 5-dic-2026 | Opus | Validar corrección informe auditor |
 | 25 | 5-dic-2026 | Opus | Validar documento DATIC PR 86 |
 | 26 | 5-dic-2026 | Opus | Validar guion de la demo DATIC (PR #88) |
+| 27 | 5-dic-2026 | Opus | Validar plan permisos PR 89 |
+| 28 | 5-dic-2026 | Opus | Validar PR 87 orden repositorio |
+| 29 | 5-dic-2026 | Opus | Validar PR 89 ronda 2 (rondas 2 a 5) |
 
 ## Análisis, diseño, auditoría, documentos y demo (Opus) · 12
 

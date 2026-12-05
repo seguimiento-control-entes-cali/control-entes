@@ -394,8 +394,8 @@ Ya no hay archivos sueltos. Con el «sí» de Erika (PR #87, `docs/PROPUESTA_ORD
 de la raíz (`m_plan.png`, `m_resumen.png`, `m_sec.png`) pasaron a `docs/imagenes/demo-2x/` con nombres que dicen
 qué muestran; `docs/tokens.json` pasó a `docs/diseno/tokens.json` (ningún código lo importa; se ajustaron sus 4
 referencias en documentos), y se retiró `correccion_lector_planes_2.6.1.patch`, que ya estaba incorporado en
-`src/js/19-planes-de-mejoramiento.js` (queda en el historial, commit `e5e4f0c`). Cada carpeta principal tiene su
-`README.md`. Queda abierto: `etl/requirements.txt` sin versiones fijas (AD-26; se fija o se retira con el ETL en F8).
+`src/js/19-planes-de-mejoramiento.js` (queda en el historial, commit `e5e4f0c`). Cada carpeta principal de código, base,
+pruebas, scripts, datos y documentos tiene su `README.md` (`public/` y `.vscode/` no lo necesitan). Queda abierto: `etl/requirements.txt` sin versiones fijas (AD-26; se fija o se retira con el ETL en F8).
 
 ---
 
@@ -553,7 +553,7 @@ Las funciones `resumen-semanal` y `avisos-planes` envían por SMTP con denomaile
 La aplicación se construyó con **IA generativa (Claude, de Anthropic)** usada como equipo de agentes especialistas, bajo la
 dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y se copian en cada encargo.
 
-**Cifra:** **62 agentes del proyecto al 5-dic-2026**: 24 implementadores (modelo Sonnet), 26 validadores independientes (Opus)
+**Cifra:** **68 agentes del proyecto al 5-dic-2026**: 27 implementadores (modelo Sonnet), 29 validadores independientes (Opus)
 y 12 de análisis, diseño, auditoría, documentos y demo (Opus). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
 actualiza cada vez que se crea un agente.
@@ -775,7 +775,7 @@ D en adelante: **por definir** con DATIC tras la cita.
 | `docs/ENTREGA_DATIC.md:101-102` | «ningún cambio entra a `main` sin las seis revisiones» | Obligatorias solo 3 (F-2) |
 | `docs/ARQUITECTURA.md:11-12` | supabase-js e íconos por CDN | Todo va en `vendor/`; nada se descarga de internet (`vendor/web/LEEME.md:3`) |
 | `docs/ARQUITECTURA.md:14` | «los 21 archivos de `src/js/`» | Son 22 (dos con el número 19) |
-| `docs/backend/PLAN_CONSTRUCCION.md:264` | Un módulo a la vez, una semana cada uno | Semana y media en 4 grupos (decisión del 5-dic-2026; PR #82 sin unir) |
+| `docs/backend/PLAN_CONSTRUCCION.md:264` | Un módulo a la vez, una semana cada uno | Semana y media en 4 grupos (decisión del 5-dic-2026; PR #82, unido el 5-dic-2026) |
 | `CLAUDE.md` («Qué es la aplicación») | 21 archivos en `src/js/`, scripts 01 a 23 y 26 tablas | 22 archivos; scripts hasta el 37; 27 tablas en el repositorio (26 en producción) |
 | `README.md:20` | Node.js 18 o superior | Actions usa Node 22; la 3.0 exige 20 o más (`frontend/package.json:7-9`) |
 | `docs/LEY_1581_README.md:218` | «no hay código de backend» (P31) | Existe `backend/` (AD-13) |
