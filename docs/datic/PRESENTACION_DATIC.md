@@ -1,14 +1,16 @@
 # Control de Entes · Guion de la presentación para DATIC (11-dic-2026)
 
-> 15 diapositivas, unos 25 minutos más preguntas. Cada diapositiva dice su **mensaje clave**, el **contenido** y el
-> **diagrama** que lleva. Todo sale de `docs/datic/DOCUMENTO_DATIC.md` (mismas fuentes y mismos «por verificar»); los
-> diagramas se reutilizan de ese documento. Sin claves, correos, identificadores de proyectos ni datos reales.
-> **Sin validar:** lo revisa otro agente antes de la cita. La versión en PowerPoint con diseño institucional es la fase 2.
+> 15 diapositivas, unos 25 minutos de exposición más la demostración y las preguntas. Cada diapositiva dice su **mensaje
+> clave**, el **contenido** y el **diagrama** que lleva. Todo sale de `docs/datic/DOCUMENTO_DATIC.md` (mismas fuentes y mismos
+> «por verificar»); los diagramas se reutilizan de ese documento. Sin claves, correos, identificadores de proyectos ni datos
+> reales. **Sin validar:** lo revisa otro agente antes de la cita. La versión en PowerPoint con diseño institucional es la fase 2.
+> **Regla de Erika:** la diapositiva 12 (agentes) se actualiza cada 2 días desde `docs/datic/REGISTRO_AGENTES.md`.
 
 ---
 
 ### 1. Título
-- **Mensaje:** una herramienta de la Administración Distrital, lista para que DATIC la reciba y decida su casa definitiva.
+- **Mensaje:** una herramienta en uso por la Administración Distrital; con el backend en construcción y lo que falta dicho con
+  franqueza, para que DATIC decida su casa definitiva.
 - **Contenido:** «Control de Entes · Seguimiento a requerimientos de organismos de control y planes de mejoramiento».
   Desarrollada por Erika Yovanna Torres Valencia, funcionaria de la Secretaría de Gobierno que presta sus servicios en la
   Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali. Fecha: 11-dic-2026.
@@ -29,12 +31,14 @@
 
 ### 4. Cómo funciona: módulos y perfiles
 - **Mensaje:** cada perfil ve y hace solo lo suyo, y eso lo garantiza la base de datos, no la pantalla.
-- **Contenido:** tabla de módulos (§2.1) y tabla de roles (§2.2): 3 de supervisión ven todo; secretario y enlace solo su dependencia.
-- **Diagrama:** tabla de roles del §2.2.
+- **Contenido:** módulos (§2.1, incluye Catálogos y Proyectar respuesta en la 3.0); 3 perfiles de supervisión ven todo;
+  secretario y enlace solo su dependencia; en planes, la dependencia formula y reporta y Control Interno valida (§2.2).
+- **Diagrama:** tablas de roles del §2.2.
 
 ### 5. Ciclo de un requerimiento
 - **Mensaje:** el cierre lo valida la base: rol, dependencia, radicado ORFEO y fechas; todo queda en la auditoría.
-- **Contenido:** registro → semáforo → aviso → escalamiento → respuesta con ORFEO y PDF → cerrado.
+- **Contenido:** registro → semáforo → aviso → escalamiento → respuesta con ORFEO y PDF → cerrado. El Super administrador puede
+  cerrar cualquiera; secretario y enlace, solo los de su dependencia.
 - **Diagrama:** §2.3 «Ciclo de un requerimiento».
 
 ### 6. Ciclo de un plan de mejoramiento
@@ -43,32 +47,38 @@
   exportación a los formatos oficiales.
 - **Diagrama:** §2.4 «Ciclo de un plan de mejoramiento».
 
-### 7. Cómo está construida hoy
-- **Mensaje:** una PWA en GitHub Pages sobre Supabase; la seguridad vive en la base.
-- **Contenido:** 2.6.2 en la raíz y 3.0 en `/v3/`; Supabase: PostgreSQL 17.11 con RLS, Auth con código de dos pasos,
-  4 depósitos privados, 4 funciones y tareas programadas; GitHub: código, pruebas, publicación y copia externa cifrada.
-- **Diagrama:** §3.1 «Contexto» y §3.2 «Despliegue actual».
+### 7. Demostración con datos ficticios, rol por rol
+- **Mensaje:** DATIC ve la app funcionando con los ojos de cada perfil.
+- **Contenido:** la 3.0 con datos ficticios: qué ve y qué hace la dependencia (secretaría y enlace), qué ve, qué hace y qué
+  permisos tiene Control Interno, y así cada perfil, sobre todo en planes de mejoramiento (pedido de Erika, `CLAUDE.md`,
+  decisiones del 5-dic-2026). El guion de la demostración va aparte (PR #88, borrador).
+- **Diagrama:** ninguno (demostración en vivo).
 
-### 8. La 3.0 y el repositorio por dentro
-- **Mensaje:** capas separadas y verificadas por máquina: cambiar al backend no toca las pantallas.
-- **Contenido:** 12 contratos de datos; regla de lint que impide a las pantallas hablar con Supabase; mapa de carpetas; archivos
-  sueltos señalados para ordenar con aprobación.
-- **Diagrama:** §3.4 «Frontend 3.0: capas» y árbol del §4.
+### 8. Cómo está construida
+- **Mensaje:** una PWA en GitHub Pages sobre Supabase; la seguridad vive en la base; capas separadas y verificadas por máquina.
+- **Contenido:** 2.6.2 en la raíz (un solo archivo armado con 22 archivos de JavaScript) y 3.0 en `/v3/` (React y TypeScript,
+  12 contratos de datos; una regla de lint impide que las pantallas hablen con Supabase). Supabase: PostgreSQL 17.11 con RLS,
+  Auth con código de dos pasos, 4 depósitos privados, funciones y tareas programadas. GitHub: código, pruebas, publicación y
+  copia externa cifrada. Mapa del repositorio y archivos sueltos señalados para ordenar con aprobación.
+- **Diagrama:** §3.1 «Contexto», §3.2 «Despliegue actual», §3.4 «Frontend 3.0: capas» y árbol del §4.
 
-### 9. Programas y tecnologías
-- **Mensaje:** todo es software de código abierto con versión exacta y licencia conocida; los únicos servicios son Supabase y GitHub.
+### 9. Backend y conexión en semana y media
+- **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
+  segundos (por ensayar).
+- **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
+  873 pruebas según el plan; aún sin módulos de negocio (bloques A hecho, B en curso, C a E pendientes). Conexión: 8 días
+  hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en
+  principio (lee producción, solo lectura, con la confirmación de Erika ese día).
+- **Diagrama:** §3.3 «Arquitectura objetivo» y §3.5 «Backend: capas».
+
+### 10. Programas y tecnologías
+- **Mensaje:** software de código abierto, casi todo con versión fija; los servicios en la nube son Supabase y GitHub; el
+  desarrollo usa además Claude (Anthropic) y herramientas de Microsoft.
 - **Contenido:** resumen por grupo (§5): navegador (supabase-js 2.45.4 y 2.118.0, React 18.3.1, SheetJS 0.20.3, pdf.js 3.11.174),
-  backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0), base (PostgreSQL 17.11, pg_cron, pg_net, Vault,
-  pgcrypto), GitHub (6 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code, Claude Code). Plan de Supabase y
-  costo de GitHub: por verificar. La lista completa va impresa en el documento.
+  backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
+  pg_cron, pg_net, Vault, pgcrypto), GitHub (6 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
+  Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento).
 - **Diagrama:** tabla resumida por grupo.
-
-### 10. Cómo trabajan los agentes
-- **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
-- **Contenido:** roles (coordinador, arquitecto, implementador, validador independiente, auditor DATIC); reglas NO ALUCINAR y
-  NADA SE PIERDE; 85 PR, 80 unidos (API de GitHub, 5-dic-2026); número de agentes: por verificar; máximo 2 o 3 a la vez.
-  Ejemplo: 81 ataques de SQL sembrados por los validadores, ninguno llega a la base.
-- **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor».
 
 ### 11. Datos y continuidad
 - **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
@@ -76,29 +86,32 @@
   scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
-### 12. Seguridad: lo hecho y lo que falta
+### 12. Cómo trabajan los agentes
+- **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
+- **Contenido:** **61 agentes del proyecto** (actualizado el 5-dic-2026): 24 implementadores (Sonnet), 26 validadores
+  independientes (Opus) y 11 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
+  de las sesiones con registro pudo haber otros. 88 PR, 81 unidos (API de GitHub, 5-dic-2026 15:41 UTC; actualizar antes de la
+  cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
+  validadores, ninguno llega a la base.
+- **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
+
+### 13. Seguridad: lo hecho y lo que falta
 - **Mensaje:** decimos todo lo que falta, con su severidad y su plan.
-- **Contenido:** lo hecho (§8.1); hallazgos del auditor (bloqueantes AD-1 a AD-5; altas AD-6 a AD-15, AD-18, F-1, F-2);
-  decisiones de Erika: contraseñas de 10 caracteres hasta que la política de DATIC diga otra cosa; protección de `main` se
+- **Contenido:** lo hecho (§8.1), incluido dónde están los secretos con privilegio (solo nombres); hallazgos del auditor
+  (bloqueantes AD-1 a AD-5; altas AD-6 a AD-15, AD-18, F-1, F-2); decisiones de Erika: contraseñas de 10 caracteres (lo valida
+  la app; el mínimo de Supabase Auth está por verificar) hasta que la política de DATIC diga otra cosa; protección de `main` se
   corrige al final; pruebas del backend obligatorias con un trabajo «puerta»; pdf.js mitigado y pendiente de actualizar.
 - **Diagrama:** tabla de severidades del §8.2 (resumida).
 
-### 13. Backend y conexión en semana y media
-- **Mensaje:** se construye aparte, sin tocar lo que corre, y se conecta por grupos con vuelta atrás en segundos.
-- **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  873 pruebas escritas en el plan; bloques A (hecho) a E; 8 días hábiles en 4 grupos con interruptor, comparación previa,
-  monitor con apagado, informe diario y modo sombra aprobado en principio.
-- **Diagrama:** §3.3 «Arquitectura objetivo» y §3.5 «Backend: capas».
-
 ### 14. Qué necesitamos de DATIC
-- **Mensaje:** diez decisiones; la primera, dónde vive la producción.
+- **Mensaje:** once decisiones; la primera, dónde vive la producción.
 - **Contenido:** tabla del §9: alojamiento de producción (A, B1 o B2), alojamiento del backend, SMTP, Ley 1581 e ISO 27001,
-  continuidad, monitoreo, soporte, política de contraseñas, exigencias de recepción y piloto.
+  continuidad, custodia de secretos, monitoreo, soporte, política de contraseñas, exigencias de recepción y piloto.
 - **Diagrama:** tabla de opciones A / B1 / B2 (`docs/ENTREGA_DATIC.md:166-174`).
 
 ### 15. Próximos pasos y cierre
 - **Mensaje:** con las decisiones de hoy se fija el calendario de los bloques D y E.
-- **Contenido:** orden de trabajo (§11), ventana sin cambios del 19-dic-2026 al 6-ene-2027, riesgos y mitigaciones; pedir a
+- **Contenido:** orden de trabajo (§10), ventana sin cambios del 19-dic-2026 al 6-ene-2027, riesgos y mitigaciones; pedir a
   DATIC un responsable técnico y una fecha de seguimiento.
 - **Diagrama:** línea de tiempo por bloques (fechas por definir).
 
@@ -108,8 +121,9 @@
 
 | Pregunta | Respuesta corta | Documento |
 |---|---|---|
-| ¿Quién la mantiene si Erika no está? | Repositorio, pruebas, manuales y documentos completos; por definir el responsable en DATIC | §9 punto 7 |
+| ¿Quién la mantiene si Erika no está? | Repositorio, pruebas, manuales y documentos completos; por definir el responsable en DATIC | §9 punto 8 |
 | ¿Dónde están los datos? | Supabase, región Este de EE. UU.; transmisión internacional por revisar (Ley 1581) | §5.4, §9 |
+| ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio) | §8.1 |
 | ¿Qué pasa si Supabase falla? | Copia externa cifrada semanal y restauración probada; falta acordar tiempos | §7, §9 punto 5 |
-| ¿Se puede instalar en casa? | Sí: opción B1 con cambio mínimo, o B2 con el backend | §9 punto 1 |
-| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría | §6 |
+| ¿Se puede instalar en casa? | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6 |
+| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 61 agentes registrados | §6; `REGISTRO_AGENTES.md` |
