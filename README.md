@@ -63,10 +63,11 @@ control-entes/
 └── .github/workflows/        ← pruebas automáticas, publicación y tareas programadas
 ```
 
-Cada carpeta principal tiene su propio `README.md` con el detalle.
+Cada carpeta principal de código, base de datos, pruebas, scripts, datos y documentos tiene su propio `README.md` con el
+detalle (`public/` y `.vscode/` solo guardan archivos de instalación y del editor, y no lo necesitan).
 
-**Cómo funciona la construcción:** `scripts/build.mjs` une la plantilla, los estilos y los 21 archivos de
-lógica en un único `index.html` autosuficiente (así funciona sin servidor, como app instalable y sin conexión).
+**Cómo funciona la construcción:** `scripts/build.mjs` une la plantilla, los estilos y los 22 archivos de
+lógica (dos llevan el número 19) en un único `index.html` autosuficiente (así funciona sin servidor, como app instalable y sin conexión).
 Nunca se edita el archivo publicado: se edita `src/` y se reconstruye. Detalle en `docs/ARQUITECTURA.md`.
 
 ## Variantes
