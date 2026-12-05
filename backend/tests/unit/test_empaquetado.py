@@ -55,10 +55,35 @@ def test_dockerfile_arranca_la_fabrica_de_uvicorn_y_usa_el_lock() -> None:
     assert "uv sync --locked" in DOCKERFILE
 
 
-def test_el_flujo_solo_corre_con_cambios_en_backend() -> None:
+def test_el_flujo_se_dispara_siempre_y_decide_con_el_trabajo_cambios() -> None:
+    """AD-11: sin filtro `paths` (un flujo que no corre deja «Pending» a la comprobación obligatoria); quien decide si
+    se corren las pruebas pesadas es el trabajo «cambios»."""
+    assert set(DISPARADORES) == {"push", "pull_request"}
     for evento in ("push", "pull_request"):
-        assert set(DISPARADORES[evento]["paths"]) == {"backend/**", ".github/workflows/backend.yml"}
+        assert "paths" not in (DISPARADORES[evento] or {})
+        assert "paths-ignore" not in (DISPARADORES[evento] or {})
+    assert DISPARADORES["push"]["branches"] == ["main"]
     assert "pull_request_target" not in DISPARADORES
+    trabajos = cast(dict[str, dict[str, Any]], FLUJO["jobs"])
+    assert "cambios" in trabajos
+    assert "node scripts/detectar-cambios-backend.mjs" in TEXTO_FLUJO
+    for nombre in ("calidad", "contenedor"):
+        assert "needs.cambios.outputs.backend == 'true'" in str(trabajos[nombre]["if"]), nombre
+
+
+def test_la_puerta_corre_siempre_y_espera_a_todos_los_trabajos() -> None:
+    """AD-11: «backend-puerta» es la única comprobación pensada para ser obligatoria en main."""
+    trabajos = cast(dict[str, dict[str, Any]], FLUJO["jobs"])
+    puerta = trabajos["backend-puerta"]
+    assert puerta["name"] == "backend-puerta"
+    assert puerta["if"] == "always()"
+    assert set(puerta["needs"]) == {"cambios", "calidad", "contenedor", "publicar"}
+    assert "permissions" not in puerta  # solo los permisos mínimos del flujo
+    # ninguno de los demás trabajos se llama como la puerta
+    assert [n for n in trabajos if n.startswith("backend")] == ["backend-puerta"]
+    ordenes = "\n".join(str(paso.get("run", "")) for paso in puerta["steps"])
+    assert 'test "$CAMBIOS" = "success"' in ordenes  # si no se pudo decidir, se cierra
+    assert "exit 1" in ordenes
 
 
 def test_permisos_minimos_y_solo_publicar_escribe_paquetes() -> None:
