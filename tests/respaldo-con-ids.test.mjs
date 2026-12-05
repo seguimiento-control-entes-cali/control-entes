@@ -64,6 +64,32 @@ async function poblar(db) {
       ('${U[0]}', 'Todas las dependencias', '2026', 'huella-1'),
       ('${U[0]}', 'Secretaría de Gobierno', '2026', 'huella-2'),
       ('${U[0]}', 'Otra cosa',              '2026', 'huella-3');`);
+  // Una fila ficticia en cada tabla que los datos de tests/sql dejan vacía (así una restauración que se salte una se nota).
+  // Llaves y checks de supabase/01, 05, 08, 10, 16, 17, 18 y 20; pm_avisos (script 24) va aparte, en poblarAvisos.
+  await db.exec(`
+    insert into public.alertas_log (requerimiento_id, canal) select id, 'correo' from public.requerimientos limit 1;
+    insert into public.accesos (user_id) values ('${U[0]}');
+    insert into public.historico_cargas (usuario, archivos, vigencias, registros, corte, resultado)
+      values ('${U[1]}', '{"PRUEBA.xlsx"}', '{2026}', 5, date '2026-12-01', '{"nuevos": 5.50}'::jsonb);
+    insert into public.tema_manual (row_key, tema) values ('2026|PRUEBA|2026-01-01|Secretaría de Cultura', 'fiscal');
+    insert into public.cruce_revision (clave, estado, nota) values ('PRUEBA-cruce-1', 'confirmado', 'PRUEBA nota con coma, y "comillas"');
+    insert into public.cuentas_eventos (accion, actor, detalle) values ('invitar', 'admin.ficticio@cali.gov.co', '{"correo": "persona.ficticia@cali.gov.co"}');
+    insert into public.pm_traslados (plan_id, hallazgo_id, tipo, destino)
+      values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000011', 'fiscal', 'PRUEBA · destino ficticio');
+    insert into public.pm_prorrogas (plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva)
+      values ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000022', 'accion', date '2026-11-01', date '2026-12-31', date '2027-02-28');
+    insert into public.archivo_documentos (id, plan_id, tipo, nombre, path, sha256)
+      values ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'otro', 'PRUEBA.pdf', 'prueba/ficticio/PRUEBA.pdf', repeat('ab', 32));
+    insert into public.pm_informes_avance (plan_id, corte, fecha_envio, documento_id)
+      values ('00000000-0000-4000-8000-000000000001', date '2026-06-30', date '2026-07-10', '00000000-0000-4000-8000-000000000031');
+    insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario)
+      values ('respaldo', 'info', 'PRUEBA evento ficticio', '{"filas": 100.00}'::jsonb, 'sistema');
+    insert into public.pm_restauraciones (audit_id) select min(id) from public.audit_log;`);
+}
+// pm_avisos es del script 24: solo existe en el caso A (la base de producción de hoy no lo tiene)
+async function poblarAvisos(db) {
+  await db.exec(`insert into public.pm_avisos (accion_id, tipo, fecha_fin, dependencia_id, correo, copia)
+    select '00000000-0000-4000-8000-000000000021', 'previo', date '2026-12-31', min(id), 'persona.ficticia@cali.gov.co', 'copia.ficticia@cali.gov.co' from public.dependencias;`);
 }
 const id = async (db, tabla, nombre) => num((await db.query(`select id from public.${tabla} where nombre = $1`, [nombre])).rows[0].id);
 
@@ -79,6 +105,9 @@ async function huellaTablas(db) {
   return h;
 }
 const verificar = async db => { const r = await db.exec(fs.readFileSync(path.join(RAIZ, 'tests', 'sql', 'verificar_respaldo.sql'), 'utf8')); return r[r.length - 1].rows[0]; };
+
+// Nombres de las tablas cuya huella (filas y contenido) no coincide: así un fallo dice QUÉ tabla no se restauró bien
+const distintas = (a, b) => Object.keys({ ...a, ...b }).filter(t => JSON.stringify(a[t]) !== JSON.stringify(b[t]));
 
 // La copia, como la arma la función "respaldo" en formato 3 (lotes de 3 filas para que se unan varios lotes)
 async function hacerCopia(db, version32) {
@@ -115,19 +144,26 @@ function restaurarSql(copia) {
 // El histórico pierde 3 filas y queda con textos e ids dañados; pm_hallazgos queda con la cuantía cambiada; todas las
 // demás tablas se vacían. Además se reinician los contadores de id (como si la base se hubiera recreado vacía): solo la
 // restauración puede dejarlos otra vez por encima del último id restaurado.
-const conId = TABLAS.filter(([, orden]) => orden === 'id').map(([t]) => t); // pm_restauraciones, tema_manual y cruce_revision no tienen columna id
 const existentes = async db => {
   const r = [];
   for (const [t] of TABLAS) if ((await db.query(`select to_regclass('public.${t}') is not null as e`)).rows[0].e) r.push(t);
   return r;
 };
+// Tablas con contador de id (columna id con secuencia): [[tabla, secuencia], ...]. pm_restauraciones no tiene columna id, y
+// config, profiles, pm_* con uuid no tienen secuencia; tema_manual y cruce_revision sí (la columna id la agrega el script 08).
+async function conContador(db) {
+  const r = [];
+  for (const t of await existentes(db)) {
+    const hay = (await db.query(`select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = 'id') as e`, [t])).rows[0].e;
+    if (!hay) continue;
+    const s = (await db.query(`select pg_get_serial_sequence('public.${t}', 'id') as s`)).rows[0].s;
+    if (s) r.push([t, s]);
+  }
+  return r;
+}
 async function danar(db) {
   const tablas = await existentes(db);
-  const secuencias = [];
-  for (const t of tablas.filter(x => conId.includes(x))) {
-    const s = (await db.query(`select pg_get_serial_sequence('public.${t}', 'id') as s`)).rows[0].s;
-    if (s) secuencias.push(s);
-  }
+  const secuencias = (await conContador(db)).map(([, s]) => s);
   await db.exec(`begin; set local session_replication_role = replica;
     delete from public.historico_requerimientos where id in (select id from public.historico_requerimientos order by id limit 3);
     update public.historico_requerimientos set organismo = 'DAÑADO', dependencia_id = null, ente_id = null;
@@ -142,20 +178,23 @@ async function sinTocar(db, antes, tablas) {
   const ahora = await huellaTablas(db);
   return tablas.filter(t => antes[t] && antes[t].c > 0 && antes[t].m === ahora[t].m);
 }
-// Contadores de id al día: cada tabla con contador y filas tiene su último valor igual o por encima del mayor id (sin gastar valores)
+// Contadores de id al día, sin gastar valores: el PRÓXIMO valor que daría la secuencia debe ser mayor que el mayor id de la tabla.
+// Se lee de la propia secuencia (last_value e is_called), no de pg_sequences.last_value, que es NULL si se usó setval(..., false):
+// próximo = is_called ? last_value + 1 : last_value.
 async function contadores(db) {
   const r = { revisadas: [], atrasadas: [] };
-  for (const t of (await existentes(db)).filter(x => conId.includes(x))) {
-    const s = (await db.query(`select pg_get_serial_sequence('public.${t}', 'id') as s`)).rows[0].s;
-    if (!s) continue; // sin contador (id uuid o escrito a mano)
+  for (const [t, s] of await conContador(db)) {
     const max = num((await db.query(`select max(id) as m from public.${t}`)).rows[0].m);
     if (max === null) continue;
-    const ultimo = num((await db.query(`select last_value as v from pg_sequences where schemaname || '.' || sequencename = $1`, [s.replace(/"/g, '')])).rows[0]?.v);
+    const q = (await db.query(`select last_value, is_called from ${s}`)).rows[0];
+    const proximo = q.is_called ? num(q.last_value) + 1 : num(q.last_value);
     r.revisadas.push(t);
-    if (ultimo === null || ultimo < max) r.atrasadas.push(`${t} (contador ${ultimo}, máximo ${max})`);
+    if (!(proximo > max)) r.atrasadas.push(`${t} (próximo valor ${proximo}, mayor id ${max})`);
   }
   return r;
 }
+// Tablas de la copia que no tienen ninguna fila (si una estuviera vacía, saltarse su restauración no se notaría)
+const sinFilas = (huellas, tablas) => tablas.filter(t => !huellas[t] || huellas[t].c === 0);
 const nulos = async db => (await db.query(`select
   (select count(*) from public.historico_requerimientos where dependencia_id is null)::int as hd,
   (select count(*) from public.historico_requerimientos where ente_id is null)::int as he,
@@ -185,6 +224,7 @@ await db1.exec(leerScript('00_instalar_todo.sql'));
 eq(num((await db1.query(`select count(*) as c from pg_constraint where conname = any($1) and convalidated`, [LLAVES])).rows[0].c), 5,
   'A: el instalador trae las 5 llaves del 33 validadas');
 await poblar(db1);
+await poblarAvisos(db1);
 const D1 = { cultura: await id(db1, 'dependencias', 'Secretaría de Cultura'), gobierno: await id(db1, 'dependencias', 'Secretaría de Gobierno') };
 const E1 = { otro: await id(db1, 'entes', 'Otro') };
 // Una fila escrita por la app nueva: el id viene escrito y no coincide con el texto (el disparador lo respeta)
@@ -199,6 +239,7 @@ await db1.exec(`update public.directorio set organismo = 'Secretaría de Salud P
   eq(num((await db1.query(`select dependencia_id as c from public.historico_requerimientos where asunto like '%app nueva'`)).rows[0].c), D1.gobierno, 'A: el id escrito por la app nueva se respeta');
 }
 const antesA = await huellaTablas(db1);
+eq(sinFilas(antesA, TABLAS.map(([t]) => t)), [], 'A: ANTES del daño las 27 tablas de la copia tienen al menos una fila (ninguna vacía)');
 const verAntesA = await verificar(db1);
 eq([num(verAntesA.huellas_distintas), num(verAntesA.eslabones_rotos)], [0, 0], 'A: la cadena de auditoría de partida es íntegra');
 ok(num(verAntesA.registros_auditoria) >= 10, 'A: la auditoría de partida tiene filas');
@@ -220,7 +261,7 @@ const tablasA = await danar(db1);
 eq(tablasA.length, 27, 'A: el daño recorre las 27 tablas de la copia');
 eq(await sinTocar(db1, antesA, tablasA), [], 'A: el daño cambia TODAS las tablas que tenían filas (ninguna queda igual)');
 await db1.exec(sqlA); // sin error: ni las llaves ni los disparadores lo impiden
-eq(await huellaTablas(db1), antesA, 'A: después de restaurar, TODAS las tablas son idénticas (columna por columna, incluidos los ids)');
+eq(distintas(await huellaTablas(db1), antesA), [], 'A: después de restaurar, TODAS las tablas son idénticas (columna por columna, incluidos los ids)');
 {
   const verDespues = await verificar(db1);
   eq([verDespues.registros_auditoria, verDespues.huellas_distintas, verDespues.eslabones_rotos, verDespues.huella_numeros, verDespues.huella_auditoria],
@@ -277,6 +318,7 @@ await db2.exec(leerScript('33_llaves_dependencia_ente.sql'));
 const v34 = await ejecutarYVerificar(db2, leerScript('34_indices_llaves.sql'));
 eq(v34.ninguna_llave_sin_indice, true, 'B: el 34 se ejecuta sin pm_avisos');
 const conIds = await huellaTablas(db2);
+eq(sinFilas(conIds, TABLAS.map(([t]) => t).filter(t => t !== 'pm_avisos')), [], 'B: ANTES del daño las 26 tablas que existen (todas menos pm_avisos) tienen al menos una fila');
 const nulosConIds = await nulos(db2);
 const sqlB = restaurarSql(copiaB);
 ok(!sqlB.includes('pm_avisos'), 'B: el SQL de restauración no nombra pm_avisos');

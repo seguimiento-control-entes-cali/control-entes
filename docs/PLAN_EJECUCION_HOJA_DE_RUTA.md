@@ -12,7 +12,7 @@
 | `[ ]` | Pendiente |
 | `[~]` | En curso o hecho en el repositorio, **sin** validar |
 | `[x]` | Hecho **y validado** por el agente validador (con evidencia en la bitácora) |
-| `[E]` | Le toca a **Erika** (dar un «sí» expreso o hacerlo ella: script 37 / rol del backend, secretos, configuración de autenticación, borrar datos, conectar las apps al backend; publicar) |
+| `[E]` | Le toca a **Erika** (dar un «sí» expreso o hacerlo ella: script 37 / rol del backend, secretos, configuración de autenticación, borrar datos, conectar las apps al backend; publicar, salvo con `node scripts/publicar-pages.mjs` (GitHub Pages), que Claude sí puede ejecutar: CLAUDE.md, «Forma de trabajar», cambio del 10-nov-2026) |
 | `[B]` | Bloqueado: depende de otro paso o de una decisión (se dice cuál) |
 
 **Quién hace qué:** el **agente implementador** escribe scripts, pruebas y código y marca `[~]`. El **agente validador**
@@ -21,6 +21,9 @@ revisa, ejecuta las pruebas y solo él cambia `[~]` a `[x]`.
 **Supabase (regla vigente desde el 4-dic-2026, CLAUDE.md, sección «Seguridad»):** Claude ejecuta los scripts con el conector de
 Supabase, **primero en `control-entes-prueba` y solo si ahí todo sale bien, en producción**, con lectura previa del estado y
 con **autorización permanente para los scripts del repositorio que otro agente ya validó** (no espera un «sí» por cada uno).
+**Antes de cada ejecución**, en esa misma conversación, Claude muestra qué script, en qué proyecto, qué hace, qué riesgos tiene,
+qué pruebas pasó (con su salida real) y qué resultado debe salir; **después** muestra el resultado real y lo anota. Nada de
+secretos, borrado de datos ni configuración de autenticación (Site URL, Redirect URLs, claves) sin aprobación aparte.
 Ante un error (CLAUDE.md, punto 3): se detiene esa ejecución (las transacciones se deshacen solas), se investiga la causa, se
 corrige en el repositorio con una prueba que falle sin la corrección, otro agente la valida y se vuelve a intentar desde la prueba;
 se pregunta solo si la corrección exige algo de la lista de «sí» expreso o tocar datos reales. **Siguen
@@ -178,13 +181,18 @@ Claude los instaló** (ver B9 y la bitácora).
   el SQL que genera. Caso A (copia hecha con 32 y 33): las columnas nuevas viajan en la copia con ids llenos y `null`, y tras
   dañar y restaurar las 27 tablas quedan idénticas columna por columna, las 5 llaves siguen validadas, los disparadores
   encendidos, la cadena de auditoría íntegra, el contador de `id` continúa y el disparador y la llave siguen funcionando. El daño
-  toca las 27 tablas (todas las que tenían filas cambian de huella) y reinicia los contadores de `id`, de modo que saltarse una
-  tabla o el `setval` de `scripts/restaurar-respaldo.mjs:108` hace fallar la prueba (mutaciones comprobadas). Caso B
+  toca las 27 tablas y reinicia los contadores de `id`. Los datos ficticios de `tests/sql/datos_ficticios_respaldo.sql` dejaban 13 tablas
+  vacías; la prueba les agrega una fila ficticia a cada una (`poblar` y `poblarAvisos`) y verifica que ANTES del daño las 27 (26 en el
+  caso B, sin `pm_avisos`) tengan filas y que todas cambien de huella. El contador se comprueba leyendo `last_value` e `is_called` de la
+  propia secuencia (próximo valor = `is_called` ? `last_value`+1 : `last_value`, y debe ser mayor que el mayor `id`; sin gastar valores).
+  Mutaciones comprobadas sobre `scripts/restaurar-respaldo.mjs`: saltarse `pm_prorrogas`, `eventos_sistema` o `accesos` hace fallar la
+  prueba (con la prueba anterior pasaban); en la línea 108, `setval(max+1, false)` pasa, quitar el `setval` falla y `setval` un valor
+  atrás falla, salvo en las tablas cuyo mayor `id` es 1 (ahí el mínimo del contador, 1, coincide con el valor correcto: límite conocido de la prueba). Caso B
   (base como producción, sin el 24; copia anterior al 32 restaurada con 32, 33 y 34 ya instalados): no falla ni viola llaves, los
   ids quedan vacíos y volver a ejecutar el 32 los llena igual que antes (paso 5 de `docs/RESPALDOS.md`; +2 filas de auditoría por
   el directorio). Hecho en el repositorio, sin validar. **No cubre** (por verificar): la función `respaldo` real en Deno (el
   bucle se reproduce en la prueba y se comprueba que sus líneas clave no cambien) y el comportamiento del SQL Editor de Supabase.
-  Salida con `CE_PGLITE`: `respaldo-con-ids.test.mjs: 84 verificaciones OK` (solo cuentan comprobaciones, no ejecuciones de SQL).
+  Salida con `CE_PGLITE`: `respaldo-con-ids.test.mjs: 86 verificaciones OK` (solo cuentan comprobaciones, no ejecuciones de SQL; eran 84 antes de las filas ficticias).
 - No se toca: `audit_log`, `hist_key`, `tema_manual.row_key`, `cruce_revision.clave` (P24).
 
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
