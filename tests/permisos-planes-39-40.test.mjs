@@ -6,7 +6,7 @@
      con40 : el instalador completo (además H1 y H3-A, con las decisiones de Erika del 5-dic-2026).
    Así, una regla que no se aplica hace fallar la prueba en «con39» o «con40», y un problema que desaparece sin el
    script haría fallar «antes». Variable CE_PROBAR_COMO=antes|con39|con40 corre las expectativas de un modo sobre la
-   base de otro (sirve para demostrar que las pruebas fallan sin el script).
+   base de otro (sirve para demostrar que las pruebas fallan sin el script); con CE_LISTAR_FALLAS=1 las lista todas.
    Además: protección y repetición de cada script, texto de las funciones (solo cambia lo que el plan dice), reversa y
    orden de los disparadores.
    Como rls.test.mjs, se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
@@ -135,9 +135,15 @@ function cumple(r, esp) {
   if (typeof esp === 'function') return !!esp(r);
   throw new Error('expectativa desconocida');
 }
+const LISTAR = !!process.env.CE_LISTAR_FALLAS; // con CE_PROBAR_COMO: en vez de detenerse en la primera falla, las lista todas
+const FALLAS = [];
 function chk(nombre, r, esp) {
   const e =
     esp && typeof esp === 'object' && !(esp instanceof RegExp) && 'antes' in esp ? esp[modoEsperado] : esp;
+  if (LISTAR && !cumple(r, e)) {
+    FALLAS.push(`[${modoBase} leída como ${modoEsperado}] ${nombre}`);
+    return;
+  }
   assert.ok(
     cumple(r, e),
     `[${modoBase}${modoBase === modoEsperado ? '' : ' leída como ' + modoEsperado}] ${nombre}: se esperaba ${e instanceof RegExp ? e : typeof e === 'function' ? 'cumplir ' + e : e} y se obtuvo ${JSON.stringify(r)}`
@@ -1110,6 +1116,12 @@ for (const modo of MODOS) {
   await bateria(d);
   console.log(`  base «${modo}»${COMO ? ` leída como «${COMO}»` : ''}: ${n - n0} verificaciones OK`);
   await d.close();
+}
+if (LISTAR) {
+  console.log(`
+  FALLAS listadas (${FALLAS.length}):`);
+  for (const l of FALLAS) console.log('   - ' + l);
+  process.exit(FALLAS.length ? 1 : 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
