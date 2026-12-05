@@ -1,0 +1,16 @@
+# supabase/ · base de datos (PostgreSQL en Supabase)
+
+| Contenido | Qué es |
+|---|---|
+| `01_…sql` a `37_…sql` | Scripts numerados, en orden. Cada cambio de base es un script nuevo, idempotente y con consulta de verificación al final |
+| `00_instalar_todo.sql` | **Generado**, no se edita a mano: `node scripts/generar-instalador.mjs`. Une todos los `NN_*.sql` en una sola transacción, salvo los de `EXCLUIDOS` (`scripts/generar-instalador.mjs:23`): 11 (datos reales), 15 (ya no hace nada), 21 y 25 (programan tareas; se ejecutan aparte) |
+| `consultas/` | Consultas de solo lectura (`huella_esquema.sql`, `medir_p16_textos.sql`, `medir_p20_nombres.sql`, `medir_p22_indices.sql`) y `deshacer_28.sql`, la reversa del script 28 para emergencias (solo con aprobación expresa) |
+| `functions/` | Funciones del servidor: `avisos-planes`, `gestion-cuentas`, `respaldo`, `resumen-semanal` |
+| `huella_esquema.json` | Huella del esquema calculada desde los scripts (`npm run bd:huella` en `frontend/`); la usan el frontend y el backend (`backend/src/control_entes/herramientas/esquema_conocido.py:34`) |
+
+Huecos en la numeración: el 11 no se versiona porque lleva datos reales (`docs/DESPLIEGUE.md:6-7`); el 35 está
+reservado para el teléfono cifrado, aún por hacer (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`, tareas C1 y C2).
+
+Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en
+producción, con lectura previa y verificación. Instalación y orden: [docs/DESPLIEGUE.md](../docs/DESPLIEGUE.md);
+copias: [docs/RESPALDOS.md](../docs/RESPALDOS.md); tablas: [docs/MODELO_DE_DATOS.md](../docs/MODELO_DE_DATOS.md).
