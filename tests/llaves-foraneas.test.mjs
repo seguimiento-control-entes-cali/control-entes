@@ -5,7 +5,8 @@
      32: columnas opcionales, llenado inicial (exacto, por nombre normalizado y sin pareja), disparadores al insertar
          y actualizar el texto, auditoría (cadena íntegra) y que se puede repetir sin cambiar nada;
      33: llaves validadas, rechazo de un id inexistente, filas sin pareja (id vacío) permitidas, repetible;
-     34: índices (ninguna llave sin índice), sin duplicar uno que ya exista, repetible;
+     34: índices (ninguna llave sin índice), sin duplicar uno que ya exista, repetible; y SALTA una tabla que no
+         existe (pm_avisos es del script 24, que producción no tiene instalado a propósito), sin error;
      y que las políticas RLS y los permisos de las tablas no cambian y que las inserciones de la app (solo texto)
      siguen funcionando con cada rol.
    Como rls.test.mjs, se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
@@ -272,7 +273,8 @@ ok(!despues34.includes('idx_notificaciones_dependencia_id'), '34: no duplica un 
 const nuevos = despues34.filter(x => !antes34.includes(x));
 eq(nuevos.length, 19, '34: crea los 18 índices que faltan (más el manual de la prueba, que ya cubría una columna)');
 for (const esperado of ['idx_historico_requerimientos_dependencia_id', 'idx_historico_requerimientos_ente_id', 'idx_directorio_dependencia_id',
-  'idx_informes_dependencia_id', 'idx_requerimientos_ente_id', 'idx_pm_acciones_hallazgo_id', 'idx_pm_prorrogas_plan_id', 'idx_pm_prorrogas_accion_id'])
+  'idx_informes_dependencia_id', 'idx_requerimientos_ente_id', 'idx_pm_acciones_hallazgo_id', 'idx_pm_prorrogas_plan_id', 'idx_pm_prorrogas_accion_id',
+  'idx_pm_avisos_dependencia_id'])
   ok(despues34.includes(esperado), `34: existe ${esperado}`);
 {
   const v = await ejecutarYVerificar(db, s34);
@@ -316,4 +318,35 @@ for (const esperado of ['idx_historico_requerimientos_dependencia_id', 'idx_hist
 }
 
 await db.close();
+
+// ---------------------------------------------------------------------------------------------------------------
+// 5. Script 34 en una base SIN el script 24 (como producción, donde pm_avisos no existe a propósito)
+// ---------------------------------------------------------------------------------------------------------------
+{
+  const db2 = await abrirPglite('script 34 sin pm_avisos');
+  await db2.exec(instaladorSin(['24', '32', '33', '34']));
+  eq((await db2.query(`select to_regclass('public.pm_avisos')::text as t`)).rows[0].t, null, '34 sin 24: la base de partida no tiene pm_avisos');
+  await db2.exec(leerScript('32_ids_dependencia_ente.sql'));
+  await db2.exec(leerScript('33_llaves_dependencia_ente.sql'));
+  const idx2 = async () => (await db2.query(`select indexname from pg_indexes where schemaname = 'public' order by indexname`)).rows.map(x => x.indexname);
+  const antes = await idx2();
+  const e = await ejecutarYVerificar(db2, s34).catch(x => x);
+  ok(!(e instanceof Error), `34 sin pm_avisos: corre sin error (${e instanceof Error ? e.message : ''})`);
+  eq(e.ninguna_llave_sin_indice, true, '34 sin pm_avisos: ninguna llave sin índice');
+  const despues = await idx2();
+  const nuevos2 = despues.filter(x => !antes.includes(x));
+  eq(nuevos2.length, 18, '34 sin pm_avisos: crea los 18 índices de las demás tablas');
+  ok(!despues.includes('idx_pm_avisos_dependencia_id'), '34 sin pm_avisos: no hay índice de pm_avisos');
+  ok(despues.includes('idx_pm_traslados_plan_id') && despues.includes('idx_requerimientos_ente_id'), '34 sin pm_avisos: sí están los de las demás tablas');
+  eq(num((await db2.query(`select count(*) as c from pg_class where relname = 'pm_avisos'`)).rows[0].c), 0, '34 sin pm_avisos: no creó la tabla');
+  // Repetible
+  await ejecutarYVerificar(db2, s34);
+  eq(await idx2(), despues, '34 sin pm_avisos repetido: no crea nada más');
+  // Si después se instala el 24, volver a ejecutar el 34 crea también el índice de pm_avisos
+  await db2.exec(leerScript('24_avisos_planes.sql'));
+  const v = await ejecutarYVerificar(db2, s34);
+  eq(v.ninguna_llave_sin_indice, true, '34 tras instalar el 24: ninguna llave sin índice');
+  ok((await idx2()).includes('idx_pm_avisos_dependencia_id'), '34 tras instalar el 24: ya crea el índice de pm_avisos.dependencia_id');
+  await db2.close();
+}
 console.log(`llaves-foraneas.test.mjs: ${n} verificaciones OK`);

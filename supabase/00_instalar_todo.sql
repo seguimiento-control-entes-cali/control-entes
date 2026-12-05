@@ -3721,6 +3721,10 @@ select
 --     pm_avances.plan_id, pm_avances.dependencia_id, pm_avisos.dependencia_id, pm_traslados.plan_id,
 --     pm_informes_avance.documento_id, archivo_documentos.requerimiento_id, pm_acciones.hallazgo_id, y
 --     pm_prorrogas.plan_id y .accion_id (hoy solo tienen índices parciales, que no sirven para toda la llave).
+-- TABLA OPCIONAL: pm_avisos la crea el script 24 (avisos diarios de planes), que en producción NO está instalado a
+-- propósito (medido el 4-dic-2026: to_regclass('public.pm_avisos') es null). Por eso este script SALTA toda tabla de
+-- la lista que no exista (hoy solo puede faltar pm_avisos): no da error y no crea nada para ella. Si el 24 se instala
+-- después, basta con volver a ejecutar este script y crea el índice de pm_avisos.dependencia_id.
 -- No cambia datos ni permisos. Se puede ejecutar más de una vez.
 -- En producción conviene ejecutar antes supabase/consultas/medir_p22_indices.sql: si allí ya hay una llave
 -- «cubierta», este script no crea nada para ella.
@@ -3730,6 +3734,7 @@ select
 do $$
 declare
   r record;
+  v_tabla regclass;
 begin
   for r in
     select * from (values
@@ -3754,12 +3759,17 @@ begin
       ('pm_prorrogas',             'accion_id')
     ) as v (tabla, columna)
   loop
+    -- Tabla opcional que no existe en esta base (pm_avisos sin el script 24): se omite.
+    v_tabla := to_regclass(format('public.%I', r.tabla));
+    if v_tabla is null then
+      continue;
+    end if;
     if not exists (
       select 1
         from pg_index i
         join pg_attribute a on a.attrelid = i.indrelid
                            and a.attnum = (string_to_array(i.indkey::text, ' ')::int2[])[1]
-       where i.indrelid = format('public.%I', r.tabla)::regclass
+       where i.indrelid = v_tabla
          and i.indisvalid and i.indpred is null and i.indexprs is null
          and a.attname = r.columna
     ) then
