@@ -157,7 +157,8 @@ describe('3.0 · Planes de mejoramiento (demo, edición)', () => {
     // Sin PDF ni radicado no se envía
     fireEvent.click(within(v).getByRole('button', { name: /Enviar avance/ }));
     expect(await screen.findByText('Adjunta el PDF del soporte o indica el radicado ORFEO')).toBeTruthy();
-    escribir(v, /Radicado ORFEO del soporte/, '2026000000001');
+    // Con espacios (como se copia de ORFEO): la ventana los quita antes de validar (regresión del PR #94, validador)
+    escribir(v, /Radicado ORFEO del soporte/, '2026 0000 00001');
     fireEvent.click(within(v).getByRole('button', { name: /Enviar avance/ }));
     expect(
       await screen.findByText('Avance enviado. Queda pendiente de validación por Control Interno.')

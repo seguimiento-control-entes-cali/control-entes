@@ -700,7 +700,7 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
       fecha_corte: txt(fecha),
       cantidad: numero(cant),
       descripcion: txt(desc),
-      radicado_orfeo: txt(orfeo).replace(/@@Ss+/g, '')
+      radicado_orfeo: txt(orfeo).replace(/\s+/g, '')
     };
     const cabecera = archivo
       ? String.fromCharCode(...new Uint8Array(await archivo.slice(0, 5).arrayBuffer()))
