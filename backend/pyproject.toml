@@ -52,6 +52,7 @@ ignore = [
 "src/control_entes/herramientas/*" = ["T201"]  # herramientas de línea de comandos: imprimen en pantalla
 "tests/integracion/**" = ["PT012"]  # `pytest.raises` envuelve gestores de contexto asíncronos a propósito
 "tests/integracion/preparar_bd.py" = ["E501", "S608"]  # datos ficticios con SQL en texto; sin entrada externa
+"tests/mutaciones.py" = ["E501", "T201"]  # imprime el informe; los textos a mutar son copias exactas de líneas del código
 "tests/unit/test_candados_sql.py" = ["S608"]  # los ataques sembrados se arman con texto A PROPÓSITO (UID ficticio)
 "tests/**" = ["S101", "S105", "S106", "S404", "S603"]  # aserciones y credenciales ficticias son normales en pruebas
 

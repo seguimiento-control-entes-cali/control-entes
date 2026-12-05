@@ -535,7 +535,7 @@ conocía 17 nombres.
 | **Límite conocido** el resto de la malicia | `ctypes`, otro controlador de PostgreSQL (`psycopg`) y `subprocess` NO se detienen y se documentan con `xfail` estricto (si algún día se detectan, la prueba avisa) | `tests/unit/test_candados_sql.py:1249` (`LIMITES_CONOCIDOS`) |
 
 **Mutaciones de la ronda 4** (se aplicó el cambio, se corrieron las pruebas, se restauró el archivo; salida en
-`.validacion/ronda4/mutaciones.txt`): (M1) la regla 7 no exige palabra antes del punto: detectada por
+`.validacion/ronda4/mutaciones.txt`; **CORRECCIÓN de la ronda 5: esa salida decía «no tests ran» para M1 a M3, así que no prueba nada; las mutaciones se rehicieron con `tests/mutaciones.py` y la salida correcta está en §13.9**): (M1) la regla 7 no exige palabra antes del punto: detectada por
 `test_sql_regla7.py`; (M2) la regla 7 acepta cualquier nombre: detectada; (M3) la regla 7 pierde la excepción de `.*`:
 detectada; (M4) el módulo generado pierde la columna `path`: detectada por la prueba unitaria y por la de PostgreSQL; (M5)
 el candado acepta cualquier atributo de asyncpg: detectada; (M6) el pool sin `release`/`terminate`: detectada
@@ -543,7 +543,7 @@ el candado acepta cualquier atributo de asyncpg: detectada; (M6) el pool sin `re
 la regla `asyncpg.<atributo>`: detectada; (M11) el 37 sin `lower()`: detectada en PostgreSQL (`"PM.interno"` quedaba en
 `true`). **(M8) quitar la regla de `.decode()` de un `bytes` NO falla ninguna prueba:** esa forma (`E07`) también la
 detecta la regla «`getattr` nombrado sin llamarlo»; la regla de `.decode()` queda como defensa adicional, sin prueba que
-dependa solo de ella.
+dependa solo de ella. **Ronda 5:** se agregó a `OTRAS_FORMAS` el caso `nombre = b'_conexion'.decode()` y M8 ahora SÍ se detecta (§13.9).
 
 **Límites nuevos (dicho con claridad).** (1) Se rechazan a propósito las columnas de subconsultas, CTE o alias con
 nombres que no están en el esquema (`x.mi_total`) y `(expr).campo`: hay que dar un alias de `FROM`, usar un nombre ya
@@ -554,3 +554,61 @@ PostgreSQL de producción están **por verificar** (solo se midió en PostgreSQL
 diseño (el validador de la ronda 3 las listó como F06 a F09 y F11): un método propio llamado `execute`/`cursor` con un
 argumento que no es literal, pasar `execute` como función, un texto en inglés que empieza por `Do`, y `getattr` con
 nombre variable sobre un método de consulta; se resuelven con una excepción revisada, no aflojando el candado.
+
+### 13.9 Ronda 5 del bloque B1 (4-dic-2026): las seis observaciones del validador de la ronda 4
+
+> **Quién:** agente implementador (rama `feat/backend-b1-observaciones`, sobre `main` 44baa8d). Cada punto cita la fuente leída en esta tarea. **Nada de esto está validado:** lo valida otro agente. PostgreSQL 17.12 local con datos ficticios; nada contra Supabase.
+
+**Corrección a la evidencia de la ronda 4 (O-2).** En §13.8, el párrafo «Mutaciones de la ronda 4» apoyaba M1 a M3 en `.validacion/ronda4/mutaciones.txt`, y esa salida decía «DETECTADA | no tests ran» para M1, M2 y M3: pytest no había ejecutado ninguna prueba (código de salida 5) y el programa viejo contaba como «detectada» cualquier código distinto de cero. Esa evidencia NO sirve para M1 a M3 (el validador dejó su propio script de mutaciones en `.validacion/ronda4_validador_5_mutaciones.py`). Desde esta ronda las mutaciones las corre `backend/tests/mutaciones.py`, que exige pruebas ejecutadas (`DETECTADA` = pytest sale con 1 y hubo al menos una prueba fallida y una ejecutada; `NO DETECTADA` = sale con 0 y pasó al menos una; `SIN PRUEBAS`, `ERROR DE EJECUCIÓN` e `INESPERADA` no cuentan; el texto a cambiar debe aparecer exactamente una vez y el archivo se restaura siempre y se comprueba). Su clasificador tiene pruebas propias, entre ellas el caso «no tests ran» (`backend/tests/unit/test_mutaciones.py`). Además, durante esta ronda el propio script destapó dos huecos reales de las pruebas nuevas (M23 y M26 salieron «NO DETECTADA» en la primera pasada) y se corrigieron (ver O-5 y O-3). Una corrida intermedia con la base apagada dio «INESPERADA» (no «detectada») en las cuatro mutaciones que necesitan PostgreSQL, y se repitió con la base encendida: es la razón de ser de la clasificación.
+
+| Punto | Qué se hizo | Dónde |
+|---|---|---|
+| **O-1** las 11 palabras eximidas en cualquier lugar | Regla 3 de `core/sql_permitido.py`. Se separaron en dos grupos. (a) `PALABRAS_CON_PARENTESIS` (35 palabras reservadas o de nombre de columna: `select`, `from`, `where`, `and`, `or`, `not`, `in`, `exists`, `any`...; PostgreSQL no las admite como nombre de función) valen en cualquier lugar. (b) `CONTEXTOS_DE_SINTAXIS` (10 palabras que PostgreSQL SÍ admite como función: `over`, `filter`, `overlaps`, `by`, `conflict`, `materialized`, `join`, `like`, `ilike`, `set`) solo valen en su lugar de la sintaxis, cada una con su función de contexto. `is` y `partition` salieron de toda lista: no hay forma de sintaxis permitida que las lleve con «(» | `core/sql_permitido.py:205` (`PALABRAS_CON_PARENTESIS`), `:260` (`PALABRAS_DE_CLAUSULA_NO_RESERVADAS`), `:282` (`PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION`, 145 palabras), `:660-:757` (funciones de contexto), `:759` (`CONTEXTOS_DE_SINTAXIS`), `:848` (`_problema_de_llamada`) |
+| **O-1** prueba que congela la lista | Prueba unitaria con las tres listas escritas a mano (35 / 10 / 145 palabras, con huella sha256 de la de 145) y matriz de ataques de 12 palabras en 15 formas (`select like(1)`, `select is(1)`, `select set(1)`, `where join(1)`, `select not materialized(1)`...), todas deben rechazarse; y las formas legítimas (`count(*) filter (...)`, `over (...)`, `a not like ('x')`, `group by (a)`, `on conflict (id)`, `as materialized (...)`, `join (select ...)`, `update ... set (a, b) = (1, 2)`) deben aceptarse | `tests/unit/test_sql_palabras_con_parentesis.py` (270 pruebas) |
+| **O-1** prueba contra PostgreSQL | 7 pruebas: cada palabra de la lista de 35 es de tipo R o C en `pg_get_keywords()`; la lista de 145 es la del catálogo; de las 12 palabras en contexto, la única función que existe con esos nombres es `like` (3, inmutables) y `overlaps` (13, inmutables o estables), ambas de `pg_catalog` y sin `security definer`; una función propia creada con el nombre de la palabra SÍ se llama (`select like(...)`) y la lista blanca la rechaza; las formas legítimas son SQL válido (se preparan con `prepare()`, sin ejecutar) | `tests/integracion/test_sql_palabras_en_bd.py:64-200` |
+| **O-1** mutación M12 del validador | Agregar `ts_stat` a `PALABRAS_CON_PARENTESIS` ya falla en dos pruebas distintas: la unitaria que congela la lista (M12) y la de PostgreSQL (M12b: «ts_stat: None, PostgreSQL la admitiría como función») | ver tabla de mutaciones |
+| **O-2** mutaciones rehechas | Script `tests/mutaciones.py` (35 corridas: M0 de control + 34 mutaciones, M1 a M33 y M12b) con la clasificación de arriba. La salida real está en la tabla de abajo | `backend/tests/mutaciones.py`; `backend/tests/unit/test_mutaciones.py` (9 pruebas); `backend/pyproject.toml:55` (excepción de ruff para ese archivo) |
+| **O-3** colisión columna = función | La prueba de PostgreSQL exige que toda función de un solo argumento obligatorio con el nombre de una columna o tabla conocida sea inmutable, no `security definer` y esté en la lista explícita `COINCIDENCIAS_REVISADAS` (hoy `path` y `sha256`); y que toda entrada de esa lista siga siendo una coincidencia real. Controles propios: `ts_stat`, `lo_create` y `to_regclass` (estable) SÍ se señalan. La regla de «solo inmutables» vive en una función (`funciones_no_admitidas`) para poder mutarla (M26) | `tests/integracion/test_esquema_conocido_en_bd.py:36` (lista), `:67` (función), `:139`, `:156`, `:172` (pruebas) |
+| **O-3** frase inexacta sobre extensiones | El texto de la prueba de notación de atributo decía algo inexacto sobre las extensiones; se corrigió: solo se midieron las funciones de `pg_catalog` y `public` de la base local, las de las extensiones de Supabase están **por verificar** | `tests/integracion/test_sql_notacion_de_atributo.py` (docstring inicial) |
+| **O-3** pgTAP y `search_path` | Nueva pregunta abierta P-20 (consulta de solo lectura que debe correr Erika en `control-entes-prueba`): funciones de las extensiones (pgTAP trae `ok()` e `is()`), su esquema y el `search_path` de `authenticated` y `ce_app`; todo **por verificar** | `docs/backend/PREGUNTAS_ABIERTAS.md` (P-20) |
+| **O-4** candado de código | (a) `core.bd` y `crear_pool` solo se importan desde `core/` y `main.py`, también con alias, relativas y `import control_entes.core.bd`; (b) todo nombre anotado con `asyncpg.Pool` es un pool, sin importar cómo se llame; (c) sin las tres falsas alarmas: `multiprocessing.Pool(...).terminate()`, `isinstance(v, asyncpg.pgproto.pgproto.UUID)` y una variable `spool` (el nombre se parte en palabras en lugar de buscar «pool» como subcadena); (d) los pools sin anotar y con otro nombre son un límite conocido, con `xfail` estricto (`LIMITES_DEL_POOL_SIN_ANOTAR`, 6 casos) | `tests/unit/test_candados_sql.py:61-67` (docstring), `:160` (dónde se puede importar), `:397` (`_nombres_de_pool`), `:467` y `:512-:539` (importaciones), `:1556` (sección de la ronda 5) |
+| **O-5** columnas calculadas | Documentado en el texto de la regla 7 con ejemplos de cómo escribirlas (no se califican: `select cuantos from (select count(*) as cuantos ...) x`, no `x.cuantos`) y en la prueba de la regla 7 | `core/sql_permitido.py:62-73`; `tests/unit/test_sql_regla7.py` |
+| **O-5** CTE con lista de columnas | `with c(a, b) as (...)` deja de contarse como llamada a una función. Se exige: la sentencia empieza por `with`; lo anterior es solo palabras, comas y grupos entre paréntesis sin `select`/`insert`/`update`/`delete`/`values`/`table`/`from` a profundidad 0; la palabra anterior es `with`, `recursive` o una coma; dentro del paréntesis solo nombres separados por comas; y tras el «)» viene `as`. Una llamada con ese aspecto en otro lugar sigue rechazándose (`select x, f(y) as z`, `from f(x) as (a int)`) | `core/sql_permitido.py:773-813`; `tests/unit/test_sql_palabras_con_parentesis.py:290-340` |
+| **O-5** `overlaps` y `collation for` | `(a, b) overlaps (c, d)` se admite solo como operador de filas (contexto: tras «)»); `overlaps(a, b, c, d)` como función se rechaza. `collation for (x)` se admite porque `for` ya está en la lista de palabras reservadas; en PostgreSQL ambas formas se ejecutan y no llaman nada peligroso | `core/sql_permitido.py:759-770`; `tests/integracion/test_sql_palabras_en_bd.py:200` |
+| **O-6** script 37 | La columna `sin_ajustes_peligrosos_para_todos_los_roles` ahora también da `false` si algún ajuste de la base o de todos los roles (`alter role all set`, `alter database set`) es `timezone` o `datestyle` (comparados en minúsculas con `lower()`). Se eligió lista negra y no lista blanca porque la columna ya era una lista de nombres peligrosos y no se conoce qué ajustes pone Supabase (P-20, por verificar) | `supabase/37_rol_aplicacion.sql:168-170`; `tests/rol-aplicacion.test.mjs` (PGlite) y `tests/integracion/test_rol_aplicacion.py` (PostgreSQL 17.12); `supabase/00_instalar_todo.sql` regenerado |
+| **Correos de prueba** | `...ficticio@cali.gov.co` pasó a `...ficticio@ficticio.test` (dominio `.test` reservado, RFC 2606) en las bases de pruebas del backend y en tres pruebas de la raíz. No se tocaron los datos de demostración de la app (`datos/demo/`) | `backend/tests/integracion/preparar_bd.py`, `tests/llaves-foraneas.test.mjs`, `tests/rls.test.mjs`, `tests/rol-nulo-niega.test.mjs` |
+
+**Mutaciones de la ronda 5.** Salida real de `uv run python -m tests.mutaciones` (con `CE_PG_ADMIN_URL`, `CE_EXIGIR_BD=1` y `CE_PGLITE`; código de salida 0; en cada línea, el resumen de pytest es el real). Después de cada una el archivo quedó restaurado (el script lo comprueba) y `git status` solo muestra los cambios de esta rama.
+
+| # | Qué se estropea | Resultado | Salida de pytest |
+|---|---|---|---|
+| M0 | nada (control) | NO DETECTADA (lo esperado) | 473 passed, 9 xfailed |
+| M1 | regla 7: no exigir palabra antes del punto | DETECTADA | 1 failed |
+| M2 | regla 7: aceptar cualquier nombre tras el punto | DETECTADA | 1 failed, 15 passed |
+| M3 | regla 7: sin la excepción de `.*` | DETECTADA | 1 failed, 11 passed |
+| M4 | módulo generado sin la columna `path` | DETECTADA | 1 failed |
+| M5 | candado: `es_tipo_de_asyncpg` siempre verdadero | DETECTADA | 1 failed, 293 passed |
+| M6 | candado: sin `METODOS_DEL_POOL` | DETECTADA | 1 failed, 340 passed |
+| M7 | candado: `es_interno` siempre falso | DETECTADA | 1 failed, 39 passed |
+| M8 | candado: sin la detección de `bytes.decode()` | DETECTADA (en la ronda 4 no) | 1 failed, 278 passed |
+| M9 | candado: pool solo por nombre, sin alias | DETECTADA | 1 failed, 387 passed, 3 xfailed |
+| M10 | candado: sin la regla `asyncpg.<atributo>` | DETECTADA | 1 failed, 293 passed |
+| M11 | script 37: sin `lower()` en `pm.%` (PostgreSQL) | DETECTADA | 1 failed, 41 passed |
+| M12 | `ts_stat` agregada a `PALABRAS_CON_PARENTESIS` (mutación del validador) | DETECTADA | 1 failed |
+| M12b | lo mismo, solo la prueba contra PostgreSQL | DETECTADA | 1 failed |
+| M13 a M16 | `like`, `set`, `join` y `over` aceptadas en cualquier lugar | DETECTADA (4 de 4) | 1 failed cada una (`PASA la lista blanca: 'select like(1)'`...) |
+| M17 | `is` vuelve a aceptarse | DETECTADA | 1 failed |
+| M18 | `not like` sin mirar lo que hay antes del `not` | DETECTADA | 1 failed, 217 passed |
+| M19 | `select` deja de ser palabra que no termina una expresión | DETECTADA | 1 failed, 2 passed |
+| M20 | `zone` fuera de las palabras de cláusula | DETECTADA | 1 failed |
+| M21 | `not` tras `as` no se exige para `materialized` | DETECTADA | 1 failed, 119 passed |
+| M22 | la lista de columnas de una CTE ya no se reconoce | DETECTADA | 1 failed, 241 passed |
+| M23 | una llamada con aspecto de CTE se acepta | DETECTADA (en la primera pasada NO; se agregaron 4 ataques) | 1 failed, 251 passed |
+| M24 | una columna conocida nueva se llama como una función estable (`to_regclass`) | DETECTADA | 1 failed |
+| M25 | `sha256` sale de `COINCIDENCIAS_REVISADAS` | DETECTADA | 1 failed |
+| M26 | se aceptan también funciones estables | DETECTADA (en la primera pasada NO; se separó `funciones_no_admitidas`) | 1 failed |
+| M27 a M31 | candado del pool: subcadena, sin anotaciones, importar `core.bd`, `multiprocessing.Pool`, `UUID` de `pgproto` | DETECTADA (5 de 5) | 1 failed cada una |
+| M32 | el 37 deja de rechazar `timezone` y `datestyle` (PostgreSQL) | DETECTADA | 1 failed, 35 passed |
+| M33 | lo mismo (PGlite) | DETECTADA | `AssertionError [ERR_ASSERTION]: alter role all set timezone = 'America/Bogota'` |
+
+**Límites que quedan (dicho con claridad).** (1) Un contexto sintáctico es una aproximación: cuando hay duda se RECHAZA (una falsa alarma no abre nada); las formas que no se reconocen hay que escribirlas de otro modo. (2) Si un PostgreSQL futuro agrega una palabra reservada nueva o cambia una de tipo, las pruebas contra `pg_get_keywords()` avisan (están hechas con 17.12; la versión de producción está **por verificar**, P-14). (3) Las funciones de las extensiones de Supabase (pgTAP: `ok`, `is`...) y el `search_path` real de los roles están **por verificar** (P-20); el diseño no depende de ellas porque `is` ya no se acepta en ningún lugar y `ok` solo vale como columna conocida cuando va tras un alias. (4) El candado de código sigue siendo contra descuidos, no contra malicia (§13.1); los pools sin anotar y con otro nombre quedan como límite conocido con `xfail` estricto. (5) Si Supabase fija `timezone` o `datestyle` en la base, la columna del 37 saldrá `false` y habrá que decidir con Erika si se acepta (P-20).
