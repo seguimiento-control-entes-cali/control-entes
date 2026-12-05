@@ -1,0 +1,16 @@
+# scripts/ · herramientas de la 2.6.2 y de operación
+
+| Script | Qué hace |
+|---|---|
+| `build.mjs` | Une `src/` en un solo `index.html` (variantes institucional, demo y privada); lo usan `npm run build` y `npm test` |
+| `servidor.mjs` | Servidor local con recarga (`npm run dev`) |
+| `extraer-js.mjs` | Extrae el JavaScript construido para revisarlo con ESLint (`npm run lint`) |
+| `publicar-pages.mjs` | Lanza la publicación de `main` en GitHub Pages y comprueba el sitio (única forma autorizada de publicar) |
+| `generar-instalador.mjs` | Genera `supabase/00_instalar_todo.sql` |
+| `funcion-para-pegar.mjs` | Une una función del servidor con sus archivos para pegarla en el panel de Supabase |
+| `restaurar-respaldo.mjs` | Convierte una copia `.json.gz` en un SQL de restauración (ver `docs/RESPALDOS.md`) |
+| `restaurar-archivos.mjs` | Restaura los PDF y documentos desde el ZIP de archivos |
+| `copia-externa.mjs` | Descarga la copia y los archivos para la copia cifrada semanal (`.github/workflows/copia-externa.yml`) |
+| `mantener-activo.mjs` | Consulta diaria para que el proyecto gratuito de Supabase no se pause (`.github/workflows/mantener-activo.yml`) |
+
+Los scripts de la 3.0 están en `frontend/scripts/`.

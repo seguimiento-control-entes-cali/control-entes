@@ -7,17 +7,21 @@ coinciden). Aquí se comprueba contra PostgreSQL, con ``supabase/00_instalar_tod
 1. las tablas y vistas de ``public`` y sus columnas son EXACTAMENTE las del módulo (si un script nuevo agrega una
    columna o tabla y no se regenera el módulo, la prueba falla y dice cuál);
 2. las columnas de salida de las funciones de ``public`` (``TABLE(...)`` y parámetros ``OUT``) son las del módulo;
-3. ninguna columna conocida se llama igual que una función de PostgreSQL de un argumento con efectos: ``x.nombre`` solo
-   llega a una función cuando ``x`` no tiene esa columna, y así la coincidencia no abre nada. Hoy coinciden ``path`` y
-   ``sha256``, ambas inmutables.
+3. toda función de un argumento obligatorio que se llame igual que una columna o tabla conocida es INMUTABLE, no es
+   ``security definer`` y está en la lista explícita ``COINCIDENCIAS_REVISADAS`` (hoy ``path`` y ``sha256``):
+   ``x.nombre`` solo llega a una función cuando ``x`` no tiene esa columna. Una coincidencia nueva (una columna nueva
+   que se llame como una función, o una función nueva con el nombre de una columna) hace fallar la prueba hasta que
+   alguien la revise y la agregue a la lista.
 
-Por verificar: las funciones de las extensiones de Supabase (``extensions``...) y la versión de PostgreSQL de
-producción; aquí solo se revisa la base de prueba (PostgreSQL 17.12 con ``supabase_simulado.sql``).
+Por verificar: las funciones de las extensiones de Supabase (``extensions``...; pgTAP trae ``ok(boolean)`` e
+``is(...)``, y ``ok`` es una columna conocida), el ``search_path`` de los roles y la versión de PostgreSQL de producción
+(P-20 en ``docs/backend/PREGUNTAS_ABIERTAS.md``); aquí solo se revisa la base de prueba (PostgreSQL 17.12 con
+``supabase_simulado.sql``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Set
+from collections.abc import Iterable, Mapping, Set
 
 import asyncpg
 import pytest
@@ -27,6 +31,12 @@ from control_entes.core.sql_permitido import COLUMNAS_ADICIONALES
 
 pytestmark = pytest.mark.anyio
 
+# Coincidencias revisadas a mano: (nombre -> por qué es inocua). Una función de un argumento con el nombre de una
+# columna o tabla conocida que no esté aquí, o que no sea inmutable, hace fallar la prueba.
+COINCIDENCIAS_REVISADAS: dict[str, str] = {
+    "path": "pg_catalog.path(polygon): geometría, inmutable",
+    "sha256": "pg_catalog.sha256(bytea): suma de verificación, inmutable",
+}
 CONSULTA_DE_COLUMNAS = """
 select c.relname::text as relacion, array_agg(a.attname::text order by a.attname) as columnas
   from pg_catalog.pg_class c
@@ -44,14 +54,20 @@ select distinct x.nombre::text as nombre
  order by 1
 """
 CONSULTA_DE_FUNCIONES_CON_ESE_NOMBRE = """
-select n.nspname::text as esquema, p.oid::regprocedure::text as firma, p.provolatile::text as volatilidad,
-       p.prosecdef as security_definer
+select n.nspname::text as esquema, p.proname::text as nombre, p.oid::regprocedure::text as firma,
+       p.provolatile::text as volatilidad, p.prosecdef as security_definer
   from pg_catalog.pg_proc p
   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
  where p.proname = any ($1::text[])
    and p.pronargs >= 1 and p.pronargs - p.pronargdefaults <= 1
  order by 1, 2
 """
+
+
+def funciones_no_admitidas(filas: Iterable[asyncpg.Record]) -> list[asyncpg.Record]:
+    """De las funciones que coinciden con un nombre conocido, las que NO se admiten: toda la que no sea inmutable
+    (estable o volátil) o sea ``security definer``."""
+    return [r for r in filas if r["volatilidad"] != "i" or r["security_definer"]]
 
 
 def diferencias_de_relaciones(modulo: Mapping[str, Set[str]], vivo: Mapping[str, Set[str]]) -> dict[str, list[str]]:
@@ -120,25 +136,47 @@ async def test_la_prueba_detecta_una_lista_desactualizada(conexion_admin: asyncp
     assert "tabla_inventada" in diferencias_de_relaciones(tabla_inventada, vivas)
 
 
-async def test_ninguna_columna_conocida_se_llama_como_una_funcion_con_efectos(
+async def test_toda_coincidencia_entre_una_columna_conocida_y_una_funcion_es_inmutable_y_esta_revisada(
     conexion_admin: asyncpg.Connection[asyncpg.Record],
 ) -> None:
     """Toda función (de cualquier esquema) con un solo argumento obligatorio y el nombre de una columna o tabla
-    conocida debe ser inmutable o estable y no ``security definer``."""
+    conocida debe ser inmutable (no estable ni volátil), no ``security definer`` y estar en ``COINCIDENCIAS_REVISADAS``;
+    y toda entrada de esa lista debe seguir siendo una coincidencia real (para que la lista no se llene de basura)."""
     nombres = sorted(esquema_conocido.COLUMNAS_CONOCIDAS | esquema_conocido.RELACIONES | COLUMNAS_ADICIONALES)
     filas = await conexion_admin.fetch(CONSULTA_DE_FUNCIONES_CON_ESE_NOMBRE, nombres)
-    con_efectos = [
-        f"{r['esquema']}.{r['firma']}" for r in filas if r["volatilidad"] not in ("i", "s") or r["security_definer"]
-    ]
+    assert filas, "la consulta no encontró ninguna coincidencia (path, sha256): la prueba estaría vacía"
+    con_efectos = [f"{r['esquema']}.{r['firma']}" for r in funciones_no_admitidas(filas)]
     assert con_efectos == []
+    sin_revisar = sorted({r["nombre"] for r in filas} - set(COINCIDENCIAS_REVISADAS))
+    assert sin_revisar == [], f"coincidencias nuevas sin revisar (agréguelas a COINCIDENCIAS_REVISADAS): {sin_revisar}"
+    sobran = sorted(set(COINCIDENCIAS_REVISADAS) - {r["nombre"] for r in filas})
+    assert sobran == [], f"entradas de COINCIDENCIAS_REVISADAS que ya no coinciden con ninguna función: {sobran}"
 
 
 async def test_la_comprobacion_de_coincidencias_si_ve_una_funcion_peligrosa(
     conexion_admin: asyncpg.Connection[asyncpg.Record],
 ) -> None:
-    """Control de la propia prueba: si ``ts_stat`` (volátil) fuera una columna conocida, la consulta la señalaría."""
-    filas = await conexion_admin.fetch(CONSULTA_DE_FUNCIONES_CON_ESE_NOMBRE, ["ts_stat", "lo_create", "path"])
-    peligrosas = {r["firma"] for r in filas if r["volatilidad"] not in ("i", "s") or r["security_definer"]}
-    assert "ts_stat(text)" in peligrosas
-    assert "lo_create(oid)" in peligrosas
-    assert not any(f.startswith("path(") for f in peligrosas)
+    """Control de la propia prueba: si ``ts_stat`` (volátil) o una función ESTABLE como ``current_setting`` fuera una
+    columna conocida, la consulta la señalaría (no basta con «estable»: solo se admite inmutable)."""
+    filas = await conexion_admin.fetch(
+        CONSULTA_DE_FUNCIONES_CON_ESE_NOMBRE,
+        ["ts_stat", "lo_create", "path", "sha256", "to_regclass", "current_setting"],
+    )
+    no_admitidas = {r["firma"] for r in funciones_no_admitidas(filas)}
+    assert "ts_stat(text)" in no_admitidas
+    assert "lo_create(oid)" in no_admitidas
+    assert "to_regclass(text)" in no_admitidas  # estable: tampoco se admitiría como coincidencia
+    assert not any(f.startswith(("path(", "sha256(")) for f in no_admitidas)
+
+
+async def test_la_prueba_de_coincidencias_detecta_una_columna_nueva_que_se_llame_como_una_funcion(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Control de la propia prueba (mutación): si el módulo conociera una columna llamada ``to_regclass`` (función
+    estable) o ``to_json`` (inmutable pero sin revisar), la prueba de arriba fallaría."""
+    for inventada in ("to_regclass", "to_json"):
+        nombres = sorted(esquema_conocido.COLUMNAS_CONOCIDAS | {inventada})
+        filas = await conexion_admin.fetch(CONSULTA_DE_FUNCIONES_CON_ESE_NOMBRE, nombres)
+        con_efectos = {r["nombre"] for r in funciones_no_admitidas(filas)}
+        sin_revisar = {r["nombre"] for r in filas} - set(COINCIDENCIAS_REVISADAS)
+        assert inventada in con_efectos | sin_revisar, inventada

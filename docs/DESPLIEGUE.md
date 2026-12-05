@@ -3,7 +3,7 @@
 ## 1. Base de datos (Supabase)
 
 **Instalación nueva:** en SQL Editor ejecutar `supabase/00_instalar_todo.sql` en un proyecto vacío. Contiene
-todos los scripts de `supabase/` (hoy del 01 al 34) en una sola transacción, **salvo cuatro**: el 11 (datos reales, en
+todos los scripts de `supabase/` (hoy del 01 al 37; el 35 está reservado y todavía no existe) en una sola transacción, **salvo cuatro**: el 11 (datos reales, en
 `datos_privados/`), el 15 (ya no hace nada), el 21 y el 25 (programan las tareas: ejecutarlos aparte después, ver
 "Seguridad y resumen semanal" y "Aviso diario"). Esa lista de exclusiones está en `EXCLUIDOS`
 (`scripts/generar-instalador.mjs:24`) y el generador toma todos los archivos `NN_*.sql` que existan, así que cada
