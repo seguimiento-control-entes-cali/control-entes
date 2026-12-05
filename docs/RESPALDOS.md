@@ -4,7 +4,8 @@
 La función `respaldo` (supabase/functions/respaldo) guarda en el bucket privado `respaldos` un archivo
 `respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (27 tablas: requerimientos, histórico,
 planes de mejoramiento, directorio, notificaciones, cuentas, configuración, auditoría, etc.) y la lista de
-carpetas de soportes PDF. Se conservan las **12 copias más recientes**.
+carpetas de soportes PDF. Se conservan las **12 copias más recientes** (con la copia diaria del script 38, 12 copias son
+12 días, no 12 semanas: ver «Copia diaria (script 38)» y la decisión pendiente sobre cuántas conservar).
 
 **Formato 3 (desde la versión 2.6.1, requiere `supabase/23_respaldo_texto.sql`).** Cada tabla se guarda como el
 texto JSON que genera PostgreSQL (función `respaldo_lote`), sin pasar por números de JavaScript. Así los decimales
@@ -20,10 +21,99 @@ No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las 
 (las administra Supabase Auth).
 
 ## Cuándo se hace
-- **Automática:** cada domingo a las 11:00 p. m. (hora de Colombia), programada por `supabase/21_programar_tareas_boveda.sql`.
+- **Automática:** hoy, en producción, cada domingo a las 11:00 p. m. (hora de Colombia), programada por
+  `supabase/21_programar_tareas_boveda.sql`. **Todos los días a las 11:00 p. m.** una vez que se ejecute
+  `supabase/38_respaldo_diario.sql` (preparado el 5-dic-2026, hallazgo AD-6; todavía NO ejecutado en ningún proyecto de
+  Supabase): ver «Copia diaria (script 38)».
 - **Manual:** Configuración → Copias de seguridad → *Crear copia ahora* (solo el Super administrador, con su código de dos pasos).
 - **Fuera de Supabase:** descargue una copia a un equipo o carpeta institucional al menos una vez al mes
   (*Descargar* en la misma tarjeta). Una copia que solo vive en el mismo proveedor no protege si se pierde el proyecto.
+
+## Copia diaria (script 38)
+**Qué es (hallazgo AD-6, decisión de Erika del 5-dic-2026).** `supabase/38_respaldo_diario.sql` cambia SOLO el horario de la
+tarea de pg_cron `respaldo-semanal`: de `0 4 * * 1` (domingo 11:00 p. m. de Colombia) a `0 4 * * *` (todos los días,
+04:00 UTC = 11:00 p. m. de Colombia, que es UTC-5 todo el año). No cambia el comando de la tarea (sigue leyendo la
+dirección y la clave de la bóveda), ni su estado (activa), ni toca `resumen-semanal` (desactivado a propósito), ni la
+función `respaldo`, ni borra ninguna copia. Es idempotente y, si algo no es lo esperado, se detiene sin cambiar nada.
+El nombre «respaldo-semanal» se conserva a propósito: así la tarea mantiene su historial y, si alguien vuelve a ejecutar el
+21 (que también quedó con el horario diario), no se crea una segunda tarea de copias. Renombrarla es una mejora opcional aparte.
+
+**Por qué las 11:00 p. m.:** es la hora de hoy, fuera del horario de trabajo, y el archivo lleva la hora de Colombia
+(`respaldo_AAAA-MM-DD_2300.json.gz`, `supabase/functions/respaldo/index.ts:53`), así que el nombre coincide con el día trabajado.
+
+**Cuánto dato se puede perder (RPO).** Antes, hasta 7 días de trabajo; con la copia diaria, hasta **1 día** (lo hecho
+desde las 11:00 p. m. anteriores). Esto es solo la frecuencia de la copia: el tiempo de recuperación (RTO) y el simulacro
+periódico siguen pendientes con DATIC (AD-6). La copia sigue viviendo en el mismo proyecto de Supabase (hallazgo F-1): la
+protege de errores y borrados, no de la pérdida del proyecto; para eso está la copia externa.
+
+**Decisión pendiente de Erika: cuántas copias conservar.** La función `respaldo` borra todo lo que pase de las 12 copias más
+recientes (`CONSERVAR = 12`, `supabase/functions/respaldo/index.ts:40`; borrado en `:146-149`; ordena por nombre, que lleva la
+fecha). Con una copia por día, a partir de las 12 ejecuciones diarias **ya no quedaría ninguna de las copias semanales
+actuales** y la historia llegaría solo 12 días atrás. Como la regla es no borrar copias viejas sin el «sí» de Erika, el 38 NO
+cambia eso y por eso **no debe ejecutarse en producción hasta que ella decida**. Opciones (no aplicadas):
+- A) Subir `CONSERVAR` (por ejemplo a 35: un mes de copias diarias y margen). Exige cambiar la constante y volver a desplegar
+  la función (paso aparte, con su propio «sí»). Es lo recomendado por el redactor de este documento: poder volver a un punto
+  de hace semanas es lo que protege de un error que se descubre tarde.
+- B) Dejar 12 y aceptar que la historia llega 12 días atrás (las copias semanales actuales se perderían al día 13).
+- C) Conservar las diarias recientes y además una por semana (requiere código nuevo en la función).
+
+**Cuánto ocupa (cuentas; por verificar con la consulta de abajo).** Una copia reciente pesó 352 KB (`respaldo_2026-11-08_2300.json.gz`,
+dato de las instrucciones del proyecto; una sola muestra, y crece con los datos). El plan gratuito de Supabase tiene una cuota
+de 1 GB de almacenamiento de archivos ([documentación de Supabase, «Manage Storage size usage»](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size),
+consultada el 5-dic-2026), que se comparte con los depósitos `soportes` y `archivo` (cuánto ocupan hoy: por verificar):
+
+| Copias conservadas | Cuenta | Tamaño aproximado | Parte de 1 GB |
+|---|---|---|---|
+| 12 (hoy) | 12 × 352 KB | 4,1 MB | 0,4 % |
+| 35 | 35 × 352 KB | 12,0 MB | 1,2 % |
+| 90 | 90 × 352 KB | 30,9 MB | 3,0 % |
+| 365 (un año) | 365 × 352 KB | 125,5 MB | 12,3 % |
+
+Aun con un año de copias diarias, el plan gratuito lo aguanta (con las copias de hoy). Si los datos crecen 10 veces, la
+última fila sería de unos 1,2 GB y ya no cabría: por eso conviene revisar el tamaño de vez en cuando.
+
+**Consulta de solo lectura recomendada ANTES de ejecutar el 38** (en el SQL Editor; no cambia nada):
+```sql
+-- 1. Las tareas tal como están (esperado: respaldo-semanal 0 4 * * 1 activa; resumen-semanal 0 12 * * 1 desactivada)
+select jobid, jobname, schedule, active,
+       command like '%vault.decrypted_secrets%' as lee_boveda,
+       command !~ 'https?://'                  as sin_direccion_escrita,
+       command like '%/functions/v1/respaldo%' as llama_a_respaldo
+from cron.job where jobname in ('respaldo-semanal', 'resumen-semanal') order by jobname;
+-- 2. Los secretos existen (solo nombres; esperado: 2 filas)
+select name from vault.secrets where name in ('ce_proyecto_url', 'ce_resumen_clave') order by name;
+-- 3. Cómo se llama cron.alter_job en este proyecto (esperado: job_id, schedule, command, database, username, active)
+select pg_get_function_arguments(p.oid) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'cron' and p.proname = 'alter_job';
+-- 4. Las últimas corridas de la tarea de copias
+select start_time, status, left(return_message, 120) as mensaje from cron.job_run_details
+where jobid = (select jobid from cron.job where jobname = 'respaldo-semanal') order by start_time desc limit 5;
+-- 5. Copias guardadas hoy: cuántas, de qué fechas y cuánto pesan
+select count(*) as copias, min(name) as la_mas_vieja, max(name) as la_mas_nueva,
+       round(sum((metadata->>'size')::bigint) / 1024.0) as kb_total
+from storage.objects where bucket_id = 'respaldos';
+```
+Si la consulta 1 no devuelve la tarea o su horario no es `0 4 * * 1`, no ejecutar el 38 y avisar: el script se detendría igual.
+Si el 21 nunca se ejecutó en ese proyecto, el 38 se detiene con el mensaje «No existe la tarea respaldo-semanal».
+
+**Cómo se comprueba después.** El propio 38 termina con una consulta de verificación de 7 columnas que deben salir en `true`
+(`una_sola_tarea`, `es_diaria`, `activa`, `lee_boveda`, `sin_direccion_escrita`, `llama_a_respaldo`, `resumen_no_activo`). Al día siguiente
+de ejecutarlo: Configuración → Copias de seguridad debe mostrar una copia nueva de las 11:00 p. m. y `cron.job_run_details` una corrida `succeeded`.
+
+**Pruebas del repositorio.** `tests/respaldo-diario.test.mjs` (PGlite con un pg_cron y una bóveda SIMULADOS; no prueba el pg_cron real,
+eso se verifica ejecutándolo en `control-entes-prueba`).
+
+**Copia externa (GitHub) y la copia diaria.** El flujo `.github/workflows/copia-externa.yml` sigue siendo semanal (lunes 7:00 a. m.):
+toma la copia de datos más reciente del depósito, que con la diaria tendrá menos de un día. No usa secretos nuevos. Propuesta, sin aplicar
+(Erika decide): (1) pasarlo a diario es solo cambiar su `cron`, pero guarda cada día un artefacto de 90 días que incluye todos los PDF; el
+espacio de artefactos que tiene el repositorio y el tamaño de los PDF hoy: por verificar; (2) con la copia diaria, bajar `MAX_DIAS` de 9 a 2 o 3
+en `scripts/copia-externa.mjs:28` (y el texto de su error, línea 131), para que un fallo de la copia diaria se note en días y no en 9; hacerlo
+solo después de ejecutar el 38, porque con la copia semanal esa alarma sería falsa.
+
+**Texto de la app.** Configuración → Copias de seguridad dice «Cada domingo a las 11:00 p. m. … se conservan las 12 más recientes»
+(`src/js/08-vistas-catalogos-y-seguridad.js:762`, 2.6.2; `frontend/src/features/configuracion/PantallaConfiguracion.tsx:410`, 3.0), y la nota de
+instalación dice «para la copia semanal» (`src/js/08…:810`, `PantallaConfiguracion.tsx:372`). No se cambiaron: dependen de la decisión de arriba
+(cuántas copias) y de ejecutar el 38; cambiarlos antes mostraría a los usuarios algo que todavía no es cierto. Hay que actualizarlos juntos (y volver a publicar) cuando se ejecute el 38.
 
 ## Instalación
 1. Ejecutar `supabase/17_respaldos_y_monitoreo.sql` (bucket `respaldos` y tabla de eventos; ya no programa la copia)
@@ -31,8 +121,8 @@ No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las 
 2. Desplegar la función `respaldo` y desactivar *Verify JWT with legacy secret* en su configuración.
    Usa los secretos ya existentes (`RESUMEN_CLAVE`; `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los pone Supabase).
 3. Revisar los secretos de la bóveda (ver la sección siguiente) y ejecutar `supabase/21_programar_tareas_boveda.sql`.
-   Programa la copia semanal (activa) y el resumen semanal (desactivado). Si falta un secreto, se detiene sin
-   cambiar nada.
+   Programa la copia (activa; diaria desde el 5-dic-2026, antes semanal) y el resumen semanal (desactivado). Si falta un
+   secreto, se detiene sin cambiar nada. En un proyecto donde la tarea ya existe como semanal se usa el script 38.
 4. En la app: *Crear copia ahora* y comprobar que aparece en la lista.
 
 ## Secretos de la bóveda (Vault) para las tareas programadas
@@ -108,7 +198,7 @@ quedaron **idénticas** a las de antes del daño y los contadores de identificad
 
 ## Archivos (versión 2.6)
 
-La copia semanal guarda los **datos** y, desde la versión 2.6, el **inventario** de archivos (depósito, ruta y
+La copia automática guarda los **datos** y, desde la versión 2.6, el **inventario** de archivos (depósito, ruta y
 huella SHA-256). Los archivos se respaldan aparte, desde Configuración → Copias de seguridad:
 
 - **Verificar archivos:** descarga cada soporte y documento y compara su huella con la registrada.
