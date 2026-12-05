@@ -17,6 +17,9 @@
   ejecución y el plan sin hallazgos (§1.3-§1.5); H10 dice dónde va la regla y qué pruebas se repiten (§9); H3-A cierra
   el cambio del Super administrador a un hallazgo enviado (§2.2); cascada de H4 (§4); lista de pruebas (§11); efectos
   sobre la 2.6.0 (§14); H9 y H11 (§0); el «38 reservado», por verificar (§0).
+- **Ronda 5 (5-dic-2026)**, tras la cuarta validación (`pruebas-ramas/informes/validacion-pr89-ronda4.md`): con
+  `pm.interno` (papelera) `formulacion_enviado_uid` conserva el valor de la fila (§2.2); hallazgo nuevo H14 sobre el
+  cambio de correo de una cuenta y las comparaciones por correo (§15). Citas leídas en `d16c45b`.
 - **Ronda 4 (5-dic-2026)**, tras la tercera validación (`pruebas-ramas/informes/validacion-pr89-ronda3.md`): rama al
   día con `origin/main` `d16c45b` (une el PR #87, que solo movió imágenes, `tokens.json` y documentos; ninguno de los
   archivos citados aquí cambió de lugar). Las citas nuevas de esta ronda se leyeron en `d16c45b`. Correcciones: la
@@ -48,6 +51,7 @@
 | H8 | El aviso de informe repetido muestra el **correo** de quien lo cargó | Mostrar la dependencia (o «Control Interno») y la fecha, sin correo | Base | Acordado |
 | H10 | La base no exige soporte al reportar avance ni PDF al cerrar un requerimiento (solo la pantalla); además, un requerimiento puede **crearse ya cerrado** o el Super administrador puede **cerrarlo directo**, sin PDF y sin pasar por la función de cierre | La base exige el soporte, y un requerimiento solo se cierra con la función de cierre | Base | Acordado |
 | H13 (nuevo, ronda 3) | El Super administrador puede poner directo un hallazgo en «validado» o anotar la fecha del SIA, sin pasar por enviar y validar | Esas columnas solo cambian con las funciones del módulo, para **todos** los roles | Base | Acordado (es la regla que ya rige para los demás roles) |
+| H14 (nuevo, ronda 5) | El Super administrador puede cambiar directo el correo de una cuenta en `profiles`; algunas comparaciones usan el correo | Que el correo solo cambie por «Cambio de titular» y que las comparaciones usen el id (§15) | Base (script aparte, después del 39 y el 40) | **Falta su «sí»** (recomendado) |
 | H12 | Las cuentas ficticias de la demo usan el dominio real `@cali.gov.co` | Dominio reservado de ejemplo `@ejemplo.test` | Demo 3.0 + pruebas | Acordado, con un ajuste (§H12) |
 
 Lo más importante:
@@ -392,7 +396,7 @@ nombre. Lo que importa aquí:
 |---|---|---|
 | Regla | Nadie valida ni devuelve lo que él mismo envió o reportó | El Super administrador puede hacerlo todo, «para corregir» (`28:16`) |
 | Base (script 40, sección H3) | `pm_revisar_formulacion`: si `lower(h.formulacion_enviado_por) = lower(v_mail)` y no está vacío → «No puede validar ni devolver una formulación que usted mismo envió: la revisa otra persona de Control Interno». `pm_revisar_avance`: si `v.reportado_por = auth.uid()` → «Un avance no lo valida quien lo reportó». `pm_reportar_avance`: si `p_validar` → «Un avance lo valida otra persona: envíelo y Control Interno lo revisa» (se deja el parámetro para no cambiar la firma) | Ningún cambio en la base |
-| Pantalla 3.0 | Quitar la casilla «Validar de inmediato» (`Formularios.tsx:833-838`); en `Formulacion.tsx:170-190` no mostrar «Validar/Devolver» si `h.formulacion_enviado_por` es el correo de la sesión; en «Revisar avance» (`PantallaPlanes.tsx:324-331`) no mostrarlo si el avance lo reportó la misma cuenta (`reportado_email`, columna de `13:99`) | Corregir el comentario `formulacion.ts:3` («…salvo el Super administrador, que corrige») y el texto de la casilla |
+| Pantalla 3.0 | Quitar la casilla «Validar de inmediato» (`Formularios.tsx:833-838`); en `Formulacion.tsx:170-190` no mostrar «Validar/Devolver» si `h.formulacion_enviado_uid` es el id de la sesión (o, si es nulo, si `h.formulacion_enviado_por` es su correo); en «Revisar avance» (`PantallaPlanes.tsx:324-331`) no mostrarlo si el avance lo reportó la misma cuenta (`reportado_por`, id, `13:98`; corrección de la ronda 5, antes decía `reportado_email`) | Corregir el comentario `formulacion.ts:3` («…salvo el Super administrador, que corrige») y el texto de la casilla |
 | Demo | `datos/demo/index.ts:830-843` y la revisión de avances, misma regla | Sin cambio |
 | DATIC / demo guiada | «Nadie se valida a sí mismo» (segregación de funciones) se puede afirmar | No afirmar «nadie se valida a sí mismo»; decir «el Super administrador puede corregir, y todo queda en la bitácora» |
 | A favor | Congruencia total de roles; control clásico de separación de funciones que DATIC revisará | Cero riesgo de dejar algo sin quién lo valide |
@@ -423,8 +427,19 @@ la ronda 4: sin ellos el Super administrador podía enviar, cambiar la columna c
    usuario y sin `pm.interno`, cambiarla da «El estado de la formulación cambia al enviarla, validarla o devolverla».
 3. **Nula al crear.** En la rama `INSERT`, para todos los que tienen usuario y no usan `pm.interno` (dependencia,
    Control Interno y Super administrador, el reinicio de §1.6 que copia `28:112-114`): `new.formulacion_enviado_uid :=
-   null`. Con `pm.interno` (importador, papelera) también se pone nula: un hallazgo importado no lo «envió» nadie en
-   la app; uno restaurado de la papelera que estaba «enviado» vuelve sin id y se compara por correo, como los viejos. Así **no** se toca `pm_enviar_formulacion`, que
+   null`. **Con `pm.interno` se conserva el valor de la fila** (corrección de la ronda 5: ponerla nula también ahí
+   dejaba un camino de autovalidación: el Super administrador envía, borra el hallazgo (`28:236-237`), lo restaura
+   (`pm_restaurar`, A y C, `20:341-342`, con `pm.interno` en `20:354`), el id queda nulo, cambia su correo en
+   `profiles` (`01:350-351`) y la comparación por correo ya no lo reconoce). Por qué conservarlo es seguro:
+   - La papelera lo toma de `audit_log` (`20:344`), que guarda la fila borrada completa (`to_jsonb(old)`,
+     `01_schema.sql:193`) y que la app no puede escribir (solo lectura: `01:371-372`). `pm_reinsertar` inserta las
+     columnas que trae esa fila (`20:291-295`) y no se puede llamar desde la app (`20:297`).
+   - El importador usa una lista fija de columnas que no la incluye (`29:73-74`): sus hallazgos la tienen nula, que
+     es lo correcto (nadie los «envió» en la app).
+   - Un hallazgo borrado **antes** del 40 no trae la columna en su fila guardada: vuelve con ella nula y se compara por
+     correo, como cualquier hallazgo viejo.
+
+   Así **no** se toca `pm_enviar_formulacion`, que
 está protegida por la huella del 36. `pm_revisar_formulacion` compara: si `h.formulacion_enviado_uid` no es nulo,
 `= auth.uid()`; si es nulo (hallazgos enviados antes del 40), con el correo, como hasta ahora. Límite que queda escrito:
 en esos hallazgos viejos, si la cuenta cambia de correo, la comparación por correo no la reconoce. Hay que agregar la
@@ -436,7 +451,8 @@ si se prefiere no agregar columnas: dejar la comparación por correo con ese lí
 el Super administrador envía y después hace `update … set formulacion_enviado_uid = <otro id>` → error «El estado de la
 formulación cambia…»; lo mismo con `= null` → error; `insert` de un hallazgo con `formulacion_enviado_uid` lleno (como
 Super administrador y como Control Interno) → queda nulo; `pm_enviar_formulacion` de la dependencia → la columna queda
-con el id de la dependencia que envió.
+con el id de la dependencia que envió; **(ronda 5)** el Super administrador envía, borra el hallazgo y lo restaura con
+`pm_restaurar` → conserva su id; cambia su correo en `profiles` e intenta validar → error.
 
 **Hueco que la variante A debe cerrar también (validador del PR #89):** el Super administrador puede **modificar** el
 análisis de causa o las acciones de un hallazgo que la dependencia ya envió (la guarda lo deja pasar: `28:123` para el
@@ -891,7 +907,7 @@ A, H3 (§2.2-§2.3). Mismas protecciones; reemplaza `pm_hallazgos_rol_guard` (la
 del 39), `pm_revisar_avance` (19), `pm_reportar_avance` (la del 39) y, con la opción 1 de §2.3, `pm_acciones_rol_guard`
 (31); crea `pm_planes_suscribir_guard` y su disparador y, con H3-A, la columna `formulacion_enviado_uid`, protegida en la
 guarda del hallazgo como dice §2.2 (se llena antes de la salida por `pm_interno()`, está en la lista de columnas que
-nadie escribe directo y queda nula al crear). La verificación final del 40 incluye: el Super administrador no la
+nadie escribe directo y queda nula al crear con usuario; con `pm.interno`, como la papelera, conserva el valor de la fila). La verificación final del 40 incluye: el Super administrador no la
 cambia con un `update` directo.
 
 **En qué fase entra cada script:** el 39 en la fase de implementación de este plan (paso 1 de §12), sin esperar
@@ -945,7 +961,7 @@ aparece la columna nueva: por verificar que no cambie nada más).
 6. H10 ampliado: crear ya cerrado y cerrar directo fallan; todos los caminos de la tabla de §9.1 siguen (§9.1).
 7. Textos de H1 iguales en base y pantalla (vitest, §1.5) y orden de los disparadores de `pm_planes` (§1.7).
 8. `backend/tests/unit/test_candados_sql.py`: `req.interno` rechazado (§9.1).
-9. H3-A (script 40): `formulacion_enviado_uid` no se cambia con `update` directo y queda nula al crear (§2.2).
+9. H3-A (script 40): `formulacion_enviado_uid` no se cambia con `update` directo, queda nula al crear con usuario y la papelera la conserva (§2.2).
 10. Orden de la lista de hallazgos igual en base y pantalla, con dos hallazgos del mismo `orden` (§1.5).
 
 ---
@@ -1009,3 +1025,43 @@ lo publicado en `sentisalud` (construido el 25-oct-2026): **por verificar**. Con
 Conclusión: ninguno de estos efectos daña datos, pero dos confunden (el borrado que no borra y los errores nuevos de
 Control Interno). Por eso, antes del 39 en producción: retirar la copia de `sentisalud` o avisar a Control Interno
 (§0, punto 2; decisión de Erika).
+
+## 15. H14 (nuevo, ronda 5) · Cambio de correo de una cuenta y comparaciones por correo (se reporta; decide Erika)
+
+**Quién puede cambiar el correo de una cuenta.** Precisión a lo que planteó el validador: no es «cualquier usuario».
+- La política `profiles_upd` solo deja actualizar perfiles al **Super administrador** (`01_schema.sql:350-351`); el
+  permiso de tabla `update` para `authenticated` (`01:379`) queda limitado por esa política. El script 05 solo cambia
+  `profiles_read` (`05_actividad_informes.sql:34-35`); no hay otra política de `profiles` en los scripts 01 a 37
+  (búsqueda `git grep "on public.profiles"`).
+- Hay **dos** caminos: (1) el previsto, «Cambio de titular» de la función `gestion-cuentas` (`cambiar_correo`,
+  `supabase/functions/gestion-cuentas/index.ts:163-179`), que cambia el correo de ingreso **y** el de `profiles` y
+  deja la misma cuenta (mismo id) al titular nuevo; usa la clave de servicio (`:50-52`); (2) un `update` directo de
+  `profiles.email` por el Super administrador con la API. La 3.0 no lo ofrece: «Cuentas» solo guarda `rol`,
+  `dependencia_id` y `activo` (`features/cuentas/PantallaCuentas.tsx:335` → `datos/supabase/index.ts:1010-1011`).
+  Con el camino (2) el correo de `profiles` deja de ser el de ingreso, sin que nada lo avise.
+
+**Dónde el sistema usa el correo (búsqueda con `git grep` de `email|correo` en `supabase/`, sin el 00):**
+
+| Caso | Cita | Qué pasa si el correo cambia | Riesgo |
+|---|---|---|---|
+| Comparación de H3-A para hallazgos sin id (los enviados antes del 40) | §2.2 de este plan; `formulacion_enviado_por` es texto (`28:36`) | Quien cambia su correo deja de ser reconocido como quien envió | Medio (es el camino que cerró la ronda 5 para los hallazgos nuevos; queda para los viejos) |
+| Límite de 20 errores por hora en `registrar_error_app` | `17_respaldos_y_monitoreo.sql:56` (`usuario = v_mail`) | El contador empieza de cero | Bajo |
+| Buscar una cuenta por correo y evitar duplicados en `gestion-cuentas` | `functions/gestion-cuentas/index.ts:83-84`, `:170-171` | Es la búsqueda que corresponde (el correo es el dato que escribe quien administra) | Ninguno |
+| Quién hizo algo, guardado como texto (no se compara, se muestra) | `formulacion_enviado_por` y `formulacion_revisado_por` (`28:289`, `:317`; `36:127`), `revisado_email` (`13:286`, `19:135`), `usuario` de cruces (`08_cruces_temas.sql:33`), y el correo que toman las funciones en `13:238`, `16:38`, `18:48`, `19:34`, `20:381`, `22:178`, `29:20` | La bitácora conserva el correo de ese momento; después de un «Cambio de titular» el mismo id corresponde a otra persona | Bajo para la seguridad; importa para la trazabilidad |
+| Pantalla 3.0: etiqueta de quién hizo un cambio | `frontend/src/dominio/actividad.ts:72` (busca por id **o** por correo) | Los registros viejos guardados con correo dejan de mostrar el perfil | Bajo |
+
+Las demás menciones de `email|correo` en `supabase/` son validaciones de formato o del dominio `@cali.gov.co`
+(`01:66`, `07_correo_institucional.sql:11`, `:26`, `24_avisos_planes.sql:17`) o lecturas de directorio, no
+comparaciones de identidad.
+
+**Recomendación (decisión de Erika):**
+1. Que el correo de `profiles` solo cambie por «Cambio de titular» (`gestion-cuentas`): un disparador sobre `profiles`
+   que niegue cambiar `email` cuando hay usuario en la sesión (`auth.uid()` no nulo). `gestion-cuentas` usa la clave de
+   servicio (`index.ts:50-52`), con la que `auth.uid()` es nulo (por verificar en `control-entes-prueba` antes de
+   ejecutar), y el SQL Editor también. Script aparte, después del 39 y el 40; no hace falta para este plan.
+2. Para comparar identidades, usar siempre el id (como ya hacen los avances, `13:98`, y como propone H3-A); el correo
+   solo para mostrar.
+3. Anotar en el documento para DATIC que «Cambio de titular» conserva el id de la cuenta: la bitácora identifica la
+   **cuenta**, y el correo guardado en cada registro dice qué titular la tenía en ese momento.
+
+**Decisión de Erika:** pendiente (1 y 3 recomendados; 2 ya está en este plan).
