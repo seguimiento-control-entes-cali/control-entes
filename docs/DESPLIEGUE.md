@@ -184,6 +184,19 @@ Se puede lanzar a mano en Actions → *Mantener activo Supabase* → **Run workf
 programadas de un repositorio público tras 60 días sin cambios: si aparece el aviso, pulsar **Enable workflow**.
 Con el plan Pro (sin pausas) este flujo se puede desactivar.
 
+**También el proyecto de prueba** (`control-entes-prueba`, autorizado el 4-dic-2026). El mismo flujo tiene un segundo
+paso que consulta ese proyecto con el mismo script, usando dos **variables** de Actions (no secretos) del repositorio:
+`CE_PRUEBA_URL` (`https://<proyecto>.supabase.co`) y `CE_PRUEBA_CLAVE_PUBLICABLE` (clave `sb_publishable_...`).
+Se crean en GitHub → Settings → Secrets and variables → Actions → pestaña *Variables*. El script (`CE_URL` y `CE_CLAVE`,
+siempre juntas) rechaza cualquier dirección que no sea de Supabase y cualquier clave que no sea publicable
+(`service_role`, `sb_secret_`, JWT), y no imprime la clave. Si falta una de las dos variables, el paso se omite con un
+aviso amarillo y la consulta de producción sigue igual; si una consulta falla, la otra se ejecuta de todos modos y el
+trabajo queda en rojo (GitHub avisa por correo). La dirección y la clave del proyecto de prueba **no se escriben en el
+repositorio**: solo viven en esas variables. Las variables no se enmascaran en el registro del paso (repositorio
+público); es aceptable porque la clave publicable es pública por diseño, pero si se quisiera ocultarlas habría que
+cambiarlas a secretos. Las acciones `actions/checkout` y `actions/setup-node` de este flujo van fijadas por SHA
+completo de commit (v4.4.0 al 4-dic-2026), con la versión como comentario al lado.
+
 ## 4. Actualizaciones en celulares instalados
 
 Al publicar una versión nueva, cambiar `version` en `package.json` y `CACHE` en `public/sw.js`. Los celulares
