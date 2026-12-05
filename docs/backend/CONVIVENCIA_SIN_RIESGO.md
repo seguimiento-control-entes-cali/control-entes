@@ -3,7 +3,7 @@
 > **Qué es:** cómo se construye y prueba el backend sin afectar la 2.6.2 (raíz) ni la 3.0 (`/v3/`), que hoy están en
 > producción conectadas directo a Supabase; qué cambios de base hacen falta; cómo se conecta después la 3.0 (en semana
 > y media, 8 días hábiles, en cuatro grupos; decisión de Erika del 5-dic-2026); cómo se vuelve atrás; y los criterios de salida de cada etapa.
-> **Fecha:** 1-dic-2026 (§4.3 a §4.8, §5 y etapa E actualizados el 5-dic-2026 por decisión de Erika) · **Autor:** agente arquitecto (Claude). Fuentes con `archivo:línea`; lo no comprobado dice
+> **Fecha:** 1-dic-2026 (§4.3 a §4.9, §5 y etapa E actualizados el 5-dic-2026 por decisión de Erika) · **Autor:** agente arquitecto (Claude). Fuentes con `archivo:línea`; lo no comprobado dice
 > **«por verificar»**. Sin código ni SQL.
 
 ## 1. Reglas fijas
@@ -12,7 +12,7 @@
 |---|---|
 | Lo publicado no se rompe; primero se agrega, al final se quita | `docs/HOJA_DE_RUTA_README.md:18-20` |
 | Todo cambio de base es un script numerado nuevo, idempotente, con verificación; lo ejecuta Erika, primero en `control-entes-prueba` | `docs/HOJA_DE_RUTA_README.md:22-25` |
-| Nada se ejecuta contra Supabase desde los agentes | `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:19-20` |
+| Nada se ejecuta contra Supabase desde los agentes, **salvo lo que autorice la regla de Supabase de CLAUDE.md (4-dic-2026, «Seguridad»)**: allí se rigen cualquier lectura de producción que pidan la sombra (§4.6) o el informe diario (§4.9), siempre solo lectura y con el «sí» expreso de Erika que cada una requiera | `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:19-20`; CLAUDE.md, «Seguridad» |
 | Criterio de salida de cada paso: auditoría `ok = true`, `tests/rls.test.mjs` en verde, 2.x y 3.0 funcionan | `docs/HOJA_DE_RUTA_README.md:26-27` |
 | Sin cambios en producción del 19-dic-2026 al 6-ene-2027 | `docs/migracion/README.md:469-470` |
 | Backend en carpeta y rama aparte, solo datos ficticios y `control-entes-prueba`, conexión al final y reversible | CLAUDE.md, «Backend (decisión de Erika, 1-dic-2026)» |
@@ -30,7 +30,7 @@
      «puede cambiarse pero no hereda») se prueba también en `control-entes-prueba`.
    - **`control-entes-prueba`** (proyecto de prueba, CLAUDE.md, bloqueo 5): solo con aprobación de Erika, para lo propio de
      Supabase (Auth real, pooler, Storage, prueba de carga).
-   - **Producción:** el backend **no** se conecta a producción hasta la etapa D y con aprobación expresa.
+   - **Producción:** el backend **no** se conecta a producción durante las etapas A a D. **Después de D** hay una sola excepción de lectura, el modo sombra (§4.6): solo lectura, nunca escrituras, y únicamente con «sí» expreso de Erika. La conexión con escrituras de usuarios solo ocurre en la etapa E, grupo por grupo, con aprobación de Erika.
 3. **CI aparte:** un flujo nuevo de GitHub Actions para `backend/` (pruebas, tipos, formato, construcción del contenedor).
    Los flujos actuales (`.github/workflows/frontend.yml`, `pruebas.yml`, `publicar.yml`) no se tocan. Docker no está en el
    equipo; el contenedor se construye y prueba en Actions (dato del coordinador).
@@ -115,7 +115,7 @@ Notas:
   un día hábil de vigilancia posterior dentro de la ventana: **por verificar** quién vigila el día siguiente y el fin de
   semana (P-24).
 - **Sin cambios respecto a antes:** Erika aprueba **antes de encender cada grupo**; la 2.x **nunca** se conecta al
-  backend (sigue directo a Supabase hasta su retiro, F8, `docs/migracion/README.md:640`); y mientras el backend
+  backend (sigue directo a Supabase hasta su retiro, F8, `docs/migracion/README.md:641`); y mientras el backend
   conviva, la base no recibe cambios que solo el backend entienda (§5).
 - Los módulos del plan que no son contratos (p. ej. `archivo`, `analitica`, `notificaciones`, `docs/migracion/README.md:627-628`)
   van con el grupo del contrato que los usa; **por verificar** la correspondencia exacta al armar B-56 a B-59.
@@ -146,6 +146,8 @@ backend recibe **una copia de las consultas de LECTURA reales** de los usuarios 
   sistema y a su registro (ver `docs/LEY_1581_README.md`), y la sombra duplica las lecturas sobre la base con unos 80
   usuarios (meta P-05). Qué se guarda de la comparación (idealmente solo huellas y diferencias, sin datos personales) y qué
   carga se tolera se deciden antes de encender la sombra (P-21).
+- **En qué etapa va:** después de la etapa D (backend ya probado en `control-entes-prueba`) y antes de los 8 días de conexión; forma parte de la etapa E. No contradice la regla de §2 ni el criterio de D, porque no cambia lo que ve el usuario ni se conecta con escrituras, y solo empieza con el «sí» expreso de Erika.
+- **Si Erika no da ese «sí»:** la sombra no se hace y su lugar lo ocupa una comparación previa ampliada (más días de datos ficticios y de operaciones en `control-entes-prueba`, §4.5). **Decisión pendiente de Erika** (P-21).
 - Necesita el backend leyendo producción, lo que hoy **no está permitido** (CLAUDE.md, «Backend»: «nunca contra producción»
   hasta la conexión final): requiere aprobación expresa de Erika, y el rol `ce_app` no existe todavía en producción (script 37
   sin ejecutar).
@@ -167,7 +169,7 @@ Unos días de uso real pueden no incluir procesos que casi nadie ejecuta. Por es
 `control-entes-prueba`, comparando backend contra Supabase directo: carga del Excel del histórico
 (`cargar_historico`, `frontend/src/datos/contratos/index.ts:162`), cortes de planes (**por verificar** a qué operaciones se
 refiere exactamente; el contrato usa `fecha_corte` en el avance, `:324`), prórrogas (`:344`), importación de planes
-(`:335`) y papelera y restauración (`:367-369`). Cada ensayo debe dejar `verificar_cadena_auditoria()` en ok.
+(`:335`) y papelera y restauración (`:367-370`). Cada ensayo debe dejar `verificar_cadena_auditoria()` en ok.
 
 ### 4.9 Informe diario durante los 8 días (decisión de Erika, 5-dic-2026)
 Durante los 8 días hábiles, **agentes revisan cada mañana los registros del día anterior** y entregan **un informe diario a
@@ -177,6 +179,8 @@ informe del día anterior y sin la aprobación de Erika. **Por definir (P-25):**
 los registros, formato, y qué pasa con el primer día (no hay día anterior de uso real: se usa el de la comparación previa).
 Los agentes que preparan el informe no marcan su propio trabajo como validado (regla NO ALUCINAR de CLAUDE.md): un informe
 dice «por verificar» en lo que no pudo comprobar.
+
+**De dónde leen los agentes:** el informe lee los registros **del backend y del monitor** (errores, tiempos, resultado de la comparación). Si necesitara además leer Supabase de producción (por ejemplo `verificar_cadena_auditoria()` o `eventos_sistema`), sería **solo lectura y bajo la regla de Supabase de CLAUDE.md del 4-dic-2026** («Seguridad»), mostrando antes qué se lee y por qué; nunca escrituras. Esa lectura es la tensión con «Nada se ejecuta contra Supabase desde los agentes» (§1) y por eso §1 remite a esa regla. Cuál de las dos fuentes se usa queda en P-25.
 
 ## 5. Plan de vuelta atrás
 
@@ -200,6 +204,6 @@ backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se 
 | **A · Esqueleto sin base** | `backend/` con FastAPI, salud, errores, registro, matriz de permisos vacía que niega todo | Pruebas unitarias en verde en el equipo y en Actions; contenedor construido en Actions; `npm test` de la raíz y `npm run verificar` de `frontend/` sin cambios |
 | **B · Base local** | Conexión como `ce_app` con usuario por transacción; módulos `identidad` y `auditoria` | Script 37 probado en PostgreSQL local (con el 36 de la corrección O6 ya instalado); matriz endpoint × rol en verde; misma matriz RLS que `tests/rls.test.mjs` a través del backend; auditoría con usuario real y `ok = true` |
 | **C · Módulos** | Endpoints de la §11 de DISENO con paridad | Por módulo: pruebas de contrato, permisos y paridad en verde; 0 rutas sin regla; carga de 80 usuarios con datos ficticios dentro de las metas acordadas (P-05) |
-| **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
-| **E · Conexión en semana y media (8 días hábiles), por cuatro grupos** | La 3.0 de producción usa el backend en cuatro grupos durante 8 días hábiles (§4.3): grupo 1 solo lectura 2 días, grupo 2 requerimientos 2 días, grupo 3 planes 3 días (incluye un día con escrituras de avances y prórrogas), grupo 4 sistema y cuentas 1 día; `auth` aparte, al final | **Todo esto, con evidencia:** (1) comparación automática previa (§4.5) en verde en `control-entes-prueba`; (2) modo sombra de lectura (§4.6) en verde durante las semanas previas, con sus riesgos de privacidad y carga resueltos; (3) ensayos previos de los procesos poco frecuentes (§4.8) hechos; (4) interruptor y monitor con apagado (§4.7) probados, y vuelta atrás ensayada (apagar un módulo y volver a Supabase directo, sin publicar); (5) **los días hábiles de uso real de cada grupo sin errores, con el monitor vigilando** (2, 2, 3 y 1 días); (6) **informe diario de los agentes entregado a Erika antes de encender el siguiente grupo** (§4.9); (7) aprobación de Erika **antes de encender cada grupo** |
+| **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios (lo que ve el usuario no cambia; la sombra de solo lectura de §4.6, si Erika la aprueba, empieza **después** de D) |
+| **E · Conexión en semana y media (8 días hábiles), por cuatro grupos** | La 3.0 de producción usa el backend en cuatro grupos durante 8 días hábiles (§4.3): grupo 1 solo lectura 2 días, grupo 2 requerimientos 2 días, grupo 3 planes 3 días (incluye un día con escrituras de avances y prórrogas), grupo 4 sistema y cuentas 1 día; `auth` aparte, al final | **Todo esto, con evidencia:** (1) comparación automática previa (§4.5) en verde en `control-entes-prueba`; (2) modo sombra de lectura (§4.6) en verde durante las semanas previas, con sus riesgos de privacidad y carga resueltos, **o, si Erika no da el «sí» a la sombra, comparación previa ampliada con más días y operaciones en `control-entes-prueba` (decisión pendiente de Erika, P-21)**; (3) ensayos previos de los procesos poco frecuentes (§4.8) hechos; (4) interruptor y monitor con apagado (§4.7) probados, y vuelta atrás ensayada (apagar un módulo y volver a Supabase directo, sin publicar); (5) **los días hábiles de uso real de cada grupo sin errores, con el monitor vigilando** (2, 2, 3 y 1 días); (6) **informe diario de los agentes entregado a Erika antes de encender el siguiente grupo** (§4.9); (7) aprobación de Erika **antes de encender cada grupo** |
 | **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:19`) |
