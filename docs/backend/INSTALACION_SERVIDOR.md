@@ -163,7 +163,7 @@ En el bloque A no hay datos ni cambios de base: actualizar o volver atrás no pi
 | Validación real de la sesión (Supabase) | B-23, depende de la decisión P-01 (`PREGUNTAS_ABIERTAS.md`). |
 | Módulos de negocio (requerimientos, planes, etc.) | Bloque C. |
 | Dónde se enciende el servicio de verdad (servidor de la Alcaldía u otro), tamaño y copias | Bloque D (B-42), decisión de Erika con DATIC. |
-| Conexión de la aplicación 3.0 al backend | Bloque E: en una semana, cuatro grupos de módulos, con un día hábil de uso real y vigilancia por grupo y aprobación de Erika antes de encender cada uno (decisión del 5-dic-2026; `CONVIVENCIA_SIN_RIESGO.md` §4.3). |
+| Conexión de la aplicación 3.0 al backend | Bloque E: en semana y media (8 días hábiles), cuatro grupos de módulos, con 2, 2, 3 y 1 días de uso real, vigilancia, informe diario y aprobación de Erika antes de encender cada uno (decisión del 5-dic-2026; `CONVIVENCIA_SIN_RIESGO.md` §4.3). |
 
 Hasta entonces, instalar este backend sirve para ensayar el despliegue (descarga, arranque, HTTPS, vigilancia y
 vuelta atrás), no para dar servicio a los usuarios.

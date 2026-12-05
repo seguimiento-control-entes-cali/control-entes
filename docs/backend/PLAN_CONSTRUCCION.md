@@ -256,11 +256,12 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 | `[ ]` B-43 | Ingreso real con `aal2`, Storage real, pooler real en `control-entes-prueba` | Supervisión de Erika |
 | `[B]` B-44 | Prueba de carga 80 usuarios, datos ficticios ×10 y ×100 (P28) y medición del candado de auditoría (P25) | Sí (usa el proyecto de prueba) |
 
-## Bloque E · Conexión de la 3.0 al backend: una semana, cuatro grupos (decisión de Erika, 5-dic-2026)
+## Bloque E · Conexión de la 3.0 al backend: semana y media (8 días hábiles), cuatro grupos (decisión de Erika, 5-dic-2026)
 
 > **Cambio del 5-dic-2026:** antes este bloque encendía un módulo a la vez con una semana de observación cada uno
-> (B-51… del 1-dic). Ahora la conexión se hace **en una semana**, en cuatro grupos, con un día hábil de uso real y
-> vigilancia por grupo; la vigilancia larga y los ensayos pasan **antes** (B-51 a B-55). Detalle y razones:
+> (B-51… del 1-dic). Ahora la conexión se hace **en semana y media (8 días hábiles)**, en cuatro grupos, con
+> 2, 2, 3 y 1 días de uso real y vigilancia por grupo (se había anotado antes como «una semana»; Erika lo cambió el mismo
+> 5-dic para dar a cada grupo al menos dos días y a planes uno más); la vigilancia larga y los ensayos pasan **antes** (B-51 a B-55). Detalle y razones:
 > [CONVIVENCIA_SIN_RIESGO.md](CONVIVENCIA_SIN_RIESGO.md) §4.3 a §4.8 y §6 (etapa E). Todos los pasos nuevos están
 > pendientes (`[ ]`): nada de esto existe en el código hoy. Las preguntas abiertas nuevas son P-21 a P-24 de
 > [PREGUNTAS_ABIERTAS.md](PREGUNTAS_ABIERTAS.md).
@@ -273,11 +274,12 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 | `[ ]` B-53 | **Monitor automático con apagado:** vigila errores, lentitud y `verificar_cadena_auditoria()`; si supera el límite apaga solo ese módulo y la 3.0 vuelve a Supabase directo. Umbrales y canal de aviso: P-23 (por definir). Prueba: simular el fallo y comprobar el apagado | Aprobar los umbrales (P-23) |
 | `[ ]` B-54 | **Modo sombra de solo lectura en producción**, durante las semanas previas (no suma días a la semana): el backend recibe copia de las consultas de LECTURA reales y compara con Supabase, sin que el usuario lo note; **nunca escrituras en sombra**. Cómo se implementa: por diseñar. Riesgos de privacidad y de carga: por verificar (P-21). Necesita el backend leyendo producción y el rol `ce_app` (script 37) allí | Sí, aprobación expresa (hoy el backend no toca producción) |
 | `[ ]` B-55 | **Vuelta atrás ensayada:** apagar un módulo (a mano y por el monitor) y comprobar que la 3.0 vuelve a Supabase directo sin publicar; medir en cuánto tiempo lo nota una pestaña abierta | Supervisión de Erika |
-| `[E]` B-56 | **Grupo 1 · lunes y martes, solo lectura:** `catalogos`, `auditoria`, `directorio`, `historico` (lectura), `actividad`, `cruces`. Dos días hábiles de uso real con el monitor vigilando; sale sin errores | Sí, antes de encender |
-| `[E]` B-57 | **Grupo 2 · miércoles, requerimientos** (incluye archivo y cierre). Un día hábil de uso real con vigilancia | Sí, antes de encender |
-| `[E]` B-58 | **Grupo 3 · jueves, planes.** Un día hábil de uso real con vigilancia | Sí, antes de encender |
-| `[E]` B-59 | **Grupo 4 · viernes, sistema y cuentas** (proxy a las Edge Functions, B-37). Un día hábil de uso real con vigilancia; quién vigila el fin de semana: por verificar (P-24) | Sí, antes de encender |
-| `[ ]` B-59b | **`auth` (cookie httpOnly, D-21) aparte, al final**, como ya decía el plan (P-02): no entra en la semana. Verificar y conservar ese orden. `identidad` no figura en ningún grupo de la decisión del 5-dic: por verificar con Erika (P-24) | Sí |
+| `[ ]` B-55b | **Informe diario durante los 8 días:** agentes revisan cada mañana los registros del día anterior (errores, lentitud, `verificar_cadena_auditoria()` en ok, diferencias de la comparación) y entregan un informe a Erika **antes de encender el siguiente grupo**. Quién, de dónde leen y formato: por definir (P-25). Prueba: ensayo del informe con los registros de la comparación previa (B-51) | Recibe el informe y aprueba cada encendido |
+| `[E]` B-56 | **Grupo 1 · 2 días hábiles (días 1 y 2), solo lectura:** `catalogos`, `auditoria`, `directorio`, `historico` (lectura), `actividad`, `cruces`. Dos días de uso real con el monitor vigilando; sale sin errores | Sí, antes de encender |
+| `[E]` B-57 | **Grupo 2 · 2 días hábiles (días 3 y 4), requerimientos** (incluye archivo y cierre). Dos días de uso real con vigilancia; antes, informe diario de B-55b | Sí, antes de encender |
+| `[E]` B-58 | **Grupo 3 · 3 días hábiles (días 5 a 7), planes** (el contrato más grande). Tres días de uso real con vigilancia, **uno de ellos con escrituras de avances y prórrogas** (cuál: por definir); antes, informe diario de B-55b | Sí, antes de encender |
+| `[E]` B-59 | **Grupo 4 · 1 día hábil (día 8), sistema y cuentas** (proxy a las Edge Functions, B-37). Un día de uso real con vigilancia; quién vigila el día siguiente y el fin de semana: por verificar (P-24); antes, informe diario de B-55b | Sí, antes de encender |
+| `[ ]` B-59b | **`auth` (cookie httpOnly, D-21) aparte, al final**, como ya decía el plan (P-02): no entra en los 8 días. Verificar y conservar ese orden. `identidad` no figura en ningún grupo de la decisión del 5-dic: por verificar con Erika (P-24) | Sí |
 | `[B]` B-60 | Cierre (F7): Data API pública, claves rotadas; requiere la 2.x retirada y otra forma de mantener activo el proyecto | Sí |
 
 ## Riesgos del plan (resumen)

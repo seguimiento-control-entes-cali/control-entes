@@ -163,11 +163,20 @@ backend recibe **una copia de las consultas de LECTURA reales** de los usuarios 
   se avisa al responsable: también por definir.
 
 ### 4.8 Ensayo previo de los procesos poco frecuentes
-Un día de uso real puede no incluir procesos que casi nadie ejecuta. Por eso se ensayan **antes**, con datos ficticios en
+Unos días de uso real pueden no incluir procesos que casi nadie ejecuta. Por eso se ensayan **antes**, con datos ficticios en
 `control-entes-prueba`, comparando backend contra Supabase directo: carga del Excel del histórico
 (`cargar_historico`, `frontend/src/datos/contratos/index.ts:162`), cortes de planes (**por verificar** a qué operaciones se
 refiere exactamente; el contrato usa `fecha_corte` en el avance, `:324`), prórrogas (`:344`), importación de planes
 (`:335`) y papelera y restauración (`:367-369`). Cada ensayo debe dejar `verificar_cadena_auditoria()` en ok.
+
+### 4.9 Informe diario durante los 8 días (decisión de Erika, 5-dic-2026)
+Durante los 8 días hábiles, **agentes revisan cada mañana los registros del día anterior** y entregan **un informe diario a
+Erika antes de encender el siguiente grupo**. El informe cubre, como mínimo: errores, lentitud, `verificar_cadena_auditoria()`
+en ok y las diferencias de la comparación (§4.5, y la sombra de §4.6 si sigue activa). Un grupo no se enciende sin ese
+informe del día anterior y sin la aprobación de Erika. **Por definir (P-25):** quién (qué agentes) lo hace, de dónde leen
+los registros, formato, y qué pasa con el primer día (no hay día anterior de uso real: se usa el de la comparación previa).
+Los agentes que preparan el informe no marcan su propio trabajo como validado (regla NO ALUCINAR de CLAUDE.md): un informe
+dice «por verificar» en lo que no pudo comprobar.
 
 ## 5. Plan de vuelta atrás
 
@@ -192,5 +201,5 @@ backend entienda** (nada de quitar políticas, columnas o funciones). Lo que se 
 | **B · Base local** | Conexión como `ce_app` con usuario por transacción; módulos `identidad` y `auditoria` | Script 37 probado en PostgreSQL local (con el 36 de la corrección O6 ya instalado); matriz endpoint × rol en verde; misma matriz RLS que `tests/rls.test.mjs` a través del backend; auditoría con usuario real y `ok = true` |
 | **C · Módulos** | Endpoints de la §11 de DISENO con paridad | Por módulo: pruebas de contrato, permisos y paridad en verde; 0 rutas sin regla; carga de 80 usuarios con datos ficticios dentro de las metas acordadas (P-05) |
 | **D · Prueba real** | Backend en `control-entes-prueba` + preproducción del alojamiento | Erika ejecutó el 37 en `control-entes-prueba`; ingreso real con `aal2`; carga real; la 2.x y la 3.0 de producción sin cambios |
-| **E · Conexión en una semana, por cuatro grupos** | La 3.0 de producción usa el backend en cuatro grupos durante una semana (§4.3): lunes y martes solo lectura, miércoles requerimientos, jueves planes, viernes sistema y cuentas; `auth` aparte, al final | **Todo esto, con evidencia:** (1) comparación automática previa (§4.5) en verde en `control-entes-prueba`; (2) modo sombra de lectura (§4.6) en verde durante las semanas previas, con sus riesgos de privacidad y carga resueltos; (3) ensayos previos de los procesos poco frecuentes (§4.8) hechos; (4) interruptor y monitor con apagado (§4.7) probados, y vuelta atrás ensayada (apagar un módulo y volver a Supabase directo, sin publicar); (5) **un día hábil de uso real sin errores por grupo, con el monitor vigilando** (el grupo 1 son dos días: lunes y martes); (6) aprobación de Erika **antes de encender cada grupo** |
+| **E · Conexión en semana y media (8 días hábiles), por cuatro grupos** | La 3.0 de producción usa el backend en cuatro grupos durante 8 días hábiles (§4.3): grupo 1 solo lectura 2 días, grupo 2 requerimientos 2 días, grupo 3 planes 3 días (incluye un día con escrituras de avances y prórrogas), grupo 4 sistema y cuentas 1 día; `auth` aparte, al final | **Todo esto, con evidencia:** (1) comparación automática previa (§4.5) en verde en `control-entes-prueba`; (2) modo sombra de lectura (§4.6) en verde durante las semanas previas, con sus riesgos de privacidad y carga resueltos; (3) ensayos previos de los procesos poco frecuentes (§4.8) hechos; (4) interruptor y monitor con apagado (§4.7) probados, y vuelta atrás ensayada (apagar un módulo y volver a Supabase directo, sin publicar); (5) **los días hábiles de uso real de cada grupo sin errores, con el monitor vigilando** (2, 2, 3 y 1 días); (6) **informe diario de los agentes entregado a Erika antes de encender el siguiente grupo** (§4.9); (7) aprobación de Erika **antes de encender cada grupo** |
 | **F · Cierre** (F7 del plan) | Data API pública desactivada, claves rotadas | Solo cuando la 2.x esté retirada **y** `mantener-activo` deje de depender de la Data API (`scripts/mantener-activo.mjs:15`) |
