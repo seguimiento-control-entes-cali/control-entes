@@ -22,7 +22,7 @@ revisa, ejecuta las pruebas y solo él cambia `[~]` a `[x]`.
 Supabase, **primero en `control-entes-prueba` y solo si ahí todo sale bien, en producción**, con lectura previa del estado y
 con **autorización permanente para los scripts del repositorio que otro agente ya validó** (no espera un «sí» por cada uno).
 **Antes de cada ejecución**, en esa misma conversación, Claude muestra qué script, en qué proyecto, qué hace, qué riesgos tiene,
-qué pruebas pasó (con su salida real) y qué resultado debe salir; **después** muestra el resultado real y lo anota. Nada de
+qué pruebas pasó (con su salida real) y qué resultado debe salir; **después** muestra el resultado real y lo anota en CLAUDE.md. Nada de
 secretos, borrado de datos ni configuración de autenticación (Site URL, Redirect URLs, claves) sin aprobación aparte.
 Ante un error (CLAUDE.md, punto 3): se detiene esa ejecución (las transacciones se deshacen solas), se investiga la causa, se
 corrige en el repositorio con una prueba que falle sin la corrección, otro agente la valida y se vuelve a intentar desde la prueba;
@@ -182,17 +182,17 @@ Claude los instaló** (ver B9 y la bitácora).
   dañar y restaurar las 27 tablas quedan idénticas columna por columna, las 5 llaves siguen validadas, los disparadores
   encendidos, la cadena de auditoría íntegra, el contador de `id` continúa y el disparador y la llave siguen funcionando. El daño
   toca las 27 tablas y reinicia los contadores de `id`. Los datos ficticios de `tests/sql/datos_ficticios_respaldo.sql` dejaban 13 tablas
-  vacías; la prueba les agrega una fila ficticia a cada una (`poblar` y `poblarAvisos`) y verifica que ANTES del daño las 27 (26 en el
-  caso B, sin `pm_avisos`) tengan filas y que todas cambien de huella. El contador se comprueba leyendo `last_value` e `is_called` de la
+  vacías; la prueba les agrega DOS filas ficticias a cada una (`poblar` y `poblarAvisos`) y verifica que ANTES del daño las 27 (26 en el
+  caso B, sin `pm_avisos`) tengan filas y que todas cambien de huella, y que toda tabla con contador de `id` tenga al menos 2 filas y un mayor `id` de 2 o más (`conDosFilas`). La fila de `pm_restauraciones` es real: como administrador (JWT `aal2`), la prueba crea un traslado, lo elimina (el disparador anota un `DELETE` en `audit_log`) y llama a `pm_restaurar()` (script 20), que lo repone y anota ese `audit_id`; la prueba comprueba, antes del daño y después de restaurar, que `pm_restauraciones` apunta a ese `DELETE` de `pm_traslados`. El contador se comprueba leyendo `last_value` e `is_called` de la
   propia secuencia (próximo valor = `is_called` ? `last_value`+1 : `last_value`, y debe ser mayor que el mayor `id`; sin gastar valores).
   Mutaciones comprobadas sobre `scripts/restaurar-respaldo.mjs`: saltarse `pm_prorrogas`, `eventos_sistema` o `accesos` hace fallar la
   prueba (con la prueba anterior pasaban); en la línea 108, `setval(max+1, false)` pasa, quitar el `setval` falla y `setval` un valor
-  atrás falla, salvo en las tablas cuyo mayor `id` es 1 (ahí el mínimo del contador, 1, coincide con el valor correcto: límite conocido de la prueba). Caso B
+  atrás (`greatest(max(id) - 1, 1)`) falla en TODAS las tablas con contador: con una sola fila (mayor `id` 1) la prueba anterior no lo veía en `alertas_log`, `accesos`, `historico_cargas`, `tema_manual`, `cruce_revision`, `cuentas_eventos`, `pm_avisos` y `eventos_sistema`; con dos filas la prueba actual las lista todas (4-dic-2026, sugerencia del validador del PR #79; ya no queda ese límite conocido). Caso B
   (base como producción, sin el 24; copia anterior al 32 restaurada con 32, 33 y 34 ya instalados): no falla ni viola llaves, los
   ids quedan vacíos y volver a ejecutar el 32 los llena igual que antes (paso 5 de `docs/RESPALDOS.md`; +2 filas de auditoría por
   el directorio). Hecho en el repositorio, sin validar. **No cubre** (por verificar): la función `respaldo` real en Deno (el
   bucle se reproduce en la prueba y se comprueba que sus líneas clave no cambien) y el comportamiento del SQL Editor de Supabase.
-  Salida con `CE_PGLITE`: `respaldo-con-ids.test.mjs: 86 verificaciones OK` (solo cuentan comprobaciones, no ejecuciones de SQL; eran 84 antes de las filas ficticias).
+  Salida con `CE_PGLITE`: `respaldo-con-ids.test.mjs: 94 verificaciones OK` (solo cuentan comprobaciones, no ejecuciones de SQL; eran 86 antes de las sugerencias del PR #79 y 84 antes de las filas ficticias).
 - No se toca: `audit_log`, `hist_key`, `tema_manual.row_key`, `cruce_revision.clave` (P24).
 
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
