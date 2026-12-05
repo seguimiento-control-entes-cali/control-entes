@@ -202,7 +202,7 @@ control-entes/
 │   │   ├── features/<funcionalidad>/      # componentes/, hooks.ts, index.ts
 │   │   ├── shared/ui/                     # Tabla, Modal, Semaforo, Kpi, Toast…
 │   │   ├── shared/lib/                    # fechas, formato, utilidades
-│   │   └── styles/                        # tokens (docs/tokens.json) y temas
+│   │   └── styles/                        # tokens (docs/diseno/tokens.json) y temas
 │   └── e2e/                               # Playwright
 │
 ├── backend/                               # ◄ ETAPA 2 (se construye desde el 2-dic-2026; ver docs/backend/)
@@ -328,7 +328,7 @@ de paridad con los mismos datos que usan las pruebas actuales.
 
 - **Por funcionalidad** (`features/planes/…`), no por tipo de archivo.
 - React escapa el HTML: se eliminan los 101 `innerHTML` y el escape manual `esc()`.
-- Los estilos (`src/css/01-14`) pasan a **CSS Modules** por componente + tokens de `docs/tokens.json` como
+- Los estilos (`src/css/01-14`) pasan a **CSS Modules** por componente + tokens de `docs/diseno/tokens.json` como
   variables CSS; se conservan los temas actuales (incluido "sala de control").
 - El `switch` de `18-acciones.js` desaparece: cada botón tiene su manejador en su componente.
 - El estado global `S` se reemplaza por TanStack Query (datos del servidor), la URL (filtros, vista,
@@ -530,7 +530,7 @@ F0 ─► F1 ─► F2 ──────────► F3 pantallas restantes 
       rol con paridad con NAV de la 2.x, barra del celular con 3 accesos y "Más", pantallas ajenas al rol llevan a la
       inicial, `LimiteErrores`).
 - [x] `shared/ui/` base: Botón, Tarjeta, Kpi, Tabla, Modal, Toast, Semáforo, Vacío; tokens y temas (2026-11-09: todos los
-      componentes hechos con pruebas en `shared/ui/ui.test.tsx`; temas claro y oscuro con los colores de `docs/tokens.json`, automático según el equipo
+      componentes hechos con pruebas en `shared/ui/ui.test.tsx`; temas claro y oscuro con los colores de `docs/diseno/tokens.json`, automático según el equipo
       o elegido con el botón "Tema").
 - [x] `dominio/`: semáforo, días hábiles, roles con sus pruebas portadas (adelantado el 2026-11-08: `fechas.ts`,
       `dias-habiles.ts`, `semaforo.ts`, `roles.ts`; paridad con el código real de la 2.x en `frontend/pruebas/paridad-2x.test.ts`:

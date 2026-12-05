@@ -50,7 +50,7 @@ async function preparar(d) {
   DEP = { A: deps[0].id, B: deps[1].id };
   const ente = (await d.query('select min(id) as id from public.entes')).rows[0].id;
   for (const [clave, [id, rol, dep, activo]] of Object.entries(U)) {
-    await d.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@cali.gov.co`]);
+    await d.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@ficticio.test`]);
     await d.query('update public.profiles set rol = $2, dependencia_id = $3, activo = $4 where id = $1', [id, rol, dep ? DEP[dep] : null, activo]);
   }
   await d.exec(`
