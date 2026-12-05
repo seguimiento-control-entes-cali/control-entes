@@ -5,9 +5,10 @@ Qué se comprueba, con PostgreSQL 17 y el esquema del repositorio (``supabase/00
 1. Cada palabra de ``PALABRAS_CON_PARENTESIS`` es «reservada» o «de nombre de columna» (``pg_get_keywords()``, catcode R
    o C): no puede ser el nombre de una función. Cada palabra de ``PALABRAS_CON_PARENTESIS_EN_CONTEXTO`` es «no
    reservada» (U) o «reservada, puede ser función» (T): SÍ puede serlo, por eso solo vale en su lugar de la sintaxis.
-2. La lista larga ``PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION`` es exactamente lo que dice el catálogo de palabras de
-   PostgreSQL (R, T y C sin valores ni tipos) más las 18 de cláusula (todas U). Si PostgreSQL cambia de versión y su
-   lista de palabras cambia, la prueba falla y obliga a revisar.
+2. ``PALABRAS_DE_POSTGRESQL`` es exactamente lo que dice el catálogo de palabras de PostgreSQL (las 491 de las cuatro
+   categorías U, C, T y R), y ``PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION`` es esa lista sin los valores y los tipos
+   (ronda 6: antes eran solo R, T y C más 18 U elegidas a mano, y ``first`` y ``next`` quedaban fuera). Si PostgreSQL
+   cambia de versión y su lista de palabras cambia, la prueba falla y obliga a revisar.
 3. Ninguna función de ningún esquema se llama como esas palabras, salvo ``like`` (inmutable) y ``overlaps`` (inmutable o
    estable), sin ``security definer``. Quedan POR VERIFICAR las funciones de las extensiones de Supabase (pgTAP trae
    ``is(...)`` y ``ok(...)``): ``docs/backend/PREGUNTAS_ABIERTAS.md`` (P-20).
@@ -27,7 +28,9 @@ import pytest
 from control_entes.core.sql_permitido import (
     PALABRAS_CON_PARENTESIS,
     PALABRAS_CON_PARENTESIS_EN_CONTEXTO,
-    PALABRAS_DE_CLAUSULA_NO_RESERVADAS,
+    PALABRAS_DE_POSTGRESQL,
+    PALABRAS_DE_TIPO,
+    PALABRAS_DE_VALOR,
     PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION,
     revisar_sql,
 )
@@ -35,20 +38,8 @@ from tests.unit.test_sql_palabras_con_parentesis import FORMAS_LEGITIMAS, SIN_NI
 
 pytestmark = pytest.mark.anyio
 
-# Palabras de PostgreSQL (R, T o C) que SÍ terminan una expresión: un valor o un tipo.
-VALORES = frozenset(
-    {
-        "null", "true", "false", "current_catalog", "current_date", "current_role", "current_time",
-        "current_timestamp", "current_user", "localtime", "localtimestamp", "session_user", "system_user", "user",
-        "current_schema", "end",
-    }
-)  # fmt: skip
-TIPOS = frozenset(
-    {
-        "bigint", "bit", "boolean", "char", "character", "dec", "decimal", "float", "int", "integer", "interval",
-        "json", "national", "nchar", "numeric", "precision", "real", "smallint", "time", "timestamp", "varchar",
-    }
-)  # fmt: skip
+VALORES = PALABRAS_DE_VALOR
+TIPOS = PALABRAS_DE_TIPO
 MARCA = "LLAMADA_A_LA_FUNCION_PROPIA"
 # Las que PostgreSQL admite como nombre de función (U o T) entre las de la lista y las dos que se quitaron
 PUEDEN_SER_FUNCION = sorted(PALABRAS_CON_PARENTESIS_EN_CONTEXTO | SIN_NINGUN_LUGAR)
@@ -76,15 +67,17 @@ async def test_la_lista_de_palabras_que_no_terminan_una_expresion_es_la_del_cata
     conexion_admin: asyncpg.Connection[asyncpg.Record],
 ) -> None:
     palabras = await _palabras(conexion_admin)
-    esperadas = {p for p, c in palabras.items() if c in ("R", "T", "C")} - VALORES - TIPOS
-    del_modulo = PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION - PALABRAS_DE_CLAUSULA_NO_RESERVADAS
-    assert sorted(esperadas - del_modulo) == [], "palabras de PostgreSQL que faltan en el módulo"
-    assert sorted(del_modulo - esperadas) == [], "palabras del módulo que PostgreSQL ya no trae como reservadas"
-    assert {p for p, c in palabras.items() if c in ("R", "T")} >= VALORES, "algún «valor» ya no es reservada"
-    assert all(palabras.get(p) == "U" for p in PALABRAS_DE_CLAUSULA_NO_RESERVADAS), sorted(
-        p for p in PALABRAS_DE_CLAUSULA_NO_RESERVADAS if palabras.get(p) != "U"
+    assert sorted(palabras) == sorted(PALABRAS_DE_POSTGRESQL), (
+        f"palabras que faltan o sobran en el módulo: {sorted(set(palabras) ^ PALABRAS_DE_POSTGRESQL)}"
     )
-    assert not (VALORES | TIPOS) & PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION
+    assert PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION == PALABRAS_DE_POSTGRESQL - VALORES - TIPOS
+    # los valores y los tipos son palabras reservadas (R, T o C), nunca no reservadas (U)
+    assert all(palabras[p] in ("R", "T", "C") for p in VALORES | TIPOS), sorted(
+        p for p in VALORES | TIPOS if palabras[p] == "U"
+    )
+    # ninguna palabra de las cuatro categorías termina una expresión por sí sola (salvo valores y tipos)
+    assert all(p not in PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION for p in VALORES | TIPOS)
+    assert {"first", "next", "last", "only", "zone", "path", "name"} <= PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION
 
 
 async def test_solo_existen_las_funciones_like_y_overlaps_con_esos_nombres_y_son_inocuas(

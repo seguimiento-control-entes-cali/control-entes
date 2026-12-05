@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests import mutaciones
-from tests.mutaciones import MUTACIONES, clasificar_node, clasificar_pytest, contar
+from tests.mutaciones import CONTROLES, MUTACIONES, clasificar_node, clasificar_pytest, contar
 
 NO_TESTS_RAN = "\n============================ no tests ran in 0.00s ============================\n"
 UNA_FALLA = (
@@ -59,9 +59,9 @@ def test_node_pide_verificaciones_o_error_de_asercion() -> None:
 def test_las_mutaciones_tienen_ids_unicos_y_el_texto_a_mutar_aparece_una_sola_vez() -> None:
     ids = [m.id for m in MUTACIONES]
     assert len(ids) == len(set(ids))
-    assert ids[0] == "M0"
+    assert ids[:2] == ["M0", "M0b"]
     for m in MUTACIONES:
-        if m.id == "M0":
+        if m.id in CONTROLES:
             continue
         texto = m.archivo.read_text(encoding="utf-8")
         assert texto.count(m.viejo) == 1, f"{m.id}: el texto a mutar aparece {texto.count(m.viejo)} veces"
@@ -81,3 +81,24 @@ def test_una_mutacion_inexistente_se_dice_no_encontrada(tmp_path: Path) -> None:
     clasificacion, _ = mutaciones.ejecutar(m)
     assert clasificacion == "NO ENCONTRADO"
     assert archivo.read_text(encoding="utf-8") == "a = 1\n"
+
+
+def test_el_control_corre_la_union_de_las_pruebas_de_todas_las_mutaciones() -> None:
+    """Ronda 6: el control (M0) solo corría 3 archivos; una prueba rota en otro de los que usan las mutaciones no lo
+    avisaba y todas las mutaciones «detectadas» eran dudosas. Ahora M0 corre TODO lo que usa alguna mutación de pytest y
+    M0b todo lo de Node."""
+    m0, m0b = MUTACIONES[0], MUTACIONES[1]
+    de_pytest = {p.split("::")[0] for m in MUTACIONES if not m.con_node for p in m.pruebas}
+    de_node = {p for m in MUTACIONES if m.con_node for p in m.pruebas}
+    assert {p.split("::")[0] for p in m0.pruebas} == de_pytest
+    assert len(m0.pruebas) == len(set(m0.pruebas)), "archivos repetidos en el control"
+    assert m0.necesita_base
+    assert not m0.con_node
+    assert set(m0b.pruebas) == de_node
+    assert m0b.con_node
+    assert "tests/integracion/test_sql_diferencial_en_bd.py" in m0.pruebas
+
+
+def test_la_ronda_6_tiene_sus_mutaciones() -> None:
+    ids = {m.id for m in MUTACIONES}
+    assert {"M34", "M34b", "M35", "M36", "M36b", "M37", "M38", "M39", "M39b", "M40"} <= ids

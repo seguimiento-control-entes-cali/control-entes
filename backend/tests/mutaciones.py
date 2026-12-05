@@ -14,6 +14,9 @@ corre ninguna prueba. Aquí la clasificación exige que pytest haya EJECUTADO pr
 * ``ERROR DE EJECUCIÓN``: el código mutado ya no se puede ni importar (no es una prueba que falle: tampoco cuenta);
 * ``OMITIDA``: faltan la base de pruebas o PGlite que esa mutación necesita.
 
+El CONTROL (M0 para pytest, M0b para Node/PGlite) corre, sin mutar nada, la UNIÓN de las pruebas que usan las demás
+mutaciones (ronda 6; antes M0 corría solo 3 archivos y una prueba rota en otro no se notaba): debe dar NO DETECTADA.
+
 Además, cada mutación exige que el texto a cambiar aparezca EXACTAMENTE una vez (si el código cambió y ya no aparece, se
 dice «NO ENCONTRADO» en lugar de dar por buena una mutación vacía), y el archivo se restaura siempre (también si algo
 falla) y se comprueba que quedó idéntico.
@@ -52,6 +55,7 @@ UNITARIAS_REGLA_7 = [
 ]
 UNITARIAS_PALABRAS = ["tests/unit/test_sql_palabras_con_parentesis.py", "tests/unit/test_candados_sql.py"]
 PALABRAS_EN_BD = "tests/integracion/test_sql_palabras_en_bd.py"
+DIFERENCIAL_EN_BD = "tests/integracion/test_sql_diferencial_en_bd.py"
 NOTACION_EN_BD = "tests/integracion/test_sql_notacion_de_atributo.py"
 ESQUEMA_EN_BD = "tests/integracion/test_esquema_conocido_en_bd.py"
 ROL_EN_BD = "tests/integracion/test_rol_aplicacion.py"
@@ -75,14 +79,6 @@ class Mutacion:
 
 
 MUTACIONES: list[Mutacion] = [
-    Mutacion(
-        "M0",
-        "sin mutación (control: todo debe pasar)",
-        SQL_PERMITIDO,
-        "PRIMERAS_PALABRAS: Final",
-        "PRIMERAS_PALABRAS: Final",
-        UNITARIAS_REGLA_7,
-    ),
     # --- ronda 4 (N2, regla 7, candado) ---
     Mutacion(
         "M1",
@@ -236,24 +232,26 @@ MUTACIONES: list[Mutacion] = [
         "M18",
         "O-1: «not like» sin mirar lo que hay antes del not",
         SQL_PERMITIDO,
-        '    if _es_palabra(anterior, "not"):\n        anterior = _anterior(tokens, k, 2)\n    return _termina_una_expresion(anterior)',
-        "    return _termina_una_expresion(anterior)",
+        "        antes = k - 2\n    return _termina_una_expresion(tokens, antes)",
+        "        antes = k - 1\n    return _termina_una_expresion(tokens, antes)",
         UNITARIAS_PALABRAS,
     ),
     Mutacion(
         "M19",
         "O-1: «select» deja de ser palabra que no termina una expresión",
         SQL_PERMITIDO,
-        '            "select",\n            "setof",',
-        '            "setof",',
+        "PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO",
+        "PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO"
+        ' - {"select"}',
         UNITARIAS_PALABRAS,
     ),
     Mutacion(
         "M20",
-        "O-1: «zone» fuera de las palabras de cláusula",
+        "O-1: «zone» deja de ser palabra que no termina una expresión",
         SQL_PERMITIDO,
-        '        "within",\n        "zone",\n',
-        '        "within",\n',
+        "PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO",
+        "PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO"
+        ' - {"zone"}',
         UNITARIAS_PALABRAS,
     ),
     Mutacion(
@@ -373,7 +371,129 @@ MUTACIONES: list[Mutacion] = [
         [PRUEBA_PGLITE_37],
         con_node=True,
     ),
+    # --- ronda 6: palabras no reservadas, conflict, into y caracteres que no son ASCII ---
+    Mutacion(
+        "M34",
+        "ronda 6: «first» sale de la lista de palabras de PostgreSQL (fetch first like(...))",
+        SQL_PERMITIDO,
+        '"first", ',
+        "",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M34b",
+        "ronda 6: «first» sale de la lista; solo la prueba diferencial contra PostgreSQL",
+        SQL_PERMITIDO,
+        '"first", ',
+        "",
+        [DIFERENCIAL_EN_BD],
+        necesita_base=True,
+    ),
+    Mutacion(
+        "M35",
+        "ronda 6: «next» sale de la lista de palabras de PostgreSQL (fetch next join(...))",
+        SQL_PERMITIDO,
+        '"next", ',
+        "",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M36",
+        "ronda 6: conflict vuelve a aceptarse tras cualquier «on» (join ... on conflict(x))",
+        SQL_PERMITIDO,
+        '"conflict": _contexto_conflict,',
+        '"conflict": lambda tokens, k: _es_palabra(_anterior(tokens, k), "on"),',
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M36b",
+        "ronda 6: conflict vuelve a aceptarse tras cualquier «on»; solo la prueba diferencial",
+        SQL_PERMITIDO,
+        '"conflict": _contexto_conflict,',
+        '"conflict": lambda tokens, k: _es_palabra(_anterior(tokens, k), "on"),',
+        [DIFERENCIAL_EN_BD],
+        necesita_base=True,
+    ),
+    Mutacion(
+        "M37",
+        "ronda 6: conflict sin mirar los join entre el insert y el on",
+        SQL_PERMITIDO,
+        '            if palabra in ("join", "using"):\n                return False\n',
+        "            if False:\n                return False\n",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M38",
+        "ronda 6: «insert into» se acepta aunque «insert» sea un alias (select ... into crea una tabla)",
+        SQL_PERMITIDO,
+        "if palabra in PALABRAS_DE_POSTGRESQL and palabra not in PREAMBULO_DE_CTE:",
+        "if False:",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M39",
+        "ronda 6: se aceptan identificadores con caracteres que no son ASCII (signo Kelvin)",
+        SQL_PERMITIDO,
+        "    if no_ascii is not None:",
+        "    if False:",
+        UNITARIAS_PALABRAS,
+    ),
+    Mutacion(
+        "M39b",
+        "ronda 6: se aceptan identificadores con caracteres que no son ASCII; solo la prueba diferencial",
+        SQL_PERMITIDO,
+        "    if no_ascii is not None:",
+        "    if False:",
+        [DIFERENCIAL_EN_BD],
+        necesita_base=True,
+    ),
+    Mutacion(
+        "M40",
+        "ronda 6: una palabra de PostgreSQL termina una expresión siempre (se pierde la regla del nombre calificado)",
+        SQL_PERMITIDO,
+        '    return _es_simbolo(anterior, ".") or _es_simbolo(anterior, "::")',
+        "    return True",
+        UNITARIAS_PALABRAS,
+    ),
 ]
+
+
+def _controles() -> list[Mutacion]:
+    """Los controles (M0 y M0b): el mismo texto, sin cambio, con la UNIÓN de las pruebas que usan las mutaciones. Si
+    algo de esa unión falla sin ninguna mutación, el control lo dice y las demás corridas no se pueden creer (ronda 6:
+    antes el control solo corría 3 archivos y una prueba rota en otro lugar pasaba inadvertida)."""
+    de_pytest: list[str] = []
+    for m in MUTACIONES:
+        if not m.con_node:
+            for p in m.pruebas:
+                archivo = p.split("::")[0]
+                if archivo not in de_pytest:
+                    de_pytest.append(archivo)
+    de_node = [p for m in MUTACIONES if m.con_node for p in m.pruebas]
+    return [
+        Mutacion(
+            "M0",
+            "sin mutación (control: todas las pruebas de las mutaciones de pytest, todas deben pasar)",
+            SQL_PERMITIDO,
+            "PRIMERAS_PALABRAS: Final",
+            "PRIMERAS_PALABRAS: Final",
+            de_pytest,
+            necesita_base=True,
+        ),
+        Mutacion(
+            "M0b",
+            "sin mutación (control de las pruebas de Node/PGlite, deben pasar)",
+            SQL_PERMITIDO,
+            "PRIMERAS_PALABRAS: Final",
+            "PRIMERAS_PALABRAS: Final",
+            de_node,
+            con_node=True,
+        ),
+    ]
+
+
+CONTROLES: frozenset[str] = frozenset({"M0", "M0b"})
+MUTACIONES[:0] = _controles()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -491,7 +611,7 @@ def main(argumentos: list[str]) -> int:
     for m in elegidas:
         clasificacion, resumen = ejecutar(m)
         print(f"[{m.id} {m.descripcion}] {clasificacion} | {resumen}", flush=True)
-        if m.id == "M0":
+        if m.id in CONTROLES:
             esperado_ok = esperado_ok and clasificacion == "NO DETECTADA"
         elif clasificacion != "DETECTADA":
             esperado_ok = False

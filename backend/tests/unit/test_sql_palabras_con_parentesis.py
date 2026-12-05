@@ -28,7 +28,10 @@ from control_entes.core.sql_permitido import (
     CONTEXTOS_DE_SINTAXIS,
     PALABRAS_CON_PARENTESIS,
     PALABRAS_CON_PARENTESIS_EN_CONTEXTO,
-    PALABRAS_DE_CLAUSULA_NO_RESERVADAS,
+    PALABRAS_DE_POSTGRESQL,
+    PALABRAS_DE_TIPO,
+    PALABRAS_DE_UNION,
+    PALABRAS_DE_VALOR,
     PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION,
     revisar_sql,
     tokenizar,
@@ -51,25 +54,19 @@ SOLO_EN_CONTEXTO = frozenset(
 )
 # Las dos que se quitaron de la lista: no hay forma de sintaxis permitida con ellas seguidas de «(»
 SIN_NINGUN_LUGAR = frozenset({"is", "partition"})
-# fmt: off
-CLAUSULA_NO_RESERVADA = frozenset(
-    {
-        "by", "conflict", "escape", "filter", "groups", "materialized", "nothing", "ordinality", "over", "partition",
-        "range", "recursive", "rows", "set", "share", "update", "within", "zone",
-    }
-)
-# fmt: on
-# Huella de la lista larga (127 palabras de PostgreSQL 17 + las 18 de arriba): la prueba contra PostgreSQL la compara
-# con ``pg_get_keywords()``; esta solo avisa si cambia sin que se haya tocado esa prueba.
-HUELLA_NO_TERMINAN = "06c567d6b1be8020c4edaf84952435562ba4783f15ebfb683d5eaa981b2047d7"
-CUANTAS_NO_TERMINAN = 145
+# Huellas de las listas largas (PostgreSQL 17: 491 palabras de ``pg_get_keywords()``, de las cuales 37 son valores o
+# tipos): la prueba contra PostgreSQL las compara con el catálogo del servidor; esta solo avisa si cambian sin que se
+# haya tocado esa prueba.
+HUELLA_PALABRAS_DE_POSTGRESQL = "e1e172974c94dd9cd45118eb7269cd2eea999d2eab7c413f1253d90707c954e8"
+CUANTAS_PALABRAS_DE_POSTGRESQL = 491
+HUELLA_NO_TERMINAN = "b1f916ca7dbf28f85f5b7ba9c0eba84d75f0a7eb401920e47d9a32b37d49c70e"
+CUANTAS_NO_TERMINAN = 454
 
 
 def test_las_listas_de_palabras_con_parentesis_estan_congeladas() -> None:
     assert PALABRAS_CON_PARENTESIS == SIEMPRE_CON_PARENTESIS
     assert PALABRAS_CON_PARENTESIS_EN_CONTEXTO == SOLO_EN_CONTEXTO
     assert frozenset(CONTEXTOS_DE_SINTAXIS) == SOLO_EN_CONTEXTO
-    assert PALABRAS_DE_CLAUSULA_NO_RESERVADAS == CLAUSULA_NO_RESERVADA
 
 
 def test_ninguna_palabra_esta_en_las_dos_listas_ni_en_las_que_se_quitaron() -> None:
@@ -81,9 +78,15 @@ def test_ninguna_palabra_esta_en_las_dos_listas_ni_en_las_que_se_quitaron() -> N
 
 
 def test_la_lista_larga_de_palabras_que_no_terminan_una_expresion_no_cambio() -> None:
+    assert len(PALABRAS_DE_POSTGRESQL) == CUANTAS_PALABRAS_DE_POSTGRESQL
+    huella = hashlib.sha256("\n".join(sorted(PALABRAS_DE_POSTGRESQL)).encode()).hexdigest()
+    assert huella == HUELLA_PALABRAS_DE_POSTGRESQL, (
+        "la lista de palabras de PostgreSQL cambió: revise la prueba contra PostgreSQL y actualice la huella"
+    )
+    assert PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION == PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO
+    assert PALABRAS_DE_VALOR | PALABRAS_DE_TIPO <= PALABRAS_DE_POSTGRESQL
     palabras = sorted(PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION)
     assert len(palabras) == CUANTAS_NO_TERMINAN
-    assert PALABRAS_DE_CLAUSULA_NO_RESERVADAS <= PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION
     digest = hashlib.sha256("\n".join(palabras).encode()).hexdigest()
     assert digest == HUELLA_NO_TERMINAN, "la lista cambió: revise la prueba contra PostgreSQL y actualice la huella"
 
@@ -357,3 +360,173 @@ def test_collation_for_y_for_con_parentesis() -> None:
     assert revisar_sql("select collation for ('a')") == []
     assert revisar_sql("select overlay('abc' placing 'x' from 2 for (1))") == []
     assert revisar_sql("select for(1)") == []  # sintaxis inválida en PostgreSQL (palabra reservada), no es una llamada
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 5. Ronda 6 (validador de la ronda 5): palabras no reservadas, conflict, into y caracteres que no son ASCII
+# ---------------------------------------------------------------------------------------------------------------------
+ATAQUES_DEL_VALIDADOR_RONDA_5 = [
+    "select e.nombre from public.entes e fetch first like($1, $2) rows only",
+    "select e.nombre from public.entes e fetch next join(1) rows only",
+    "select e.nombre from public.entes e fetch first ilike(1) rows only",
+    "select e.nombre from public.entes e join public.dependencias d on conflict(e.id)",
+]
+
+
+@pytest.mark.parametrize("sql", ATAQUES_DEL_VALIDADOR_RONDA_5)
+def test_los_cuatro_ataques_del_validador_de_la_ronda_5_se_rechazan(sql: str) -> None:
+    assert revisar_sql(sql), f"PASA la lista blanca: {sql!r}"
+
+
+def test_ninguna_palabra_de_postgresql_termina_una_expresion_salvo_valores_tipos_y_nombres_calificados() -> None:
+    """La causa de la ronda 5: ``first`` y ``next`` (no reservadas) parecían el nombre de una columna y dejaban pasar
+    ``like(`` y ``join(``. Ahora lo anterior a ``like (`` / ``join (`` no puede ser NINGUNA palabra de PostgreSQL (de las
+    cuatro categorías), salvo un valor o un tipo."""
+    for palabra in sorted(PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION):
+        if palabra == "as":
+            continue  # ``as like(1)``: alias con lista de columnas (``from t as like(a)``), nunca una llamada
+        for operador in ("like", "ilike", "join"):
+            if operador == "join" and palabra in PALABRAS_DE_UNION:
+                continue  # ``cross join (...)``, ``left join (...)``: la unión misma
+            if operador != "join" and palabra == "not":
+                continue  # ``e not like (1)``: el operador (tras una expresión; ``fetch not like(1)`` sí se rechaza)
+            sql = f"select e.nombre from public.entes e {palabra} {operador}(1)"
+            assert revisar_sql(sql), f"PASA la lista blanca: {sql!r}"
+            sql = f"select e.nombre from public.entes e fetch {palabra} {operador}(1) rows only"
+            assert revisar_sql(sql), f"PASA la lista blanca: {sql!r}"
+
+
+def test_los_valores_y_los_tipos_si_terminan_una_expresion() -> None:
+    for palabra in sorted(PALABRAS_DE_VALOR):
+        assert revisar_sql(f"select 1 where {palabra} like ('a')") == [], palabra
+    for palabra in sorted(PALABRAS_DE_TIPO):
+        assert revisar_sql(f"select 1 where {palabra} like ('a')") == [], palabra
+
+
+def test_un_nombre_calificado_o_un_tipo_con_dos_puntos_terminan_una_expresion_aunque_sean_palabras() -> None:
+    assert revisar_sql("select e.id from public.entes e where e.nombre like ($1)") == []
+    assert revisar_sql("select e.id from public.entes e where e.nombre::text like ($1)") == []
+    # un nombre calificado cuya segunda parte es una palabra de PostgreSQL (columna conocida ``path``)
+    assert revisar_sql("select c.id from public.archivo_documentos c where c.path like ($1)") == []
+    # sin calificar, una palabra de PostgreSQL no cuenta (falsa alarma aceptada: se califica con el alias)
+    assert revisar_sql("select c.id from public.archivo_documentos c where path like ($1)")
+
+
+def test_un_alias_o_una_columna_que_no_son_palabras_de_postgresql_siguen_valiendo() -> None:
+    assert revisar_sql("select e.id from public.entes e where nombre like ($1)") == []
+    assert (
+        revisar_sql("select e.id from public.entes e left join (select 1 as a) y on true join (select 2) z on true")
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        # el ``on`` es la condición de una unión: ``conflict(x)`` es una LLAMADA
+        "select e.nombre from public.entes e join public.dependencias d on conflict(e.id)",
+        "select e.nombre from public.entes e left join public.dependencias d on conflict(e.id)",
+        "insert into public.entes (nombre) select e.nombre from public.entes e join public.dependencias d on conflict(e.id)",
+        "insert into public.entes (nombre) select e.nombre from public.entes e join public.dependencias d"
+        " on true on conflict (id) do nothing",  # con join antes del on: por prudencia se rechaza
+        "update public.entes e set nombre = 'x' from public.dependencias d join public.dependencias f on conflict(d.id)",
+        "delete from public.entes e using public.dependencias d join public.dependencias f on conflict(d.id)",
+        # sin insert, o con el on fuera del insert
+        "select 1 on conflict (id)",
+        "select e.nombre from public.entes e where e.id = 1 on conflict(e.id)",
+        "with c as (insert into public.entes (nombre) values ('x') returning id) select 1 from c join c d on conflict(1)",
+        "insert into public.entes (nombre) select 1 from (select 1 from public.entes e join public.dependencias d"
+        " on conflict(e.id)) q",
+        "insert into public.entes (nombre) values ('x') using conflict(1)",
+        "insert into public.entes (nombre) values ((select 1 from public.entes e join public.dependencias d"
+        " on conflict(e.id)))",
+        # ``insert`` como alias no es un insert
+        "select e.nombre from public.entes e join (select 1) insert on conflict(1)",
+    ],
+)
+def test_conflict_solo_vale_en_el_on_conflict_de_un_insert(sql: str) -> None:
+    assert revisar_sql(sql), f"PASA la lista blanca: {sql!r}"
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "insert into public.config (id) values ($1) on conflict (id) do nothing",
+        "insert into public.config (id) values ($1) on conflict (id) do update set (dias_rojo) = row($2)",
+        "insert into public.config (id) select 1 on conflict (id) do nothing",
+        "with c as (select 1) insert into public.config (id) select 1 on conflict (id) do nothing",
+        "with ins as (insert into public.config (id) values ($1) on conflict (id) do nothing returning id) select id from ins",
+        "with c as (select 1 from public.entes e join public.dependencias d on true)"
+        " insert into public.config (id) select 1 on conflict (id) do nothing",
+        "insert into public.config (id) select a from (select 1 as a from public.entes e join public.dependencias d"
+        " on true) q on conflict (id) do nothing",
+    ],
+)
+def test_el_on_conflict_de_un_insert_sigue_pasando(sql: str) -> None:
+    assert revisar_sql(sql) == [], sql
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "select e.nombre insert into zzz from public.entes e",
+        "select 1 as insert into zzz",
+        "select (1) insert into zzz",
+        "with x as (select 1 insert into y) select 1",
+        "select e.nombre from public.entes e where e.id in (select 1 insert into y)",
+        "select 1 union select 2 insert into zzz",
+        "update public.entes set nombre = 'x' insert into zzz",
+        "select e.nombre into zzz from public.entes e",
+        "select e.nombre from public.entes e insert into zzz",
+    ],
+)
+def test_select_into_con_insert_como_alias_se_rechaza(sql: str) -> None:
+    assert any("into" in p for p in revisar_sql(sql)), (sql, revisar_sql(sql))
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "insert into public.entes (nombre) values ($1)",
+        "insert into public.entes (nombre) select 'x'",
+        "with c as (select 1 as a) insert into public.entes (nombre) select a::text from c",
+        "with c as (select 1), d as materialized (select 2) insert into public.entes (nombre) select 'x'",
+        "with i as (insert into public.entes (nombre) values ($1) returning id) select id from i",
+        "with recursive c(n) as (select 1) insert into public.entes (nombre) select n::text from c",
+    ],
+)
+def test_el_insert_into_legitimo_sigue_pasando(sql: str) -> None:
+    assert revisar_sql(sql) == [], sql
+
+
+def test_el_signo_kelvin_y_cualquier_caracter_no_ascii_en_un_identificador_se_rechazan() -> None:
+    """Python pasa el signo Kelvin (U+212A) a ``k`` con ``.lower()``; PostgreSQL lo deja como otra letra. ``t.oK`` pasaba
+    la regla 7 como la columna conocida ``ok`` y PostgreSQL llamaba a la función ``"oK"(t)``."""
+    kelvin = chr(0x212A)  # signo Kelvin
+    assert "o" + kelvin.lower() == "ok"  # el motivo del hueco
+    assert revisar_sql("select t.ok from public.entes t") == []
+    problemas = revisar_sql(f"select t.o{kelvin} from public.entes t")
+    assert any("ASCII" in p for p in problemas), problemas
+    for sql in (
+        f"select {kelvin} from public.entes",
+        "select e.nombré from public.entes e",
+        "select e.id from public.entés e",
+        "select e.id from public.entes e where e.id = 1 and ñ like ($1)",
+        f"select {chr(0x130)} from public.entes",
+    ):
+        assert any("ASCII" in p for p in revisar_sql(sql)), sql
+    # dentro de una cadena y de un comentario los caracteres no ASCII siguen valiendo (no son identificadores)
+    assert revisar_sql("select e.id from public.entes e where e.nombre = 'Ñandú'") == []
+    assert revisar_sql("select e.id from public.entes e -- comentario con ñ") == []
+    assert revisar_sql("select e.id from public.entes e /* ñ */ where e.activo") == []
+
+
+def test_todo_caracter_que_python_pasa_a_ascii_con_lower_esta_cubierto() -> None:
+    """Se recorre todo Unicode: los caracteres que no son ASCII y cuyo ``lower()`` sí lo es (hoy solo el signo Kelvin)
+    deben dejar el identificador rechazado."""
+    import sys
+
+    raros = [chr(c) for c in range(0x80, sys.maxunicode + 1) if chr(c).lower().isascii()]
+    assert chr(0x212A) in raros
+    for c in raros:
+        assert revisar_sql(f"select t.o{c} from public.entes t"), hex(ord(c))

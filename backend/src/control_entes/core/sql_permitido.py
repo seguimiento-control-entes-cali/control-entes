@@ -51,9 +51,13 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
      columna; verificado con ``select t.to_json from (select 1 as to_json) t``). Ese riesgo restante lo vigila una
      prueba contra PostgreSQL (``tests/integracion/test_esquema_conocido_en_bd.py``): toda función de un argumento
      que se llame como una columna conocida debe ser INMUTABLE, no ``security definer`` y estar en la lista explícita
-     de coincidencias revisadas (hoy solo ``path`` y ``sha256``). Funciones de extensiones de Supabase (pgTAP trae
-     ``ok`` e ``is``; ``ok`` es una columna conocida) y su ``search_path``: POR VERIFICAR (P-20 en
-     ``docs/backend/PREGUNTAS_ABIERTAS.md``).
+     de coincidencias revisadas (hoy solo ``path`` y ``sha256``). Lo medido en producción el 4-dic-2026 (P-19 en
+     ``docs/backend/PREGUNTAS_ABIERTAS.md``, sin validar por otro agente): pgTAP NO está instalado (no existen
+     ``ok`` ni ``is``, así que no hay colisión con la columna conocida ``ok``), ``pg_net`` 0.20.4 está instalado en
+     ``public`` y el único ajuste para todos los roles de la base es ``app.settings.jwt_exp=3600``. POR VERIFICAR
+     (P-20): si ``pg_net`` trae funciones de un solo argumento con nombre de columna conocida (en local no está
+     instalado y no se instaló), si hay otras extensiones con funciones así y el ``search_path`` de ``ce_app``
+     (el script 37 que lo crea no se ha ejecutado, P-18).
 
    LÍMITE (a propósito): no se admiten columnas de subconsultas, CTE ni alias que no existan en el esquema
    (``select t.total from (select count(*) as total ...) t`` se rechaza) ni la selección de un campo de una expresión
@@ -70,6 +74,25 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
    * las columnas del esquema (``e.nombre``) y las de una función de ``public`` en el ``from`` (``s.ok``) sí se
      califican. Si de verdad hace falta calificar un nombre calculado, se agrega a ``COLUMNAS_ADICIONALES`` con revisión
      y prueba.
+
+8. (Ronda 6, observaciones del validador de la ronda 5) Tres cierres sistemáticos, con la prueba DIFERENCIAL contra
+   PostgreSQL ``tests/integracion/test_sql_diferencial_en_bd.py`` (cada palabra de ``pg_get_keywords()`` como palabra
+   anterior de cada palabra de sintaxis con «(», en 26 plantillas: si la lista blanca dice «pasa», PostgreSQL no puede
+   haber ejecutado una función trampa con ese nombre):
+
+   * ``like (`` y ``join (`` solo valen tras algo que TERMINA una expresión (``_termina_una_expresion``). Antes, solo
+     las palabras reservadas contaban como «no termina» y ``fetch first like($1, $2)`` o ``fetch next join(1)`` pasaban
+     porque ``first`` y ``next`` (no reservadas) parecían un nombre. Ahora NINGUNA palabra de PostgreSQL (las 491 de
+     ``PALABRAS_DE_POSTGRESQL``, de cualquier categoría) termina una expresión, salvo los valores y los tipos
+     (``PALABRAS_DE_VALOR``, ``PALABRAS_DE_TIPO``), un nombre calificado (``e.path``) o un tipo tras ``::``. Una
+     columna llamada como una palabra de PostgreSQL (``path``, ``name``) debe calificarse delante de ``like (``;
+   * ``conflict (`` solo vale en ``insert ... on conflict (...)``: el ``on`` debe ser el de un ``insert`` del mismo
+     nivel de paréntesis, sin ``join`` ni ``using`` en medio (en ``join ... on conflict(x)`` el ``on`` es la condición
+     de la unión y ``conflict(x)`` es una llamada);
+   * ``into`` solo vale en un ``insert into`` que empieza una sentencia (o una CTE): ``select e.nombre insert into t
+     from ...`` (``insert`` como alias) es un ``select ... into`` que CREA la tabla ``t`` y pasaba la regla anterior;
+   * un identificador con caracteres que no son ASCII se rechaza: Python pasa el signo Kelvin (U+212A) a ``k``, y
+     ``t.oK`` pasaba la regla 7 como la columna ``ok`` mientras PostgreSQL llamaba a la función ``"oK"(t)``.
 
 Alcance y límites (modelo de amenaza, ``docs/backend/DISENO_BACKEND.md`` sección 13): el usuario final NUNCA controla
 texto SQL (siempre va por parámetros ``$1``, ``$2``...). Estas reglas protegen contra ERRORES y descuidos del propio
@@ -251,168 +274,93 @@ PALABRAS_CON_PARENTESIS: Final = frozenset(
 # ``update ... set (a, b) = ...``. ``partition`` e ``is`` ya no se aceptan en ningún lugar: no hay forma de sintaxis
 # permitida que los lleve seguidos de «(». (Ronda 5, observación O-1 del validador de la ronda 4.)
 
-# Palabras tras las cuales NO termina una expresión: las reservadas, «tipo-función» y de nombre de columna de PostgreSQL
-# 17 (``pg_get_keywords()``, catcode R, T o C) que no son un valor (``null``, ``current_user``...) ni un tipo
-# (``varchar``...), más ``PALABRAS_DE_CLAUSULA_NO_RESERVADAS``. Sirven para saber si ``like (`` o ``join (`` vienen
-# tras una expresión o un nombre (forma de operador o de unión) o tras algo que pide una expresión (llamada a
-# función). Una prueba contra ``pg_get_keywords()`` comprueba la lista; ante la duda se RECHAZA (una falsa alarma no
-# abre nada).
-PALABRAS_DE_CLAUSULA_NO_RESERVADAS: Final = frozenset(
+# TODAS las palabras de ``pg_get_keywords()`` de PostgreSQL 17 (las cuatro categorías: U no reservada, C de nombre de
+# columna, T «tipo-función» y R reservada: 491). Una prueba contra PostgreSQL (``test_sql_palabras_en_bd.py``) exige que
+# la lista sea exactamente la del catálogo del servidor: si PostgreSQL agrega una palabra, la prueba falla y obliga a
+# revisar. Sirven para saber si ``like (`` o ``join (`` vienen tras una expresión o un nombre (forma de operador o de
+# unión) o tras una palabra que pide una expresión (llamada a función). Ronda 6 (validador de la ronda 5): la ronda
+# 5 solo tenía las R, T y C y 18 de las U elegidas a mano; ``fetch first like($1, $2)`` y ``fetch next join(1)`` pasaban
+# porque ``first`` y ``next`` (U) no estaban. Ahora ninguna palabra de PostgreSQL cuenta como el final de una expresión,
+# salvo las de ``PALABRAS_DE_VALOR`` y ``PALABRAS_DE_TIPO`` (ver ``_termina_una_expresion``).
+# fmt: off
+PALABRAS_DE_POSTGRESQL: Final = frozenset(
     {
-        "by",
-        "conflict",
-        "escape",
-        "filter",
-        "groups",
-        "materialized",
-        "nothing",
-        "ordinality",
-        "over",
-        "partition",
-        "range",
-        "recursive",
-        "rows",
-        "set",
-        "share",
-        "update",
-        "within",
-        "zone",
+        "abort", "absent", "absolute", "access", "action", "add", "admin", "after", "aggregate", "all", "also",
+        "alter", "always", "analyse", "analyze", "and", "any", "array", "as", "asc", "asensitive", "assertion",
+        "assignment", "asymmetric", "at", "atomic", "attach", "attribute", "authorization", "backward", "before",
+        "begin", "between", "bigint", "binary", "bit", "boolean", "both", "breadth", "by", "cache", "call", "called",
+        "cascade", "cascaded", "case", "cast", "catalog", "chain", "char", "character", "characteristics", "check",
+        "checkpoint", "class", "close", "cluster", "coalesce", "collate", "collation", "column", "columns",
+        "comment", "comments", "commit", "committed", "compression", "concurrently", "conditional", "configuration",
+        "conflict", "connection", "constraint", "constraints", "content", "continue", "conversion", "copy", "cost",
+        "create", "cross", "csv", "cube", "current", "current_catalog", "current_date", "current_role",
+        "current_schema", "current_time", "current_timestamp", "current_user", "cursor", "cycle", "data", "database",
+        "day", "deallocate", "dec", "decimal", "declare", "default", "defaults", "deferrable", "deferred", "definer",
+        "delete", "delimiter", "delimiters", "depends", "depth", "desc", "detach", "dictionary", "disable",
+        "discard", "distinct", "do", "document", "domain", "double", "drop", "each", "else", "empty", "enable",
+        "encoding", "encrypted", "end", "enum", "error", "escape", "event", "except", "exclude", "excluding",
+        "exclusive", "execute", "exists", "explain", "expression", "extension", "external", "extract", "false",
+        "family", "fetch", "filter", "finalize", "first", "float", "following", "for", "force", "foreign", "format",
+        "forward", "freeze", "from", "full", "function", "functions", "generated", "global", "grant", "granted",
+        "greatest", "group", "grouping", "groups", "handler", "having", "header", "hold", "hour", "identity", "if",
+        "ilike", "immediate", "immutable", "implicit", "import", "in", "include", "including", "increment", "indent",
+        "index", "indexes", "inherit", "inherits", "initially", "inline", "inner", "inout", "input", "insensitive",
+        "insert", "instead", "int", "integer", "intersect", "interval", "into", "invoker", "is", "isnull",
+        "isolation", "join", "json", "json_array", "json_arrayagg", "json_exists", "json_object", "json_objectagg",
+        "json_query", "json_scalar", "json_serialize", "json_table", "json_value", "keep", "key", "keys", "label",
+        "language", "large", "last", "lateral", "leading", "leakproof", "least", "left", "level", "like", "limit",
+        "listen", "load", "local", "localtime", "localtimestamp", "location", "lock", "locked", "logged", "mapping",
+        "match", "matched", "materialized", "maxvalue", "merge", "merge_action", "method", "minute", "minvalue",
+        "mode", "month", "move", "name", "names", "national", "natural", "nchar", "nested", "new", "next", "nfc",
+        "nfd", "nfkc", "nfkd", "no", "none", "normalize", "normalized", "not", "nothing", "notify", "notnull",
+        "nowait", "null", "nullif", "nulls", "numeric", "object", "of", "off", "offset", "oids", "old", "omit", "on",
+        "only", "operator", "option", "options", "or", "order", "ordinality", "others", "out", "outer", "over",
+        "overlaps", "overlay", "overriding", "owned", "owner", "parallel", "parameter", "parser", "partial",
+        "partition", "passing", "password", "path", "placing", "plan", "plans", "policy", "position", "preceding",
+        "precision", "prepare", "prepared", "preserve", "primary", "prior", "privileges", "procedural", "procedure",
+        "procedures", "program", "publication", "quote", "quotes", "range", "read", "real", "reassign", "recheck",
+        "recursive", "ref", "references", "referencing", "refresh", "reindex", "relative", "release", "rename",
+        "repeatable", "replace", "replica", "reset", "restart", "restrict", "return", "returning", "returns",
+        "revoke", "right", "role", "rollback", "rollup", "routine", "routines", "row", "rows", "rule", "savepoint",
+        "scalar", "schema", "schemas", "scroll", "search", "second", "security", "select", "sequence", "sequences",
+        "serializable", "server", "session", "session_user", "set", "setof", "sets", "share", "show", "similar",
+        "simple", "skip", "smallint", "snapshot", "some", "source", "sql", "stable", "standalone", "start",
+        "statement", "statistics", "stdin", "stdout", "storage", "stored", "strict", "string", "strip",
+        "subscription", "substring", "support", "symmetric", "sysid", "system", "system_user", "table", "tables",
+        "tablesample", "tablespace", "target", "temp", "template", "temporary", "text", "then", "ties", "time",
+        "timestamp", "to", "trailing", "transaction", "transform", "treat", "trigger", "trim", "true", "truncate",
+        "trusted", "type", "types", "uescape", "unbounded", "uncommitted", "unconditional", "unencrypted", "union",
+        "unique", "unknown", "unlisten", "unlogged", "until", "update", "user", "using", "vacuum", "valid",
+        "validate", "validator", "value", "values", "varchar", "variadic", "varying", "verbose", "version", "view",
+        "views", "volatile", "when", "where", "whitespace", "window", "with", "within", "without", "work", "wrapper",
+        "write", "xml", "xmlattributes", "xmlconcat", "xmlelement", "xmlexists", "xmlforest", "xmlnamespaces",
+        "xmlparse", "xmlpi", "xmlroot", "xmlserialize", "xmltable", "year", "yes", "zone",
     }
 )
-PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = (
-    frozenset(
-        {
-            "all",
-            "analyse",
-            "analyze",
-            "and",
-            "any",
-            "array",
-            "as",
-            "asc",
-            "asymmetric",
-            "authorization",
-            "between",
-            "binary",
-            "both",
-            "case",
-            "cast",
-            "check",
-            "coalesce",
-            "collate",
-            "collation",
-            "column",
-            "concurrently",
-            "constraint",
-            "create",
-            "cross",
-            "default",
-            "deferrable",
-            "desc",
-            "distinct",
-            "do",
-            "else",
-            "except",
-            "exists",
-            "extract",
-            "fetch",
-            "for",
-            "foreign",
-            "freeze",
-            "from",
-            "full",
-            "grant",
-            "greatest",
-            "group",
-            "grouping",
-            "having",
-            "ilike",
-            "in",
-            "initially",
-            "inner",
-            "inout",
-            "intersect",
-            "into",
-            "is",
-            "isnull",
-            "join",
-            "json_array",
-            "json_arrayagg",
-            "json_exists",
-            "json_object",
-            "json_objectagg",
-            "json_query",
-            "json_scalar",
-            "json_serialize",
-            "json_table",
-            "json_value",
-            "lateral",
-            "leading",
-            "least",
-            "left",
-            "like",
-            "limit",
-            "merge_action",
-            "natural",
-            "none",
-            "normalize",
-            "not",
-            "notnull",
-            "nullif",
-            "offset",
-            "on",
-            "only",
-            "or",
-            "order",
-            "out",
-            "outer",
-            "overlaps",
-            "overlay",
-            "placing",
-            "position",
-            "primary",
-            "references",
-            "returning",
-            "right",
-            "row",
-            "select",
-            "setof",
-            "similar",
-            "some",
-            "substring",
-            "symmetric",
-            "table",
-            "tablesample",
-            "then",
-            "to",
-            "trailing",
-            "treat",
-            "trim",
-            "union",
-            "unique",
-            "using",
-            "values",
-            "variadic",
-            "verbose",
-            "when",
-            "where",
-            "window",
-            "with",
-            "xmlattributes",
-            "xmlconcat",
-            "xmlelement",
-            "xmlexists",
-            "xmlforest",
-            "xmlnamespaces",
-            "xmlparse",
-            "xmlpi",
-            "xmlroot",
-            "xmlserialize",
-            "xmltable",
-        }
-    )
-    | PALABRAS_DE_CLAUSULA_NO_RESERVADAS
+# fmt: on
+
+# Palabras de PostgreSQL que SÍ pueden ser el final de una expresión: valores (``null``, ``current_user``...) y nombres
+# de tipo (``varchar``...; ``x::varchar like (...)``). Una prueba contra PostgreSQL comprueba que son R, T o C.
+# fmt: off
+PALABRAS_DE_VALOR: Final = frozenset(
+    {
+        "null", "true", "false", "current_catalog", "current_date", "current_role", "current_time",
+        "current_timestamp", "current_user", "localtime", "localtimestamp", "session_user", "system_user", "user",
+        "current_schema", "end",
+    }
 )
+PALABRAS_DE_TIPO: Final = frozenset(
+    {
+        "bigint", "bit", "boolean", "char", "character", "dec", "decimal", "float", "int", "integer", "interval",
+        "json", "national", "nchar", "numeric", "precision", "real", "smallint", "time", "timestamp", "varchar",
+    }
+)
+# fmt: on
+
+# Palabras tras las cuales NO termina una expresión: toda palabra de PostgreSQL salvo los valores y los tipos. Se
+# rechaza ante la duda (una falsa alarma no abre nada): p. ej. una columna llamada como una palabra no reservada
+# (``path``, ``name``) delante de ``like (`` debe calificarse (``t.path like ($1)``).
+PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION: Final = PALABRAS_DE_POSTGRESQL - PALABRAS_DE_VALOR - PALABRAS_DE_TIPO
 
 # Nombres que pueden ir tras un punto (``alias.nombre``) además de las columnas del esquema (regla 7): columnas de
 # subconsultas o CTE que el código de un módulo defina con ``as``. VACÍO a propósito. Agregar uno exige revisión y pasa
@@ -583,6 +531,11 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
     prohibido = next((t for t in tokens if t.tipo == "prohibido"), None)
     if prohibido is not None:
         return [f"prohibido: {prohibido.valor}"]
+    no_ascii = next((t for t in tokens if t.tipo == "palabra" and not t.valor.isascii()), None)
+    if no_ascii is not None:
+        # Python pasa a ASCII algunos caracteres (el signo Kelvin U+212A -> ``k``) que PostgreSQL deja como letras
+        # distintas:        # ``t.oK`` pasaría la regla 7 como ``t.ok`` y PostgreSQL llamaría a la función ``"oK"(t)``.
+        return [f"identificador con caracteres que no son ASCII: «{no_ascii.valor}» (no se admiten sin comillas)"]
     if not tokens:
         return ["consulta vacía"]
 
@@ -606,9 +559,12 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
             continue
         palabra = t.valor.lower()
         if palabra == "into" and not (
-            k > 0 and cuerpo[k - 1].tipo == "palabra" and cuerpo[k - 1].valor.lower() == "insert"
+            k > 0 and _es_palabra(cuerpo[k - 1], "insert") and _insert_es_sentencia(cuerpo, k - 1)
         ):
-            problemas.append("«into» solo se admite después de «insert» (select ... into crea una tabla)")
+            problemas.append(
+                "«into» solo se admite en un «insert into» al comienzo de una sentencia (select ... into crea una"
+                " tabla, también con «insert» como alias)"
+            )
         elif palabra == "merge":
             problemas.append("«merge» no está permitido")
 
@@ -657,20 +613,28 @@ def _es_palabra(token: Token | None, *valores: str) -> bool:
     return token is not None and token.tipo == "palabra" and token.valor.lower() in valores
 
 
-def _termina_una_expresion(token: Token | None) -> bool:
-    """¿Puede ``token`` ser el último componente de una expresión o de un nombre (columna, alias, tabla, tipo)?
+def _termina_una_expresion(tokens: list[Token], k: int) -> bool:
+    """¿Puede ``tokens[k]`` ser el último componente de una expresión o de un nombre (columna, alias, tabla, tipo)?
 
-    Cierto para un parámetro, una cadena, un número, «)», «]» y una palabra que no está en
-    ``PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION``. Tras algo que termina una expresión, ``like (`` es el operador y
-    ``join (`` es una unión; tras algo que NO la termina (``select``, ``where``, «,», «(», un operador...) la misma
-    palabra con paréntesis es una llamada a función."""
-    if token is None:
+    Cierto para un parámetro, una cadena, un número, «)», «]», una palabra que NO es de PostgreSQL (un alias, una
+    columna, una tabla), un valor o un tipo (``PALABRAS_DE_VALOR``, ``PALABRAS_DE_TIPO``) y una palabra de PostgreSQL
+    solo si es parte de un nombre calificado (``e.path``) o un tipo tras «::» (``x::text``). Cualquier otra palabra de
+    PostgreSQL (``select``, ``where``, ``first``, ``next``... de cualquier categoría) pide una expresión o una cláusula
+    detrás: tras ella ``like (`` o ``join (`` es una llamada a función. Tras algo que SÍ termina una expresión, la
+    misma palabra con paréntesis es el operador o la unión (con una función no hay forma de escribirla: ``a like(1)``
+    es el operador ``like`` entre ``a`` y ``(1)``). Ante la duda se rechaza."""
+    if k < 0 or k >= len(tokens):
         return False
+    token = tokens[k]
     if token.tipo in ("parametro", "texto", "numero"):
         return True
     if token.tipo == "simbolo":
         return token.valor in (")", "]")
-    return token.tipo == "palabra" and token.valor.lower() not in PALABRAS_QUE_NO_TERMINAN_UNA_EXPRESION
+    palabra = token.valor.lower()
+    if palabra in PALABRAS_DE_VALOR or palabra in PALABRAS_DE_TIPO or palabra not in PALABRAS_DE_POSTGRESQL:
+        return True
+    anterior = tokens[k - 1] if k > 0 else None
+    return _es_simbolo(anterior, ".") or _es_simbolo(anterior, "::")
 
 
 def _anterior(tokens: list[Token], k: int, atras: int = 1) -> Token | None:
@@ -687,9 +651,59 @@ def _contexto_by(tokens: list[Token], k: int) -> bool:
     return _es_palabra(_anterior(tokens, k), "group", "order", "partition")
 
 
+def _insert_es_sentencia(tokens: list[Token], i: int) -> bool:
+    """¿Es ``tokens[i]`` (un ``insert``) el comienzo de una sentencia ``insert``, y no un alias (``select 1 insert into
+    t`` es un ``select ... into`` que CREA la tabla ``t``)? Mirando hacia atrás en el mismo nivel de paréntesis solo
+    puede haber el principio del nivel («(» de una CTE anidada o el inicio del texto) o la lista de CTE de un ``with``
+    (``with c as (...), d as materialized (...)``): nombres que no son palabras de PostgreSQL, ``with``,
+    ``recursive``, ``as``, ``materialized``, ``not``, comas y grupos entre paréntesis. Cualquier otra palabra
+    (``select``, ``from``...) o símbolo lo descarta."""
+    profundidad = 0
+    for j in range(i - 1, -1, -1):
+        t = tokens[j]
+        if _es_simbolo(t, ")"):
+            profundidad += 1
+        elif _es_simbolo(t, "("):
+            if profundidad == 0:
+                return True  # principio del nivel: una CTE anidada que empieza por insert
+            profundidad -= 1
+        elif profundidad == 0:
+            if t.tipo == "palabra":
+                palabra = t.valor.lower()
+                if palabra in PALABRAS_DE_POSTGRESQL and palabra not in PREAMBULO_DE_CTE:
+                    return False
+            elif not _es_simbolo(t, ","):
+                return False
+    return True
+
+
+PREAMBULO_DE_CTE: Final = frozenset({"with", "recursive", "as", "materialized", "not"})
+
+
 def _contexto_conflict(tokens: list[Token], k: int) -> bool:
-    """``insert ... on conflict (columnas)``."""
-    return _es_palabra(_anterior(tokens, k), "on")
+    """``insert into t (...) values (...) on conflict (columnas)``: la palabra va tras ``on`` y ese ``on`` es la
+    cláusula de un ``insert`` (la sentencia o una CTE anidada) del mismo nivel de paréntesis, SIN ``join`` ni
+    ``using`` entre el ``insert`` y el ``on``. En un ``join ... on conflict(x)`` (con o sin ``insert``) el ``on`` es la
+    condición de la unión y ``conflict(x)`` es una LLAMADA a función. Un ``insert ... select ... join ... on ... on
+    conflict`` se rechaza por prudencia: se escribe con una subconsulta (la unión va dentro de paréntesis)."""
+    if not _es_palabra(_anterior(tokens, k), "on"):
+        return False
+    profundidad = 0
+    for i in range(k - 2, -1, -1):
+        t = tokens[i]
+        if _es_simbolo(t, ")"):
+            profundidad += 1
+        elif _es_simbolo(t, "("):
+            if profundidad == 0:
+                return False  # se salió del nivel sin encontrar el insert
+            profundidad -= 1
+        elif profundidad == 0 and t.tipo == "palabra":
+            palabra = t.valor.lower()
+            if palabra in ("join", "using"):
+                return False
+            if palabra == "insert" and _es_palabra(tokens[i + 1] if i + 1 < len(tokens) else None, "into"):
+                return _insert_es_sentencia(tokens, i)
+    return False
 
 
 def _contexto_materialized(tokens: list[Token], k: int) -> bool:
@@ -708,16 +722,16 @@ def _contexto_join(tokens: list[Token], k: int) -> bool:
     """``left join (select ...) x``, ``from t x join (...)``, ``from (select ...) q join (...)``: tras una palabra de
     unión o tras un nombre, un alias o «)». Con ``select``, ``where``, «,», un operador... delante es una llamada."""
     anterior = _anterior(tokens, k)
-    return _es_palabra(anterior, *PALABRAS_DE_UNION) or _termina_una_expresion(anterior)
+    return _es_palabra(anterior, *PALABRAS_DE_UNION) or _termina_una_expresion(tokens, k - 1)
 
 
 def _contexto_like(tokens: list[Token], k: int) -> bool:
     """``x like ($1)``, ``x not like ($1)``, ``x ilike (...)``: la palabra va tras una expresión (operador). ``not``
     solo vale si ANTES de él hay una expresión: ``select not like('a','a')`` es una llamada."""
-    anterior = _anterior(tokens, k)
-    if _es_palabra(anterior, "not"):
-        anterior = _anterior(tokens, k, 2)
-    return _termina_una_expresion(anterior)
+    antes = k - 1
+    if _es_palabra(_anterior(tokens, k), "not"):
+        antes = k - 2
+    return _termina_una_expresion(tokens, antes)
 
 
 def _contexto_set(tokens: list[Token], k: int) -> bool:
@@ -735,7 +749,7 @@ def _contexto_set(tokens: list[Token], k: int) -> bool:
     i = 1 if resto and _es_palabra(resto[0], "only") else 0
 
     def es_nombre(j: int) -> bool:
-        return j < len(resto) and resto[j].tipo == "palabra" and _termina_una_expresion(resto[j])
+        return j < len(resto) and resto[j].tipo == "palabra" and _termina_una_expresion(resto, j)
 
     if not es_nombre(i):
         return False
