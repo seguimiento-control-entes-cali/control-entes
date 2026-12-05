@@ -3,7 +3,7 @@
 Pedido de Erika (5-dic-2026): el repositorio «perfectamente organizado, en la carpeta perfecta, con subcarpetas
 perfectas, nada suelto ni por fuera», para entregarlo a DATIC.
 
-**Estado: PROPUESTA.** En esta fase no se movió, renombró ni borró ningún archivo. Mover o borrar archivos del
+**Estado: fase 2 EJECUTADA el 5-dic-2026 con el «sí» de Erika (ver §9).** En la fase 1 no se movió, renombró ni borró ningún archivo. Mover o borrar archivos del
 repositorio requiere el «sí» de Erika sobre esta propuesta (CLAUDE.md, «Forma de trabajar»). Esta propuesta la
 debe revisar otro agente antes de ejecutarla.
 
