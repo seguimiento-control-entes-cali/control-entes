@@ -2106,6 +2106,13 @@
       "defecto": "''::text"
     },
     {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_hallazgos",
+      "columna": "formulacion_enviado_uid",
+      "defecto": null
+    },
+    {
       "nula": false,
       "tipo": "text",
       "tabla": "pm_hallazgos",
@@ -2919,7 +2926,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "37c894c82b4b753b3e4eb41059c7d462",
+      "md5": "dfdde9a1a4670d9d9e734f5c37be7bed",
       "nombre": "cerrar_requerimiento",
       "devuelve": "requerimientos",
       "argumentos": "p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text",
@@ -3095,7 +3102,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "7a2357f9f2dd65f1991e435f43388d19",
+      "md5": "700881b96e8a1e002e835d5e885f98aa",
       "nombre": "pm_acciones_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3111,7 +3118,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "1fde0bd1f88b481ae553c3323f8708fe",
+      "md5": "df489c1313aedc61a97d118e61965480",
       "nombre": "pm_buscar_informe",
       "devuelve": "TABLE(plan_id uuid, ejercicio text, creado_por text, fecha_suscripcion date)",
       "argumentos": "p_contraloria text, p_numero text",
@@ -3149,7 +3156,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "3877332cb8c8710cf0e98f93fcf25462",
+      "md5": "572d9a1bbd72512e147e231b667434b0",
       "nombre": "pm_hallazgos_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3157,7 +3164,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "b63c6f87d5f93c6762858d44b1b28d40",
+      "md5": "674747ef175345c06f160954e727a949",
       "nombre": "pm_importar",
       "devuelve": "uuid",
       "argumentos": "p jsonb",
@@ -3211,6 +3218,14 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "e4a6abfe07f7844b12b83137f65660b4",
+      "nombre": "pm_planes_suscribir_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "ad7f1702c40e57e626b40101d1e726a8",
       "nombre": "pm_reinsertar",
       "devuelve": "void",
@@ -3221,7 +3236,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "9353a8d39696fa63eaeaeb1ac3b2ed35",
+      "md5": "9bc3047ae6a677ada4cf89cc54ea8a43",
       "nombre": "pm_reportar_avance",
       "devuelve": "uuid",
       "argumentos": "p_accion uuid, p_fecha date, p_cantidad numeric, p_descripcion text, p_orfeo text, p_path text, p_hash text, p_validar boolean",
@@ -3259,7 +3274,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "68c86973f0bb03be81d98feb9dd7b4f1",
+      "md5": "f585a19ef5ecf982f62659cacb01a121",
       "nombre": "pm_revisar_avance",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_estado text, p_observacion text",
@@ -3269,7 +3284,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "a7550573cd7ffc912805f6d79adf153b",
+      "md5": "f14d1bb645a14ae577bb91df74b6bc38",
       "nombre": "pm_revisar_formulacion",
       "devuelve": "void",
       "argumentos": "p_hallazgo uuid, p_estado text, p_observacion text",
@@ -3295,6 +3310,14 @@
         "search_path=public"
       ],
       "seguridad_definidor": true
+    },
+    {
+      "md5": "d66046fea23e0b6b55a91980d2f76410",
+      "nombre": "req_cierre_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [],
+      "seguridad_definidor": false
     },
     {
       "md5": "0b90e4a456799eeb3f497eae2472946c",
@@ -3687,7 +3710,7 @@
       ],
       "tabla": "pm_acciones",
       "nombre": "pm_acc_del",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
+      "usando": "((current_rol() = 'admin'::text) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3753,7 +3776,7 @@
       ],
       "tabla": "pm_hallazgos",
       "nombre": "pm_hall_del",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text]))))",
+      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3766,7 +3789,7 @@
       "nombre": "pm_hall_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))"
+      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3832,7 +3855,7 @@
       "nombre": "pm_planes_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text, 'secretario'::text, 'enlace'::text]))"
+      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3852,9 +3875,9 @@
       ],
       "tabla": "pm_planes",
       "nombre": "pm_planes_upd",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (created_by = auth.uid()) AND (estado = 'formulacion'::text)))",
+      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (created_by = auth.uid())))"
+      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -4162,6 +4185,11 @@
     },
     {
       "tabla": "pm_planes",
+      "nombre": "trg_pm_planes_suscribir_guard",
+      "definicion": "CREATE TRIGGER trg_pm_planes_suscribir_guard BEFORE INSERT OR UPDATE OF estado ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_suscribir_guard()"
+    },
+    {
+      "tabla": "pm_planes",
       "nombre": "trg_pm_planes_touch",
       "definicion": "CREATE TRIGGER trg_pm_planes_touch BEFORE UPDATE ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_touch()"
     },
@@ -4184,6 +4212,11 @@
       "tabla": "requerimientos",
       "nombre": "trg_audit_req",
       "definicion": "CREATE TRIGGER trg_audit_req AFTER INSERT OR DELETE OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "requerimientos",
+      "nombre": "trg_req_cierre_guard",
+      "definicion": "CREATE TRIGGER trg_req_cierre_guard BEFORE INSERT OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION req_cierre_guard()"
     },
     {
       "tabla": "tema_manual",
@@ -5547,6 +5580,21 @@
       "argumentos": ""
     },
     {
+      "rol": "anon",
+      "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
       "rol": "authenticated",
       "funcion": "pm_reportar_avance",
       "argumentos": "p_accion uuid, p_fecha date, p_cantidad numeric, p_descripcion text, p_orfeo text, p_path text, p_hash text, p_validar boolean"
@@ -5605,6 +5653,21 @@
       "rol": "authenticated",
       "funcion": "registrar_error_app",
       "argumentos": "p_mensaje text, p_detalle jsonb"
+    },
+    {
+      "rol": "anon",
+      "funcion": "req_cierre_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "req_cierre_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "req_cierre_guard",
+      "argumentos": ""
     },
     {
       "rol": "service_role",
