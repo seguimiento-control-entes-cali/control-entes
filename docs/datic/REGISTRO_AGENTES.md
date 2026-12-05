@@ -1,0 +1,115 @@
+# Registro de agentes · Control de Entes
+
+> **Qué es:** cuántos agentes de IA (Claude) se crearon para este proyecto, con qué papel y para qué tarea.
+> **Corte:** 5-dic-2026. **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
+> diapositiva de agentes de `PRESENTACION_DATIC.md` cada 2 días.
+> **Fuente:** los registros de agentes que Claude Code guarda en el equipo de desarrollo (una línea por agente creado, con
+> fecha, modelo y descripción de la tarea), leídos el 5-dic-2026 por el coordinador y entregados a este agente; más el
+> agente que el coordinador lanzó al cierre de ese día. Las descripciones de las tareas se copian **tal cual**.
+
+## Cifra
+
+**61 agentes del proyecto** al 5-dic-2026.
+
+| Rol | Modelo | Cantidad |
+|---|---|---|
+| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet | 24 |
+| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus | 26 |
+| Análisis, diseño, auditoría, documentos y demo | Opus | 11 |
+| **Total** | | **61** |
+
+Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 34.
+
+**Cómo se contó y límites (dicho con franqueza):**
+- Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
+  este proyecto** y se excluye: quedan 60. Se suma el agente «Validar guion de la demo DATIC (PR #88)», validador, Opus, lanzado
+  por el coordinador el 5-dic-2026 después de esa lectura: **61**.
+- Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
+  de la 3.0): **por verificar**. La cifra es un mínimo.
+- Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
+  (O6/O7)»): son dos registros distintos y se cuentan como dos.
+- El **coordinador** (Claude en la conversación principal con Erika) no está en la cuenta: reparte, une y ejecuta lo autorizado.
+- La clasificación por rol sigue el modelo y la descripción: Sonnet = implementador; Opus con «Validar» o «Revalidar» = validador;
+  el resto de Opus = análisis, diseño, auditoría, documentos y demo.
+
+## Implementadores (Sonnet) · 24
+
+| # | Fecha | Modelo | Tarea |
+|---|---|---|---|
+| 1 | 1-dic-2026 | Sonnet | Implementar bloques A y B |
+| 2 | 2-dic-2026 | Sonnet | Corregir O6 rol nulo |
+| 3 | 2-dic-2026 | Sonnet | Corregir bloque B1 ronda 2 |
+| 4 | 2-dic-2026 | Sonnet | Corregir bloque B1 ronda 3 |
+| 5 | 2-dic-2026 | Sonnet | Implementar backend bloque A |
+| 6 | 2-dic-2026 | Sonnet | Implementar backend bloque A |
+| 7 | 2-dic-2026 | Sonnet | Implementar backend bloque B1 |
+| 8 | 2-dic-2026 | Sonnet | Implementar pendientes documentales |
+| 9 | 4-dic-2026 | Sonnet | Corregir bloque B1 ronda 4 |
+| 10 | 5-dic-2026 | Sonnet | AD-11: puerta pruebas backend |
+| 11 | 5-dic-2026 | Sonnet | AD-6: copia de seguridad diaria |
+| 12 | 5-dic-2026 | Sonnet | AD-9: revisión automática vulnerabilidades |
+| 13 | 5-dic-2026 | Sonnet | B1 ronda 6: corregir PR 78 |
+| 14 | 5-dic-2026 | Sonnet | Backend B-23 token JWKS |
+| 15 | 5-dic-2026 | Sonnet | Corregir PR 77 tras validación |
+| 16 | 5-dic-2026 | Sonnet | Corregir PR 78: distinct on |
+| 17 | 5-dic-2026 | Sonnet | Corregir informe auditor PR 83 |
+| 18 | 5-dic-2026 | Sonnet | Corregir script 34 sin pm_avisos |
+| 19 | 5-dic-2026 | Sonnet | Docs y respaldo tras 32-34 |
+| 20 | 5-dic-2026 | Sonnet | Mantener activa prueba + sugerencias |
+| 21 | 5-dic-2026 | Sonnet | Mejoras PR 77 observaciones |
+| 22 | 5-dic-2026 | Sonnet | Observaciones B1 (O-1 a O-6) |
+| 23 | 5-dic-2026 | Sonnet | Plan conexión en una semana |
+| 24 | 5-dic-2026 | Sonnet | Registrar mediciones en docs |
+
+## Validadores independientes (Opus) · 26
+
+| # | Fecha | Modelo | Tarea |
+|---|---|---|---|
+| 1 | 1-dic-2026 | Opus | Validar bloques A y B |
+| 2 | 2-dic-2026 | Opus | Revalidar correcciones bloque B1 |
+| 3 | 2-dic-2026 | Opus | Validar backend bloque A |
+| 4 | 2-dic-2026 | Opus | Validar backend bloque B1 |
+| 5 | 2-dic-2026 | Opus | Validar bloque B1 ronda 2 |
+| 6 | 2-dic-2026 | Opus | Validar diseño del backend |
+| 7 | 2-dic-2026 | Opus | Validar documentos 2.ª tanda |
+| 8 | 2-dic-2026 | Opus | Validar script 36 (O6/O7) |
+| 9 | 2-dic-2026 | Opus | Validar script 36 (O6/O7) |
+| 10 | 4-dic-2026 | Opus | Validar bloque B1 ronda 3 |
+| 11 | 4-dic-2026 | Opus | Validar bloque B1 ronda 4 |
+| 12 | 5-dic-2026 | Opus | Revalidar PR 77 (ad24f62) |
+| 13 | 5-dic-2026 | Opus | Revalidar PR 82 plan conexión |
+| 14 | 5-dic-2026 | Opus | Validar PR 75 de mediciones |
+| 15 | 5-dic-2026 | Opus | Validar PR 76 script 34 |
+| 16 | 5-dic-2026 | Opus | Validar PR 77 copia y plan |
+| 17 | 5-dic-2026 | Opus | Validar PR 78 B1 ronda 5 |
+| 18 | 5-dic-2026 | Opus | Validar PR 78 ronda 6 |
+| 19 | 5-dic-2026 | Opus | Validar PR 78 ronda 7 |
+| 20 | 5-dic-2026 | Opus | Validar PR 79 tablas vacías |
+| 21 | 5-dic-2026 | Opus | Validar PR 80 y 81 |
+| 22 | 5-dic-2026 | Opus | Validar PR 82 semana y media |
+| 23 | 5-dic-2026 | Opus | Validar auditoría DATIC PR 83 |
+| 24 | 5-dic-2026 | Opus | Validar corrección informe auditor |
+| 25 | 5-dic-2026 | Opus | Validar documento DATIC PR 86 |
+| 26 | 5-dic-2026 | Opus | Validar guion de la demo DATIC (PR #88) |
+
+## Análisis, diseño, auditoría, documentos y demo (Opus) · 11
+
+| # | Fecha | Modelo | Tarea |
+|---|---|---|---|
+| 1 | 20-nov-2026 | Opus | Analizar usabilidad módulo Planes |
+| 2 | 20-nov-2026 | Opus | Asesor de guion para la demo |
+| 3 | 20-nov-2026 | Opus | Auditoría técnica de la aplicación |
+| 4 | 20-nov-2026 | Opus | Director creativo de la demo |
+| 5 | 20-nov-2026 | Opus | Investigar fechas planes mejoramiento |
+| 6 | 2-dic-2026 | Opus | Estrategia de presentación para premio |
+| 7 | 2-dic-2026 | Opus | Inventario y diseño del backend |
+| 8 | 5-dic-2026 | Opus | Auditor DATIC: revisión de recepción |
+| 9 | 5-dic-2026 | Opus | Demo DATIC: guion y roles |
+| 10 | 5-dic-2026 | Opus | Documento y presentación DATIC |
+| 11 | 5-dic-2026 | Opus | Propuesta de orden del repositorio |
+
+## Excluido (no es de este proyecto)
+
+| Fecha | Modelo | Tarea |
+|---|---|---|
+| 26-nov-2026 | Haiku | Leer consolidado CNE declaraciones |
