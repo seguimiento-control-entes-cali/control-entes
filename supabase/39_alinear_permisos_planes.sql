@@ -476,6 +476,8 @@ do $$ begin
       for each row execute function public.req_cierre_guard();
   end if;
 end $$;
+-- Si una reversa lo desactivó, se vuelve a activar
+alter table public.requerimientos enable trigger trg_req_cierre_guard;
 
 -- 6. Autopruebas dentro de la transacción (cada una se deshace sola; si alguna falla, se deshace todo) ----------------
 -- Simulan una sesión CON usuario (auth.uid() no nulo) sin tocar datos reales: cada prueba crea sus propias filas
