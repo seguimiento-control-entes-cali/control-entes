@@ -113,3 +113,54 @@ def test_un_alias_con_el_nombre_de_una_funcion_peligrosa_no_cuela_el_nombre() ->
     propia consulta no cuenta: ``x.ts_stat`` con ``x`` escalar llamaría a ``ts_stat(x)``)."""
     sql = "select x.ts_stat from unnest(array[$1::text]) x, (select 1 as ts_stat) y"
     assert revisar_sql(sql)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ronda 5, O-5: cómo escribir las columnas calculadas (documentado en ``core/sql_permitido.py`` y DISENO §13.8)
+# ---------------------------------------------------------------------------------------------------------------------
+CALIFICADAS_SE_RECHAZAN = [
+    "select x.cuantos from (select count(*) as cuantos from public.entes) x",
+    "select s.vencidos from (select count(*) filter (where r.dias_restantes < 0) as vencidos"
+    " from public.v_requerimientos r) s",
+    "select e.id, u.ultimo from public.entes e left join lateral (select max(r.created_at) as ultimo"
+    " from public.requerimientos r where r.ente_id = e.id) u on true",
+    "select t.x from unnest($1::uuid[]) as t(x)",
+    "select q.n from (select row_number() over (order by e.nombre) as n from public.entes e) q",
+    "with c(ente, n) as (select ente_id, count(*) from public.requerimientos group by 1) select c.ente, c.n from c",
+    "with a as (select ente_id, count(*) as n from public.requerimientos group by 1),"
+    " b as (select ente_id, count(*) as n from public.requerimientos group by 1)"
+    " select a.ente_id, a.n, b.n from a join b on b.ente_id = a.ente_id",
+]
+SIN_CALIFICAR_PASAN = [
+    "select cuantos from (select count(*) as cuantos from public.entes) x",
+    "select vencidos from (select count(*) filter (where r.dias_restantes < 0) as vencidos"
+    " from public.v_requerimientos r) s",
+    "select e.id, ultimo from public.entes e left join lateral (select max(r.created_at) as ultimo"
+    " from public.requerimientos r where r.ente_id = e.id) u on true",
+    "select x from unnest($1::uuid[]) as t(x)",
+    "select n from (select row_number() over (order by e.nombre) as n from public.entes e) q",
+    "with c(ente, n) as (select ente_id, count(*) from public.requerimientos group by 1) select ente, n from c",
+    "with c as (select ente_id as ente, count(*) as n from public.requerimientos group by 1) select ente, n from c",
+    # dos subconsultas con una cuenta cada una: nombres distintos en lugar de a.n y b.n
+    "with a as (select ente_id, count(*) as n_a from public.requerimientos group by 1),"
+    " b as (select ente_id, count(*) as n_b from public.requerimientos group by 1)"
+    " select a.ente_id, n_a, n_b from a join b on b.ente_id = a.ente_id",
+    # las columnas del esquema y las de una función de public sí se califican
+    "select e.id, e.nombre, s.ok from public.entes e, public.verificar_cadena_auditoria() s",
+]
+
+
+@pytest.mark.parametrize("sql", CALIFICADAS_SE_RECHAZAN)
+def test_calificar_una_columna_calculada_se_rechaza_a_proposito(sql: str) -> None:
+    assert any("columna o tabla conocida" in p for p in revisar_sql(sql)), revisar_sql(sql)
+
+
+@pytest.mark.parametrize("sql", SIN_CALIFICAR_PASAN)
+def test_la_columna_calculada_sin_calificar_pasa(sql: str) -> None:
+    assert revisar_sql(sql) == []
+
+
+def test_un_nombre_sin_alias_nunca_es_una_llamada() -> None:
+    """Sin punto no hay notación de atributo: ``select ts_stat from t`` es una columna (o un error), no la función."""
+    assert revisar_sql("select ts_stat from public.entes") == []
+    assert revisar_sql("select ts_stat($1)")  # con paréntesis sí se revisa
