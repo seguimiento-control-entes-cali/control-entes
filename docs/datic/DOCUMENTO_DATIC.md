@@ -23,7 +23,8 @@ requerimientos que los organismos de control (Contraloría, Procuraduría, Perso
 dependencias de la Alcaldía, y a los planes de mejoramiento suscritos con la Contraloría General de Santiago de Cali (formato
 PM_01) y la Contraloría General de la República (Formularios 14 y 14.1) (`README.md:3-13`; `docs/PLANES_DE_MEJORAMIENTO.md:3-6`). Los requerimientos se
 tramitan en ORFEO; con esa información se alimenta el Excel de control, que se carga en la app (se puede hacer cada
-semana). Con cada carga, la app recalcula plazos y semáforos con la fecha del día (aclaración de Erika, 5-dic-2026).
+semana) (aclaración de Erika, 5-dic-2026). Los días restantes y el semáforo los calcula la app con la fecha del día
+cada vez que muestra los datos (`src/js/05-reglas-de-negocio.js:13-15`, `src/js/02-utilidades.js:47`).
 
 **Qué problema resolvió.** Antes, la Secretaría Privada recibía las solicitudes en ORFEO y las trasladaba a Control Interno,
 que llevaba un Excel de control y hacía un seguimiento por muestreo cada 15 días o cada mes (según Erika, 1-dic-2026; no
