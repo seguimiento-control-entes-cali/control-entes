@@ -42,3 +42,4 @@ nombre porque lo citan scripts SQL ya ejecutados (`supabase/32_ids_dependencia_e
 | [migracion/](migracion/) | Plan de la 3.0, decisiones (ADR), matriz de permisos, base bajo control (F4) |
 | [diseno/](diseno/) | `tokens.json`: colores del diseño |
 | [imagenes/](imagenes/) | Capturas de la demo |
+| [traslado/](traslado/) | Retiro de la copia vieja de sentisalud: aviso que se publicaría, paso a paso y orden |
