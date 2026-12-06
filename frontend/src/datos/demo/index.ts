@@ -893,6 +893,11 @@ export function datosDemo(): Datos {
       async reportar(a0, o, archivo) {
         const p = actual?.perfil;
         const a = planes.acciones.find(x => x.id === a0.id);
+        if (p && a && ['admin', 'control_interno'].includes(p.rol))
+          throw new ErrorDatos(
+            'sin_permiso',
+            'Los avances los reporta la dependencia responsable; Control Interno los valida'
+          );
         if (!p || !a || !puedeReportar(a, p.rol, p.dependenciaId))
           throw new ErrorDatos(
             'sin_permiso',

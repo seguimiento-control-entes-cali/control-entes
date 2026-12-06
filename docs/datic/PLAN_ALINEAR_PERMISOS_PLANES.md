@@ -64,14 +64,16 @@
 |---|---|---|
 | H1 | **APROBADA**: el plan se suscribe con sus hallazgos, pero **solo cuando Control Interno validó la formulación de todos** (bloqueo en base y pantalla, todos los roles) | Script 40 (§1.5) y pantalla 3.0 |
 | H3 | **APROBADA, variante A** (§2.2): nadie valida su propio trabajo; el Super administrador conserva la opción de validar como respaldo, **nunca sobre lo que él mismo envió o reportó** | Script 40 (§2.2) y pantalla 3.0 |
-| §2.3 | Un hallazgo **validado** que el Super administrador modifica (causa o acciones) **vuelve a «enviado»** para que Control Interno lo revalide (opción 1) | Script 40 (§2.3) |
+| §2.3 | **REEMPLAZADA (Erika, 5-dic-2026, «nooo es verdad el [que] cambia la causa o las acciones es la dependencia»; «control interno revisa y valida y devuelve»; eligió «No, bloquearlo»):** el Super administrador **nunca** cambia el análisis de causa ni las acciones (crear, cambiar, borrar), en ningún estado; si hay un error, Control Interno devuelve el hallazgo y la dependencia corrige y reenvía. Ya no existe «vuelve a enviado» | Script 40 (§2.3) y pantalla 3.0 |
+| H2 (ajuste) | **El Super administrador tampoco reporta avances** (Erika, 5-dic-2026, tras el informe del experto en Control Interno): reporta solo la dependencia (secretario o enlace); Control Interno revisa. «Importar Excel» igual | Script 40 (`pm_reportar_avance`) y pantalla 3.0 |
+| H15 (nuevo) | **Prórrogas:** las concede la Contraloría; en la app las **registra Control Interno** (el Super administrador, como respaldo). Se corrige el error de que Control Interno no podía | Script 39 (`pm_resolver_prorroga`) |
 | §1.4 «Importar Excel» | **Se queda como está** (opción 1: mantener la excepción; no se agrega ninguna regla en `pm_importar`) | Sin cambio; se escribe como excepción del proceso en el documento para DATIC |
 | H14 (§15) | **NO se hace nada** («déjalo como está»): no se implementa el disparador de `profiles` | Sin cambio |
 | H12 (§10) | Se usa el dominio reservado `@ficticio.test` (alternativa que el plan propone, la misma de las pruebas de la base) | Demo 3.0 y pruebas; estado en §16 |
 | Resto | H2, H4, H5, H6, H7, H8, H10 ampliado, H13, `formulacion_enviado_uid` con sus tres puntos, orden de disparadores, textos iguales base/pantalla y orden de la lista de hallazgos: **tal como dice este plan** | Scripts 39 y 40 y pantalla 3.0 |
 
 Consecuencia sobre el reparto de scripts: como H1 y H3-A ya están decididos, el **40 sí se escribe**. El **39** lleva lo
-que no depende de decisiones (H2, H4, H5, H7, H8, H10, H13) y el **40** lleva H1, H3-A, §2.3 y `formulacion_enviado_uid`.
+que no depende de decisiones (H2, H4, H5, H7, H8, H10, H13) y el **40** lleva H1, H3-A, §2.3 (bloqueo, ver arriba), H2 ajustado para el Super administrador y `formulacion_enviado_uid`. El 39 lleva además H15.
 El 38 lo tomó la rama `feat/respaldo-diario` (`supabase/38_respaldo_diario.sql`, verificado en esa rama el 5-dic-2026),
 por eso aquí van el 39 y el 40.
 
@@ -519,6 +521,26 @@ estado del hallazgo desde la guarda de la acción se hace activando `pm.interno`
 no lo frene. Cambios en `pm_hallazgos_rol_guard` y `pm_acciones_rol_guard` (ambas ya se reemplazan en el 40).
 
 **Decisión de Erika (5-dic-2026): opción 1**, dentro de la variante A de H3.
+
+> **REEMPLAZADA el mismo 5-dic-2026 (decisión final, manda sobre la tabla de arriba).** Erika: «nooo es verdad el [que]
+> cambia la causa o las acciones es la dependencia», «control interno revisa y valida y devuelve», y eligió la opción
+> «No, bloquearlo». Lo que queda en el script 40:
+> - El Super administrador (con usuario y sin `pm.interno`) **no cambia** `causa_metodo`, `causa_raiz`,
+>   `causa_documento` ni `causa_detalle` de ningún hallazgo, en **ningún estado**: la base responde «El análisis de
+>   causa lo formula la dependencia; Control Interno lo valida o lo devuelve».
+> - **No crea, no cambia (columnas de formulación) ni borra acciones**, en ningún estado: «Las acciones las formula la
+>   dependencia; Control Interno las valida o las devuelve». Siguen permitidas las columnas de seguimiento (`obs_ci*`,
+>   `cal_*`, `dependencia_id`, `updated_at`, `daci_*`, `avance`, `fecha_corte`).
+> - El hallazgo que el Super administrador crea a mano nace en «borrador» y con la causa **vacía** (la formula la
+>   dependencia).
+> - No se afecta: `pm_importar` y lo que lleva `pm.interno`, el SQL Editor (sin usuario), la papelera y las cascadas
+>   (borrar un plan o un hallazgo completo, `pm_eliminar_plan`), las funciones del módulo (incl. `pm_resolver_prorroga`).
+> - Si hay un error en lo formulado, el camino es: Control Interno **devuelve** el hallazgo, la dependencia corrige y
+>   lo reenvía. Por eso ya no existe «vuelve a enviado» ni se usa `pm.interno` desde la guarda de la acción.
+> - Pantalla 3.0 y demo: el Super administrador no ve «Análisis de causa», «Acción», «Editar acción» ni «Eliminar
+>   acción» (`frontend/src/dominio/formulacion.ts`, `features/planes/Formulacion.tsx`, `PantallaPlanes.tsx`).
+> - Sigue pudiendo **enviar** a revisión (`pm_enviar_formulacion` lo permite, `36`), aunque no formula: **por
+>   confirmar con Erika** si debe poder.
 
 ---
 
@@ -1096,21 +1118,25 @@ Hecho en el repositorio por el agente implementador, **sin validar por otro agen
 (prueba ni producción); todo se probó en PGlite con datos inventados.
 
 **Qué se entregó**
-- `supabase/39_alinear_permisos_planes.sql`: H2, H4, H5, H7, H8, H10 y H13. Protección por huellas, `alter policy`
+- `supabase/39_alinear_permisos_planes.sql`: H2, H4, H5, H7, H8, H10, H13 y H15 (prórrogas). Protección por huellas, `alter policy`
   (sin borrar políticas), funciones `pm_reportar_avance`, `cerrar_requerimiento`, `pm_revisar_formulacion`,
-  `pm_buscar_informe`, `pm_importar` y `pm_hallazgos_rol_guard`; disparador nuevo `trg_req_cierre_guard` (marca
+  `pm_buscar_informe`, `pm_importar`, `pm_resolver_prorroga` y `pm_hallazgos_rol_guard`; disparador nuevo `trg_req_cierre_guard` (marca
   `req.interno`); autopruebas que se deshacen solas y verificación final true/false.
-- `supabase/40_suscribir_y_autovalidacion.sql`: H1, H3-A (variante A) y §2.3. Columna `formulacion_enviado_uid`,
+- `supabase/40_suscribir_y_autovalidacion.sql`: H1, H3-A (variante A), §2.3 (bloqueo, decisión final) y el Super administrador sin reportar avances. Columna `formulacion_enviado_uid`,
   guardas de hallazgos y acciones, `pm_revisar_formulacion`, `pm_revisar_avance`, `pm_reportar_avance` y el disparador
   `trg_pm_planes_suscribir_guard`.
-- Reversas `supabase/consultas/deshacer_39.sql` y `deshacer_40.sql` (primero el 40) y lectura previa de solo lectura
+- Reversas `supabase/consultas/deshacer_39.sql` y `deshacer_40.sql` (primero el 40; `deshacer_39` lleva una guardia que se detiene sin cambiar nada si el 40 sigue puesto) y lectura previa de solo lectura
   `supabase/consultas/lectura_previa_39_40.sql`. Ningún archivo nuevo contiene la palabra «drop».
 - `00_instalar_todo.sql` y `huella_esquema.json` regenerados; tipos de la 3.0 y lista de columnas del backend al día.
 - Backend: `sql_permitido.py` rechaza `req.interno` igual que `pm.interno` (4 casos nuevos en `test_candados_sql.py`).
 - 3.0: Oficio, formularios y pantallas de Planes; la demo aplica las mismas reglas. Sin cambios de diseño.
 
 **Decisiones de Erika aplicadas:** H1 aprobada; H3 variante A (el Super administrador valida solo lo que no envió);
-§2.3 (lo validado que él modifica vuelve a «enviado»); «Importar Excel» igual; H14 no se hace.
+§2.3 REEMPLAZADA («bloquearlo»): el Super administrador nunca cambia la causa ni las acciones, en ningún estado; el
+que formula es la dependencia, Control Interno revisa, valida y devuelve; el Super administrador tampoco reporta
+avances (solo la dependencia); las prórrogas las registra Control Interno (H15); «Importar Excel» igual; H14 no se hace.
+Queda para otro PR (no se hizo aquí): cambiar «Aprobar y suscribir» por «Registrar la suscripción»; la palabra
+«Validado» se queda.
 
 **H12 (correos `@ficticio.test`): NO se hizo.** La app exige `@cali.gov.co` en el directorio, las cuentas y la
 configuración (`frontend/src/dominio/directorio.ts`, `cuentas.ts`, `configuracion.ts`), así que cambiar solo los datos
@@ -1128,13 +1154,33 @@ cambio de otro tamaño y riesgo: queda para una tarea aparte con su decisión (v
 - Backend: `test_candados_sql.py` 423 passed, 9 xfailed; `ruff`, `ruff format --check` y `esquema_conocido --revisar` OK.
 - `generar-instalador --revisar`, `bd:huella:revisar` y `tipos:bd:revisar`: al día.
 
-**Hallazgo anterior a este trabajo (se reporta, no se corrige aquí; por verificar su efecto en la pantalla):** Control
-Interno no puede conceder una prórroga de una acción. `pm_resolver_prorroga` (`supabase/22_fecha_colombia.sql:206-232`)
+**H15 · Prórrogas (corregido en el script 39, decisión de Erika del 5-dic-2026).** Hallazgo anterior a este trabajo:
+Control Interno no podía conceder una prórroga de una acción. `pm_resolver_prorroga` (`supabase/22_fecha_colombia.sql:206-232`)
 actualiza `fecha_fin` y `fecha_fin_original` sin activar `pm.interno`, y la guarda `pm_acciones_rol_guard`
 (`supabase/31:28-45`) le responde «Control Interno no modifica la acción (fecha_fin, fecha_fin_original)». Comprobado
 en PGlite sobre la base sin 39 ni 40, con el 39 y con el 40: el mismo error en las tres. Funciona para el Super
-administrador. La pantalla ofrece la acción (`frontend/src/features/planes/Norma.tsx:403`). Corrección propuesta: un
-script aparte que active `pm.interno` dentro de `pm_resolver_prorroga` (decide Erika).
+administrador. La pantalla ofrece la acción (`frontend/src/features/planes/Norma.tsx:403`). **Corrección hecha en el
+39:** `pm_resolver_prorroga` (copia de `22:206-232`, huella vigente `f913cd5e8167cf0ef77350f0ab0f4a5f`, nueva
+`a425c1497b564d0b86206c41ac34320b`) activa `pm.interno` solo alrededor del `update` de `pm_acciones`, después de todas
+las revisiones de rol y del artículo 16 (se desactiva al terminar). La prórroga la concede la Contraloría; en la app la
+registra Control Interno (el Super administrador, como respaldo); la dependencia no puede. Una escritura directa de
+`fecha_fin` por el Super administrador se rechaza (ya no hay excepción de prórroga en la guarda de acciones). Por
+verificar: si en producción ocurre igual hoy (no se consultó Supabase).
+
+**Huellas actuales** (`md5(replace(prosrc, E'',''))`): 39: `pm_reportar_avance` 0691154e…, `cerrar_requerimiento`
+dfdde9a1…, `pm_revisar_formulacion` f95484fa…, `pm_buscar_informe` df489c13…, `pm_importar` 674747ef…,
+`pm_hallazgos_rol_guard` 56f7c1f1…, `pm_resolver_prorroga` a425c149…. 40: `pm_reportar_avance`
+78dfb855dfbcc28ed4c46d8203179c92, `pm_hallazgos_rol_guard` 680257d178e2a23968a80b6e58420c7c, `pm_acciones_rol_guard`
+f82e28da6fbe0ed8ca1e31678027ef0f, `pm_revisar_formulacion` f14d1bb645a14ae577bb91df74b6bc38, `pm_revisar_avance`
+f585a19ef5ecf982f62659cacb01a121.
+
+**Pruebas de esta ronda (salida real, 5-dic-2026, equipo con pruebas livianas):** `node tests/permisos-planes-39-40.test.mjs`
+con `CE_PGLITE`: 695 verificaciones OK (bloque nuevo de §2.3 en los 4 estados, causa y acciones, hallazgo a mano con causa
+vacía, cascadas y `pm_eliminar_plan` intactos, `pm_importar` intacto; H2 del Super administrador; H15; guardia de
+orden de `deshacer_39`). Fallan sin la corrección: con el 40 sin las correcciones de §2.3, 29 fallas; sin la guardia
+de `deshacer_39`, falla «deshacer_39 antes que deshacer_40 se detiene»; con el 39 y el 40 de antes de A y B, 10 fallas
+(4 de H15 en la base con 39 y 6 en la base con 40: H2 del Super administrador y H15). `tests/rls.test.mjs` 173 OK y
+`tests/rol-nulo-niega.test.mjs` 130 OK.
 
 **Para ejecutar en Supabase (cuando corresponda; no se ha hecho):** lectura previa
 `supabase/consultas/lectura_previa_39_40.sql` (las 8 funciones deben salir «antes del 39»), luego el 39, luego el 40, en

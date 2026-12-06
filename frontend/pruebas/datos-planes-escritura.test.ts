@@ -49,14 +49,22 @@ describe('planes · escritura en la demostración', () => {
     const hid = await d.planes.guardar('hall', {
       plan_id: pid,
       numero: '1',
-      descripcion: 'Hallazgo de prueba'
+      descripcion: 'Hallazgo de prueba',
+      dependencia_id: 21
     });
     await expect(
       d.planes.guardar('hall', { plan_id: pid, numero: '1', descripcion: 'Otro' })
     ).rejects.toThrow('Ya existe un hallazgo con el número 1 en este plan');
+    // Script 40 (§2.3): el Super administrador no formula acciones; las formula la dependencia
+    await expect(d.planes.guardar('acc', accion(pid, hid))).rejects.toThrow(
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     const aid = await d.planes.guardar('acc', accion(pid, hid));
     const x = await d.planes.datos();
     expect(x.acciones.find(a => a.id === aid)).toMatchObject({ avance: 0, fecha_corte: null });
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     await d.planes.guardar('plan', { ejercicio: 'Auditoría de prueba editada' }, pid);
     expect((await d.planes.datos()).planes.find(p => p.id === pid)?.ejercicio).toBe(
       'Auditoría de prueba editada'
@@ -68,8 +76,14 @@ describe('planes · escritura en la demostración', () => {
       'pm_hallazgos INSERT',
       'pm_planes INSERT'
     ]);
-    // Sin avances se puede eliminar todo
+    // Sin avances se puede eliminar todo; la acción la borra la dependencia, no el Super administrador
+    await expect(d.planes.eliminar('acc', aid)).rejects.toThrow(
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     await d.planes.eliminar('acc', aid);
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     await d.planes.eliminar('hall', hid);
     await d.planes.eliminarPlan(pid);
     expect((await d.planes.datos()).planes.some(p => p.id === pid)).toBe(false);
@@ -81,8 +95,9 @@ describe('planes · escritura en la demostración', () => {
     const v = x.avances[0];
     if (!v) throw new Error('la semilla debe traer avances');
     const a = x.acciones.find(y => y.id === v.accion_id);
+    // Script 40 (§2.3): el Super administrador ya no borra acciones (ni con avances: antes lo frena la regla de formulación)
     await expect(d.planes.eliminar('acc', v.accion_id)).rejects.toThrow(
-      'La acción tiene avances reportados: no se puede eliminar'
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
     );
     await expect(d.planes.eliminar('hall', a?.hallazgo_id as string)).rejects.toThrow(
       'El hallazgo tiene acciones con avances reportados'
@@ -148,24 +163,24 @@ describe('planes · escritura en la demostración', () => {
     // acción de un hallazgo validado: queda por validar y él mismo no lo valida ni lo devuelve (lo revisa otra persona)
     const a = y.acciones.find(
       z =>
+        z.dependencia_id === 21 &&
         !y.avances.some(v => v.accion_id === z.id && v.estado === 'reportado') &&
         (y.hallazgos.find(h => h.id === z.hallazgo_id)?.formulacion_estado ?? 'validado') === 'validado' &&
         y.planes.find(p => p.id === z.plan_id)?.estado !== 'formulacion'
     );
     if (!a) throw new Error('debe haber una acción reportable sin avance pendiente');
+    // Decisión de Erika (5-dic-2026): el Super administrador ya no reporta avances; solo la dependencia
+    await expect(d.planes.reportar(a, avance(7), null)).rejects.toThrow(
+      'Los avances los reporta la dependencia responsable; Control Interno los valida'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     await d.planes.reportar(a, avance(7), null);
     const propio = (await d.planes.datos()).avances.find(
       v => v.accion_id === a.id && v.estado === 'reportado'
     );
-    expect(propio).toMatchObject({ reportado_por: 'demo-admin' });
+    expect(propio).toMatchObject({ reportado_email: 'enlace.demo@cali.gov.co' });
     expect((await d.planes.datos()).acciones.find(z => z.id === a.id)?.avance).not.toBe(7);
-    await expect(d.planes.revisar(propio?.id as string, 'validado', '')).rejects.toThrow(
-      'Un avance no lo valida quien lo reportó'
-    );
-    await expect(d.planes.revisar(propio?.id as string, 'devuelto', 'Ajustar el soporte')).rejects.toThrow(
-      'Un avance no lo valida quien lo reportó'
-    );
-    // Control Interno sí lo valida
+    // Control Interno lo valida
     await d.auth.ingresar('control.interno.demo@cali.gov.co', CLAVE_DEMO);
     await d.planes.revisar(propio?.id as string, 'validado', '');
     expect((await d.planes.datos()).acciones.find(z => z.id === a.id)).toMatchObject({

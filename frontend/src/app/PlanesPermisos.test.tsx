@@ -47,6 +47,20 @@ it('Control Interno: no ve el botón «Reportar avance» en ninguna acción (H2)
   expect(screen.queryAllByRole('button', { name: /Reportar avance/ })).toHaveLength(0);
 });
 
+it('Super administrador: no ve el botón «Reportar avance» (los avances los reporta solo la dependencia)', async () => {
+  const menu = await entrar('admin.demo@cali.gov.co');
+  fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: /Abrir Auditoría de cumplimiento a la contratación/ },
+      { timeout: 8000 }
+    )
+  );
+  await screen.findByText(/Hallazgos y acciones/);
+  expect(screen.queryAllByRole('button', { name: /Reportar avance/ })).toHaveLength(0);
+});
+
 it('Super administrador: «Nuevo plan» no ofrece «En ejecución» y empieza en formulación (H1)', async () => {
   const menu = await entrar('admin.demo@cali.gov.co');
   fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));

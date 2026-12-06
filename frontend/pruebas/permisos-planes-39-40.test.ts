@@ -112,10 +112,10 @@ describe('H1 · los textos de la pantalla son los de la base (script 40)', () =>
 });
 
 describe('permisos (funciones puras)', () => {
-  it('H2: Control Interno no reporta avances; el Super administrador y la dependencia sí (en la suya)', () => {
+  it('H2: solo la dependencia reporta avances (en la suya); ni Control Interno ni el Super administrador', () => {
     const a = { dependencia_id: 21 };
     expect(puedeReportar(a, 'control_interno', null)).toBe(false);
-    expect(puedeReportar(a, 'admin', null)).toBe(true);
+    expect(puedeReportar(a, 'admin', null)).toBe(false);
     expect(puedeReportar(a, 'enlace', 21)).toBe(true);
     expect(puedeReportar(a, 'secretario', 22)).toBe(false);
     expect(puedeReportar(a, 'alcalde', 21)).toBe(false);
@@ -342,7 +342,17 @@ describe('la demostración aplica las mismas reglas que la base', () => {
       descripcion: 'Avance de prueba con soporte',
       radicado_orfeo: '2026000000001'
     };
-    await expect(d.planes.reportar(a, o, null)).rejects.toThrow(/^El plan aún no está suscrito/);
+    // El Super administrador ya no reporta avances (decisión de Erika, 5-dic-2026): lo frena antes que cualquier otra regla
+    await expect(d.planes.reportar(a, o, null)).rejects.toThrow(
+      /^Los avances los reporta la dependencia responsable; Control Interno los valida/
+    );
+    // La dependencia sí puede intentarlo, y se le rechaza porque el plan aún no está suscrito
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
+    const y = await d.planes.datos();
+    const propia = y.acciones.find(z => z.dependencia_id === 21 && z.hallazgo_id === enviado?.id);
+    if (!propia)
+      throw new Error('la semilla debe traer una acción de la dependencia 21 en un hallazgo enviado');
+    await expect(d.planes.reportar(propia, o, null)).rejects.toThrow(/^El plan aún no está suscrito/);
   });
   it('H8: el aviso de informe repetido dice quién y cuándo, sin correo', async () => {
     const d = await demo('control.interno.demo@cali.gov.co');

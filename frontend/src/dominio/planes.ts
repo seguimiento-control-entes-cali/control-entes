@@ -703,13 +703,12 @@ export const validarDevolucion = (estado: string, obs: string) =>
     ? 'Indica a la dependencia por qué se devuelve el avance'
     : null;
 /**
- * ¿Puede reportar avance? El Super administrador, o secretaría y enlace en su dependencia. Control Interno NO reporta:
- * valida (script 39, H2; en la 2.x sí tenía el botón, pmCanReport, pero la base ya no se lo permite).
+ * ¿Puede reportar avance? Solo secretaría y enlace, en las acciones de su dependencia. Control Interno y el Super
+ * administrador NO reportan: Control Interno revisa (decisión de Erika, 5-dic-2026; scripts 39 y 40, H2; en la 2.x sí
+ * tenían el botón, pmCanReport, pero la base ya no se lo permite). «Importar Excel» no cambia.
  */
 export const puedeReportar = (a: Pick<Accion, 'dependencia_id'> | null, rol: string, dep: number | null) =>
-  !!a &&
-  (rol === 'admin' ||
-    (['secretario', 'enlace'].includes(rol) && !!dep && String(a.dependencia_id) === String(dep)));
+  !!a && ['secretario', 'enlace'].includes(rol) && !!dep && String(a.dependencia_id) === String(dep);
 export const puedeEditarPlanes = (rol: string) => ['admin', 'control_interno'].includes(rol);
 /**
  * Acciones que cuentan para vencimientos, alertas y cumplimiento: las de planes que ya no están en formulación.
