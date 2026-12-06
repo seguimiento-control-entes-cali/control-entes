@@ -4833,10 +4833,16 @@ select
 --         respaldo, pero no lo suyo: pm_revisar_formulacion y pm_revisar_avance lo comprueban, y pm_reportar_avance ya no
 --         valida «de inmediato». Para la formulación se guarda el id de quien la envió (columna nueva
 --         pm_hallazgos.formulacion_enviado_uid, que solo maneja la guarda del hallazgo).
---   2.3 · Mientras un hallazgo está «enviado», nadie cambia su análisis de causa ni crea, cambia o borra sus acciones
---         (tampoco el Super administrador: si hay que corregir, Control Interno lo devuelve). Si el Super administrador
---         modifica el análisis de causa o las acciones de un hallazgo ya «validado», el hallazgo vuelve a «enviado»,
---         con su id como quien lo envió, para que Control Interno lo revalide.
+--   2.3 · El análisis de causa y las acciones (en sus columnas de formulación) los formula SOLO la dependencia: el Super
+--         administrador no los crea, cambia ni borra en ningún estado del hallazgo (decisión de Erika del 5-dic-2026:
+--         «el que cambia la causa o las acciones es la dependencia; Control Interno revisa, valida y devuelve»). Si hay
+--         un error, Control Interno devuelve el hallazgo y la dependencia lo corrige y lo vuelve a enviar. Esto
+--         REEMPLAZA la idea anterior de que un hallazgo validado modificado por el Super administrador volviera a
+--         «enviado». Un hallazgo que el Super administrador agrega a mano nace en borrador y con la causa vacía.
+--         Siguen pudiendo: las columnas de seguimiento de las acciones (observación y calificación de Control Interno,
+--         verificación del DACI, avance y fecha de corte), la resolución de una prórroga solicitada, las funciones del
+--         módulo (importar, restaurar de la papelera), el SQL Editor y las tareas sin usuario, y borrar un plan o un
+--         hallazgo completo (sus acciones se van en cascada).
 --
 -- Qué NO cambia: las funciones del módulo (importar, restaurar de la papelera, enviar, validar, anotar el SIA),
 -- el SQL Editor y las tareas del servidor (sin usuario) siguen pasando; «Importar Excel» queda como está (decisión de
@@ -4866,8 +4872,8 @@ declare
     'pm_revisar_avance',      jsonb_build_array('68c86973f0bb03be81d98feb9dd7b4f1', 'f585a19ef5ecf982f62659cacb01a121'));
   v_guardas constant jsonb := jsonb_build_object(
     -- funciones de disparador (no son security definer): solo la huella
-    'pm_hallazgos_rol_guard', jsonb_build_array('56f7c1f11277551593d538a9f4164ea9', '572d9a1bbd72512e147e231b667434b0'),
-    'pm_acciones_rol_guard',  jsonb_build_array('7a2357f9f2dd65f1991e435f43388d19', '700881b96e8a1e002e835d5e885f98aa'));
+    'pm_hallazgos_rol_guard', jsonb_build_array('56f7c1f11277551593d538a9f4164ea9', '680257d178e2a23968a80b6e58420c7c'),
+    'pm_acciones_rol_guard',  jsonb_build_array('7a2357f9f2dd65f1991e435f43388d19', '9b8449b4871978cded653bcd0646e2dd'));
   r   record;
   v_n int;
 begin
@@ -4904,14 +4910,14 @@ alter table public.pm_hallazgos add column if not exists formulacion_enviado_uid
 --   (4) el hallazgo que el Super administrador agrega a mano ya no queda «validado» solo porque el plan no esté en
 --       formulación (H1): sigue el camino de todos (borrador); solo lo importado por la función del módulo y lo que crean
 --       las tareas sin usuario se conservan como antes;
---   (5) hallazgo «enviado»: nadie cambia su análisis de causa; hallazgo «validado» cuyo análisis de causa cambia el Super
---       administrador: vuelve a «enviado» con su id (§2.3).
+--   (5) §2.3 (decisión de Erika del 5-dic-2026): el Super administrador nunca cambia el análisis de causa (se rechaza en
+--       cualquier estado) y el hallazgo que agrega a mano nace con la causa vacía, como el de Control Interno: la formula la
+--       dependencia.
 create or replace function public.pm_hallazgos_rol_guard()
 returns trigger language plpgsql as $$
 declare
   v_rol text := public.current_rol();
   v_estado_plan text;
-  v_mail text;
 begin
   if tg_op = 'INSERT' then
     select estado into v_estado_plan from public.pm_planes where id = new.plan_id;
@@ -4928,10 +4934,9 @@ begin
     new.formulacion_obs := ''; new.formulacion_enviado_por := ''; new.formulacion_enviado_at := null;
     new.formulacion_revisado_por := ''; new.formulacion_revisado_at := null; new.sia_cargado_at := null;
     new.formulacion_enviado_uid := null;
-    if v_rol = 'admin' then return new; end if;
     if v_rol in ('secretario', 'enlace') then
       new.eval_cgsc := ''; new.eval_cgsc_obs := ''; new.eval_cgsc_fecha := null;
-    elsif v_rol = 'control_interno' then
+    elsif v_rol in ('control_interno', 'admin') then
       new.causa_metodo := ''; new.causa_raiz := ''; new.causa_documento := ''; new.causa_detalle := '{}'::jsonb;
     end if;
     return new;
@@ -4959,16 +4964,7 @@ begin
     if new.causa_metodo is distinct from old.causa_metodo or new.causa_raiz is distinct from old.causa_raiz
        or new.causa_documento is distinct from old.causa_documento
        or new.causa_detalle is distinct from old.causa_detalle then
-      if old.formulacion_estado = 'enviado' then
-        raise exception 'El hallazgo está enviado a Control Interno: su análisis de causa no se cambia hasta que lo valide o lo devuelva';
-      elsif old.formulacion_estado = 'validado' then
-        -- Lo validado es siempre lo que Control Interno vio: vuelve a revisión, con el id de quien lo cambió
-        v_mail := coalesce((select email from public.profiles where id = auth.uid()), '');
-        new.formulacion_estado := 'enviado';
-        new.formulacion_enviado_por := v_mail;
-        new.formulacion_enviado_at := now();
-        new.formulacion_enviado_uid := auth.uid();
-      end if;
+      raise exception 'El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve';
     end if;
     return new;
   end if;
@@ -4991,28 +4987,27 @@ begin
 end $$;
 
 -- pm_acciones_rol_guard: copia de la del script 31; se agrega, antes de la salida del Super administrador, la regla de
--- §2.2 y §2.3 para el Super administrador con usuario y sin pm.interno:
---   · hallazgo «enviado»: no crea, cambia (columnas de formulación) ni borra acciones;
---   · hallazgo «validado»: si crea, borra o cambia una acción en columnas de formulación, el hallazgo vuelve a «enviado»
---     (con su id) para que Control Interno lo revalide. Las columnas de seguimiento (observación y calificación de Control
---     Interno, verificación del DACI, traslado, avance) no cuentan. El plazo (fecha_fin y fecha_fin_original) tampoco
---     cuando lo cambia la resolución de una prórroga solicitada (pm_resolver_prorroga, que no activa pm.interno).
--- Al borrar un hallazgo, sus acciones se van en cascada: el hallazgo ya no existe y la regla no actúa.
+-- §2.3 (decisión de Erika del 5-dic-2026) para el Super administrador con usuario y sin pm.interno: no crea, no borra y no
+-- cambia las columnas de formulación de una acción, en ningún estado del hallazgo; la dependencia las formula y Control
+-- Interno las valida o las devuelve. Las columnas de seguimiento (observación y calificación de Control Interno,
+-- verificación del DACI, avance y fecha de corte) no cuentan. El plazo (fecha_fin y fecha_fin_original) tampoco cuando
+-- lo cambia la resolución de una prórroga solicitada (pm_resolver_prorroga, que no activa pm.interno).
+-- Al borrar un plan o un hallazgo completo, sus acciones se van en cascada: el plan o el hallazgo ya no existe y la
+-- regla no actúa.
 create or replace function public.pm_acciones_rol_guard()
 returns trigger language plpgsql as $$
 declare
   v_rol text := public.current_rol();
   v_dif text[];
-  v_estado text;
   v_cambia boolean;
-  v_mail text;
   v_hallazgo uuid;
   v_prorroga boolean := false;
 begin
   if v_rol = 'admin' and not (public.pm_interno() or auth.uid() is null) then
     v_hallazgo := case when tg_op = 'DELETE' then old.hallazgo_id else new.hallazgo_id end;
-    select formulacion_estado into v_estado from public.pm_hallazgos where id = v_hallazgo;
-    if v_estado in ('enviado', 'validado') then
+    -- Con el hallazgo y el plan vivos (si ya no existen, es la cascada de borrar el plan o el hallazgo completo)
+    if exists (select 1 from public.pm_hallazgos where id = v_hallazgo)
+       and (tg_op <> 'DELETE' or exists (select 1 from public.pm_planes where id = old.plan_id)) then
       if tg_op = 'UPDATE' then
         v_prorroga := exists (select 1 from public.pm_prorrogas pr
                                where pr.accion_id = new.id and pr.tipo = 'accion' and pr.estado = 'solicitada'
@@ -5028,15 +5023,7 @@ begin
         v_cambia := true;
       end if;
       if v_cambia then
-        if v_estado = 'enviado' then
-          raise exception 'El hallazgo está enviado a Control Interno: sus acciones no se cambian hasta que lo valide o lo devuelva';
-        end if;
-        v_mail := coalesce((select email from public.profiles where id = auth.uid()), '');
-        perform set_config('pm.interno', '1', true);
-        update public.pm_hallazgos
-           set formulacion_estado = 'enviado', formulacion_enviado_por = v_mail, formulacion_enviado_at = now()
-         where id = v_hallazgo;
-        perform set_config('pm.interno', '', true);
+        raise exception 'Las acciones las formula la dependencia; Control Interno las valida o las devuelve';
       end if;
     end if;
   end if;
@@ -5356,9 +5343,9 @@ select
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_revisar_avance(uuid, text, text)'::regprocedure)
     = 'f585a19ef5ecf982f62659cacb01a121'                                                            as huella_revisar_avance,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_hallazgos_rol_guard()'::regprocedure)
-    = '572d9a1bbd72512e147e231b667434b0'                                                       as huella_guarda_hallazgos,
+    = '680257d178e2a23968a80b6e58420c7c'                                                       as huella_guarda_hallazgos,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_acciones_rol_guard()'::regprocedure)
-    = '700881b96e8a1e002e835d5e885f98aa'                                                        as huella_guarda_acciones,
+    = '9b8449b4871978cded653bcd0646e2dd'                                                        as huella_guarda_acciones,
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pm_hallazgos'
             and column_name = 'formulacion_enviado_uid' and data_type = 'uuid')            as columna_enviado_uid,
   exists (select 1 from pg_trigger where tgname = 'trg_pm_planes_suscribir_guard' and tgrelid = 'public.pm_planes'::regclass

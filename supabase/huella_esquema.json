@@ -3102,7 +3102,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "700881b96e8a1e002e835d5e885f98aa",
+      "md5": "9b8449b4871978cded653bcd0646e2dd",
       "nombre": "pm_acciones_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3156,7 +3156,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "572d9a1bbd72512e147e231b667434b0",
+      "md5": "680257d178e2a23968a80b6e58420c7c",
       "nombre": "pm_hallazgos_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",

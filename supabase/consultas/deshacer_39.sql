@@ -6,8 +6,32 @@
 -- script 28 y del 13 (soportes_ins_pm). El disparador nuevo de requerimientos se DESACTIVA (no se borra: la función
 -- req_cierre_guard queda, sin uso). No cambia datos. Requiere la aprobación expresa de Erika antes de ejecutarlo.
 -- Al final, la verificación: todo debe salir en true.
+-- Guardia de orden: si el 40 sigue puesto (alguna de sus cinco funciones tiene la huella del 40, o su disparador de
+-- planes está activo), se detiene SIN cambiar nada y pide ejecutar antes deshacer_40.sql.
 -- =====================================================================
 begin;
+
+do $$
+declare r record;
+begin
+  for r in
+    select p.proname
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and md5(replace(p.prosrc, E'\r', '')) in (
+             '9bc3047ae6a677ada4cf89cc54ea8a43',   -- pm_reportar_avance del 40
+             'f14d1bb645a14ae577bb91df74b6bc38',   -- pm_revisar_formulacion del 40
+             'f585a19ef5ecf982f62659cacb01a121',   -- pm_revisar_avance del 40
+             '680257d178e2a23968a80b6e58420c7c',   -- pm_hallazgos_rol_guard del 40
+             '9b8449b4871978cded653bcd0646e2dd')   -- pm_acciones_rol_guard del 40
+  loop
+    raise exception 'El script 40 sigue puesto (función %): primero se ejecuta supabase/consultas/deshacer_40.sql. No se cambió nada.', r.proname;
+  end loop;
+  if exists (select 1 from pg_trigger where tgname = 'trg_pm_planes_suscribir_guard'
+               and tgrelid = 'public.pm_planes'::regclass and tgenabled <> 'D') then
+    raise exception 'El disparador del script 40 sigue activo: primero se ejecuta supabase/consultas/deshacer_40.sql. No se cambió nada.';
+  end if;
+end $$;
 
 alter policy pm_acc_del on public.pm_acciones
   using (public.current_rol() in ('admin','control_interno')

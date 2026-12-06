@@ -26,9 +26,9 @@ with conocidas(nombre, antes_39, huella_39, huella_40) as (
     ('pm_revisar_formulacion', 'a7550573cd7ffc912805f6d79adf153b', 'f95484faaab010ed060edfa42aac3bb2', 'f14d1bb645a14ae577bb91df74b6bc38'),
     ('pm_buscar_informe',      '1fde0bd1f88b481ae553c3323f8708fe', 'df489c1313aedc61a97d118e61965480', null),
     ('pm_importar',            'b63c6f87d5f93c6762858d44b1b28d40', '674747ef175345c06f160954e727a949', null),
-    ('pm_hallazgos_rol_guard', '3877332cb8c8710cf0e98f93fcf25462', '56f7c1f11277551593d538a9f4164ea9', '572d9a1bbd72512e147e231b667434b0'),
+    ('pm_hallazgos_rol_guard', '3877332cb8c8710cf0e98f93fcf25462', '56f7c1f11277551593d538a9f4164ea9', '680257d178e2a23968a80b6e58420c7c'),
     ('pm_revisar_avance',      '68c86973f0bb03be81d98feb9dd7b4f1', null, 'f585a19ef5ecf982f62659cacb01a121'),
-    ('pm_acciones_rol_guard',  '7a2357f9f2dd65f1991e435f43388d19', null, '700881b96e8a1e002e835d5e885f98aa'))
+    ('pm_acciones_rol_guard',  '7a2357f9f2dd65f1991e435f43388d19', null, '9b8449b4871978cded653bcd0646e2dd'))
 select c.nombre,
        (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = c.nombre) as cuantas,
        md5(replace(p.prosrc, E'\r', '')) as huella_actual,

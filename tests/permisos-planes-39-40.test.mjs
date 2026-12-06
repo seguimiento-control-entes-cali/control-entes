@@ -393,7 +393,11 @@ async function bateria(d) {
     ['admin', `delete from public.pm_acciones where id = '${id(21)}'`]
   ]);
   chk('H4 la dependencia no borra acciones de un hallazgo validado (0 filas)', r[0], CERO_FILAS);
-  chk('H4 el Super administrador sí borra una acción', r[1], SIN_ERROR_FILAS(1));
+  chk(
+    'H4 el Super administrador tampoco borra una acción suelta (§2.3: las acciones las formula la dependencia)',
+    r[1],
+    E(SIN_ERROR_FILAS(1), SIN_ERROR_FILAS(1), /Las acciones las formula la dependencia; Control Interno las valida o las devuelve/)
+  );
 
   // ===== H7 =====
   r = await flujo(d, [
@@ -933,134 +937,128 @@ async function bateria(d) {
     )
   );
 
-  // §2.3 · el Super administrador modifica un hallazgo validado / enviado
+  // §2.3 (decisión de Erika del 5-dic-2026) · el Super administrador NUNCA cambia el análisis de causa ni las acciones (columnas
+  // de formulación) de un hallazgo, en ningún estado: lo formula la dependencia y Control Interno valida o devuelve.
+  const MSG_CAUSA = /El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve/;
+  const MSG_ACC = /Las acciones las formula la dependencia; Control Interno las valida o las devuelve/;
+  const rechazo = (msg, antes = 'ok') => E(antes, antes, msg);
+  for (const [k, est] of ['borrador', 'enviado', 'validado', 'devuelto'].entries()) {
+    const p = 2300 + k * 10,
+      h = p + 1,
+      a = h + 1000;
+    r = await flujo(d, [
+      ...armarPlan(p, h, { formulacion: est }), // 0
+      ['admin', `update public.pm_hallazgos set causa_raiz = 'Causa raíz escrita por el Super administrador' where id = '${id(h)}'`], // 1
+      ['admin', `update public.pm_hallazgos set causa_metodo = 'arbol_problema' where id = '${id(h)}'`], // 2
+      ['admin', `update public.pm_hallazgos set causa_detalle = '{"pasos": ["uno"]}'::jsonb where id = '${id(h)}'`], // 3
+      [
+        'admin',
+        `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+                 values ('${id(p)}', '${id(h)}', ${A}, 'PRUEBA · acción nueva', '2026-12-01', '2027-06-30')`
+      ], // 4
+      ['admin', `update public.pm_acciones set meta = 'Meta cambiada' where id = '${id(a)}'`], // 5
+      ['admin', `delete from public.pm_acciones where id = '${id(a)}'`], // 6
+      ['admin', `update public.pm_acciones set obs_ci = 'Observación de seguimiento' where id = '${id(a)}'`], // 7 seguimiento: sí
+      ['admin', `update public.pm_hallazgos set descripcion = 'PRUEBA · otra descripción' where id = '${id(h)}'`], // 8 otra columna: sí
+      [
+        'admin',
+        `select formulacion_estado as e, causa_raiz as c, (select count(*)::int from public.pm_acciones where hallazgo_id = '${id(h)}') as n
+           from public.pm_hallazgos where id = '${id(h)}'`
+      ] // 9
+    ]);
+    const T = `§2.3 (${est}) el Super administrador `;
+    chk(T + 'no cambia la causa raíz', r[1], rechazo(MSG_CAUSA));
+    chk(T + 'no cambia el método de la causa', r[2], rechazo(MSG_CAUSA));
+    chk(T + 'no cambia el detalle de la causa', r[3], rechazo(MSG_CAUSA));
+    chk(T + 'no crea acciones', r[4], rechazo(MSG_ACC));
+    chk(T + 'no cambia acciones', r[5], rechazo(MSG_ACC));
+    chk(T + 'no borra acciones', r[6], rechazo(MSG_ACC));
+    chk(T + 'sí anota la observación de seguimiento de una acción', r[7], 'ok');
+    chk(T + 'sí cambia otra columna del hallazgo (la descripción)', r[8], 'ok');
+    chk(
+      T + 'deja todo como estaba: mismo estado, misma causa y la acción',
+      r[9],
+      E(
+        x => !x.error && x.filas[0].c !== 'Falta de lista de chequeo en la supervisión',
+        x => !x.error && x.filas[0].c !== 'Falta de lista de chequeo en la supervisión',
+        x =>
+          !x.error &&
+          x.filas[0].e === est &&
+          x.filas[0].n === 1 &&
+          x.filas[0].c === 'Falta de lista de chequeo en la supervisión'
+      )
+    );
+  }
+
+  // §2.3 · el Super administrador agrega un hallazgo a mano: nace en borrador y con la causa vacía (la formula la dependencia)
   r = await flujo(d, [
+    ...armarPlan(2380, 2381),
     [
       'admin',
-      `update public.pm_hallazgos set causa_raiz = 'Causa raíz corregida por el Super administrador' where id = '${id(11)}'`
-    ], // 0
-    [
-      'admin',
-      `select formulacion_estado as e, to_jsonb(h)->>'formulacion_enviado_uid' as u, formulacion_enviado_por as p from public.pm_hallazgos h where id = '${id(11)}'`
+      `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id, causa_metodo, causa_raiz, causa_detalle)
+               values ('${id(2382)}', '${id(2380)}', '2', 'PRUEBA · hallazgo a mano', ${A}, 'cinco_porques', 'Causa escrita por el Super administrador', '{"pasos": ["uno"]}'::jsonb)`
     ], // 1
     [
       'admin',
-      `update public.pm_hallazgos set causa_raiz = 'Otro cambio de la causa raíz' where id = '${id(11)}'`
-    ], // 2 ahora está enviado
-    ['admin', `select public.pm_revisar_formulacion('${id(11)}', 'validado', 'ok')`], // 3 no valida lo suyo
-    [
-      'admin',
-      `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
-               values ('${id(1)}', '${id(11)}', ${A}, 'PRUEBA · acción nueva', '2026-12-01', '2027-06-30')`
-    ], // 4 acción nueva en enviado
-    ['admin', `update public.pm_acciones set meta = 'Meta cambiada' where id = '${id(21)}'`], // 5
-    ['admin', `delete from public.pm_acciones where id = '${id(21)}'`], // 6
-    ['admin', `update public.pm_acciones set obs_ci = 'Observación de seguimiento' where id = '${id(21)}'`], // 7 seguimiento sí
-    ['ci', `select public.pm_revisar_formulacion('${id(11)}', 'devuelto', 'Ajustar la causa raíz')`], // 8
-    [
-      'admin',
-      `update public.pm_hallazgos set causa_raiz = 'Causa raíz corregida en devuelto' where id = '${id(11)}'`
-    ], // 9 devuelto: bien
-    ['admin', `select formulacion_estado as e from public.pm_hallazgos where id = '${id(11)}'`]
+      `select formulacion_estado as e, causa_metodo as m, causa_raiz as c, causa_detalle::text as d from public.pm_hallazgos where id = '${id(2382)}'`
+    ] // 2
   ]);
-  chk('§2.3 el Super administrador cambia la causa de un hallazgo validado', r[0], 'ok');
+  chk('§2.3 el Super administrador agrega un hallazgo a mano', r[1], 'ok');
   chk(
-    '§2.3 el hallazgo vuelve a «enviado» con el id y el correo del Super administrador',
-    r[1],
-    E(
-      x => !x.error && x.filas[0].e === 'validado',
-      x => !x.error && x.filas[0].e === 'validado',
-      x =>
-        !x.error &&
-        x.filas[0].e === 'enviado' &&
-        x.filas[0].u === U.admin[0] &&
-        x.filas[0].p === 'admin.ficticio@ficticio.test'
-    )
-  );
-  chk(
-    '§2.3 mientras está enviado, ni el Super administrador cambia la causa',
+    '§2.3 el hallazgo agregado a mano nace en borrador y con la causa vacía',
     r[2],
-    E('ok', 'ok', /está enviado a Control Interno: su análisis de causa no se cambia/)
-  );
-  chk(
-    '§2.3 el Super administrador no valida lo que él modificó',
-    r[3],
     E(
-      x => !!x.error,
-      x => !!x.error,
-      /usted mismo envió/
+      x => !x.error && x.filas[0].c === 'Causa escrita por el Super administrador',
+      x => !x.error && x.filas[0].c === 'Causa escrita por el Super administrador',
+      x => !x.error && x.filas[0].e === 'borrador' && x.filas[0].m === '' && x.filas[0].c === '' && x.filas[0].d === '{}'
     )
   );
-  chk(
-    '§2.3 mientras está enviado, no crea acciones',
-    r[4],
-    E('ok', 'ok', /está enviado a Control Interno: sus acciones no se cambian/)
-  );
-  chk('§2.3 mientras está enviado, no cambia acciones', r[5], E('ok', 'ok', /sus acciones no se cambian/));
-  chk('§2.3 mientras está enviado, no borra acciones', r[6], E('ok', 'ok', /sus acciones no se cambian/));
-  chk('§2.3 la observación de seguimiento no cuenta como formulación', r[7], 'ok');
-  chk(
-    '§2.3 Control Interno devuelve lo que modificó el Super administrador',
-    r[8],
-    E(
-      x => !!x.error,
-      x => !!x.error,
-      'ok'
-    )
-  );
-  chk('§2.3 devuelto: el Super administrador corrige', r[9], 'ok');
 
+  // §2.3 · lo que NO se bloquea: borrar un hallazgo o un plan completo (cascada), importar el Excel y la papelera
   r = await flujo(d, [
-    [
-      'admin',
-      `insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
-               values ('${id(2111)}', '${id(1)}', '${id(11)}', ${A}, 'PRUEBA · acción nueva', '2026-12-01', '2027-06-30')`
-    ], // 0 acción nueva en validado
-    [
-      'admin',
-      `select formulacion_estado as e, to_jsonb(h)->>'formulacion_enviado_uid' as u from public.pm_hallazgos h where id = '${id(11)}'`
-    ],
-    ['ci', `select public.pm_revisar_formulacion('${id(11)}', 'validado', 'Revalidado')`],
-    ['admin', `delete from public.pm_acciones where id = '${id(2111)}'`], // 3 borrar en validado
-    ['admin', `select formulacion_estado as e from public.pm_hallazgos where id = '${id(11)}'`],
-    [
-      'admin',
-      `update public.pm_hallazgos set descripcion = 'PRUEBA · otra descripción' where id = '${id(11)}'`
-    ], // 5 otra columna: sigue
-    ['admin', `select formulacion_estado as e from public.pm_hallazgos where id = '${id(11)}'`]
+    ...armarPlan(2390, 2391, { formulacion: 'validado' }),
+    ['admin', `delete from public.pm_hallazgos where id = '${id(2391)}'`], // 1 hallazgo validado completo (cascada)
+    ['admin', `select count(*)::int as n from public.pm_acciones where hallazgo_id = '${id(2391)}'`], // 2
+    ...armarPlan(2392, 2393, { formulacion: 'enviado' }).map(x => x), // 3 otro plan, hallazgo enviado
+    ['admin', `delete from public.pm_hallazgos where id = '${id(2393)}'`], // 4 hallazgo enviado completo (cascada)
+    ...armarPlan(2394, 2395, { formulacion: 'borrador' }), // 5
+    ['admin', `select public.pm_eliminar_plan('${id(2394)}')`], // 6 plan completo con pm_eliminar_plan
+    ['admin', `select count(*)::int as n from public.pm_acciones where plan_id in ('${id(2394)}', '${id(2392)}')`] // 7
   ]);
-  chk(
-    '§2.3 crear una acción en un hallazgo validado: el hallazgo vuelve a «enviado»',
-    r[1],
-    E(
-      x => x.filas[0].e === 'validado',
-      x => x.filas[0].e === 'validado',
-      x => x.filas[0].e === 'enviado' && x.filas[0].u === U.admin[0]
-    )
-  );
-  chk(
-    '§2.3 Control Interno revalida',
-    r[2],
-    E(
-      () => true,
-      () => true,
-      'ok'
-    )
-  );
-  chk(
-    '§2.3 borrar una acción en un hallazgo validado: vuelve a «enviado»',
-    r[4],
-    E(
-      x => x.filas[0].e === 'validado',
-      x => x.filas[0].e === 'validado',
-      x => x.filas[0].e === 'enviado'
-    )
-  );
-  chk(
-    '§2.3 cambiar otra columna del hallazgo no lo reabre',
-    r[6],
-    x => !x.error && x.filas[0].e === (modoEsperado === 'con40' ? 'enviado' : 'validado')
-  );
+  chk('§2.3 el Super administrador borra un hallazgo validado completo (cascada)', r[1], SIN_ERROR_FILAS(1));
+  chk('§2.3 la cascada se llevó sus acciones', r[2], x => !x.error && x.filas[0].n === 0);
+  chk('§2.3 el Super administrador borra un hallazgo enviado completo (cascada)', r[4], SIN_ERROR_FILAS(1));
+  chk('§2.3 el Super administrador elimina un plan completo (pm_eliminar_plan)', r[6], 'ok');
+  chk('§2.3 el plan eliminado y el hallazgo borrado no dejan acciones', r[7], x => !x.error && x.filas[0].n === 0);
+
+  const cargaConAcciones = JSON.stringify({
+    archivo: 'informe.xlsx',
+    plan: {
+      formato: 'PM_01_CGSC',
+      contraloria: 'Contraloría ficticia',
+      ejercicio: 'PRUEBA · informe con acciones',
+      fecha_suscripcion: '2026-11-01',
+      numero_informe: 'INF-23-ACC',
+      estado: 'en_ejecucion'
+    },
+    hallazgos: [
+      {
+        numero: '1',
+        descripcion: 'PRUEBA · hallazgo importado',
+        dependencia_id: A,
+        acciones: [{ accion: 'PRUEBA · acción importada', dependencia_id: A, fecha_inicio: '2026-12-01', fecha_fin: '2027-06-30' }]
+      }
+    ]
+  });
+  r = await flujo(d, [
+    ['admin', `select public.pm_importar($1::jsonb) as id`, [cargaConAcciones]], // 0
+    [
+      'admin',
+      `select count(*)::int as n from public.pm_acciones where accion = 'PRUEBA · acción importada'`
+    ] // 1
+  ]);
+  chk('§2.3 «Importar Excel» del Super administrador sigue trayendo hallazgos con acciones', r[0], 'ok');
+  chk('§2.3 la acción importada quedó guardada', r[1], x => !x.error && x.filas[0].n === 1);
 
   // prórroga: no cuenta como cambio de formulación
   r = await flujo(d, [
@@ -1229,6 +1227,14 @@ modoBase = modoEsperado = 'con40';
     despues40.error && /no coincide con ninguna versión esperada/.test(despues40.error),
     '39 después del 40 se detiene: ' + despues40.error
   );
+  // la reversa del 39 antes que la del 40 se detiene sin cambiar nada (guardia de orden, por huella)
+  const fotoConAmbos = await foto(d);
+  const rev39Antes = await enTransaccion('', R39);
+  ok(
+    rev39Antes.error && /primero se ejecuta supabase\/consultas\/deshacer_40\.sql\. No se cambió nada\./.test(rev39Antes.error),
+    'deshacer_39 antes que deshacer_40 se detiene: ' + rev39Antes.error
+  );
+  eq(await foto(d), fotoConAmbos, 'la guardia de orden de deshacer_39 no dejó ningún cambio');
   // reversa: 40 y luego 39 dejan la base como estaba antes de ambos
   const rv40 = await d.exec(R40);
   for (const [k, v] of Object.entries(rv40[rv40.length - 1].rows[0])) eq(v, true, 'reversa del 40: ' + k);
