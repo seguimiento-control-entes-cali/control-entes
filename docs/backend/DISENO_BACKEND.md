@@ -868,3 +868,35 @@ formatted», `mypy` «Success: no issues found in 82 source files», `lint-impor
 Python con `current_rol()` falla `test_si_python_y_la_base_discrepan_en_el_rol_se_niega`.
 **Por verificar:** formato exacto de las respuestas de la Data API frente al JSON del backend (se compara al conectar la
 3.0, bloque E); si `authenticated` puede leer `auth.mfa_factors` en Supabase (no se usa); conexión por el pooler (B-43).
+
+### 15.2 B-25 · `auditoria`
+**Rutas** (`backend/src/control_entes/modules/auditoria/api/rutas.py`):
+| Ruta | Contrato 3.0 | Acceso en el backend | Qué hace en la base |
+|---|---|---|---|
+| `GET /api/v1/auditoria/eventos` | `eventos()` (`contratos/index.ts:185`) | `acceso_roles(admin, alcalde, control_interno)` = política `audit_read` (`01_schema.sql:368-369`) | las 10 columnas que pide la 3.0 (`supabase/index.ts:503`), `order by a.id desc limit $1` con 300, solo lectura |
+| `POST /api/v1/auditoria/verificar` | `verificar()` (`contratos:187`) | `acceso_cualquier_rol()` (la función exige rol, `01:257-259`) + límite de frecuencia | `select v.ok, v.total, v.primer_id_roto from public.verificar_cadena_auditoria() v`, solo lectura |
+
+**Paridad:** respuestas con los nombres de `EventoAuditoria` y `ResultadoVerificacion` (`frontend/src/dominio/auditoria.ts:6-22`);
+`payload` y `cambios` son JSON (no texto); si la función no devuelve fila, el mismo texto de la 3.0 («La verificación no
+devolvió resultado.», `supabase/index.ts:513`). Diferencias a propósito: una dependencia recibe hoy 0 filas de la base y
+en el backend recibe 403 antes de tocarla; `created_at` sale con `datetime.isoformat()` (el mismo instante; el texto puede
+diferir del de la Data API en los ceros finales de los microsegundos: por verificar al conectar la 3.0). El backend
+nunca escribe en `audit_log` (§6).
+
+**Límite de frecuencia** (`core/limite_frecuencia.py`, `LimitadorFrecuencia` y `RegistroDeLimitadores` en
+`app.state.limitadores`, uno por aplicación): una verificación por usuario cada 30 s y una a la vez por copia; si no,
+429 `demasiadas_solicitudes` con `Retry-After` («espere N segundos» u «otra verificación en curso»). Un rechazo por
+simultaneidad no gasta el intervalo del usuario; la tabla de usuarios tiene tope (10 000). Valores PROVISIONALES (P-28),
+por copia (P-10). El candado de código prohíbe `getattr`/`setattr` con nombres no literales: por eso el registro vive en
+un atributo fijo de `app.state` creado por `crear_app`.
+
+**Preguntas nuevas:** P-27 (quién ve el contenido de los eventos; hoy, por paridad, supervisión completo) y P-28 (valores
+del límite). No se decidió nada en nombre de Erika.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida):
+`tests/unit/test_limite_frecuencia.py` «10 passed»; `tests/integracion/test_auditoria_api.py` «21 passed» (300 eventos
+del más nuevo al más antiguo con más de 300 en la base, campos y JSON iguales a la fila; dependencias, inactivo y
+sesiones sin `aal2` → 403; los 6 roles activos verifican con `total` = filas de la tabla; segundo pedido del mismo
+usuario → 429; una huella alterada en la base de prueba se detecta por la API con `primer_id_roto` exacto).
+**Sensibilidad (revertida):** con `acceso_cualquier_rol()` en `/eventos` fallan las 3 pruebas de dependencias; sin el
+limitador falla `test_la_verificacion_tiene_limite_de_frecuencia_por_usuario`.

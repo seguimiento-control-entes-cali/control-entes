@@ -31,6 +31,7 @@ from control_entes.core.bd import crear_pool, registrar_manejadores_bd
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
+from control_entes.core.limite_frecuencia import RegistroDeLimitadores
 from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
 from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro
@@ -40,6 +41,7 @@ from control_entes.core.sesion import (
     VerificadorRechazaTodo,
     VerificadorToken,
 )
+from control_entes.modules.auditoria.api.rutas import router as router_auditoria
 from control_entes.modules.identidad.api.rutas import router as router_identidad
 
 
@@ -115,6 +117,7 @@ def crear_app(
     app.state.config = config
     app.state.verificador = verificador or VerificadorRechazaTodo()
     app.state.pool = pool
+    app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
 
@@ -133,6 +136,7 @@ def crear_app(
 
     app.include_router(router_salud)
     app.include_router(router_identidad)
+    app.include_router(router_auditoria)
 
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie

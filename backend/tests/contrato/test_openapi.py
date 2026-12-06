@@ -27,6 +27,8 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/salud": {"get"},
     "/api/v1/identidad/yo": {"get"},
     "/api/v1/identidad/acceso": {"post"},
+    "/api/v1/auditoria/eventos": {"get"},
+    "/api/v1/auditoria/verificar": {"post"},
 }
 
 
@@ -62,3 +64,21 @@ def test_la_revision_falla_si_el_archivo_esta_desactualizado(tmp_path: Path, mon
 def test_en_desarrollo_la_app_sirve_el_mismo_contrato(cliente: TestClient) -> None:
     servido = cliente.get("/openapi.json").json()
     assert "/salud" in servido["paths"]
+
+
+def test_auditoria_tiene_los_nombres_del_contrato_de_la_3_0() -> None:
+    """``EventoAuditoria`` y ``ResultadoVerificacion`` de ``frontend/src/dominio/auditoria.ts:6-22``."""
+    esquemas = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))["components"]["schemas"]
+    assert set(esquemas["EventoRespuesta"]["properties"]) == {
+        "id",
+        "tabla",
+        "accion",
+        "registro_id",
+        "usuario",
+        "payload",
+        "cambios",
+        "prev_hash",
+        "hash",
+        "created_at",
+    }
+    assert set(esquemas["VerificacionRespuesta"]["properties"]) == {"ok", "total", "primer_id_roto"}
