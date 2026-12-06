@@ -796,3 +796,27 @@ firman con claves asimétricas se omiten si falta `cryptography` y lo dicen.
 3. ~~Decisión pendiente~~ **Resuelta el 5-dic-2026 (§14.8, §14.10)**: agregar `pyjwt[crypto]` a las dependencias de ejecución (hoy `pyjwt` es solo de desarrollo y `cryptography` no está en `uv.lock`); sin ella el modo `jwks` no arranca (por diseño, no queda abierto) y las 13 pruebas de firmas se omiten en CI.
 4. P-26 (proyecto real: tipo de firma **[respondido: ES256 en los dos, §14.1]**, `iss`/`aud` reales, JWKS con claves *standby*, forma de `/auth/v1/user`) sin responder; el modo queda `apagado` por defecto.
 5. Validación por otro agente (nadie ha repetido las pruebas ni buscado errores).
+
+### 14.10 Segunda sesión (5-dic-2026, implementador; SIN validar por otro agente)
+**Qué cambió (rama `feat/backend-b23-token`):** se unió `origin/main` (`efb3374`; la pregunta de B-23 pasó de P-20, que main ya
+usaba, a **P-26**); `pyjwt[crypto]>=2.15.1` pasó a `dependencies` (aprobada por Erika; §14.8); las pruebas de firmas, de la
+descarga real, de la aplicación y de punta a punta ya no se omiten si falta `cryptography`; la prueba
+`test_algoritmo_del_token_distinto_al_de_la_clave_se_rechaza` fija el motivo `algoritmo_distinto_al_de_la_clave` (ahora detecta
+M8); `tests/ayudas.py` usa `""` como clave de `alg: none` (con `cryptography` instalada, mypy exige el tipo); mutaciones nuevas
+M16 a M22 en `tests/mutaciones_auth.py`.
+**Salidas reales, en `backend/` (sin PostgreSQL local: no estaba levantado en 54329 ni en 54330, `pg_isready` «sin respuesta»):**
+- `uv run ruff check`: «All checks passed!»; `uv run ruff format --check`: «64 files already formatted»; `uv run mypy`:
+  «Success: no issues found in 63 source files»; `uv run lint-imports`: «Contracts: 4 kept, 0 broken.»
+- Los cinco archivos unitarios de B-23 juntos: «218 passed in 19.19s» (ninguno omitido).
+- `uv run pytest` completo: «1254 passed, 383 skipped, 9 xfailed in 71.86s». Los 383 omitidos son TODAS las pruebas de
+  integración (`tests/integracion`: «35 passed, 383 skipped»; motivo único «Falta CE_PG_ADMIN_URL»), incluida
+  `test_token_a_base.py`. Las cubre GitHub Actions (`CE_EXIGIR_BD=1`, que las vuelve obligatorias).
+- `uv run python -m tests.mutaciones_auth`: base «218 passed»; **21 de 22 mutaciones detectadas** (M1 a M13 y M15 a M22); M0 es
+  el control (pasa limpio, como debe).
+**M14 sigue sin detectarse, y por qué (mutante equivalente):** quitar el filtro `kty in (EC, RSA)` de `_clave_desde_jwk` no
+cambia nada observable, porque una clave `oct` cae igual en las otras dos barreras independientes: su algoritmo (HS256) no está en
+la lista blanca (`ES256,RS256`, que `auth_config` no deja ampliar: M15) y `_ALGORITMO_POR_TIPO` exige EC para ES256 y RSA para
+RS256. Ninguna prueba puede distinguirlo sin quitar también esas barreras. Se deja como defensa en profundidad y se declara aquí.
+**Sigue por verificar:** P-26 (2) `iss`/`aud` de un token real, (3) clave *standby* en el JWKS, (4) `/auth/v1/user` (solo para
+el respaldo, que con ES256 no hace falta); la batería en America/Bogota y la de integración las corre Actions; validación por
+otro agente.
