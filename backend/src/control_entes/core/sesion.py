@@ -73,9 +73,10 @@ class VerificadorToken(Protocol):
 
 
 class ProveedorPerfiles(Protocol):
-    """Busca el perfil de un usuario (en el bloque B: ``profiles`` dentro de la transacción del usuario)."""
+    """Busca el perfil de quien tiene la sesión (B-24: ``core/perfiles_bd.py`` lo lee de ``profiles`` DENTRO de la
+    transacción del propio usuario, por eso recibe la ``Sesion`` completa y no solo el ``sub``)."""
 
-    async def obtener(self, sub: str) -> Perfil | None: ...
+    async def obtener(self, sesion: Sesion) -> Perfil | None: ...
 
 
 class VerificadorRechazaTodo:
@@ -88,7 +89,7 @@ class VerificadorRechazaTodo:
 class PerfilesVacios:
     """Proveedor por defecto del bloque A: no conoce a nadie."""
 
-    async def obtener(self, sub: str) -> Perfil | None:
+    async def obtener(self, sesion: Sesion) -> Perfil | None:
         return None
 
 
@@ -97,7 +98,15 @@ def sesion_desde_claims(claims: Mapping[str, Any], ahora: datetime | None = None
 
     ``aal`` falta o es desconocido -> ``aal1`` (igual que ``coalesce(auth.jwt() ->> 'aal', 'aal1')``). Cualquier
     claim de rol o dependencia que traiga el token se ignora.
+
+    Sesiones ANÓNIMAS (observación O1 del validador de B-23, 5-dic-2026): Supabase da el rol ``authenticated`` también
+    a los usuarios anónimos y los distingue con el claim ``is_anonymous`` (``true`` para anónimos, ``false`` para
+    cuentas permanentes; https://supabase.com/docs/guides/auth/auth-anonymous, leída el 5-dic-2026). Esta aplicación
+    no tiene usuarios anónimos: se rechaza todo token cuyo ``is_anonymous`` exista y no sea exactamente ``false``
+    (también ``"true"``, ``1`` o ``null``: ante la duda, se niega). Un token sin ese claim se acepta como hasta hoy.
     """
+    if claims.get("is_anonymous", False) is not False:
+        raise TokenInvalido("Las sesiones anónimas no se aceptan.")
     sub = claims.get("sub")
     if not isinstance(sub, str):
         raise TokenInvalido("El token no trae usuario (sub).")

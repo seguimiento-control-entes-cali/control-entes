@@ -79,8 +79,8 @@ class PerfilesSimulados:
         self._perfiles[sub] = Perfil(rol=rol, activo=activo, tiene_factor_verificado=factor)
         return sub
 
-    async def obtener(self, sub: str) -> Perfil | None:
-        return self._perfiles.get(sub)
+    async def obtener(self, sesion: Sesion) -> Perfil | None:
+        return self._perfiles.get(sesion.sub)
 
 
 def token_de(sub: str, aal: Aal = "aal2", **kwargs: Any) -> str:

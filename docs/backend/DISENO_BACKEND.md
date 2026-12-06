@@ -820,3 +820,51 @@ RS256. Ninguna prueba puede distinguirlo sin quitar también esas barreras. Se d
 **Sigue por verificar:** P-26 (2) `iss`/`aud` de un token real, (3) clave *standby* en el JWKS, (4) `/auth/v1/user` (solo para
 el respaldo, que con ES256 no hace falta); la batería en America/Bogota y la de integración las corre Actions; validación por
 otro agente.
+
+## 15. Módulos `identidad` y `auditoria`, matriz endpoint × rol y RLS por el backend (B-24 a B-27; 5-dic-2026, implementador; SIN validar por otro agente)
+
+### 15.1 B-24 · `identidad` y piezas comunes para los módulos
+**Rutas** (`backend/src/control_entes/modules/identidad/api/rutas.py`):
+| Ruta | Contrato 3.0 | Acceso en el backend | Qué hace en la base |
+|---|---|---|---|
+| `GET /api/v1/identidad/yo` | `miPerfil()` (`frontend/src/datos/contratos/index.ts:99`) | `acceso_sesion()`: token válido, con cualquier `aal` | `select … from public.profiles p where p.id = auth.uid()` como el usuario; `null` si no hay perfil o está inactivo |
+| `POST /api/v1/identidad/acceso` | `registrarAcceso()` (`contratos:100`) | `acceso_cualquier_rol()` (política `acc_ins`, `supabase/05_actividad_informes.sql:28`) | `insert into public.accesos (user_id) values (auth.uid())`; responde 204 sin cuerpo |
+
+**Paridad con la 3.0** (`frontend/src/datos/supabase/index.ts:143-147`, `:64-75`, `:280-296`): el perfil usa los nombres
+del contrato (`id, correo, nombre, rol, dependenciaId, activo`; `correo` y `nombre` vacíos si la base trae `null`); un rol
+desconocido es «sin_permiso» con el mismo texto de `aPerfil` y se revisa ANTES de mirar si está activo; una cuenta
+inactiva da `null`. Diferencia a propósito: la 3.0 ignora el error de `registrarAcceso`; el backend sí lo responde (la
+adaptación de la 3.0 decidirá si lo ignora). El paso «falta el código de dos pasos» (`index.ts:156-164`) sigue en
+`RepositorioAuth` durante la convivencia: el backend devuelve el perfil propio con cualquier `aal`, porque un administrador
+sin código necesita verlo para que la app le pida activarlo (script 27) y la RLS ya le deja ver solo el suyo.
+
+**Piezas comunes nuevas en `core/`:**
+- `core/perfiles_bd.py` (`PerfilesBd`): el proveedor REAL de perfiles para la matriz de permisos. Lee `rol`, `activo` y
+  `public.current_rol()` en una transacción de solo lectura como el propio usuario. No lee `auth.mfa_factors` (no se
+  supone que `authenticated` pueda leerla en Supabase; por verificar): deduce el «factor verificado» del resultado de
+  `current_rol()` y compara la regla de Python (`sesion.rol_efectivo`) con la de la base; si difieren, registra
+  `rol_efectivo_discrepante` y NIEGA (prueba `test_si_python_y_la_base_discrepan_en_el_rol_se_niega`).
+- `core/transacciones.py` (`TransaccionesDeUsuario`, `transacciones_de`): los módulos nunca reciben el pool; reciben un
+  objeto que solo abre `contexto_de_usuario` con el pool de la aplicación y la sesión validada de la petición. Así se
+  respeta el candado que prohíbe importar `core/bd.py` fuera de `core/` y `main.py` (`tests/unit/test_candados_sql.py:512-539`).
+- `core/bd.py`: `registrar_manejadores_bd` traduce `BdNoDisponible` a 503 (`codigo` `red`, `Retry-After: 5`) y
+  `asyncpg.InsufficientPrivilegeError` (la base negó aunque el backend dejó pasar) a 403 sin el texto de PostgreSQL.
+- `core/config.py`: `CE_BD_URL` (opcional; `repr` oculto porque lleva la contraseña de `ce_app`). `main._ciclo_de_vida`
+  abre el pool al arrancar si está y no se inyectó otro; si la base rechaza la conexión o el rol no es `ce_app`, el backend
+  no arranca (`core/bd.py`, `_inicializar`). Sin `CE_BD_URL`: perfiles vacíos (403) y rutas con base en 503.
+- `core/sesion.py`: `ProveedorPerfiles.obtener` recibe la `Sesion` (antes el `sub`): el perfil se lee con la identidad del
+  usuario, que necesita el `aal` y los claims. **Observación O1 del validador de B-23:** `sesion_desde_claims` rechaza todo
+  token con `is_anonymous` distinto de `false` (Supabase da `authenticated` a los anónimos y los distingue con ese claim:
+  https://supabase.com/docs/guides/auth/auth-anonymous, leída el 5-dic-2026). Un token sin el claim se acepta como antes.
+- `core/errores.py`: títulos en español de 429 y 503 y código propio `demasiadas_solicitudes` (la 3.0 lo trata como `otro`).
+- `core/permisos.py`: `sesion_de(contexto)` (401 si una ruta pública la pidiera por error).
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`):
+`tests/unit/test_identidad.py` y `tests/unit/test_sesion_anonimos.py`: «20 passed»; `tests/integracion/test_identidad_api.py`
+(lista blanca de SQL ENCENDIDA, como en producción) más `test_token_a_base.py`: «27 passed». `tests/unit`, `tests/permisos` y
+`tests/contrato` juntos: «1240 passed, 9 xfailed». `ruff check` «All checks passed!», `ruff format --check` «83 files already
+formatted», `mypy` «Success: no issues found in 82 source files», `lint-imports` «4 kept, 0 broken», `openapi --revisar` al día.
+**Sensibilidad (revertida):** sin la regla de anónimos fallan 9 pruebas de `test_sesion_anonimos.py`; sin la comparación de
+Python con `current_rol()` falla `test_si_python_y_la_base_discrepan_en_el_rol_se_niega`.
+**Por verificar:** formato exacto de las respuestas de la Data API frente al JSON del backend (se compara al conectar la
+3.0, bloque E); si `authenticated` puede leer `auth.mfa_factors` en Supabase (no se usa); conexión por el pooler (B-43).

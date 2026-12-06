@@ -1,6 +1,59 @@
 {
   "components": {
     "schemas": {
+      "PerfilRespuesta": {
+        "description": "``Perfil`` de la 3.0: ``{ id, correo, nombre, rol, dependenciaId, activo }``.",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "dependenciaId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependenciaid"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "rol": {
+            "enum": [
+              "admin",
+              "alcalde",
+              "secretario",
+              "enlace",
+              "control_interno"
+            ],
+            "title": "Rol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "correo",
+          "nombre",
+          "rol",
+          "dependenciaId",
+          "activo"
+        ],
+        "title": "PerfilRespuesta",
+        "type": "object"
+      },
       "Salud": {
         "description": "Respuesta de ``GET /salud``.",
         "properties": {
@@ -30,6 +83,49 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/identidad/acceso": {
+      "post": {
+        "operationId": "registrar_acceso_api_v1_identidad_acceso_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registra el ingreso de quien tiene la sesión en public.accesos",
+        "tags": [
+          "identidad"
+        ]
+      }
+    },
+    "/api/v1/identidad/yo": {
+      "get": {
+        "operationId": "yo_api_v1_identidad_yo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PerfilRespuesta"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Yo Api V1 Identidad Yo Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
+        "tags": [
+          "identidad"
+        ]
+      }
+    },
     "/salud": {
       "get": {
         "description": "Responde si el proceso está vivo. No consulta la base (``/salud/lista`` llega con el bloque B).",
