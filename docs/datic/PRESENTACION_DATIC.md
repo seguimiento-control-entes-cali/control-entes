@@ -23,7 +23,8 @@
 - **Diagrama:** ninguno (íconos de los cinco perfiles).
 
 ### 3. Qué problema resolvió
-- **Mensaje:** de un Excel mensual y un seguimiento por muestreo a un seguimiento en tiempo real y completo.
+- **Mensaje:** de un Excel mensual y un seguimiento por muestreo a un seguimiento completo, actualizado con
+  la carga del Excel alimentado desde ORFEO (se puede hacer cada semana).
 - **Contenido:** antes: la Privada recibía en ORFEO y trasladaba a Control Interno, que llevaba el Excel de control y hacía
   seguimiento cada 15 días o cada mes (según Erika). Ahora: cada caso con plazo, alerta, soporte y auditoría; el seguimiento
   sigue siendo de Control Interno.
