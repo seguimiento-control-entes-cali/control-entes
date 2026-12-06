@@ -38,7 +38,7 @@ const kpi = (t: string) =>
   Number(screen.getByText(t, { selector: 'small' }).nextElementSibling?.textContent ?? 'NaN');
 
 describe('3.0 · Planes de mejoramiento (demo, edición)', () => {
-  it('Super administrador: crea un plan, le agrega un hallazgo y una acción', async () => {
+  it('Super administrador: crea un plan y le agrega un hallazgo (las acciones las formula la dependencia)', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const menu = await entrar('admin.demo@cali.gov.co');
     fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
@@ -60,27 +60,11 @@ describe('3.0 · Planes de mejoramiento (demo, edición)', () => {
     fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByText('Hallazgo agregado')).toBeTruthy();
     expect(await screen.findByText('Hallazgo 1')).toBeTruthy();
-    fireEvent.click(await screen.findByRole('button', { name: /Formular con sugerencias/ }));
-    v = await screen.findByRole('dialog');
-    expect(within(v).getByText(/Agregar acción · hallazgo 1/)).toBeTruthy();
-    escribir(v, /Acción correctiva/, 'Actualizar la tabla de retención documental');
-    escribir(v, /Unidad de medida/, 'Documentos');
-    escribir(v, /Cantidad de la meta/, '1');
-    escribir(v, /Fecha de inicio/, '2026-10-01');
-    escribir(v, /Fecha de terminación/, '2026-12-31');
-    // Sin dependencia nadie podría reportar: no guarda
-    fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
-    expect(
-      await screen.findByText('Asigna la dependencia responsable: sin ella nadie podrá reportar el avance')
-    ).toBeTruthy();
-    const dep = within(v).getByLabelText(/Dependencia responsable/) as HTMLSelectElement;
-    fireEvent.change(dep, { target: { value: (dep.options[1] as HTMLOptionElement).value } });
-    fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
-    expect(await screen.findByText('Acción agregada')).toBeTruthy();
-    expect(await screen.findByText('Actualizar la tabla de retención documental')).toBeTruthy();
-    // La nueva acción ya tiene sus botones de edición
-    expect(screen.getByRole('button', { name: 'Editar acción' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Eliminar acción' })).toBeTruthy();
+    // Decisión de Erika (5-dic-2026): las acciones las formula la dependencia; el Super administrador no ve esos botones
+    expect(screen.queryByRole('button', { name: /Formular con sugerencias/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Acción$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Editar acción' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Eliminar acción' })).toBeNull();
   });
 
   it('Super administrador: devolver exige el motivo; validar saca el avance de la lista por validar', async () => {
