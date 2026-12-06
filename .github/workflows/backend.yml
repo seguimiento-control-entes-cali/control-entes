@@ -1,24 +1,44 @@
 # Backend (docs/backend/PLAN_CONSTRUCCION.md, B-10 y B-12): calidad, pruebas en dos zonas horarias, construcción del
 # contenedor y, SOLO en un envío a main, publicación en ghcr.io (GitHub Packages).
-# Corre únicamente cuando cambia backend/** o este archivo; no toca los flujos actuales ni sus comprobaciones obligatorias.
+# Se dispara en TODA solicitud de cambios y en todo envío a main (sin filtro paths: un check obligatorio cuyo flujo no
+# corre por el filtro queda «Pending» para siempre; ver docs/backend/PLAN_CONSTRUCCION.md, nota de CI, hallazgo AD-11).
+# El trabajo «cambios» detecta si se tocó backend/**, este archivo o el detector; los trabajos pesados solo corren si es así,
+# y el trabajo final «backend-puerta» (siempre corre) es el ÚNICO nombre pensado para ser comprobación obligatoria de main.
 # Sin secretos propios: la publicación usa el GITHUB_TOKEN que GitHub entrega a cada ejecución.
 name: Backend
 on:
   push:
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'backend/**'
-      - '.github/workflows/backend.yml'
 
 # Permisos mínimos para todo el flujo; el único que escribe paquetes es el trabajo «publicar».
 permissions:
   contents: read
 
 jobs:
+  # Detecta si cambió backend/**, este flujo o el detector (scripts/detectar-cambios-backend.mjs, con pruebas en
+  # tests/detectar-cambios-backend.test.mjs). Sin acciones de terceros: solo git y Node. Ante cualquier duda responde «true».
+  cambios:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.detectar.outputs.backend }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: ¿Cambió el backend o su flujo?
+        id: detectar
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          CABEZA_PR: ${{ github.event.pull_request.head.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+          DESPUES_PUSH: ${{ github.sha }}
+        run: node scripts/detectar-cambios-backend.mjs
+
   calidad:
+    needs: cambios
+    if: needs.cambios.outputs.backend == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -71,7 +91,8 @@ jobs:
         run: uv run python -m control_entes.herramientas.openapi --revisar
 
   contenedor:
-    needs: calidad
+    needs: [cambios, calidad]
+    if: needs.cambios.outputs.backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -143,3 +164,46 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+
+  # Comprobación obligatoria única (la única que se agrega a las reglas de main). Corre SIEMPRE (always), incluso si
+  # los demás se omiten, fallan o se cancelan. Reglas:
+  #   - «cambios» debe terminar en éxito (si no se pudo decidir, la puerta se cierra).
+  #   - Si el backend cambió: calidad (las dos zonas) y contenedor deben estar en éxito; «publicar» solo puede estar en
+  #     éxito u omitido (se omite en toda solicitud de cambios porque solo corre en un envío a main).
+  #   - Si el backend no cambió: los tres trabajos pesados deben estar omitidos (la puerta pasa).
+  # Un trabajo fallido o cancelado nunca se acepta. No tiene permisos propios ni usa claves.
+  backend-puerta:
+    name: backend-puerta
+    needs: [cambios, calidad, contenedor, publicar]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluar resultados
+        env:
+          CAMBIOS: ${{ needs.cambios.result }}
+          HAY_BACKEND: ${{ needs.cambios.outputs.backend }}
+          CALIDAD: ${{ needs.calidad.result }}
+          CONTENEDOR: ${{ needs.contenedor.result }}
+          PUBLICAR: ${{ needs.publicar.result }}
+        run: |
+          echo "cambios=$CAMBIOS backend=$HAY_BACKEND calidad=$CALIDAD contenedor=$CONTENEDOR publicar=$PUBLICAR"
+          test "$CAMBIOS" = "success" || { echo "Falló la detección de cambios."; exit 1; }
+          case "$PUBLICAR" in
+            success|skipped) ;;
+            *) echo "La publicación terminó en «$PUBLICAR»."; exit 1 ;;
+          esac
+          if [ "$HAY_BACKEND" = "true" ]; then
+            if [ "$CALIDAD" = "success" ] && [ "$CONTENEDOR" = "success" ]; then
+              echo "Backend cambiado y probado: puerta abierta."
+            else
+              echo "Cambió el backend y calidad/contenedor no terminaron en éxito."; exit 1
+            fi
+          elif [ "$HAY_BACKEND" = "false" ]; then
+            if [ "$CALIDAD" = "skipped" ] && [ "$CONTENEDOR" = "skipped" ] && [ "$PUBLICAR" = "skipped" ]; then
+              echo "Sin cambios en el backend: pruebas omitidas, puerta abierta."
+            else
+              echo "Sin cambios en el backend pero hubo resultados inesperados."; exit 1
+            fi
+          else
+            echo "La detección no devolvió true ni false."; exit 1
+          fi

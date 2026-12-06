@@ -12,7 +12,7 @@ comprueba las dos y falla con ``DependenciaFaltante`` (el backend no arranca; no
 solo: las direcciones salen de ``ConfigAuth``; las pruebas inyectan un descargador falso o un servidor local.
 
 Todo lo que dependa de cómo se comporta el proyecto real (valor de ``iss``/``aud``, JWKS con claves *standby*, forma de
-la respuesta de ``/auth/v1/user``) está **por verificar** (``docs/backend/PREGUNTAS_ABIERTAS.md`` P-20) y es
+la respuesta de ``/auth/v1/user``) está **por verificar** (``docs/backend/PREGUNTAS_ABIERTAS.md`` P-26) y es
 configurable.
 """
 

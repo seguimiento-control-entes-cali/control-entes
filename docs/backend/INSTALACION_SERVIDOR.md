@@ -35,7 +35,7 @@ Están en `backend/.env.example` con su explicación. **Nunca** se escriben valo
 | `CE_ORIGENES_PERMITIDOS` | Sí | Direcciones de la app web que pueden llamar al backend, separadas por comas. Sin comodines; en producción solo `https://`. |
 | `CE_SUPABASE_URL` | No (bloque A) | Dirección del proyecto de Supabase (`https://<proyecto>.supabase.co`). |
 | `CE_SUPABASE_CLAVE_PUBLICABLE` | No (bloque A) | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública. |
-| `CE_AUTH_MODO` | No | `apagado` (por defecto: el backend rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta). Necesita `CE_SUPABASE_URL` (y la clave publicable para el respaldo) y la biblioteca `pyjwt[crypto]`, **todavía no incluida en la imagen** (`DISENO_BACKEND.md` §14.8, P-20). No encender antes de responder P-20. Otras `CE_AUTH_*` (emisor, audiencia, JWKS, algoritmos, tiempos): ver `backend/.env.example`. |
+| `CE_AUTH_MODO` | No | `apagado` (por defecto: el backend rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta). Necesita `CE_SUPABASE_URL` (y la clave publicable para el respaldo) y la biblioteca `pyjwt[crypto]`, **todavía no incluida en la imagen** (`DISENO_BACKEND.md` §14.8, P-26). No encender antes de responder P-26. Otras `CE_AUTH_*` (emisor, audiencia, JWKS, algoritmos, tiempos): ver `backend/.env.example`. |
 | `CE_NIVEL_REGISTRO` | No | `DEBUG`, `INFO` (por defecto), `WARNING`, `ERROR` o `CRITICAL`. |
 | `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No | `0` (por defecto) o `1`. SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (cuesta una consulta más por sentencia, unas 2,3 veces más lento con 20 inserciones). En `produccion` el backend no arranca si está en `1`. La aplicación la aplica al armarse (`crear_app`) a todas las transacciones de usuario. |
 
@@ -164,7 +164,7 @@ En el bloque A no hay datos ni cambios de base: actualizar o volver atrás no pi
 | Validación real de la sesión (Supabase) | B-23, depende de la decisión P-01 (`PREGUNTAS_ABIERTAS.md`). |
 | Módulos de negocio (requerimientos, planes, etc.) | Bloque C. |
 | Dónde se enciende el servicio de verdad (servidor de la Alcaldía u otro), tamaño y copias | Bloque D (B-42), decisión de Erika con DATIC. |
-| Conexión de la aplicación 3.0 al backend | Bloque E, módulo por módulo, con aprobación de Erika. |
+| Conexión de la aplicación 3.0 al backend | Bloque E: en semana y media (8 días hábiles), cuatro grupos de módulos, con 2, 2, 3 y 1 días de uso real, vigilancia, informe diario y aprobación de Erika antes de encender cada uno (decisión del 5-dic-2026; `CONVIVENCIA_SIN_RIESGO.md` §4.3). |
 
 Hasta entonces, instalar este backend sirve para ensayar el despliegue (descarga, arranque, HTTPS, vigilancia y
 vuelta atrás), no para dar servicio a los usuarios.

@@ -2,7 +2,7 @@
 -- INSTALADOR COMPLETO · Control de Entes · Alcaldía de Santiago de Cali
 -- GENERADO por scripts/generar-instalador.mjs: no editar a mano; editar los scripts y volver a generarlo.
 -- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37.
--- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas).
+-- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas), 38 (programa tareas).
 -- Ejecutar UNA sola vez en el SQL Editor de un proyecto de Supabase VACÍO. Va en una sola transacción: si algo
 -- falla, no queda nada instalado. No trae datos reales: solo los catálogos de entes y dependencias (02).
 -- Al final, la verificación: tablas_faltantes debe ser 0 y funciones_ok true.
@@ -4126,7 +4126,11 @@ select
   -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
   -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 4-dic-2026).
   -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
-  -- pm.*); los demás (p. ej. app.settings.* que Supabase pueda traer) no. Si sale false, mire la última consulta del script.
+  -- pm.*) y, desde la ronda 5 (4-dic-2026, observación O-6), los que cambian cómo se leen y se escriben las fechas
+  -- (timezone, datestyle: el backend cuenta días hábiles y fechas de Colombia); los demás (p. ej. app.settings.* que
+  -- Supabase pueda traer) no. Si Supabase fija timezone o datestyle a nivel de base (por verificar, P-19), esta columna
+  -- saldrá false: se revisa que el valor sea el esperado (UTC / ISO) y se decide; no se pasa por alto. Si sale false,
+  -- mire la última consulta del script.
   -- Los nombres de ajustes no distinguen mayúsculas ("PM.interno" y pm.interno son el mismo ajuste), pero pg_db_role_setting
   -- guarda el texto tal cual se escribió: por eso se compara con lower() (ronda 4, 4-dic-2026).
   not exists (
@@ -4135,7 +4139,7 @@ select
       cross join lateral unnest(s.setconfig) as c
      where s.setrole = 0
        and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_database d where d.datname = current_database()))
-       and (lower(split_part(c, '=', 1)) in ('search_path', 'role', 'session_authorization')
+       and (lower(split_part(c, '=', 1)) in ('search_path', 'role', 'session_authorization', 'timezone', 'datestyle')
             or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%')
   )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
   -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 4-dic-2026).

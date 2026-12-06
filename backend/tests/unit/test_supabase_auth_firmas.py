@@ -1,6 +1,6 @@
 """B-23: verificación de firmas ES256 y RS256 con un JWKS falso (tokens y claves ficticios, generados en la prueba).
 
-Se OMITE si falta ``cryptography`` (hoy no está en ``uv.lock``: ``DISENO_BACKEND.md`` §14.8, P-20); en esa situación el
+Se OMITE si falta ``cryptography`` (hoy no está en ``uv.lock``: ``DISENO_BACKEND.md`` §14.8, P-26); en esa situación el
 resumen de pytest lo dice. Nada toca Supabase ni la red.
 """
 

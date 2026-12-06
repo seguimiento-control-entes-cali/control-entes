@@ -84,7 +84,7 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 | `current_dep_name()` | `03_historico.sql:35` | sí | Nombre de la dependencia (para las políticas por `organismo`). |
 | `handle_new_user()` | `01:58` | sí | Disparador `on_auth_user_created` en `auth.users` (`01:72`): crea el perfil como `enlace`, activo solo con `@cali.gov.co` (`01:61-67`). |
 | `org_key(t)`, `org_oficial(t)` | `06_directorio_validaciones.sql:16`, `06:24` | no / sí | Normalizan nombres de organismo. |
-| `hoy_colombia()`, `fecha_colombia(ts)` | `22:61`, `22:59` | no | Fecha de Colombia; ejecutables por `anon` (`22:65`). La usa la tarea externa `mantener-activo` (`scripts/mantener-activo.mjs:15`). |
+| `hoy_colombia()`, `fecha_colombia(ts)` | `22:61`, `22:59` | no | Fecha de Colombia; ejecutables por `anon` (`22:65`). La usa la tarea externa `mantener-activo` (`scripts/mantener-activo.mjs:19`). |
 | `dependencia_id_de`, `ente_id_de`, `hist_ids_desde_texto`, `dependencia_desde_organismo`, `informe_dependencia_desde_alcance` | `32:44`, `32:60`, `32:78`, `32:100`, `32:114` | sí | Solo disparadores; sin ejecución para `anon`/`authenticated` (`32:129-130`). |
 
 ### 3.2 Funciones RPC que llama la app (ejecución para `authenticated` salvo lo indicado)
@@ -151,17 +151,17 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 | Tarea | Horario (UTC) | Hora Colombia | Estado según los scripts | Programada en |
 |---|---|---|---|---|
-| `respaldo-semanal` | `0 4 * * 1` | domingo 11:00 p. m. | activa | `21_programar_tareas_boveda.sql:55-57` |
-| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:64-66` |
+| `respaldo-semanal` (nombre histórico) | `0 4 * * 1` hoy en producción; `0 4 * * *` con el script 38 y en el 21 actual | domingo 11:00 p. m. hoy; todos los días 11:00 p. m. con el 38 (preparado, sin ejecutar) | activa | `21_programar_tareas_boveda.sql:57-59` (diario) y `38_respaldo_diario.sql` (pasa la existente a diaria) |
+| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:66-68` |
 | `avisos-planes` | `0 12 * * 1-5` | lunes a viernes 7:00 a. m. | **siempre desactivada**; fuera del instalador | `25_programar_avisos.sql:41-44` |
 
 Cada tarea hace `net.http_post` a `<ce_proyecto_url>/functions/v1/<función>` con la cabecera `x-cron-clave`, leyendo de la
-bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:22-34`, `25:19-24`). Estado real en producción:
+bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:24-36`, `25:19-24`). Estado real en producción:
 **por verificar** (CLAUDE.md anota que en oct-2026 había dos tareas y que `resumen-semanal` se desactivó).
 
 Tareas **fuera de Supabase** (GitHub Actions), que el backend no debe romper:
-- `mantener-activo.yml`: `0 13 * * *` y `0 1 * * *` (`.github/workflows/mantener-activo.yml:14-15`); llama
-  `/rest/v1/rpc/hoy_colombia` con la clave publicable (`scripts/mantener-activo.mjs:15`). **Depende de la Data API**:
+- `mantener-activo.yml`: `0 13 * * *` y `0 1 * * *` (`.github/workflows/mantener-activo.yml:20-21`); llama
+  `/rest/v1/rpc/hoy_colombia` con la clave publicable (`scripts/mantener-activo.mjs:19`). **Depende de la Data API**:
   si en la F7 se desactiva, esta tarea fallaría (ver PREGUNTAS_ABIERTAS).
 - `copia-externa.yml`: `0 12 * * 1` (`.github/workflows/copia-externa.yml:17`); secretos de GitHub
   `SUPABASE_SERVICE_ROLE_KEY` y `RESPALDO_CLAVE_CIFRADO` (`copia-externa.yml:32-33`).

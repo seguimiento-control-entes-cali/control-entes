@@ -51,7 +51,7 @@ const deps = (await db.query('select id, nombre from public.dependencias order b
 const DEP = { A: deps[0], B: deps[1] };
 const ente = (await db.query('select min(id) as id from public.entes')).rows[0].id;
 for (const [clave, [id, rol, dep]] of Object.entries(U)) {
-  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@cali.gov.co`]);
+  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@ficticio.test`]);
   await db.query('update public.profiles set rol = $2, dependencia_id = $3, activo = $4 where id = $1',
     [id, rol, dep ? DEP[dep].id : null, clave !== 'inactivo']);
 }
