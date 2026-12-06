@@ -67,3 +67,21 @@ it('Dependencia: ve la pestaña «Mis documentos», sube documentos y no los env
   expect(screen.getByRole('button', { name: /Subir documento/ })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Enviar a la papelera' })).toBeNull();
 });
+
+it('Super administrador: no ve cómo editar o eliminar acciones ni el análisis de causa, pero sí editar el hallazgo (§2.3)', async () => {
+  const menu = await entrar('admin.demo@cali.gov.co');
+  fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: /Abrir Auditoría de cumplimiento a la contratación/ },
+      { timeout: 8000 }
+    )
+  );
+  await screen.findByText(/Hallazgos y acciones/);
+  expect(screen.getAllByRole('button', { name: 'Editar hallazgo' }).length).toBeGreaterThan(0);
+  expect(screen.queryAllByRole('button', { name: 'Editar acción' })).toHaveLength(0);
+  expect(screen.queryAllByRole('button', { name: 'Eliminar acción' })).toHaveLength(0);
+  expect(screen.queryAllByRole('button', { name: /^Acción$/ })).toHaveLength(0);
+  expect(screen.queryAllByRole('button', { name: /^Análisis de causa/ })).toHaveLength(0);
+});

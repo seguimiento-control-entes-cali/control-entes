@@ -4,7 +4,7 @@
 -- Plan: docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md.
 -- Qué mirar:
 --   (1) version_postgres: dato informativo.
---   (2) funciones: cada una de las 8 funciones debe salir con estado «antes del 39» (si sale «dejada por el 39» o
+--   (2) funciones: cada una de las 9 funciones debe salir con estado «antes del 39» (si sale «dejada por el 39» o
 --       «dejada por el 40», el script ya se ejecutó; si sale «DESCONOCIDA», NO ejecutar: alguien la cambió a mano y
 --       hay que revisar antes). Las 8 deben ser security definer con search_path=public, salvo las dos guardas de
 --       disparador (pm_hallazgos_rol_guard y pm_acciones_rol_guard), que no lo son.
@@ -21,14 +21,15 @@ select version() as version_postgres;
 -- (2) funciones
 with conocidas(nombre, antes_39, huella_39, huella_40) as (
   values
-    ('pm_reportar_avance',     '9353a8d39696fa63eaeaeb1ac3b2ed35', '0691154ee2bb0abc65c18911b9911629', '9bc3047ae6a677ada4cf89cc54ea8a43'),
+    ('pm_reportar_avance',     '9353a8d39696fa63eaeaeb1ac3b2ed35', '0691154ee2bb0abc65c18911b9911629', '78dfb855dfbcc28ed4c46d8203179c92'),
     ('cerrar_requerimiento',   '37c894c82b4b753b3e4eb41059c7d462', 'dfdde9a1a4670d9d9e734f5c37be7bed', null),
     ('pm_revisar_formulacion', 'a7550573cd7ffc912805f6d79adf153b', 'f95484faaab010ed060edfa42aac3bb2', 'f14d1bb645a14ae577bb91df74b6bc38'),
     ('pm_buscar_informe',      '1fde0bd1f88b481ae553c3323f8708fe', 'df489c1313aedc61a97d118e61965480', null),
     ('pm_importar',            'b63c6f87d5f93c6762858d44b1b28d40', '674747ef175345c06f160954e727a949', null),
+    ('pm_resolver_prorroga',   'f913cd5e8167cf0ef77350f0ab0f4a5f', 'a425c1497b564d0b86206c41ac34320b', null),
     ('pm_hallazgos_rol_guard', '3877332cb8c8710cf0e98f93fcf25462', '56f7c1f11277551593d538a9f4164ea9', '680257d178e2a23968a80b6e58420c7c'),
     ('pm_revisar_avance',      '68c86973f0bb03be81d98feb9dd7b4f1', null, 'f585a19ef5ecf982f62659cacb01a121'),
-    ('pm_acciones_rol_guard',  '7a2357f9f2dd65f1991e435f43388d19', null, '9b8449b4871978cded653bcd0646e2dd'))
+    ('pm_acciones_rol_guard',  '7a2357f9f2dd65f1991e435f43388d19', null, 'f82e28da6fbe0ed8ca1e31678027ef0f'))
 select c.nombre,
        (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = c.nombre) as cuantas,
        md5(replace(p.prosrc, E'\r', '')) as huella_actual,

@@ -260,27 +260,14 @@ export function datosDemo(): Datos {
       .split('-');
     return anio && mes && dia ? `${que} el ${dia}/${mes}/${anio}` : que;
   };
-  /** Un hallazgo validado que el Super administrador modifica vuelve a «enviado» (§2.3); si está enviado, no se toca. */
-  const reabrirPorAdmin = (h: Hallazgo | undefined, p: Perfil, que: 'causa' | 'acciones') => {
-    if (!h) return;
-    const e = estadoDe(h);
-    if (e === 'enviado')
-      throw new ErrorDatos(
-        'sin_permiso',
-        que === 'causa'
-          ? 'El hallazgo está enviado a Control Interno: su análisis de causa no se cambia hasta que lo valide o lo devuelva'
-          : 'El hallazgo está enviado a Control Interno: sus acciones no se cambian hasta que lo valide o lo devuelva'
-      );
-    if (e === 'validado' && que === 'acciones') {
-      const antes = { ...h };
-      Object.assign(h, {
-        formulacion_estado: 'enviado',
-        formulacion_enviado_por: p.correo,
-        formulacion_enviado_at: new Date().toISOString(),
-        formulacion_enviado_uid: p.id
-      });
-      auditar('pm_hallazgos', 'UPDATE', h.id, h, p.correo, diferencias(antes, { ...h }));
-    }
+  /** §2.3 (decisión de Erika, 5-dic-2026): el análisis de causa y las acciones los formula solo la dependencia; el Super administrador no los cambia en ningún estado (igual que pm_hallazgos_rol_guard y pm_acciones_rol_guard del script 40). */
+  const formulaSoloLaDependencia = (que: 'causa' | 'acciones'): never => {
+    throw new ErrorDatos(
+      'sin_permiso',
+      que === 'causa'
+        ? 'El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve'
+        : 'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
   };
   const reglasDeLaBase = (
     tipo: string,
@@ -314,22 +301,16 @@ export function datosDemo(): Datos {
           formulacion_revisado_at: null,
           sia_cargado_at: null
         });
+        // El hallazgo que agrega el Super administrador nace con la causa vacía: la formula la dependencia (script 40)
+        if (p.rol === 'admin')
+          Object.assign(o, { causa_metodo: '', causa_raiz: '', causa_documento: '', causa_detalle: {} });
       } else {
         if (COLUMNAS_FORMULACION.some(k => cambia(antes, o, k)))
           throw new ErrorDatos(
             'sin_permiso',
             'El estado de la formulación cambia al enviarla, validarla o devolverla'
           );
-        if (p.rol === 'admin' && CAUSA.some(k => cambia(antes, o, k))) {
-          reabrirPorAdmin(hallazgoDe(id), p, 'causa');
-          if (estadoDe(hallazgoDe(id) as Hallazgo) === 'validado')
-            Object.assign(o, {
-              formulacion_estado: 'enviado',
-              formulacion_enviado_por: p.correo,
-              formulacion_enviado_at: new Date().toISOString(),
-              formulacion_enviado_uid: p.id
-            });
-        }
+        if (p.rol === 'admin' && CAUSA.some(k => cambia(antes, o, k))) formulaSoloLaDependencia('causa');
       }
     }
     if (tipo === 'acc' && p.rol === 'admin') {
@@ -340,7 +321,7 @@ export function datosDemo(): Datos {
       const cambios = id
         ? Object.keys(o).filter(k => !SEGUIMIENTO_ACCION.includes(k) && cambia(antes, o, k))
         : ['nueva'];
-      if (cambios.length) reabrirPorAdmin(hallazgoDe(hid), p, 'acciones');
+      if (cambios.length && hallazgoDe(hid)) formulaSoloLaDependencia('acciones');
     }
   };
   const guardadoPermitido = (tipo: string, o: Record<string, unknown>, id?: string | null) => {
@@ -868,10 +849,10 @@ export function datosDemo(): Datos {
         // Script 28: la dependencia puede quitar una acción de su hallazgo mientras lo formula
         const usuario =
           tipo === 'acc' ? guardadoPermitido('acc', {}, id) : editorPlanes('Tu rol no puede eliminar');
-        // Script 40 (§2.3): el Super administrador no borra acciones de un hallazgo enviado; si estaba validado, vuelve a «enviado»
+        // Script 40 (§2.3): el Super administrador no borra acciones; las formula la dependencia
         if (tipo === 'acc' && actual?.perfil.rol === 'admin') {
           const ac = planes.acciones.find(x => x.id === id);
-          if (ac) reabrirPorAdmin(hallazgoDe(ac.hallazgo_id), actual.perfil, 'acciones');
+          if (ac && hallazgoDe(ac.hallazgo_id)) formulaSoloLaDependencia('acciones');
         }
         if (tipo === 'tras') {
           traslados = traslados.filter(t => t.id !== id);
@@ -962,7 +943,8 @@ export function datosDemo(): Datos {
         const p = actual?.perfil;
         const h = planes.hallazgos.find(x => x.id === hid);
         if (!p || !h) throw new ErrorDatos('otro', 'Hallazgo no encontrado');
-        if (!puedeFormular(h, p.rol, p.dependenciaId))
+        // Como pm_enviar_formulacion: la dependencia responsable (en borrador o devuelto) o el Super administrador
+        if (p.rol !== 'admin' && !puedeFormular(h, p.rol, p.dependenciaId))
           throw new ErrorDatos(
             'sin_permiso',
             'Solo la dependencia responsable del hallazgo envía su formulación'

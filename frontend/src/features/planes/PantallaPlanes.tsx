@@ -1713,8 +1713,8 @@ function SeccionHallazgo({
         <span style={{ flex: 1 }} />
         {ctx.edita && (
           <>
-            {/* Script 28: las acciones las formula la dependencia (botón en «Formulación»); el admin corrige */}
-            {(!ctx.d.v28 || ctx.rol === 'admin') && (
+            {/* Script 28: las acciones las formula la dependencia (botón en «Formulación»); el Super administrador tampoco las crea (script 40) */}
+            {!ctx.d.v28 && (
               <button type="button" className="btn sm" onClick={() => ctx.abrir({ t: 'acc', a: null, h })}>
                 <Icono nombre="fa-plus" /> Acción
               </button>

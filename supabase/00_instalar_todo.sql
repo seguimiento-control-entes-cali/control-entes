@@ -4201,6 +4201,12 @@ select coalesce(r.rolname::text, '(todos los roles)') as rol,
 --         cerrar con un update directo, tampoco el Super administrador).
 --   H13 · Nadie (tampoco el Super administrador) escribe directo el estado de la formulación ni la fecha del SIA:
 --         cambian solo con las funciones del módulo (enviar, validar o devolver, anotar el SIA).
+--   H15 · Control Interno registra las prórrogas (decisión de Erika, 5-dic-2026: las concede la Contraloría y en la app las
+--         registra Control Interno; el Super administrador, como respaldo). Corrige un error que ya existía: la función
+--         pm_resolver_prorroga cambia el plazo de la acción (fecha_fin y fecha_fin_original) sin la marca pm.interno, y la
+--         guarda de acciones del script 31 se lo rechazaba a Control Interno («Control Interno no modifica la acción»).
+--         Ahora la función activa pm.interno solo alrededor de ese cambio, como las demás funciones del módulo; la revisión
+--         del rol y todas las reglas del artículo 16 siguen antes y no cambian.
 --
 -- Lo que NO cambia: el 40 trae lo que depende de la decisión sobre H1 y H3 (suscribir con todo validado y que nadie
 -- valide su propio trabajo). Este script no toca datos existentes: las reglas se aplican hacia adelante.
@@ -4229,7 +4235,8 @@ declare
     'cerrar_requerimiento',   jsonb_build_array('37c894c82b4b753b3e4eb41059c7d462', 'dfdde9a1a4670d9d9e734f5c37be7bed'),
     'pm_revisar_formulacion', jsonb_build_array('a7550573cd7ffc912805f6d79adf153b', 'f95484faaab010ed060edfa42aac3bb2'),
     'pm_buscar_informe',      jsonb_build_array('1fde0bd1f88b481ae553c3323f8708fe', 'df489c1313aedc61a97d118e61965480'),
-    'pm_importar',            jsonb_build_array('b63c6f87d5f93c6762858d44b1b28d40', '674747ef175345c06f160954e727a949'));
+    'pm_importar',            jsonb_build_array('b63c6f87d5f93c6762858d44b1b28d40', '674747ef175345c06f160954e727a949'),
+    'pm_resolver_prorroga',   jsonb_build_array('f913cd5e8167cf0ef77350f0ab0f4a5f', 'a425c1497b564d0b86206c41ac34320b'));
   v_guarda constant jsonb := jsonb_build_object(
     -- función de disparador (no es security definer): solo la huella
     'pm_hallazgos_rol_guard', jsonb_build_array('3877332cb8c8710cf0e98f93fcf25462', '56f7c1f11277551593d538a9f4164ea9'));
@@ -4618,6 +4625,44 @@ begin
   return new;
 end $$;
 
+-- H15 · pm_resolver_prorroga: copia de la del script 22; el único cambio es que activa pm.interno (y lo apaga) solo alrededor
+-- del cambio de plazo de la acción. Las guardas de rol de las acciones saltan con esa marca; la función revisa antes que la
+-- sesión sea del Super administrador o de Control Interno (la dependencia no llega), y las reglas del artículo 16 (más de la
+-- mitad de la meta, hasta el 30 % del plazo inicial) se aplican antes de escribir.
+create or replace function public.pm_resolver_prorroga(p_id uuid, p_estado text, p_radicado text default '', p_fecha date default public.hoy_colombia())
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v public.pm_prorrogas;
+  a public.pm_acciones;
+  v_ini date; v_fin date; v_max date;
+begin
+  if coalesce(public.current_rol(), '') not in ('admin','control_interno') then
+    raise exception 'Solo el Super administrador o Control Interno registran prórrogas';
+  end if;
+  if p_estado not in ('concedida','negada') then raise exception 'Estado de prórroga no válido'; end if;
+  select * into v from public.pm_prorrogas where id = p_id for update;
+  if not found then raise exception 'La prórroga no existe'; end if;
+  if v.estado <> 'solicitada' then raise exception 'La prórroga ya fue resuelta'; end if;
+  if p_estado = 'concedida' and v.tipo = 'accion' then
+    select * into a from public.pm_acciones where id = v.accion_id for update;
+    if coalesce(a.cantidad, 0) <= 0 or coalesce(a.avance, 0) / a.cantidad <= 0.5 then
+      raise exception 'Artículo 16: la prórroga exige haber cumplido más de la mitad de la meta (avance validado)';
+    end if;
+    v_ini := a.fecha_inicio; v_fin := coalesce(a.fecha_fin_original, a.fecha_fin);
+    v_max := v_fin + ceil((v_fin - v_ini) * 0.3)::int;
+    if v.fecha_nueva > v_max then
+      raise exception 'Artículo 16: el nuevo plazo no puede superar el 30 %% del inicialmente establecido (máximo %)', to_char(v_max, 'DD/MM/YYYY');
+    end if;
+    perform set_config('pm.interno', '1', true);
+    update public.pm_acciones set fecha_fin_original = coalesce(fecha_fin_original, fecha_fin), fecha_fin = v.fecha_nueva
+     where id = a.id;
+    perform set_config('pm.interno', '', true);
+  end if;
+  update public.pm_prorrogas set estado = p_estado, radicado_respuesta = coalesce(p_radicado, ''),
+         fecha_respuesta = coalesce(p_fecha, public.hoy_colombia()), updated_at = now()
+   where id = p_id;
+end $$;
+
 -- 4. Permisos de ejecución vigentes (sin dar ninguno más) -------------------------------------------------------
 revoke all on function public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean) from public, anon;
 grant execute on function public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean) to authenticated;
@@ -4629,6 +4674,8 @@ revoke execute on function public.pm_buscar_informe(text, text) from public, ano
 grant execute on function public.pm_buscar_informe(text, text) to authenticated;
 revoke execute on function public.pm_importar(jsonb) from public, anon;
 grant execute on function public.pm_importar(jsonb) to authenticated;
+revoke all on function public.pm_resolver_prorroga(uuid, text, text, date) from public, anon;
+grant execute on function public.pm_resolver_prorroga(uuid, text, text, date) to authenticated;
 
 -- 5. H10 · el requerimiento solo se cierra con la función de cierre -------------------------------------------------
 -- Función y disparador NUEVOS (no reemplazan nada). Pasan: el SQL Editor y las tareas del servidor (sin usuario) y
@@ -4773,8 +4820,8 @@ end $$;
 select
   (select count(*) from pg_proc p
     where p.pronamespace = 'public'::regnamespace
-      and p.proname in ('pm_reportar_avance', 'cerrar_requerimiento', 'pm_revisar_formulacion', 'pm_buscar_informe', 'pm_importar')
-      and p.prosecdef and p.proconfig = array['search_path=public']) = 5                    as funciones_security_definer,
+      and p.proname in ('pm_reportar_avance', 'cerrar_requerimiento', 'pm_revisar_formulacion', 'pm_buscar_informe', 'pm_importar', 'pm_resolver_prorroga')
+      and p.prosecdef and p.proconfig = array['search_path=public']) = 6                    as funciones_security_definer,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean)'::regprocedure)
     = '0691154ee2bb0abc65c18911b9911629'                                                           as huella_reportar_avance,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.cerrar_requerimiento(uuid, text, date, text, text)'::regprocedure)
@@ -4785,6 +4832,8 @@ select
     = 'df489c1313aedc61a97d118e61965480'                                                            as huella_buscar_informe,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_importar(jsonb)'::regprocedure)
     = '674747ef175345c06f160954e727a949'                                                                  as huella_importar,
+  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_resolver_prorroga(uuid, text, text, date)'::regprocedure)
+    = 'a425c1497b564d0b86206c41ac34320b'                                                                   as huella_resolver_prorroga,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_hallazgos_rol_guard()'::regprocedure)
     = '56f7c1f11277551593d538a9f4164ea9'                                                       as huella_guarda_hallazgos,
   (select qual not like '%control_interno%' from pg_policies where tablename = 'pm_acciones' and policyname = 'pm_acc_del')
@@ -4806,18 +4855,21 @@ select
                                'public.cerrar_requerimiento(uuid, text, date, text, text)'::regprocedure,
                                'public.pm_revisar_formulacion(uuid, text, text)'::regprocedure,
                                'public.pm_buscar_informe(text, text)'::regprocedure,
-                               'public.pm_importar(jsonb)'::regprocedure)
+                               'public.pm_importar(jsonb)'::regprocedure,
+                               'public.pm_resolver_prorroga(uuid, text, text, date)'::regprocedure)
                  and a.grantee = 0 and a.privilege_type = 'EXECUTE')                        as sin_permiso_public,
   not has_function_privilege('anon', 'public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean)', 'execute')
   and not has_function_privilege('anon', 'public.cerrar_requerimiento(uuid, text, date, text, text)', 'execute')
   and not has_function_privilege('anon', 'public.pm_revisar_formulacion(uuid, text, text)', 'execute')
   and not has_function_privilege('anon', 'public.pm_buscar_informe(text, text)', 'execute')
-  and not has_function_privilege('anon', 'public.pm_importar(jsonb)', 'execute')             as sin_permiso_anon,
+  and not has_function_privilege('anon', 'public.pm_importar(jsonb)', 'execute')
+  and not has_function_privilege('anon', 'public.pm_resolver_prorroga(uuid, text, text, date)', 'execute') as sin_permiso_anon,
   has_function_privilege('authenticated', 'public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean)', 'execute')
   and has_function_privilege('authenticated', 'public.cerrar_requerimiento(uuid, text, date, text, text)', 'execute')
   and has_function_privilege('authenticated', 'public.pm_revisar_formulacion(uuid, text, text)', 'execute')
   and has_function_privilege('authenticated', 'public.pm_buscar_informe(text, text)', 'execute')
-  and has_function_privilege('authenticated', 'public.pm_importar(jsonb)', 'execute')        as authenticated_puede;
+  and has_function_privilege('authenticated', 'public.pm_importar(jsonb)', 'execute')
+  and has_function_privilege('authenticated', 'public.pm_resolver_prorroga(uuid, text, text, date)', 'execute') as authenticated_puede;
 
 -- >>>>>>>>>>>>>>>>>>>> 40_suscribir_y_autovalidacion.sql <<<<<<<<<<<<<<<<<<<<
 -- =====================================================================
@@ -4831,7 +4883,8 @@ select
 --         la app nace en formulación (para registrar uno ya suscrito está «Importar Excel», que no cambia).
 --   H3-A· Nadie valida ni devuelve lo que él mismo envió o reportó. El Super administrador sigue pudiendo validar como
 --         respaldo, pero no lo suyo: pm_revisar_formulacion y pm_revisar_avance lo comprueban, y pm_reportar_avance ya no
---         valida «de inmediato». Para la formulación se guarda el id de quien la envió (columna nueva
+--         valida «de inmediato»; y el Super administrador ya NO reporta avances (decisión de Erika, 5-dic-2026: reporta solo
+--         la dependencia y Control Interno revisa; «Importar Excel» no cambia). Para la formulación se guarda el id de quien la envió (columna nueva
 --         pm_hallazgos.formulacion_enviado_uid, que solo maneja la guarda del hallazgo).
 --   2.3 · El análisis de causa y las acciones (en sus columnas de formulación) los formula SOLO la dependencia: el Super
 --         administrador no los crea, cambia ni borra en ningún estado del hallazgo (decisión de Erika del 5-dic-2026:
@@ -4840,8 +4893,8 @@ select
 --         REEMPLAZA la idea anterior de que un hallazgo validado modificado por el Super administrador volviera a
 --         «enviado». Un hallazgo que el Super administrador agrega a mano nace en borrador y con la causa vacía.
 --         Siguen pudiendo: las columnas de seguimiento de las acciones (observación y calificación de Control Interno,
---         verificación del DACI, avance y fecha de corte), la resolución de una prórroga solicitada, las funciones del
---         módulo (importar, restaurar de la papelera), el SQL Editor y las tareas sin usuario, y borrar un plan o un
+--         verificación del DACI, avance y fecha de corte), las funciones del módulo (entre ellas pm_resolver_prorroga, que
+--         desde el 39 activa pm.interno al cambiar el plazo) (importar, restaurar de la papelera), el SQL Editor y las tareas sin usuario, y borrar un plan o un
 --         hallazgo completo (sus acciones se van en cascada).
 --
 -- Qué NO cambia: las funciones del módulo (importar, restaurar de la papelera, enviar, validar, anotar el SIA),
@@ -4867,13 +4920,13 @@ do $$
 declare
   v_esperadas constant jsonb := jsonb_build_object(
     -- (versión que deja el script 39 o la de los scripts 19; versión de este script)
-    'pm_reportar_avance',     jsonb_build_array('0691154ee2bb0abc65c18911b9911629', '9bc3047ae6a677ada4cf89cc54ea8a43'),
+    'pm_reportar_avance',     jsonb_build_array('0691154ee2bb0abc65c18911b9911629', '78dfb855dfbcc28ed4c46d8203179c92'),
     'pm_revisar_formulacion', jsonb_build_array('f95484faaab010ed060edfa42aac3bb2', 'f14d1bb645a14ae577bb91df74b6bc38'),
     'pm_revisar_avance',      jsonb_build_array('68c86973f0bb03be81d98feb9dd7b4f1', 'f585a19ef5ecf982f62659cacb01a121'));
   v_guardas constant jsonb := jsonb_build_object(
     -- funciones de disparador (no son security definer): solo la huella
     'pm_hallazgos_rol_guard', jsonb_build_array('56f7c1f11277551593d538a9f4164ea9', '680257d178e2a23968a80b6e58420c7c'),
-    'pm_acciones_rol_guard',  jsonb_build_array('7a2357f9f2dd65f1991e435f43388d19', '9b8449b4871978cded653bcd0646e2dd'));
+    'pm_acciones_rol_guard',  jsonb_build_array('7a2357f9f2dd65f1991e435f43388d19', 'f82e28da6fbe0ed8ca1e31678027ef0f'));
   r   record;
   v_n int;
 begin
@@ -4990,8 +5043,9 @@ end $$;
 -- §2.3 (decisión de Erika del 5-dic-2026) para el Super administrador con usuario y sin pm.interno: no crea, no borra y no
 -- cambia las columnas de formulación de una acción, en ningún estado del hallazgo; la dependencia las formula y Control
 -- Interno las valida o las devuelve. Las columnas de seguimiento (observación y calificación de Control Interno,
--- verificación del DACI, avance y fecha de corte) no cuentan. El plazo (fecha_fin y fecha_fin_original) tampoco cuando
--- lo cambia la resolución de una prórroga solicitada (pm_resolver_prorroga, que no activa pm.interno).
+-- verificación del DACI, avance y fecha de corte) no cuentan. El plazo (fecha_fin y fecha_fin_original) SÍ cuenta: lo
+-- cambia la resolución de una prórroga, que es una función del módulo (pm_resolver_prorroga activa pm.interno desde el 39) y
+-- por eso no pasa por esta regla; una escritura directa del plazo se rechaza.
 -- Al borrar un plan o un hallazgo completo, sus acciones se van en cascada: el plan o el hallazgo ya no existe y la
 -- regla no actúa.
 create or replace function public.pm_acciones_rol_guard()
@@ -5001,7 +5055,6 @@ declare
   v_dif text[];
   v_cambia boolean;
   v_hallazgo uuid;
-  v_prorroga boolean := false;
 begin
   if v_rol = 'admin' and not (public.pm_interno() or auth.uid() is null) then
     v_hallazgo := case when tg_op = 'DELETE' then old.hallazgo_id else new.hallazgo_id end;
@@ -5009,16 +5062,12 @@ begin
     if exists (select 1 from public.pm_hallazgos where id = v_hallazgo)
        and (tg_op <> 'DELETE' or exists (select 1 from public.pm_planes where id = old.plan_id)) then
       if tg_op = 'UPDATE' then
-        v_prorroga := exists (select 1 from public.pm_prorrogas pr
-                               where pr.accion_id = new.id and pr.tipo = 'accion' and pr.estado = 'solicitada'
-                                 and pr.fecha_nueva = new.fecha_fin);
         select count(*) > 0 into v_cambia
           from jsonb_each(to_jsonb(new)) n(k, v)
          where n.v is distinct from to_jsonb(old) -> n.k
            and k not in ('obs_ci', 'obs_ci_estado', 'obs_ci_at', 'cal_cumplimiento', 'cal_efectividad',
                          'dependencia_id', 'updated_at', 'daci_verificacion', 'daci_fecha', 'daci_observacion',
-                         'daci_por', 'avance', 'fecha_corte')
-           and not (v_prorroga and k in ('fecha_fin', 'fecha_fin_original'));
+                         'daci_por', 'avance', 'fecha_corte');
       else
         v_cambia := true;
       end if;
@@ -5154,7 +5203,7 @@ begin
   if not found then raise exception 'La acción no existe'; end if;
   if v_rol is null then raise exception 'Tu cuenta no está activa'; end if;
   if v_rol = 'alcalde' then raise exception 'Tu rol no reporta avances'; end if;
-  if coalesce(v_rol, '') not in ('admin','secretario','enlace') then
+  if coalesce(v_rol, '') not in ('secretario','enlace') then
     raise exception 'Los avances los reporta la dependencia responsable; Control Interno los valida';
   end if;
   if v_rol in ('secretario','enlace') and v_a.dependencia_id is distinct from public.current_dep() then
@@ -5337,7 +5386,7 @@ select
       and p.proname in ('pm_reportar_avance', 'pm_revisar_formulacion', 'pm_revisar_avance')
       and p.prosecdef and p.proconfig = array['search_path=public']) = 3                    as funciones_security_definer,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean)'::regprocedure)
-    = '9bc3047ae6a677ada4cf89cc54ea8a43'                                                           as huella_reportar_avance,
+    = '78dfb855dfbcc28ed4c46d8203179c92'                                                           as huella_reportar_avance,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_revisar_formulacion(uuid, text, text)'::regprocedure)
     = 'f14d1bb645a14ae577bb91df74b6bc38'                                                       as huella_revisar_formulacion,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_revisar_avance(uuid, text, text)'::regprocedure)
@@ -5345,7 +5394,7 @@ select
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_hallazgos_rol_guard()'::regprocedure)
     = '680257d178e2a23968a80b6e58420c7c'                                                       as huella_guarda_hallazgos,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_acciones_rol_guard()'::regprocedure)
-    = '9b8449b4871978cded653bcd0646e2dd'                                                        as huella_guarda_acciones,
+    = 'f82e28da6fbe0ed8ca1e31678027ef0f'                                                        as huella_guarda_acciones,
   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pm_hallazgos'
             and column_name = 'formulacion_enviado_uid' and data_type = 'uuid')            as columna_enviado_uid,
   exists (select 1 from pg_trigger where tgname = 'trg_pm_planes_suscribir_guard' and tgrelid = 'public.pm_planes'::regclass

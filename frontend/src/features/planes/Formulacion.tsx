@@ -147,7 +147,7 @@ export function BloqueFormulacion({
             <Icono nombre="fa-file-excel" /> Formato de Calidad
           </button>
         )}
-        {formula && rol !== 'admin' && (
+        {formula && (
           <button type="button" className="btn sm" onClick={nuevaAccion}>
             <Icono nombre="fa-plus" /> Acción
           </button>

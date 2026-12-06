@@ -3102,7 +3102,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "9b8449b4871978cded653bcd0646e2dd",
+      "md5": "f82e28da6fbe0ed8ca1e31678027ef0f",
       "nombre": "pm_acciones_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3236,7 +3236,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "9bc3047ae6a677ada4cf89cc54ea8a43",
+      "md5": "78dfb855dfbcc28ed4c46d8203179c92",
       "nombre": "pm_reportar_avance",
       "devuelve": "uuid",
       "argumentos": "p_accion uuid, p_fecha date, p_cantidad numeric, p_descripcion text, p_orfeo text, p_path text, p_hash text, p_validar boolean",
@@ -3254,7 +3254,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "f913cd5e8167cf0ef77350f0ab0f4a5f",
+      "md5": "a425c1497b564d0b86206c41ac34320b",
       "nombre": "pm_resolver_prorroga",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_estado text, p_radicado text, p_fecha date",

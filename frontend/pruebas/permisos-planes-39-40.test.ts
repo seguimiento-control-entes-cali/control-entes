@@ -8,6 +8,7 @@ import { CLAVE_DEMO, CODIGO_DEMO } from '../src/datos/demo';
 import {
   MENSAJE_AUTOVALIDACION,
   loEnvioLaSesion,
+  puedeEnviar,
   puedeFormular,
   puedeRevisarFormulacion
 } from '../src/dominio/formulacion';
@@ -146,14 +147,27 @@ describe('permisos (funciones puras)', () => {
     ).toBe(false);
     expect(puedeRevisarFormulacion(hEnviado, 'secretario', null)).toBe(false);
   });
-  it('§2.3: el Super administrador no formula mientras el hallazgo está enviado; sí en borrador, devuelto y validado', () => {
+  it('§2.3: solo la dependencia formula (borrador o devuelto); el Super administrador y Control Interno no, en ningún estado', () => {
     const h = (e: string) => ({ dependencia_id: 21, formulacion_estado: e });
-    expect(['borrador', 'devuelto', 'validado'].map(e => puedeFormular(h(e), 'admin', null))).toEqual([
-      true,
-      true,
-      true
+    const estados = ['borrador', 'enviado', 'validado', 'devuelto'];
+    expect(estados.map(e => puedeFormular(h(e), 'admin', null))).toEqual([false, false, false, false]);
+    expect(estados.map(e => puedeFormular(h(e), 'control_interno', null))).toEqual([
+      false,
+      false,
+      false,
+      false
     ]);
-    expect(puedeFormular(h('enviado'), 'admin', null)).toBe(false);
+    expect(estados.map(e => puedeFormular(h(e), 'secretario', 21))).toEqual([true, false, false, true]);
+    expect(estados.map(e => puedeFormular(h(e), 'enlace', 21))).toEqual([true, false, false, true]);
+    expect(puedeFormular(h('borrador'), 'secretario', 22)).toBe(false);
+  });
+  it('§2.3: el Super administrador sí envía (como pm_enviar_formulacion) en borrador o devuelto, pero no formula', () => {
+    const h = (e: string) => ({ dependencia_id: 21, formulacion_estado: e });
+    expect(
+      ['borrador', 'enviado', 'validado', 'devuelto'].map(e => puedeEnviar(h(e), 'admin', null))
+    ).toEqual([true, false, false, true]);
+    expect(puedeEnviar(h('borrador'), 'control_interno', null)).toBe(false);
+    expect(puedeEnviar(h('borrador'), 'secretario', 21)).toBe(true);
   });
   it('el texto de la autovalidación es el de la base', () => {
     expect(S40).toContain(`'${MENSAJE_AUTOVALIDACION}'`);
@@ -234,39 +248,87 @@ describe('la demostración aplica las mismas reglas que la base', () => {
       'Solo Control Interno o el Super administrador validan o devuelven la formulación'
     );
   });
-  it('§2.3 y H3-A: el Super administrador corrige un hallazgo validado: vuelve a «enviado», no lo valida él y Control Interno sí', async () => {
+  it('§2.3: el Super administrador no cambia la causa ni crea, cambia o borra acciones, en ningún estado del hallazgo', async () => {
     const d = await demo('admin.demo@cali.gov.co');
     const x = await d.planes.datos();
-    const a = x.acciones.find(
-      z => (x.hallazgos.find(h => h.id === z.hallazgo_id)?.formulacion_estado ?? 'validado') === 'validado'
+    const MSG_CAUSA =
+      'El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve';
+    const MSG_ACC = 'Las acciones las formula la dependencia; Control Interno las valida o las devuelve';
+    const estados = new Set<string>();
+    for (const h of x.hallazgos) {
+      estados.add(h.formulacion_estado ?? 'validado');
+      await expect(
+        d.planes.guardar('hall', { causa_raiz: 'Causa escrita por el Super administrador' }, h.id)
+      ).rejects.toThrow(MSG_CAUSA);
+      await expect(
+        d.planes.guardar('acc', {
+          plan_id: h.plan_id,
+          hallazgo_id: h.id,
+          accion: 'Acción nueva del Super administrador',
+          fecha_inicio: '2026-12-01',
+          fecha_fin: '2027-06-30'
+        })
+      ).rejects.toThrow(MSG_ACC);
+    }
+    expect([...estados].sort()).toEqual(expect.arrayContaining(['enviado', 'validado']));
+    for (const a of x.acciones) {
+      await expect(
+        d.planes.guardar('acc', { meta: 'Meta cambiada por el Super administrador' }, a.id)
+      ).rejects.toThrow(MSG_ACC);
+      await expect(d.planes.eliminar('acc', a.id)).rejects.toThrow(MSG_ACC);
+    }
+    // nada cambió y el seguimiento sí se puede anotar
+    const despues = await d.planes.datos();
+    expect(despues.acciones).toHaveLength(x.acciones.length);
+    expect(despues.hallazgos.map(h => h.formulacion_estado)).toEqual(
+      x.hallazgos.map(h => h.formulacion_estado)
     );
-    if (!a) throw new Error('la semilla debe traer una acción de un hallazgo validado');
-    await d.planes.guardar('acc', { meta: 'Meta corregida por el Super administrador' }, a.id);
-    const h = (await d.planes.datos()).hallazgos.find(q => q.id === a.hallazgo_id);
-    expect(h).toMatchObject({
-      formulacion_estado: 'enviado',
-      formulacion_enviado_por: 'admin.demo@cali.gov.co',
-      formulacion_enviado_uid: 'demo-admin'
+    await d.planes.guardar('acc', { obs_ci: 'Revisar el soporte' }, x.acciones[0]?.id as string);
+  });
+  it('§2.3: el hallazgo que agrega el Super administrador nace en borrador y con la causa vacía', async () => {
+    const d = await demo('admin.demo@cali.gov.co');
+    const p = (await d.planes.datos()).planes.find(q => q.estado === 'formulacion');
+    const hid = await d.planes.guardar('hall', {
+      plan_id: p?.id,
+      numero: '98',
+      descripcion: 'PRUEBA',
+      causa_metodo: 'cinco_porques',
+      causa_raiz: 'Causa escrita por el Super administrador'
     });
-    // mientras está enviado, no se tocan sus acciones ni la causa
-    await expect(d.planes.guardar('acc', { meta: 'Otra meta' }, a.id)).rejects.toThrow(
-      'sus acciones no se cambian'
+    expect((await d.planes.datos()).hallazgos.find(h => h.id === hid)).toMatchObject({
+      formulacion_estado: 'borrador',
+      causa_metodo: '',
+      causa_raiz: ''
+    });
+  });
+  it('§2.3 y H3-A: la dependencia formula; el Super administrador envía como respaldo pero no valida lo que envió; Control Interno sí', async () => {
+    // la dependencia formula la causa y la acción de su hallazgo en formulación
+    const d = await demo('secretaria.demo@cali.gov.co');
+    const h = (await d.planes.datos()).hallazgos.find(q =>
+      ['borrador', 'devuelto'].includes(q.formulacion_estado ?? '')
     );
-    await expect(
-      d.planes.guardar('hall', { causa_raiz: 'Otra causa raíz del hallazgo' }, a.hallazgo_id)
-    ).rejects.toThrow('su análisis de causa no se cambia');
-    await expect(d.planes.eliminar('acc', a.id)).rejects.toThrow('sus acciones no se cambian');
-    // la observación de seguimiento sí
-    await d.planes.guardar('acc', { obs_ci: 'Revisar el soporte' }, a.id);
-    // no se valida a sí mismo
-    await expect(d.planes.revisarFormulacion(a.hallazgo_id, 'validado', '')).rejects.toThrow(
-      MENSAJE_AUTOVALIDACION
+    if (!h) throw new Error('la semilla debe traer un hallazgo en formulación');
+    await d.planes.guardar(
+      'hall',
+      { causa_metodo: 'cinco_porques', causa_raiz: 'Falta de lista de chequeo en la supervisión' },
+      h.id
     );
+    await d.planes.guardar('acc', {
+      plan_id: h.plan_id,
+      hallazgo_id: h.id,
+      dependencia_id: h.dependencia_id,
+      accion: 'Elaborar y aplicar la lista de chequeo',
+      fecha_inicio: '2026-12-01',
+      fecha_fin: '2027-06-30'
+    });
+    // el Super administrador la envía (respaldo), no la modifica y no la valida
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo?.(CODIGO_DEMO);
+    await d.planes.enviarFormulacion(h.id);
+    await expect(d.planes.revisarFormulacion(h.id, 'validado', '')).rejects.toThrow(MENSAJE_AUTOVALIDACION);
     await d.auth.ingresar('control.interno.demo@cali.gov.co', CLAVE_DEMO);
-    await d.planes.revisarFormulacion(a.hallazgo_id, 'validado', '');
-    expect((await d.planes.datos()).hallazgos.find(q => q.id === a.hallazgo_id)?.formulacion_estado).toBe(
-      'validado'
-    );
+    await d.planes.revisarFormulacion(h.id, 'validado', '');
+    expect((await d.planes.datos()).hallazgos.find(q => q.id === h.id)?.formulacion_estado).toBe('validado');
   });
   it('H2: no se reporta en un plan en formulación ni en un hallazgo sin validar', async () => {
     const d = await demo('admin.demo@cali.gov.co');

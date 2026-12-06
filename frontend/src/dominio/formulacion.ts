@@ -38,15 +38,16 @@ export const estadoDe = (h: Pick<Hallazgo, 'formulacion_estado'>): EstadoFormula
 const DEPENDENCIA = ['secretario', 'enlace'];
 
 /**
- * ¿Puede escribir el análisis de causa y las acciones de este hallazgo? El Super administrador corrige, pero no mientras
- * el hallazgo está enviado a Control Interno (script 40: la base lo niega hasta que lo valide o lo devuelva).
+ * ¿Puede escribir el análisis de causa y las acciones de este hallazgo? Solo la dependencia responsable, mientras el
+ * hallazgo está en borrador o devuelto. El Super administrador y Control Interno NO los escriben (decisión de Erika,
+ * 5-dic-2026, script 40: «el que cambia la causa o las acciones es la dependencia»; si hay un error, Control Interno
+ * devuelve el hallazgo y la dependencia lo corrige y lo reenvía).
  */
 export function puedeFormular(
   h: Pick<Hallazgo, 'dependencia_id' | 'formulacion_estado'>,
   rol: string,
   depPropia: number | null
 ): boolean {
-  if (rol === 'admin') return estadoDe(h) !== 'enviado';
   return (
     DEPENDENCIA.includes(rol) &&
     depPropia != null &&
@@ -85,12 +86,15 @@ export const puedeRevisarFormulacion = (
   quien?: Quien | null
 ) => ['admin', 'control_interno'].includes(rol) && estadoDe(h) === 'enviado' && !loEnvioLaSesion(h, quien);
 
-/** ¿Puede enviarla a Control Interno? (la dependencia dueña, o el admin, solo en borrador o devuelto) */
+/**
+ * ¿Puede enviarla a Control Interno? La dependencia dueña, o el Super administrador (como pm_enviar_formulacion), solo en
+ * borrador o devuelto. Enviar no cambia la causa ni las acciones: solo las pasa a revisión.
+ */
 export const puedeEnviar = (
   h: Pick<Hallazgo, 'dependencia_id' | 'formulacion_estado'>,
   rol: string,
   depPropia: number | null
-) => ['borrador', 'devuelto'].includes(estadoDe(h)) && puedeFormular(h, rol, depPropia);
+) => ['borrador', 'devuelto'].includes(estadoDe(h)) && (rol === 'admin' || puedeFormular(h, rol, depPropia));
 
 /**
  * ¿El hallazgo es del flujo de formulación? Los de planes anteriores al script 28 quedaron «validados» sin haber

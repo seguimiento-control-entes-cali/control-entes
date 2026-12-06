@@ -2,7 +2,7 @@
 -- REVERSA del script 39 (alinear permisos de planes y requerimientos). SOLO si algo sale mal después de aplicarlo.
 -- Si el 40 ya se ejecutó, primero se ejecuta supabase/consultas/deshacer_40.sql.
 -- Devuelve las funciones a las versiones de los scripts 22 (pm_reportar_avance), 36 (cerrar_requerimiento), 28
--- (pm_revisar_formulacion, pm_buscar_informe, pm_hallazgos_rol_guard) y 29 (pm_importar), y las políticas a su texto del
+-- (pm_revisar_formulacion, pm_buscar_informe, pm_hallazgos_rol_guard), 29 (pm_importar) y 22 (pm_resolver_prorroga), y las políticas a su texto del
 -- script 28 y del 13 (soportes_ins_pm). El disparador nuevo de requerimientos se DESACTIVA (no se borra: la función
 -- req_cierre_guard queda, sin uso). No cambia datos. Requiere la aprobación expresa de Erika antes de ejecutarlo.
 -- Al final, la verificación: todo debe salir en true.
@@ -19,11 +19,11 @@ begin
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and md5(replace(p.prosrc, E'\r', '')) in (
-             '9bc3047ae6a677ada4cf89cc54ea8a43',   -- pm_reportar_avance del 40
+             '78dfb855dfbcc28ed4c46d8203179c92',   -- pm_reportar_avance del 40
              'f14d1bb645a14ae577bb91df74b6bc38',   -- pm_revisar_formulacion del 40
              'f585a19ef5ecf982f62659cacb01a121',   -- pm_revisar_avance del 40
              '680257d178e2a23968a80b6e58420c7c',   -- pm_hallazgos_rol_guard del 40
-             '9b8449b4871978cded653bcd0646e2dd')   -- pm_acciones_rol_guard del 40
+             'f82e28da6fbe0ed8ca1e31678027ef0f')   -- pm_acciones_rol_guard del 40
   loop
     raise exception 'El script 40 sigue puesto (función %): primero se ejecuta supabase/consultas/deshacer_40.sql. No se cambió nada.', r.proname;
   end loop;
@@ -170,6 +170,39 @@ language sql stable security definer set search_path = public as $$
      and lower(trim(p.numero_informe)) = lower(trim(p_numero))
      and lower(trim(p.contraloria)) = lower(trim(coalesce(p_contraloria, '')))
 $$;
+
+-- pm_resolver_prorroga: versión del script 22
+create or replace function public.pm_resolver_prorroga(p_id uuid, p_estado text, p_radicado text default '', p_fecha date default public.hoy_colombia())
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v public.pm_prorrogas;
+  a public.pm_acciones;
+  v_ini date; v_fin date; v_max date;
+begin
+  if coalesce(public.current_rol(), '') not in ('admin','control_interno') then
+    raise exception 'Solo el Super administrador o Control Interno registran prórrogas';
+  end if;
+  if p_estado not in ('concedida','negada') then raise exception 'Estado de prórroga no válido'; end if;
+  select * into v from public.pm_prorrogas where id = p_id for update;
+  if not found then raise exception 'La prórroga no existe'; end if;
+  if v.estado <> 'solicitada' then raise exception 'La prórroga ya fue resuelta'; end if;
+  if p_estado = 'concedida' and v.tipo = 'accion' then
+    select * into a from public.pm_acciones where id = v.accion_id for update;
+    if coalesce(a.cantidad, 0) <= 0 or coalesce(a.avance, 0) / a.cantidad <= 0.5 then
+      raise exception 'Artículo 16: la prórroga exige haber cumplido más de la mitad de la meta (avance validado)';
+    end if;
+    v_ini := a.fecha_inicio; v_fin := coalesce(a.fecha_fin_original, a.fecha_fin);
+    v_max := v_fin + ceil((v_fin - v_ini) * 0.3)::int;
+    if v.fecha_nueva > v_max then
+      raise exception 'Artículo 16: el nuevo plazo no puede superar el 30 %% del inicialmente establecido (máximo %)', to_char(v_max, 'DD/MM/YYYY');
+    end if;
+    update public.pm_acciones set fecha_fin_original = coalesce(fecha_fin_original, fecha_fin), fecha_fin = v.fecha_nueva
+     where id = a.id;
+  end if;
+  update public.pm_prorrogas set estado = p_estado, radicado_respuesta = coalesce(p_radicado, ''),
+         fecha_respuesta = coalesce(p_fecha, public.hoy_colombia()), updated_at = now()
+   where id = p_id;
+end $$;
 
 -- pm_importar: versión del script 29
 create or replace function public.pm_importar(p jsonb)
@@ -336,6 +369,8 @@ revoke execute on function public.pm_buscar_informe(text, text) from public, ano
 grant execute on function public.pm_buscar_informe(text, text) to authenticated;
 revoke execute on function public.pm_importar(jsonb) from public, anon;
 grant execute on function public.pm_importar(jsonb) to authenticated;
+revoke all on function public.pm_resolver_prorroga(uuid, text, text, date) from public, anon;
+grant execute on function public.pm_resolver_prorroga(uuid, text, text, date) to authenticated;
 
 commit;
 
@@ -346,6 +381,7 @@ select
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_revisar_formulacion(uuid, text, text)'::regprocedure) = 'a7550573cd7ffc912805f6d79adf153b' as revisar_formulacion_del_28,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_buscar_informe(text, text)'::regprocedure) = '1fde0bd1f88b481ae553c3323f8708fe' as buscar_informe_del_28,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_importar(jsonb)'::regprocedure) = 'b63c6f87d5f93c6762858d44b1b28d40' as importar_del_29,
+  (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_resolver_prorroga(uuid, text, text, date)'::regprocedure) = 'f913cd5e8167cf0ef77350f0ab0f4a5f' as resolver_prorroga_del_22,
   (select md5(replace(prosrc, E'\r', '')) from pg_proc where oid = 'public.pm_hallazgos_rol_guard()'::regprocedure) = '3877332cb8c8710cf0e98f93fcf25462' as guarda_hallazgos_del_28,
   (select tgenabled = 'D' from pg_trigger where tgname = 'trg_req_cierre_guard' and tgrelid = 'public.requerimientos'::regclass) as disparador_requerimientos_desactivado,
   (select qual like '%control_interno%' from pg_policies where tablename = 'pm_acciones' and policyname = 'pm_acc_del') as politica_acciones_del_28;

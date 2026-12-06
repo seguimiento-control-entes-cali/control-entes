@@ -316,7 +316,7 @@ async function bateria(d) {
     ['secA', ...rep(id(21), { path: PATH_A, hash: 'zz' })], // 6 huella mala
     ['secA', ...rep(id(21), { path: PATH_A, hash: PDF })], // 7 con PDF: bien
     ['secA', ...rep(id(21), { orfeo: '2026110000000001' })], // 8 con radicado: bien
-    ['admin', ...rep(id(21), { path: PATH_A, hash: PDF })] // 9 el Super administrador reporta: bien
+    ['admin', ...rep(id(21), { path: PATH_A, hash: PDF })] // 9 el Super administrador ya no reporta (decisión de Erika, 5-dic-2026)
   ];
   r = (
     await flujo(
@@ -337,7 +337,11 @@ async function bateria(d) {
   chk('H10 PDF con huella inválida', r[6], E('ok', /Adjunta el PDF del soporte/));
   chk('H10 avance con PDF y huella', r[7], 'ok');
   chk('H10 avance con radicado ORFEO válido', r[8], 'ok');
-  chk('H2 el Super administrador reporta con soporte', r[9], 'ok');
+  chk(
+    'H2 el Super administrador tampoco reporta avances: reporta la dependencia y Control Interno revisa',
+    r[9],
+    E('ok', 'ok', /Los avances los reporta la dependencia responsable; Control Interno los valida/)
+  );
 
   r = await flujo(d, [
     ...armarPlan(60, 61), // 0 plan en formulación con hallazgo en borrador
@@ -897,7 +901,11 @@ async function bateria(d) {
     `update public.pm_avances set estado = 'reportado', revisado_por = null, revisado_email = '', revisado_at = null`
   ];
   r = await flujo(d, [
-    ['admin', ...rv()], // 0 el Super administrador reporta
+    [
+      'sql',
+      `insert into public.pm_avances (accion_id, plan_id, dependencia_id, fecha_corte, cantidad, descripcion, radicado_orfeo, reportado_por, reportado_email)
+         values ('${id(21)}', '${id(1)}', ${A}, public.hoy_colombia(), 10, 'Avance histórico reportado por el Super administrador', '2026110000000001', '${U.admin[0]}', 'admin.ficticio@ficticio.test')`
+    ], // 0 un avance que reportó el Super administrador antes del script 40 (ya no puede reportar)
     [
       'admin',
       `select public.pm_revisar_avance((select id from public.pm_avances where estado = 'reportado' limit 1), 'validado', 'ok')`
@@ -912,17 +920,17 @@ async function bateria(d) {
       'ci',
       `select public.pm_revisar_avance((select id from public.pm_avances where estado = 'reportado' limit 1), 'validado', 'ok')`
     ], // 5
-    ['secA', ...rv()], // 6 la dependencia reporta
+    ['secA', ...rv()], // 6 la dependencia reporta (el anterior ya quedó validado)
     [
       'admin',
       `select public.pm_revisar_avance((select id from public.pm_avances where estado = 'reportado' limit 1), 'validado', 'ok')`
     ], // 7 el Super administrador valida lo de la dependencia
     [
-      'admin',
+      'secA',
       `select public.pm_reportar_avance('${id(21)}', public.hoy_colombia(), 10, 'Descripción del avance de prueba', '2026110000000001', null, null, true)`
     ] // 8 validar de inmediato
   ]);
-  chk('H3-A el Super administrador reporta un avance', r[0], 'ok');
+  chk('H3-A hay un avance reportado por el Super administrador (anterior al 40)', r[0], 'ok');
   chk('H3-A no valida el avance que reportó', r[1], E('ok', 'ok', /Un avance no lo valida quien lo reportó/));
   chk('H3-A tampoco lo devuelve', r[3], E('ok', 'ok', /Un avance no lo valida quien lo reportó/));
   chk('H3-A Control Interno valida el avance del Super administrador', r[5], 'ok');
@@ -1079,6 +1087,81 @@ async function bateria(d) {
     'Prórroga: el plazo cambia y el hallazgo sigue validado',
     r[2],
     x => !x.error && x.filas[0].f === '2027-02-01' && x.filas[0].e === 'validado'
+  );
+
+  // H15 · Control Interno registra las prórrogas (decisión de Erika del 5-dic-2026); antes del 39 la guarda de acciones se lo negaba
+  const SETUP_PRORROGA = [
+    'sql',
+    `select set_config('pm.interno', '1', true); update public.pm_acciones set avance = 60, fecha_corte = '2026-06-30' where id = '${id(21)}';
+         insert into public.pm_prorrogas (id, plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva)
+           values ('${id(3002)}', '${id(1)}', '${id(21)}', 'accion', '2026-11-01', '2026-12-31', '2027-02-01')`
+  ];
+  r = await flujo(d, [
+    SETUP_PRORROGA, // 0
+    ['secA', `select public.pm_resolver_prorroga('${id(3002)}', 'concedida', '2026110000000008')`], // 1 la dependencia no
+    ['ci', `select public.pm_resolver_prorroga('${id(3002)}', 'concedida', '2026110000000008')`], // 2 Control Interno concede
+    [
+      'ci',
+      `select fecha_fin::text as f, fecha_fin_original::text as o,
+              (select estado from public.pm_prorrogas where id = '${id(3002)}') as e from public.pm_acciones where id = '${id(21)}'`
+    ], // 3
+    ['ci', `select public.pm_resolver_prorroga('${id(3002)}', 'negada', '2026110000000009')`] // 4 ya resuelta
+  ]);
+  chk(
+    'H15 la dependencia no registra prórrogas',
+    r[1],
+    /Solo el Super administrador o Control Interno registran prórrogas/
+  );
+  chk(
+    'H15 Control Interno concede una prórroga',
+    r[2],
+    E(/Control Interno no modifica la acción \(fecha_fin, fecha_fin_original\)/, 'ok', 'ok')
+  );
+  chk(
+    'H15 el plazo nuevo queda guardado, con el original y la prórroga concedida',
+    r[3],
+    E(
+      x => !x.error && x.filas[0].f === '2026-12-31',
+      x => !x.error && x.filas[0].f === '2027-02-01' && x.filas[0].o === '2026-12-31' && x.filas[0].e === 'concedida',
+      x => !x.error && x.filas[0].f === '2027-02-01' && x.filas[0].o === '2026-12-31' && x.filas[0].e === 'concedida'
+    )
+  );
+  chk('H15 una prórroga ya resuelta no se resuelve otra vez', r[4], E('ok', /La prórroga ya fue resuelta/, /La prórroga ya fue resuelta/));
+  r = await flujo(d, [
+    SETUP_PRORROGA,
+    ['admin', `update public.pm_acciones set fecha_fin = '2027-02-01' where id = '${id(21)}'`], // 1 el Super administrador no escribe el plazo directo
+    [
+      'ci',
+      `select public.pm_resolver_prorroga('${id(3002)}', 'concedida', '2026110000000008', null)`
+    ] // 2 fecha de respuesta nula: usa la de hoy
+  ]);
+  chk(
+    'H15 el Super administrador no escribe el plazo de una acción directo (ni aunque coincida con una prórroga pedida)',
+    r[1],
+    E('ok', 'ok', /Las acciones las formula la dependencia; Control Interno las valida o las devuelve/)
+  );
+  chk('H15 Control Interno concede con la fecha de respuesta nula', r[2], E(x => !!x.error, 'ok', 'ok'));
+  // el artículo 16 sigue aplicando aunque la función active pm.interno: más del 30 % del plazo inicial no se concede
+  r = await flujo(d, [
+    [
+      'sql',
+      `select set_config('pm.interno', '1', true); update public.pm_acciones set avance = 60, fecha_corte = '2026-06-30' where id = '${id(21)}';
+         insert into public.pm_prorrogas (id, plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva)
+           values ('${id(3003)}', '${id(1)}', '${id(21)}', 'accion', '2026-11-01', '2026-12-31', '2030-01-01')`
+    ],
+    ['ci', `select public.pm_resolver_prorroga('${id(3003)}', 'concedida', '2026110000000008')`],
+    ['ci', `select fecha_fin::text as f from public.pm_acciones where id = '${id(21)}'`]
+  ]);
+  chk(
+    'H15 el artículo 16 sigue aplicando: no se concede más del 30 % del plazo inicial',
+    r[1],
+    E(x => !!x.error, /Artículo 16: el nuevo plazo no puede superar el 30 %/, /Artículo 16: el nuevo plazo no puede superar el 30 %/)
+  );
+  chk('H15 el plazo no cambió', r[2], x => !x.error && x.filas[0].f === '2026-12-31');
+  chk(
+    'H15 pm.interno no queda puesto después de la función',
+    (await flujo(d, [SETUP_PRORROGA, ['ci', `select public.pm_resolver_prorroga('${id(3002)}', 'concedida', '2026110000000008')`], ['ci', `select current_setting('pm.interno', true) as m`]]))[2],
+    modoEsperado === 'antes' ? () => true : x => !x.error && (x.filas[0].m ?? '') === ''
   );
 }
 
@@ -1374,6 +1457,17 @@ const F39 = funciones(S39),
       ]
     },
     '39: pm_revisar_formulacion cambia solo el texto'
+  );
+  // H15: pm_resolver_prorroga solo agrega activar y limpiar pm.interno alrededor del cambio de plazo
+  d1 = dif(
+    cuerpo(funciones(leerScript('22_fecha_colombia.sql')), 'pm_resolver_prorroga'),
+    cuerpo(F39, 'pm_resolver_prorroga')
+  );
+  eq(d1.quitadas, [], '39: pm_resolver_prorroga no quita ninguna línea');
+  eq(
+    d1.agregadas,
+    ["perform set_config('pm.interno', '1', true);", "perform set_config('pm.interno', '', true);"],
+    '39: pm_resolver_prorroga agrega solo activar y limpiar pm.interno'
   );
   // H10: cerrar_requerimiento
   d1 = dif(
