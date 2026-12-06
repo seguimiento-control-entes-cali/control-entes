@@ -1291,6 +1291,12 @@ export interface Database {
         };
         Returns: string;
       };
+      audit_ocultar_celular: {
+        Args: {
+          p: Json;
+        };
+        Returns: Json;
+      };
       cargar_historico: {
         Args: {
           p: Json;
@@ -1346,6 +1352,12 @@ export interface Database {
       };
       hoy_colombia: {
         Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      ocultar_celular: {
+        Args: {
+          p: string;
+        };
         Returns: string;
       };
       org_key: {

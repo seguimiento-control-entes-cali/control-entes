@@ -38,9 +38,9 @@ async function como(quien, sql, { guardar = false } = {}) {
     await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U[quien][0]]);
     await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ aal: 'aal2' })]);
     await db.exec('set local role authenticated');
-    const r = await db.query(sql);
+    const r = await db.exec(sql); // exec admite varias órdenes; se devuelven las filas de la última
     await db.exec(guardar ? 'commit' : 'rollback');
-    return { filas: r.rows };
+    return { filas: r.at(-1)?.rows ?? [] };
   } catch (e) {
     await db.exec('rollback');
     return { error: e.message };
@@ -104,7 +104,7 @@ eq(upd.error, undefined, 'las actualizaciones por una cuenta real funcionan');
 
 const nuevas = (await db.query(`select id, tabla, accion, usuario, payload, cambios, payload::text as p, cambios::text as c
                                   from public.audit_log where id > $1 order by id`, [maxViejo])).rows;
-ok(nuevas.length >= 6, `hay filas de auditoría nuevas (${nuevas.length})`);
+eq(nuevas.length, 5, 'hay 5 filas de auditoría nuevas (2 inserciones y 3 actualizaciones)');
 eq(nuevas.some(f => celularEnClaro.test(f.p) || celularEnClaro.test(f.c)), false, 'DESPUÉS: ningún celular completo en payload ni en cambios de las filas nuevas');
 eq(nuevas.every(f => f.usuario === U.admin[0]), true, 'el usuario de la auditoría sigue siendo el de la sesión (auth.uid())');
 
@@ -134,7 +134,7 @@ eq(ente, { igual: true, sin_cambios: true }, 'una tabla sin celular (entes): el 
 // La cadena sigue íntegra con filas viejas (en claro) y nuevas (ocultas) mezcladas
 const v2 = await como('admin', 'select ok, total from public.verificar_cadena_auditoria()');
 eq(v2.filas[0].ok, true, 'verificar_cadena_auditoria() ok = true con filas viejas y nuevas');
-ok(Number(v2.filas[0].total) > viejas.length + 6, 'la cadena creció con las filas nuevas');
+ok(Number(v2.filas[0].total) > viejas.length + 5, 'la cadena creció con las filas nuevas');
 
 // ---------------------------------------------------------------------------------------------------------------
 // 3. Las funciones auxiliares son privadas
@@ -169,6 +169,7 @@ await db.close();
   const huella = await md5Funcion(bd, 'audit_trigger');
   let error = null;
   try { await bd.exec(SCRIPT_41); } catch (e) { error = e.message; }
+  await bd.exec('rollback'); // el script empieza con «begin»: tras el error la transacción queda abierta y se deshace aquí
   ok(error && /no coincide con ninguna versión esperada/.test(error), `5a: una audit_trigger distinta detiene el 41 (${error})`);
   eq(await md5Funcion(bd, 'audit_trigger'), huella, '5a: audit_trigger sin cambios');
   eq(await md5Funcion(bd, 'ocultar_celular'), null, '5a: no se creó ninguna función nueva (se deshizo todo)');
@@ -183,6 +184,7 @@ await db.close();
     alter table public.audit_log enable trigger trg_audit_immutable;`);
   let error = null;
   try { await bd.exec(SCRIPT_41); } catch (e) { error = e.message; }
+  await bd.exec('rollback'); // el script empieza con «begin»: tras el error la transacción queda abierta y se deshace aquí
   ok(error && /ya estaba rota/.test(error), `5b: una cadena ya rota detiene el 41 (${error})`);
   eq(await md5Funcion(bd, 'audit_trigger'), huellaAntes, '5b: audit_trigger sin cambios');
   eq(await md5Funcion(bd, 'ocultar_celular'), null, '5b: no se creó ninguna función nueva');

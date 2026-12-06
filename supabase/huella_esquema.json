@@ -2899,7 +2899,17 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "393881e4d35b664361b821059390d094",
+      "md5": "ead67e776f3439205c48bbeecb1cd419",
+      "nombre": "audit_ocultar_celular",
+      "devuelve": "jsonb",
+      "argumentos": "p jsonb",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": false
+    },
+    {
+      "md5": "acc42aaa6b34e03b1b6884d86e2623f6",
       "nombre": "audit_trigger",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3067,6 +3077,16 @@
         "search_path=public"
       ],
       "seguridad_definidor": true
+    },
+    {
+      "md5": "2f18d1fc3876a0838113772d515c23a9",
+      "nombre": "ocultar_celular",
+      "devuelve": "text",
+      "argumentos": "p text",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": false
     },
     {
       "md5": "747c2fedebbb142d5a82b81000259b2c",
