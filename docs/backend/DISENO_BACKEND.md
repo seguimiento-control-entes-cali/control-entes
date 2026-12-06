@@ -900,3 +900,34 @@ sesiones sin `aal2` → 403; los 6 roles activos verifican con `total` = filas d
 usuario → 429; una huella alterada en la base de prueba se detecta por la API con `primer_id_roto` exacto).
 **Sensibilidad (revertida):** con `acceso_cualquier_rol()` en `/eventos` fallan las 3 pruebas de dependencias; sin el
 limitador falla `test_la_verificacion_tiene_limite_de_frecuencia_por_usuario`.
+
+### 15.3 B-26 · matriz endpoint × rol automatizada
+**Tabla esperada, escrita a mano:** `backend/tests/permisos/matriz_esperada.py` (una fila por ruta: método, ruta,
+política declarada y código final para cada uno de 10 perfiles: sin sesión, token inválido, los 5 roles con `aal2`,
+admin sin `aal2`, alcalde sin `aal2` con factor verificado y una cuenta inactiva). Fuente de cada fila: `audit_read`
+(`01_schema.sql:368-369`), `acc_ins` (`05_actividad_informes.sql:28`), `verificar_cadena_auditoria` (`01:257-259`) y
+`profiles_read` (`05:35-36`).
+
+| Ruta | Política | Sin sesión / token inválido | Sin rol (admin o alcalde sin `aal2`, inactivo) | Roles que obtienen el código de éxito |
+|---|---|---|---|---|
+| `GET /salud` | pública | 200 | 200 | todos |
+| `GET /api/v1/identidad/yo` | sesión | 401 | 200 (el perfil o `null`) | los 5 |
+| `POST /api/v1/identidad/acceso` | cualquier rol | 401 | 403 (`cuenta_inactiva` para la inactiva) | los 5 → 204 |
+| `GET /api/v1/auditoria/eventos` | admin, alcalde, control interno | 401 | 403 | admin, alcalde, control interno; secretario y enlace 403 |
+| `POST /api/v1/auditoria/verificar` | cualquier rol | 401 | 403 | los 5 |
+
+**Dos pruebas:**
+1. `backend/tests/permisos/test_matriz_endpoint_rol.py` (SIN base, corre en Actions): la tabla cubre EXACTAMENTE las
+   rutas registradas con su política (`describir_permisos`, en desarrollo, prueba y producción): una ruta nueva o un
+   cambio de política la hace fallar hasta revisar la tabla a propósito. Después, cada ruta × perfil contra el filtro
+   del backend con perfiles en memoria: donde el filtro deja pasar y la ruta usa la base, sin base se espera 503 `red`
+   (prueba de que pasó el filtro y de que no se inventa respuesta). También compara el `codigo` del error
+   (`credenciales`, `sin_permiso`, `cuenta_inactiva`, `red`).
+2. `backend/tests/integracion/test_matriz_endpoint_rol_bd.py` (con PostgreSQL de prueba): los mismos perfiles con las
+   cuentas ficticias de la base (perfil leído por `core/perfiles_bd.py` y `current_rol()`), lista blanca de SQL
+   encendida y códigos FINALES. Una prueba por ruta que junta todas las diferencias.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`): las dos juntas «14 passed»
+(9 sin base y 5 con base). **Sensibilidad (revertida):** con `POST /acceso` cambiado a `acceso_sesion()` fallan 4
+pruebas sin base y 1 con base (entre sus diferencias: «inactivo: esperaba 403/cuenta_inactiva, obtuvo 403/sin_permiso»).
+
