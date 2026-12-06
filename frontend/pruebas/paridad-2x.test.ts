@@ -154,6 +154,13 @@ describe('paridad con la 2.x · íconos, títulos y barra del celular', () => {
   it('mismo ícono por pantalla y mismos títulos y subtítulos', () => {
     const iconos = Object.fromEntries(d.NAV.flatMap(g => g.items.map(i => [i.id, i.icon])));
     expect(ICONO).toEqual(iconos);
-    expect(TITULO).toEqual(d.TITLES);
+    // Única diferencia aprobada (Erika, 5-dic-2026): el título del Centro de mando de la 3.0 nombra el módulo
+    // («Centro de mando · Requerimientos Entes de Control»); el subtítulo sigue igual al de la 2.x.
+    const esperado = {
+      ...d.TITLES,
+      mando: ['Centro de mando · Requerimientos Entes de Control', d.TITLES.mando[1]] as [string, string]
+    };
+    expect(d.TITLES.mando[0]).toBe('Centro de mando');
+    expect(TITULO).toEqual(esperado);
   });
 });
