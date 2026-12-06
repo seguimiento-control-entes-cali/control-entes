@@ -363,7 +363,7 @@ Total: unos 75 endpoints. La lista se congela al empezar cada módulo, contra el
 | V-03 | Media | «Sin permisos propios en funciones» no es exacto: PostgreSQL da `EXECUTE` a `PUBLIC` en toda función nueva y los scripts solo lo quitaron en algunas (INVENTARIO §3.4). `ce_app` podrá ejecutar, sin cambiar de rol, p. ej. `escalar_requerimiento` y `verificar_cadena_auditoria`. Hoy es inofensivo porque niegan sin rol (`19:106`, `01:257`), pero una función futura podría no hacerlo | La verificación del script 37 lista las funciones ejecutables por `ce_app` y la prueba de B-20 falla si alguna es `security definer` y no niega sin usuario. No revocar a `PUBLIC` en funciones compartidas sin un script aparte aprobado (cambiaría permisos de producción) |
 | V-04 | **Alta** | La identidad vive en variables de sesión (`request.jwt.claims`, `request.jwt.claim.sub`) y las guardas de planes se apagan con `pm.interno = '1'` (`28:68-70`). Una inyección SQL en el backend permitiría `set_config` y **suplantar a cualquier usuario, incluido el admin con `aal2`**, o saltar las guardas. Con PostgREST no se puede ejecutar SQL libre; con el backend sí, si hay un error | Solo SQL con parámetros; prohibido armar SQL con cadenas; nombres de tabla solo desde listas cerradas (como `TABLA_PLANES`, `frontend/src/datos/supabase/index.ts:108-115`). Candado automático B-22b |
 | V-05 | Media | Fidelidad con PostgREST: el backend fija claims con solo `sub`, `role`, `aal`. Los scripts solo leen `aal` (`14:18`, `27:32`, `27:35`) y no usan `auth.role()`, `auth.email()` ni `request.headers` (búsqueda sin resultados): basta **hoy**. Por verificar: (a) la definición real de `auth.uid()` en Supabase (se fijan las dos variables, bien); (b) los ajustes propios del rol `authenticated` (p. ej. `statement_timeout`): en PostgreSQL los `ALTER ROLE … SET` se aplican al iniciar sesión, no con `SET ROLE`, así que el backend **no heredaría** ese tiempo máximo; si PostgREST lo aplica por su cuenta: por verificar en la documentación de Supabase | Fijar `statement_timeout` local en cada transacción con el valor que tenga `authenticated` en producción (dato que Erika obtiene con una consulta de solo lectura; agregar a P-14). Pasar el **payload completo** del token validado en `request.jwt.claims`, para que una función futura que lea otro claim funcione igual |
-| V-06 | Media | Validar el token preguntando a Supabase Auth en cada petición: con 80 usuarios, una llamada de red por petición suma latencia y puede chocar con límites de Auth (latencia y límites: **por verificar en la documentación de Supabase**). La caché por huella del token retrasa la revocación unos segundos; la desactivación igual rige al instante porque `current_rol()` exige `p.activo` (`27:41`) | Usar (a) solo en el bloque B; la prueba de carga (B-44) no sale con (a) sin medirla. Si el proyecto firma con claves asimétricas, verificar localmente con las claves públicas (no requiere secreto); si firma con secreto compartido, ese secreto es tan sensible como `service_role`. Tipo de firma: por verificar en el panel (P-01). El `aal` se toma **del mismo token ya validado**, nunca de otra cabecera |
+| V-06 | Media | Validar el token preguntando a Supabase Auth en cada petición: con 80 usuarios, una llamada de red por petición suma latencia y puede chocar con límites de Auth (latencia y límites: **por verificar en la documentación de Supabase**). La caché por huella del token retrasa la revocación unos segundos; la desactivación igual rige al instante porque `current_rol()` exige `p.activo` (`27:41`) | Usar (a) solo en el bloque B; la prueba de carga (B-44) no sale con (a) sin medirla. Si el proyecto firma con claves asimétricas, verificar localmente con las claves públicas (no requiere secreto); si firma con secreto compartido, ese secreto es tan sensible como `service_role`. Tipo de firma: **asimétrica ES256 en los dos proyectos** (JWKS público leído el 5-dic-2026; ver §14.1 y P-26). El `aal` se toma **del mismo token ya validado**, nunca de otra cabecera |
 | V-07 | Baja | B-27 decía repetir `tests/rls.test.mjs` «llamando a la API», pero esas verificaciones son sentencias SQL sueltas que pasan por el ayudante `como(quien, sql)` (`tests/rls.test.mjs:85`) y no tienen endpoint | Corregido en PLAN_CONSTRUCCION: se repiten con el contexto de usuario del backend; los endpoints se cubren en B-26 |
 | V-08 | Media | Vuelta atrás: es real (cada contrato es una propiedad independiente, `frontend/src/datos/contratos/index.ts:374-386`, y `crearDatos` elige la implementación, `frontend/src/datos/index.ts:7-12`), pero la elección se fija **al construir**: las variables salen de `publicar.yml` (`.github/workflows/publicar.yml:66-72`) y solo se publica `origin/main` (`scripts/publicar-pages.mjs:24-30`). Volver atrás = PR + CI + publicación. El service worker de la 3.0 toma la versión nueva enseguida (`frontend/vite.config.ts:59-60`), eso ayuda | Para la etapa E, evaluar un interruptor leído **al abrir la app** desde un archivo que no quede en caché (como el `config.js` de la 2.x) o desde `config` en la base, para apagar un módulo por API sin publicar. Decisión de Erika (pregunta nueva). **Resuelto en principio el 5-dic-2026:** Erika decidió un interruptor por módulo leído en tiempo de ejecución, sin publicar (CONVIVENCIA §4.7, paso B-50); dónde vive queda en P-22 |
 | V-09 | Media | Hallazgo O6 (`cerrar_requerimiento` no niega `current_rol()` nulo, `22:99`, `22:105`): un admin sin `aal2` o una cuenta inactiva podría cerrar requerimientos si el backend no los frena | El filtro del backend niega esos casos (§5.3) **y** las pruebas del bloque B corren con el script 36 instalado. Prueba explícita: admin sin `aal2` → 403 en `POST /requerimientos/{id}/cierre` y, en SQL con el contexto, error de la base tras el 36 |
@@ -652,3 +652,171 @@ El validador de la ronda 5 demostró que el comprobador decía «pasa» y Postgr
 Lo importante: M34b y M36b son las dos que habrían atrapado los bloqueantes del validador de la ronda 5 usando SOLO la prueba diferencial, sin las pruebas escritas a mano.
 
 **Límites que quedan (dicho con claridad).** (1) Falsas alarmas aceptadas: columnas llamadas como una palabra de PostgreSQL sin calificar delante de `like (`; `x::double precision like (...)`; `insert ... select ... join ... on ... on conflict`; cualquier forma de sintaxis que el contexto no reconozca. (2) Un analizador de texto sigue sin sustituir a PostgreSQL: la barrera real son el rol sin permisos, la RLS y la verificación de identidad (§13.1). (3) Por verificar: versión y lista de palabras de PostgreSQL de producción frente a la de 17.12 local; funciones de `pg_net` y de las demás extensiones; `search_path` efectivo de `authenticated` y de `ce_app` (P-20).
+
+## 14. Validación real del token (B-23; diseño del 4-dic-2026, escrito ANTES del código)
+
+Decisión de partida: B-00c / P-01 (2-dic-2026): verificar la firma **en el servidor** con las claves públicas del proyecto
+(JWKS) guardadas en memoria y renovadas cada cierto tiempo; respaldo: preguntar a Supabase Auth con caché corta por token
+(`PLAN_CONSTRUCCION.md:24`, `PREGUNTAS_ABIERTAS.md:8`). Código: `core/auth_config.py` (variables, sin dependencias) y
+`core/supabase_auth.py` (verificador). Contrato que cumple: `VerificadorToken.verificar(token) -> Sesion`
+(`core/sesion.py`), que `Politica` ya usa en `core/permisos.py`.
+
+### 14.1 Fuentes (leídas el 4-dic-2026 en la documentación pública de Supabase; resumen de una herramienta de lectura, no copia literal)
+- Algoritmos de las signing keys: ES256 (recomendado), RS256 (RSA 2048), EdDSA «Coming soon» (no disponible), HS256
+  «Not recommended for production» y es el único sin clave pública. https://supabase.com/docs/guides/auth/signing-keys
+- JWKS: `GET https://<proyecto>.supabase.co/auth/v1/.well-known/jwks.json`; solo publica claves públicas de algoritmos
+  asimétricos; «cached by Supabase's edge servers for 10 minutes»; las bibliotecas de Supabase pueden guardarlas otros 10
+  minutos; la caché multinivel se limpia cada 20 minutos; si un backend no alcanza el endpoint se pueden copiar las claves
+  (esas copias no se actualizan). Cada clave nueva pasa por *standby*, luego *rotar* (ambas siguen válidas) y luego *revocar*;
+  el `kid` del encabezado identifica la clave. Mismo enlace.
+- Campos del token: `iss` (ej. `https://<proyecto>.supabase.co/auth/v1`), `aud` (`authenticated` o `anon`), `exp`, `iat`, `sub`
+  (UUID), `role` (`anon`, `authenticated`, `service_role`), `aal` (`aal1`, `aal2`), `session_id`, `email`; `amr` opcional.
+  https://supabase.com/docs/guides/auth/jwt-fields y https://supabase.com/docs/guides/auth/jwts
+- Con secreto compartido (HS256) la propia documentación sugiere `GET /auth/v1/user` con la clave y el token, y lo desaconseja
+  con insistencia (https://supabase.com/docs/guides/auth/jwts). Es el método de las Edge Functions de hoy
+  (`auth.getUser(jwt)`, §3.1).
+- Lo que **no** dice la documentación leída: tiempo exacto de revocación de un token ya emitido, límites de peticiones de
+  `/auth/v1/user`, forma exacta de la respuesta de `/auth/v1/user` (se asume un objeto con `id`; **por verificar**), si el proyecto
+  de Cali ya usa signing keys asimétricas: **respondido** abajo.
+- **Tipo de claves del proyecto real (dato del coordinador, 5-dic-2026: consulta pública de solo lectura con `curl` a `https://<proyecto>.supabase.co/auth/v1/.well-known/jwks.json`; `control-entes-prueba` (znyodmfsuqegjhaknggt) y producción (xnerfqmjgunqddpwpoep) publican cada uno **una** clave `kty` EC, `alg` ES256, `use` sig).** O sea, los dos proyectos ya firman con *JWT signing keys* asimétricas: la verificación local con JWKS (B-00c) aplica sin cambiar
+  nada en el panel, y el respaldo de §14.5 no hace falta. El implementador de B-23 **no** repitió esa consulta (su encargo le
+  prohíbe tocar Supabase): queda como dato del coordinador, con su comando y fecha. Siguen **por verificar**: los valores reales
+  de `iss`/`aud` en un token, si el JWKS publica la clave *standby* y si el proyecto todavía acepta tokens HS256 del secreto heredado
+  (con la lista blanca `ES256,RS256` el backend los rechaza igual).
+
+### 14.2 Qué se verifica, y en qué orden (todo falla cerrado: ante la duda, 401)
+Orden pensado para que un atacante sin firma válida no distinga NADA entre un motivo y otro (siempre «El token de acceso no es
+válido.»); solo un token con **firma correcta** puede producir «El token venció».
+1. Forma: texto, ≤ 8192 bytes, exactamente 3 segmentos.
+2. Encabezado (sin confiar): `alg` ∈ lista blanca (por defecto `ES256`, `RS256`; **nunca** `none`, ni `HS*` si se verifica con
+   JWKS, que es lo que frena el ataque de confusión de algoritmo: firmar con HS256 usando la clave pública como secreto).
+   Se rechazan los encabezados `crit`, `jku`, `jwk`, `x5u`, `x5c` (la clave NUNCA sale del token ni de una dirección que el token
+   indique; la dirección del JWKS sale solo de la configuración).
+3. `kid`: obligatorio, texto de 1 a 128 caracteres `[A-Za-z0-9._:-]`.
+4. Clave: la del JWKS con ese `kid`. Se acepta solo si es EC P-256 (para ES256) o RSA ≥ 2048 (para RS256), si su `alg`
+   (cuando lo trae) coincide, y si el `alg` del token coincide con el de la clave. Las claves `oct` (simétricas) del JWKS se
+   descartan siempre.
+5. Firma, con `jwt.decode(..., algorithms=[alg del token ya validado])` y con **todas** las revisiones de claims de PyJWT apagadas:
+   los claims los revisa el código propio del paso 6 (una sola implementación para el camino local y el de respaldo, con una
+   sola lista de errores).
+6. Claims (después de la firma): `iss` igual al emisor configurado (por defecto `<CE_SUPABASE_URL>/auth/v1`; el valor real
+   de este proyecto es **por verificar** con un token real); `aud` igual a la audiencia configurada (por defecto
+   `authenticated`; acepta texto o lista que la contenga); **`role` igual a `authenticated`** (esto deja fuera los tokens
+   `anon` y `service_role`); `iat` presente y no mayor que «ahora + tolerancia»; `nbf` (si viene) no mayor que
+   «ahora + tolerancia»; `exp` presente y **sin tolerancia** (un token vencido es vencido: la tolerancia solo cubre un reloj
+   atrasado del servidor, nunca alarga la vida del token); `sub` en UUID canónico, no nulo (misma regla que
+   `contexto_bd.validar_sub`); `aal` ausente o desconocido → `aal1` (regla ya existente, `core/sesion.py: sesion_desde_claims`).
+   Luego `sesion_desde_claims` arma la `Sesion` con el payload completo (V-05).
+7. Del token solo se usan `sub`, `aal` y `exp`; el rol de negocio sale del perfil (§3.2, punto 2) y la regla de «admin sin `aal2` →
+   sin rol» y «`sub` vacío → no cambia de rol» sigue exactamente donde estaba (`rol_efectivo`, `validar_sub`); este módulo
+   no toca esas negaciones.
+
+### 14.3 Renovación del JWKS (nunca bloquea el servidor)
+- Las claves viven en un diccionario `kid -> clave` en memoria del proceso (sin estado compartido; cada copia del backend
+  tiene el suyo).
+- **Intervalo de renovación: 600 s** (10 min; igual que la caché del borde de Supabase: pedir más seguido no trae nada nuevo).
+  Pasado el intervalo, la **primera** petición que lo nota lanza la descarga **en segundo plano** y todas siguen usando las claves
+  que ya tienen: nadie espera.
+- **Arranque en frío** (aún sin claves): la primera petición espera la descarga, con tiempo máximo de 3 s y **una sola descarga
+  compartida** (las demás esperan a esa, no hacen la suya).
+- **`kid` desconocido**: se renueva **una vez**, y no más de una vez cada **30 s** (`espera mínima`), compartida por todas las
+  peticiones. Dentro de esos 30 s un `kid` desconocido se rechaza al instante sin tocar la red. Así, mil tokens con mil
+  `kid` falsos producen, como mucho, una descarga cada 30 s. Una rotación legítima se ve a lo sumo 30 s después de que
+  Auth empiece a firmar con la clave nueva (la documentación dice que la clave nueva ya está publicada en *standby* antes de
+  rotar: **por verificar** que el JWKS la incluya desde el estado *standby*).
+- **Descarga**: solo `GET` a la dirección de configuración, HTTPS (HTTP solo a `localhost`/`127.0.0.1` y fuera de producción),
+  sin seguir redirecciones, 3 s de tiempo máximo, respuesta de a lo más 256 KiB, a lo más 20 claves, sin enviar ninguna
+  credencial. Se hace con la biblioteca estándar (`urllib`) en un hilo aparte, para no agregar un cliente HTTP en ejecución.
+- **Una renovación correcta reemplaza todo el conjunto** (una clave revocada desaparece de la memoria); una renovación fallida
+  no borra nada.
+
+### 14.4 Si el JWKS no responde
+- Hay claves en memoria y no pasaron de **3600 s** (edad máxima, igual a la vida de un token de acceso: `app.settings.jwt_exp=3600`,
+  `PREGUNTAS_ABIERTAS.md` P-18): se sigue verificando con ellas (un corte de red de Supabase no tumba a la Alcaldía). El
+  intento fallido se registra una vez y no se repite antes de 30 s.
+- Sin claves, o claves de más de 3600 s: no se puede verificar. Con el respaldo **apagado**: respuesta **503**
+  (`AutenticacionNoDisponible`, «El servicio de autenticación no está disponible»), no 401, para que la 3.0 no cierre la sesión
+  del usuario por un fallo que no es suyo. Con el respaldo **encendido**: se pregunta a Auth (§14.5).
+
+### 14.5 Respaldo: preguntar a Supabase Auth con caché corta (B-00c)
+Solo si `CE_AUTH_MODO=jwks_con_respaldo`. Se usa en dos casos y en ningún otro:
+(a) el JWKS no se puede obtener (§14.4); (b) el token trae `alg: HS256` **y** el JWKS se cargó bien pero no tiene ninguna
+clave asimétrica (proyecto que aún firma con el secreto heredado). Un `kid` desconocido o un `alg` raro **nunca** pasan al
+respaldo: un atacante podría usarlos para obligar al backend a llamar a Auth sin límite.
+- Llamada: `GET <CE_SUPABASE_URL>/auth/v1/user` con `Authorization: Bearer <token>` y `apikey: <clave publicable>` (la
+  forma de la documentación, §14.1). Debe responder 200 con un objeto cuyo `id` sea el `sub` del token; si no, 401. 5xx, red o tiempo
+  agotado → 503. La respuesta de Auth nunca se copia a la `Sesion`: los claims salen del propio token (que Auth acaba de aceptar)
+  y se revisan con el mismo código del paso 6.
+- Caché: clave = SHA-256 del token (nunca el token), duración **30 s** (nunca más allá del `exp`), máximo 1024 entradas
+  (al llenarse se descartan las vencidas y luego las más antiguas). Costo: una revocación de sesión tarda hasta 30 s en notarse
+  por este camino (la desactivación de la cuenta igual rige al instante: `current_rol()` exige `p.activo`, `27:41`).
+- Tope de llamadas simultáneas a Auth: 8; si están ocupadas las 8, la petición recibe 503 al instante (no espera), para que un
+  torrente de tokens falsos no se convierta en un torrente hacia Auth.
+- Como el respaldo cambia la garantía (revocación y límites de Auth: **por verificar**), queda **apagado por defecto** y se
+  enciende solo si el proyecto no usa signing keys (P-26). Con el dato del 5-dic-2026 (los dos proyectos publican una clave ES256)
+  **no hace falta**: el modo recomendado es `jwks`.
+
+### 14.6 Errores hacia el cliente
+`TokenInvalido` → 401 «El token de acceso no es válido.»; `TokenVencido` (solo con firma correcta) → 401 «El token venció;
+vuelva a ingresar.» (ya existía en `core/permisos.py`); `AutenticacionNoDisponible` → 503 con código `red` y cabecera
+`Retry-After: 5`. El motivo exacto (clave desconocida, algoritmo no permitido, `iss` distinto...) va **solo** al registro técnico
+como un código corto, sin el token ni el `sub`. Todo 401/503 se registra además como «acceso_denegado» (`permisos._denegar`).
+
+### 14.7 Configuración (`core/auth_config.py`; todo con valor por defecto seguro)
+`CE_AUTH_MODO` = `apagado` (por defecto: rechaza todo, como antes de B-23) | `jwks` | `jwks_con_respaldo`. Con `jwks` hace falta
+`CE_SUPABASE_URL`; con respaldo, también `CE_SUPABASE_CLAVE_PUBLICABLE`. Opcionales: `CE_AUTH_EMISOR`, `CE_AUTH_AUDIENCIA`,
+`CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` (subconjunto de `ES256,RS256`), `CE_AUTH_JWKS_INTERVALO_S` (60 a 3600),
+`CE_AUTH_JWKS_MAX_EDAD_S` (intervalo a 86400), `CE_AUTH_JWKS_ESPERA_MIN_S` (5 a 600), `CE_AUTH_TOLERANCIA_S` (0 a 120),
+`CE_AUTH_RESPALDO_CACHE_S` (1 a 60). Cualquier valor fuera de rango impide arrancar (código 2).
+
+### 14.8 Dependencia (AGREGADA el 5-dic-2026 con la aprobación de Erika: «si hazlo sigue no pares»)
+**Estado actual:** `pyjwt[crypto]>=2.15.1` está en `dependencies` de `backend/pyproject.toml` (y salió del grupo `dev`); `uv.lock`
+fija PyJWT 2.15.1, `cryptography` 51.0.1, `cffi` 2.1.1 y `pycparser` 3.12 (salida de `uv add "pyjwt[crypto]>=2.15.1"`). La imagen
+(`--no-dev`) ya las incluye. Las pruebas de firmas dejaron de omitirse: si faltara `cryptography`, fallan al importar. El texto
+de abajo es el de antes de la decisión:
+
+`jwt` (PyJWT 2.15.1) está en el grupo `dev` (`pyproject.toml`, `uv.lock`) y **no** en las dependencias de ejecución; la imagen
+se construye con `--no-dev` (`Dockerfile:21` y `:24`). Verificar firmas ES256/RS256 además exige `cryptography`, que **no** está en
+`uv.lock`. Propuesta: pasar `pyjwt` a dependencias de ejecución con el extra `crypto` (`pyjwt[crypto]>=2.15.1`), que arrastra
+`cryptography` (y su `cffi`). Mientras no se decida: el modo por defecto (`apagado`) no importa nada de esto, y si alguien
+enciende `jwks` sin la biblioteca el backend se niega a arrancar con un mensaje claro (no queda abierto). Las pruebas que
+firman con claves asimétricas se omiten si falta `cryptography` y lo dicen.
+
+### 14.9 Resultados medidos y lo que falta (5-dic-2026, implementador; SIN validar por otro agente; trabajo PAUSADO por temperatura del portátil)
+**Comprobaciones con salida real, en `backend/` (rama `feat/backend-b23-token`, commit `18f5e9a`):**
+- `uv sync --locked`: sin cambios (no se agregó ninguna dependencia; `uv.lock` intacto).
+- `ruff check`: «All checks passed!»; `ruff format --check`: archivos ya formateados; `mypy`: «Success: no issues found in 58 source files»; `lint-imports`: «4 kept, 0 broken».
+- `pytest` completo (proyecto SIN `cryptography`, con PostgreSQL local propio en el puerto 54330, `CE_EXIGIR_BD=1`, TZ=UTC): **1036 passed, 13 skipped, 3 xfailed** en 605 s. Los 13 omitidos son las pruebas que firman con ES256/RS256 y dicen «falta cryptography (pyjwt[crypto])».
+- Las pruebas de firmas, de la descarga real contra un servidor local, de la aplicación y de punta a punta con la base se ejecutaron por separado en un entorno FUERA del repositorio con `cryptography` 51.0.1 (carpeta temporal): `test_supabase_auth_firmas.py` 44 passed, `test_supabase_auth_http.py` 20 passed, `test_supabase_auth_app.py` 17 passed, `test_token_a_base.py` (contra PostgreSQL local) 5 passed, y los cinco archivos de B-23 juntos 218 passed (línea «base (sin mutar)» de las mutaciones).
+- Raíz: `npm run formato:revisar` («All matched files use Prettier code style!»), `npm run lint` (ESLint sin errores) y `npm test` (exit 0, «Todas las pruebas pasaron en UTC y America/Bogota», 146 verificaciones del script 37).
+**Mutaciones** (`python -m tests.mutaciones_auth`, archivo propio; el control M0 pasa limpio): 13 de 16 detectadas. NO detectadas, con su motivo: M0 (es el control: debe pasar); **M8** (no comparar el `alg` del token con el de la clave) y **M14** (el JWKS acepta claves `oct`): son defensa en profundidad, porque `jwt.decode(..., algorithms=[alg de la clave])` y el filtro de algoritmos de `_clave_desde_jwk` las rechazan igual; ninguna prueba depende solo de esas líneas.
+**Lo que NO se pudo cerrar (por pausa):**
+1. La batería final de 4 corridas (con y sin `cryptography`, UTC y America/Bogota) se interrumpió: solo la primera (sin `cryptography`, UTC) terminó. Faltan: la misma suite en America/Bogota, y la suite COMPLETA con `cryptography` en las dos zonas (con la base local).
+2. Un intento anterior dio 295 errores de integración porque varias sesiones (otros agentes) compartían la base del puerto 54329 y una corrida interrumpida dejó una base temporal; por eso las corridas se hicieron en una instancia propia. Conviene repetir sin otras sesiones usando la base.
+3. ~~Decisión pendiente~~ **Resuelta el 5-dic-2026 (§14.8, §14.10)**: agregar `pyjwt[crypto]` a las dependencias de ejecución (hoy `pyjwt` es solo de desarrollo y `cryptography` no está en `uv.lock`); sin ella el modo `jwks` no arranca (por diseño, no queda abierto) y las 13 pruebas de firmas se omiten en CI.
+4. P-26 (proyecto real: tipo de firma **[respondido: ES256 en los dos, §14.1]**, `iss`/`aud` reales, JWKS con claves *standby*, forma de `/auth/v1/user`) sin responder; el modo queda `apagado` por defecto.
+5. Validación por otro agente (nadie ha repetido las pruebas ni buscado errores).
+
+### 14.10 Segunda sesión (5-dic-2026, implementador; SIN validar por otro agente)
+**Qué cambió (rama `feat/backend-b23-token`):** se unió `origin/main` (`efb3374`; la pregunta de B-23 pasó de P-20, que main ya
+usaba, a **P-26**); `pyjwt[crypto]>=2.15.1` pasó a `dependencies` (aprobada por Erika; §14.8); las pruebas de firmas, de la
+descarga real, de la aplicación y de punta a punta ya no se omiten si falta `cryptography`; la prueba
+`test_algoritmo_del_token_distinto_al_de_la_clave_se_rechaza` fija el motivo `algoritmo_distinto_al_de_la_clave` (ahora detecta
+M8); `tests/ayudas.py` usa `""` como clave de `alg: none` (con `cryptography` instalada, mypy exige el tipo); mutaciones nuevas
+M16 a M22 en `tests/mutaciones_auth.py`.
+**Salidas reales, en `backend/` (sin PostgreSQL local: no estaba levantado en 54329 ni en 54330, `pg_isready` «sin respuesta»):**
+- `uv run ruff check`: «All checks passed!»; `uv run ruff format --check`: «64 files already formatted»; `uv run mypy`:
+  «Success: no issues found in 63 source files»; `uv run lint-imports`: «Contracts: 4 kept, 0 broken.»
+- Los cinco archivos unitarios de B-23 juntos: «218 passed in 19.19s» (ninguno omitido).
+- `uv run pytest` completo: «1254 passed, 383 skipped, 9 xfailed in 71.86s». Los 383 omitidos son TODAS las pruebas de
+  integración (`tests/integracion`: «35 passed, 383 skipped»; motivo único «Falta CE_PG_ADMIN_URL»), incluida
+  `test_token_a_base.py`. Las cubre GitHub Actions (`CE_EXIGIR_BD=1`, que las vuelve obligatorias).
+- `uv run python -m tests.mutaciones_auth`: base «218 passed»; **21 de 22 mutaciones detectadas** (M1 a M13 y M15 a M22); M0 es
+  el control (pasa limpio, como debe).
+**M14 sigue sin detectarse, y por qué (mutante equivalente):** quitar el filtro `kty in (EC, RSA)` de `_clave_desde_jwk` no
+cambia nada observable, porque una clave `oct` cae igual en las otras dos barreras independientes: su algoritmo (HS256) no está en
+la lista blanca (`ES256,RS256`, que `auth_config` no deja ampliar: M15) y `_ALGORITMO_POR_TIPO` exige EC para ES256 y RSA para
+RS256. Ninguna prueba puede distinguirlo sin quitar también esas barreras. Se deja como defensa en profundidad y se declara aquí.
+**Sigue por verificar:** P-26 (2) `iss`/`aud` de un token real, (3) clave *standby* en el JWKS, (4) `/auth/v1/user` (solo para
+el respaldo, que con ES256 no hace falta); la batería en America/Bogota y la de integración las corre Actions; validación por
+otro agente.

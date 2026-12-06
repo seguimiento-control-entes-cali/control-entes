@@ -33,6 +33,7 @@ from starlette.status import WS_1008_POLICY_VIOLATION
 from control_entes.core.errores import Codigo, ErrorApi, id_de_peticion
 from control_entes.core.registro import plantilla_de_ruta, registrar
 from control_entes.core.sesion import (
+    AutenticacionNoDisponible,
     PerfilesVacios,
     ProveedorPerfiles,
     Rol,
@@ -87,7 +88,7 @@ def _denegar(
     )
     if es_websocket:
         return WebSocketException(code=WS_1008_POLICY_VIOLATION, reason=detalle)
-    cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else None
+    cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else {"Retry-After": "5"} if estado == 503 else None
     return ErrorApi(estado, detalle, codigo, cabeceras)
 
 
@@ -123,6 +124,8 @@ class Politica:
             raise _denegar(request, 401, "El token venció; vuelva a ingresar.", Codigo.CREDENCIALES) from exc
         except TokenInvalido as exc:
             raise _denegar(request, 401, "El token de acceso no es válido.", Codigo.CREDENCIALES) from exc
+        except AutenticacionNoDisponible as exc:  # falla ajena al usuario: 503, para que la app no cierre su sesión
+            raise _denegar(request, 503, "El servicio de autenticación no está disponible.", Codigo.RED) from exc
 
         if self.tipo == "sesion":
             return self._entregar(request, ContextoAcceso(sesion, None))

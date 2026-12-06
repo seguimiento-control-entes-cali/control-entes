@@ -5,19 +5,23 @@ Arranque (ver ``backend/README.md`` y ``docs/backend/INSTALACION_SERVIDOR.md``):
     uvicorn --factory control_entes.main:app_desde_entorno --host 0.0.0.0 --port 8000
 
 Bloque A: sin conexión a ninguna base. El verificador de tokens y el proveedor de perfiles por defecto NIEGAN todo
-(``core/sesion.py``); las pruebas inyectan los simulados.
+(``core/sesion.py``); las pruebas inyectan los simulados. B-23: con ``CE_AUTH_MODO=jwks`` (o ``jwks_con_respaldo``) el
+arranque crea el verificador real de ``core/supabase_auth.py``; por defecto (``apagado``) sigue negando todo.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
@@ -52,6 +56,15 @@ async def salud() -> Salud:
     return Salud(estado="ok", version=version_de_la_app())
 
 
+@asynccontextmanager
+async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
+    """Al apagar el servidor, el verificador (si tiene tareas en segundo plano) las detiene."""
+    yield
+    cerrar = getattr(app.state.verificador, "cerrar", None)
+    if cerrar is not None:
+        await cerrar()
+
+
 def crear_app(
     config: Config,
     verificador: VerificadorToken | None = None,
@@ -74,6 +87,7 @@ def crear_app(
         redoc_url=None,
         openapi_url="/openapi.json" if visible else None,
         dependencies=[Depends(guardia_negar_por_defecto)],
+        lifespan=_ciclo_de_vida,
     )
     app.state.config = config
     app.state.verificador = verificador or VerificadorRechazaTodo()
@@ -99,13 +113,34 @@ def crear_app(
     return app
 
 
+def _salir_con_problemas(problemas: list[str]) -> SystemExit:
+    sys.stderr.write("No se pudo iniciar el backend. Corrija la configuración:\n")
+    for problema in problemas:
+        sys.stderr.write(f"  - {problema}\n")
+    return SystemExit(2)
+
+
+def _verificador_real(auth: ConfigAuth) -> VerificadorToken | None:
+    """``None`` con ``CE_AUTH_MODO=apagado`` (se niega todo). Con otro modo exige PyJWT y cryptography o no arranca."""
+    if auth.modo == "apagado":
+        return None
+    try:
+        from control_entes.core.supabase_auth import DependenciaFaltante, crear_verificador
+    except ImportError as exc:  # PyJWT no está instalado (hoy es solo de desarrollo: DISENO_BACKEND §14.8)
+        raise _salir_con_problemas(
+            [f"{VAR_AUTH_MODO}={auth.modo} necesita la biblioteca PyJWT con el extra crypto (pyjwt[crypto])"]
+        ) from exc
+    try:
+        return crear_verificador(auth)
+    except DependenciaFaltante as exc:
+        raise _salir_con_problemas([str(exc)]) from exc
+
+
 def app_desde_entorno() -> FastAPI:
     """Fábrica para uvicorn: lee ``CE_*`` del entorno; si la configuración es inválida, explica y sale con código 2."""
     try:
         config = Config.desde_entorno(os.environ)
+        auth = ConfigAuth.desde_entorno(os.environ, config)
     except ErrorConfiguracion as exc:
-        sys.stderr.write("No se pudo iniciar el backend. Corrija la configuración:\n")
-        for problema in exc.problemas:
-            sys.stderr.write(f"  - {problema}\n")
-        raise SystemExit(2) from exc
-    return crear_app(config)
+        raise _salir_con_problemas(exc.problemas) from exc
+    return crear_app(config, verificador=_verificador_real(auth))
