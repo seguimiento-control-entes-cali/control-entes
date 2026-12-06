@@ -1,6 +1,6 @@
 // Pruebas de scripts/copia-externa.mjs (sin red: el listado de Supabase se simula).
 import assert from 'node:assert/strict';
-import { listar, masReciente, diasDesde, cabeceras } from '../scripts/copia-externa.mjs';
+import { listar, masReciente, diasDesde, cabeceras, MAX_DIAS } from '../scripts/copia-externa.mjs';
 
 let n = 0;
 const ok = (c, m) => {
@@ -24,6 +24,17 @@ ok(
   diasDesde('respaldo_2026-11-01_2300.json.gz', new Date('2026-11-23T12:00:00Z')) > 9,
   'más de 9 días: alerta'
 );
+
+// Límite de la alerta con la copia DIARIA (script 38): 3 días. Con el límite anterior (9) la copia de 4 días no
+// alertaba y esta prueba fallaba.
+const lunes = new Date('2026-12-07T12:00:00Z'); // lunes 7:00 a. m. de Colombia, hora de la copia externa
+ok(MAX_DIAS === 3, 'límite de 3 días');
+ok(diasDesde('respaldo_2026-12-06_2300.json.gz', lunes) <= MAX_DIAS, 'copia del domingo (1 día): sin alerta');
+ok(
+  diasDesde('respaldo_2026-12-04_2300.json.gz', lunes) <= MAX_DIAS,
+  'copia de 3 días (un fallo aislado): sin alerta'
+);
+ok(diasDesde('respaldo_2026-12-03_2300.json.gz', lunes) > MAX_DIAS, 'copia de 4 días: alerta');
 ok(diasDesde('sin-fecha.gz') === Infinity, 'nombre sin fecha');
 
 // Listado recursivo: las carpetas (sin id) se recorren; los archivos (con id) se devuelven con su ruta completa

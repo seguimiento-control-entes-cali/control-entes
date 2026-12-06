@@ -4,7 +4,7 @@
 // bucket privado "respaldos" (supabase/17). Conserva las 14 copias más recientes (dos semanas de copias diarias; decisión de Erika, 5-dic-2026, AD-6).
 //
 // Quién la llama:
-//   * La tarea programada de la base de datos (pg_cron), los domingos a las 11:00 p. m., con el
+//   * La tarea programada de la base de datos (pg_cron), todos los días a las 11:00 p. m. (script 38), con el
 //     encabezado x-cron-clave igual al secreto RESUMEN_CLAVE.
 //   * El Super administrador desde la app ("Crear copia ahora"), con su sesión y su código de
 //     verificación en dos pasos.
