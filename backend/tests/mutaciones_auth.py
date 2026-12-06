@@ -10,8 +10,8 @@ Archivo propio (no ``tests/mutaciones.py``, que modifica el PR #78). Misma idea 
 
 El archivo se restaura siempre (también si algo falla) y se comprueba que quedó idéntico, byte a byte.
 
-USO, desde ``backend/``, con un entorno que tenga ``cryptography`` (si no, las pruebas de firmas se omiten y casi
-nada se detecta; el script lo avisa)::
+USO, desde ``backend/`` (``cryptography`` ya es dependencia de ejecución: ``pyjwt[crypto]``, 5-dic-2026; si faltara,
+las pruebas de firmas fallarían al importar)::
 
     python -m tests.mutaciones_auth            # todas
     python -m tests.mutaciones_auth M2 M6      # solo esas
@@ -32,6 +32,7 @@ CORE = RAIZ_BACKEND / "src/control_entes/core"
 VERIFICADOR = CORE / "supabase_auth.py"
 CONFIG_AUTH = CORE / "auth_config.py"
 PERMISOS = CORE / "permisos.py"
+SESION = CORE / "sesion.py"
 
 PRUEBAS = [
     "tests/unit/test_supabase_auth_basico.py",
@@ -159,6 +160,55 @@ MUTACIONES: list[Mutacion] = [
         CONFIG_AUTH,
         'ALGORITMOS_PERMITIDOS: Final[tuple[str, ...]] = ("ES256", "RS256")',
         'ALGORITMOS_PERMITIDOS: Final[tuple[str, ...]] = ("ES256", "RS256", "HS256")',
+    ),
+    Mutacion(
+        "M16",
+        "no se revisa iat (token emitido «en el futuro»)",
+        VERIFICADOR,
+        "if iat is None or iat > ahora + cfg.tolerancia_s:",
+        "if False:",
+    ),
+    Mutacion(
+        "M17",
+        "no se revisa nbf (token que aún no vale)",
+        VERIFICADOR,
+        "if nbf is None or nbf > ahora + cfg.tolerancia_s:",
+        "if False:",
+    ),
+    Mutacion(
+        "M18",
+        "el vencimiento exp no se revisa",
+        SESION,
+        "if vence <= (ahora or datetime.now(UTC)):",
+        "if False:",
+    ),
+    Mutacion(
+        "M19",
+        "exp con tolerancia (un token vencido hace 60 s todavía entra)",
+        SESION,
+        "if vence <= (ahora or datetime.now(UTC)):",
+        "if vence.timestamp() + 60 <= (ahora or datetime.now(UTC)).timestamp():",
+    ),
+    Mutacion(
+        "M20",
+        "el aal del token se ignora: toda sesión cuenta como aal2",
+        SESION,
+        'aal: Aal = "aal2" if claims.get("aal") == "aal2" else "aal1"',
+        'aal: Aal = "aal2"',
+    ),
+    Mutacion(
+        "M21",
+        "admin sin aal2 conserva su rol (regla de supabase/27)",
+        SESION,
+        'if perfil.rol is Rol.ADMIN and aal != "aal2":',
+        "if False:",
+    ),
+    Mutacion(
+        "M22",
+        "un kid desconocido nunca renueva el JWKS (la rotación de claves no se aprende)",
+        VERIFICADOR,
+        "if self._candado.locked() or self._puede_intentar(self._reloj()):\n            await self._renovar()",
+        "if False:\n            await self._renovar()",
     ),
 ]
 

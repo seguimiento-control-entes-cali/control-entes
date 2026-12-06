@@ -42,7 +42,6 @@ MENSAJE_GENERICO = "El token de acceso no es válido."
 
 @pytest.fixture
 def par() -> ParDeClaves:
-    pytest.importorskip("cryptography", reason="falta cryptography (pyjwt[crypto]): ver DISENO_BACKEND.md §14.8")
     return par_ec()
 
 
@@ -194,7 +193,6 @@ def test_modo_jwks_exige_la_direccion_de_supabase(
 
 
 def test_modo_jwks_arma_el_verificador_real(monkeypatch: pytest.MonkeyPatch) -> None:
-    pytest.importorskip("cryptography", reason="falta cryptography (pyjwt[crypto]): ver DISENO_BACKEND.md §14.8")
     poner_entorno(monkeypatch, CE_AUTH_MODO="jwks", CE_SUPABASE_URL=URL_SUPABASE)
     app = app_desde_entorno()
     assert isinstance(app.state.verificador, VerificadorSupabase)

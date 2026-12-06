@@ -49,7 +49,8 @@ def firmar_token(
     if aal is not None:
         claims["aal"] = aal
     claims.update(extra or {})
-    return jwt.encode(claims, None if algoritmo == "none" else clave, algorithm=algoritmo)
+    clave_o_vacia = "" if algoritmo == "none" else clave  # para «none» PyJWT acepta "" (NoneAlgorithm.prepare_key)
+    return jwt.encode(claims, clave_o_vacia, algorithm=algoritmo)
 
 
 class VerificadorSimulado:

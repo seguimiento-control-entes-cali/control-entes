@@ -1,7 +1,8 @@
 """B-23 de punta a punta contra PostgreSQL de PRUEBA: token ficticio firmado -> ``VerificadorSupabase`` -> ``Sesion`` ->
 ``contexto_de_usuario`` -> lo que la base ve (``auth.uid()``, ``current_rol()``, ``request.jwt.claims``).
 
-El JWKS es falso y local (``RedFalsa``); ninguna llamada sale del equipo. Se omite si falta ``cryptography`` o la base.
+El JWKS es falso y local (``RedFalsa``); ninguna llamada sale del equipo. Se omite solo si falta la base
+(``cryptography`` ya es dependencia de ejecución).
 """
 
 from __future__ import annotations
@@ -11,8 +12,6 @@ import uuid
 
 import asyncpg
 import pytest
-
-pytest.importorskip("cryptography", reason="falta cryptography (pyjwt[crypto]): ver DISENO_BACKEND.md §14.8")
 
 from control_entes.core.contexto_bd import contexto_de_usuario
 from control_entes.core.sesion import TokenInvalido

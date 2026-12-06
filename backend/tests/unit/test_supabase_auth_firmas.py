@@ -1,7 +1,8 @@
 """B-23: verificación de firmas ES256 y RS256 con un JWKS falso (tokens y claves ficticios, generados en la prueba).
 
-Se OMITE si falta ``cryptography`` (hoy no está en ``uv.lock``: ``DISENO_BACKEND.md`` §14.8, P-26); en esa situación el
-resumen de pytest lo dice. Nada toca Supabase ni la red.
+``cryptography`` es dependencia de ejecución desde el 5-dic-2026 (``pyjwt[crypto]`` en ``pyproject.toml``, aprobada por
+Erika): estas pruebas ya NO se omiten; si faltara, fallan al importar (nunca pasan en silencio). Nada toca Supabase
+ni la red.
 """
 
 from __future__ import annotations
@@ -13,9 +14,6 @@ import uuid
 from typing import Any
 
 import pytest
-
-pytest.importorskip("cryptography", reason="falta cryptography (pyjwt[crypto]): ver DISENO_BACKEND.md §14.8")
-
 from jwt.warnings import InsecureKeyLengthWarning
 
 from control_entes.core.sesion import AutenticacionNoDisponible, Sesion, TokenInvalido, TokenVencido
@@ -109,8 +107,11 @@ async def test_algoritmo_del_token_distinto_al_de_la_clave_se_rechaza() -> None:
     """Token que dice RS256 pero su kid es de una clave EC (y al revés): no se prueba con la clave equivocada."""
     ec, rsa = par_ec("ec-1"), par_rsa("rsa-1")
     v = verificador(RedFalsa(jwks=[ec.jwk, rsa.jwk]))
-    await rechaza(v, rsa.firmar(claims_validos(), kid="ec-1"))
-    await rechaza(v, ec.firmar(claims_validos(), kid="rsa-1"))
+    for token in (rsa.firmar(claims_validos(), kid="ec-1"), ec.firmar(claims_validos(), kid="rsa-1")):
+        # El motivo exacto fija la comparación explícita del alg del token con el de la clave (sin ella, PyJWT lo
+        # rechazaría igual pero como «firma_invalida»: la mutación M8 lo demuestra).
+        with pytest.raises(TokenInvalido, match=r"^algoritmo_distinto_al_de_la_clave$"):
+            await v.verificar(token)
 
 
 async def test_confusion_de_algoritmo_hs256_con_la_clave_publica_como_secreto() -> None:

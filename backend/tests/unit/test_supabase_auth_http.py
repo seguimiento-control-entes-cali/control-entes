@@ -128,7 +128,6 @@ async def test_direcciones_no_permitidas_ni_se_intentan(url: str) -> None:
 
 
 async def test_verificador_con_servidor_real_firma_es256() -> None:
-    pytest.importorskip("cryptography", reason="falta cryptography (pyjwt[crypto]): ver DISENO_BACKEND.md §14.8")
     from tests.ayudas_auth import par_ec
 
     par = par_ec()
