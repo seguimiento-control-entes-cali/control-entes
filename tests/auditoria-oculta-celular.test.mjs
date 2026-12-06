@@ -208,4 +208,28 @@ await db.close();
   await bd.close();
 }
 
+{ // 5d. La guardia es estricta: un espacio metido DENTRO de un texto o entre palabras cambia el comportamiento y el 41 se detiene.
+  //     (Con una guardia que ignorara todos los espacios, estas variantes pasarían.)
+  const variantes = {
+    'un espacio dentro de un literal («sis tema»)': o => o.replace("'sistema'", "'sis tema'"),
+    'un espacio dentro de repeat(\'0 \', 64)': o => o.replace("repeat('0', 64)", "repeat('0 ', 64)"),
+    'un comentario que se come la línea siguiente': o => o.replace('-- serializa la cadena\n', '-- serializa la cadena ')
+  };
+  for (const [nombre, cambiar] of Object.entries(variantes)) {
+    const bd = await abrirPglite('script 41, protección 5d');
+    await bd.exec(instaladorSin(['41']));
+    const original = (await bd.query(`select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname = 'audit_trigger'`)).rows[0].prosrc;
+    const variante = cambiar(original);
+    ok(variante !== original, `5d: la variante «${nombre}» realmente cambia la función`);
+    await bd.exec(`create or replace function public.audit_trigger() returns trigger language plpgsql security definer
+      set search_path = public, extensions as $$${variante}$$;`);
+    let error = null;
+    try { await bd.exec(SCRIPT_41); } catch (e) { error = e.message; }
+    await bd.exec('rollback');
+    ok(error && /no coincide con ninguna versión esperada/.test(error), `5d: ${nombre}: el 41 se detiene (${error})`);
+    eq(await md5Funcion(bd, 'ocultar_celular'), null, `5d: ${nombre}: no se creó ninguna función nueva`);
+    await bd.close();
+  }
+}
+
 console.log(`auditoria-oculta-celular.test.mjs: ${n} verificaciones OK`);
