@@ -197,12 +197,24 @@ Claude los instaló** (ver B9 y la bitácora).
 
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
 
-- [B] C0. **Decisión de Erika:** método de cifrado (pgcrypto con clave en Vault) y quién puede ver el número.
+- [x] C0. **Decisión de Erika (5-dic-2026):** pgcrypto con la clave en Vault. Número completo: alcalde y control interno
+  (envían las notificaciones) y admin como respaldo; los demás roles, parcialmente oculto (por confirmar). Hoy, según
+  `supabase/04_directorio_notificaciones.sql:36-45`, leen el directorio y la bitácora admin, alcalde, control interno y,
+  de su propia dependencia, secretario y enlace; escriben el directorio solo admin y alcalde, y la bitácora admin,
+  alcalde y control interno. Número del script: el 35 ya no sirve (existen 36 a 38 y el 39 y el 40 están reservados
+  en el PR #94); se propone el **41**.
 - [ ] C1. Script **35**: columnas `telefono_cifrado` y `telefono_huella` (unicidad) en directorio, notificaciones y
   dependencias; funciones de cifrar y huella que leen la clave de Vault (nunca en el repositorio).
 - [ ] C2. Script 35: llenado desde la columna actual y disparador que mantiene las nuevas al día.
 - [ ] C3. Función `telefono_de(...)` que devuelve el número solo a los roles autorizados.
 - [ ] C4. Pruebas (PGlite, con clave ficticia de prueba): cifra, descifra solo con rol autorizado, unicidad por huella.
+- [ ] C9. **Hallazgo (Claude, 5-dic-2026, por validar):** `audit_trigger()` guarda la fila completa en `audit_log.payload`
+  (`to_jsonb(new)`, `supabase/01_schema.sql:178-205`) y la auditoría no se puede editar ni borrar. Los disparadores de
+  auditoría están en las tablas del directorio y las dependencias, así que el celular **en claro ya está dentro de la
+  auditoría** y seguirá ahí aunque se cifre y se vacíe la columna (C6). Hay que decidir con Erika, DATIC y Jurídica:
+  (a) desde ahora, que la auditoría no guarde el número en claro (cambia `audit_trigger`, con prueba de que la cadena
+  sigue íntegra); (b) qué hacer con lo ya guardado (aceptarlo y documentarlo; reescribir la cadena no es una opción
+  sin romper su garantía). Las copias de seguridad también llevan `audit_log`.
 - [B] C5. App 2.x y 3.0 leen por la función. **Publicación nueva: requiere aprobación de Erika** y prueba del WhatsApp.
 - [B] C6. Vaciar la columna en claro y ajustar índice y restricción. **Solo después de C5.**
 - [B] C7. Cifrar la copia semanal de Supabase (P27). **Bloqueado:** decisión de dónde vive la clave.
