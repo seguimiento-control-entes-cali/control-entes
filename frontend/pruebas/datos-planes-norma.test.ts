@@ -40,7 +40,6 @@ describe('norma · demostración', () => {
 
   it('conceder una prórroga de acción: exige más de la mitad cumplida y el 30 % del plazo; cambia la fecha', async () => {
     const d = await admin();
-    const x = await d.planes.datos();
     // acción ficticia con 60 % validado, del 1-ene al 31-dic de 2026 (30 % de 364 días = 110 días)
     const pid = 'pm-demo-1';
     // Decisión de Erika (5-dic-2026): el hallazgo lo agrega el Super administrador, la acción la formula la dependencia
