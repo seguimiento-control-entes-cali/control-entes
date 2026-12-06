@@ -198,12 +198,13 @@ Claude los instaló** (ver B9 y la bitácora).
 ### Bloque C · Cifrado del celular en modo compatible (P8, P27, P12, P16)
 
 - [x] C0. **Decisión de Erika (5-dic-2026):** pgcrypto con la clave en Vault. Número completo: alcalde y control interno
-  (envían las notificaciones) y admin como respaldo; los demás roles, parcialmente oculto (por confirmar). Hoy, según
+  (envían las notificaciones) y admin como respaldo; secretario y enlace, parcialmente oculto con los últimos 4 dígitos
+  (confirmado por Erika el 5-dic-2026). Hoy, según
   `supabase/04_directorio_notificaciones.sql:36-46`, leen el directorio y la bitácora admin, alcalde, control interno y,
   de su propia dependencia, secretario y enlace; escriben el directorio solo admin y alcalde, y la bitácora admin,
   alcalde y control interno. Números de los scripts: el 35 ya no sirve (existen 36 a 38 y el 39 y el 40 están
   reservados en el PR #94, que se une primero). El **41** es el de la auditoría (C9) y el del cifrado será el **42**.
-- [ ] C1. Script **42**: columnas `telefono_cifrado` y `telefono_huella` (unicidad) en directorio, notificaciones y
+- [ ] C1. (Erika, 5-dic-2026: **este bloque, C1 a C7, lo toma otra conversación**; la de la auditoría no lo hace.) Script **42**: columnas `telefono_cifrado` y `telefono_huella` (unicidad) en directorio, notificaciones y
   dependencias; funciones de cifrar y huella que leen la clave de Vault (nunca en el repositorio).
 - [ ] C2. Script 42: llenado desde la columna actual y disparador que mantiene las nuevas al día.
 - [ ] C3. Función `telefono_de(...)` que devuelve el número solo a los roles autorizados.
