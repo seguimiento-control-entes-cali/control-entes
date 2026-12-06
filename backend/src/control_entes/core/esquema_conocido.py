@@ -270,6 +270,7 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "eval_cgsc_obs",
         "formulacion_enviado_at",
         "formulacion_enviado_por",
+        "formulacion_enviado_uid",
         "formulacion_estado",
         "formulacion_obs",
         "formulacion_revisado_at",

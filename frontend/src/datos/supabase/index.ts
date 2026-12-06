@@ -673,8 +673,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           p_descripcion: o.descripcion,
           p_orfeo: o.radicado_orfeo || '',
           p_path: path as string,
-          p_hash: hash as string,
-          p_validar: o.validar
+          p_hash: hash as string
         } as never);
         if (error) {
           if (path) await sb.storage.from('soportes').remove([path]);

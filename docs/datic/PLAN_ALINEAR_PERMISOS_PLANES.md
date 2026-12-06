@@ -6,6 +6,10 @@
   si el rol DEBE poder hacerlo, la pantalla lo muestra; si NO debe, la base lo niega.
 - **FASE 1: solo plan.** No se cambió código, base ni Supabase. Autor: agente arquitecto (Claude). **Sin validar**:
   lo debe revisar otro agente antes de implementar.
+- **FASE 2 (implementación, 5-dic-2026): rama `feat/permisos-planes-39-40`** con los scripts
+  `supabase/39_alinear_permisos_planes.sql` y `supabase/40_suscribir_y_autovalidacion.sql`, sus pruebas y los cambios de
+  la 3.0. **Sin validar**: la validará otro agente (regla «ningún agente marca su propio trabajo como validado»). Nada se
+  ejecutó en Supabase (ni prueba ni producción). Estado detallado en §16.
 - Citas `archivo:línea` válidas en `origin/main` `d16c45b` (5-dic-2026). Se leyeron en `61ec4d9`, `420b446`, `b997309`
   y `d16c45b` según la ronda; entre `b997309` y `d16c45b` las carpetas de código (`supabase`, `frontend/src`, `src`,
   `tests`, `backend`) solo cambiaron en archivos `README.md` (`git diff --stat b997309 d16c45b`), así que las citas
@@ -41,9 +45,9 @@
 
 | # | Qué pasa hoy | Qué se propone | Dónde se cambia | Decisión |
 |---|---|---|---|---|
-| H1 | Se puede «Aprobar y suscribir» un plan aunque Control Interno no haya validado todos sus hallazgos | Que **nadie** pueda suscribirlo mientras falte validar un hallazgo; el aviso dice cuáles | Base + pantalla 3.0 | **Falta su «sí»** (recomendado: bloquear) |
+| H1 | Se puede «Aprobar y suscribir» un plan aunque Control Interno no haya validado todos sus hallazgos | Que **nadie** pueda suscribirlo mientras falte validar un hallazgo; el aviso dice cuáles | Base + pantalla 3.0 | **Aprobada por Erika (5-dic): bloquear** |
 | H2 | La base deja a Control Interno reportar avances (la pantalla no) y no revisa que el plan esté suscrito ni el hallazgo validado | La base lo niega a Control Interno y exige plan suscrito y hallazgo validado | Base (+ limpieza en 3.0) | Acordado |
-| H3 | El Super administrador puede enviar y validar su propio trabajo | Que nadie valide lo que él mismo envió o reportó | Base + pantalla 3.0 | **Falta su «sí»** (recomendado: bloquear) |
+| H3 | El Super administrador puede enviar y validar su propio trabajo | Que nadie valide lo que él mismo envió o reportó | Base + pantalla 3.0 | **Aprobada por Erika (5-dic): variante A** |
 | H4 | La base deja a Control Interno borrar acciones (la pantalla no) | La base lo niega; borrar un hallazgo completo sigue funcionando | Base | Acordado |
 | H5 | La base deja a la dependencia crear planes y hallazgos «a mano» (la pantalla solo por el cargue del informe) | Solo por el cargue del informe | Base | Acordado |
 | H6 | La dependencia puede subir y ver sus documentos en la base, pero la pantalla le oculta la pestaña | Mostrarle la pestaña «Documentos» (solo los suyos, sin papelera) | Pantalla 3.0 | Acordado |
@@ -51,8 +55,27 @@
 | H8 | El aviso de informe repetido muestra el **correo** de quien lo cargó | Mostrar la dependencia (o «Control Interno») y la fecha, sin correo | Base | Acordado |
 | H10 | La base no exige soporte al reportar avance ni PDF al cerrar un requerimiento (solo la pantalla); además, un requerimiento puede **crearse ya cerrado** o el Super administrador puede **cerrarlo directo**, sin PDF y sin pasar por la función de cierre | La base exige el soporte, y un requerimiento solo se cierra con la función de cierre | Base | Acordado |
 | H13 (nuevo, ronda 3) | El Super administrador puede poner directo un hallazgo en «validado» o anotar la fecha del SIA, sin pasar por enviar y validar | Esas columnas solo cambian con las funciones del módulo, para **todos** los roles | Base | Acordado (es la regla que ya rige para los demás roles) |
-| H14 (nuevo, ronda 5) | El Super administrador puede cambiar directo el correo de una cuenta en `profiles`; algunas comparaciones usan el correo | Que el correo solo cambie por «Cambio de titular» y que las comparaciones usen el id (§15) | Base (script aparte, después del 39 y el 40) | **Falta su «sí»** (recomendado) |
+| H14 (nuevo, ronda 5) | El Super administrador puede cambiar directo el correo de una cuenta en `profiles`; algunas comparaciones usan el correo | Que el correo solo cambie por «Cambio de titular» y que las comparaciones usen el id (§15) | Base (script aparte, después del 39 y el 40) | **Erika (5-dic): no se hace nada** |
 | H12 | Las cuentas ficticias de la demo usan el dominio real `@cali.gov.co` | Dominio reservado de ejemplo `@ejemplo.test` | Demo 3.0 + pruebas | Acordado, con un ajuste (§H12) |
+
+### Decisiones de Erika (5-dic-2026), que mandan sobre las opciones de este plan
+
+| Tema | Decisión | Dónde queda |
+|---|---|---|
+| H1 | **APROBADA**: el plan se suscribe con sus hallazgos, pero **solo cuando Control Interno validó la formulación de todos** (bloqueo en base y pantalla, todos los roles) | Script 40 (§1.5) y pantalla 3.0 |
+| H3 | **APROBADA, variante A** (§2.2): nadie valida su propio trabajo; el Super administrador conserva la opción de validar como respaldo, **nunca sobre lo que él mismo envió o reportó** | Script 40 (§2.2) y pantalla 3.0 |
+| §2.3 | **REEMPLAZADA (Erika, 5-dic-2026, «nooo es verdad el [que] cambia la causa o las acciones es la dependencia»; «control interno revisa y valida y devuelve»; eligió «No, bloquearlo»):** el Super administrador **nunca** cambia el análisis de causa ni las acciones (crear, cambiar, borrar), en ningún estado; si hay un error, Control Interno devuelve el hallazgo y la dependencia corrige y reenvía. Ya no existe «vuelve a enviado» | Script 40 (§2.3) y pantalla 3.0 |
+| H2 (ajuste) | **El Super administrador tampoco reporta avances** (Erika, 5-dic-2026, tras el informe del experto en Control Interno): reporta solo la dependencia (secretario o enlace); Control Interno revisa. «Importar Excel» igual | Script 40 (`pm_reportar_avance`) y pantalla 3.0 |
+| H15 (nuevo) | **Prórrogas:** las concede la Contraloría; en la app las **registra Control Interno** (el Super administrador, como respaldo). Se corrige el error de que Control Interno no podía | Script 39 (`pm_resolver_prorroga`) |
+| §1.4 «Importar Excel» | **Se queda como está** (opción 1: mantener la excepción; no se agrega ninguna regla en `pm_importar`) | Sin cambio; se escribe como excepción del proceso en el documento para DATIC |
+| H14 (§15) | **NO se hace nada** («déjalo como está»): no se implementa el disparador de `profiles` | Sin cambio |
+| H12 (§10) | Se usa el dominio reservado `@ficticio.test` (alternativa que el plan propone, la misma de las pruebas de la base) | Demo 3.0 y pruebas; estado en §16 |
+| Resto | H2, H4, H5, H6, H7, H8, H10 ampliado, H13, `formulacion_enviado_uid` con sus tres puntos, orden de disparadores, textos iguales base/pantalla y orden de la lista de hallazgos: **tal como dice este plan** | Scripts 39 y 40 y pantalla 3.0 |
+
+Consecuencia sobre el reparto de scripts: como H1 y H3-A ya están decididos, el **40 sí se escribe**. El **39** lleva lo
+que no depende de decisiones (H2, H4, H5, H7, H8, H10, H13) y el **40** lleva H1, H3-A, §2.3 (bloqueo, ver arriba), H2 ajustado para el Super administrador y `formulacion_enviado_uid`. El 39 lleva además H15.
+El 38 lo tomó la rama `feat/respaldo-diario` (`supabase/38_respaldo_diario.sql`, verificado en esa rama el 5-dic-2026),
+por eso aquí van el 39 y el 40.
 
 Lo más importante:
 
@@ -63,8 +86,8 @@ Lo más importante:
    copia vieja de la 2.x (la 2.6.0) en `sentisalud.github.io` conectada a producción (memoria «enlaces-correo-filtro»):
    quien entre por ahí verá los efectos que se detallan en §14. Recomendación: retirar esa copia (decisión suya; no es
    nuestro repositorio) o avisar a Control Interno antes de ejecutar en producción.
-3. Se proponen **dos scripts nuevos**: el **39** con lo acordado (H2, H4, H5, H7, H8, H10, H13) y el **40** con H1 y H3
-   (solo cuando usted elija). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`)
+3. Se escriben **dos scripts nuevos**: el **39** con lo acordado (H2, H4, H5, H7, H8, H10, H13) y el **40** con H1 y H3
+   (ya decididos por Erika el 5-dic). Número provisional: el 35 es del cifrado del celular (`supabase/36_rol_nulo_niega.sql:34`)
    y el 37 es el rol del backend. Que la rama `feat/respaldo-diario` haya reservado el 38 me lo dijo el coordinador,
    pero esa rama no tiene un script 38 ni lo menciona en sus documentos (revisión del validador): **por verificar**.
    No cambia nada, porque al unir se usa el siguiente número libre.
@@ -497,7 +520,27 @@ avance (`avance`, `fecha_corte`; por verificar la lista exacta de columnas de av
 estado del hallazgo desde la guarda de la acción se hace activando `pm.interno` solo para ese `update`, para que H13
 no lo frene. Cambios en `pm_hallazgos_rol_guard` y `pm_acciones_rol_guard` (ambas ya se reemplazan en el 40).
 
-**Decisión de Erika** (no bloquea el 39). Recomendación: opción 1, dentro de la variante A de H3.
+**Decisión de Erika (5-dic-2026): opción 1**, dentro de la variante A de H3.
+
+> **REEMPLAZADA el mismo 5-dic-2026 (decisión final, manda sobre la tabla de arriba).** Erika: «nooo es verdad el [que]
+> cambia la causa o las acciones es la dependencia», «control interno revisa y valida y devuelve», y eligió la opción
+> «No, bloquearlo». Lo que queda en el script 40:
+> - El Super administrador (con usuario y sin `pm.interno`) **no cambia** `causa_metodo`, `causa_raiz`,
+>   `causa_documento` ni `causa_detalle` de ningún hallazgo, en **ningún estado**: la base responde «El análisis de
+>   causa lo formula la dependencia; Control Interno lo valida o lo devuelve».
+> - **No crea, no cambia (columnas de formulación) ni borra acciones**, en ningún estado: «Las acciones las formula la
+>   dependencia; Control Interno las valida o las devuelve». Siguen permitidas las columnas de seguimiento (`obs_ci*`,
+>   `cal_*`, `dependencia_id`, `updated_at`, `daci_*`, `avance`, `fecha_corte`).
+> - El hallazgo que el Super administrador crea a mano nace en «borrador» y con la causa **vacía** (la formula la
+>   dependencia).
+> - No se afecta: `pm_importar` y lo que lleva `pm.interno`, el SQL Editor (sin usuario), la papelera y las cascadas
+>   (borrar un plan o un hallazgo completo, `pm_eliminar_plan`), las funciones del módulo (incl. `pm_resolver_prorroga`).
+> - Si hay un error en lo formulado, el camino es: Control Interno **devuelve** el hallazgo, la dependencia corrige y
+>   lo reenvía. Por eso ya no existe «vuelve a enviado» ni se usa `pm.interno` desde la guarda de la acción.
+> - Pantalla 3.0 y demo: el Super administrador no ve «Análisis de causa», «Acción», «Editar acción» ni «Eliminar
+>   acción» (`frontend/src/dominio/formulacion.ts`, `features/planes/Formulacion.tsx`, `PantallaPlanes.tsx`).
+> - Sigue pudiendo **enviar** a revisión (`pm_enviar_formulacion` lo permite, `36`), aunque no formula: **por
+>   confirmar con Erika** si debe poder.
 
 ---
 
@@ -1064,4 +1107,82 @@ comparaciones de identidad.
 3. Anotar en el documento para DATIC que «Cambio de titular» conserva el id de la cuenta: la bitácora identifica la
    **cuenta**, y el correo guardado en cada registro dice qué titular la tenía en ese momento.
 
-**Decisión de Erika:** pendiente (1 y 3 recomendados; 2 ya está en este plan).
+**Decisión de Erika (5-dic-2026): «déjalo como está».** No se implementa el disparador; queda este hallazgo como riesgo
+conocido (la comparación por correo de los hallazgos enviados antes del 40 y el límite de §2.2 siguen escritos).
+
+---
+
+## 16. Estado de la implementación (5-dic-2026, rama `feat/permisos-planes-39-40`)
+
+Hecho en el repositorio por el agente implementador, **sin validar por otro agente**. Nada se ejecutó en Supabase
+(prueba ni producción); todo se probó en PGlite con datos inventados.
+
+**Qué se entregó**
+- `supabase/39_alinear_permisos_planes.sql`: H2, H4, H5, H7, H8, H10, H13 y H15 (prórrogas). Protección por huellas, `alter policy`
+  (sin borrar políticas), funciones `pm_reportar_avance`, `cerrar_requerimiento`, `pm_revisar_formulacion`,
+  `pm_buscar_informe`, `pm_importar`, `pm_resolver_prorroga` y `pm_hallazgos_rol_guard`; disparador nuevo `trg_req_cierre_guard` (marca
+  `req.interno`); autopruebas que se deshacen solas y verificación final true/false.
+- `supabase/40_suscribir_y_autovalidacion.sql`: H1, H3-A (variante A), §2.3 (bloqueo, decisión final) y el Super administrador sin reportar avances. Columna `formulacion_enviado_uid`,
+  guardas de hallazgos y acciones, `pm_revisar_formulacion`, `pm_revisar_avance`, `pm_reportar_avance` y el disparador
+  `trg_pm_planes_suscribir_guard`.
+- Reversas `supabase/consultas/deshacer_39.sql` y `deshacer_40.sql` (primero el 40; `deshacer_39` lleva una guardia que se detiene sin cambiar nada si el 40 sigue puesto) y lectura previa de solo lectura
+  `supabase/consultas/lectura_previa_39_40.sql`. Ningún archivo nuevo contiene la palabra «drop».
+- `00_instalar_todo.sql` y `huella_esquema.json` regenerados; tipos de la 3.0 y lista de columnas del backend al día.
+- Backend: `sql_permitido.py` rechaza `req.interno` igual que `pm.interno` (4 casos nuevos en `test_candados_sql.py`).
+- 3.0: Oficio, formularios y pantallas de Planes; la demo aplica las mismas reglas. Sin cambios de diseño.
+
+**Decisiones de Erika aplicadas:** H1 aprobada; H3 variante A (el Super administrador valida solo lo que no envió);
+§2.3 REEMPLAZADA («bloquearlo»): el Super administrador nunca cambia la causa ni las acciones, en ningún estado; el
+que formula es la dependencia, Control Interno revisa, valida y devuelve; el Super administrador tampoco reporta
+avances (solo la dependencia); las prórrogas las registra Control Interno (H15); «Importar Excel» igual; H14 no se hace.
+Queda para otro PR (no se hizo aquí): cambiar «Aprobar y suscribir» por «Registrar la suscripción»; la palabra
+«Validado» se queda.
+
+**H12 (correos `@ficticio.test`): NO se hizo.** La app exige `@cali.gov.co` en el directorio, las cuentas y la
+configuración (`frontend/src/dominio/directorio.ts`, `cuentas.ts`, `configuracion.ts`), así que cambiar solo los datos
+rompería esas pantallas; hay que parametrizar el dominio y cambiar unos 50 archivos (más de 160 apariciones). Es un
+cambio de otro tamaño y riesgo: queda para una tarea aparte con su decisión (ver §10).
+
+**Pruebas (salida real, 5-dic-2026, equipo con pruebas livianas; lo completo lo corre GitHub Actions)**
+- `node tests/permisos-planes-39-40.test.mjs` con `CE_PGLITE`: tres bases (sin 39 ni 40, con 39, con 40) de 124
+  verificaciones cada una y la sección de protección, repetición, reversa y texto de funciones: 564 verificaciones OK.
+- Las pruebas FALLAN sin los scripts: con `CE_PROBAR_COMO=con40 CE_LISTAR_FALLAS=1` la base sin scripts leída como
+  «con40» da 65 fallas y la base solo con 39 da 36, en total 101. Sin los scripts fallan, por ejemplo, H1 (12 casos),
+  H3-A (13), H10 (11) y H13 (4), además de H2 (4), H5 (4), H8 (4), H4 (1) y H7 (1).
+- Frontend: `prettier --check`, `eslint` y `tsc` sin errores; 39 pruebas de vitest en 4 archivos (`permisos-planes-39-40`,
+  `PlanesPermisos`, `datos-planes-escritura`, `paridad-planes-formularios`). Con `frontend/src` de `b6407fb` fallaban 18.
+- Backend: `test_candados_sql.py` 423 passed, 9 xfailed; `ruff`, `ruff format --check` y `esquema_conocido --revisar` OK.
+- `generar-instalador --revisar`, `bd:huella:revisar` y `tipos:bd:revisar`: al día.
+
+**H15 · Prórrogas (corregido en el script 39, decisión de Erika del 5-dic-2026).** Hallazgo anterior a este trabajo:
+Control Interno no podía conceder una prórroga de una acción. `pm_resolver_prorroga` (`supabase/22_fecha_colombia.sql:206-232`)
+actualiza `fecha_fin` y `fecha_fin_original` sin activar `pm.interno`, y la guarda `pm_acciones_rol_guard`
+(`supabase/31:28-45`) le responde «Control Interno no modifica la acción (fecha_fin, fecha_fin_original)». Comprobado
+en PGlite sobre la base sin 39 ni 40, con el 39 y con el 40: el mismo error en las tres. Funciona para el Super
+administrador. La pantalla ofrece la acción (`frontend/src/features/planes/Norma.tsx:403`). **Corrección hecha en el
+39:** `pm_resolver_prorroga` (copia de `22:206-232`, huella vigente `f913cd5e8167cf0ef77350f0ab0f4a5f`, nueva
+`a425c1497b564d0b86206c41ac34320b`) activa `pm.interno` solo alrededor del `update` de `pm_acciones`, después de todas
+las revisiones de rol y del artículo 16 (se desactiva al terminar). La prórroga la concede la Contraloría; en la app la
+registra Control Interno (el Super administrador, como respaldo); la dependencia no puede. Una escritura directa de
+`fecha_fin` por el Super administrador se rechaza (ya no hay excepción de prórroga en la guarda de acciones). Por
+verificar: si en producción ocurre igual hoy (no se consultó Supabase).
+
+**Huellas actuales** (`md5(replace(prosrc, E'',''))`): 39: `pm_reportar_avance` 0691154e…, `cerrar_requerimiento`
+dfdde9a1…, `pm_revisar_formulacion` f95484fa…, `pm_buscar_informe` df489c13…, `pm_importar` 674747ef…,
+`pm_hallazgos_rol_guard` 56f7c1f1…, `pm_resolver_prorroga` a425c149…. 40: `pm_reportar_avance`
+78dfb855dfbcc28ed4c46d8203179c92, `pm_hallazgos_rol_guard` 680257d178e2a23968a80b6e58420c7c, `pm_acciones_rol_guard`
+f82e28da6fbe0ed8ca1e31678027ef0f, `pm_revisar_formulacion` f14d1bb645a14ae577bb91df74b6bc38, `pm_revisar_avance`
+f585a19ef5ecf982f62659cacb01a121.
+
+**Pruebas de esta ronda (salida real, 5-dic-2026, equipo con pruebas livianas):** `node tests/permisos-planes-39-40.test.mjs`
+con `CE_PGLITE`: 695 verificaciones OK (bloque nuevo de §2.3 en los 4 estados, causa y acciones, hallazgo a mano con causa
+vacía, cascadas y `pm_eliminar_plan` intactos, `pm_importar` intacto; H2 del Super administrador; H15; guardia de
+orden de `deshacer_39`). Fallan sin la corrección: con el 40 sin las correcciones de §2.3, 29 fallas; sin la guardia
+de `deshacer_39`, falla «deshacer_39 antes que deshacer_40 se detiene»; con el 39 y el 40 de antes de A y B, 10 fallas
+(4 de H15 en la base con 39 y 6 en la base con 40: H2 del Super administrador y H15). `tests/rls.test.mjs` 173 OK y
+`tests/rol-nulo-niega.test.mjs` 130 OK.
+
+**Para ejecutar en Supabase (cuando corresponda; no se ha hecho):** lectura previa
+`supabase/consultas/lectura_previa_39_40.sql` (las 8 funciones deben salir «antes del 39»), luego el 39, luego el 40, en
+`control-entes-prueba` primero; la copia vieja 2.6.0 de `sentisalud.github.io` se retira antes de producción (decisión
+de Erika del 5-dic-2026).

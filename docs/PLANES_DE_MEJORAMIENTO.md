@@ -63,11 +63,20 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
 1. **Formular o importar** (Super administrador o Control Interno): botón *Importar Excel* (PM_01 o F14/F14.1) o
    *Nuevo plan* → hallazgos → acciones. La importación muestra una vista previa: formato detectado, datos del
    plan, dependencia reconocida para cada acción (editable), errores que bloquean y avisos. Es atómica: o entra
-   todo o nada. No permite importar dos veces el mismo plan.
-2. **Reportar avance** (la dependencia, desde *Mis acciones de mejora*): fecha de corte, avance acumulado,
-   descripción y soporte (PDF o radicado ORFEO; al menos uno). Una acción solo puede tener un reporte por validar.
-3. **Validar o devolver** (Control Interno o Super administrador): al validar, el avance pasa a la acción y a los
-   indicadores; al devolver, la observación es obligatoria y la dependencia la ve.
+   todo o nada. No permite importar dos veces el mismo plan. Un plan creado a mano nace «en formulación» y solo pasa a
+   «en ejecución» (Aprobar y suscribir) cuando todos sus hallazgos tienen acciones, no hay observaciones de Control
+   Interno pendientes y Control Interno validó la formulación de cada hallazgo (scripts 39 y 40, decisión de Erika del
+   5-dic-2026). «Importar Excel» es la única forma de registrar un plan que ya está suscrito.
+2. **Reportar avance** (solo la dependencia: secretario o enlace, desde *Mis acciones de mejora*; ni Control Interno ni el
+   Super administrador reportan, Control Interno revisa; decisión de Erika, 5-dic-2026): fecha de corte, avance acumulado, descripción y soporte (PDF o radicado ORFEO de 10 a 20
+   dígitos; al menos uno, y la base también lo exige). Solo en planes suscritos y en hallazgos validados por Control
+   Interno. Una acción solo puede tener un reporte por validar. Ya no existe «validar de inmediato».
+3. **Validar o devolver** (Control Interno o Super administrador como respaldo): al validar, el avance pasa a la acción
+   y a los indicadores; al devolver, la observación es obligatoria y la dependencia la ve. Nadie valida ni devuelve lo
+   que él mismo reportó o envió (separación de funciones). El Super administrador no formula el análisis de causa ni las
+   acciones en ningún estado (los formula la dependencia; si hay un error, Control Interno devuelve el hallazgo y la
+   dependencia corrige y reenvía; decisión de Erika, 5-dic-2026). Las prórrogas las concede la Contraloría y en la app las
+   registra Control Interno (el Super administrador, como respaldo).
 4. **Exportar** el formato de la contraloría a una fecha de corte: PM_01 (con firmas) o F14 + F14.1 (con
    fórmulas, totales y evaluación). Revisarlo y firmarlo antes de cargarlo al aplicativo de la contraloría.
 5. **Notificar** a la dependencia (WhatsApp o correo) las acciones vencidas y por vencer; queda en la bitácora.
@@ -77,7 +86,13 @@ fuente de verificación, plazo de cero días, fechas anteriores a la suscripció
 
 ## Seguridad (garantizada por la base de datos)
 
-- Formulan y editan: `admin` y `control_interno`. Ven todo: también `alcalde`.
+- Crean y editan planes y hallazgos: `admin` y `control_interno` (la dependencia los trae con *Importar Excel*, no los
+  crea a mano). Ven todo: también `alcalde`.
+- Las acciones las formula la dependencia (el Super administrador corrige); Control Interno no las crea ni las borra.
+- El estado de la formulación de un hallazgo y la fecha del SIA solo cambian con las funciones del módulo (enviar,
+  validar, devolver, anotar SIA), para todos los roles.
+- Un requerimiento no se crea ya cerrado ni se cierra con una edición directa: solo con «Cerrar con respuesta», que
+  exige el PDF.
 - `secretario` y `enlace` ven solo las acciones de su dependencia (y sus hallazgos y planes) y reportan solo esas.
 - El avance de una acción no se puede editar directamente: solo cambia al validar un reporte o al importar.
 - No se borran acciones, hallazgos ni planes con avances reportados por las dependencias.

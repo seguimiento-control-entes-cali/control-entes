@@ -19,6 +19,7 @@ import {
   txt,
   type Accion,
   type Avance,
+  type DatosPlanes,
   type DocumentoArchivo,
   type Hallazgo,
   type InformeAvance,
@@ -27,7 +28,8 @@ import {
   type Traslado
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
-import { enviar, puedeFormular, revisar } from '../../dominio/formulacion';
+import { enviar, estadoDe, puedeFormular, revisar } from '../../dominio/formulacion';
+import { revisionAprobacion } from '../../dominio/planes-oficio';
 import {
   contenidoNoCoincide,
   revisarDocumento,
@@ -225,12 +227,113 @@ export function datosDemo(): Datos {
   const CAUSA = ['causa_metodo', 'causa_raiz', 'causa_documento', 'causa_detalle'];
   const cambia = (antes: Record<string, unknown> | undefined, o: Record<string, unknown>, k: string) =>
     k in o && JSON.stringify(o[k] ?? null) !== JSON.stringify(antes?.[k] ?? null);
+  // Scripts 39 y 40 (alinear permisos de planes): la demo aplica las mismas reglas que la base para el Super administrador
+  // y Control Interno, con los mismos textos (H1, H3-A, H5, H13 y §2.3 del plan docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md).
+  const COLUMNAS_FORMULACION = [
+    'formulacion_estado',
+    'formulacion_obs',
+    'formulacion_enviado_por',
+    'formulacion_enviado_at',
+    'formulacion_enviado_uid',
+    'formulacion_revisado_por',
+    'formulacion_revisado_at',
+    'sia_cargado_at'
+  ];
+  // De la acción: lo de seguimiento (Control Interno) y el avance validado no cuentan como «formulación» (script 40)
+  const SEGUIMIENTO_ACCION = [...CI_ACCION, 'avance', 'fecha_corte', 'updated_at'];
+  const hallazgoDe = (hid: unknown) => planes.hallazgos.find(h => h.id === hid);
+  /** H8 (script 39): quién cargó el informe y cuándo, sin ningún correo (igual que pm_buscar_informe y pm_importar). */
+  const quienCargo = (x: Plan): string => {
+    const correo = (x as { creado_por?: string }).creado_por;
+    const cuenta = PERFILES_DEMO.find(q => q.correo === correo);
+    const que = !correo
+      ? 'Control Interno'
+      : !cuenta
+        ? 'otra cuenta'
+        : cuenta.rol === 'admin'
+          ? 'el Super administrador'
+          : cuenta.rol === 'control_interno'
+            ? 'Control Interno'
+            : (DEPENDENCIAS_DEMO.find(d => d.id === cuenta.dependenciaId)?.nombre ?? 'otra cuenta');
+    const [anio, mes, dia] = String((x as { created_at?: string }).created_at || x.fecha_suscripcion || '')
+      .slice(0, 10)
+      .split('-');
+    return anio && mes && dia ? `${que} el ${dia}/${mes}/${anio}` : que;
+  };
+  /** §2.3 (decisión de Erika, 5-dic-2026): el análisis de causa y las acciones los formula solo la dependencia; el Super administrador no los cambia en ningún estado (igual que pm_hallazgos_rol_guard y pm_acciones_rol_guard del script 40). */
+  const formulaSoloLaDependencia = (que: 'causa' | 'acciones'): never => {
+    throw new ErrorDatos(
+      'sin_permiso',
+      que === 'causa'
+        ? 'El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve'
+        : 'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
+  };
+  const reglasDeLaBase = (
+    tipo: string,
+    o: Record<string, unknown>,
+    id: string | null | undefined,
+    p: Perfil
+  ) => {
+    if (tipo === 'plan') {
+      if (!id && (o.estado ?? 'en_ejecucion') === 'en_ejecucion')
+        throw new ErrorDatos(
+          'otro',
+          'Un plan nuevo empieza en formulación. Para registrar un plan ya suscrito use «Importar Excel».'
+        );
+      const plan = id ? planes.planes.find(x => x.id === id) : undefined;
+      if (plan && o.estado === 'en_ejecucion' && plan.estado !== 'en_ejecucion') {
+        const { bloqueos } = revisionAprobacion(plan, { ...planes, v28: true } as unknown as DatosPlanes);
+        if (bloqueos.length) throw new ErrorDatos('otro', bloqueos[0] as string);
+      }
+    }
+    if (tipo === 'hall') {
+      const antes = id ? (hallazgoDe(id) as unknown as Record<string, unknown> | undefined) : undefined;
+      if (!id) {
+        // Un hallazgo nuevo empieza en borrador, sin validar (también el que agrega el Super administrador)
+        Object.assign(o, {
+          formulacion_estado: 'borrador',
+          formulacion_obs: '',
+          formulacion_enviado_por: '',
+          formulacion_enviado_at: null,
+          formulacion_enviado_uid: null,
+          formulacion_revisado_por: '',
+          formulacion_revisado_at: null,
+          sia_cargado_at: null
+        });
+        // El hallazgo que agrega el Super administrador nace con la causa vacía: la formula la dependencia (script 40)
+        if (p.rol === 'admin')
+          Object.assign(o, { causa_metodo: '', causa_raiz: '', causa_documento: '', causa_detalle: {} });
+      } else {
+        if (COLUMNAS_FORMULACION.some(k => cambia(antes, o, k)))
+          throw new ErrorDatos(
+            'sin_permiso',
+            'El estado de la formulación cambia al enviarla, validarla o devolverla'
+          );
+        if (p.rol === 'admin' && CAUSA.some(k => cambia(antes, o, k))) formulaSoloLaDependencia('causa');
+      }
+    }
+    if (tipo === 'acc' && p.rol === 'admin') {
+      const antes = id
+        ? (planes.acciones.find(a => a.id === id) as unknown as Record<string, unknown>)
+        : undefined;
+      const hid = id ? antes?.hallazgo_id : o.hallazgo_id;
+      const cambios = id
+        ? Object.keys(o).filter(k => !SEGUIMIENTO_ACCION.includes(k) && cambia(antes, o, k))
+        : ['nueva'];
+      if (cambios.length && hallazgoDe(hid)) formulaSoloLaDependencia('acciones');
+    }
+  };
   const guardadoPermitido = (tipo: string, o: Record<string, unknown>, id?: string | null) => {
     const p = actual?.perfil;
     if (!p) throw new ErrorDatos('sin_permiso', 'Inicia sesión');
     const hallDe = (hid: unknown) => planes.hallazgos.find(h => h.id === hid);
-    if (p.rol === 'admin') return p.correo;
+    if (p.rol === 'admin') {
+      reglasDeLaBase(tipo, o, id, p);
+      return p.correo;
+    }
     if (p.rol === 'control_interno') {
+      reglasDeLaBase(tipo, o, id, p);
       if (tipo === 'acc') {
         if (!id)
           throw new ErrorDatos(
@@ -286,15 +389,16 @@ export function datosDemo(): Datos {
           : tipo === 'acc'
             ? hallDe(o.hallazgo_id ?? planes.acciones.find(a => a.id === id)?.hallazgo_id)
             : null;
-      if (tipo === 'plan' && !id) {
-        o.estado = 'formulacion';
-        o.creado_por = p.correo; // como created_by en Supabase: quien lo crea lo ve aunque aún no tenga hallazgos
-        return p.correo;
-      }
+      // Script 39 (H5): la dependencia no crea planes ni hallazgos a mano; los carga Control Interno o ella los trae con
+      // «Importar Excel» (que es una función del módulo)
+      if ((tipo === 'plan' || tipo === 'hall') && !id)
+        throw new ErrorDatos(
+          'sin_permiso',
+          'La dependencia no crea planes ni hallazgos a mano: los carga Control Interno o se importan desde el archivo'
+        );
       if ((tipo === 'hall' || tipo === 'acc') && h && puedeFormular(h, p.rol, p.dependenciaId)) {
         if (tipo === 'acc' && String(o.dependencia_id ?? p.dependenciaId) !== String(p.dependenciaId))
           throw new ErrorDatos('sin_permiso', 'Solo formula acciones de su dependencia');
-        if (tipo === 'hall' && !id) o.formulacion_estado = 'borrador';
         return p.correo;
       }
       throw new ErrorDatos(
@@ -310,6 +414,9 @@ export function datosDemo(): Datos {
     const v = planes.avances.find(x => x.id === id);
     if (!v) throw new ErrorDatos('otro', 'El avance no existe');
     if (v.estado !== 'reportado') throw new ErrorDatos('otro', 'Este avance ya fue revisado');
+    // Script 40 (H3-A): un avance no lo valida quien lo reportó
+    if (v.reportado_por && v.reportado_por === actual?.perfil.id)
+      throw new ErrorDatos('otro', 'Un avance no lo valida quien lo reportó');
     if (estado === 'devuelto' && txt(obs).length < 5)
       throw new ErrorDatos('otro', 'Indica a la dependencia por qué se devuelve el avance');
     const antes = { ...v };
@@ -733,9 +840,20 @@ export function datosDemo(): Datos {
         return String(nuevo.id);
       },
       async eliminar(tipo, id) {
+        // Script 39 (H4): Control Interno no elimina acciones (las formula la dependencia; con su hallazgo se van al borrar el hallazgo)
+        if (tipo === 'acc' && actual?.perfil.rol === 'control_interno')
+          throw new ErrorDatos(
+            'sin_permiso',
+            'Las acciones las formula la dependencia; Control Interno no las elimina'
+          );
         // Script 28: la dependencia puede quitar una acción de su hallazgo mientras lo formula
         const usuario =
           tipo === 'acc' ? guardadoPermitido('acc', {}, id) : editorPlanes('Tu rol no puede eliminar');
+        // Script 40 (§2.3): el Super administrador no borra acciones; las formula la dependencia
+        if (tipo === 'acc' && actual?.perfil.rol === 'admin') {
+          const ac = planes.acciones.find(x => x.id === id);
+          if (ac && hallazgoDe(ac.hallazgo_id)) formulaSoloLaDependencia('acciones');
+        }
         if (tipo === 'tras') {
           traslados = traslados.filter(t => t.id !== id);
           auditar('pm_traslados', 'DELETE', id, { id }, usuario);
@@ -775,10 +893,27 @@ export function datosDemo(): Datos {
       async reportar(a0, o, archivo) {
         const p = actual?.perfil;
         const a = planes.acciones.find(x => x.id === a0.id);
+        if (p && a && ['admin', 'control_interno'].includes(p.rol))
+          throw new ErrorDatos(
+            'sin_permiso',
+            'Los avances los reporta la dependencia responsable; Control Interno los valida'
+          );
         if (!p || !a || !puedeReportar(a, p.rol, p.dependenciaId))
           throw new ErrorDatos(
             'sin_permiso',
             'Solo puedes reportar avances de las acciones de tu dependencia'
+          );
+        // Script 39 (H2): el plan debe estar suscrito y el hallazgo validado por Control Interno
+        if (planes.planes.find(x => x.id === a.plan_id)?.estado === 'formulacion')
+          throw new ErrorDatos(
+            'otro',
+            'El plan aún no está suscrito: los avances se reportan cuando esté en ejecución'
+          );
+        const hall = planes.hallazgos.find(x => x.id === a.hallazgo_id);
+        if (hall && estadoDe(hall) !== 'validado')
+          throw new ErrorDatos(
+            'otro',
+            'Podrá reportar avances cuando Control Interno valide la formulación de este hallazgo'
           );
         if (planes.avances.some(v => v.accion_id === a.id && v.estado === 'reportado'))
           throw new ErrorDatos('otro', 'Esta acción ya tiene un avance pendiente de validar');
@@ -797,14 +932,13 @@ export function datosDemo(): Datos {
           estado: 'reportado',
           observacion: '',
           reportado_email: p.correo,
+          reportado_por: p.id,
           revisado_email: '',
           revisado_at: null,
           created_at: new Date().toISOString()
         };
         planes.avances.push(v);
         auditar('pm_avances', 'INSERT', v.id, v, p.correo);
-        if (o.validar && puedeEditarPlanes(p.rol))
-          await revisarDemo(v.id, 'validado', 'Registrado y validado por ' + p.correo);
         return { hash };
       },
       async revisar(id, estado, obs) {
@@ -814,14 +948,15 @@ export function datosDemo(): Datos {
         const p = actual?.perfil;
         const h = planes.hallazgos.find(x => x.id === hid);
         if (!p || !h) throw new ErrorDatos('otro', 'Hallazgo no encontrado');
-        if (!puedeFormular(h, p.rol, p.dependenciaId))
+        // Como pm_enviar_formulacion: la dependencia responsable (en borrador o devuelto) o el Super administrador
+        if (p.rol !== 'admin' && !puedeFormular(h, p.rol, p.dependenciaId))
           throw new ErrorDatos(
             'sin_permiso',
             'Solo la dependencia responsable del hallazgo envía su formulación'
           );
         try {
           const antes = { ...h };
-          Object.assign(h, enviar(h, planes.acciones, p.correo, new Date().toISOString()));
+          Object.assign(h, enviar(h, planes.acciones, p.correo, new Date().toISOString(), p.id));
           auditar('pm_hallazgos', 'UPDATE', h.id, h, p.correo, diferencias(antes, { ...h }));
         } catch (e) {
           throw new ErrorDatos('otro', (e as Error).message);
@@ -832,10 +967,13 @@ export function datosDemo(): Datos {
         const h = planes.hallazgos.find(x => x.id === hid);
         if (!p || !h) throw new ErrorDatos('otro', 'Hallazgo no encontrado');
         if (!['admin', 'control_interno'].includes(p.rol))
-          throw new ErrorDatos('sin_permiso', 'Solo Control Interno valida o devuelve la formulación');
+          throw new ErrorDatos(
+            'sin_permiso',
+            'Solo Control Interno o el Super administrador validan o devuelven la formulación'
+          );
         try {
           const antes = { ...h };
-          Object.assign(h, revisar(h, estado, obs, p.correo, new Date().toISOString()));
+          Object.assign(h, revisar(h, estado, obs, p.correo, new Date().toISOString(), p.id));
           auditar('pm_hallazgos', 'UPDATE', h.id, h, p.correo, diferencias(antes, { ...h }));
         } catch (e) {
           throw new ErrorDatos('otro', (e as Error).message);
@@ -866,7 +1004,7 @@ export function datosDemo(): Datos {
               txt(x.numero_informe).toLowerCase() === n &&
               txt(x.contraloria).toLowerCase() === txt(contraloria).toLowerCase()
           )
-          .map(x => ({ plan_id: x.id, ejercicio: x.ejercicio, creado_por: '' }));
+          .map(x => ({ plan_id: x.id, ejercicio: x.ejercicio, creado_por: quienCargo(x) }));
       },
       async subirDocumento(archivo, meta) {
         // Script 29: la dependencia sube documentos a los planes que ve (p. ej. el informe original que cargó)
@@ -1035,7 +1173,7 @@ export function datosDemo(): Datos {
         if (dup)
           throw new ErrorDatos(
             'otro',
-            `Este informe ya fue cargado (plan «${dup.ejercicio}»). Pida a Control Interno que le asigne sus hallazgos.`
+            `Este informe ya fue cargado (plan «${dup.ejercicio}», por ${quienCargo(dup)}). Pida a Control Interno que le asigne sus hallazgos.`
           );
         const now = new Date().toISOString();
         const uid = (p: string) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

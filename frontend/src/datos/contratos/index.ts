@@ -317,7 +317,7 @@ export interface RepositorioPlanes {
   eliminar(tipo: 'hall' | 'acc' | 'tras', id: string): Promise<void>;
   /** Elimina un plan completo (pm_eliminar_plan); no se puede si las dependencias ya reportaron avances. */
   eliminarPlan(id: string): Promise<void>;
-  /** Reporta un avance con soporte (PDF o radicado ORFEO); quien edita planes puede validarlo de inmediato. */
+  /** Reporta un avance con soporte (PDF o radicado ORFEO); queda por validar: lo revisa otra persona (H3-A). */
   reportar(
     a: { id: string; plan_id: string },
     o: {
@@ -325,7 +325,6 @@ export interface RepositorioPlanes {
       cantidad: number;
       descripcion: string;
       radicado_orfeo: string;
-      validar: boolean;
     },
     archivo: ArchivoSoporte | null
   ): Promise<{ hash: string | null }>;

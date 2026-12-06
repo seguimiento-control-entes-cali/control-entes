@@ -35,12 +35,11 @@ const accion = (planId: string, hallId: string) => ({
   fecha_fin: '2026-12-31',
   dependencia_id: 21
 });
-const avance = (cantidad: number, validar: boolean) => ({
+const avance = (cantidad: number) => ({
   fecha_corte: HOY,
   cantidad,
   descripcion: 'Avance de prueba con soporte',
-  radicado_orfeo: '',
-  validar
+  radicado_orfeo: ''
 });
 
 describe('planes · escritura en la demostración', () => {
@@ -50,14 +49,22 @@ describe('planes · escritura en la demostración', () => {
     const hid = await d.planes.guardar('hall', {
       plan_id: pid,
       numero: '1',
-      descripcion: 'Hallazgo de prueba'
+      descripcion: 'Hallazgo de prueba',
+      dependencia_id: 21
     });
     await expect(
       d.planes.guardar('hall', { plan_id: pid, numero: '1', descripcion: 'Otro' })
     ).rejects.toThrow('Ya existe un hallazgo con el número 1 en este plan');
+    // Script 40 (§2.3): el Super administrador no formula acciones; las formula la dependencia
+    await expect(d.planes.guardar('acc', accion(pid, hid))).rejects.toThrow(
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     const aid = await d.planes.guardar('acc', accion(pid, hid));
     const x = await d.planes.datos();
     expect(x.acciones.find(a => a.id === aid)).toMatchObject({ avance: 0, fecha_corte: null });
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     await d.planes.guardar('plan', { ejercicio: 'Auditoría de prueba editada' }, pid);
     expect((await d.planes.datos()).planes.find(p => p.id === pid)?.ejercicio).toBe(
       'Auditoría de prueba editada'
@@ -69,8 +76,14 @@ describe('planes · escritura en la demostración', () => {
       'pm_hallazgos INSERT',
       'pm_planes INSERT'
     ]);
-    // Sin avances se puede eliminar todo
+    // Sin avances se puede eliminar todo; la acción la borra la dependencia, no el Super administrador
+    await expect(d.planes.eliminar('acc', aid)).rejects.toThrow(
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     await d.planes.eliminar('acc', aid);
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     await d.planes.eliminar('hall', hid);
     await d.planes.eliminarPlan(pid);
     expect((await d.planes.datos()).planes.some(p => p.id === pid)).toBe(false);
@@ -82,8 +95,9 @@ describe('planes · escritura en la demostración', () => {
     const v = x.avances[0];
     if (!v) throw new Error('la semilla debe traer avances');
     const a = x.acciones.find(y => y.id === v.accion_id);
+    // Script 40 (§2.3): el Super administrador ya no borra acciones (ni con avances: antes lo frena la regla de formulación)
     await expect(d.planes.eliminar('acc', v.accion_id)).rejects.toThrow(
-      'La acción tiene avances reportados: no se puede eliminar'
+      'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
     );
     await expect(d.planes.eliminar('hall', a?.hallazgo_id as string)).rejects.toThrow(
       'El hallazgo tiene acciones con avances reportados'
@@ -93,11 +107,15 @@ describe('planes · escritura en la demostración', () => {
     );
   });
 
-  it('Enlace: carga el informe (el plan queda en formulación), no valida, reporta solo en su dependencia y una vez hasta que lo revisen', async () => {
+  it('Enlace: no crea planes ni hallazgos a mano, no valida, reporta solo en su dependencia y una vez hasta que lo revisen', async () => {
     const d = await demo('enlace.demo@cali.gov.co');
-    // Script 28: la dependencia carga el informe con sus hallazgos; el plan queda en formulación
-    const nuevo = await d.planes.guardar('plan', { ...plan, estado: 'en_ejecucion' });
-    expect((await d.planes.datos()).planes.find(p => p.id === nuevo)?.estado).toBe('formulacion');
+    // Script 39 (H5): la dependencia ya no crea planes ni hallazgos a mano (los carga Control Interno o los importa)
+    await expect(d.planes.guardar('plan', { ...plan, estado: 'en_ejecucion' })).rejects.toMatchObject({
+      codigo: 'sin_permiso'
+    });
+    await expect(
+      d.planes.guardar('hall', { plan_id: 'p1', numero: '77', descripcion: 'Hallazgo a mano' })
+    ).rejects.toMatchObject({ codigo: 'sin_permiso' });
     const ajena = semillaPlanes(HOY).acciones.find(a => a.dependencia_id !== 21);
     if (!ajena) throw new Error('la semilla debe traer acciones de otras dependencias');
     const x = await d.planes.datos();
@@ -105,16 +123,16 @@ describe('planes · escritura en la demostración', () => {
       a => !x.avances.some(v => v.accion_id === a.id && v.estado === 'reportado')
     );
     if (!libre) throw new Error('el enlace debe tener una acción sin avance pendiente');
-    const r = await d.planes.reportar(libre, avance(1, true), pdf('%PDF-prueba'));
+    const r = await d.planes.reportar(libre, avance(1), pdf('%PDF-prueba'));
     expect(r.hash).toMatch(/^[0-9a-f]{64}$/);
     const y = await d.planes.datos();
-    // "validar" solo vale para quien edita planes: el del enlace queda por validar
+    // El avance del enlace queda por validar (siempre lo valida otra persona)
     const pend = y.avances.find(v => v.accion_id === libre.id && v.estado === 'reportado');
     expect(pend).toMatchObject({ soporte_hash: r.hash, reportado_email: 'enlace.demo@cali.gov.co' });
-    await expect(d.planes.reportar(libre, avance(1, false), null)).rejects.toThrow(
+    await expect(d.planes.reportar(libre, avance(1), null)).rejects.toThrow(
       'Esta acción ya tiene un avance pendiente de validar'
     );
-    await expect(d.planes.reportar(ajena, avance(1, false), null)).rejects.toMatchObject({
+    await expect(d.planes.reportar(ajena, avance(1), null)).rejects.toMatchObject({
       codigo: 'sin_permiso'
     });
     await expect(d.planes.revisar(pend?.id as string, 'validado', '')).rejects.toMatchObject({
@@ -141,10 +159,30 @@ describe('planes · escritura en la demostración', () => {
       fecha_corte: pend.fecha_corte
     });
     await expect(d.planes.revisar(pend.id, 'validado', '')).rejects.toThrow('Este avance ya fue revisado');
-    // Registrar y validar en un solo paso (quien edita planes)
-    const a = y.acciones.find(z => !y.avances.some(v => v.accion_id === z.id && v.estado === 'reportado'));
-    if (!a) throw new Error('debe haber una acción sin avance pendiente');
-    await d.planes.reportar(a, avance(7, true), null);
+    // Script 40 (H3-A): ya no existe «registrar y validar en un solo paso». El Super administrador reporta un avance de una
+    // acción de un hallazgo validado: queda por validar y él mismo no lo valida ni lo devuelve (lo revisa otra persona)
+    const a = y.acciones.find(
+      z =>
+        z.dependencia_id === 21 &&
+        !y.avances.some(v => v.accion_id === z.id && v.estado === 'reportado') &&
+        (y.hallazgos.find(h => h.id === z.hallazgo_id)?.formulacion_estado ?? 'validado') === 'validado' &&
+        y.planes.find(p => p.id === z.plan_id)?.estado !== 'formulacion'
+    );
+    if (!a) throw new Error('debe haber una acción reportable sin avance pendiente');
+    // Decisión de Erika (5-dic-2026): el Super administrador ya no reporta avances; solo la dependencia
+    await expect(d.planes.reportar(a, avance(7), null)).rejects.toThrow(
+      'Los avances los reporta la dependencia responsable; Control Interno los valida'
+    );
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
+    await d.planes.reportar(a, avance(7), null);
+    const propio = (await d.planes.datos()).avances.find(
+      v => v.accion_id === a.id && v.estado === 'reportado'
+    );
+    expect(propio).toMatchObject({ reportado_email: 'enlace.demo@cali.gov.co' });
+    expect((await d.planes.datos()).acciones.find(z => z.id === a.id)?.avance).not.toBe(7);
+    // Control Interno lo valida
+    await d.auth.ingresar('control.interno.demo@cali.gov.co', CLAVE_DEMO);
+    await d.planes.revisar(propio?.id as string, 'validado', '');
     expect((await d.planes.datos()).acciones.find(z => z.id === a.id)).toMatchObject({
       avance: 7,
       fecha_corte: HOY
@@ -205,7 +243,7 @@ describe('planes · escritura con Supabase simulado', () => {
 
   it('reportar sube el PDF a soportes/pm/<plan>/<acción>_<hora>.pdf y llama pm_reportar_avance con la huella', async () => {
     const s = simulado();
-    const r = await s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1, false), pdf('%PDF-prueba'));
+    const r = await s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1), pdf('%PDF-prueba'));
     expect(s.log[0]).toMatch(/^upload soportes\/pm\/pm-9\/a-9_\d+\.pdf$/);
     const args = JSON.parse((s.log[1] as string).replace('rpc pm_reportar_avance ', '')) as Record<
       string,
@@ -215,9 +253,9 @@ describe('planes · escritura con Supabase simulado', () => {
       p_accion: 'a-9',
       p_fecha: HOY,
       p_cantidad: 1,
-      p_hash: r.hash,
-      p_validar: false
+      p_hash: r.hash
     });
+    expect(args).not.toHaveProperty('p_validar'); // H3-A: ya no se pide validar de inmediato
     expect(args.p_path).toBe((s.log[0] as string).replace('upload soportes/', ''));
   });
 
@@ -225,19 +263,17 @@ describe('planes · escritura con Supabase simulado', () => {
     const s = simulado();
     const r = await s.p.reportar(
       { id: 'a-9', plan_id: 'pm-9' },
-      { ...avance(1, true), radicado_orfeo: '2026000000001' },
+      { ...avance(1), radicado_orfeo: '2026000000001' },
       null
     );
     expect(r.hash).toBeNull();
     expect(s.log).toHaveLength(1);
-    expect(s.log[0]).toMatch(/"p_orfeo":"2026000000001","p_path":null,"p_hash":null,"p_validar":true/);
+    expect(s.log[0]).toMatch(/"p_orfeo":"2026000000001","p_path":null,"p_hash":null}$/);
   });
 
   it('si el registro falla, borra el PDF subido', async () => {
     const s = simulado({ message: 'Esta acción ya tiene un avance pendiente de validar' });
-    await expect(
-      s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1, false), pdf('%PDF'))
-    ).rejects.toThrow();
+    await expect(s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1), pdf('%PDF'))).rejects.toThrow();
     expect(s.log.at(-1)).toMatch(/^remove soportes\/pm\/pm-9\/a-9_\d+\.pdf$/);
   });
 
