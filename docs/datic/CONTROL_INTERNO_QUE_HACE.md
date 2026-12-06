@@ -3,7 +3,8 @@
 - Pedido: entender con precisión el papel legal de la Oficina de Control Interno (en la Alcaldía, el Departamento
   Administrativo de Control Interno, DACI) frente a los requerimientos de los entes de control y a los planes de
   mejoramiento, y comprobar si «Control de Entes» le asigna a cada rol lo que le corresponde.
-- Autor: agente de análisis (Claude), 5-dic-2026. **Sin validar por otro agente.**
+- Autor: agente de análisis (Claude), 5-dic-2026. Validado por otro agente el mismo día (APROBADO CON OBSERVACIONES):
+  ver la sección 5, que además recoge las decisiones de Erika del 5-dic-2026 y lo que cambia en los hallazgos.
 - Código leído en `origin/main` `efb3374` y, para lo que está en ajuste, en la rama `feat/permisos-planes-39-40`
   `9a25655` (scripts 39 y 40, sin ejecutar en Supabase). Cada cita es `archivo:línea` de esos commits.
 - Solo lectura: no se cambió código, base de datos ni Supabase; no se ejecutó la aplicación. Lo que se dedujo leyendo
@@ -20,7 +21,8 @@
 Por eso no puede hacer lo que después tiene que evaluar. La ley lo dice así: el jefe de control interno «en ningún caso»
 puede «participar en los procedimientos administrativos de la entidad a través de autorizaciones o refrendaciones»
 (Ley 87 de 1993, art. 12, parágrafo). Y la Función Pública aclara que su asesoría en planes de mejoramiento no puede
-«adquirir equivalencia con una refrendación o aprobación» de las actividades propuestas (Concepto 391261 de 2025).
+que las acciones de asesoría y acompañamiento «adquieran equivalencia con una refrendación o aprobación» de las
+actividades propuestas en un plan de mejoramiento (Concepto 391261 de 2025, numeral 2 de la respuesta).
 
 **Qué SÍ hace Control Interno**
 
@@ -105,7 +107,7 @@ Siglas de la app: **A** = Super administrador (`admin`, Secretaría Privada), **
 | P7 | **Suscribir** el plan | **Representante legal** (Res. CGR REG-ORG-0066 de 2024, art. 39; para la CGSC: por verificar en su resolución). Quién firma en la Alcaldía (Alcalde o un delegado): **por verificar** | «Aprobar y suscribir»: **C y A** (`PantallaPlanes.tsx:97`, `:1548-1551`; base `28:208-212`). Guarda fecha y radicado, **no** quién firmó (`Oficio.tsx:136-140`) | Solo se puede con todos los hallazgos validados (`40:5-9`); quién lo hace no cambia | **No** (hallazgo 1) |
 | P8 | Presentar el plan y los avances en SIRECI (CGR) o SIA Contralorías (CGSC) | Responden por el contenido el representante legal y los líderes; Control Interno acompaña (Concepto 394071 de 2024) | La fecha del cargue en el SIA la anotan D (sus hallazgos validados), C y A (`28:329-337`) | Sin cambio | Sí (es un registro) |
 | P9 | Ejecutar las acciones y **reportar avances** con soporte | Dependencia (primera línea, MIPG p. 115) | Pantalla: D y A (C no tiene el botón, `PantallaPlanes.tsx:225-229`). Base: también C (`supabase/22_fecha_colombia.sql:182-186`) | La base niega a C y exige plan suscrito, hallazgo validado y soporte (`supabase/39_alinear_permisos_planes.sql:114`, `:132`). A sigue pudiendo | C: corregido en 39. A: ver hallazgo 6 |
-| P10 | **Validar o devolver un avance** | Control Interno (seguimiento: Decreto 1083, art. 2.2.21.4.9, lit. i) | C y A (`supabase/19_planes_calificacion_cgsc.sql:122-123`) | Nadie valida lo que él mismo reportó (`40:10-13`) | Sí |
+| P10 | **Validar o devolver un avance** | Control Interno (rol de evaluación y seguimiento, Decreto 1083, art. 2.2.21.5.3; el art. 2.2.21.4.9, lit. i, solo pide el informe de seguimiento) | C y A (`supabase/19_planes_calificacion_cgsc.sql:122-123`) | Nadie valida lo que él mismo reportó (`40:10-13`) | Sí |
 | P11 | **Verificar las acciones cumplidas** (verificación del DACI) e informar a la Contraloría | Control Interno verifica con evidencia y señala el cumplimiento a la Contraloría (Circular CGR 15 de 2020, num. 2) | C y A registran «Verificada / No verificada» (`31:2-9`, `:40-42`; D no puede, `31:46-60`) | Sin cambio | Sí. La comunicación a la Contraloría no está en la app (por verificar si hace falta) |
 | P12 | Calificación de seguimiento (cumplimiento y efectividad) | Control Interno, como seguimiento interno; la calificación oficial es de la Contraloría (`28:5-6`) | C y A (`31:40`; D no, `31:52-55`) | Sin cambio | Sí |
 | P13 | Informe de seguimiento al plan | Control Interno (Decreto 1083, art. 2.2.21.4.9, lit. i) | Exportar el formato de la Contraloría a una fecha de corte (`docs/PLANES_DE_MEJORAMIENTO.md:71-72`) e informe de incumplimiento para A, L y C (`PantallaPlanes.tsx:96`) | Sin cambio | Sí (apoyo; el informe lo firma Control Interno fuera de la app) |
@@ -322,3 +324,44 @@ las publicaciones 10 y 12); el texto de la Guía rol de las unidades u oficinas 
 septiembre de 2023 (se citó a través del Concepto 391261 de 2025); el decreto de delegación de firma en la Alcaldía; si
 la Res. REG-ORG-0066 de 2024 fue reemplazada después. Las páginas del Gestor Normativo de la Función Pública no
 abrieron con la herramienta de lectura web (certificado), y se descargaron con `curl` para leerlas.
+
+---
+
+## 5. Decisiones de Erika (5-dic-2026) y validación
+
+### 5.1 Decisiones de Erika del 5-dic-2026 sobre este análisis
+
+| # | Decisión | Hallazgo | Qué queda por hacer en la app (estado leído en `origin/feat/permisos-planes-39-40` `985a7eb`) |
+|---|---|---|---|
+| D1 | «Aprobar y suscribir» pasa a «**Registrar la suscripción**», con **nombre y cargo de quien firmó** | 1 | Sin hacer: el botón y la ventana siguen diciendo «Aprobar y suscribir» (`frontend/src/features/planes/PantallaPlanes.tsx:1564` y `Oficio.tsx:159` de la rama) y no hay campos de nombre ni cargo. |
+| D2 | Se **deja** la palabra «Validado», con una nota de que la revisión de Control Interno **no** es aprobación ni refrendación | 2 | Agregar la nota fija en la pantalla (por ejemplo en la ayuda de `formulacion.ts:27-31`) y en el documento para DATIC. Se descarta el cambio de nombre a «Revisado sin observaciones» (pregunta abierta 3 resuelta). |
+| D3 | Las prórrogas las **concede la Contraloría**; en la app las **registra Control Interno** (el Super administrador como respaldo) | 5 | El error del hallazgo 5 sigue en la rama: la excepción de prórroga de la guarda de la acción es solo para el Super administrador (`40:185-208` en `985a7eb`); el bloque de Control Interno no la tiene (`40:212-227`). Con D3, Control Interno es quien debe poder registrar la prórroga concedida: corregir y probar (PGlite) antes de ejecutar el 40. |
+| D4 | El Super administrador **ya no reporta avances** | 6 | Sin hacer: `pm_reportar_avance` del script 39 sigue aceptando `admin` (`39:132` en `985a7eb`). |
+| D5 | El Super administrador **nunca** cambia causa ni acciones: las formula la dependencia; Control Interno revisa, valida o devuelve | 3 | En la base, hecho en la rama («en curso», `985a7eb`): el 40 reemplaza §2.3 y la guarda de la acción rechaza al Super administrador (`40:14-24`, `:185-208`). En la pantalla, **no**: `puedeFormular` de la rama aún devuelve verdadero para `admin` salvo con el hallazgo «enviado» (`frontend/src/dominio/formulacion.ts:49`), así que mostraría botones que la base rechaza. La pregunta del hallazgo 3 queda resuelta: opción (a). |
+
+Las secciones 1 a 3 describen el estado de `efb3374` y `9a25655` (antes de estas decisiones); donde digan otra cosa,
+manda esta sección.
+
+### 5.2 Validación (otro agente, 5-dic-2026)
+
+- **Citas de código:** se revisaron contra `origin/main` `efb3374` y la rama `9a25655` todas las de las secciones 1 a 3
+  (contratos `index.ts:344`; scripts 01, 13, 18, 19, 20, 22, 28, 29, 31, 36, 39 y 40; `comun.tsx:81-83`;
+  `PantallaPlanes.tsx:96-97`, `:225-229`, `:1548-1551`; `Oficio.tsx:136-140`, `:159`; `formulacion.ts:3`, `:27-31`,
+  `:45`, `:49`; `planes-norma.ts:183-192`; las 3 líneas de `tests/`; `docs/PLANES_DE_MEJORAMIENTO.md:63`, `:71-72`,
+  `:80`, `:108-109`; `PLAN_ALINEAR_PERMISOS_PLANES.md:128-129`, `:481-500`, `:1005`; `MATRIZ_PERMISOS_PLANES.md:32-36`).
+  Coinciden. Las versiones vigentes de las funciones citadas son las del script citado (búsqueda de
+  `function public.<nombre>` en `supabase/`). El hallazgo 5 sigue sin prueba ejecutada: la lectura lo confirma
+  (`22:230-231` actualiza la acción sin `pm.interno`; `31:37-45` rechaza a Control Interno), la ejecución: por verificar.
+- **Normas** (descargadas con `curl` el 5-dic-2026 y leídas): Ley 87 de 1993, art. 9 y art. 12 con su parágrafo (cita
+  textual exacta); Decreto 648 de 2017, art. 16 (2.2.21.4.8 y 2.2.21.4.9, literal i «De seguimiento al plan de
+  mejoramiento, de las contralorías») y art. 17 (2.2.21.5.3, los cinco roles); Circular 15 de 2020 de la CGR, numeral 1
+  («Es del resorte del sujeto de control…»), numeral 2 (Control Interno verifica las acciones con evidencia e informa a la
+  CGR) y numeral 3 (la CGR evalúa); Res. REG-ORG-0066 de 2024, art. 39 (cita exacta), art. 43 y art. 72 (subroga la 0064
+  de 2023); Conceptos 391261 de 2025 y 394071 de 2024 (todas las afirmaciones del documento aparecen en el texto); Manual
+  Operativo MIPG v4 (marzo de 2021), p. 114-116 del PDF: la frase de la primera línea está en la p. 115 y la tercera
+  línea en la p. 116; Ley 1474 de 2011, art. 8 y 9; publicaciones de la Alcaldía 10, 11 y 12 (fechas y frases citadas
+  confirmadas). Corregido: la cita del Concepto 391261 decía «adquirir» y el texto dice «adquieran»; en P10 el
+  literal i del 2.2.21.4.9 solo pide el informe, el seguimiento viene del rol del 2.2.21.5.3. No leídos (siguen «por
+  verificar»): Decreto 1499 de 2017 y la Resolución CGSC 1000.30.00.24.043 de 2024.
+- **Datos personales:** ninguno (sin nombres de personas, correos ni cédulas; las URL son públicas).
+- `npm run formato:revisar` y `npm run lint` en verde en la rama.
