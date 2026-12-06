@@ -931,3 +931,32 @@ admin sin `aal2`, alcalde sin `aal2` con factor verificado y una cuenta inactiva
 (9 sin base y 5 con base). **Sensibilidad (revertida):** con `POST /acceso` cambiado a `acceso_sesion()` fallan 4
 pruebas sin base y 1 con base (entre sus diferencias: «inactivo: esperaba 403/cuenta_inactiva, obtuvo 403/sin_permiso»).
 
+### 15.4 B-27 · RLS a través del backend
+**Qué se prueba:** las 172 verificaciones de `tests/rls.test.mjs` (la cifra que imprime el JS,
+`docs/backend/AUDITORIA_DATIC.md:172`), una por una y en las mismas 7 secciones, pero actuando como el backend:
+conexión como `ce_app` y cada operación dentro de `core/contexto_bd.contexto_de_usuario` (claims y `auth.uid()` locales,
+`set local role authenticated`, identidad comprobada después de cada sentencia). Archivo:
+`backend/tests/integracion/test_rls_por_el_backend.py`; cada sección cuenta sus verificaciones y falla si no son las del
+JS (72, 12, 10, 32, 18, 21 y 7).
+
+**Base:** `preparar_bd.crear_plantilla_rls` prepara UNA vez una base igual a la del JS (`rls.test.mjs:43-81` y la
+preparación de la sección 6, `:353-354`): mismas cuentas, SIN factores de dos pasos (la verificación de `:180` lo exige),
+más `directorio`, `pm_avances` y `pm_avisos`. Se usa solo como molde (`create database ... template`): las secciones 1,
+2, 3, 6 y 7 comparten una copia (todo se deshace) y los flujos 4 y 5 reciben cada uno su copia. `ce_app` es un rol del
+clúster: las bases de B-27 reutilizan la contraseña aleatoria de la base de sesión y al borrarse no tocan el rol.
+
+**Diferencias con el JS, a propósito:** (1) PostgreSQL 17 real en lugar de PGlite. (2) «anon»: el backend nunca usa
+ese rol (sin sesión responde 401, B-26); aquí se prueba `ce_app` SIN contexto de usuario, que debe recibir permiso
+denegado o cero filas; el rol `anon` sigue cubierto por el JS. (3) Flujos 4 y 5: cada paso es su propia transacción
+confirmada (como cada petición), en vez de un punto de guardado dentro de una transacción; un paso con error se
+deshace solo. La comprobación «los hallazgos existentes quedan validados» se hace antes del flujo (el JS la hace tras
+deshacerlo: el mismo estado). (4) Lista blanca de SQL apagada: estas sentencias son de la prueba, no de los módulos; la
+barrera probada es la de la base.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`): «7 passed in 150.12s» (una
+prueba por sección). **Sensibilidad (revertida con `git checkout`):** con `req_read` y `req_ins` aflojadas en una copia
+local de `00_instalar_todo.sql` (secretario y enlace sin filtro de dependencia) fallan las secciones 1 («requerimientos:
+secA: esperaba 1, obtuvo 2», y lo mismo en `v_requerimientos`) y 2 («el enlace no crea en otra dependencia»).
+Primera corrida: la sección 5 falló porque el conteo escrito a mano decía 19 y el JS tiene 18 (una aserción ocupa dos
+líneas, `rls.test.mjs:340-341`); corregido a 18, la suma coincide con los 172 del JS.
+
