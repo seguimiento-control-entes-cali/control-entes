@@ -4208,8 +4208,9 @@ select coalesce(r.rolname::text, '(todos los roles)') as rol,
 --     viejas (en claro) se verifican igual.
 --   · Otros datos personales del payload (nombre, correo): fuera de este script; ver la propuesta de minimización.
 --
--- Protección: antes de cambiar algo revisa que audit_trigger() sea una versión conocida (huella md5 del código sin
--- CR: la de 01_schema.sql o la que deja este script), que siga siendo security definer con
+-- Protección: antes de cambiar algo revisa que audit_trigger() sea una versión conocida (huella md5 del código SIN
+-- NINGÚN espacio en blanco: la de 01_schema.sql o la que deja este script; así se acepta igual con saltos de línea de
+-- Windows o espacios al final de las líneas, que es como está en producción: ensayo del 5-dic-2026), que siga siendo security definer con
 -- search_path=public, extensions y que la cadena de auditoría actual esté íntegra (se recalcula igual que
 -- verificar_cadena_auditoria(), pero sin pedir sesión: el editor SQL no tiene usuario). Si algo no coincide, se detiene
 -- sin cambiar nada (todo va en una sola transacción). Al final se prueban las funciones nuevas: si fallan, se deshace todo.
@@ -4221,8 +4222,8 @@ select coalesce(r.rolname::text, '(todos los roles)') as rol,
 do $$
 declare
   v_esperadas constant text[] := array[
-    '393881e4d35b664361b821059390d094',     -- la de 01_schema.sql (producción y prueba de hoy)
-    '0c0e9f1d408a995e74c58cdc051665f8'];    -- la que deja este script
+    '3947fbcf46f2fe6f031f70391a346c9a',     -- la de 01_schema.sql, sin espacios en blanco (producción y prueba de hoy)
+    '4c90ecf0db49adcd0130f39de8486a5e'];    -- la que deja este script, sin espacios en blanco
   v_n    int;
   r      record;
   v_prev text := repeat('0', 64);
@@ -4234,7 +4235,7 @@ begin
   end if;
   if not exists (select 1 from pg_proc p
                   where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
-                    and md5(replace(p.prosrc, E'\r', '')) = any (v_esperadas)) then
+                    and md5(regexp_replace(p.prosrc, '\s', '', 'g')) = any (v_esperadas)) then
     raise exception 'La función public.audit_trigger no coincide con ninguna versión esperada. No se cambió nada.';
   end if;
   if not exists (select 1 from pg_proc p

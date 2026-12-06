@@ -191,4 +191,21 @@ await db.close();
   await bd.close();
 }
 
+{ // 5c. audit_trigger igual en código pero con otros espacios en blanco: como está en PRODUCCIÓN (saltos de línea CRLF y un
+  //     espacio en las líneas vacías; huella md5 sin CR 6b7cc704…, medida el 5-dic-2026). El 41 debe aceptarla y aplicarse.
+  const bd = await abrirPglite('script 41, variante de producción 5c');
+  await bd.exec(instaladorSin(['41']));
+  const original = (await bd.query(`select prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname = 'audit_trigger'`)).rows[0].prosrc;
+  const comoProduccion = original.replace(/\n\n/g, '\n \n').replace(/\n/g, '\r\n');
+  await bd.exec(`create or replace function public.audit_trigger() returns trigger language plpgsql security definer
+    set search_path = public, extensions as $$${comoProduccion}$$;`);
+  eq(await md5Funcion(bd, 'audit_trigger'), '6b7cc7045ae279ac279a1f232617aecb', '5c: la variante reconstruida da la misma huella (sin CR) que la audit_trigger de producción');
+  eq((await bd.query(`select md5(prosrc) as m, length(prosrc)::int as l from pg_proc where proname = 'audit_trigger'`)).rows[0],
+    { m: '70549170dc60a560f53b2935a58b0bd8', l: 1258 }, '5c: y también la misma huella cruda y el mismo largo (1258) que producción');
+  const verProd = await ejecutarYVerificar(bd, SCRIPT_41);
+  eq(Object.values(verProd).every(x => x === true), true, `5c: el 41 acepta la audit_trigger con espacios de producción y se aplica (${JSON.stringify(verProd)})`);
+  eq(await md5Funcion(bd, 'audit_trigger'), '0c0e9f1d408a995e74c58cdc051665f8', '5c: queda la audit_trigger del 41, igual que en las demás bases');
+  await bd.close();
+}
+
 console.log(`auditoria-oculta-celular.test.mjs: ${n} verificaciones OK`);
