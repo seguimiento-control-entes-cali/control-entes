@@ -48,7 +48,7 @@ Formato de cada paso: **Pantalla** (perfil y ruta) · **Voz** (lo que dice Gonza
 | # | Pantalla | Voz | Acción | Fuente |
 |---|---|---|---|---|
 | 0.1 | Super administrador · `/mando` | «Esto es Control de Entes, versión tres punto cero.» | Revelar el Centro de mando | Ruta `Marco.tsx:238` |
-| 0.2 | Igual | «La plataforma de la Administración Distrital para responder a tiempo a los organismos de control.» | Rótulo «Centro de mando · En tiempo real» | Título `frontend/src/dominio/menu.ts:130` |
+| 0.2 | Igual | «La plataforma de la Administración Distrital para responder a tiempo a los organismos de control.» | Título «Centro de mando · Requerimientos Entes de Control» (Erika, 5-dic-2026) | Título `frontend/src/dominio/menu.ts:130` |
 | 0.3 | Igual | «Lo que verán usa datos de ejemplo. Ningún nombre ni radicado es real.» | Halo en el aviso de demostración | `Marco.tsx:229` |
 
 ## Capítulo 1 · Qué es y por qué existe (1:00)
@@ -60,7 +60,7 @@ Formato de cada paso: **Pantalla** (perfil y ruta) · **Voz** (lo que dice Gonza
 | 1.3 | Diapositiva «Antes» | «Antes, la Secretaría Privada recibía los oficios en Orfeo y los trasladaba a Control Interno.» | Ítem 1 | Proceso anterior según Erika (memoria `proceso-antes-excel`, 1-dic-2026) |
 | 1.4 | Igual | «Control Interno construía un Excel de control y lo compartía cada mes.» | Ítem 2 | Igual |
 | 1.5 | Igual | «El seguimiento era aleatorio, cada quince días o cada mes.» | Ítem 3 | Igual |
-| 1.6 | Diapositiva «Ahora» | «Ahora, cada requerimiento y cada plan se sigue en tiempo real, en un solo lugar.» | Ítem 4 | Módulos del menú (`menu.ts:26-81`) |
+| 1.6 | Diapositiva «Ahora» | «Ahora, cada requerimiento y cada plan se sigue en un solo lugar; los requerimientos se actualizan con la carga del Excel que se alimenta desde ORFEO, que se puede hacer cada semana.» | Ítem 4 | Módulos del menú (`menu.ts:26-81`) |
 | 1.7 | Igual | «La Privada registra y administra. El seguimiento sigue siendo de Control Interno.» | Ítem 5 | Roles (`frontend/src/dominio/roles.ts:8-14`); permisos (`frontend/src/dominio/cuentas.ts:101-107`) |
 
 Nota: el «antes» se dice **exactamente así** (lo corrigió Erika dos veces); no atribuir el Excel a la Privada.

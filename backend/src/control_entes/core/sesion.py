@@ -2,9 +2,9 @@
 
 Contrato:
 * Un ``VerificadorToken`` convierte un token en ``Sesion`` o falla con ``TokenInvalido``. La implementación real
-  (preguntar a Supabase Auth o verificar la firma, decisión P-01 / B-23) llega en el bloque B; por ahora el
-  verificador de la aplicación RECHAZA todo, y las pruebas firman tokens ficticios con una clave generada en la
-  propia prueba (``tests/ayudas.py``).
+  (verificar la firma con las claves públicas del proyecto, decisión P-01 / B-23) es ``core/supabase_auth.py`` y solo
+  se enciende con ``CE_AUTH_MODO``; por defecto el verificador de la aplicación RECHAZA todo, y las pruebas firman
+  tokens ficticios con una clave generada en la propia prueba (``tests/ayudas.py``).
 * Del token solo se toman ``sub`` (usuario), ``aal`` y el vencimiento ``exp``. El rol y la dependencia NUNCA se
   aceptan del cliente: salen del perfil (DISENO_BACKEND §3.2, punto 2).
 * ``rol_efectivo`` repite la regla de ``public.current_rol()`` de ``supabase/27_admin_exige_codigo.sql:30-39``.
@@ -57,6 +57,13 @@ class TokenInvalido(Exception):
 
 class TokenVencido(TokenInvalido):
     """Token válido pero vencido."""
+
+
+class AutenticacionNoDisponible(Exception):
+    """No se pudo comprobar el token por una falla ajena al usuario (claves de firma o Auth sin respuesta): 503, no 401.
+
+    El mensaje es para el registro técnico; ``core/permisos.py`` responde un texto fijo.
+    """
 
 
 class VerificadorToken(Protocol):
