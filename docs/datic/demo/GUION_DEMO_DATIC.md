@@ -48,7 +48,7 @@ Formato de cada paso: **Pantalla** (perfil y ruta) · **Voz** (lo que dice Gonza
 | # | Pantalla | Voz | Acción | Fuente |
 |---|---|---|---|---|
 | 0.1 | Super administrador · `/mando` | «Esto es Control de Entes, versión tres punto cero.» | Revelar el Centro de mando | Ruta `Marco.tsx:238` |
-| 0.2 | Igual | «La plataforma de la Administración Distrital para responder a tiempo a los organismos de control.» | Rótulo «Centro de mando · En tiempo real» | Título `frontend/src/dominio/menu.ts:130` |
+| 0.2 | Igual | «La plataforma de la Administración Distrital para responder a tiempo a los organismos de control.» | Título «Centro de mando · Requerimientos Entes de Control» (Erika, 5-dic-2026) | Título `frontend/src/dominio/menu.ts:130` |
 | 0.3 | Igual | «Lo que verán usa datos de ejemplo. Ningún nombre ni radicado es real.» | Halo en el aviso de demostración | `Marco.tsx:229` |
 
 ## Capítulo 1 · Qué es y por qué existe (1:00)

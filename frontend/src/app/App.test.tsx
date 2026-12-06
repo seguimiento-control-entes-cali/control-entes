@@ -138,7 +138,12 @@ describe('3.0 · ingreso y menú (demo)', () => {
     ingresar();
     await screen.findByRole('navigation', { name: 'Menú principal' });
     expect(menu().getByRole('link', { name: 'Configuración' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Centro de mando', level: 2 })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Centro de mando · Requerimientos Entes de Control',
+        level: 2
+      })
+    ).toBeTruthy();
     fireEvent.click(menu().getByRole('link', { name: 'Auditoría' }));
     expect(await screen.findByRole('heading', { name: 'Auditoría', level: 2 })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
