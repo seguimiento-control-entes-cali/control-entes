@@ -78,7 +78,7 @@ eq(v0.filas[0].ok, true, 'ANTES: la cadena es íntegra');
 const ver = await ejecutarYVerificar(db, SCRIPT_41);
 eq(Object.values(ver).every(x => x === true), true, `41: todas las columnas de la verificación en true (${JSON.stringify(ver)})`);
 eq(Object.keys(ver).length, 6, '41: la verificación trae 6 columnas');
-eq(await md5Funcion(db, 'audit_trigger'), 'acc42aaa6b34e03b1b6884d86e2623f6', '41: audit_trigger queda con la huella que el script anuncia');
+eq(await md5Funcion(db, 'audit_trigger'), '0c0e9f1d408a995e74c58cdc051665f8', '41: audit_trigger queda con la huella que el script anuncia');
 
 // Las filas viejas no cambian (no se puede reescribir la auditoría) y la cadena sigue íntegra
 const despuesViejas = (await db.query(`select id, hash, payload::text as p, cambios::text as c from public.audit_log where id <= $1 order by id`, [viejas.at(-1).id])).rows;
@@ -155,7 +155,7 @@ const antesRepetir = (await db.query('select count(*)::int as c, max(id) as m fr
 const ver2 = await ejecutarYVerificar(db, SCRIPT_41);
 eq(Object.values(ver2).every(x => x === true), true, 'repetir el 41: la verificación sigue en true');
 eq((await db.query('select count(*)::int as c, max(id) as m from public.audit_log')).rows[0], antesRepetir, 'repetir el 41: no agrega ni cambia filas de auditoría');
-eq(await md5Funcion(db, 'audit_trigger'), 'acc42aaa6b34e03b1b6884d86e2623f6', 'repetir el 41: audit_trigger igual');
+eq(await md5Funcion(db, 'audit_trigger'), '0c0e9f1d408a995e74c58cdc051665f8', 'repetir el 41: audit_trigger igual');
 await db.close();
 
 // ---------------------------------------------------------------------------------------------------------------

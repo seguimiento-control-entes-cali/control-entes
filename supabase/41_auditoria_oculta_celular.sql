@@ -40,7 +40,7 @@ do $$
 declare
   v_esperadas constant text[] := array[
     '393881e4d35b664361b821059390d094',     -- la de 01_schema.sql (producción y prueba de hoy)
-    'acc42aaa6b34e03b1b6884d86e2623f6'];    -- la que deja este script
+    '0c0e9f1d408a995e74c58cdc051665f8'];    -- la que deja este script
   v_n    int;
   r      record;
   v_prev text := repeat('0', 64);
@@ -131,7 +131,7 @@ begin
      where n.value is distinct from o.value;
   end if;
 
-  -- El celular no se guarda en claro en la auditoría (script 41): los cambios ya se calcularon con los valores reales.
+  -- El celular no se guarda en claro en la auditoria (script 41): los cambios ya se calcularon con los valores reales.
   v_payload := public.audit_ocultar_celular(v_payload);
   v_cambios := public.audit_ocultar_celular(v_cambios);
 

@@ -2909,7 +2909,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "acc42aaa6b34e03b1b6884d86e2623f6",
+      "md5": "0c0e9f1d408a995e74c58cdc051665f8",
       "nombre": "audit_trigger",
       "devuelve": "trigger",
       "argumentos": "",
