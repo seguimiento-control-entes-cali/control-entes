@@ -238,8 +238,8 @@ sequenceDiagram
     D->>D: Anota la fecha de cargue en el SIA
     CI->>CI: Suscribe (todos los hallazgos validados) → en ejecución
     D->>CI: Reporta avances con soporte (PDF u ORFEO)
-    CI->>CI: Valida o devuelve el avance; califica; verifica metas (DACI)
-    C->>CI: Concede o niega prórrogas; evalúa efectividad
+    CI->>CI: Valida o devuelve el avance, califica, verifica metas (DACI)
+    C->>CI: Concede o niega prórrogas, evalúa efectividad
     CI->>CI: Registra prórroga y evaluación de la Contraloría
     A-->>CI: Puede hacer lo de Control Interno como respaldo,<br/>nunca sobre lo que él mismo envió
 ```

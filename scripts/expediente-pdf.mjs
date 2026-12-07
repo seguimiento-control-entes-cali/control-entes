@@ -2,13 +2,19 @@
 // Uso: node scripts/expediente-pdf.mjs docs/datic "docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf"
 // Requiere Microsoft Edge (ruta fija abajo). El HTML intermedio queda junto al PDF.
 // Sin dependencias: convierte el subconjunto de Markdown que usan los documentos (títulos, párrafos, listas,
-// tablas, bloques de código, citas, negrita, cursiva, código en línea y enlaces). Los diagramas Mermaid se
-// muestran como texto con una nota (el dibujo se ve en GitHub).
+// tablas, bloques de código, citas, negrita, cursiva, código en línea y enlaces).
+// Diagramas Mermaid: si se da un tercer argumento con la ruta de mermaid.min.js (paquete npm «mermaid», instalado
+// FUERA del repositorio), se dibujan; si no, se muestran como texto con una nota (el dibujo se ve en GitHub).
+// Ej.: node scripts/expediente-pdf.mjs docs/datic "docs/datic/....pdf" C:/ruta/node_modules/mermaid/dist/mermaid.min.js
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
-const [, , carpeta, salida] = process.argv;
+const [, , carpeta, salida, mermaidJs] = process.argv;
+const dibujar = Boolean(mermaidJs && fs.existsSync(mermaidJs));
+if (mermaidJs && !dibujar) throw new Error('No existe mermaid.min.js en: ' + mermaidJs);
+const mermaidUrl = dibujar ? pathToFileURL(path.resolve(mermaidJs)).href : '';
 const DOCS = [
   ['RESUMEN_EJECUTIVO.md', 'Resumen ejecutivo'],
   ['ARQUITECTURA.md', 'Arquitectura'],
@@ -57,9 +63,11 @@ function convertir(md, n, ids) {
       while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]);
       i++;
       h +=
-        lang === 'mermaid'
-          ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
-          : `<pre>${esc(b.join('\n'))}</pre>`;
+        lang === 'mermaid' && dibujar
+          ? `<div class="mermaid-fig"><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para leer el detalle. Fuente: docs/datic/${DOCS[n - 1][0]}</div></div>`
+          : lang === 'mermaid'
+            ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
+            : `<pre>${esc(b.join('\n'))}</pre>`;
       continue;
     }
     const t = l.match(/^(#{1,6})\s+(.*)$/);
@@ -171,13 +179,15 @@ tr { page-break-inside: avoid; }
 code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: break-all; }
 pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
 blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
+@page apaisada { size: Letter landscape; margin: 1.2cm 1.5cm 1.6cm; }
+.mermaid-fig { page: apaisada; break-before: page; break-after: page; text-align: center; } .mermaid-fig .pie { font-size: 8.5pt; color: #555; font-style: italic; margin-top: .4em; } .mermaid-fig pre.mermaid { background: none; border: 0; } .mermaid-fig svg { max-width: 100%; max-height: 16.5cm; height: auto; }
 .mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
 .ruta { color: #666; font-size: 8.5pt; }
 </style></head><body>
 <div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC</div>
 <div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
 <div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
-${cuerpo}</body></html>`;
+${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: true }, er: { useMaxWidth: true } }); mermaid.run().then(() => { document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
 
 const html = salida.replace(/\.pdf$/i, '.html');
 fs.writeFileSync(html, doc);
@@ -188,6 +198,7 @@ execFileSync(
     '--headless=new',
     '--disable-gpu',
     '--no-pdf-header-footer',
+    ...(dibujar ? ['--virtual-time-budget=60000', '--allow-file-access-from-files'] : []),
     `--print-to-pdf=${path.resolve(salida)}`,
     'file:///' + path.resolve(html).replace(/\\/g, '/')
   ],
