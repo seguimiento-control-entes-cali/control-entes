@@ -18,13 +18,13 @@ const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const S37 = leerScript('37_rol_aplicacion.sql');
 await db.exec(leerScript('00_instalar_todo.sql')); // ya trae el 37
 
-// ---- La consulta de verificación del propio script: 13 columnas, todas en true
+// ---- La consulta de verificación del propio script: 16 columnas, todas en true
 const i = S37.indexOf("select\n  exists (select 1 from pg_roles where rolname = 'ce_app')");
 const VERIFICACION = S37.slice(i, S37.indexOf(';\n', i));
 const verificar = async () => (await db.query(VERIFICACION)).rows[0];
 {
   const v = await verificar();
-  eq(Object.keys(v).length, 15, 'la verificación tiene 15 columnas');
+  eq(Object.keys(v).length, 16, 'la verificación tiene 16 columnas');
   for (const [k, val] of Object.entries(v)) ok(val === true, `verificación del 37: ${k}`);
 }
 
@@ -91,6 +91,24 @@ for (const f of ['public.current_rol()', 'public.org_oficial(text)', 'public.ver
   eq((await verificar()).funciones_ejecutables_conocidas, false, `${f} ejecutable por PUBLIC se detecta`);
   await db.exec(`revoke execute on function ${f} from public`);
   ok(Object.values(await verificar()).every(v => v === true), `tras quitarle ${f} a PUBLIC, todo vuelve a true`);
+}
+
+// ---- Validación del 7-dic-2026: SET ROLE sigue la cadena. ce_app solo llega a authenticated; nadie (salvo superusuarios)
+// llega a ce_app.
+for (const [preparar, deshacer, msg] of [
+  ['create role zz_extra nologin; grant zz_extra to authenticated', 'drop role zz_extra', 'authenticated miembro de otro rol'],
+  ['create role zz_extra nologin; grant ce_app to zz_extra', 'drop role zz_extra', 'otro rol puede cambiarse a ce_app'],
+  ['create role zz_extra nologin; grant ce_app to zz_extra with set false, inherit true', 'drop role zz_extra', 'otro rol hereda de ce_app (y llega a authenticated)'],
+]) {
+  await db.exec(preparar);
+  eq((await verificar()).solo_llega_a_authenticated, false, `se detecta: ${msg}`);
+  await db.exec(deshacer);
+  ok(Object.values(await verificar()).every(v => v === true), `tras limpiar (${msg}), todo vuelve a true`);
+}
+{
+  await db.exec('create role zz_extra nologin; grant ce_app to zz_extra with admin true, set false, inherit false');
+  eq((await verificar()).solo_llega_a_authenticated, true, 'ADMIN sin SET ni herencia (lo que deja CREATE ROLE en PostgreSQL 16+) se acepta');
+  await db.exec('drop role zz_extra');
 }
 
 // ---- El conector de Supabase rechaza toda orden que contenga la palabra «drop» (CLAUDE.md, regla 6 de Supabase)

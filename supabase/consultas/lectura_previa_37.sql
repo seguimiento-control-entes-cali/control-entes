@@ -9,7 +9,8 @@
 --       admin_option = true (4-dic-2026, docs/backend/PLAN_CONSTRUCCION.md, «Hallazgos del bloque B1», punto 4).
 --       supautils_roles_reservados / supautils_pertenencias_reservadas: ajustes de la extensión supautils de Supabase, si
 --       existen (null si no). Si authenticated aparece en alguna de las dos listas, Supabase podría impedir el GRANT: POR
---       VERIFICAR (el 37 fallaría limpio, en una sola transacción).
+--       VERIFICAR (el 37 fallaría limpio, en una sola transacción). createrole_self_grant: se espera vacío; si trae
+--       «set» o «inherit», quien crea ce_app podría cambiarse a él y la columna solo_llega_a_authenticated saldría false.
 --   (3) ce_app: antes del 37 lo esperado es que NO exista (0 filas). Si existe, el 37 lo revisa (sin privilegios de más,
 --       sin otras pertenencias, sin ADMIN OPTION) y se detiene si algo no cuadra. ce_app_duenio_de_objetos debe salir 0.
 --   (4) pertenencias de ce_app con sus opciones (admin, inherit, set): antes del 37, 0 filas; después, solo
@@ -45,7 +46,8 @@ select current_user                                                             
        case when exists (select 1 from pg_roles where rolname = 'authenticated')
             then pg_has_role(current_user, 'authenticated', 'MEMBER WITH ADMIN OPTION') end as puede_dar_authenticated,
        current_setting('supautils.reserved_roles', true)                             as supautils_roles_reservados,
-       current_setting('supautils.reserved_memberships', true)                       as supautils_pertenencias_reservadas;
+       current_setting('supautils.reserved_memberships', true)                       as supautils_pertenencias_reservadas,
+       current_setting('createrole_self_grant', true)                                as createrole_self_grant;
 
 -- (3) ¿Existe ya ce_app? Atributos y si es dueño de algo
 select r.rolname::text as rol, r.rolcanlogin as inicia_sesion, r.rolsuper as superusuario, r.rolbypassrls as bypassrls,

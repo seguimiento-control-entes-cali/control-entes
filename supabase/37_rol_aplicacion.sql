@@ -129,6 +129,20 @@ select
      join pg_roles u on u.oid = m.member
     where u.rolname = 'ce_app')                                                               as solo_miembro_de_authenticated,
   pg_has_role('ce_app', 'authenticated', 'member')                                            as puede_cambiarse_a_authenticated,
+  -- Validación del 7-dic-2026: SET ROLE sigue la cadena de pertenencias. Si authenticated fuera miembro de otro rol, ce_app
+  -- podría cambiarse también a ese; y quien pueda cambiarse a ce_app (o herede de él) podría luego cambiarse a
+  -- authenticated. Se exige que ce_app solo llegue a authenticated y que ningún rol que no sea superusuario llegue a
+  -- ce_app. (En PostgreSQL 16+, quien crea un rol sin ser superusuario queda como miembro con ADMIN, pero sin SET ni
+  -- herencia salvo que createrole_self_grant diga otra cosa: documentación de PostgreSQL 17, CREATE ROLE.)
+  not exists (
+    select 1 from pg_roles r
+     where r.rolname not in ('ce_app', 'authenticated')
+       and pg_has_role('ce_app', r.oid, case when current_setting('server_version_num')::int >= 160000 then 'SET' else 'MEMBER' end)
+  ) and not exists (
+    select 1 from pg_roles r
+     where r.rolname <> 'ce_app' and not r.rolsuper
+       and pg_has_role(r.oid, 'ce_app', case when current_setting('server_version_num')::int >= 160000 then 'SET' else 'MEMBER' end)
+  )                                                                                           as solo_llega_a_authenticated,
   not pg_has_role('ce_app', 'authenticated', 'usage')                                         as no_hereda_permisos,
   not exists (
     select 1 from pg_class c

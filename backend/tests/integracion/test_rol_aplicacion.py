@@ -53,7 +53,7 @@ async def _verificacion(con: asyncpg.Connection[asyncpg.Record]) -> dict[str, bo
 
 async def test_la_verificacion_del_script_sale_toda_en_true(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> None:
     resultado = await _verificacion(conexion_admin)
-    assert len(resultado) == 15
+    assert len(resultado) == 16
     assert {
         "ce_app_sin_ajustes_propios",
         "authenticated_sin_ajustes_peligrosos",
@@ -508,9 +508,13 @@ async def test_sin_admin_option_sobre_authenticated_se_detiene_antes_de_cambiar_
         await conexion_admin.execute("reset role")
         assert not await conexion_admin.fetchval("select pg_has_role('ce_app', 'authenticated', 'member')")
     finally:
+        # Validación del 7-dic-2026: si la prueba falla a mitad (p. ej. con una mutación), la transacción queda
+        # abortada; sin este rollback el «reset role» fallaba y el rol (que es de TODO el servidor) quedaba suelto y
+        # rompía la siguiente corrida.
+        await conexion_admin.execute("rollback")
         await conexion_admin.execute("reset role")
         await conexion_admin.execute(SCRIPT_37)
-        await conexion_admin.execute("drop role ce_prueba_sin_admin")
+        await conexion_admin.execute("drop role if exists ce_prueba_sin_admin")
     assert all((await _verificacion(conexion_admin)).values())
 
 
@@ -555,3 +559,45 @@ async def test_la_reversa_deja_a_ce_app_inerte_y_el_37_lo_devuelve(
     assert all((await _verificacion(conexion_admin)).values())
     con = await asyncpg.connect(base.url_app)
     await con.close()
+
+
+@pytest.mark.parametrize(
+    ("preparar", "motivo"),
+    [
+        ("grant ce_val_extra to authenticated", "authenticated miembro de otro rol: ce_app llegaría a él"),
+        ("grant ce_app to ce_val_extra", "otro rol puede cambiarse a ce_app y de ahí a authenticated"),
+    ],
+)
+async def test_la_verificacion_exige_que_ce_app_solo_llegue_a_authenticated(
+    conexion_admin: asyncpg.Connection[asyncpg.Record], base: BaseDePrueba, preparar: str, motivo: str
+) -> None:
+    """Validación del 7-dic-2026: SET ROLE sigue la cadena de pertenencias (columna solo_llega_a_authenticated)."""
+    await conexion_admin.execute("create role ce_val_extra nologin")
+    try:
+        await conexion_admin.execute(preparar)  # sentencias fijas de esta prueba
+        assert (await _verificacion(conexion_admin))["solo_llega_a_authenticated"] is False, motivo
+        if preparar.startswith("grant ce_val_extra"):
+            con = await asyncpg.connect(base.url_app)  # el riesgo es real: ce_app llega al rol de más
+            try:
+                async with con.transaction():
+                    await con.execute("set local role ce_val_extra")
+                    assert await con.fetchval("select current_user") == "ce_val_extra"
+            finally:
+                await con.close()
+    finally:
+        await conexion_admin.execute("drop role if exists ce_val_extra")
+    assert all((await _verificacion(conexion_admin)).values())
+
+
+async def test_admin_sin_set_ni_herencia_sobre_ce_app_se_acepta(
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    """Lo que deja CREATE ROLE en PostgreSQL 16+ a quien crea el rol sin ser superusuario: ADMIN sin SET ni herencia."""
+    if int(await conexion_admin.fetchval("show server_version_num")) < 160000:
+        pytest.skip("Las opciones por concesión existen desde PostgreSQL 16.")
+    await conexion_admin.execute("create role ce_val_extra nologin")
+    try:
+        await conexion_admin.execute("grant ce_app to ce_val_extra with admin true, set false, inherit false")
+        assert (await _verificacion(conexion_admin))["solo_llega_a_authenticated"] is True
+    finally:
+        await conexion_admin.execute("drop role if exists ce_val_extra")
