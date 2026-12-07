@@ -22,9 +22,16 @@
 --       desde el 45, 0 filas sin contar las de disparador. Si sale alguna, la columna funciones_ejecutables_conocidas
 --       del 37 saldrá false: revisarla antes.
 --   (7) tablas fuera de public que PUBLIC puede leer o escribir (las vería ce_app sin cambiar de rol). Con pg_net
---       activo, Supabase da a PUBLIC permisos sobre net.http_request_queue y net._http_response (base de conocimiento
---       de Supabase «Custom role inherits privileges that were not explicitly granted»): es esperable verlas; no se
---       pueden revocar sin afectar a Supabase (misma fuente). Cualquier OTRA fila se revisa antes de ejecutar.
+--       activo, Supabase da a PUBLIC TODOS los permisos sobre net.http_request_queue y net._http_response (bases de
+--       conocimiento de Supabase «Custom role inherits privileges that were not explicitly granted» y «Revoking access
+--       to pg_net objects has no effect»): es esperable verlas; no se pueden revocar sin afectar a Supabase (mismas
+--       fuentes). OJO: en la cola esperan, unos instantes, las llamadas de las tareas programadas con su cabecera
+--       x-cron-clave (scripts 21 y 38): quien inicie sesión como ce_app podría leerla. Riesgo aceptado para la PRUEBA;
+--       para producción (B-53b) ver docs/backend/VALIDACION_SCRIPT_37.md, sección «pg_net». Cualquier OTRA fila se
+--       revisa antes de ejecutar.
+--   (8) funciones fuera de public que PUBLIC puede ejecutar en los esquemas net, vault y cron (validación del
+--       7-dic-2026): POR VERIFICAR qué sale. Si aparecen net.http_get / net.http_post, ce_app podría encolar llamadas
+--       HTTP desde la base; si aparece algo de vault que descifre secretos, NO ejecutar el 37 y revisar.
 -- =====================================================================
 
 -- (1) Versión
@@ -88,4 +95,13 @@ select n.nspname::text as esquema, c.relname::text as objeto, c.relkind::text as
    and c.relkind in ('r', 'p', 'v', 'm', 'f')
    and a.grantee = 0
  group by 1, 2, 3
+ order by 1, 2;
+
+-- (8) Funciones de net, vault y cron que PUBLIC puede ejecutar (las ejecutaría ce_app sin cambiar de rol)
+select n.nspname::text as esquema, p.oid::regprocedure::text as funcion, p.prosecdef as security_definer
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname in ('net', 'vault', 'cron')
+   and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                where a.grantee = 0 and a.privilege_type = 'EXECUTE')
  order by 1, 2;

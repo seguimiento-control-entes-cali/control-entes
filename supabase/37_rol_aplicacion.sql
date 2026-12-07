@@ -42,9 +42,13 @@
 -- los permisos de authenticated. Por eso la columna funciones_ejecutables_conocidas exige que ce_app no ejecute NINGUNA
 -- función security definer de public (salvo las de disparador, que PostgreSQL no deja llamar a mano). Sí ejecuta las
 -- funciones sin security definer que PUBLIC conserva (audit_hash, org_key, pm_interno, pm_misma_operacion,
--- pm_resolucion_de: no leen tablas con privilegios). Supabase además da a PUBLIC lectura del esquema net cuando pg_net
--- está activo (base de conocimiento de Supabase «Custom role inherits privileges that were not explicitly granted»):
--- la consulta de información del final lo muestra; no se puede revocar sin afectar a Supabase (misma fuente).
+-- pm_resolucion_de: no leen tablas con privilegios). Supabase además da a PUBLIC TODOS los permisos (leer, insertar,
+-- cambiar, borrar) sobre net.http_request_queue y net._http_response cuando pg_net está activo (base de conocimiento de
+-- Supabase «Custom role inherits privileges that were not explicitly granted» y «Revoking access to pg_net objects has
+-- no effect»): mientras una llamada espera en la cola, cualquier rol que inicie sesión, también ce_app, puede leer sus
+-- cabeceras, y las tareas programadas mandan ahí x-cron-clave (21:27, :33; 25:22). No se puede revocar desde aquí: el
+-- dueño es supabase_admin y PostgreSQL no excluye a un rol de lo dado a PUBLIC (mismas fuentes). Riesgo y mitigaciones:
+-- docs/backend/VALIDACION_SCRIPT_37.md, sección «pg_net».
 --
 -- Requiere: scripts 01 a 46 (en especial el 45) y el rol authenticated (lo crea Supabase). Se puede ejecutar más de una
 -- vez. No cambia datos. Antes: supabase/consultas/lectura_previa_37.sql (solo lectura).
