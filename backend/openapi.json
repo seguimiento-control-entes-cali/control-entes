@@ -47,7 +47,7 @@
         "title": "CargaEntrada",
         "type": "object"
       },
-      "Cierre": {
+      "CierreRespuesta": {
         "description": "``{ hash }`` del contrato (:257).",
         "properties": {
           "hash": {
@@ -58,7 +58,7 @@
         "required": [
           "hash"
         ],
-        "title": "Cierre",
+        "title": "CierreRespuesta",
         "type": "object"
       },
       "ConfiguracionRespuesta": {
@@ -78,6 +78,20 @@
           "correoDisciplinario"
         ],
         "title": "ConfiguracionRespuesta",
+        "type": "object"
+      },
+      "Creado": {
+        "description": "Id del registro creado (la 3.0 no lo usa hoy; sirve para la paridad y las pruebas).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Creado",
         "type": "object"
       },
       "DependenciaEntrada": {
@@ -169,7 +183,7 @@
         "title": "DependenciaRespuesta",
         "type": "object"
       },
-      "Enlace": {
+      "EnlaceSoporte": {
         "properties": {
           "url": {
             "title": "Url",
@@ -179,7 +193,7 @@
         "required": [
           "url"
         ],
-        "title": "Enlace",
+        "title": "EnlaceSoporte",
         "type": "object"
       },
       "EnteEntrada": {
@@ -834,9 +848,9 @@
         "title": "NotificacionRespuesta",
         "type": "object"
       },
-      "NuevoEntrada": {
+      "NuevoRequerimientoEntrada": {
         "additionalProperties": false,
-        "description": "Cuerpo de ``crear`` (``contratos/index.ts:239-247``). Campos desconocidos → 422.",
+        "description": "Cuerpo de ``crear`` (``contratos/index.ts:239-247``): todos obligatorios; campos desconocidos → 422.\n\nLas fechas aceptan \"\" para que la respuesta sea el mensaje de la 3.0 («Completa las fechas», requerimientos.ts:160).",
         "properties": {
           "asunto": {
             "maxLength": 5000,
@@ -856,13 +870,11 @@
             "type": "integer"
           },
           "fecha_limite": {
-            "default": "",
             "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
             "title": "Fecha Limite",
             "type": "string"
           },
           "fecha_radicacion": {
-            "default": "",
             "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
             "title": "Fecha Radicacion",
             "type": "string"
@@ -884,9 +896,11 @@
           "vigencia",
           "ente_id",
           "dependencia_id",
-          "asunto"
+          "asunto",
+          "fecha_radicacion",
+          "fecha_limite"
         ],
-        "title": "NuevoEntrada",
+        "title": "NuevoRequerimientoEntrada",
         "type": "object"
       },
       "OrganismoRespuesta": {
@@ -1200,6 +1214,19 @@
         "title": "RadicadosRespuesta",
         "type": "object"
       },
+      "RequerimientoCreado": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RequerimientoCreado",
+        "type": "object"
+      },
       "RequerimientoRespuesta": {
         "description": "``Requerimiento`` de la 3.0 (``frontend/src/dominio/requerimientos.ts:8-26``), con sus mismos nombres.",
         "properties": {
@@ -1260,6 +1287,10 @@
             "title": "Escalado At"
           },
           "estado": {
+            "enum": [
+              "abierto",
+              "cerrado"
+            ],
             "title": "Estado",
             "type": "string"
           },
@@ -1649,33 +1680,6 @@
         ],
         "title": "VerificacionRespuesta",
         "type": "object"
-      },
-      "control_entes__modules__catalogos__api__rutas__Creado": {
-        "description": "Id del registro creado (la 3.0 no lo usa hoy; sirve para la paridad y las pruebas).",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "Creado",
-        "type": "object"
-      },
-      "control_entes__modules__requerimientos__api__rutas__Creado": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "title": "Creado",
-        "type": "object"
       }
     }
   },
@@ -1958,7 +1962,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/control_entes__modules__catalogos__api__rutas__Creado"
+                  "$ref": "#/components/schemas/Creado"
                 }
               }
             },
@@ -2169,7 +2173,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/control_entes__modules__catalogos__api__rutas__Creado"
+                  "$ref": "#/components/schemas/Creado"
                 }
               }
             },
@@ -2622,7 +2626,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NuevoEntrada"
+                "$ref": "#/components/schemas/NuevoRequerimientoEntrada"
               }
             }
           },
@@ -2633,7 +2637,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/control_entes__modules__requerimientos__api__rutas__Creado"
+                  "$ref": "#/components/schemas/RequerimientoCreado"
                 }
               }
             },
@@ -2677,7 +2681,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Enlace"
+                  "$ref": "#/components/schemas/EnlaceSoporte"
                 }
               }
             },
@@ -2753,7 +2757,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Cierre"
+                  "$ref": "#/components/schemas/CierreRespuesta"
                 }
               }
             },

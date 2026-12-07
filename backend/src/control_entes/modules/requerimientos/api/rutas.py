@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import time
 from datetime import date
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
@@ -62,7 +62,7 @@ class RequerimientoRespuesta(BaseModel):
     asunto: str
     fecha_radicacion: str
     fecha_limite: str
-    estado: str
+    estado: Literal["abierto", "cerrado"]
     orfeo_salida: str | None
     fecha_cierre: str | None
     soporte_path: str | None
@@ -73,8 +73,11 @@ class RequerimientoRespuesta(BaseModel):
     dependencia: str | None
 
 
-class NuevoEntrada(BaseModel):
-    """Cuerpo de ``crear`` (``contratos/index.ts:239-247``). Campos desconocidos → 422."""
+class NuevoRequerimientoEntrada(BaseModel):
+    """Cuerpo de ``crear`` (``contratos/index.ts:239-247``): todos obligatorios; campos desconocidos → 422.
+
+    Las fechas aceptan "" para que la respuesta sea el mensaje de la 3.0 («Completa las fechas», requerimientos.ts:160).
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -83,15 +86,15 @@ class NuevoEntrada(BaseModel):
     ente_id: Annotated[int, Field(ge=1, le=9_223_372_036_854_775_807)]
     dependencia_id: Annotated[int, Field(ge=1, le=9_223_372_036_854_775_807)]
     asunto: Annotated[str, Field(max_length=LARGO_ASUNTO)]
-    fecha_radicacion: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")] = ""
-    fecha_limite: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")] = ""
+    fecha_radicacion: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
+    fecha_limite: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
 
 
-class Creado(BaseModel):
+class RequerimientoCreado(BaseModel):
     id: str
 
 
-class Cierre(BaseModel):
+class CierreRespuesta(BaseModel):
     """``{ hash }`` del contrato (:257)."""
 
     hash: str
@@ -103,7 +106,7 @@ class EscalamientoEntrada(BaseModel):
     canal: Canal
 
 
-class Enlace(BaseModel):
+class EnlaceSoporte(BaseModel):
     url: str
 
 
@@ -154,12 +157,14 @@ async def lista(
     ]
 
 
-@router.post("", status_code=201, response_model=Creado, summary="Registra un requerimiento (admin o enlace)")
+@router.post(
+    "", status_code=201, response_model=RequerimientoCreado, summary="Registra un requerimiento (admin o enlace)"
+)
 async def crear(
     request: Request,
-    cuerpo: NuevoEntrada,
+    cuerpo: NuevoRequerimientoEntrada,
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.ENLACE)],
-) -> Creado:
+) -> RequerimientoCreado:
     nuevo = NuevoRequerimiento(
         radicado=cuerpo.radicado,
         vigencia=cuerpo.vigencia,
@@ -169,7 +174,7 @@ async def crear(
         fecha_radicacion=_dia(cuerpo.fecha_radicacion),
         fecha_limite=_dia(cuerpo.fecha_limite),
     )
-    return Creado(id=await casos.crear(_repositorio(request, contexto), nuevo))
+    return RequerimientoCreado(id=await casos.crear(_repositorio(request, contexto), nuevo))
 
 
 async def _pdf_con_limite(request: Request) -> bytes:
@@ -190,7 +195,7 @@ _PDF_BINARIO: Final = {"application/pdf": {"schema": {"type": "string", "format"
 
 @router.post(
     "/{requerimiento_id}/cierre",
-    response_model=Cierre,
+    response_model=CierreRespuesta,
     openapi_extra={"requestBody": {"required": True, "content": _PDF_BINARIO}},
     summary="Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
 )
@@ -200,7 +205,7 @@ async def cerrar(
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE)],
     orfeo: Annotated[str, Query(max_length=40)] = "",
     fecha: Annotated[str, Query(max_length=10)] = "",
-) -> Cierre:
+) -> CierreRespuesta:
     tipo = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     contenido = await _pdf_con_limite(request)
     soporte = SoporteRecibido(contenido, tipo) if contenido else None
@@ -213,7 +218,7 @@ async def cerrar(
         soporte,
         lambda: time.time_ns() // 1_000_000,
     )
-    return Cierre(hash=huella)
+    return CierreRespuesta(hash=huella)
 
 
 @router.post(
@@ -232,12 +237,12 @@ async def escalar(
     return Response(status_code=204)
 
 
-@router.get("/soportes/enlace", response_model=Enlace, summary="Enlace temporal (5 minutos) del PDF de soporte")
+@router.get("/soportes/enlace", response_model=EnlaceSoporte, summary="Enlace temporal (5 minutos) del PDF de soporte")
 async def enlace_soporte(
     request: Request,
     contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()],
     path: Annotated[str, Query(max_length=1024)] = "",
-) -> Enlace:
+) -> EnlaceSoporte:
     if not ruta_valida(path):
         raise ErrorApi(422, MENSAJE_RUTA_INVALIDA, Codigo.DATOS_INVALIDOS)
-    return Enlace(url=await casos.enlace_soporte(_soportes(request, contexto), path))
+    return EnlaceSoporte(url=await casos.enlace_soporte(_soportes(request, contexto), path))

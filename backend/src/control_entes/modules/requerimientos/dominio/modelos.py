@@ -33,6 +33,18 @@ SEGUNDOS_ENLACE: Final = 300
 # Canales del escalamiento (check de alertas_log.canal, 01_schema.sql:143; contrato index.ts:258).
 Canal = Literal["registro", "whatsapp", "correo", "disciplinario"]
 CANALES: Final[tuple[Canal, ...]] = ("registro", "whatsapp", "correo", "disciplinario")
+# Estados del requerimiento (check de requerimientos.estado, 01_schema.sql:98; dominio/requerimientos.ts:17).
+Estado = Literal["abierto", "cerrado"]
+
+
+def estado_de(valor: object) -> Estado:
+    """Convierte el texto de la base en ``Estado``; otro valor es un error del esquema, no del usuario."""
+    if valor == "abierto":
+        return "abierto"
+    if valor == "cerrado":
+        return "cerrado"
+    raise ValueError(f"estado desconocido: {valor!r}")
+
 
 RX_RADICADO: Final = re.compile(r"^[0-9]{4}[A-Z]{2}[0-9]{4,10}$")  # requerimientos.ts:143 (= 12:22-23)
 RX_ORFEO: Final = re.compile(r"^[0-9]{10,20}$")  # requerimientos.ts:189 (= cerrar_requerimiento, 22:108)
@@ -87,7 +99,7 @@ class Requerimiento:
     asunto: str
     fecha_radicacion: str
     fecha_limite: str
-    estado: str
+    estado: Estado
     orfeo_salida: str | None
     fecha_cierre: str | None
     soporte_path: str | None

@@ -50,6 +50,11 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     # B-32 · historico
     "/api/v1/historico/radicados": {"get"},
     "/api/v1/historico/cargas": {"post"},
+    # B-35 · requerimientos
+    "/api/v1/requerimientos": {"get", "post"},
+    "/api/v1/requerimientos/{requerimiento_id}/cierre": {"post"},
+    "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {"post"},
+    "/api/v1/requerimientos/soportes/enlace": {"get"},
 }
 
 

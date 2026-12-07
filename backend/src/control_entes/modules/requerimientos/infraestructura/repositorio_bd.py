@@ -41,6 +41,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     DatosParaCierre,
     NuevoRequerimiento,
     Requerimiento,
+    estado_de,
 )
 from control_entes.shared.errores import DatosRechazados, SinPermiso
 
@@ -112,7 +113,7 @@ class RepositorioRequerimientosBd:
                 asunto=str(f["asunto"]),
                 fecha_radicacion=str(_fecha(f["fecha_radicacion"])),
                 fecha_limite=str(_fecha(f["fecha_limite"])),
-                estado=str(f["estado"]),
+                estado=estado_de(f["estado"]),
                 orfeo_salida=_texto(f["orfeo_salida"]),
                 fecha_cierre=_fecha(f["fecha_cierre"]),
                 soporte_path=_texto(f["soporte_path"]),
