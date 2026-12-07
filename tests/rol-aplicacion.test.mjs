@@ -38,6 +38,8 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     ['authenticated', "\"Statement_Timeout\" = '8s'", 'authenticated_sin_ajustes_peligrosos', true], // ronda 4: mayúsculas
     ['authenticated', "\"PM.interno\" = '1'", 'authenticated_sin_ajustes_peligrosos', false],
     ['authenticated', "\"Search_Path\" = 'pg_temp, public'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['authenticated', "req.interno = '1'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['ce_app', "req.interno = '1'", 'ce_app_sin_ajustes_propios', false],
   ]) {
     await db.exec(`alter role ${rol} set ${ajuste}`);
     eq((await verificar())[columna], esperado, `${rol} con «${ajuste}»: ${columna}`);
@@ -59,6 +61,9 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     // Ronda 5 (O-6): zona horaria y formato de fechas
     ["timezone = 'America/Bogota'", false], ["timezone = 'UTC'", false], ["datestyle = 'SQL, DMY'", false],
     ["\"TimeZone\" = 'UTC'", false], ["\"DATESTYLE\" = 'ISO, MDY'", false], ["intervalstyle = 'sql_standard'", true],
+    // 7-dic-2026 (DISENO_BACKEND «Pendiente req.%»): la marca req.interno del script 39 (39:208) tampoco puede quedar fija
+    ["req.interno = '1'", false], ["\"REQ.Interno\" = '1'", false], ["\"Req.cualquier\" = 'x'", false],
+    ["requisito.algo = 'x'", true], // no empieza por «req.»: no es la marca
   ]) {
     await db.exec(`alter role all set ${ajuste}`);
     eq((await verificar())[COL_TODOS], esperado, `alter role all set ${ajuste}: ${COL_TODOS}`);
@@ -77,6 +82,35 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
   eq((await db.query(INFO)).rows, [{ esquema: 'extra_ajeno', objeto: 't', tipo: 'r' }], 'la consulta de información lista lo que ce_app puede leer');
   await db.exec('drop schema extra_ajeno cascade');
   ok(Object.values(await verificar()).every(v => v === true), 'tras limpiar, todo vuelve a true');
+}
+
+// ---- Script 45 (7-dic-2026): ninguna security definer ejecutable por ce_app sin cambiar de rol; si una vuelve a PUBLIC,
+// la columna funciones_ejecutables_conocidas sale false (antes del ajuste aceptaba seis por nombre)
+for (const f of ['public.current_rol()', 'public.org_oficial(text)', 'public.verificar_cadena_auditoria()']) {
+  await db.exec(`grant execute on function ${f} to public`);
+  eq((await verificar()).funciones_ejecutables_conocidas, false, `${f} ejecutable por PUBLIC se detecta`);
+  await db.exec(`revoke execute on function ${f} from public`);
+  ok(Object.values(await verificar()).every(v => v === true), `tras quitarle ${f} a PUBLIC, todo vuelve a true`);
+}
+
+// ---- El conector de Supabase rechaza toda orden que contenga la palabra «drop» (CLAUDE.md, regla 6 de Supabase)
+for (const nombre of ['37_rol_aplicacion.sql', 'consultas/deshacer_37.sql', 'consultas/lectura_previa_37.sql'])
+  ok(!/drop/i.test(leerScript(nombre)), `${nombre} no contiene la palabra «drop» (ni en los comentarios)`);
+
+// ---- Paso 0: sin ADMIN OPTION sobre authenticated el script se detiene ANTES de cambiar nada
+{
+  await db.exec('create role ce_prueba_sin_admin nologin createrole');
+  await db.exec('revoke authenticated from ce_app');
+  let error = '';
+  try { await db.exec(`set role ce_prueba_sin_admin;
+${S37}`); } catch (e) { error = e.message; }
+  await db.exec('rollback'); await db.exec('reset role');
+  ok(/no tiene ADMIN OPTION sobre authenticated/.test(error), `sin ADMIN OPTION se detiene con mensaje claro: ${error}`);
+  eq((await db.query("select count(*)::int as n from pg_auth_members where member = 'ce_app'::regrole")).rows[0].n, 0,
+     'no se cambió nada (sigue sin la pertenencia)');
+  await db.exec(S37);
+  await db.exec('drop role ce_prueba_sin_admin');
+  ok(Object.values(await verificar()).every(v => v === true), 'tras volver a ejecutarlo como administrador, todo en true');
 }
 
 // ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)

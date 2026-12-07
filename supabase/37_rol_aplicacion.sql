@@ -13,31 +13,58 @@
 --   · una sola pertenencia: ce_app es miembro de authenticated (para poder hacer SET ROLE authenticated) SIN heredar
 --     sus permisos. Cómo se declara depende de la versión de PostgreSQL:
 --       - PostgreSQL 16 o más nuevo: GRANT authenticated TO ce_app WITH INHERIT FALSE, SET TRUE (opciones por
---         concesión, documentadas en la página de GRANT de PostgreSQL 16);
+--         concesión; página GRANT de la documentación de PostgreSQL 17);
 --       - PostgreSQL 15 o anterior: no existen esas opciones; vale el atributo NOINHERIT del rol, que desde siempre
 --         impide heredar permisos (GRANT authenticated TO ce_app a secas).
---     La versión de PostgreSQL de producción está POR VERIFICAR (docs/backend/PREGUNTAS_ABIERTAS.md, P-14): el script
---     decide por server_version_num y funciona en ambas. Si Supabase impide el GRANT al usuario del SQL Editor (en
---     PostgreSQL 16+ hace falta ADMIN OPTION sobre authenticated), el script se detiene con el error de PostgreSQL y no
---     queda nada a medias (una sola transacción): POR VERIFICAR en control-entes-prueba.
+--     Producción y control-entes-prueba son PostgreSQL 17.11 (medido el 4-dic-2026; CLAUDE.md, sección del proyecto de
+--     prueba): se usa la primera forma.
+--   · Quién puede ejecutar el GRANT (documentación de PostgreSQL 17, GRANT: «The ADMIN option allows the member to in
+--     turn grant membership in the role to others [...] Without the admin option, ordinary users cannot do that [...]
+--     Database superusers can grant or revoke membership in any role to anyone»): hace falta ser superusuario o tener
+--     ADMIN OPTION sobre authenticated; el atributo CREATEROLE solo NO basta (comprobado en PostgreSQL 17.12 local:
+--     «permission denied to grant role [...] Only roles with the ADMIN option [...] may grant this role»).
+--     En producción, postgres tiene admin_option = true sobre authenticated (lectura del 4-dic-2026,
+--     docs/backend/PLAN_CONSTRUCCION.md, punto 4 de «Hallazgos del bloque B1»); en control-entes-prueba: POR VERIFICAR con
+--     supabase/consultas/lectura_previa_37.sql. La documentación de Supabase solo dice que postgres «has admin
+--     privileges» (guides/database/postgres/roles), sin precisar esto. Por eso el paso 0 de abajo lo comprueba ANTES de
+--     tocar nada y, si falta, se detiene con un mensaje claro; todo va en una sola transacción: no queda nada a medias.
 --
 -- NO incluye contraseña. El rol queda con LOGIN pero SIN contraseña: nadie puede iniciar sesión con él hasta que Erika
 -- la fije, por separado, en el SQL Editor de ese proyecto, con una contraseña larga y aleatoria que se guarda SOLO en
--- los secretos del alojamiento del backend (nunca en el repositorio ni en un mensaje):
---     alter role ce_app password '<la contraseña, escrita solo en el SQL Editor>';
--- (Para el pooler de Supabase en modo transacción el nombre de usuario de conexión puede llevar un sufijo del proyecto:
--- POR VERIFICAR en el panel, paso B-40.)
+-- los secretos de GitHub Actions o del alojamiento del backend (nunca en el repositorio ni en un mensaje). Paso a paso:
+-- docs/backend/GUIA_PRUEBA_REAL_B41.md.
+-- Conexión por el pooler compartido de Supabase (documentación «Connect to your database»: «If you connect as a custom
+-- role through the shared pooler, the username is [ROLE].[PROJECT-REF]»; modo transacción en el puerto 6543): el usuario
+-- de conexión es ce_app.<ref del proyecto>.
 --
--- Lo que ce_app SÍ puede hacer sin cambiar de rol, y por qué es aceptable (observación V-03): PostgreSQL da EXECUTE a
--- PUBLIC en toda función nueva y los scripts anteriores solo lo quitaron en algunas. Por eso ce_app puede ejecutar las
--- funciones que listan las consultas de verificación de abajo. No se revoca nada a PUBLIC aquí (cambiaría permisos de
--- producción y necesita un script aparte aprobado por Erika). Ver el hallazgo sobre org_oficial en PLAN_CONSTRUCCION.
+-- Lo que ce_app puede hacer sin cambiar de rol (observación V-03): desde el script 45 PUBLIC ya no ejecuta ninguna
+-- función security definer de public (las 6 que la app necesita quedaron solo para authenticated), y ce_app NO hereda
+-- los permisos de authenticated. Por eso la columna funciones_ejecutables_conocidas exige que ce_app no ejecute NINGUNA
+-- función security definer de public (salvo las de disparador, que PostgreSQL no deja llamar a mano). Sí ejecuta las
+-- funciones sin security definer que PUBLIC conserva (audit_hash, org_key, pm_interno, pm_misma_operacion,
+-- pm_resolucion_de: no leen tablas con privilegios). Supabase además da a PUBLIC lectura del esquema net cuando pg_net
+-- está activo (base de conocimiento de Supabase «Custom role inherits privileges that were not explicitly granted»):
+-- la consulta de información del final lo muestra; no se puede revocar sin afectar a Supabase (misma fuente).
 --
--- Requiere: scripts 01 a 34 y el rol authenticated (lo crea Supabase). Se puede ejecutar más de una vez. No cambia datos.
--- NO ejecutar en producción sin aprobación de Erika: primero en control-entes-prueba (paso B-40).
--- Para deshacerlo: reasignar nada (el rol no es dueño de objetos) y  drop role ce_app;  (ver CONVIVENCIA §5).
+-- Requiere: scripts 01 a 46 (en especial el 45) y el rol authenticated (lo crea Supabase). Se puede ejecutar más de una
+-- vez. No cambia datos. Antes: supabase/consultas/lectura_previa_37.sql (solo lectura).
+-- NO ejecutar en producción sin el «sí» expreso de Erika (B-53b): primero en control-entes-prueba (paso B-40).
+-- Para deshacerlo: supabase/consultas/deshacer_37.sql (quita la pertenencia y el inicio de sesión; el rol no es dueño de
+-- objetos). Eliminar el rol por completo es un paso aparte, a mano y con aprobación de Erika (ver ese archivo).
 -- =====================================================================
 begin;
+
+-- 0. ¿Puede quien ejecuta dar la pertenencia a authenticated? (si no, se detiene ANTES de crear o cambiar nada)
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    raise exception 'No existe el rol authenticated (lo crea Supabase). No se cambió nada.';
+  end if;
+  if current_setting('server_version_num')::int >= 160000
+     and not pg_has_role(current_user, 'authenticated', 'MEMBER WITH ADMIN OPTION') then
+    raise exception 'El usuario % no tiene ADMIN OPTION sobre authenticated (ni es superusuario): PostgreSQL no le dejaría dar la pertenencia. No se cambió nada. Revise la lectura previa (supabase/consultas/lectura_previa_37.sql).', current_user;
+  end if;
+end $$;
 
 -- 1. El rol (si ya existe, se deja con los mismos atributos; si trae privilegios de más, se detiene SIN cambiar nada)
 do $$
@@ -111,16 +138,15 @@ select
        and case when c.relkind = 'S' then has_sequence_privilege('ce_app', c.oid, 'usage, select, update') end
   )                                                                                           as sin_permisos_sobre_secuencias,
   not has_schema_privilege('ce_app', 'public', 'create')                                      as sin_crear_en_public,
-  -- Toda función security definer que ce_app pueda ejecutar (por el permiso por defecto de PUBLIC) debe ser una de las
-  -- revisadas el 2-dic-2026 (o una función de disparador, que PostgreSQL no deja llamar a mano). Si una función nueva
-  -- aparece aquí, esta columna sale false: hay que revisar si niega la ejecución sin usuario (observación V-03).
+  -- Desde el script 45, ce_app no debe poder ejecutar NINGUNA función security definer de public sin cambiar de rol
+  -- (salvo las de disparador, que PostgreSQL no deja llamar a mano). Antes del 45 se aceptaban seis (current_dep,
+  -- current_dep_name, current_rol, escalar_requerimiento, org_oficial y verificar_cadena_auditoria); el 45 se las quitó a
+  -- PUBLIC. Si esta columna sale false: falta el 45 o una función nueva quedó para PUBLIC; revisar (observación V-03).
   not exists (
     select 1 from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef
        and p.prorettype <> 'trigger'::regtype
        and has_function_privilege('ce_app', p.oid, 'execute')
-       and p.proname not in ('current_dep', 'current_dep_name', 'current_rol', 'escalar_requerimiento',
-                             'org_oficial', 'verificar_cadena_auditoria')
   )                                                                                           as funciones_ejecutables_conocidas,
   -- Las funciones que NUNCA deben poder ejecutarse sin ser authenticated (las cinco que se saltan su control sin
   -- usuario, V-01, más las dos del script 36).
@@ -152,7 +178,8 @@ select
   -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
   -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 4-dic-2026).
   -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
-  -- pm.*) y, desde la ronda 5 (4-dic-2026, observación O-6), los que cambian cómo se leen y se escriben las fechas
+  -- pm.* y, desde el 7-dic-2026, req.*: la marca req.interno del script 39, 39:208 y :214) y, desde la ronda 5
+  -- (4-dic-2026, observación O-6), los que cambian cómo se leen y se escriben las fechas
   -- (timezone, datestyle: el backend cuenta días hábiles y fechas de Colombia); los demás (p. ej. app.settings.* que
   -- Supabase pueda traer) no. Si Supabase fija timezone o datestyle a nivel de base (por verificar, P-19), esta columna
   -- saldrá false: se revisa que el valor sea el esperado (UTC / ISO) y se decide; no se pasa por alto. Si sale false,
@@ -166,7 +193,8 @@ select
      where s.setrole = 0
        and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_database d where d.datname = current_database()))
        and (lower(split_part(c, '=', 1)) in ('search_path', 'role', 'session_authorization', 'timezone', 'datestyle')
-            or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%')
+            or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%'
+            or lower(split_part(c, '=', 1)) like 'req.%')
   )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
   -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 4-dic-2026).
   not exists (
@@ -197,7 +225,7 @@ select n.nspname::text as esquema, c.relname::text as objeto, c.relkind::text as
 
 -- Información (V-05, P-14): ajustes persistentes por rol y por base de datos (pg_db_role_setting). De solo lectura, se
 -- puede correr ANTES de instalar el script. En Supabase, authenticated puede traer, por ejemplo, statement_timeout: por
--- verificar. Lo que no debe aparecer jamás: search_path, role, session_authorization ni nombres que empiecen por request.
+-- verificar. Lo que no debe aparecer jamás: search_path, role, session_authorization ni nombres que empiecen por request., pm. o req.
 select coalesce(r.rolname::text, '(todos los roles)') as rol,
        coalesce(d.datname::text, '(todas las bases)') as base,
        s.setconfig                                    as ajustes
