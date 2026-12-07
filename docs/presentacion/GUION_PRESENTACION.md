@@ -33,7 +33,7 @@ Si se le acaba el tiempo, recorte la demostración (bloque 2): quite primero el 
 1. **Use solo la app de prueba con datos ficticios.** Nunca la app real (`/v3/`) para la demostración: ahí están los
    datos reales de la Alcaldía.
 2. **Dirección de la app de prueba:** `https://seguimiento-control-entes-cali.github.io/control-entes/prueba/`. El 7-dic
-   respondía (comprobado con una consulta a la página). La pantalla de ingreso dice «Control de Entes · APP DE PRUEBA» y
+   respondía (comprobado con una consulta a la página: código 200, título «Control de Entes 3.0»). La pantalla de ingreso dice «Control de Entes · APP DE PRUEBA» y
    «Datos ficticios · aquí NO funciona su cuenta real».
 3. **Plan B sin internet** (solo si ya lo ensayó): en el computador, en la carpeta `frontend/`, la orden `npm run dev`
    abre la 3.0 con datos ficticios. Ojo: `npm run dev` en la carpeta principal abre la **2.x**, no la 3.0. Que `frontend/`
@@ -44,7 +44,9 @@ Si se le acaba el tiempo, recorte la demostración (bloque 2): quite primero el 
 5. **Ensaye la demostración completa una vez** el jueves, con el cronómetro. Anote cualquier botón que no esté donde dice
    este guion.
 6. **No recargue la página** durante la demostración: los datos de ejemplo viven en la memoria de la pestaña y se borran
-   al recargar. Para cambiar de perfil use el botón «Salir» (arriba a la derecha) y elija otro usuario.
+   al recargar. Para cambiar de perfil use el botón de salir: es un ícono (una flecha que sale de una puerta) **abajo a
+   la izquierda**, al pie del menú, junto al correo del usuario y al ícono de la llave; al pasar el mouse dice «Cerrar
+   sesión». Luego elija otro usuario. En este guion ese botón se llama «Salir».
 7. **No haga clic** en «Probar chat», en enviar por WhatsApp ni en botones que abran WhatsApp: abren `wa.me` con números de
    la semilla, que podrían ser de personas reales. Solo señálelos con el mouse.
 8. Tenga a mano, impresos: `CHULETA.md`, `PREGUNTAS_DIFICILES.md` y `FRASES_DE_APOYO.md`.
@@ -52,7 +54,8 @@ Si se le acaba el tiempo, recorte la demostración (bloque 2): quite primero el 
 <sub>Fuentes: `scripts/publicar-pages.mjs:1-3`; `.github/workflows/publicar.yml` (paso «App de prueba … /prueba/»);
 `scripts/servidor.mjs:6` (`npm run dev` de la raíz = 2.x); `frontend/package.json` (`"dev": "vite"`);
 `frontend/src/features/sesion/PantallaIngreso.tsx:88-93`; riesgos R4 y R11 de `docs/datic/demo/PLAN_CONSTRUCCION_DEMO.md`
-§4; `frontend/src/features/navegacion/Marco.tsx:191-193` (botón Salir).</sub>
+§4; `frontend/src/features/navegacion/Marco.tsx:171-198` (tarjeta del usuario al pie del menú; botón con `title="Cerrar
+sesión"`, `aria-label="Salir"` e ícono `fa-right-from-bracket`).</sub>
 
 ---
 
@@ -140,11 +143,17 @@ hallazgo 1. Clic en «Análisis de causa»._
 
 **«Analiza la causa con el formato de Calidad: cinco porqués, espina de pescado o árbol de problemas.»**
 
-_Escriba una causa raíz inventada (mínimo 10 caracteres). Guarde._
+_Elija «cinco porqués». Escriba una causa raíz inventada (mínimo 10 caracteres). Guarde._
+
+_Clic en «+ Acción». Llene la acción, la meta y las fechas con datos inventados. Guarde._
 
 **«Formula su acción de mejora y la envía a Control Interno.»**
 
 _Clic en «Enviar a Control Interno»._
+
+> Ojo: «Enviar a Control Interno» queda **apagado** (gris) hasta cumplir tres cosas: elegir la herramienta del análisis,
+> escribir la causa raíz (10 caracteres o más) y crear **al menos una acción**. Si está gris, pase el mouse por encima:
+> dice qué falta. Es el paso más largo; ensáyelo con cronómetro el jueves.
 
 **«La dependencia no valida su propio trabajo. Ese botón no lo tiene.»**
 
@@ -152,8 +161,9 @@ _Clic en «Enviar a Control Interno»._
 
 <sub>Fuentes: `docs/datic/demo/GUION_DEMO_DATIC.md`, pasos 4.1.1 a 4.1.10 (plan de la semilla
 `frontend/src/datos/demo/planes-semilla.ts:245-308`); `frontend/src/features/planes/PantallaPlanes.tsx:1038` («Lo que le
-toca hacer»), `:1087` («Formular»); `frontend/src/features/planes/Formulacion.tsx:138` («Análisis de causa»), `:170`
-(«Enviar a Control Interno»); secretario = enlace en planes: `docs/datic/MATRIZ_PERMISOS_ROLES.md` §1.</sub>
+toca hacer»), `:1087` («Formular»); `frontend/src/features/planes/Formulacion.tsx:138` («Análisis de causa»), `:152` («Acción»),
+`:170` («Enviar a Control Interno»; apagado si falta algo, `:159-161`); requisitos para enviar:
+`frontend/src/dominio/formulacion.ts:128-138` (herramienta, causa raíz de 10 caracteres y al menos una acción); secretario = enlace en planes: `docs/datic/MATRIZ_PERMISOS_ROLES.md` §1.</sub>
 
 ### Paso 2.3 · Control Interno revisa (3:15 a 4:30)
 
@@ -266,8 +276,8 @@ registros de auditoría con la cadena íntegra.»** (conteo del 7-dic-2026)
 **«Además tiene el histórico de radicados de las vigencias 2024 a 2026.»** [COMPLETAR POR ERIKA: si quiere dar la cifra
 del histórico, pida a Claude que la confirme el jueves; la copia del 5-dic contó 3.651 registros.]
 
-[COMPLETAR POR ERIKA: cuántas cuentas de usuario hay en producción y cuántas están activas. Pídaselo a Claude el jueves
-(lectura de la tabla de perfiles).]
+**«Hay 32 cuentas creadas y 4 activas: Super administrador, Control Interno, un secretario y un enlace. Las otras 27 de
+secretarios están preparadas e inactivas, listas para activar.»** (conteo del 7-dic-2026)
 
 > Si no tiene los resultados del piloto el viernes, diga: **«El piloto está preparado y documentado en el manual 1. Los
 > resultados se los envío por escrito antes del [fecha].»**
@@ -276,7 +286,9 @@ del histórico, pida a Claude que la confirme el jueves; la copia del 5-dic cont
 errores); Manual 1, «Manual de instalación y puesta en marcha», §3.4 (10 pruebas) y §3.6 (criterio de cierre: las diez
 pruebas sin errores, auditoría íntegra y visto bueno firmado de Control Interno); conteos de producción del 7-dic-2026 en
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (3 planes / 5 hallazgos / 7 acciones / 204 requerimientos, auditoría 513 filas y 0
-eslabones rotos); copia del 5-dic: CLAUDE.md, «VERIFICADO (Claude, 6-dic-2026)» (histórico 3651).</sub>
+eslabones rotos); cuentas: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Cuentas» (32 perfiles y 4 activos:
+1 admin, 1 control_interno, 1 secretario y 1 enlace; inactivas: 1 admin y 27 secretario; Despacho: 0); copia del 5-dic:
+CLAUDE.md, «VERIFICADO (Claude, 6-dic-2026)» (histórico 3651).</sub>
 
 ---
 
@@ -288,7 +300,8 @@ eslabones rotos); copia del 5-dic: CLAUDE.md, «VERIFICADO (Claude, 6-dic-2026)�
 2. **«Los datos están en Supabase: una base PostgreSQL con usuarios, archivos y tareas programadas. Hoy en el plan
    gratuito.»**
 3. **«Los permisos los aplica la base de datos, tabla por tabla. Aunque alguien se salte la pantalla, la base no le deja
-   ver ni cambiar lo que no le corresponde.»**
+   ver ni cambiar los registros que no le corresponden. Hay una excepción, en los PDF de soporte; se la cuento en
+   seguridad.»**
 4. **«Cada cambio pasa por pruebas automáticas en GitHub antes de unirse. Los permisos se prueban rol por rol en una base
    PostgreSQL real.»**
 5. **«Estamos construyendo un servidor propio en Python, con FastAPI. Hoy no está conectado: se conectará por partes, con
@@ -307,34 +320,40 @@ TypeScript 5.8.3), §2.3 (PostgreSQL 17.11, plan gratuito), §2.4 (Python 3.12, 
 ## Bloque 5 · Seguridad, con honestidad (7:45 a 8:45)
 
 **«Lo que está bien: el Super administrador entra con código de verificación de dos pasos. Los permisos viven en la base
-de datos. La auditoría no se puede editar ni borrar. Y lo que llega al navegador no tiene vulnerabilidades conocidas.»**
+de datos. La auditoría no se puede editar ni borrar. Y la revisión automática no encuentra vulnerabilidades
+en las librerías que llegan al navegador; el lector de PDF, que va aparte, tiene una conocida, ya mitigada.»**
 
 **«Les quiero decir también lo que encontramos. El 7 de diciembre, revisando para esta reunión, encontramos dos fallas de
 nivel alto. Las llamamos S-1 y S-2.»**
 
-**«S-2: el registro público de cuentas de Supabase estaba abierto. Cualquiera con un correo @cali.gov.co podía crearse
-una cuenta activa sin invitación. Revisamos: el único enlace activo entró por invitación; no hubo abuso. La corrección ya
-está escrita: toda cuenta nueva nacerá inactiva, y cerraremos el registro público.»**
+**«S-2: el registro público de cuentas de Supabase está abierto. Quien tenga un correo @cali.gov.co y lo confirme puede
+crearse una cuenta que nace activa, sin invitación. Revisamos: ninguna cuenta activa nació de ahí; no hubo abuso. La
+corrección está escrita y en validación: toda cuenta nueva nacerá inactiva, y cerraremos el registro público.»**
 
 **«S-1: según nuestra prueba, cualquier cuenta activa podría leer los PDF de soporte de otras dependencias, si usa la
-API por fuera de la pantalla. La pantalla no lo ofrece. La corrección es un ajuste de permisos que está en
-preparación.»**
+API por fuera de la pantalla. La pantalla no lo ofrece. La corrección es un ajuste de permisos de los archivos, en
+construcción.»**
 
 **«También falta: la política de seguridad de contenido de la página, el aviso de privacidad de la Ley 1581 y la
 protección de contraseñas filtradas, que en el plan gratuito no está disponible. Todo está en el documento de
 seguridad, con su gravedad y su plan.»**
 
-> Estado real de S-1 y S-2 (7-dic-2026): S-2 tiene su corrección en el script 45, en la rama
-> `fix/cuentas-nuevas-inactivas-45`, **en curso, sin validar ni ejecutar**; cerrar el registro público del panel necesita
-> su «sí». S-1 se corregirá con el script 46, **por hacer**. Antes del viernes, pregunte a Claude en qué quedó cada uno y
-> ajuste la frase: si ya están ejecutados en producción, diga «ya están corregidas».
+> Estado real de S-1 y S-2 (7-dic-2026, visto en las ramas de GitHub): S-2 se corrige con el script 45 (rama
+> `fix/cuentas-nuevas-inactivas-45`), **en validación**: último commit «Validación 45: …» (c67fa2a), sin unir a `main` ni
+> ejecutar en Supabase. Cerrar el registro público en el panel es configuración de autenticación y necesita su «sí». S-1
+> se corrige con el script 46 (rama `fix/soportes-por-dependencia-46`), **en construcción**: último commit «en curso:
+> script 46 con lectura previa, reversa y prueba en PGlite» (7685101). Antes del viernes, pregunte a Claude en qué quedó
+> cada uno y ajuste la frase: si ya están ejecutados en producción, diga «ya están corregidas».
 >
-> [COMPLETAR POR ERIKA: el jueves 10-dic, estado final de S-1 y S-2 (corregida en prueba / en producción / pendiente).]
+> [COMPLETAR el jueves: estado final de S-1 y S-2 (corregida en prueba / en producción / pendiente).]
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §0 (resumen), §1.3 (código de dos pasos), §1.6 y §4.3 (S-2 y S-1), §6 (auditoría),
 §7.6 (sin CSP), §8 (`npm audit --omit=dev`: 0 vulnerabilidades), §9.4 (contraseñas filtradas: solo plan Pro), §10.3
 (Ley 1581); CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)» (registro abierto confirmado en producción; sin abuso; script
-45; script 46 por hacer); rama `origin/fix/cuentas-nuevas-inactivas-45` (últimos commits «en curso: …»).</sub>
+45); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público» (`disable_signup: false`,
+`mailer_autoconfirm: false`) y «Cuentas» (ninguna cuenta activa nació del registro público); ramas
+`origin/fix/cuentas-nuevas-inactivas-45` (c67fa2a) y `origin/fix/soportes-por-dependencia-46` (7685101); lector de PDF:
+`docs/datic/DOCUMENTO_DATIC.md` §8.4 (pdf.js 3.11.174, CVE-2024-4367, mitigada con `isEvalSupported: false`).</sub>
 
 ---
 
@@ -372,21 +391,9 @@ diapositiva 15 (responsable técnico y fecha de seguimiento).</sub>
 
 ## Lista de datos que debe completar antes del viernes
 
-Todos los «[COMPLETAR POR ERIKA]» de esta carpeta, en un solo lugar:
-
-| #   | Dato                                                                                                   | Dónde aparece                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| 1   | Resultados del piloto con Control Interno: fechas, participantes, pruebas hechas, errores, visto bueno | `GUION_PRESENTACION.md` bloque 3; `CHULETA.md`                                     |
-| 2   | Número de cuentas en producción, total y activas (pedir a Claude la lectura el jueves)                 | `GUION_PRESENTACION.md` bloque 3; `CHULETA.md`                                     |
-| 3   | Estado de S-1 y S-2 el jueves 10-dic (en prueba, en producción o pendiente)                            | `GUION_PRESENTACION.md` bloque 5; `CHULETA.md`; `PREGUNTAS_DIFICILES.md` n.º 7 y 8 |
-| 4   | Quién autorizó desarrollar y usar la app con datos reales (cargo, fecha, acto o correo)                | `PREGUNTAS_DIFICILES.md` n.º 5                                                     |
-| 5   | Por qué se eligió Supabase al comienzo y si alguna vez se pidió un servidor a DATIC                    | `PREGUNTAS_DIFICILES.md` n.º 1                                                     |
-| 6   | Si la organización de GitHub tiene algún costo hoy                                                     | `PREGUNTAS_DIFICILES.md` n.º 19                                                    |
-| 7   | (Opcional) Un caso concreto que motivó la app                                                          | `GUION_PRESENTACION.md` bloque 1                                                   |
-| 8   | (Opcional) Cifra del histórico de radicados, confirmada el jueves                                      | `GUION_PRESENTACION.md` bloque 3                                                   |
-| 9   | (Opcional) Por qué el repositorio es público                                                           | `PREGUNTAS_DIFICILES.md` n.º 18                                                    |
-| 10  | Fecha para enviar por escrito las respuestas pendientes (sugerido: dos días hábiles)                   | `GUION_PRESENTACION.md` bloque 3; `FRASES_DE_APOYO.md` §1                          |
+La lista completa, con la línea exacta donde va cada dato y la pregunta para usted, está en
+`docs/presentacion/DATOS_POR_COMPLETAR.md` (incluye los de esta guía y los del expediente técnico).
 
 Por verificar el jueves con Claude (no son datos suyos): que la app de prueba publicada tenga la última versión; que
 `npm run dev` en `frontend/` funcione en su portátil (plan B); que los botones del guion estén donde se dice (ensayo con
-cronómetro).
+cronómetro); el estado de S-1 y S-2.
