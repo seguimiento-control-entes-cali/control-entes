@@ -369,7 +369,7 @@ sequenceDiagram
 ## 6. Lo que esta arquitectura todavía no resuelve (resumen; detalle en LIMITACIONES_Y_PENDIENTES.md)
 
 - **Supabase en plan gratuito**, sin garantía de servicio ni copias del proveedor; por eso existen la copia diaria
-  propia, la copia externa cifrada y la consulta diaria para que el proyecto no se pause (CLAUDE.md, hallazgo F-1).
+  propia, la copia externa cifrada y la consulta dos veces al día (`mantener-activo.yml:20-21`) para que el proyecto no se pause (CLAUDE.md, hallazgo F-1).
 - **La interfaz habla directo con la base** (Data API pública). El objetivo es que el backend sea el único intermediario
   y luego desactivar la Data API pública (D-20 y D-22, `docs/migracion/README.md:136`, `:138`); no está hecho.
 - **Correo SMTP sin configurar**: el resumen semanal y los avisos de planes no envían correos hoy.

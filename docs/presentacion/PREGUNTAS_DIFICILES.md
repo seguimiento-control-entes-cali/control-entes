@@ -86,12 +86,13 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Respuesta técnica:** `SEGURIDAD.md` §10 (10.1 qué datos, 10.2 cómo se protegen, 10.3 qué falta); `PREGUNTAS_FRECUENTES_TI.md` n.º 15; `LIMITACIONES_Y_PENDIENTES.md` L-04.
 - Número del decreto de la política de datos de la Alcaldía: **por verificar**.
 
-### 7. ¿Por qué el registro de cuentas estaba abierto? (hallazgo S-2)
+### 7. ¿Por qué el registro de cuentas está abierto? (hallazgo S-2)
 
 - **Respuesta corta:** «Lo encontramos nosotros mismos el 7 de diciembre, revisando para esta reunión. El ajuste de
   Supabase que permite registrarse está abierto, y la base deja activa a toda cuenta @cali.gov.co que confirme su correo.
-  Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. La corrección hace que toda cuenta nueva nazca inactiva,
-  y vamos a cerrar el registro público.»
+  Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Decidimos dejar el registro abierto para que los
+  funcionarios puedan solicitar su cuenta, pero con la corrección toda cuenta nueva nace inactiva hasta que un
+  administrador la active.»
 - **Si insisten:** «Una cuenta así no vería requerimientos, planes, histórico ni directorio, porque no tiene dependencia
   asignada; sí vería la lista de entes, de dependencias y la configuración. Y, por la falla S-1, podría leer los PDF de
   soporte. Por eso corregimos las dos.»
@@ -116,7 +117,7 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Respuesta corta:** «Porque se construyó con las cuentas de Supabase, que solo quedan activas con correos
   @cali.gov.co y las crea el Super administrador. Integrarla con el directorio activo es posible, pero hoy no hay código
   para eso. Si DATIC lo exige, lo planeamos.»
-- **Cuidado:** no diga «solo por invitación» mientras el registro público siga abierto (pregunta 7).
+- **Cuidado:** no diga «solo por invitación»: el registro público sigue abierto por decisión suya (pregunta 7).
 - **Respuesta técnica:** `SEGURIDAD.md` §1.1; `INSTALACION_Y_MIGRACION.md` §8, punto 9; `PREGUNTAS_FRECUENTES_TI.md` n.º 7.
 
 ### 10. ¿Dónde están las claves con privilegio y quién las tiene?

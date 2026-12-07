@@ -63,8 +63,8 @@ de Supabase permite pocos envíos por hora (`INSTALACION_Y_MIGRACION.md` §3.4).
 Supabase Auth con correo y contraseña (`frontend/src/datos/supabase/index.ts:167`). Código TOTP de app autenticadora
 (`:239`, `:192`). El MFA lo **exige la base**, no solo la pantalla: sin sesión `aal2`, `current_rol()` no reconoce al Super
 administrador, y tampoco al Alcalde ni a Control Interno si ya lo activaron (`supabase/27_admin_exige_codigo.sql:28-42`). Para
-secretario y enlace es opcional (`frontend/src/dominio/seguridad.ts:14-18`). Las cuentas se crean por invitación solo con
-correo `@cali.gov.co` (`supabase/functions/gestion-cuentas/index.ts:21`, `:54-62`).
+secretario y enlace es opcional (`frontend/src/dominio/seguridad.ts:14-18`). El Super administrador invita o crea las cuentas solo con
+correo `@cali.gov.co`; además el registro público de Supabase Auth está abierto (pregunta 10) (`supabase/functions/gestion-cuentas/index.ts:21`, `:54-62`).
 
 ### 7. ¿Se integra con el directorio activo o con inicio de sesión único?
 
@@ -91,9 +91,9 @@ completa por rol y módulo: `MATRIZ_PERMISOS_ROLES.md` y `SEGURIDAD.md` §2.2.
 ### 10. ¿Qué debilidades de seguridad conocidas tiene hoy?
 
 Las dos más serias: (1) el **registro público de Supabase Auth está abierto** en producción y toda cuenta nueva
-`@cali.gov.co` nace activa como `enlace` (sin abuso detectado; corrección en curso con el script 45, y cerrar el registro
-requiere el «sí» de Erika); (2) **cualquier cuenta activa puede leer todos los PDF del depósito `soportes`** (script 46 por
-hacer) (CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2). Además: sin CSP, 11 funciones
+`@cali.gov.co` nace activa como `enlace` (sin abuso detectado; el registro se deja abierto por decisión de la responsable y la protección es el script 45, en
+validación, que deja inactiva toda cuenta nueva hasta que un administrador la active); (2) **cualquier cuenta activa puede leer todos los PDF del depósito `soportes`** (script 46 en
+construcción) (CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2). Además: sin CSP, 11 funciones
 ejecutables sin sesión, contraseñas filtradas sin revisar. Lista completa y priorizada: `LIMITACIONES_Y_PENDIENTES.md` §2-§3.
 
 ### 11. ¿Está protegida contra inyección SQL, XSS y CSRF?
@@ -114,7 +114,7 @@ secretos viven en Supabase (funciones y Vault) y en GitHub Actions; en el reposi
 
 ### 13. ¿Tiene dependencias vulnerables? ¿Se ha hecho prueba de penetración?
 
-`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades** en las dos apps. Con herramientas de desarrollo: 6
+`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades** en las dos apps. Fuera de npm, pdf.js 3.11.174 (en `vendor/`) tiene la CVE-2024-4367, mitigada con `isEvalSupported: false` (`frontend/src/features/planes/leer-plan.ts:84-87`; `LIMITACIONES_Y_PENDIENTES.md` L-43). Con herramientas de desarrollo: 6
 en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta), todas en herramientas que no se publican; ejecutado el
 7-dic-2026 (`SEGURIDAD.md` §8). `pip-audit` del backend: **por verificar** (no instalado). Los avisos de seguridad de Supabase
 en producción son 54, todos WARN, ninguno ERROR (`evidencias/advisors_seguridad_produccion_2026-12-07.md`). **No se ha hecho

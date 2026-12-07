@@ -328,7 +328,8 @@ nivel alto. Las llamamos S-1 y S-2.»**
 
 **«S-2: el registro público de cuentas de Supabase está abierto. Quien tenga un correo @cali.gov.co y lo confirme puede
 crearse una cuenta que nace activa, sin invitación. Revisamos: ninguna cuenta activa nació de ahí; no hubo abuso. La
-corrección está escrita y en validación: toda cuenta nueva nacerá inactiva, y cerraremos el registro público.»**
+corrección está escrita y en validación: toda cuenta nueva nacerá inactiva hasta que un administrador la
+active; el registro lo dejamos abierto a propósito, para que los funcionarios soliciten su cuenta.»**
 
 **«S-1: según nuestra prueba, cualquier cuenta activa podría leer los PDF de soporte de otras dependencias, si usa la
 API por fuera de la pantalla. La pantalla no lo ofrece. La corrección es un ajuste de permisos de los archivos, en
@@ -340,7 +341,7 @@ seguridad, con su gravedad y su plan.»**
 
 > Estado real de S-1 y S-2 (7-dic-2026, visto en las ramas de GitHub): S-2 se corrige con el script 45 (rama
 > `fix/cuentas-nuevas-inactivas-45`), **en validación**: último commit «Validación 45: …» (c67fa2a), sin unir a `main` ni
-> ejecutar en Supabase. Cerrar el registro público en el panel es configuración de autenticación y necesita su «sí». S-1
+> ejecutar en Supabase. El registro público se queda abierto por su decisión del 7-dic-2026. S-1
 > se corrige con el script 46 (rama `fix/soportes-por-dependencia-46`), **en construcción**: último commit «en curso:
 > script 46 con lectura previa, reversa y prueba en PGlite» (7685101). Antes del viernes, pregunte a Claude en qué quedó
 > cada uno y ajuste la frase: si ya están ejecutados en producción, diga «ya están corregidas».

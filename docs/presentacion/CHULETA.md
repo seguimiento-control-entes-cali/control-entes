@@ -19,7 +19,7 @@
 **Base de datos** · **27 tablas** en el repositorio y **26 en producción** (falta `pm_avisos`: el script 24, avisos
 diarios de planes, no se instaló a propósito) · RLS en **todas** las tablas · 53 funciones · scripts `01` a `44`.
 Producción (7-dic): **204** requerimientos · **3** planes · **5** hallazgos · **7** acciones · **513** registros de
-auditoría, **0** eslabones rotos · **32** cuentas, **4** activas (27 de secretarios preparadas e inactivas).
+auditoría, **0** eslabones rotos · **32** cuentas, **4** activas (27 de secretarios preparadas e inactivas y 1 de administrador inactiva).
 
 **Roles (5)**: Super administrador · Alcalde / Despacho · Control Interno (los tres ven todo) · Secretario(a) /
 Director(a) · Enlace operativo (los dos, solo su dependencia).

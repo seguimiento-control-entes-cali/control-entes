@@ -14,7 +14,7 @@ encadenada (`FUNCIONALIDADES.md` §3.1 y §5.1).
 **Quién la usa.** Cinco roles fijados en la base (`supabase/01_schema.sql:49-50`): Super administrador, Alcalde / Despacho y
 Control Interno (ven todas las dependencias); Secretario(a) / Director(a) y Enlace operativo (solo su dependencia)
 (`FUNCIONALIDADES.md` §1). Cuentas en producción al 7-dic-2026: **32 perfiles, 4 activos** (1 por rol: Super administrador, Control Interno,
-secretario y enlace; 27 cuentas de secretario preparadas e inactivas) (`evidencias/produccion_conteos_2026-12-07.md`). Piloto con Control Interno: su **preparación** está registrada el
+secretario y enlace; 27 cuentas de secretario preparadas e inactivas y 1 de Super administrador inactiva) (`evidencias/produccion_conteos_2026-12-07.md`). Piloto con Control Interno: su **preparación** está registrada el
 17-nov-2026 (recorrido de 71 pantallas con los 5 roles; `docs/migracion/README.md:752`); **[DATO POR COMPLETAR POR ERIKA:
 fechas, participantes y resultados del piloto]**. Meta de diseño del backend: 80 usuarios simultáneos con respuesta menor de
 2 s (`docs/backend/PLAN_CONSTRUCCION.md:23`); **sin prueba de carga todavía** (B-44, bloqueado, `:296`).
@@ -36,11 +36,11 @@ contenedor; GitHub Pages y GitHub Actions. **No se usa Vercel** (`ARQUITECTURA.m
 
 **Fortalezas que se pueden mostrar.** Permisos aplicados por la base (no solo la pantalla) y probados rol por rol en
 PostgreSQL real en cada cambio (`CALIDAD_Y_PRUEBAS.md` §3.1); auditoría inmutable encadenada con SHA-256
-(`SEGURIDAD.md` §6); 0 vulnerabilidades conocidas en lo que llega al navegador (`SEGURIDAD.md` §8); cuatro comprobaciones
+(`SEGURIDAD.md` §6); 0 vulnerabilidades de `npm audit` en las dependencias que llegan al navegador (`SEGURIDAD.md` §8; aparte, pdf.js 3.11.174 servido desde `vendor/` tiene la CVE-2024-4367, mitigada con `isEvalSupported: false`, `frontend/src/features/planes/leer-plan.ts:84-87`, L-43); cuatro comprobaciones
 obligatorias en GitHub para unir cambios (`CALIDAD_Y_PRUEBAS.md` §5.2).
 
 **Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`): registro público de cuentas
-abierto en producción con alta automática de cuentas `@cali.gov.co` (corrección en curso, script 45) y PDF de soportes
+abierto en producción por decisión de la responsable (7-dic-2026) con alta automática de cuentas `@cali.gov.co`; la protección es el script 45 (la cuenta nueva nace inactiva hasta que un administrador la active), en validación y PDF de soportes
 legibles por cualquier cuenta activa (`SEGURIDAD.md` S-1 y S-2; CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»); sin CSP;
 Ley 1581 parcial; restauración en otro servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida.
 
