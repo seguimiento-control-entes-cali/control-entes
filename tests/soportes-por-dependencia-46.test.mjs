@@ -38,6 +38,10 @@ const id = s => `00000000-0000-4000-8000-${String(s).padStart(12, '0')}`;
 const SCRIPT_46 = leerScript('46_soportes_por_dependencia.sql');
 const DESHACER_46 = leerConsulta('deshacer_46.sql');
 const LECTURA_46 = leerConsulta('lectura_previa_46.sql');
+// El conector de Supabase rechaza toda orden que contenga la palabra (CLAUDE.md, regla de Supabase 6): ni en comentarios
+for (const [nombre, texto] of [['46', SCRIPT_46], ['deshacer_46', DESHACER_46], ['lectura_previa_46', LECTURA_46]]) {
+  eq(/drop/i.test(texto), false, `${nombre} no debe contener la palabra que el conector de Supabase rechaza`);
+}
 
 // Rutas como las arman la 3.0 y la 2.6.2 (requerimientos.ts:208-215; index.ts:662)
 const P = {
@@ -230,6 +234,16 @@ async function bateria(d) {
   chk('Cerrado: el secretario de A ya lo ve (el registro es de su dependencia)', ve(r[4]), 1);
   chk('Cerrado: el Alcalde lo ve', ve(r[5]), 1);
   chk('Cerrado: el secretario de B NO lo ve (con46)', ve(r[6]), E(1, 0));
+
+  // ---------------- una cuenta que quedó sin rol no lee ni lo que ella misma subió (la condición exige rol) ----------
+  const delInactivo = '2026/2026EE00004604_1765000000098.pdf';
+  r = await flujo(d, [
+    ['sql', `insert into storage.objects (bucket_id, name, owner) values ('soportes', $1, $2)`, [delInactivo, U.inactivo[0]]],
+    ['inactivo', VE_UNO, [delInactivo]],
+    ['sql', VE_UNO, [delInactivo]]
+  ]);
+  chk('Cuenta inactiva: no lee el PDF que ella subió cuando estaba activa', ve(r[1]), 0);
+  chk('(control) el PDF de la cuenta inactiva sí existe', ve(r[2]), 1);
 
   // ---------------- lo que no cambia ----------------
   r = await flujo(d, [

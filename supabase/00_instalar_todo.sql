@@ -5967,8 +5967,8 @@ select
 -- no coincide, se detiene sin cambiar nada (todo va en una sola transacción). Al final, una autoprueba (que se deshace)
 -- lee el depósito como una sesión «authenticated» para comprobar que la condición nueva se puede evaluar con sus permisos.
 -- Requiere: scripts 01 y 13 (tablas y políticas que usa) y 27 (current_rol del admin con código); no depende de 39 a 45.
--- Se puede ejecutar más de una vez. No cambia datos. No usa `drop`. NO ejecutar en producción sin pasar antes por
--- control-entes-prueba. Lectura previa: supabase/consultas/lectura_previa_46.sql. Reversa: supabase/consultas/deshacer_46.sql.
+-- Se puede ejecutar más de una vez. No cambia datos. No borra objetos de la base (el conector rechaza esa orden).
+-- NO ejecutar en producción sin pasar antes por control-entes-prueba. Lectura previa: supabase/consultas/lectura_previa_46.sql. Reversa: supabase/consultas/deshacer_46.sql.
 -- =====================================================================
 
 -- 1. Protección --------------------------------------------------------------------------------------------------

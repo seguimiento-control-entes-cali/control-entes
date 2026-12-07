@@ -3,7 +3,8 @@
 -- (por ejemplo, si una dependencia deja de poder abrir el PDF de un registro suyo). Devuelve la política soportes_read a
 -- la condición del script 01 (01_schema.sql:393-394): OJO, eso vuelve a abrir el hallazgo S-1 (cualquier cuenta activa lee
 -- todos los PDF). Los índices idx_req_soporte_path e idx_pm_av_soporte_path se dejan (no cambian datos ni permisos y
--- quitarlos exigiría `drop`). No cambia datos. Requiere la aprobación expresa de Erika antes de ejecutarlo.
+-- quitarlos exigiría la orden de borrar objetos, que el conector de Supabase rechaza). No cambia datos. Requiere la
+-- aprobación expresa de Erika antes de ejecutarlo.
 -- Guardia: si la condición de soportes_read no es la del 46 ni la del 01, se detiene SIN cambiar nada. Se puede ejecutar
 -- más de una vez. Al final, la verificación: debe salir true.
 -- =====================================================================
