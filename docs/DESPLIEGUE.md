@@ -146,7 +146,10 @@ cambiar correos exige la `service_role` key, que por seguridad vive solo en el s
    exacto `gestion-cuentas`. No pegar solo `index.ts`: le faltaría `./reglas.js`.
    Opción B (CLI): `supabase functions deploy gestion-cuentas` (sube los dos archivos).
    Desde el 7-dic-2026 (L-53): si se invita, prepara o activa una cuenta que ya existía y no nació por invitación (por
-   ejemplo, creada por el registro público), la función le pone una contraseña aleatoria y envía el enlace al correo.
+   ejemplo, creada por el registro público), la función le pone una contraseña aleatoria, le quita la verificación en
+   dos pasos que tuviera inscrita y envía el enlace al correo. Una cuenta registrada por el registro público y luego
+   invitada desde el panel de Supabase («Invite user») tampoco cuenta como nacida por invitación. Por eso, para crear
+   cuentas use siempre la app (Cuentas y roles), no el panel.
 3. Edge Functions > Secrets: agregar `SITIO_URL` con la dirección publicada de la app (por ejemplo
    `https://<organizacion>.github.io/control-entes/`). Es a donde llevan los enlaces de los correos.
 4. Authentication > URL Configuration: poner la misma dirección en **Site URL** y en **Redirect URLs**.

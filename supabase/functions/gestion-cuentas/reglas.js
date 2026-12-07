@@ -9,9 +9,15 @@
 // conoce (como ya hace «Cambiar titular») y envía al correo el enlace para que el titular real defina la suya.
 //
 // Una cuenta es de confianza si:
-//   * nació por invitación (auth.users.invited_at con valor: solo lo pone la invitación del servidor, que exige la
-//     llave de servicio), o
-//   * esta función ya la creó o la aseguró y la marcó en app_metadata (MARCA_SEGURA). app_metadata solo lo cambia la
+//   * NACIÓ por invitación: invited_at con valor (solo lo pone la invitación del servidor, que exige la llave de
+//     servicio) Y a lo sumo VENTANA_INVITACION_MS después de created_at. Ojo (validación del PR #113): invitar un
+//     correo que ya existía SIN confirmar (p. ej. desde el panel de Supabase, «Invite user») también pone invited_at,
+//     pero conserva la contraseña que eligió quien lo registró (supabase/auth, internal/api/invite.go: si el usuario
+//     existe y no está confirmado, solo reenvía la invitación; internal/api/mail.go sendInvite: InvitedAt = ahora). En
+//     ese caso invited_at queda muy después de created_at y la cuenta NO cuenta como de confianza. Reenviar una
+//     invitación a una cuenta legítima que aún no la aceptó también la deja fuera, y no pasa nada: esa cuenta no tiene
+//     contraseña propia todavía; se le pone una aleatoria y se le envía el enlace.
+//   * o esta función ya la creó o la aseguró y la marcó en app_metadata (MARCA_SEGURA). app_metadata solo lo cambia la
 //     llave de servicio: un usuario no puede ponérselo él mismo (auth-js 2.65.0, src/lib/types.ts:396-404,
 //     «Only a service role can modify»).
 // Lo demás (registro público, cuentas viejas sin la marca) se asegura al activarla. Para una cuenta preparada
@@ -20,13 +26,25 @@
 
 export const MARCA_SEGURA = 'ce_cuenta_segura';
 export const BLOQUEO = '876000h'; // cien años: el mismo bloqueo que «preparar» y «desactivar»
+// La invitación crea la cuenta y pone invited_at en la misma transacción (invite.go): segundos de diferencia como mucho
+export const VENTANA_INVITACION_MS = 5 * 60 * 1000;
 
 /* ¿La cuenta de Auth (objeto User de supabase-js) es de confianza? */
 export function cuentaDeConfianza(usuario) {
   if (!usuario || typeof usuario !== 'object') return false;
-  if (usuario.invited_at) return true;
   const meta = usuario.app_metadata;
-  return Boolean(meta && typeof meta === 'object' && meta[MARCA_SEGURA] === true);
+  if (meta && typeof meta === 'object' && meta[MARCA_SEGURA] === true) return true;
+  const invitada = Date.parse(usuario.invited_at ?? '');
+  const creada = Date.parse(usuario.created_at ?? '');
+  if (Number.isNaN(invitada) || Number.isNaN(creada)) return false;
+  const dif = invitada - creada;
+  return dif >= 0 && dif <= VENTANA_INVITACION_MS;
+}
+
+/* Correo listo para un filtro ilike de PostgREST: escapa los comodines % y _ (y la barra) para que «juan_perez» no
+   encuentre también a «juanXperez». Sin esto, invitar o preparar podía tocar la cuenta de OTRA persona. */
+export function escaparLike(texto) {
+  return String(texto).replace(/[\\%_]/g, '\\$&');
 }
 
 /* Atributos de updateUserById para asegurar una cuenta que no es de confianza: contraseña aleatoria (cambiarla cierra

@@ -21,16 +21,25 @@ let n = 0;
 const ok = () => n++;
 
 const { stripTypeScriptTypes } = require('node:module');
+// Validación del PR #113: antes, sin esta función la prueba se OMITÍA en silencio (salía con 0) y GitHub quedaba en verde
+// sin haberla corrido. Ahora falla: los workflows usan Node 22 (node-version: 22), que la trae desde la 22.13.
 if (typeof stripTypeScriptTypes !== 'function') {
-  console.log('Se omiten las pruebas de gestion-cuentas: esta versión de Node no trae module.stripTypeScriptTypes.');
-  process.exit(0);
+  console.error(`FALLA: esta versión de Node (${process.version}) no trae module.stripTypeScriptTypes (Node 22.13 o posterior). No se omite: use Node 22.13+.`);
+  process.exit(1);
 }
 
 // ---------------------------------------------------------------- 1. Reglas puras (./reglas.js)
 const R = await import(pathToFileURL(path.join(RAIZ, 'supabase', 'functions', 'gestion-cuentas', 'reglas.js')).href);
 assert.strictEqual(R.cuentaDeConfianza(null), false); ok();
 assert.strictEqual(R.cuentaDeConfianza({}), false); ok();
-assert.strictEqual(R.cuentaDeConfianza({ invited_at: '2026-11-01T00:00:00Z' }), true); ok();
+// Nació por invitación: invited_at segundos después de created_at (misma transacción en el servidor de Auth)
+assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:00:00.123456Z', invited_at: '2026-11-01T00:00:00.456789Z' }), true); ok();
+// Registrada por el registro público y DESPUÉS invitada (p. ej. desde el panel): invited_at no basta (validación PR #113)
+assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:00:00Z', invited_at: '2026-11-03T10:00:00Z' }), false); ok();
+assert.strictEqual(R.cuentaDeConfianza({ invited_at: '2026-11-01T00:00:00Z' }), false); ok(); // sin created_at no se confía
+assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:10:00Z', invited_at: '2026-11-01T00:00:00Z' }), false); ok(); // al revés
+assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:00:00Z', invited_at: 'basura' }), false); ok();
+assert.strictEqual(R.escaparLike('juan_perez%x\\y@cali.gov.co'), 'juan\\_perez\\%x\\\\y@cali.gov.co'); ok();
 assert.strictEqual(R.cuentaDeConfianza({ app_metadata: { [R.MARCA_SEGURA]: true } }), true); ok();
 // user_metadata lo escribe el propio usuario (signUp options.data): NUNCA cuenta como marca de confianza
 assert.strictEqual(R.cuentaDeConfianza({ user_metadata: { [R.MARCA_SEGURA]: true }, app_metadata: { provider: 'email' } }), false); ok();
@@ -75,8 +84,9 @@ function reiniciar() {
   agregarUsuario({ id: ADMIN, email: 'admin@cali.gov.co', invited_at: '2026-01-01T00:00:00Z', confirmado: true, clave: 'clave-del-admin', activo: true, rol: 'admin' });
 }
 // Como el disparador handle_new_user desde el script 45: el perfil nace inactivo con rol 'enlace'
-function agregarUsuario({ id = nuevoId(), email, invited_at = null, confirmado = false, clave = null, activo = false, rol = 'enlace', app_metadata = { provider: 'email' }, user_metadata = {}, sesiones = 0, ban = 'none' }) {
-  S.usuarios.set(id, { id, email, invited_at, email_confirmed_at: confirmado ? '2026-12-01T00:00:00Z' : null, clave, app_metadata, user_metadata, sesiones, ban });
+// created_at: por defecto, una cuenta invitada se creó en el mismo momento de la invitación (como en el servidor de Auth)
+function agregarUsuario({ id = nuevoId(), email, invited_at = null, created_at = invited_at ?? '2026-12-01T00:00:00Z', confirmado = false, clave = null, activo = false, rol = 'enlace', app_metadata = { provider: 'email' }, user_metadata = {}, sesiones = 0, ban = 'none', factores = [] }) {
+  S.usuarios.set(id, { id, email, invited_at, created_at, email_confirmed_at: confirmado ? '2026-12-01T00:00:00Z' : null, clave, app_metadata, user_metadata, sesiones, ban, factores });
   S.tablas.profiles.push({ id, email, nombre: '', rol, dependencia_id: null, activo });
   return id;
 }
@@ -85,7 +95,13 @@ const perfil = id => S.tablas.profiles.find(p => p.id === id);
 function clienteFalso() {
   const consulta = tabla => {
     const q = { op: 'select', filtros: [], payload: null, devolver: false };
-    const filas = () => S.tablas[tabla].filter(f => q.filtros.every(([c, v, i]) => (i ? String(f[c]).toLowerCase() === String(v).toLowerCase() : f[c] === v)));
+    // ilike como PostgreSQL: % y _ son comodines salvo que vayan escapados con \
+    const comoLike = patron => new RegExp('^' + String(patron).replace(/\\(.)|([%_])|([^\\%_])/gs, (_, esc, com, lit) => {
+      const t = esc ?? lit;
+      if (com) return com === '%' ? '.*' : '.';
+      return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }) + '$', 'is');
+    const filas = () => S.tablas[tabla].filter(f => q.filtros.every(([c, v, i]) => (i ? comoLike(v).test(String(f[c])) : f[c] === v)));
     const ejecutar = () => {
       if (q.op === 'update') for (const f of filas()) Object.assign(f, q.payload);
       if (q.op === 'insert') {
@@ -107,13 +123,23 @@ function clienteFalso() {
     });
     return q;
   };
-  const publico = u => u && { id: u.id, email: u.email, invited_at: u.invited_at ?? undefined, email_confirmed_at: u.email_confirmed_at ?? undefined, app_metadata: u.app_metadata, user_metadata: u.user_metadata };
+  // Como el servidor de Auth: factors solo aparece si la cuenta tiene alguno (json omitempty en models/user.go)
+  const publico = u => u && { id: u.id, email: u.email, created_at: u.created_at, invited_at: u.invited_at ?? undefined, email_confirmed_at: u.email_confirmed_at ?? undefined, app_metadata: u.app_metadata, user_metadata: u.user_metadata, ...(u.factores.length ? { factors: u.factores.map(id => ({ id, factor_type: 'totp', status: 'verified' })) } : {}) };
   return {
     from: consulta,
     auth: {
       async getUser(jwt) { return jwt === JWT ? { data: { user: { id: ADMIN } }, error: null } : { data: { user: null }, error: { message: 'jwt' } }; },
       async resetPasswordForEmail(correo, opciones) { S.correos.push({ tipo: 'recuperacion', correo, opciones }); return { data: {}, error: S.fallaCorreo ? { message: 'SMTP caído' } : null }; },
       admin: {
+        mfa: {
+          async deleteFactor({ id, userId }) {
+            S.llamadas.push(['deleteFactor', userId, id]);
+            if (S.fallaFactor) return { data: null, error: { message: 'Auth no responde' } };
+            const u = S.usuarios.get(userId);
+            u.factores = u.factores.filter(f => f !== id);
+            return { data: { id }, error: null };
+          }
+        },
         async getUserById(id) {
           S.llamadas.push(['getUserById', id]);
           if (S.fallaLeer) return { data: { user: null }, error: { message: 'Auth no responde' } };
@@ -323,6 +349,68 @@ const cuentaDelAtacante = (email = 'victima@cali.gov.co') =>
   assert.strictEqual(r3.cuerpo.mensaje, 'Cuenta desactivada: ya no puede ingresar.'); ok();
   assert.strictEqual(S.usuarios.get(id2).ban, '876000h'); ok();
   assert.strictEqual(perfil(id2).activo, false); ok();
+}
+
+// --- 2l. (validación PR #113) Registrada por el registro público y luego invitada desde el panel de Supabase: tiene
+//         invited_at pero conserva la contraseña de quien la registró. Debe asegurarse igual.
+{
+  reiniciar();
+  const id = agregarUsuario({ email: 'victima@cali.gov.co', created_at: '2026-12-01T08:00:00Z', invited_at: '2026-12-03T15:00:00Z', confirmado: true, clave: 'clave-del-atacante', sesiones: 1 });
+  const r = await llamar({ accion: 'activar_invitar', id });
+  assert.strictEqual(r.estado, 200); ok();
+  assert.notStrictEqual(S.usuarios.get(id).clave, 'clave-del-atacante', 'invited_at posterior al registro no basta para confiar'); ok();
+  assert.strictEqual(S.usuarios.get(id).sesiones, 0); ok();
+  assert.match(r.cuerpo.mensaje, /se reinició su contraseña/); ok();
+}
+
+// --- 2m. (validación PR #113) Verificación en dos pasos inscrita por quien registró la cuenta: se quita al asegurarla
+//         (si no, el titular real quedaría sin poder ingresar); la de una cuenta de confianza NO se toca.
+{
+  reiniciar();
+  const id = agregarUsuario({ email: 'victima@cali.gov.co', confirmado: true, clave: 'clave-del-atacante', sesiones: 1, factores: ['f-atacante-1', 'f-atacante-2'] });
+  const r = await llamar({ accion: 'activar', id });
+  assert.strictEqual(r.estado, 200); ok();
+  assert.deepStrictEqual(S.usuarios.get(id).factores, []); ok();
+  assert.strictEqual(S.tablas.cuentas_eventos.at(-1).detalle.factores_quitados, 2); ok();
+  // Falla al quitar un factor: no se activa (falla cerrada)
+  reiniciar();
+  const id2 = agregarUsuario({ email: 'victima@cali.gov.co', confirmado: true, clave: 'clave-del-atacante', factores: ['f-atacante'] });
+  S.fallaFactor = true;
+  const r2 = await llamar({ accion: 'activar_invitar', id: id2 });
+  assert.strictEqual(r2.estado, 400); ok();
+  assert.match(r2.cuerpo.error, /verificación en dos pasos/); ok();
+  assert.strictEqual(perfil(id2).activo, false); ok();
+  assert.strictEqual(S.correos.length, 0); ok();
+  // Cuenta de confianza con su propio factor: intacto
+  reiniciar();
+  const id3 = agregarUsuario({ email: 'legitima@cali.gov.co', invited_at: '2026-11-01T00:00:00Z', confirmado: true, clave: 'clave-propia', ban: '876000h', factores: ['f-propio'] });
+  await llamar({ accion: 'activar', id: id3 });
+  assert.deepStrictEqual(S.usuarios.get(id3).factores, ['f-propio']); ok();
+  assert.ok(!S.llamadas.some(l => l[0] === 'deleteFactor')); ok();
+}
+
+// --- 2n. (validación PR #113) Los comodines de ilike no hacen que «invitar» o «preparar» toque la cuenta de OTRA persona
+{
+  reiniciar();
+  const otra = agregarUsuario({ email: 'juanxperez@cali.gov.co', confirmado: true, clave: 'clave-de-juan', activo: true, rol: 'secretario' });
+  const r = await llamar({ accion: 'invitar', correo: 'juan_perez@cali.gov.co', nombre: 'Juan Pérez', rol: 'alcalde' });
+  assert.strictEqual(r.estado, 200); ok();
+  assert.strictEqual(r.cuerpo.mensaje, 'Invitación enviada a juan_perez@cali.gov.co.'); ok();
+  assert.notStrictEqual(r.cuerpo.id, otra); ok();
+  assert.strictEqual(S.usuarios.get(otra).clave, 'clave-de-juan'); ok();
+  assert.strictEqual(perfil(otra).email, 'juanxperez@cali.gov.co'); ok();
+  assert.strictEqual(perfil(otra).rol, 'secretario'); ok();
+  // Con %: tampoco
+  const r2 = await llamar({ accion: 'preparar', correo: 'juan%@cali.gov.co', nombre: 'Juan Comodín', rol: 'alcalde' });
+  assert.strictEqual(r2.estado, 200); ok();
+  assert.notStrictEqual(r2.cuerpo.id, otra); ok();
+  assert.strictEqual(perfil(otra).activo, true); ok();
+  // Y el mismo correo en otra combinación de mayúsculas sí se encuentra (ilike sigue sin distinguir mayúsculas)
+  reiniciar();
+  const id3 = agregarUsuario({ email: 'Maria_Lopez@cali.gov.co', confirmado: true, clave: 'clave-del-atacante' });
+  await llamar({ accion: 'invitar', correo: 'maria_lopez@cali.gov.co', nombre: 'María López', rol: 'alcalde' });
+  assert.notStrictEqual(S.usuarios.get(id3).clave, 'clave-del-atacante'); ok();
+  assert.ok(!S.llamadas.some(l => l[0] === 'inviteUserByEmail')); ok();
 }
 
 // ---------------------------------------------------------------- 3. La versión unida es JavaScript válido
