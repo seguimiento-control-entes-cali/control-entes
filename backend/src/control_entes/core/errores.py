@@ -19,6 +19,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import HTTPConnection
 
+from control_entes.shared.errores import Conflicto, DatosRechazados, ErrorDeNegocio, NoEncontrado
+
 TIPO_CONTENIDO = "application/problem+json"
 PREFIJO_TIPO = "https://control-entes.cali.gov.co/errores/"  # identificador (no se consulta; no es una dirección real)
 
@@ -57,6 +59,7 @@ _CODIGO_POR_ESTADO: dict[int, Codigo] = {
     403: Codigo.SIN_PERMISO,
     404: Codigo.NO_ENCONTRADO,
     409: Codigo.CONFLICTO,
+    413: Codigo.DATOS_INVALIDOS,
     422: Codigo.DATOS_INVALIDOS,
     429: Codigo.DEMASIADAS_SOLICITUDES,
     500: Codigo.ERROR_INTERNO,
@@ -69,6 +72,7 @@ _TITULOS: dict[int, str] = {
     404: "No encontrado",
     405: "Método no permitido",
     409: "Conflicto",
+    413: "Archivo demasiado grande",
     422: "Datos inválidos",
     429: "Demasiadas solicitudes",
     500: "Error interno",
@@ -158,8 +162,22 @@ async def _manejar_validacion(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+_ESTADO_DE_NEGOCIO: tuple[tuple[type[ErrorDeNegocio], int], ...] = (
+    (NoEncontrado, 404),
+    (Conflicto, 409),
+    (DatosRechazados, 422),
+)
+
+
+async def _manejar_negocio(request: Request, exc: Exception) -> JSONResponse:
+    """Errores de negocio de los módulos (``shared/errores.py``): el mensaje es para el usuario y no se registra."""
+    estado = next((e for tipo, e in _ESTADO_DE_NEGOCIO if isinstance(exc, tipo)), 422)
+    return respuesta_problema(request, estado, str(exc), _CODIGO_POR_ESTADO[estado])
+
+
 def registrar_manejadores(app: FastAPI) -> None:
     """Instala los manejadores de errores. El 500 inesperado lo responde el middleware de ``registro``."""
     app.add_exception_handler(ErrorApi, _manejar_error_api)
     app.add_exception_handler(StarletteHTTPException, _manejar_http)
     app.add_exception_handler(RequestValidationError, _manejar_validacion)
+    app.add_exception_handler(ErrorDeNegocio, _manejar_negocio)

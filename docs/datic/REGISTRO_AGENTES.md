@@ -143,6 +143,12 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
 | 13 | 5-dic-2026 | Opus | Experto en Control Interno alcaldía |
 
+## Anotados después del corte del 5-dic-2026 (cada agente se anota al crearse; la cifra se consolida en el próximo corte)
+
+| Fecha | Rol | Modelo | Tarea | Rama / PR |
+|---|---|---|---|---|
+| 6-dic-2026 | Implementador | Opus | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR #103, borrador; depende del PR #100) |
+
 ## Excluido (no es de este proyecto)
 
 | Fecha | Modelo | Tarea |

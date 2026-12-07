@@ -1048,3 +1048,190 @@ passed!»; ruff format «95 files already formatted»; mypy «Success: no issues
 «Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
 revisión de `req.interno` en `contexto_bd.py`): «3 failed» (las 3 pruebas de la marca); archivo restaurado. En la raíz:
 `npm run formato:revisar` «All matched files use Prettier code style!» y `npm run lint` con eslint en salida 0.
+## 16. Módulos `catalogos` y `directorio` (B-30 y B-31; 6-dic-2026, implementador; SIN validar por otro agente)
+
+Rama `feat/backend-b30-31`, creada desde `feat/backend-b24-27` (PR #100, todavía en validación): depende de él.
+
+### 16.1 B-30 · `catalogos`
+**Rutas** (`backend/src/control_entes/modules/catalogos/api/rutas.py`), todas con prefijo `/api/v1/catalogos`:
+
+| Ruta | Contrato 3.0 (`frontend/src/datos/contratos/index.ts`) | Acceso en el backend (fuente) | Qué hace |
+|---|---|---|---|
+| `GET /entes` | `entes()` (:130) | cualquier rol (`entes_read`, `supabase/01_schema.sql:340`) | mismas 7 columnas y orden que `supabase/index.ts:300-303` |
+| `GET /dependencias` | `dependencias()` (:131) | cualquier rol (`deps_read`, `01:343`) | mismas 7 columnas y orden que `index.ts:317-321` |
+| `GET /configuracion` | `configuracion()` (:132) | cualquier rol (`config_read`, `01:338`) | solo `diasRojo` y `correoDisciplinario`, con `dias_rojo \|\| 5` (`index.ts:378-386`) |
+| `POST /entes` → 201 `{id}`; `PUT /entes/{ente_id}` → 204 | `guardarEnte` (:134) | admin (`entes_ins`, `entes_upd`, `01:341-342`) | `insert ... returning id` / `update ... where id = $1 returning id` |
+| `POST /dependencias` → 201 `{id}`; `PUT /dependencias/{dependencia_id}` → 204 | `guardarDependencia` (:136) | admin (`deps_ins`, `deps_upd`, `01:344-345`) | ídem |
+| `GET /dependencias/{dependencia_id}/plantilla` → 200 (`.docx`) o 204 | `plantillaOficio` (:138) | cualquier rol (`plantillas_leer`, `30_proyectar_respuesta.sql:25-26`) | lee `oficio/dep-<id>.docx` del depósito «plantillas» |
+| `PUT /dependencias/{dependencia_id}/plantilla` (cuerpo: el `.docx`) → 204 | `subirPlantillaOficio` (:140-143) | admin (`plantillas_subir`/`_reemplazar`, `30:28-33`) | tipo `.docx`, hasta 5 MB y `pareceDocx` (las revisiones de `PantallaCatalogo.tsx:44-46`); reemplaza (`upsert: true`) |
+| `GET /plantillas` | `dependenciasConPlantilla` (:145) | cualquier rol (`30:25-26`) | ids de `dep-<n>.docx` en la carpeta `oficio` (`index.ts:369-377`) |
+
+**Diferencias a propósito con la 3.0 y con §11:** crear es `POST` (201 con el id) y actualizar es `PUT` con el id en la
+ruta (§11 decía `PUT /entes[/{id}]`); actualizar un id inexistente responde 404 (la 3.0 no se entera); sin plantilla
+responde 204 (el contrato la trata como `null`; no es un error); un error del almacén se responde (403/503) en lugar de
+convertirse en `null` como hace `index.ts:353-355`; el cuerpo rechaza campos que no son del contrato (`id`,
+`dependencia_id`...: 422) y limita cada texto a 500 caracteres. El backend da por instalado el script 30 (lo trae el
+`00_instalar_todo.sql`) y no repite el plan B de la 3.0 sin esas columnas (`index.ts:309-315`).
+
+**Piezas comunes nuevas:**
+- `shared/errores.py` (`NoEncontrado`, `Conflicto`, `DatosRechazados`) y su manejador en `core/errores.py` (404, 409 y
+  422; el mensaje es para el usuario y no se registra). `core/errores.py` agrega el título del 413.
+- `core/errores_bd.py` (`errores_de_escritura`): en una escritura, restricción única → 409 con el mensaje propio de la
+  restricción (o «Ya existe un registro con esos datos.», `index.ts:104`); `raise exception` de PL/pgSQL → 422 con el
+  texto de la base tal cual (§9); `check`/`not null` → 422 con texto propio. Se usa POR FUERA de la transacción.
+- `core/almacen.py`: puerto `AlmacenArchivos` (descargar, subir, listar; siempre en nombre de `UsuarioAlmacen`, sesión
+  + rol efectivo), `AlmacenNoConectado` (lo que instala `main.crear_app`: **503 a todo** hasta B-34) y
+  `AlmacenEnMemoria` (SIMULACIÓN para pruebas: copia las reglas del depósito «plantillas» del script 30: 5242880 bytes,
+  solo `.docx`, leen todos los roles, escribe admin; un depósito desconocido se niega). No hay variable de entorno que
+  encienda la memoria: nunca llega a producción por error.
+
+**Límite que queda (dicho con claridad):** la simulación NO es Storage. El adaptador real (subir y bajar con el token del
+usuario, §4.4) es **B-34**; hasta entonces las tres rutas de plantillas responden 503 fuera de las pruebas. Como el grupo 1
+de la conexión (B-56) incluye `catalogos`, **las plantillas necesitan B-34 antes de ese grupo** (o que esas tres
+operaciones sigan yendo a Supabase directo durante el grupo 1: por decidir, P-24). Para B-34 también falta: cómo llega el
+token crudo del usuario al adaptador (hoy `Sesion` no lo guarda), las rutas exactas de la API de Storage y el texto de sus
+errores: **por verificar**.
+
+### 16.2 B-31 · `directorio`
+**Rutas** (`backend/src/control_entes/modules/directorio/api/rutas.py`), prefijo `/api/v1/directorio`:
+
+| Ruta | Contrato 3.0 | Acceso (fuente) | Qué hace |
+|---|---|---|---|
+| `GET /organismos` | `organismos()` (:151) | cualquier rol; filas por `hist_read` (`03_historico.sql:44-48`) | la primera fila (menor id) de cada `organismo` del histórico visible, en orden de id, con `tipo_organismo` o `''`: lo mismo que `index.ts:1109-1123` sin bajar todo el histórico |
+| `GET /responsables` | `responsables()` (:152) | cualquier rol; filas por `dir_read` (`04_directorio_notificaciones.sql:36-38`) | columnas de `index.ts:1125-1131`; orden por `organismo` y, para que sea estable, `cargo` |
+| `PUT /responsables` → 204 | `guardar(r)` (:154) | admin y alcalde (`dir_ins`, `dir_upd`, `04:39-40`) | `insert ... on conflict (organismo, cargo) do update`, el mismo upsert de `index.ts:1134-1144` |
+
+La base valida y normaliza (`directorio_validar`, `07_correo_institucional.sql:18-46`: nombre oficial de la dependencia,
+celular `57` + 10 dígitos, correo `@cali.gov.co`, nombre completo) ANTES de buscar el conflicto; su mensaje llega tal
+cual (422). Celular o correo repetidos (`ux_directorio_telefono`, `06:62`; `ux_directorio_correo`, `07:49`) → 409 con
+mensaje propio. `trg_dir_ids` (`32:135-137`) rellena `dependencia_id`; `trg_audit_dir` (`04:53-54`) deja la auditoría.
+`updated_by` no cambia al actualizar (la 3.0 tampoco lo envía).
+
+**Riesgo de la dependencia por nombre (`04:36`), sin cambios y probado:** `dir_read` compara el TEXTO `organismo` con
+`current_dep_name()` (`03:35-39`) y `org_oficial()` (`06:24-29`) prefiere el nombre del histórico. Si el histórico escribe
+la dependencia distinto (p. ej. sin tilde), el responsable se guarda con ese texto, su `dependencia_id` es correcto, pero
+el secretario de esa dependencia NO lo ve. Así funciona hoy; cambiarlo es un script nuevo (política por
+`dependencia_id`), decisión aparte. Prueba: `test_riesgo_conocido_la_dependencia_no_ve_su_fila_si_el_historico_la_escribe_distinto`.
+
+**Por verificar / pendiente:** el celular sale completo a todo rol que ve la fila (igual que hoy). La decisión C0 de Erika
+(secretario y enlace ven los últimos 4 dígitos, script 42) y el enmascarado B-38 deben aplicarse aquí cuando existan.
+
+### 16.3 Pruebas (salidas reales del 6-dic-2026; PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida)
+- Contrato: `tests/contrato/test_contratos_catalogos_directorio.py` lee las interfaces `Ente`, `Dependencia`,
+  `Configuracion` (`contratos/index.ts`), `Organismo` y `Responsable` (`dominio/directorio.ts`) y las compara con los
+  esquemas de `openapi.json` (mismos campos; obligatorios; entrada sin `id` y cerrada). `tests/contrato`: «21 passed».
+- Unidad: `tests/unit/test_catalogos.py` (dominio, casos con repositorios en memoria, almacén simulado, `AlmacenNoConectado`
+  → 503 y traducción de errores): «26 passed». Candados de código y errores (`test_candados_sql.py`,
+  `test_candados_codigo.py`, `test_errores.py`): «430 passed, 9 xfailed».
+- Matriz endpoint × rol (B-26) con las 13 rutas nuevas (18 en total × 10 perfiles; cuerpos válidos; los `PUT` de entes y
+  dependencias usan un id inexistente: el admin pasa el filtro y la base responde 404, sin tocar datos compartidos):
+  sin base `tests/permisos` «49 passed»; con base `test_matriz_endpoint_rol_bd.py` «18 passed in 45.49s».
+- Integración y auditoría: `tests/integracion/test_catalogos_api.py` y `test_directorio_api.py` (lecturas iguales a la
+  base para los 6 perfiles con rol; recorte por dependencia; escrituras con su fila de auditoría firmada con el usuario
+  real y `verificar_cadena_auditoria()` en `ok`; 409 y 422 sin fila de auditoría; repositorio llamado sin pasar por la
+  ruta como alcalde → la base niega): junto con la matriz con base, «73 passed in 114.92s».
+- `ruff check` «All checks passed!», `ruff format --check` «121 files already formatted», `mypy` «Success: no issues found
+  in 120 source files», `lint-imports` «Contracts: 4 kept, 0 broken», `openapi --revisar` «openapi.json está al día».
+
+**Mutaciones (cada una se deshizo con `git checkout`; `git status` limpio después):**
+
+| # | Mutación | Resultado |
+|---|---|---|
+| M1 | `POST /catalogos/entes` con `acceso_cualquier_rol()` | `tests/permisos`: 4 failed |
+| M2 | `PUT /directorio/responsables` también para control interno | 4 failed |
+| M3 | `PUT .../plantilla` con `acceso_cualquier_rol()` | 4 failed |
+| M4 | Almacén simulado: escriben todos los roles | `test_catalogos.py`: 5 failed |
+| M5 | Sin la revisión `parece_docx` | 1 failed |
+| M6 | Organismos sin quitar repetidos | `test_directorio_api.py`: 1 failed |
+| M7 | Guardar responsable sin `errores_de_escritura` | 5 failed |
+| M8 | `dir_read` con `true` en una copia local del `00` | 2 failed |
+| M9 | `entes_ins` con `with check (true)` en el `00` | `test_la_base_niega_aunque_el_filtro_del_backend_fallara`: failed |
+
+**Falta:** la validación por otro agente y GitHub Actions de la rama (ver la bitácora).
+
+**Tras unir `origin/main` a9731a9 (scripts 39 y 40, PR #94) en la rama (7-dic-2026), salidas reales:** las pruebas de
+B-30/B-31 y la matriz con base siguen en verde, pero B-27 (heredado del PR #100) falla, tal como anticipó su validador
+(§15.5, observación 3): `test_b27_sigue_al_js.py` (la huella de `tests/rls.test.mjs` cambió) y las secciones 3, 4 y 5 de
+`test_rls_por_el_backend.py` («3 failed, 77 passed in 306.52s»: sección 3, el cierre ahora exige el PDF; sección 4, la
+dependencia ya no crea el plan; sección 5, el informe importado). Se corrige en el PR #100 (adaptar B-27 a los scripts
+39 y 40), no aquí, para no repetir trabajo; esta rama lo recibirá al unir #100.
+
+**Tras unir `origin/main` 0eca619 (PR #100 ya unido, con §15.6) en la rama (7-dic-2026):** B-27 llega adaptado a los
+scripts 39 y 40 desde main; esta rama no cambia esas pruebas. Resultado: GitHub Actions del PR #103.
+
+### 16.4 Validación independiente del PR #103 (7-dic-2026, agente validador)
+
+Validador que NO implementó B-30/B-31. Rama `feat/backend-b30-31`, commit validado e680b3f (unida con origin/main
+0eca619). PostgreSQL 17.12 local en 127.0.0.1:54329, `CE_EXIGIR_BD=1`. No se tocó Supabase (ni prueba ni producción).
+Por la temperatura del portátil no se repitió toda la batería (GitHub Actions ya la pasó en verde para e680b3f).
+
+**Veredicto: APROBADO CON OBSERVACIONES.** No hay defectos de permisos ni de seguridad; se encontraron dos huecos de
+cobertura de pruebas (D1 y D2), corregidos en esta rama solo con pruebas (sin cambiar código de `src/`).
+
+**Comandos y salidas reales (en `backend/`):**
+- `uv run ruff check .` «All checks passed!»; `uv run ruff format --check .` «121 files already formatted»;
+  `uv run mypy` «Success: no issues found in 120 source files»; `uv run lint-imports` «Contracts: 4 kept, 0 broken»;
+  `uv run python -m control_entes.herramientas.openapi --revisar` «openapi.json está al día».
+- `pytest tests/unit/test_catalogos.py tests/contrato tests/permisos` «96 passed in 12.18s».
+- `pytest tests/integracion/test_catalogos_api.py test_directorio_api.py test_matriz_endpoint_rol_bd.py` (antes de
+  las pruebas nuevas) «73 passed in 86.98s».
+- Tras las pruebas nuevas: `pytest tests/integracion/test_catalogos_api.py test_directorio_api.py` «63 passed in
+  83.99s» (55 de antes + 8 nuevas); `ruff check tests` «All checks passed!»; `mypy` «Success».
+
+**1. Permisos (rutas frente a RLS).** Leídos `catalogos/api/rutas.py:148-298` y `directorio/api/rutas.py:58-109`:
+lecturas con `acceso_cualquier_rol()`; escrituras de entes, dependencias y plantilla con `acceso_roles(Rol.ADMIN)`
+(:199, :211, :219, :234, :284); `PUT /directorio/responsables` con `acceso_roles(Rol.ADMIN, Rol.ALCALDE)` (:97).
+Coincide con `01_schema.sql:338-345` (`*_read` con `current_rol() is not null`; `entes_ins/upd` y `deps_ins/upd` solo
+`admin`), `04_directorio_notificaciones.sql:36-40` (`dir_ins`/`dir_upd` admin y alcalde), `03_historico.sql:44` y
+`30_proyectar_respuesta.sql:25-36`. `grep` en `supabase/*.sql` (sin el 00): ningún script posterior redefine esas
+políticas (solo aparecen en 01, 03, 04 y 30). El `upsert` del alcalde necesita además ver la fila existente
+(`dir_read` lo incluye, `04:36-38`). La simulación del depósito copia el 30 (`core/almacen.py:228-235`).
+**2. Paridad con la 3.0.** Columnas y orden iguales a `frontend/src/datos/supabase/index.ts:300-303` (entes),
+`:319-321` (dependencias), `:380-385` (configuración, `|| 5`), `:1109-1123` (organismos: primera aparición por id;
+el backend lo hace con `min(id)` por organismo sobre las filas visibles, `directorio/infraestructura/repositorio_bd.py:134-138`)
+y `:1125-1131` (responsables; el backend agrega `cargo` como 2.º criterio de orden, diferencia declarada en §16.2).
+Las respuestas traen `titularNombre`/`titularCargo`/`cargoRemitente` siempre (en `contratos/index.ts:110-111` y :122
+son opcionales): es un superconjunto compatible.
+**3. Seguridad.** Todo el SQL es constante con parámetros `$n` (`catalogos/.../repositorio_bd.py:29-53`,
+`directorio/.../repositorio_bd.py:134-146`); sin SQL dinámico. Cuerpos con `extra="forbid"` y `max_length=500`
+(`catalogos/api/rutas.py:49-51, 69, 104`; `directorio/api/rutas.py:31-32, 45`). Plantilla: el rol se resuelve como
+dependencia antes del cuerpo; luego tipo (:286-288), tope por `content-length` y por lectura en trozos (:263-273) y
+`parece_docx` + tamaño en el caso de uso (`aplicacion/casos.py:72-79`). `errores_de_escritura` envuelve POR FUERA de
+`abrir()` en las 5 escrituras (`catalogos/.../repositorio_bd.py:109-110, 123-124, 138-139, 152-153`;
+`directorio/.../repositorio_bd.py:179-180`): la transacción se deshace antes de traducir. Los textos de error son
+propios o los `raise exception` de los scripts (`core/errores_bd.py:39-50`); el de «dependencia no existe» repite lo
+que escribió el usuario (`07:30`), no datos de otros.
+**4. Auditoría.** `test_catalogos_api.py:143-148` y `:169-171` comprueban que el evento lleva `usuario` = admin real y
+`verificar_cadena_auditoria()` `ok`; el directorio igual (`test_directorio_api.py`, prueba de :92). En verde arriba.
+**6. Contexto de BD.** `git diff --stat origin/main HEAD -- core/contexto_bd.py core/sql_permitido.py
+core/transacciones.py core/bd.py`: vacío. Las marcas `pm.interno` y `req.interno` siguen vigiladas
+(`core/contexto_bd.py:91-121, 315-317, 342-344, 366`).
+
+**5. Mutaciones propias (cada una deshecha con `git checkout -- src`; `git status` sin cambios en `src/` después):**
+
+| # | Mutación | Resultado |
+|---|---|---|
+| V1 | `LARGO_MAXIMO = 10**9` en catalogos y directorio | ANTES: solo `test_openapi.py` (1 failed; ninguna prueba de comportamiento). Tras D1: «6 failed, 2 passed» (las 2 que pasan las rechaza igual la base) |
+| V2 | Responsables con `order by d.organismo desc` | ANTES: `test_directorio_api.py` «16 passed» (SOBREVIVÍA). Tras D2: «1 failed» |
+| V3 | `raise exception` → `Conflicto` (409) en `errores_bd.py` | `test_directorio_api.py`: «5 failed, 37 passed» |
+| V4 | Sin `_cuerpo_con_limite` (lee el cuerpo entero) | `test_la_plantilla_se_revisa_antes_de_guardarla[...413...]`: «1 failed» |
+
+**Defectos y observaciones:**
+- D1 (baja, CORREGIDO con pruebas): el tope de 500 caracteres solo lo vigilaba `openapi.json`; si se regenera, nada lo
+  detecta. Nuevas: `test_catalogos_api.py:303` y `test_directorio_api.py:184` (422 y sin fila de auditoría).
+- D2 (media para la calidad de las pruebas, CORREGIDO): `test_la_lista_sale_en_el_orden_de_la_base`
+  (`test_directorio_api.py:166`) comparaba con la base cuando todas las filas eran de UNA dependencia: un orden
+  invertido pasaba (V2). Ahora crea un responsable en A y otro en B y exige al menos 2 dependencias.
+- O1 (baja, sin cambio): `GET/PUT /dependencias/{id}/plantilla` no comprueba que la dependencia exista (igual que la
+  3.0, `index.ts:352-364`); el admin puede subir `dep-999999.docx`. Decidir en B-34.
+- O2 (baja, sin cambio): `nombre` de ente o dependencia admite texto vacío (`Texto` sin `min_length`); la base tampoco lo
+  impide (`01:25, :34`). Paridad con la 3.0; por verificar si la pantalla lo impide.
+- O3 (informativa): el celular sale completo a todo rol que ve la fila (ya anotado en §16.2; C0/script 42 y B-38).
+- O4 (informativa): plantillas responden 503 fuera de pruebas hasta B-34 (ya anotado en §16.1, P-24).
+
+**7. Cruce con el frente 2.** `origin/feat/backend-b32-33` (113ee01) NACIÓ de esta rama (base común 8795ce5): contiene
+B-30/B-31 salvo la unión e680b3f, así que el PR #103 debe unirse ANTES. Archivos que tocan ambas ramas (su trabajo
+propio `git diff --name-only 8795ce5 origin/feat/backend-b32-33` ∩ `git diff --name-only origin/main...HEAD`):
+`backend/openapi.json` (generado: regenerar tras unir), `backend/src/control_entes/main.py` (routers),
+`backend/tests/contrato/test_openapi.py` y `backend/tests/permisos/matriz_esperada.py`. Además `docs/backend/DISENO_BACKEND.md`
+(esta §16.4) y la bitácora/plan si el frente 2 los edita. Las pruebas que agrega esta validación no tocan esos archivos.

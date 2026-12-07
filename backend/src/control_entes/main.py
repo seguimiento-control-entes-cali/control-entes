@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from control_entes.core.almacen import AlmacenArchivos, AlmacenNoConectado, registrar_manejadores_almacen
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
 from control_entes.core.bd import crear_pool, registrar_manejadores_bd
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
@@ -42,6 +43,8 @@ from control_entes.core.sesion import (
     VerificadorToken,
 )
 from control_entes.modules.auditoria.api.rutas import router as router_auditoria
+from control_entes.modules.catalogos.api.rutas import router as router_catalogos
+from control_entes.modules.directorio.api.rutas import router as router_directorio
 from control_entes.modules.identidad.api.rutas import router as router_identidad
 
 
@@ -90,8 +93,12 @@ def crear_app(
     verificador: VerificadorToken | None = None,
     perfiles: ProveedorPerfiles | None = None,
     pool: asyncpg.Pool[asyncpg.Record] | None = None,
+    almacen: AlmacenArchivos | None = None,
 ) -> FastAPI:
-    """Crea la aplicación. ``verificador``, ``perfiles`` y ``pool`` solo los inyectan las pruebas.
+    """Crea la aplicación. ``verificador``, ``perfiles``, ``pool`` y ``almacen`` solo los inyectan las pruebas.
+
+    Almacén de archivos (B-30): el inyectado (las pruebas usan ``core/almacen.AlmacenEnMemoria``); si no,
+    ``AlmacenNoConectado`` (503) hasta que exista el adaptador real de Storage (B-34).
 
     Perfiles: los inyectados; si no, ``PerfilesBd`` cuando hay base (``pool`` o ``CE_BD_URL``); si no,
     ``PerfilesVacios`` (nadie tiene perfil: 403).
@@ -117,12 +124,14 @@ def crear_app(
     app.state.config = config
     app.state.verificador = verificador or VerificadorRechazaTodo()
     app.state.pool = pool
+    app.state.almacen = almacen or AlmacenNoConectado()
     app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
 
     registrar_manejadores(app)
     registrar_manejadores_bd(app)
+    registrar_manejadores_almacen(app)
     # El último que se agrega es el más externo: el registro envuelve a todo (también al CORS y a los errores).
     app.add_middleware(
         CORSMiddleware,
@@ -137,6 +146,8 @@ def crear_app(
     app.include_router(router_salud)
     app.include_router(router_identidad)
     app.include_router(router_auditoria)
+    app.include_router(router_catalogos)
+    app.include_router(router_directorio)
 
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
