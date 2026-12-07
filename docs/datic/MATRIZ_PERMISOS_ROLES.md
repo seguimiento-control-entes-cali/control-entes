@@ -200,7 +200,7 @@ lo decide la Alcaldía) · **Por verificar** (falta leer la norma oficial). Las 
 | REG-ORG-0073, art. 75 | La CGR «emitirá un concepto o calificación sobre la efectividad del Plan de Mejoramiento» | [F5] |
 | REG-ORG-0073, art. 76 | Prórrogas (para el plan ante la CGR) por fuerza mayor o caso fortuito, las resuelve el contralor delegado (resumen de la herramienta de lectura; texto exacto por verificar) | [F5] |
 | REG-ORG-0073, art. 79 | «subroga la Resolución Reglamentaria Orgánica número 0066 de 2024» (resumen de la herramienta; vigente desde su publicación en el Diario Oficial 53.383 del 30-ene-2026) | [F5] |
-| Función Pública, Concepto 391261 de 2025 | La asesoría de Control Interno en planes de mejoramiento no puede «adquieran equivalencia con una refrendación o aprobación»; Control Interno no responde de fondo los requerimientos ni elabora el análisis de causa | [F6] (leído el 5-dic-2026 por el informe previo `CONTROL_INTERNO_QUE_HACE.md:28-31`, `:361-366`; **no se volvió a abrir hoy**) |
+| Función Pública, Concepto 391261 de 2025 | La asesoría de Control Interno en planes de mejoramiento no puede «adquieran equivalencia con una refrendación o aprobación»; Control Interno no responde de fondo los requerimientos ni elabora el análisis de causa | [F6] (leído el 5-dic-2026 por el informe previo `CONTROL_INTERNO_QUE_HACE.md:22-25`, `:355-360`; **no se volvió a abrir hoy**) |
 | Función Pública, Concepto 394071 de 2024 | La entidad puede designar un responsable distinto a Control Interno para recibir y distribuir los requerimientos; Control Interno acompaña | [F7] (mismo caso que F6) |
 | Ley 1581 de 2012, art. 4 lit. g y art. 17 lit. d | Principio de seguridad: «se deberá manejar con las medidas técnicas, humanas y administrativas que sean necesarias para otorgar seguridad a los registros»; el responsable debe «Conservar la información bajo las condiciones de seguridad necesarias para impedir su adulteración, pérdida…» | [F8] |
 | Contraloría General de Santiago de Cali, Res. 1000.30.00.24.043 del 17-jun-2024 | Existe y rige para 2026 (publicación de la Alcaldía [F9]). **Su texto oficial no se pudo leer**: lo que el repositorio resume de ella (`docs/PLANES_DE_MEJORAMIENTO.md:110-126`: calificación 0 o 2, prórrogas art. 15 y 16, informes semestrales art. 11) queda **por verificar** | [F9]; resumen interno, no fuente oficial |
@@ -229,3 +229,167 @@ lo decide la Alcaldía) · **Por verificar** (falta leer la norma oficial). Las 
 | Cuentas, configuración, copias (3.5) | Solo A | Decisión interna; seguridad de los datos personales (Ley 1581 [F8]) | **Coincide** |
 | Ver la auditoría y la actividad (3.5) | A, L y C | C evalúa la gestión del riesgo y hace seguimiento [F2]; la auditoría no se edita (`01_schema.sql:371-372`) | **Coincide** |
 | Ver todas las cuentas (3.5) | A, L y C | Principio de seguridad y acceso restringido de datos personales [F8] | **Por revisar** con DATIC si L y C necesitan ver todas las cuentas (B10) |
+
+---
+
+## 5. Brechas
+
+### 5.1 Lo que la norma pide y la app no hace (o no deja registrado)
+
+- **B1 · Quién suscribe el plan.** La app guarda solo el estado, la fecha y el radicado al suscribir
+  (`frontend/src/features/planes/Oficio.tsx:136-141`), no **quién firmó**. Por norma de la CGR suscribe el alcalde
+  distrital (art. 65 [F5]); para la Contraloría de Cali: **por verificar** en la Res. 24.043. Erika ya decidió (D1,
+  5-dic-2026) «Registrar la suscripción» con nombre y cargo de quien firmó; **sin hacer**: la ventana y el botón siguen
+  diciendo «Aprobar y suscribir» (`Oficio.tsx:159`, `:172`; `PantallaPlanes.tsx:1562-1565`) y el aviso dice «Plan aprobado
+  y suscrito» (`Oficio.tsx:141`). Script reservado: el 43 (CLAUDE.md).
+- **B2 · Nota de que «Validado» no es aprobación.** Erika decidió (D2) dejar la palabra con una nota fija; la ayuda del
+  estado sigue sin la nota (`frontend/src/dominio/formulacion.ts:28-31`). Fundamento: Ley 87, art. 12, par. [F1] y
+  Concepto 391261 de 2025 [F6].
+- **B4 · Reporte externo de avances.** Ante la CGR, el reporte de avance lo hace el representante legal (art. 71 [F5]).
+  La app registra el avance de la dependencia y la revisión de Control Interno, pero no registra quién lo reportó en
+  SIRECI ni cuándo (solo existe la fecha del SIA Contralorías, `28:323-341`). Opcional: por verificar si el DACI lo
+  necesita en la app.
+- **B8 · Verificación por muestreo de la calidad de las respuestas a requerimientos.** El DACI la hace cada mes
+  (publicación de la Alcaldía [F9]); la app no tiene dónde registrarla (búsqueda no exhaustiva: por verificar).
+- **B9 · La dependencia no puede proponer una prórroga en la app.** Solo A y C escriben en `pm_prorrogas`
+  (`20:106-108`). La solicitud la hace la entidad ante la Contraloría; quién la firma en la Alcaldía: por verificar.
+
+### 5.2 Lo que la app permite y la norma no respalda (o respalda solo como decisión interna)
+
+- **B1 (otra cara) · Control Interno pasa el plan a «en ejecución».** Base: `pm_planes_upd` admite a C
+  (`39:107-109`); pantalla: botón para A y C (`PantallaPlanes.tsx:97`, `:1562`). La regla H1 ya impide hacerlo sin que C
+  haya validado todo (`40:404-422`), pero quien queda como autor del cambio de estado en la auditoría es Control Interno.
+  Con D1 resuelto, C **registraría** una suscripción que firmó otro; el texto debe dejarlo claro.
+- **B3 · El Super administrador envía la formulación** en nombre de la dependencia (`36:113`; pantalla
+  `formulacion.ts:89-97`). Ya no puede escribir la causa ni las acciones (`40:149-156`, `40:192-210`), pero «enviar»
+  es el acto con el que la dependencia declara terminada su formulación. La norma pone la formulación en el sujeto de
+  control [F4]. Decisión de Erika.
+- **B5 · El Super administrador conserva tareas de evaluación como respaldo** (validar formulaciones y avances, observar,
+  calificar, verificar metas, registrar la evaluación de la Contraloría y suscribir: `40:259-260`, `40:291-293`,
+  `40:192-203`). Es decisión de Erika (H3-A) y la base impide que valide lo propio (`40:268-272`, `40:298-300`). Riesgo
+  normativo: lo que haga la Secretaría Privada **no es** la evaluación independiente de Control Interno (Ley 87, art. 9
+  y 12 [F1]). Hoy la app no marca en pantalla que una validación la hizo el respaldo: la base guarda el correo de quien
+  revisa (`40:279`, `40:307`), así que se puede distinguir en la auditoría, pero no a simple vista.
+- **B6 · El Super administrador registra y cierra requerimientos de cualquier dependencia** (`01_schema.sql:358-363`;
+  `39:196`). Como registro (la Secretaría Privada recibe en ORFEO) es razonable; la respuesta de fondo sigue siendo de la
+  dependencia [F6]. Queda en la auditoría.
+- **B7 · Cierre del plan y borrado de hallazgos sin requisito ni motivo.** Pasar a «cerrado» no tiene regla en la base
+  (la guarda `40:391-425` solo mira la entrada a «en ejecución») y borrar un hallazgo no pide motivo (`39:112-113`;
+  queda en la papelera, `20:300-329`). La efectividad la califica la Contraloría (art. 75 [F5]; Circular 15, num. 3
+  [F4]).
+- **B10 · Alcalde y Control Interno ven todas las cuentas** (`05:35-36`). Puede ser necesario (panel de actividad), pero
+  con la Ley 1581 [F8] conviene confirmar con DATIC qué datos de las cuentas se muestran (por verificar qué columnas
+  tiene hoy `profiles` y cuáles muestra la pantalla).
+- **B11 · Prórrogas editables directamente.** La política `pm_pror_write` deja a A y C escribir cualquier columna de
+  `pm_prorrogas` (`20:106-108`) y no encontré disparador de guarda en esa tabla (solo el de auditoría, `20:111-112`).
+  La pantalla usa la función `pm_resolver_prorroga` (`frontend/src/datos/supabase/index.ts:776`), que valida el art. 16;
+  una llamada directa a la API podría marcar una prórroga como «concedida» sin esas validaciones (el plazo de la acción
+  no cambiaría, porque la guarda de acciones lo impide: `40:192-229`). **Por verificar** con una prueba.
+- **B12 · Escalar sin revisar la dependencia.** `escalar_requerimiento` admite al enlace sin comprobar que el
+  requerimiento sea de su dependencia (`19:106-113`; la función es security definer). En pantalla el enlace solo ve los
+  suyos (RLS `01_schema.sql:354-357`), pero por la API podría escalar uno ajeno si conoce su identificador. Efecto
+  menor (registra una alerta y la fecha de escalamiento). **Por verificar** con una prueba.
+
+### 5.3 Diferencias entre la pantalla y la base
+
+| # | Dónde | Pantalla | Base | Efecto |
+|---|---|---|---|---|
+| PB1 | 3.0 · Enviar formulación | Botón al Super administrador (`formulacion.ts:97`) | Lo admite (`36:113`) | Coinciden; la duda es de norma (B3) |
+| PB2 | 3.0 · Suscribir | «Aprobar y suscribir» para A y C (`PantallaPlanes.tsx:1562-1565`) | Admite A y C (`39:107-109`) con H1 (`40:404-422`) | Coinciden; el texto contradice D1 (B1) |
+| PB3 | 3.0 · Escalar | Enlace solo ve lo suyo (`comun.tsx:83` + RLS) | Sin control de dependencia (`19:106-113`) | B12 |
+| PB4 | **2.6.2** · Reportar avance | A y C tienen el botón (`src/js/19-planes-de-mejoramiento.js:84-85`, `:1441`) y la casilla «Validar de inmediato» (`:2449`) | Solo la dependencia reporta y nadie valida de inmediato (`40:339-347`) | Error al intentarlo |
+| PB5 | **2.6.2** · Acciones | A y C crean, editan y borran acciones (`19-planes-de-mejoramiento.js:1465-1470`, `:1621`) | Solo la dependencia (`40:192-229`) | Error al intentarlo |
+| PB6 | **2.6.2** · Formulación | No existe el flujo (no hay `formulacion_estado` ni análisis de causa en `src/js/19-planes-*.js`) | Exige formulación validada para suscribir y reportar (`40:404-422`, `40:351-353`) | La dependencia no puede formular en la 2.6.2; A y C no pueden suscribir planes nuevos ahí |
+| PB7 | **2.6.2** · Suscribir | «Aprobar y suscribir» con solo los bloqueos de la 2.x (`19-planes-de-mejoramiento.js:1384-1392`, `:1639`) | H1 (`40:404-422`) | Error si falta validar |
+| PB8 | 3.0 · Cerrar plan | «Editar plan» para A y C (`PantallaPlanes.tsx:1567-1571`) | Sin requisito (B7) | Coinciden; falta la regla |
+
+Según el CLAUDE.md del proyecto, la 2.6.2 sigue publicada en la raíz de
+`seguimiento-control-entes-cali.github.io/control-entes/` y la Site URL ya apunta a `/v3/`. Si alguien la sigue usando:
+**por verificar** (los registros de `accesos` lo dirían; no se consultaron).
+
+### 5.4 Otras observaciones del repositorio (no son permisos, se reportan por la regla de no esconder problemas)
+
+- El **script 41** está ejecutado en producción (CLAUDE.md) pero **no está en `main`**: solo en la rama
+  `origin/feat/auditoria-sin-celular` (archivo `supabase/41_auditoria_oculta_celular.sql`). No cambia permisos
+  (`41:10-26` de esa rama), pero el repositorio no refleja lo que corre en producción hasta que se una el PR #98.
+- Los documentos del proyecto citan la **REG-ORG-0066 de 2024** de la CGR (por ejemplo
+  `docs/datic/CONTROL_INTERNO_QUE_HACE.md:54`, `:60`, `:107`, `:136`, `:305`), que fue subrogada por la REG-ORG-0073 de 2026 (art. 79
+  [F5]). Los artículos cambiaron de número (suscripción: art. 39 → art. 65; evaluación: art. 43 → art. 75).
+- El comentario del script 28 dice «Super administrador: todo, para corregir» (`28:16`), ya superado por el 40.
+
+---
+
+## 6. Recomendaciones priorizadas
+
+Marca: **[Erika]** = necesita una decisión de Erika · **[DACI]** = confirmar con Control Interno · **[Hacer]** = ya
+decidido, solo falta implementarlo (con script nuevo, pruebas y validación de otro agente, como siempre).
+
+| Prioridad | Recomendación | Brecha | Marca |
+|---|---|---|---|
+| 1 (antes del 11-dic) | Cambiar «Aprobar y suscribir» por «Registrar la suscripción» con nombre y cargo de quien firmó (script 43, pantalla 3.0) y explicar en la demo que Control Interno **registra**, no firma | B1, PB2 | **[Hacer]** (D1) |
+| 1 (antes del 11-dic) | Agregar la nota fija «La revisión de Control Interno no aprueba ni refrenda; la responsabilidad del análisis y las acciones es de la dependencia» | B2 | **[Hacer]** (D2) |
+| 1 (antes del 11-dic) | Actualizar las citas de la REG-ORG-0066 de 2024 a la REG-ORG-0073 de 2026 en los documentos para DATIC | 5.4 | **[Hacer]** |
+| 1 (antes del 11-dic) | Pedir al DACI el texto oficial de la Res. 1000.30.00.24.043 de 2024 y que revise esta matriz (validación humana experta) | §7 | **[DACI]** |
+| 2 | Decidir si el Super administrador puede **enviar** la formulación en nombre de la dependencia (recomendación técnica: quitárselo; si hay un caso real, que lo envíe la dependencia) | B3 | **[Erika]** |
+| 2 | Marcar en pantalla e informes «por el Super administrador (respaldo)» cuando valide o califique, y usarlo solo con instrucción escrita de Control Interno | B5 | **[Erika]** |
+| 2 | Retirar la 2.6.2 o mostrar en ella un aviso que lleve a /v3/ (hoy muestra botones que la base rechaza) | PB4 a PB7 | **[Erika]** |
+| 2 | Cerrar un plan solo con la evaluación de la Contraloría registrada (o todas las metas verificadas por el DACI) y pedir motivo al borrar un hallazgo | B7, PB8 | **[Erika]** + **[DACI]** |
+| 3 | Guarda en `pm_prorrogas` para que el estado solo cambie con `pm_resolver_prorroga` (con prueba que falle sin la corrección) | B11 | **[Hacer]** tras confirmar con prueba |
+| 3 | Que `escalar_requerimiento` compruebe la dependencia del enlace (con prueba) | B12 | **[Hacer]** tras confirmar con prueba |
+| 3 | Revisar con DATIC qué datos de las cuentas ven Alcalde y Control Interno | B10 | **[Erika]** + DATIC |
+| 4 | Permitir que la dependencia **proponga** la prórroga en la app (Control Interno la registra ante la Contraloría) | B9 | **[Erika]** + **[DACI]** |
+| 4 | Registro del muestreo mensual de calidad de respuestas | B8 | **[DACI]** |
+| 4 | Unir el PR #98 (script 41) para que `main` refleje producción | 5.4 | **[Hacer]** |
+
+---
+
+## 7. Lo que quedó «por verificar»
+
+1. Texto oficial de la **Resolución 1000.30.00.24.043 de 2024** de la Contraloría General de Santiago de Cali (quién
+   suscribe, papel de Control Interno, prórrogas art. 15 y 16, calificación art. 12). No apareció en fuentes oficiales
+   en línea; solo la publicación de la Alcaldía [F9] confirma su existencia, fecha (17-jun-2024) y vigencia para 2026.
+2. **Decreto de delegación** de la Alcaldía para suscribir planes de mejoramiento. No se encontró en el normograma
+   distrital; la búsqueda mostró decretos de delegación en contratación (por ejemplo el 4112.010.20.0002 de 2017), cuyo
+   texto no se leyó. Preguntar a Jurídica o al DACI.
+3. Texto exacto de los art. 65, 71, 76 y 79 de la **REG-ORG-0073 de 2026**: se leyeron con una herramienta que solo
+   entrega extractos cortos y resúmenes; las frases entre comillas de §4.1 son las que entregó textualmente.
+4. **Conceptos 391261 de 2025 y 394071 de 2024** de la Función Pública: no se volvieron a abrir hoy; se citan por el
+   informe previo validado (`CONTROL_INTERNO_QUE_HACE.md:355-360`).
+5. **Manual Operativo MIPG** (primera línea formula los planes de mejoramiento, p. 115): citado por el informe previo; no
+   se abrió hoy.
+6. Ley 1712 de 2014: la herramienta de lectura no mostró una mención expresa de los planes de mejoramiento en su
+   art. 11; no se usa en la matriz.
+7. Que B11 (prórroga editada directamente) y B12 (escalar requerimiento ajeno) se puedan hacer de verdad: deducido del
+   código, falta una prueba en PGlite o en `control-entes-prueba`.
+8. Un caso real en la app de cada regla de los scripts 39 y 40 (ya anotado en `PLAN_ALINEAR_PERMISOS_PLANES.md:1269`).
+9. Si alguien usa todavía la 2.6.2 y qué columnas de `profiles` muestran las pantallas de cuentas y actividad.
+10. Quién firma en la Alcaldía la solicitud de prórroga y el reporte de avance ante la Contraloría de Cali.
+
+---
+
+## 8. Fuentes normativas (consultadas el 7-dic-2026 salvo donde se indica)
+
+- [F1] Ley 87 de 1993, art. 9 y 12 (lit. k y parágrafo). Normograma de la Cancillería:
+  https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_0087_1993.htm
+- [F2] Decreto 648 de 2017, art. 16 (art. 2.2.21.4.9, lit. i) y art. 17 (art. 2.2.21.5.3):
+  https://cancilleria.gov.co/sites/default/files/Normograma/docs/decreto_0648_2017.htm
+- [F3] Decreto 1499 de 2017, art. 2.2.22.3.2, 2.2.22.3.5 y 2.2.23.1:
+  https://cancilleria.gov.co/sites/default/files/Normograma/docs/decreto_1499_2017.htm
+- [F4] Contraloría General de la República, Circular 15 de 2020, num. 1 a 3:
+  https://cancilleria.gov.co/sites/default/files/Normograma/docs/circular_contraloria_0015_2020.htm
+- [F5] Contraloría General de la República, Resolución Reglamentaria Orgánica REG-ORG-0073 del 29-ene-2026 (Diario
+  Oficial 53.383 del 30-ene-2026), art. 65, 69, 71, 75, 76 y 79:
+  https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_contraloria_reg0073_2026.htm
+  (la anterior, REG-ORG-0066 de 2024, subrogada: https://cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_contraloria_reg0066_2024.htm)
+- [F6] Función Pública, Concepto 391261 de 2025 (leído el 5-dic-2026 por el informe previo):
+  https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=265096
+- [F7] Función Pública, Concepto 394071 de 2024 (leído el 5-dic-2026 por el informe previo):
+  https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=242597
+- [F8] Ley 1581 de 2012, art. 4 lit. g y art. 17 lit. d:
+  https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1581_2012.htm
+- [F9] Alcaldía de Santiago de Cali, «Distrito fortalece la rendición de cuentas y el seguimiento a planes de
+  mejoramiento ante los entes de control» (18-feb-2026; Res. CGSC 1000.30.00.24.043 del 17-jun-2024, aplicable a 2026):
+  https://www.cali.gov.co/publicaciones/191352/distrito-fortalece-la-rendicion-de-cuentas-y-el-seguimiento-a-planes-de-mejoramiento-ante-los-entes-de-control/
+
+No se pudo abrir www.secretariasenado.gov.co (conexión rechazada el 7-dic-2026); por eso las leyes se leyeron en el
+normograma de la Cancillería, que es una fuente oficial del Estado.
