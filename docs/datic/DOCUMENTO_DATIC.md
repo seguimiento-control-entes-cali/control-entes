@@ -1,5 +1,10 @@
 # Control de Entes · Documento para DATIC
 
+> **Aviso (validación del 7-dic-2026):** documento anterior al expediente técnico del 7-dic-2026; la versión vigente es
+> `docs/datic/RESUMEN_EJECUTIVO.md` y los demás documentos de `docs/datic/` (ARQUITECTURA, MODELO_DE_DATOS, SEGURIDAD,
+> FUNCIONALIDADES, INSTALACION_Y_MIGRACION, CALIDAD_Y_PRUEBAS, LIMITACIONES_Y_PENDIENTES, PREGUNTAS_FRECUENTES_TI). Solo se
+> corrigieron aquí cinco frases falsas, marcadas con «corregido el 7-dic-2026». Se conserva como historia; no se actualiza.
+
 **Para:** Departamento Administrativo de Tecnologías de la Información y las Comunicaciones (DATIC), Alcaldía Distrital
 de Santiago de Cali · **Cita:** 11 de diciembre de 2026 · **Fecha del documento:** 5 de diciembre de 2026
 **Repositorio (público):** https://github.com/seguimiento-control-entes-cali/control-entes · **Base revisada:** `origin/main`
@@ -120,8 +125,8 @@ datos (RLS)**; la interfaz solo oculta lo que un rol no ve (`docs/ARQUITECTURA.m
 |---|---|
 | Super administrador | Todo, con código de dos pasos |
 | Alcalde / Despacho | Consulta todo; no reporta avances |
-| Control Interno | Crea e importa planes; crea hallazgos; registra traslados, prórrogas e informes de avance; reporta avances de cualquier acción; **valida o devuelve** formulaciones y avances; resuelve prórrogas; elimina planes y los restaura desde la papelera. En las acciones solo cambia observación, calificación, verificación y dependencia |
-| Secretario(a) y enlace | Crean e importan planes (quedan «en formulación»); formulan hallazgos y acciones de su dependencia mientras estén en borrador o devueltos; envían la formulación; reportan avances de sus acciones; marcan el cargue en el SIA |
+| Control Interno | Crea e importa planes; crea hallazgos; registra traslados, prórrogas e informes de avance; **no reporta avances** desde los scripts 39/40, los reporta la dependencia (`supabase/40_suscribir_y_autovalidacion.sql:339-341`; corregido el 7-dic-2026); **valida o devuelve** formulaciones y avances; resuelve prórrogas; elimina planes y los restaura desde la papelera. En las acciones solo cambia observación, calificación, verificación y dependencia |
+| Secretario(a) y enlace | Importan planes (quedan «en formulación»); **no crean planes ni hallazgos a mano** (`supabase/39_alinear_permisos_planes.sql:105-111`; corregido el 7-dic-2026); formulan hallazgos y acciones de su dependencia mientras estén en borrador o devueltos; envían la formulación; reportan avances de sus acciones; marcan el cargue en el SIA |
 
 ### 2.3 Ciclo de un requerimiento
 
@@ -614,7 +619,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | RLS | Activa en todas: 27 `enable row level security` en el instalador | `supabase/00_instalar_todo.sql` (conteo) |
 | Pruebas de permisos | 172 verificaciones rol por rol en PostgreSQL (PGlite) | `docs/backend/AUDITORIA_DATIC.md` §7 (salida real del 5-dic-2026) |
 | Auditoría encadenada | Cada cambio en tablas sensibles queda en `audit_log` con huella SHA-256 encadenada; la app nunca escribe ahí; `verificar_cadena_auditoria()` comprueba la cadena | `supabase/01_schema.sql:153`, `:171-174`; `docs/ARQUITECTURA.md:95`; `docs/SEGURIDAD.md:12-13` |
-| Scripts | 35 scripts numerados (01 a 37; el 11 no existe y el 35 está reservado al cifrado del celular), idempotentes y con verificación al final; `00_instalar_todo.sql` lo genera `scripts/generar-instalador.mjs` | listado de `supabase/`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:198-201`; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:42-47` |
+| Scripts | 35 scripts numerados (01 a 37; el 11 y el 35 no existen; el cifrado del celular será el **42**, no el 35 —corregido el 7-dic-2026—; hoy hay además 38, 39, 40, 41 y 44), idempotentes y con verificación al final; `00_instalar_todo.sql` lo genera `scripts/generar-instalador.mjs` | listado de `supabase/`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:198-201`; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:42-47` |
 | Huella del esquema | Describe tablas, funciones, políticas y permisos; GitHub la exige al día | `docs/ENTREGA_DATIC.md:108-113` |
 | Copia de seguridad | Automática **diaria** (todos los días 11:00 p. m. de Colombia, desde el 5-dic-2026; antes, cada domingo), 27 tablas, formato 3 con decimales exactos; se conservan las 14 más recientes (dos semanas); manual desde Configuración | `docs/RESPALDOS.md:4-8`, `:10-13`, `:24-27`; `supabase/21_programar_tareas_boveda.sql:57` |
 | Copia diaria | **Ejecutada el 5-dic-2026** en `control-entes-prueba` y en producción (función `respaldo` con 14 copias, versión 6, y después el 38: verificación 7/7 `true`; primera copia diaria real: la del 5-dic 11:00 p. m., verificada el 6-dic-2026: `respaldo_2026-12-05_2300.json.gz`, 414 KB, formato 3). Antecedente: decisión de Erika del 5-dic-2026, hallazgo AD-6; script nuevo numerado, primero en prueba. Preparado en el PR #92 (`supabase/38_respaldo_diario.sql`, entonces sin ejecutar). Erika decidió conservar 14 copias (la función `respaldo` cambia de 12 a 14) y aceptó que las copias semanales de hoy se reemplacen por las diarias en dos semanas, porque la copia externa de GitHub guarda la historia más vieja. Orden: primero desplegar la función, después ejecutar el 38 (`docs/RESPALDOS.md`, «Copia diaria (script 38)») | `CLAUDE.md` («Decisiones de Erika sobre la auditoría DATIC») |
@@ -633,7 +638,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 |---|---|---|
 | Permisos en la base (RLS) | Secretario y enlace solo reciben su dependencia, aunque usen herramientas del navegador | `docs/SEGURIDAD.md:3-4` |
 | Código de dos pasos | Obligatorio para el Super administrador: sin el código (aal2) la base no le reconoce el rol. Para supervisión, si la cuenta lo activó | `supabase/27_admin_exige_codigo.sql:1-12`; `docs/ENTREGA_DATIC.md:121-122` |
-| Cuentas | Solo por invitación y solo correos institucionales; la función verifica en el servidor que quien la llama es Super administrador | `docs/SEGURIDAD.md:15-18` |
+| Cuentas | Se crean por invitación y solo con correos institucionales, **pero** el registro público de Supabase Auth está abierto y toda cuenta `@cali.gov.co` nace activa como enlace (hallazgo S-2, `docs/datic/SEGURIDAD.md`; corregido el 7-dic-2026); la función verifica en el servidor que quien la llama es Super administrador | `docs/SEGURIDAD.md:15-18` |
 | Claves en el código | En el código solo la clave pública; la construcción se niega si detecta una clave de servicio; el backend no arranca con claves secretas | `docs/SEGURIDAD.md:5-6`; `docs/backend/PLAN_CONSTRUCCION.md:32` |
 | **Dónde están las claves con privilegio** (solo nombres, nunca valores) | (1) **Secretos de GitHub Actions:** `SUPABASE_SERVICE_ROLE_KEY` (clave de servicio de Supabase, salta la RLS) y `RESPALDO_CLAVE_CIFRADO` (frase de la copia externa), usados por «Copia externa cifrada». (2) **Secretos de las Edge Functions en Supabase:** `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL` y, cuando DATIC los entregue, `SMTP_USER` y `SMTP_PASS`. (3) **Vault de Supabase:** la dirección del proyecto y la clave con que las tareas programadas llaman a las funciones. Quién los rota y cada cuánto: **por definir con DATIC** | `.github/workflows/copia-externa.yml:7-10`; `supabase/functions/*/index.ts` (`Deno.env.get`, p. ej. `respaldo/index.ts:64-66`, `resumen-semanal/index.ts:113-118`); `supabase/21_programar_tareas_boveda.sql:25-31` |
 | Auditoría inmutable | Cadena SHA-256; los disparadores impiden modificarla o borrarla | `docs/SEGURIDAD.md:12-13` |
@@ -687,8 +692,8 @@ Fuente: `docs/backend/AUDITORIA_DATIC.md` §3 (en `main` desde el PR #83, valida
   mínimo configurado en Supabase Auth está **por verificar** (`docs/backend/AUDITORIA_DATIC.md` §6, punto 8), así que una cuenta
   que cambie su contraseña llamando directamente a la API podría usar una más corta. Cambiarlo toca la configuración de
   autenticación de Supabase, que requiere la aprobación de Erika.
-- **Protección de `main`:** se deja como está mientras trabajan los agentes (hoy obligatorias solo `pruebas`,
-  `frontend (UTC)` y `frontend (America/Bogota)`; 0 aprobaciones; administradores pueden saltarse las reglas) y se corrige
+- **Protección de `main`:** se deja como está mientras trabajan los agentes (hoy son obligatorias 4 comprobaciones: `pruebas`,
+  `frontend (UTC)`, `frontend (America/Bogota)` y `backend-puerta`, esta desde el 5-dic-2026 —corregido el 7-dic-2026—; 0 aprobaciones; administradores pueden saltarse las reglas) y se corrige
   al final. Mientras tanto, la separación de funciones la da la regla escrita: ningún agente valida su propio trabajo.
 - **Pruebas del backend obligatorias** mediante un trabajo «puerta» que siempre corre.
 - **Copia diaria** en lugar de semanal, sin borrar copias viejas sin su «sí».
