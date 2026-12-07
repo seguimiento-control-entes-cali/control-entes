@@ -191,7 +191,7 @@ porque es una evidencia de lectura del coordinador.
 ## 7. Estado de los hallazgos (7-dic-2026, agente redactor)
 
 Respuesta por escrito del agente redactor (no es el auditor; no valida su propio trabajo: el coordinador o otro agente debe
-revisarla). Base: rama `docs/expediente-datic` con `origin/main` **e16397e** unido (trae el script 45). «Resuelto» quiere
+revisarla). Base: rama `docs/expediente-datic` con `origin/main` **e16397e** unido (trae el script 45) y después **aab8def** (script 46). «Resuelto» quiere
 decir «resuelto en el expediente»; lo que exige código o una decisión queda como fila de `LIMITACIONES_Y_PENDIENTES.md`.
 
 **Dato nuevo recibido durante la tarea (coordinador, 7-dic-2026):** el script 45 se unió (PR #110, `main` e16397e) y se
@@ -240,6 +240,12 @@ activos), 513 filas de auditoría, 0 eslabones rotos, 204 requerimientos, 3 plan
 | A-11 | Resuelto (igual que I-9)                   | `DOCUMENTO_DATIC.md`                                                                                      |
 | D-16 | Resuelto en parte                          | `GOBIERNO_Y_OPERACION.md` §8 (retención de los registros de la plataforma: por verificar)                 |
 | D-17 | Resuelto por escrito; decide DATIC         | `GOBIERNO_Y_OPERACION.md` §13                                                                             |
+
+**Segundo dato nuevo (coordinador, 7-dic-2026 ~7:40 a. m.):** el script 46 (S-1) se unió (PR #111, `main` aab8def) y se
+ejecutó en prueba y producción con 5/5 verificaciones; riesgo residual medio (`p_path` ajeno en `cerrar_requerimiento` y
+`pm_reportar_avance`), script 47 propuesto (`docs/backend/VALIDACION_SCRIPT_46.md` §5). Reflejado en SEGURIDAD (§0, S-1,
+§4.2-§4.3, §7.4, §11, §12), LIMITACIONES (L-02 y resumen), RESUMEN, PREGUNTAS (n.º 10 y 29), GOBIERNO (R-1, §11), la
+evidencia y la guía de Erika. La rama tiene ahora `origin/main` aab8def unido.
 
 **Hallazgo nuevo de esta tarea (pedido por el coordinador y verificado en el código):** «invitar» en `gestion-cuentas` activa
 una cuenta que ya existía (por ejemplo, creada por el registro público) sin enviar invitación y responde «Invitación

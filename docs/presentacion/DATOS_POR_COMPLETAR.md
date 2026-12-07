@@ -28,11 +28,11 @@ enviarlo por escrito.
 
 ## B. Datos que Claude confirma el jueves 10-dic (no son suyos)
 
-| #   | Dónde va (archivo:línea)                                                                                                   | Qué se confirma                                                                                                                                                                         |
-| --- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 11  | `GUION_PRESENTACION.md` (nota del bloque 5); `CHULETA.md` («Seguridad: lo que falta»); `PREGUNTAS_DIFICILES.md` pregunta 8 | Estado final de S-1 (script 46, en validación el 7-dic): en prueba, en producción o pendiente. **S-2 ya está cerrada** (script 45 ejecutado en prueba y producción el 7-dic-2026, 8/8). |
-| 12  | (Opcional) `GUION_PRESENTACION.md:276`                                                                                     | Cifra del histórico de radicados (la copia del 5-dic contó 3.651 registros).                                                                                                            |
-| 13  | Lista «Antes de entrar a la sala», `GUION_PRESENTACION.md:31-50`                                                           | Que la app de prueba publicada tenga la última versión; que `npm run dev` en `frontend/` funcione en su portátil.                                                                       |
+| #   | Dónde va (archivo:línea)                                         | Qué se confirma                                                                                                                                                                  |
+| --- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 11  | `PREGUNTAS_DIFICILES.md` pregunta 8                              | Estado del **script 47** (`p_path` ajeno, riesgo residual de S-1). **S-1 y S-2 ya están cerradas** (scripts 46 y 45 ejecutados en prueba y producción el 7-dic-2026, 5/5 y 8/8). |
+| 12  | (Opcional) `GUION_PRESENTACION.md:276`                           | Cifra del histórico de radicados (la copia del 5-dic contó 3.651 registros).                                                                                                     |
+| 13  | Lista «Antes de entrar a la sala», `GUION_PRESENTACION.md:31-50` | Que la app de prueba publicada tenga la última versión; que `npm run dev` en `frontend/` funcione en su portátil.                                                                |
 
 ## C. Ya completados (no hay que hacer nada)
 

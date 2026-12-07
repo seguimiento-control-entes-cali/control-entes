@@ -90,14 +90,17 @@ completa por rol y módulo: `MATRIZ_PERMISOS_ROLES.md` y `SEGURIDAD.md` §2.2.
 
 ### 10. ¿Qué debilidades de seguridad conocidas tiene hoy?
 
-La más seria hoy: **cualquier cuenta activa puede leer todos los PDF del depósito `soportes`** (S-1; script 46 en
-validación). La otra seria, el **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
+Las dos más serias encontradas el 7-dic-2026 **ya están corregidas en producción**. (1) **Cualquier cuenta activa podía
+leer todos los PDF del depósito `soportes`** (S-1): corregido con el script 46 (`supabase/46_soportes_por_dependencia.sql`;
+validación en `docs/backend/VALIDACION_SCRIPT_46.md`), ejecutado en prueba y producción con 5/5 verificaciones; ahora cada
+quien lee solo el PDF de un registro que puede ver o que subió, y el Super administrador todos. Queda un riesgo medio: una
+ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` (script 47 propuesto; L-02). (2) El **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
 (S-2), **se corrigió en la base el 7-dic-2026** con el script 45 (`supabase/45_cuentas_nuevas_inactivas.sql`; validación en
 `docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción con 8/8 verificaciones: toda cuenta nueva nace
 inactiva y sin rol hasta que el Super administrador la active. El registro sigue abierto por decisión de la responsable; el
 control que lo compensa es el 45 más la revisión de cuentas pendientes (`GOBIERNO_Y_OPERACION.md` §6). Queda el caso de
 «invitar» sobre una cuenta auto-registrada (L-53). El mismo script 45 quitó a `anon` las 11 funciones `security definer`
-que podía ejecutar sin sesión. Además: sin CSP, contraseñas filtradas sin revisar. Lista completa y priorizada:
+que podía ejecutar sin sesión. Lo que sigue abierto: sin CSP, contraseñas filtradas sin revisar, el `p_path` ajeno (script 47). Lista completa y priorizada:
 `LIMITACIONES_Y_PENDIENTES.md` §2-§4 (fuentes: CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2).
 
 ### 11. ¿Está protegida contra inyección SQL, XSS y CSRF?
@@ -263,7 +266,7 @@ revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo
 **¿Qué datos de producción vio la herramienta?** Desde el 4-dic-2026, con autorización de la responsable, el conector de
 Supabase hizo lecturas en producción para verificar el estado antes y después de cada script (conteos, huellas de
 funciones, políticas, tareas programadas, lista de copias, avisos de seguridad) y ejecutó scripts ya validados por otro
-agente y ensayados en prueba (32, 33, 34, 36, 38, 39, 40, 41, 44 y 45). Una lectura de `profiles` y `auth.users` pudo
+agente y ensayados en prueba (32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46). Una lectura de `profiles` y `auth.users` pudo
 mostrarle correos y nombres de funcionarios. De los secretos solo vio nombres, nunca valores. Detalle, lo que no consta y
 una regla propuesta a futuro: `GOBIERNO_Y_OPERACION.md` §11.
 

@@ -37,8 +37,8 @@ Director(a) · Enlace operativo (los dos, solo su dependencia).
 **Seguridad: lo que falta (dígalo de frente)**
 
 - **S-2** registro público abierto: **corregida el 7-dic** (script 45 en prueba y producción, 8/8; toda cuenta nueva nace
-  inactiva; el registro sigue abierto por decisión) · **S-1** PDF de soportes legibles por cualquier cuenta activa vía API
-  (script 46, en validación). [COMPLETAR el jueves: estado final de S-1.]
+  inactiva; el registro sigue abierto por decisión) · **S-1** PDF de soportes legibles por cualquier cuenta activa vía API:
+  **corregida el 7-dic** (script 46 en prueba y producción, 5/5). Queda: ruta ajena exacta en dos funciones (script 47).
 - Sin CSP · Ley 1581 parcial · sin prueba de carga · cobertura no medida · restaurar en otro servidor no probado.
 
 **Piloto con Control Interno** · Preparado el 17-nov-2026: 71 pantallas recorridas con los 5 roles, sin errores; plan
@@ -61,8 +61,8 @@ tercera, terminar el backend) · (2) dónde va el backend y quién lo opera · (
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §1, §2, §3; `src/index.html:5-23`; `.github/workflows/publicar.yml`
 (`/prueba/`); `docs/datic/evidencias/produccion_conteos_2026-12-07.md` (tablas, funciones, cuentas); CLAUDE.md, «EJECUTADOS
-EN PRODUCCIÓN» y «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md`; rama
-`fix/soportes-por-dependencia-46`; `docs/datic/SEGURIDAD.md` §0, §2.1, §8, §9; `docs/datic/DOCUMENTO_DATIC.md` §8.4, §9,
+EN PRODUCCIÓN» y «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md`;
+`supabase/46_soportes_por_dependencia.sql`; `docs/backend/VALIDACION_SCRIPT_46.md`; `docs/datic/SEGURIDAD.md` §0, §2.1, §8, §9; `docs/datic/DOCUMENTO_DATIC.md` §8.4, §9,
 §10; `docs/datic/FUNCIONALIDADES.md` §6.1; `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13; `docs/datic/CALIDAD_Y_PRUEBAS.md`
 §1, §4, §5.2; `docs/datic/INSTALACION_Y_MIGRACION.md` §5, §6, §8; `docs/migracion/README.md:752`; Manual 1 §3.4;
 `docs/datic/REGISTRO_AGENTES.md` («Cifra»); `CHANGELOG.md:193`; `frontend/src/features/sesion/PantallaIngreso.tsx:12-18`.</sub>

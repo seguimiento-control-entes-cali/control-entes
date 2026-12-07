@@ -31,25 +31,28 @@
 
 ## 0. Resumen en una página
 
-| Tema                           | Estado                                            | En una frase                                                                                                                                                                                                                             |
-| ------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inicio de sesión               | **Cubierto**                                      | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                               |
-| Permisos por rol y dependencia | **Cubierto (técnico)**                            | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                   |
-| Archivos (PDF)                 | **Parcial**                                       | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos, pero **cualquier cuenta activa puede leer todos los PDF de soportes**, de cualquier dependencia (hallazgo S-1, §4).                                      |
-| Secretos                       | **Cubierto**                                      | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                            |
-| Auditoría                      | **Cubierto, con límites**                         | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                         |
-| Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**              | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                          |
-| Cabeceras y CSP                | **No implementado**                               | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                          |
-| Fuerza bruta                   | **Por verificar**                                 | Depende de los límites de Supabase Auth (panel); la app no bloquea cuentas (§7.7).                                                                                                                                                       |
-| Dependencias                   | **0 vulnerabilidades en lo que llega al usuario** | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 6 en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta) (§8). |
-| Avisos de Supabase             | **54 avisos, todos de nivel WARN**                | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                      |
-| Ley 1581                       | **Parcial**                                       | Enmascarado en pantalla y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares, retención y cifrado del celular (§10).                                                                         |
+| Tema                           | Estado                                                        | En una frase                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inicio de sesión               | **Cubierto**                                                  | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                                                                                    |
+| Permisos por rol y dependencia | **Cubierto (técnico)**                                        | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                                                                                                                        |
+| Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026), con riesgo residual medio** | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). Queda el caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` (script 47 propuesto). |
+| Secretos                       | **Cubierto**                                                  | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                                                                                 |
+| Auditoría                      | **Cubierto, con límites**                                     | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                                                                                                                              |
+| Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**                          | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                               |
+| Cabeceras y CSP                | **No implementado**                                           | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                                                                                                                               |
+| Fuerza bruta                   | **Por verificar**                                             | Depende de los límites de Supabase Auth (panel); la app no bloquea cuentas (§7.7).                                                                                                                                                                                                                                                            |
+| Dependencias                   | **0 vulnerabilidades en lo que llega al usuario**             | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 6 en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta) (§8).                                                                                                      |
+| Avisos de Supabase             | **54 avisos, todos de nivel WARN**                            | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                                                                                                                           |
+| Ley 1581                       | **Parcial**                                                   | Enmascarado en pantalla y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares, retención y cifrado del celular (§10).                                                                                                                                                                              |
 
 **Hallazgos nuevos de esta tarea** (no estaban en la auditoría del 7-dic ni en la matriz):
 
-- **S-1 · Alta.** La política `soportes_read` deja leer **todo** el depósito `soportes` a cualquier sesión con rol
-  (`supabase/01_schema.sql:393-394`): un secretario o enlace puede listar y descargar los PDF de respuesta de otras
-  dependencias y los soportes de avances de planes. Confirmado en PGlite (§4.3).
+- **S-1 · Alta (corregido el 7-dic-2026).** La política `soportes_read` dejaba leer **todo** el depósito `soportes` a
+  cualquier sesión con rol (`supabase/01_schema.sql:393-394`): un secretario o enlace podía listar y descargar los PDF de
+  respuesta de otras dependencias y los soportes de avances de planes. Confirmado en PGlite (§4.3). **Corregido con el
+  script 46** (`supabase/46_soportes_por_dependencia.sql`; validación en `docs/backend/VALIDACION_SCRIPT_46.md`; PR #111,
+  `main` aab8def), ejecutado en prueba y producción con 5/5 verificaciones (dato del coordinador). Riesgo residual medio:
+  ruta ajena en `cerrar_requerimiento` y `pm_reportar_avance` (script 47 propuesto; §4.3).
 - **S-2 · Alta (confirmado en producción el 7-dic-2026).** El registro público de Supabase Auth está **abierto**
   (`/auth/v1/settings` de producción: `disable_signup: false`, `mailer_autoconfirm: false`;
   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público de Supabase Auth»). Toda cuenta nueva con
@@ -278,27 +281,40 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 
 ### 4.2 Políticas de los archivos
 
-| Depósito     | Leer                                               | Subir                                                                      | Reemplazar o borrar                  | Fuente                                                          |
-| ------------ | -------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
-| `soportes`   | **Toda sesión con rol, cualquier archivo** (S-1)   | admin, secretario y enlace (cualquier ruta)                                | Nadie (no hay política)              | `01_schema.sql:393-396`; `soportes_ins_pm` cerrada `39:115-117` |
-| `archivo`    | Supervisión; la dependencia solo lo que ella subió | admin y control interno; la dependencia en la carpeta de un plan existente | Borrar solo admin                    | `20:163-170`; `29:127-133`                                      |
-| `respaldos`  | Solo admin                                         | Solo la función `respaldo` (clave de servicio)                             | La función borra las que pasan de 14 | `17:22-23`; `functions/respaldo/index.ts:40`, `:148`            |
-| `plantillas` | Toda sesión con rol                                | Solo admin                                                                 | Solo admin                           | `30:25-36`                                                      |
+| Depósito     | Leer                                                                                        | Subir                                                                      | Reemplazar o borrar                  | Fuente                                                          |
+| ------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
+| `soportes`   | Admin todo; los demás, el PDF de un registro que ven o que subieron (script 46; antes, S-1) | admin, secretario y enlace (cualquier ruta)                                | Nadie (no hay política)              | `01_schema.sql:393-396`; `soportes_ins_pm` cerrada `39:115-117` |
+| `archivo`    | Supervisión; la dependencia solo lo que ella subió                                          | admin y control interno; la dependencia en la carpeta de un plan existente | Borrar solo admin                    | `20:163-170`; `29:127-133`                                      |
+| `respaldos`  | Solo admin                                                                                  | Solo la función `respaldo` (clave de servicio)                             | La función borra las que pasan de 14 | `17:22-23`; `functions/respaldo/index.ts:40`, `:148`            |
+| `plantillas` | Toda sesión con rol                                                                         | Solo admin                                                                 | Solo admin                           | `30:25-36`                                                      |
 
-### 4.3 Hallazgo S-1: soportes visibles para cualquier dependencia
+### 4.3 Hallazgo S-1: soportes visibles para cualquier dependencia (corregido el 7-dic-2026)
 
-- La política de lectura solo pide un rol: `bucket_id = 'soportes' and public.current_rol() is not null`
-  (`01_schema.sql:393-394`); ningún script posterior la cambió (búsqueda de `soportes_read` en `supabase/`).
+- **Estado:** corregido con el script 46 (`supabase/46_soportes_por_dependencia.sql:1-31`, `alter policy` en `:81`),
+  unido a `main` (PR #111, aab8def) y ejecutado en `control-entes-prueba` y en producción con 5/5 verificaciones en
+  verdadero (dato del coordinador, 7-dic-2026). Ahora un objeto de `soportes` lo lee: el Super administrador; quien puede
+  ver el requerimiento o el avance al que pertenece (la condición hereda la RLS de esas tablas); o quien lo subió
+  (`46:11-22`). Comprobación en prueba, con 4 cuentas ficticias dentro de una transacción deshecha: el administrador vio 2
+  PDF, el enlace de la dependencia 1 solo el de su requerimiento, el de la dependencia 2 solo el suyo y una cuenta inactiva
+  ninguno. En producción, simulación de solo lectura con las cuentas activas: el único PDF lo ven el administrador y
+  Control Interno; el enlace y el secretario de otras dependencias, no. Storage sí llena el dueño (`owner`) de los objetos
+  subidos con sesión (datos del coordinador; informe en `docs/backend/VALIDACION_SCRIPT_46.md`).
+- **Riesgo residual (medio):** `cerrar_requerimiento` y `pm_reportar_avance` aceptan cualquier ruta en `p_path`. Quien
+  conozca la ruta exacta de un PDF ajeno (ya no la puede listar; incluye la hora en milisegundos) podría colgarlo de un
+  registro suyo y leerlo. Reproducido en PGlite por el validador; arreglo propuesto: **script 47** (exigir que el objeto
+  exista, sea de quien llama, no esté ya en otro registro y tenga el formato esperado)
+  (`docs/backend/VALIDACION_SCRIPT_46.md` §5; `LIMITACIONES_Y_PENDIENTES.md` L-02).
+- **Cómo era antes:** la política de lectura solo pedía un rol: `bucket_id = 'soportes' and public.current_rol() is not null`
+  (`01_schema.sql:393-394`).
 - Las rutas son previsibles: `<vigencia>/<radicado>_<hora>.pdf` (`frontend/src/dominio/requerimientos.ts:208-215`) y
   `pm/<plan>/<acción>_<hora>.pdf` (`frontend/src/datos/supabase/index.ts:662`); además, con permiso de lectura se puede
   **listar** el depósito.
 - **Prueba (PGlite, 7-dic-2026, datos ficticios):** un secretario de otra dependencia vio en `storage.objects` los dos PDF de
   prueba (uno de requerimiento y uno de avance). La simulación de `storage` es la de `tests/rls.test.mjs`; el
   comportamiento exacto de la API de Storage de Supabase con esta política: **por verificar** en `control-entes-prueba`.
-- La pantalla no ofrece ver PDF ajenos (la RLS de `requerimientos` oculta el registro), pero alguien que use la API sí
-  podría. **Corrección propuesta (script numerado, con prueba que falle sin ella):** que la lectura exija que la ruta
-  pertenezca a un requerimiento o avance que la persona puede ver (por ejemplo `exists` sobre `requerimientos.soporte_path`
-  o `pm_avances.soporte_path` bajo su propia RLS).
+- La pantalla no ofrecía ver PDF ajenos (la RLS de `requerimientos` oculta el registro), pero alguien que usara la API sí
+  podía. La corrección hecha (script 46) es la que se proponía aquí: la lectura exige que la ruta pertenezca a un
+  requerimiento o avance que la persona puede ver, bajo su propia RLS.
 - Relacionado (Baja): `soportes_ins` deja subir a cualquier ruta del depósito (`01_schema.sql:395-396`) y
   `archivo_subir_dep` a la carpeta de **cualquier** plan existente, no solo de los suyos (`29:127-130`). No se puede
   sobrescribir (no hay política de actualización y la app sube con `upsert: false`, `index.ts:663-666`, `:1041-1043`).
@@ -438,7 +454,7 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 - **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
-- **Huecos conocidos:** S-1 (soportes). S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3) se
+- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1, script 47 propuesto). S-1 (soportes, script 46), S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3) se
   cerraron con el script 45 el 7-dic-2026. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
 - **La 2.6.2** mostraba botones que la base ya rechaza (`MATRIZ_PERMISOS_ROLES.md:304-307`); está retirada desde el
   20-nov-2026 y no se puede abrir desde el 5-dic-2026 (`src/index.html:5-23`), así que ya nadie los ve.
@@ -610,25 +626,25 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 ## 11. Debilidades que deben volverse tareas
 
-| Id    | Debilidad                                                                                                      | Gravedad | Propuesta                                                                                                             | Requiere                                                   |
-| ----- | -------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | Script numerado: lectura solo de rutas de registros que la persona puede ver; prueba que falle sin él                 | Validación de otro agente; prueba y producción             |
-| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta** | Registro abierto por decisión de Erika (7-dic-2026); script 45 (`handle_new_user` crea perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; queda L-53 |
-| AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                            | DATIC                                                      |
-| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta     | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                        | DATIC (plan); «sí» de Erika                                |
-| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta     | Jurídica, DATIC y Planeación                                                                                          | Fuera del código                                           |
-| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media    | **Hecho** con el script 45 (`45:128-138`)                                                                             | Ejecutado el 7-dic-2026 en prueba y producción             |
-| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media    | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                               | Validación de otro agente                                  |
-| S-3   | `config` sin auditoría                                                                                         | Media    | Disparador `audit_trigger` en `config` (script numerado)                                                              | Ensayo en prueba                                           |
-| §6.4  | Descargas de PDF no registradas                                                                                | Media    | Registro de descargas (función o backend, B-34)                                                                       | Decisión con Jurídica                                      |
-| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media    | P14: obligatorio para Control Interno y Alcalde                                                                       | Decisión de Erika                                          |
-| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media    | Fijar el mínimo en Supabase Auth                                                                                      | «Sí» de Erika                                              |
-| §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja     | Recalcularla en el servidor (backend, módulo `archivo`)                                                               | Backend                                                    |
-| §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja     | Script numerado                                                                                                       | Ensayo en prueba                                           |
-| §9.2  | `pg_net` en `public`                                                                                           | Baja     | Revisar con las tareas programadas                                                                                    | Ensayo en prueba                                           |
-| S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja     | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                     | Ninguno especial                                           |
-| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja     | Una línea más en `scripts/build.mjs:52` con su prueba                                                                 | Ninguno especial                                           |
-| §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja     | Limitar a planes donde la dependencia tiene hallazgos                                                                 | Script numerado                                            |
+| Id    | Debilidad                                                                                                      | Gravedad | Propuesta                                                                                                             | Requiere                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | **Hecho** con el script 46; queda `p_path` ajeno (media): script 47 propuesto                                         | 46 ejecutado el 7-dic-2026 en prueba y producción; el 47, por hacer |
+| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta** | Registro abierto por decisión de Erika (7-dic-2026); script 45 (`handle_new_user` crea perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; queda L-53          |
+| AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                            | DATIC                                                               |
+| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta     | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                        | DATIC (plan); «sí» de Erika                                         |
+| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta     | Jurídica, DATIC y Planeación                                                                                          | Fuera del código                                                    |
+| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media    | **Hecho** con el script 45 (`45:128-138`)                                                                             | Ejecutado el 7-dic-2026 en prueba y producción                      |
+| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media    | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                               | Validación de otro agente                                           |
+| S-3   | `config` sin auditoría                                                                                         | Media    | Disparador `audit_trigger` en `config` (script numerado)                                                              | Ensayo en prueba                                                    |
+| §6.4  | Descargas de PDF no registradas                                                                                | Media    | Registro de descargas (función o backend, B-34)                                                                       | Decisión con Jurídica                                               |
+| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media    | P14: obligatorio para Control Interno y Alcalde                                                                       | Decisión de Erika                                                   |
+| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media    | Fijar el mínimo en Supabase Auth                                                                                      | «Sí» de Erika                                                       |
+| §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja     | Recalcularla en el servidor (backend, módulo `archivo`)                                                               | Backend                                                             |
+| §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja     | Script numerado                                                                                                       | Ensayo en prueba                                                    |
+| §9.2  | `pg_net` en `public`                                                                                           | Baja     | Revisar con las tareas programadas                                                                                    | Ensayo en prueba                                                    |
+| S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja     | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                     | Ninguno especial                                                    |
+| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja     | Una línea más en `scripts/build.mjs:52` con su prueba                                                                 | Ninguno especial                                                    |
+| §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja     | Limitar a planes donde la dependencia tiene hallazgos                                                                 | Script numerado                                                     |
 
 ---
 
@@ -636,8 +652,8 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 1. (Resuelto el 7-dic-2026: el registro público está **abierto**; S-2 es Alta. Evidencia:
    `docs/datic/evidencias/produccion_conteos_2026-12-07.md`.)
-2. Comportamiento real de la API de Storage de Supabase con `soportes_read` (S-1 se confirmó en PGlite con `storage`
-   simulado).
+2. (Resuelto el 7-dic-2026: comportamiento de `soportes_read` comprobado en `control-entes-prueba` con cuentas ficticias y en
+   producción con una simulación de solo lectura; `docs/backend/VALIDACION_SCRIPT_46.md`.)
 3. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
 4. (Resuelto con la documentación oficial: bcrypt; contraseñas filtradas solo en el plan Pro o superior.) Queda por
    verificar solo el plan que se elija con DATIC.

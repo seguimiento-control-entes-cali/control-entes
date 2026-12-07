@@ -55,3 +55,12 @@ ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el 
   responsable del proyecto, según ella confirmó el 7-dic-2026. Esta lectura no permite distinguir si se crearon desde el
   panel, desde la app o por la API: **por verificar** con ella (`docs/presentacion/DATOS_POR_COMPLETAR.md` n.º 15). La frase
   «ninguna cuenta activa nació del registro público» descansa en esa confirmación, no solo en la lectura.
+- **Script 46 ejecutado** (dato del coordinador, 7-dic-2026 ~7:40 a. m.): unido a `main` (PR #111, aab8def) y ejecutado en
+  `control-entes-prueba` y en producción con 5/5 verificaciones en verdadero (`supabase/46_soportes_por_dependencia.sql`;
+  validación en `docs/backend/VALIDACION_SCRIPT_46.md`). En prueba, ensayo con 4 cuentas ficticias dentro de una
+  transacción deshecha: el administrador ve 2 PDF; el enlace de la dependencia 1 solo el de su requerimiento; el de la
+  dependencia 2 solo el suyo; una cuenta inactiva, 0. En producción, simulación de solo lectura con las cuentas activas: el
+  único PDF lo ven el administrador y Control Interno; el enlace y el secretario de otras dependencias no. Storage sí llena
+  `owner` en las subidas con sesión. Riesgo residual (medio): `p_path` ajeno en `cerrar_requerimiento` y
+  `pm_reportar_avance` → script 47 propuesto (`docs/backend/VALIDACION_SCRIPT_46.md` §5). Con esto S-1 y S-2 quedan
+  corregidos en producción.

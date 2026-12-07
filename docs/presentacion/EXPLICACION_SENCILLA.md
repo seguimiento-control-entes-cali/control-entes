@@ -106,9 +106,10 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Analogía:** el archivo de gestión con cajas marcadas: soportes, archivo documental, copias y plantillas.
 - **Frase para decir:** «Hay cuatro depósitos privados: soportes, archivo, respaldos y plantillas. Limitan el tipo y el
   tamaño de archivo, y las descargas usan enlaces que vencen en minutos.»
-- **Límite honesto:** hoy cualquier cuenta activa podría leer los PDF del depósito de soportes de otra dependencia usando
-  la API (falla S-1, corrección en construcción). No diga que «cada dependencia solo ve sus archivos» hasta que esté
-  corregida.
+- **Límite honesto:** hasta el 7 de diciembre cualquier cuenta activa podía leer los PDF del depósito de soportes de otra
+  dependencia usando la API (falla S-1). Ese día se corrigió con el script 46 en prueba y producción. Puede decir «cada
+  dependencia solo ve los PDF de sus registros», con un matiz: queda un caso estrecho (una ruta ajena exacta pasada a dos
+  funciones) que cierra el script 47.
 
 ### Edge Functions (funciones del servidor)
 
@@ -152,8 +153,8 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
   puerta de atrás.
 - **Frase para decir:** «Los permisos no dependen de la pantalla. Están en la base, tabla por tabla. Un secretario solo
   recibe los registros de su dependencia aunque use herramientas técnicas.»
-- **Límite honesto:** eso vale para las tablas. Para los PDF de soporte hay una falla abierta (S-1): cualquier cuenta
-  activa podría leerlos por la API. Si le preguntan por archivos, dígalo.
+- **Límite honesto:** desde el 7 de diciembre vale también para los PDF de soporte (falla S-1 corregida con el script 46).
+  Si le preguntan por archivos, mencione el caso estrecho que queda (script 47).
 
 ### Roles
 

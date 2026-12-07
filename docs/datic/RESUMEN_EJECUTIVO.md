@@ -39,13 +39,16 @@ PostgreSQL real en cada cambio (`CALIDAD_Y_PRUEBAS.md` §3.1); auditoría encade
 alterarla; por eso se verifica la cadena; `SEGURIDAD.md` §6 y §6.1); 0 vulnerabilidades de `npm audit` en las dependencias que llegan al navegador (`SEGURIDAD.md` §8; aparte, pdf.js 3.11.174 servido desde `vendor/` tiene la CVE-2024-4367, mitigada con `isEvalSupported: false`, `frontend/src/features/planes/leer-plan.ts:84-87`, L-43); cuatro comprobaciones
 obligatorias en GitHub para unir cambios (`CALIDAD_Y_PRUEBAS.md` §5.2).
 
-**Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`): PDF de soportes legibles por
-cualquier cuenta activa (S-1; script 46 en validación); registro público de cuentas **abierto** en producción por decisión
+**Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`). Las dos fallas altas del 7-dic-2026
+**ya están corregidas en producción**: PDF de soportes legibles por cualquier cuenta activa (S-1), corregido con el script
+46 el 7-dic-2026 en prueba y producción, 5/5 verificaciones (`supabase/46_soportes_por_dependencia.sql`; validación en
+`docs/backend/VALIDACION_SCRIPT_46.md`; queda un riesgo medio, una ruta ajena en dos funciones, para el script 47); y registro público de cuentas **abierto** en producción por decisión
 de la responsable (7-dic-2026): hasta ese día una cuenta `@cali.gov.co` nacía activa; **desde el script 45, ejecutado el
 7-dic-2026 en prueba y en producción con 8/8 verificaciones, toda cuenta nueva nace inactiva y sin rol** hasta que un
 administrador la active (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`; validación en
-`docs/backend/VALIDACION_SCRIPT_45.md`; `SEGURIDAD.md` S-1 y S-2); sin CSP; Ley 1581 parcial; restauración en otro
-servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida. Gobierno, riesgos, continuidad y operación:
+`docs/backend/VALIDACION_SCRIPT_45.md`; `SEGURIDAD.md` S-1 y S-2). **Siguen abiertas:** sin CSP; Ley 1581 parcial;
+restauración en otro servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida; solo la opción A de
+alojamiento funciona sin desarrollo. Gobierno, riesgos, continuidad y operación:
 `GOBIERNO_Y_OPERACION.md`.
 
 **Qué se necesita para migrarla** (`INSTALACION_Y_MIGRACION.md` §2 y §8; `DOCUMENTO_DATIC.md` §9):

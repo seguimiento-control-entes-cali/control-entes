@@ -97,8 +97,8 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   dejamos abierto a propósito [COMPLETAR POR ERIKA: el porqué; DATOS_POR_COMPLETAR n.º 14], y revisamos cada semana las
   cuentas pendientes.»
 - **Si insisten:** «Antes de la corrección, una cuenta así no veía requerimientos, planes, histórico ni directorio,
-  porque no tenía dependencia; sí veía la lista de entes, de dependencias y la configuración, y por la falla S-1 podía
-  leer los PDF de soporte. Ahora no ve nada salvo su propio perfil.»
+  porque no tenía dependencia; sí veía la lista de entes, de dependencias y la configuración, y por la falla S-1 (también
+  corregida el 7 de diciembre) podía leer los PDF de soporte. Ahora no ve nada salvo su propio perfil.»
 - **Cuidado:** la app no tiene pantalla de registro (`docs/datic/SEGURIDAD.md` §1.1); no diga que el funcionario «se
   registra desde la app».
 - **Respuesta técnica:** `SEGURIDAD.md` §1.6 y §11 (fila S-2); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-01.
@@ -108,14 +108,17 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 
 ### 8. ¿Una dependencia puede ver los documentos de otra? (hallazgo S-1)
 
-- **Respuesta corta:** «En la pantalla, no. Pero encontramos que, usando la API por fuera de la pantalla, una cuenta
-  activa podría leer los PDF de soporte de otras dependencias. Es una falla alta, la reportamos nosotros y la corrección
-  es un ajuste de permisos de los archivos.»
-- **Si insisten:** «Lo confirmamos en nuestra base de pruebas. Cómo se comporta exactamente en Supabase lo vamos a
-  comprobar en el proyecto de prueba.»
+- **Respuesta corta:** «Hoy no. El 7 de diciembre encontramos que, usando la API por fuera de la pantalla, una cuenta
+  activa podía leer los PDF de soporte de otras dependencias. Era una falla alta, la reportamos nosotros y la corregimos
+  ese mismo día en prueba y en producción: ahora cada quien ve solo el PDF de un registro que puede ver.»
+- **Si insisten:** «Lo comprobamos en el proyecto de prueba con cuentas ficticias, y en producción con una simulación de
+  solo lectura: el único PDF lo ven el administrador y Control Interno, no las otras dependencias. Queda un caso más
+  estrecho: quien conozca la ruta exacta de un archivo ajeno podría colgarlo de un registro suyo; ya no puede listar las
+  rutas, y lo cerramos con el siguiente script.»
 - **Respuesta técnica:** `SEGURIDAD.md` §4.2, §4.3 y §11 (fila S-1); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-02.
-- Estado al 7-dic: script 46 **en validación** (rama `fix/soportes-por-dependencia-46`).
-  [COMPLETAR el jueves: estado final de S-1.]
+- Estado al 7-dic: script 46 **unido y ejecutado** en prueba y producción (PR #111, `main` aab8def; 5/5 verificaciones;
+  `supabase/46_soportes_por_dependencia.sql`; `docs/backend/VALIDACION_SCRIPT_46.md`). Riesgo residual medio: `p_path` ajeno,
+  script 47 propuesto (informe §5; `LIMITACIONES_Y_PENDIENTES.md` L-02). [COMPLETAR el jueves: estado del script 47.]
 
 ### 9. ¿Por qué no está integrada con el directorio activo?
 

@@ -300,8 +300,8 @@ CLAUDE.md, «VERIFICADO (Claude, 6-dic-2026)» (histórico 3651).</sub>
 2. **«Los datos están en Supabase: una base PostgreSQL con usuarios, archivos y tareas programadas. Hoy en el plan
    gratuito.»**
 3. **«Los permisos los aplica la base de datos, tabla por tabla. Aunque alguien se salte la pantalla, la base no le deja
-   ver ni cambiar los registros que no le corresponden. Hay una excepción, en los PDF de soporte; se la cuento en
-   seguridad.»**
+   ver ni cambiar los registros que no le corresponden. Desde el 7 de diciembre eso vale también para los PDF de
+   soporte; se lo cuento en seguridad.»**
 4. **«Cada cambio pasa por pruebas automáticas en GitHub antes de unirse. Los permisos se prueban rol por rol en una base
    PostgreSQL real.»**
 5. **«Estamos construyendo un servidor propio en Python, con FastAPI. Hoy no está conectado: se conectará por partes, con
@@ -332,9 +332,10 @@ nació de ahí; no hubo abuso. Ese mismo día la corregimos en prueba y en produ
 inactiva, sin permisos, hasta que un administrador la active. El registro lo dejamos abierto a propósito,
 [COMPLETAR POR ERIKA: confirme el porqué; ver DATOS_POR_COMPLETAR n.º 14].»**
 
-**«S-1: según nuestra prueba, cualquier cuenta activa podría leer los PDF de soporte de otras dependencias, si usa la
-API por fuera de la pantalla. La pantalla no lo ofrece. La corrección es un ajuste de permisos de los archivos, en
-construcción.»**
+**«S-1: cualquier cuenta activa podía leer los PDF de soporte de otras dependencias, si usaba la API por fuera de la
+pantalla. La pantalla no lo ofrecía. También quedó corregida el 7 de diciembre, en prueba y en producción: ahora cada
+quien ve solo el PDF de un registro que puede ver, y lo comprobamos con cuentas de prueba. Queda un caso más estrecho,
+alguien que conozca la ruta exacta de un archivo ajeno, que se cierra con el siguiente script.»**
 
 **«También falta: la política de seguridad de contenido de la página, el aviso de privacidad de la Ley 1581 y la
 protección de contraseñas filtradas, que en el plan gratuito no está disponible. Todo está en el documento de
@@ -344,10 +345,11 @@ seguridad, con su gravedad y su plan.»**
 > `control-entes-prueba` y en producción con 8/8 verificaciones; en producción antes y después: 32 perfiles, 4 activos,
 > 513 registros de auditoría, 0 eslabones rotos (`supabase/45_cuentas_nuevas_inactivas.sql`;
 > `docs/backend/VALIDACION_SCRIPT_45.md`). El mismo script quitó a quien no ha iniciado sesión las 11 funciones especiales
-> que podía llamar. El registro público sigue abierto por su decisión del 7-dic-2026. **S-1** se corrige con el script 46,
-> **en validación**. Antes del viernes, pregunte a Claude en qué quedó el 46 y ajuste la frase.
->
-> [COMPLETAR el jueves: estado final de S-1 (corregida en prueba / en producción / pendiente).]
+> que podía llamar. El registro público sigue abierto por su decisión del 7-dic-2026. **S-1 corregida:** el script 46 se
+> unió (PR #111, `main` aab8def) y se ejecutó en prueba y producción con 5/5 verificaciones; en producción, con las cuentas
+> activas, el único PDF lo ven el administrador y Control Interno, y no el enlace ni el secretario de otras dependencias
+> (`supabase/46_soportes_por_dependencia.sql`; `docs/backend/VALIDACION_SCRIPT_46.md`). Riesgo que queda (medio): una ruta
+> ajena pasada a dos funciones; script 47 propuesto (§5 de ese informe).
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §0 (resumen), §1.3 (código de dos pasos), §1.6 y §4.3 (S-2 y S-1), §6 (auditoría),
 §7.6 (sin CSP), §8 (`npm audit --omit=dev`: 0 vulnerabilidades), §9.4 (contraseñas filtradas: solo plan Pro), §10.3
@@ -355,7 +357,7 @@ seguridad, con su gravedad y su plan.»**
 45); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público» (`disable_signup: false`,
 `mailer_autoconfirm: false`) y «Cuentas» (ninguna cuenta activa nació del registro público); ramas
 de S-2: `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md` (`main` e16397e); rama de
-S-1: `origin/fix/soportes-por-dependencia-46`; lector de PDF:
+S-1: `supabase/46_soportes_por_dependencia.sql` y `docs/backend/VALIDACION_SCRIPT_46.md` (`main` aab8def); lector de PDF:
 `docs/datic/DOCUMENTO_DATIC.md` §8.4 (pdf.js 3.11.174, CVE-2024-4367, mitigada con `isEvalSupported: false`).</sub>
 
 ---
@@ -401,4 +403,4 @@ La lista completa, con la línea exacta donde va cada dato y la pregunta para us
 
 Por verificar el jueves con Claude (no son datos suyos): que la app de prueba publicada tenga la última versión; que
 `npm run dev` en `frontend/` funcione en su portátil (plan B); que los botones del guion estén donde se dice (ensayo con
-cronómetro); el estado de S-1 y S-2.
+cronómetro); el estado del script 47 (`p_path` ajeno). S-1 y S-2 quedaron corregidas el 7-dic-2026.
