@@ -27,7 +27,8 @@ export const cabeceras = clave =>
   /^eyJ/.test(clave) ? { Authorization: `Bearer ${clave}`, apikey: clave } : { apikey: clave };
 /**
  * Antigüedad máxima (en días) de la copia de datos más reciente. Desde el script 38 (5-dic-2026) la copia de Supabase
- * es DIARIA: el lunes la copia del domingo tiene 1 día; con 3 se tolera un fallo aislado sin falsa alarma.
+ * es DIARIA: el lunes la copia del domingo tiene 1 día; con 3 se toleran hasta dos copias seguidas sin
+ * hacer sin falsa alarma, y avisa si faltan tres.
  */
 export const MAX_DIAS = 3;
 

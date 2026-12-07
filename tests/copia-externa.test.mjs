@@ -32,9 +32,12 @@ ok(MAX_DIAS === 3, 'límite de 3 días');
 ok(diasDesde('respaldo_2026-12-06_2300.json.gz', lunes) <= MAX_DIAS, 'copia del domingo (1 día): sin alerta');
 ok(
   diasDesde('respaldo_2026-12-04_2300.json.gz', lunes) <= MAX_DIAS,
-  'copia de 3 días (un fallo aislado): sin alerta'
+  'copia de 3 días (faltan 2 copias seguidas): sin alerta'
 );
-ok(diasDesde('respaldo_2026-12-03_2300.json.gz', lunes) > MAX_DIAS, 'copia de 4 días: alerta');
+ok(
+  diasDesde('respaldo_2026-12-03_2300.json.gz', lunes) > MAX_DIAS,
+  'copia de 4 días (faltan 3 copias seguidas): alerta'
+);
 ok(diasDesde('sin-fecha.gz') === Infinity, 'nombre sin fecha');
 
 // Listado recursivo: las carpetas (sin id) se recorren; los archivos (con id) se devuelven con su ruta completa

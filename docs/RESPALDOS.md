@@ -24,7 +24,7 @@ No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las 
 - **Automática:** **todos los días a las 11:00 p. m.** (hora de Colombia). La tarea la crea
   `supabase/21_programar_tareas_boveda.sql` y `supabase/38_respaldo_diario.sql` la vuelve diaria (hallazgo AD-6). En producción
   el 38 se ejecutó el 5-dic-2026 (antes era cada domingo a las 11:00 p. m.); la primera copia diaria es la del 5-dic 11:00 p. m.
-  (por verificar el 6-dic). Ver «Copia diaria (script 38)».
+  (verificada el 6-dic-2026, solo lectura: `respaldo_2026-12-05_2300.json.gz`, 414 KB, formato 3, evento info; 8 copias en el depósito). Ver «Copia diaria (script 38)».
 - **Manual:** Configuración → Copias de seguridad → *Crear copia ahora* (solo el Super administrador, con su código de dos pasos).
 - **Fuera de Supabase:** descargue una copia a un equipo o carpeta institucional al menos una vez al mes
   (*Descargar* en la misma tarjeta). Una copia que solo vive en el mismo proveedor no protege si se pierde el proyecto.
@@ -39,7 +39,8 @@ No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las 
   llamada sin sesión: 401, lo correcto). (2) Lectura previa igual a la de la mañana: `respaldo-semanal` jobid 2, `0 4 * * 1`,
   activa; los 2 secretos presentes; 7 copias guardadas; las 3 últimas corridas (15, 22 y 29-nov) `succeeded`. (3) 38 ejecutado:
   verificación 7/7 `true`; jobid 2 queda `0 4 * * *`. Primera copia diaria: 5-dic 11:00 p. m. (archivo
-  `respaldo_2026-12-05_2300.json.gz` y su evento en Salud del sistema): **por verificar el 6-dic**. Con 7 copias y límite de 14,
+  `respaldo_2026-12-05_2300.json.gz` y su evento en Salud del sistema): **verificada el 6-dic-2026** (solo lectura en producción:
+  414 KB, evento info «Copia de seguridad creada», formato 3, 6-dic 04:00 UTC; 8 copias en el depósito). Con 7 copias y límite de 14,
   el borrado de la más vieja empieza en la ejecución diaria 8 (15 − 7).
 - **Diferencia entre lo desplegado y el repositorio (solo un comentario).** La función desplegada (versión 6, 5-dic-2026, desde
   main eb6379d) dice en su encabezado «los domingos a las 11:00 p. m.»; el repositorio ahora dice «todos los días a las 11:00 p. m.
@@ -262,7 +263,7 @@ documentos del archivo van a la papelera y solo el Super administrador los elimi
 Cada lunes, la tarea de GitHub **Copia externa cifrada** (`.github/workflows/copia-externa.yml`) descarga la copia de
 datos más reciente del depósito `respaldos` y **todos los archivos** de `soportes` y `archivo` (con `MANIFIESTO.csv`),
 los empaqueta y los **cifra con AES-256** antes de guardarlos como artefacto de GitHub por 90 días. Si la copia de
-datos tiene más de 9 días o algo falla, GitHub avisa por correo. El plan gratuito de Supabase no tiene copias propias:
+datos tiene más de 3 días (`MAX_DIAS`, `scripts/copia-externa.mjs`) o algo falla, GitHub avisa por correo. El plan gratuito de Supabase no tiene copias propias:
 esta es la copia que sobrevive si el proyecto se pierde.
 
 **Secretos** (GitHub → Settings → Secrets and variables → Actions): `SUPABASE_SERVICE_ROLE_KEY` y
