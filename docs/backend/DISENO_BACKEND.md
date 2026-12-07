@@ -1011,3 +1011,34 @@ verificaciones de permisos (RLS) rol por rol en PostgreSQL»: la cifra 172 coinc
    momento.
 5. (Observación) El turno del límite de `verificar` se gasta aunque la base falle (503): el usuario espera 30 s para
    reintentar. Aceptable con valores provisionales (P-28); revisar en B-44.
+
+### 15.6 Puesta al día con main a9731a9: scripts 39 y 40 (7-dic-2026, implementador; SIN validar por otro agente)
+
+`git merge origin/main` (a9731a9: PR #94 con los scripts 39 y 40 y PR #101 con la guarda del 40) en
+`feat/backend-b24-27`, sin conflictos. La base de las pruebas del backend es `supabase/00_instalar_todo.sql`
+(`tests/integracion/preparar_bd.py:28`), que ya trae el 39 y el 40; las pruebas siguen a la base («la base manda»).
+
+**Pruebas que repiten `tests/rls.test.mjs` (diff de 2a4d7a6 leído caso por caso).**
+- Sección 3: el cierre exige el PDF (`39:203-205`: `p_path` empieza por la vigencia y `p_hash` de 64 hex). El cierre
+  válido lleva ruta y huella (la huella va como parámetro `$2`) y se agrega «sin el PDF no se cierra» → 11
+  verificaciones.
+- Sección 4: plan y hallazgo los crea Control Interno (políticas del 39, H5); el paso 3 (la dependencia agrega un
+  hallazgo) ahora falla por RLS, como en el JS. Mismo número de verificaciones (32).
+- Sección 5: el aviso «ya fue cargado» trae el nombre de la dependencia y la fecha, sin correo (39, H8).
+- `TOTAL_JS` suma 173; `test_b27_sigue_al_js.py` fija la huella nueva (ab365371…) y anota la vieja (8390815…).
+- Las reglas del 40 (el Super administrador no reporta avances, un plan solo entra a ejecución con todo validado,
+  nadie valida lo propio) NO están en `rls.test.mjs` sino en `tests/permisos-planes-39-40.test.mjs`, que B-27 no repite.
+
+**Código del backend.** `src/` no reporta avances, no crea planes ni cierra requerimientos (los módulos son
+`identidad` y `auditoria`). Lo único que la base nueva exigía: el 39 agrega la marca `req.interno`
+(`39:208` y `:214`), con la que `req_cierre_guard` deja pasar el cierre (`39:506`); es el mismo tipo de marca que
+`pm.interno`. `core/contexto_bd.py` ahora la lee en las 4 consultas de estado y se niega a confirmar (o descarta la
+conexión) si queda encendida, igual que `pm.interno`; el candado de código prohíbe `req.interno` fuera de esa puerta
+(main ya lo prohibía en el SQL que llega, `core/sql_permitido.py`). Pruebas nuevas: `test_contexto_bd.py` (conexión
+contaminada con `req.interno` y «si el código enciende la marca de requerimientos no se confirma nada»),
+`test_ronda2_restos_y_cadenas.py` (verificación por sentencia) y `test_candados_sql.py`.
+
+**Pendiente (fuera de este PR: toca el 37, que pide «sí» expreso).** La verificación del script 37 rechaza ajustes
+persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `req.%`: un `alter role all set
+req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
+`contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.

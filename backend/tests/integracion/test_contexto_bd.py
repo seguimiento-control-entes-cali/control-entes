@@ -466,10 +466,17 @@ async def test_si_el_codigo_enciende_la_marca_interna_de_requerimientos_no_se_co
     """Script 39 (H10): ``req.interno`` deja pasar el cierre directo de un requerimiento (``req_cierre_guard``); si el
     código del backend la encendiera, el contexto debe negarse a confirmar y el cambio no debe quedar."""
     antes = await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
+    id_abierto = await conexion_admin.fetchval("select id from public.requerimientos where estado = 'abierto' limit 1")
+    assert id_abierto is not None  # la base de prueba trae requerimientos abiertos (preparar_bd.py)
+    cierre_directo = (
+        "update public.requerimientos set estado = 'cerrado', orfeo_salida = '2026120700000001',"
+        " fecha_cierre = fecha_radicacion where id = $1"
+    )
     with pytest.raises(IdentidadNoVerificada, match="marca interna de requerimientos"):
         async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
             await bd.execute("select set_config('req.interno', '1', true)")
-            await bd.execute("update public.requerimientos set estado = 'cerrado' where estado <> 'cerrado'")
+            # con la marca, la guarda del cierre (sin PDF) deja pasar el cambio: por eso el contexto no debe confirmar
+            assert await bd.execute(cierre_directo, id_abierto) == "UPDATE 1"
     assert (
         await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
         == antes
