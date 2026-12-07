@@ -54,6 +54,11 @@ declare
     -- funciones de disparador (no son security definer): solo la huella
     'pm_hallazgos_rol_guard', jsonb_build_array('56f7c1f11277551593d538a9f4164ea9', '680257d178e2a23968a80b6e58420c7c'),
     'pm_acciones_rol_guard',  jsonb_build_array('7a2357f9f2dd65f1991e435f43388d19', 'f82e28da6fbe0ed8ca1e31678027ef0f'));
+  -- Variantes de la versión previa que solo difieren en espacios (se aceptan además de las de arriba).
+  -- pm_revisar_avance en producción (lectura del 6-dic-2026): el texto del 19 con saltos de línea de Windows (CRLF) y
+  -- un espacio en las 2 líneas vacías; sin espacios es idéntico al del 19, comentarios incluidos (f64b96da…).
+  v_variantes constant jsonb := jsonb_build_object(
+    'pm_revisar_avance',      jsonb_build_array('34f959a698bb66f957e17ae51543815b'));
   r   record;
   v_n int;
 begin
@@ -66,7 +71,8 @@ begin
     end if;
     if not exists (select 1 from pg_proc p
                     where p.pronamespace = 'public'::regnamespace and p.proname = r.nombre
-                      and r.huellas ? md5(replace(p.prosrc, E'\r', ''))) then
+                      and (r.huellas ? md5(replace(p.prosrc, E'\r', ''))
+                           or coalesce(v_variantes -> r.nombre, '[]'::jsonb) ? md5(replace(p.prosrc, E'\r', '')))) then
       raise exception 'La función public.% no coincide con ninguna versión esperada (¿falta ejecutar el script 39?). No se cambió nada.', r.nombre;
     end if;
     if r.definer and not exists (select 1 from pg_proc p
