@@ -31,15 +31,18 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 - Tercer corte (6-dic-2026, 11:10 p. m., misma fuente): 85 registros menos el excluido = **84**; 16 nuevos desde el
   segundo corte (5 implementadores, 10 validadores y 1 experto en Control Interno). Desde el 5-dic en la tarde varios
   implementadores usan Opus y un validador (script 41) usó Sonnet: el rol se clasifica por la descripción («Validar» =
-  validador), no solo por el modelo. El orden de los registros es por fecha de modificación del archivo: por verificar
+  validador), no solo por el modelo. La lista del corte se tomó a las 11:10 p. m. por fecha de modificación de cada archivo (el
+  último, «Validar PR #101 guarda del 40», figuraba a las 11:04 p. m.; su archivo se volvió a modificar al terminar el agente,
+  05:02 UTC del 7-dic): por verificar
   la hora exacta de creación de cada uno.
 - Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
   de la 3.0): **por verificar**. La cifra es un mínimo.
 - Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
   (O6/O7)»): son dos registros distintos y se cuentan como dos.
 - El **coordinador** (Claude en la conversación principal con Erika) no está en la cuenta: reparte, une y ejecuta lo autorizado.
-- La clasificación por rol sigue el modelo y la descripción: Sonnet = implementador; Opus con «Validar» o «Revalidar» = validador;
-  el resto de Opus = análisis, diseño, auditoría, documentos y demo.
+- La clasificación por rol sigue la descripción: «Validar» o «Revalidar» = validador; tareas de implementar, corregir, preparar
+  o terminar = implementador; el resto = análisis, diseño, auditoría, documentos y demo. El modelo se anota aparte (hasta el
+  segundo corte coincidía: Sonnet = implementador, Opus = validador o análisis).
 
 ## Implementadores · 32
 

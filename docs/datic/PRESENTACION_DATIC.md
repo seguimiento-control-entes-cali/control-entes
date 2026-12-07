@@ -83,7 +83,7 @@
 
 ### 11. Cómo trabajan los agentes
 - **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
-- **Contenido:** **84 agentes del proyecto** (actualizado el 7-dic-2026, 12:00 a. m.): 32 implementadores, 39 validadores
+- **Contenido:** **84 agentes del proyecto** (corte del 6-dic-2026, 11:10 p. m.): 32 implementadores, 39 validadores
   independientes y 13 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
   de las sesiones con registro pudo haber otros. 101 PR, 96 unidos (API de GitHub, 7-dic-2026 05:00 UTC; actualizar antes de la
   cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
