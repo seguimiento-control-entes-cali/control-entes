@@ -10,7 +10,7 @@ trabajar abre una transacción explícita y, dentro de ella, en este orden:
 2. cambia al rol de trabajo con ``set local role authenticated``;
 3. comprueba, en la misma transacción, que ``auth.uid()`` es el ``sub`` pedido y que el rol actual es ``authenticated``
    (V-01): si no coincide, aborta. Lo mismo se comprueba otra vez justo antes de confirmar (si el código del llamador
-   cambió de rol o dejó ``pm.interno`` encendido, no se confirma nada).
+   cambió de rol o dejó ``pm.interno`` o ``req.interno`` encendido, no se confirma nada).
 
 Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados_sql.py`` vigila (V-02, V-04):
 
@@ -37,7 +37,8 @@ Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados
   entonces TODA transacción de usuario que no diga lo contrario la usa (una prueba falla si se desconecta:
   ``tests/unit/test_config.py``).
 
-Este es el único archivo de ``src/`` que puede contener ``set_config``, ``set role``, ``request.jwt`` o ``pm.interno``.
+Este es el único archivo de ``src/`` que puede contener ``set_config``, ``set role``, ``request.jwt``, ``pm.interno``
+o ``req.interno`` (la marca del script 39 que deja a ``cerrar_requerimiento`` cerrar un requerimiento).
 """
 
 from __future__ import annotations
@@ -88,13 +89,14 @@ _SQL_CAMBIAR_ROL: Final = "set local role authenticated"
 # La segunda lee auth.uid() y solo corre si el rol sigue siendo el de trabajo.
 _SQL_ESTADO_DE_TRANSACCION: Final = (
     "select current_user::text as usuario, coalesce(current_setting('pm.interno', true), '') as pm_interno,"
-    " transaction_timestamp() as inicio"
+    " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio"
 )
 _SQL_QUIEN_ES: Final = "select auth.uid()::text as uid"
 # Al EMPEZAR (el rol acaba de cambiarse y aún no hay con qué comparar) basta una sola consulta: se ahorra un viaje.
 _SQL_IDENTIDAD_INICIAL: Final = (
     "select auth.uid()::text as uid, current_user::text as usuario,"
-    " coalesce(current_setting('pm.interno', true), '') as pm_interno, transaction_timestamp() as inicio"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio"
 )
 # Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes,
 # y sin tablas temporales ni sentencias preparadas con nombre (sobreviven al RESET ALL de asyncpg y quedarían a la vista
@@ -104,6 +106,7 @@ _SQL_ESTADO_LIMPIO: Final = (
     " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
     " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
     " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " coalesce(current_setting('req.interno', true), '') as req_interno,"
     " (select count(*) from pg_catalog.pg_class where relnamespace = pg_catalog.pg_my_temp_schema()) as temporales,"
     " (select count(*) from pg_catalog.pg_prepared_statements) as preparadas"
 )
@@ -115,6 +118,7 @@ _SQL_TRAS_REINICIO: Final = (
     " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
     " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
     " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " coalesce(current_setting('req.interno', true), '') as req_interno,"
     " pg_catalog.pg_my_temp_schema()::int as esquema_temporal,"
     " (select count(*) from pg_catalog.pg_prepared_statements) as preparadas,"
     " (select count(*) from pg_catalog.pg_cursors where name <> '') as cursores"
@@ -310,6 +314,8 @@ async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str, inic
             raise IdentidadNoVerificada(f"El rol actual no es {ROL_DE_TRABAJO} ({cuando}).")
         if estado["pm_interno"] != "":
             raise IdentidadNoVerificada(f"La marca interna de planes quedó encendida ({cuando}).")
+        if estado["req_interno"] != "":  # script 39 (H10): la marca que deja cerrar un requerimiento sin la función
+            raise IdentidadNoVerificada(f"La marca interna de requerimientos quedó encendida ({cuando}).")
         uid = estado["uid"] if inicio is None else await conexion.fetchval(_SQL_QUIEN_ES)
     except asyncpg.InFailedSQLTransactionError as exc:
         raise TransaccionAbortada("Un error de SQL abortó la transacción: no se confirma nada.") from exc
@@ -335,6 +341,8 @@ async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) ->
         problemas.append("claims de usuario sin limpiar")
     if fila["pm_interno"] != "":
         problemas.append("marca interna de planes encendida")
+    if fila["req_interno"] != "":
+        problemas.append("marca interna de requerimientos encendida")
     if fila["temporales"] or fila["preparadas"]:
         problemas.append("tablas temporales o sentencias preparadas de un usuario")
     if conexion.is_in_transaction():
@@ -355,7 +363,7 @@ async def verificar_tras_reinicio(conexion: ConexionBd, rol_de_conexion: str) ->
     problemas: list[str] = []
     if fila["usuario"] != rol_de_conexion or fila["sesion"] != rol_de_conexion:
         problemas.append("rol distinto del de conexión")
-    if fila["claims"] != "" or fila["sub"] != "" or fila["pm_interno"] != "":
+    if fila["claims"] != "" or fila["sub"] != "" or fila["pm_interno"] != "" or fila["req_interno"] != "":
         problemas.append("claims o marcas sin limpiar")
     if fila["esquema_temporal"] != 0:
         problemas.append("esquema temporal creado en la sesión")

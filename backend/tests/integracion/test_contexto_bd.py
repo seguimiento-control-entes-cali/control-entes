@@ -358,6 +358,7 @@ async def test_un_pool_sin_reinicio_si_deja_pasar_la_identidad_con_set_config_de
         "select set_config('request.jwt.claims', '{\"aal\":\"aal2\"}', false)",
         "select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', false)",
         "select set_config('pm.interno', '1', false)",
+        "select set_config('req.interno', '1', false)",
         "set role authenticated",
         "create temp table tabla_de_un_usuario (x int)",
         "prepare sentencia_de_un_usuario as select 1",
@@ -366,6 +367,7 @@ async def test_un_pool_sin_reinicio_si_deja_pasar_la_identidad_con_set_config_de
         "claims_de_sesion",
         "sub_de_sesion",
         "pm_interno_de_sesion",
+        "req_interno_de_sesion",
         "set_role_de_sesion",
         "tabla_temporal",
         "sentencia_preparada",
@@ -455,6 +457,23 @@ async def test_si_el_codigo_enciende_la_marca_interna_de_planes_no_se_confirma_n
     with pytest.raises(IdentidadNoVerificada, match="marca interna"):
         async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
             await bd.execute("select set_config('pm.interno', '1', true)")
+    assert_limpia(await estado_crudo(pool))
+
+
+async def test_si_el_codigo_enciende_la_marca_interna_de_requerimientos_no_se_confirma_nada(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Script 39 (H10): ``req.interno`` deja pasar el cierre directo de un requerimiento (``req_cierre_guard``); si el
+    código del backend la encendiera, el contexto debe negarse a confirmar y el cambio no debe quedar."""
+    antes = await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
+    with pytest.raises(IdentidadNoVerificada, match="marca interna de requerimientos"):
+        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
+            await bd.execute("select set_config('req.interno', '1', true)")
+            await bd.execute("update public.requerimientos set estado = 'cerrado' where estado <> 'cerrado'")
+    assert (
+        await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
+        == antes
+    )
     assert_limpia(await estado_crudo(pool))
 
 
