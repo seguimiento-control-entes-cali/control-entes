@@ -1,0 +1,42 @@
+# Revisión automática de dependencias (hallazgos AD-9 y F-3 de la auditoría DATIC; docs/datic/AUDITORIA_COMPLETA_7DIC.md).
+# Dependabot abre un PR cuando hay una versión nueva; ningún PR se une solo: pasa las mismas pruebas obligatorias
+# de main y lo revisa una persona. Mensual y con pocos PR abiertos para no llenar el repositorio.
+version: 2
+updates:
+  - package-ecosystem: npm # herramientas de desarrollo de la raíz (la 2.6.2 no tiene dependencias en ejecución)
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      raiz:
+        patterns: ['*']
+  - package-ecosystem: npm # app 3.0
+    directory: /frontend
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      frontend:
+        patterns: ['*']
+  - package-ecosystem: uv # backend (FastAPI), backend/uv.lock
+    directory: /backend
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      backend:
+        patterns: ['*']
+  - package-ecosystem: docker # imagen base del backend (fijada por digest)
+    directory: /backend
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+  - package-ecosystem: github-actions # acciones de los flujos de .github/workflows
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      acciones:
+        patterns: ['*']
