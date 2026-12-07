@@ -30,7 +30,7 @@ ya estaba al día y trae el 47 (`grep -c 47_soporte_path_propio supabase/00_inst
 | mismo, con mi corrección (+7 pruebas) | `1576 passed, 9 xfailed in 223.16s` |
 | `pytest tests/integracion/test_requerimientos_api.py -v` (`CE_EXIGIR_BD=1`) | `22 passed in 87.03s`; repetido con la corrección: `22 passed in 167.61s` |
 | `test_matriz_endpoint_rol_bd.py` + `test_catalogos_api.py` | `77 passed` (= 35 + 42, como afirma) |
-| integración completa `pytest tests/integracion` | ver §(a-bis) |
+| integración completa `pytest tests/integracion` | `627 passed` (sin omitidas; ver §(a-bis)) |
 
 **La variante del 47 NO se omite.** Con `CE_EXIGIR_BD=1` y `-v` salen `PASSED` (no `SKIPPED`):
 `test_con_el_47_el_cierre_por_la_api_sigue_funcionando` y `test_con_el_47_un_pdf_ajeno_se_rechaza_en_la_base`
@@ -47,7 +47,7 @@ fallas. Queda como **«por verificar»**: que no haya una prueba frágil frente 
 
 ### (a-bis) Integración completa
 
-Ver el apartado «Resultado de la integración completa» al final.
+`CE_PG_ADMIN_URL=postgresql://postgres@127.0.0.1:54329/postgres CE_EXIGIR_BD=1 uv run pytest tests/integracion -q -rs` (con mi corrección ya aplicada): `627 passed in 18850.66s (5:14:10)`, sin una sola omitida (con `CE_EXIGIR_BD=1` faltar la base sería error; `-rs` no listó omisiones). El tiempo del reloj no es fiable (el equipo suspendió la sesión varias veces durante la corrida; la suite real tardó unos 30 minutos de trabajo efectivo): por verificar solo en Actions.
 
 ## (b) El token nunca se registra ni se imprime; nunca `service_role`
 
