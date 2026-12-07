@@ -13,9 +13,12 @@
   simulación de Supabase que `tests/rls.test.mjs:28-40`, y se consultaron `pg_policies`, `pg_class`, `pg_trigger`,
   `pg_proc` y `storage.buckets`. Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13
   de archivos), 4 depósitos y 45 disparadores. **Es lo que instalan los scripts del repositorio, no una lectura de
-  producción** (no se consultó Supabase en esta tarea). Diferencia conocida: producción no tiene la tabla `pm_avisos`
-  (script 24 no instalado a propósito, CLAUDE.md del proyecto, «Funciones nuevas aprobadas»); la igualdad completa entre
-  repositorio y producción está **por verificar** (hallazgo AD-15, `docs/datic/AUDITORIA_COMPLETA_7DIC.md:51`).
+  producción** (este agente no consultó Supabase). **Contraste con producción** (conteos de solo lectura del coordinador,
+  7-dic-2026, después del script 44: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en
+  `public` y 13 en `storage.objects`, 53 funciones, 43 disparadores y los mismos 4 depósitos. La diferencia es justo la
+  tabla `pm_avisos` (script 24 no instalado a propósito): una tabla, su política, su disparador y sus 4 índices. El rol
+  `ce_app` (script 37) **no existe** en producción. Que el **texto** de cada política y función sea idéntico al del
+  repositorio sigue **por verificar** (hallazgo AD-15, `docs/datic/AUDITORIA_COMPLETA_7DIC.md:51`).
 - **Documentos relacionados (no se repiten aquí):** `docs/datic/MATRIZ_PERMISOS_ROLES.md` (qué hace cada rol, con la norma),
   `docs/datic/AUDITORIA_COMPLETA_7DIC.md` (auditoría del repositorio), `docs/LEY_1581_README.md` (agenda de datos
   personales), `docs/RESPALDOS.md` (copias), `SECURITY.md` (cómo reportar una vulnerabilidad). La arquitectura y el modelo
@@ -70,7 +73,8 @@
   resultados). Las cuentas se crean por invitación desde la función `gestion-cuentas` (§1.5). Ver S-2 sobre el registro
   directo por la API.
 - **La app no guarda contraseñas:** `profiles` no tiene columna de clave (`supabase/01_schema.sql:45-53`); las maneja
-  Supabase Auth. El algoritmo de hash de Supabase Auth: **por verificar** (no está en el repositorio).
+  Supabase Auth, que guarda solo la huella **bcrypt** con sal en `auth.users.encrypted_password` (fuente externa:
+  documentación oficial de Supabase, https://supabase.com/docs/guides/auth/password-security, consultada por el coordinador el 7-dic-2026; no está en el repositorio).
 
 ### 1.2 Sesiones
 
@@ -110,8 +114,10 @@
   (`docs/datic/DOCUMENTO_DATIC.md:685-689`): quien cambie su contraseña llamando directo a la API podría usar una más corta.
 - **Contraseñas filtradas:** la protección de Supabase contra contraseñas conocidas (HaveIBeenPwned) está **apagada en
   producción** (aviso `auth_leaked_password_protection`, `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md`,
-  punto 5). Activarla es configuración de autenticación: requiere el «sí» de Erika; si el plan gratuito la permite: **por
-  verificar**.
+  punto 5). Según la documentación oficial de Supabase («Leaked password protection is available on the Pro Plan and
+  above», https://supabase.com/docs/guides/auth/password-security, consultada el 7-dic-2026), **en el plan gratuito actual no se puede activar**: depende de la decisión
+  del plan con DATIC (hallazgo F-1). Activarla, si se cambia de plan, es configuración de autenticación y requiere el «sí»
+  de Erika.
 - **Cambio de contraseña:** desde «Mi cuenta» (`sb.auth.updateUser`, `frontend/src/datos/supabase/index.ts:223`).
 
 ### 1.5 Recuperación de contraseña e invitaciones
@@ -154,7 +160,8 @@
 Cinco roles de usuario, fijados por una restricción de la columna `profiles.rol` (`supabase/01_schema.sql:49-50`):
 `admin` (Super administrador), `alcalde` (Alcalde / Despacho), `control_interno`, `secretario` y `enlace`. «Su dependencia»
 es la de la cuenta (`current_dep()`, `supabase/01_schema.sql:81-84`). El rol `ce_app` del script 37 no es de usuario: es la
-conexión técnica del backend, sin permisos propios (`supabase/37_rol_aplicacion.sql:4-8`). La pantalla solo decide qué se
+conexión técnica del backend, sin permisos propios (`supabase/37_rol_aplicacion.sql:4-8`); **no existe en producción**:
+el script 37 no se ha ejecutado (requiere el «sí» expreso de Erika; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`). La pantalla solo decide qué se
 muestra; la seguridad real la da la base (`frontend/src/dominio/roles.ts:2-3`).
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo (resumen)
@@ -522,8 +529,10 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
 
 - **Qué dice:** está apagada la revisión de contraseñas filtradas en Supabase Auth.
 - **En claro:** una persona podría usar una contraseña que ya apareció en filtraciones públicas.
-- **Qué se hará:** activarla es configuración de autenticación (requiere el «sí» de Erika); disponibilidad en el plan
-  gratuito: **por verificar**.
+- **Qué se hará:** en el plan gratuito actual **no está disponible** (solo en el plan Pro o superior, https://supabase.com/docs/guides/auth/password-security). Se decide
+  con DATIC junto con el plan de producción (F-1); si se cambia de plan, se activa con el «sí» de Erika. Mientras tanto,
+  la regla de 10 caracteres con letras y números de la pantalla y el código de dos pasos del Super administrador son las
+  defensas.
 
 ---
 
@@ -585,7 +594,7 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                               | **Alta**                                       | Script numerado: lectura solo de rutas de registros que la persona puede ver; prueba que falle sin él | Validación de otro agente; prueba y producción |
 | S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo                        | **Alta (si el registro público está abierto)** | Verificar el ajuste del panel; cerrarlo; `handle_new_user` crea perfiles inactivos                    | «Sí» de Erika (configuración de autenticación) |
 | AD-8  | Sin CSP ni cabeceras de seguridad                                                     | Alta                                           | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                            | DATIC                                          |
-| §9.4  | Contraseñas filtradas sin revisar                                                     | Alta                                           | Activar la protección en Auth                                                                         | «Sí» de Erika; plan de Supabase                |
+| §9.4  | Contraseñas filtradas sin revisar                                                     | Alta                                           | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar        | DATIC (plan); «sí» de Erika                    |
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                           | Alta                                           | Jurídica, DATIC y Planeación                                                                          | Fuera del código                               |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)          | Media                                          | Script de `revoke` con lista blanca                                                                   | Validación y ensayo en prueba                  |
 | §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI | Media                                          | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                               | Validación de otro agente                      |
@@ -608,7 +617,8 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 2. Comportamiento real de la API de Storage de Supabase con `soportes_read` (S-1 se confirmó en PGlite con `storage`
    simulado).
 3. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
-4. Algoritmo de hash de contraseñas de Supabase Auth y disponibilidad de la protección de contraseñas filtradas en el plan.
+4. (Resuelto con la documentación oficial: bcrypt; contraseñas filtradas solo en el plan Pro o superior.) Queda por
+   verificar solo el plan que se elija con DATIC.
 5. `pip-audit` del backend (herramienta no instalada).
 6. Igualdad completa entre las políticas y funciones de producción y las del repositorio (AD-15).
 7. Plantillas `innerHTML` de la 2.6.2 que se arman fuera de la línea de asignación; validación formulario por formulario.
