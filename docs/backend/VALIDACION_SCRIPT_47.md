@@ -168,7 +168,7 @@ backend pytest tests/unit/test_b27_sigue_al_js.py DESPUÉS de la corrección 5 �
 
 ## 10. Comprobaciones de GitHub
 
-GITHUB
+En 3a2b7ae (rama recibida): calidad (UTC), calidad (America/Bogota) y backend-puerta en ROJO (paso «Pruebas»; causa en la sección 6, punto 5); frontend, pruebas y cambios en verde. En edbcefa (esta validación): en curso al entregar; POR VERIFICAR que queden en verde antes de unir.
 
 ## 11. Lista exacta para ejecutar en `control-entes-prueba` y después en producción
 
