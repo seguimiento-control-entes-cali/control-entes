@@ -6285,14 +6285,16 @@ select
 --
 --   Antes: cerrar_requerimiento (versión del 39, 39_alinear_permisos_planes.sql:181-219) solo exigía que la ruta empezara
 --          por la vigencia del requerimiento (39:202) y pm_reportar_avance (versión del 40, 40_suscribir_y_autovalidacion.sql:
---          325-375) que empezara por pm/<plan>/ y SOLO cuando no se daba radicado ORFEO (40:363-366): con radicado, cualquier
+--          325-375) que empezara por pm/<plan>/ y SOLO cuando no se daba radicado ORFEO (40:364-367): con radicado, cualquier
 --          ruta. Ninguna comprobaba que el archivo existiera ni quién lo subió. Como la política soportes_read del 46 deja leer
 --          el PDF de todo registro que la persona ve, un usuario de la dependencia A que conociera la ruta exacta de un PDF de
 --          la dependencia B podía «colgarlo» de un registro suyo (cerrar su requerimiento o reportar su avance con esa ruta)
 --          y desde ese momento leerlo; además su registro quedaba con un soporte equivocado.
 --   Ahora, en las dos funciones, si se da una ruta (p_path no nulo ni vacío), además de lo de antes se exige:
 --     (a) que exista en storage.objects, depósito 'soportes', con owner = auth.uid() (la cuenta que registra es la que lo
---         subió; Supabase Storage anota en owner a quien sube, y el 46 ya se apoya en esa columna para la cláusula (d));
+--         subió; el 46 ya se apoya en esa misma columna para su cláusula (d), 46:16. Que Storage llene owner al subir
+--         con la sesión del usuario: POR VERIFICAR en control-entes-prueba antes de producción; la lectura previa (4)
+--         cuenta los objetos sin owner);
 --     (b) que ningún requerimiento ni ningún avance tenga ya esa ruta como soporte_path (un PDF es soporte de un solo
 --         registro);
 --     (c) el formato con el que la app arma la ruta al subir:
@@ -6305,11 +6307,11 @@ select
 --     Si algo de esto falla, el mismo mensaje para todos los casos («El PDF del soporte no es válido…»): así la función
 --     no sirve para averiguar si existe un archivo ajeno.
 --   Sin ruta (p_path nulo) todo sigue igual: el cierre sigue pidiendo el PDF con el mensaje de siempre (39:202-204) y el
---   avance con radicado ORFEO y sin PDF sigue entrando (40:363-366). Una ruta vacía ('') en un avance con radicado tampoco
+--   avance con radicado ORFEO y sin PDF sigue entrando (40:364-367). Una ruta vacía ('') en un avance con radicado tampoco
 --   cambia (se trata como sin PDF, igual que hoy).
 --   Super administrador: cerrar_requerimiento le deja cerrar requerimientos de cualquier dependencia (39:190 y 39:196), y la app
 --   sube el PDF y llama a la función en la MISMA sesión (3.0: frontend/src/datos/supabase/index.ts:1038-1056; 2.6.2:
---   src/js/04-capa-de-datos.js:391-413): el PDF queda con owner = su propia cuenta, así que (a) se cumple. No hay en el
+--   src/js/04-capa-de-datos.js:391-415): el PDF queda con owner = su propia cuenta, así que (a) se cumple. No hay en el
 --   código ninguna pantalla en la que una cuenta suba el PDF y otra registre el cierre o el avance (las únicas subidas a
 --   «soportes» son esas dos y las de avances: index.ts:663 y 1042; 04-capa-de-datos.js:400; 19-planes-de-mejoramiento.js:842).
 --   pm_reportar_avance ya no admite al Super administrador (40:339-341). Cada intento sube un archivo nuevo con la hora en
@@ -6324,7 +6326,7 @@ select
 -- al final, justo antes de escribir), las políticas y los datos existentes (la regla se aplica hacia adelante; la lectura
 -- previa cuenta cuántas rutas ya guardadas no cumplirían el formato, solo como información).
 -- Las dos funciones son security definer y su dueño lee storage.objects sin pasar por la RLS (en producción postgres tiene
--- bypassrls, verificado por el coordinador el 7-dic-2026; la lectura previa lo vuelve a mostrar).
+-- bypassrls según lo leyó el coordinador el 7-dic-2026; la lectura previa lo vuelve a mostrar en dueno_bypassrls).
 --
 -- Protección: antes de cambiar algo revisa que cada función sea una versión conocida (huella md5 del código SIN los CR ni
 -- los espacios o tabuladores al final de cada línea, como el 41, el 44 y el 45): cerrar_requerimiento del 39 o la de este
