@@ -1119,3 +1119,87 @@ B-30/B-31 y la matriz con base siguen en verde, pero B-27 (heredado del PR #100)
 `test_rls_por_el_backend.py` («3 failed, 77 passed in 306.52s»: sección 3, el cierre ahora exige el PDF; sección 4, la
 dependencia ya no crea el plan; sección 5, el informe importado). Se corrige en el PR #100 (adaptar B-27 a los scripts
 39 y 40), no aquí, para no repetir trabajo; esta rama lo recibirá al unir #100.
+
+## 17. Módulos `actividad`, `cruces` e `historico` (B-33 y B-32; 7-dic-2026, implementador del frente 2; SIN validar por otro agente)
+
+Rama `feat/backend-b32-33`, creada desde `feat/backend-b30-31` (PR #103, que depende del PR #100). Hereda las pruebas
+de B-27 que fallan por los scripts 39 y 40 (ver el final de §16); no se tocan aquí: llegan corregidas con el PR #100.
+
+### 17.1 B-33 · `actividad`
+Rutas en `backend/src/control_entes/modules/actividad/api/rutas.py`, prefijo `/api/v1/actividad`.
+`SUPERVISION` = admin, alcalde y control interno (`rutas.py:47`):
+
+| Ruta | Contrato 3.0 (`frontend/src/datos/contratos/index.ts`) | Acceso (fuente) | Qué hace |
+|---|---|---|---|
+| `GET /perfiles` | `perfiles()` | SUPERVISION (`rutas.py:118-124`; la base deja además ver la fila propia, `05_actividad_informes.sql:35-36`) | perfiles ordenados por correo |
+| `GET /accesos` | `ultimosAccesos()` | SUPERVISION (`rutas.py:132-137`; `acc_read`, `05:29`) | último ingreso de cada usuario (`max(created_at)` por `user_id`) |
+| `GET /notificaciones` | `notificaciones()` | cualquier rol; la base recorta (`notif_read`, `04_directorio_notificaciones.sql:43-45`) | últimas 300, `created_at desc, id desc` |
+| `GET /informes` | `informes()` | cualquier rol; la base recorta (`inf_read`, `05:31`) | últimos 100 |
+| `POST /notificaciones` → 204 | `registrarNotificacion` | SUPERVISION (`rutas.py:180-187`; `notif_ins`, `04:46`) | valores por defecto de `supabase/index.ts:475-487` (`canal \|\| 'whatsapp'`, `tpl ?? ''`) |
+| `POST /informes` → 204 | `registrarInforme` | cualquier rol (`rutas.py:205-212`; `inf_ins`, `05:30`: `generado_por = auth.uid()`) | `corte` vacío → `null`; mal escrito → 422 |
+
+### 17.2 B-33 · `cruces`
+Rutas en `backend/src/control_entes/modules/cruces/api/rutas.py`, prefijo `/api/v1/cruces`:
+
+| Ruta | Contrato 3.0 | Acceso (fuente) | Qué hace |
+|---|---|---|---|
+| `GET /temas` | `temasManuales()` | cualquier rol (`tema_read`, `08_cruces_temas.sql:58`) | objeto por llave |
+| `GET /revisiones` | `revisiones()` | cualquier rol (`cruce_read`, `08:60`) | objeto por clave |
+| `PUT /temas` (`{llave, tema}`) → 204 | `guardarTema` | SUPERVISION (`rutas.py:108-115`; `tema_write`, `08:59`) | tema vacío = borrar la decisión (`supabase/index.ts:1094-1105`); si no, `insert ... on conflict do update` |
+| `PUT /revisiones` (`{clave, estado, nota}`) → 204 | `guardarRevision` | SUPERVISION (`rutas.py:121-128`; `cruce_write`, `08:61`) | estado vacío = borrar; quién y cuándo los firma la base (`firmar_decision`, `08:30-36`) |
+
+### 17.3 B-32 · `historico` (riesgo ALTO)
+Rutas en `backend/src/control_entes/modules/historico/api/rutas.py`, prefijo `/api/v1/historico`:
+
+| Ruta | Contrato 3.0 | Acceso (fuente) | Qué hace |
+|---|---|---|---|
+| `GET /radicados` | `radicados()` | cualquier rol (`rutas.py:165-171`); la base recorta por dependencia (`hist_read`, `03_historico.sql:44-48`; `req_read`, `01_schema.sql:354-357`) | histórico más los cierres hechos en la app, con el mismo cálculo de la 3.0 (`frontend/src/dominio/historico.ts`, días hábiles y festivos portados a Python) |
+| `POST /cargas` → 200 con el resultado | `cargarVigencias` | SOLO admin (`rutas.py:202-208`; la función, `16_carga_excel.sql:49-50`) | llama a `cargar_historico` en UNA transacción, con el usuario fijado |
+
+**Por qué la carga es segura por el backend.** `cargar_historico` borra y reinserta las vigencias (`16:63`) y solo revisa
+el rol si hay usuario (`16:49`). Por el backend siempre hay usuario: `TransaccionesDeUsuario` fija los datos del token y
+el rol `authenticated` antes de llamar (`core/contexto_bd.py`). Así el control de `16:49` siempre se aplica.
+Las barreras son tres:
+
+1. La ruta solo admite admin (403 para los demás, sin tocar la base).
+2. Si la ruta se saltara, la función rechaza a quien no es admin con su propio mensaje (`16:50`).
+3. Todo va en una sola transacción: si una fila falla, el borrado de `16:63` también se deshace.
+
+Además: un límite de frecuencia de una carga a la vez y una cada `INTERVALO_CARGA_S` = 30 s por copia del backend (valores
+provisionales); topes de 50 000 filas y 20 vigencias; y un cuerpo cerrado (`extra=forbid`), con enteros de 32 bits y fechas
+`AAAA-MM-DD` reales.
+
+**Diferencias a propósito con la 3.0 y con §11:**
+
+- `GET /accesos` mira todas las filas; la 3.0 solo mira las últimas 1000.
+- Un error de lectura se responde como error, en lugar de devolver una lista vacía.
+- La llave o clave de cruces va en el cuerpo, no en la ruta, porque los radicados pueden traer `/`, `?` o `#`.
+- Los registros responden 204.
+- `cerradaApp` va siempre (false si no aplica).
+- El resultado de la carga trae `antes` y `despues` (los devuelve `16:117-120`) y no trae `demo`.
+- Perfiles y accesos son solo para SUPERVISION, aunque la base deja ver la fila propia: la 3.0 solo los pide en el panel
+  de actividad.
+
+**Pruebas:**
+
+- Paridad con la 3.0: `backend/tests/unit/paridad_historico.json` lo genera `tests/unit/generar_paridad_historico.mjs` con
+  el TypeScript de la 3.0. Trae festivos 2020-2035, días hábiles y 11 radicados con 7 cierres, y las huellas de los 4
+  archivos fuente (si cambian, la prueba lo exige regenerar).
+- Contrato: `tests/contrato/test_contratos_actividad_cruces_historico.py`.
+- Unidad: `tests/unit/test_historico.py` y `tests/unit/test_actividad_cruces.py`.
+- Matriz endpoint × rol: 12 filas nuevas en `tests/permisos/matriz_esperada.py`.
+- Integración con la base local (copia propia por prueba): `tests/integracion/test_actividad_cruces_api.py` y
+  `tests/integracion/test_historico_api.py`. Esta última demuestra: carga buena con siembra y retiro de casos abiertos,
+  `historico_cargas` y la cadena de auditoría firmadas por el admin; cuatro formas de carga fallida que dejan TODO igual
+  (histórico, cargas, requerimientos, entes y auditoría); 403 por la API y rechazo de la base sin la ruta para alcalde,
+  control interno, secretario y enlace; radicados con cierres de la app recortados por dependencia; y una carga de 4000
+  registros dentro de 8 s.
+
+**Por verificar:**
+
+- El enmascarado del asunto y del celular en las respuestas (B-38 y C0).
+- El `statement_timeout` real del rol `authenticated` en Supabase (la carga grande se midió solo en local).
+- Los valores definitivos del límite de cargas.
+- Hallazgo fuera de este alcance: `scripts/detectar-cambios-backend.mjs` no incluye `frontend/src/dominio/` en las rutas
+  que disparan las pruebas del backend. Un cambio en `historico.ts` no correría la prueba de paridad en GitHub. Se
+  reporta y no se cambia aquí.
