@@ -82,6 +82,29 @@ describe('3.0 · Cuentas y roles (demo)', () => {
     );
     expect(await screen.findByText('Cuenta actualizada')).toBeTruthy();
   });
+
+  // Validación del PR #113 (L-53): en «Otras cuentas», volver a activar una cuenta pasa por la función gestion-cuentas
+  // (acción 'activar'), también si se desactivó en la misma pantalla (la fila se recarga después de guardar).
+  it('otras cuentas: desactivar y volver a activar en la misma pantalla activa por la función', async () => {
+    await entrarAdmin();
+    const otras = await screen.findByRole('table', { name: 'Otras cuentas' });
+    const fila = () => within(otras).getByText('despacho.demo@cali.gov.co').closest('tr') as HTMLElement;
+    fireEvent.change(within(fila()).getByLabelText('Activo despacho.demo@cali.gov.co'), {
+      target: { value: 'false' }
+    });
+    fireEvent.click(within(fila()).getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Cuenta actualizada')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        (within(fila()).getByLabelText('Activo despacho.demo@cali.gov.co') as HTMLSelectElement).value
+      ).toBe('false')
+    );
+    fireEvent.change(within(fila()).getByLabelText('Activo despacho.demo@cali.gov.co'), {
+      target: { value: 'true' }
+    });
+    fireEvent.click(within(fila()).getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Cuenta activada.')).toBeTruthy();
+  });
 });
 
 describe('3.0 · Clave temporal (sin correo)', () => {

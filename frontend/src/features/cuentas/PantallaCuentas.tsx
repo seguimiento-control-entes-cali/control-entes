@@ -7,6 +7,7 @@ import { useState } from 'react';
 import {
   cuentaDe,
   estadoCuenta,
+  guardarOtraCuenta,
   MATRIZ_PERMISOS,
   otrasCuentas,
   titularCompleto,
@@ -327,16 +328,25 @@ export function BotonClaveTemporal({ id, correo }: { id: string; correo: string 
 function FilaOtra({ p, deps }: { p: Cuenta; deps: readonly { id: number; nombre: string }[] }) {
   const { cuentas } = useDatos();
   const avisar = useAvisos();
+  const refrescar = useRefrescar();
   const [rol, setRol] = useState(p.rol);
   const [dep, setDep] = useState(p.dependencia_id == null ? '' : String(p.dependencia_id));
   const [activo, setActivo] = useState(p.activo ? 'true' : 'false');
   const guardar = async () => {
     try {
-      await cuentas.guardar({ id: p.id, rol, dependencia_id: dep ? +dep : null, activo: activo === 'true' });
-      avisar('Cuenta actualizada', 'ok');
+      // Activar pasa por la función gestion-cuentas (asegura las cuentas que no nacieron por invitación)
+      const mensaje = await guardarOtraCuenta(cuentas, p, {
+        rol,
+        dependencia_id: dep ? +dep : null,
+        activo: activo === 'true'
+      });
+      avisar(mensaje, 'ok');
     } catch (e) {
       avisar((e as Error).message, 'error');
     }
+    // Validación PR #113: recargar la lista para que «p.activo» no quede viejo. Si no, desactivar y luego volver a
+    // activar en la misma pantalla guardaba activo = true directo en profiles, sin pasar por la función.
+    await refrescar();
   };
   return (
     <tr>

@@ -1,0 +1,68 @@
+// «Otras cuentas» (hallazgo L-53, 7-dic-2026): activar una cuenta inactiva pasa SIEMPRE por la función gestion-cuentas
+// (acción 'activar'), que asegura las cuentas que no nacieron por invitación; nunca por una escritura directa en
+// profiles con activo = true. Lo demás (rol, dependencia, desactivar) se guarda como antes.
+import { describe, expect, it } from 'vitest';
+import { guardarOtraCuenta, type AccionCuenta, type Cuenta } from '../src/dominio/cuentas';
+
+const repo = (falla = false) => {
+  const llamadas: unknown[] = [];
+  return {
+    llamadas,
+    guardar: async (c: Pick<Cuenta, 'id' | 'rol' | 'dependencia_id' | 'activo'>) => {
+      llamadas.push(['guardar', c]);
+    },
+    gestionar: async (accion: AccionCuenta, datos: Record<string, unknown>) => {
+      llamadas.push(['gestionar', accion, datos]);
+      if (falla) throw new Error('No se pudo leer la cuenta en Supabase');
+      return { mensaje: 'Cuenta activada.' };
+    }
+  };
+};
+
+describe('guardarOtraCuenta', () => {
+  it('activar una cuenta inactiva: guarda rol y dependencia sin activarla y activa por la función', async () => {
+    const r = repo();
+    const m = await guardarOtraCuenta(
+      r,
+      { id: 'u1', activo: false },
+      { rol: 'enlace', dependencia_id: 7, activo: true }
+    );
+    expect(r.llamadas).toEqual([
+      ['guardar', { id: 'u1', rol: 'enlace', dependencia_id: 7, activo: false }],
+      ['gestionar', 'activar', { id: 'u1' }]
+    ]);
+    expect(m).toBe('Cuenta activada.');
+  });
+
+  it('si la función falla, la cuenta no queda activa por la escritura directa', async () => {
+    const r = repo(true);
+    await expect(
+      guardarOtraCuenta(r, { id: 'u1', activo: false }, { rol: 'enlace', dependencia_id: null, activo: true })
+    ).rejects.toThrow('No se pudo leer la cuenta');
+    expect(r.llamadas.filter(l => (l as unknown[])[0] === 'guardar')).toEqual([
+      ['guardar', { id: 'u1', rol: 'enlace', dependencia_id: null, activo: false }]
+    ]);
+  });
+
+  it('sin activar: solo guarda (cambiar rol o desactivar), como antes', async () => {
+    const r = repo();
+    expect(
+      await guardarOtraCuenta(
+        r,
+        { id: 'u2', activo: true },
+        { rol: 'alcalde', dependencia_id: null, activo: true }
+      )
+    ).toBe('Cuenta actualizada');
+    expect(
+      await guardarOtraCuenta(
+        r,
+        { id: 'u2', activo: true },
+        { rol: 'alcalde', dependencia_id: null, activo: false }
+      )
+    ).toBe('Cuenta actualizada');
+    expect(r.llamadas).toEqual([
+      ['guardar', { id: 'u2', rol: 'alcalde', dependencia_id: null, activo: true }],
+      ['guardar', { id: 'u2', rol: 'alcalde', dependencia_id: null, activo: false }]
+    ]);
+  });
+});

@@ -15,6 +15,7 @@ PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por
 PRUEBAS.push('cuentas-nuevas-45.test.mjs'); // script 45: cuentas nuevas inactivas y anon sin funciones security definer (PGlite)
 PRUEBAS.push('soportes-por-dependencia-46.test.mjs'); // script 46: los PDF de soportes solo de registros que la persona ve (S-1, PGlite)
 PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se registra al cerrar o reportar lo subió la misma cuenta (PGlite)
+PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
