@@ -91,9 +91,9 @@
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
 ### 12. Datos y continuidad
-- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
+- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria desde el 5-dic-2026.
 - **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
-  scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
+  scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
 ### 13. Seguridad: lo hecho y lo que falta
