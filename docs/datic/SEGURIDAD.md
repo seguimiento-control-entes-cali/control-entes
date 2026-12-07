@@ -53,10 +53,10 @@
   script 46** (`supabase/46_soportes_por_dependencia.sql`; validación en `docs/backend/VALIDACION_SCRIPT_46.md`; PR #111,
   `main` aab8def), ejecutado en prueba y producción con 5/5 verificaciones (dato del coordinador). Riesgo residual medio:
   ruta ajena en `cerrar_requerimiento` y `pm_reportar_avance` (script 47 propuesto; §4.3).
-- **S-2 · Alta (confirmado en producción el 7-dic-2026).** El registro público de Supabase Auth está **abierto**
-  (`/auth/v1/settings` de producción: `disable_signup: false`, `mailer_autoconfirm: false`;
-  `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público de Supabase Auth»). Toda cuenta nueva con
-  correo `@cali.gov.co` nace **activa** como `enlace` (`supabase/01_schema.sql:56-69`), sin pasar por la función de
+- **S-2 · Alta (confirmado en producción el 7-dic-2026; cerrado de raíz ese mismo día).** El registro público de Supabase
+  Auth estaba **abierto** (`/auth/v1/settings` de producción, lectura de la mañana: `disable_signup: false`,
+  `mailer_autoconfirm: false`; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público de Supabase
+  Auth»). Toda cuenta nueva con correo `@cali.gov.co` nacía **activa** como `enlace` (`supabase/01_schema.sql:56-69`), sin pasar por la función de
   invitación. Quien tenga un buzón institucional y confirme el correo obtiene un rol (sin dependencia) y, por S-1, podría
   leer todos los soportes. Confirmado en PGlite simulando el registro (§1.6). **Ninguna cuenta activa de producción nació
   del registro público** (misma evidencia, «Cuentas»). **Corregido el 7-dic-2026 con el script 45**
@@ -64,7 +64,9 @@
   `main` e16397e), ejecutado en `control-entes-prueba` y en producción con 8/8 verificaciones en verdadero (dato del
   coordinador, 7-dic-2026; producción antes y después: 32 perfiles, 4 activos, 513 filas de auditoría, 0 eslabones rotos).
   Desde entonces toda cuenta nueva nace **inactiva** (`45:113-126`) y sin rol hasta que el Super administrador la active.
-  El registro público sigue abierto por decisión de Erika (§1.6).
+  **Registro público cerrado el 7-dic-2026** por decisión de Erika, en prueba y en producción: `disable_signup: true` y un
+  intento de registro responde HTTP 422 `signup_disabled` (§1.6; evidencia, «Notas posteriores»). Las cuentas se crean
+  **solo por invitación** desde Gestión de cuentas; el script 45 queda como segunda barrera.
 - **S-3 · Media.** `config` no tiene disparador de auditoría (lista de disparadores, §6.2): cambios del correo
   disciplinario, del umbral del semáforo o de las casillas de activación no quedan en la bitácora.
 - **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore:14`) pero no `frontend/.env.local`, que es justamente el archivo
@@ -83,8 +85,8 @@
   redes sociales ni con el directorio activo de la Alcaldía (búsqueda de `signInWithOAuth`/`signInWithSSO` en `frontend/src`
   y `src/js`: sin resultados). **Integración con el directorio activo: no implementada.**
 - **Registro:** ninguna de las dos apps tiene pantalla de registro (búsqueda de `signUp` en `frontend/src` y `src/js`: sin
-  resultados). Las cuentas se crean por invitación desde la función `gestion-cuentas` (§1.5). Ver S-2 sobre el registro
-  directo por la API.
+  resultados). Las cuentas se crean por invitación desde la función `gestion-cuentas` (§1.5). El registro directo por la
+  API quedó **cerrado** el 7-dic-2026 (S-2, §1.6).
 - **La app no guarda contraseñas:** `profiles` no tiene columna de clave (`supabase/01_schema.sql:45-53`); las maneja
   Supabase Auth, que guarda solo la huella **bcrypt** con sal en `auth.users.encrypted_password` (fuente externa:
   documentación oficial de Supabase, https://supabase.com/docs/guides/auth/password-security, consultada por el coordinador el 7-dic-2026; no está en el repositorio).
@@ -160,17 +162,30 @@
 - **Prueba (PGlite, 7-dic-2026, datos ficticios):** al insertar en `auth.users` una cuenta `@cali.gov.co` (lo que haría un
   registro por la API), el perfil quedó `rol = enlace`, `activo = true`, sin dependencia; `current_rol()` devolvió
   `enlace` y la sesión vio el PDF de prueba del depósito `soportes`. Una cuenta de otro dominio quedó inactiva.
-- **Riesgo confirmado:** el registro público de producción está **abierto** (`disable_signup: false`; exige confirmar
-  el correo, `mailer_autoconfirm: false`), leído el 7-dic-2026 en el punto público `/auth/v1/settings`
+- **Riesgo confirmado (mañana del 7-dic-2026):** el registro público de producción estaba **abierto** (`disable_signup:
+false`; exigía confirmar el correo, `mailer_autoconfirm: false`), leído en el punto público `/auth/v1/settings`
   (`docs/datic/evidencias/produccion_conteos_2026-12-07.md`). Antes del 45, cualquier persona con un buzón `@cali.gov.co`
   podía crearse una cuenta activa sin invitación; desde el 45 la cuenta queda inactiva, sin rol, y solo ve su propio perfil
   (`profiles_read`, vigente desde `supabase/05_actividad_informes.sql:35-36`). A esa fecha, de 32 perfiles solo 4 están activos y **ninguno nació del registro
   público** (misma evidencia; dos de las activas, la de Control Interno del 17-nov y la de un secretario del 20-nov, se
-  crearon sin invitación: las creó la responsable del proyecto, según ella confirmó el 7-dic-2026). Decisión de Erika (7-dic-2026): el registro público **se queda abierto**; la protección es el script 45, que hace que `handle_new_user` cree el perfil **inactivo** siempre (la invitación ya lo
-  activa, `gestion-cuentas/index.ts:109-111`); el 45 se unió (PR #110, `main` e16397e) y se ejecutó el 7-dic-2026 en prueba y
-  en producción (8/8 verificaciones; `docs/backend/VALIDACION_SCRIPT_45.md`). Riesgo que queda: la acción «invitar» de
-  `gestion-cuentas` activa sin aviso una cuenta que ya existía por auto-registro (`gestion-cuentas/index.ts:100-111`;
-  `LIMITACIONES_Y_PENDIENTES.md` L-53). Procedimiento de revisión de cuentas pendientes: `GOBIERNO_Y_OPERACION.md` §6.
+  crearon sin invitación: las creó la responsable del proyecto, según ella confirmó el 7-dic-2026). El 45 se unió (PR #110,
+  `main` e16397e) y se ejecutó el 7-dic-2026 en prueba y en producción (8/8 verificaciones;
+  `docs/backend/VALIDACION_SCRIPT_45.md`).
+- **Registro público cerrado (7-dic-2026, decisión de Erika: «okey entonces ciérralo»).** Claude lo cerró en el panel de
+  `control-entes-prueba` y de producción: Authentication → Sign In / Providers → «Allow new users to sign up» **apagado**;
+  lo demás quedó igual (confirmar el correo encendido; vinculación manual e ingreso anónimo apagados). Comprobado en los
+  dos proyectos: `/auth/v1/settings` devuelve `disable_signup: true` y un intento de registro con un correo ficticio
+  responde **HTTP 422 `signup_disabled`**. La invitación desde el panel de Supabase sigue funcionando
+  (probado en prueba: la cuenta invitada quedó con `invited_at` y con el perfil **inactivo**, lo que confirma el 45). En
+  producción, la dirección `/v3/` siguió respondiendo 200 y había 32 perfiles, 4 activos (dato del coordinador). Volver
+  atrás: encender la misma opción. Fuente: CLAUDE.md del proyecto, «REGISTRO PÚBLICO CERRADO»; salidas en la evidencia,
+  «Notas posteriores». Desde entonces las cuentas se crean **solo por invitación** desde Gestión de cuentas. Que «invitar» y «preparar» de Gestión de cuentas (`gestion-cuentas`) funcionen con el registro cerrado: **por verificar** en prueba (`supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
+- **Defensa en profundidad que se mantiene:** (1) el script 45: toda cuenta nueva nace **inactiva**; (2) la corrección de
+  L-53 en `gestion-cuentas` (PR #113, `main` b86071c): antes de activar o preparar una cuenta que no nació por invitación
+  ni la creó la función, le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace para que el
+  titular defina la suya (`supabase/functions/gestion-cuentas/index.ts:95-121`; regla de confianza en
+  `gestion-cuentas/reglas.js:33`). Esa corrección está **unida en el repositorio pero sin desplegar** en Supabase: por
+  desplegar, primero en prueba. Procedimiento de revisión de cuentas: `GOBIERNO_Y_OPERACION.md` §6.
 
 ---
 
@@ -626,32 +641,32 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 ## 11. Debilidades que deben volverse tareas
 
-| Id    | Debilidad                                                                                                      | Gravedad | Propuesta                                                                                                             | Requiere                                                            |
-| ----- | -------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | **Hecho** con el script 46; queda `p_path` ajeno (media): script 47 propuesto                                         | 46 ejecutado el 7-dic-2026 en prueba y producción; el 47, por hacer |
-| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta** | Registro abierto por decisión de Erika (7-dic-2026); script 45 (`handle_new_user` crea perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; queda L-53          |
-| AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                            | DATIC                                                               |
-| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta     | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                        | DATIC (plan); «sí» de Erika                                         |
-| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta     | Jurídica, DATIC y Planeación                                                                                          | Fuera del código                                                    |
-| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media    | **Hecho** con el script 45 (`45:128-138`)                                                                             | Ejecutado el 7-dic-2026 en prueba y producción                      |
-| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media    | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                               | Validación de otro agente                                           |
-| S-3   | `config` sin auditoría                                                                                         | Media    | Disparador `audit_trigger` en `config` (script numerado)                                                              | Ensayo en prueba                                                    |
-| §6.4  | Descargas de PDF no registradas                                                                                | Media    | Registro de descargas (función o backend, B-34)                                                                       | Decisión con Jurídica                                               |
-| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media    | P14: obligatorio para Control Interno y Alcalde                                                                       | Decisión de Erika                                                   |
-| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media    | Fijar el mínimo en Supabase Auth                                                                                      | «Sí» de Erika                                                       |
-| §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja     | Recalcularla en el servidor (backend, módulo `archivo`)                                                               | Backend                                                             |
-| §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja     | Script numerado                                                                                                       | Ensayo en prueba                                                    |
-| §9.2  | `pg_net` en `public`                                                                                           | Baja     | Revisar con las tareas programadas                                                                                    | Ensayo en prueba                                                    |
-| S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja     | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                     | Ninguno especial                                                    |
-| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja     | Una línea más en `scripts/build.mjs:52` con su prueba                                                                 | Ninguno especial                                                    |
-| §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja     | Limitar a planes donde la dependencia tiene hallazgos                                                                 | Script numerado                                                     |
+| Id    | Debilidad                                                                                                      | Gravedad | Propuesta                                                                                                                   | Requiere                                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | **Hecho** con el script 46; queda `p_path` ajeno (media): script 47 propuesto                                               | 46 ejecutado el 7-dic-2026 en prueba y producción; el 47, por hacer                       |
+| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta** | **Cerrado de raíz:** registro público apagado el 7-dic-2026 (decisión de Erika) y script 45 (perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; L-53 corregida en código, falta desplegar |
+| AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                                  | DATIC                                                                                     |
+| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta     | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                              | DATIC (plan); «sí» de Erika                                                               |
+| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta     | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
+| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media    | **Hecho** con el script 45 (`45:128-138`)                                                                                   | Ejecutado el 7-dic-2026 en prueba y producción                                            |
+| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media    | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                                     | Validación de otro agente                                                                 |
+| S-3   | `config` sin auditoría                                                                                         | Media    | Disparador `audit_trigger` en `config` (script numerado)                                                                    | Ensayo en prueba                                                                          |
+| §6.4  | Descargas de PDF no registradas                                                                                | Media    | Registro de descargas (función o backend, B-34)                                                                             | Decisión con Jurídica                                                                     |
+| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media    | P14: obligatorio para Control Interno y Alcalde                                                                             | Decisión de Erika                                                                         |
+| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media    | Fijar el mínimo en Supabase Auth                                                                                            | «Sí» de Erika                                                                             |
+| §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja     | Recalcularla en el servidor (backend, módulo `archivo`)                                                                     | Backend                                                                                   |
+| §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja     | Script numerado                                                                                                             | Ensayo en prueba                                                                          |
+| §9.2  | `pg_net` en `public`                                                                                           | Baja     | Revisar con las tareas programadas                                                                                          | Ensayo en prueba                                                                          |
+| S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja     | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                           | Ninguno especial                                                                          |
+| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja     | Una línea más en `scripts/build.mjs:52` con su prueba                                                                       | Ninguno especial                                                                          |
+| §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja     | Limitar a planes donde la dependencia tiene hallazgos                                                                       | Script numerado                                                                           |
 
 ---
 
 ## 12. Lo que quedó «por verificar»
 
-1. (Resuelto el 7-dic-2026: el registro público está **abierto**; S-2 es Alta. Evidencia:
-   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`.)
+1. (Resuelto el 7-dic-2026: el registro público estaba **abierto**; S-2 es Alta. Ese mismo día se cerró en prueba y
+   producción: `disable_signup: true`. Evidencia: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`.)
 2. (Resuelto el 7-dic-2026: comportamiento de `soportes_read` comprobado en `control-entes-prueba` con cuentas ficticias y en
    producción con una simulación de solo lectura; `docs/backend/VALIDACION_SCRIPT_46.md`.)
 3. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.

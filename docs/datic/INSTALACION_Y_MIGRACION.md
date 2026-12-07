@@ -13,7 +13,7 @@ sin perder nada, cómo funcionan los **respaldos** y qué **llaves rotar** despu
   repositorio se marcan **[Recomendación]**.
 - No contiene valores de claves, contraseñas ni correos reales: solo **nombres** de variables.
 - **Actualizado el 7-dic-2026** tras la auditoría del expediente (`AUDITORIA_EXPEDIENTE_DATIC.md`): §2.2 (bloqueo de B1,
-  C-2), §3.2 (`psql`, instalar sin 24/37), §3.4 (registro público y valores por anotar), §3.9 nueva (primer Super
+  C-2), §3.2 (`psql`, instalar sin 24/37), §3.4 (registro público apagado y valores por anotar), §3.9 nueva (primer Super
   administrador, C-1), §8 y §9. Esas partes se leyeron en `main` **e16397e** (incluye el script 45).
 - Documentos hermanos: `ARQUITECTURA.md` (piezas y versiones), `MODELO_DE_DATOS.md`, `SEGURIDAD.md`,
   `FUNCIONALIDADES.md` (qué hace cada función y tarea programada) y `CALIDAD_Y_PRUEBAS.md`. La guía del backend está en
@@ -176,14 +176,21 @@ Las 13 políticas de `storage.objects` vienen en los scripts (evidencia del 7-di
    hora (`docs/DESPLIEGUE.md:149-151`). Traducir las plantillas «Invite user» y «Reset password» (misma fuente).
 4. **Firma de los tokens:** producción y prueba firman con una clave asimétrica ES256 publicada en JWKS
    (`backend/.env.example:33`). En una instalación nueva: **por verificar** cómo se configura.
-5. **Registro público (sign up):** en producción está **abierto** y exige confirmar el correo (`disable_signup: false`,
-   `mailer_autoconfirm: false`; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público»). Se deja así
-   **por decisión de la responsable del proyecto (7-dic-2026)**; el control que lo compensa es el script 45, incluido en el
-   `00`: toda cuenta nueva nace **inactiva** y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el
-   Super administrador la active, más la revisión periódica de cuentas pendientes (`GOBIERNO_Y_OPERACION.md` §6). En una
-   instalación nueva, **[Recomendación]**: dejar la confirmación de correo encendida y decidir con DATIC si el registro se
-   cierra; si se cierra, comprobar antes en un proyecto de prueba que «invitar» y «preparar» de `gestion-cuentas` siguen
-   funcionando (**por verificar**, `supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
+5. **Registro público (sign up): apagarlo.** Las cuentas se crean **solo por invitación** desde Gestión de cuentas; la app
+   no tiene pantalla de registro (`SEGURIDAD.md` §1.1). En producción y en `control-entes-prueba` se cerró el 7-dic-2026
+   (`GOBIERNO_Y_OPERACION.md` §6.1; salidas en `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Notas
+   posteriores»). En una instalación nueva:
+   - **Paso:** panel → Authentication → Sign In / Providers → «Allow new users to sign up» **apagado**; dejar «Confirm
+     email» encendido y la vinculación manual y el ingreso anónimo apagados (así quedó producción).
+   - **Verificación:** `GET https://<proyecto>.supabase.co/auth/v1/settings` con la clave publicable debe devolver
+     `"disable_signup": true`; un intento de registro con un correo ficticio debe responder **HTTP 422** con el código
+     `signup_disabled`. Después, invitar una cuenta de prueba y comprobar que
+     llega con `invited_at` y con el perfil **inactivo** (así se comprobó en prueba el 7-dic-2026 con «Send invitation»
+     del panel). Que «invitar» y «preparar» de `gestion-cuentas` funcionen con el registro cerrado: **por verificar** con
+     un caso de prueba (la invitación del panel sí funcionó; `supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
+   - **Segunda barrera:** el script 45, incluido en el `00`: toda cuenta nueva nace **inactiva** y sin rol
+     (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el Super administrador la active; más la revisión
+     periódica de cuentas (`GOBIERNO_Y_OPERACION.md` §6).
 6. **Valores que faltan por anotar** (hallazgo I-7): duración del token, mínimo de contraseña del servidor (la app pide 10
    caracteres con letras y números, `frontend/src/dominio/seguridad.ts:8`) y límites de intentos: **por verificar** con
    una lectura del panel de producción (`LIMITACIONES_Y_PENDIENTES.md` L-55).
@@ -304,9 +311,11 @@ desde el script 45, que el `00` ya incluye (`supabase/45_cuentas_nuevas_inactiva
      catálogo la función la crea (`supabase/functions/gestion-cuentas/index.ts:73-82`, `:97-99`). Para una cuenta que ya
      existe, el rol, la dependencia y el estado se cambian en «Otras cuentas» (`PantallaCuentas.tsx:327-375`), que escribe
      en `profiles` con la política que solo permite al administrador (`supabase/01_schema.sql:350-351`).
-   - Cuentas que alguien creó por el registro público: aparecen **inactivas** como `enlace` en «Otras cuentas». Solo se
-     activan si se confirma quién es la persona (procedimiento en `GOBIERNO_Y_OPERACION.md` §6). No usar «Invitar
-     usuario» sobre ese correo: hoy activa la cuenta sin enviar la invitación (`LIMITACIONES_Y_PENDIENTES.md` L-53).
+   - Con el registro público apagado (paso 5 de §3.4) no deberían aparecer cuentas que nadie pidió. Si aparece una
+     **inactiva** como `enlace` en «Otras cuentas», solo se activa si se confirma quién es la persona (procedimiento en
+     `GOBIERNO_Y_OPERACION.md` §6). Desplegar antes la versión de `gestion-cuentas` con la corrección de L-53 (`main`
+     b86071c), que al activar una cuenta que no nació por invitación le reinicia la contraseña
+     (`LIMITACIONES_Y_PENDIENTES.md` L-53).
 6. **Datos iniciales.**
    - **Catálogos:** el `00` trae los entes de control y las dependencias del script 02 (`supabase/02_seed.sql`;
      `supabase/00_instalar_todo.sql:7`). Se revisan y completan en la app (Entes y Dependencias, solo el administrador

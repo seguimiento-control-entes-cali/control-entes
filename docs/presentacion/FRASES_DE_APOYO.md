@@ -19,9 +19,11 @@ van a revisar el código; lo que usted diga hoy lo van a comprobar mañana.
 **Plazo sugerido para comprometerse:** dos días hábiles (por ejemplo, «el martes 15 de diciembre»). Si es algo que
 requiere un cambio en el sistema, no prometa fecha de arreglo: prometa fecha de **respuesta** con el plan.
 
-> Recuerde: del 19-dic-2026 al 6-ene-2027 no se hacen cambios en producción. No prometa arreglos para esas fechas.
+> Recuerde: ya no hay ventana cerrada de fin de año (usted decidió el 7-dic-2026 trabajar todo el tiempo). Todo cambio en
+> producción sigue la regla: primero en prueba, lectura previa y verificación. Prometa fecha de respuesta, no de arreglo.
 >
-> <sub>Fuente: `docs/datic/DOCUMENTO_DATIC.md` §10 («Sin cambios en producción del 19-dic-2026 al 6-ene-2027»).</sub>
+> <sub>Fuente: CLAUDE.md del proyecto, «RESPUESTAS de Erika» (7-dic-2026), punto b («voy a trabajar todo el tiempo»). Reemplaza la
+> ventana del 19-dic al 6-ene que traía `docs/datic/DOCUMENTO_DATIC.md` §10.</sub>
 
 ---
 
@@ -71,18 +73,18 @@ Fórmula: **lo reconozco + qué riesgo tiene + qué estamos haciendo + qué nece
 
 Ejemplos ya preparados:
 
-| Debilidad                                   | Frase                                                                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fallas S-1 y S-2 (7-dic)                    | «Las encontramos nosotros el 7 de diciembre. Ninguna cuenta activa nació del registro público. Las dos quedaron corregidas ese mismo día, primero en prueba y después en producción.» |
-| Plan gratuito de Supabase                   | «Es el riesgo principal. Lo mitigamos con copia diaria y copia externa cifrada, pero la solución de fondo es decidir el alojamiento con ustedes.»                                     |
-| Sin prueba de carga                         | «No se ha hecho. Necesita el servidor definitivo; con él la hacemos antes de conectar el backend.»                                                                                    |
-| Cobertura no medida                         | «No está medida. Hay pruebas en las tres capas; medir la cobertura es un pendiente concreto.»                                                                                         |
-| Sin CSP ni cabeceras                        | «Falta. GitHub Pages no permite cabeceras propias; se puede resolver en la página o en el proxy de DATIC.»                                                                            |
-| Ley 1581 parcial                            | «Hay controles técnicos, pero faltan el aviso, la política aplicada y el canal de reclamos. Para eso pido la revisión de DATIC y de Planeación.»                                      |
-| Sin aprobación humana obligatoria en GitHub | «Lo decidimos así mientras trabajan los agentes. Cada cambio lo valida otro agente; al final se exige aprobación humana.»                                                             |
-| Backend sin terminar                        | «La app funciona hoy sin él. El backend se conecta por partes, con vuelta atrás, cuando definamos dónde vive.»                                                                        |
-| «Aprobar y suscribir» en Control Interno    | «Ya decidí cambiarlo a "Registrar la suscripción". Control Interno no aprueba ni refrenda; la corrección está pendiente.»                                                             |
-| Restaurar en otro servidor no probado       | «Restaurar sí se probó, en el mismo proyecto. En otro servidor no; es el primer ensayo del plan de migración.»                                                                        |
+| Debilidad                                   | Frase                                                                                                                                                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fallas S-1 y S-2 (7-dic)                    | «Las encontramos nosotros el 7 de diciembre. Ninguna cuenta activa nació del registro público. Las dos quedaron corregidas ese mismo día, primero en prueba y después en producción. Además cerramos el registro público: hoy las cuentas se crean solo por invitación.» |
+| Plan gratuito de Supabase                   | «Es el riesgo principal. Lo mitigamos con copia diaria y copia externa cifrada, pero la solución de fondo es decidir el alojamiento con ustedes.»                                                                                                                        |
+| Sin prueba de carga                         | «No se ha hecho. Necesita el servidor definitivo; con él la hacemos antes de conectar el backend.»                                                                                                                                                                       |
+| Cobertura no medida                         | «No está medida. Hay pruebas en las tres capas; medir la cobertura es un pendiente concreto.»                                                                                                                                                                            |
+| Sin CSP ni cabeceras                        | «Falta. GitHub Pages no permite cabeceras propias; se puede resolver en la página o en el proxy de DATIC.»                                                                                                                                                               |
+| Ley 1581 parcial                            | «Hay controles técnicos, pero faltan el aviso, la política aplicada y el canal de reclamos. Para eso pido la revisión de DATIC y de Planeación.»                                                                                                                         |
+| Sin aprobación humana obligatoria en GitHub | «Lo decidimos así mientras trabajan los agentes. Cada cambio lo valida otro agente; al final se exige aprobación humana.»                                                                                                                                                |
+| Backend sin terminar                        | «La app funciona hoy sin él. El backend se conecta por partes, con vuelta atrás, cuando definamos dónde vive.»                                                                                                                                                           |
+| «Aprobar y suscribir» en Control Interno    | «Ya decidí cambiarlo a "Registrar la suscripción". Control Interno no aprueba ni refrenda; la corrección está pendiente.»                                                                                                                                                |
+| Restaurar en otro servidor no probado       | «Restaurar sí se probó, en el mismo proyecto. En otro servidor no; es el primer ensayo del plan de migración.»                                                                                                                                                           |
 
 <sub>Fuentes de la tabla: `docs/datic/SEGURIDAD.md` §1.6, §4.3, §7.6, §10; CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»
 (sin abuso); `docs/datic/ARQUITECTURA.md` §6; `docs/datic/CALIDAD_Y_PRUEBAS.md` §4 y §5.2;

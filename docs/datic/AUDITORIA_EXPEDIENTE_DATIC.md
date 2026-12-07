@@ -199,6 +199,8 @@ ejecutó en `control-entes-prueba` y en producción con 8/8 verificaciones; prod
 activos), 513 filas de auditoría, 0 eslabones rotos, 204 requerimientos, 3 planes. Se reflejó en SEGURIDAD (S-2, §1.6,
 §7.4, §9.3, §11), LIMITACIONES (L-01, L-07), RESUMEN, PREGUNTAS (n.º 6 y 10), la evidencia de conteos y la guía de Erika.
 
+**Estado posterior (7-dic-2026, rama `docs/registro-cerrado`):** I-1 cerrado: Erika decidió cerrar el registro público y quedó cerrado en prueba y producción (`disable_signup: true`, HTTP 422 `signup_disabled`; `GOBIERNO_Y_OPERACION.md` §6.1), así que el n.º 14 de `DATOS_POR_COMPLETAR.md` ya no aplica; A-4 resuelto: las 2 cuentas las creó Erika (antes n.º 15); L-53 corregida en el código (PR #113, `main` b86071c), falta desplegar.
+
 ### Críticos
 
 | Id  | Estado                                                | Dónde                                                                                                                                                                                                                                                                                     |
