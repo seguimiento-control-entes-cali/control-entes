@@ -67,6 +67,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 25 | 5-dic-2026 | Sonnet | AD-11 puerta del backend |
 | 26 | 5-dic-2026 | Sonnet | AD-6 copia de seguridad diaria |
 | 27 | 5-dic-2026 | Sonnet | Implementar scripts 39 y 40 de planes |
+| 28 | 7-dic-2026 | Opus | Frente 2 backend: B-33 y B-32 |
 
 ## Validadores independientes (Opus) · 29
 

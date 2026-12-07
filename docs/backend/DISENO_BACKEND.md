@@ -1203,3 +1203,35 @@ provisionales); topes de 50 000 filas y 20 vigencias; y un cuerpo cerrado (`extr
 - Hallazgo fuera de este alcance: `scripts/detectar-cambios-backend.mjs` no incluye `frontend/src/dominio/` en las rutas
   que disparan las pruebas del backend. Un cambio en `historico.ts` no correría la prueba de paridad en GitHub. Se
   reporta y no se cambia aquí.
+
+### 17.4 Salidas reales y mutaciones (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`)
+
+Salidas antes de unir `origin/main`:
+
+| Batería | Salida |
+|---|---|
+| `tests/integracion/test_historico_api.py` | «16 passed in 397.68s» |
+| `tests/integracion/test_actividad_cruces_api.py` | «16 passed in 73.41s» |
+| `tests/integracion/test_matriz_endpoint_rol_bd.py` | «30 passed in 38.78s» |
+| `tests/unit tests/permisos tests/contrato` | «1 failed, 1416 passed, 9 xfailed» |
+| ruff | «All checks passed!» |
+| mypy | «no issues found in 153 source files» |
+| lint-imports | «4 kept, 0 broken» |
+| openapi | «openapi.json está al día» |
+
+La única falla es `test_b27_sigue_al_js`, que viene heredada: la huella de `tests/rls.test.mjs` cambió con los scripts 39
+y 40, y la corrige el PR #100.
+
+Mutaciones: cada una se aplicó sola, se corrió la prueba indicada y se deshizo con `git checkout`. Las 13 fueron
+detectadas:
+
+| Mutación | Prueba | Resultado |
+|---|---|---|
+| M1 perfiles, M2 accesos, M3 registrar notificación, M5 guardar tema y M6 guardar revisión abiertos a cualquier rol | matriz y unidad | 4 fallas cada una |
+| M4 informes solo para supervisión | matriz y unidad | 4 fallas |
+| M7 cargas para admin, alcalde y control interno | matriz y unidad | 6 fallas |
+| M8 radicados solo para admin | matriz y unidad | 4 fallas |
+| M9 y M10 «vacío = borrar» quitado | unidad | 1 falla cada una |
+| M11 cierre aplicado a cualquier oportunidad | unidad | 1 falla |
+| M12 sin límite de cargas | unidad | 1 falla |
+| M13 sin `errores_de_escritura` en la carga | integración | 2 fallas |
