@@ -214,7 +214,8 @@ El plan técnico de F5 a F8 no mencionaba la Ley 1581 de 2012; estos requisitos 
 
 ## 9. Condiciones vigentes
 
-- **Sin cambios en producción del 19-dic-2026 al 6-ene-2027.**
+- Ya no hay ventana sin cambios de fin de año: Erika decidió el 7-dic-2026 trabajar todo el periodo (antes: sin cambios en
+  producción del 19-dic-2026 al 6-ene-2027).
 - El resumen semanal y el aviso diario de planes **no se encienden** sin autorización de DATIC.
 - Todo cambio en Supabase (SQL, funciones, secretos, configuración) se hace con aprobación y queda en un script numerado y
   en la bitácora (`docs/migracion/README.md` §13).

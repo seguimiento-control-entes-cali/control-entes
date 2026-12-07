@@ -9,8 +9,9 @@
 // Solo atiende a usuarios con rol 'admin' activo. Cada acción queda en
 // public.cuentas_eventos (y en la cadena de auditoría).
 //
-// Seguridad (L-53, 7-dic-2026): el registro público de Auth sigue abierto, así que una cuenta puede existir sin haber
-// pasado por aquí (con una contraseña que eligió quien la registró). Antes de activar o preparar una cuenta que no es
+// Seguridad (L-53, 7-dic-2026): el registro público de Auth se cerró el 7-dic-2026, pero una cuenta puede existir sin
+// haber pasado por aquí (creada antes del cierre, o si el registro se volviera a abrir), con una contraseña que eligió
+// quien la registró. Antes de activar o preparar una cuenta que no es
 // de confianza se le pone una contraseña aleatoria y se envía el enlace al correo: ver ./reglas.js.
 //
 // Despliegue: ver docs/DESPLIEGUE.md, sección "Cuentas". Desde el panel (editor) se pega la versión unida que genera
