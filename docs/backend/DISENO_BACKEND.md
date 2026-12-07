@@ -1365,3 +1365,102 @@ detectadas:
 | GitHub Actions de fa08805 | backend-puerta, calidad (UTC y America/Bogota), contenedor, pruebas y frontend (UTC y America/Bogota) en verde |
 
 Borrador: PR #109.
+
+### 17.5 Validación independiente del PR #109 (7-dic-2026, agente validador)
+
+Validador que NO implementó B-32/B-33. Rama `feat/backend-b32-33`, commit validado f8067a9 (unida con origin/main
+a772665). PostgreSQL 17.12 local en 127.0.0.1:54329, `CE_EXIGIR_BD=1`. No se tocó Supabase. Por la temperatura del
+portátil no se repitió la batería completa (GitHub Actions ya la pasó en verde para fa08805).
+
+**Veredicto: APROBADO CON OBSERVACIONES.** Permisos, atomicidad, paridad, SQL y auditoría correctos. Dos defectos pequeños
+(D1, D2) y dos huecos de pruebas (D3, D4), corregidos en esta rama; tres observaciones para decidir aparte (O1 a O3).
+
+**Comandos y salidas reales (en `backend/`, sobre f8067a9):**
+- `pytest tests/unit/test_historico.py tests/unit/test_actividad_cruces.py tests/contrato tests/permisos` «171 passed in 26.05s».
+- `pytest tests/integracion/test_historico_api.py` «16 passed in 462.44s (0:07:42)».
+- `pytest tests/integracion/test_actividad_cruces_api.py tests/integracion/test_matriz_endpoint_rol_bd.py` «46 passed in 64.96s».
+- `ruff check .` «All checks passed!»; `ruff format --check .` «154 files already formatted»; `mypy` «Success: no issues
+  found in 153 source files»; `lint-imports` «Contracts: 4 kept, 0 broken.»; `openapi --revisar` «openapi.json está al día».
+- `node backend/tests/unit/generar_paridad_historico.mjs` (con `CE_ESBUILD` del esbuild de `frontend/node_modules` de la
+  copia principal): «Escrito backend\tests\unit\paridad_historico.json» y `git status` limpio: el JSON sale IGUAL del
+  TypeScript actual. La prueba `test_el_typescript_de_la_3_0_no_cambio_desde_que_se_genero_la_paridad` compara la huella
+  SHA-256 (LF) de `historico.ts`, `dias-habiles.ts`, `fechas.ts` y `directorio.ts` (`tests/unit/test_historico.py:44-55`):
+  cualquier cambio en esos archivos la hace fallar.
+
+**1. Permisos (rutas frente a la base).** `historico/api/rutas.py:165-171` (`GET /radicados`, cualquier rol) y `:202-208`
+(`POST /cargas`, `acceso_roles(Rol.ADMIN)`); la función rechaza al que no es admin cuando hay usuario
+(`supabase/16_carga_excel.sql:49-50`) y por el backend siempre lo hay (pruebas `test_sin_el_filtro_del_backend_la_base_niega...`
+en verde, 4 roles). `hist_read` (`03_historico.sql:44-48`), `notif_read`/`notif_ins` (`04_directorio_notificaciones.sql:43-46`),
+`acc_read`, `inf_ins`, `inf_read` y `profiles_read` (`05_actividad_informes.sql:28-36`), `tema_*` y `cruce_*`
+(`08_cruces_temas.sql:58-61`) coinciden con las rutas (`actividad/api/rutas.py:118-212`, `cruces/api/rutas.py`).
+`grep` en `supabase/*.sql` sin el 00: `cargar_historico` solo en el 16; esas políticas solo en 03, 04, 05, 08 y 16 (el 05
+reemplaza `profiles_read` del 01, `05:34-36`); ningún `alter policy` posterior las toca. En el 00 están iguales
+(`00_instalar_todo.sql:504, 581-584, 624-631, 855-858, 1460, 1553-1554`). `notif_ins` no obliga `enviado_por = auth.uid()`
+(`04:46`), pero el backend no deja escribir esa columna (`actividad/infraestructura/repositorio_bd.py:51-54`; toma el
+`default auth.uid()`, `04:27`).
+
+**2. Atomicidad y límite.** La carga es UNA llamada dentro de `abrir()` (`historico/infraestructura/repositorio_bd.py:114-116`)
+y `errores_de_escritura` y el `except asyncpg.DataError` quedan POR FUERA (`:113-118`): la transacción se deshace antes de
+traducir. Las pruebas de falla (check de `respondio` y `oportunidad`, vigencia ajena, número fuera de rango y los 4 roles
+sin permiso) comparan la foto de histórico, cargas, requerimientos, entes y auditoría antes y después: en verde. El límite
+(`rutas.py:43-44, 217-227`) usa `core/limite_frecuencia.py`, que guarda el estado en la memoria del proceso
+(`limite_frecuencia.py:10-12`): ver O1. El turno se toma DESPUÉS de leer y validar el cuerpo (ver O2).
+
+**3. Paridad con la 3.0.** Columnas y orden de lectura iguales a `frontend/src/datos/supabase/index.ts:536-540` y
+`:546-550`; `desde_base_de_datos`, `fecha_de_corte`, `aplicar_cierre` y `aplicar_cierres`
+(`historico/dominio/modelos.py:116-190`) siguen línea a línea `frontend/src/dominio/historico.ts:78-150`; los festivos
+(`historico/dominio/dias_habiles.py:17-79`) siguen `dias-habiles.ts:7-72` (incluida la Ley 2578 desde 2026). Actividad:
+valores por defecto iguales a `index.ts:475-497`; lectura de notificaciones e informes igual a `:437-474`.
+Diferencias declaradas en §17.3 (accesos sin el tope de 1000, errores de lectura como error, 204, `cerradaApp` siempre).
+
+**4. Seguridad.** Todo el SQL es constante con `$n` (`actividad/.../repositorio_bd.py:37-57`, `cruces/.../repositorio_bd.py:22-35`,
+`historico/.../repositorio_bd.py:42-52`); la carga viaja como un solo parámetro `jsonb`. Cuerpos con `extra="forbid"`,
+topes de largo, enteros de 32 bits y fechas reales. Los mensajes de error son propios o los `raise exception` de la base;
+`DataError` → mensaje genérico. `git diff --stat origin/main HEAD -- core/contexto_bd.py core/sql_permitido.py
+core/transacciones.py core/bd.py core/limite_frecuencia.py core/errores_bd.py core/permisos.py`: vacío.
+
+**5. Auditoría.** `test_el_admin_carga_una_vigencia...` comprueba `historico_cargas.usuario` y los eventos de
+`historico_cargas` y `requerimientos` firmados por el admin real, y `verificar_cadena_auditoria()` `ok`; actividad y cruces
+igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde arriba.
+
+**6. Mutaciones propias (cada una sola, deshecha con `git checkout -- src`; `git status` sin cambios en `src/` después):**
+
+| # | Mutación | Prueba | Resultado |
+|---|---|---|---|
+| V1 | `SIMULTANEAS_CARGA = 1000` | `tests/unit/test_historico.py` | «53 passed» (SOBREVIVÍA). Tras D3: «1 failed, 53 passed» |
+| V2 | cierres solo a «sin respuesta» (sin «pendiente») | `tests/unit/test_historico.py` | «1 failed, 52 passed» |
+| V3 | Ley 2578 desde 2027 (`anio > 2026`) | `tests/unit/test_historico.py` | «3 failed, 50 passed» |
+| V4 | revisión de cruce sin `nota = excluded.nota` | `test_actividad_cruces_api.py -k revision` | «1 failed, 1 passed» |
+| V5 | notificaciones en orden ascendente | `test_actividad_cruces_api.py -k notificaciones` | «1 failed» |
+| V6 | cierres sin `r.estado = 'cerrado'` (los abiertos sembrados contarían como cierre) | `test_historico_api.py -k radicados` | «1 passed» (SOBREVIVÍA). Tras D4: «1 failed» (`opo` 0 y `cerradaApp` True en vez de 2 y False) |
+
+**Defectos (corregidos en esta rama):**
+- D1 (baja): `fila_de_informe` aceptaba `corte = "2026-W49-1"` (semana ISO, 10 caracteres; Python 3.12 lo convierte en
+  2026-11-30) y lo guardaba; PostgreSQL lo rechaza («invalid input syntax for type date», comprobado en la base local).
+  Ahora se exige `[0-9]{4}-[0-9]{2}-[0-9]{2}` antes de convertir (`actividad/dominio/modelos.py`, `fila_de_informe`); casos
+  nuevos en `tests/unit/test_actividad_cruces.py:74` («1 failed» sin el cambio; «25 passed» con él).
+- D2 (media para CI): `scripts/detectar-cambios-backend.mjs` no incluía `frontend/src/dominio/`, que leen la paridad del
+  histórico y las pruebas de contrato (también `directorio.ts`, desde B-30/31): un PR que solo cambiara `historico.ts`
+  no correría las pruebas del backend y `main` quedaría en rojo para el siguiente. Agregado a `RE_RUTAS_BACKEND`, con 3
+  verificaciones nuevas en `tests/detectar-cambios-backend.test.mjs` (fallan con el detector anterior; con el nuevo «49
+  verificaciones correctas»).
+- D3 (baja, pruebas): la barrera «una carga a la vez» no tenía prueba (V1). Nueva
+  `test_con_una_carga_en_curso_otra_cuenta_admin_recibe_429` (`tests/unit/test_historico.py`, al final): «54 passed».
+- D4 (media, pruebas): ninguna prueba distinguía un caso ABIERTO sembrado de un cierre (V6). La prueba de radicados agrega
+  C-4, abierto y sin cerrar, y exige `opo` 2, `resp` 0, `fresp` null y `cerradaApp` false: «1 passed» con el código actual.
+
+**Observaciones (sin cambio aquí):**
+- O1 (media, despliegue): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
+  pueden correr a la vez, y `historico_requerimientos` no tiene candado (no tiene disparador de auditoría; solo
+  `trg_hist_ids`, `32:132-133`). Comprobado en la base local con dos sesiones: borrar+insertar en paralelo deja las DOS
+  tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:40`) y la 3.0 tiene el
+  mismo riesgo (llama la función desde cada navegador). Arreglo de raíz sugerido: `pg_advisory_xact_lock` dentro de
+  `cargar_historico` (script nuevo) o en el backend (exige agregarlo a `core/sql_permitido.py`). Decidir antes de B-44.
+- O2 (media, transversal): FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la autenticación
+  (`fastapi/routing.py:471-484` antes de `solve_dependencies`, `:528`), y el backend no tiene tope global de cuerpo
+  (`grep` sin resultados en `core/` y `main.py`). En esta ruta caben hasta 50 000 filas con textos de 20 000 caracteres:
+  un cliente SIN sesión puede hacer que una copia lea cuerpos muy grandes. Por verificar: tope en el proxy de DATIC o un
+  intermedio con `content-length` máximo para todas las rutas (como `_cuerpo_con_limite` de las plantillas).
+- O3 (baja): `corte` de la carga solo tiene tope de 10 caracteres (`rutas.py:138`); uno mal escrito se rechaza en la base
+  al final (`16:124`, `DataError` → 422 genérico, todo deshecho). Podría validarse antes con el mismo `_fecha_iso`.
+- El registro de este agente en `docs/datic/REGISTRO_AGENTES.md` queda para el coordinador.

@@ -288,3 +288,30 @@ def test_la_segunda_carga_seguida_del_mismo_usuario_recibe_429(
     assert segunda.status_code == 429
     assert segunda.json()["codigo"] == "demasiadas_solicitudes"
     assert int(segunda.headers["Retry-After"]) >= 1
+
+
+def test_con_una_carga_en_curso_otra_cuenta_admin_recibe_429(
+    cliente_sin_base: tuple[TestClient, PerfilesSimulados],
+) -> None:
+    """Validación del PR #109: la barrera «una carga a la vez» (``SIMULTANEAS_CARGA``) no tenía prueba propia; con el
+    turno de otra cuenta ocupado, la segunda cuenta admin recibe 429 sin tocar la base."""
+    import asyncio
+
+    from control_entes.modules.historico.api import rutas as rutas_historico
+
+    cliente, perfiles = cliente_sin_base
+    limitador = cliente.app.state.limitadores.obtener(  # type: ignore[attr-defined]
+        "historico.cargas", rutas_historico.INTERVALO_CARGA_S, rutas_historico.SIMULTANEAS_CARGA
+    )
+    turno = limitador.turno("otra-cuenta-admin")
+    bucle = asyncio.new_event_loop()
+    try:
+        bucle.run_until_complete(turno.__aenter__())
+        r = cliente.post(
+            f"{API}/cargas", json=_cuerpo(), headers=cabecera(token_de(perfiles.agregar(Rol.ADMIN), "aal2"))
+        )
+        assert r.status_code == 429, r.text
+        assert r.json()["detail"].startswith("Hay otra carga del Excel en curso")
+    finally:
+        bucle.run_until_complete(turno.__aexit__(None, None, None))
+        bucle.close()

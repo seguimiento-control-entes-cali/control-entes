@@ -383,6 +383,8 @@ async def test_radicados_con_los_cierres_de_la_app_y_recortados_por_dependencia(
         _fila(e.nombre_a, "C-1", **abierto),
         _fila(e.nombre_a, "C-2", **{**abierto, "oportunidad": "Pendiente en término"}),
         _fila(e.nombre_b, "C-3", **abierto),
+        # Validación del PR #109: C-4 queda ABIERTO en la app (sembrado y sin cerrar): no es un cierre (index.ts:550).
+        _fila(e.nombre_a, "C-4", **abierto),
     ]
     r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas, vigencias=[2026]))
     assert r.status_code == 200, r.text
@@ -428,6 +430,12 @@ async def test_radicados_con_los_cierres_de_la_app_y_recortados_por_dependencia(
             "cerradaApp": True,
         }
         assert por_rad["C-3"]["cerradaApp"] is True
+        assert {k: por_rad["C-4"][k] for k in ("opo", "resp", "fresp", "cerradaApp")} == {
+            "opo": 2,
+            "resp": 0,
+            "fresp": None,
+            "cerradaApp": False,
+        }
         assert cuerpo["corte"] == "2026-11-05"
 
     for clave in ("secA", "enlA"):
