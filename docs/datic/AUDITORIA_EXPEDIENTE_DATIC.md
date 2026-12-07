@@ -185,3 +185,64 @@ referencia del auditor; la vigencia exacta de cada una para la Alcaldía es **po
 Pendiente de revisar por el coordinador: `docs/datic/evidencias/produccion_conteos_2026-12-07.md` dice «ninguna cuenta
 activa nació del registro público»; conviene anotar ahí cómo se crearon las 2 cuentas sin invitación (A-4). No se tocó
 porque es una evidencia de lectura del coordinador.
+
+---
+
+## 7. Estado de los hallazgos (7-dic-2026, agente redactor)
+
+Respuesta por escrito del agente redactor (no es el auditor; no valida su propio trabajo: el coordinador o otro agente debe
+revisarla). Base: rama `docs/expediente-datic` con `origin/main` **e16397e** unido (trae el script 45). «Resuelto» quiere
+decir «resuelto en el expediente»; lo que exige código o una decisión queda como fila de `LIMITACIONES_Y_PENDIENTES.md`.
+
+**Dato nuevo recibido durante la tarea (coordinador, 7-dic-2026):** el script 45 se unió (PR #110, `main` e16397e) y se
+ejecutó en `control-entes-prueba` y en producción con 8/8 verificaciones; producción antes y después: 32 perfiles (4
+activos), 513 filas de auditoría, 0 eslabones rotos, 204 requerimientos, 3 planes. Se reflejó en SEGURIDAD (S-2, §1.6,
+§7.4, §9.3, §11), LIMITACIONES (L-01, L-07), RESUMEN, PREGUNTAS (n.º 6 y 10), la evidencia de conteos y la guía de Erika.
+
+### Críticos
+
+| Id  | Estado                                                | Dónde                                                                                                                                                                                                                                                                                     |
+| --- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C-1 | **Resuelto** (por escrito)                            | `INSTALACION_Y_MIGRACION.md` §3.9: crear el usuario, SQL para darle `admin` y activarlo, MFA, demás cuentas, dependencias y datos iniciales. Marcado «no ensayado en un Supabase vacío» (§9, punto 10).                                                                                   |
+| C-2 | **Resuelto** (por escrito); el código queda pendiente | `INSTALACION_Y_MIGRACION.md` §2 (aviso), §2.2, §8 (fila 13) y §9 (punto 9); `LIMITACIONES_Y_PENDIENTES.md` **L-54** (Alta, 1-2 días). La misma regla está también en `scripts/mantener-activo.mjs:12`, `scripts/copia-externa.mjs:98` y el backend, cosa que el auditor no había listado. |
+| C-3 | **Resuelto**                                          | `RESUMEN_EJECUTIVO.md` («Qué se necesita», punto 1); `INSTALACION_Y_MIGRACION.md` §2; guía: `GUION_PRESENTACION.md` (bloque final, punto 1), `CHULETA.md` («Lo que pido a DATIC»), `PREGUNTAS_DIFICILES.md` (pregunta 1, «Si insisten»).                                                  |
+
+### Importantes
+
+| Id   | Estado                                               | Dónde                                                                                                                                                                                                                                                          |
+| ---- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I-1  | Resuelto por escrito; **falta el porqué de Erika**   | `GOBIERNO_Y_OPERACION.md` §6; `SEGURIDAD.md` §1.6; `DATOS_POR_COMPLETAR.md` n.º 14 y 16. Ojo: la guía decía «para que los funcionarios soliciten su cuenta», pero la app no tiene pantalla de registro (`SEGURIDAD.md` §1.1); se dejó como dato por completar. |
+| I-2  | Resuelto por escrito; regla a futuro por decidir     | `GOBIERNO_Y_OPERACION.md` §11; `PREGUNTAS_FRECUENTES_TI.md` n.º 29                                                                                                                                                                                             |
+| I-3  | Resuelto (propuesta; valida DATIC)                   | `GOBIERNO_Y_OPERACION.md` §1 (activos y clasificación) y §2 (matriz de riesgos)                                                                                                                                                                                |
+| I-4  | Plan escrito; **RTO y simulacro pendientes**         | `GOBIERNO_Y_OPERACION.md` §3 (incluye el RPO real de hasta ~7 días si se pierde el proyecto); L-05                                                                                                                                                             |
+| I-5  | Resuelto (borradores; aprueba DATIC)                 | `GOBIERNO_Y_OPERACION.md` §4 (incidentes) y §5 (cambios)                                                                                                                                                                                                       |
+| I-6  | Resuelto                                             | `GOBIERNO_Y_OPERACION.md` §7                                                                                                                                                                                                                                   |
+| I-7  | **Pendiente** (lectura del panel)                    | `INSTALACION_Y_MIGRACION.md` §3.4 puntos 5-6; `LIMITACIONES_Y_PENDIENTES.md` **L-55**                                                                                                                                                                          |
+| I-8  | Documentado; la opción del generador queda pendiente | `INSTALACION_Y_MIGRACION.md` §3.2 punto 4; **L-56**                                                                                                                                                                                                            |
+| I-9  | **Resuelto**                                         | `DOCUMENTO_DATIC.md`: marca de documento histórico en la primera línea; no está en el arreglo `DOCS` de `scripts/expediente-pdf.mjs`                                                                                                                           |
+| I-10 | Resuelto por escrito; ejecución pendiente            | `GOBIERNO_Y_OPERACION.md` §9; `INSTALACION_Y_MIGRACION.md` §8 (fila 12); **L-58**; `DATOS_POR_COMPLETAR.md` n.º 17                                                                                                                                             |
+| I-11 | Resuelto por escrito; **decisión de Jurídica**       | `GOBIERNO_Y_OPERACION.md` §10 (región de Supabase: sigue con fuente solo en CLAUDE.md; evidencia del panel por verificar)                                                                                                                                      |
+| I-12 | Propuesta escrita; se acuerda en la cita             | `GOBIERNO_Y_OPERACION.md` §12                                                                                                                                                                                                                                  |
+
+### Mejoras y otros
+
+| Id   | Estado                                     | Dónde                                                                                                     |
+| ---- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| M-1  | Resuelto                                   | Glosario en `GOBIERNO_Y_OPERACION.md` §14                                                                 |
+| M-2  | Pendiente (coordinador)                    | Orden del PDF                                                                                             |
+| M-3  | Pendiente (coordinador)                    | Fecha de corte en la portada                                                                              |
+| M-4  | Resuelto                                   | `RESUMEN_EJECUTIVO.md` («Fortalezas»); `GUION_PRESENTACION.md` (bloque 5)                                 |
+| M-5  | Resuelto en parte                          | `INSTALACION_Y_MIGRACION.md` §3.2 punto 3 (`psql -v ON_ERROR_STOP=1`); versión de la CLI: «no registrada» |
+| M-6  | Pendiente                                  | —                                                                                                         |
+| M-7  | Pendiente                                  | Sigue como L-40                                                                                           |
+| M-8  | Pendiente (implementador / DATIC)          | L-49; prueba de penetración: DATIC                                                                        |
+| A-4  | Anotado; **por verificar** cómo se crearon | `evidencias/produccion_conteos_2026-12-07.md` («Notas posteriores»); `DATOS_POR_COMPLETAR.md` n.º 15      |
+| A-11 | Resuelto (igual que I-9)                   | `DOCUMENTO_DATIC.md`                                                                                      |
+| D-16 | Resuelto en parte                          | `GOBIERNO_Y_OPERACION.md` §8 (retención de los registros de la plataforma: por verificar)                 |
+| D-17 | Resuelto por escrito; decide DATIC         | `GOBIERNO_Y_OPERACION.md` §13                                                                             |
+
+**Hallazgo nuevo de esta tarea (pedido por el coordinador y verificado en el código):** «invitar» en `gestion-cuentas` activa
+una cuenta que ya existía (por ejemplo, creada por el registro público) sin enviar invitación y responde «Invitación
+enviada» (`supabase/functions/gestion-cuentas/index.ts:100-114`). Riesgo medio con el registro abierto:
+`LIMITACIONES_Y_PENDIENTES.md` **L-53** (propuesta: rechazar o avisar). Además, **L-57** (aviso de cuentas pendientes de
+activar, opcional).

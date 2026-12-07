@@ -8,7 +8,9 @@ diciembre de 2026.
   `INSTALACION_Y_MIGRACION.md`, `FUNCIONALIDADES.md`, `MODELO_DE_DATOS.md`, `ARQUITECTURA.md`, la auditoría del 7-dic-2026
   (`AUDITORIA_COMPLETA_7DIC.md` §14) y el plan del backend (`docs/backend/PLAN_CONSTRUCCION.md`).
 - **Base leída:** `origin/main` **a772665** (7-dic-2026) y el CLAUDE.md del proyecto (estado de producción y decisiones de
-  Erika). Cada fila lleva su fuente.
+  Erika). Cada fila lleva su fuente. **Actualizado el 7-dic-2026** tras la auditoría del expediente
+  (`AUDITORIA_EXPEDIENTE_DATIC.md`), con `main` **e16397e**: L-01 y L-07 corregidos por el script 45; filas nuevas L-53 a
+  L-58.
 - **Regla de Erika:** «prefiero mostrar una debilidad honesta que una afirmación falsa».
 
 **Cómo leer las columnas.**

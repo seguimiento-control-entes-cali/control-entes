@@ -61,7 +61,7 @@ tercera, terminar el backend) · (2) dónde va el backend y quién lo opera · (
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §1, §2, §3; `src/index.html:5-23`; `.github/workflows/publicar.yml`
 (`/prueba/`); `docs/datic/evidencias/produccion_conteos_2026-12-07.md` (tablas, funciones, cuentas); CLAUDE.md, «EJECUTADOS
-EN PRODUCCIÓN» y «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; ramas `fix/cuentas-nuevas-inactivas-45` y
+EN PRODUCCIÓN» y «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md`; rama
 `fix/soportes-por-dependencia-46`; `docs/datic/SEGURIDAD.md` §0, §2.1, §8, §9; `docs/datic/DOCUMENTO_DATIC.md` §8.4, §9,
 §10; `docs/datic/FUNCIONALIDADES.md` §6.1; `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13; `docs/datic/CALIDAD_Y_PRUEBAS.md`
 §1, §4, §5.2; `docs/datic/INSTALACION_Y_MIGRACION.md` §5, §6, §8; `docs/migracion/README.md:752`; Manual 1 §3.4;
