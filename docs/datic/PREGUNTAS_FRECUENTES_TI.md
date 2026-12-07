@@ -269,7 +269,8 @@ Font Awesome, fuentes SIL OFL), pero **falta agregar** los de la 3.0 y el backen
 
 ## Datos por completar por Erika
 
-1. Número de cuentas en producción y cuántas están activas (pregunta 1).
+1. ~~Número de cuentas en producción y cuántas están activas (pregunta 1).~~ Completado con la evidencia del 7-dic-2026
+   (32 perfiles, 4 activos; `evidencias/produccion_conteos_2026-12-07.md`).
 2. Responsable y horario de soporte acordados con DATIC (pregunta 19).
 3. Costo del plan de GitHub de la organización y de un servidor propio (pregunta 23).
 4. Nombre y cargo con que debe figurar quien desarrolló la aplicación (pregunta 29).
