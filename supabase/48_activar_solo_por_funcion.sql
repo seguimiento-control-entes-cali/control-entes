@@ -63,7 +63,7 @@ begin;
 do $$
 declare
   -- versión de este script, huella md5 sin CR ni espacios al final de línea
-  v_huella constant text := '6e40ae96f273783deb321f808eb4c3eb';
+  v_huella constant text := '11637ffcf7aa5e165626beb03545aa98';
 begin
   if to_regclass('public.profiles') is null then
     raise exception 'No existe la tabla public.profiles. No se cambió nada.';
@@ -188,7 +188,7 @@ commit;
 -- =====================================================================
 select
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
-    where oid = 'public.profiles_activar_guard()'::regprocedure) = '6e40ae96f273783deb321f808eb4c3eb'                  as huella_profiles_activar_guard,
+    where oid = 'public.profiles_activar_guard()'::regprocedure) = '11637ffcf7aa5e165626beb03545aa98'                  as huella_profiles_activar_guard,
   exists (select 1 from pg_proc where oid = 'public.profiles_activar_guard()'::regprocedure and not prosecdef) as guarda_no_es_security_definer,
   exists (select 1 from pg_trigger t
            where t.tgrelid = 'public.profiles'::regclass and t.tgname = 'trg_profiles_activar_guard'
