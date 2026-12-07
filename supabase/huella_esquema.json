@@ -396,6 +396,11 @@
     },
     {
       "tabla": "pm_avances",
+      "nombre": "idx_pm_av_soporte_path",
+      "definicion": "CREATE INDEX idx_pm_av_soporte_path ON public.pm_avances USING btree (soporte_path) WHERE (soporte_path IS NOT NULL)"
+    },
+    {
+      "tabla": "pm_avances",
       "nombre": "idx_pm_avances_dependencia_id",
       "definicion": "CREATE INDEX idx_pm_avances_dependencia_id ON public.pm_avances USING btree (dependencia_id)"
     },
@@ -548,6 +553,11 @@
       "tabla": "requerimientos",
       "nombre": "idx_req_dep",
       "definicion": "CREATE INDEX idx_req_dep ON public.requerimientos USING btree (dependencia_id)"
+    },
+    {
+      "tabla": "requerimientos",
+      "nombre": "idx_req_soporte_path",
+      "definicion": "CREATE INDEX idx_req_soporte_path ON public.requerimientos USING btree (soporte_path) WHERE (soporte_path IS NOT NULL)"
     },
     {
       "tabla": "requerimientos",
