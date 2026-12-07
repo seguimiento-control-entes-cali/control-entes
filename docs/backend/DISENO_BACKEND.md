@@ -1351,3 +1351,17 @@ detectadas:
 | M11 cierre aplicado a cualquier oportunidad | unidad | 1 falla |
 | M12 sin límite de cargas | unidad | 1 falla |
 | M13 sin `errores_de_escritura` en la carga | integración | 2 fallas |
+
+**Tras unir `origin/main` a772665 (PR #100 y #103 ya unidos; commit de unión fa08805, 7-dic-2026):**
+
+| Revisión | Resultado |
+|---|---|
+| `tests/unit tests/permisos tests/contrato` | «1418 passed, 9 xfailed» (la falla heredada de B-27 desapareció) |
+| `tests/integracion` completo, con base | «600 passed in 868.85s» |
+| ruff y ruff format | sin errores |
+| mypy | sin errores, 153 archivos |
+| lint-imports | 4 contratos cumplidos |
+| openapi | al día |
+| GitHub Actions de fa08805 | backend-puerta, calidad (UTC y America/Bogota), contenedor, pruebas y frontend (UTC y America/Bogota) en verde |
+
+Borrador: PR #109.
