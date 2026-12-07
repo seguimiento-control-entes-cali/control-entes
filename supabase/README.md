@@ -2,9 +2,9 @@
 
 | Contenido | Qué es |
 |---|---|
-| `01_…sql` a `46_…sql` | Scripts numerados, en orden. Cada cambio de base es un script nuevo, idempotente y con consulta de verificación al final |
+| `01_…sql` a `47_…sql` | Scripts numerados, en orden. Cada cambio de base es un script nuevo, idempotente y con consulta de verificación al final |
 | `00_instalar_todo.sql` | **Generado**, no se edita a mano: `node scripts/generar-instalador.mjs`. Une todos los `NN_*.sql` en una sola transacción, salvo los de `EXCLUIDOS` (`scripts/generar-instalador.mjs:24`): 11 (datos reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas; se ejecutan aparte) |
-| `consultas/` | Consultas de solo lectura (`huella_esquema.sql`, `medir_p16_textos.sql`, `medir_p20_nombres.sql`, `medir_p22_indices.sql`) y `lectura_previa_39_40.sql` (solo lectura, antes de ejecutar el 39 y el 40), `deshacer_39.sql` y `deshacer_40.sql` (reversas de los scripts 39 y 40: se ejecutan solo con la aprobación de Erika, primero el 40), `lectura_previa_44.sql` y `deshacer_44.sql` (lectura previa y reversa del 44; si se deshace el 39, antes se deshace el 44), `lectura_previa_45.sql` y `deshacer_45.sql` (lectura previa y reversa del 45; la reversa vuelve a abrir los hallazgos), `lectura_previa_46.sql` y `deshacer_46.sql` (lectura previa y reversa del 46; la reversa vuelve a abrir el hallazgo S-1), y `deshacer_28.sql`, la reversa del script 28 para emergencias (solo con aprobación expresa) |
+| `consultas/` | Consultas de solo lectura (`huella_esquema.sql`, `medir_p16_textos.sql`, `medir_p20_nombres.sql`, `medir_p22_indices.sql`) y `lectura_previa_39_40.sql` (solo lectura, antes de ejecutar el 39 y el 40), `deshacer_39.sql` y `deshacer_40.sql` (reversas de los scripts 39 y 40: se ejecutan solo con la aprobación de Erika, primero el 40), `lectura_previa_44.sql` y `deshacer_44.sql` (lectura previa y reversa del 44; si se deshace el 39, antes se deshace el 44), `lectura_previa_45.sql` y `deshacer_45.sql` (lectura previa y reversa del 45; la reversa vuelve a abrir los hallazgos), `lectura_previa_46.sql` y `deshacer_46.sql` (lectura previa y reversa del 46; la reversa vuelve a abrir el hallazgo S-1), `lectura_previa_47.sql` y `deshacer_47.sql` (lectura previa y reversa del 47; la reversa vuelve a abrir el riesgo de la ruta ajena; si se deshace el 39 o el 40, antes se deshace el 47), y `deshacer_28.sql`, la reversa del script 28 para emergencias (solo con aprobación expresa) |
 | `functions/` | Funciones del servidor: `avisos-planes`, `gestion-cuentas`, `respaldo`, `resumen-semanal` |
 | `huella_esquema.json` | Huella del esquema calculada desde los scripts (`npm run bd:huella` en `frontend/`); la usan el frontend y el backend (`backend/src/control_entes/herramientas/esquema_conocido.py:34`) |
 
@@ -13,6 +13,9 @@ reservado para el teléfono cifrado, aún por hacer (`docs/PLAN_EJECUCION_HOJA_D
 celular) y el 43 («Registrar la suscripción») están reservados y todavía no existen; el 44 y el 45 se hicieron antes.
 El 46 (hallazgo S-1 de `docs/datic/SEGURIDAD.md`): los PDF del depósito `soportes` solo los lee quien ve el requerimiento
 o el avance al que pertenecen, el Super administrador (también los huérfanos) y quien los subió; no depende del 45.
+El 47 (riesgo residual del 46, `docs/backend/VALIDACION_SCRIPT_46.md` §5): `cerrar_requerimiento` y `pm_reportar_avance`
+solo aceptan un PDF que la misma cuenta subió al depósito `soportes` (owner), con el formato de ruta de la app y que
+ningún otro registro usa; sin PDF todo sigue igual. Requiere el 39 y el 40; se recomienda después del 46.
 
 Script 45 (7-dic-2026): toda cuenta nueva nace inactiva (la activa el Super administrador en Gestión de cuentas) y anon
 ya no ejecuta funciones security definer. Recomendaciones que el 45 NO hace:

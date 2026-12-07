@@ -299,7 +299,15 @@ async def test_seccion_3_funciones(
         v.ok(r.error is not None, "la app no puede leer la copia completa")
         # Script 39 (H10): el cierre exige el PDF del soporte (ruta que empieza por la vigencia y huella SHA-256).
         hash_ = "a" * 64  # huella ficticia, igual que en el JS (va como parámetro, no pegada al texto)
-        cerrar = "select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte.pdf', $2)"
+        # Script 47: el PDF tiene que haberlo subido la misma cuenta (owner de storage.objects) y tener el formato de la
+        # app (<vigencia>/<radicado>_<hora>.pdf). Preparación con la conexión de administración, como en rls.test.mjs.
+        ruta = "2026/soporte_1765000000000.pdf"
+        await conexion_admin_copia.execute(
+            "insert into storage.objects (bucket_id, name, owner) values ('soportes', $1, $2::text::uuid)",
+            ruta,
+            str(plantilla.cuentas["secA"].id),
+        )
+        cerrar = f"select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '{ruta}', $2)"
         r = await c("secB", cerrar, [id_a, hash_])
         v.ok(_tiene(r, "otra dependencia"), f"un secretario no cierra requerimientos de otra dependencia: {r}")
         sin_pdf = "select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')"
@@ -325,7 +333,8 @@ async def test_seccion_3_funciones(
 
 @pytest.fixture
 async def conexion_admin_copia(copia_compartida: CopiaRls) -> AsyncIterator[asyncpg.Connection[asyncpg.Record]]:
-    """Solo para LEER un id de preparación (como ``db.query`` sin rol en el JS); nunca para las verificaciones."""
+    """Solo para preparar (leer un id o dejar un PDF ficticio «subido»), como ``db.query`` sin rol en el JS; nunca para
+    las verificaciones."""
     con = await asyncpg.connect(copia_compartida.url_admin)
     try:
         yield con
