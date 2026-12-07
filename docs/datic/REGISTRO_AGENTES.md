@@ -143,12 +143,6 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
 | 13 | 5-dic-2026 | Opus | Experto en Control Interno alcaldía |
 
-## Lanzados después del segundo corte (por incorporar al conteo en el próximo corte)
-
-| # | Fecha | Rol | Modelo | Tarea | PR |
-|---|---|---|---|---|---|
-| 1 | 5-dic-2026 | Validador independiente | El de la conversación que lo lanzó (Sonnet 5.5; no se fijó otro) | Validar el script 41: la auditoría deja de guardar el celular en claro (C9) | #98 |
-
 ## Excluido (no es de este proyecto)
 
 | Fecha | Modelo | Tarea |

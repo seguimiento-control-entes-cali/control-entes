@@ -214,7 +214,7 @@ Claude los instaló** (ver B9 y la bitácora).
   validado por otro agente (f06ed98), con su prueba `tests/auditoria-oculta-celular.test.mjs` (54 verificaciones en PGlite) y
   las pruebas de GitHub en verde; instalado en `control-entes-prueba` y en producción (6/6 `true` en cada uno; detalle en la
   bitácora). La guardia acepta la huella normalizada (sin CR ni espacios al final de línea) `e5056225…` (la de 01) o
-  `3cfe6b1b…` (la del 41). Falta unir el PR #98 (después del PR #94, que trae los 39 y 40). (b) SIGUE ABIERTO: lo ya
+  `3cfe6b1b…` (la del 41). PR #98 unido el 7-dic-2026 tras poner la rama al día con main fe3219a (39, 40 y su corrección) y su validación (54 verificaciones del 41, 716 del 39-40, 51 del instalador). (b) SIGUE ABIERTO: lo ya
   guardado en la auditoría se documenta y lo decide Jurídica/DATIC (en producción, 125 de 513 filas tienen un celular
   completo; no se pueden enmascarar sin romper la cadena).
   Limitación aceptada de «últimos 4»: dos celulares distintos con el mismo final se ven iguales en el cambio
