@@ -354,7 +354,7 @@ solo lectura y nunca escrituras, después del bloque D y con su confirmación el
 hace una comparación más larga en el proyecto de prueba. La vuelta atrás está **diseñada para tomar segundos, y está por
 ensayar** (B-55). La 2.6.2 nunca se conecta al backend. Fuentes: `CLAUDE.md` («Backend»); `docs/backend/CONVIVENCIA_SIN_RIESGO.md`
 §4.3 a §4.9 y §5 en la rama `docs/conexion-una-semana` (PR #82, borrador, no unido). Las fechas no están fijadas: deben caer
-evitar festivos; la ventana sin cambios de fin de año ya no rige (Erika, 7-dic-2026).
+en días hábiles sin festivos; la ventana sin cambios de fin de año ya no rige (Erika, 7-dic-2026).
 
 ---
 
