@@ -1,0 +1,208 @@
+// Une los documentos del expediente DATIC en un HTML imprimible y lo convierte a PDF con Edge sin ventana.
+// Uso: node scripts/expediente-pdf.mjs docs/datic "docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf"
+// Requiere Microsoft Edge (ruta fija abajo). El HTML intermedio queda junto al PDF.
+// Sin dependencias: convierte el subconjunto de Markdown que usan los documentos (títulos, párrafos, listas,
+// tablas, bloques de código, citas, negrita, cursiva, código en línea y enlaces).
+// Diagramas Mermaid: si se da un tercer argumento con la ruta de mermaid.min.js (paquete npm «mermaid», instalado
+// FUERA del repositorio), se dibujan; si no, se muestran como texto con una nota (el dibujo se ve en GitHub).
+// Ej.: node scripts/expediente-pdf.mjs docs/datic "docs/datic/....pdf" C:/ruta/node_modules/mermaid/dist/mermaid.min.js
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const [, , carpeta, salida, mermaidJs] = process.argv;
+const dibujar = Boolean(mermaidJs && fs.existsSync(mermaidJs));
+if (mermaidJs && !dibujar) throw new Error('No existe mermaid.min.js en: ' + mermaidJs);
+const mermaidUrl = dibujar ? pathToFileURL(path.resolve(mermaidJs)).href : '';
+const DOCS = [
+  ['RESUMEN_EJECUTIVO.md', 'Resumen ejecutivo'],
+  ['ARQUITECTURA.md', 'Arquitectura'],
+  ['MODELO_DE_DATOS.md', 'Modelo de datos'],
+  ['SEGURIDAD.md', 'Seguridad'],
+  ['FUNCIONALIDADES.md', 'Funcionalidades'],
+  ['INSTALACION_Y_MIGRACION.md', 'Instalación y migración'],
+  ['CALIDAD_Y_PRUEBAS.md', 'Calidad y pruebas'],
+  ['LIMITACIONES_Y_PENDIENTES.md', 'Limitaciones y pendientes'],
+  ['GOBIERNO_Y_OPERACION.md', 'Gobierno y operación'],
+  ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI']
+];
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function enLinea(t) {
+  const codigos = [];
+  t = t.replace(/`([^`]+)`/g, (_, c) => `\u0000${codigos.push(c) - 1}\u0000`);
+  t = esc(t);
+  t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, a, b) =>
+    /^https?:/.test(b) ? `<a href="${b}">${a}</a>` : `${a} <span class="ruta">(${b})</span>`
+  );
+  t = t
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
+  t = t.replace(/(^|\W)_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
+  return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codigos[+i])}</code>`);
+}
+const celdas = l =>
+  l
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map(c => c.trim().replace(/\\\|/g, '|'));
+
+function convertir(md, n, ids) {
+  const L = md.replace(/\r/g, '').split('\n');
+  let h = '';
+  let i = 0;
+  let sub = 0;
+  while (i < L.length) {
+    const l = L[i];
+    const f = l.match(/^```\s*(\w*)/);
+    if (f) {
+      const lang = f[1];
+      const b = [];
+      i++;
+      while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]);
+      i++;
+      h +=
+        lang === 'mermaid' && dibujar
+          ? `<div class="mermaid-fig"><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para leer el detalle. Fuente: docs/datic/${DOCS[n - 1][0]}</div></div>`
+          : lang === 'mermaid'
+            ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
+            : `<pre>${esc(b.join('\n'))}</pre>`;
+      continue;
+    }
+    const t = l.match(/^(#{1,6})\s+(.*)$/);
+    if (t) {
+      const nivel = t[1].length;
+      if (nivel === 1) {
+        i++;
+        continue;
+      } // el título del documento lo pone el capítulo
+      const id = `d${n}-${++sub}`;
+      if (nivel === 2) ids.push([id, t[2].replace(/[`*]/g, '')]);
+      h += `<h${nivel + 1} id="${id}">${enLinea(t[2])}</h${nivel + 1}>`;
+      i++;
+      continue;
+    }
+    if (/^\|/.test(l) && i + 1 < L.length && /^\|?\s*:?-{2,}/.test(L[i + 1])) {
+      const cab = celdas(l);
+      i += 2;
+      let filas = '';
+      while (i < L.length && /^\|/.test(L[i]))
+        filas += `<tr>${celdas(L[i++])
+          .map(c => `<td>${enLinea(c)}</td>`)
+          .join('')}</tr>`;
+      h += `<table><thead><tr>${cab.map(c => `<th>${enLinea(c)}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table>`;
+      continue;
+    }
+    if (/^>\s?/.test(l)) {
+      const b = [];
+      while (i < L.length && /^>\s?/.test(L[i])) b.push(L[i++].replace(/^>\s?/, ''));
+      h += `<blockquote>${enLinea(b.join(' '))}</blockquote>`;
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      const pila = [];
+      while (i < L.length && (/^\s*([-*]|\d+\.)\s+/.test(L[i]) || (/^\s{2,}\S/.test(L[i]) && pila.length))) {
+        const m = L[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+        if (!m) {
+          h += ' ' + enLinea(L[i].trim());
+          i++;
+          continue;
+        }
+        const sang = m[1].length;
+        const tipo = /\d/.test(m[2]) ? 'ol' : 'ul';
+        while (pila.length && sang < pila[pila.length - 1][0]) h += `</li></${pila.pop()[1]}>`;
+        if (!pila.length || sang > pila[pila.length - 1][0]) {
+          h += `<${tipo}>`;
+          pila.push([sang, tipo]);
+        } else h += '</li>';
+        h += `<li>${enLinea(m[3])}`;
+        i++;
+      }
+      while (pila.length) h += `</li></${pila.pop()[1]}>`;
+      continue;
+    }
+    if (/^\s*$/.test(l)) {
+      i++;
+      continue;
+    }
+    if (/^(-{3,}|\*{3,})\s*$/.test(l)) {
+      h += '<hr>';
+      i++;
+      continue;
+    }
+    const p = [];
+    while (i < L.length && L[i].trim() && !/^(#|```|\||>|\s*([-*]|\d+\.)\s)/.test(L[i])) p.push(L[i++]);
+    if (!p.length) {
+      h += `<p>${enLinea(L[i++])}</p>`;
+      continue;
+    }
+    h += `<p>${enLinea(p.join(' '))}</p>`;
+  }
+  return h;
+}
+
+let cuerpo = '';
+const indice = [];
+DOCS.forEach(([archivo, titulo], k) => {
+  const md = fs.readFileSync(path.join(carpeta, archivo), 'utf8');
+  const ids = [];
+  const html = convertir(md, k + 1, ids);
+  indice.push([k + 1, titulo, ids]);
+  cuerpo += `<section class="capitulo"><h1 id="cap${k + 1}">${k + 1}. ${esc(titulo)}</h1><div class="fuente">Archivo: docs/datic/${archivo}</div>${html}</section>`;
+});
+const toc = indice
+  .map(
+    ([n, t, ids]) =>
+      `<li><a href="#cap${n}">${n}. ${esc(t)}</a><ol>${ids.map(([id, s]) => `<li><a href="#${id}">${enLinea(s)}</a></li>`).join('')}</ol></li>`
+  )
+  .join('');
+
+const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Control de Entes - Documentación técnica para DATIC</title><style>
+@page { size: Letter; margin: 2cm 1.8cm 2.2cm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 9pt Arial, sans-serif; color: #555; } @top-right { content: "Control de Entes · Documentación técnica para DATIC"; font: 8pt Arial, sans-serif; color: #888; } }
+@page :first { @bottom-center { content: none; } @top-right { content: none; } }
+body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+.portada { height: 23cm; display: flex; flex-direction: column; justify-content: center; text-align: center; page-break-after: always; }
+.portada h1 { font-size: 26pt; color: #0b3d6b; margin: 0 0 .4em; border: 0; }
+.portada .sub { font-size: 15pt; margin-bottom: 2.5em; }
+.portada .ent { font-size: 13pt; line-height: 1.8; }
+.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol li { font-weight: normal; font-size: 9.5pt; }
+.indice a { color: #0b3d6b; text-decoration: none; }
+.capitulo { page-break-before: always; }
+h1 { font-size: 19pt; color: #0b3d6b; border-bottom: 2px solid #0b3d6b; padding-bottom: 4px; }
+h3 { font-size: 13.5pt; color: #0b3d6b; margin-top: 1.4em; } h4 { font-size: 11.5pt; } h5, h6, h7 { font-size: 10.5pt; }
+h3, h4, h5 { page-break-after: avoid; }
+.fuente { font-size: 8.5pt; color: #777; margin-bottom: 1em; }
+table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: 8.5pt; page-break-inside: auto; }
+th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: break-word; } th { background: #e8eef5; }
+tr { page-break-inside: avoid; }
+code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: break-all; }
+pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
+blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
+@page apaisada { size: Letter landscape; margin: 1.2cm 1.5cm 1.6cm; }
+.mermaid-fig { page: apaisada; break-before: page; break-after: page; text-align: center; } .mermaid-fig .pie { font-size: 8.5pt; color: #555; font-style: italic; margin-top: .4em; } .mermaid-fig pre.mermaid { background: none; border: 0; } .mermaid-fig svg { max-width: 100%; max-height: 16.5cm; height: auto; }
+.mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
+.ruta { color: #666; font-size: 8.5pt; }
+</style></head><body>
+<div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC</div>
+<div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
+<div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
+${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: true }, er: { useMaxWidth: true } }); mermaid.run().then(() => { document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
+
+const html = salida.replace(/\.pdf$/i, '.html');
+fs.writeFileSync(html, doc);
+const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+execFileSync(
+  edge,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-pdf-header-footer',
+    ...(dibujar ? ['--virtual-time-budget=60000', '--allow-file-access-from-files'] : []),
+    `--print-to-pdf=${path.resolve(salida)}`,
+    'file:///' + path.resolve(html).replace(/\\/g, '/')
+  ],
+  { stdio: 'inherit', timeout: 180000 }
+);
+console.log('PDF:', path.resolve(salida), fs.statSync(salida).size, 'bytes');
