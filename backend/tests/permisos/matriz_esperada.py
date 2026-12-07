@@ -121,6 +121,38 @@ _RESPONSABLE = {
     "correo": "",
 }
 
+# B-32 y B-33: cuerpos válidos. La carga usa una vigencia FICTICIA propia (2001) con un solo registro «A tiempo»: no
+# siembra casos abiertos y no toca las vigencias de las otras pruebas (cargar_historico solo reemplaza las vigencias
+# que recibe, 16_carga_excel.sql:63).
+_NOTIFICACION = {"org": "Secretaría de Cultura", "n": 1, "nombre": "Persona Ficticia Matriz", "mensaje": "PRUEBA B-26"}
+_INFORME = {"alcance": "Todas las dependencias", "vigencias": "2026", "corte": "", "n": 0, "huella": "matriz-b26"}
+_TEMA = {"llave": "2001|matriz|B-26|Organismo ficticio de la matriz B-26", "tema": "fiscal"}
+_REVISION = {"clave": "MATRIZ|B-26", "estado": "descartado", "nota": ""}
+_FILA_CARGA = {
+    "vigencia": 2001,
+    "hoja_excel": "CONTROL",
+    "radicacion_ente": "MATRIZ-B26",
+    "ente": "Ente ficticio",
+    "orfeo_entrada": None,
+    "fecha_recibo": "2001-03-01",
+    "organismo": "Organismo ficticio de la matriz B-26",
+    "tipo_organismo": "Otro",
+    "asunto": "PRUEBA · matriz B-26",
+    "termino_dias_habiles": 15,
+    "fecha_maxima": "2001-03-22",
+    "orfeo_respuesta": None,
+    "fecha_respuesta": "2001-03-05",
+    "respondio": "Sí",
+    "tardia": "No",
+    "oportunidad": "A tiempo",
+    "retraso_dias_habiles": None,
+    "dias_habiles_responder": 2,
+    "estado_excel": None,
+    "observaciones": None,
+    "fila_excel": 2,
+}
+_CARGA = {"vigencias": [2001], "archivos": ["matriz_b26.xlsx"], "corte": "2001-12-31", "filas": [_FILA_CARGA]}
+
 MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     FilaMatriz("GET", "/salud", "publico", usa_base=False, esperado=_todos(200)),
     FilaMatriz("GET", "/api/v1/identidad/yo", "sesion", usa_base=True, esperado=_con_sesion(200)),
@@ -209,5 +241,75 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(204, ADMIN_Y_ALCALDE),
         json=_RESPONSABLE,
+    ),
+    # B-33 · actividad (05_actividad_informes.sql:28-36; 04_directorio_notificaciones.sql:43-46)
+    FilaMatriz(
+        "GET",
+        "/api/v1/actividad/perfiles",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISION),
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/actividad/accesos",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISION),
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/actividad/notificaciones", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/actividad/informes", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/actividad/notificaciones",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(204, SUPERVISION),
+        json=_NOTIFICACION,
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/actividad/informes",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(204, ROLES_ACTIVOS),
+        json=_INFORME,
+    ),
+    # B-33 · cruces (08_cruces_temas.sql:58-61)
+    FilaMatriz("GET", "/api/v1/cruces/temas", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)),
+    FilaMatriz(
+        "GET", "/api/v1/cruces/revisiones", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/cruces/temas",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(204, SUPERVISION),
+        json=_TEMA,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/cruces/revisiones",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(204, SUPERVISION),
+        json=_REVISION,
+    ),
+    # B-32 · historico (03_historico.sql:44-48; 16_carga_excel.sql:49-51)
+    FilaMatriz(
+        "GET", "/api/v1/historico/radicados", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/historico/cargas",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+        json=_CARGA,
     ),
 )

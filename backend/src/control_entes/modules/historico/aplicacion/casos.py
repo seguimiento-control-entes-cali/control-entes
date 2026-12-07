@@ -1,0 +1,26 @@
+"""Casos de uso de ``historico`` (B-32). Qué filas ve cada rol lo decide la base (``hist_read``,
+``03_historico.sql:44-48``; ``req_read``, ``01_schema.sql:354``); quién carga, también (``cargar_historico``,
+``16_carga_excel.sql:49``). La ruta ya filtró el rol antes (defensa en profundidad)."""
+
+from __future__ import annotations
+
+from control_entes.modules.historico.dominio.modelos import (
+    Carga,
+    Radicados,
+    RepositorioHistorico,
+    ResultadoCarga,
+    radicados_con_cierres,
+)
+
+
+async def radicados(repositorio: RepositorioHistorico) -> Radicados:
+    """Todos los radicados visibles del histórico, con los cierres de la app aplicados, y la fecha de corte
+    (``frontend/src/datos/supabase/index.ts:530-560``)."""
+    filas, cierres = await repositorio.leer()
+    return radicados_con_cierres(filas, cierres)
+
+
+async def cargar(repositorio: RepositorioHistorico, carga: Carga) -> ResultadoCarga:
+    """Reemplaza las vigencias con lo leído del Excel (``cargar_historico``; ``index.ts:518-528``). Las validaciones
+    (vigencia indicada, registros, filas de otra vigencia, rol) son de la base y su mensaje llega tal cual."""
+    return await repositorio.cargar(carga)
