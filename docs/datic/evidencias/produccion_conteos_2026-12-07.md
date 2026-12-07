@@ -17,3 +17,27 @@ Consulta ejecutada después del script 44 (sobre `pg_tables`, `pg_policies`, `pg
 | Depósitos de Storage                                    | archivo, plantillas, respaldos, soportes              | 4                                            | Iguales                                                   |
 | `directorio_validar`, `cargar_historico`, `pm_importar` | existen                                               | existen                                      |                                                           |
 | Script 44                                               | ejecutado (8/8 true; `trg_pm_prorrogas_guard` activo) | incluido                                     | Ver CLAUDE.md, «Noche del 6 al 7-dic-2026»                |
+
+## Cuentas (perfiles) en producción · 7-dic-2026, ~3:10 a. m. · solo lectura, conteos sin datos personales
+
+Consulta agregada sobre `public.profiles` unida a `auth.users` (por rol y estado):
+
+| Rol                         | Activas | Inactivas |
+| --------------------------- | ------- | --------- |
+| admin (Super administrador) | 1       | 1         |
+| control_interno             | 1       | 0         |
+| secretario                  | 1       | 27        |
+| enlace                      | 1       | 0         |
+| alcalde (Despacho)          | 0       | 0         |
+| **Total**                   | **4**   | **28**    |
+
+Total de perfiles: 32. Las 27 cuentas de secretario inactivas están preparadas (acción «preparar» de
+`supabase/functions/gestion-cuentas/index.ts`, que las deja con `activo: false`) y la más reciente es del 20-nov-2026.
+El único enlace activo entró por invitación (`auth.users.invited_at` no nulo); ninguna cuenta activa nació del registro
+público (hallazgo S-2).
+
+## Registro público de Supabase Auth · 7-dic-2026 · solo lectura
+
+`GET https://xnerfqmjgunqddpwpoep.supabase.co/auth/v1/settings` (endpoint público, con la clave publicable):
+`disable_signup: false`, `mailer_autoconfirm: false`, `external.email: true`. Es decir: el registro público está
+ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el script 45).

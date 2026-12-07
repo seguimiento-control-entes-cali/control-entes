@@ -40,6 +40,16 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     # B-31 · directorio
     "/api/v1/directorio/organismos": {"get"},
     "/api/v1/directorio/responsables": {"get", "put"},
+    # B-33 · actividad y cruces
+    "/api/v1/actividad/perfiles": {"get"},
+    "/api/v1/actividad/accesos": {"get"},
+    "/api/v1/actividad/notificaciones": {"get", "post"},
+    "/api/v1/actividad/informes": {"get", "post"},
+    "/api/v1/cruces/temas": {"get", "put"},
+    "/api/v1/cruces/revisiones": {"get", "put"},
+    # B-32 · historico
+    "/api/v1/historico/radicados": {"get"},
+    "/api/v1/historico/cargas": {"post"},
 }
 
 

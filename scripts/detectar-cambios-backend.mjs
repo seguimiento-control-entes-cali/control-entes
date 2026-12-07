@@ -19,8 +19,10 @@ import { fileURLToPath } from 'node:url';
 // del PR #100, 6-dic-2026): supabase/** (el 00 que instala la base de integración, el 01, el 37 y la huella del esquema),
 // el contrato de la 3.0 (frontend/src/datos/contratos/) y tests/rls.test.mjs (B-27 repite sus verificaciones). Sin
 // ellas, un PR que cambiaba la base o el JS se unía sin correr B-27 y el backend quedaba en rojo en el PR siguiente.
+// Validación del PR #109 (7-dic-2026): también frontend/src/dominio/, que leen las pruebas de contrato y la de paridad
+// del histórico (huellas de historico.ts, dias-habiles.ts, fechas.ts y directorio.ts en tests/unit/paridad_historico.json).
 export const RE_RUTAS_BACKEND =
-  /^(backend\/|supabase\/|frontend\/src\/datos\/contratos\/|tests\/rls\.test\.mjs$|\.github\/workflows\/backend\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
+  /^(backend\/|supabase\/|frontend\/src\/datos\/contratos\/|frontend\/src\/dominio\/|tests\/rls\.test\.mjs$|\.github\/workflows\/backend\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
 const RE_SHA = /^[0-9a-f]{40}$/;
 const RE_CEROS = /^0+$/;
 
