@@ -150,19 +150,23 @@ const PRIVILEGIADAS = ['cargar_historico', 'sembrar_desde_historico', 'pm_import
 {
   const fs = (await db.query(`select p.proname, p.prosecdef, p.prorettype = 'trigger'::regtype as disparador
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('ce_app', p.oid, 'execute')`)).rows;
-  eq([...new Set(fs.filter(x => x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
-    ['current_dep', 'current_dep_name', 'current_rol', 'escalar_requerimiento', 'org_oficial', 'verificar_cadena_auditoria'],
+  // Desde el script 45 PUBLIC ya no ejecuta ninguna función security definer (solo authenticated las que necesita): ce_app,
+  // que no hereda permisos de authenticated, no ejecuta ninguna sin cambiar de rol. Cierra el hallazgo V-03 de org_oficial.
+  eq([...new Set(fs.filter(x => x.prosecdef && !x.disparador).map(x => x.proname))].sort(), [],
     'security definer ejecutables (revisar V-03 si cambia)');
   eq([...new Set(fs.filter(x => !x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
     ['audit_hash', 'org_key', 'pm_interno', 'pm_misma_operacion', 'pm_resolucion_de'], 'funciones sin security definer ejecutables');
 
-  eq((await comoApp('select public.current_rol() as r')).filas[0].r, null, 'current_rol() sin usuario es nulo');
-  eq((await comoApp('select public.current_dep() as r')).filas[0].r, null, 'current_dep() sin usuario es nulo');
-  eq((await comoApp('select public.current_dep_name() as r')).filas[0].r, null, 'current_dep_name() sin usuario es nulo');
-  ok(/Sin permiso/.test((await comoApp('select * from public.verificar_cadena_auditoria()')).error), 'verificar_cadena_auditoria niega sin usuario');
-  ok(/Tu rol no puede escalar alertas/.test((await comoApp('select public.escalar_requerimiento(gen_random_uuid())')).error), 'escalar_requerimiento niega sin usuario');
   const nombre = (await db.query('select nombre from public.dependencias order by id limit 1')).rows[0].nombre;
-  eq((await comoApp('select public.org_oficial($1) as r', [nombre])).filas[0].r, nombre, 'HALLAZGO V-03: org_oficial no exige usuario (solo devuelve un nombre)');
+  for (const [sql, params, f] of [
+    ['select public.current_rol() as r', [], 'current_rol'],
+    ['select public.current_dep() as r', [], 'current_dep'],
+    ['select public.current_dep_name() as r', [], 'current_dep_name'],
+    ['select * from public.verificar_cadena_auditoria()', [], 'verificar_cadena_auditoria'],
+    ['select public.escalar_requerimiento(gen_random_uuid())', [], 'escalar_requerimiento'],
+    ['select public.org_oficial($1) as r', [nombre], 'org_oficial']
+  ])
+    ok(new RegExp(`permission denied for function ${f}`).test((await comoApp(sql, params)).error ?? ''), `${f}: ce_app sin cambiar de rol no la ejecuta (script 45)`);
 }
 
 console.log(`OK: ${n} verificaciones del script 37 (rol ce_app)`);
