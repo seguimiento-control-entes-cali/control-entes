@@ -15,6 +15,16 @@
 
 ---
 
+> **Actualización normativa (7-dic-2026, validada por otro agente en la fuente oficial):** la Resolución Reglamentaria
+> Orgánica **REG-ORG-0066 de 2024** de la CGR fue **subrogada** por la **REG-ORG-0073 del 29 de enero de 2026** (art. 79;
+> Diario Oficial 53.383 del 30-ene-2026;
+> https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_contraloria_reg0073_2026.htm). Los
+> artículos cambiaron de número: suscripción y responsables, art. 39 → **art. 65** (incluye a los alcaldes distritales);
+> revisión del plan y del avance / concepto de efectividad, art. 43 → **art. 75**; reporte del avance, **art. 71**;
+> prórrogas por fuerza mayor o caso fortuito ante el contralor delegado, **art. 76**. El texto completo de esos artículos
+> sigue **por verificar** (la herramienta de lectura solo entregó fragmentos). Las citas de abajo se actualizaron y
+> conservan entre paréntesis la anterior. Detalle: `docs/datic/MATRIZ_PERMISOS_ROLES.md`.
+
 ## 1. Resumen en una página
 
 **La idea central.** Control Interno es la «tercera línea»: **evalúa** de forma independiente lo que hacen los demás.
@@ -51,13 +61,13 @@ actividades propuestas en un plan de mejoramiento (Concepto 391261 de 2025, nume
 2. **No responde de fondo** los requerimientos de los entes de control: responden las dependencias, que son las
    dueñas de la información (Conceptos 391261 de 2025 y 394071 de 2024).
 3. **No ejecuta** las acciones ni **reporta** los avances como si fuera la dependencia.
-4. **No suscribe** el plan: lo suscribe el **representante legal** (CGR, Resolución REG-ORG-0066 de 2024, art. 39).
+4. **No suscribe** el plan: lo suscribe el **representante legal** (CGR, Resolución REG-ORG-0073 de 2026, art. 65; antes REG-ORG-0066 de 2024, art. 39).
 5. **No aprueba ni refrenda**: revisa, observa, devuelve, verifica y alerta, pero su revisión no reemplaza la
    responsabilidad de la dependencia ni del representante legal (Ley 87, art. 12, parágrafo; Concepto 391261 de 2025).
 6. **No concede prórrogas**: las concede la Contraloría; la entidad las solicita (en la app la prórroga se registra con
    la decisión de la Contraloría, `frontend/src/datos/contratos/index.ts:344`).
 7. **No «cierra» hallazgos por su cuenta**: verifica e informa que una acción se cumplió; la Contraloría evalúa y
-   califica (Res. REG-ORG-0066 de 2024, art. 43; Circular 15 de 2020).
+   califica (Res. REG-ORG-0073 de 2026, art. 75; antes REG-ORG-0066 de 2024, art. 43; Circular 15 de 2020).
 
 **Cómo está la app (resumen; detalle en las secciones 2 y 3)**
 
@@ -104,7 +114,7 @@ Siglas de la app: **A** = Super administrador (`admin`, Secretaría Privada), **
 | P4 | **Formular las acciones** | Igual que P3 | D y **A** (`31:28-30`; botón «+ Acción» solo para A, matriz fila 7). C **no** crea ni reescribe (`31:34-45`) | Igual que P3 (`40:191-221`) | Igual que P3 |
 | P5 | Asesorar y acompañar la formulación | Control Interno (rol de enfoque hacia la prevención; Concepto 391261 de 2025; jornadas del DACI en la Alcaldía) | C deja observaciones en la acción (`31:40-42`) y devuelve con observación (`28:311-313`) | Sin cambio | Sí |
 | P6 | **Revisar** la formulación: validar o devolver | Control Interno revisa que las acciones ataquen las causas (publicación de la Alcaldía sobre la Res. CGSC 24.043; texto oficial por verificar), **sin** que eso sea aprobación o refrendación (Ley 87, art. 12, par.; Concepto 391261 de 2025) | C y A (`28:302-304`) | Nadie valida lo que él mismo envió (`40:10-13`) | Sí en quién; ver hallazgo 2 sobre la palabra «validar» |
-| P7 | **Suscribir** el plan | **Representante legal** (Res. CGR REG-ORG-0066 de 2024, art. 39; para la CGSC: por verificar en su resolución). Quién firma en la Alcaldía (Alcalde o un delegado): **por verificar** | «Aprobar y suscribir»: **C y A** (`PantallaPlanes.tsx:97`, `:1548-1551`; base `28:208-212`). Guarda fecha y radicado, **no** quién firmó (`Oficio.tsx:136-140`) | Solo se puede con todos los hallazgos validados (`40:5-9`); quién lo hace no cambia | **No** (hallazgo 1) |
+| P7 | **Suscribir** el plan | **Representante legal** (Res. CGR REG-ORG-0073 de 2026, art. 65; antes REG-ORG-0066 de 2024, art. 39; para la CGSC: por verificar en su resolución). Quién firma en la Alcaldía (Alcalde o un delegado): **por verificar** | «Aprobar y suscribir»: **C y A** (`PantallaPlanes.tsx:97`, `:1548-1551`; base `28:208-212`). Guarda fecha y radicado, **no** quién firmó (`Oficio.tsx:136-140`) | Solo se puede con todos los hallazgos validados (`40:5-9`); quién lo hace no cambia | **No** (hallazgo 1) |
 | P8 | Presentar el plan y los avances en SIRECI (CGR) o SIA Contralorías (CGSC) | Responden por el contenido el representante legal y los líderes; Control Interno acompaña (Concepto 394071 de 2024) | La fecha del cargue en el SIA la anotan D (sus hallazgos validados), C y A (`28:329-337`) | Sin cambio | Sí (es un registro) |
 | P9 | Ejecutar las acciones y **reportar avances** con soporte | Dependencia (primera línea, MIPG p. 115) | Pantalla: D y A (C no tiene el botón, `PantallaPlanes.tsx:225-229`). Base: también C (`supabase/22_fecha_colombia.sql:182-186`) | La base niega a C y exige plan suscrito, hallazgo validado y soporte (`supabase/39_alinear_permisos_planes.sql:114`, `:132`). A sigue pudiendo | C: corregido en 39. A: ver hallazgo 6 |
 | P10 | **Validar o devolver un avance** | Control Interno (rol de evaluación y seguimiento, Decreto 1083, art. 2.2.21.5.3; el art. 2.2.21.4.9, lit. i, solo pide el informe de seguimiento) | C y A (`supabase/19_planes_calificacion_cgsc.sql:122-123`) | Nadie valida lo que él mismo reportó (`40:10-13`) | Sí |
@@ -113,8 +123,8 @@ Siglas de la app: **A** = Super administrador (`admin`, Secretaría Privada), **
 | P13 | Informe de seguimiento al plan | Control Interno (Decreto 1083, art. 2.2.21.4.9, lit. i) | Exportar el formato de la Contraloría a una fecha de corte (`docs/PLANES_DE_MEJORAMIENTO.md:71-72`) e informe de incumplimiento para A, L y C (`PantallaPlanes.tsx:96`) | Sin cambio | Sí (apoyo; el informe lo firma Control Interno fuera de la app) |
 | P14 | **Solicitar** una prórroga | La entidad, ante la Contraloría (CGSC, art. 15 y 16 según `docs/PLANES_DE_MEJORAMIENTO.md:108-109`; quién firma la solicitud: por verificar) | La registran solo A y C (`supabase/20_norma_cgsc_y_memoria.sql:106-108`); D no puede | Sin cambio | Aceptable (registro); ver hallazgo 5 |
 | P15 | **Conceder** la prórroga | **La Contraloría** | «Resolver» = registrar la decisión de la Contraloría (`contratos/index.ts:344`), A y C (`22:213-215`). Para una prórroga de **acción concedida**, la base rechazaría a C (`22:230-231` contra `31:37-45`) | Igual: la excepción nueva es solo para A (`40:191-205`); la parte de C no cambia (`40:225-239`) | **Error** (hallazgo 5) |
-| P16 | Registrar la evaluación de la Contraloría (puntaje y efectividad) | Es la calificación de la Contraloría (Res. REG-ORG-0066, art. 43); registrarla es tarea de enlace | C y A (`28:138-141` impide a D) | Sin cambio | Sí |
-| P17 | Cerrar el plan o dar por cerrado un hallazgo | La Contraloría evalúa si las acciones subsanaron las causas (Res. REG-ORG-0066, art. 43; Circular 15 de 2020, num. 3) | El plan pasa a «cerrado» con «Editar plan» (A y C); la base no exige nada para cerrarlo (estados en `supabase/13_planes_mejoramiento.sql:37`; búsqueda de reglas sobre `'cerrado'` en 13, 19, 20, 28 y 31 sin resultados). Los hallazgos no tienen estado «cerrado» | Sin cambio | Hallazgo 9 |
+| P16 | Registrar la evaluación de la Contraloría (puntaje y efectividad) | Es la calificación de la Contraloría (Res. REG-ORG-0073 de 2026, art. 75; antes REG-ORG-0066, art. 43); registrarla es tarea de enlace | C y A (`28:138-141` impide a D) | Sin cambio | Sí |
+| P17 | Cerrar el plan o dar por cerrado un hallazgo | La Contraloría evalúa si las acciones subsanaron las causas (Res. REG-ORG-0073 de 2026, art. 75; antes REG-ORG-0066, art. 43; Circular 15 de 2020, num. 3) | El plan pasa a «cerrado» con «Editar plan» (A y C); la base no exige nada para cerrarlo (estados en `supabase/13_planes_mejoramiento.sql:37`; búsqueda de reglas sobre `'cerrado'` en 13, 19, 20, 28 y 31 sin resultados). Los hallazgos no tienen estado «cerrado» | Sin cambio | Hallazgo 9 |
 | P18 | Borrar un hallazgo | Un hallazgo de la Contraloría no lo retira la entidad (buena práctica; no encontré norma expresa) | A y C (`28:236-238`; D solo en borrador o devuelto) | D ya no (H5 del plan) | Hallazgo 8 |
 | P19 | Administrar cuentas y configuración | Decisión interna (Secretaría Privada) | Solo A cambia perfiles (`01_schema.sql:350-351`) | Sin cambio | Sí |
 | P20 | Consultar todo (Despacho del Alcalde) | Línea estratégica (Manual Operativo MIPG v4, p. 114-115) | L lee todo y no cambia nada en Planes (matriz, filas 1 y 25) | Sin cambio | Sí |
@@ -133,7 +143,7 @@ recomendable que ninguna norma leída exige (opcional). La decisión es de la re
   plan», dice «Plan aprobado y suscrito» y guarda solo el estado, la fecha y el radicado (`Oficio.tsx:136-141`,
   `:159`). No queda **quién** suscribió.
 - **Norma:** «Son responsables de suscribir el plan de mejoramiento el representante legal de la entidad» (CGR,
-  Res. REG-ORG-0066 de 2024, art. 39). Control Interno no puede intervenir con «autorizaciones o refrendaciones» (Ley 87,
+  Res. REG-ORG-0073 de 2026, art. 65; antes REG-ORG-0066 de 2024, art. 39). Control Interno no puede intervenir con «autorizaciones o refrendaciones» (Ley 87,
   art. 12, par.), y su acompañamiento no puede equivaler a «refrendación o aprobación» de las actividades del plan
   (Concepto 391261 de 2025).
 - **Riesgo:** que la app (y la demostración para DATIC) muestre a Control Interno **aprobando y suscribiendo** un plan
@@ -232,7 +242,7 @@ recomendable que ninguna norma leída exige (opcional). La decisión es de la re
 
 - El plan se puede pasar a «cerrado» con «Editar plan» (A y C) sin que la base exija nada (`13:37`; no hay reglas sobre
   `'cerrado'` en los scripts de planes 13, 19, 20, 28 y 31). Quien evalúa si las acciones subsanaron las causas es la
-  Contraloría (Res. REG-ORG-0066, art. 43). Recomendación: cerrar solo con la evaluación de la Contraloría registrada
+  Contraloría (Res. REG-ORG-0073 de 2026, art. 75; antes REG-ORG-0066, art. 43). Recomendación: cerrar solo con la evaluación de la Contraloría registrada
   (o con la verificación del DACI de todas las metas y la comunicación a la Contraloría), y pedir el soporte.
 
 ### Hallazgo 10 · Verificación de la calidad de las respuestas a requerimientos (Buena práctica, función nueva)
@@ -271,7 +281,8 @@ recomendable que ninguna norma leída exige (opcional). La decisión es de la re
    control interno y prórrogas): pedirlo al DACI o a la Contraloría; en esta tarea solo se leyó lo que publicó la
    Alcaldía.
 5. ¿Sigue vigente la Res. REG-ORG-0066 de 2024 de la CGR? Una búsqueda mostró un proyecto de resolución de 2025 que la
-   reemplazaría; si se adoptó: por verificar.
+   reemplazaría; si se adoptó: por verificar. **RESPONDIDA (7-dic-2026):** no; fue subrogada por la REG-ORG-0073 del
+   29-ene-2026 (art. 79). Ver la nota de actualización al inicio y la fuente 9b.
 
 ---
 
@@ -305,6 +316,11 @@ Normas y documentos oficiales:
 9. Contraloría General de la República, Resolución Reglamentaria Orgánica REG-ORG-0066 de 2024 (SIRECI; capítulo de
    planes de mejoramiento, art. 38 a 43; subroga la REG-ORG-0064 de 2023):
    https://cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_contraloria_reg0066_2024.htm
+   (SUBROGADA por la 9b.)
+9b. Contraloría General de la República, Resolución Reglamentaria Orgánica REG-ORG-0073 del 29 de enero de 2026 (Diario
+   Oficial 53.383 del 30-ene-2026; art. 79 subroga la REG-ORG-0066 de 2024; planes de mejoramiento: art. 65 responsables,
+   art. 71 reporte del avance, art. 75 concepto de efectividad, art. 76 prórrogas; texto completo por verificar):
+   https://www.cancilleria.gov.co/sites/default/files/Normograma/docs/resolucion_contraloria_reg0073_2026.htm
 
 Publicaciones de la Alcaldía de Santiago de Cali (no son la norma; sirven para saber cómo se aplica aquí):
 
