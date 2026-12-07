@@ -12,6 +12,9 @@ sin perder nada, cómo funcionan los **respaldos** y qué **llaves rotar** despu
   Alcaldía o de Supabase y no está en el repositorio dice **«por verificar»**. Las recomendaciones que no existen en el
   repositorio se marcan **[Recomendación]**.
 - No contiene valores de claves, contraseñas ni correos reales: solo **nombres** de variables.
+- **Actualizado el 7-dic-2026** tras la auditoría del expediente (`AUDITORIA_EXPEDIENTE_DATIC.md`): §2.2 (bloqueo de B1,
+  C-2), §3.2 (`psql`, instalar sin 24/37), §3.4 (registro público y valores por anotar), §3.9 nueva (primer Super
+  administrador, C-1), §8 y §9. Esas partes se leyeron en `main` **e16397e** (incluye el script 45).
 - Documentos hermanos: `ARQUITECTURA.md` (piezas y versiones), `MODELO_DE_DATOS.md`, `SEGURIDAD.md`,
   `FUNCIONALIDADES.md` (qué hace cada función y tarea programada) y `CALIDAD_Y_PRUEBAS.md`. La guía del backend está en
   `docs/backend/INSTALACION_SERVIDOR.md`.
@@ -40,11 +43,16 @@ directamente con Supabase desde el navegador (detalle en `ARQUITECTURA.md`).
 
 Las tres opciones ya están descritas en `docs/ENTREGA_DATIC.md:134-180`; aquí se agregan los requisitos.
 
-| Opción                                                      | Requisitos del servidor                                                                                                                                                                                                                                                                                                                                                                                                                 | Estado                                                                                                                                               |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A · Supabase en la nube** (como hoy)                      | Ninguno propio. Recomendable pasar del plan gratuito a uno de pago (copias del proveedor, sin pausa por inactividad); costo: **por verificar**.                                                                                                                                                                                                                                                                                         | **En uso** desde octubre de 2026 (`docs/ENTREGA_DATIC.md:138-146`)                                                                                   |
-| **B1 · Supabase autoalojado** en un servidor de la Alcaldía | Servidor con Docker; certificado TLS y dominio; PostgreSQL de la misma versión mayor que producción (17; `ARQUITECTURA.md` §2.3); los componentes de Supabase que usa la app (§2.1); correo SMTP; salida a internet solo si se usan GitHub Actions o `ghcr.io`. CPU, memoria y disco: **por verificar** (no hay prueba de carga; hoy los datos son pequeños: una copia completa pesa unos 352 a 414 KB, `docs/RESPALDOS.md:27`, `:85`). | **No probado.** Nunca se instaló Supabase autoalojado en este proyecto.                                                                              |
-| **B2 · PostgreSQL propio + backend propio**                 | Servidor Linux x86_64 con Docker (o Python 3.12 + `uv` 0.13.12), proxy HTTPS, PostgreSQL; para unos 80 usuarios simultáneos: **por verificar** con la prueba de carga (paso B-44).                                                                                                                                                                                                                                                      | **No disponible todavía**: el backend no tiene módulos de negocio ni autenticación propia (`docs/backend/INSTALACION_SERVIDOR.md:16-26`, `:173-181`) |
+> **Hoy solo la opción A funciona sin desarrollo.** B1 requiere el cambio de código de §2.2 (direcciones propias en la 3.0,
+> los scripts y el backend) y un ensayo completo en un servidor de prueba; B2 requiere terminar el backend (módulos de
+> negocio y autenticación propia). Lo que falta para cada una está en `LIMITACIONES_Y_PENDIENTES.md` (L-13, L-35, L-36,
+> L-54).
+
+| Opción                                                      | Requisitos del servidor                                                                                                                                                                                                                                                                                                                                                                                                                 | Estado                                                                                                                                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A · Supabase en la nube** (como hoy)                      | Ninguno propio. Recomendable pasar del plan gratuito a uno de pago (copias del proveedor, sin pausa por inactividad); costo: **por verificar**.                                                                                                                                                                                                                                                                                         | **En uso** desde octubre de 2026 (`docs/ENTREGA_DATIC.md:138-146`)                                                                                                              |
+| **B1 · Supabase autoalojado** en un servidor de la Alcaldía | Servidor con Docker; certificado TLS y dominio; PostgreSQL de la misma versión mayor que producción (17; `ARQUITECTURA.md` §2.3); los componentes de Supabase que usa la app (§2.1); correo SMTP; salida a internet solo si se usan GitHub Actions o `ghcr.io`. CPU, memoria y disco: **por verificar** (no hay prueba de carga; hoy los datos son pequeños: una copia completa pesa unos 352 a 414 KB, `docs/RESPALDOS.md:27`, `:85`). | **No probado** y **no ejecutable sin desarrollo:** la 3.0 rechaza direcciones que no sean `*.supabase.co` (§2.2, L-54). Nunca se instaló Supabase autoalojado en este proyecto. |
+| **B2 · PostgreSQL propio + backend propio**                 | Servidor Linux x86_64 con Docker (o Python 3.12 + `uv` 0.13.12), proxy HTTPS, PostgreSQL; para unos 80 usuarios simultáneos: **por verificar** con la prueba de carga (paso B-44).                                                                                                                                                                                                                                                      | **No disponible todavía**: el backend no tiene módulos de negocio ni autenticación propia (`docs/backend/INSTALACION_SERVIDOR.md:16-26`, `:173-181`)                            |
 
 ### 2.1 Componentes de Supabase que la aplicación usa de verdad
 
@@ -78,7 +86,18 @@ empaquetada (**por verificar**).
 - `publicar.yml` exige que la clave sea `sb_publishable_…` (`.github/workflows/publicar.yml:73-76`). Si la instalación
   autoalojada entrega otro formato de clave pública: **por verificar** y ajustar esa comprobación con un cambio revisado.
 - El backend hoy solo acepta direcciones de Supabase en la nube (hallazgo AD-14, citado en
-  `docs/datic/DOCUMENTO_DATIC.md:712`): habría que adaptarlo.
+  `docs/datic/DOCUMENTO_DATIC.md:712`; la regla está en `backend/src/control_entes/core/config.py:43` y `:110-112`): habría
+  que adaptarlo.
+- **Bloqueo para B1 (hallazgo C-2 de la auditoría del expediente): la 3.0 no arranca con una dirección propia.** La
+  variante institucional exige que `VITE_SUPABASE_URL` tenga la forma exacta `https://<20 letras o números>.supabase.co` y,
+  si no, lanza `ErrorEntorno` («VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co») antes de mostrar la pantalla
+  de ingreso (`frontend/src/config/entorno.ts:43-44`). Un Supabase autoalojado en un dominio de la Alcaldía (por ejemplo
+  `https://api.<algo>.cali.gov.co`) **no pasa esa comprobación**. La misma regla está en `scripts/mantener-activo.mjs:12`
+  y `scripts/copia-externa.mjs:98` (la copia externa fallaría). La 2.6.2, ya retirada, sí aceptaba cualquier `https`
+  (`scripts/build.mjs:54-56`). **Cambio de código necesario (no hecho):** aceptar una lista de dominios permitidos fijada al
+  construir, sin dejar de exigir `https` ni de rechazar claves secretas, con prueba en `frontend/src/config/entorno.test.ts`;
+  lo mismo en los dos scripts y en el backend. Esfuerzo estimado: 1-2 días-persona con validación
+  (`LIMITACIONES_Y_PENDIENTES.md` L-54). Solo hace falta si DATIC elige B1.
 
 ---
 
@@ -102,10 +121,14 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs:1-15`). No se edita a mano.
-2. **Qué contiene hoy:** 01 a 44 salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No contiene:** 11 (datos
-   reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas) (`scripts/generar-instalador.mjs:24`). Los scripts 35,
-   42 y 43 **no existen** (reservados).
-3. **Ejecutarlo una vez** en el SQL Editor (o con `psql`). Al final debe dar `tablas_faltantes = 0` y
+2. **Qué contiene hoy** (`main` e16397e): 01 a 45 salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No
+   contiene:** 11 (datos reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas)
+   (`scripts/generar-instalador.mjs:24`). Los scripts 35, 42 y 43 **no existen** (reservados).
+3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
+   `psql "<cadena de conexión del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql` (la cadena está en
+   Supabase → Connect; la forma general la muestra `docs/RESPALDOS.md:200-203`; la contraseña nunca se escribe en un
+   archivo del repositorio). Versión de `psql` o de la CLI de Supabase usada hasta hoy: **no registrada** (las
+   instalaciones se hicieron en el SQL Editor del panel). Al final debe dar `tablas_faltantes = 0` y
    `funciones_ok = true` (`scripts/generar-instalador.mjs:46`, `:51-59`). Supabase puede avisar «Potential issues» por RLS; se
    elige «Run without RLS» (aprendizaje del 7-nov-2026; **por verificar** en la versión actual del panel).
 4. **Ojo: el `00` instala más que producción.** Trae el **24** (tabla `pm_avisos` y columnas `avisos_*`) y el **37**
@@ -113,6 +136,13 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, rama `docs/expediente-datic`). Para una copia fiel de
    producción no estorban (el aviso queda apagado: `supabase/24_avisos_planes.sql:13`; `ce_app` no puede iniciar sesión
    sin contraseña: `supabase/37_rol_aplicacion.sql:24-27`), pero **[Recomendación]** decidir antes si se quieren.
+   **Instalar sin el 24 y el 37 (hallazgo I-8):** el generador no tiene una opción para eso (`scripts/generar-instalador.mjs:24`
+   solo excluye 11, 15, 21, 25 y 38). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
+   `supabase/00_instalar_todo.sql:4`, saltando el 24 y el 37, con la verificación final de cada uno. Así está producción
+   (sin 24 ni 37; evidencia del 7-dic-2026), pero ojo: los encabezados del 39 y del 40 dicen «Requiere: scripts 01 a 37»
+   (`supabase/39_alinear_permisos_planes.sql:41`; `supabase/40_suscribir_y_autovalidacion.sql:39`) aunque en producción se
+   ejecutaron sin el 37 con todas sus verificaciones en verdadero (CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN», 7-dic-2026). Una
+   instalación limpia así **no se ha probado**; la opción del generador queda como tarea (`LIMITACIONES_Y_PENDIENTES.md` L-56).
 5. **Datos iniciales:** el 02 carga solo los catálogos de entes y dependencias (`supabase/00_instalar_todo.sql:7`). Los
    datos reales vienen de la migración (sección 5), nunca del repositorio (`docs/DESPLIEGUE.md:14`).
 
@@ -146,6 +176,17 @@ Las 13 políticas de `storage.objects` vienen en los scripts (evidencia del 7-di
    hora (`docs/DESPLIEGUE.md:149-151`). Traducir las plantillas «Invite user» y «Reset password» (misma fuente).
 4. **Firma de los tokens:** producción y prueba firman con una clave asimétrica ES256 publicada en JWKS
    (`backend/.env.example:33`). En una instalación nueva: **por verificar** cómo se configura.
+5. **Registro público (sign up):** en producción está **abierto** y exige confirmar el correo (`disable_signup: false`,
+   `mailer_autoconfirm: false`; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público»). Se deja así
+   **por decisión de la responsable del proyecto (7-dic-2026)**; el control que lo compensa es el script 45, incluido en el
+   `00`: toda cuenta nueva nace **inactiva** y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el
+   Super administrador la active, más la revisión periódica de cuentas pendientes (`GOBIERNO_Y_OPERACION.md` §6). En una
+   instalación nueva, **[Recomendación]**: dejar la confirmación de correo encendida y decidir con DATIC si el registro se
+   cierra; si se cierra, comprobar antes en un proyecto de prueba que «invitar» y «preparar» de `gestion-cuentas` siguen
+   funcionando (**por verificar**, `supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
+6. **Valores que faltan por anotar** (hallazgo I-7): duración del token, mínimo de contraseña del servidor (la app pide 10
+   caracteres con letras y números, `frontend/src/dominio/seguridad.ts:8`) y límites de intentos: **por verificar** con
+   una lectura del panel de producción (`LIMITACIONES_Y_PENDIENTES.md` L-55).
 
 ### 3.5 Funciones del servidor (Edge Functions)
 
@@ -207,6 +248,80 @@ servidor (`docs/backend/INSTALACION_SERVIDOR.md:55-60`).
 **[Recomendación]** cuando el backend tenga módulos, agregar un `compose.yaml` con el backend, un proxy HTTPS y, solo
 para ensayos, un PostgreSQL de prueba; para Supabase autoalojado, usar la distribución oficial de Supabase con Docker
 (no está en este repositorio; **no probado**).
+
+### 3.9 Primer ingreso: el primer Super administrador, las cuentas y los datos iniciales
+
+Hallazgo C-1 de la auditoría del expediente. **No probado en una instalación nueva de punta a punta**; cada paso se apoya
+en el código citado. En una base recién instalada **nadie puede administrar**: el disparador `on_auth_user_created` crea
+el perfil de toda cuenta nueva con el rol por defecto `enlace` (`supabase/01_schema.sql:49`, `:72-74`) e **inactivo**
+desde el script 45, que el `00` ya incluye (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`;
+`supabase/00_instalar_todo.sql:4`), y la función `gestion-cuentas` solo atiende a un `admin` activo con sesión `aal2`
+(`supabase/functions/gestion-cuentas/index.ts:54-62`). Por eso el primer administrador se crea a mano, **una sola vez**.
+
+1. **Crear el usuario en Supabase Auth** desde el panel: Authentication → Users → agregar usuario, con el correo
+   institucional `@cali.gov.co` de quien será Super administrador. Preferible la opción de **invitación** (la persona
+   define su propia contraseña desde el correo; requiere SMTP y la Site URL de §3.4). Si se crea con contraseña, la
+   entrega quien la crea en persona y se cambia al primer ingreso; **nunca** se escribe en un archivo, correo o chat.
+   Nombres exactos de las opciones del panel: **por verificar** en la versión instalada.
+2. **Comprobar que el disparador creó el perfil** (SQL Editor, rol `postgres`; solo lectura):
+
+   ```sql
+   select id, email, rol, activo, dependencia_id
+     from public.profiles
+    where lower(email) = lower('<correo-institucional>');
+   -- Debe salir 1 fila con rol = 'enlace' y activo = false.
+   ```
+
+3. **Darle el rol de Super administrador y activarlo** (SQL Editor, rol `postgres`, que no está sujeto a RLS). El cambio
+   queda en la auditoría con actor `sistema`, porque no hay sesión de usuario
+   (`supabase/41_auditoria_oculta_celular.sql:116`; disparador `trg_audit_profiles`, `supabase/01_schema.sql:232-234`).
+   Es la misma sentencia que usan las pruebas automáticas (`tests/cuentas-nuevas-45.test.mjs:80`):
+
+   ```sql
+   begin;
+   update public.profiles
+      set rol = 'admin', activo = true, dependencia_id = null
+    where lower(email) = lower('<correo-institucional>');
+   -- Debe decir UPDATE 1. Si dice UPDATE 0, el correo no coincide: ROLLBACK y revisar el paso 2.
+   select email, rol, activo from public.profiles where rol = 'admin';
+   commit;
+   ```
+
+   Roles válidos: `admin`, `alcalde`, `secretario`, `enlace` y `control_interno` (`supabase/01_schema.sql:49-50`).
+
+4. **Primer ingreso y código de verificación.** La persona entra a la 3.0 con su correo y contraseña. Sin código de dos
+   pasos (`aal2`) la base **no** le reconoce el rol de administrador (`supabase/27_admin_exige_codigo.sql:28-42`) y la app
+   la lleva a activar la verificación (`frontend/src/features/sesion/PantallasCuenta.tsx:1-3`). Se activa con una app
+   autenticadora; desde ese momento ya administra. Si pierde el celular: Authentication → Users → la persona → borrar su
+   factor MFA y volver a activarlo (`docs/DESPLIEGUE.md:113-114`). **[Recomendación]** crear desde el comienzo un
+   **segundo** Super administrador de respaldo (por la app, paso 5) para no depender de una sola persona.
+5. **Las demás cuentas, desde la app** (Cuentas y roles; solo la ve el Super administrador,
+   `frontend/src/features/cuentas/PantallaCuentas.tsx:1-3`). Nada de esto se hace con SQL:
+   - Cuentas de **secretario o director** de cada dependencia: «Preparar cuentas sin activar» (quedan bloqueadas y sin
+     correo) y luego «Activar e invitar» una por una, o «Crear e invitar ya» (`PantallaCuentas.tsx:431-460`, `:579-606`).
+   - **Alcalde, Control Interno, enlaces** y otro Super administrador: «Invitar usuario» (`PantallaCuentas.tsx:194`, `:651`).
+   - La **dependencia** se asigna al invitar: es obligatoria para secretario y enlace, y si el nombre no existe en el
+     catálogo la función la crea (`supabase/functions/gestion-cuentas/index.ts:73-82`, `:97-99`). Para una cuenta que ya
+     existe, el rol, la dependencia y el estado se cambian en «Otras cuentas» (`PantallaCuentas.tsx:327-375`), que escribe
+     en `profiles` con la política que solo permite al administrador (`supabase/01_schema.sql:350-351`).
+   - Cuentas que alguien creó por el registro público: aparecen **inactivas** como `enlace` en «Otras cuentas». Solo se
+     activan si se confirma quién es la persona (procedimiento en `GOBIERNO_Y_OPERACION.md` §6). No usar «Invitar
+     usuario» sobre ese correo: hoy activa la cuenta sin enviar la invitación (`LIMITACIONES_Y_PENDIENTES.md` L-53).
+6. **Datos iniciales.**
+   - **Catálogos:** el `00` trae los entes de control y las dependencias del script 02 (`supabase/02_seed.sql`;
+     `supabase/00_instalar_todo.sql:7`). Se revisan y completan en la app (Entes y Dependencias, solo el administrador
+     escribe: `supabase/01_schema.sql:341-345`).
+   - **Configuración:** días del semáforo rojo y correo disciplinario (`public.config`, `supabase/01_schema.sql:16-21`), en
+     la pantalla Configuración.
+   - **Histórico de requerimientos:** Configuración → «Cargar Excel de control»; se ve una vista previa antes de guardar
+     (`frontend/src/features/configuracion/PantallaConfiguracion.tsx:299-305`; `docs/DESPLIEGUE.md:98-104`). Usa la
+     función del script 16 (`supabase/16_carga_excel.sql:1-11`), que también deja al día el módulo operativo.
+   - **Directorio de contactos:** el script 11 con los correos reales **no** está en el repositorio (`docs/DESPLIEGUE.md:133-134`);
+     el directorio se diligencia en la app o se importa desde `datos_privados/` (`docs/DESPLIEGUE.md:16-23`).
+   - En una **migración** (no instalación nueva) los datos vienen de la copia (§5) y este paso 6 no se hace.
+7. **Comprobar:** el administrador ve Cuentas y roles y Configuración; un usuario de prueba de cada rol entra y ve solo
+   lo suyo; la pantalla Auditoría → «Verificar integridad» sale íntegra
+   (`frontend/src/features/auditoria/PantallaAuditoria.tsx:26-29`, `:93`).
 
 ---
 
@@ -366,6 +481,8 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md:708-724`; aquí, solo lo de instala
 | 9   | **Directorio activo / inicio de sesión único**: **no está integrado**; la app usa cuentas propias de Supabase Auth con correo `@cali.gov.co` (`supabase/functions/gestion-cuentas/index.ts:21`) | Decidir si se integra (no hay código para ello)                                                |
 | 10  | Ventana de mantenimiento y responsable de soporte                                                                                                                                               | Hacer la migración y atender incidentes                                                        |
 | 11  | Salida a internet del servidor (o proxy) si se mantienen GitHub Actions, `ghcr.io` o librerías de `deno.land`                                                                                   | Construir, descargar imágenes y enviar correo (`docs/backend/INSTALACION_SERVIDOR.md:123-135`) |
+| 12  | **Cuentas institucionales** para administrar la organización de GitHub y el proyecto de Supabase (hoy dependen de la cuenta de la responsable), con al menos dos administradores                | Traspaso descrito en `GOBIERNO_Y_OPERACION.md` §9 (hallazgo I-10)                              |
+| 13  | Si se elige **B1**: aceptar el cambio de código que permita direcciones propias en la 3.0, los scripts y el backend (§2.2; `LIMITACIONES_Y_PENDIENTES.md` L-54)                                 | Que la app arranque con un Supabase en dominio de la Alcaldía                                  |
 
 ## 9. Por verificar
 
@@ -378,3 +495,10 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md:708-724`; aquí, solo lo de instala
 6. Recursos del servidor para unos 80 usuarios simultáneos (prueba de carga pendiente, paso B-44).
 7. Que el paquete del backend esté publicado y visible en `ghcr.io`.
 8. Servir la 3.0 fuera de la ruta `/v3/` (rutas relativas; no probado).
+9. **Comprobado en el código (no es «por verificar», es un bloqueo):** la 3.0 institucional solo arranca con direcciones
+   `https://<20 letras o números>.supabase.co` (`frontend/src/config/entorno.ts:43-44`); igual `scripts/mantener-activo.mjs:12`,
+   `scripts/copia-externa.mjs:98` y el backend (`backend/src/control_entes/core/config.py:43`). Para B1 hace falta el cambio
+   de §2.2 (L-54).
+10. Primer Super administrador en una instalación nueva (§3.9): pasos escritos desde el código, **no ensayados** en un
+    Supabase vacío.
+11. Valores de Supabase Auth y «Verify JWT» de `gestion-cuentas` en producción (§3.4 punto 6; L-55).

@@ -64,7 +64,7 @@ Supabase Auth con correo y contraseña (`frontend/src/datos/supabase/index.ts:16
 (`:239`, `:192`). El MFA lo **exige la base**, no solo la pantalla: sin sesión `aal2`, `current_rol()` no reconoce al Super
 administrador, y tampoco al Alcalde ni a Control Interno si ya lo activaron (`supabase/27_admin_exige_codigo.sql:28-42`). Para
 secretario y enlace es opcional (`frontend/src/dominio/seguridad.ts:14-18`). El Super administrador invita o crea las cuentas solo con
-correo `@cali.gov.co`; además el registro público de Supabase Auth está abierto (pregunta 10) (`supabase/functions/gestion-cuentas/index.ts:21`, `:54-62`).
+correo `@cali.gov.co`; además el registro público de Supabase Auth está abierto (pregunta 10) (`supabase/functions/gestion-cuentas/index.ts:21`, `:54-62`): desde el script 45 (7-dic-2026) una cuenta creada así nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el Super administrador la active.
 
 ### 7. ¿Se integra con el directorio activo o con inicio de sesión único?
 
@@ -90,11 +90,15 @@ completa por rol y módulo: `MATRIZ_PERMISOS_ROLES.md` y `SEGURIDAD.md` §2.2.
 
 ### 10. ¿Qué debilidades de seguridad conocidas tiene hoy?
 
-Las dos más serias: (1) el **registro público de Supabase Auth está abierto** en producción y toda cuenta nueva
-`@cali.gov.co` nace activa como `enlace` (sin abuso detectado; el registro se deja abierto por decisión de la responsable y la protección es el script 45, en
-validación, que deja inactiva toda cuenta nueva hasta que un administrador la active); (2) **cualquier cuenta activa puede leer todos los PDF del depósito `soportes`** (script 46 en
-construcción) (CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2). Además: sin CSP, 11 funciones
-ejecutables sin sesión, contraseñas filtradas sin revisar. Lista completa y priorizada: `LIMITACIONES_Y_PENDIENTES.md` §2-§3.
+La más seria hoy: **cualquier cuenta activa puede leer todos los PDF del depósito `soportes`** (S-1; script 46 en
+validación). La otra seria, el **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
+(S-2), **se corrigió en la base el 7-dic-2026** con el script 45 (`supabase/45_cuentas_nuevas_inactivas.sql`; validación en
+`docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción con 8/8 verificaciones: toda cuenta nueva nace
+inactiva y sin rol hasta que el Super administrador la active. El registro sigue abierto por decisión de la responsable; el
+control que lo compensa es el 45 más la revisión de cuentas pendientes (`GOBIERNO_Y_OPERACION.md` §6). Queda el caso de
+«invitar» sobre una cuenta auto-registrada (L-53). El mismo script 45 quitó a `anon` las 11 funciones `security definer`
+que podía ejecutar sin sesión. Además: sin CSP, contraseñas filtradas sin revisar. Lista completa y priorizada:
+`LIMITACIONES_Y_PENDIENTES.md` §2-§4 (fuentes: CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2).
 
 ### 11. ¿Está protegida contra inyección SQL, XSS y CSRF?
 
