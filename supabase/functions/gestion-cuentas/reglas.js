@@ -54,7 +54,7 @@ export function mensajeCuenta({ accion, correo, reiniciada, errorCorreo, enlace 
   if (accion === 'invitar') {
     const base = reiniciada
       ? `La cuenta de ${correo} ya existía y ${reinicio}. Quedó activa`
-      : `La cuenta de ${correo} ya existía: se actualizaron sus datos y quedó activa`;
+      : `La cuenta de ${correo} ya existía: se actualizaron sus datos, quedó activa`;
     return base + (sinEnlace || ` y se le envió el enlace para definir su contraseña.`);
   }
   if (reiniciada)

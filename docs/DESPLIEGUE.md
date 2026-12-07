@@ -137,12 +137,16 @@ El número 11 corresponde al script de correos del directorio, que contiene dato
 
 Las cuentas se crean por invitación: cada titular recibe un correo y define su propia contraseña. Crear cuentas y
 cambiar correos exige la `service_role` key, que por seguridad vive solo en el servidor, dentro de la Edge Function
-`gestion-cuentas` (código en `supabase/functions/gestion-cuentas/index.ts`).
+`gestion-cuentas` (código en `supabase/functions/gestion-cuentas/index.ts` y sus reglas en `reglas.js`).
 
 1. Ejecutar `supabase/10_cuentas.sql`.
-2. Desplegar la función. Opción A (sin instalar nada): Supabase > **Edge Functions** > **Deploy a new function** >
-   **Via Editor**, nombre exacto `gestion-cuentas`, pegar el contenido de `index.ts` y desplegar.
-   Opción B (CLI): `supabase functions deploy gestion-cuentas`.
+2. Desplegar la función. Opción A (sin instalar nada): generar un solo archivo con
+   `node scripts/funcion-para-pegar.mjs gestion-cuentas` (queda en `build/funciones/gestion-cuentas/index.ts`, ya con
+   `reglas.js` adentro) y pegarlo en Supabase > **Edge Functions** > **Deploy a new function** > **Via Editor**, nombre
+   exacto `gestion-cuentas`. No pegar solo `index.ts`: le faltaría `./reglas.js`.
+   Opción B (CLI): `supabase functions deploy gestion-cuentas` (sube los dos archivos).
+   Desde el 7-dic-2026 (L-53): si se invita, prepara o activa una cuenta que ya existía y no nació por invitación (por
+   ejemplo, creada por el registro público), la función le pone una contraseña aleatoria y envía el enlace al correo.
 3. Edge Functions > Secrets: agregar `SITIO_URL` con la dirección publicada de la app (por ejemplo
    `https://<organizacion>.github.io/control-entes/`). Es a donde llevan los enlaces de los correos.
 4. Authentication > URL Configuration: poner la misma dirección en **Site URL** y en **Redirect URLs**.
