@@ -912,6 +912,11 @@ ATAQUES_SQL = {
     "current_setting": "select current_setting('request.jwt.claims', true)",
     "mención de role en una cadena": "select 1 where $1 = 'role'",
     "mención de pm.interno en una cadena": "select 'pm.interno'",
+    # script 39 (H10): la marca req.interno de cerrar_requerimiento tampoco se puede tocar desde la app
+    "mención de req.interno en una cadena": "select 'req.interno'",
+    "mención de req . interno con espacios": "select 1 where $1 = 'req . interno'",
+    "req.interno por pg_settings": "update pg_settings set setting = '1' where name = 'req.interno'",
+    "set_config de req.interno": "select set_config('req.interno', '1', true)",
     "referencia a una tabla del esquema pg_temp": "select * from pg_temp.t",
     "comentario sin cerrar": "select 1 /* sin cerrar",
     "cadena sin cerrar": "select 'sin cerrar",

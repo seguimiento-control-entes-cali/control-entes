@@ -2,6 +2,7 @@
 // la dependencia. Copia fiel de src/js/19-planes-de-mejoramiento.js de la 2.x (pmReqSugerido, pmAprobarModal y pmMsg).
 import { textoCorto } from './actividad';
 import { formatoCorto } from './fechas';
+import { enFlujoFormulacion, estadoDe } from './formulacion';
 import {
   ALERTA_DIAS,
   FORMATOS,
@@ -49,9 +50,23 @@ export function oficioSugerido<R extends OficioReq>(p: Plan, reqs: readonly R[])
   );
 }
 
-/** pmAprobarModal: lo que impide aprobar el plan y lo que conviene revisar (no lo impide). */
+/**
+ * Orden de los hallazgos en los mensajes: el mismo de la base (`order by orden, numero collate "C"`, scripts 40 y 13).
+ * `orden` es un entero y `numero` un texto; el operador < de JavaScript compara por código de carácter, igual que
+ * `collate "C"` (así «10» va antes que «9» en los dos lados).
+ */
+export const porOrdenYNumero = (
+  a: { orden?: number | null; numero: string },
+  b: { orden?: number | null; numero: string }
+) => (a.orden ?? 0) - (b.orden ?? 0) || (a.numero < b.numero ? -1 : a.numero > b.numero ? 1 : 0);
+
+/**
+ * pmAprobarModal: lo que impide aprobar el plan y lo que conviene revisar (no lo impide).
+ * Los textos y el orden de los cuatro bloqueos son los de la base (supabase/40_suscribir_y_autovalidacion.sql,
+ * pm_planes_suscribir_guard): la base se detiene en el primero que encuentra; aquí se muestran todos juntos.
+ */
 export function revisionAprobacion(p: Plan, d: DatosPlanes) {
-  const hall = d.hallazgos.filter(h => h.plan_id === p.id),
+  const hall = d.hallazgos.filter(h => h.plan_id === p.id).sort(porOrdenYNumero),
     acc = d.acciones.filter(a => a.plan_id === p.id);
   const sinAcc = hall.filter(h => !acc.some(a => a.hallazgo_id === h.id));
   const pend = acc.filter(a => a.obs_ci_estado === 'pendiente');
@@ -63,6 +78,20 @@ export function revisionAprobacion(p: Plan, d: DatosPlanes) {
   if (!acc.length) bloqueos.push('El plan no tiene acciones.');
   if (sinAcc.length) bloqueos.push(`Hallazgos sin acciones: ${sinAcc.map(h => h.numero).join(', ')}.`);
   if (pend.length) bloqueos.push(`${pend.length} observación(es) de Control Interno pendientes.`);
+  // H1: suscribir solo con todo validado por Control Interno (solo si la base ya trae el flujo de formulación, script 28)
+  if (d.v28) {
+    const sinValidar = hall.filter(h => estadoDe(h) !== 'validado');
+    if (sinValidar.length)
+      bloqueos.push(
+        `Faltan ${sinValidar.length} hallazgo(s) por validar por Control Interno: ${sinValidar.map(h => h.numero).join(', ')}.`
+      );
+    // El cargue en el SIA no bloquea: solo se avisa
+    const sinSia = hall.filter(h => estadoDe(h) === 'validado' && enFlujoFormulacion(h) && !h.sia_cargado_at);
+    if (sinSia.length)
+      avisos.push(
+        `• ${sinSia.length} hallazgo(s) validado(s) aún sin anotar el cargue en el SIA Contralorías.`
+      );
+  }
   return { bloqueos, avisos };
 }
 
