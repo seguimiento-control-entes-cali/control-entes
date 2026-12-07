@@ -7,7 +7,9 @@
 --       el 47», el script ya se ejecutó; si sale «DESCONOCIDA», NO ejecutar: alguien la cambió y hay que revisar). Las dos
 --       deben ser security definer con search_path=public. La huella es la misma que usa el script: md5 del código sin CR
 --       ni espacios o tabuladores al final de cada línea. huella_sin_cr es informativa (la que usaban el 39 y el 40).
---       dueno_bypassrls debe salir true: el dueño de las funciones lee storage.objects sin pasar por la RLS.
+--       dueno_bypassrls debe salir true: el dueño de las funciones lee storage.objects sin pasar por la RLS; y
+--       dueno_lee_objects también true: tiene permiso SELECT sobre storage.objects (sin él, todo cierre o avance con PDF
+--       fallaría con «permission denied»; agregado por la validación del 47).
 --   (3) storage_objects_owner: la columna owner de storage.objects debe existir y ser uuid (1 fila).
 --   (4) depósito soportes (informativo): cuántos objetos hay, cuántos sin owner, cuántos registros tienen PDF y cuántos de
 --       esos PDF no tienen objeto en el depósito. Si objetos_sin_owner es alto frente a objetos_soportes, Storage no está
@@ -17,6 +19,10 @@
 --       muchas, revisar antes si la app arma las rutas como se supone: frontend/src/dominio/requerimientos.ts:208-215 y
 --       frontend/src/datos/supabase/index.ts:662).
 --   (6) permisos de ejecución de las dos funciones (informativo; el 47 reaplica los mismos).
+--   (7) unico_bucket_nombre debe salir true: storage.objects tiene un índice único sobre (bucket_id, name). El 47 se apoya
+--       en él: si pudiera haber dos objetos con la misma ruta, una cuenta podría crear «su» copia de una ruta ajena y la
+--       revisión de owner no serviría. La tabla simulada de las pruebas (PGlite) no lo tiene: POR VERIFICAR aquí.
+--       (Agregado por la validación del 47.)
 -- =====================================================================
 select version() as version_postgres;
 
@@ -35,7 +41,9 @@ select c.nombre,
             else 'DESCONOCIDA' end as estado,
        p.prosecdef as security_definer,
        p.proconfig as configuracion,
-       (select r.rolbypassrls from pg_roles r where r.oid = p.proowner) as dueno_bypassrls
+       (select r.rolbypassrls from pg_roles r where r.oid = p.proowner) as dueno_bypassrls,
+       case when p.oid is null then null
+            else has_table_privilege(p.proowner, 'storage.objects', 'select') end as dueno_lee_objects
   from conocidas c
   left join pg_proc p on p.pronamespace = 'public'::regnamespace and p.proname = c.nombre
  order by c.nombre;
@@ -74,3 +82,12 @@ select p.proname, a.grantee::regrole as rol, a.privilege_type
   from pg_proc p, aclexplode(p.proacl) a
  where p.pronamespace = 'public'::regnamespace and p.proname in ('cerrar_requerimiento', 'pm_reportar_avance')
  order by 1, 2;
+
+-- (7) índice único de storage.objects sobre (bucket_id, name)
+select exists (
+  select 1 from pg_index i
+   where i.indrelid = 'storage.objects'::regclass and i.indisunique
+     and (select array_agg(a.attname::text order by k.n)
+            from unnest(i.indkey::int2[]) with ordinality k(attnum, n)
+            join pg_attribute a on a.attrelid = i.indrelid and a.attnum = k.attnum) = array['bucket_id', 'name']
+) as unico_bucket_nombre;

@@ -60,6 +60,9 @@ async function nuevaBase(modo) {
   await d.exec(modo === 'antes' ? instaladorSin(['47']) : leerScript('00_instalar_todo.sql'));
   // Como en Supabase: authenticated tiene permisos de tabla sobre storage.objects y la RLS decide (rls.test.mjs:355-356)
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
+  // Como en Supabase (por verificar con la lectura previa, consulta 7): una sola fila por (bucket_id, name). El 47 se apoya en
+  // esto: sin el índice, una cuenta podría crear «su» copia de una ruta ajena (validación del 47).
+  await d.exec('create unique index bucketid_objname on storage.objects (bucket_id, name)');
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0].id, B: deps[1].id };
   d.ente = (await d.query('select min(id) as id from public.entes')).rows[0].id;
@@ -210,6 +213,23 @@ async function bateria(d) {
   r = await flujo(d, [SUBIR_COMO(U.enlA[0], otroDeposito).map((x, i) => (i === 1 ? x.replace("'soportes'", "'plantillas'") : x)), CERRAR('enlA', id(901), otroDeposito)]);
   chk('(control) objeto del enlace de A en OTRO depósito', res(r[0]), 'ok');
   chk('ruta que existe pero en otro depósito', res(r[1]), E('cerrado', MSG));
+  // Lo mismo por los avances (validación del 47: sin estos casos, quitar «owner = auth.uid()» de pm_reportar_avance no
+  // hacía fallar la prueba): formato correcto para la acción de A y sin registrar, pero lo subió otra cuenta o no tiene dueño
+  const avDelCompa = `pm/${PLAN}/${ACC_A}_1765000000024.pdf`; // lo subió el enlace de A; reporta su secretario
+  r = await flujo(d, [SUBIR('enlA', avDelCompa), REPORTAR('secA', ACC_A, avDelCompa)]);
+  chk('(control) el enlace de A sube un PDF para la acción de A', res(r[0]), 'ok');
+  chk('avance con un PDF que subió un compañero de la misma dependencia (otra cuenta)', res(r[1]), E('ok', MSG));
+  const avDeB = `pm/${PLAN}/${ACC_A}_1765000000025.pdf`; // objeto de la cuenta del secretario de B (sin pasar por la política)
+  r = await flujo(d, [SUBIR_COMO(U.secB[0], avDeB), REPORTAR('secA', ACC_A, avDeB, '2026110000004707')]);
+  chk('avance con radicado y un PDF de otra dependencia (formato correcto, sin registrar)', res(r[1]), E('ok', MSG));
+  const avSinDueno = `pm/${PLAN}/${ACC_A}_1765000000026.pdf`;
+  r = await flujo(d, [['sql', `insert into storage.objects (bucket_id, name, owner) values ('soportes', $1, null)`, [avSinDueno]], REPORTAR('secA', ACC_A, avSinDueno)]);
+  chk('avance con un objeto sin dueño (subida vieja)', res(r[1]), E('ok', MSG));
+
+  // Con el índice único de Storage, el enlace de A no puede crear «su» objeto con la ruta del PDF de B
+  r = await flujo(d, [SUBIR_COMO(U.enlA[0], P.reqB), CERRAR('enlA', id(901), P.reqB)]);
+  chk('crear una copia propia de la ruta ajena choca con el índice único', /duplicate key|llave duplicada/.test(res(r[0])), true);
+  chk('y la ruta ajena sigue sin servir', res(r[1]), E('cerrado', MSG));
 
   // ---------------- 4. Ruta inexistente ----------------
   r = await flujo(d, [CERRAR('enlA', id(901), '2026/2026EE00004701_1765000000014.pdf'), REPORTAR('secA', ACC_A, `pm/${PLAN}/${ACC_A}_1765000000015.pdf`)]);
@@ -236,6 +256,16 @@ async function bateria(d) {
   r = await flujo(d, [SUBIR('secA', cruzada), ['sql', `update public.requerimientos set soporte_path = $1 where id = '${id(902)}'`, [cruzada]], REPORTAR('secA', ACC_A, cruzada)]);
   chk('(control) el SQL Editor anota ese PDF en un requerimiento', r[1].error ?? 'ok', 'ok');
   chk('un PDF propio que ya es soporte de un requerimiento no se usa para un avance', res(r[2]), E('ok', MSG));
+  // Al revés (validación del 47: sin este caso, quitar la revisión de pm_avances en cerrar_requerimiento no hacía fallar
+  // la prueba). Solo pasa con datos viejos o anotados a mano: la app nunca guarda en un avance una ruta <vigencia>/…
+  const cruzada2 = '2026/2026EE00004703_1765000000027.pdf';
+  r = await flujo(d, [
+    SUBIR('enlA', cruzada2),
+    ['sql', `update public.pm_avances set soporte_path = $1 where accion_id = '${ACC_B}'`, [cruzada2]],
+    CERRAR('enlA', id(903), cruzada2, '20261000047997')
+  ]);
+  chk('(control) el SQL Editor anota ese PDF en un avance', r[1].error ?? 'ok', 'ok');
+  chk('un PDF propio que ya es soporte de un avance no se usa para cerrar un requerimiento', res(r[2]), E('cerrado', MSG));
 
   // ---------------- 6. Formato de la ruta ----------------
   r = await flujo(d, [SUBIR('enlA', '2026/mio.pdf'), CERRAR('enlA', id(901), '2026/mio.pdf')]);
@@ -300,6 +330,8 @@ async function estadoLectura(d) {
     estados: lp[1].rows.map(f => f.estado),
     bypass: lp[1].rows.every(f => f.dueno_bypassrls === true),
     owner: lp[2].rows.length,
+    lee: lp[1].rows.every(f => f.dueno_lee_objects === true),
+    unico: lp[6].rows[0].unico_bucket_nombre,
     fueraDeFormato: [lp[4].rows[0].req_fuera_de_formato, lp[4].rows[0].av_fuera_de_formato, lp[4].rows[0].hay_rutas_repetidas]
   };
 }
@@ -316,7 +348,7 @@ for (const modo of ['antes', 'con47']) {
   await bateria(d);
   const lp = await estadoLectura(d);
   const est = modo === 'antes' ? 'antes del 47' : 'dejada por el 47';
-  eq(lp, { estados: [est, est], bypass: true, owner: 1, fueraDeFormato: [0, 0, false] }, 'lectura previa ' + modo);
+  eq(lp, { estados: [est, est], bypass: true, owner: 1, lee: true, unico: true, fueraDeFormato: [0, 0, false] }, 'lectura previa ' + modo);
 
   if (modo === 'antes') {
     // 2. Aplicar el 47 sobre la base de hoy: verificación en true y la batería ya da lo de con47
@@ -362,7 +394,11 @@ returns uuid language plpgsql security definer set search_path = public as $f$ b
       eq(await huellaCerrar(), hAntes, `${nombre}: cerrar_requerimiento quedó como estaba (no se cambió nada)`);
     }
     eq((await estadoLectura(d)).estados, ['dejada por el 47', 'DESCONOCIDA'], 'la lectura previa marca «DESCONOCIDA»');
-    // sin security definer también se detiene
+    // sin security definer también se detiene. Validación del 47: antes se probaba sobre la función desconocida (la detenía
+    // la huella, no esta revisión); ahora se devuelve la versión del 47 (misma huella) y solo se le quita security definer.
+    const i47 = SCRIPT_47.indexOf('create or replace function public.pm_reportar_avance(');
+    await d.exec(SCRIPT_47.slice(i47, SCRIPT_47.indexOf('end $$;', i47) + 'end $$;'.length));
+    eq((await estadoLectura(d)).estados, ['dejada por el 47', 'dejada por el 47'], 'pm_reportar_avance devuelta a la versión del 47');
     await d.exec(`alter function public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean) security invoker`);
     let msg = '';
     try {
@@ -371,7 +407,12 @@ returns uuid language plpgsql security definer set search_path = public as $f$ b
       msg = e.message;
     }
     await d.exec('rollback').catch(() => {});
-    eq(/no coincide con ninguna versión esperada|no es security definer/.test(msg), true, 'el 47 se detiene sin security definer: ' + msg);
+    eq(/pm_reportar_avance no es security definer con search_path=public/.test(msg), true, 'el 47 se detiene sin security definer: ' + msg);
+    eq(
+      (await d.query(`select prosecdef from pg_proc where oid = 'public.pm_reportar_avance(uuid, date, numeric, text, text, text, text, boolean)'::regprocedure`)).rows[0].prosecdef,
+      false,
+      'sin security definer: el 47 no la cambió'
+    );
   }
   await d.close();
 }
