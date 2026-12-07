@@ -113,7 +113,7 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Mensajes claros al usuario | **Completo (2.6.2 y 3.0)** | Nada. | Traducción de errores de la base a frases (`src/js/04-capa-de-datos.js:629-636`: «Ese radicado ya existe…», «Tu rol no tiene permiso…»). |
 | Páginas de error | **Parcial** | Una pantalla «no encontrada» con explicación (hoy redirige en silencio al inicio); el límite de errores ya existe. | Ruta `*` redirige a la pantalla inicial (`frontend/src/features/navegacion/Marco.tsx:298`); límite de errores de React (`frontend/src/shared/ui/LimiteErrores.tsx:17`). |
 | Logs [Backend] | **Completo** | Definir con DATIC rotación y conservación (AD-10). | Registro en JSON por línea con id de petición, sin token ni cuerpo (`backend/src/control_entes/core/registro.py:12,47-56`; prueba `test_registro.py`, B-05). |
-| Logs [2.6.2 / 3.0] | **Completo** | Nada. | Errores del navegador a «Configuración → Salud del sistema», máx. 5 por sesión y 20 por hora en el servidor (`frontend/src/features/navegacion/reportar-errores.ts:1-7`; `supabase/17_respaldos_y_monitoreo.sql`). |
+| Logs [2.6.2 / 3.0] | **Completo** | Nada. | Errores del navegador a «Configuración → Salud del sistema», máx. 5 por sesión y 20 por hora en el servidor (`frontend/src/features/navegacion/reportar-errores.ts:1-7`; `supabase/17_respaldos_y_monitoreo.sql:50`, `registrar_error_app`). |
 
 ## 7. Frontend
 
@@ -131,7 +131,7 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Elemento | Estado | Qué hay que hacer | Evidencia |
 |---|---|---|---|
 | Unitarias | **Completo** | Nada. | 3.0: 99 archivos de prueba en `frontend/` (Vitest); backend: 32 archivos `test_*.py` con 429 funciones `def test_` (conteo por grep, no por ejecución); raíz: 24 archivos `tests/*.test.*`. |
-| Integración | **Completo** | Nada. | Permisos en PostgreSQL real (PGlite) en CI (`.github/workflows/pruebas.yml:17-21`); backend contra PostgreSQL local (`backend/tests/integracion/`, 10 archivos); paridad 2.x ↔ 3.0 (`frontend/pruebas/paridad-*.test.ts`, 24 archivos). |
+| Integración | **Completo** | Nada. | Permisos en PostgreSQL real (PGlite) en CI (`.github/workflows/pruebas.yml:17-21`); backend contra PostgreSQL local (`backend/tests/integracion/`, 10 archivos); paridad 2.x ↔ 3.0 (`frontend/pruebas/paridad-*.test.ts`, 22 archivos). |
 | End-to-end | **Parcial** | Llevar el recorrido a CI y crear uno para la 3.0 (y luego con el backend) (AD-20). | `tests/e2e/recorrido.py` (Playwright, abre todas las vistas por rol) cubre solo la 2.6.2 y se corre a mano; búsqueda de `e2e`/`recorrido`/`playwright` en `.github/workflows`: sin resultados. |
 | **Cobertura (porcentaje)** | **Falta · no medida** | Frontend: instalar `@vitest/coverage-v8` y correr `npx vitest run --coverage` en `frontend/`. Backend: agregar `pytest-cov` y correr `uv run pytest --cov=control_entes`. Raíz: `npx c8 node tests/ejecutar-pruebas.cjs`. Publicarla en CI (informativa al principio). | Búsqueda de `coverage`, `pytest-cov`, `--cov` en `frontend/vite.config.ts`, `frontend/package.json`, `backend/pyproject.toml` (main y ramas b24-27 y b30-31), `package.json` y los flujos: **sin resultados**. No se corrió nada pesado en esta tarea (restricción del encargo). |
 | Pruebas obligatorias en GitHub | **Completo** | Nada. | Obligatorias en `main`: `pruebas`, `frontend` ×2 y `backend-puerta` (CLAUDE.md, «HECHO 5-dic»; AD-11 cerrado). |
@@ -145,3 +145,49 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | TypeScript estricto | **Completo** | Nada. | `frontend/tsconfig.app.json:14-18` (`strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`); 0 `as any`/`: any` y 1 `@ts-…`/`eslint-disable` fuera de pruebas (grep). Backend: `mypy` estricto (`backend.yml:85`; B-09). |
 | Sin `console.log` | **Completo (con 7 `console.error` justificados)** | Opcional: regla `no-console` que permita solo `error`. | 0 `console.log`/`debug` en `src/js` y `frontend/src` (grep); 6 `console.error` en la 2.6.2 (`src/js/08:626`, `10:112,134`, `20:36`, `21:93,143`) y 1 en el límite de errores de la 3.0 (`LimiteErrores.tsx:17`). En el backend, `print` solo en la herramienta de desarrollo `herramientas/esquema_conocido.py:147-155`. |
 | Sin código muerto | **Por verificar** | Correr una herramienta de detección (p. ej. `knip` en la 3.0 y `vulture` en el backend). | `noUnusedLocals` y la regla `no-unused-vars` cubren variables, no archivos ni exportaciones sin uso; no hay herramienta para eso en el repositorio. |
+
+## 10. Despliegue
+
+| Elemento | Estado | Qué hay que hacer | Evidencia |
+|---|---|---|---|
+| Ambiente de desarrollo | **Completo** | Nada. | 2.6.2: `npm run dev` con datos ficticios (`package.json`, `scripts/servidor.mjs`); 3.0: `vite` con `VITE_VARIANTE=demo` por defecto (`frontend/vite.config.ts:14`); backend: `CE_ENTORNO=desarrollo` (`backend/.env.example`). |
+| Ambiente de pruebas | **Parcial** | Alojamiento de preproducción del backend (B-42, bloqueado hasta decidir con DATIC el 11-dic); igualar la clave de la bóveda de prueba (lo hace Erika). | Base de prueba `control-entes-prueba` (CLAUDE.md); app de prueba en `/prueba/` con datos ficticios (`.github/workflows/publicar.yml:20-25`). Backend sin lugar donde correr: B-42 `[B]` (`PLAN_CONSTRUCCION.md:293`). |
+| Ambiente de producción | **Parcial** | Decidir dónde vive la producción (plan gratuito de Supabase sin garantía ni copias del proveedor, F-1) en la cita del 11-dic. | 3.0 en GitHub Pages `/v3/` + Supabase `xnerfqmjgunqddpwpoep` (CLAUDE.md); `docs/RESPALDOS.md:247`; `.github/workflows/mantener-activo.yml:1-2` (evita que el plan gratuito se pause). |
+| Docker | **Parcial** | Confirmar la visibilidad del paquete en `ghcr.io` o documentar el token de lectura (AD-19); un `docker-compose` de ejemplo para DATIC (por decidir). | `backend/Dockerfile` (imágenes fijadas por digest, B-17, `PLAN_CONSTRUCCION.md:120`); publicación en `ghcr.io` solo al unir a `main` (`.github/workflows/backend.yml:2,147`). Las apps web son archivos estáticos (no necesitan contenedor). |
+| CI/CD | **Completo (CI) · Parcial (CD)** | Fijar por huella las acciones restantes (F-3); la publicación sigue manual a propósito. | 6 flujos (`.github/workflows/`: backend, copia-externa, frontend, mantener-activo, pruebas, publicar); publicar solo a mano (`publicar.yml:6-7`, `workflow_dispatch`) y con `node scripts/publicar-pages.mjs` (CLAUDE.md). |
+| Variables por ambiente | **Completo** | Al conectar la base, agregar las del pool (AD-3). | `VITE_VARIANTE` / `VITE_SUPABASE_*` (`frontend/.env.example`); `configuracion.json` y variantes `institucional`/`demo`/`privada` (`package.json` scripts); `CE_*` validadas al arrancar (`backend/src/control_entes/core/config.py:27,80-148`). |
+
+## 11. Monitoreo
+
+| Elemento | Estado | Qué hay que hacer | Evidencia |
+|---|---|---|---|
+| Logs estructurados | **Completo [Backend] · Parcial [Supabase/app]** | Definir con DATIC dónde se guardan los registros del backend y por cuánto tiempo (AD-10). | Backend en JSON (`core/registro.py:47`); app: tabla `eventos_sistema` (`supabase/17_respaldos_y_monitoreo.sql:27`) y `registrar_error_app` (`17:50`). Registros propios de Supabase: en su panel (**por verificar** cuánto los conserva el plan gratuito). |
+| Alertas de errores | **Parcial** | Canal de aviso a un responsable (correo o chat) cuando falle la copia, haya errores repetidos o se rompa la cadena; métricas del backend (latencia, errores) con umbrales (AD-10). | Existen avisos dentro de la app («Salud del sistema») y en GitHub: la copia externa falla si la última copia tiene más de `MAX_DIAS` (3) (`scripts/copia-externa.mjs`, AD-6) y `mantener-activo.yml` avisa con `::warning` (`:58`). Búsqueda de `prometheus`/métricas en `backend/src`: sin código (AD-10). Nadie recibe un aviso automático fuera de GitHub. |
+
+## 12. Documentación para la entrega a DATIC
+
+| Elemento | Estado | Qué hay que hacer | Evidencia |
+|---|---|---|---|
+| Manual técnico | **Parcial (desactualizado)** | Actualizar «4. Manual técnico de construcción» con la 3.0, el backend y los scripts 24-41, o declarar que `DOCUMENTO_DATIC.md` lo reemplaza. | `docs/manuales/4. Manual técnico de construcción.docx/.pdf`, último cambio 23-nov-2026 (`git log -- docs/manuales`), antes de los scripts 36-41 y de B-23. |
+| Manual de usuario | **Parcial** | Revisar los manuales con las decisiones del 5-dic (permisos de planes 39/40, copia diaria). | Manuales 2 (manejo y administración), 3 (módulos) y 5 (planes) en Word y PDF, del 23-nov (`docs/manuales/`). |
+| Diagrama de arquitectura | **Parcial** | Actualizar o retirar `docs/ARQUITECTURA.md` (no menciona la 3.0 ni el backend). El diagrama vigente está en `DOCUMENTO_DATIC.md`. | `docs/datic/DOCUMENTO_DATIC.md` §3.1-3.5 (8 bloques `mermaid`); `docs/ARQUITECTURA.md` del 28-oct con 0 menciones de `frontend`, `backend`, `FastAPI` o `React` (grep). |
+| Modelo de datos | **Parcial (desactualizado)** | Actualizar `docs/MODELO_DE_DATOS.md` a los scripts 38-41 y agregar un diagrama entidad-relación. | `docs/MODELO_DE_DATOS.md:3-4` dice «hoy del 01 al 37»; el repositorio llega al 41. Sin diagrama ER (búsqueda de `mermaid` en ese archivo: 0). |
+| Documentación de la API | **Parcial** | Backend: el `openapi.json` crecerá con cada módulo (ya se revisa en CI). Documentar las funciones RPC de Supabase que usan las apps (hoy la «API» real). | `backend/openapi.json` en `main` solo tiene `/salud` (`:32-33`); prueba `tests/contrato/test_openapi.py` (B-11). Las RPC están en los scripts SQL, sin un índice propio. |
+| Guía de instalación y despliegue | **Parcial** | Completar los «por verificar» del servidor con DATIC (AD-19). | `docs/DESPLIEGUE.md` (apps y base), `docs/backend/INSTALACION_SERVIDOR.md` (con «por verificar» en `:20,24,97,118-119,139`), manual 1. |
+| Inventario de dependencias | **Completo** | Nada. | Versiones fijadas: `package.json`, `frontend/package.json`, `backend/uv.lock`; `docs/backend/INVENTARIO.md`; `vendor/web/LEEME.md` (huellas). |
+| Inventario de licencias | **Falta (parcial)** | Agregar la 3.0 y el backend a `LICENCIAS-TERCEROS.md` (generar desde `package-lock.json` y `uv.lock`); elegir la licencia del código propio (archivo `LICENSE`) con Jurídica (AD-21). | `LICENCIAS-TERCEROS.md` del 29-oct, 0 menciones de FastAPI, React o asyncpg (grep); no existe `LICENSE` en la raíz (`git ls-files`). |
+| Documento de entrega | **Parcial** | Actualizar `docs/ENTREGA_DATIC.md` y `docs/LEY_1581_README.md` (P20-P22, P31) que contradicen el estado real (AD-13). | `docs/LEY_1581_README.md:217-218` (P29-P31 dicen que el backend no se construye aquí); `DOCUMENTO_DATIC.md` §11.2 lista los documentos desactualizados. |
+| Operación y soporte (SLA) | **Falta** | Documento corto: quién atiende, horario, tiempos (AD-22). | `AUDITORIA_DATIC.md:92`. |
+
+## 13. Normativa
+
+| Elemento | Estado | Qué hay que hacer | Evidencia |
+|---|---|---|---|
+| Ley 1581 de 2012 (tratamiento de datos) | **Parcial** | Jurídica y DATIC: P1 (política de la Alcaldía, número del decreto **por verificar**), P4 (RNBD), P6 (contratos con Supabase, GitHub y correo; transmisión internacional a East US), P7 (incidentes). | `docs/LEY_1581_README.md:171-177` (P1 y P4 «Por verificar», P5 y P7 «Pendiente»); revisores definidos por Erika (CLAUDE.md, «Ley 1581»). |
+| Política de privacidad / aviso en la app | **Falta** | Jurídica redacta el aviso; se agrega en la pantalla de ingreso y donde se piden datos (P2). | P2 «Pendiente» (`LEY_1581_README.md:172`); 0 menciones de «privacidad» o «tratamiento de datos» en `src/js` y `frontend/src` (grep). |
+| Derechos de los titulares (consultas y reclamos) | **Falta** | Canal y registro con plazos de 10 y 15 días hábiles (P5, P15). | `LEY_1581_README.md:175,190`. |
+| Retención documental | **Falta** | Definir con la TRD de la Alcaldía cuánto se guarda cada cosa y programar el borrado por antigüedad; decidir la auditoría frente a la supresión (P10, P11). | `LEY_1581_README.md:185-186` («Hoy no hay borrado por antigüedad»). |
+| Cifrado de datos personales (celular) | **Parcial (decidido, sin hacer)** | Script 42 (pgcrypto + Vault) con ensayo en prueba; crear el secreto requiere el «sí» de Erika. | Decisión del 5-dic (CLAUDE.md, «Cifrado del celular»); en `supabase/` no existe un script 42 (listado). |
+| Minimización y enmascarado en el servidor | **Parcial** | P13/B-38 tras decidir P-09 (quién ve el dato completo). | Hoy `maskPII` en el navegador (`docs/SEGURIDAD.md:9-11`); P13 «Pendiente» (`LEY_1581_README.md:188`). |
+| Copias cifradas | **Parcial** | Cifrar las copias del depósito de Supabase (P27); la externa ya va cifrada (con AES-CBC, ver F-5). | `LEY_1581_README.md:214`; `.github/workflows/copia-externa.yml` (`openssl enc -aes-256-cbc -pbkdf2`, AUDITORIA_DATIC F-5). |
+| Norma de planes (CGR) | **Parcial** | Actualizar citas de la REG-ORG-0066 a la REG-ORG-0073 de 2026; leer el texto oficial de la Resolución 1000.30.00.24.043 de 2024 de la Contraloría de Cali (no se pudo). | `docs/datic/MATRIZ_PERMISOS_ROLES.md:27-29,56-57`. |
