@@ -6,13 +6,13 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.165.0",
+    "pyjwt[crypto]>=2.15.1",
     "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
-    "pyjwt>=2.15.1",
     "ruff>=0.17.6",
     "mypy>=2.4.1",
     "import-linter>=2.17",

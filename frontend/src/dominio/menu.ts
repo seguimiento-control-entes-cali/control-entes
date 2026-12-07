@@ -127,7 +127,10 @@ export const TITULO: Readonly<Record<string, readonly [string, string]>> = {
     'Clasificación por tema y alertas cuando varios entes piden sobre el mismo caso'
   ],
   planes: ['Planes de mejoramiento', 'Hallazgos de las contralorías, acciones, avances y cumplimiento'],
-  mando: ['Centro de mando', 'Visibilidad total del cumplimiento frente a los entes de control'],
+  mando: [
+    'Centro de mando · Requerimientos Entes de Control',
+    'Visibilidad total del cumplimiento frente a los entes de control'
+  ],
   dependencia: ['Expediente de dependencia', 'Desempeño, pendientes y tendencia'],
   notificaciones: ['Notificaciones WhatsApp', 'Bitácora de avisos a secretarios y directores'],
   directorio: ['Directorio del gabinete', 'Secretarios y directores: nombre y celular'],

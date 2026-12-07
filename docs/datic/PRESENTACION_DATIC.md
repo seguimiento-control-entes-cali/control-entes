@@ -23,7 +23,8 @@
 - **Diagrama:** ninguno (íconos de los cinco perfiles).
 
 ### 3. Qué problema resolvió
-- **Mensaje:** de un Excel mensual y un seguimiento por muestreo a un seguimiento en tiempo real y completo.
+- **Mensaje:** de un Excel mensual y un seguimiento por muestreo a un seguimiento completo, actualizado con
+  la carga del Excel alimentado desde ORFEO (se puede hacer cada semana).
 - **Contenido:** antes: la Privada recibía en ORFEO y trasladaba a Control Interno, que llevaba el Excel de control y hacía
   seguimiento cada 15 días o cada mes (según Erika). Ahora: cada caso con plazo, alerta, soporte y auditoría; el seguimiento
   sigue siendo de Control Interno.
@@ -90,9 +91,9 @@
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
 ### 12. Datos y continuidad
-- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
+- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria desde el 5-dic-2026.
 - **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
-  scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
+  scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
 ### 13. Seguridad: lo hecho y lo que falta

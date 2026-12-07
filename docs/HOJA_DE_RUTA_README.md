@@ -57,7 +57,7 @@ obligatorio; uuid sueltos hacia `profiles(id)` (P23).
 
 ### 1.3 Cifrado de datos sensibles (P8, P27, P16)
 Qué se cifra y por qué: Resumen sencillo del [README de la Ley 1581](LEY_1581_README.md) (parte A). Primero el **celular**
-y las **copias semanales**.
+y las **copias de Supabase** (diarias desde el 5-dic-2026).
 
 **Aviso honesto:** el cifrado **no puede ser totalmente invisible**, porque la app publicada lee el celular
 directamente de la tabla y hoy hay un índice único sobre el número en claro (`ux_directorio_telefono`) y una restricción
@@ -71,7 +71,7 @@ de formato. Por eso se hace en modo compatible:
 | 4 | Versión nueva de la app (2.x y 3.0) que lee por esa función. **Aquí sí hay una publicación** y se prueba el envío de WhatsApp | Sí: con tu aprobación, versión nueva |
 | 5 | Vaciar la columna de celular en claro y ajustar índice y restricción | Solo después del paso 4 |
 
-Mientras tanto: **cifrar la copia semanal de Supabase** (P27), **no guardar el texto completo** del WhatsApp ni datos
+Mientras tanto: **cifrar la copia de Supabase** (diaria) (P27), **no guardar el texto completo** del WhatsApp ni datos
 personales innecesarios (P12) y **revisar si hay datos sensibles** en el texto libre y en los PDF de esta aplicación (P16).
 
 ### 1.4 Documentos de la Fase 1
