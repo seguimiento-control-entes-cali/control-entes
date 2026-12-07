@@ -325,8 +325,11 @@ por ejemplo `features/cuentas/PantallaCuentas.tsx:1-4`); la paridad del menú se
 | Seguimiento DACI y evaluación CGSC | No aparecen (`eval_cgsc` no está en `src/js/19-planes-*.js`)                                                      | Sí                                                                           | búsqueda del 7-dic-2026; `SeguimientoDaci.tsx`, `Evaluacion.tsx`                                            |
 | Versión                            | `2.6.2`                                                                                                           | `3.0.0-f0` en `frontend/package.json`                                        | `package.json:3`; `frontend/package.json:3`                                                                 |
 
-**Recomendación ya registrada:** retirar la 2.6.2 o ponerle un aviso que lleve a `/v3/`
-(`MATRIZ_PERMISOS_ROLES.md:337`). Si alguien la sigue usando: **por verificar** (`MATRIZ_PERMISOS_ROLES.md:310-312`).
+**Estado (corregido en la validación del 7-dic-2026):** la 2.6.2 está **retirada desde el 20-nov-2026**. La dirección
+principal redirige a `/v3/` con `location.replace` (conserva los enlaces `#access_token=…` de invitación y recuperación) y
+la salida de emergencia `?version=2` venció el 5-dic-2026 (`src/index.html:5-23`). Por eso los «botones que la base ya
+rechaza» de la tabla anterior ya no los ve nadie; la recomendación de `MATRIZ_PERMISOS_ROLES.md:337` (retirarla o poner
+aviso) ya estaba cumplida.
 
 ---
 
@@ -349,7 +352,7 @@ por ejemplo `features/cuentas/PantallaCuentas.tsx:1-4`); la paridad del menú se
    desplegada (sin la tabla `pm_avisos` no funcionaría).
 2. Que cada regla de los scripts 39, 40 y 44 se comporte igual con un caso real en la app (las pruebas automáticas y las
    autoverificaciones sí pasaron; ver `CALIDAD_Y_PRUEBAS.md`).
-3. Si alguien usa todavía la 2.6.2.
+3. (Resuelto: la 2.6.2 no se puede abrir desde el 5-dic-2026; `src/index.html:5-23`.)
 4. Contenido actualizado de los manuales de `docs/manuales/` (Word y PDF): no se revisaron en esta tarea; por verificar
    si describen la 3.0.
 5. Texto oficial de la Res. 1000.30.00.24.043 de 2024 de la Contraloría de Cali (calificación 0 o 2, prórrogas) y quién

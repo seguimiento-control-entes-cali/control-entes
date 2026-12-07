@@ -11,14 +11,16 @@ lado el archivo y la línea de donde se tomó. Lo que no se pudo comprobar dice 
 ## 1. Vista general
 
 Control de Entes es una aplicación web instalable (PWA) que funciona en el navegador y habla directamente con
-**Supabase** (PostgreSQL con RLS, autenticación, archivos y funciones de servidor). Hoy conviven dos interfaces sobre la
-**misma base de datos**:
+**Supabase** (PostgreSQL con RLS, autenticación, archivos y funciones de servidor). La **3.0 es la única interfaz en uso**;
+la 2.6.2 está retirada y su dirección solo redirige a la 3.0:
 
 - **3.0** (React + TypeScript, carpeta `frontend/`), publicada en `/v3/` de GitHub Pages (`.github/workflows/publicar.yml:80`,
   `cp -r dist ../dist/institucional/v3`). Es la versión que se entrega.
-- **2.6.2** (JavaScript sin módulos, carpeta `src/`), publicada en la raíz del mismo sitio
-  (`.github/workflows/publicar.yml:49` construye `dist/institucional`; `:99` publica esa carpeta). Está pendiente
-  decidir si se retira o se le pone un aviso (CLAUDE.md, «Noche del 6 al 7-dic-2026», hallazgo 3); fecha por definir.
+- **2.6.2** (JavaScript sin módulos, carpeta `src/`): **retirada desde el 20-nov-2026** (aprobado por Erika). Se sigue
+  construyendo en la raíz del sitio (`.github/workflows/publicar.yml:49` construye `dist/institucional`; `:99` publica esa
+  carpeta), pero su `index.html` empieza con un script que redirige a `/v3/` con `location.replace` y conserva los
+  enlaces de invitación y recuperación (`#access_token=…`); la salida de emergencia `?version=2` venció el 5-dic-2026
+  (límite `2026-12-05T05:00:00Z`, `src/index.html:5-23`). El código queda en `src/` como referencia.
 
 El **backend propio** (Python + FastAPI, carpeta `backend/`) está **en construcción y NO conectado**: ninguna pantalla lo
 llama (búsqueda de `api/v1` y `VITE_API` en `frontend/src`: 0 resultados en esta tarea). La conexión se hará al final,
@@ -34,7 +36,7 @@ flowchart TB
 
     subgraph NAV["Navegador (Chrome, Edge) · PWA instalable"]
         V3["App 3.0 · React 18 + TypeScript<br/>frontend/ · publicada en /v3/"]
-        V2["App 2.6.2 · JavaScript en un solo index.html<br/>src/ · publicada en la raíz"]
+        V2["App 2.6.2 · RETIRADA (20-nov-2026)<br/>src/ · la raíz solo redirige a /v3/"]
         SW["Service workers<br/>3.0: vite-plugin-pwa · 2.6.2: public/sw.js<br/>guardan solo la app, nunca datos"]
     end
 
@@ -47,7 +49,7 @@ flowchart TB
     subgraph SB["Supabase · plan gratuito · proyecto de producción (East US)"]
         AUTH["Supabase Auth<br/>correo + contraseña + TOTP (aal2)"]
         API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
-        PG[("PostgreSQL 17<br/>27 tablas con RLS · 53 funciones<br/>44 disparadores · auditoría SHA-256")]
+        PG[("PostgreSQL 17.11<br/>26 tablas con RLS · 53 funciones<br/>43 disparadores en public · auditoría SHA-256<br/>(repositorio: 27 y 44; falta el script 24)")]
         ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
         EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal · avisos-planes"]
         CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
@@ -56,7 +58,7 @@ flowchart TB
     SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
 
     subgraph BK["Backend propio · EN CONSTRUCCIÓN · NO CONECTADO"]
-        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio"]
+        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces"]
     end
 
     U --> NAV
@@ -87,26 +89,26 @@ flowchart TB
 
 Fuentes del diagrama:
 
-| Elemento                                                                             | Fuente                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 3.0 publicada en `/v3/`, app de prueba en `/prueba/`                                 | `.github/workflows/publicar.yml:80`, `:95`                                                                                                                                                        |
-| Service worker 3.0: solo guarda la app; respuestas de Supabase nunca                 | `frontend/vite.config.ts:30-32`, `:51-55`                                                                                                                                                         |
-| Service worker 2.6.2 (caché `control-entes-v21-datic`)                               | `public/sw.js:9`                                                                                                                                                                                  |
-| supabase-js 2.118.0 (3.0) y 2.45.4 (2.6.2, servido desde `vendor/`)                  | `frontend/package-lock.json` (`node_modules/@supabase/supabase-js`), `vendor/web/LEEME.md:7`, `scripts/build.mjs:83`                                                                              |
-| Cliente único de Supabase en la 3.0 (con sesión persistente y renovación automática) | `frontend/src/datos/supabase/index.ts:1`, `:51-53`                                                                                                                                                |
-| Ingreso con contraseña y segundo factor TOTP                                         | `frontend/src/datos/supabase/index.ts:167`, `:192`; `current_rol()` exige `aal2` al admin (`supabase/27_admin_exige_codigo.sql:28-42`)                                                            |
-| 4 depósitos privados                                                                 | `supabase/01_schema.sql:389-390`, `17_respaldos_y_monitoreo.sql:18-19`, `20_norma_cgsc_y_memoria.sql:154-155`, `30_proyectar_respuesta.sql:19-20`                                                 |
-| 4 Edge Functions                                                                     | `supabase/functions/*/index.ts:1-6` (encabezados)                                                                                                                                                 |
-| Edge Functions usan la llave de servicio (variable de entorno, no en el código)      | `supabase/functions/respaldo/index.ts:64-66`, `gestion-cuentas/index.ts:49-51`                                                                                                                    |
-| Tareas `pg_cron` y su estado en producción                                           | `supabase/21_programar_tareas_boveda.sql:17-18`, `:57`; `supabase/38_respaldo_diario.sql:107-108`; estado en CLAUDE.md («respaldo-semanal jobid 2 `0 4 * * *`», resumen-semanal desactivada)      |
-| Correo SMTP no configurado                                                           | Secretos que exige el código: `supabase/functions/avisos-planes/index.ts:109-112`, `resumen-semanal/index.ts:15-16`; estado «no configurados, pendiente de DATIC»: CLAUDE.md, «Estado verificado» |
-| Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml:20-21`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs:2`, `:19`)                                                                       |
-| Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml:1-4`, `:17`                                                                                                                                                  |
-| Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml:2`, `:149`, `:157`                                                                                                                                                 |
-| Backend: rutas existentes                                                            | `backend/openapi.json` (`/salud`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`); `backend/src/control_entes/main.py:146-150`                       |
-| Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql:2-7`; `backend/src/control_entes/core/contexto_bd.py:80-84`                                                                                                       |
-| Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                |
-| Plan gratuito de Supabase, sin garantía de servicio                                  | CLAUDE.md, «Cita con DATIC el 11-dic-2026» (hallazgo F-1)                                                                                                                                         |
+| Elemento                                                                             | Fuente                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.0 publicada en `/v3/`, app de prueba en `/prueba/`                                 | `.github/workflows/publicar.yml:80`, `:95`                                                                                                                                                                                                              |
+| Service worker 3.0: solo guarda la app; respuestas de Supabase nunca                 | `frontend/vite.config.ts:30-32`, `:51-55`                                                                                                                                                                                                               |
+| Service worker 2.6.2 (caché `control-entes-v21-datic`)                               | `public/sw.js:9`                                                                                                                                                                                                                                        |
+| supabase-js 2.118.0 (3.0) y 2.45.4 (2.6.2, servido desde `vendor/`)                  | `frontend/package-lock.json` (`node_modules/@supabase/supabase-js`), `vendor/web/LEEME.md:7`, `scripts/build.mjs:83`                                                                                                                                    |
+| Cliente único de Supabase en la 3.0 (con sesión persistente y renovación automática) | `frontend/src/datos/supabase/index.ts:1`, `:51-53`                                                                                                                                                                                                      |
+| Ingreso con contraseña y segundo factor TOTP                                         | `frontend/src/datos/supabase/index.ts:167`, `:192`; `current_rol()` exige `aal2` al admin (`supabase/27_admin_exige_codigo.sql:28-42`)                                                                                                                  |
+| 4 depósitos privados                                                                 | `supabase/01_schema.sql:389-390`, `17_respaldos_y_monitoreo.sql:18-19`, `20_norma_cgsc_y_memoria.sql:154-155`, `30_proyectar_respuesta.sql:19-20`                                                                                                       |
+| 4 Edge Functions                                                                     | `supabase/functions/*/index.ts:1-6` (encabezados)                                                                                                                                                                                                       |
+| Edge Functions usan la llave de servicio (variable de entorno, no en el código)      | `supabase/functions/respaldo/index.ts:64-66`, `gestion-cuentas/index.ts:49-51`                                                                                                                                                                          |
+| Tareas `pg_cron` y su estado en producción                                           | `supabase/21_programar_tareas_boveda.sql:17-18`, `:57`; `supabase/38_respaldo_diario.sql:107-108`; estado en CLAUDE.md («respaldo-semanal jobid 2 `0 4 * * *`», resumen-semanal desactivada)                                                            |
+| Correo SMTP no configurado                                                           | Secretos que exige el código: `supabase/functions/avisos-planes/index.ts:109-112`, `resumen-semanal/index.ts:15-16`; estado «no configurados, pendiente de DATIC»: CLAUDE.md, «Estado verificado»                                                       |
+| Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml:20-21`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs:2`, `:19`)                                                                                                                             |
+| Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml:1-4`, `:17`                                                                                                                                                                                                        |
+| Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml:2`, `:149`, `:157`                                                                                                                                                                                                       |
+| Backend: rutas existentes                                                            | `backend/openapi.json` (22 rutas: `/salud`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`); `backend/src/control_entes/main.py:148-155` |
+| Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql:2-7`; `backend/src/control_entes/core/contexto_bd.py:80-84`                                                                                                                                                             |
+| Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                      |
+| Plan gratuito de Supabase, sin garantía de servicio                                  | CLAUDE.md, «Cita con DATIC el 11-dic-2026» (hallazgo F-1)                                                                                                                                                                                               |
 
 ## 2. Tecnologías y versiones exactas
 
@@ -152,14 +154,14 @@ Previsto en el plan pero **no usado** hoy: React Hook Form y Zod (`docs/migracio
 
 ### 2.3 Base de datos y servicios (Supabase)
 
-| Pieza                                | Versión                                                              | Fuente                                                                   |
-| ------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| PostgreSQL                           | 17.11 en producción y en `control-entes-prueba`                      | CLAUDE.md, bloqueo 5 («PostgreSQL 17.11»)                                |
-| `pgcrypto` (SHA-256 de la auditoría) | la que trae Supabase                                                 | `supabase/01_schema.sql:11`                                              |
-| `pg_cron` / `pg_net`                 | 1.6.4 / 0.20.4 (instaladas en prueba; en producción `pg_cron` 1.6.4) | CLAUDE.md, «LECTURA PREVIA del 38» y «EJECUTADO en control-entes-prueba» |
-| Edge Functions                       | Deno (versión del entorno de Supabase: **por verificar**)            | `supabase/functions/`                                                    |
-| Por qué Supabase                     | D-05: «Funciona bien; sin riesgo de traslado»                        | `docs/migracion/README.md:121`                                           |
-| Plan contratado                      | Gratuito (sin garantía de servicio ni copias del proveedor)          | CLAUDE.md, hallazgo F-1                                                  |
+| Pieza                                | Versión                                                              | Fuente                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| PostgreSQL                           | 17.11 en producción y en `control-entes-prueba`                      | CLAUDE.md, bloqueo 5 («PostgreSQL 17.11»)                                  |
+| `pgcrypto` (SHA-256 de la auditoría) | 1.3 en producción                                                    | `supabase/01_schema.sql:11`; `evidencias/produccion_conteos_2026-12-07.md` |
+| `pg_cron` / `pg_net`                 | 1.6.4 / 0.20.4 (instaladas en prueba; en producción `pg_cron` 1.6.4) | CLAUDE.md, «LECTURA PREVIA del 38» y «EJECUTADO en control-entes-prueba»   |
+| Edge Functions                       | Deno (versión del entorno de Supabase: **por verificar**)            | `supabase/functions/`                                                      |
+| Por qué Supabase                     | D-05: «Funciona bien; sin riesgo de traslado»                        | `docs/migracion/README.md:121`                                             |
+| Plan contratado                      | Gratuito (sin garantía de servicio ni copias del proveedor)          | CLAUDE.md, hallazgo F-1                                                    |
 
 ### 2.4 Backend (`backend/`, en construcción)
 
@@ -190,10 +192,10 @@ Comprobaciones obligatorias de `main`: `pruebas`, `frontend (America/Bogota)`, `
 
 ### 2.6 Otras piezas
 
-| Pieza                        | Versión                                                    | Nota                                                                                                                                   |
-| ---------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| ETL en Python (`etl/`)       | `openpyxl>=3.1`, `pandas>=2.0`, `numpy`, `holidays>=0.106` | Versiones **sin fijar** (`etl/requirements.txt:1-4`); es herramienta de la 2.x (hallazgo AD-26, abierto según la auditoría del 7-dic). |
-| Pruebas de extremo a extremo | `tests/e2e/recorrido.py`                                   | Recorren pantallas por rol (`README.md:40`); versión de su herramienta: por verificar.                                                 |
+| Pieza                        | Versión                                                    | Nota                                                                                                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ETL en Python (`etl/`)       | `openpyxl>=3.1`, `pandas>=2.0`, `numpy`, `holidays>=0.106` | Versiones **sin fijar** (`etl/requirements.txt:1-4`); es herramienta de la 2.x (hallazgo AD-26, abierto según la auditoría del 7-dic).                                                                                                   |
+| Pruebas de extremo a extremo | `tests/e2e/recorrido.py` con Playwright para Python        | Recorre las pantallas de la **2.6.2** por rol; Playwright se instala aparte y su versión no está fijada en el repositorio (`tests/e2e/recorrido.py:5`); se corre a mano, no en CI. Para la 3.0 no hay E2E (`CALIDAD_Y_PRUEBAS.md` §3.4). |
 
 ## 3. Estructura de carpetas
 
@@ -230,7 +232,7 @@ control-entes/
 | `frontend/src/shared/`, `config/`, `styles/` | UI genérica y utilidades; lectura y validación de las variables `VITE_*`; estilos iguales a la 2.x                                                                                                                                                       | `frontend/src/config/entorno.ts:1`                        |
 | `frontend/scripts/`                          | `tipos-bd.mjs` (tipos de la base) y `huella-bd.mjs` (huella del esquema)                                                                                                                                                                                 | encabezados de ambos archivos                             |
 | `backend/src/control_entes/`                 | `main.py` (aplicación FastAPI), `core/` (configuración, conexión a la base, contexto del usuario por transacción, validación del token, permisos, errores, registro), `shared/`, `herramientas/`, `modules/`                                             | `ls backend/src/control_entes/core`                       |
-| `backend/src/control_entes/modules/`         | 4 módulos hechos: `identidad`, `auditoria`, `catalogos`, `directorio`; cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Faltan histórico, actividad, cruces, archivo, requerimientos, planes y sistema/cuentas                        | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
+| `backend/src/control_entes/modules/`         | 7 módulos en `main` (d4ae415): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad` y `cruces`; cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Faltan archivo, requerimientos, planes y sistema/cuentas    | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
 | `backend/tests/`                             | `unit/`, `integracion/`, `contrato/`, `permisos/`, pruebas de mutación                                                                                                                                                                                   | `ls backend/tests`                                        |
 | `supabase/`                                  | Scripts `01`-`44` (sin 11 en el instalador; sin 35, 42 ni 43), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                 | `ls supabase`; `supabase/00_instalar_todo.sql:4-5`        |
 | `scripts/`                                   | `build.mjs` (une la 2.6.2), `servidor.mjs`, `publicar-pages.mjs`, `generar-instalador.mjs`, `copia-externa.mjs`, `restaurar-respaldo.mjs`, `restaurar-archivos.mjs`, `mantener-activo.mjs`, otros                                                        | `ls scripts`                                              |
@@ -325,8 +327,8 @@ Cerrar el requerimiento (responder) sigue otro camino: se sube el PDF al depósi
 
 ## 5. Flujo planeado cuando se conecte el backend (no implementado para requerimientos)
 
-**Estado real hoy:** el backend tiene los módulos `identidad`, `auditoria`, `catalogos` y `directorio`
-(`backend/openapi.json`); el módulo `requerimientos` **no existe todavía** (no hay `backend/src/control_entes/modules/requerimientos/`).
+**Estado real hoy:** el backend tiene los módulos `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad` y `cruces`
+(`backend/openapi.json`; `backend/src/control_entes/main.py:148-155`); el módulo `requerimientos` **no existe todavía** (no hay `backend/src/control_entes/modules/requerimientos/`).
 Lo de abajo es el **diseño** escrito, no código.
 
 1. La 3.0 sigue iniciando sesión con supabase-js y envía su token al backend en `Authorization: Bearer`
@@ -371,15 +373,17 @@ sequenceDiagram
 - **La interfaz habla directo con la base** (Data API pública). El objetivo es que el backend sea el único intermediario
   y luego desactivar la Data API pública (D-20 y D-22, `docs/migracion/README.md:136`, `:138`); no está hecho.
 - **Correo SMTP sin configurar**: el resumen semanal y los avisos de planes no envían correos hoy.
-- **Dos interfaces en paralelo** (2.6.2 y 3.0) sobre la misma base mientras se retira la 2.6.2; la 2.6.2 muestra
-  botones que la base ya rechaza tras los scripts 39/40 (CLAUDE.md, «Noche del 6 al 7-dic-2026», hallazgo 3).
-- **Backend incompleto**: 4 de 11 módulos previstos; sin despliegue en un servidor (dónde se aloja se define con DATIC,
+- **Código de la 2.6.2 todavía en el repositorio** (`src/`) y en el `index.html` publicado en la raíz, aunque la página
+  redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026 (`src/index.html:5-23`). Sus pruebas siguen en
+  `tests/`. Quitarla del todo (y de la publicación) es una tarea de limpieza pendiente.
+- **Backend incompleto**: 7 módulos hechos (B-24 a B-33, unidos en los PR #100, #103 y #109); faltan archivo,
+  requerimientos, planes y sistema/cuentas (B-34 a B-37) y el enmascarado en el servidor (B-38); sin despliegue en un servidor (dónde se aloja se define con DATIC,
   D-19, `docs/migracion/README.md:135`).
 
 ## 7. Por verificar
 
-- Versión de Deno de las Edge Functions en Supabase y versión exacta de `pgcrypto` en producción.
-- Herramienta y versión de las pruebas `tests/e2e/recorrido.py`.
+- Versión de Deno de las Edge Functions en Supabase. (`pgcrypto` en producción: 1.3, verificado el 7-dic-2026.)
+- (Resuelto: `tests/e2e/recorrido.py` usa Playwright para Python, sin versión fijada, `tests/e2e/recorrido.py:5`, `:13`.)
 - La validez de los diagramas Mermaid se revisó a mano; no se renderizaron en esta tarea (el repositorio no trae
   `mermaid` instalado).
-- Fecha de retiro de la 2.6.2.
+- (Resuelto: la 2.6.2 se retiró el 20-nov-2026, `src/index.html:5-23`.)

@@ -19,13 +19,14 @@ diciembre de 2026.
 Registra los requerimientos de los entes de control, los asigna a una dependencia, controla el plazo con un semáforo y
 recibe la respuesta (radicado ORFEO de salida y PDF); además gestiona los planes de mejoramiento (formulación, validación
 por Control Interno, avances, prórrogas, exportación a formatos oficiales) (`FUNCIONALIDADES.md` §3). Cinco roles en la base:
-`admin`, `alcalde`, `control_interno`, `secretario` y `enlace` (`supabase/01_schema.sql:49-50`). Número de cuentas en
-producción y cuántas activas: **[DATO POR COMPLETAR POR ERIKA]**.
+`admin`, `alcalde`, `control_interno`, `secretario` y `enlace` (`supabase/01_schema.sql:49-50`). Cuentas en
+producción al 7-dic-2026: **32 perfiles, 4 activos** (`evidencias/produccion_conteos_2026-12-07.md`).
 
 ### 2. ¿Con qué tecnologías está construida?
 
-Dos interfaces web instalables (PWA) sobre la misma base: la **3.0** (React 18.3.1, TypeScript 5.8.3, Vite 6.4.5,
-supabase-js 2.118.0), que es la que se entrega, y la **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4).
+Una interfaz web instalable (PWA): la **3.0** (React 18.3.1, TypeScript 5.8.3, Vite 6.4.5, supabase-js 2.118.0), la única
+en uso y la que se entrega. La **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4) está **retirada** desde el
+20-nov-2026: su dirección redirige a `/v3/` (`src/index.html:5-23`); su código sigue en `src/`.
 Servicios de **Supabase**: PostgreSQL 17.11 con RLS, Auth, Storage y 4 Edge Functions en Deno. **Backend propio** en
 Python 3.12 + FastAPI 0.165.0 + asyncpg, en construcción (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
 usa Vercel (`ARQUITECTURA.md` §1).
@@ -228,9 +229,9 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). Hoy
-tiene 4 módulos (identidad, auditoría, catálogos, directorio; `backend/openapi.json`), contenedor con usuario sin privilegios
+tiene 7 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad y cruces; `backend/openapi.json`), contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
-(`evidencias/produccion_conteos_2026-12-07.md`). Faltan 7 módulos, preproducción y prueba de carga (`LIMITACIONES_Y_PENDIENTES.md`
+(`evidencias/produccion_conteos_2026-12-07.md`). Faltan archivo, requerimientos, planes y sistema/cuentas (B-34 a B-37), preproducción y prueba de carga (`LIMITACIONES_Y_PENDIENTES.md`
 L-13).
 
 ## E. Calidad, desarrollo y propiedad

@@ -26,7 +26,8 @@ Reemplaza, para DATIC, a `docs/MODELO_DE_DATOS.md`, que quedó desactualizado (d
 - **El origen `archivo:línea`** de cada tabla, columna agregada, índice, disparador, política y función se buscó en los
   scripts numerados (sin el `00`) con un programa de apoyo de esta tarea que toma la **última** línea `create …` de
   cada objeto (la definición vigente). Las descripciones se leyeron en los comentarios de cada script.
-- **No se consultó Supabase.** Lo que se dice de producción viene solo de lo anotado en `CLAUDE.md` (sección 9).
+- **Este agente no consultó Supabase.** Lo que se dice de producción viene de lo anotado en `CLAUDE.md` y de las
+  evidencias de solo lectura del coordinador del 7-dic-2026 (`docs/datic/evidencias/`) (§10).
 
 ## 2. Resumen en cifras (esquema `public`, scripts del repositorio)
 
@@ -1540,7 +1541,9 @@ cubre `storage` (solo `public`): estas políticas no se vigilan con `bd:huella:r
 
 ## 10. Diferencias conocidas entre el repositorio y producción
 
-Solo lo que está anotado en `CLAUDE.md` (no se consultó Supabase en esta tarea). Proyecto de producción
+Lo anotado en `CLAUDE.md` y los conteos de solo lectura del 7-dic-2026 (`docs/datic/evidencias/produccion_conteos_2026-12-07.md`:
+26 tablas, 59 políticas en `public` y 13 en `storage.objects`, 53 funciones, 73 índices, 43 disparadores en tablas de
+`public`, `pgcrypto` 1.3); este agente no consultó Supabase. Proyecto de producción
 `xnerfqmjgunqddpwpoep`, PostgreSQL 17.11; proyecto de prueba `control-entes-prueba`, 17.11 (CLAUDE.md, bloqueo 5).
 
 | Tema                                 | Repositorio (`00`)                                                                                                                                                                                         | Producción                                                                                                                                                                                                                                                                                                                                                                  | Fuente                                                                                                               |
@@ -1584,6 +1587,7 @@ editor SQL del proyecto, guardar el resultado y ejecutar `npm run bd:huella -- -
 ## 12. Por verificar
 
 - En producción (columnas `avisos_*` y rol `ce_app` ya verificados: ver evidencias): ejecución de los scripts 27 a 31;
-  las 3 funciones de P-16 sin resolver; cuántas políticas de `storage.objects` hay realmente.
+  las 3 funciones de P-16 sin resolver; que el **texto** de las 13 políticas de `storage.objects` sea igual al del
+  repositorio (el número, 13, ya está verificado: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
 - La validez del Mermaid de §4 se revisó a mano (tipos sin paréntesis ni comas, nombres con guion bajo); no se pudo
   renderizar en esta tarea porque el repositorio no trae `mermaid` instalado.
