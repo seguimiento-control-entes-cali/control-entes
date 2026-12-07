@@ -27,6 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from control_entes.core.almacen import AlmacenArchivos, AlmacenNoConectado, registrar_manejadores_almacen
+from control_entes.core.almacen_supabase import AlmacenSupabase
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
 from control_entes.core.bd import crear_pool, registrar_manejadores_bd
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
@@ -91,6 +92,16 @@ async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
             await abierto_aqui.close()
 
 
+def _almacen_de_config(config: Config) -> AlmacenArchivos:
+    """``CE_ALMACEN_MODO=supabase`` → Storage real con el token del usuario; si no, 503 a todo (sin inventar nada)."""
+    if config.almacen_modo == "supabase":
+        if not config.supabase_url or not config.clave_publicable:
+            # Config.desde_entorno ya lo rechaza; una Config armada a mano no pasa por ahí.
+            raise RuntimeError("CE_ALMACEN_MODO=supabase necesita CE_SUPABASE_URL y CE_SUPABASE_CLAVE_PUBLICABLE")
+        return AlmacenSupabase.desde_proyecto(config.supabase_url, config.clave_publicable)
+    return AlmacenNoConectado()
+
+
 def crear_app(
     config: Config,
     verificador: VerificadorToken | None = None,
@@ -100,8 +111,9 @@ def crear_app(
 ) -> FastAPI:
     """Crea la aplicación. ``verificador``, ``perfiles``, ``pool`` y ``almacen`` solo los inyectan las pruebas.
 
-    Almacén de archivos (B-30): el inyectado (las pruebas usan ``core/almacen.AlmacenEnMemoria``); si no,
-    ``AlmacenNoConectado`` (503) hasta que exista el adaptador real de Storage (B-34).
+    Almacén de archivos (B-30 y B-34): el inyectado (las pruebas usan ``core/almacen.AlmacenEnMemoria``); si no, con
+    ``CE_ALMACEN_MODO=supabase`` el adaptador real de Storage (``core/almacen_supabase.AlmacenSupabase``, con el token
+    de cada usuario) y, por defecto, ``AlmacenNoConectado`` (503).
 
     Perfiles: los inyectados; si no, ``PerfilesBd`` cuando hay base (``pool`` o ``CE_BD_URL``); si no,
     ``PerfilesVacios`` (nadie tiene perfil: 403).
@@ -127,7 +139,7 @@ def crear_app(
     app.state.config = config
     app.state.verificador = verificador or VerificadorRechazaTodo()
     app.state.pool = pool
-    app.state.almacen = almacen or AlmacenNoConectado()
+    app.state.almacen = almacen or _almacen_de_config(config)
     app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())

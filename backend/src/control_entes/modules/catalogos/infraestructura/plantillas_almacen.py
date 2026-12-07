@@ -1,8 +1,8 @@
 """Las plantillas de oficio en el almacén de archivos (``core/almacen.py``), depósito «plantillas»
 (``supabase/30_proyectar_respuesta.sql:19-36``), siempre en nombre del usuario de la petición.
 
-Hoy el almacén real de Storage no está conectado (B-34): en producción responde 503 y en las pruebas se usa la
-simulación en memoria con las reglas del script 30.
+Con ``CE_ALMACEN_MODO=supabase`` es el Storage real con el token del usuario (B-34, ``core/almacen_supabase.py``); por
+defecto responde 503, y en las pruebas se usa la simulación en memoria con las reglas del script 30.
 """
 
 from __future__ import annotations
