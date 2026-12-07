@@ -5936,15 +5936,16 @@ select
 --         false; leído por el coordinador el 7-dic-2026). public.handle_new_user() (01_schema.sql:56-69) crea el perfil de
 --         toda cuenta nueva con rol 'enlace' (valor por defecto de la columna, 01_schema.sql:49) y lo deja ACTIVO si el correo
 --         termina en @cali.gov.co (01_schema.sql:66). Cualquiera que se registre por la API con un correo @cali.gov.co (con
---         la clave publicable, sin invitación) queda como enlace activo y ve lo que ve un enlace (por ejemplo, los
---         requerimientos que no tienen dependencia no; los de su dependencia sí: sin dependencia asignada, current_dep() es
---         null y no ve requerimientos, pero sí catálogos, directorio de su organismo, etc.).
+--         la clave publicable, sin invitación) queda como enlace activo. Reproducido en PGlite
+--         (tests/cuentas-nuevas-45.test.mjs): esa cuenta, sin dependencia asignada, ve los 10 entes, las 30 dependencias y
+--         la configuración (políticas «current_rol() is not null», 01_schema.sql:338-343); no ve requerimientos, directorio,
+--         histórico ni planes porque current_dep() es null. Con una dependencia asignada por error vería mucho más.
 --         Ahora toda cuenta nueva nace con activo = false, sin importar el dominio del correo. La activa SOLO el Super
 --         administrador desde Gestión de cuentas (función gestion-cuentas, que ya pone activo = true al invitar,
---         supabase/functions/gestion-cuentas/index.ts:109-111, y al activar, :152 y :242; al preparar deja false, :136-138).
+--         supabase/functions/gestion-cuentas/index.ts:109-111, y al activar, :152 y :241; al preparar deja false, :136-138).
 --         Una cuenta inactiva no tiene rol: current_rol() y current_dep() filtran por «activo» (01_schema.sql:76-84), todas
 --         las políticas exigen un rol (01_schema.sql:338-371 y las de los demás scripts) y las funciones del negocio niegan
---         con rol nulo (script 36). Solo ve su propio perfil (profiles_read, 01_schema.sql:349-350).
+--         con rol nulo (script 36). Solo ve su propio perfil (profiles_read, 01_schema.sql:348-349).
 --   Advisors (media) · 11 funciones security definer de public se podían ejecutar como anon (sin iniciar sesión):
 --         01_schema.sql:375 quitó el permiso a anon solo de las funciones que existían entonces, PostgreSQL da EXECUTE a
 --         PUBLIC en toda función nueva y Supabase además lo da a anon por sus privilegios por defecto. Ahora:
@@ -5966,10 +5967,13 @@ select
 -- Por decisión de este script NO se fija search_path en las 15 funciones que el asesor marca con search_path mutable: no
 -- son security definer (no hay escalamiento), varias son SQL inmutables que se usan en guardas y consultas (org_key,
 -- pm_resolucion_de, pm_misma_operacion, pm_interno) y fijarles search_path impide que PostgreSQL las expanda en línea.
--- Queda como recomendación aparte, con su propia prueba (docs/datic/HALLAZGO_REGISTRO_ABIERTO_45.md).
+-- Queda como recomendación para un script aparte, con su propia prueba (supabase/README.md).
 -- La causa de raíz de S-2 está en la configuración de autenticación (registro abierto): se recomienda cerrarlo
--- (Authentication → Sign In / Providers → «Allow new users to sign up» apagado). Es configuración de autenticación: la
--- hace Erika o requiere su «sí». Este script deja la base segura aunque el registro siga abierto.
+-- (panel de Supabase, Authentication, opción «Allow new users to sign up» apagada; nombre exacto de la pantalla: por
+-- verificar en el panel). Es configuración de autenticación: la hace Erika o requiere su «sí». Que la invitación de
+-- gestion-cuentas (inviteUserByEmail con la llave de servicio) y «preparar» (createUser) sigan funcionando con el registro
+-- cerrado: POR VERIFICAR (no se encontró en la documentación consultada el 7-dic-2026); se ensaya primero en
+-- control-entes-prueba. Este script deja la base segura aunque el registro siga abierto.
 --
 -- Por qué no hay autoprueba con una cuenta inventada: probarlo exigiría insertar en auth.users de producción (aunque se
 -- deshaga). No se hace; la prueba completa está en tests/cuentas-nuevas-45.test.mjs (PGlite). Aquí se comprueba la huella

@@ -270,7 +270,7 @@ async function bateria(d) {
     ]);
     chk('asesor: security definer ejecutables por anon (11 antes, 0 después)', r[0], E(valor(11), valor(0)));
     chk('asesor: security definer ejecutables por authenticated (26 antes, 21 después)', r[1], E(valor(26), valor(21)));
-    chk('asesor: las 11 de anon son las del hallazgo', r[2], E(rr => !rr.error && rr.filas[0].l.split(';').map(norma).sort().join(',') === ONCE_NORMA, valor(null)));
+    chk('asesor: las 11 de anon son las del hallazgo', r[2], E(rr => !rr.error && (rr.filas[0].l ?? '').split(';').map(norma).sort().join(',') === ONCE_NORMA, valor(null)));
   }
 }
 
