@@ -1312,6 +1312,26 @@ modoBase = modoEsperado = 'con40';
       /pm_hallazgos_rol_guard no coincide con ninguna versión esperada/.test(guardaCambiada.error),
     '39: guarda desconocida: ' + guardaCambiada.error
   );
+  // pm_revisar_avance tal como está en producción (lectura del 6-dic-2026): el texto del 19 con CRLF y un espacio en las
+  // líneas vacías interiores (huella 34f959a6…). El 40 debe aceptarla; una variante de espacios distinta, no.
+  {
+    const f19 = funciones(leerScript('19_planes_calificacion_cgsc.sql')).pm_revisar_avance.at(-1);
+    const cuerpo19 = f19.cuerpo.replace(/\r/g, '');
+    const conCuerpo = cuerpo => `${f19.cabecera}$$${cuerpo}$$;`;
+    const comoProduccion = cuerpo19.replace(/\n/g, '\r\n').replace(/\r\n\r\n/g, '\r\n \r\n');
+    eq(
+      crypto.createHash('md5').update(comoProduccion.replace(/\r/g, '')).digest('hex'),
+      '34f959a698bb66f957e17ae51543815b',
+      '40: la variante reproducida tiene la huella de producción'
+    );
+    const produccion = await enTransaccion(sinBeginCommit(S39) + '\n' + conCuerpo(comoProduccion), S40);
+    eq(produccion.error, null, '40: acepta pm_revisar_avance con la huella de producción (solo espacios)');
+    const otraVariante = await enTransaccion(sinBeginCommit(S39) + '\n' + conCuerpo(cuerpo19 + ' '), S40);
+    ok(
+      otraVariante.error && /pm_revisar_avance no coincide con ninguna versión esperada/.test(otraVariante.error),
+      '40: otra variante de espacios de pm_revisar_avance se detiene: ' + otraVariante.error
+    );
+  }
   const sinPolitica = await enTransaccion(`drop policy pm_hall_del on public.pm_hallazgos;`, S39);
   ok(
     sinPolitica.error && /Faltan políticas/.test(sinPolitica.error),

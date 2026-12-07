@@ -34,6 +34,9 @@ select c.nombre,
        (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = c.nombre) as cuantas,
        md5(replace(p.prosrc, E'\r', '')) as huella_actual,
        case when md5(replace(p.prosrc, E'\r', '')) = c.antes_39 then 'antes del 39'
+            -- pm_revisar_avance de producción: el texto del 19 con CRLF y un espacio en las líneas vacías (la acepta el 40)
+            when c.nombre = 'pm_revisar_avance' and md5(replace(p.prosrc, E'\r', '')) = '34f959a698bb66f957e17ae51543815b'
+              then 'antes del 39 (solo difiere en espacios)'
             when md5(replace(p.prosrc, E'\r', '')) = c.huella_39 then 'dejada por el 39'
             when md5(replace(p.prosrc, E'\r', '')) = c.huella_40 then 'dejada por el 40'
             else 'DESCONOCIDA' end as estado,
