@@ -15,12 +15,12 @@
 
 ## 1. Resumen
 
-| Capa                                                                  | Herramienta                                  | Archivos de prueba           | Casos escritos (conteo por búsqueda)                                 | Corre en GitHub                                                                                              |
-| --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 25 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
-| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 99                           | 416 (`it(` / `test(`)                                                | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
-| Backend (`backend/`)                                                  | pytest                                       | 45                           | 524 funciones `def test_` (más 116 `parametrize`)                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
-| Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                        | **No** (se corre a mano)                                                                                     |
+| Capa                                                                  | Herramienta                                  | Archivos de prueba           | Casos escritos (conteo por búsqueda)                                                                        | Corre en GitHub                                                                                              |
+| --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 25 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1)                                        | Sí: `pruebas` y los dos `frontend`                                                                           |
+| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 99                           | 416 (`it(` / `test(`)                                                                                       | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
+| Backend (`backend/`)                                                  | pytest                                       | 45 (50 tras d4ae415)         | 524 funciones `def test_` (más 116 `parametrize`); 575 (y 130 `parametrize`) tras unir B-32/B-33 en d4ae415 | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
+| Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                                                               | **No** (se corre a mano)                                                                                     |
 
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa (§4).
 - **Lo más fuerte para DATIC:** las reglas de permisos se prueban **en PostgreSQL real, rol por rol**, en cada cambio, y
@@ -47,6 +47,10 @@ git ls-files backend | grep -E "test_.*\.py$" | wc -l                           
 git ls-files backend | grep -E "test_.*\.py$" | tr '\n' '\0' \
   | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l                           # 524
 ```
+
+Repetidos por el validador el 7-dic-2026 sobre la rama del expediente ya unida con `main` d4ae415 (PR #109, B-32/B-33):
+raíz 25, frontend 99, backend **50 archivos y 575 funciones `def test_`** (130 líneas con `parametrize`). El PR #109
+anota «1418 y 600 passed» en su ejecución (commit f8067a9); no se volvió a correr aquí.
 
 **Límites del conteo:** un caso con `it.each` o `@pytest.mark.parametrize` se ejecuta varias veces y aquí cuenta una
 sola; un caso escrito en una línea que no empieza por `it(` o `test(` no se cuenta. El número real de ejecuciones es mayor:

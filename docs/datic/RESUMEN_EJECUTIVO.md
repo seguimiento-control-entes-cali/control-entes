@@ -13,21 +13,21 @@ encadenada (`FUNCIONALIDADES.md` §3.1 y §5.1).
 
 **Quién la usa.** Cinco roles fijados en la base (`supabase/01_schema.sql:49-50`): Super administrador, Alcalde / Despacho y
 Control Interno (ven todas las dependencias); Secretario(a) / Director(a) y Enlace operativo (solo su dependencia)
-(`FUNCIONALIDADES.md` §1). Número de cuentas en producción: **[DATO POR COMPLETAR POR ERIKA: cuántas cuentas hay y cuántas
-están activas, leído de `profiles` el día de la cita]**. Piloto con Control Interno: su **preparación** está registrada el
+(`FUNCIONALIDADES.md` §1). Cuentas en producción al 7-dic-2026: **32 perfiles, 4 activos** (1 por rol: Super administrador, Control Interno,
+secretario y enlace; 27 cuentas de secretario preparadas e inactivas) (`evidencias/produccion_conteos_2026-12-07.md`). Piloto con Control Interno: su **preparación** está registrada el
 17-nov-2026 (recorrido de 71 pantallas con los 5 roles; `docs/migracion/README.md:752`); **[DATO POR COMPLETAR POR ERIKA:
 fechas, participantes y resultados del piloto]**. Meta de diseño del backend: 80 usuarios simultáneos con respuesta menor de
 2 s (`docs/backend/PLAN_CONSTRUCCION.md:23`); **sin prueba de carga todavía** (B-44, bloqueado, `:296`).
 
 **Estado actual (7-dic-2026).**
 
-| Pieza                             | Estado                                                                                                                               | Fuente                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| App 3.0 (React + TypeScript)      | En uso en `/v3/` de GitHub Pages, conectada directo a Supabase de producción. Es la que se entrega                                   | `ARQUITECTURA.md` §1                                                  |
-| App 2.6.2 (JavaScript)            | En uso en la raíz del mismo sitio y la misma base; retiro o aviso **por decidir**                                                    | `ARQUITECTURA.md` §1                                                  |
-| Base de datos y servicios         | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor), PostgreSQL 17.11, 26 tablas con RLS en producción     | `ARQUITECTURA.md` §2.3; `evidencias/produccion_conteos_2026-12-07.md` |
-| Backend propio (Python + FastAPI) | **En construcción y no conectado**: 4 módulos (identidad, auditoría, catálogos, directorio); faltan requerimientos, planes y otros 5 | `ARQUITECTURA.md` §1, §5; `backend/openapi.json`                      |
-| Copias de seguridad               | Diaria (14 copias) en Supabase y externa semanal cifrada en GitHub                                                                   | `INSTALACION_Y_MIGRACION.md` §6                                       |
+| Pieza                             | Estado                                                                                                                                                                              | Fuente                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| App 3.0 (React + TypeScript)      | **Única en uso**, en `/v3/` de GitHub Pages, conectada directo a Supabase de producción. Es la que se entrega                                                                       | `ARQUITECTURA.md` §1                                                  |
+| App 2.6.2 (JavaScript)            | **Retirada el 20-nov-2026:** la dirección principal redirige a `/v3/`; la salida de emergencia `?version=2` venció el 5-dic-2026                                                    | `src/index.html:5-23`; `ARQUITECTURA.md` §1                           |
+| Base de datos y servicios         | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor), PostgreSQL 17.11, 26 tablas con RLS en producción                                                    | `ARQUITECTURA.md` §2.3; `evidencias/produccion_conteos_2026-12-07.md` |
+| Backend propio (Python + FastAPI) | **En construcción y no conectado**: 7 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces); faltan archivo, requerimientos, planes y sistema/cuentas | `ARQUITECTURA.md` §1, §5; `backend/openapi.json`                      |
+| Copias de seguridad               | Diaria (14 copias) en Supabase y externa semanal cifrada en GitHub                                                                                                                  | `INSTALACION_Y_MIGRACION.md` §6                                       |
 
 **Tecnologías** (versiones exactas en `ARQUITECTURA.md` §2): React 18.3.1, TypeScript 5.8.3 y Vite 6.4.5 (3.0);
 supabase-js 2.118.0 (3.0) y 2.45.4 (2.6.2); Supabase Auth con contraseña y código TOTP, PostgreSQL con RLS en todas las
