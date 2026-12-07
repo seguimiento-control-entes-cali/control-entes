@@ -1,6 +1,217 @@
 {
   "components": {
     "schemas": {
+      "ConfiguracionRespuesta": {
+        "description": "``Configuracion`` de la 3.0 (``contratos/index.ts:124-127``).",
+        "properties": {
+          "correoDisciplinario": {
+            "title": "Correodisciplinario",
+            "type": "string"
+          },
+          "diasRojo": {
+            "title": "Diasrojo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "diasRojo",
+          "correoDisciplinario"
+        ],
+        "title": "ConfiguracionRespuesta",
+        "type": "object"
+      },
+      "Creado": {
+        "description": "Id del registro creado (la 3.0 no lo usa hoy; sirve para la paridad y las pruebas).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Creado",
+        "type": "object"
+      },
+      "DependenciaEntrada": {
+        "additionalProperties": false,
+        "description": "``Omit<Dependencia, 'id'>``: el id va en la ruta. Campos desconocidos → 422.",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "cargoRemitente": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Cargoremitente",
+            "type": "string"
+          },
+          "correo": {
+            "maxLength": 500,
+            "title": "Correo",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 500,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "secretarioNombre": {
+            "maxLength": 500,
+            "title": "Secretarionombre",
+            "type": "string"
+          },
+          "telefono": {
+            "maxLength": 500,
+            "title": "Telefono",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "secretarioNombre",
+          "correo",
+          "telefono",
+          "activo"
+        ],
+        "title": "DependenciaEntrada",
+        "type": "object"
+      },
+      "DependenciaRespuesta": {
+        "description": "``Dependencia`` de la 3.0 (``contratos/index.ts:113-123``).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "cargoRemitente": {
+            "title": "Cargoremitente",
+            "type": "string"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "secretarioNombre": {
+            "title": "Secretarionombre",
+            "type": "string"
+          },
+          "telefono": {
+            "title": "Telefono",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "secretarioNombre",
+          "correo",
+          "telefono",
+          "activo",
+          "cargoRemitente"
+        ],
+        "title": "DependenciaRespuesta",
+        "type": "object"
+      },
+      "EnteEntrada": {
+        "additionalProperties": false,
+        "description": "``Omit<Ente, 'id'>``: el id va en la ruta. Campos desconocidos → 422.",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "nombre": {
+            "maxLength": 500,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "sigla": {
+            "maxLength": 500,
+            "title": "Sigla",
+            "type": "string"
+          },
+          "tipo": {
+            "maxLength": 500,
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titularCargo": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Titularcargo",
+            "type": "string"
+          },
+          "titularNombre": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Titularnombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "sigla",
+          "tipo",
+          "activo"
+        ],
+        "title": "EnteEntrada",
+        "type": "object"
+      },
+      "EnteRespuesta": {
+        "description": "``Ente`` de la 3.0 (``contratos/index.ts:104-112``).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "sigla": {
+            "title": "Sigla",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titularCargo": {
+            "title": "Titularcargo",
+            "type": "string"
+          },
+          "titularNombre": {
+            "title": "Titularnombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "sigla",
+          "tipo",
+          "activo",
+          "titularNombre",
+          "titularCargo"
+        ],
+        "title": "EnteRespuesta",
+        "type": "object"
+      },
       "EventoRespuesta": {
         "description": "``EventoAuditoria`` de la 3.0 (``frontend/src/dominio/auditoria.ts:6-17``).",
         "properties": {
@@ -58,6 +269,38 @@
         "title": "EventoRespuesta",
         "type": "object"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "OrganismoRespuesta": {
+        "description": "``Organismo`` de la 3.0 (``frontend/src/dominio/directorio.ts:7-11``).",
+        "properties": {
+          "nivel": {
+            "title": "Nivel",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "nivel"
+        ],
+        "title": "OrganismoRespuesta",
+        "type": "object"
+      },
       "PerfilRespuesta": {
         "description": "``Perfil`` de la 3.0: ``{ id, correo, nombre, rol, dependenciaId, activo }``.",
         "properties": {
@@ -111,6 +354,46 @@
         "title": "PerfilRespuesta",
         "type": "object"
       },
+      "ResponsableDirectorio": {
+        "additionalProperties": false,
+        "description": "``Responsable`` de la 3.0 (``frontend/src/dominio/directorio.ts:12-19``), de ida y de vuelta.",
+        "properties": {
+          "cargo": {
+            "maxLength": 500,
+            "title": "Cargo",
+            "type": "string"
+          },
+          "correo": {
+            "maxLength": 500,
+            "title": "Correo",
+            "type": "string"
+          },
+          "nombre": {
+            "maxLength": 500,
+            "title": "Nombre",
+            "type": "string"
+          },
+          "organismo": {
+            "maxLength": 500,
+            "title": "Organismo",
+            "type": "string"
+          },
+          "telefono": {
+            "maxLength": 500,
+            "title": "Telefono",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organismo",
+          "cargo",
+          "nombre",
+          "telefono",
+          "correo"
+        ],
+        "title": "ResponsableDirectorio",
+        "type": "object"
+      },
       "Salud": {
         "description": "Respuesta de ``GET /salud``.",
         "properties": {
@@ -129,6 +412,46 @@
           "version"
         ],
         "title": "Salud",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
         "type": "object"
       },
       "VerificacionRespuesta": {
@@ -214,6 +537,458 @@
         "summary": "Comprueba toda la cadena de huellas SHA-256 (con límite de frecuencia)",
         "tags": [
           "auditoria"
+        ]
+      }
+    },
+    "/api/v1/catalogos/configuracion": {
+      "get": {
+        "operationId": "configuracion_api_v1_catalogos_configuracion_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfiguracionRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Días para el semáforo rojo y correo de Control Disciplinario",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/dependencias": {
+      "get": {
+        "operationId": "dependencias_api_v1_catalogos_dependencias_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DependenciaRespuesta"
+                  },
+                  "title": "Response Dependencias Api V1 Catalogos Dependencias Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dependencias, ordenadas por nombre",
+        "tags": [
+          "catalogos"
+        ]
+      },
+      "post": {
+        "operationId": "crear_dependencia_api_v1_catalogos_dependencias_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependenciaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea una dependencia (solo admin)",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/dependencias/{dependencia_id}": {
+      "put": {
+        "operationId": "actualizar_dependencia_api_v1_catalogos_dependencias__dependencia_id__put",
+        "parameters": [
+          {
+            "description": "id (bigint) de la tabla",
+            "in": "path",
+            "name": "dependencia_id",
+            "required": true,
+            "schema": {
+              "description": "id (bigint) de la tabla",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Dependencia Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependenciaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza una dependencia (solo admin; 404 si no existe)",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/dependencias/{dependencia_id}/plantilla": {
+      "get": {
+        "operationId": "plantilla_api_v1_catalogos_dependencias__dependencia_id__plantilla_get",
+        "parameters": [
+          {
+            "description": "id (bigint) de la tabla",
+            "in": "path",
+            "name": "dependencia_id",
+            "required": true,
+            "schema": {
+              "description": "id (bigint) de la tabla",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Dependencia Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "La plantilla (.docx)"
+          },
+          "204": {
+            "description": "Sin plantilla"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plantilla Word del oficio de respuesta de la dependencia (204 si no tiene)",
+        "tags": [
+          "catalogos"
+        ]
+      },
+      "put": {
+        "operationId": "subir_plantilla_api_v1_catalogos_dependencias__dependencia_id__plantilla_put",
+        "parameters": [
+          {
+            "description": "id (bigint) de la tabla",
+            "in": "path",
+            "name": "dependencia_id",
+            "required": true,
+            "schema": {
+              "description": "id (bigint) de la tabla",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Dependencia Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sube o reemplaza la plantilla Word de la dependencia (solo admin; .docx de hasta 5 MB)",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/entes": {
+      "get": {
+        "operationId": "entes_api_v1_catalogos_entes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnteRespuesta"
+                  },
+                  "title": "Response Entes Api V1 Catalogos Entes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Entes de control, ordenados por nombre",
+        "tags": [
+          "catalogos"
+        ]
+      },
+      "post": {
+        "operationId": "crear_ente_api_v1_catalogos_entes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnteEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Creado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea un ente de control (solo admin)",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/entes/{ente_id}": {
+      "put": {
+        "operationId": "actualizar_ente_api_v1_catalogos_entes__ente_id__put",
+        "parameters": [
+          {
+            "description": "id (bigint) de la tabla",
+            "in": "path",
+            "name": "ente_id",
+            "required": true,
+            "schema": {
+              "description": "id (bigint) de la tabla",
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Ente Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnteEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza un ente de control (solo admin; 404 si no existe)",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/catalogos/plantillas": {
+      "get": {
+        "operationId": "dependencias_con_plantilla_api_v1_catalogos_plantillas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response Dependencias Con Plantilla Api V1 Catalogos Plantillas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ids de las dependencias que ya tienen plantilla",
+        "tags": [
+          "catalogos"
+        ]
+      }
+    },
+    "/api/v1/directorio/organismos": {
+      "get": {
+        "operationId": "organismos_api_v1_directorio_organismos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrganismoRespuesta"
+                  },
+                  "title": "Response Organismos Api V1 Directorio Organismos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dependencias del histórico con su tipo (las que el usuario puede ver)",
+        "tags": [
+          "directorio"
+        ]
+      }
+    },
+    "/api/v1/directorio/responsables": {
+      "get": {
+        "operationId": "responsables_api_v1_directorio_responsables_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResponsableDirectorio"
+                  },
+                  "title": "Response Responsables Api V1 Directorio Responsables Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Responsables del directorio del gabinete (las filas que el usuario puede ver)",
+        "tags": [
+          "directorio"
+        ]
+      },
+      "put": {
+        "operationId": "guardar_api_v1_directorio_responsables_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponsableDirectorio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea o actualiza el responsable de una dependencia y cargo (Super administrador y Despacho)",
+        "tags": [
+          "directorio"
         ]
       }
     },

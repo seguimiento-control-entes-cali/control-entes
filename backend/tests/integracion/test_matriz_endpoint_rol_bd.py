@@ -44,7 +44,9 @@ async def test_cada_ruta_responde_lo_esperado_a_cada_perfil_con_la_base(
 ) -> None:
     diferencias: list[str] = []
     for perfil in PERFILES:
-        r = await cliente_api.request(fila.metodo, fila.ruta, headers=_cabeceras(base, perfil))
+        r = await cliente_api.request(
+            fila.metodo, fila.url, headers={**fila.cabeceras, **_cabeceras(base, perfil)}, **fila.argumentos()
+        )
         esperado = fila.esperado[perfil]
         codigo = codigo_de_error_esperado(esperado, perfil)
         obtenido = r.json().get("codigo") if r.status_code >= 400 else None

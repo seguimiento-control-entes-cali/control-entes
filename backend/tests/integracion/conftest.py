@@ -16,6 +16,7 @@ import httpx2
 import pytest
 
 from control_entes.core import contexto_bd
+from control_entes.core.almacen import AlmacenEnMemoria
 from control_entes.core.bd import crear_pool
 from control_entes.main import crear_app
 from tests.ayudas import VerificadorSimulado
@@ -108,9 +109,10 @@ async def cliente_api(
     pool: asyncpg.Pool[asyncpg.Record], sql_revisado_como_en_produccion: None
 ) -> AsyncIterator[httpx2.AsyncClient]:
     """Cliente HTTP de la aplicación REAL (rutas de los módulos) con el pool de ``ce_app`` y los perfiles leídos de la
-    base (``core/perfiles_bd.py``). Solo el verificador de tokens es el simulado (HS256 con clave de la prueba).
+    base (``core/perfiles_bd.py``). Solo el verificador de tokens es el simulado (HS256 con clave de la prueba) y el
+    almacén de archivos es la simulación en memoria (``core/almacen.py``, B-30; uno nuevo y vacío por prueba).
     Usa el transporte ASGI en el MISMO bucle de eventos que el pool (``TestClient`` usaría otro hilo y otro bucle)."""
-    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), pool=pool)
+    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), pool=pool, almacen=AlmacenEnMemoria())
     transporte = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(transport=transporte, base_url="http://backend.prueba") as cliente:
         yield cliente
