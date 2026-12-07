@@ -123,7 +123,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 
 | Fecha | Rol | Modelo | Tarea | Rama / PR |
 |---|---|---|---|---|
-| 6-dic-2026 | Implementador | Opus | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR en borrador a `main`; depende del PR #100) |
+| 6-dic-2026 | Implementador | Opus | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR #103, borrador; depende del PR #100) |
 
 ## Excluido (no es de este proyecto)
 
