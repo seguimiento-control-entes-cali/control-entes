@@ -176,3 +176,56 @@ por ejemplo `40:123`, `40:157`, `40:339`); por eso van juntos como **D** (depend
 | Copias de seguridad (ver y lanzar a mano) | Sí | No | No | No | No | `supabase/17_respaldos_y_monitoreo.sql:22-23`; `supabase/functions/respaldo/index.ts:73-79` |
 | Eventos del sistema (monitoreo) | Sí | No | No | No | No | `17:40-44` |
 | Plantillas de respuesta (subir / usar) | Subir y usar | Usar | Usar | Usar | Usar | `supabase/30_proyectar_respuesta.sql:25-36` |
+
+---
+
+## 4. Contraste con la norma, acción por acción
+
+Clasificación: **Coincide** · **No coincide** (la norma dice otra cosa) · **Decisión interna** (la norma no lo regula;
+lo decide la Alcaldía) · **Por verificar** (falta leer la norma oficial). Las fuentes están numeradas en §8.
+
+### 4.1 Lo que dicen las normas consultadas (citas cortas y textuales)
+
+| Norma | Qué dice (cita textual) | Fuente |
+|---|---|---|
+| Ley 87 de 1993, art. 9 | La oficina de control interno está «encargado de medir y evaluar la eficiencia, eficacia y economía de los demás controles» | [F1] |
+| Ley 87 de 1993, art. 12, lit. k | «Verificar que se implanten las medidas respectivas recomendadas» | [F1] |
+| Ley 87 de 1993, art. 12, parágrafo | «En ningún caso, podrá el asesor, coordinador, auditor interno o quien haga sus veces, participar en los procedimientos administrativos de la entidad a través de autorizaciones o refrendaciones.» | [F1] |
+| Decreto 1083 de 2015, art. 2.2.21.5.3 (modificado por el art. 17 del Decreto 648 de 2017) | Cinco roles de la oficina de control interno: «liderazgo estratégico», «enfoque hacia la prevención», «evaluación de la gestión del riesgo», «evaluación y seguimiento» y «relación con entes externos de control» | [F2] |
+| Decreto 1083 de 2015, art. 2.2.21.4.9, lit. i (adicionado por el art. 16 del Decreto 648 de 2017) | Informe «De seguimiento al plan de mejoramiento, de las contralorías» | [F2] |
+| Decreto 1499 de 2017, art. 2.2.22.3.2 y 2.2.23.1 | MIPG es «un marco de referencia para dirigir, planear, ejecutar, hacer seguimiento, evaluar y controlar la gestión»; el control interno «se implementa a través del Modelo Estándar de Control Interno (MECI)» | [F3] |
+| CGR, Circular 15 de 2020, num. 1 a 3 | «Es del resorte del sujeto de control definir los mecanismos y estrategias tendientes a subsanar las observaciones»; Control Interno verifica las acciones cumplidas («Estas acciones deben estar evidenciadas») e informa a la CGR; «corresponde a la CGR evaluar en cualquier tiempo» | [F4] |
+| CGR, Res. REG-ORG-0073 del 29-ene-2026, art. 65 | «Son responsables de suscribir el plan de mejoramiento los jefes de entidades del orden nacional», los representantes legales de los sujetos vigilados y los gobernadores y **alcaldes distritales** y municipales cuya entidad fue objeto de vigilancia fiscal (el resto, resumen de la herramienta de lectura) | [F5] |
+| REG-ORG-0073, art. 71 y su parágrafo | Reporta los avances «el representante legal de la entidad que ha suscrito el Plan de Mejoramiento»; «Las Oficinas de Control Interno o quienes hagan sus veces…» deben hacer seguimiento a los planes suscritos, a sus avances y a los registros soporte | [F5] |
+| REG-ORG-0073, art. 75 | La CGR «emitirá un concepto o calificación sobre la efectividad del Plan de Mejoramiento» | [F5] |
+| REG-ORG-0073, art. 76 | Prórrogas (para el plan ante la CGR) por fuerza mayor o caso fortuito, las resuelve el contralor delegado (resumen de la herramienta de lectura; texto exacto por verificar) | [F5] |
+| REG-ORG-0073, art. 79 | «subroga la Resolución Reglamentaria Orgánica número 0066 de 2024» (resumen de la herramienta; vigente desde su publicación en el Diario Oficial 53.383 del 30-ene-2026) | [F5] |
+| Función Pública, Concepto 391261 de 2025 | La asesoría de Control Interno en planes de mejoramiento no puede «adquieran equivalencia con una refrendación o aprobación»; Control Interno no responde de fondo los requerimientos ni elabora el análisis de causa | [F6] (leído el 5-dic-2026 por el informe previo `CONTROL_INTERNO_QUE_HACE.md:28-31`, `:361-366`; **no se volvió a abrir hoy**) |
+| Función Pública, Concepto 394071 de 2024 | La entidad puede designar un responsable distinto a Control Interno para recibir y distribuir los requerimientos; Control Interno acompaña | [F7] (mismo caso que F6) |
+| Ley 1581 de 2012, art. 4 lit. g y art. 17 lit. d | Principio de seguridad: «se deberá manejar con las medidas técnicas, humanas y administrativas que sean necesarias para otorgar seguridad a los registros»; el responsable debe «Conservar la información bajo las condiciones de seguridad necesarias para impedir su adulteración, pérdida…» | [F8] |
+| Contraloría General de Santiago de Cali, Res. 1000.30.00.24.043 del 17-jun-2024 | Existe y rige para 2026 (publicación de la Alcaldía [F9]). **Su texto oficial no se pudo leer**: lo que el repositorio resume de ella (`docs/PLANES_DE_MEJORAMIENTO.md:110-126`: calificación 0 o 2, prórrogas art. 15 y 16, informes semestrales art. 11) queda **por verificar** | [F9]; resumen interno, no fuente oficial |
+
+### 4.2 Acción por acción
+
+| Acción (§3) | Quién la hace en la app | Qué dice la norma | Resultado |
+|---|---|---|---|
+| Recibir, registrar y repartir requerimientos (3.1) | A y enlace; C no | La entidad puede designar un responsable distinto a C; C acompaña [F7] | **Coincide** |
+| Responder de fondo y cerrar con ORFEO (3.1) | D (propia) y A (cualquiera) | La respuesta de fondo es de la dependencia dueña de la información; C no responde [F6] | **Coincide** para C y D. Para A: **decisión interna** (es un registro; ver B6) |
+| Seguimiento y alertas (escalar) (3.1) | A, L, C y enlace | Rol «relación con entes externos de control» y «enfoque hacia la prevención» [F2] | **Coincide** para C. Que el secretario no pueda escalar y el enlace sí: **decisión interna** (paridad con la 2.x, `src/js/03-estado-y-permisos.js:147`) |
+| Verificar la calidad de las respuestas por muestreo | No existe en la app | Lo hace el DACI cada mes (publicación de la Alcaldía [F9]); criterios de oportunidad, integridad y pertinencia [F6] | **Falta** (opcional, B8) |
+| Cargar el informe (P2, P3) | A, C y D | Tarea de registro; ninguna norma consultada la asigna | **Decisión interna** |
+| Formular causa y acciones (P6, P7) | Solo D | «Es del resorte del sujeto de control» [F4]; primera línea (Manual Operativo MIPG, según [F6]) | **Coincide** (desde el script 40) |
+| Enviar la formulación (P8) | D y **A** | Es parte de formular (primera línea) [F4] | **No coincide del todo** para A (B3) |
+| Validar o devolver la formulación (P9) | C; A como respaldo | C revisa y asesora sin que eso sea aprobación ni refrendación [F1, F6]. Que C «verifique que las acciones eliminen las causas» lo dice la Alcaldía sobre la Res. 24.043 [F9]: texto oficial **por verificar** | **Coincide** en quién, con la nota D2 pendiente (B2). A como respaldo: **decisión interna** (H3-A) con riesgo normativo (B5) |
+| **Suscribir el plan (P11)** | **C y A** | Suscribe el **alcalde** (art. 65 [F5]) o su delegado (decreto de delegación: **por verificar**). C no autoriza ni refrenda [F1] | **No coincide** (B1) |
+| Anotar la fecha del SIA (P12) | A, C y D | Registro; ninguna norma consultada lo asigna | **Decisión interna** |
+| Reportar avances (P13) | Solo D | Ante la CGR reporta «el representante legal» (art. 71 [F5]); internamente lo produce la dependencia responsable (primera línea) | **Coincide** (ver B4 sobre quién firma el reporte externo) |
+| Validar avances, observar, calificar, verificar metas (P10, P14 a P16) | C; A como respaldo | C hace seguimiento a avances y soportes (art. 71 par. [F5]); verifica acciones con evidencia [F4]; «verificar que se implanten las medidas» [F1] | **Coincide** para C. A: **decisión interna** (B5) |
+| Registrar la evaluación de la Contraloría (P17) | C y A | La califica la Contraloría (art. 75 [F5]); registrarla es un acto de enlace | **Coincide** |
+| Prórrogas (P18, P19) | C y A registran | Las concede la Contraloría; la entidad las solicita (art. 76 [F5] para la CGR; art. 15 y 16 de la 24.043 según el repositorio: **por verificar**). Quién firma la solicitud: **por verificar** | **Coincide** como registro (decisión D3 de Erika). La dependencia no puede proponerla en la app (B9) |
+| Informe semestral / informe de seguimiento (P20) | C y A registran | Informe de seguimiento al plan de mejoramiento de las contralorías: Control Interno (2.2.21.4.9 lit. i [F2]) | **Coincide** |
+| Borrar hallazgos (P23) | C y A | Ninguna norma consultada lo regula; el hallazgo es de la Contraloría | **Decisión interna** con riesgo (B7) |
+| Cerrar el plan (P26) | C y A, sin requisito | La efectividad la califica la Contraloría (art. 75 [F5]; num. 3 [F4]) | **No coincide del todo** (B7) |
+| Cuentas, configuración, copias (3.5) | Solo A | Decisión interna; seguridad de los datos personales (Ley 1581 [F8]) | **Coincide** |
+| Ver la auditoría y la actividad (3.5) | A, L y C | C evalúa la gestión del riesgo y hace seguimiento [F2]; la auditoría no se edita (`01_schema.sql:371-372`) | **Coincide** |
+| Ver todas las cuentas (3.5) | A, L y C | Principio de seguridad y acceso restringido de datos personales [F8] | **Por revisar** con DATIC si L y C necesitan ver todas las cuentas (B10) |
