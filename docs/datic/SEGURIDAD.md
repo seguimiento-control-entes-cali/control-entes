@@ -164,7 +164,7 @@
   el correo, `mailer_autoconfirm: false`), leído el 7-dic-2026 en el punto público `/auth/v1/settings`
   (`docs/datic/evidencias/produccion_conteos_2026-12-07.md`). Antes del 45, cualquier persona con un buzón `@cali.gov.co`
   podía crearse una cuenta activa sin invitación; desde el 45 la cuenta queda inactiva, sin rol, y solo ve su propio perfil
-  (`profiles_read`, `supabase/01_schema.sql:348-349`). A esa fecha, de 32 perfiles solo 4 están activos y **ninguno nació del registro
+  (`profiles_read`, vigente desde `supabase/05_actividad_informes.sql:35-36`). A esa fecha, de 32 perfiles solo 4 están activos y **ninguno nació del registro
   público** (misma evidencia; dos de las activas, la de Control Interno del 17-nov y la de un secretario del 20-nov, se
   crearon sin invitación: las creó la responsable del proyecto, según ella confirmó el 7-dic-2026). Decisión de Erika (7-dic-2026): el registro público **se queda abierto**; la protección es el script 45, que hace que `handle_new_user` cree el perfil **inactivo** siempre (la invitación ya lo
   activa, `gestion-cuentas/index.ts:109-111`); el 45 se unió (PR #110, `main` e16397e) y se ejecutó el 7-dic-2026 en prueba y
@@ -454,8 +454,8 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 - **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
-- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1, script 47 propuesto). S-1 (soportes, script 46), S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3) se
-  cerraron con el script 45 el 7-dic-2026. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
+- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1, script 47 propuesto). S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
+  el script 45; ambos el 7-dic-2026. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
 - **La 2.6.2** mostraba botones que la base ya rechaza (`MATRIZ_PERMISOS_ROLES.md:304-307`); está retirada desde el
   20-nov-2026 y no se puede abrir desde el 5-dic-2026 (`src/index.html:5-23`), así que ya nadie los ve.
 

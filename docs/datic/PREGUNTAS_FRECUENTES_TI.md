@@ -265,8 +265,8 @@ revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo
 
 **¿Qué datos de producción vio la herramienta?** Desde el 4-dic-2026, con autorización de la responsable, el conector de
 Supabase hizo lecturas en producción para verificar el estado antes y después de cada script (conteos, huellas de
-funciones, políticas, tareas programadas, lista de copias, avisos de seguridad) y ejecutó scripts ya validados por otro
-agente y ensayados en prueba (32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46). Una lectura de `profiles` y `auth.users` pudo
+funciones, políticas, tareas programadas, lista de copias, avisos de seguridad) y ejecutó scripts ensayados antes en prueba, con autorización
+expresa de la responsable o la permanente para scripts validados por otro agente (32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46). Una lectura de `profiles` y `auth.users` pudo
 mostrarle correos y nombres de funcionarios. De los secretos solo vio nombres, nunca valores. Detalle, lo que no consta y
 una regla propuesta a futuro: `GOBIERNO_Y_OPERACION.md` §11.
 

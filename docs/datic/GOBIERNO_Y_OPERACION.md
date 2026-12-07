@@ -167,7 +167,7 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
 - **Controles que lo compensan:**
   1. Desde el script 45 (ejecutado el 7-dic-2026 en prueba y producción, 8/8 verificaciones), toda cuenta nueva nace
      **inactiva** y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`). Una cuenta inactiva solo ve su propio
-     perfil (`supabase/01_schema.sql:348-349`; `current_rol()` filtra por `activo`: `supabase/27_admin_exige_codigo.sql:41`).
+     perfil (política `profiles_read` vigente, `supabase/05_actividad_informes.sql:35-36`; `current_rol()` filtra por `activo`: `supabase/27_admin_exige_codigo.sql:41`).
   2. Solo el Super administrador, con código de dos pasos, activa cuentas (`supabase/functions/gestion-cuentas/index.ts:54-62`;
      política `profiles_upd`, `supabase/01_schema.sql:350-351`).
   3. Revisión semanal de cuentas pendientes (§6.2).
@@ -292,8 +292,8 @@ lectura):
   bóveda de prueba; los valores los escribe la responsable (CLAUDE.md, «AVANCE (5-dic-2026)» y «Autonomía»). Para entrar al
   panel, la responsable decidió el 4-dic-2026 que podía dar su correo, contraseña y código en la conversación, solo en el
   momento de usarlos y nunca escritos en archivos (CLAUDE.md, regla de Supabase, punto 1).
-- **Escrituras en producción**, todas con autorización de la responsable y tras validación por otro agente y ensayo en
-  prueba: scripts 32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46; despliegue de la función `respaldo` (versión 6); cambio del
+- **Escrituras en producción**, todas con autorización de la responsable (expresa, o la permanente del 4-dic-2026 para
+  scripts ya validados por otro agente); los scripts y la función se ensayaron antes en `control-entes-prueba`: scripts 32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46; despliegue de la función `respaldo` (versión 6); cambio del
   secreto `SITIO_URL` a la dirección nueva (una dirección pública) (CLAUDE.md, secciones de cada script y «PASO 1
   HECHO»; los scripts 45 y 46, dato del coordinador del 7-dic-2026). Para el 46 se hizo además, en producción, una
   simulación de solo lectura de qué PDF de soporte ve cada cuenta activa (`evidencias/produccion_conteos_2026-12-07.md`,

@@ -121,7 +121,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs:1-15`). No se edita a mano.
-2. **Qué contiene hoy** (`main` e16397e): 01 a 45 salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No
+2. **Qué contiene hoy** (rama al día con `main` aab8def): 01 a 46 salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No
    contiene:** 11 (datos reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas)
    (`scripts/generar-instalador.mjs:24`). Los scripts 35, 42 y 43 **no existen** (reservados).
 3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
@@ -275,7 +275,7 @@ desde el script 45, que el `00` ya incluye (`supabase/45_cuentas_nuevas_inactiva
 3. **Darle el rol de Super administrador y activarlo** (SQL Editor, rol `postgres`, que no está sujeto a RLS). El cambio
    queda en la auditoría con actor `sistema`, porque no hay sesión de usuario
    (`supabase/41_auditoria_oculta_celular.sql:116`; disparador `trg_audit_profiles`, `supabase/01_schema.sql:232-234`).
-   Es la misma sentencia que usan las pruebas automáticas (`tests/cuentas-nuevas-45.test.mjs:80`):
+   Es la misma actualización (rol, dependencia y `activo`) que hacen las pruebas automáticas (`tests/cuentas-nuevas-45.test.mjs:80`):
 
    ```sql
    begin;

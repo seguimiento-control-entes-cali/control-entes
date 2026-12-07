@@ -1,6 +1,6 @@
 # Control de Entes · Documento para DATIC
 
-> **Documento histórico (anterior al expediente del 7-dic-2026); prevalecen los 9 documentos del expediente.** No forma
+> **Documento histórico (anterior al expediente del 7-dic-2026); prevalecen los 10 documentos del expediente.** No forma
 > parte del PDF del expediente (al que se sumó `GOBIERNO_Y_OPERACION.md`); donde diga algo distinto, vale el expediente.
 
 > **Aviso (validación del 7-dic-2026):** documento anterior al expediente técnico del 7-dic-2026; la versión vigente es
