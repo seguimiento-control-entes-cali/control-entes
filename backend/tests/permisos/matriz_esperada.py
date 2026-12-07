@@ -11,13 +11,15 @@ Una fila por ruta de la API. Para cada ruta: la política declarada (como la des
 
 Fuente de cada fila: las políticas y funciones de la base (DISENO §11): ``audit_read`` (``01_schema.sql:368-369``),
 ``acc_ins`` (``05_actividad_informes.sql:28``), ``verificar_cadena_auditoria`` (``01:257-259``) y ``profiles_read``
-(``05:35-36``). Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
+(``05:35-36``); B-30: ``entes_*``, ``deps_*`` y ``config_read`` (``01:338-345``) y las políticas del depósito
+«plantillas» (``30_proyectar_respuesta.sql:25-36``); B-31: ``hist_read`` (``03_historico.sql:44-48``) y ``dir_*``
+(``04_directorio_notificaciones.sql:36-40``). Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Final, Literal
+from dataclasses import dataclass, field
+from typing import Any, Final, Literal
 
 # Perfiles de sesión. Los 5 roles con su código de dos pasos (aal2), sin sesión, un token inválido, el admin sin aal2
 # (script 27), el alcalde sin aal2 CON factor verificado (27:35-38) y una cuenta inactiva.
@@ -52,10 +54,28 @@ SIN_ROL: Final[tuple[Perfil, ...]] = ("admin_sin_aal2", "alcalde_sin_aal2_con_fa
 @dataclass(frozen=True, slots=True)
 class FilaMatriz:
     metodo: str
-    ruta: str
+    ruta: str  # plantilla registrada (``/x/{id}``)
     politica: str  # texto de Politica.describir()
-    usa_base: bool  # si la ruta (o su filtro) necesita la base después de pasar el filtro
-    esperado: dict[Perfil, int]  # código final con base
+    usa_base: bool  # si la ruta necesita la base (o el almacén de archivos) después de pasar el filtro
+    esperado: dict[Perfil, int]  # código final con base (y con el almacén simulado de core/almacen.py)
+    # B-30: la petición concreta (ruta con valores y cuerpo VÁLIDO, para que el código dependa solo del perfil)
+    peticion: str = ""  # vacío = ``ruta``
+    json: Any = None
+    contenido: bytes | None = None
+    cabeceras: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def url(self) -> str:
+        return self.peticion or self.ruta
+
+    def argumentos(self) -> dict[str, Any]:
+        """``json``/``content``/``headers`` extra para ``request``; el token lo agrega cada prueba."""
+        argumentos: dict[str, Any] = {}
+        if self.json is not None:
+            argumentos["json"] = self.json
+        if self.contenido is not None:
+            argumentos["content"] = self.contenido
+        return argumentos
 
 
 def _todos(codigo: int) -> dict[Perfil, int]:
@@ -76,6 +96,30 @@ def _con_rol(ok: int, roles: tuple[Perfil, ...]) -> dict[Perfil, int]:
 
 
 SUPERVISION: Final[tuple[Perfil, ...]] = ("admin", "alcalde", "control_interno")
+SOLO_ADMIN: Final[tuple[Perfil, ...]] = ("admin",)
+ADMIN_Y_ALCALDE: Final[tuple[Perfil, ...]] = ("admin", "alcalde")
+
+# B-30 y B-31: cuerpos válidos. Los ids 999999999 no existen: el admin pasa el filtro y la base responde 404 (no se
+# cambia ningún dato compartido de la base de prueba). Las creaciones usan nombres propios de la matriz.
+ID_INEXISTENTE: Final = 999999999
+TIPO_DOCX: Final = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+DOCX_MINIMO: Final = b"PK\x03\x04 ficticio [Content_Types].xml word/document.xml"
+_ENTE = {"nombre": "Ente ficticio de la matriz B-26", "sigla": "EFM", "tipo": "Otro", "activo": True}
+_DEPENDENCIA = {
+    "nombre": "Dependencia ficticia de la matriz B-26",
+    "secretarioNombre": "",
+    "correo": "",
+    "telefono": "",
+    "activo": True,
+}
+# «Secretaría de Cultura» es una dependencia de supabase/02_seed.sql que no es la A ni la B de preparar_bd.
+_RESPONSABLE = {
+    "organismo": "Secretaría de Cultura",
+    "cargo": "Cargo ficticio de la matriz B-26",
+    "nombre": "Persona Ficticia Matriz",
+    "telefono": "",
+    "correo": "",
+}
 
 MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     FilaMatriz("GET", "/salud", "publico", usa_base=False, esperado=_todos(200)),
@@ -92,5 +136,78 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "POST", "/api/v1/auditoria/verificar", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    # B-30 · catalogos (01_schema.sql:338-345; 30_proyectar_respuesta.sql:25-36)
+    FilaMatriz("GET", "/api/v1/catalogos/entes", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)),
+    FilaMatriz(
+        "POST", "/api/v1/catalogos/entes", "roles: admin", usa_base=True, esperado=_con_rol(201, SOLO_ADMIN), json=_ENTE
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/catalogos/entes/{ente_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/catalogos/entes/{ID_INEXISTENTE}",
+        json=_ENTE,
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/catalogos/dependencias", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/catalogos/dependencias",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(201, SOLO_ADMIN),
+        json=_DEPENDENCIA,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/catalogos/dependencias/{dependencia_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/catalogos/dependencias/{ID_INEXISTENTE}",
+        json=_DEPENDENCIA,
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/catalogos/configuracion", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/catalogos/dependencias/{dependencia_id}/plantilla",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(204, ROLES_ACTIVOS),  # sin plantilla subida: 204
+        peticion="/api/v1/catalogos/dependencias/1/plantilla",
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/catalogos/dependencias/{dependencia_id}/plantilla",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(204, SOLO_ADMIN),
+        peticion="/api/v1/catalogos/dependencias/1/plantilla",
+        contenido=DOCX_MINIMO,
+        cabeceras={"Content-Type": TIPO_DOCX},
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/catalogos/plantillas", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    # B-31 · directorio (03_historico.sql:44-48; 04_directorio_notificaciones.sql:36-40)
+    FilaMatriz(
+        "GET", "/api/v1/directorio/organismos", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/directorio/responsables", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/directorio/responsables",
+        "roles: admin, alcalde",
+        usa_base=True,
+        esperado=_con_rol(204, ADMIN_Y_ALCALDE),
+        json=_RESPONSABLE,
     ),
 )

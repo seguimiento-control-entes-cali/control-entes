@@ -46,8 +46,9 @@ def cabeceras_simuladas(perfiles: PerfilesSimulados) -> dict[Perfil, dict[str, s
 
 
 def esperado_sin_base(fila: FilaMatriz, perfil: Perfil) -> int:
+    """Lo que no es un rechazo del filtro (401/403) necesita la base o el almacén: sin ellos, 503."""
     codigo = fila.esperado[perfil]
-    return 503 if fila.usa_base and 200 <= codigo < 300 else codigo
+    return 503 if fila.usa_base and codigo not in (401, 403) else codigo
 
 
 def codigo_de_error_esperado(estado: int, perfil: Perfil) -> str | None:
@@ -55,6 +56,8 @@ def codigo_de_error_esperado(estado: int, perfil: Perfil) -> str | None:
         return "credenciales"
     if estado == 403:
         return "cuenta_inactiva" if perfil == "inactivo" else "sin_permiso"
+    if estado == 404:
+        return "no_encontrado"
     if estado == 503:
         return "red"
     return None
@@ -81,7 +84,9 @@ def test_el_filtro_del_backend_responde_lo_esperado_para_cada_perfil(fila: FilaM
     diferencias: list[str] = []
     with TestClient(app) as cliente:
         for perfil in PERFILES:
-            r = cliente.request(fila.metodo, fila.ruta, headers=cabeceras[perfil])
+            r = cliente.request(
+                fila.metodo, fila.url, headers={**fila.cabeceras, **cabeceras[perfil]}, **fila.argumentos()
+            )
             esperado = esperado_sin_base(fila, perfil)
             codigo = codigo_de_error_esperado(esperado, perfil)
             obtenido = r.json().get("codigo") if r.status_code >= 400 else None

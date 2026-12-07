@@ -29,6 +29,17 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/identidad/acceso": {"post"},
     "/api/v1/auditoria/eventos": {"get"},
     "/api/v1/auditoria/verificar": {"post"},
+    # B-30 · catalogos
+    "/api/v1/catalogos/entes": {"get", "post"},
+    "/api/v1/catalogos/entes/{ente_id}": {"put"},
+    "/api/v1/catalogos/dependencias": {"get", "post"},
+    "/api/v1/catalogos/dependencias/{dependencia_id}": {"put"},
+    "/api/v1/catalogos/configuracion": {"get"},
+    "/api/v1/catalogos/dependencias/{dependencia_id}/plantilla": {"get", "put"},
+    "/api/v1/catalogos/plantillas": {"get"},
+    # B-31 · directorio
+    "/api/v1/directorio/organismos": {"get"},
+    "/api/v1/directorio/responsables": {"get", "put"},
 }
 
 
