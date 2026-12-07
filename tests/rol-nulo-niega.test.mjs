@@ -93,9 +93,11 @@ async function como(d, quien, pasos, aal = 'aal2') {
   }
 }
 // Cerrar y enviar, devolviendo lo que cambió (para compararlo antes y después del 36)
-const cerrar = async (d, quien, dep, aal) => {
+// conPdf: el script 39 (H10) exige el PDF y su huella al cerrar; con el 00 completo se envían (la vigencia de la prueba es 2026)
+const cerrar = async (d, quien, dep, aal, conPdf = false) => {
   const id = await reqId(d, dep);
-  const r = await como(d, quien, [[`select (public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')).estado as estado`, [id]]], aal);
+  const pdf = conPdf ? `, '2026/soporte.pdf', '${'a'.repeat(64)}'` : '';
+  const r = await como(d, quien, [[`select (public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05'${pdf})).estado as estado`, [id]]], aal);
   return r.error ? { error: r.error } : { estado: r.filas[0].estado };
 };
 const enviar = async (d, quien, h, aal) => {
@@ -109,7 +111,7 @@ const enviar = async (d, quien, h, aal) => {
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Base de producción de hoy (sin el 36): el problema EXISTE
 // ---------------------------------------------------------------------------------------------------------------
-await db.exec(instaladorSin(['36']));
+await db.exec(instaladorSin(['36', '39', '40']));
 await preparar(db);
 const huellaFunc = async (d, f) => (await d.query(`select md5(replace(prosrc, E'\\r', '')) as h from pg_proc where oid = $1::regprocedure`, [f])).rows[0].h;
 const previaCerrar = await huellaFunc(db, CERRAR), previaEnviar = await huellaFunc(db, ENVIAR);
@@ -303,11 +305,17 @@ await db.close();
     const e = await enviar(d2, quien, H_B, aal);
     ok(e.error && /Solo la dependencia responsable/.test(e.error), `00 completo: ${quien} (${aal}) no envía`);
   }
-  eq(await cerrar(d2, 'secA', 'A'), { estado: 'cerrado' }, '00 completo: el secretario cierra el suyo');
+  eq(await cerrar(d2, 'secA', 'A', undefined, true), { estado: 'cerrado' }, '00 completo: el secretario cierra el suyo (con el PDF que exige el 39)');
   eq((await enviar(d2, 'secA', H_A)).estado, 'enviado', '00 completo: el secretario envía el suyo');
-  // El 36 se puede volver a ejecutar sobre el instalador completo
-  const r = await d2.exec(S36);
-  for (const [k, v] of Object.entries(r[r.length - 1].rows[0])) eq(v, true, `00 completo, 36 repetido: ${k}`);
+  // Con el 39 ya instalado (el 00 completo lo trae), volver a ejecutar el 36 se detiene: su guardia de huellas no
+  // reconoce la cerrar_requerimiento del 39 y no cambia nada (el orden es 36, luego 39; nunca al revés)
+  let msg36 = '';
+  try {
+    await d2.exec(S36);
+  } catch (e) {
+    msg36 = e.message;
+  }
+  ok(/cerrar_requerimiento no coincide con ninguna versión esperada. No se cambió nada/.test(msg36), '00 completo: el 36 repetido después del 39 se detiene sin cambiar nada: ' + msg36);
   await d2.close();
 }
 
@@ -378,7 +386,7 @@ const F36 = funciones(S36);
   for (const cuerpo of viejas) ok(peligros.some(([re]) => re.test(cuerpo)), 'el barrido detecta la versión anterior');
   // Las dos corregidas son security definer con search_path fijo
   for (const fn of ['cerrar_requerimiento', 'pm_enviar_formulacion']) {
-    ok(/security definer set search_path = public as\s*$/.test(vigente[fn].cabecera) && vigente[fn].f === '36_rol_nulo_niega.sql', `${fn}: vigente en el 36, security definer`);
+    ok(/security definer set search_path = public as\s*$/.test(vigente[fn].cabecera) && vigente[fn].f === (fn === 'cerrar_requerimiento' ? '39_alinear_permisos_planes.sql' : '36_rol_nulo_niega.sql'), `${fn}: vigente en el ${fn === 'cerrar_requerimiento' ? '39 (que conserva la protección del 36 y agrega el PDF)' : '36'}, security definer`);
   }
   // Las que ya se protegen del nulo siguen haciéndolo (no se tocaron)
   for (const fn of ['escalar_requerimiento', 'pm_revisar_formulacion', 'pm_marcar_sia', 'pm_resolver_prorroga', 'pm_restaurar', 'pm_importar']) {

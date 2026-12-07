@@ -267,7 +267,7 @@ Las políticas están sobre `storage.objects`. **Fuera de los pares de la lista 
 | Depósito | R | C (subir) | M (reemplazar) | B | Fuente |
 |---|---|---|---|---|---|
 | `soportes` (PDF de respuestas y de avances) | A L C S E (**cualquier rol activo**, O2) | A S E; además **C solo en la carpeta `pm/`** | — | — | `01:393-397`; `13:390-392` |
-| `respaldos` (copias semanales) | A | solo la función `respaldo` (service_role) | — | solo la función `respaldo` | `17:21-24` |
+| `respaldos` (copias diarias) | A | solo la función `respaldo` (service_role) | — | solo la función `respaldo` | `17:21-24` |
 | `archivo` (memoria documental) | A L C · **S E: solo lo que ellos subieron** | A C · S E: en la carpeta de un plan que puedan ver | — | A | `20:162-170`; `29:126-133` |
 | `plantillas` (hojas membretadas Word) | cualquier rol activo | A | A | A | `30:24-36` |
 

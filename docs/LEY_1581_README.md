@@ -155,7 +155,7 @@ solo podría aparecer escrito dentro de un asunto o de un PDF.
 | Auditoría inmutable con cadena SHA-256 | [01_schema.sql:149-270](../supabase/01_schema.sql#L149-L270) | Hecho |
 | Huella SHA-256 de cada PDF y de cada informe | [04-capa-de-datos.js:374](../src/js/04-capa-de-datos.js#L374), [16-informe-ejecutivo.js:320](../src/js/16-informe-ejecutivo.js#L320) | Hecho |
 | La app solo lleva la clave pública; las secretas están en la bóveda y en secretos de GitHub | [ENTREGA_DATIC.md](ENTREGA_DATIC.md) línea 127 | Hecho |
-| Copia semanal en Supabase y copia externa cifrada AES-256 | [RESPALDOS.md:125-138](RESPALDOS.md#L125-L138) | Hecho |
+| Copia diaria en Supabase (desde el 5-dic-2026) y copia externa cifrada AES-256 | [RESPALDOS.md:125-138](RESPALDOS.md#L125-L138) | Hecho |
 | Datos reales fuera del repositorio (`datos_privados/` en `.gitignore`) | [.gitignore](../.gitignore) | Hecho |
 | Cifrado de columnas (celular, correo, documento) | — | Pendiente (ver P8) |
 
@@ -211,7 +211,7 @@ Todo lo de esta tabla toca Supabase: se entrega como script numerado nuevo, se e
 | P24 | **Cambiar la carga de Excel del histórico** de «borrar y reinsertar» ([16_carga_excel.sql:63](../supabase/16_carga_excel.sql#L63)) a «actualizar o insertar» | Mientras los `id` cambien en cada carga, `hist_key`, `tema_manual` y `cruce_revision` no pueden apuntar por id | Pendiente de decisión |
 | P25 | **Auditoría y escala:** el candado global (`01_schema.sql:188`) y la verificación completa (`:260`). Evaluar verificar por tramos y medir cuánto espera cada escritura | Muchas personas escribiendo a la vez | Pendiente (medir primero) |
 | P26 | **RLS:** envolver `current_rol()` en `(select …)` en las políticas, **después de medir** | Rendimiento en tablas grandes | Pendiente (medir primero) |
-| P27 | **Cifrar las copias semanales de Supabase** (hoy solo se cifra la externa de GitHub) | Contienen toda la base (art. 17 d) | Pendiente de decisión |
+| P27 | **Cifrar las copias de Supabase** (diarias desde el 5-dic-2026) (hoy solo se cifra la externa de GitHub) | Contienen toda la base (art. 17 d) | Pendiente de decisión |
 | P28 | **Prueba de carga con datos ficticios** (10 y 100 veces el volumen actual) en el proyecto de prueba, antes de decidir P25 y P26 | No cambiar nada «a ciegas» | Pendiente |
 | P29 | **El plan del backend FastAPI no menciona la Ley 1581.** El plan ([docs/migracion/README.md](migracion/README.md) §9 y fases F5 a F8) no trae cifrado de columnas, enmascarado en el servidor ni llaves foráneas (busqué «1581», «cifr», «pgcrypto», «datos personales», «llave foránea» y «normaliz»: solo aparece la cookie cifrada y `maskPII` en el navegador). Hay que agregar estos requisitos (P8, P13, P21) a la F5 y a la entrega a DATIC | El backend es donde DATIC cifraría, enmascararía y fijaría el usuario por transacción | Pendiente (anotar en [ENTREGA_DATIC.md](ENTREGA_DATIC.md)) |
 | P30 | **Normalizar la base (P20 y P21) antes de que DATIC arme el backend.** Los repositorios y modelos del backend se escriben sobre las tablas; si las llaves por texto siguen, quedan escritas en el código | Es más barato corregir el esquema antes de la F5 que después | Pendiente de decisión |

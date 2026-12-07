@@ -157,9 +157,9 @@ Por verificar en la fase 2: qué vigencias trae la semilla del histórico de la 
 | 3.9.2 | `/config` | «En Configuración se ajusta el semáforo y se carga el Excel de control.» | Halo en «Parámetros del semáforo» y «Cargar Excel de control» | `frontend/src/features/configuracion/PantallaConfiguracion.tsx:59`, `:299-305` |
 | 3.9.3 | Igual | «Y se ve el estado de las copias de seguridad y la salud del sistema.» | Halo en «Copias de seguridad» y «Salud del sistema» | `PantallaConfiguracion.tsx:408-411`, `:489` |
 
-Cuidado (3.9.3): la pantalla dice hoy «Cada domingo a las 11:00 p. m.» (`PantallaConfiguracion.tsx:410`). La copia
-**diaria** está aprobada pero en la rama `feat/respaldo-diario`, no en `main` al 5-dic. La voz **no** dice «diaria»
-salvo que esté unida y publicada al construir la demo (por verificar en la fase 2).
+Cuidado (3.9.3): la copia **diaria** corre en producción desde el 5-dic-2026 (script 38) y el texto de la pantalla ya dice
+«Todos los días a las 11:00 p. m.» (`PantallaConfiguracion.tsx:411`) en la rama `docs/copia-diaria-textos`. La voz dice
+«diaria» solo si ese cambio está unido y publicado al construir la demo (por verificar en la fase 2).
 
 ## Capítulo 4 · Planes de mejoramiento con los ojos de cada perfil (4:00)
 

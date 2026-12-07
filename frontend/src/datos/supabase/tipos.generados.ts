@@ -797,6 +797,7 @@ export interface Database {
           eval_cgsc: string;
           eval_cgsc_obs: string;
           eval_cgsc_fecha: string | null;
+          formulacion_enviado_uid: string | null;
         };
         Insert: {
           id?: string;
@@ -827,6 +828,7 @@ export interface Database {
           eval_cgsc?: string;
           eval_cgsc_obs?: string;
           eval_cgsc_fecha?: string | null;
+          formulacion_enviado_uid?: string | null;
         };
         Update: {
           id?: string;
@@ -857,6 +859,7 @@ export interface Database {
           eval_cgsc?: string;
           eval_cgsc_obs?: string;
           eval_cgsc_fecha?: string | null;
+          formulacion_enviado_uid?: string | null;
         };
         Relationships: [];
       };

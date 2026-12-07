@@ -71,11 +71,18 @@ export function TabDocumentos({
   p,
   d,
   edita,
+  puedeSubir = edita,
+  soloPropios = false,
   subir
 }: {
   p: Plan;
   d: DatosPlanes;
+  /** Quien edita planes (Super administrador y Control Interno): también envía a la papelera. */
   edita: boolean;
+  /** Quien puede subir un documento: quien edita, y la dependencia en los planes que ve (script 29). */
+  puedeSubir?: boolean;
+  /** La dependencia ve solo los documentos que ella subió (políticas de archivo_documentos). */
+  soloPropios?: boolean;
   subir: () => void;
 }) {
   const { planes } = useDatos();
@@ -111,8 +118,9 @@ export function TabDocumentos({
         <div className="sub" style={{ flex: 1 }}>
           Copias de trabajo con su huella digital, para comprobar que no se alteraron. El archivo oficial
           sigue siendo ORFEO; cada documento conserva su radicado.
+          {soloPropios && ' Aquí ve solo los documentos que usted subió.'}
         </div>
-        {edita && (
+        {puedeSubir && (
           <button type="button" className="btn sm primary" onClick={subir}>
             <Icono nombre="fa-upload" /> Subir documento
           </button>

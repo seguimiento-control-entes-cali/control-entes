@@ -72,6 +72,38 @@ Convenciones: **SÍ** · **NO** · **Propia** = solo en su dependencia · **Lect
 | 26 | Cambiar la «Fecha de evaluación» de los indicadores | SÍ | SÍ | SÍ | NO | — (cálculo en pantalla) | `PantallaPlanes.tsx:1605-1616` |
 | 27 | «Lo que le toca hacer» (formular, corregir, anotar SIA) | — | — | — | SÍ | — | `PantallaPlanes.tsx:1036-1080`, pasos en `formulacion.ts:83-91` |
 
+## Estado de los hallazgos tras los scripts 39 y 40 (5-dic-2026)
+
+Los hallazgos de abajo se escribieron ANTES de corregir nada y se dejan tal cual como historia. Erika decidió el
+5-dic-2026 (detalle en `docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md`, «Decisiones de Erika») y los scripts
+`supabase/39_alinear_permisos_planes.sql` y `supabase/40_suscribir_y_autovalidacion.sql` (rama
+`feat/permisos-planes-39-40`) lo implementan. **Los scripts están escritos y probados en PostgreSQL local (PGlite),
+pero NO se han ejecutado en Supabase** (ni en prueba ni en producción): hasta entonces, la base de producción sigue
+como describen la matriz y los hallazgos. La pantalla 3.0 y la demo de esa rama ya aplican las mismas reglas.
+
+| Hallazgo | Estado | Dónde queda |
+|---|---|---|
+| H1 · suscribir con hallazgos sin validar | Corregido (decisión de Erika): el plan pasa a «en ejecución» solo con acciones en todos los hallazgos, sin observaciones pendientes y con todo validado por Control Interno; un plan nuevo nace en formulación; «Importar Excel» se queda como excepción | 40; `planes-oficio.ts`, `Formularios.tsx`, `Oficio.tsx` |
+| H2 · Control Interno reporta avances en la base | Corregido: no reporta; el plan debe estar suscrito y el hallazgo validado. **Decisión de Erika (5-dic-2026): el Super administrador tampoco reporta**; reporta solo la dependencia (secretario o enlace); «Importar Excel» igual | 39 (Control Interno); 40 (Super administrador); `puedeReportar` |
+| H3 · reportar y validar de inmediato; validar lo propio | Corregido (variante A, decisión de Erika): nadie valida lo que él mismo envió o reportó; el Super administrador conserva validar como respaldo; se quita «Validar de inmediato». **Decisión final de Erika (5-dic-2026, reemplaza «vuelve a enviado»):** el Super administrador **nunca** cambia el análisis de causa ni crea, cambia o borra acciones, en ningún estado (la formula la dependencia; Control Interno revisa, valida y devuelve); su hallazgo a mano nace en borrador y con la causa vacía | 40 (columna `formulacion_enviado_uid`); `formulacion.ts`, `PantallaPlanes.tsx` |
+| H4 · Control Interno borra acciones en la base | Corregido: borra solo la dependencia (en borrador o devuelto); el Super administrador tampoco (decisión del 5-dic-2026, §2.3); siguen funcionando las cascadas al borrar un hallazgo o un plan completos | 39 y 40 |
+| H15 · prórrogas (nuevo) | Corregido: las concede la Contraloría; en la app las **registra Control Interno** (el Super administrador como respaldo; la dependencia no). Antes, `pm_resolver_prorroga` hacía que la guarda de acciones rechazara a Control Interno | 39 (`pm_resolver_prorroga` activa `pm.interno` solo alrededor de su `update`) |
+| H5 · la dependencia crea planes y hallazgos a mano | Corregido: solo el Super administrador y Control Interno; la dependencia usa «Importar Excel» | 39 |
+| H6 · pestaña de documentos oculta a la dependencia | Corregido en la pantalla: «Mis documentos» (sube y ve lo suyo; sin papelera) | `PantallaPlanes.tsx`, `Memoria.tsx` |
+| H7 · texto del error | Corregido: «Solo Control Interno o el Super administrador validan o devuelven la formulación» | 39 y demo |
+| H8 · correo de otra dependencia en el aviso de informe repetido | Corregido: se muestra dependencia (o «Control Interno», «el Super administrador») y fecha, sin correo | 39 y demo |
+| H9 · memoria contra código | Sin cambio (coincide) | — |
+| H10 · la base no exige soporte | Corregido y ampliado: avances con PDF (`pm/<plan>/…` con huella) o radicado de 10 a 20 dígitos; `cerrar_requerimiento` con PDF de la vigencia y huella; no se crea un requerimiento ya cerrado ni se cierra con un `update` directo | 39 (disparador `trg_req_cierre_guard`) |
+| H11 · texto del guion | Ya estaba corregido en el guion | — |
+| H12 · correos ficticios con dominio institucional | **Sin hacer en esta entrega** (ver el estado en `PLAN_ALINEAR_PERMISOS_PLANES.md` §16) | — |
+| H13 · el Super administrador escribe directo el estado de la formulación o la fecha del SIA | Corregido: esas columnas solo cambian con las funciones del módulo, para todos los roles | 39 |
+| H14 · cambio de correo de una cuenta | Decisión de Erika: no se hace nada (queda como riesgo conocido) | — |
+
+**Qué cambia en las filas de la matriz cuando se ejecuten los scripts:** fila 3 (crear plan: A y C), fila 4 (hallazgo:
+A y C), fila 7 (formular acciones: ya no C para borrar; **tampoco el Super administrador**, decisión del 5-dic-2026), fila 9 (validar: nunca la propia), fila 10 (suscribir con todo validado),
+fila 12 (reportar: C pasa a NO también en la base; **el Super administrador también pasa a NO**), fila 19 (prórrogas: C las registra y ahora la base se lo permite), fila 13 (revisar avance: nunca el propio), fila 14 («Validar de
+inmediato»: ya no existe), fila 21 (documentos: S/E ven «Mis documentos»).
+
 ## Hallazgos (no se corrigió nada; para decisión de Erika)
 
 Cada hallazgo dice qué se leyó y dónde. Ninguno se probó ejecutando la app o la base en esta tarea (límite del
@@ -151,4 +183,4 @@ portátil); los marcados «por verificar» necesitan esa prueba.
    evaluación de la Contraloría (filas 9, 13, 15-18).
 4. El Alcalde y su Despacho consultan todo, ven el informe de incumplimiento y pueden notificar, pero no cambian nada
    (filas 1, 25; `22:183` le niega reportar avances).
-5. El Super administrador puede todo, para corregir; no afirmar «nadie se valida a sí mismo» (H3).
+5. El Super administrador **no** puede formular el análisis de causa ni las acciones (los formula la dependencia) ni reportar avances; sí crea planes y hallazgos a mano (el hallazgo nace en borrador y con la causa vacía), administra y valida como respaldo, nunca sobre lo que él mismo envió (H3-A). Control Interno revisa, valida, devuelve y registra las prórrogas que concede la Contraloría.

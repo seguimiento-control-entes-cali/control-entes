@@ -83,17 +83,17 @@
 
 ### 11. Cómo trabajan los agentes
 - **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
-- **Contenido:** **68 agentes del proyecto** (actualizado el 5-dic-2026, cierre del día): 27 implementadores (Sonnet), 29 validadores
-  independientes (Opus) y 12 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
-  de las sesiones con registro pudo haber otros. 88 PR, 81 unidos (API de GitHub, 5-dic-2026 15:41 UTC; actualizar antes de la
+- **Contenido:** **84 agentes del proyecto** (corte del 6-dic-2026, 11:10 p. m.): 32 implementadores, 39 validadores
+  independientes y 13 de análisis, diseño, auditoría, documentos y demo (Opus); más el coordinador. Cifra mínima: antes
+  de las sesiones con registro pudo haber otros. 101 PR, 96 unidos (API de GitHub, 7-dic-2026 05:00 UTC; actualizar antes de la
   cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
   validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
 ### 12. Datos y continuidad
-- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; la copia diaria está en preparación.
+- **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria desde el 5-dic-2026.
 - **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
-  scripts numerados, copia semanal + externa cifrada, restauración con huellas idénticas.
+  scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
 ### 13. Seguridad: lo hecho y lo que falta
@@ -127,4 +127,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio) | §8.1 |
 | ¿Qué pasa si Supabase falla? | Copia externa cifrada semanal y restauración probada; falta acordar tiempos | §7, §9 punto 5 |
 | ¿Se puede instalar en casa? | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6 |
-| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 68 agentes registrados | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA? | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 84 agentes registrados | §6; `REGISTRO_AGENTES.md` |

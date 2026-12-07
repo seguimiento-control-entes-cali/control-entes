@@ -759,7 +759,7 @@ function vConfig(c) {
     <div class="card"><h3>Datos desde el Excel de control</h3><div class="sub">Actualice el histórico cargando el Excel de control de la vigencia. Antes de guardar se muestra qué cambia y qué filas revisar.</div>
       <button class="btn primary" data-act="ceAbrir"><i class="fa-solid fa-file-arrow-up"></i> Cargar Excel de control</button>
       <div id="ceUltimas" class="hint" style="margin-top:12px"></div></div>
-    <div class="card"><h3>Copias de seguridad</h3><div class="sub">Cada domingo a las 11:00 p. m. se guarda una copia completa de la información (se conservan las 12 más recientes). Descargue una copia a su computador al menos una vez al mes.</div>
+    <div class="card"><h3>Copias de seguridad</h3><div class="sub">Todos los días a las 11:00 p. m. se guarda una copia completa de la información (se conservan las 14 más recientes). Descargue una copia a su computador al menos una vez al mes.</div>
       <div id="rpCaja"><div class="hint"><i class="fa-solid fa-spinner fa-spin"></i> Consultando…</div></div>
       <div class="rp-arch"><b>Archivos (PDF y documentos)</b><div class="sub">La copia anterior guarda los datos. Los archivos se respaldan aparte: verifique que estén completos y sin alteraciones, y descárguelos en un ZIP con su manifiesto de huellas digitales.</div>
         <div class="toolbar"><button class="btn sm" data-act="archVerificar"><i class="fa-solid fa-shield-halved"></i> Verificar archivos</button><button class="btn sm" data-act="archZip"><i class="fa-solid fa-file-zipper"></i> Descargar archivos (ZIP)</button></div>
@@ -807,7 +807,7 @@ async function respaldoCargar() {
   }
   if (sinScript17()) {
     caja.innerHTML =
-      '<div class="pm-note y">Para activarlas, ejecute en Supabase los scripts <span class="mono">17_respaldos_y_monitoreo.sql</span> y <span class="mono">23_respaldo_texto.sql</span>, despliegue la función <span class="mono">respaldo</span> y, para la copia semanal, ejecute <span class="mono">21_programar_tareas_boveda.sql</span> (ver docs/RESPALDOS.md).</div>';
+      '<div class="pm-note y">Para activarlas, ejecute en Supabase los scripts <span class="mono">17_respaldos_y_monitoreo.sql</span> y <span class="mono">23_respaldo_texto.sql</span>, despliegue la función <span class="mono">respaldo</span> y, para la copia diaria, ejecute <span class="mono">21_programar_tareas_boveda.sql</span> y <span class="mono">38_respaldo_diario.sql</span> (ver docs/RESPALDOS.md).</div>';
     return;
   }
   const { data, error } = await sb.storage
