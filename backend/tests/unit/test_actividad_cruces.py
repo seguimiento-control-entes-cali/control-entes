@@ -71,7 +71,7 @@ def test_informe_con_corte_vacio_guarda_null_y_con_fecha_la_fecha() -> None:
     assert fila_de_informe(InformeNuevo("X", "2026", "2026-12-07", 3, "h")).corte == date(2026, 12, 7)
 
 
-@pytest.mark.parametrize("corte", ["07/12/2026", "2026-13-01", "20261207", "hoy"])
+@pytest.mark.parametrize("corte", ["07/12/2026", "2026-13-01", "20261207", "hoy", "2026-W49-1", "2026-12-7 "])
 def test_informe_con_corte_mal_escrito_es_datos_rechazados(corte: str) -> None:
     with pytest.raises(DatosRechazados, match="AAAA-MM-DD") as exc:
         fila_de_informe(InformeNuevo("X", "2026", corte, 3, "h"))

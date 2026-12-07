@@ -8,6 +8,7 @@ Nombres de la 3.0: ``PerfilActividad`` y ``Notificacion`` (``frontend/src/domini
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from typing import Final, Protocol
@@ -22,6 +23,7 @@ MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
     # 07_correo_institucional.sql:14-16
     "notificaciones_canal_check": "El canal de la notificación debe ser «whatsapp» o «correo».",
 }
+_RE_FECHA: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 MENSAJE_CORTE: Final = "La fecha de corte del informe no es válida (se espera AAAA-MM-DD)."
 
 
@@ -124,12 +126,14 @@ def fila_de_informe(e: InformeNuevo) -> FilaInforme:
     escrita; aquí se rechaza antes con un mensaje claro (422)."""
     corte: date | None = None
     if e.corte:
+        # fromisoformat también acepta 20261207 y la semana ISO 2026-W49-1 (que PostgreSQL rechaza): solo AAAA-MM-DD
+        # (validación del PR #109).
+        if not _RE_FECHA.fullmatch(e.corte):
+            raise DatosRechazados(MENSAJE_CORTE)
         try:
             corte = date.fromisoformat(e.corte)
         except ValueError as exc:
             raise DatosRechazados(MENSAJE_CORTE) from exc
-        if len(e.corte) != 10:  # fromisoformat también acepta 20261207: solo AAAA-MM-DD
-            raise DatosRechazados(MENSAJE_CORTE)
     return FilaInforme(alcance=e.alcance, vigencias=e.vigencias, corte=corte, n_registros=e.n, huella=e.huella)
 
 
