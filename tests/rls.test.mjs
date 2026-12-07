@@ -169,7 +169,9 @@ for (const t of ['requerimientos', 'audit_log', 'profiles', 'pm_acciones', 'conf
   assert.ok(c.error && /otra dependencia/.test(c.error), 'un secretario no cierra requerimientos de otra dependencia'); ok();
   const c1 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')`, [idA]);
   assert.ok(c1.error && /Adjunta el soporte en PDF/.test(c1.error), 'sin el PDF no se cierra (script 39, H10): ' + (c1.error || '')); ok();
-  const c2 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte.pdf', '${HASH}')`, [idA]);
+  // Script 47: el PDF tiene que haberlo subido la misma cuenta (owner), con el formato de la app (<vigencia>/<radicado>_<hora>.pdf)
+  await db.query(`insert into storage.objects (bucket_id, name, owner) values ('soportes', '2026/soporte_1765000000000.pdf', $1)`, [U.secA[0]]);
+  const c2 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte_1765000000000.pdf', '${HASH}')`, [idA]);
   assert.ok(!c2.error, 'el secretario sí cierra los de su dependencia: ' + (c2.error || '')); ok();
   // verificar_cadena_auditoria: exige una cuenta activa
   assert.ok((await como('inactivo', `select * from public.verificar_cadena_auditoria()`)).error); ok();

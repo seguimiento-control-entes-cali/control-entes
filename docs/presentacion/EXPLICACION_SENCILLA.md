@@ -186,11 +186,13 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Qué es:** el sistema de cuentas de la Alcaldía con el que se entra a varios programas con el mismo usuario.
 - **Analogía:** un solo carné para todos los edificios.
 - **Frase para decir:** «Hoy no está integrada con el directorio activo. Usa cuentas propias, solo con correo
-  @cali.gov.co, que crea el Super administrador. Si DATIC lo pide, se integra; hoy no hay código para eso.»
-- **Cuidado:** no diga «solo por invitación» mientras el registro público siga abierto (falla S-2).
+  @cali.gov.co, que crea el Super administrador, solo por invitación. Si DATIC lo pide, se integra; hoy no hay código
+  para eso.»
+- **Ahora sí puede decir «solo por invitación»:** el 7-dic-2026 se cerró el registro público en prueba y producción; un
+  intento de registro lo rechaza el servidor (falla S-2, cerrada de raíz).
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §2.1 (cinco roles), §3 (RLS en las 27 tablas; ninguna política para `anon`), §9.3
-(funciones `security definer`), §1.1 (sin directorio activo), §1.6 (S-2), §4.3 (S-1);
+(funciones `security definer`), §1.1 (sin directorio activo), §1.6 (S-2 y cierre del registro público), §4.3 (S-1);
 `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-01, L-02 y L-07 (11 funciones para `anon`, `org_oficial`);
 `docs/datic/INSTALACION_Y_MIGRACION.md` §8, punto 9.</sub>
 

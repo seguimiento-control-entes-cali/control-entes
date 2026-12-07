@@ -2946,7 +2946,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "dfdde9a1a4670d9d9e734f5c37be7bed",
+      "md5": "2c44a9ca92807b17a9076b89880c378d",
       "nombre": "cerrar_requerimiento",
       "devuelve": "requerimientos",
       "argumentos": "p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text",
@@ -3274,7 +3274,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "78dfb855dfbcc28ed4c46d8203179c92",
+      "md5": "8856b55deb3c2f1b75e530f1b929bc12",
       "nombre": "pm_reportar_avance",
       "devuelve": "uuid",
       "argumentos": "p_accion uuid, p_fecha date, p_cantidad numeric, p_descripcion text, p_orfeo text, p_path text, p_hash text, p_validar boolean",

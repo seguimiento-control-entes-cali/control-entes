@@ -23,8 +23,10 @@ RLS_JS = RAIZ_REPOSITORIO / "tests" / "rls.test.mjs"
 # ab365371… = main a9731a9, tras el PR #94 (commit 2a4d7a6, scripts 39 y 40): la sección 3 exige el PDF para cerrar
 # (+1 verificación), la sección 4 crea plan y hallazgos como Control Interno y la 5 pide la dependencia y la fecha, sin
 # correo, en el aviso de «ya fue cargado». test_rls_por_el_backend.py se revisó caso por caso contra ese diff
-# (7-dic-2026).
-HUELLA_JS_REPETIDO = "ab36537141a9a309c468655aec8db667e28f69710036031f04dad41deaf844d2"
+# (7-dic-2026). 5c5def00… = rama del script 47 (PR #114): la sección 3 deja el PDF «subido» por el secretario de A
+# (storage.objects con owner) y lo cierra con la ruta 2026/soporte_1765000000000.pdf; mismo número de verificaciones
+# (173). test_rls_por_el_backend.py:299-317 hace lo mismo (revisado por el validador del 47, 7-dic-2026).
+HUELLA_JS_REPETIDO = "5c5def009db404d480944ebe334f67af005c7797a8c80974ac14f7386b7f7c31"
 
 
 def _huella(texto: str) -> str:

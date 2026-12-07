@@ -64,7 +64,7 @@ Supabase Auth con correo y contraseña (`frontend/src/datos/supabase/index.ts:16
 (`:239`, `:192`). El MFA lo **exige la base**, no solo la pantalla: sin sesión `aal2`, `current_rol()` no reconoce al Super
 administrador, y tampoco al Alcalde ni a Control Interno si ya lo activaron (`supabase/27_admin_exige_codigo.sql:28-42`). Para
 secretario y enlace es opcional (`frontend/src/dominio/seguridad.ts:14-18`). El Super administrador invita o crea las cuentas solo con
-correo `@cali.gov.co`; además el registro público de Supabase Auth está abierto (pregunta 10) (`supabase/functions/gestion-cuentas/index.ts:21`, `:54-62`): desde el script 45 (7-dic-2026) una cuenta creada así nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el Super administrador la active.
+correo `@cali.gov.co` (`supabase/functions/gestion-cuentas/index.ts:27-34`, `:60-68` en `main` b86071c). **Las cuentas se crean solo por invitación:** el registro público de Supabase Auth se cerró el 7-dic-2026 en prueba y producción (`disable_signup: true`; un intento de registro responde HTTP 422 `signup_disabled`; pregunta 10). Como segunda barrera, desde el script 45 toda cuenta nueva nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) hasta que el Super administrador la active.
 
 ### 7. ¿Se integra con el directorio activo o con inicio de sesión único?
 
@@ -95,11 +95,13 @@ leer todos los PDF del depósito `soportes`** (S-1): corregido con el script 46 
 validación en `docs/backend/VALIDACION_SCRIPT_46.md`), ejecutado en prueba y producción con 5/5 verificaciones; ahora cada
 quien lee solo el PDF de un registro que puede ver o que subió, y el Super administrador todos. Queda un riesgo medio: una
 ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` (script 47 propuesto; L-02). (2) El **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
-(S-2), **se corrigió en la base el 7-dic-2026** con el script 45 (`supabase/45_cuentas_nuevas_inactivas.sql`; validación en
-`docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción con 8/8 verificaciones: toda cuenta nueva nace
-inactiva y sin rol hasta que el Super administrador la active. El registro sigue abierto por decisión de la responsable; el
-control que lo compensa es el 45 más la revisión de cuentas pendientes (`GOBIERNO_Y_OPERACION.md` §6). Queda el caso de
-«invitar» sobre una cuenta auto-registrada (L-53). El mismo script 45 quitó a `anon` las 11 funciones `security definer`
+(S-2), **quedó cerrado de raíz el 7-dic-2026**: primero el script 45 (`supabase/45_cuentas_nuevas_inactivas.sql`; validación
+en `docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción con 8/8 verificaciones, hizo que toda cuenta
+nueva nazca inactiva y sin rol; después, por decisión de la responsable, se **cerró el registro público** en prueba y
+producción (`disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`; la invitación desde el panel
+de Supabase sigue funcionando; desde Gestión de cuentas, por verificar en prueba; `GOBIERNO_Y_OPERACION.md` §6.1). Las cuentas se crean solo por invitación y el 45 queda como segunda barrera.
+El caso de «invitar» o «activar» sobre una cuenta que no nació por invitación (L-53) está corregido en el código (PR #113,
+`main` b86071c) y falta desplegarlo en Supabase. El mismo script 45 quitó a `anon` las 11 funciones `security definer`
 que podía ejecutar sin sesión. Lo que sigue abierto: sin CSP, contraseñas filtradas sin revisar, el `p_path` ajeno (script 47). Lista completa y priorizada:
 `LIMITACIONES_Y_PENDIENTES.md` §2-§4 (fuentes: CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»; `SEGURIDAD.md` S-1 y S-2).
 
@@ -266,7 +268,7 @@ revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo
 **¿Qué datos de producción vio la herramienta?** Desde el 4-dic-2026, con autorización de la responsable, el conector de
 Supabase hizo lecturas en producción para verificar el estado antes y después de cada script (conteos, huellas de
 funciones, políticas, tareas programadas, lista de copias, avisos de seguridad) y ejecutó scripts ensayados antes en prueba, con autorización
-expresa de la responsable o la permanente para scripts validados por otro agente (32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46). Una lectura de `profiles` y `auth.users` pudo
+expresa de la responsable o la permanente para scripts validados por otro agente (32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46); además, con su decisión expresa, cerró el registro público en la configuración de Auth (7-dic-2026). Una lectura de `profiles` y `auth.users` pudo
 mostrarle correos y nombres de funcionarios. De los secretos solo vio nombres, nunca valores. Detalle, lo que no consta y
 una regla propuesta a futuro: `GOBIERNO_Y_OPERACION.md` §11.
 
