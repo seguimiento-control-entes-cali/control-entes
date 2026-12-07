@@ -175,11 +175,11 @@ false`; exigía confirmar el correo, `mailer_autoconfirm: false`), leído en el 
   `control-entes-prueba` y de producción: Authentication → Sign In / Providers → «Allow new users to sign up» **apagado**;
   lo demás quedó igual (confirmar el correo encendido; vinculación manual e ingreso anónimo apagados). Comprobado en los
   dos proyectos: `/auth/v1/settings` devuelve `disable_signup: true` y un intento de registro con un correo ficticio
-  responde **HTTP 422 `signup_disabled`** («Signups not allowed for this instance»). La invitación sigue funcionando
+  responde **HTTP 422 `signup_disabled`**. La invitación desde el panel de Supabase sigue funcionando
   (probado en prueba: la cuenta invitada quedó con `invited_at` y con el perfil **inactivo**, lo que confirma el 45). En
-  producción, la dirección `/v3/` siguió respondiendo 200 y las cuentas no cambiaron (32 perfiles, 4 activos). Volver
+  producción, la dirección `/v3/` siguió respondiendo 200 y había 32 perfiles, 4 activos (dato del coordinador). Volver
   atrás: encender la misma opción. Fuente: CLAUDE.md del proyecto, «REGISTRO PÚBLICO CERRADO»; salidas en la evidencia,
-  «Notas posteriores». Desde entonces las cuentas se crean **solo por invitación** desde Gestión de cuentas.
+  «Notas posteriores». Desde entonces las cuentas se crean **solo por invitación** desde Gestión de cuentas. Que «invitar» y «preparar» de Gestión de cuentas (`gestion-cuentas`) funcionen con el registro cerrado: **por verificar** en prueba (`supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
 - **Defensa en profundidad que se mantiene:** (1) el script 45: toda cuenta nueva nace **inactiva**; (2) la corrección de
   L-53 en `gestion-cuentas` (PR #113, `main` b86071c): antes de activar o preparar una cuenta que no nació por invitación
   ni la creó la función, le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace para que el

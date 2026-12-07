@@ -70,13 +70,13 @@ día** (ver «Notas posteriores», «Registro público cerrado»).
   → «Allow new users to sign up» **apagado**, primero en `control-entes-prueba` y después en producción; lo demás igual
   (Confirm email encendido; manual linking y anonymous sign-ins apagados). Verificación, salidas:
 
-  | Comprobación                                      | `control-entes-prueba`                                                                                          | Producción (`xnerfqmjgunqddpwpoep`)    |
-  | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-  | `GET /auth/v1/settings` (con la clave publicable) | `disable_signup: true`                                                                                          | `disable_signup: true`                 |
-  | Intento de registro con un correo ficticio        | HTTP 422, `signup_disabled` («Signups not allowed for this instance»)                                           | HTTP 422, `signup_disabled`            |
-  | «Send invitation» desde el panel                  | Funciona: cuenta invitada con `invited_at` con valor y perfil **inactivo**, rol `enlace` (script 45 confirmado) | No consta que se probara en producción |
-  | App publicada `/v3/`                              | —                                                                                                               | Responde 200                           |
-  | Cuentas                                           | Queda la cuenta invitada de la prueba (proyecto de prueba)                                                      | 32 perfiles, 4 activos: sin cambios    |
+  | Comprobación                                      | `control-entes-prueba`                                                                                          | Producción (`xnerfqmjgunqddpwpoep`)           |
+  | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+  | `GET /auth/v1/settings` (con la clave publicable) | `disable_signup: true`                                                                                          | `disable_signup: true`                        |
+  | Intento de registro con un correo ficticio        | HTTP 422, `signup_disabled`                                                                                     | HTTP 422, `signup_disabled`                   |
+  | «Send invitation» desde el panel                  | Funciona: cuenta invitada con `invited_at` con valor y perfil **inactivo**, rol `enlace` (script 45 confirmado) | No consta que se probara en producción        |
+  | App publicada `/v3/`                              | —                                                                                                               | Responde 200                                  |
+  | Cuentas                                           | Queda la cuenta invitada de la prueba (proyecto de prueba)                                                      | 32 perfiles, 4 activos (dato del coordinador) |
 
   Desde entonces las cuentas se crean **solo por invitación** (Gestión de cuentas). Volver atrás: encender la misma
   opción. S-2 queda cerrado de raíz; el script 45 sigue como segunda barrera y la corrección de L-53 en `gestion-cuentas`

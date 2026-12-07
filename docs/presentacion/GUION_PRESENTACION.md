@@ -347,7 +347,7 @@ seguridad, con su gravedad y su plan.»**
 > `docs/backend/VALIDACION_SCRIPT_45.md`). El mismo script quitó a quien no ha iniciado sesión las 11 funciones especiales
 > que podía llamar. Después, por su decisión del 7-dic-2026, Claude **cerró el registro público** en prueba y producción
 > («Allow new users to sign up» apagado; `disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`;
-> la invitación sigue funcionando; 32 perfiles y 4 activos, sin cambios). **S-1 corregida:** el script 46 se
+> la invitación desde el panel de Supabase sigue funcionando; la de Gestión de cuentas, por verificar en prueba). **S-1 corregida:** el script 46 se
 > unió (PR #111, `main` aab8def) y se ejecutó en prueba y producción con 5/5 verificaciones; en producción, con las cuentas
 > activas, el único PDF lo ven el administrador y Control Interno, y no el enlace ni el secretario de otras dependencias
 > (`supabase/46_soportes_por_dependencia.sql`; `docs/backend/VALIDACION_SCRIPT_46.md`). Riesgo que queda (medio): una ruta

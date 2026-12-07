@@ -95,12 +95,14 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   su correo. Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Ese mismo día lo cerramos de raíz, en prueba y
   en producción: toda cuenta nueva nace inactiva, sin permisos, hasta que un administrador la active, y además cerramos
   el registro público. Hoy las cuentas se crean solo por invitación, desde Gestión de cuentas. Lo comprobamos: un intento
-  de registro lo rechaza el servidor, y la invitación sigue funcionando.»
+  de registro lo rechaza el servidor.»
 - **Si insisten:** «Antes de la corrección, una cuenta así no veía requerimientos, planes, histórico ni directorio,
   porque no tenía dependencia; sí veía la lista de entes, de dependencias y la configuración, y por la falla S-1 (también
   corregida el 7 de diciembre) podía leer los PDF de soporte. Ahora no ve nada salvo su propio perfil.»
 - **Cuidado:** la app no tiene pantalla de registro (`docs/datic/SEGURIDAD.md` §1.1); no diga que el funcionario «se
   registra desde la app».
+- **Cuidado:** no diga que ya se probó «Invitar» desde Gestión de cuentas con el registro cerrado: se probó la
+  invitación desde el panel de Supabase; la de la app está **por verificar** en prueba.
 - **Respuesta técnica:** `SEGURIDAD.md` §1.6 y §11 (fila S-2); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-01.
 - Estado al 7-dic: script 45 **unido y ejecutado** en prueba y producción (PR #110, `main` e16397e; 8/8 verificaciones;
   `supabase/45_cuentas_nuevas_inactivas.sql`; `docs/backend/VALIDACION_SCRIPT_45.md`). **Registro público cerrado** en

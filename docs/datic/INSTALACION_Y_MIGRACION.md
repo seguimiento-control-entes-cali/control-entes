@@ -184,7 +184,7 @@ Las 13 políticas de `storage.objects` vienen en los scripts (evidencia del 7-di
      email» encendido y la vinculación manual y el ingreso anónimo apagados (así quedó producción).
    - **Verificación:** `GET https://<proyecto>.supabase.co/auth/v1/settings` con la clave publicable debe devolver
      `"disable_signup": true`; un intento de registro con un correo ficticio debe responder **HTTP 422** con el código
-     `signup_disabled` («Signups not allowed for this instance»). Después, invitar una cuenta de prueba y comprobar que
+     `signup_disabled`. Después, invitar una cuenta de prueba y comprobar que
      llega con `invited_at` y con el perfil **inactivo** (así se comprobó en prueba el 7-dic-2026 con «Send invitation»
      del panel). Que «invitar» y «preparar» de `gestion-cuentas` funcionen con el registro cerrado: **por verificar** con
      un caso de prueba (la invitación del panel sí funcionó; `supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
