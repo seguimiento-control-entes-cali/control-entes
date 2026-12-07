@@ -12,6 +12,7 @@ const PRUEBAS = ['reglas.test.cjs', 'planes.test.cjs', 'excel-control.test.cjs',
 PRUEBAS.push('aviso-sentisalud.test.mjs'); // aviso de traslado que reemplaza a la 2.6.0 de sentisalud (sin red ni PGlite)
 PRUEBAS.push('auditoria-oculta-celular.test.mjs'); // script 41: la auditoría no guarda el celular en claro (PGlite)
 PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por sus funciones y escalar solo lo propio (PGlite)
+PRUEBAS.push('cuentas-nuevas-45.test.mjs'); // script 45: cuentas nuevas inactivas y anon sin funciones security definer (PGlite)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
