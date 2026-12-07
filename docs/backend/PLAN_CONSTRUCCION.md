@@ -91,14 +91,15 @@ Actions para correr B-20 a B-27; si no, esas pruebas solo correrían en el equip
   trabajos podía exigirse en `main` (un check obligatorio cuyo flujo no corre queda «Pending» para siempre).
 - Cambio en `.github/workflows/backend.yml`: se quitó `paths`; el flujo corre en todo PR y en todo envío a `main`.
   El trabajo `cambios` (detector `scripts/detectar-cambios-backend.mjs`, solo git y Node) responde `backend=true` si el
-  rango toca `backend/**`, el propio `backend.yml` o el detector; ante cualquier duda (huella inválida, `before` = 0000…
+  rango toca `backend/**`, el propio `backend.yml` o el detector (y, desde la validación del PR #100, también
+  `supabase/**`, `frontend/src/datos/contratos/` y `tests/rls.test.mjs`, que las pruebas del backend leen); ante cualquier duda (huella inválida, `before` = 0000…
   en un primer envío o rama nueva, evento no previsto, error de git) responde `true`. `calidad` (UTC y America/Bogota) y
   `contenedor` solo corren si es `true`.
 - El trabajo `backend-puerta` corre SIEMPRE (`if: always()`) y depende de `cambios`, `calidad`, `contenedor` y
   `publicar`: falla si `cambios` no terminó en éxito, si cualquier trabajo falló o se canceló, si el backend cambió y
   calidad o contenedor no terminaron en éxito, o si no cambió y no se omitieron. `publicar` (solo en envío a `main`)
   puede estar en éxito u omitido, por eso no hace fallar la puerta en un PR.
-- Pruebas: `tests/detectar-cambios-backend.test.mjs` (39 verificaciones con un repositorio de git temporal, ejecutadas en las dos zonas; entra en
+- Pruebas: `tests/detectar-cambios-backend.test.mjs` (39 verificaciones con un repositorio de git temporal; 46 desde la validación del PR #100, ejecutadas en las dos zonas; entra en
   `npm test`) y `backend/tests/unit/test_empaquetado.py` (reemplaza `test_el_flujo_solo_corre_con_cambios_en_backend`,
   que exigía el filtro `paths`, por dos pruebas: flujo sin `paths` con trabajo `cambios`, y puerta con `always()`).
 - Verificado en GitHub (5-dic-2026, commits b79df78 y 953c519): PR que toca el backend (PR #90): `cambios` true, `calidad` ×2, `contenedor` y `backend-puerta` en éxito, `publicar` omitido. PR que solo toca un `.md` (PR temporal #93, cerrado sin unir): `cambios` false, `calidad`, `contenedor` y `publicar` omitidos, `backend-puerta` en éxito. **Por verificar:** el comportamiento en un envío a `main` (primera unión del PR #90: `before` válido, `publicar` debe quedar en éxito).
