@@ -101,8 +101,11 @@ describe('memoria · demostración', () => {
     const hid = await d.planes.guardar('hall', {
       plan_id: pid,
       numero: '1',
-      descripcion: 'Hallazgo ficticio'
+      descripcion: 'Hallazgo ficticio',
+      dependencia_id: 21
     });
+    // Decisión de Erika (5-dic-2026): la acción la formula y la borra la dependencia; la papelera la ve el Super administrador
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     const aid = await d.planes.guardar('acc', {
       plan_id: pid,
       hallazgo_id: hid,
@@ -110,6 +113,8 @@ describe('memoria · demostración', () => {
       cantidad: 1
     });
     await d.planes.eliminar('acc', aid);
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     let pap = await d.planes.papelera();
     expect(pap[0]).toMatchObject({ tabla: 'pm_acciones', registro_id: aid, dependientes: 0 });
     expect(await d.planes.restaurar(hay(pap[0]).audit_id)).toBe('1 registro(s) restaurado(s)');

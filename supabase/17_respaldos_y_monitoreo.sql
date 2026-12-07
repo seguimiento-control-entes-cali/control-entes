@@ -1,11 +1,11 @@
 -- =====================================================================
 -- 17 · Copias de seguridad automáticas y monitoreo
 --  * Bucket privado "respaldos": cada copia es un archivo .json.gz con todas las tablas de la app.
---    Solo el Super administrador puede verlas y descargarlas. Se conservan las 12 más recientes.
+--    Solo el Super administrador puede verlas y descargarlas. Se conservan las 14 más recientes (script 38).
 --  * Tabla eventos_sistema: errores y avisos de las funciones del servidor y de la app, para que
 --    el Super administrador vea en Configuración si algo falló (sin revisar registros técnicos).
---  * La copia semanal (domingos 11:00 p. m. hora de Colombia) YA NO se programa aquí: se programa con
---    supabase/21_programar_tareas_boveda.sql, que lee la dirección y la clave de la bóveda (Vault).
+--  * La copia programada NO se programa aquí: la programa supabase/21_programar_tareas_boveda.sql (lee la
+--    dirección y la clave de la bóveda, Vault) y el 38 la vuelve diaria (11:00 p. m. hora de Colombia).
 -- Requiere: scripts 01 a 16.
 -- Se puede ejecutar más de una vez.
 -- =====================================================================

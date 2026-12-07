@@ -21,15 +21,34 @@ No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las 
 (las administra Supabase Auth).
 
 ## Cuándo se hace
-- **Automática:** hoy, en producción, cada domingo a las 11:00 p. m. (hora de Colombia), programada por
-  `supabase/21_programar_tareas_boveda.sql`. **Todos los días a las 11:00 p. m.** una vez que se ejecute
-  `supabase/38_respaldo_diario.sql` (preparado el 5-dic-2026, hallazgo AD-6; todavía NO ejecutado en ningún proyecto de
-  Supabase): ver «Copia diaria (script 38)».
+- **Automática:** **todos los días a las 11:00 p. m.** (hora de Colombia). La tarea la crea
+  `supabase/21_programar_tareas_boveda.sql` y `supabase/38_respaldo_diario.sql` la vuelve diaria (hallazgo AD-6). En producción
+  el 38 se ejecutó el 5-dic-2026 (antes era cada domingo a las 11:00 p. m.); la primera copia diaria es la del 5-dic 11:00 p. m.
+  (verificada el 6-dic-2026, solo lectura: `respaldo_2026-12-05_2300.json.gz`, 414 KB, formato 3, evento info; 8 copias en el depósito). Ver «Copia diaria (script 38)».
 - **Manual:** Configuración → Copias de seguridad → *Crear copia ahora* (solo el Super administrador, con su código de dos pasos).
 - **Fuera de Supabase:** descargue una copia a un equipo o carpeta institucional al menos una vez al mes
   (*Descargar* en la misma tarjeta). Una copia que solo vive en el mismo proveedor no protege si se pierde el proyecto.
 
 ## Copia diaria (script 38)
+**Estado (5-dic-2026, ejecutado; registro del coordinador en las instrucciones permanentes del proyecto).**
+- **Prueba (`control-entes-prueba`):** función `respaldo` versión 6 (`CONSERVAR = 14`) desplegada; 21 semanal ejecutado y después
+  el 38: verificación 7/7 `true` (jobid 1 pasa a `0 4 * * *`). OJO: en prueba la llamada de la tarea todavía responde HTTP 401
+  porque el secreto `ce_resumen_clave` de la bóveda no coincide con `RESUMEN_CLAVE` de las funciones de prueba; lo iguala Erika
+  (los secretos no los escribe Claude). Hasta entonces la prueba no genera copias programadas. No afecta a producción.
+- **Producción (~9:15 p. m.):** (1) función `respaldo` de la versión 5 a la 6 (`CONSERVAR = 14`, Verify JWT apagado como antes;
+  llamada sin sesión: 401, lo correcto). (2) Lectura previa igual a la de la mañana: `respaldo-semanal` jobid 2, `0 4 * * 1`,
+  activa; los 2 secretos presentes; 7 copias guardadas; las 3 últimas corridas (15, 22 y 29-nov) `succeeded`. (3) 38 ejecutado:
+  verificación 7/7 `true`; jobid 2 queda `0 4 * * *`. Primera copia diaria: 5-dic 11:00 p. m. (archivo
+  `respaldo_2026-12-05_2300.json.gz` y su evento en Salud del sistema): **verificada el 6-dic-2026** (solo lectura en producción:
+  414 KB, evento info «Copia de seguridad creada», formato 3, 6-dic 04:00 UTC; 8 copias en el depósito). Con 7 copias y límite de 14,
+  el borrado de la más vieja empieza en la ejecución diaria 8 (15 − 7).
+- **Diferencia entre lo desplegado y el repositorio (solo un comentario).** La función desplegada (versión 6, 5-dic-2026, desde
+  main eb6379d) dice en su encabezado «los domingos a las 11:00 p. m.»; el repositorio ahora dice «todos los días a las 11:00 p. m.
+  (script 38)» (`supabase/functions/respaldo/index.ts:7`). Es solo un comentario: el código es el mismo y no hace falta volver a
+  desplegar; se iguala en el próximo despliegue que haga falta por otra razón.
+- **Pasos posteriores hechos (rama `docs/copia-diaria-textos`):** `MAX_DIAS` de la copia externa bajado a 3 y textos de
+  Configuración (2.6.2 y 3.0) actualizados (ver «Copia externa (GitHub) y la copia diaria» y «Texto de la app» más abajo).
+
 **Qué es (hallazgo AD-6, decisión de Erika del 5-dic-2026).** `supabase/38_respaldo_diario.sql` cambia SOLO el horario de la
 tarea de pg_cron `respaldo-semanal`: de `0 4 * * 1` (domingo 11:00 p. m. de Colombia) a `0 4 * * *` (todos los días,
 04:00 UTC = 11:00 p. m. de Colombia, que es UTC-5 todo el año). No cambia el comando de la tarea (sigue leyendo la
@@ -118,18 +137,18 @@ eso se verifica ejecutándolo en `control-entes-prueba`).
 **Copia externa (GitHub) y la copia diaria (decisión de Erika, 5-dic-2026: sigue SEMANAL).** El flujo `.github/workflows/copia-externa.yml`
 sigue siendo semanal (lunes 7:00 a. m.): toma la copia de datos más reciente del depósito, que con la diaria tendrá menos de un día, y la
 guarda cifrada 90 días; es la que conserva la historia más vieja que la función ya no guarda. No usa secretos nuevos y no se cambió ahora.
-**Paso posterior (después de ejecutar el 38):** bajar `MAX_DIAS` de 9 a 2 o 3 en `scripts/copia-externa.mjs:28` (y el texto de su error,
-línea 131: dice «copia semanal»), para que un fallo de la copia diaria se note en días y no en 9. No se baja antes: mientras la copia
-siga siendo semanal, la del domingo 11:00 p. m. tiene 1 día el lunes, pero una ejecución manual a mitad de semana vería una copia de
-hasta 7 días y daría una falsa alarma. Pasar la copia externa a diaria queda descartado por ahora (guardaría cada día un artefacto de
-90 días con todos los PDF; espacio de artefactos y tamaño de los PDF: por verificar).
+**Paso posterior: HECHO (5-dic-2026, después de ejecutar el 38 en producción).** `MAX_DIAS` bajó de 9 a **3** en
+`scripts/copia-externa.mjs` (ahora exportado, para probarlo) y el texto de su error dice «copia diaria»; el comentario de
+`.github/workflows/copia-externa.yml:5` también. Con la copia diaria, la copia del domingo tiene 1 día cuando corre el flujo el lunes;
+3 deja margen para un fallo aislado (o dos) sin falsa alarma, y avisa si faltan 3 copias seguidas. Prueba en `tests/copia-externa.test.mjs`:
+una copia de 4 días alerta (falla con el límite viejo de 9) y las de 1 y 3 días no. Pasar la copia externa a diaria queda descartado por
+ahora (guardaría cada día un artefacto de 90 días con todos los PDF; espacio de artefactos y tamaño de los PDF: por verificar).
 
-**Texto de la app (se actualiza cuando se ejecute el 38).** Configuración → Copias de seguridad dice «Cada domingo a las 11:00 p. m. … se conservan las 12 más recientes»
-(`src/js/08-vistas-catalogos-y-seguridad.js:762`, 2.6.2; `frontend/src/features/configuracion/PantallaConfiguracion.tsx:410`, 3.0), y la nota de
-instalación dice «para la copia semanal» (`src/js/08…:810`, `PantallaConfiguracion.tsx:372`). No se cambiaron en este PR: el texto correcto
-(«cada día… las 14 más recientes») solo es cierto cuando estén desplegadas la función con 14 y el 38; cambiarlo antes mostraría a los usuarios algo
-que todavía no es cierto, y cambiarlo exige subir versión y volver a publicar la 2.6.2 y la 3.0. Se hace junto, después del paso 2 del orden obligatorio.
-Lo mismo con `docs/datic/DOCUMENTO_DATIC.md:616` («semanal… se conservan 12»). La lista de copias de la app muestra solo las 20 más recientes
+**Texto de la app: ACTUALIZADO (5-dic-2026, después del 38).** Configuración → Copias de seguridad dice ahora «Todos los días a las 11:00 p. m. …
+se conservan las 14 más recientes» (`src/js/08-vistas-catalogos-y-seguridad.js:762`, 2.6.2; `frontend/src/features/configuracion/PantallaConfiguracion.tsx:411`, 3.0),
+y la nota de instalación dice «para la copia diaria, ejecute 21_programar_tareas_boveda.sql y 38_respaldo_diario.sql» (`src/js/08…:810`,
+`PantallaConfiguracion.tsx:372`). Los usuarios lo verán cuando se publique de nuevo la app (pendiente; no se subió la versión en este cambio).
+`docs/datic/DOCUMENTO_DATIC.md` también se actualizó. La lista de copias de la app muestra solo las 20 más recientes
 (`src/js/08…:815`, `frontend/src/datos/supabase/index.ts:909`): con 14 copias caben todas.
 
 ## Instalación
@@ -244,7 +263,7 @@ documentos del archivo van a la papelera y solo el Super administrador los elimi
 Cada lunes, la tarea de GitHub **Copia externa cifrada** (`.github/workflows/copia-externa.yml`) descarga la copia de
 datos más reciente del depósito `respaldos` y **todos los archivos** de `soportes` y `archivo` (con `MANIFIESTO.csv`),
 los empaqueta y los **cifra con AES-256** antes de guardarlos como artefacto de GitHub por 90 días. Si la copia de
-datos tiene más de 9 días o algo falla, GitHub avisa por correo. El plan gratuito de Supabase no tiene copias propias:
+datos tiene más de 3 días (`MAX_DIAS`, `scripts/copia-externa.mjs`) o algo falla, GitHub avisa por correo. El plan gratuito de Supabase no tiene copias propias:
 esta es la copia que sobrevive si el proyecto se pierde.
 
 **Secretos** (GitHub → Settings → Secrets and variables → Actions): `SUPABASE_SERVICE_ROLE_KEY` y

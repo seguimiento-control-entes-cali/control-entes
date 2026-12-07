@@ -50,8 +50,8 @@ los hallazgos y planes de la dependencia) y el resumen semanal también (`supaba
    `audit_log.payload`. O sea, **el texto del mensaje y el celular ya están dentro de la cadena de auditoría**. Esa tabla es
    inmutable (los disparadores bloquean modificar y borrar, `supabase/01_schema.sql:218-226`) y cada huella depende del
    contenido (`audit_hash`, `01_schema.sql:166-176`): quitar o cambiar un texto viejo **rompe la cadena**.
-2. **En las copias de seguridad.** La copia semanal incluye `notificaciones` y `audit_log`
-   (`supabase/functions/respaldo/index.ts:31-38`): se conservan 12 y, además, la copia externa cifrada se guarda 90 días
+2. **En las copias de seguridad.** La copia de Supabase (diaria desde el 5-dic-2026) incluye `notificaciones` y `audit_log`
+   (`supabase/functions/respaldo/index.ts:31-38`): se conservan 14 y, además, la copia externa cifrada se guarda 90 días
    (`docs/RESPALDOS.md`, «Copia externa cifrada»).
 
 ### A.2 Qué se guardaría en su lugar

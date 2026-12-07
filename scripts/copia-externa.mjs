@@ -5,8 +5,8 @@
  *   datos/      la copia de datos más reciente del depósito privado «respaldos» (respaldo_AAAA-MM-DD_HHMM.json.gz)
  *   archivos/   todos los archivos de los depósitos «soportes» y «archivo», con MANIFIESTO.csv (huella SHA-256),
  *               en el mismo formato que restaura scripts/restaurar-archivos.mjs
- * Falla (y GitHub avisa por correo) si la copia de datos más reciente tiene más de 9 días: así se nota si la copia
- * semanal de Supabase dejó de hacerse. El cifrado lo hace la tarea de GitHub después (el repositorio es público).
+ * Falla (y GitHub avisa por correo) si la copia de datos más reciente tiene más de MAX_DIAS (3) días: así se nota si la
+ * copia diaria de Supabase dejó de hacerse. El cifrado lo hace la tarea de GitHub después (el repositorio es público).
  *
  * Uso: SUPABASE_SERVICE_ROLE_KEY=… node scripts/copia-externa.mjs <carpeta>
  *      (la dirección sale de configuracion.json; la clave de servicio NUNCA va en archivos ni en la aplicación)
@@ -25,7 +25,12 @@ const DEPOSITOS_ARCHIVOS = ['soportes', 'archivo'];
  */
 export const cabeceras = clave =>
   /^eyJ/.test(clave) ? { Authorization: `Bearer ${clave}`, apikey: clave } : { apikey: clave };
-const MAX_DIAS = 9;
+/**
+ * Antigüedad máxima (en días) de la copia de datos más reciente. Desde el script 38 (5-dic-2026) la copia de Supabase
+ * es DIARIA: el lunes la copia del domingo tiene 1 día; con 3 se toleran hasta dos copias seguidas sin
+ * hacer sin falsa alarma, y avisa si faltan tres.
+ */
+export const MAX_DIAS = 3;
 
 /** Lista recursivamente los objetos de un depósito (la API devuelve carpetas sin id). */
 export async function listar(base, clave, deposito, prefijo = '', fetchFn = fetch) {
@@ -128,7 +133,7 @@ async function principal() {
 
   if (dias > MAX_DIAS)
     throw new Error(
-      `La copia de datos más reciente tiene ${dias} días: la copia semanal de Supabase no se está haciendo. Revise Configuración → Salud del sistema.`
+      `La copia de datos más reciente tiene ${dias} días: la copia diaria de Supabase no se está haciendo. Revise Configuración → Salud del sistema.`
     );
 }
 

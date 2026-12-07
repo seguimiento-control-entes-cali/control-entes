@@ -8,7 +8,7 @@ import { arrancar } from './arranque';
 
 afterEach(cleanup);
 
-it('Super administrador: usa una sugerencia en una acción nueva y registra un traslado', async () => {
+async function entrar(correo: string) {
   window.location.hash = '';
   sessionStorage.setItem('ce_mfa_aviso', '1');
   render(
@@ -18,25 +18,30 @@ it('Super administrador: usa una sugerencia en una acción nueva y registra un t
       cliente={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     />
   );
-  fireEvent.change(await screen.findByLabelText(/correo institucional/i), {
-    target: { value: 'admin.demo@cali.gov.co' }
-  });
+  fireEvent.change(await screen.findByLabelText(/correo institucional/i), { target: { value: correo } });
   fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: 'demo' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
-  fireEvent.change(await screen.findByLabelText(/código de 6 dígitos/i), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
-  const menu = within(await screen.findByRole('navigation', { name: 'Menú principal' }, { timeout: 8000 }));
-  fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
+  if (correo.startsWith('admin')) {
+    fireEvent.change(await screen.findByLabelText(/código de 6 dígitos/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+  }
+  return within(await screen.findByRole('navigation', { name: 'Menú principal' }, { timeout: 8000 }));
+}
+
+// Decisión de Erika (5-dic-2026): las acciones las formula la dependencia, no el Super administrador
+it('La dependencia usa una sugerencia en una acción nueva de su hallazgo', async () => {
+  const menu = await entrar('secretaria.demo@cali.gov.co');
+  fireEvent.click(menu.getByRole('link', { name: /Mis acciones de mejora/ }));
   fireEvent.click(
     await screen.findByRole(
       'button',
-      { name: /Abrir Auditoría de cumplimiento a la contratación/ },
+      { name: /Formular hallazgo 1 de Actuación especial/ },
       { timeout: 8000 }
     )
   );
   // Sugerencias: solo al agregar una acción
   fireEvent.click((await screen.findAllByRole('button', { name: /^Acción$/ }))[0] as HTMLElement);
-  let v = await screen.findByRole('dialog');
+  const v = await screen.findByRole('dialog');
   expect(within(v).getByText(/Sugerencias según la causa del hallazgo/)).toBeTruthy();
   fireEvent.click(within(v).getAllByRole('button', { name: 'Usar' })[0] as HTMLElement);
   expect(await screen.findByText('Sugerencia cargada: revise y ajuste antes de guardar')).toBeTruthy();
@@ -46,9 +51,23 @@ it('Super administrador: usa una sugerencia en una acción nueva y registra un t
     /^\d{4}-\d{2}-\d{2}$/
   );
   fireEvent.click(within(v).getByRole('button', { name: 'Cancelar' }));
+});
+
+it('Super administrador: registra un traslado y no formula acciones', async () => {
+  const menu = await entrar('admin.demo@cali.gov.co');
+  fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: /Abrir Auditoría de cumplimiento a la contratación/ },
+      { timeout: 8000 }
+    )
+  );
+  await screen.findAllByRole('button', { name: /Registrar traslado/ });
+  expect(screen.queryAllByRole('button', { name: /^Acción$/ })).toHaveLength(0);
   // Traslados: en los hallazgos con incidencia disciplinaria, fiscal, penal, sancionatoria u otra
   fireEvent.click((await screen.findAllByRole('button', { name: /Registrar traslado/ }))[0] as HTMLElement);
-  v = await screen.findByRole('dialog');
+  const v = await screen.findByRole('dialog');
   fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
   expect(await screen.findByText('Indique a quién se trasladó')).toBeTruthy();
   fireEvent.change(within(v).getByLabelText(/Trasladado a/), {
