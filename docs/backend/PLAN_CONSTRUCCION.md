@@ -275,8 +275,8 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 
 | Paso | Módulo | Riesgo principal | Erika |
 |---|---|---|---|
-| `[ ]` B-30 | `catalogos` (incluye plantillas en Storage, simulado en local) | Bajo | No |
-| `[ ]` B-31 | `directorio` | Bajo (dependencia por nombre, `04:36`) | No |
+| `[~]` B-30 | `catalogos` (incluye plantillas en Storage, simulado en local). **Hecho, sin validar** (6-dic-2026, rama `feat/backend-b30-31`; DISENO_BACKEND §16.1): 10 rutas; plantillas con `core/almacen.py` (simulación en memoria con las reglas del script 30; en producción 503 hasta B-34) | Bajo | No |
+| `[~]` B-31 | `directorio`. **Hecho, sin validar** (6-dic-2026, rama `feat/backend-b30-31`; DISENO_BACKEND §16.2): 3 rutas; el riesgo de la dependencia por nombre (`04:36`) queda igual que hoy y probado | Bajo (dependencia por nombre, `04:36`) | No |
 | `[ ]` B-32 | `historico` (lectura + carga) | **Alto**: `cargar_historico` borra y reinserta por vigencia (`16_carga_excel.sql:63`) y salta su control sin usuario (`16:49`) | No |
 | `[ ]` B-33 | `actividad` y `cruces` (analitica, notificaciones) | Bajo | No |
 | `[ ]` B-34 | `archivo` (adaptador de Storage con el token del usuario) | Medio (no se puede simular Storage completo en local: por verificar cómo) | No |

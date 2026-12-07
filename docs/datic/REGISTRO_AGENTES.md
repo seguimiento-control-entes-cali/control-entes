@@ -119,6 +119,12 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 11 | 5-dic-2026 | Opus | Propuesta de orden del repositorio |
 | 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
 
+## Anotados después del corte del 5-dic-2026 (cada agente se anota al crearse; la cifra se consolida en el próximo corte)
+
+| Fecha | Rol | Modelo | Tarea | Rama / PR |
+|---|---|---|---|---|
+| 6-dic-2026 | Implementador | Opus | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR en borrador a `main`; depende del PR #100) |
+
 ## Excluido (no es de este proyecto)
 
 | Fecha | Modelo | Tarea |
