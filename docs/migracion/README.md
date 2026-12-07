@@ -466,9 +466,11 @@ personas y se ajustan al cerrar cada fase.
 > 2026-11-17).
 >
 > **Condiciones fijas:**
-> - ~~Sin cambios en producción del 2026-12-19 al 2027-01-06~~ y ~~pausa por vacaciones del 2026-12-23 al 2027-01-07~~:
->   **ya no rigen** (Erika, 7-dic-2026: «voy a trabajar todo el tiempo»). Los cambios en producción siguen las reglas de siempre (CLAUDE.md, «Seguridad»): primero
->   `control-entes-prueba`, lectura previa y validación de otro agente.
+> - ~~Sin cambios en producción del 2026-12-19 al 2027-01-06~~: **ya no rige** (Erika, 7-dic-2026: «voy a trabajar
+>   todo el tiempo»).
+> - ~~Pausa por vacaciones del 2026-12-23 al 2027-01-07~~: **ya no rige** (misma decisión). Los cambios en producción
+>   siguen las reglas de siempre (CLAUDE.md, «Seguridad»): primero `control-entes-prueba`, lectura previa y validación
+>   de otro agente.
 > - **El resumen semanal y el aviso diario de planes no se encienden** hasta que DATIC autorice el piloto.
 > - **El proyecto de Supabase de prueba** (para verificar los bloqueos 4 y 5) se decide antes de empezar el bloqueo 4.
 
@@ -574,7 +576,7 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 
 **Salida:** la 3.0 publicada en `/v3/` con 5 pantallas reales, probadas y aprobadas por el piloto.
 
-### Etapa 2 · Backend (desde 2026-12-14, pausa del 2026-12-23 al 2027-01-07) y resto del frontend
+### Etapa 2 · Backend (desde 2026-12-14; la pausa por vacaciones ya no rige) y resto del frontend
 
 #### F3 · Pantallas restantes sobre Supabase (en paralelo con F4-F6)
 - [ ] Ola A: Mando, Dependencia, Cruces (`dominio/temas.ts`), Informe ejecutivo (`dominio/informe.ts`), Entes/Dependencias.
@@ -715,7 +717,7 @@ Fecha: AAAA-MM-DD
 | 2 | F8 Retiro del legado | ⬜ hoja de ruta para DATIC | | | |
 
 Leyenda: ⬜ no iniciada · 🔵 en curso · ✅ terminada · ⛔ bloqueada. Fechas entre paréntesis = planeadas.
-Pausa: 2026-12-23 → 2027-01-07. Sin cambios en producción del 2026-12-19 al 2027-01-06.
+~~Pausa: 2026-12-23 → 2027-01-07. Sin cambios en producción del 2026-12-19 al 2027-01-06.~~ Ya no rigen (Erika, 7-dic-2026).
 
 ### Bitácora
 
