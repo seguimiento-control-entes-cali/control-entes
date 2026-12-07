@@ -314,7 +314,7 @@ módulo (`docs/backend/DISENO_BACKEND.md:57-80`; P-03).
 
 **Filtro SQL de lista blanca.** Todo SQL del backend pasa por `core/sql_permitido.py`. La prueba de candados tiene 250 casos
 (`docs/backend/PLAN_CONSTRUCCION.md:211`). Aparte, los 81 ataques que sembraron los validadores se envían también en ejecución
-y ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:195-197`).
+y ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`).
 
 **Usuario por transacción.** El backend entra con el rol `ce_app` (sin permisos propios ni BYPASSRLS) y en cada transacción se
 convierte en `authenticated` con los datos del usuario real, así que la RLS y la auditoría siguen funcionando igual
@@ -606,7 +606,7 @@ creados, **81 unidos**, 0 cerrados sin unir y 7 abiertos en borrador (#78, #82, 
 8-nov-2026 y el último, el #83 (auditoría DATIC), el 5-dic-2026 a las 15:25 UTC.
 
 **Ejemplo real de validación.** En el bloque B1 del backend los validadores sembraron 81 ataques de SQL que antes pasaban; hoy
-ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:195-197`). Al mismo tiempo, el auditor señaló que esa ronda se unió
+ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`). Al mismo tiempo, el auditor señaló que esa ronda se unió
 a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 
 ---
