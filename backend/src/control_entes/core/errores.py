@@ -38,6 +38,7 @@ class Codigo(StrEnum):
     CONFLICTO = "conflicto"
     DATOS_INVALIDOS = "datos_invalidos"
     ERROR_INTERNO = "error_interno"
+    DEMASIADAS_SOLICITUDES = "demasiadas_solicitudes"
 
 
 CODIGOS_COMPARTIDOS_CON_LA_3_0: frozenset[Codigo] = frozenset(
@@ -57,7 +58,9 @@ _CODIGO_POR_ESTADO: dict[int, Codigo] = {
     404: Codigo.NO_ENCONTRADO,
     409: Codigo.CONFLICTO,
     422: Codigo.DATOS_INVALIDOS,
+    429: Codigo.DEMASIADAS_SOLICITUDES,
     500: Codigo.ERROR_INTERNO,
+    503: Codigo.RED,
 }
 
 _TITULOS: dict[int, str] = {
@@ -67,7 +70,9 @@ _TITULOS: dict[int, str] = {
     405: "Método no permitido",
     409: "Conflicto",
     422: "Datos inválidos",
+    429: "Demasiadas solicitudes",
     500: "Error interno",
+    503: "Servicio no disponible",
 }
 
 

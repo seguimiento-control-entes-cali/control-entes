@@ -21,12 +21,30 @@ def test_el_archivo_versionado_coincide_con_la_aplicacion() -> None:
     )
 
 
+# Rutas publicadas y sus métodos. Una ruta nueva hace fallar esta prueba hasta que se agrega aquí A PROPÓSITO (y a la
+# matriz endpoint × rol de B-26, ``tests/permisos/test_matriz_endpoint_rol.py``).
+RUTAS_ESPERADAS: dict[str, set[str]] = {
+    "/salud": {"get"},
+    "/api/v1/identidad/yo": {"get"},
+    "/api/v1/identidad/acceso": {"post"},
+    "/api/v1/auditoria/eventos": {"get"},
+    "/api/v1/auditoria/verificar": {"post"},
+}
+
+
 def test_el_contrato_describe_salud() -> None:
     contrato = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
     assert contrato["openapi"].startswith("3.")
-    assert set(contrato["paths"]) == {"/salud"}
-    assert set(contrato["paths"]["/salud"]) == {"get"}
+    assert {ruta: set(metodos) for ruta, metodos in contrato["paths"].items()} == RUTAS_ESPERADAS
     assert set(contrato["components"]["schemas"]["Salud"]["properties"]) == {"estado", "version"}
+
+
+def test_el_perfil_tiene_los_nombres_del_contrato_de_la_3_0() -> None:
+    """``Perfil`` de ``frontend/src/datos/contratos/index.ts:89-96``: id, correo, nombre, rol, dependenciaId, activo."""
+    contrato = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
+    perfil = contrato["components"]["schemas"]["PerfilRespuesta"]
+    assert set(perfil["properties"]) == {"id", "correo", "nombre", "rol", "dependenciaId", "activo"}
+    assert set(perfil["properties"]["rol"]["enum"]) == {"admin", "alcalde", "secretario", "enlace", "control_interno"}
 
 
 def test_la_generacion_es_estable() -> None:
@@ -46,3 +64,21 @@ def test_la_revision_falla_si_el_archivo_esta_desactualizado(tmp_path: Path, mon
 def test_en_desarrollo_la_app_sirve_el_mismo_contrato(cliente: TestClient) -> None:
     servido = cliente.get("/openapi.json").json()
     assert "/salud" in servido["paths"]
+
+
+def test_auditoria_tiene_los_nombres_del_contrato_de_la_3_0() -> None:
+    """``EventoAuditoria`` y ``ResultadoVerificacion`` de ``frontend/src/dominio/auditoria.ts:6-22``."""
+    esquemas = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))["components"]["schemas"]
+    assert set(esquemas["EventoRespuesta"]["properties"]) == {
+        "id",
+        "tabla",
+        "accion",
+        "registro_id",
+        "usuario",
+        "payload",
+        "cambios",
+        "prev_hash",
+        "hash",
+        "created_at",
+    }
+    assert set(esquemas["VerificacionRespuesta"]["properties"]) == {"ok", "total", "primer_id_roto"}

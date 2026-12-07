@@ -1,5 +1,6 @@
 // Detector de cambios del backend para .github/workflows/backend.yml (hallazgo AD-11, docs/backend/AUDITORIA_DATIC.md).
-// Responde «backend=true» si el rango de commits toca backend/**, el propio flujo backend.yml o este detector, y
+// Responde «backend=true» si el rango de commits toca backend/**, supabase/**, el contrato de la 3.0, tests/rls.test.mjs,
+// el propio flujo backend.yml o este detector (lista exacta en RE_RUTAS_BACKEND), y
 // «backend=false» si no. Ante cualquier duda (rango inválido, primer envío con antes = 0000…, evento desconocido, error de git)
 // responde «true»: es preferible correr las pruebas de más que dejar pasar un cambio sin probar.
 // Solo usa git y Node (sin acciones de terceros, sin secretos, sin red).
@@ -14,7 +15,12 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Rutas que obligan a correr las pruebas pesadas del backend. Se anclan al inicio: docs/backend/** NO cuenta.
-export const RE_RUTAS_BACKEND = /^(backend\/|\.github\/workflows\/backend\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
+// Además de backend/**, el flujo y el detector, las que las pruebas del backend LEEN desde fuera de backend/ (validación
+// del PR #100, 6-dic-2026): supabase/** (el 00 que instala la base de integración, el 01, el 37 y la huella del esquema),
+// el contrato de la 3.0 (frontend/src/datos/contratos/) y tests/rls.test.mjs (B-27 repite sus verificaciones). Sin
+// ellas, un PR que cambiaba la base o el JS se unía sin correr B-27 y el backend quedaba en rojo en el PR siguiente.
+export const RE_RUTAS_BACKEND =
+  /^(backend\/|supabase\/|frontend\/src\/datos\/contratos\/|tests\/rls\.test\.mjs$|\.github\/workflows\/backend\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
 const RE_SHA = /^[0-9a-f]{40}$/;
 const RE_CEROS = /^0+$/;
 

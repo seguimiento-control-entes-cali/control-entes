@@ -38,10 +38,10 @@ Están en `backend/.env.example` con su explicación. **Nunca** se escriben valo
 | `CE_AUTH_MODO` | No | `apagado` (por defecto: el backend rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta). Necesita `CE_SUPABASE_URL` (y la clave publicable para el respaldo) (la biblioteca `pyjwt[crypto]` ya viene en la imagen desde el 5-dic-2026, `DISENO_BACKEND.md` §14.8). Los dos proyectos firman con ES256 (P-26 (1)): el modo indicado es `jwks`. No encender antes de confirmar `iss`/`aud` reales (P-26 (2)) y de la validación de B-23. Otras `CE_AUTH_*` (emisor, audiencia, JWKS, algoritmos, tiempos): ver `backend/.env.example`. |
 | `CE_NIVEL_REGISTRO` | No | `DEBUG`, `INFO` (por defecto), `WARNING`, `ERROR` o `CRITICAL`. |
 | `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No | `0` (por defecto) o `1`. SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (cuesta una consulta más por sentencia, unas 2,3 veces más lento con 20 inserciones). En `produccion` el backend no arranca si está en `1`. La aplicación la aplica al armarse (`crear_app`) a todas las transacciones de usuario. |
+| `CE_BD_URL` | No (desde B-24) | Conexión a la base con el rol `ce_app` (`supabase/37_rol_aplicacion.sql`): `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>`. **Es un secreto** (lleva la contraseña): solo en el entorno del servidor o el archivo de variables de Docker, nunca en el repositorio; el backend nunca la imprime. Sin ella el backend arranca, pero las rutas que necesitan la base responden 503. Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es superusuario o tiene `BYPASSRLS`), el backend **no arranca**. Servidor, puerto y si se pasa por el pooler de Supabase: por verificar en B-43 (no se ha conectado a ningún Supabase). |
 
 Protección: si cualquier variable `CE_*` trae una clave de servicio (`sb_secret_…`, el texto `service_role` o un token
-con ese rol), el backend **se niega a arrancar** y dice cuál variable es (sin mostrar el valor). Las variables de
-conexión a la base (bloque B) todavía no existen.
+con ese rol), el backend **se niega a arrancar** y dice cuál variable es (sin mostrar el valor).
 
 Si falta algo, el arranque se detiene con un mensaje en español y código de salida 2, por ejemplo:
 `Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)`.
@@ -120,6 +120,20 @@ la puerta de enlace de la red de Docker y no desde `127.0.0.1`; qué dirección 
 en el servidor (por ejemplo con `docker network inspect bridge`, campo `Gateway`).
 La dirección que debe aparecer en `CE_ORIGENES_PERMITIDOS` es la de la **aplicación web** (no la del backend).
 
+### 6.1 Proxy de SALIDA (si el servidor de la Alcaldía solo sale a internet por un proxy)
+
+Con `CE_AUTH_MODO=jwks` el backend descarga las claves públicas de Supabase (`…/auth/v1/.well-known/jwks.json`) y, con
+`jwks_con_respaldo`, consulta `…/auth/v1/user`. Lo hace con la biblioteca estándar de Python (`urllib`,
+`backend/src/control_entes/core/supabase_auth.py:112-113`, `build_opener`), que **respeta las variables de entorno
+`HTTPS_PROXY` y `NO_PROXY`** (observación O2 del validador de B-23). Comprobado el 5-dic-2026 en el equipo de
+desarrollo con Python 3.12.16: con `HTTPS_PROXY=http://proxy.ficticio.test:3128` el abridor incluye un `ProxyHandler`
+con `{'https': 'http://proxy.ficticio.test:3128', 'no': 'localhost'}` y `proxy_bypass('localhost')` da `True`.
+Por tanto: si DATIC exige proxy de salida, defina `HTTPS_PROXY` (y `NO_PROXY` para las direcciones internas) en el
+entorno del backend; si NO hay proxy, asegúrese de que esas variables no queden definidas por error en el servidor (el
+backend enviaría por ahí la descarga de claves y, con el respaldo, el token del usuario). En Windows, sin variables,
+Python también puede leer el proxy configurado en el sistema (por verificar en el servidor real). La conexión a la base
+(`CE_BD_URL`, asyncpg) NO usa estas variables. Proxy real de la Alcaldía: **por verificar con DATIC**.
+
 ## 7. Ruta de salud
 
 | Ruta | Qué responde | Uso |
@@ -160,7 +174,7 @@ En el bloque A no hay datos ni cambios de base: actualizar o volver atrás no pi
 
 | Pendiente | Dónde está |
 |---|---|
-| Conexión a la base (rol `ce_app`, usuario por transacción, variables `CE_BD_*`) | Bloque B del plan (`PLAN_CONSTRUCCION.md`, B-20 a B-27); necesita la aprobación de Erika y el script 37 en `control-entes-prueba`. |
+| Conexión a una base real (rol `ce_app`) | El código existe desde B-24 (`CE_BD_URL`) y se prueba solo contra PostgreSQL local con datos ficticios; contra `control-entes-prueba` necesita la aprobación de Erika y el script 37 ahí (B-40, B-43). |
 | Validación real de la sesión (Supabase) | B-23, depende de la decisión P-01 (`PREGUNTAS_ABIERTAS.md`). |
 | Módulos de negocio (requerimientos, planes, etc.) | Bloque C. |
 | Dónde se enciende el servicio de verdad (servidor de la Alcaldía u otro), tamaño y copias | Bloque D (B-42), decisión de Erika con DATIC. |

@@ -15,7 +15,7 @@ import binascii
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata
 from typing import Final, Literal
 
@@ -32,6 +32,10 @@ VAR_NIVEL_REGISTRO: Final = "CE_NIVEL_REGISTRO"
 # Solo desarrollo y prueba: comprueba el usuario de la base después de CADA consulta (core/contexto_bd.py). Cuesta una
 # consulta más por sentencia; en producción debe estar apagada y la configuración se niega a arrancar si se enciende.
 VAR_VERIFICAR_IDENTIDAD: Final = "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA"
+# B-24: cadena de conexión del rol ce_app (postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>). Lleva una
+# CONTRASEÑA: se guarda en el entorno del servidor, nunca en el repositorio, y jamás se imprime (ni en errores ni en el
+# registro). Sin ella el backend arranca, pero toda ruta que necesite la base responde 503.
+VAR_BD_URL: Final = "CE_BD_URL"
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -41,6 +45,7 @@ _CLAVE_PUBLICABLE = re.compile(r"^sb_publishable_[A-Za-z0-9_-]{10,}$")
 _JWT = re.compile(r"^eyJ[\w-]+\.([\w-]+)\.[\w-]+$")
 _ORIGEN_HTTPS = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?$")
 _ORIGEN_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+_BD_URL = re.compile(r"^postgres(ql)?://[^\s]+$")
 
 
 class ErrorConfiguracion(Exception):
@@ -69,6 +74,7 @@ class Config:
     clave_publicable: str = ""
     nivel_registro: str = "INFO"
     bd_verificar_identidad_por_sentencia: bool = False
+    bd_url: str = field(default="", repr=False)  # lleva la contraseña de ce_app: nunca se muestra
 
     @property
     def documentacion_visible(self) -> bool:
@@ -120,6 +126,10 @@ class Config:
         elif verificar and entorno == "produccion":
             problemas.append(f"{VAR_VERIFICAR_IDENTIDAD} no se permite en producción (solo desarrollo y prueba)")
 
+        bd_url = env.get(VAR_BD_URL, "").strip()
+        if bd_url and not _BD_URL.match(bd_url):
+            problemas.append(f"{VAR_BD_URL} debe ser una dirección postgresql://usuario:clave@servidor:puerto/base")
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -129,6 +139,7 @@ class Config:
             clave_publicable=clave,
             nivel_registro=nivel,
             bd_verificar_identidad_por_sentencia=verificar,
+            bd_url=bd_url,
         )
 
 

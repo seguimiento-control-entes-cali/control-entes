@@ -131,7 +131,7 @@ class Politica:
             return self._entregar(request, ContextoAcceso(sesion, None))
 
         perfiles: ProveedorPerfiles = getattr(request.app.state, "perfiles", None) or PerfilesVacios()
-        perfil = await perfiles.obtener(sesion.sub)
+        perfil = await perfiles.obtener(sesion)
         if perfil is None:
             raise _denegar(request, 403, "La cuenta no tiene perfil en la aplicación.", Codigo.SIN_PERMISO)
         if not perfil.activo:
@@ -151,6 +151,17 @@ class Politica:
         if contexto.rol is not None:
             request.state.rol = contexto.rol.value  # lo lee el registro de peticiones
         return contexto
+
+
+def sesion_de(contexto: ContextoAcceso) -> Sesion:
+    """Sesión validada de una ruta con política ``sesion``, ``cualquier_rol`` o ``roles`` (B-24).
+
+    Si por error se llamara en una ruta pública (sin sesión), responde 401 en lugar de seguir sin usuario: nada se
+    ejecuta en la base sin la identidad del usuario (``core/contexto_bd.py``).
+    """
+    if contexto.sesion is None:
+        raise ErrorApi(401, "Falta el token de acceso (cabecera Authorization: Bearer).", Codigo.CREDENCIALES)
+    return contexto.sesion
 
 
 def acceso_publico() -> ParamDepends:

@@ -23,6 +23,15 @@ assert.strictEqual(hayCambioDeBackend(['README.md', 'backend/Dockerfile']), true
 assert.strictEqual(hayCambioDeBackend(['.github/workflows/backend.yml']), true);
 assert.strictEqual(hayCambioDeBackend(['scripts/detectar-cambios-backend.mjs']), true);
 assert.strictEqual(hayCambioDeBackend(['docs/backend/PLAN_CONSTRUCCION.md']), false);
+// Validación del PR #100 (6-dic-2026): las pruebas del backend LEEN estos archivos de fuera de backend/ (el 00 y los
+// scripts de supabase/, el contrato de la 3.0 y la cifra de tests/rls.test.mjs que repite B-27): si cambian, deben correr.
+assert.strictEqual(hayCambioDeBackend(['supabase/00_instalar_todo.sql']), true);
+assert.strictEqual(hayCambioDeBackend(['supabase/39_alinear_permisos_planes.sql', 'README.md']), true);
+assert.strictEqual(hayCambioDeBackend(['supabase/functions/respaldo/index.ts']), true);
+assert.strictEqual(hayCambioDeBackend(['tests/rls.test.mjs']), true);
+assert.strictEqual(hayCambioDeBackend(['frontend/src/datos/contratos/index.ts']), true);
+assert.strictEqual(hayCambioDeBackend(['tests/otra.test.mjs', 'frontend/src/datos/supabase/index.ts']), false);
+assert.strictEqual(hayCambioDeBackend(['docs/supabase/nota.md', 'otro/supabase/x.sql']), false);
 assert.strictEqual(hayCambioDeBackend(['src/js/01-configuracion.js', 'README.md']), false);
 assert.strictEqual(hayCambioDeBackend(['.github/workflows/frontend.yml']), false);
 assert.strictEqual(hayCambioDeBackend(['.github/workflows/backend.yml.bak']), false);

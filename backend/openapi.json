@@ -1,6 +1,116 @@
 {
   "components": {
     "schemas": {
+      "EventoRespuesta": {
+        "description": "``EventoAuditoria`` de la 3.0 (``frontend/src/dominio/auditoria.ts:6-17``).",
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "cambios": {
+            "title": "Cambios"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "payload": {
+            "title": "Payload"
+          },
+          "prev_hash": {
+            "title": "Prev Hash",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "tabla": {
+            "title": "Tabla",
+            "type": "string"
+          },
+          "usuario": {
+            "title": "Usuario",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tabla",
+          "accion",
+          "registro_id",
+          "usuario",
+          "payload",
+          "cambios",
+          "prev_hash",
+          "hash",
+          "created_at"
+        ],
+        "title": "EventoRespuesta",
+        "type": "object"
+      },
+      "PerfilRespuesta": {
+        "description": "``Perfil`` de la 3.0: ``{ id, correo, nombre, rol, dependenciaId, activo }``.",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "dependenciaId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependenciaid"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "rol": {
+            "enum": [
+              "admin",
+              "alcalde",
+              "secretario",
+              "enlace",
+              "control_interno"
+            ],
+            "title": "Rol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "correo",
+          "nombre",
+          "rol",
+          "dependenciaId",
+          "activo"
+        ],
+        "title": "PerfilRespuesta",
+        "type": "object"
+      },
       "Salud": {
         "description": "Respuesta de ``GET /salud``.",
         "properties": {
@@ -20,6 +130,37 @@
         ],
         "title": "Salud",
         "type": "object"
+      },
+      "VerificacionRespuesta": {
+        "description": "``ResultadoVerificacion`` de la 3.0 (``frontend/src/dominio/auditoria.ts:18-22``).",
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "primer_id_roto": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primer Id Roto"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "total",
+          "primer_id_roto"
+        ],
+        "title": "VerificacionRespuesta",
+        "type": "object"
       }
     }
   },
@@ -30,6 +171,95 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/auditoria/eventos": {
+      "get": {
+        "operationId": "eventos_api_v1_auditoria_eventos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventoRespuesta"
+                  },
+                  "title": "Response Eventos Api V1 Auditoria Eventos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Los 300 eventos más recientes de la pista de auditoría, del más nuevo al más antiguo",
+        "tags": [
+          "auditoria"
+        ]
+      }
+    },
+    "/api/v1/auditoria/verificar": {
+      "post": {
+        "operationId": "verificar_api_v1_auditoria_verificar_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificacionRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Comprueba toda la cadena de huellas SHA-256 (con límite de frecuencia)",
+        "tags": [
+          "auditoria"
+        ]
+      }
+    },
+    "/api/v1/identidad/acceso": {
+      "post": {
+        "operationId": "registrar_acceso_api_v1_identidad_acceso_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registra el ingreso de quien tiene la sesión en public.accesos",
+        "tags": [
+          "identidad"
+        ]
+      }
+    },
+    "/api/v1/identidad/yo": {
+      "get": {
+        "operationId": "yo_api_v1_identidad_yo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PerfilRespuesta"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Yo Api V1 Identidad Yo Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
+        "tags": [
+          "identidad"
+        ]
+      }
+    },
     "/salud": {
       "get": {
         "description": "Responde si el proceso está vivo. No consulta la base (``/salud/lista`` llega con el bloque B).",

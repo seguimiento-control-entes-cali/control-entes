@@ -83,12 +83,16 @@ def url_para(url_servidor: str, base: str, usuario: str | None = None, clave: st
     return urlunsplit((partes.scheme, f"{auth}{host}{puerto}", "/" + base, "", ""))
 
 
-async def _datos_ficticios(con: asyncpg.Connection[asyncpg.Record]) -> dict[str, Cuenta]:
+async def _datos_ficticios(con: asyncpg.Connection[asyncpg.Record], *, como_rls_mjs: bool = False) -> dict[str, Cuenta]:
+    """Cuentas y datos ficticios. ``como_rls_mjs`` (B-27) deja la base IGUAL a la de ``tests/rls.test.mjs:43-81``: sin
+    factores de dos pasos (el 180 de ese archivo exige que Control Interno no tenga uno) y con ``directorio``,
+    ``pm_avances`` y ``pm_avisos``."""
     deps = await con.fetch("select id from public.dependencias order by id limit 2")
     dep = {"A": int(deps[0]["id"]), "B": int(deps[1]["id"])}
     ente = int(await con.fetchval("select min(id) from public.entes"))
     cuentas: dict[str, Cuenta] = {}
-    for clave, (uid, rol, letra, activo, factor) in CUENTAS_FICTICIAS.items():
+    for clave, (uid, rol, letra, activo, factor_sesion) in CUENTAS_FICTICIAS.items():
+        factor = factor_sesion and not como_rls_mjs
         await con.execute(
             "insert into auth.users (id, email) values ($1::uuid, $2)", uid, f"{clave.lower()}.ficticio@ficticio.test"
         )
@@ -127,7 +131,28 @@ async def _datos_ficticios(con: asyncpg.Connection[asyncpg.Record]) -> dict[str,
           ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000c2', {dep["B"]}, 'PRUEBA · acción de B', '2026-02-01', '2026-12-31');
         """
     )
+    if como_rls_mjs:
+        await con.execute(
+            f"""
+            insert into public.directorio (organismo, cargo, nombre)
+              select nombre, 'Secretario(a)', 'Persona inventada' from public.dependencias where id in ({dep["A"]}, {dep["B"]});
+            insert into public.pm_avances (accion_id, plan_id, dependencia_id, fecha_corte, cantidad, descripcion) values
+              ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000b1', {dep["A"]}, '2026-06-30', 10, 'PRUEBA · avance de A'),
+              ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000b1', {dep["B"]}, '2026-06-30', 10, 'PRUEBA · avance de B');
+            insert into public.pm_avisos (accion_id, tipo, fecha_fin, dependencia_id) values
+              ('00000000-0000-4000-8000-0000000000d1', 'previo', '2026-12-31', {dep["A"]});
+            """
+        )
     await con.execute("select set_config('pm.interno', '', false)")
+    if como_rls_mjs:
+        # tests/rls.test.mjs:353-354 (sección 6): Supabase da a authenticated estos permisos sobre storage.objects y la
+        # RLS decide qué filas; una plantilla de la dependencia A ya subida.
+        await con.execute(
+            f"""
+            grant select, insert, update, delete on storage.objects to authenticated;
+            insert into storage.objects (bucket_id, name) values ('plantillas', 'oficio/dep-{dep["A"]}.docx');
+            """
+        )
     return cuentas
 
 
@@ -189,3 +214,91 @@ async def _borrar(base: BaseDePrueba) -> None:
 
 def borrar_base_de_prueba(base: BaseDePrueba) -> None:
     ejecutar(_borrar(base))
+
+
+# ---- B-27: bases con los datos EXACTOS de tests/rls.test.mjs ------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PlantillaRls:
+    """Base preparada una sola vez como la de ``tests/rls.test.mjs`` y usada SOLO como molde: nadie se conecta a ella
+    (``create database ... template`` exige que no tenga conexiones). Cada grupo de pruebas recibe una copia."""
+
+    nombre: str
+    url_admin_servidor: str
+    clave_ce_app: str  # la de la base de sesión: ce_app es un rol del clúster y su contraseña es una sola
+    cuentas: dict[str, Cuenta]
+    dependencias: dict[str, int]  # 'A' y 'B'
+    ente: int
+
+
+@dataclass(frozen=True, slots=True)
+class CopiaRls:
+    nombre: str
+    url_admin: str
+    url_app: str
+
+
+async def _crear_plantilla_rls(base_sesion: BaseDePrueba) -> PlantillaRls:
+    clave = urlsplit(base_sesion.url_app).password
+    if not clave:  # pragma: no cover - la base de sesión siempre fija una
+        raise RuntimeError("La base de sesión no trae la contraseña de ce_app.")
+    nombre = "ce_rls_" + secrets.token_hex(6)
+    servidor = await asyncpg.connect(base_sesion.url_admin_servidor)
+    try:
+        await servidor.execute(f'create database "{nombre}"')  # nombre generado aquí, sin entrada externa
+    finally:
+        await servidor.close()
+    con = await asyncpg.connect(url_para(base_sesion.url_admin_servidor, nombre))
+    try:
+        await con.execute(SUPABASE_SIMULADO.read_text(encoding="utf-8"))
+        # El 37 (dentro del 00) vuelve a comprobar ce_app y no cambia su contraseña: la base de sesión sigue sirviendo.
+        await con.execute(INSTALADOR.read_text(encoding="utf-8"))
+        cuentas = await _datos_ficticios(con, como_rls_mjs=True)
+        deps = await con.fetch("select id from public.dependencias order by id limit 2")
+        ente = int(await con.fetchval("select min(id) from public.entes"))
+    finally:
+        await con.close()
+    return PlantillaRls(
+        nombre=nombre,
+        url_admin_servidor=base_sesion.url_admin_servidor,
+        clave_ce_app=clave,
+        cuentas=cuentas,
+        dependencias={"A": int(deps[0]["id"]), "B": int(deps[1]["id"])},
+        ente=ente,
+    )
+
+
+def crear_plantilla_rls(base_sesion: BaseDePrueba) -> PlantillaRls:
+    return ejecutar(_crear_plantilla_rls(base_sesion))
+
+
+async def _copiar(plantilla: PlantillaRls) -> CopiaRls:
+    nombre = "ce_rls_copia_" + secrets.token_hex(6)
+    servidor = await asyncpg.connect(plantilla.url_admin_servidor)
+    try:
+        await servidor.execute(f'create database "{nombre}" template "{plantilla.nombre}"')  # nombres generados aquí
+    finally:
+        await servidor.close()
+    return CopiaRls(
+        nombre=nombre,
+        url_admin=url_para(plantilla.url_admin_servidor, nombre),
+        url_app=url_para(plantilla.url_admin_servidor, nombre, "ce_app", plantilla.clave_ce_app),
+    )
+
+
+def copiar_plantilla_rls(plantilla: PlantillaRls) -> CopiaRls:
+    return ejecutar(_copiar(plantilla))
+
+
+async def _borrar_base(url_servidor: str, nombre: str) -> None:
+    """Borra una base de B-27. NO toca el rol ce_app (lo sigue usando la base de sesión)."""
+    servidor = await asyncpg.connect(url_servidor)
+    try:
+        await servidor.execute(f'drop database if exists "{nombre}" with (force)')
+    finally:
+        await servidor.close()
+
+
+def borrar_base_rls(url_servidor: str, nombre: str) -> None:
+    ejecutar(_borrar_base(url_servidor, nombre))
