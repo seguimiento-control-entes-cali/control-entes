@@ -24,6 +24,7 @@ const DOCS = [
   ['INSTALACION_Y_MIGRACION.md', 'Instalación y migración'],
   ['CALIDAD_Y_PRUEBAS.md', 'Calidad y pruebas'],
   ['LIMITACIONES_Y_PENDIENTES.md', 'Limitaciones y pendientes'],
+  ['GOBIERNO_Y_OPERACION.md', 'Gobierno y operación'],
   ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI']
 ];
 
