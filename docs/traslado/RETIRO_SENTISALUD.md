@@ -19,7 +19,8 @@ Fecha de preparación: 5-dic-2026.
   **Por verificar** (sección 7.4): que un equipo con la 2.6.0 instalada muestre el aviso.
 - **Paso 4** (scripts 39 y 40): ejecutados en `control-entes-prueba` (39: 16/16; 40: 12/12) y en PRODUCCIÓN el 7-dic-2026
   (~0:20 a. m.; 16/16 y 12/12, tras corregir la guarda del 40 en el PR #101; detalle en el plan, §18).
-- **Paso 5**: quitar la Redirect URL vieja desde el 7-ene-2027.
+- **Paso 5**: quitar la Redirect URL vieja desde el 20-dic-2026 (dos semanas después del aviso del 6-dic; la ventana de fin
+  de año ya no rige, Erika, 7-dic-2026). Sigue necesitando su «sí» expreso (configuración de autenticación).
 
 Texto original de la preparación (5-dic): «solo preparado. Nada se ha publicado, nada se tocó en Supabase y nada se subió
 a `Sentisalud/control-entes`». Todo lo que sigue necesitaba su «sí» expreso (lista completa en la sección 9).
@@ -112,7 +113,7 @@ carpeta y muestra el aviso sin conexión (simulado en Node); y que el nombre `sw
 Orden acordado el 3-nov-2026 (CLAUDE.md, «Plan de traslado de GitHub»): Redirect URLs → **Site URL y `SITIO_URL`** →
 aviso en la dirección vieja → retirar la vieja unas 2 semanas después. Ventana para cambios de Supabase de producción
 (Redirect URLs, Site URL, secretos): **solo antes del 18-dic-2026 o después del 7-ene-2027** (el CLAUDE.md no explica el
-motivo). La decisión del 5-dic agrega: retirar la copia **antes** de los scripts 39 y 40 en producción.
+motivo). **Ya no rige** desde el 7-dic-2026 («voy a trabajar todo el tiempo», Erika). La decisión del 5-dic agrega: retirar la copia **antes** de los scripts 39 y 40 en producción.
 
 | Paso | Qué es | Cuándo (propuesta) | Necesita su «sí» | Riesgo principal | Cómo se deshace |
 |---|---|---|---|---|---|
@@ -121,7 +122,7 @@ motivo). La decisión del 5-dic agrega: retirar la copia **antes** de los script
 | 2 (a) | **Publicar el aviso** en `Sentisalud/control-entes` (dos archivos, sección 6) | Después del paso 1 y, si se puede, de noche o a primera hora, con el mensaje ya enviado | **Sí, expreso**. Publicar en `Sentisalud/control-entes` está en la lista de «sí» del CLAUDE.md | Pestañas abiertas con trabajo sin guardar se recargan (sección 4); los usuarios que no leyeron el mensaje preguntarán | Sección 6, «Volver atrás» |
 | 3 | Comprobar (sección 7) y esperar al menos un día hábil con el aviso arriba | Después del paso 2 | No | Que alguien siga con la 2.6.0 en una pestaña abierta | — |
 | 4 (d) | **Scripts 39 y 40** primero en `control-entes-prueba`, después en producción, según su propio plan (`docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md`, rama aparte) | Solo cuando el paso 3 esté verificado y los dos scripts estén validados y unidos | Primero en prueba: autorización permanente del CLAUDE.md. Producción: la que ese plan indique | Si se aplicaran antes del retiro, la 2.6.0 mostraría los mensajes confusos de la sección 1 | Según el plan de esos scripts (no es parte de este PR) |
-| 5 (c) | **Quitar la Redirect URL vieja** `https://sentisalud.github.io/control-entes/**` | «~2 semanas después» del paso 2. Si el paso 2 se hace después de ~4-dic, esas 2 semanas caen en la ventana cerrada (18-dic a 7-ene): **propuesta: hacerlo desde el 7-ene-2027** | **Sí, expreso** (configuración de autenticación) | Un enlace viejo de correo que siga circulando dejaría de funcionar. Antes de quitarla: confirmar que `SITIO_URL`, las plantillas de correo de Supabase (por verificar su estado: el CLAUDE.md no lo anota) y los correos del resumen no usan la dirección vieja | Volver a agregarla |
+| 5 (c) | **Quitar la Redirect URL vieja** `https://sentisalud.github.io/control-entes/**` | «~2 semanas después» del paso 2. El paso 2 se hizo el 6-dic-2026 y la ventana cerrada ya no rige (Erika, 7-dic-2026): **desde el 20-dic-2026** | **Sí, expreso** (configuración de autenticación) | Un enlace viejo de correo que siga circulando dejaría de funcionar. Antes de quitarla: confirmar que `SITIO_URL`, las plantillas de correo de Supabase (por verificar su estado: el CLAUDE.md no lo anota) y los correos del resumen no usan la dirección vieja | Volver a agregarla |
 | 6 | (Opcional, no decidido) limpiar o archivar el repositorio viejo | Más adelante | **Sí, expreso**, con propuesta aparte | Borrar archivos del repositorio viejo no se puede deshacer fuera del historial de GitHub | — |
 
 Si el paso 1 (Supabase) no se alcanza antes del paso 2: se puede publicar el aviso igual. Mientras tanto un enlace
@@ -212,7 +213,7 @@ responsable indicada en el CLAUDE.md; es una decisión suya y se cambia en `inde
 4. Quitar la Redirect URL vieja (paso 5).
 5. Cualquier limpieza o archivo del repositorio viejo (paso 6).
 6. Confirmar la frase de contacto del aviso y el mensaje a los usuarios (sección 8).
-7. La fecha de cada paso (la propuesta respeta la ventana del 18-dic al 7-ene).
+7. La fecha de cada paso (la ventana del 18-dic al 7-ene ya no rige desde el 7-dic-2026).
 
 ## 10. Observaciones (se reportan aunque no sean de esta tarea)
 

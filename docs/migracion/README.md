@@ -466,11 +466,9 @@ personas y se ajustan al cerrar cada fase.
 > 2026-11-17).
 >
 > **Condiciones fijas:**
-> - **Sin cambios en producción del 2026-12-19 al 2027-01-06**; se retoman normalmente desde el 2027-01-07. Del 14 al
->   18-dic, la Etapa 2 solo hace pasos de lectura en producción (por ejemplo, el `pg_dump --schema-only` de la F4) y
->   trabajo local.
-> - **Pausa por vacaciones** de la responsable del 2026-12-23 al 2027-01-07: la Etapa 2 se detiene y sigue el
->   2027-01-07. Los pasos que cambian producción, como el `alembic stamp` de la F4, se retoman a partir del 2027-01-07.
+> - ~~Sin cambios en producción del 2026-12-19 al 2027-01-06~~ y ~~pausa por vacaciones del 2026-12-23 al 2027-01-07~~:
+>   **ya no rigen** (Erika, 7-dic-2026: «voy a trabajar todo el tiempo»). Los cambios en producción siguen las reglas de siempre (CLAUDE.md, «Seguridad»): primero
+>   `control-entes-prueba`, lectura previa y validación de otro agente.
 > - **El resumen semanal y el aviso diario de planes no se encienden** hasta que DATIC autorice el piloto.
 > - **El proyecto de Supabase de prueba** (para verificar los bloqueos 4 y 5) se decide antes de empezar el bloqueo 4.
 
