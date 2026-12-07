@@ -45,11 +45,14 @@ async function nuevaBase(modo) {
   const d = await abrirPglite('scripts 39 y 40 (' + modo + ')');
   // Sin el 39 o el 40 también se quita el 44 (su protección exige la pm_resolver_prorroga del 39); «con40» es el 00
   // completo, ya con el 44: así esta batería comprueba además que el 44 no cambia nada de lo que piden 39 y 40.
+  // Sin el 39 o el 40 también se quita el 47 (su protección exige las versiones de cerrar_requerimiento y
+  // pm_reportar_avance que dejan el 39 y el 40); «con40» lo trae, y por eso los PDF de abajo se «suben» (storage.objects
+  // con owner = quien registra) y usan el formato de la app.
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40', '44'])
+      ? instaladorSin(['39', '40', '44', '47'])
       : modo === 'con39'
-        ? instaladorSin(['40', '44'])
+        ? instaladorSin(['40', '44', '47'])
         : leerScript('00_instalar_todo.sql')
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -81,6 +84,11 @@ async function nuevaBase(modo) {
     insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin) values
       ('${id(21)}', '${id(1)}', '${id(11)}', ${d.DEP.A.id}, 'PRUEBA · acción de A', '2026-01-01', '2026-12-31'),
       ('${id(22)}', '${id(1)}', '${id(12)}', ${d.DEP.B.id}, 'PRUEBA · acción de B', '2026-01-01', '2026-12-31');
+    -- PDF ya «subidos» por quien los registra (script 47: owner = la cuenta que cierra o reporta)
+    insert into storage.objects (bucket_id, name, owner) values
+      ('soportes', 'pm/${id(1)}/${id(21)}_1.pdf', '${U.secA[0]}'),
+      ('soportes', '2026/RAD_1.pdf', '${U.secA[0]}'),
+      ('soportes', '2026/RAD_2.pdf', '${U.admin[0]}');
     select set_config('pm.interno', '', false);
   `);
   return d;
@@ -1254,7 +1262,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40', '44']));
+  await d.exec(instaladorSin(['39', '40', '44', '47']));
   const previa = await foto(d);
   const datos = async () =>
     (

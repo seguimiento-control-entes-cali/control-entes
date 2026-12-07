@@ -66,6 +66,8 @@ async function preparar(d) {
     insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin) values
       ('00000000-0000-4000-8000-0000000000b1', '${H_A}', ${DEP.A}, 'PRUEBA · acción de A', '2026-12-01', '2027-06-30'),
       ('00000000-0000-4000-8000-0000000000b1', '${H_B}', ${DEP.B}, 'PRUEBA · acción de B', '2026-12-01', '2027-06-30');
+    -- PDF ya «subido» por el secretario de A (script 47: owner = quien cierra; formato <vigencia>/<radicado>_<hora>.pdf)
+    insert into storage.objects (bucket_id, name, owner) values ('soportes', '2026/soporte_1765000000000.pdf', '${U.secA[0]}');
     select set_config('pm.interno', '', false);
   `);
 }
@@ -96,7 +98,7 @@ async function como(d, quien, pasos, aal = 'aal2') {
 // conPdf: el script 39 (H10) exige el PDF y su huella al cerrar; con el 00 completo se envían (la vigencia de la prueba es 2026)
 const cerrar = async (d, quien, dep, aal, conPdf = false) => {
   const id = await reqId(d, dep);
-  const pdf = conPdf ? `, '2026/soporte.pdf', '${'a'.repeat(64)}'` : '';
+  const pdf = conPdf ? `, '2026/soporte_1765000000000.pdf', '${'a'.repeat(64)}'` : '';
   const r = await como(d, quien, [[`select (public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05'${pdf})).estado as estado`, [id]]], aal);
   return r.error ? { error: r.error } : { estado: r.filas[0].estado };
 };
@@ -111,7 +113,7 @@ const enviar = async (d, quien, h, aal) => {
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Base de producción de hoy (sin el 36): el problema EXISTE
 // ---------------------------------------------------------------------------------------------------------------
-await db.exec(instaladorSin(['36', '39', '40', '44']));
+await db.exec(instaladorSin(['36', '39', '40', '44', '47'])); // sin el 39 y el 40 también sin el 47 (su protección los exige)
 await preparar(db);
 const huellaFunc = async (d, f) => (await d.query(`select md5(replace(prosrc, E'\\r', '')) as h from pg_proc where oid = $1::regprocedure`, [f])).rows[0].h;
 const previaCerrar = await huellaFunc(db, CERRAR), previaEnviar = await huellaFunc(db, ENVIAR);
@@ -386,7 +388,7 @@ const F36 = funciones(S36);
   for (const cuerpo of viejas) ok(peligros.some(([re]) => re.test(cuerpo)), 'el barrido detecta la versión anterior');
   // Las dos corregidas son security definer con search_path fijo
   for (const fn of ['cerrar_requerimiento', 'pm_enviar_formulacion']) {
-    ok(/security definer set search_path = public as\s*$/.test(vigente[fn].cabecera) && vigente[fn].f === (fn === 'cerrar_requerimiento' ? '39_alinear_permisos_planes.sql' : '36_rol_nulo_niega.sql'), `${fn}: vigente en el ${fn === 'cerrar_requerimiento' ? '39 (que conserva la protección del 36 y agrega el PDF)' : '36'}, security definer`);
+    ok(/security definer set search_path = public as\s*$/.test(vigente[fn].cabecera) && vigente[fn].f === (fn === 'cerrar_requerimiento' ? '47_soporte_path_propio.sql' : '36_rol_nulo_niega.sql'), `${fn}: vigente en el ${fn === 'cerrar_requerimiento' ? '47 (copia del 39, que conserva la protección del 36 y agrega el PDF; el 47 exige que el PDF sea propio)' : '36'}, security definer`);
   }
   // Las que ya se protegen del nulo siguen haciéndolo (no se tocaron)
   for (const fn of ['escalar_requerimiento', 'pm_revisar_formulacion', 'pm_marcar_sia', 'pm_resolver_prorroga', 'pm_restaurar', 'pm_importar']) {
