@@ -88,14 +88,14 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Respuesta técnica:** `SEGURIDAD.md` §10 (10.1 qué datos, 10.2 cómo se protegen, 10.3 qué falta); `PREGUNTAS_FRECUENTES_TI.md` n.º 15; `LIMITACIONES_Y_PENDIENTES.md` L-04.
 - Número del decreto de la política de datos de la Alcaldía: **por verificar**.
 
-### 7. ¿Por qué el registro de cuentas está abierto? (hallazgo S-2)
+### 7. ¿Alguien puede crearse una cuenta sin invitación? (hallazgo S-2)
 
-- **Respuesta corta:** «Lo encontramos nosotros mismos el 7 de diciembre, revisando para esta reunión. El ajuste de
-  Supabase que permite registrarse está abierto, y la base dejaba activa a toda cuenta @cali.gov.co que confirmara su
-  correo. Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Ese mismo día lo corregimos en prueba y en
-  producción: ahora toda cuenta nueva nace inactiva, sin permisos, hasta que un administrador la active. El registro lo
-  dejamos abierto a propósito [COMPLETAR POR ERIKA: el porqué; DATOS_POR_COMPLETAR n.º 14], y revisamos cada semana las
-  cuentas pendientes.»
+- **Respuesta corta:** «Ya no. Lo encontramos nosotros mismos el 7 de diciembre, revisando para esta reunión: el ajuste
+  de Supabase que permite registrarse estaba abierto, y la base dejaba activa a toda cuenta @cali.gov.co que confirmara
+  su correo. Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Ese mismo día lo cerramos de raíz, en prueba y
+  en producción: toda cuenta nueva nace inactiva, sin permisos, hasta que un administrador la active, y además cerramos
+  el registro público. Hoy las cuentas se crean solo por invitación, desde Gestión de cuentas. Lo comprobamos: un intento
+  de registro lo rechaza el servidor, y la invitación sigue funcionando.»
 - **Si insisten:** «Antes de la corrección, una cuenta así no veía requerimientos, planes, histórico ni directorio,
   porque no tenía dependencia; sí veía la lista de entes, de dependencias y la configuración, y por la falla S-1 (también
   corregida el 7 de diciembre) podía leer los PDF de soporte. Ahora no ve nada salvo su propio perfil.»
@@ -103,8 +103,11 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   registra desde la app».
 - **Respuesta técnica:** `SEGURIDAD.md` §1.6 y §11 (fila S-2); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-01.
 - Estado al 7-dic: script 45 **unido y ejecutado** en prueba y producción (PR #110, `main` e16397e; 8/8 verificaciones;
-  `supabase/45_cuentas_nuevas_inactivas.sql`; `docs/backend/VALIDACION_SCRIPT_45.md`). Riesgo que queda: «invitar» sobre
-  un correo que ya se auto-registró activa esa cuenta sin enviar invitación (`LIMITACIONES_Y_PENDIENTES.md` L-53).
+  `supabase/45_cuentas_nuevas_inactivas.sql`; `docs/backend/VALIDACION_SCRIPT_45.md`). **Registro público cerrado** en
+  prueba y producción (`disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`;
+  `GOBIERNO_Y_OPERACION.md` §6.1). La corrección de «invitar» y «activar» sobre una cuenta que no nació por invitación
+  (`LIMITACIONES_Y_PENDIENTES.md` L-53) está unida en el código (PR #113, `main` b86071c) y falta desplegarla; con el
+  registro cerrado ese caso ya casi no puede darse.
 
 ### 8. ¿Una dependencia puede ver los documentos de otra? (hallazgo S-1)
 
@@ -123,9 +126,9 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 ### 9. ¿Por qué no está integrada con el directorio activo?
 
 - **Respuesta corta:** «Porque se construyó con las cuentas de Supabase, que solo quedan activas con correos
-  @cali.gov.co y las crea el Super administrador. Integrarla con el directorio activo es posible, pero hoy no hay código
+  @cali.gov.co y las crea el Super administrador, solo por invitación. Integrarla con el directorio activo es posible, pero hoy no hay código
   para eso. Si DATIC lo exige, lo planeamos.»
-- **Cuidado:** no diga «solo por invitación»: el registro público sigue abierto por decisión suya (pregunta 7).
+- **Puede decir** «solo por invitación»: el registro público se cerró el 7-dic-2026 en prueba y producción (pregunta 7).
 - **Respuesta técnica:** `SEGURIDAD.md` §1.1; `INSTALACION_Y_MIGRACION.md` §8, punto 9; `PREGUNTAS_FRECUENTES_TI.md` n.º 7.
 
 ### 10. ¿Dónde están las claves con privilegio y quién las tiene?

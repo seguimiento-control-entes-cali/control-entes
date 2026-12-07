@@ -326,11 +326,11 @@ en las librerías que llegan al navegador; el lector de PDF, que va aparte, tien
 **«Les quiero decir también lo que encontramos. El 7 de diciembre, revisando para esta reunión, encontramos dos fallas de
 nivel alto. Las llamamos S-1 y S-2.»**
 
-**«S-2: el registro público de cuentas de Supabase está abierto. Hasta el 7 de diciembre, quien tuviera un correo
+**«S-2: el registro público de cuentas de Supabase estaba abierto. Hasta el 7 de diciembre, quien tuviera un correo
 @cali.gov.co y lo confirmara podía crearse una cuenta que nacía activa, sin invitación. Revisamos: ninguna cuenta activa
-nació de ahí; no hubo abuso. Ese mismo día la corregimos en prueba y en producción: ahora toda cuenta nueva nace
-inactiva, sin permisos, hasta que un administrador la active. El registro lo dejamos abierto a propósito,
-[COMPLETAR POR ERIKA: confirme el porqué; ver DATOS_POR_COMPLETAR n.º 14].»**
+nació de ahí; no hubo abuso. Ese mismo día lo cerramos de raíz, en prueba y en producción: primero, toda cuenta nueva
+nace inactiva, sin permisos, hasta que un administrador la active; y después cerramos el registro público. Hoy las
+cuentas se crean solo por invitación, y lo comprobamos: un intento de registro lo rechaza el servidor.»**
 
 **«S-1: cualquier cuenta activa podía leer los PDF de soporte de otras dependencias, si usaba la API por fuera de la
 pantalla. La pantalla no lo ofrecía. También quedó corregida el 7 de diciembre, en prueba y en producción: ahora cada
@@ -345,7 +345,9 @@ seguridad, con su gravedad y su plan.»**
 > `control-entes-prueba` y en producción con 8/8 verificaciones; en producción antes y después: 32 perfiles, 4 activos,
 > 513 registros de auditoría, 0 eslabones rotos (`supabase/45_cuentas_nuevas_inactivas.sql`;
 > `docs/backend/VALIDACION_SCRIPT_45.md`). El mismo script quitó a quien no ha iniciado sesión las 11 funciones especiales
-> que podía llamar. El registro público sigue abierto por su decisión del 7-dic-2026. **S-1 corregida:** el script 46 se
+> que podía llamar. Después, por su decisión del 7-dic-2026, Claude **cerró el registro público** en prueba y producción
+> («Allow new users to sign up» apagado; `disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`;
+> la invitación sigue funcionando; 32 perfiles y 4 activos, sin cambios). **S-1 corregida:** el script 46 se
 > unió (PR #111, `main` aab8def) y se ejecutó en prueba y producción con 5/5 verificaciones; en producción, con las cuentas
 > activas, el único PDF lo ven el administrador y Control Interno, y no el enlace ni el secretario de otras dependencias
 > (`supabase/46_soportes_por_dependencia.sql`; `docs/backend/VALIDACION_SCRIPT_46.md`). Riesgo que queda (medio): una ruta
@@ -353,9 +355,9 @@ seguridad, con su gravedad y su plan.»**
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §0 (resumen), §1.3 (código de dos pasos), §1.6 y §4.3 (S-2 y S-1), §6 (auditoría),
 §7.6 (sin CSP), §8 (`npm audit --omit=dev`: 0 vulnerabilidades), §9.4 (contraseñas filtradas: solo plan Pro), §10.3
-(Ley 1581); CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)» (registro abierto confirmado en producción; sin abuso; script
-45); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público» (`disable_signup: false`,
-`mailer_autoconfirm: false`) y «Cuentas» (ninguna cuenta activa nació del registro público); ramas
+(Ley 1581); CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)» (registro abierto confirmado en producción; sin abuso; script 45) y «REGISTRO PÚBLICO CERRADO» (cierre en prueba y producción); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`,
+«Registro público» (lectura de la mañana: `disable_signup: false`, `mailer_autoconfirm: false`), «Cuentas» (ninguna
+cuenta activa nació del registro público) y «Notas posteriores» (cierre: `disable_signup: true`, HTTP 422); ramas
 de S-2: `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md` (`main` e16397e); rama de
 S-1: `supabase/46_soportes_por_dependencia.sql` y `docs/backend/VALIDACION_SCRIPT_46.md` (`main` aab8def); lector de PDF:
 `docs/datic/DOCUMENTO_DATIC.md` §8.4 (pdf.js 3.11.174, CVE-2024-4367, mitigada con `isEvalSupported: false`).</sub>

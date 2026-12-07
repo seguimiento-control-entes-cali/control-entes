@@ -49,7 +49,7 @@ después de los controles existentes, antes del tratamiento propuesto.
 | R-1  | Archivos · una cuenta activa lee PDF de otras dependencias (S-1; hoy, solo con una ruta ajena en `p_path`) | Baja               | Alto    | Script 46 (7-dic-2026): solo se lee el PDF de un registro que se ve o que uno subió (`supabase/46_soportes_por_dependencia.sql:11-22`); las rutas ya no se pueden listar | Medio    | Script 47 propuesto (L-02; `docs/backend/VALIDACION_SCRIPT_46.md` §5) |
 | R-2  | Base · pérdida o pausa del proyecto en el plan gratuito                                                    | Baja               | Alto    | Copia diaria; copia externa semanal cifrada; consulta para que no se pause (`.github/workflows/mantener-activo.yml:20-21`)                                               | Medio    | Decidir alojamiento (L-03); simulacro (§3)                            |
 | R-3  | Cuentas · traslado sin método para `auth.users` (identificadores cambian)                                  | Alta (si se migra) | Alto    | Ninguno probado                                                                                                                                                          | Alto     | Ensayo del traslado (L-05)                                            |
-| R-4  | Cuentas · alguien se registra por la API con un correo institucional                                       | Media              | Medio   | Script 45: la cuenta nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`); confirmación de correo                                                | Bajo     | Revisión semanal (§6); corregir «invitar» (L-53)                      |
+| R-4  | Cuentas · alguien se registra por la API con un correo institucional                                       | Baja               | Medio   | Registro público cerrado el 7-dic-2026 (`disable_signup: true`, §6.1); script 45: la cuenta nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`) | Bajo     | Revisión semanal (§6); desplegar la corrección de L-53                |
 | R-5  | Sesión · robo del token por XSS (sesión en `localStorage`, sin CSP)                                        | Baja               | Alto    | React escapa el texto; 0 usos de `innerHTML` ni `dangerouslySetInnerHTML` en `frontend/src` (búsqueda del 7-dic-2026; `SEGURIDAD.md` §7.2)                               | Medio    | CSP (L-08)                                                            |
 | R-6  | Contraseñas · contraseñas débiles o filtradas                                                              | Media              | Medio   | Mínimo de 10 caracteres en la pantalla; MFA obligatorio del administrador (`supabase/27_admin_exige_codigo.sql:28-42`)                                                   | Medio    | Plan de pago para revisar filtradas (L-12); MFA de supervisión (L-24) |
 | R-7  | Datos personales · tratamiento sin aviso de privacidad ni acuerdos con encargados                          | Alta               | Medio   | Celular oculto en la auditoría desde el 41; enmascarado en pantalla                                                                                                      | Alto     | Ley 1581 (L-04), cifrado del celular (L-09)                           |
@@ -146,7 +146,9 @@ Lo que ya se hace (y se puede auditar en GitHub):
    (`INSTALACION_Y_MIGRACION.md` §3.7).
 6. Lo que requiere aprobación expresa de la responsable: secretos, configuración de autenticación, borrar datos, conectar
    las apps al backend, el script 37 (CLAUDE.md, regla de Supabase, punto 3).
-7. Ventana sin cambios en producción: del 19-dic-2026 al 6-ene-2027 (`docs/presentacion/CHULETA.md`, «Fechas»).
+7. Sin ventana cerrada de fin de año: la responsable decidió el 7-dic-2026 trabajar todo el tiempo («voy a trabajar todo
+   el tiempo»; CLAUDE.md del proyecto, «RESPUESTAS de Erika», punto b). Todo cambio en producción sigue la misma regla:
+   primero en prueba, lectura previa y verificación al final (puntos 2 a 4).
 
 Lo que falta **[Propuesta]**: (a) exigir aprobación humana en `main` y quitar el salto de administradores (hallazgo F-2,
 L-39); (b) un **comité de cambios** en la Alcaldía: quién aprueba un cambio en producción (propuesto: la Oficina para lo
@@ -157,38 +159,51 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
 
 ## 6. Cuentas de usuario: altas, bajas y revisión (I-1, D-8, D-18)
 
-### 6.1 Registro público abierto: decisión y controles
+### 6.1 Registro público cerrado: decisión y controles
 
-- **Hecho:** el registro público de Supabase Auth está **abierto** y exige confirmar el correo (`disable_signup: false`,
-  `mailer_autoconfirm: false`; `evidencias/produccion_conteos_2026-12-07.md`).
-- **Decisión:** la responsable del proyecto lo deja abierto (7-dic-2026). El porqué con sus palabras: **[DATO POR COMPLETAR
-  POR ERIKA]** (`docs/presentacion/DATOS_POR_COMPLETAR.md` n.º 14). Ojo: la app no tiene pantalla de registro
-  (`SEGURIDAD.md` §1.1), así que el registro solo se puede usar por la API.
-- **Controles que lo compensan:**
-  1. Desde el script 45 (ejecutado el 7-dic-2026 en prueba y producción, 8/8 verificaciones), toda cuenta nueva nace
-     **inactiva** y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`). Una cuenta inactiva solo ve su propio
-     perfil (política `profiles_read` vigente, `supabase/05_actividad_informes.sql:35-36`; `current_rol()` filtra por `activo`: `supabase/27_admin_exige_codigo.sql:41`).
-  2. Solo el Super administrador, con código de dos pasos, activa cuentas (`supabase/functions/gestion-cuentas/index.ts:54-62`;
-     política `profiles_upd`, `supabase/01_schema.sql:350-351`).
-  3. Revisión semanal de cuentas pendientes (§6.2).
-- **Riesgo que queda:** «invitar» sobre un correo que ya se auto-registró activa esa cuenta sin enviar invitación
-  (`gestion-cuentas/index.ts:100-111`; L-53). Mientras se corrige, **no usar «Invitar usuario» con un correo que ya
-  aparece en «Otras cuentas»**: confirmar primero con la persona.
+- **Antes:** el registro público de Supabase Auth estaba **abierto** y exigía confirmar el correo (`disable_signup: false`,
+  `mailer_autoconfirm: false`; lectura de la mañana del 7-dic-2026 en `evidencias/produccion_conteos_2026-12-07.md`). La
+  app no tiene pantalla de registro (`SEGURIDAD.md` §1.1): solo se podía usar por la API.
+- **Decisión:** el 7-dic-2026, con la recomendación de Claude (la app no tiene pantalla de registro y la invitación basta),
+  la responsable decidió **cerrarlo** («okey entonces ciérralo»; CLAUDE.md del proyecto, «RESPUESTAS de Erika» y
+  «REGISTRO PÚBLICO CERRADO»).
+- **Hecho:** Claude lo cerró ese día, primero en `control-entes-prueba` y luego en producción: Authentication → Sign In /
+  Providers → «Allow new users to sign up» **apagado**; lo demás quedó igual (confirmar el correo encendido; vinculación
+  manual e ingreso anónimo apagados). Comprobado en los dos: `/auth/v1/settings` devuelve `disable_signup: true`; un
+  intento de registro con un correo ficticio responde **HTTP 422 `signup_disabled`** («Signups not allowed for this
+  instance»); la invitación desde el panel sigue funcionando (probado en prueba: cuenta invitada con `invited_at` y perfil
+  inactivo). En producción, `/v3/` siguió respondiendo 200 y las cuentas no cambiaron (32, de ellas 4 activas). Salidas
+  en `evidencias/produccion_conteos_2026-12-07.md`, «Notas posteriores». **Volver atrás:** encender la misma opción (es
+  configuración de autenticación: requiere el «sí» de la responsable).
+- **Desde entonces las cuentas se crean solo por invitación**, desde Gestión de cuentas (§6.2). S-2 queda cerrado de raíz.
+- **Defensa en profundidad que se mantiene:**
+  1. Script 45 (ejecutado el 7-dic-2026 en prueba y producción, 8/8 verificaciones): toda cuenta nueva nace **inactiva**
+     y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`). Una cuenta inactiva solo ve su propio perfil
+     (política `profiles_read` vigente, `supabase/05_actividad_informes.sql:35-36`; `current_rol()` filtra por `activo`:
+     `supabase/27_admin_exige_codigo.sql:41`).
+  2. Solo el Super administrador activo, con código de dos pasos, gestiona cuentas
+     (`supabase/functions/gestion-cuentas/index.ts:60-68` en `main` b86071c; política `profiles_upd`,
+     `supabase/01_schema.sql:350-351`).
+  3. Corrección de L-53 (PR #113, `main` b86071c): al activar o preparar una cuenta que no nació por invitación ni la creó
+     la función, `gestion-cuentas` le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace
+     para que el titular defina la suya (`gestion-cuentas/index.ts:95-121`; `gestion-cuentas/reglas.js:33`). **Unida en el
+     repositorio, sin desplegar todavía en Supabase: por desplegar, primero en prueba.**
+  4. Revisión semanal de cuentas inactivas nuevas (§6.2).
 
 ### 6.2 Procedimiento [Propuesta]
 
-| Caso                                     | Quién pide                                     | Quién aprueba                                                     | Cómo se hace en la app                                                                                                                                                                                                 |
-| ---------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alta de secretario o director            | La dependencia (oficio o correo institucional) | Oficina de la Secretaría Privada                                  | Cuentas y roles → «Preparar» y «Activar e invitar», o «Crear e invitar ya» (`frontend/src/features/cuentas/PantallaCuentas.tsx:431-460`, `:579-606`)                                                                   |
-| Alta de enlace, Control Interno, Alcalde | El jefe de la dependencia o del área           | Oficina de la Secretaría Privada                                  | «Invitar usuario» (`PantallaCuentas.tsx:651`)                                                                                                                                                                          |
-| Cuenta que llegó por el registro público | Nadie la pidió por el canal                    | Oficina, tras confirmar con la persona por un canal institucional | Si se confirma: en «Otras cuentas», asignar rol y dependencia y activarla (`PantallaCuentas.tsx:327-375`). Si no: dejarla inactiva y anotarla.                                                                         |
-| Cambio de titular (rotación)             | La dependencia                                 | Oficina                                                           | «Cambiar titular»: el correo pasa al nuevo titular y la contraseña anterior deja de servir (`gestion-cuentas/index.ts:163-188`)                                                                                        |
-| Baja (retiro, traslado)                  | Talento Humano o la dependencia                | Oficina                                                           | «Desactivar»: bloquea el ingreso en Auth y marca el perfil inactivo (`gestion-cuentas/index.ts:235-245`). No se borra la cuenta, para conservar quién hizo cada cosa (los autores se guardan sin llave foránea, L-44). |
-| Pérdida del celular (MFA)                | La persona                                     | Administrador                                                     | Authentication → Users → borrar su factor; lo activa de nuevo al ingresar (`docs/DESPLIEGUE.md:113-114`)                                                                                                               |
+| Caso                                                                                                   | Quién pide                                     | Quién aprueba                                                     | Cómo se hace en la app                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alta de secretario o director                                                                          | La dependencia (oficio o correo institucional) | Oficina de la Secretaría Privada                                  | Cuentas y roles → «Preparar» y «Activar e invitar», o «Crear e invitar ya» (`frontend/src/features/cuentas/PantallaCuentas.tsx:431-460`, `:579-606`)                                                                                         |
+| Alta de enlace, Control Interno, Alcalde                                                               | El jefe de la dependencia o del área           | Oficina de la Secretaría Privada                                  | «Invitar usuario» (`PantallaCuentas.tsx:651`)                                                                                                                                                                                                |
+| Cuenta inactiva que nadie pidió (creada antes del cierre del registro el 7-dic-2026, o desde el panel) | Nadie la pidió por el canal                    | Oficina, tras confirmar con la persona por un canal institucional | Si se confirma: en «Otras cuentas», asignar rol y dependencia y activarla (`PantallaCuentas.tsx:328-392` en `main` b86071c; con la corrección de L-53 desplegada, la activación reinicia su contraseña). Si no: dejarla inactiva y anotarla. |
+| Cambio de titular (rotación)                                                                           | La dependencia                                 | Oficina                                                           | «Cambiar titular»: el correo pasa al nuevo titular y la contraseña anterior deja de servir (`gestion-cuentas/index.ts:163-188`)                                                                                                              |
+| Baja (retiro, traslado)                                                                                | Talento Humano o la dependencia                | Oficina                                                           | «Desactivar»: bloquea el ingreso en Auth y marca el perfil inactivo (`gestion-cuentas/index.ts:235-245`). No se borra la cuenta, para conservar quién hizo cada cosa (los autores se guardan sin llave foránea, L-44).                       |
+| Pérdida del celular (MFA)                                                                              | La persona                                     | Administrador                                                     | Authentication → Users → borrar su factor; lo activa de nuevo al ingresar (`docs/DESPLIEGUE.md:113-114`)                                                                                                                                     |
 
 **Revisión periódica [Propuesta]:**
 
-- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (posibles registros públicos). Responsable: **[DATO POR
+- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (con el registro público cerrado deberían ser solo invitaciones pendientes). Responsable: **[DATO POR
   COMPLETAR POR ERIKA, n.º 16]**.
 - **Trimestral:** lista de cuentas activas contra la planta de personal y los secretarios vigentes; desactivar las que
   sobren; anotar la revisión en `docs/`.
@@ -294,8 +309,9 @@ lectura):
   momento de usarlos y nunca escritos en archivos (CLAUDE.md, regla de Supabase, punto 1).
 - **Escrituras en producción**, todas con autorización de la responsable (expresa, o la permanente del 4-dic-2026 para
   scripts ya validados por otro agente); los scripts y la función se ensayaron antes en `control-entes-prueba`: scripts 32, 33, 34, 36, 38, 39, 40, 41, 44, 45 y 46; despliegue de la función `respaldo` (versión 6); cambio del
-  secreto `SITIO_URL` a la dirección nueva (una dirección pública) (CLAUDE.md, secciones de cada script y «PASO 1
-  HECHO»; los scripts 45 y 46, dato del coordinador del 7-dic-2026). Para el 46 se hizo además, en producción, una
+  secreto `SITIO_URL` a la dirección nueva (una dirección pública); cierre del registro público en la configuración de
+  Auth el 7-dic-2026, con la decisión expresa de la responsable (§6.1) (CLAUDE.md, secciones de cada script, «PASO 1
+  HECHO» y «REGISTRO PÚBLICO CERRADO»; los scripts 45 y 46, dato del coordinador del 7-dic-2026). Para el 46 se hizo además, en producción, una
   simulación de solo lectura de qué PDF de soporte ve cada cuenta activa (`evidencias/produccion_conteos_2026-12-07.md`,
   «Notas posteriores»).
 - **Excel reales de control:** se procesaron en el equipo de la responsable para comparar zonas horarias y versiones de
@@ -313,7 +329,7 @@ tratamiento de datos del servicio de IA usado (§10).
 
 ## 12. Transferencia de conocimiento y soporte (I-12, D-12, D-13) [Propuesta]
 
-**Sesiones con DATIC** (2 horas cada una; fechas por acordar en la cita; nada en producción del 19-dic al 6-ene):
+**Sesiones con DATIC** (2 horas cada una; fechas por acordar en la cita; sin ventana cerrada de fin de año):
 
 | Sesión | Tema                                           | Documentos                                                    | Práctica                                                                 |
 | ------ | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------ |
