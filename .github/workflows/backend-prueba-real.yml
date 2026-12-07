@@ -1,0 +1,62 @@
+# Pruebas REALES del backend contra control-entes-prueba (docs/backend/PLAN_CONSTRUCCION.md, B-41 y B-43).
+# SOLO A MANO (Actions → «Backend · prueba real» → Run workflow): nunca en envíos ni en solicitudes de cambios.
+# Usa UN secreto del repositorio, CE_PRUEBA_BD_URL: la cadena de conexión de ce_app por el pooler compartido en modo
+# transacción (usuario ce_app.znyodmfsuqegjhaknggt, puerto 6543). Lo crea Erika; el valor nunca va en el repositorio
+# (guía paso a paso: docs/backend/GUIA_PRUEBA_REAL_B41.md).
+# Las pruebas (backend/tests/prueba_real/) son de SOLO LECTURA (catálogo o transacciones readonly) y con un usuario
+# inventado. Dos barreras contra producción: el paso «Comprobar que NO es producción» de abajo y
+# backend/tests/prueba_real/guardas.py, que detiene pytest antes de abrir una sola conexión.
+name: Backend · prueba real
+on:
+  workflow_dispatch:
+
+# Permisos mínimos: solo leer el código.
+permissions:
+  contents: read
+
+# Una sola ejecución a la vez (no se cruzan dos corridas contra la misma base de prueba).
+concurrency:
+  group: backend-prueba-real
+  cancel-in-progress: false
+
+jobs:
+  prueba-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # El secreto se entrega SOLO a los dos pasos que lo usan (no a las acciones de terceros: checkout y setup-uv).
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Comprobar que NO es producción (sin mostrar la cadena)
+        shell: bash
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+        run: |
+          shopt -s nocasematch
+          if [[ -z "$CE_PRUEBA_BD_URL" ]]; then
+            echo "Falta el secreto CE_PRUEBA_BD_URL (ver docs/backend/GUIA_PRUEBA_REAL_B41.md)."; exit 1
+          fi
+          if [[ "$CE_PRUEBA_BD_URL" == *xnerfqmjgunqddpwpoep* ]]; then
+            echo "DETENIDO: la cadena apunta a PRODUCCIÓN. Estas pruebas solo corren contra control-entes-prueba."; exit 1
+          fi
+          if [[ "$CE_PRUEBA_BD_URL" != *znyodmfsuqegjhaknggt* ]]; then
+            echo "DETENIDO: la cadena no es la de control-entes-prueba."; exit 1
+          fi
+          echo "La cadena es de control-entes-prueba."
+      # Versión fijada por su huella (la misma que backend.yml: v10.4.1).
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - name: Dependencias (exactas, de uv.lock)
+        run: uv sync --locked
+      - name: Pruebas reales (solo lectura)
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+          # Sin el secreto, las pruebas FALLAN (no se omiten en silencio).
+          CE_EXIGIR_PRUEBA_REAL: '1'
+        run: uv run pytest tests/prueba_real -m prueba_real -p no:cacheprovider
