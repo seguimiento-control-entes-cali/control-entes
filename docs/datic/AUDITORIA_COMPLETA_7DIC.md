@@ -3,7 +3,7 @@
 Mirada de un ingeniero de DATIC que recibe aplicaciones. **Solo lectura:** no se cambió código, scripts,
 configuración ni Supabase. Base revisada: `origin/main` **cb15971** («Matriz de permisos por rol y módulo…», 7-dic-2026
 00:55). Ramas abiertas del backend leídas sin unir: `feat/backend-b24-27` (b7e5132, PR #100) y `feat/backend-b30-31`
-(8795ce5, PR #103). La rama `feat/backend-b32-33` existe solo en la carpeta local (apunta a 8795ce5, sin subir a GitHub).
+(8795ce5, PR #103). La rama `feat/backend-b32-33` existe solo en la carpeta local (apunta a 8795ce5, sin subir a GitHub). **Actualización del validador (7-dic):** ya está en GitHub (`origin/feat/backend-b32-33`) y el PR #100 ya se unió (`main` 0eca619).
 
 **Capas evaluadas** (cada fila dice a cuál se refiere):
 
@@ -35,7 +35,7 @@ encargo (13 puntos).
 | Tipos compartidos | **Parcial** | Generar los modelos del backend (o validar su forma) a partir de `frontend/src/datos/contratos/index.ts` o del `openapi.json`, para que front y back no se separen. | [3.0] tipos de la base generados y revisados en CI: `frontend/package.json` scripts `tipos:bd` / `tipos:bd:revisar`, archivo `frontend/src/datos/supabase/tipos.generados.ts`. [Backend] solo se comparten los códigos de error (prueba B-04: `PLAN_CONSTRUCCION.md:55`). No hay un paquete de tipos común. |
 | `.env.example` | **Completo** | Al conectar la base (bloque B), agregar las variables de conexión. | `backend/.env.example` (`CE_ENTORNO`, `CE_ORIGENES_PERMITIDOS`) y `frontend/.env.example` (`VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). La 2.6.2 usa `configuracion.json` (solo clave pública). |
 | README | **Completo** | Mantenerlo al día. | `README.md` (105 líneas, actualizado 5-dic), `backend/README.md`, `frontend/README.md`, `docs/README.md` (índice), `scripts/README.md`, `supabase/functions/README.md`, `tests/README.md`. |
-| Orden del repositorio | **Parcial** | Fijar versiones de `etl/requirements.txt` o retirarlo en F8 (AD-26, abierto). Subir a GitHub la rama local `feat/backend-b32-33` (regla «Nada se pierde»). | `AUDITORIA_DATIC.md:96`; `git branch --list "*b32*"` muestra la rama local sin `origin/feat/backend-b32-33`. |
+| Orden del repositorio | **Parcial** | Fijar versiones de `etl/requirements.txt` o retirarlo en F8 (AD-26, abierto). Subir a GitHub la rama local `feat/backend-b32-33` (regla «Nada se pierde»; **hecho después del corte**: `origin/feat/backend-b32-33` existe). | `AUDITORIA_DATIC.md:96`; `git branch --list "*b32*"` muestra la rama local sin `origin/feat/backend-b32-33`. |
 
 ## 2. Base de datos
 
@@ -43,7 +43,7 @@ encargo (13 puntos).
 |---|---|---|---|
 | Migraciones versionadas | **Completo** | Nada (aprovechar para documentar a DATIC el método). | Scripts numerados `supabase/01` a `41` idempotentes, con verificación al final; instalador generado `supabase/00_instalar_todo.sql` (`scripts/generar-instalador.mjs`, prueba `tests/instalador.test.cjs`); huella del esquema `supabase/huella_esquema.json` revisada en CI (`frontend/package.json`, `bd:huella:revisar`); guiones de vuelta atrás `supabase/consultas/deshacer_28.sql`, `deshacer_39.sql`, `deshacer_40.sql`. No se usa el formato de migraciones de la CLI de Supabase (decisión de diseño, no defecto). |
 | Seeds (datos iniciales y ficticios) | **Completo** | Nada. | `supabase/02_seed.sql` (catálogos de entes y dependencias); `tests/sql/datos_ficticios_respaldo.sql`; `datos/demo/` (datos ficticios de la demo). |
-| Llaves foráneas | **Parcial** | Decidir P23 (llaves de `created_by`, `accesos.user_id`, etc. hacia `profiles`). | `requerimientos` con `references` a `entes` y `dependencias` (`supabase/01_schema.sql:92-93`); llaves de id en histórico, directorio y notificaciones (scripts 32 y 33, en producción según CLAUDE.md); prueba `tests/llaves-foraneas.test.mjs`. Pendiente P23 «Pendiente de decisión» (`docs/LEY_1581_README.md:210`). |
+| Llaves foráneas | **Parcial** | Decidir P23 (llaves de `created_by`, `accesos.user_id`, etc. hacia `profiles`). | `requerimientos` con `references` a `entes` y `dependencias` (`supabase/01_schema.sql:93-94`); llaves de id en histórico, directorio y notificaciones (scripts 32 y 33, en producción según CLAUDE.md); prueba `tests/llaves-foraneas.test.mjs`. Pendiente P23 «Pendiente de decisión» (`docs/LEY_1581_README.md:210`). |
 | Índices | **Completo (por verificar el rendimiento)** | Medirlos con la prueba de carga (B-44 / P28). | 34 `create index` en los scripts 01-41 (conteo con grep) más los índices de llaves del script 34 (55→73 en producción, CLAUDE.md); `tests/medir-p20-p22.test.mjs`. |
 | Campos de auditoría en cada fila (creado_por, fecha_creacion, modificado_por, fecha_modificacion) | **Parcial** | Si DATIC lo exige, agregar `updated_at`/`updated_by` en `requerimientos` y planes con un script nuevo; hoy esa información está en `audit_log` (más completa, pero exige consultar la bitácora). | `requerimientos` tiene `created_by` y `created_at` pero **no** `updated_by`/`updated_at` (`01_schema.sql:89-104`); `profiles` solo `created_at` (`01_schema.sql:45-53`); `directorio` sí tiene `updated_by` (`00_instalar_todo.sql:551`). Cada cambio queda en `audit_log` con usuario, fecha y «de → a» (`01_schema.sql:153-164`, `:197-205`). |
 | Borrado lógico | **Parcial (por diseño)** | Documentar a DATIC la regla: requerimientos no se borran; planes van a papelera restaurable desde la bitácora; documentos con `eliminado_at`. Definir con la TRD cuándo se borra de verdad (P11). | `requerimientos`: no existe política `for delete` (solo `req_read`, `req_ins`, `req_upd`, `01_schema.sql:354-362`): nadie la borra por la API. `archivo_documentos.eliminado_at`/`eliminado_por` (`00_instalar_todo.sql:2100-2101`); papelera y `pm_restaurar` (`00_instalar_todo.sql:2165-2259`). Planes, hallazgos y acciones sí tienen borrado físico (`28_planes_quien_hace_que.sql:214,236,258`), recuperable desde `audit_log`. |
@@ -60,7 +60,7 @@ encargo (13 puntos).
 | Contraseñas con hash | **Completo (delegado) · Por verificar (algoritmo)** | Pedir a Supabase/DATIC la confirmación del algoritmo y de la protección contra contraseñas filtradas (V2.1.7). | La app no guarda contraseñas: `profiles` no tiene columna de clave (`01_schema.sql:45-53`); las maneja Supabase Auth (fuera del repositorio). Política propia: 10 caracteres con letras y números (`docs/SEGURIDAD.md:19`), por debajo de ASVS V2.1.1 (12); se deja así por decisión de Erika del 5-dic (CLAUDE.md). |
 | Roles y permisos por dependencia | **Completo (técnico) · Parcial (normativo)** | Hacer el script 43 «Registrar la suscripción»; actualizar citas a REG-ORG-0073; reglas para cerrar planes y borrar hallazgos; validar la matriz con el DACI y Jurídica. | 5 roles en la base (`01_schema.sql:49-50`); RLS por dependencia; matriz `docs/datic/MATRIZ_PERMISOS_ROLES.md` (5 brechas en `:44-60`); scripts 39 y 40 en producción (CLAUDE.md). |
 | Políticas RLS | **Completo** | Medir rendimiento antes de optimizar (P26). | 27/27 tablas con RLS y 158 políticas (grep); pruebas por rol en PostgreSQL real (PGlite) en CI: `tests/rls.test.mjs`, `permisos-sobrantes`, `rol-nulo-niega`, `permisos-planes-39-40` (`tests/ejecutar-pruebas.cjs:10-13`; `CE_PGLITE` fijado en `.github/workflows/pruebas.yml:17-21`). |
-| Validación de entradas | **Completo (base) · Parcial (pantallas)** | En el backend, validar cada entrada con modelos Pydantic al hacer cada módulo (ya es el patrón). | La base rechaza lo inválido aunque se salte la pantalla: formato de radicado, fechas, cierre con ORFEO (`01_schema.sql:94-116`), guardas de cierre (`39_alinear_permisos_planes.sql:522`). Validación en pantalla: no se revisó formulario por formulario (**por verificar**). |
+| Validación de entradas | **Completo (base) · Parcial (pantallas)** | En el backend, validar cada entrada con modelos Pydantic al hacer cada módulo (ya es el patrón). | La base rechaza lo inválido aunque se salte la pantalla: formato de radicado, fechas, cierre con ORFEO (`01_schema.sql:95-116`), guardas de cierre (`39_alinear_permisos_planes.sql:522`). Validación en pantalla: no se revisó formulario por formulario (**por verificar**). |
 | Inyección SQL | **Completo** | Mantener los candados. | [2.6.2/3.0] solo usan la API de Supabase con parámetros (`.from()`, `.rpc()`; 79 llamadas en `frontend/src/datos/supabase/index.ts`). [Backend] asyncpg con consultas parametrizadas y candado que revisa el árbol sintáctico del código (`backend/tests/unit/test_candados_sql.py`, B-22b en `PLAN_CONSTRUCCION.md:124`). |
 | XSS [3.0] | **Completo** | Nada. | React escapa el texto; 0 usos de `dangerouslySetInnerHTML` en `frontend/src` (grep). |
 | XSS [2.6.2] | **Parcial / por verificar** | Si la 2.6.2 sigue en uso, revisar uno a uno los 103 `innerHTML`; si se retira, no invertir. | Función de escape `esc` (`src/js/02-utilidades.js:12-16`) usada en las plantillas; no se comprobó que los 103 `innerHTML` (grep) la usen todos. |
@@ -89,15 +89,15 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 
 | Elemento | Estado | Qué hay que hacer | Evidencia |
 |---|---|---|---|
-| Registro de requerimientos por ente de control | **Completo** | Nada. | `requerimientos.ente_id` obligatorio con llave a `entes` (`supabase/01_schema.sql:92`); pantallas `frontend/src/features/requerimientos/PantallaRequerimientos.tsx` y `PantallaCarga.tsx`. |
-| Radicados | **Completo** | Nada. | Formato y unicidad en la base: `requerimientos_radicado_fmt`, `requerimientos_radicado_unq`, `requerimientos_orfeo_unq` (`01_schema.sql:107-109`). |
-| Fechas de vencimiento | **Completo** | Nada. | `fecha_limite` obligatoria y no anterior a la radicación (`01_schema.sql:96,110`); fecha de Colombia en el servidor (script 22, `tests/fecha-colombia.test.cjs`). |
-| Responsables | **Completo** | Nada. | `dependencia_id` obligatorio (`01_schema.sql:93`); directorio de secretarios y directores (`04_directorio_notificaciones.sql:7`). |
-| Estados | **Parcial (por diseño)** | Si el negocio pide más estados (p. ej. «en trámite», «prorrogado») para requerimientos, script nuevo; los planes ya tienen estados propios. | Requerimientos solo `abierto` / `cerrado` (`01_schema.sql:97`); el semáforo agrega la urgencia. |
-| Adjuntos | **Completo** | Nada. | Cierre con PDF obligatorio y huella (`soporte_path`, `soporte_hash`, `01_schema.sql:100-101`; guarda `trg_req_cierre_guard`, `39_alinear_permisos_planes.sql:522`); archivo documental de planes (`20_norma_cgsc_y_memoria.sql:172`). |
+| Registro de requerimientos por ente de control | **Completo** | Nada. | `requerimientos.ente_id` obligatorio con llave a `entes` (`supabase/01_schema.sql:93`); pantallas `frontend/src/features/requerimientos/PantallaRequerimientos.tsx` y `PantallaCarga.tsx`. |
+| Radicados | **Completo** | Nada. | Formato y unicidad en la base: `requerimientos_radicado_fmt`, `requerimientos_radicado_unq`, `requerimientos_orfeo_unq` (`01_schema.sql:108-110`). |
+| Fechas de vencimiento | **Completo** | Nada. | `fecha_limite` obligatoria y no anterior a la radicación (`01_schema.sql:97,111`); fecha de Colombia en el servidor (script 22, `tests/fecha-colombia.test.cjs`). |
+| Responsables | **Completo** | Nada. | `dependencia_id` obligatorio (`01_schema.sql:94`); directorio de secretarios y directores (`04_directorio_notificaciones.sql:7`). |
+| Estados | **Parcial (por diseño)** | Si el negocio pide más estados (p. ej. «en trámite», «prorrogado») para requerimientos, script nuevo; los planes ya tienen estados propios. | Requerimientos solo `abierto` / `cerrado` (`01_schema.sql:98`); el semáforo agrega la urgencia. |
+| Adjuntos | **Completo** | Nada. | Cierre con PDF obligatorio y huella (`soporte_path`, `soporte_hash`, `01_schema.sql:101-102`; guarda `trg_req_cierre_guard`, `39_alinear_permisos_planes.sql:522`); archivo documental de planes (`20_norma_cgsc_y_memoria.sql:172`). |
 | Alertas de vencimiento por correo | **Parcial (construido, apagado)** | Que DATIC entregue la cuenta SMTP (`SMTP_USER`, `SMTP_PASS`); autorizar el piloto; instalar el 24 y la función `avisos-planes` en producción. | Funciones `supabase/functions/resumen-semanal/index.ts:15-16` (pide SMTP) y `avisos-planes/` (72 verificaciones, `tests/avisos-planes.test.cjs`); resumen desactivado desde el 29-oct y el 24 no instalado en producción (CLAUDE.md). Hoy la alerta efectiva es la pantalla de Alertas y el envío manual por WhatsApp (`frontend/src/features/requerimientos/PantallaAlertas.tsx`, `notificaciones`). |
 | Semáforo de cumplimiento | **Completo** | Nada. | Vista `v_requerimientos` (`01_schema.sql:124-138`, umbral `dias_rojo` configurable `:18`); recálculo en el navegador (`src/js/05-reglas-de-negocio.js:15`); pantalla Cumplimiento (`frontend/src/features/cumplimiento/`). |
-| Historial de respuestas | **Parcial** | Si se necesita más de una respuesta por requerimiento (respuestas parciales, reiteraciones), diseñar una tabla de respuestas; hoy el historial está solo en la bitácora. | Un requerimiento guarda una sola respuesta (`orfeo_salida`, `fecha_cierre`, `01_schema.sql:98-99`); cada cambio queda en `audit_log`; «Proyectar respuesta» genera el oficio en Word (`supabase/30_proyectar_respuesta.sql:2`). Histórico 2024-2026 aparte (`03_historico.sql`). |
+| Historial de respuestas | **Parcial** | Si se necesita más de una respuesta por requerimiento (respuestas parciales, reiteraciones), diseñar una tabla de respuestas; hoy el historial está solo en la bitácora. | Un requerimiento guarda una sola respuesta (`orfeo_salida`, `fecha_cierre`, `01_schema.sql:99-100`); cada cambio queda en `audit_log`; «Proyectar respuesta» genera el oficio en Word (`supabase/30_proyectar_respuesta.sql:2`). Histórico 2024-2026 aparte (`03_historico.sql`). |
 | Búsqueda y filtros | **Completo** | Nada. | `filtrarRequerimientos` (`frontend/src/features/requerimientos/PantallaRequerimientos.tsx:15,384`); filtros en histórico, cumplimiento, planes. |
 | Exportación a Excel | **Parcial** | Requerimientos e histórico exportan **CSV** (abre en Excel); si DATIC o el usuario exige `.xlsx`, cambiarlo usando SheetJS, que ya está en el proyecto. | CSV: `PantallaReportes.tsx:28`, `PantallaHistorico.tsx:106-110`; `.xlsx` en Planes (`frontend/src/dominio/planes-exportar.ts`) con SheetJS 0.20.3 (`frontend/package.json`). |
 | Exportación a PDF | **Parcial** | Se hace con «Imprimir → Guardar como PDF» del navegador; si se requiere un PDF generado con membrete y huella sin pasar por la impresora, agregarlo. | `window.print()` en `PantallaReportes.tsx:20` y `frontend/src/features/informe/PantallaInforme.tsx:320`; el informe ejecutivo registra su huella (`05_actividad_informes.sql:14-23`). |
@@ -109,7 +109,7 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Elemento | Estado | Qué hay que hacer | Evidencia |
 |---|---|---|---|
 | Formato único de respuesta [Backend] | **Completo** | Nada. | RFC 9457 `application/problem+json` con `codigo` estable (`backend/src/control_entes/core/errores.py:1,22`); prueba `backend/tests/unit/test_errores.py` (401 a 500, B-04). |
-| Formato de error [3.0] | **Completo** | Nada. | Clase `ErrorDatos` con tipo (`frontend/src/datos/supabase/index.ts:1066`) y contratos de error compartidos (`frontend/src/datos/contratos/index.ts`). |
+| Formato de error [3.0] | **Completo** | Nada. | Clase `ErrorDatos` con tipo en los contratos compartidos (`frontend/src/datos/contratos/index.ts:33`). |
 | Mensajes claros al usuario | **Completo (2.6.2 y 3.0)** | Nada. | Traducción de errores de la base a frases (`src/js/04-capa-de-datos.js:629-636`: «Ese radicado ya existe…», «Tu rol no tiene permiso…»). |
 | Páginas de error | **Parcial** | Una pantalla «no encontrada» con explicación (hoy redirige en silencio al inicio); el límite de errores ya existe. | Ruta `*` redirige a la pantalla inicial (`frontend/src/features/navegacion/Marco.tsx:298`); límite de errores de React (`frontend/src/shared/ui/LimiteErrores.tsx:17`). |
 | Logs [Backend] | **Completo** | Definir con DATIC rotación y conservación (AD-10). | Registro en JSON por línea con id de petición, sin token ni cuerpo (`backend/src/control_entes/core/registro.py:12,47-56`; prueba `test_registro.py`, B-05). |
@@ -208,11 +208,11 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 5. **Revisión automática de dependencias vulnerables y de secretos en CI** (AD-9): Dependabot, `npm audit`, `pip-audit`,
    escaneo de la imagen, escáner de secretos; fijar las acciones de GitHub por huella (F-3) y `permissions:` (F-4).
 6. **CSP en la 3.0 y cabeceras de seguridad** del backend o del proxy (AD-8).
-7. **Subir a GitHub la rama local `feat/backend-b32-33`** (hoy solo está en este equipo: riesgo de perder trabajo).
+7. ~~**Subir a GitHub la rama local `feat/backend-b32-33`**~~ (hecho después del corte: `origin/feat/backend-b32-33` existe).
 
 ### Importante
 
-8. Terminar y validar el backend por bloques: unir PR #100 (B-24 a B-27) y #103 (B-30, B-31) con validación de otro
+8. Terminar y validar el backend por bloques: PR #100 (B-24 a B-27) **ya unido** (`main` 0eca619); unir #103 (B-30, B-31) con validación de otro
    agente; seguir con B-32 a B-38; preproducción (B-42) y prueba de carga (B-44).
 9. Registrar las **descargas** de soportes y documentos en la auditoría (hoy no quedan).
 10. **Cobertura medida** en las tres capas y el recorrido E2E en CI, con uno nuevo para la 3.0 (AD-20).
@@ -256,3 +256,36 @@ primero que aparece). Lo fuerte para DATIC: RLS en todas las tablas con pruebas 
 inmutable con cadena de huellas, copia diaria, CI obligatoria, TypeScript y mypy estrictos, backend con capas vigiladas
 por candados. Lo débil: plataforma de producción, normativa de datos personales, revisión de dependencias, cobertura sin
 medir, documentación técnica atrasada y backend aún sin conectar.
+
+## 17. Validación independiente (7-dic-2026)
+
+Agente validador distinto del autor; solo lectura de `cb15971` y `origin/main` 0eca619 (sin correr pruebas pesadas ni
+tocar Supabase).
+
+- **Conteo:** 116 líneas de tabla − 13 encabezados = **103 filas**; por el primer estado: Completo 53, Parcial 37, Falta
+  10, Por verificar 3. Coincide con §16.
+- **Evidencias comprobadas contra `cb15971` (37):** `README.md:55-56`; `backend/pyproject.toml:79-106`;
+  `27_admin_exige_codigo.sql:1-10`; `gestion-cuentas/index.ts:32,42`; `07_correo_institucional.sql:4`;
+  `respaldo/index.ts:40` (`CONSERVAR = 14`); `RESPALDOS.md:63-64`; `scripts/build.mjs:52-53`; `main.py:7-9`, `:98-105`,
+  `:123-126`; `config.py:42`, `:142-148`; `errores.py:1,22`; `backend.yml:81,83,85,147`; `01_schema.sql:18`, `:49-50`,
+  `:219-226`, `:229-230`, `:354-362`; `28_planes_quien_hace_que.sql:214,236,258`; `39_alinear_permisos_planes.sql:522`;
+  `pruebas.yml:10-23`; `ejecutar-pruebas.cjs:10-13`; `LimiteErrores.tsx:17`; `Marco.tsx:298`;
+  `reportar-errores.ts:1-7`; `tsconfig.app.json:14-18`; `MODELO_DE_DATOS.md:3-4`; `LEY_1581_README.md:172,189,210,216-218`;
+  `publicar.yml:6-7`; `02-utilidades.js:12-16`; `vite.config.ts:14`; `PantallaReportes.tsx:20,28`;
+  `PantallaHistorico.tsx:106-110`; `PantallaInforme.tsx:320`; `05_actividad_informes.sql:14-23`;
+  `AUDITORIA_DATIC.md:92,96`; `PLAN_CONSTRUCCION.md:80,293`; `openapi.json:32-33`; `mantener-activo.yml:58`;
+  `30_proyectar_respuesta.sql:2`; `SEGURIDAD.md:19`; `05-reglas-de-negocio.js:15`. Todas existen y dicen lo afirmado,
+  salvo lo corregido abajo.
+- **Corregido por el validador:** números de línea de `supabase/01_schema.sql` en la tabla de `requerimientos`, que
+  estaban corridos una línea (ente 93, dependencia 94, fecha límite 97 y su regla 111, estado 98, respuesta 99-100,
+  soporte 101-102, únicos 108-109 y formato del radicado 110); `ErrorDatos` está en
+  `frontend/src/datos/contratos/index.ts:33`, no en `datos/supabase/index.ts:1066`.
+- **Desactualizado desde el corte cb15971 (anotado en el texto):** `feat/backend-b32-33` ya está en GitHub; el PR #100
+  (B-24 a B-27) ya está unido en `main` 0eca619, así que la fila «Organización por módulos [Backend]» y §1 ya no
+  describen `main` (allí ahora hay módulos de identidad y auditoría: por verificar en detalle). Además, si se unen los
+  PR #105 (citas REG-ORG-0073 en `CONTROL_INTERNO_QUE_HACE.md`) y #108 (`SECURITY.md` y `.github/dependabot.yml`), las
+  filas «Canal para reportar vulnerabilidades», «Revisión de dependencias vulnerables» (parte Dependabot) y «Norma de
+  planes» pasan a Parcial o Completo.
+- **Matiz:** la fila «Copias de seguridad» cita `copia-externa.yml:15-18` para «externa semanal cifrada»; esas líneas
+  muestran el horario semanal, el cifrado está en otra parte del flujo.
+- **Veredicto:** APROBADO CON OBSERVACIONES.
