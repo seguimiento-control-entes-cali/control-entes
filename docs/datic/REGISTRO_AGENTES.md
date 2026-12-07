@@ -147,9 +147,52 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 
 ## Anotados después del corte del 5-dic-2026 (cada agente se anota al crearse; la cifra se consolida en el próximo corte)
 
-| Fecha | Rol | Modelo | Tarea | Rama / PR |
-|---|---|---|---|---|
-| 6-dic-2026 | Implementador | Opus | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR #103, borrador; depende del PR #100) |
+> 7-dic-2026 (coordinador): se agregan 36 agentes creados el 7-dic que no estaban anotados (fuente: registros
+> `agent-*.meta.json` de Claude Code modificados después del tercer corte; descripción tal cual). No se repiten los 4 que ya
+> figuraban: B-30/B-31, script 44, frente 2 y «Validar PR #101 guarda del 40» (validador n.º 39, anotado en el tercer corte;
+> su archivo se modificó después de las 04:10 UTC, ver arriba). Total de registros en el equipo al anotarlos: 123 (incluye el
+> excluido): 84 + 2 (script 44 y frente 2) + 36 = 122 anotados + 1 excluido.
+> La cifra, la clasificación definitiva y la diapositiva se actualizan en el cuarto corte (8-dic-2026).
+
+| Fecha      | Rol                              | Modelo | Tarea                                                                          | Rama / PR                                                      |
+| ---------- | -------------------------------- | ------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| 6-dic-2026 | Implementador                    | Opus   | Implementar B-30 (módulo `catalogos`) y B-31 (módulo `directorio`) del backend | `feat/backend-b30-31` (PR #103, borrador; depende del PR #100) |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #102 bitácora                                                       | PR #102                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #98 tras unir main                                                  | PR #98                                                         |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Experto normativa: matriz de permisos                                          | PR #104                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Verificar normas REG-ORG-0073                                                  | `docs/norma-reg-org-0073`                                      |
+| 7-dic-2026 | Implementador                    | Opus   | Poner al día PR #100 backend                                                   | PR #100                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar matriz de permisos                                                     | PR #104                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #100 al día                                                         | PR #100                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Auditoría completa del repositorio                                             | `docs/auditoria-completa-7dic`                                 |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #103 B-30 y B-31                                                    | PR #103                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar script 44 (PR #107)                                                    | PR #107                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR 105, 106 y 108                                                      | PR #105, #106, #108                                            |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Expediente DATIC: arquitectura y datos                                         | PR #112                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Expediente DATIC: seguridad y calidad                                          | PR #112                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Expediente DATIC: funciones e instalación                                      | PR #112                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #109 B-32 y B-33                                                    | PR #109                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Expediente: resumen, límites y FAQ                                             | PR #112                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Script 45: cuentas nuevas inactivas y anon                                     | PR #110                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Guía de presentación para Erika                                                | PR #112                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar y corregir expediente DATIC                                            | PR #112                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Script 46: PDF de soportes por dependencia                                     | PR #111                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar guía de presentación                                                   | PR #112                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar script 45 (PR #110)                                                    | PR #110                                                        |
+| 7-dic-2026 | Análisis, documentos y auditoría | Opus   | Auditor DATIC del expediente                                                   | PR #112                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar script 46 (PR #111)                                                    | PR #111                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Resolver hallazgos del auditor DATIC                                           | PR #112                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar correcciones del expediente                                            | PR #112                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Corregir invitar/activar en gestion-cuentas                                    | PR #113                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Implementar script 47 p_path                                                   | PR #114                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar PR #113 gestion-cuentas                                                | PR #113                                                        |
+| 7-dic-2026 | Implementador                    | Opus   | Expediente: registro cerrado y fechas                                          | PR #115                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar script 47 (PR #114)                                                    | PR #114                                                        |
+| 7-dic-2026 | Validador                        | Opus   | Validar docs registro cerrado                                                  | PR #115                                                        |
+| 7-dic-2026 | Validador                        | Sonnet | Validar PDF regenerado PR #116                                                 | PR #116 y #117                                                 |
+| 7-dic-2026 | Implementador                    | Opus   | Backend B-34 y B-35                                                            | `feat/backend-b34-35`                                          |
+| 7-dic-2026 | Implementador                    | Opus   | Ajustar script 37 y flujo B-43                                                 | `fix/script-37-listo-prueba`                                   |
+| 7-dic-2026 | Validador                        | Sonnet | Validar backend B-34 y B-35                                                    | `validar/b34-35`                                               |
 
 ## Excluido (no es de este proyecto)
 
