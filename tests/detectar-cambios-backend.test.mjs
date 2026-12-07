@@ -30,6 +30,10 @@ assert.strictEqual(hayCambioDeBackend(['supabase/39_alinear_permisos_planes.sql'
 assert.strictEqual(hayCambioDeBackend(['supabase/functions/respaldo/index.ts']), true);
 assert.strictEqual(hayCambioDeBackend(['tests/rls.test.mjs']), true);
 assert.strictEqual(hayCambioDeBackend(['frontend/src/datos/contratos/index.ts']), true);
+// Validación del PR #109: el dominio de la 3.0 lo leen la paridad del histórico y las pruebas de contrato.
+assert.strictEqual(hayCambioDeBackend(['frontend/src/dominio/historico.ts']), true);
+assert.strictEqual(hayCambioDeBackend(['frontend/src/dominio/excel-control/lectura.ts']), true);
+assert.strictEqual(hayCambioDeBackend(['frontend/src/componentes/otro.tsx']), false);
 assert.strictEqual(hayCambioDeBackend(['tests/otra.test.mjs', 'frontend/src/datos/supabase/index.ts']), false);
 assert.strictEqual(hayCambioDeBackend(['docs/supabase/nota.md', 'otro/supabase/x.sql']), false);
 assert.strictEqual(hayCambioDeBackend(['src/js/01-configuracion.js', 'README.md']), false);

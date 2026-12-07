@@ -277,8 +277,8 @@ Cada paso: casos de uso + endpoints de DISENO §11 + pruebas de contrato, permis
 |---|---|---|---|
 | `[~]` B-30 | `catalogos` (incluye plantillas en Storage, simulado en local). **Hecho, sin validar** (6-dic-2026, rama `feat/backend-b30-31`; DISENO_BACKEND §16.1): 10 rutas; plantillas con `core/almacen.py` (simulación en memoria con las reglas del script 30; en producción 503 hasta B-34) | Bajo | No |
 | `[~]` B-31 | `directorio`. **Hecho, sin validar** (6-dic-2026, rama `feat/backend-b30-31`; DISENO_BACKEND §16.2): 3 rutas; el riesgo de la dependencia por nombre (`04:36`) queda igual que hoy y probado | Bajo (dependencia por nombre, `04:36`) | No |
-| `[ ]` B-32 | `historico` (lectura + carga) | **Alto**: `cargar_historico` borra y reinserta por vigencia (`16_carga_excel.sql:63`) y salta su control sin usuario (`16:49`) | No |
-| `[ ]` B-33 | `actividad` y `cruces` (analitica, notificaciones) | Bajo | No |
+| `[~]` B-32 | `historico` (lectura + carga). **Hecho, sin validar** (7-dic-2026, rama `feat/backend-b32-33`; DISENO_BACKEND §17.3): 2 rutas; la carga solo por admin, siempre con el usuario fijado y en una transacción (probado: una carga fallida no borra nada) | **Alto**: `cargar_historico` borra y reinserta por vigencia (`16_carga_excel.sql:63`) y salta su control sin usuario (`16:49`) | No |
+| `[~]` B-33 | `actividad` y `cruces` (analitica, notificaciones). **Hecho, sin validar** (7-dic-2026, rama `feat/backend-b32-33`; DISENO_BACKEND §17.1 y §17.2): 6 + 4 rutas | Bajo | No |
 | `[ ]` B-34 | `archivo` (adaptador de Storage con el token del usuario) | Medio (no se puede simular Storage completo en local: por verificar cómo) | No |
 | `[ ]` B-35 | `requerimientos` (lista, crear, cierre con PDF, escalar, enlace) | Medio: cierre en dos pasos (Storage + RPC) y borrar el PDF si falla, igual que `frontend/src/datos/supabase/index.ts:1042-1055` | No |
 | `[ ]` B-36 | `planes` en 4 partes: lectura → escrituras → avances y documentos → importación, papelera, prórrogas, formulación | Alto (el más grande; políticas del script 28) | No |
