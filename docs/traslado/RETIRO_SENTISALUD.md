@@ -17,8 +17,8 @@ Fecha de preparación: 5-dic-2026.
   dirección nueva `/v3/` responde 200.
 - **Paso 3**: por decisión de Erika («avísales, no importa») no se espera el día hábil ni el mensaje previo.
   **Por verificar** (sección 7.4): que un equipo con la 2.6.0 instalada muestre el aviso.
-- **Paso 4** (scripts 39 y 40): ejecutados en `control-entes-prueba` (39: 16/16; 40: 12/12). Producción: pendiente de
-  la corrección de la guarda del 40 (PR #101).
+- **Paso 4** (scripts 39 y 40): ejecutados en `control-entes-prueba` (39: 16/16; 40: 12/12) y en PRODUCCIÓN el 7-dic-2026
+  (~0:20 a. m.; 16/16 y 12/12, tras corregir la guarda del 40 en el PR #101; detalle en el plan, §18).
 - **Paso 5**: quitar la Redirect URL vieja desde el 7-ene-2027.
 
 Texto original de la preparación (5-dic): «solo preparado. Nada se ha publicado, nada se tocó en Supabase y nada se subió

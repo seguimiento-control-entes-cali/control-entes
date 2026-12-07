@@ -1250,3 +1250,21 @@ hecho («Registrar la suscripción», script 43; H12 por decisión de Erika): co
   `pm_acciones_rol_guard` y `pm_revisar_avance`): las 9 deben salir «antes del 39».
 - La rama está detrás de `main` (base efb3374, `main` b0b2d92); GitHub la marca unible. Antes de unir, actualizar con
   `main` y repetir las pruebas.
+
+## 18. Ejecución en Supabase (6 y 7-dic-2026, coordinador, autorización permanente de Erika)
+
+- **Unión:** PR #94 unido (main e190599). Corrección de la guarda del 40 (PR #101, validado por otro agente, main a9731a9).
+- **`control-entes-prueba`:** 39 → 16/16 en true; 40 → 12/12 en true. Después: huella de `audit_trigger` 0c0e9f1d… (script 41
+  intacto), 50 filas de auditoría, 0 eslabones rotos, 0 restos de las autopruebas.
+- **Hallazgo en la lectura previa de producción:** `pm_revisar_avance` tenía la huella 34f959a698bb66f957e17ae51543815b, desconocida
+  para la guarda del 40. Es el texto del script 19 con saltos de línea CRLF y un espacio en las 2 líneas vacías (sin espacios,
+  idéntico al 19, comentarios incluidos: f64b96da…). No se ejecutó nada hasta corregirlo desde la raíz (PR #101: variante
+  aceptada de forma explícita, prueba que la reproduce con la huella exacta y que falla sin la corrección).
+- **Producción (7-dic-2026, ~0:20 a. m.):**
+  - Lectura previa: 9/9 funciones en estado conocido, 6 políticas, sin columna ni disparadores nuevos, 3 planes, 5 hallazgos,
+    7 acciones, 204 requerimientos, auditoría 513 filas y 0 eslabones rotos.
+  - 39: 16/16 en true (se envió con el encabezado de comentarios abreviado; los cuerpos de las funciones son idénticos, como lo
+    confirman las huellas). 40: 12/12 en true.
+  - Después: los mismos conteos, 0 restos de autopruebas, auditoría 513 filas y 0 eslabones rotos, `audit_trigger` 0c0e9f1d….
+- **Por verificar:** un caso real en la app de cada regla nueva (suscribir con todo validado, nadie valida lo propio, el Super
+  administrador ya no reporta avances).
