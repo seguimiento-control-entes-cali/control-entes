@@ -3016,7 +3016,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "3f56d3b7514f4ffbba04e533a8f7ae19",
+      "md5": "d3d0a9f0f35819f3368963b4cc0fd8f9",
       "nombre": "escalar_requerimiento",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_canal text",
@@ -3246,6 +3246,14 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "92e011cc8a7b3da5d0466f5722432cad",
+      "nombre": "pm_prorrogas_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "ad7f1702c40e57e626b40101d1e726a8",
       "nombre": "pm_reinsertar",
       "devuelve": "void",
@@ -3274,7 +3282,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "a425c1497b564d0b86206c41ac34320b",
+      "md5": "c4c7fb65e2d805168e9e8100e50a93f0",
       "nombre": "pm_resolver_prorroga",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_estado text, p_radicado text, p_fecha date",
@@ -4217,6 +4225,11 @@
       "tabla": "pm_prorrogas",
       "nombre": "trg_audit_pm_pror",
       "definicion": "CREATE TRIGGER trg_audit_pm_pror AFTER INSERT OR DELETE OR UPDATE ON public.pm_prorrogas FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "pm_prorrogas",
+      "nombre": "trg_pm_prorrogas_guard",
+      "definicion": "CREATE TRIGGER trg_pm_prorrogas_guard BEFORE INSERT OR DELETE OR UPDATE ON public.pm_prorrogas FOR EACH ROW EXECUTE FUNCTION pm_prorrogas_guard()"
     },
     {
       "tabla": "pm_traslados",
@@ -5612,6 +5625,21 @@
     {
       "rol": "service_role",
       "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "anon",
+      "funcion": "pm_prorrogas_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "pm_prorrogas_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_prorrogas_guard",
       "argumentos": ""
     },
     {

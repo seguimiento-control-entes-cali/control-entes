@@ -80,6 +80,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 30 | 5-dic-2026 | Opus | Textos copia diaria tras el 38 |
 | 31 | 5-dic-2026 | Opus | Backend B-24 a B-27 |
 | 32 | 6-dic-2026 | Opus | Implementar backend B-30 y B-31 |
+| — | 7-dic-2026 | Opus | Script 44: prórrogas y escalar (B11, B12) · rama `fix/prorrogas-y-escalar-44` (después del tercer corte: el número y la cifra se asignan en el próximo corte) |
 
 ## Validadores independientes · 39
 
