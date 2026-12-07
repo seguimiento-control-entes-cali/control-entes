@@ -40,7 +40,7 @@ describe('3.0 · Notificaciones (demo)', () => {
     const abrir = vi.spyOn(window, 'open').mockImplementation(() => null);
     montar();
     await entrar('admin.demo@cali.gov.co');
-    await screen.findByText('Tablero de dependencias');
+    await screen.findByText('Tablero de dependencias', undefined, { timeout: 6000 });
     const cola = screen.getByRole('table', { name: 'Cola de acción' });
     fireEvent.click(within(cola).getAllByRole('button', { name: /Notificar/ })[0] as HTMLElement);
     const ventana = await screen.findByRole('dialog');

@@ -218,15 +218,4 @@ export function semillaPlanes(hoy: string): DatosPlanes {
   return st;
 }
 
-/** pmDemoView: secretario y enlace solo ven las acciones de su dependencia (y sus planes y hallazgos). */
-export function vistaPorDependencia(st: DatosPlanes, dep: number | null): DatosPlanes {
-  const acciones = st.acciones.filter(a => String(a.dependencia_id) === String(dep));
-  const hid = new Set(acciones.map(a => a.hallazgo_id)),
-    pid = new Set(acciones.map(a => a.plan_id));
-  return {
-    planes: st.planes.filter(p => pid.has(p.id)),
-    hallazgos: st.hallazgos.filter(h => hid.has(h.id)),
-    acciones,
-    avances: st.avances.filter(v => String(v.dependencia_id) === String(dep))
-  };
-}
+export { vistaPorDependencia } from '../../dominio/planes';

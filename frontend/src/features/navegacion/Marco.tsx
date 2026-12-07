@@ -1,14 +1,18 @@
 // Marco de la aplicación, con la MISMA estructura y clases de la 2.x (src/index.html, renderNav, renderTabbar y la
 // barra superior de src/js/06-interfaz-base.js): menú lateral con escudo e íconos, barra superior con título,
 // subtítulo, reloj y estado, aviso de demostración y barra inferior en el celular.
-import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import type { Perfil } from '../../datos/contratos';
+import { nombreCorto } from '../../dominio/directorio';
 import { ICONO, menuDe, pantallaInicial, pestanasDe, TITULO } from '../../dominio/menu';
-import { NOMBRE_ROL } from '../../dominio/roles';
+import { NOMBRE_ROL, ROLES, type Rol } from '../../dominio/roles';
 import { Icono, LimiteErrores, Tarjeta } from '../../shared/ui';
+import { useInsignias } from './insignias';
 import { useReportarErrores } from './reportar-errores';
-import { useDatos } from '../sesion/contexto';
+import { conDependencia, datosVistaPrevia, type VistaPrevia } from './vista-previa';
+import { ContextoDatos, useDatos } from '../sesion/contexto';
 import { VentanaMiCuenta } from '../sesion/MiCuenta';
 import { PantallaDirectorio } from '../directorio/PantallaDirectorio';
 import { PantallaHistorico } from '../historico/PantallaHistorico';
@@ -95,6 +99,59 @@ const leerContraido = () => {
   }
 };
 
+/** Selectores «Mi vista / Vista previa» y dependencia de la barra superior (#demoRole y #demoDep de la 2.x). */
+function SelectorVistaPrevia({
+  vp,
+  cambiar
+}: {
+  vp: VistaPrevia | null;
+  cambiar: (v: VistaPrevia | null) => void;
+}) {
+  const { catalogos } = useDatos();
+  const deps = useQuery({ queryKey: ['dependencias'], queryFn: () => catalogos.dependencias() });
+  const lista = (deps.data ?? [])
+    .filter(d => d.activo)
+    .sort((a, b) => nombreCorto(a.nombre).localeCompare(nombreCorto(b.nombre), 'es'));
+  const elegirRol = (r: Rol) =>
+    cambiar(
+      r === 'admin'
+        ? null
+        : { rol: r, dependenciaId: conDependencia(r) ? (vp?.dependenciaId ?? lista[0]?.id ?? null) : null }
+    );
+  return (
+    <>
+      <select
+        className="hide-m"
+        title="Vista previa por rol (solo lectura)"
+        aria-label="Vista previa por rol"
+        value={vp?.rol ?? 'admin'}
+        onChange={e => elegirRol(e.target.value as Rol)}
+      >
+        {ROLES.map(r => (
+          <option key={r} value={r}>
+            {(r === 'admin' ? 'Mi vista: ' : 'Vista previa: ') + NOMBRE_ROL[r]}
+          </option>
+        ))}
+      </select>
+      {vp && conDependencia(vp.rol) && (
+        <select
+          className="hide-m"
+          title="Dependencia de la vista previa"
+          aria-label="Dependencia de la vista previa"
+          value={vp.dependenciaId ?? ''}
+          onChange={e => cambiar({ ...vp, dependenciaId: +e.target.value })}
+        >
+          {lista.map(d => (
+            <option key={d.id} value={d.id}>
+              {nombreCorto(d.nombre)}
+            </option>
+          ))}
+        </select>
+      )}
+    </>
+  );
+}
+
 export function Marco({
   perfil,
   alSalir,
@@ -104,10 +161,63 @@ export function Marco({
   alSalir: () => void;
   demo?: boolean;
 }) {
-  const { sistema } = useDatos();
-  const reportar = useReportarErrores(sistema, demo);
+  const datos = useDatos();
+  const reportar = useReportarErrores(datos.sistema, demo);
+  const [vp, setVp] = useState<VistaPrevia | null>(null);
+  // Datos de solo lectura y caché aparte: lo que se ve en la vista previa no se mezcla con «Mi vista»
+  const datosVp = useMemo(() => (vp ? datosVistaPrevia(datos, vp) : null), [datos, vp]);
+  const clienteVp = useMemo(() => (vp ? new QueryClient() : null), [vp]);
+  useEffect(() => () => clienteVp?.clear(), [clienteVp]);
+  const efectivo: Perfil = vp
+    ? { ...perfil, rol: vp.rol, dependenciaId: conDependencia(vp.rol) ? vp.dependenciaId : null }
+    : perfil;
+  const cuerpo = (
+    <Cuerpo
+      perfil={efectivo}
+      alSalir={alSalir}
+      demo={demo}
+      reportar={reportar}
+      vistaPrevia={perfil.rol === 'admin' ? { vp, cambiar: setVp } : null}
+    />
+  );
+  return (
+    <ProveedorVigencia>
+      {datosVp && clienteVp ? (
+        <ContextoDatos.Provider value={datosVp}>
+          <QueryClientProvider client={clienteVp}>{cuerpo}</QueryClientProvider>
+        </ContextoDatos.Provider>
+      ) : (
+        cuerpo
+      )}
+    </ProveedorVigencia>
+  );
+}
+
+function Cuerpo({
+  perfil,
+  alSalir,
+  demo,
+  reportar,
+  vistaPrevia
+}: {
+  perfil: Perfil;
+  alSalir: () => void;
+  demo: boolean;
+  reportar: (mensaje: string, detalle?: Record<string, unknown>) => void;
+  vistaPrevia: { vp: VistaPrevia | null; cambiar: (v: VistaPrevia | null) => void } | null;
+}) {
+  const { catalogos } = useDatos();
   const grupos = menuDe(perfil.rol);
   const textos = new Map(grupos.flatMap(g => g.opciones.map(o => [o.id, o.texto] as const)));
+  const ids = useMemo(() => new Set(textos.keys()), [perfil.rol]); // eslint-disable-line react-hooks/exhaustive-deps
+  const insignias = useInsignias(perfil, ids);
+  const vp = vistaPrevia?.vp ?? null;
+  const deps = useQuery({
+    queryKey: ['dependencias'],
+    queryFn: () => catalogos.dependencias(),
+    enabled: !!vp
+  });
+  const depVp = vp?.dependenciaId != null ? deps.data?.find(d => d.id === vp.dependenciaId)?.nombre : null;
   const pestanas = pestanasDe(perfil.rol);
   const [abierto, setAbierto] = useState(false);
   const [miCuenta, setMiCuenta] = useState(false);
@@ -128,7 +238,7 @@ export function Marco({
   };
 
   return (
-    <ProveedorVigencia>
+    <>
       <div className={'app' + (abierto ? ' open' : '') + (contraido ? ' collapsed' : '')}>
         <aside className="sidebar">
           <div className="brand">
@@ -162,6 +272,11 @@ export function Marco({
                   >
                     <Icono nombre={ICONO[o.id] ?? 'fa-circle'} />
                     <span className="nav-label">{o.texto}</span>
+                    {insignias[o.id] ? (
+                      <span className="badge" aria-hidden="true">
+                        {insignias[o.id]}
+                      </span>
+                    ) : null}
                   </NavLink>
                 ))}
               </div>
@@ -216,13 +331,32 @@ export function Marco({
               <small>{subtitulo}</small>
             </div>
             <div className="spacer" />
+            {vistaPrevia && <SelectorVistaPrevia vp={vp} cambiar={vistaPrevia.cambiar} />}
             {(VISTAS_CON_VIGENCIA as readonly string[]).includes(vista) && textos.has(vista) && (
               <SelectorVigencia />
             )}
             <Reloj />
             <Modo demo={demo} />
           </header>
-          {demo && (
+          {vp && vistaPrevia && (
+            <div className="banner" role="status">
+              <b>
+                Vista previa: {NOMBRE_ROL[vp.rol]}
+                {depVp ? ' · ' + nombreCorto(depVp) : ''}.
+              </b>{' '}
+              Así ve la app esta persona. Es solo de lectura: no se guarda ni se envía nada.{' '}
+              <a
+                href="#"
+                onClick={e => {
+                  e.preventDefault();
+                  vistaPrevia.cambiar(null);
+                }}
+              >
+                Volver a mi vista
+              </a>
+            </div>
+          )}
+          {demo && !vp && (
             <div className="banner">
               <b>Versión de demostración con datos de ejemplo.</b> Los nombres, cifras y radicados son
               ficticios y no corresponden a la realidad. En la versión institucional los datos reales viven en
@@ -317,6 +451,6 @@ export function Marco({
           <span>Menú</span>
         </button>
       </nav>
-    </ProveedorVigencia>
+    </>
   );
 }

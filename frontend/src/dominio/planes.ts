@@ -673,6 +673,33 @@ export const puedeReportar = (a: Pick<Accion, 'dependencia_id'> | null, rol: str
   (['admin', 'control_interno'].includes(rol) ||
     (['secretario', 'enlace'].includes(rol) && !!dep && String(a.dependencia_id) === String(dep)));
 export const puedeEditarPlanes = (rol: string) => ['admin', 'control_interno'].includes(rol);
+
+/** pmDemoView: secretario y enlace solo ven las acciones de su dependencia (y sus planes y hallazgos). */
+export function vistaPorDependencia(st: DatosPlanes, dep: number | null): DatosPlanes {
+  const acciones = st.acciones.filter(a => String(a.dependencia_id) === String(dep));
+  const hid = new Set(acciones.map(a => a.hallazgo_id)),
+    pid = new Set(acciones.map(a => a.plan_id));
+  return {
+    planes: st.planes.filter(p => pid.has(p.id)),
+    hallazgos: st.hallazgos.filter(h => hid.has(h.id)),
+    acciones,
+    avances: st.avances.filter(v => String(v.dependencia_id) === String(dep))
+  };
+}
+
+/**
+ * pmBadge (insignia del menú): para quien edita planes, los avances por validar; para secretaría y enlace, sus
+ * acciones vencidas o por vencer sin un avance pendiente de validación.
+ */
+export function insigniaPlanes(d: DatosPlanes, rol: string, hoy: string): number {
+  if (puedeEditarPlanes(rol)) return d.avances.filter(v => v.estado === 'reportado').length;
+  if (rol === 'secretario' || rol === 'enlace')
+    return d.acciones.filter(a => {
+      const k = estadoAccion(a, hoy).k;
+      return (k === 'vencida' || k === 'proxima') && !pendiente(a, d.avances);
+    }).length;
+  return 0;
+}
 export const TIPOS_EJERCICIO = [
   'Auditoría financiera y de gestión',
   'Auditoría de cumplimiento',

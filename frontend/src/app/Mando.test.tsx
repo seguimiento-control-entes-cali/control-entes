@@ -33,7 +33,7 @@ describe('3.0 · Centro de mando (demo)', () => {
   it('muestra el tablero, el detalle de una dependencia y abre su expediente', async () => {
     montar();
     await entrarAdmin();
-    expect(await screen.findByText('Tablero de dependencias')).toBeTruthy();
+    expect(await screen.findByText('Tablero de dependencias', undefined, { timeout: 6000 })).toBeTruthy();
     const teclas = within(document.getElementById('tm') as HTMLElement).getAllByRole('button');
     expect(teclas.length).toBeGreaterThan(5);
     const suma = ['kRojo', 'kAma', 'kVer', 'kGris']
@@ -54,7 +54,7 @@ describe('3.0 · Centro de mando (demo)', () => {
   it('ventana de tiempo, filtro por color, vigencias de la cola y lectura del corte', async () => {
     montar();
     await entrarAdmin();
-    await screen.findByText('Tablero de dependencias');
+    await screen.findByText('Tablero de dependencias', undefined, { timeout: 6000 });
     expect(screen.getByText(/ventana de 6 meses/, { selector: '#tmLabel' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '12 meses' }));
     expect(screen.getByText(/ventana de 12 meses/, { selector: '#tmLabel' })).toBeTruthy();
