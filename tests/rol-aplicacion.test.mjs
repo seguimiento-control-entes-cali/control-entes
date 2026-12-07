@@ -102,8 +102,7 @@ for (const nombre of ['37_rol_aplicacion.sql', 'consultas/deshacer_37.sql', 'con
   await db.exec('create role ce_prueba_sin_admin nologin createrole');
   await db.exec('revoke authenticated from ce_app');
   let error = '';
-  try { await db.exec(`set role ce_prueba_sin_admin;
-${S37}`); } catch (e) { error = e.message; }
+  try { await db.exec('set role ce_prueba_sin_admin;\n' + S37); } catch (e) { error = e.message; }
   await db.exec('rollback'); await db.exec('reset role');
   ok(/no tiene ADMIN OPTION sobre authenticated/.test(error), `sin ADMIN OPTION se detiene con mensaje claro: ${error}`);
   eq((await db.query("select count(*)::int as n from pg_auth_members where member = 'ce_app'::regrole")).rows[0].n, 0,
@@ -111,6 +110,27 @@ ${S37}`); } catch (e) { error = e.message; }
   await db.exec(S37);
   await db.exec('drop role ce_prueba_sin_admin');
   ok(Object.values(await verificar()).every(v => v === true), 'tras volver a ejecutarlo como administrador, todo en true');
+}
+
+// ---- Lectura previa (solo lectura) y reversa (deshacer_37.sql): ce_app queda inerte y el 37 lo devuelve a su estado
+{
+  const LECTURA = leerScript('consultas/lectura_previa_37.sql');
+  const antes = (await db.query("select count(*)::int as n from pg_auth_members")).rows[0].n;
+  await db.exec(LECTURA);
+  eq((await db.query("select count(*)::int as n from pg_auth_members")).rows[0].n, antes, 'la lectura previa no cambia nada');
+  const r6 = (await db.query(LECTURA.slice(LECTURA.indexOf('-- (6)'), LECTURA.indexOf('-- (7)')))).rows;
+  eq(r6, [], 'lectura previa (6): ninguna security definer ejecutable por PUBLIC (script 45)');
+  const r4 = (await db.query(LECTURA.slice(LECTURA.indexOf('-- (4)'), LECTURA.indexOf('-- (5)')))).rows;
+  eq(r4.map(x => [x.miembro_de, x.admin_option, x.inherit_option, x.set_option]), [['authenticated', false, false, true]],
+     'lectura previa (4): solo authenticated, sin admin, sin herencia, con set');
+  const DESHACER = leerScript('consultas/deshacer_37.sql');
+  await db.exec(DESHACER); await db.exec(DESHACER); // se puede repetir
+  const iv = DESHACER.indexOf('-- Verificación');
+  const vd = (await db.query(DESHACER.slice(iv, DESHACER.indexOf(';', iv)))).rows[0];
+  for (const [k, val] of Object.entries(vd)) ok(val === true, `reversa: ${k}`);
+  ok(!(await db.query("select pg_has_role('ce_app', 'authenticated', 'member') as m")).rows[0].m, 'tras la reversa no puede cambiarse a authenticated');
+  await db.exec(S37);
+  ok(Object.values(await verificar()).every(v => v === true), 'tras la reversa, el 37 lo deja como antes (todo en true)');
 }
 
 // ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)
