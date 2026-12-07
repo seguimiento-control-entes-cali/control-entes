@@ -71,8 +71,8 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §1, §2.1 (React 18.3.1, TypeScript 5.8.3 estricto), §2.4 (backend), §4
 (flujo de una petición por la API); `docs/datic/demo/GUION_DEMO_DATIC.md`, «Lo que la demo NO debe decir»
-(sin conexión); `docs/datic/SEGURIDAD.md` §3 (funciones del negocio); memoria de decisiones del proyecto (FastAPI + monolito
-modular), recogida en `docs/datic/DOCUMENTO_DATIC.md` §3.3.</sub>
+(sin conexión); `docs/datic/SEGURIDAD.md` §3 (funciones del negocio); `docs/datic/PRESENTACION_DATIC.md`, diapositiva 9
+(«monolito modular FastAPI»).</sub>
 
 ---
 
