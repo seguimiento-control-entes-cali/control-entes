@@ -495,4 +495,32 @@ if (probarComo) {
   await d.close();
 }
 
+{
+  // 3d. Orden de las reversas: con el 44 puesto, deshacer_39 se detiene sin cambiar nada (la pm_resolver_prorroga del 22
+  //     no activa pm.interno y la guarda del 44 la rechazaría); con deshacer_44 primero, deshacer_39 funciona.
+  const d = await nuevaBase('con44');
+  const v40 = await ejecutarYVerificar(d, leerConsulta('deshacer_40.sql'));
+  eq(Object.values(v40).every(x => x === true), true, '3d: deshacer_40 funciona con el 44 puesto');
+  let error = null;
+  try {
+    await d.exec(leerConsulta('deshacer_39.sql'));
+  } catch (e) {
+    error = e.message;
+  }
+  await d.exec('rollback');
+  ok(error && /El script 44 sigue puesto/.test(error), `3d: deshacer_39 con el 44 puesto se detiene (${error})`);
+  eq(await huella(d, 'pm_resolver_prorroga'), H.resolver44, '3d: pm_resolver_prorroga sin cambios');
+  const v44 = await ejecutarYVerificar(d, DESHACER_44);
+  eq(Object.values(v44).every(x => x === true), true, '3d: deshacer_44 funciona tras deshacer_40');
+  const v39 = await ejecutarYVerificar(d, leerConsulta('deshacer_39.sql'));
+  eq(Object.values(v39).every(x => x === true), true, '3d: después de deshacer_44, deshacer_39 funciona');
+  // Y la prórroga se resuelve con la versión del 22 (la guarda quedó apagada)
+  const r = await flujo(d, [
+    ['ci', insertarProrroga(50, 22)],
+    ['ci', `select public.pm_resolver_prorroga('${id(50)}', 'negada', '20261100000050', '2026-11-05')`]
+  ]);
+  eq(r.map(x => x.error ?? 'ok'), ['ok', 'ok'], '3d: tras las tres reversas se crea y se resuelve una prórroga');
+  await d.close();
+}
+
 console.log(`prorrogas-escalar-44.test.mjs: ${n} verificaciones OK`);

@@ -7,7 +7,8 @@
 -- req_cierre_guard queda, sin uso). No cambia datos. Requiere la aprobación expresa de Erika antes de ejecutarlo.
 -- Al final, la verificación: todo debe salir en true.
 -- Guardia de orden: si el 40 sigue puesto (alguna de sus cinco funciones tiene la huella del 40, o su disparador de
--- planes está activo), se detiene SIN cambiar nada y pide ejecutar antes deshacer_40.sql.
+-- planes está activo), se detiene SIN cambiar nada y pide ejecutar antes deshacer_40.sql. Igual con el 44 (su guarda de
+-- prórrogas activa): pide ejecutar antes deshacer_44.sql.
 -- =====================================================================
 begin;
 
@@ -30,6 +31,11 @@ begin
   if exists (select 1 from pg_trigger where tgname = 'trg_pm_planes_suscribir_guard'
                and tgrelid = 'public.pm_planes'::regclass and tgenabled <> 'D') then
     raise exception 'El disparador del script 40 sigue activo: primero se ejecuta supabase/consultas/deshacer_40.sql. No se cambió nada.';
+  end if;
+  -- El 44 (guarda de prórrogas) cuenta con la pm_resolver_prorroga que activa pm.interno: con la del 22 la guarda la rechazaría
+  if exists (select 1 from pg_trigger where tgname = 'trg_pm_prorrogas_guard'
+               and tgrelid = 'public.pm_prorrogas'::regclass and tgenabled <> 'D') then
+    raise exception 'El script 44 sigue puesto (guarda de prórrogas activa): primero se ejecuta supabase/consultas/deshacer_44.sql. No se cambió nada.';
   end if;
 end $$;
 
