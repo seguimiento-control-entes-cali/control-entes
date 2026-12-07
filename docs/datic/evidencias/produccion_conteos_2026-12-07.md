@@ -39,8 +39,9 @@ público (hallazgo S-2).
 ## Registro público de Supabase Auth · 7-dic-2026 · solo lectura
 
 `GET https://xnerfqmjgunqddpwpoep.supabase.co/auth/v1/settings` (endpoint público, con la clave publicable):
-`disable_signup: false`, `mailer_autoconfirm: false`, `external.email: true`. Es decir: el registro público está
-ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el script 45).
+`disable_signup: false`, `mailer_autoconfirm: false`, `external.email: true`. Es decir: a esa hora el registro público
+estaba ABIERTO y exigía confirmar el correo (hallazgo S-2 confirmado; corrección en el script 45). **Se cerró ese mismo
+día** (ver «Notas posteriores», «Registro público cerrado»).
 
 ## Notas posteriores · 7-dic-2026
 
@@ -48,13 +49,13 @@ ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el 
   `control-entes-prueba` y en producción con 8/8 verificaciones en verdadero
   (`supabase/45_cuentas_nuevas_inactivas.sql:171-203`; validación en `docs/backend/VALIDACION_SCRIPT_45.md`). Producción
   antes y después: 32 perfiles (4 activos), 513 filas de auditoría, 0 eslabones rotos, 204 requerimientos, 3 planes. Desde
-  entonces toda cuenta nueva nace inactiva y `anon` ya no ejecuta ninguna función `security definer`. El registro público
-  sigue abierto (decisión de Erika del 7-dic-2026).
+  entonces toda cuenta nueva nace inactiva y `anon` ya no ejecuta ninguna función `security definer`. (A esa hora el
+  registro público seguía abierto; se cerró después, ver «Registro público cerrado».)
 - **Cuentas activas sin invitación** (hallazgo A-4 de `AUDITORIA_EXPEDIENTE_DATIC.md`): de las 4 activas, solo la del
   enlace tiene `invited_at`. Las otras 2 sin invitación (Control Interno, 17-nov; un secretario, 20-nov) las creó la
   responsable del proyecto, según ella confirmó el 7-dic-2026. Esta lectura no permite distinguir si se crearon desde el
-  panel, desde la app o por la API: **por verificar** con ella (`docs/presentacion/DATOS_POR_COMPLETAR.md` n.º 15). La frase
-  «ninguna cuenta activa nació del registro público» descansa en esa confirmación, no solo en la lectura.
+  panel o desde la app; la frase «ninguna cuenta activa nació del registro público» descansa en la confirmación de la
+  responsable, no solo en la lectura (punto resuelto en `docs/presentacion/DATOS_POR_COMPLETAR.md`, sección C).
 - **Script 46 ejecutado** (dato del coordinador, 7-dic-2026 ~7:40 a. m.): unido a `main` (PR #111, aab8def) y ejecutado en
   `control-entes-prueba` y en producción con 5/5 verificaciones en verdadero (`supabase/46_soportes_por_dependencia.sql`;
   validación en `docs/backend/VALIDACION_SCRIPT_46.md`). En prueba, ensayo con 4 cuentas ficticias dentro de una
@@ -64,3 +65,19 @@ ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el 
   `owner` en las subidas con sesión. Riesgo residual (medio): `p_path` ajeno en `cerrar_requerimiento` y
   `pm_reportar_avance` → script 47 propuesto (`docs/backend/VALIDACION_SCRIPT_46.md` §5). Con esto S-1 y S-2 quedan
   corregidos en producción.
+- **Registro público cerrado** (Erika: «okey entonces ciérralo», 7-dic-2026 ~8:30 a. m.; fuente: CLAUDE.md del proyecto,
+  «REGISTRO PÚBLICO CERRADO»). Claude, en el panel con la cuenta de la organización: Authentication → Sign In / Providers
+  → «Allow new users to sign up» **apagado**, primero en `control-entes-prueba` y después en producción; lo demás igual
+  (Confirm email encendido; manual linking y anonymous sign-ins apagados). Verificación, salidas:
+
+  | Comprobación                                      | `control-entes-prueba`                                                                                          | Producción (`xnerfqmjgunqddpwpoep`)           |
+  | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+  | `GET /auth/v1/settings` (con la clave publicable) | `disable_signup: true`                                                                                          | `disable_signup: true`                        |
+  | Intento de registro con un correo ficticio        | HTTP 422, `signup_disabled`                                                                                     | HTTP 422, `signup_disabled`                   |
+  | «Send invitation» desde el panel                  | Funciona: cuenta invitada con `invited_at` con valor y perfil **inactivo**, rol `enlace` (script 45 confirmado) | No consta que se probara en producción        |
+  | App publicada `/v3/`                              | —                                                                                                               | Responde 200                                  |
+  | Cuentas                                           | Queda la cuenta invitada de la prueba (proyecto de prueba)                                                      | 32 perfiles, 4 activos (dato del coordinador) |
+
+  Desde entonces las cuentas se crean **solo por invitación** (Gestión de cuentas). Volver atrás: encender la misma
+  opción. S-2 queda cerrado de raíz; el script 45 sigue como segunda barrera y la corrección de L-53 en `gestion-cuentas`
+  (PR #113, `main` b86071c) está unida pero **sin desplegar** (por desplegar, primero en prueba).
