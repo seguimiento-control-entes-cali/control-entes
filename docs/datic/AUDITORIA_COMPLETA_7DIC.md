@@ -58,7 +58,7 @@ encargo (13 puntos).
 | Login seguro [2.6.2, 3.0, BD] | **Completo (Super administrador) · Parcial (otros roles)** | Decidir MFA obligatorio para Control Interno y Alcalde (P14, AD-18). | Ingreso con Supabase Auth; la base solo reconoce el rol de Super administrador con sesión `aal2` (código de dos pasos): `supabase/27_admin_exige_codigo.sql:1-10`; la función `gestion-cuentas` también lo exige (`supabase/functions/gestion-cuentas/index.ts:32,42`). Solo correos `@cali.gov.co` (`supabase/07_correo_institucional.sql:4`). P14 «Pendiente de decisión» (`docs/LEY_1581_README.md:189`). |
 | Login [Backend] | **Parcial** | Conectar en preproducción (B-43) con `CE_AUTH_MODO=jwks`. | B-23 validado y unido (b0b2d92; `PLAN_CONSTRUCCION.md:80`); por defecto `CE_AUTH_MODO=apagado` niega todo (`backend/src/control_entes/main.py:7-9`, `:123-126`). |
 | Contraseñas con hash | **Completo (delegado) · Por verificar (algoritmo)** | Pedir a Supabase/DATIC la confirmación del algoritmo y de la protección contra contraseñas filtradas (V2.1.7). | La app no guarda contraseñas: `profiles` no tiene columna de clave (`01_schema.sql:45-53`); las maneja Supabase Auth (fuera del repositorio). Política propia: 10 caracteres con letras y números (`docs/SEGURIDAD.md:19`), por debajo de ASVS V2.1.1 (12); se deja así por decisión de Erika del 5-dic (CLAUDE.md). |
-| Roles y permisos por dependencia | **Completo (técnico) · Parcial (normativo)** | Hacer el script 43 «Registrar la suscripción»; actualizar citas a REG-ORG-0073; reglas para cerrar planes y borrar hallazgos; validar la matriz con el DACI y Jurídica. | 5 roles en la base (`01_schema.sql:49-50`); RLS por dependencia; matriz `docs/datic/MATRIZ_PERMISOS_ROLES.md` (5 brechas en `:48-66`); scripts 39 y 40 en producción (CLAUDE.md). |
+| Roles y permisos por dependencia | **Completo (técnico) · Parcial (normativo)** | Hacer el script 43 «Registrar la suscripción»; actualizar citas a REG-ORG-0073; reglas para cerrar planes y borrar hallazgos; validar la matriz con el DACI y Jurídica. | 5 roles en la base (`01_schema.sql:49-50`); RLS por dependencia; matriz `docs/datic/MATRIZ_PERMISOS_ROLES.md` (5 brechas en `:44-60`); scripts 39 y 40 en producción (CLAUDE.md). |
 | Políticas RLS | **Completo** | Medir rendimiento antes de optimizar (P26). | 27/27 tablas con RLS y 158 políticas (grep); pruebas por rol en PostgreSQL real (PGlite) en CI: `tests/rls.test.mjs`, `permisos-sobrantes`, `rol-nulo-niega`, `permisos-planes-39-40` (`tests/ejecutar-pruebas.cjs:10-13`; `CE_PGLITE` fijado en `.github/workflows/pruebas.yml:17-21`). |
 | Validación de entradas | **Completo (base) · Parcial (pantallas)** | En el backend, validar cada entrada con modelos Pydantic al hacer cada módulo (ya es el patrón). | La base rechaza lo inválido aunque se salte la pantalla: formato de radicado, fechas, cierre con ORFEO (`01_schema.sql:94-116`), guardas de cierre (`39_alinear_permisos_planes.sql:522`). Validación en pantalla: no se revisó formulario por formulario (**por verificar**). |
 | Inyección SQL | **Completo** | Mantener los candados. | [2.6.2/3.0] solo usan la API de Supabase con parámetros (`.from()`, `.rpc()`; 79 llamadas en `frontend/src/datos/supabase/index.ts`). [Backend] asyncpg con consultas parametrizadas y candado que revisa el árbol sintáctico del código (`backend/tests/unit/test_candados_sql.py`, B-22b en `PLAN_CONSTRUCCION.md:124`). |
@@ -102,7 +102,7 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Exportación a Excel | **Parcial** | Requerimientos e histórico exportan **CSV** (abre en Excel); si DATIC o el usuario exige `.xlsx`, cambiarlo usando SheetJS, que ya está en el proyecto. | CSV: `PantallaReportes.tsx:28`, `PantallaHistorico.tsx:106-110`; `.xlsx` en Planes (`frontend/src/dominio/planes-exportar.ts`) con SheetJS 0.20.3 (`frontend/package.json`). |
 | Exportación a PDF | **Parcial** | Se hace con «Imprimir → Guardar como PDF» del navegador; si se requiere un PDF generado con membrete y huella sin pasar por la impresora, agregarlo. | `window.print()` en `PantallaReportes.tsx:20` y `frontend/src/features/informe/PantallaInforme.tsx:320`; el informe ejecutivo registra su huella (`05_actividad_informes.sql:14-23`). |
 | Tablero de indicadores | **Completo** | Nada. | Centro de mando (`frontend/src/features/mando/PantallaMando.tsx`), tablero (`requerimientos/PantallaTablero.tsx`), cumplimiento e informe ejecutivo. |
-| Planes de mejoramiento | **Parcial** | Brechas normativas de la matriz (script 43, citas REG-ORG-0073, cierre y borrado con regla). | `docs/datic/MATRIZ_PERMISOS_ROLES.md:48-66`. |
+| Planes de mejoramiento | **Parcial** | Brechas normativas de la matriz (script 43, citas REG-ORG-0073, cierre y borrado con regla). | `docs/datic/MATRIZ_PERMISOS_ROLES.md:44-60`. |
 
 ## 6. Manejo de errores
 
@@ -176,7 +176,7 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Guía de instalación y despliegue | **Parcial** | Completar los «por verificar» del servidor con DATIC (AD-19). | `docs/DESPLIEGUE.md` (apps y base), `docs/backend/INSTALACION_SERVIDOR.md` (con «por verificar» en `:20,24,97,118-119,139`), manual 1. |
 | Inventario de dependencias | **Completo** | Nada. | Versiones fijadas: `package.json`, `frontend/package.json`, `backend/uv.lock`; `docs/backend/INVENTARIO.md`; `vendor/web/LEEME.md` (huellas). |
 | Inventario de licencias | **Falta (parcial)** | Agregar la 3.0 y el backend a `LICENCIAS-TERCEROS.md` (generar desde `package-lock.json` y `uv.lock`); elegir la licencia del código propio (archivo `LICENSE`) con Jurídica (AD-21). | `LICENCIAS-TERCEROS.md` del 29-oct, 0 menciones de FastAPI, React o asyncpg (grep); no existe `LICENSE` en la raíz (`git ls-files`). |
-| Documento de entrega | **Parcial** | Actualizar `docs/ENTREGA_DATIC.md` y `docs/LEY_1581_README.md` (P20-P22, P31) que contradicen el estado real (AD-13). | `docs/LEY_1581_README.md:217-218` (P29-P31 dicen que el backend no se construye aquí); `DOCUMENTO_DATIC.md` §11.2 lista los documentos desactualizados. |
+| Documento de entrega | **Parcial** | Actualizar `docs/ENTREGA_DATIC.md` y `docs/LEY_1581_README.md` (P20-P22, P31) que contradicen el estado real (AD-13). | `docs/LEY_1581_README.md:216-218` (P29-P31 dicen que el backend no se construye aquí); `DOCUMENTO_DATIC.md` §11.2 lista los documentos desactualizados. |
 | Operación y soporte (SLA) | **Falta** | Documento corto: quién atiende, horario, tiempos (AD-22). | `AUDITORIA_DATIC.md:92`. |
 
 ## 13. Normativa
@@ -190,4 +190,69 @@ Se evalúa la app en uso (**[3.0]**, con la 2.6.2 igual). El backend todavía no
 | Cifrado de datos personales (celular) | **Parcial (decidido, sin hacer)** | Script 42 (pgcrypto + Vault) con ensayo en prueba; crear el secreto requiere el «sí» de Erika. | Decisión del 5-dic (CLAUDE.md, «Cifrado del celular»); en `supabase/` no existe un script 42 (listado). |
 | Minimización y enmascarado en el servidor | **Parcial** | P13/B-38 tras decidir P-09 (quién ve el dato completo). | Hoy `maskPII` en el navegador (`docs/SEGURIDAD.md:9-11`); P13 «Pendiente» (`LEY_1581_README.md:188`). |
 | Copias cifradas | **Parcial** | Cifrar las copias del depósito de Supabase (P27); la externa ya va cifrada (con AES-CBC, ver F-5). | `LEY_1581_README.md:214`; `.github/workflows/copia-externa.yml` (`openssl enc -aes-256-cbc -pbkdf2`, AUDITORIA_DATIC F-5). |
-| Norma de planes (CGR) | **Parcial** | Actualizar citas de la REG-ORG-0066 a la REG-ORG-0073 de 2026; leer el texto oficial de la Resolución 1000.30.00.24.043 de 2024 de la Contraloría de Cali (no se pudo). | `docs/datic/MATRIZ_PERMISOS_ROLES.md:27-29,56-57`. |
+| Norma de planes (CGR) | **Parcial** | Actualizar citas de la REG-ORG-0066 a la REG-ORG-0073 de 2026; leer el texto oficial de la Resolución 1000.30.00.24.043 de 2024 de la Contraloría de Cali (no se pudo). | `docs/datic/MATRIZ_PERMISOS_ROLES.md:27-29,50-51`. |
+
+---
+
+## 14. Plan priorizado
+
+### Crítico (seguridad y pérdida de datos) — antes de presentar la app como «lista» a DATIC
+
+1. **Dónde vive la producción (F-1).** Hoy: plan gratuito de Supabase, sin copias del proveedor ni garantía. Decidirlo en
+   la cita del 11-dic; de eso dependen copias, monitoreo y el alojamiento del backend.
+2. **Restauración probada y RTO.** La copia diaria ya existe; falta acordar el RTO con DATIC y hacer un simulacro de
+   restauración programado (la última prueba real fue el 7-nov en `control-entes-prueba`).
+3. **Ley 1581 mínima para operar:** aviso de privacidad en la app (P2), política de la Alcaldía (P1), contratos y
+   transmisión internacional (P6) y procedimiento de incidentes (P7). Los lidera Jurídica/DATIC.
+4. **Cifrado del celular (script 42)** y de las copias de Supabase (P27), ya decididos o por decidir.
+5. **Revisión automática de dependencias vulnerables y de secretos en CI** (AD-9): Dependabot, `npm audit`, `pip-audit`,
+   escaneo de la imagen, escáner de secretos; fijar las acciones de GitHub por huella (F-3) y `permissions:` (F-4).
+6. **CSP en la 3.0 y cabeceras de seguridad** del backend o del proxy (AD-8).
+7. **Subir a GitHub la rama local `feat/backend-b32-33`** (hoy solo está en este equipo: riesgo de perder trabajo).
+
+### Importante
+
+8. Terminar y validar el backend por bloques: unir PR #100 (B-24 a B-27) y #103 (B-30, B-31) con validación de otro
+   agente; seguir con B-32 a B-38; preproducción (B-42) y prueba de carga (B-44).
+9. Registrar las **descargas** de soportes y documentos en la auditoría (hoy no quedan).
+10. **Cobertura medida** en las tres capas y el recorrido E2E en CI, con uno nuevo para la 3.0 (AD-20).
+11. Alertas a una persona (correo o chat) ante copia fallida, errores repetidos o cadena rota (AD-10); activar el correo
+    de vencimientos cuando DATIC entregue la cuenta SMTP.
+12. MFA obligatorio para Control Interno y Alcalde (P14), y límite de peticiones ampliado (AD-7).
+13. Brechas de permisos de Planes: script 43 «Registrar la suscripción», regla para cerrar planes y borrar hallazgos,
+    citas a la REG-ORG-0073; validación de la matriz con el DACI y Jurídica.
+14. Retención documental con la TRD (P10, P11) y canal de derechos de los titulares (P5, P15).
+15. Actualizar documentos desactualizados: `ARQUITECTURA.md`, `MODELO_DE_DATOS.md` (con diagrama entidad-relación),
+    manual técnico, `ENTREGA_DATIC.md`, `LEY_1581_README.md`; inventario de licencias de la 3.0 y el backend, y
+    archivo `LICENSE`; `SECURITY.md`.
+16. Comparación de funciones repositorio ↔ producción antes del bloque C (AD-15).
+
+### Mejoras
+
+17. Exportación `.xlsx` de requerimientos e histórico (hoy CSV) y PDF generado (hoy «Imprimir»), si los usuarios lo piden.
+18. `updated_at`/`updated_by` en `requerimientos` si DATIC lo exige (hoy está en la bitácora).
+19. Pantalla «no encontrada» explicada; prueba automática de accesibilidad y medición de contraste.
+20. Detección de código muerto (`knip`, `vulture`) y regla `no-console` (solo `error`).
+21. Documento de operación y soporte (AD-22); `docker-compose` de ejemplo; índice de las funciones RPC.
+22. Protección de `main` con aprobación humana al terminar el trabajo con agentes (F-2, decidido así por ahora).
+
+## 15. Por verificar (no se pudo comprobar en esta tarea)
+
+- Algoritmo de las contraseñas y protección contra contraseñas filtradas en Supabase Auth; límites de peticiones de
+  Supabase Auth; CORS de la API de Supabase; cuánto conserva Supabase sus registros en el plan actual (panel, fuera del
+  repositorio).
+- Que los 103 `innerHTML` de la 2.6.2 escapen todos los datos.
+- Validación de cada formulario y confirmación de cada botón de borrar (solo se contó por búsqueda).
+- Contraste de colores (WCAG AA).
+- Código muerto (no hay herramienta).
+- Porcentaje de cobertura (no medida; no se corrieron pruebas pesadas por la restricción de memoria del equipo).
+- Visibilidad del paquete del backend en `ghcr.io`.
+- Paridad de las funciones de producción con el repositorio (AD-15).
+
+## 16. Resumen del conteo
+
+De 103 filas (conteo con grep sobre este archivo): Completo 53 · Parcial 37 · Falta 10 · Por verificar 3 (las filas con doble estado se cuentan por el
+primero que aparece). Lo fuerte para DATIC: RLS en todas las tablas con pruebas en PostgreSQL real, auditoría
+inmutable con cadena de huellas, copia diaria, CI obligatoria, TypeScript y mypy estrictos, backend con capas vigiladas
+por candados. Lo débil: plataforma de producción, normativa de datos personales, revisión de dependencias, cobertura sin
+medir, documentación técnica atrasada y backend aún sin conectar.
