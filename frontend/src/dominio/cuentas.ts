@@ -97,6 +97,32 @@ export function otrasCuentas(cuentas: readonly Cuenta[], orgs: readonly string[]
   return cuentas.filter(p => !(p.rol === 'secretario' && ids.has(p.dependencia_id)));
 }
 
+/**
+ * Guarda una fila de "Otras cuentas" (rol, dependencia y activo). Activar una cuenta inactiva pasa SIEMPRE por la
+ * función gestion-cuentas (acción 'activar'), nunca por una escritura directa en profiles: la función asegura la cuenta
+ * si no nació por invitación (contraseña aleatoria y enlace al correo; hallazgo L-53, registro público abierto).
+ * Primero se guardan rol y dependencia con la cuenta aún inactiva; si la activación falla, la cuenta sigue inactiva.
+ * Devuelve el mensaje para mostrar.
+ */
+export async function guardarOtraCuenta(
+  repo: {
+    guardar(c: Pick<Cuenta, 'id' | 'rol' | 'dependencia_id' | 'activo'>): Promise<void>;
+    gestionar(accion: AccionCuenta, datos: Record<string, unknown>): Promise<{ mensaje: string }>;
+  },
+  antes: Pick<Cuenta, 'id' | 'activo'>,
+  cambios: Pick<Cuenta, 'rol' | 'dependencia_id' | 'activo'>
+): Promise<string> {
+  const activar = !antes.activo && cambios.activo;
+  await repo.guardar({
+    id: antes.id,
+    rol: cambios.rol,
+    dependencia_id: cambios.dependencia_id,
+    activo: activar ? false : cambios.activo
+  });
+  if (!activar) return 'Cuenta actualizada';
+  return (await repo.gestionar('activar', { id: antes.id })).mensaje;
+}
+
 /** Matriz de permisos por rol (se aplica en la base de datos por RLS). */
 export const MATRIZ_PERMISOS: readonly (readonly string[])[] = [
   ['Super administrador', 'Todo', 'Sí', 'Sí', 'Sí', 'Sí'],

@@ -14,6 +14,7 @@ PRUEBAS.push('auditoria-oculta-celular.test.mjs'); // script 41: la auditoría n
 PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por sus funciones y escalar solo lo propio (PGlite)
 PRUEBAS.push('cuentas-nuevas-45.test.mjs'); // script 45: cuentas nuevas inactivas y anon sin funciones security definer (PGlite)
 PRUEBAS.push('soportes-por-dependencia-46.test.mjs'); // script 46: los PDF de soportes solo de registros que la persona ve (S-1, PGlite)
+PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
