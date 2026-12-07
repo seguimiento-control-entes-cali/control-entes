@@ -24,18 +24,18 @@ residual de gravedad media con arreglo propuesto (sección 5).
 
 Búsqueda: `grep -rn "soportes\b|createSignedUrl|.download(|.list(|soporte_path" src/js frontend/src supabase/functions scripts backend/src`.
 
-| Lugar | Operación | ¿Pasa con el 46? |
-|---|---|---|
-| 3.0 `frontend/src/datos/supabase/index.ts:1064` (`urlSoporte`) | createSignedUrl del `soporte_path` de un requerimiento que la persona ve (`PantallaRequerimientos.tsx:108,120`) | Sí: cláusula (b); el registro es visible por `req_read` (`01:354-357`) |
-| 3.0 `index.ts:850` (inventario, `ArchivosRespaldo.tsx:28,79`) | download de cada `soporte_path` leído de `requerimientos`/`pm_avances` con la sesión (`index.ts:804-827`) | Sí: solo pide rutas de filas que ya ve, (b)/(c) |
-| 3.0 `index.ts:1040-1050` (cerrar) y `:660-678` (reportar avance) | upload y luego RPC | Subir no cambia (`soportes_ins`, `01:395-396`). Si Storage pide leer la fila recién subida, la cubre (d) **solo si `owner` se llena** (ver V-1) |
-| 2.6.2 `src/js/04-capa-de-datos.js:624` | createSignedUrl de `r.soporte_path` (`07-vistas-operacion.js:150`) y de `v.soporte_path` (`19-planes-de-mejoramiento.js:1714`) | Sí (b)/(c). La 2.x además está retirada (redirige a /v3/, CLAUDE.md) |
-| 2.6.2 `src/js/19-planes-norma-y-memoria.js:1147-1180` | inventario y download | Igual que la 3.0 |
-| `.list('')` en `08-vistas…:815` e `index.ts:908` | depósito **respaldos**, no soportes | No aplica |
-| `supabase/functions/respaldo/index.ts:65-67,127-129` | clave de servicio | service_role salta la RLS: no cambia |
-| `scripts/copia-externa.mjs:20,88` | clave de servicio | No cambia |
-| `backend/src/control_entes/core/almacen.py:1-20` | solo simula «plantillas»; el adaptador real (B-34) no existe | No aplica hoy. B-34 deberá usar el token del usuario: heredará esta política |
-| Otras funciones (`avisos-planes`, `gestion-cuentas`, `resumen-semanal`) | no tocan «soportes» (grep sin coincidencias) | No aplica |
+| Lugar                                                                   | Operación                                                                                                                      | ¿Pasa con el 46?                                                                                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3.0 `frontend/src/datos/supabase/index.ts:1064` (`urlSoporte`)          | createSignedUrl del `soporte_path` de un requerimiento que la persona ve (`PantallaRequerimientos.tsx:108,120`)                | Sí: cláusula (b); el registro es visible por `req_read` (`01:354-357`)                                                                          |
+| 3.0 `index.ts:850` (inventario, `ArchivosRespaldo.tsx:28,79`)           | download de cada `soporte_path` leído de `requerimientos`/`pm_avances` con la sesión (`index.ts:804-827`)                      | Sí: solo pide rutas de filas que ya ve, (b)/(c)                                                                                                 |
+| 3.0 `index.ts:1040-1050` (cerrar) y `:660-678` (reportar avance)        | upload y luego RPC                                                                                                             | Subir no cambia (`soportes_ins`, `01:395-396`). Si Storage pide leer la fila recién subida, la cubre (d) **solo si `owner` se llena** (ver V-1) |
+| 2.6.2 `src/js/04-capa-de-datos.js:624`                                  | createSignedUrl de `r.soporte_path` (`07-vistas-operacion.js:150`) y de `v.soporte_path` (`19-planes-de-mejoramiento.js:1714`) | Sí (b)/(c). La 2.x además está retirada (redirige a /v3/, CLAUDE.md)                                                                            |
+| 2.6.2 `src/js/19-planes-norma-y-memoria.js:1147-1180`                   | inventario y download                                                                                                          | Igual que la 3.0                                                                                                                                |
+| `.list('')` en `08-vistas…:815` e `index.ts:908`                        | depósito **respaldos**, no soportes                                                                                            | No aplica                                                                                                                                       |
+| `supabase/functions/respaldo/index.ts:65-67,127-129`                    | clave de servicio                                                                                                              | service_role salta la RLS: no cambia                                                                                                            |
+| `scripts/copia-externa.mjs:20,88`                                       | clave de servicio                                                                                                              | No cambia                                                                                                                                       |
+| `backend/src/control_entes/core/almacen.py:1-20`                        | solo simula «plantillas»; el adaptador real (B-34) no existe                                                                   | No aplica hoy. B-34 deberá usar el token del usuario: heredará esta política                                                                    |
+| Otras funciones (`avisos-planes`, `gestion-cuentas`, `resumen-semanal`) | no tocan «soportes» (grep sin coincidencias)                                                                                   | No aplica                                                                                                                                       |
 
 Formato de rutas: la app arma la ruta UNA vez y la usa igual para subir y para `p_path`
 (`04-capa-de-datos.js:398-409`; `19-planes-de-mejoramiento.js:840-853`; `index.ts:662-676`, `:1039-1049`;
@@ -87,13 +87,14 @@ E6 enlace A ve el PDF de B después:                         [{"n":1}]
 (no puede listarla tras el 46; incluye la hora en milisegundos) puede «colgarlo» de un registro suyo y leerlo, y deja
 ese registro con un soporte equivocado. **Arreglo propuesto (script nuevo, p. ej. 47):** en ambas funciones (son
 security definer), si `p_path` no es nulo exigir
+
 1. que exista `storage.objects` con `bucket_id = 'soportes' and name = p_path and owner = auth.uid()`;
 2. que ninguna otra fila de `requerimientos` ni `pm_avances` tenga ya ese `soporte_path`;
 3. el formato esperado: `^<vigencia>/[A-Za-z0-9._-]+_[0-9]+\.pdf$` (requerimiento) y
    `^pm/<plan_id>/<accion_id>_[0-9]+\.pdf$` (avance).
-Antes, comprobar en el proyecto real que el dueño de esas funciones puede leer `storage.objects` (P-6:
-`rolbypassrls` de `postgres`): **por verificar**. Con guarda de huellas como el 44, prueba que falle sin el arreglo y
-validación aparte.
+   Antes, comprobar en el proyecto real que el dueño de esas funciones puede leer `storage.objects` (P-6:
+   `rolbypassrls` de `postgres`): **por verificar**. Con guarda de huellas como el 44, prueba que falle sin el arreglo y
+   validación aparte.
 
 ## 6. Defectos encontrados y corregidos en esta validación
 
@@ -119,32 +120,32 @@ validación aparte.
 
 `CE_PGLITE=<…>/frontend`, una prueba a la vez:
 
-| Comando | Salida |
-|---|---|
-| `node tests/soportes-por-dependencia-46.test.mjs` (424a49f) | `OK script 46 …: 105 verificaciones` |
-| ídem tras las correcciones | `OK script 46 …: 114 verificaciones` |
-| `CE_PROBAR_COMO=con46 CE_LISTAR_FALLAS=1 …` (base sin 46 leída como con46) | `FALLAS (14)` (la prueba falla sin la corrección) |
-| `node tests/rls.test.mjs` | `OK: 173 verificaciones de permisos (RLS)` |
-| `node tests/rol-nulo-niega.test.mjs` | `130 verificaciones OK` |
-| `node tests/permisos-planes-39-40.test.mjs` | `716 verificaciones OK` |
-| `node tests/prorrogas-escalar-44.test.mjs` | `255 verificaciones OK` |
-| `node tests/instalador.test.cjs` (antes y después de regenerar el 00) | `OK: 53 verificaciones del instalador completo` |
-| `cd frontend && npm run bd:huella:revisar` | `Huella del esquema al día con los scripts.` |
-| `cd frontend && npm run tipos:bd:revisar` | `tipos de la base al día (27 tablas, 3 vistas, 34 funciones)` |
-| `npm run formato:revisar` | `All matched files use Prettier code style!` |
-| `npm run lint` | salida 0 |
-| `npm test` | ver el resultado anotado al final de este documento |
+| Comando                                                                    | Salida                                                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `node tests/soportes-por-dependencia-46.test.mjs` (424a49f)                | `OK script 46 …: 105 verificaciones`                                     |
+| ídem tras las correcciones                                                 | `OK script 46 …: 114 verificaciones`                                     |
+| `CE_PROBAR_COMO=con46 CE_LISTAR_FALLAS=1 …` (base sin 46 leída como con46) | `FALLAS (14)` (la prueba falla sin la corrección)                        |
+| `node tests/rls.test.mjs`                                                  | `OK: 173 verificaciones de permisos (RLS)`                               |
+| `node tests/rol-nulo-niega.test.mjs`                                       | `130 verificaciones OK`                                                  |
+| `node tests/permisos-planes-39-40.test.mjs`                                | `716 verificaciones OK`                                                  |
+| `node tests/prorrogas-escalar-44.test.mjs`                                 | `255 verificaciones OK`                                                  |
+| `node tests/instalador.test.cjs` (antes y después de regenerar el 00)      | `OK: 53 verificaciones del instalador completo`                          |
+| `cd frontend && npm run bd:huella:revisar`                                 | `Huella del esquema al día con los scripts.`                             |
+| `cd frontend && npm run tipos:bd:revisar`                                  | `tipos de la base al día (27 tablas, 3 vistas, 34 funciones)`            |
+| `npm run formato:revisar`                                                  | `All matched files use Prettier code style!`                             |
+| `npm run lint`                                                             | salida 0                                                                 |
+| `npm test`                                                                 | salida 0: «Todas las pruebas pasaron en UTC y America/Bogota.» (46: 114) |
 
 Mutaciones propias (copia del 46 modificada en el cuerpo de la política y con la comparación final neutralizada, para
 que la detección venga de la batería; luego `git checkout`/copia de respaldo y `git status` sin el 46 cambiado):
 
-| Mutación | Primera falla |
-|---|---|
-| M1 sin `or owner = auth.uid()` | «Enlace de A: lo de A y lo que él subió» |
-| M2 sin la cláusula de `pm_avances` | «Alcalde: … los de todos los registros» |
-| M3 admin → admin/alcalde/control_interno (supervisión ve huérfanos) | «Alcalde: … sin huérfanos» |
-| M4 sin `current_rol() is not null` | antes: solo la guarda al repetir; ahora: «Cuenta inactiva: no lee el PDF que ella subió» |
-| M5 `r.soporte_path = objects.name` → `is not null` | «Alcalde: … los de todos los registros» |
+| Mutación                                                            | Primera falla                                                                            |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| M1 sin `or owner = auth.uid()`                                      | «Enlace de A: lo de A y lo que él subió»                                                 |
+| M2 sin la cláusula de `pm_avances`                                  | «Alcalde: … los de todos los registros»                                                  |
+| M3 admin → admin/alcalde/control_interno (supervisión ve huérfanos) | «Alcalde: … sin huérfanos»                                                               |
+| M4 sin `current_rol() is not null`                                  | antes: solo la guarda al repetir; ahora: «Cuenta inactiva: no lee el PDF que ella subió» |
+| M5 `r.soporte_path = objects.name` → `is not null`                  | «Alcalde: … los de todos los registros»                                                  |
 
 ## Prueba propuesta en control-entes-prueba
 
