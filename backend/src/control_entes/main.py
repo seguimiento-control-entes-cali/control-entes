@@ -50,6 +50,7 @@ from control_entes.modules.cruces.api.rutas import router as router_cruces
 from control_entes.modules.directorio.api.rutas import router as router_directorio
 from control_entes.modules.historico.api.rutas import router as router_historico
 from control_entes.modules.identidad.api.rutas import router as router_identidad
+from control_entes.modules.requerimientos.api.rutas import router as router_requerimientos
 
 
 class Salud(BaseModel):
@@ -166,6 +167,7 @@ def crear_app(
     app.include_router(router_actividad)
     app.include_router(router_cruces)
     app.include_router(router_historico)
+    app.include_router(router_requerimientos)
 
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie

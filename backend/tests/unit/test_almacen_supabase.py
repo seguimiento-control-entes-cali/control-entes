@@ -39,6 +39,7 @@ from control_entes.core.almacen import (
     ArchivoYaExiste,
     TipoNoPermitido,
     UsuarioAlmacen,
+    ruta_valida,
     usuario_almacen,
 )
 from control_entes.core.almacen_supabase import (
@@ -48,7 +49,6 @@ from control_entes.core.almacen_supabase import (
     RespuestaHttp,
     clasificar_error,
     pedir_http,
-    ruta_valida,
 )
 from control_entes.core.config import Config, ErrorConfiguracion
 from control_entes.core.permisos import ContextoAcceso

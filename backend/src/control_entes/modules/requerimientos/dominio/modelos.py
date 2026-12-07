@@ -1,0 +1,218 @@
+"""Tipos y reglas del módulo ``requerimientos`` (B-35; sin web ni base).
+
+Los campos siguen ``Requerimiento`` de la 3.0 (``frontend/src/dominio/requerimientos.ts:8-26``, fila de
+``public.v_requerimientos``) y el contrato ``RepositorioRequerimientos`` (``frontend/src/datos/contratos/index.ts:
+235-262``). Las reglas puras son COPIA de la 3.0, con los mismos textos y en el mismo orden:
+
+* ``ruta_soporte``: ``rutaSoporte`` (``requerimientos.ts:207-215``, ``closeReq`` de la 2.x);
+* ``validar_nuevo``: ``validarNuevo`` (``requerimientos.ts:150-164``) sin la revisión de «radicado ya existe en esta
+  vigencia», que aquí hace la base (índice único ``requerimientos_radicado_app_unq``, ``12_operativo_desde_historico
+  .sql:27-28``) para todas las vigencias;
+* ``validar_cierre``: ``validarCarga`` (``requerimientos.ts:178-201``). «ORFEO repetido» se mira en la base, entre los
+  requerimientos que la cuenta puede ver (la 3.0 mira la lista de la vigencia cargada, ``orfeoRepetido``, :203-205).
+
+La paridad con el TypeScript se comprueba con ``tests/unit/paridad_requerimientos.json`` (lo genera
+``tests/unit/generar_paridad_requerimientos.mjs`` desde el código de la 3.0).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import unicodedata
+from dataclasses import dataclass
+from datetime import date
+from typing import Final, Literal, Protocol
+
+# Depósito privado de los PDF (01_schema.sql:389-391) y su límite, el mismo de la pantalla (requerimientos.ts:200).
+DEPOSITO_SOPORTES: Final = "soportes"
+TIPO_PDF: Final = "application/pdf"
+TAMANO_MAXIMO_SOPORTE: Final = 10 * 1024 * 1024
+# Enlace temporal del PDF: 5 minutos, como createSignedUrl(path, 300) (frontend/src/datos/supabase/index.ts:1064).
+SEGUNDOS_ENLACE: Final = 300
+# Canales del escalamiento (check de alertas_log.canal, 01_schema.sql:143; contrato index.ts:258).
+Canal = Literal["registro", "whatsapp", "correo", "disciplinario"]
+CANALES: Final[tuple[Canal, ...]] = ("registro", "whatsapp", "correo", "disciplinario")
+
+RX_RADICADO: Final = re.compile(r"^[0-9]{4}[A-Z]{2}[0-9]{4,10}$")  # requerimientos.ts:143 (= 12:22-23)
+RX_ORFEO: Final = re.compile(r"^[0-9]{10,20}$")  # requerimientos.ts:189 (= cerrar_requerimiento, 22:108)
+_DIACRITICOS: Final = re.compile("[̀-ͯ]")
+_NO_SEGURO: Final = re.compile(r"[^A-Za-z0-9._-]+")
+
+# Textos de la 3.0 (requerimientos.ts:157-162 y :189-200).
+MENSAJE_ASUNTO: Final = "Escribe el asunto del requerimiento"
+MENSAJE_FECHAS: Final = "Completa las fechas"
+MENSAJE_LIMITE: Final = "La fecha límite no puede ser anterior a la radicación"
+MENSAJE_ORFEO_FORMATO: Final = "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+MENSAJE_ORFEO_REPETIDO: Final = "Este radicado ORFEO ya está asociado a otro requerimiento"
+MENSAJE_SIN_FECHA: Final = "Indica la fecha de envío"
+MENSAJE_FECHA_FUTURA: Final = "La fecha de envío no puede ser futura"
+MENSAJE_FECHA_ANTERIOR: Final = "La fecha de envío no puede ser anterior a la radicación"
+MENSAJE_SIN_PDF: Final = "Adjunta el soporte en PDF"
+MENSAJE_NO_PDF: Final = "El soporte debe ser un archivo PDF"
+MENSAJE_PDF_GRANDE: Final = "El PDF supera los 10 MB"
+MENSAJE_PDF_INVALIDO: Final = "El archivo no parece ser un PDF válido"
+# Textos de la base (cerrar_requerimiento, 22:103-107, igual en 39 y 47) y de errorRequerimiento de la 3.0
+# (index.ts:96-106).
+MENSAJE_NO_EXISTE: Final = "El requerimiento no existe"
+MENSAJE_YA_CERRADO: Final = "El requerimiento ya está cerrado"
+MENSAJE_SIN_PERMISO: Final = "Tu rol no tiene permiso para esta operación"
+MENSAJE_RADICADO_REPETIDO: Final = "Ese radicado ya existe en el sistema"
+MENSAJE_ORFEO_REGISTRADO: Final = "Ese radicado ORFEO ya fue registrado en otro requerimiento"
+# Textos propios del backend (la 3.0 mostraría el texto de PostgreSQL en inglés).
+MENSAJE_FECHA_INVALIDA: Final = "La fecha de envío no es una fecha válida (AAAA-MM-DD)"
+MENSAJE_LLAVE: Final = "El ente o la dependencia no existe"
+MENSAJE_RUTA_INVALIDA: Final = "La ruta del soporte no es válida"
+
+MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
+    # Índice único de los radicados creados en la app (12:27-28) y el de antes del 12 (01:108); ORFEO único (01:109).
+    "requerimientos_radicado_app_unq": MENSAJE_RADICADO_REPETIDO,
+    "requerimientos_radicado_unq": MENSAJE_RADICADO_REPETIDO,
+    "requerimientos_orfeo_unq": MENSAJE_ORFEO_REGISTRADO,
+    # check de las columnas (01:95 sin nombre: PostgreSQL lo llama requerimientos_asunto_check; 01:111; 12:22-23).
+    "requerimientos_asunto_check": MENSAJE_ASUNTO,
+    "requerimientos_limite_ok": MENSAJE_LIMITE,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Requerimiento:
+    """Fila de ``v_requerimientos`` con los campos del contrato (fechas en ``AAAA-MM-DD``; ``escalado_at`` ISO 8601)."""
+
+    id: str
+    radicado: str
+    vigencia: int
+    ente_id: int
+    dependencia_id: int
+    asunto: str
+    fecha_radicacion: str
+    fecha_limite: str
+    estado: str
+    orfeo_salida: str | None
+    fecha_cierre: str | None
+    soporte_path: str | None
+    soporte_hash: str | None
+    escalado_at: str | None
+    ente: str | None
+    ente_sigla: str | None
+    dependencia: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class NuevoRequerimiento:
+    """Lo que manda ``crear`` (``contratos/index.ts:239-247``)."""
+
+    radicado: str
+    vigencia: int
+    ente_id: int
+    dependencia_id: int
+    asunto: str
+    fecha_radicacion: date | None
+    fecha_limite: date | None
+
+
+@dataclass(frozen=True, slots=True)
+class DatosParaCierre:
+    """Lo que el backend lee de la base, como el usuario, antes de subir el PDF."""
+
+    radicado: str
+    vigencia: int
+    estado: str
+    fecha_radicacion: str  # AAAA-MM-DD
+    hoy: str  # public.hoy_colombia() (22_fecha_colombia.sql), AAAA-MM-DD
+    orfeo_repetido: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SoporteRecibido:
+    """El PDF que llegó en la petición (``tipo`` = la cabecera ``Content-Type`` sin parámetros)."""
+
+    contenido: bytes
+    tipo: str
+
+
+class RepositorioRequerimientos(Protocol):
+    async def lista(self, vigencia: int) -> list[Requerimiento]: ...
+
+    async def crear(self, nuevo: NuevoRequerimiento) -> str: ...
+
+    async def datos_para_cierre(self, requerimiento_id: str, orfeo: str) -> DatosParaCierre | None: ...
+
+    async def cerrar(self, requerimiento_id: str, orfeo: str, fecha: date, ruta: str, huella: str) -> None:
+        """``cerrar_requerimiento`` (scripts 22, 36, 39 y, si está instalado, 47). Si la base lo rechaza, lanza un
+        error de negocio (``shared/errores.py``)."""
+        ...
+
+    async def escalar(self, requerimiento_id: str, canal: Canal) -> None: ...
+
+
+class AlmacenSoportes(Protocol):
+    async def subir(self, ruta: str, contenido: bytes) -> None:
+        """Sube SIN reemplazar (``upsert: false``, ``index.ts:1044``)."""
+        ...
+
+    async def descartar(self, ruta: str) -> bool:
+        """Intenta borrar un PDF que no quedó registrado (``index.ts:1052-1054``); ``True`` si se borró. Nunca falla:
+        si no se pudo, lo deja anotado en el registro técnico."""
+        ...
+
+    async def enlace(self, ruta: str) -> str: ...
+
+
+def ruta_soporte(radicado: str, vigencia: int, ahora_ms: int) -> str:
+    """``rutaSoporte`` de la 3.0: el radicado sin tildes ni símbolos (hasta 60 caracteres), un guion bajo y la hora en
+    milisegundos: ``<vigencia>/<radicado>_<hora>.pdf``. Es el formato que exige el script 47 (``^<vigencia>/
+    [A-Za-z0-9._-]*_[0-9]+[.]pdf$``)."""
+    seguro = _NO_SEGURO.sub("_", _DIACRITICOS.sub("", unicodedata.normalize("NFD", str(radicado))))[:60]
+    return f"{vigencia}/{seguro}_{ahora_ms}.pdf"
+
+
+def huella_sha256(contenido: bytes) -> str:
+    """``huellaArchivo`` de la 3.0 (``frontend/src/dominio/huella-archivo.ts``): SHA-256 en hexadecimal."""
+    return hashlib.sha256(contenido).hexdigest()
+
+
+def fecha_corta(iso: str) -> str:
+    """``formatoCorto`` de la 3.0 (``frontend/src/dominio/fechas.ts:49-51``): ``AAAA-MM-DD`` → ``DD/MM/AAAA``."""
+    return "/".join(reversed(str(iso)[:10].split("-"))) if iso else "—"
+
+
+def validar_nuevo(n: NuevoRequerimiento) -> str | None:
+    """``validarNuevo`` de la 3.0 en el mismo orden y con los mismos textos (sin la de «ya existe»: la hace la base).
+    El ejemplo del radicado usa la vigencia del cuerpo (la 3.0, la vigencia elegida en la pantalla)."""
+    if not RX_RADICADO.match(n.radicado.strip().upper()):
+        return f"Radicado inválido. Ejemplo: {n.vigencia}EE004812"
+    if len(n.asunto.strip()) < 4:
+        return MENSAJE_ASUNTO
+    if n.fecha_radicacion is None or n.fecha_limite is None:
+        return MENSAJE_FECHAS
+    if n.fecha_limite < n.fecha_radicacion:
+        return MENSAJE_LIMITE
+    return None
+
+
+def validar_cierre(
+    orfeo: str, fecha: str, soporte: SoporteRecibido | None, fecha_radicacion: str, hoy: str, orfeo_repetido: bool
+) -> str | None:
+    """``validarCarga`` de la 3.0 en el mismo orden y con los mismos textos. Las fechas se comparan como texto
+    ``AAAA-MM-DD``, igual que la 3.0. El tipo: la 3.0 acepta ``application/pdf`` o un nombre ``.pdf``; aquí no hay
+    nombre de archivo y se exige el tipo."""
+    if not RX_ORFEO.match(orfeo):
+        return MENSAJE_ORFEO_FORMATO
+    if orfeo_repetido:
+        return MENSAJE_ORFEO_REPETIDO
+    if not fecha:
+        return MENSAJE_SIN_FECHA
+    if fecha > hoy:
+        return MENSAJE_FECHA_FUTURA
+    if fecha < fecha_radicacion:
+        return f"{MENSAJE_FECHA_ANTERIOR} ({fecha_corta(fecha_radicacion)})"
+    if soporte is None or not soporte.contenido:
+        return MENSAJE_SIN_PDF
+    if soporte.tipo != TIPO_PDF:
+        return MENSAJE_NO_PDF
+    if len(soporte.contenido) > TAMANO_MAXIMO_SOPORTE:
+        return MENSAJE_PDF_GRANDE
+    if soporte.contenido[:5] != b"%PDF-":
+        return MENSAJE_PDF_INVALIDO
+    return None

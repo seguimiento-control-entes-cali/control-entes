@@ -70,6 +70,7 @@ from control_entes.core.almacen import (
     ErrorAlmacen,
     TipoNoPermitido,
     UsuarioAlmacen,
+    ruta_valida,
 )
 from control_entes.core.registro import registrar
 
@@ -103,22 +104,11 @@ MENSAJE_TIPO: Final = "Ese tipo de archivo no se admite en este depósito."
 _URL_BASE: Final = re.compile(
     r"^(https://[a-z0-9.-]+(:\d{1,5})?|http://(localhost|127\.0\.0\.1)(:\d{1,5})?)/storage/v1$"
 )
-# Depósito: nombre de los scripts (soportes, plantillas, respaldos, archivo). Ruta: segmentos de letras ASCII, dígitos,
-# punto, guion y guion bajo (lo que producen rutaSoporte, rutaPlantilla y las rutas de planes), sin «.» ni «..» sueltos.
+# Depósito: nombre de los scripts (soportes, plantillas, respaldos, archivo). Ruta: ``core/almacen.ruta_valida``.
 _DEPOSITO: Final = re.compile(r"^[a-z0-9_-]{1,63}$")
-_SEGMENTO: Final = re.compile(r"^[A-Za-z0-9._-]{1,200}$")
 _ENLACE_FIRMADO: Final = re.compile(r"^/object/sign/[^\s]+$")
 # encodeURI deja sin escapar: A-Z a-z 0-9 ; , / ? : @ & = + $ - _ . ! ~ * ' ( ) #
 _SEGUROS_ENCODE_URI: Final = ";,/?:@&=+$-_.!~*'()#"
-
-
-def ruta_valida(ruta: str) -> bool:
-    """Ruta de un archivo aceptable para Storage: segmentos ``[A-Za-z0-9._-]``, sin ``.`` ni ``..`` y hasta 1024
-    caracteres. Protege la dirección que se arma (nada de ``?``, ``#``, ``%`` ni barras de más)."""
-    if not ruta or len(ruta) > 1024:
-        return False
-    segmentos = ruta.split("/")
-    return all(_SEGMENTO.match(s) and s not in (".", "..") for s in segmentos)
 
 
 @dataclass(frozen=True, slots=True)

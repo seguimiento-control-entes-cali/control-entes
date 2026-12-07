@@ -29,6 +29,7 @@ políticas: por verificar en ``control-entes-prueba`` (B-43).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Final, Protocol
 
@@ -42,6 +43,19 @@ from control_entes.core.sesion import Rol, Sesion
 
 TIPO_DOCX: Final = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 TIPO_PDF: Final = "application/pdf"
+
+
+# Segmentos de letras ASCII, dígitos, punto, guion y guion bajo: lo que producen rutaSoporte, rutaPlantilla y las rutas
+# de planes de la 3.0 (frontend/src/dominio/requerimientos.ts:208-215; oficio-respuesta.ts:368).
+_SEGMENTO: Final = re.compile(r"^[A-Za-z0-9._-]{1,200}$")
+
+
+def ruta_valida(ruta: str) -> bool:
+    """Ruta de un archivo aceptable para el almacén: segmentos ``[A-Za-z0-9._-]``, sin ``.`` ni ``..`` y hasta 1024
+    caracteres. Protege la dirección que arma el adaptador real (nada de ``?``, ``#``, ``%`` ni barras de más)."""
+    if not ruta or len(ruta) > 1024:
+        return False
+    return all(_SEGMENTO.match(s) and s not in (".", "..") for s in ruta.split("/"))
 
 
 class ErrorAlmacen(Exception):
