@@ -58,6 +58,8 @@ def codigo_de_error_esperado(estado: int, perfil: Perfil) -> str | None:
         return "cuenta_inactiva" if perfil == "inactivo" else "sin_permiso"
     if estado == 404:
         return "no_encontrado"
+    if estado == 422:
+        return "datos_invalidos"
     if estado == 503:
         return "red"
     return None

@@ -13,7 +13,9 @@ Fuente de cada fila: las políticas y funciones de la base (DISENO §11): ``audi
 ``acc_ins`` (``05_actividad_informes.sql:28``), ``verificar_cadena_auditoria`` (``01:257-259``) y ``profiles_read``
 (``05:35-36``); B-30: ``entes_*``, ``deps_*`` y ``config_read`` (``01:338-345``) y las políticas del depósito
 «plantillas» (``30_proyectar_respuesta.sql:25-36``); B-31: ``hist_read`` (``03_historico.sql:44-48``) y ``dir_*``
-(``04_directorio_notificaciones.sql:36-40``). Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
+(``04_directorio_notificaciones.sql:36-40``); B-35: ``req_read`` y ``req_ins`` (``01_schema.sql:354-361``),
+``cerrar_requerimiento`` (``22:99-101``), ``escalar_requerimiento`` (``44:137-139``) y ``soportes_read`` (``46:81-91``).
+Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
 """
 
 from __future__ import annotations
@@ -152,6 +154,24 @@ _FILA_CARGA = {
     "fila_excel": 2,
 }
 _CARGA = {"vigencias": [2001], "archivos": ["matriz_b26.xlsx"], "corte": "2001-12-31", "filas": [_FILA_CARGA]}
+
+# B-35: peticiones que NO cambian datos de la base compartida: un requerimiento con la fecha límite antes de la
+# radicación (422 de la regla de la pantalla, después del filtro), un id que no existe (cierre: 404; escalar: 422 con el
+# texto de escalar_requerimiento) y un PDF que no está en el depósito (404).
+ADMIN_Y_ENLACE: Final[tuple[Perfil, ...]] = ("admin", "enlace")
+CIERRAN: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
+ESCALAN: Final[tuple[Perfil, ...]] = ("admin", "alcalde", "control_interno", "enlace")
+UUID_INEXISTENTE: Final = "00000000-0000-4000-8000-00000000ffff"
+_NUEVO_REQ = {
+    "radicado": "2026EE00999001",
+    "vigencia": 2026,
+    "ente_id": 1,
+    "dependencia_id": 1,
+    "asunto": "PRUEBA · matriz B-26",
+    "fecha_radicacion": "2026-10-10",
+    "fecha_limite": "2026-10-01",
+}
+PDF_MINIMO: Final = b"%PDF-1.4 ficticio de la matriz B-26"
 
 MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     FilaMatriz("GET", "/salud", "publico", usa_base=False, esperado=_todos(200)),
@@ -311,5 +331,49 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(200, SOLO_ADMIN),
         json=_CARGA,
+    ),
+    # B-35 · requerimientos (01_schema.sql:354-361; 22:99-101; 44:137-139; 46:81-91)
+    FilaMatriz(
+        "GET",
+        "/api/v1/requerimientos",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(200, ROLES_ACTIVOS),
+        peticion="/api/v1/requerimientos?vigencia=2026",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos",
+        "roles: admin, enlace",
+        usa_base=True,
+        esperado=_con_rol(422, ADMIN_Y_ENLACE),
+        json=_NUEVO_REQ,
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos/{requerimiento_id}/cierre",
+        "roles: admin, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, CIERRAN),
+        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/cierre?orfeo=2026111000000999&fecha=2026-10-05",
+        contenido=PDF_MINIMO,
+        cabeceras={"Content-Type": "application/pdf"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos/{requerimiento_id}/escalamientos",
+        "roles: admin, alcalde, control_interno, enlace",
+        usa_base=True,
+        esperado=_con_rol(422, ESCALAN),
+        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/escalamientos",
+        json={"canal": "registro"},
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/requerimientos/soportes/enlace",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(404, ROLES_ACTIVOS),
+        peticion="/api/v1/requerimientos/soportes/enlace?path=2026/inexistente_1765000000000.pdf",
     ),
 )

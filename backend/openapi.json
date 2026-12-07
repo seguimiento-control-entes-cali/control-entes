@@ -47,6 +47,20 @@
         "title": "CargaEntrada",
         "type": "object"
       },
+      "CierreRespuesta": {
+        "description": "``{ hash }`` del contrato (:257).",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hash"
+        ],
+        "title": "CierreRespuesta",
+        "type": "object"
+      },
       "ConfiguracionRespuesta": {
         "description": "``Configuracion`` de la 3.0 (``contratos/index.ts:124-127``).",
         "properties": {
@@ -169,6 +183,19 @@
         "title": "DependenciaRespuesta",
         "type": "object"
       },
+      "EnlaceSoporte": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "EnlaceSoporte",
+        "type": "object"
+      },
       "EnteEntrada": {
         "additionalProperties": false,
         "description": "``Omit<Ente, 'id'>``: el id va en la ruta. Campos desconocidos → 422.",
@@ -256,6 +283,26 @@
           "titularCargo"
         ],
         "title": "EnteRespuesta",
+        "type": "object"
+      },
+      "EscalamientoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "canal": {
+            "enum": [
+              "registro",
+              "whatsapp",
+              "correo",
+              "disciplinario"
+            ],
+            "title": "Canal",
+            "type": "string"
+          }
+        },
+        "required": [
+          "canal"
+        ],
+        "title": "EscalamientoEntrada",
         "type": "object"
       },
       "EventoRespuesta": {
@@ -801,6 +848,61 @@
         "title": "NotificacionRespuesta",
         "type": "object"
       },
+      "NuevoRequerimientoEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``crear`` (``contratos/index.ts:239-247``): todos obligatorios; campos desconocidos → 422.\n\nLas fechas aceptan \"\" para que la respuesta sea el mensaje de la 3.0 («Completa las fechas», requerimientos.ts:160).",
+        "properties": {
+          "asunto": {
+            "maxLength": 5000,
+            "title": "Asunto",
+            "type": "string"
+          },
+          "dependencia_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Dependencia Id",
+            "type": "integer"
+          },
+          "ente_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Ente Id",
+            "type": "integer"
+          },
+          "fecha_limite": {
+            "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Limite",
+            "type": "string"
+          },
+          "fecha_radicacion": {
+            "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Radicacion",
+            "type": "string"
+          },
+          "radicado": {
+            "maxLength": 40,
+            "title": "Radicado",
+            "type": "string"
+          },
+          "vigencia": {
+            "maximum": 9999.0,
+            "minimum": 1.0,
+            "title": "Vigencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "radicado",
+          "vigencia",
+          "ente_id",
+          "dependencia_id",
+          "asunto",
+          "fecha_radicacion",
+          "fecha_limite"
+        ],
+        "title": "NuevoRequerimientoEntrada",
+        "type": "object"
+      },
       "OrganismoRespuesta": {
         "description": "``Organismo`` de la 3.0 (``frontend/src/dominio/directorio.ts:7-11``).",
         "properties": {
@@ -1110,6 +1212,173 @@
           "corte"
         ],
         "title": "RadicadosRespuesta",
+        "type": "object"
+      },
+      "RequerimientoCreado": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RequerimientoCreado",
+        "type": "object"
+      },
+      "RequerimientoRespuesta": {
+        "description": "``Requerimiento`` de la 3.0 (``frontend/src/dominio/requerimientos.ts:8-26``), con sus mismos nombres.",
+        "properties": {
+          "asunto": {
+            "title": "Asunto",
+            "type": "string"
+          },
+          "dependencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia"
+          },
+          "dependencia_id": {
+            "title": "Dependencia Id",
+            "type": "integer"
+          },
+          "ente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente"
+          },
+          "ente_id": {
+            "title": "Ente Id",
+            "type": "integer"
+          },
+          "ente_sigla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente Sigla"
+          },
+          "escalado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalado At"
+          },
+          "estado": {
+            "enum": [
+              "abierto",
+              "cerrado"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_cierre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Cierre"
+          },
+          "fecha_limite": {
+            "title": "Fecha Limite",
+            "type": "string"
+          },
+          "fecha_radicacion": {
+            "title": "Fecha Radicacion",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "orfeo_salida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orfeo Salida"
+          },
+          "radicado": {
+            "title": "Radicado",
+            "type": "string"
+          },
+          "soporte_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soporte Hash"
+          },
+          "soporte_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soporte Path"
+          },
+          "vigencia": {
+            "title": "Vigencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "radicado",
+          "vigencia",
+          "ente_id",
+          "dependencia_id",
+          "asunto",
+          "fecha_radicacion",
+          "fecha_limite",
+          "estado",
+          "orfeo_salida",
+          "fecha_cierre",
+          "soporte_path",
+          "soporte_hash",
+          "escalado_at",
+          "ente",
+          "ente_sigla",
+          "dependencia"
+        ],
+        "title": "RequerimientoRespuesta",
         "type": "object"
       },
       "ResponsableDirectorio": {
@@ -2299,6 +2568,261 @@
         "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
         "tags": [
           "identidad"
+        ]
+      }
+    },
+    "/api/v1/requerimientos": {
+      "get": {
+        "operationId": "lista_api_v1_requerimientos_get",
+        "parameters": [
+          {
+            "description": "Año de la vigencia",
+            "in": "query",
+            "name": "vigencia",
+            "required": true,
+            "schema": {
+              "description": "Año de la vigencia",
+              "maximum": 9999,
+              "minimum": 1,
+              "title": "Vigencia",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RequerimientoRespuesta"
+                  },
+                  "title": "Response Lista Api V1 Requerimientos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Requerimientos de una vigencia",
+        "tags": [
+          "requerimientos"
+        ]
+      },
+      "post": {
+        "operationId": "crear_api_v1_requerimientos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoRequerimientoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequerimientoCreado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra un requerimiento (admin o enlace)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/soportes/enlace": {
+      "get": {
+        "operationId": "enlace_soporte_api_v1_requerimientos_soportes_enlace_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 1024,
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnlaceSoporte"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enlace temporal (5 minutos) del PDF de soporte",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/{requerimiento_id}/cierre": {
+      "post": {
+        "operationId": "cerrar_api_v1_requerimientos__requerimiento_id__cierre_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requerimiento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Requerimiento Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orfeo",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 40,
+              "title": "Orfeo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 10,
+              "title": "Fecha",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CierreRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {
+      "post": {
+        "operationId": "escalar_api_v1_requerimientos__requerimiento_id__escalamientos_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requerimiento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Requerimiento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalamientoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra un escalamiento (admin, alcalde, control interno, enlace)",
+        "tags": [
+          "requerimientos"
         ]
       }
     },

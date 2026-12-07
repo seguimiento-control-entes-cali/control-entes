@@ -1,0 +1,147 @@
+// B-35: genera tests/unit/paridad_requerimientos.json con lo que CALCULA la 3.0 (TypeScript del repositorio), para que
+// tests/unit/test_requerimientos.py compruebe que el backend calcula lo mismo: ruta del PDF (rutaSoporte), revisiones
+// de «Nuevo requerimiento» (validarNuevo), de «Guardar y marcar en verde» (validarCarga) y la fecha corta
+// (formatoCorto). Solo datos ficticios; no toca ninguna base ni Supabase.
+//
+// Uso (desde la raíz del repositorio; necesita esbuild, el de frontend/node_modules):
+//   node backend/tests/unit/generar_paridad_requerimientos.mjs
+//   CE_ESBUILD=/ruta/a/frontend/node_modules/esbuild/lib/main.js node backend/tests/unit/generar_paridad_requerimientos.mjs
+//
+// El archivo guarda además la huella SHA-256 (con saltos de línea LF) de cada archivo TypeScript usado: si alguien
+// cambia la regla en la 3.0, la prueba falla hasta volver a generar este archivo y revisar el backend.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.resolve(AQUI, '..', '..', '..');
+const DOMINIO = path.join(RAIZ, 'frontend', 'src', 'dominio');
+export const FUENTES = ['requerimientos.ts', 'fechas.ts'];
+
+const huella = texto => createHash('sha256').update(texto.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
+
+async function cargarEsbuild() {
+  if (process.env.CE_ESBUILD) return import(pathToFileURL(process.env.CE_ESBUILD).href);
+  const requerir = createRequire(path.join(RAIZ, 'frontend', 'package.json'));
+  return requerir('esbuild');
+}
+
+const esbuild = await cargarEsbuild();
+const entrada = `
+import { rutaSoporte, validarNuevo, validarCarga } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
+import { formatoCorto } from ${JSON.stringify(path.join(DOMINIO, 'fechas.ts'))};
+export { rutaSoporte, validarNuevo, validarCarga, formatoCorto };
+`;
+const salida = await esbuild.build({
+  stdin: { contents: entrada, resolveDir: DOMINIO, loader: 'ts' },
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  write: false
+});
+const temporal = path.join(AQUI, '.paridad_requerimientos_temporal.mjs');
+fs.writeFileSync(temporal, salida.outputFiles[0].text);
+let m;
+try {
+  m = await import(pathToFileURL(temporal).href);
+} finally {
+  fs.rmSync(temporal, { force: true });
+}
+
+// 1. rutaSoporte: radicados normales, con tildes, eñe, espacios, símbolos, barras y más de 60 caracteres.
+const radicados = [
+  '2026EE004812',
+  '2026ee004812',
+  'Radicación ñandú 1',
+  'a/b\\c..d',
+  '  espacios  y   tabs\t',
+  'ÁÉÍÓÚ-üÜ_ok.pdf',
+  '',
+  'X'.repeat(80),
+  'á'.repeat(70),
+  '#$%&()=?¿¡'
+];
+const rutas = radicados.map((radicado, i) => ({
+  radicado,
+  vigencia: 2025 + (i % 2),
+  ahora: 1765000000000 + i,
+  ruta: m.rutaSoporte({ radicado, vigencia: 2025 + (i % 2) }, 1765000000000 + i)
+}));
+
+// 2. validarNuevo (sin «existentes»: la revisión de repetidos la hace la base en el backend).
+const nuevo = cambios => ({
+  radicado: '2026EE004812',
+  asunto: 'Asunto ficticio',
+  fechaRadicacion: '2026-10-01',
+  fechaLimite: '2026-10-20',
+  ...cambios
+});
+const nuevos = [
+  nuevo({}),
+  nuevo({ radicado: ' 2026ee004812 ' }),
+  nuevo({ radicado: '2026EE12' }),
+  nuevo({ radicado: '26EE004812' }),
+  nuevo({ radicado: '2026E1004812' }),
+  nuevo({ radicado: '2026EE00481234567' }),
+  nuevo({ radicado: '' }),
+  nuevo({ asunto: '  abc ' }),
+  nuevo({ asunto: 'abcd' }),
+  nuevo({ fechaRadicacion: '' }),
+  nuevo({ fechaLimite: '' }),
+  nuevo({ fechaLimite: '2026-09-30' }),
+  nuevo({ fechaLimite: '2026-10-01' }),
+  nuevo({ radicado: 'malo', asunto: '', fechaRadicacion: '' })
+].map((n, i) => ({ ...n, vigencia: 2026 - (i % 2), error: m.validarNuevo(n, 2026 - (i % 2), []) }));
+
+// 3. validarCarga. El archivo de la 3.0 tiene nombre; el backend recibe solo bytes y tipo, por eso el nombre se fija
+//    en «soporte.bin» (sin .pdf) y la regla del tipo depende solo del tipo, como en el backend.
+const PDF = { tipo: 'application/pdf', tamano: 2048, cabecera: '%PDF-' };
+const carga = (cambios, archivo = PDF, repetido = false) => ({
+  orfeo: '20261100012345',
+  fecha: '2026-11-10',
+  archivo: archivo && { nombre: 'soporte.bin', ...archivo },
+  fecha_radicacion: '2026-10-01',
+  hoy: '2026-12-07',
+  orfeo_repetido: repetido,
+  ...cambios
+});
+const cargas = [
+  carga({}),
+  carga({ orfeo: '123456789' }),
+  carga({ orfeo: '123456789012345678901' }),
+  carga({ orfeo: '20261100A12345' }),
+  carga({}, PDF, true),
+  carga({ fecha: '' }),
+  carga({ fecha: '2026-12-08' }),
+  carga({ fecha: '2026-12-07' }),
+  carga({ fecha: '2026-09-30' }),
+  carga({ fecha: '2026-10-01' }),
+  carga({}, null),
+  carga({}, { ...PDF, tipo: 'image/png' }),
+  carga({}, { ...PDF, tipo: '' }),
+  carga({}, { ...PDF, tamano: 10 * 1024 * 1024 }),
+  carga({}, { ...PDF, tamano: 10 * 1024 * 1024 + 1 }),
+  carga({}, { ...PDF, cabecera: '<html' }),
+  carga({ orfeo: 'x', fecha: '' }, null, true)
+].map(c => ({
+  ...c,
+  error: m.validarCarga(
+    { orfeo: c.orfeo, fecha: c.fecha, archivo: c.archivo },
+    { fecha_radicacion: c.fecha_radicacion },
+    c.hoy,
+    c.orfeo_repetido ? [{ orfeo_salida: c.orfeo }] : [],
+    m.formatoCorto
+  )
+}));
+
+// 4. formatoCorto.
+const fechas = ['2026-10-01', '2026-12-31T23:59:59Z', '', '1999-01-02'].map(f => ({ f, corta: m.formatoCorto(f) }));
+
+const fuentes = Object.fromEntries(
+  FUENTES.map(n => [`frontend/src/dominio/${n}`, huella(fs.readFileSync(path.join(DOMINIO, n), 'utf8'))])
+);
+const destino = path.join(AQUI, 'paridad_requerimientos.json');
+fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, fechas }, null, 2) + '\n');
+console.log('Escrito ' + path.relative(RAIZ, destino));

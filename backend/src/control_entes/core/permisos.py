@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal, cast
 
 from fastapi import Depends, FastAPI, Request
@@ -54,10 +54,16 @@ RUTAS_DE_DOCUMENTACION: Final[frozenset[str]] = frozenset({"/openapi.json", "/do
 
 @dataclass(frozen=True, slots=True)
 class ContextoAcceso:
-    """Resultado de evaluar la política de una ruta."""
+    """Resultado de evaluar la política de una ruta.
+
+    ``token`` (B-34) es el token de acceso YA VERIFICADO de esta petición: el adaptador de Storage lo reenvía tal cual
+    para que las políticas de ``storage.objects`` decidan como el usuario (DISENO_BACKEND §4.4). No se imprime
+    (``repr=False``) ni se compara, y nunca va al registro técnico.
+    """
 
     sesion: Sesion | None
     rol: Rol | None
+    token: str | None = field(default=None, repr=False, compare=False)
 
 
 def _token_de_cabecera(request: Request) -> str | None:
@@ -128,7 +134,7 @@ class Politica:
             raise _denegar(request, 503, "El servicio de autenticación no está disponible.", Codigo.RED) from exc
 
         if self.tipo == "sesion":
-            return self._entregar(request, ContextoAcceso(sesion, None))
+            return self._entregar(request, ContextoAcceso(sesion, None, token))
 
         perfiles: ProveedorPerfiles = getattr(request.app.state, "perfiles", None) or PerfilesVacios()
         perfil = await perfiles.obtener(sesion)
@@ -143,7 +149,7 @@ class Politica:
             )
         if self.tipo == "roles" and rol not in self.roles:
             raise _denegar(request, 403, "Su rol no tiene permiso para esta operación.", Codigo.SIN_PERMISO, rol)
-        return self._entregar(request, ContextoAcceso(sesion, rol))
+        return self._entregar(request, ContextoAcceso(sesion, rol, token))
 
     @staticmethod
     def _entregar(request: Request, contexto: ContextoAcceso) -> ContextoAcceso:
