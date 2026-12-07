@@ -1,6 +1,52 @@
 {
   "components": {
     "schemas": {
+      "CargaEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``cargarVigencias`` (``contratos/index.ts:165-170``).",
+        "properties": {
+          "archivos": {
+            "items": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Archivos",
+            "type": "array"
+          },
+          "corte": {
+            "maxLength": 10,
+            "title": "Corte",
+            "type": "string"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaHistoricoEntrada"
+            },
+            "maxItems": 50000,
+            "title": "Filas",
+            "type": "array"
+          },
+          "vigencias": {
+            "items": {
+              "maximum": 2147483647.0,
+              "minimum": -2147483648.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Vigencias",
+            "type": "array"
+          }
+        },
+        "required": [
+          "vigencias",
+          "archivos",
+          "corte",
+          "filas"
+        ],
+        "title": "CargaEntrada",
+        "type": "object"
+      },
       "ConfiguracionRespuesta": {
         "description": "``Configuracion`` de la 3.0 (``contratos/index.ts:124-127``).",
         "properties": {
@@ -269,6 +315,238 @@
         "title": "EventoRespuesta",
         "type": "object"
       },
+      "FilaHistoricoEntrada": {
+        "additionalProperties": false,
+        "description": "``FilaHistorico`` de la 3.0 (``lectura.ts:397-419``): todos los campos son obligatorios (algunos admiten\n``null``), como en el contrato.",
+        "properties": {
+          "asunto": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asunto"
+          },
+          "dias_habiles_responder": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias Habiles Responder"
+          },
+          "ente": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente"
+          },
+          "estado_excel": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Excel"
+          },
+          "fecha_maxima": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Maxima"
+          },
+          "fecha_recibo": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Recibo"
+          },
+          "fecha_respuesta": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Respuesta"
+          },
+          "fila_excel": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "Fila Excel",
+            "type": "integer"
+          },
+          "hoja_excel": {
+            "maxLength": 2000,
+            "title": "Hoja Excel",
+            "type": "string"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "oportunidad": {
+            "maxLength": 2000,
+            "title": "Oportunidad",
+            "type": "string"
+          },
+          "orfeo_entrada": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orfeo Entrada"
+          },
+          "orfeo_respuesta": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orfeo Respuesta"
+          },
+          "organismo": {
+            "maxLength": 2000,
+            "title": "Organismo",
+            "type": "string"
+          },
+          "radicacion_ente": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicacion Ente"
+          },
+          "respondio": {
+            "maxLength": 2000,
+            "title": "Respondio",
+            "type": "string"
+          },
+          "retraso_dias_habiles": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retraso Dias Habiles"
+          },
+          "tardia": {
+            "maxLength": 2000,
+            "title": "Tardia",
+            "type": "string"
+          },
+          "termino_dias_habiles": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": -2147483648.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Dias Habiles"
+          },
+          "tipo_organismo": {
+            "maxLength": 2000,
+            "title": "Tipo Organismo",
+            "type": "string"
+          },
+          "vigencia": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "Vigencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vigencia",
+          "hoja_excel",
+          "radicacion_ente",
+          "ente",
+          "orfeo_entrada",
+          "fecha_recibo",
+          "organismo",
+          "tipo_organismo",
+          "asunto",
+          "termino_dias_habiles",
+          "fecha_maxima",
+          "orfeo_respuesta",
+          "fecha_respuesta",
+          "respondio",
+          "tardia",
+          "oportunidad",
+          "retraso_dias_habiles",
+          "dias_habiles_responder",
+          "estado_excel",
+          "observaciones",
+          "fila_excel"
+        ],
+        "title": "FilaHistoricoEntrada",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -280,6 +558,247 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InformeEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``registrarInforme`` (``contratos/index.ts:213-219``).",
+        "properties": {
+          "alcance": {
+            "maxLength": 500,
+            "title": "Alcance",
+            "type": "string"
+          },
+          "corte": {
+            "maxLength": 10,
+            "title": "Corte",
+            "type": "string"
+          },
+          "huella": {
+            "maxLength": 500,
+            "title": "Huella",
+            "type": "string"
+          },
+          "n": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "vigencias": {
+            "maxLength": 500,
+            "title": "Vigencias",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alcance",
+          "vigencias",
+          "corte",
+          "n",
+          "huella"
+        ],
+        "title": "InformeEntrada",
+        "type": "object"
+      },
+      "InformeRespuesta": {
+        "description": "``InformeGenerado`` de la 3.0 (``contratos/index.ts:193-200``).",
+        "properties": {
+          "alcance": {
+            "title": "Alcance",
+            "type": "string"
+          },
+          "huella": {
+            "title": "Huella",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "usuario": {
+            "title": "Usuario",
+            "type": "string"
+          },
+          "vigencias": {
+            "title": "Vigencias",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "usuario",
+          "alcance",
+          "vigencias",
+          "n",
+          "huella"
+        ],
+        "title": "InformeRespuesta",
+        "type": "object"
+      },
+      "NotificacionEntrada": {
+        "additionalProperties": false,
+        "description": "``Omit<Notificacion, 'ts' | 'usuario'>`` (``contratos/index.ts:211``).",
+        "properties": {
+          "canal": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canal"
+          },
+          "correo": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correo"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje"
+          },
+          "n": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "org": {
+            "maxLength": 500,
+            "title": "Org",
+            "type": "string"
+          },
+          "tel": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tel"
+          },
+          "tpl": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tpl"
+          }
+        },
+        "required": [
+          "org",
+          "n"
+        ],
+        "title": "NotificacionEntrada",
+        "type": "object"
+      },
+      "NotificacionRespuesta": {
+        "description": "``Notificacion`` de la 3.0 (``actividad.ts:145-157``); la 3.0 llena todos los campos al leer\n(``index.ts:446-456``).",
+        "properties": {
+          "canal": {
+            "title": "Canal",
+            "type": "string"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "org": {
+            "title": "Org",
+            "type": "string"
+          },
+          "tel": {
+            "title": "Tel",
+            "type": "string"
+          },
+          "tpl": {
+            "title": "Tpl",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "usuario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario"
+          }
+        },
+        "required": [
+          "ts",
+          "org",
+          "usuario",
+          "n",
+          "nombre",
+          "tpl",
+          "tel",
+          "correo",
+          "canal",
+          "mensaje"
+        ],
+        "title": "NotificacionRespuesta",
         "type": "object"
       },
       "OrganismoRespuesta": {
@@ -299,6 +818,54 @@
           "nivel"
         ],
         "title": "OrganismoRespuesta",
+        "type": "object"
+      },
+      "PerfilActividadRespuesta": {
+        "description": "``PerfilActividad`` de la 3.0 (``frontend/src/dominio/actividad.ts:62-68``).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rol": {
+            "title": "Rol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "rol",
+          "dependencia_id",
+          "activo"
+        ],
+        "title": "PerfilActividadRespuesta",
         "type": "object"
       },
       "PerfilRespuesta": {
@@ -354,6 +921,197 @@
         "title": "PerfilRespuesta",
         "type": "object"
       },
+      "RadicadoRespuesta": {
+        "description": "``RadicadoHistorico`` de la 3.0 (``frontend/src/dominio/historico.ts:34-55``). ``cerradaApp`` siempre va (la\n3.0 la omite cuando es falsa).",
+        "properties": {
+          "asu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asu"
+          },
+          "cerradaApp": {
+            "title": "Cerradaapp",
+            "type": "boolean"
+          },
+          "ente": {
+            "title": "Ente",
+            "type": "string"
+          },
+          "fmax": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fmax"
+          },
+          "fresp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fresp"
+          },
+          "i": {
+            "title": "I",
+            "type": "integer"
+          },
+          "niv": {
+            "title": "Niv",
+            "type": "string"
+          },
+          "opo": {
+            "title": "Opo",
+            "type": "integer"
+          },
+          "orfE": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orfe"
+          },
+          "orfR": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orfr"
+          },
+          "org": {
+            "title": "Org",
+            "type": "string"
+          },
+          "rad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rad"
+          },
+          "rec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rec"
+          },
+          "resp": {
+            "title": "Resp",
+            "type": "integer"
+          },
+          "ret": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ret"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "tiem": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiem"
+          },
+          "v": {
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "i",
+          "v",
+          "rad",
+          "ente",
+          "orfE",
+          "rec",
+          "org",
+          "niv",
+          "asu",
+          "term",
+          "fmax",
+          "orfR",
+          "fresp",
+          "resp",
+          "opo",
+          "ret",
+          "tiem",
+          "cerradaApp"
+        ],
+        "title": "RadicadoRespuesta",
+        "type": "object"
+      },
+      "RadicadosRespuesta": {
+        "description": "``{ filas, corte }`` (``contratos/index.ts:160``).",
+        "properties": {
+          "corte": {
+            "title": "Corte",
+            "type": "string"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/RadicadoRespuesta"
+            },
+            "title": "Filas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filas",
+          "corte"
+        ],
+        "title": "RadicadosRespuesta",
+        "type": "object"
+      },
       "ResponsableDirectorio": {
         "additionalProperties": false,
         "description": "``Responsable`` de la 3.0 (``frontend/src/dominio/directorio.ts:12-19``), de ida y de vuelta.",
@@ -394,6 +1152,121 @@
         "title": "ResponsableDirectorio",
         "type": "object"
       },
+      "ResultadoCargaRespuesta": {
+        "description": "``ResultadoCargaExcel`` de la 3.0 (``contratos/index.ts:173-180``; ``demo`` es solo de la demostración) más el\nconteo por oportunidad antes y después que devuelve la base (``16_carga_excel.sql:117-120``).",
+        "properties": {
+          "abiertos_conservados_con_escalamiento": {
+            "title": "Abiertos Conservados Con Escalamiento",
+            "type": "integer"
+          },
+          "abiertos_nuevos": {
+            "title": "Abiertos Nuevos",
+            "type": "integer"
+          },
+          "abiertos_retirados": {
+            "title": "Abiertos Retirados",
+            "type": "integer"
+          },
+          "antes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Antes",
+            "type": "object"
+          },
+          "despues": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Despues",
+            "type": "object"
+          },
+          "registros": {
+            "title": "Registros",
+            "type": "integer"
+          },
+          "respuestas_app_sin_caso": {
+            "title": "Respuestas App Sin Caso",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "registros",
+          "abiertos_nuevos",
+          "abiertos_retirados",
+          "abiertos_conservados_con_escalamiento",
+          "respuestas_app_sin_caso",
+          "antes",
+          "despues"
+        ],
+        "title": "ResultadoCargaRespuesta",
+        "type": "object"
+      },
+      "RevisionCruceRespuesta": {
+        "description": "``RevisionCruce`` de la 3.0 (``cruces.ts:28-33``).",
+        "properties": {
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "usuario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario"
+          }
+        },
+        "required": [
+          "estado",
+          "nota",
+          "usuario",
+          "ts"
+        ],
+        "title": "RevisionCruceRespuesta",
+        "type": "object"
+      },
+      "RevisionEntrada": {
+        "additionalProperties": false,
+        "description": "``guardarRevision(clave, estado, nota = '')``; ``estado`` vacío = quita la revisión.",
+        "properties": {
+          "clave": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Clave",
+            "type": "string"
+          },
+          "estado": {
+            "maxLength": 500,
+            "title": "Estado",
+            "type": "string"
+          },
+          "nota": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Nota",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "estado"
+        ],
+        "title": "RevisionEntrada",
+        "type": "object"
+      },
       "Salud": {
         "description": "Respuesta de ``GET /salud``.",
         "properties": {
@@ -412,6 +1285,60 @@
           "version"
         ],
         "title": "Salud",
+        "type": "object"
+      },
+      "TemaEntrada": {
+        "additionalProperties": false,
+        "description": "``guardarTema(llave, tema)``; ``tema`` vacío = vuelve al automático.",
+        "properties": {
+          "llave": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Llave",
+            "type": "string"
+          },
+          "tema": {
+            "maxLength": 500,
+            "title": "Tema",
+            "type": "string"
+          }
+        },
+        "required": [
+          "llave",
+          "tema"
+        ],
+        "title": "TemaEntrada",
+        "type": "object"
+      },
+      "TemaManualRespuesta": {
+        "description": "``TemaManual`` de la 3.0 (``frontend/src/dominio/cruces.ts:22-26``).",
+        "properties": {
+          "tema": {
+            "title": "Tema",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          },
+          "usuario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario"
+          }
+        },
+        "required": [
+          "tema",
+          "usuario",
+          "ts"
+        ],
+        "title": "TemaManualRespuesta",
         "type": "object"
       },
       "ValidationError": {
@@ -494,6 +1421,170 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/actividad/accesos": {
+      "get": {
+        "operationId": "accesos_api_v1_actividad_accesos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Accesos Api V1 Actividad Accesos Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Último ingreso de cada cuenta: { id de la cuenta: fecha y hora } (supervisión)",
+        "tags": [
+          "actividad"
+        ]
+      }
+    },
+    "/api/v1/actividad/informes": {
+      "get": {
+        "operationId": "informes_api_v1_actividad_informes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InformeRespuesta"
+                  },
+                  "title": "Response Informes Api V1 Actividad Informes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Los 100 informes ejecutivos más recientes que el usuario puede ver",
+        "tags": [
+          "actividad"
+        ]
+      },
+      "post": {
+        "operationId": "registrar_informe_api_v1_actividad_informes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformeEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra un informe ejecutivo generado, con su huella",
+        "tags": [
+          "actividad"
+        ]
+      }
+    },
+    "/api/v1/actividad/notificaciones": {
+      "get": {
+        "operationId": "notificaciones_api_v1_actividad_notificaciones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotificacionRespuesta"
+                  },
+                  "title": "Response Notificaciones Api V1 Actividad Notificaciones Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Las 300 notificaciones más recientes que el usuario puede ver",
+        "tags": [
+          "actividad"
+        ]
+      },
+      "post": {
+        "operationId": "registrar_notificacion_api_v1_actividad_notificaciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificacionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra una notificación enviada en la bitácora (supervisión)",
+        "tags": [
+          "actividad"
+        ]
+      }
+    },
+    "/api/v1/actividad/perfiles": {
+      "get": {
+        "operationId": "perfiles_api_v1_actividad_perfiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PerfilActividadRespuesta"
+                  },
+                  "title": "Response Perfiles Api V1 Actividad Perfiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Todas las cuentas, ordenadas por correo (supervisión)",
+        "tags": [
+          "actividad"
+        ]
+      }
+    },
     "/api/v1/auditoria/eventos": {
       "get": {
         "operationId": "eventos_api_v1_auditoria_eventos_get",
@@ -910,6 +2001,120 @@
         ]
       }
     },
+    "/api/v1/cruces/revisiones": {
+      "get": {
+        "operationId": "revisiones_api_v1_cruces_revisiones_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/RevisionCruceRespuesta"
+                  },
+                  "title": "Response Revisiones Api V1 Cruces Revisiones Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cruces confirmados o descartados, por clave del cruce",
+        "tags": [
+          "cruces"
+        ]
+      },
+      "put": {
+        "operationId": "guardar_revision_api_v1_cruces_revisiones_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirma o descarta un cruce; vacío = quita la revisión (supervisión)",
+        "tags": [
+          "cruces"
+        ]
+      }
+    },
+    "/api/v1/cruces/temas": {
+      "get": {
+        "operationId": "temas_api_v1_cruces_temas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/TemaManualRespuesta"
+                  },
+                  "title": "Response Temas Api V1 Cruces Temas Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Temas corregidos a mano, por llave de fila",
+        "tags": [
+          "cruces"
+        ]
+      },
+      "put": {
+        "operationId": "guardar_tema_api_v1_cruces_temas_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guarda el tema de un requerimiento; vacío = vuelve al automático (supervisión)",
+        "tags": [
+          "cruces"
+        ]
+      }
+    },
     "/api/v1/directorio/organismos": {
       "get": {
         "operationId": "organismos_api_v1_directorio_organismos_get",
@@ -989,6 +2194,68 @@
         "summary": "Crea o actualiza el responsable de una dependencia y cargo (Super administrador y Despacho)",
         "tags": [
           "directorio"
+        ]
+      }
+    },
+    "/api/v1/historico/cargas": {
+      "post": {
+        "operationId": "cargar_api_v1_historico_cargas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CargaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoCargaRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reemplaza las vigencias del histórico con lo leído del Excel de control (Super administrador)",
+        "tags": [
+          "historico"
+        ]
+      }
+    },
+    "/api/v1/historico/radicados": {
+      "get": {
+        "operationId": "radicados_api_v1_historico_radicados_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadicadosRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Radicados del histórico que el usuario puede ver, con los cierres de la app, y la fecha de corte",
+        "tags": [
+          "historico"
         ]
       }
     },
