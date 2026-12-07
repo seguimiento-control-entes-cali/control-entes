@@ -152,7 +152,7 @@ recomendable que ninguna norma leída exige (opcional). La decisión es de la re
   quien firmó** (representante legal o su delegado) y que la puedan registrar Control Interno (como enlace con la
   Contraloría), el Super administrador o la dependencia, según decida la responsable. La regla H1 aprobada (no
   suscribir sin todos los hallazgos validados) **no cambia**. Por verificar: si la Contraloría de Cali tiene la misma
-  regla que el art. 39 de la CGR y si en la Alcaldía hay un decreto que delegue la firma en los secretarios.
+  regla que el art. 65 de la REG-ORG-0073 de 2026 de la CGR (antes art. 39 de la REG-ORG-0066) y si en la Alcaldía hay un decreto que delegue la firma en los secretarios.
 
 ### Hallazgo 2 · «Validar» la formulación no debe leerse como «aprobar» (De norma en el fondo; el texto es buena práctica)
 
@@ -338,7 +338,7 @@ No se pudo leer en una fuente oficial (todo «por verificar»): el texto de la R
 Contraloría General de Santiago de Cali (solo el resumen del repositorio, `docs/PLANES_DE_MEJORAMIENTO.md:95-119`, y
 las publicaciones 10 y 12); el texto de la Guía rol de las unidades u oficinas de control interno, versión 3 de
 septiembre de 2023 (se citó a través del Concepto 391261 de 2025); el decreto de delegación de firma en la Alcaldía; si
-la Res. REG-ORG-0066 de 2024 fue reemplazada después. Las páginas del Gestor Normativo de la Función Pública no
+la Res. REG-ORG-0066 de 2024 fue reemplazada después (respondido el 7-dic-2026: sí, por la REG-ORG-0073; ver la nota inicial). Las páginas del Gestor Normativo de la Función Pública no
 abrieron con la herramienta de lectura web (certificado), y se descargaron con `curl` para leerlas.
 
 ---
@@ -381,3 +381,33 @@ manda esta sección.
   verificar»): Decreto 1499 de 2017 y la Resolución CGSC 1000.30.00.24.043 de 2024.
 - **Datos personales:** ninguno (sin nombres de personas, correos ni cédulas; las URL son públicas).
 - `npm run formato:revisar` y `npm run lint` en verde en la rama.
+
+---
+
+## Validación independiente (7-dic-2026)
+
+Agente validador distinto del autor; solo lectura del documento y de la norma (sin Supabase).
+
+- **Subrogación confirmada en la web.** Compilación de Colpensiones de la REG-ORG-0073
+  (https://normativa.colpensiones.gov.co/colpensiones/compilacion/docs/resolucion_contraloria_reg0073_2026.htm): «(enero
+  29)», «Diario Oficial No. 53.383 de 30 de enero de 2026»; art. 79: «subroga la Resolución Reglamentaria Orgánica número
+  0066 de 2024». La página de la Cancillería enlazada arriba respondió **403** a la herramienta de lectura (por verificar
+  en un navegador); el buscador la lista como «subrogada por la Resolución 73 de 2026».
+- **Artículos leídos (misma compilación):** art. 65 «RESPONSABLES»: «Son responsables de suscribir el plan de
+  mejoramiento los jefes de entidades del orden nacional, … así como los gobernadores, alcaldes distritales y
+  municipales…»; art. 71 «RESPONSABLES» del reporte del avance (el representante legal que suscribió); art. 75 «REVISIÓN
+  DEL REPORTE DE AVANCE DE PLAN DE MEJORAMIENTO»: la CGR «emitirá un concepto o calificación sobre la efectividad». Las
+  equivalencias 39→65 y 43→75 son coherentes con lo que el documento les atribuye.
+- **Matiz del art. 76 (Título V, «Prórrogas y sanciones»):** regula prórrogas, por fuerza mayor o caso fortuito y
+  pedidas por SIRECI/SIMEJORA, de los **plazos para rendir** (incluidos la suscripción y el reporte de avance del plan);
+  las resuelve el «contralor delegado respectivo» u otro funcionario competente en 3 días hábiles. **No** regula la
+  prórroga del plazo de ejecución de una acción del plan, que es lo que registra la app (P14 y P15, Res. CGSC 24.043).
+  No citar el art. 76 como fundamento de esas prórrogas.
+- **Citas corregidas por el validador:** hallazgo 1 («la misma regla que el art. 39 de la CGR» → art. 65 de la
+  REG-ORG-0073, antes 39) y la lista de «no leídos» (la pregunta sobre la vigencia de la 0066 ya está respondida). Las
+  menciones de la 0066 en «Cómo se verificó» se dejan: describen lo que se leyó el 5-dic-2026.
+- **Fuentes:** la 9 y la 9b existen en la lista y la nota inicial remite a la 9b. `MATRIZ_PERMISOS_ROLES.md` ya advierte la
+  subrogación (`:51`) pero conserva 5 menciones de la 0066 (fuera de este PR; por actualizar).
+- **Formato:** `prettier --check` sobre este archivo ya fallaba antes de este PR (el `formato:revisar` del proyecto solo
+  revisa `src/`); no se reformateó para no mezclar cambios.
+- **Veredicto:** APROBADO CON OBSERVACIONES (el matiz del art. 76).
