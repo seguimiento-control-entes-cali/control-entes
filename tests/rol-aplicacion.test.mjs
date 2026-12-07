@@ -98,7 +98,6 @@ for (const f of ['public.current_rol()', 'public.org_oficial(text)', 'public.ver
 for (const [preparar, deshacer, msg] of [
   ['create role zz_extra nologin; grant zz_extra to authenticated', 'drop role zz_extra', 'authenticated miembro de otro rol'],
   ['create role zz_extra nologin; grant ce_app to zz_extra', 'drop role zz_extra', 'otro rol puede cambiarse a ce_app'],
-  ['create role zz_extra nologin; grant ce_app to zz_extra with set false, inherit true', 'drop role zz_extra', 'otro rol hereda de ce_app (y llega a authenticated)'],
 ]) {
   await db.exec(preparar);
   eq((await verificar()).solo_llega_a_authenticated, false, `se detecta: ${msg}`);
@@ -108,6 +107,14 @@ for (const [preparar, deshacer, msg] of [
 {
   await db.exec('create role zz_extra nologin; grant ce_app to zz_extra with admin true, set false, inherit false');
   eq((await verificar()).solo_llega_a_authenticated, true, 'ADMIN sin SET ni herencia (lo que deja CREATE ROLE en PostgreSQL 16+) se acepta');
+  await db.exec('drop role zz_extra');
+}
+{
+  // Heredar de ce_app sin SET no permite cambiarse a authenticated (SET ROLE exige SET en toda la cadena) y ce_app no
+  // tiene permisos propios que heredar: se acepta.
+  await db.exec('create role zz_extra nologin; grant ce_app to zz_extra with set false, inherit true');
+  eq((await db.query("select pg_has_role('zz_extra', 'authenticated', 'SET') as s")).rows[0].s, false, 'herencia sin SET no llega a authenticated');
+  eq((await verificar()).solo_llega_a_authenticated, true, 'herencia sin SET se acepta');
   await db.exec('drop role zz_extra');
 }
 
