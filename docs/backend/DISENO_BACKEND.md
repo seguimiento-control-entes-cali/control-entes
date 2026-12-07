@@ -960,3 +960,54 @@ secA: esperaba 1, obtuvo 2», y lo mismo en `v_requerimientos`) y 2 («el enlace
 Primera corrida: la sección 5 falló porque el conteo escrito a mano decía 19 y el JS tiene 18 (una aserción ocupa dos
 líneas, `rls.test.mjs:340-341`); corregido a 18, la suma coincide con los 172 del JS.
 
+
+### 15.5 Validación independiente del PR #100 (6-dic-2026, agente validador; no es el implementador)
+
+Base revisada: rama `feat/backend-b24-27` en 66853c8, que ya contiene `origin/main` b0b2d92 (sin conflictos).
+Veredicto: **APROBADO CON OBSERVACIONES** (las dos correcciones de abajo ya están en la rama, commit 56f7f81).
+
+**Seguridad (leído en esta tarea).**
+- `GET /identidad/yo` (`modules/identidad/api/rutas.py:48`) usa la política `sesion` y lee `profiles` con
+  `where p.id = auth.uid()` (`infraestructura/repositorio_bd.py:166-169`) dentro de la transacción del usuario: aunque
+  `profiles_read` deja a la supervisión ver todos (`supabase/05_actividad_informes.sql:35-36`), solo vuelve el propio.
+- `POST /identidad/acceso` (`rutas.py:71`) exige rol efectivo e inserta `user_id = auth.uid()` (`repositorio_bd.py:170`);
+  no recibe cuerpo: no hay forma de enviar otro usuario. La política `acc_ins` (`05:28`) lo exige además en la base.
+- `GET /auditoria/eventos` (`modules/auditoria/api/rutas.py:77`) solo admin, alcalde y control interno = `audit_read`
+  (`supabase/01_schema.sql:368-369`); límite fijo de 300 por parámetro (`repositorio_bd.py:215-218`), sin paginación,
+  igual que la 3.0. `POST /auditoria/verificar` exige rol efectivo (`01:257-259`) y tiene límite por usuario y por copia.
+- Todas las rutas nuevas pasan por `Politica.__call__` (`core/permisos.py:115-150`), que usa el verificador de B-23;
+  `sesion_de` (`permisos.py:156-164`) impide usar la base sin sesión. Errores de la base: 403/503 genéricos sin el texto
+  de PostgreSQL (`core/bd.py`, `_manejar_permiso_de_la_base` y `_manejar_bd_no_disponible`).
+
+**Pruebas repetidas (salidas reales, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`).** Los 8 archivos de B-24 a B-27:
+«94 passed in 361.61s». GitHub Actions en 66853c8: calidad UTC y Bogotá, contenedor, backend-puerta, pruebas y frontend
+en `success`; el registro de «calidad (UTC)» dice «1733 passed, 9 xfailed» y el de «pruebas» dice «OK: 172
+verificaciones de permisos (RLS) rol por rol en PostgreSQL»: la cifra 172 coincide con `TOTAL_JS`
+(`test_rls_por_el_backend.py:52-60`; 72+12+10+32+18+21+7) y cada sección compara su cuenta con la del JS (`:183-189`).
+
+**Mutaciones (cada una se deshizo después; `git status` limpio).**
+| Mutación | Resultado |
+|---|---|
+| `/auditoria/eventos` con `acceso_cualquier_rol()` | `test_matriz_endpoint_rol.py`: 4 failed |
+| `/identidad/yo` con `acceso_publico()` | 4 failed |
+| `/identidad/acceso` con `acceso_sesion()` | 4 failed |
+| Quitar el rechazo de `is_anonymous` (`core/sesion.py`) | `test_sesion_anonimos.py`: 9 failed |
+| Quitar `where p.id = auth.uid()` de `/yo` | `test_identidad_api.py`: 2 failed (incluida «supervisor nunca trae otro perfil») |
+| `audit_read` con `using (true)` en el 00 | B-27 sección 1: failed («audit_log: admin 59, secretario 59, inactivo 59») |
+
+**Hallazgos y correcciones.**
+1. (Corregido) El detector `scripts/detectar-cambios-backend.mjs` solo miraba `backend/**`; las pruebas del backend
+   leen `supabase/00_instalar_todo.sql`, el 01, el 37, `huella_esquema.json`, el contrato de la 3.0 y (B-27)
+   `tests/rls.test.mjs`. El PR #94 (39/40) cambia el 00 y `rls.test.mjs` (sección 3 pasa a 11 verificaciones y la 4
+   cambia de pasos) sin tocar `backend/`: se habría unido sin correr B-27 y `main` quedaría en rojo en el PR siguiente.
+   Ahora cuenta también `supabase/`, `frontend/src/datos/contratos/` y `tests/rls.test.mjs` (46 verificaciones; las 7
+   nuevas fallaban antes de la corrección).
+2. (Corregido) `TOTAL_JS` estaba escrito a mano sin atarse al JS. `backend/tests/unit/test_b27_sigue_al_js.py` fija
+   la huella SHA-256 del `rls.test.mjs` que B-27 repite; con el JS del PR #94 falla (comprobado).
+3. (Observación, para el PR #94) Al unir #100 y después #94, este último deberá actualizar
+   `test_rls_por_el_backend.py` (sección 3: cierre con PDF; sección 4: el plan lo crea Control Interno) y la huella.
+4. (Observación) Una dependencia recibe 403 en `/auditoria/eventos`, mientras hoy la 3.0 recibe 0 filas: la adaptación
+   de la 3.0 (conexión por grupos) debe tratar ese 403 como lista vacía o no mostrar la pantalla. Por verificar en ese
+   momento.
+5. (Observación) El turno del límite de `verificar` se gasta aunque la base falle (503): el usuario espera 30 s para
+   reintentar. Aceptable con valores provisionales (P-28); revisar en B-44.
