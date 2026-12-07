@@ -1,5 +1,6 @@
 """Guarda de B-27 (validación del PR #100, 6-dic-2026): ``tests/integracion/test_rls_por_el_backend.py`` repite, una
-por una, las verificaciones de ``tests/rls.test.mjs`` y compara cada sección con ``TOTAL_JS`` (172 en total). Esa cifra
+por una, las verificaciones de ``tests/rls.test.mjs`` y compara cada sección con ``TOTAL_JS`` (172 al escribirse, 173
+desde los scripts 39 y 40). Esa cifra
 está escrita a mano: si alguien agrega, quita o cambia una verificación del JS (p. ej. el PR #94 con los scripts 39 y
 40), la copia del backend seguiría con la versión vieja SIN que nada fallara.
 
@@ -17,9 +18,13 @@ from tests.integracion.test_rls_por_el_backend import TOTAL_JS
 
 RLS_JS = RAIZ_REPOSITORIO / "tests" / "rls.test.mjs"
 
-# Huella del rls.test.mjs de origin/main b0b2d92 (el que repite B-27), con saltos de línea normalizados a «\n» (así
-# da igual si git lo sacó con CRLF en Windows).
-HUELLA_JS_REPETIDO = "839081519065c415c4fe2d5d12fb5a22a157095c8dfe3c2b7d4b6088528103ca"
+# Huella del rls.test.mjs de origin/main a9731a9 (el que repite B-27), con saltos de línea normalizados a «\n» (así
+# da igual si git lo sacó con CRLF en Windows). Historia: 8390815… = main b0b2d92 (B-27 original, 172 verificaciones);
+# ab365371… = main a9731a9, tras el PR #94 (commit 2a4d7a6, scripts 39 y 40): la sección 3 exige el PDF para cerrar
+# (+1 verificación), la sección 4 crea plan y hallazgos como Control Interno y la 5 pide la dependencia y la fecha, sin
+# correo, en el aviso de «ya fue cargado». test_rls_por_el_backend.py se revisó caso por caso contra ese diff
+# (7-dic-2026).
+HUELLA_JS_REPETIDO = "ab36537141a9a309c468655aec8db667e28f69710036031f04dad41deaf844d2"
 
 
 def _huella(texto: str) -> str:
@@ -34,8 +39,8 @@ def test_el_js_es_el_mismo_que_repite_b27() -> None:
     )
 
 
-def test_las_secciones_suman_172() -> None:
-    assert sum(TOTAL_JS.values()) == 172
+def test_las_secciones_suman_173() -> None:
+    assert sum(TOTAL_JS.values()) == 173
     assert sorted(TOTAL_JS) == list(range(1, 8))
 
 

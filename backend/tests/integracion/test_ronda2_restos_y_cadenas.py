@@ -369,8 +369,9 @@ async def test_sin_la_opcion_el_cambio_de_rol_solo_se_ve_al_final(
         ("reset role", ()),
         ("select set_config('request.jwt.claim.sub', $1, true)", ("00000000-0000-4000-8000-0000000000a1",)),
         ("select set_config('pm.interno', '1', true)", ()),
+        ("select set_config('req.interno', '1', true)", ()),  # script 39 (H10)
     ],
-    ids=["reset_role", "cambio_de_usuario", "marca_interna"],
+    ids=["reset_role", "cambio_de_usuario", "marca_interna", "marca_interna_requerimientos"],
 )
 async def test_con_la_opcion_el_cambio_de_identidad_se_detiene_en_esa_misma_sentencia(
     pool: asyncpg.Pool[asyncpg.Record],
