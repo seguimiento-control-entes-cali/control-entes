@@ -7,6 +7,7 @@ import { useState } from 'react';
 import {
   cuentaDe,
   estadoCuenta,
+  guardarOtraCuenta,
   MATRIZ_PERMISOS,
   otrasCuentas,
   titularCompleto,
@@ -332,8 +333,13 @@ function FilaOtra({ p, deps }: { p: Cuenta; deps: readonly { id: number; nombre:
   const [activo, setActivo] = useState(p.activo ? 'true' : 'false');
   const guardar = async () => {
     try {
-      await cuentas.guardar({ id: p.id, rol, dependencia_id: dep ? +dep : null, activo: activo === 'true' });
-      avisar('Cuenta actualizada', 'ok');
+      // Activar pasa por la función gestion-cuentas (asegura las cuentas que no nacieron por invitación)
+      const mensaje = await guardarOtraCuenta(cuentas, p, {
+        rol,
+        dependencia_id: dep ? +dep : null,
+        activo: activo === 'true'
+      });
+      avisar(mensaje, 'ok');
     } catch (e) {
       avisar((e as Error).message, 'error');
     }
