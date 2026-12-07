@@ -1186,3 +1186,67 @@ de `deshacer_39`, falla «deshacer_39 antes que deshacer_40 se detiene»; con el
 `supabase/consultas/lectura_previa_39_40.sql` (las 8 funciones deben salir «antes del 39»), luego el 39, luego el 40, en
 `control-entes-prueba` primero; la copia vieja 2.6.0 de `sentisalud.github.io` se retira antes de producción (decisión
 de Erika del 5-dic-2026).
+
+## 17. Validación independiente (6-dic-2026, sha 6568dba, agente validador)
+
+**Veredicto: APROBADO CON OBSERVACIONES** (ninguna bloquea; no se cambió ningún script, solo se agregó una prueba de
+regresión). Nada se ejecutó en Supabase; todo en PGlite 0.5.15 con datos inventados.
+
+**Pruebas repetidas (salida real):**
+- `tests/permisos-planes-39-40.test.mjs` con `CE_PGLITE`: 695 verificaciones OK en 6568dba (164 por base); con la
+  prueba de regresión nueva, 713 OK (170 por base).
+- `tests/rls.test.mjs`: «OK: 173 verificaciones de permisos (RLS) rol por rol»; `tests/rol-nulo-niega.test.mjs`: 130 OK.
+- `node scripts/generar-instalador.mjs --revisar`: «supabase/00_instalar_todo.sql está al día»; `npm run formato:revisar`:
+  «All matched files use Prettier code style!»; `npm run lint`: salida 0.
+- vitest de Planes (8 archivos: `permisos-planes-39-40`, `datos-planes-escritura`, `-memoria`, `-norma`,
+  `paridad-planes-formularios`, `PlanesEdicion`, `PlanesPermisos`, `PlanesSugerencias`): 62 pruebas, 8 archivos OK.
+- GitHub en 6568dba: todas las comprobaciones en `success` (publicar, `skipped`).
+
+**Compatibilidad con el script 41** (`origin/feat/auditoria-sin-celular` 61d38c0, `41_auditoria_oculta_celular.sql`):
+39 y 40 no nombran `audit_trigger`, `audit_log`, `ocultar_celular` ni `audit_ocultar_celular` (búsqueda en los 39, 40 y
+las dos reversas: sin resultados). En PGlite: (A) 00 completo → 41 → 40 otra vez → 41 otra vez y (B) 00 sin 39 ni 40 →
+41 → 39 → 40: todas las verificaciones en true en los dos órdenes; las 14 huellas finales son iguales en ambos
+(`audit_trigger` 0c0e9f1d408a995e74c58cdc051665f8, la misma anotada para producción); 40 filas de auditoría en ambas
+bases (las autopruebas no dejan filas).
+
+**Mutaciones (una guarda quitada a la vez, 00 regenerado, prueba completa): 21 de 22 detectadas.** Detectadas por las
+autopruebas del propio script (H1 sin validar, H1 plan nuevo en ejecución, columna `formulacion_enviado_uid`
+escribible) o por la prueba: H3-A formulación y avance propios, el Super administrador reportando avances, «validar de
+inmediato», causa y acciones del Super administrador, hallazgo a mano con causa, Control Interno borrando acciones,
+dependencia creando planes o hallazgos, avance sin soporte, prórroga sin `pm.interno`, cierre sin PDF, avance con plan
+en formulación o hallazgo sin validar, `soportes_ins_pm` abierta, H1 hallazgos sin acciones y observaciones pendientes.
+**No detectada (mutante equivalente):** quitar `new.estado is distinct from old.estado` de `req_cierre_guard`
+(`39:512`): la restricción `requerimientos_cierre_ok` (`01_schema.sql:112-116`) obliga a cambiar `orfeo_salida` y
+`fecha_cierre` junto con el estado, y esas columnas siguen vigiladas; no es un hueco.
+
+**Caminos alternos revisados:** RPC (`pm_enviar_formulacion` solo admin o la dependencia del hallazgo, `36:113`;
+ninguna función del módulo cambia `pm_planes.estado` con `pm.interno`, búsqueda de `update public.pm_planes` en 01 a
+40), update directo (guardas de hallazgos y acciones, H13), borrar e insertar (el hallazgo que crea el Super
+administrador nace en borrador y sin causa; no crea acciones), `pm_avances` sin políticas de escritura (`13:217-226`),
+«Importar Excel» (entra suscrito por decisión de Erika, con `pm.interno`), roles nulos (`rol-nulo-niega` 130 OK).
+Sospecha descartada con prueba: la lista de columnas que el Super administrador sí puede cambiar en
+`pm_acciones_rol_guard` incluye `avance` y `fecha_corte` (`40:195-197`), pero `pm_acciones_guard`
+(`13_planes_mejoramiento.sql:126-145`) ya rechaza escribirlas sin `pm.interno` para todos y las pone en 0 al crear.
+Se agregó la regresión «Avance directo» en `tests/permisos-planes-39-40.test.mjs` (pasa en las tres bases).
+
+**`drop`:** ni el 39, ni el 40, ni `deshacer_39`, ni `deshacer_40`, ni `lectura_previa_39_40.sql` contienen la palabra
+(búsqueda sin distinguir mayúsculas: 0 líneas). No hace falta guardia.
+
+**Reversas y lectura previa:** `lectura_previa_39_40.sql` solo tiene `select`. `deshacer_40` devuelve 39/19/31,
+desactiva (no borra) el disparador y deja la columna; `deshacer_39` se detiene si el 40 sigue puesto. Si se ejecutara
+`deshacer_40` sin el 40 instalado, falla en `alter table … disable trigger` y no cambia nada (una transacción).
+
+**Puntos «por decidir» del implementador:** (1) el Super administrador conserva «enviar a revisión» (`36:113`): no es
+error; no puede cambiar causa ni acciones y H3-A le impide validar lo que él envió. (2) `pm_acc_del` sigue permitiendo
+al Super administrador por RLS, pero la guarda del 40 lo rechaza con mensaje claro mientras el hallazgo exista y deja
+pasar la cascada: coherente. (3) Demo: la aplica igual (vitest en verde). (4) Prórrogas en producción: **por
+verificar** con la lectura previa (`pm_resolver_prorroga` debe salir «antes del 39», huella f913cd5e…). (5) Lo no
+hecho («Registrar la suscripción», script 43; H12 por decisión de Erika): correcto dejarlo fuera.
+
+**Observaciones (no bloquean):**
+- Los comentarios `40:21-22` y `40:172-173` dicen que el Super administrador «sigue pudiendo» el avance y la fecha de
+  corte; en la base no puede (guarda del 13). Solo es texto; no se cambió para no mover huellas.
+- `lectura_previa_39_40.sql:7` y §16 hablan de «las 8 funciones», pero la consulta lista 9 (incluye
+  `pm_acciones_rol_guard` y `pm_revisar_avance`): las 9 deben salir «antes del 39».
+- La rama está detrás de `main` (base efb3374, `main` b0b2d92); GitHub la marca unible. Antes de unir, actualizar con
+  `main` y repetir las pruebas.

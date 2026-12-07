@@ -998,6 +998,37 @@ async function bateria(d) {
     );
   }
 
+  // Validación del PR #94 (6-dic-2026) · regresión: el avance y la fecha de corte de una acción cambian solo al validar un
+  // avance reportado (pm_revisar_avance) o al importar el Excel (pm_importar), que activan pm.interno. Lo protege la guarda
+  // pm_acciones_guard del script 13 (13_planes_mejoramiento.sql:126-145), que ni el 39 ni el 40 tocan: así la excepción
+  // «avance, fecha_corte» de la regla del Super administrador en pm_acciones_rol_guard (40) no abre un camino para escribir
+  // el avance directo (y saltarse el artículo 16 de las prórrogas). Debe pasar igual en las tres bases.
+  const MSG_AVANCE = /El avance de una acción solo cambia validando un reporte de avance/;
+  r = await flujo(d, [
+    ...armarPlan(2400, 2401), // 0 plan en formulación, hallazgo de A en borrador, acción id(3401)
+    ['admin', `update public.pm_acciones set avance = 100, fecha_corte = '2026-06-30' where id = '${id(3401)}'`], // 1
+    ['secA', `update public.pm_acciones set avance = 100 where id = '${id(3401)}'`], // 2
+    ['secA', `update public.pm_acciones set fecha_corte = '2026-06-30' where id = '${id(3401)}'`], // 3
+    [
+      'secA',
+      `insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin, avance, fecha_corte)
+               values ('${id(3402)}', '${id(2400)}', '${id(2401)}', ${A}, 'PRUEBA · acción con avance', '2026-12-01', '2027-06-30', 50, '2026-06-30')`
+    ], // 4
+    ['secA', `select avance::text as a, fecha_corte as f from public.pm_acciones where id = '${id(3402)}'`], // 5
+    ...armarPlan(2410, 2411, { estado: 'en_ejecucion', formulacion: 'validado' }), // 6
+    ['admin', `update public.pm_acciones set avance = 60, fecha_corte = '2026-06-30' where id = '${id(3411)}'`] // 7
+  ]);
+  chk('Avance directo: el Super administrador no lo escribe (plan en formulación)', r[1], MSG_AVANCE);
+  chk('Avance directo: la dependencia no escribe el avance', r[2], MSG_AVANCE);
+  chk('Avance directo: la dependencia no escribe la fecha de corte', r[3], MSG_AVANCE);
+  chk('Avance directo: la dependencia crea la acción', r[4], 'ok');
+  chk(
+    'Avance directo: la acción creada con avance queda en cero y sin fecha de corte',
+    r[5],
+    x => !x.error && x.filas[0].a === '0.00' && x.filas[0].f === null
+  );
+  chk('Avance directo: el Super administrador no lo escribe en un plan en ejecución (artículo 16)', r[7], MSG_AVANCE);
+
   // §2.3 · el Super administrador agrega un hallazgo a mano: nace en borrador y con la causa vacía (la formula la dependencia)
   r = await flujo(d, [
     ...armarPlan(2380, 2381),
