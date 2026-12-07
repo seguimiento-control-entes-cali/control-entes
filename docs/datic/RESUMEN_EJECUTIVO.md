@@ -1,0 +1,58 @@
+# Resumen ejecutivo · Control de Entes
+
+Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
+diciembre de 2026. Base leída: `origin/main` **a772665** (7-dic-2026). Detalle y fuentes completas en los demás documentos
+de esta carpeta; aquí cada dato lleva su fuente entre paréntesis.
+
+**Qué problema resuelve.** El seguimiento de los requerimientos que los entes de control (Contraloría, Procuraduría,
+Personería y otros) dirigen a las dependencias de la Alcaldía, y de los planes de mejoramiento suscritos con la Contraloría
+General de Santiago de Cali y la Contraloría General de la República. Antes se hacía con un Excel de control que llevaba
+Control Interno y un seguimiento por muestreo (según Erika, `DOCUMENTO_DATIC.md`, «Resumen ejecutivo»; no está escrito en el
+código). Hoy cada requerimiento tiene responsable, fecha límite, semáforo, cierre con radicado ORFEO y PDF, y auditoría
+encadenada (`FUNCIONALIDADES.md` §3.1 y §5.1).
+
+**Quién la usa.** Cinco roles fijados en la base (`supabase/01_schema.sql:49-50`): Super administrador, Alcalde / Despacho y
+Control Interno (ven todas las dependencias); Secretario(a) / Director(a) y Enlace operativo (solo su dependencia)
+(`FUNCIONALIDADES.md` §1). Número de cuentas en producción: **[DATO POR COMPLETAR POR ERIKA: cuántas cuentas hay y cuántas
+están activas, leído de `profiles` el día de la cita]**. Piloto con Control Interno: su **preparación** está registrada el
+17-nov-2026 (recorrido de 71 pantallas con los 5 roles; `docs/migracion/README.md:752`); **[DATO POR COMPLETAR POR ERIKA:
+fechas, participantes y resultados del piloto]**. Meta de diseño del backend: 80 usuarios simultáneos con respuesta menor de
+2 s (`docs/backend/PLAN_CONSTRUCCION.md:23`); **sin prueba de carga todavía** (B-44, bloqueado, `:296`).
+
+**Estado actual (7-dic-2026).**
+
+| Pieza                             | Estado                                                                                                                               | Fuente                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| App 3.0 (React + TypeScript)      | En uso en `/v3/` de GitHub Pages, conectada directo a Supabase de producción. Es la que se entrega                                   | `ARQUITECTURA.md` §1                                                  |
+| App 2.6.2 (JavaScript)            | En uso en la raíz del mismo sitio y la misma base; retiro o aviso **por decidir**                                                    | `ARQUITECTURA.md` §1                                                  |
+| Base de datos y servicios         | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor), PostgreSQL 17.11, 26 tablas con RLS en producción     | `ARQUITECTURA.md` §2.3; `evidencias/produccion_conteos_2026-12-07.md` |
+| Backend propio (Python + FastAPI) | **En construcción y no conectado**: 4 módulos (identidad, auditoría, catálogos, directorio); faltan requerimientos, planes y otros 5 | `ARQUITECTURA.md` §1, §5; `backend/openapi.json`                      |
+| Copias de seguridad               | Diaria (14 copias) en Supabase y externa semanal cifrada en GitHub                                                                   | `INSTALACION_Y_MIGRACION.md` §6                                       |
+
+**Tecnologías** (versiones exactas en `ARQUITECTURA.md` §2): React 18.3.1, TypeScript 5.8.3 y Vite 6.4.5 (3.0);
+supabase-js 2.118.0 (3.0) y 2.45.4 (2.6.2); Supabase Auth con contraseña y código TOTP, PostgreSQL con RLS en todas las
+tablas, Storage privado y 4 Edge Functions en Deno; backend en Python 3.12 con FastAPI 0.165.0 y asyncpg, empaquetado en
+contenedor; GitHub Pages y GitHub Actions. **No se usa Vercel** (`ARQUITECTURA.md` §1).
+
+**Fortalezas que se pueden mostrar.** Permisos aplicados por la base (no solo la pantalla) y probados rol por rol en
+PostgreSQL real en cada cambio (`CALIDAD_Y_PRUEBAS.md` §3.1); auditoría inmutable encadenada con SHA-256
+(`SEGURIDAD.md` §6); 0 vulnerabilidades conocidas en lo que llega al navegador (`SEGURIDAD.md` §8); cuatro comprobaciones
+obligatorias en GitHub para unir cambios (`CALIDAD_Y_PRUEBAS.md` §5.2).
+
+**Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`): registro público de cuentas
+abierto en producción con alta automática de cuentas `@cali.gov.co` (corrección en curso, script 45) y PDF de soportes
+legibles por cualquier cuenta activa (`SEGURIDAD.md` S-1 y S-2; CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»); sin CSP;
+Ley 1581 parcial; restauración en otro servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida.
+
+**Qué se necesita para migrarla** (`INSTALACION_Y_MIGRACION.md` §2 y §8; `DOCUMENTO_DATIC.md` §9):
+
+1. **Decidir dónde vive la producción:** A) Supabase en la nube con plan de pago (precio **por verificar**), B1) Supabase
+   autoalojado en un servidor de la Alcaldía (no probado) o B2) PostgreSQL y backend propios (cuando el backend esté
+   completo).
+2. Servidor (si B1 o B2), dominio institucional con certificado TLS y cuenta **SMTP** institucional (hoy los correos
+   automáticos están apagados por falta de ella).
+3. Custodio de secretos, RTO/RPO y simulacro acordados, monitoreo, responsable de soporte y ventana de mantenimiento.
+4. Revisión de Ley 1581 (DATIC, parte técnica; Planeación, decreto de la política, número **por verificar**) y decisión
+   sobre directorio activo (hoy **no integrado**).
+5. Ensayo completo del traslado (base, archivos, plantillas y cuentas de `auth.users`) en un servidor de prueba antes de
+   tocar producción.
