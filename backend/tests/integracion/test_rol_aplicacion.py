@@ -2,7 +2,8 @@
 
 La misma batería corre en PGlite desde la raíz (``tests/rol-aplicacion.test.mjs``).
 Hallazgo V-03 (observación del validador): ``ce_app`` puede ejecutar, sin cambiar de rol, las funciones que PUBLIC puede
-ejecutar. Aquí se listan TODAS y se comprueba qué hace cada una sin usuario; una nueva obliga a revisar esta lista.
+ejecutar (desde el script 45, ninguna security definer). Aquí se listan TODAS y se comprueba qué hace cada una sin
+usuario; una nueva obliga a revisar esta lista.
 """
 
 from __future__ import annotations
@@ -179,15 +180,19 @@ async def _ejecutables(conexion_admin: asyncpg.Connection[asyncpg.Record]) -> li
     )
 
 
-# Funciones security definer de public que ce_app ejecuta por PUBLIC y qué hacen SIN usuario (revisado el 2-dic-2026):
-SECURITY_DEFINER_REVISADAS = {
-    "current_dep": "devuelve nulo",
-    "current_dep_name": "devuelve nulo",
-    "current_rol": "devuelve nulo",
-    "escalar_requerimiento": "niega: Tu rol no puede escalar alertas",
-    "verificar_cadena_auditoria": "niega: Sin permiso",
-    "org_oficial": "HALLAZGO: no niega (ver prueba aparte)",
-}
+# Funciones security definer de public que ce_app ejecuta SIN cambiar de rol. Desde el script 45 PUBLIC ya no ejecuta
+# ninguna (solo authenticated las 6 que necesita: current_rol, current_dep, current_dep_name, org_oficial,
+# escalar_requerimiento y verificar_cadena_auditoria). ce_app no hereda los permisos de authenticated (NOINHERIT), así
+# que la lista queda vacía y el hallazgo V-03 (org_oficial sin exigir usuario) queda cerrado.
+SECURITY_DEFINER_REVISADAS: dict[str, str] = {}
+SEIS_DE_AUTHENTICATED = (
+    "current_rol",
+    "current_dep",
+    "current_dep_name",
+    "org_oficial",
+    "escalar_requerimiento",
+    "verificar_cadena_auditoria",
+)
 SIN_SECURITY_DEFINER_NI_DISPARADOR = {
     "audit_hash",
     "org_key",
@@ -208,31 +213,45 @@ async def test_la_lista_de_funciones_ejecutables_por_ce_app_es_la_revisada(
     assert any(f["trigger"] for f in filas)
 
 
-async def test_ninguna_security_definer_ejecutable_se_salta_su_control_sin_usuario(
-    como_app: asyncpg.Connection[asyncpg.Record],
-) -> None:
-    assert await como_app.fetchval("select public.current_rol()") is None
-    assert await como_app.fetchval("select public.current_dep()") is None
-    assert await como_app.fetchval("select public.current_dep_name()") is None
-    with pytest.raises(asyncpg.RaiseError, match="Sin permiso"):
-        await como_app.fetch("select * from public.verificar_cadena_auditoria()")
-    with pytest.raises(asyncpg.RaiseError, match="Tu rol no puede escalar alertas"):
-        await como_app.execute("select public.escalar_requerimiento(gen_random_uuid())")
-
-
-async def test_hallazgo_org_oficial_no_exige_usuario_pero_solo_devuelve_un_nombre(
+async def test_sin_cambiar_de_rol_ce_app_no_ejecuta_ninguna_security_definer(
     como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:
-    """HALLAZGO V-03 (media-baja): ``org_oficial(text)`` es security definer, la ejecuta PUBLIC y NO niega sin usuario.
-
-    Lee ``historico_requerimientos`` y ``dependencias`` saltándose la RLS, pero solo devuelve el nombre oficial de un
-    organismo cuyo nombre el llamador ya conoce (normalizado por ``org_key``); no devuelve filas ni otros datos. No se
-    corrige aquí (cambiaría permisos de producción): decisión de Erika en un script aparte. Esta prueba fija el
-    comportamiento conocido para que cualquier cambio (a favor o en contra) se note.
-    """
+    """Script 45: sin ``set local role authenticated`` ce_app no ejecuta las 6 funciones (cierra V-03)."""
     nombre = await conexion_admin.fetchval("select nombre from public.dependencias order by id limit 1")
-    assert await como_app.fetchval("select public.org_oficial($1)", nombre) == nombre
-    assert await como_app.fetchval("select public.org_oficial($1)", "No existe este organismo ficticio") is None
+    llamadas = {
+        "current_rol": ("select public.current_rol()", ()),
+        "current_dep": ("select public.current_dep()", ()),
+        "current_dep_name": ("select public.current_dep_name()", ()),
+        "org_oficial": ("select public.org_oficial($1)", (nombre,)),
+        "escalar_requerimiento": ("select public.escalar_requerimiento(gen_random_uuid())", ()),
+        "verificar_cadena_auditoria": ("select * from public.verificar_cadena_auditoria()", ()),
+    }
+    assert set(llamadas) == set(SEIS_DE_AUTHENTICATED)
+    for funcion, (sql, args) in llamadas.items():
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match=f"permission denied for function {funcion}"):
+            await como_app.fetch(sql, *args)
+
+
+async def test_como_authenticated_las_seis_siguen_funcionando_sin_usuario(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Tras ``set local role authenticated`` (lo que hace core/contexto_bd.py) las 6 se ejecutan y, sin usuario, niegan
+    o devuelven nulo como antes del script 45."""
+    nombre = await conexion_admin.fetchval("select nombre from public.dependencias order by id limit 1")
+    async with como_app.transaction():
+        await como_app.execute("set local role authenticated")
+        assert await como_app.fetchval("select public.current_rol()") is None
+        assert await como_app.fetchval("select public.current_dep()") is None
+        assert await como_app.fetchval("select public.current_dep_name()") is None
+        assert await como_app.fetchval("select public.org_oficial($1)", nombre) == nombre
+    with pytest.raises(asyncpg.RaiseError, match="Sin permiso"):
+        async with como_app.transaction():
+            await como_app.execute("set local role authenticated")
+            await como_app.fetch("select * from public.verificar_cadena_auditoria()")
+    with pytest.raises(asyncpg.RaiseError, match="Tu rol no puede escalar alertas"):
+        async with como_app.transaction():
+            await como_app.execute("set local role authenticated")
+            await como_app.execute("select public.escalar_requerimiento(gen_random_uuid())")
 
 
 async def test_las_funciones_de_disparador_no_se_pueden_llamar_a_mano(

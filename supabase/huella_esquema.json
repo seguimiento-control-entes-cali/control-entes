@@ -3056,7 +3056,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "7f5447fd853a0c5ec6d9eed961668145",
+      "md5": "3961fd6a78ef24bd16f3335f4b771560",
       "nombre": "handle_new_user",
       "devuelve": "trigger",
       "argumentos": "",
@@ -5238,16 +5238,6 @@
   ],
   "permisos_funciones": [
     {
-      "rol": "anon",
-      "funcion": "archivo_doc_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "archivo_doc_guard",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "archivo_doc_guard",
       "argumentos": ""
@@ -5281,16 +5271,6 @@
       "rol": "service_role",
       "funcion": "audit_hash",
       "argumentos": "p_prev text, p_tabla text, p_accion text, p_registro text, p_usuario text, p_ts timestamp with time zone, p_payload jsonb, p_cambios jsonb"
-    },
-    {
-      "rol": "anon",
-      "funcion": "audit_trigger",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "audit_trigger",
-      "argumentos": ""
     },
     {
       "rol": "service_role",
@@ -5308,11 +5288,6 @@
       "argumentos": "p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text"
     },
     {
-      "rol": "anon",
-      "funcion": "current_dep",
-      "argumentos": ""
-    },
-    {
       "rol": "authenticated",
       "funcion": "current_dep",
       "argumentos": ""
@@ -5320,11 +5295,6 @@
     {
       "rol": "service_role",
       "funcion": "current_dep",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "current_dep_name",
       "argumentos": ""
     },
     {
@@ -5338,11 +5308,6 @@
       "argumentos": ""
     },
     {
-      "rol": "anon",
-      "funcion": "current_rol",
-      "argumentos": ""
-    },
-    {
       "rol": "authenticated",
       "funcion": "current_rol",
       "argumentos": ""
@@ -5353,24 +5318,9 @@
       "argumentos": ""
     },
     {
-      "rol": "anon",
-      "funcion": "directorio_validar",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "directorio_validar",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "directorio_validar",
       "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "escalar_requerimiento",
-      "argumentos": "p_id uuid, p_canal text"
     },
     {
       "rol": "authenticated",
@@ -5398,28 +5348,8 @@
       "argumentos": "p_ts timestamp with time zone"
     },
     {
-      "rol": "anon",
-      "funcion": "firmar_decision",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "firmar_decision",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "firmar_decision",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "handle_new_user",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "handle_new_user",
       "argumentos": ""
     },
     {
@@ -5455,11 +5385,6 @@
     {
       "rol": "service_role",
       "funcion": "org_key",
-      "argumentos": "t text"
-    },
-    {
-      "rol": "anon",
-      "funcion": "org_oficial",
       "argumentos": "t text"
     },
     {
@@ -5735,11 +5660,6 @@
     {
       "rol": "authenticated",
       "funcion": "sembrar_desde_historico",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "verificar_cadena_auditoria",
       "argumentos": ""
     },
     {
