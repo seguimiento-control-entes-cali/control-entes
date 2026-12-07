@@ -169,15 +169,16 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
   por dentro.
 - **Analogía:** un funcionario con llave maestra que solo abre después de revisar la autorización.
 - **Frase para decir:** «Las funciones con permisos especiales revisan el rol y la dependencia por dentro. Supabase nos
-  avisó que 11 se podían llamar sin iniciar sesión; la corrección va en el mismo script 45, que está en validación.»
+  avisó que 11 se podían llamar sin iniciar sesión; el script 45 lo corrigió el 7 de diciembre en prueba y en producción.»
 
 ### anon y authenticated
 
 - **Qué es:** «anon» es quien llega sin iniciar sesión; «authenticated» es quien ya ingresó.
 - **Analogía:** visitante en la portería versus funcionario con carné.
 - **Frase para decir:** «Ninguna regla de las tablas le da datos a quien no ha iniciado sesión.»
-- **Límite honesto:** una función (`org_oficial`) sí responde sin sesión y deja averiguar nombres oficiales de
-  dependencias; se corrige con el script 45 (L-07). No diga «sin sesión no se obtiene nada».
+- **Límite honesto:** hasta el 7-dic-2026 una función (`org_oficial`) respondía sin sesión y dejaba averiguar nombres
+  oficiales de dependencias; el script 45 se lo quitó a quien no ha iniciado sesión (L-07). La consulta diaria de la
+  fecha (`hoy_colombia`) sigue abierta a propósito.
 
 ### Directorio activo (inicio de sesión único)
 

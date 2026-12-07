@@ -35,20 +35,26 @@ tablas, Storage privado y 4 Edge Functions en Deno; backend en Python 3.12 con F
 contenedor; GitHub Pages y GitHub Actions. **No se usa Vercel** (`ARQUITECTURA.md` §1).
 
 **Fortalezas que se pueden mostrar.** Permisos aplicados por la base (no solo la pantalla) y probados rol por rol en
-PostgreSQL real en cada cambio (`CALIDAD_Y_PRUEBAS.md` §3.1); auditoría inmutable encadenada con SHA-256
-(`SEGURIDAD.md` §6); 0 vulnerabilidades de `npm audit` en las dependencias que llegan al navegador (`SEGURIDAD.md` §8; aparte, pdf.js 3.11.174 servido desde `vendor/` tiene la CVE-2024-4367, mitigada con `isEvalSupported: false`, `frontend/src/features/planes/leer-plan.ts:84-87`, L-43); cuatro comprobaciones
+PostgreSQL real en cada cambio (`CALIDAD_Y_PRUEBAS.md` §3.1); auditoría encadenada con SHA-256, inalterable desde la aplicación y verificable (el dueño de la base sí podría
+alterarla; por eso se verifica la cadena; `SEGURIDAD.md` §6 y §6.1); 0 vulnerabilidades de `npm audit` en las dependencias que llegan al navegador (`SEGURIDAD.md` §8; aparte, pdf.js 3.11.174 servido desde `vendor/` tiene la CVE-2024-4367, mitigada con `isEvalSupported: false`, `frontend/src/features/planes/leer-plan.ts:84-87`, L-43); cuatro comprobaciones
 obligatorias en GitHub para unir cambios (`CALIDAD_Y_PRUEBAS.md` §5.2).
 
-**Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`): registro público de cuentas
-abierto en producción por decisión de la responsable (7-dic-2026) con alta automática de cuentas `@cali.gov.co`; la protección es el script 45 (la cuenta nueva nace inactiva hasta que un administrador la active), en validación y PDF de soportes
-legibles por cualquier cuenta activa (`SEGURIDAD.md` S-1 y S-2; CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)»); sin CSP;
-Ley 1581 parcial; restauración en otro servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida.
+**Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`): PDF de soportes legibles por
+cualquier cuenta activa (S-1; script 46 en validación); registro público de cuentas **abierto** en producción por decisión
+de la responsable (7-dic-2026): hasta ese día una cuenta `@cali.gov.co` nacía activa; **desde el script 45, ejecutado el
+7-dic-2026 en prueba y en producción con 8/8 verificaciones, toda cuenta nueva nace inactiva y sin rol** hasta que un
+administrador la active (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`; validación en
+`docs/backend/VALIDACION_SCRIPT_45.md`; `SEGURIDAD.md` S-1 y S-2); sin CSP; Ley 1581 parcial; restauración en otro
+servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida. Gobierno, riesgos, continuidad y operación:
+`GOBIERNO_Y_OPERACION.md`.
 
 **Qué se necesita para migrarla** (`INSTALACION_Y_MIGRACION.md` §2 y §8; `DOCUMENTO_DATIC.md` §9):
 
 1. **Decidir dónde vive la producción:** A) Supabase en la nube con plan de pago (precio **por verificar**), B1) Supabase
    autoalojado en un servidor de la Alcaldía (no probado) o B2) PostgreSQL y backend propios (cuando el backend esté
-   completo).
+   completo). **Hoy solo la opción A funciona sin desarrollo.** B1 requiere cambiar código (la 3.0, dos scripts y el
+   backend solo aceptan direcciones `https://<proyecto>.supabase.co`: `frontend/src/config/entorno.ts:43-44`; L-54) y un
+   ensayo completo en un servidor de prueba (L-36); B2 requiere terminar el backend (L-13).
 2. Servidor (si B1 o B2), dominio institucional con certificado TLS y cuenta **SMTP** institucional (hoy los correos
    automáticos están apagados por falta de ella).
 3. Custodio de secretos, RTO/RPO y simulacro acordados, monitoreo, responsable de soporte y ventana de mantenimiento.

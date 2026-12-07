@@ -41,3 +41,17 @@ público (hallazgo S-2).
 `GET https://xnerfqmjgunqddpwpoep.supabase.co/auth/v1/settings` (endpoint público, con la clave publicable):
 `disable_signup: false`, `mailer_autoconfirm: false`, `external.email: true`. Es decir: el registro público está
 ABIERTO y exige confirmar el correo (hallazgo S-2 confirmado; corrección en el script 45).
+
+## Notas posteriores · 7-dic-2026
+
+- **Script 45 ejecutado** (dato del coordinador, 7-dic-2026): unido a `main` (PR #110, e16397e) y ejecutado en
+  `control-entes-prueba` y en producción con 8/8 verificaciones en verdadero
+  (`supabase/45_cuentas_nuevas_inactivas.sql:171-203`; validación en `docs/backend/VALIDACION_SCRIPT_45.md`). Producción
+  antes y después: 32 perfiles (4 activos), 513 filas de auditoría, 0 eslabones rotos, 204 requerimientos, 3 planes. Desde
+  entonces toda cuenta nueva nace inactiva y `anon` ya no ejecuta ninguna función `security definer`. El registro público
+  sigue abierto (decisión de Erika del 7-dic-2026).
+- **Cuentas activas sin invitación** (hallazgo A-4 de `AUDITORIA_EXPEDIENTE_DATIC.md`): de las 4 activas, solo la del
+  enlace tiene `invited_at`. Las otras 2 sin invitación (Control Interno, 17-nov; un secretario, 20-nov) las creó la
+  responsable del proyecto, según ella confirmó el 7-dic-2026. Esta lectura no permite distinguir si se crearon desde el
+  panel, desde la app o por la API: **por verificar** con ella (`docs/presentacion/DATOS_POR_COMPLETAR.md` n.º 15). La frase
+  «ninguna cuenta activa nació del registro público» descansa en esa confirmación, no solo en la lectura.

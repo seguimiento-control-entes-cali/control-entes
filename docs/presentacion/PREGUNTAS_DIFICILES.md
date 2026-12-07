@@ -24,7 +24,9 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   mitad del trabajo. Supabase usa PostgreSQL, que es estándar, así que se puede trasladar. Justamente por eso estoy aquí:
   para que DATIC decida dónde debe vivir.»
 - **Si insisten:** «Hay tres opciones escritas: Supabase de pago, Supabase instalado en un servidor de la Alcaldía, o base
-  y servidor propios. Ninguna se ha descartado.»
+  y servidor propios. Ninguna se ha descartado, pero hoy solo la primera funciona sin desarrollo: la segunda necesita un
+  ajuste de código, porque la app solo acepta direcciones de Supabase en la nube, y un ensayo del traslado; la tercera
+  necesita terminar el backend.» (`frontend/src/config/entorno.ts:43-44`; `LIMITACIONES_Y_PENDIENTES.md` L-54, L-36, L-13.)
 - **Respuesta técnica:** `ARQUITECTURA.md` §2.3 (decisión D-05: «Funciona bien; sin riesgo de traslado»,
   `docs/migracion/README.md:121`) y §6; `INSTALACION_Y_MIGRACION.md` §2; `DOCUMENTO_DATIC.md` §9, punto 1; `PREGUNTAS_FRECUENTES_TI.md` n.º 24; `LIMITACIONES_Y_PENDIENTES.md` L-03.
 - [COMPLETAR POR ERIKA: por qué se eligió Supabase al comienzo (julio de 2026) y si alguna vez se pidió un servidor a
@@ -89,17 +91,20 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 ### 7. ¿Por qué el registro de cuentas está abierto? (hallazgo S-2)
 
 - **Respuesta corta:** «Lo encontramos nosotros mismos el 7 de diciembre, revisando para esta reunión. El ajuste de
-  Supabase que permite registrarse está abierto, y la base deja activa a toda cuenta @cali.gov.co que confirme su correo.
-  Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Decidimos dejar el registro abierto para que los
-  funcionarios puedan solicitar su cuenta, pero con la corrección toda cuenta nueva nace inactiva hasta que un
-  administrador la active.»
-- **Si insisten:** «Una cuenta así no vería requerimientos, planes, histórico ni directorio, porque no tiene dependencia
-  asignada; sí vería la lista de entes, de dependencias y la configuración. Y, por la falla S-1, podría leer los PDF de
-  soporte. Por eso corregimos las dos.»
+  Supabase que permite registrarse está abierto, y la base dejaba activa a toda cuenta @cali.gov.co que confirmara su
+  correo. Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. Ese mismo día lo corregimos en prueba y en
+  producción: ahora toda cuenta nueva nace inactiva, sin permisos, hasta que un administrador la active. El registro lo
+  dejamos abierto a propósito [COMPLETAR POR ERIKA: el porqué; DATOS_POR_COMPLETAR n.º 14], y revisamos cada semana las
+  cuentas pendientes.»
+- **Si insisten:** «Antes de la corrección, una cuenta así no veía requerimientos, planes, histórico ni directorio,
+  porque no tenía dependencia; sí veía la lista de entes, de dependencias y la configuración, y por la falla S-1 podía
+  leer los PDF de soporte. Ahora no ve nada salvo su propio perfil.»
+- **Cuidado:** la app no tiene pantalla de registro (`docs/datic/SEGURIDAD.md` §1.1); no diga que el funcionario «se
+  registra desde la app».
 - **Respuesta técnica:** `SEGURIDAD.md` §1.6 y §11 (fila S-2); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-01.
-- Estado al 7-dic: script 45 **en validación** (rama `fix/cuentas-nuevas-inactivas-45`, c67fa2a), sin unir ni ejecutar.
-  Lo que ve una cuenta así: encabezado de `supabase/45_cuentas_nuevas_inactivas.sql` en esa rama (prueba en PGlite).
-  [COMPLETAR el jueves: estado final de S-2.]
+- Estado al 7-dic: script 45 **unido y ejecutado** en prueba y producción (PR #110, `main` e16397e; 8/8 verificaciones;
+  `supabase/45_cuentas_nuevas_inactivas.sql`; `docs/backend/VALIDACION_SCRIPT_45.md`). Riesgo que queda: «invitar» sobre
+  un correo que ya se auto-registró activa esa cuenta sin enviar invitación (`LIMITACIONES_Y_PENDIENTES.md` L-53).
 
 ### 8. ¿Una dependencia puede ver los documentos de otra? (hallazgo S-1)
 
@@ -109,7 +114,7 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Si insisten:** «Lo confirmamos en nuestra base de pruebas. Cómo se comporta exactamente en Supabase lo vamos a
   comprobar en el proyecto de prueba.»
 - **Respuesta técnica:** `SEGURIDAD.md` §4.2, §4.3 y §11 (fila S-1); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-02.
-- Estado al 7-dic: script 46 **en construcción** (rama `fix/soportes-por-dependencia-46`, 7685101, «en curso»).
+- Estado al 7-dic: script 46 **en validación** (rama `fix/soportes-por-dependencia-46`).
   [COMPLETAR el jueves: estado final de S-1.]
 
 ### 9. ¿Por qué no está integrada con el directorio activo?

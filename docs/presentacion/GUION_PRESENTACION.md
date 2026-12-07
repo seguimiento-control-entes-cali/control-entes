@@ -320,16 +320,17 @@ TypeScript 5.8.3), §2.3 (PostgreSQL 17.11, plan gratuito), §2.4 (Python 3.12, 
 ## Bloque 5 · Seguridad, con honestidad (7:45 a 8:45)
 
 **«Lo que está bien: el Super administrador entra con código de verificación de dos pasos. Los permisos viven en la base
-de datos. La auditoría no se puede editar ni borrar. Y la revisión automática no encuentra vulnerabilidades
+de datos. La auditoría no se puede editar ni borrar desde la aplicación, y se puede verificar. Y la revisión automática no encuentra vulnerabilidades
 en las librerías que llegan al navegador; el lector de PDF, que va aparte, tiene una conocida, ya mitigada.»**
 
 **«Les quiero decir también lo que encontramos. El 7 de diciembre, revisando para esta reunión, encontramos dos fallas de
 nivel alto. Las llamamos S-1 y S-2.»**
 
-**«S-2: el registro público de cuentas de Supabase está abierto. Quien tenga un correo @cali.gov.co y lo confirme puede
-crearse una cuenta que nace activa, sin invitación. Revisamos: ninguna cuenta activa nació de ahí; no hubo abuso. La
-corrección está escrita y en validación: toda cuenta nueva nacerá inactiva hasta que un administrador la
-active; el registro lo dejamos abierto a propósito, para que los funcionarios soliciten su cuenta.»**
+**«S-2: el registro público de cuentas de Supabase está abierto. Hasta el 7 de diciembre, quien tuviera un correo
+@cali.gov.co y lo confirmara podía crearse una cuenta que nacía activa, sin invitación. Revisamos: ninguna cuenta activa
+nació de ahí; no hubo abuso. Ese mismo día la corregimos en prueba y en producción: ahora toda cuenta nueva nace
+inactiva, sin permisos, hasta que un administrador la active. El registro lo dejamos abierto a propósito,
+[COMPLETAR POR ERIKA: confirme el porqué; ver DATOS_POR_COMPLETAR n.º 14].»**
 
 **«S-1: según nuestra prueba, cualquier cuenta activa podría leer los PDF de soporte de otras dependencias, si usa la
 API por fuera de la pantalla. La pantalla no lo ofrece. La corrección es un ajuste de permisos de los archivos, en
@@ -339,21 +340,22 @@ construcción.»**
 protección de contraseñas filtradas, que en el plan gratuito no está disponible. Todo está en el documento de
 seguridad, con su gravedad y su plan.»**
 
-> Estado real de S-1 y S-2 (7-dic-2026, visto en las ramas de GitHub): S-2 se corrige con el script 45 (rama
-> `fix/cuentas-nuevas-inactivas-45`), **en validación**: último commit «Validación 45: …» (c67fa2a), sin unir a `main` ni
-> ejecutar en Supabase. El registro público se queda abierto por su decisión del 7-dic-2026. S-1
-> se corrige con el script 46 (rama `fix/soportes-por-dependencia-46`), **en construcción**: último commit «en curso:
-> script 46 con lectura previa, reversa y prueba en PGlite» (7685101). Antes del viernes, pregunte a Claude en qué quedó
-> cada uno y ajuste la frase: si ya están ejecutados en producción, diga «ya están corregidas».
+> Estado real (7-dic-2026): **S-2 corregida.** El script 45 se unió a `main` (PR #110, e16397e) y se ejecutó en
+> `control-entes-prueba` y en producción con 8/8 verificaciones; en producción antes y después: 32 perfiles, 4 activos,
+> 513 registros de auditoría, 0 eslabones rotos (`supabase/45_cuentas_nuevas_inactivas.sql`;
+> `docs/backend/VALIDACION_SCRIPT_45.md`). El mismo script quitó a quien no ha iniciado sesión las 11 funciones especiales
+> que podía llamar. El registro público sigue abierto por su decisión del 7-dic-2026. **S-1** se corrige con el script 46,
+> **en validación**. Antes del viernes, pregunte a Claude en qué quedó el 46 y ajuste la frase.
 >
-> [COMPLETAR el jueves: estado final de S-1 y S-2 (corregida en prueba / en producción / pendiente).]
+> [COMPLETAR el jueves: estado final de S-1 (corregida en prueba / en producción / pendiente).]
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §0 (resumen), §1.3 (código de dos pasos), §1.6 y §4.3 (S-2 y S-1), §6 (auditoría),
 §7.6 (sin CSP), §8 (`npm audit --omit=dev`: 0 vulnerabilidades), §9.4 (contraseñas filtradas: solo plan Pro), §10.3
 (Ley 1581); CLAUDE.md, «HALLAZGOS DE SEGURIDAD (7-dic-2026)» (registro abierto confirmado en producción; sin abuso; script
 45); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público» (`disable_signup: false`,
 `mailer_autoconfirm: false`) y «Cuentas» (ninguna cuenta activa nació del registro público); ramas
-`origin/fix/cuentas-nuevas-inactivas-45` (c67fa2a) y `origin/fix/soportes-por-dependencia-46` (7685101); lector de PDF:
+de S-2: `supabase/45_cuentas_nuevas_inactivas.sql` y `docs/backend/VALIDACION_SCRIPT_45.md` (`main` e16397e); rama de
+S-1: `origin/fix/soportes-por-dependencia-46`; lector de PDF:
 `docs/datic/DOCUMENTO_DATIC.md` §8.4 (pdf.js 3.11.174, CVE-2024-4367, mitigada con `isEvalSupported: false`).</sub>
 
 ---
@@ -372,7 +374,9 @@ seguridad, con su gravedad y su plan.»**
 **«Y necesito de ustedes, en este orden:»**
 
 1. **«Decidir dónde vive la producción: Supabase en la nube con plan de pago, Supabase en un servidor de la Alcaldía, o
-   base y servidor propios.»**
+   base y servidor propios. Les digo con claridad: hoy solo la primera funciona sin desarrollo. Para Supabase en un
+   servidor de la Alcaldía hay que hacer un ajuste de código, porque la app solo acepta direcciones de Supabase en la
+   nube, y ensayar el traslado; para base y servidor propios hay que terminar el backend.»**
 2. **«Dónde se instala el servidor propio, y quién lo opera.»**
 3. **«Una cuenta de correo institucional para los avisos automáticos, que hoy están apagados.»**
 4. **«La revisión técnica de la Ley 1581 y de la política de seguridad de la información.»**

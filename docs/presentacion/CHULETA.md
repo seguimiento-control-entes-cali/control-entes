@@ -36,8 +36,9 @@ Director(a) · Enlace operativo (los dos, solo su dependencia).
 
 **Seguridad: lo que falta (dígalo de frente)**
 
-- **S-2** registro público abierto (script 45, en validación) · **S-1** PDF de soportes legibles por cualquier cuenta
-  activa vía API (script 46, en construcción). [COMPLETAR el jueves: estado final de S-1 y S-2.]
+- **S-2** registro público abierto: **corregida el 7-dic** (script 45 en prueba y producción, 8/8; toda cuenta nueva nace
+  inactiva; el registro sigue abierto por decisión) · **S-1** PDF de soportes legibles por cualquier cuenta activa vía API
+  (script 46, en validación). [COMPLETAR el jueves: estado final de S-1.]
 - Sin CSP · Ley 1581 parcial · sin prueba de carga · cobertura no medida · restaurar en otro servidor no probado.
 
 **Piloto con Control Interno** · Preparado el 17-nov-2026: 71 pantallas recorridas con los 5 roles, sin errores; plan
@@ -50,7 +51,8 @@ analizan/auditan) · ningún agente valida su propio trabajo · Erika dirige y a
 Super administrador · Alcalde y Despacho · Control Interno · Secretario(a) de Salud Pública · Enlace de Salud Pública.
 
 **Lo que pido a DATIC**: (1) dónde vive la producción: Supabase de pago, Supabase en servidor de la Alcaldía, o base y
-servidor propios · (2) dónde va el backend y quién lo opera · (3) correo SMTP institucional · (4) revisión Ley 1581 e ISO
+servidor propios (**hoy solo la primera funciona sin desarrollo**; la segunda exige un ajuste de código y un ensayo; la
+tercera, terminar el backend) · (2) dónde va el backend y quién lo opera · (3) correo SMTP institucional · (4) revisión Ley 1581 e ISO
 27001 · (5) RPO/RTO, custodio de claves, monitoreo y soporte · un responsable técnico y fecha de seguimiento.
 
 **Fechas**: sin cambios en producción del 19-dic-2026 al 6-ene-2027.
