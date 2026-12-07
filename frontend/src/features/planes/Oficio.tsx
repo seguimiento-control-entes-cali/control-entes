@@ -183,8 +183,8 @@ export function VentanaAprobar({
         </div>
       ) : (
         <div className="pm-note g">
-          <Icono nombre="fa-circle-check" /> Todos los hallazgos tienen acciones y no hay observaciones
-          pendientes.
+          <Icono nombre="fa-circle-check" /> Todos los hallazgos están validados y tienen acciones, y no hay
+          observaciones pendientes.
         </div>
       )}
       {avisos.length > 0 && (

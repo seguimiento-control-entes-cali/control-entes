@@ -27,7 +27,7 @@ Las cinco reglas (se aplican por texto SQL ya partido en componentes; ver ``toke
    no la llama; ver ``_es_cte_con_columnas``).
 4. Sin identificadores entre comillas dobles ni cadenas ``U&``, ``E'...'`` (sus escapes cambian lo que dice el texto);
    ninguna palabra que empiece por ``pg_`` ni ``information_schema``; y ninguna mención (ni dentro de cadenas) de
-   ``pg_temp``, ``set_config``, ``request.jwt``, ``pm.interno`` ni ``role``.
+   ``pg_temp``, ``set_config``, ``request.jwt``, ``pm.interno``, ``req.interno`` ni ``role``.
 5. (La regla 5, «las cadenas SQL son literales», la vigila el candado de código ``tests/unit/test_candados_sql.py``
    sobre el árbol sintáctico de Python; este módulo solo revisa el texto que le llega.)
 
@@ -385,7 +385,8 @@ _NOMBRES_TRAS_UN_PUNTO: Final = COLUMNAS_CONOCIDAS | COLUMNAS_ADICIONALES
 
 # Menciones prohibidas, también dentro de cadenas de texto (regla 4).
 MENCIONES_PROHIBIDAS: Final = re.compile(
-    r"pg_temp|set_config|request\s*\.\s*jwt|pm\s*\.\s*interno|\brole\b|information_schema|\bpg_[a-z0-9_]*",
+    r"pg_temp|set_config|request\s*\.\s*jwt|pm\s*\.\s*interno|req\s*\.\s*interno"
+    r"|\brole\b|information_schema|\bpg_[a-z0-9_]*",
     re.IGNORECASE,
 )
 
@@ -596,7 +597,7 @@ def revisar_sql(sql: str, *, solo_una_sentencia: bool = False) -> list[str]:
             punto.tipo == "simbolo"
             and punto.valor == "."
             and a.tipo == b.tipo == "palabra"
-            and nombre_compuesto in {("request", "jwt"), ("pm", "interno")}
+            and nombre_compuesto in {("request", "jwt"), ("pm", "interno"), ("req", "interno")}
         ):
             problemas.append(f"mención prohibida: «{a.valor}.{b.valor}»")
 
