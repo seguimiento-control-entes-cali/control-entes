@@ -1042,3 +1042,9 @@ contaminada con `req.interno` y «si el código enciende la marca de requerimien
 persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `req.%`: un `alter role all set
 req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
 `contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.
+
+**Salidas reales (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, rama en fac139a).** ruff check «All checks
+passed!»; ruff format «95 files already formatted»; mypy «Success: no issues found in 94 source files»; lint-imports
+«Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
+revisión de `req.interno` en `contexto_bd.py`): «3 failed» (las 3 pruebas de la marca); archivo restaurado. En la raíz:
+`npm run formato:revisar` «All matched files use Prettier code style!» y `npm run lint` con eslint en salida 0.
