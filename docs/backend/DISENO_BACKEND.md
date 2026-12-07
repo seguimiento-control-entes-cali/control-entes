@@ -1112,3 +1112,10 @@ el secretario de esa dependencia NO lo ve. Así funciona hoy; cambiarlo es un sc
 | M9 | `entes_ins` con `with check (true)` en el `00` | `test_la_base_niega_aunque_el_filtro_del_backend_fallara`: failed |
 
 **Falta:** la validación por otro agente y GitHub Actions de la rama (ver la bitácora).
+
+**Tras unir `origin/main` a9731a9 (scripts 39 y 40, PR #94) en la rama (7-dic-2026), salidas reales:** las pruebas de
+B-30/B-31 y la matriz con base siguen en verde, pero B-27 (heredado del PR #100) falla, tal como anticipó su validador
+(§15.5, observación 3): `test_b27_sigue_al_js.py` (la huella de `tests/rls.test.mjs` cambió) y las secciones 3, 4 y 5 de
+`test_rls_por_el_backend.py` («3 failed, 77 passed in 306.52s»: sección 3, el cierre ahora exige el PDF; sección 4, la
+dependencia ya no crea el plan; sección 5, el informe importado). Se corrige en el PR #100 (adaptar B-27 a los scripts
+39 y 40), no aquí, para no repetir trabajo; esta rama lo recibirá al unir #100.
