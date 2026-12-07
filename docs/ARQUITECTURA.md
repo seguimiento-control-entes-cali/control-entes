@@ -1,5 +1,8 @@
 # Arquitectura
 
+> **Aviso (validación del 7-dic-2026):** documento anterior al expediente técnico del 7-dic-2026; la versión vigente es
+> `docs/datic/ARQUITECTURA.md`. Se conserva como historia; no se actualiza.
+
 Aplicación web instalable (PWA) conectada a Supabase. El código fuente está separado por secciones en
 `src/` y se construye en un único `index.html` autosuficiente, que es lo que se publica.
 
