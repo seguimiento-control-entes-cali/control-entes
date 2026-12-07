@@ -367,3 +367,26 @@ seguridad, con su gravedad y su plan.»**
 `docs/datic/INSTALACION_Y_MIGRACION.md` §6 (copias) y §8 (qué se necesita); `docs/datic/DOCUMENTO_DATIC.md` §9 (11
 decisiones); `docs/datic/RESUMEN_EJECUTIVO.md` («Qué se necesita para migrarla»); `docs/datic/PRESENTACION_DATIC.md`,
 diapositiva 15 (responsable técnico y fecha de seguimiento).</sub>
+
+---
+
+## Lista de datos que debe completar antes del viernes
+
+Todos los «[COMPLETAR POR ERIKA]» de esta carpeta, en un solo lugar:
+
+| #   | Dato                                                                                                   | Dónde aparece                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| 1   | Resultados del piloto con Control Interno: fechas, participantes, pruebas hechas, errores, visto bueno | `GUION_PRESENTACION.md` bloque 3; `CHULETA.md`                                     |
+| 2   | Número de cuentas en producción, total y activas (pedir a Claude la lectura el jueves)                 | `GUION_PRESENTACION.md` bloque 3; `CHULETA.md`                                     |
+| 3   | Estado de S-1 y S-2 el jueves 10-dic (en prueba, en producción o pendiente)                            | `GUION_PRESENTACION.md` bloque 5; `CHULETA.md`; `PREGUNTAS_DIFICILES.md` n.º 7 y 8 |
+| 4   | Quién autorizó desarrollar y usar la app con datos reales (cargo, fecha, acto o correo)                | `PREGUNTAS_DIFICILES.md` n.º 5                                                     |
+| 5   | Por qué se eligió Supabase al comienzo y si alguna vez se pidió un servidor a DATIC                    | `PREGUNTAS_DIFICILES.md` n.º 1                                                     |
+| 6   | Si la organización de GitHub tiene algún costo hoy                                                     | `PREGUNTAS_DIFICILES.md` n.º 19                                                    |
+| 7   | (Opcional) Un caso concreto que motivó la app                                                          | `GUION_PRESENTACION.md` bloque 1                                                   |
+| 8   | (Opcional) Cifra del histórico de radicados, confirmada el jueves                                      | `GUION_PRESENTACION.md` bloque 3                                                   |
+| 9   | (Opcional) Por qué el repositorio es público                                                           | `PREGUNTAS_DIFICILES.md` n.º 18                                                    |
+| 10  | Fecha para enviar por escrito las respuestas pendientes (sugerido: dos días hábiles)                   | `GUION_PRESENTACION.md` bloque 3; `FRASES_DE_APOYO.md` §1                          |
+
+Por verificar el jueves con Claude (no son datos suyos): que la app de prueba publicada tenga la última versión; que
+`npm run dev` en `frontend/` funcione en su portátil (plan B); que los botones del guion estén donde se dice (ensayo con
+cronómetro).

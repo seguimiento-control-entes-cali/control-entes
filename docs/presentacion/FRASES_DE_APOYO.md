@@ -45,13 +45,14 @@ Mapa rápido de documentos (todos en `docs/datic/`):
 | Qué hace cada pantalla y cada rol                       | `FUNCIONALIDADES.md`                            |
 | Instalar, migrar, copias, rotar claves, qué se necesita | `INSTALACION_Y_MIGRACION.md`                    |
 | Pruebas y GitHub                                        | `CALIDAD_Y_PRUEBAS.md`                          |
-| Lo que falta, priorizado                                | `LIMITACIONES_Y_PENDIENTES.md` (\*)             |
-| Preguntas típicas de TI                                 | `PREGUNTAS_FRECUENTES_TI.md` (\*)               |
+| Lo que falta, priorizado (códigos L-01, L-02…)          | `LIMITACIONES_Y_PENDIENTES.md`                  |
+| Preguntas típicas de TI (30, numeradas)                 | `PREGUNTAS_FRECUENTES_TI.md`                    |
 | Permisos frente a la norma                              | `MATRIZ_PERMISOS_ROLES.md`                      |
 | Auditoría completa del 7-dic                            | `AUDITORIA_COMPLETA_7DIC.md`                    |
 | Agentes de IA                                           | `REGISTRO_AGENTES.md` y `DOCUMENTO_DATIC.md` §6 |
 
-(\*) Los está terminando otro agente. [COMPLETAR POR ERIKA: el jueves, confirmar con Claude que ya están en la rama.]
+Todos se comprobaron en la rama `docs/expediente-datic` el 7-dic-2026. Antes del viernes, imprima o tenga abiertos
+`RESUMEN_EJECUTIVO.md`, `LIMITACIONES_Y_PENDIENTES.md` y `PREGUNTAS_FRECUENTES_TI.md`.
 
 ---
 
