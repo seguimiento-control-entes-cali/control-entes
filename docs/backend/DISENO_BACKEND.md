@@ -820,3 +820,231 @@ RS256. Ninguna prueba puede distinguirlo sin quitar también esas barreras. Se d
 **Sigue por verificar:** P-26 (2) `iss`/`aud` de un token real, (3) clave *standby* en el JWKS, (4) `/auth/v1/user` (solo para
 el respaldo, que con ES256 no hace falta); la batería en America/Bogota y la de integración las corre Actions; validación por
 otro agente.
+
+## 15. Módulos `identidad` y `auditoria`, matriz endpoint × rol y RLS por el backend (B-24 a B-27; 5-dic-2026, implementador; SIN validar por otro agente)
+
+### 15.1 B-24 · `identidad` y piezas comunes para los módulos
+**Rutas** (`backend/src/control_entes/modules/identidad/api/rutas.py`):
+| Ruta | Contrato 3.0 | Acceso en el backend | Qué hace en la base |
+|---|---|---|---|
+| `GET /api/v1/identidad/yo` | `miPerfil()` (`frontend/src/datos/contratos/index.ts:99`) | `acceso_sesion()`: token válido, con cualquier `aal` | `select … from public.profiles p where p.id = auth.uid()` como el usuario; `null` si no hay perfil o está inactivo |
+| `POST /api/v1/identidad/acceso` | `registrarAcceso()` (`contratos:100`) | `acceso_cualquier_rol()` (política `acc_ins`, `supabase/05_actividad_informes.sql:28`) | `insert into public.accesos (user_id) values (auth.uid())`; responde 204 sin cuerpo |
+
+**Paridad con la 3.0** (`frontend/src/datos/supabase/index.ts:143-147`, `:64-75`, `:280-296`): el perfil usa los nombres
+del contrato (`id, correo, nombre, rol, dependenciaId, activo`; `correo` y `nombre` vacíos si la base trae `null`); un rol
+desconocido es «sin_permiso» con el mismo texto de `aPerfil` y se revisa ANTES de mirar si está activo; una cuenta
+inactiva da `null`. Diferencia a propósito: la 3.0 ignora el error de `registrarAcceso`; el backend sí lo responde (la
+adaptación de la 3.0 decidirá si lo ignora). El paso «falta el código de dos pasos» (`index.ts:156-164`) sigue en
+`RepositorioAuth` durante la convivencia: el backend devuelve el perfil propio con cualquier `aal`, porque un administrador
+sin código necesita verlo para que la app le pida activarlo (script 27) y la RLS ya le deja ver solo el suyo.
+
+**Piezas comunes nuevas en `core/`:**
+- `core/perfiles_bd.py` (`PerfilesBd`): el proveedor REAL de perfiles para la matriz de permisos. Lee `rol`, `activo` y
+  `public.current_rol()` en una transacción de solo lectura como el propio usuario. No lee `auth.mfa_factors` (no se
+  supone que `authenticated` pueda leerla en Supabase; por verificar): deduce el «factor verificado» del resultado de
+  `current_rol()` y compara la regla de Python (`sesion.rol_efectivo`) con la de la base; si difieren, registra
+  `rol_efectivo_discrepante` y NIEGA (prueba `test_si_python_y_la_base_discrepan_en_el_rol_se_niega`).
+- `core/transacciones.py` (`TransaccionesDeUsuario`, `transacciones_de`): los módulos nunca reciben el pool; reciben un
+  objeto que solo abre `contexto_de_usuario` con el pool de la aplicación y la sesión validada de la petición. Así se
+  respeta el candado que prohíbe importar `core/bd.py` fuera de `core/` y `main.py` (`tests/unit/test_candados_sql.py:512-539`).
+- `core/bd.py`: `registrar_manejadores_bd` traduce `BdNoDisponible` a 503 (`codigo` `red`, `Retry-After: 5`) y
+  `asyncpg.InsufficientPrivilegeError` (la base negó aunque el backend dejó pasar) a 403 sin el texto de PostgreSQL.
+- `core/config.py`: `CE_BD_URL` (opcional; `repr` oculto porque lleva la contraseña de `ce_app`). `main._ciclo_de_vida`
+  abre el pool al arrancar si está y no se inyectó otro; si la base rechaza la conexión o el rol no es `ce_app`, el backend
+  no arranca (`core/bd.py`, `_inicializar`). Sin `CE_BD_URL`: perfiles vacíos (403) y rutas con base en 503.
+- `core/sesion.py`: `ProveedorPerfiles.obtener` recibe la `Sesion` (antes el `sub`): el perfil se lee con la identidad del
+  usuario, que necesita el `aal` y los claims. **Observación O1 del validador de B-23:** `sesion_desde_claims` rechaza todo
+  token con `is_anonymous` distinto de `false` (Supabase da `authenticated` a los anónimos y los distingue con ese claim:
+  https://supabase.com/docs/guides/auth/auth-anonymous, leída el 5-dic-2026). Un token sin el claim se acepta como antes.
+- `core/errores.py`: títulos en español de 429 y 503 y código propio `demasiadas_solicitudes` (la 3.0 lo trata como `otro`).
+- `core/permisos.py`: `sesion_de(contexto)` (401 si una ruta pública la pidiera por error).
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`):
+`tests/unit/test_identidad.py` y `tests/unit/test_sesion_anonimos.py`: «20 passed»; `tests/integracion/test_identidad_api.py`
+(lista blanca de SQL ENCENDIDA, como en producción) más `test_token_a_base.py`: «27 passed». `tests/unit`, `tests/permisos` y
+`tests/contrato` juntos: «1240 passed, 9 xfailed». `ruff check` «All checks passed!», `ruff format --check` «83 files already
+formatted», `mypy` «Success: no issues found in 82 source files», `lint-imports` «4 kept, 0 broken», `openapi --revisar` al día.
+**Sensibilidad (revertida):** sin la regla de anónimos fallan 9 pruebas de `test_sesion_anonimos.py`; sin la comparación de
+Python con `current_rol()` falla `test_si_python_y_la_base_discrepan_en_el_rol_se_niega`.
+**Por verificar:** formato exacto de las respuestas de la Data API frente al JSON del backend (se compara al conectar la
+3.0, bloque E); si `authenticated` puede leer `auth.mfa_factors` en Supabase (no se usa); conexión por el pooler (B-43).
+
+### 15.2 B-25 · `auditoria`
+**Rutas** (`backend/src/control_entes/modules/auditoria/api/rutas.py`):
+| Ruta | Contrato 3.0 | Acceso en el backend | Qué hace en la base |
+|---|---|---|---|
+| `GET /api/v1/auditoria/eventos` | `eventos()` (`contratos/index.ts:185`) | `acceso_roles(admin, alcalde, control_interno)` = política `audit_read` (`01_schema.sql:368-369`) | las 10 columnas que pide la 3.0 (`supabase/index.ts:503`), `order by a.id desc limit $1` con 300, solo lectura |
+| `POST /api/v1/auditoria/verificar` | `verificar()` (`contratos:187`) | `acceso_cualquier_rol()` (la función exige rol, `01:257-259`) + límite de frecuencia | `select v.ok, v.total, v.primer_id_roto from public.verificar_cadena_auditoria() v`, solo lectura |
+
+**Paridad:** respuestas con los nombres de `EventoAuditoria` y `ResultadoVerificacion` (`frontend/src/dominio/auditoria.ts:6-22`);
+`payload` y `cambios` son JSON (no texto); si la función no devuelve fila, el mismo texto de la 3.0 («La verificación no
+devolvió resultado.», `supabase/index.ts:513`). Diferencias a propósito: una dependencia recibe hoy 0 filas de la base y
+en el backend recibe 403 antes de tocarla; `created_at` sale con `datetime.isoformat()` (el mismo instante; el texto puede
+diferir del de la Data API en los ceros finales de los microsegundos: por verificar al conectar la 3.0). El backend
+nunca escribe en `audit_log` (§6).
+
+**Límite de frecuencia** (`core/limite_frecuencia.py`, `LimitadorFrecuencia` y `RegistroDeLimitadores` en
+`app.state.limitadores`, uno por aplicación): una verificación por usuario cada 30 s y una a la vez por copia; si no,
+429 `demasiadas_solicitudes` con `Retry-After` («espere N segundos» u «otra verificación en curso»). Un rechazo por
+simultaneidad no gasta el intervalo del usuario; la tabla de usuarios tiene tope (10 000). Valores PROVISIONALES (P-28),
+por copia (P-10). El candado de código prohíbe `getattr`/`setattr` con nombres no literales: por eso el registro vive en
+un atributo fijo de `app.state` creado por `crear_app`.
+
+**Preguntas nuevas:** P-27 (quién ve el contenido de los eventos; hoy, por paridad, supervisión completo) y P-28 (valores
+del límite). No se decidió nada en nombre de Erika.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida):
+`tests/unit/test_limite_frecuencia.py` «10 passed»; `tests/integracion/test_auditoria_api.py` «21 passed» (300 eventos
+del más nuevo al más antiguo con más de 300 en la base, campos y JSON iguales a la fila; dependencias, inactivo y
+sesiones sin `aal2` → 403; los 6 roles activos verifican con `total` = filas de la tabla; segundo pedido del mismo
+usuario → 429; una huella alterada en la base de prueba se detecta por la API con `primer_id_roto` exacto).
+**Sensibilidad (revertida):** con `acceso_cualquier_rol()` en `/eventos` fallan las 3 pruebas de dependencias; sin el
+limitador falla `test_la_verificacion_tiene_limite_de_frecuencia_por_usuario`.
+
+### 15.3 B-26 · matriz endpoint × rol automatizada
+**Tabla esperada, escrita a mano:** `backend/tests/permisos/matriz_esperada.py` (una fila por ruta: método, ruta,
+política declarada y código final para cada uno de 10 perfiles: sin sesión, token inválido, los 5 roles con `aal2`,
+admin sin `aal2`, alcalde sin `aal2` con factor verificado y una cuenta inactiva). Fuente de cada fila: `audit_read`
+(`01_schema.sql:368-369`), `acc_ins` (`05_actividad_informes.sql:28`), `verificar_cadena_auditoria` (`01:257-259`) y
+`profiles_read` (`05:35-36`).
+
+| Ruta | Política | Sin sesión / token inválido | Sin rol (admin o alcalde sin `aal2`, inactivo) | Roles que obtienen el código de éxito |
+|---|---|---|---|---|
+| `GET /salud` | pública | 200 | 200 | todos |
+| `GET /api/v1/identidad/yo` | sesión | 401 | 200 (el perfil o `null`) | los 5 |
+| `POST /api/v1/identidad/acceso` | cualquier rol | 401 | 403 (`cuenta_inactiva` para la inactiva) | los 5 → 204 |
+| `GET /api/v1/auditoria/eventos` | admin, alcalde, control interno | 401 | 403 | admin, alcalde, control interno; secretario y enlace 403 |
+| `POST /api/v1/auditoria/verificar` | cualquier rol | 401 | 403 | los 5 |
+
+**Dos pruebas:**
+1. `backend/tests/permisos/test_matriz_endpoint_rol.py` (SIN base, corre en Actions): la tabla cubre EXACTAMENTE las
+   rutas registradas con su política (`describir_permisos`, en desarrollo, prueba y producción): una ruta nueva o un
+   cambio de política la hace fallar hasta revisar la tabla a propósito. Después, cada ruta × perfil contra el filtro
+   del backend con perfiles en memoria: donde el filtro deja pasar y la ruta usa la base, sin base se espera 503 `red`
+   (prueba de que pasó el filtro y de que no se inventa respuesta). También compara el `codigo` del error
+   (`credenciales`, `sin_permiso`, `cuenta_inactiva`, `red`).
+2. `backend/tests/integracion/test_matriz_endpoint_rol_bd.py` (con PostgreSQL de prueba): los mismos perfiles con las
+   cuentas ficticias de la base (perfil leído por `core/perfiles_bd.py` y `current_rol()`), lista blanca de SQL
+   encendida y códigos FINALES. Una prueba por ruta que junta todas las diferencias.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`): las dos juntas «14 passed»
+(9 sin base y 5 con base). **Sensibilidad (revertida):** con `POST /acceso` cambiado a `acceso_sesion()` fallan 4
+pruebas sin base y 1 con base (entre sus diferencias: «inactivo: esperaba 403/cuenta_inactiva, obtuvo 403/sin_permiso»).
+
+### 15.4 B-27 · RLS a través del backend
+**Qué se prueba:** las 172 verificaciones de `tests/rls.test.mjs` (la cifra que imprime el JS,
+`docs/backend/AUDITORIA_DATIC.md:172`), una por una y en las mismas 7 secciones, pero actuando como el backend:
+conexión como `ce_app` y cada operación dentro de `core/contexto_bd.contexto_de_usuario` (claims y `auth.uid()` locales,
+`set local role authenticated`, identidad comprobada después de cada sentencia). Archivo:
+`backend/tests/integracion/test_rls_por_el_backend.py`; cada sección cuenta sus verificaciones y falla si no son las del
+JS (72, 12, 10, 32, 18, 21 y 7).
+
+**Base:** `preparar_bd.crear_plantilla_rls` prepara UNA vez una base igual a la del JS (`rls.test.mjs:43-81` y la
+preparación de la sección 6, `:353-354`): mismas cuentas, SIN factores de dos pasos (la verificación de `:180` lo exige),
+más `directorio`, `pm_avances` y `pm_avisos`. Se usa solo como molde (`create database ... template`): las secciones 1,
+2, 3, 6 y 7 comparten una copia (todo se deshace) y los flujos 4 y 5 reciben cada uno su copia. `ce_app` es un rol del
+clúster: las bases de B-27 reutilizan la contraseña aleatoria de la base de sesión y al borrarse no tocan el rol.
+
+**Diferencias con el JS, a propósito:** (1) PostgreSQL 17 real en lugar de PGlite. (2) «anon»: el backend nunca usa
+ese rol (sin sesión responde 401, B-26); aquí se prueba `ce_app` SIN contexto de usuario, que debe recibir permiso
+denegado o cero filas; el rol `anon` sigue cubierto por el JS. (3) Flujos 4 y 5: cada paso es su propia transacción
+confirmada (como cada petición), en vez de un punto de guardado dentro de una transacción; un paso con error se
+deshace solo. La comprobación «los hallazgos existentes quedan validados» se hace antes del flujo (el JS la hace tras
+deshacerlo: el mismo estado). (4) Lista blanca de SQL apagada: estas sentencias son de la prueba, no de los módulos; la
+barrera probada es la de la base.
+
+**Pruebas** (salidas reales del 5-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`): «7 passed in 150.12s» (una
+prueba por sección). **Sensibilidad (revertida con `git checkout`):** con `req_read` y `req_ins` aflojadas en una copia
+local de `00_instalar_todo.sql` (secretario y enlace sin filtro de dependencia) fallan las secciones 1 («requerimientos:
+secA: esperaba 1, obtuvo 2», y lo mismo en `v_requerimientos`) y 2 («el enlace no crea en otra dependencia»).
+Primera corrida: la sección 5 falló porque el conteo escrito a mano decía 19 y el JS tiene 18 (una aserción ocupa dos
+líneas, `rls.test.mjs:340-341`); corregido a 18, la suma coincide con los 172 del JS.
+
+
+### 15.5 Validación independiente del PR #100 (6-dic-2026, agente validador; no es el implementador)
+
+Base revisada: rama `feat/backend-b24-27` en 66853c8, que ya contiene `origin/main` b0b2d92 (sin conflictos).
+Veredicto: **APROBADO CON OBSERVACIONES** (las dos correcciones de abajo ya están en la rama, commit 56f7f81).
+
+**Seguridad (leído en esta tarea).**
+- `GET /identidad/yo` (`modules/identidad/api/rutas.py:48`) usa la política `sesion` y lee `profiles` con
+  `where p.id = auth.uid()` (`infraestructura/repositorio_bd.py:166-169`) dentro de la transacción del usuario: aunque
+  `profiles_read` deja a la supervisión ver todos (`supabase/05_actividad_informes.sql:35-36`), solo vuelve el propio.
+- `POST /identidad/acceso` (`rutas.py:71`) exige rol efectivo e inserta `user_id = auth.uid()` (`repositorio_bd.py:170`);
+  no recibe cuerpo: no hay forma de enviar otro usuario. La política `acc_ins` (`05:28`) lo exige además en la base.
+- `GET /auditoria/eventos` (`modules/auditoria/api/rutas.py:77`) solo admin, alcalde y control interno = `audit_read`
+  (`supabase/01_schema.sql:368-369`); límite fijo de 300 por parámetro (`repositorio_bd.py:215-218`), sin paginación,
+  igual que la 3.0. `POST /auditoria/verificar` exige rol efectivo (`01:257-259`) y tiene límite por usuario y por copia.
+- Todas las rutas nuevas pasan por `Politica.__call__` (`core/permisos.py:115-150`), que usa el verificador de B-23;
+  `sesion_de` (`permisos.py:156-164`) impide usar la base sin sesión. Errores de la base: 403/503 genéricos sin el texto
+  de PostgreSQL (`core/bd.py`, `_manejar_permiso_de_la_base` y `_manejar_bd_no_disponible`).
+
+**Pruebas repetidas (salidas reales, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`).** Los 8 archivos de B-24 a B-27:
+«94 passed in 361.61s». GitHub Actions en 66853c8: calidad UTC y Bogotá, contenedor, backend-puerta, pruebas y frontend
+en `success`; el registro de «calidad (UTC)» dice «1733 passed, 9 xfailed» y el de «pruebas» dice «OK: 172
+verificaciones de permisos (RLS) rol por rol en PostgreSQL»: la cifra 172 coincide con `TOTAL_JS`
+(`test_rls_por_el_backend.py:52-60`; 72+12+10+32+18+21+7) y cada sección compara su cuenta con la del JS (`:183-189`).
+
+**Mutaciones (cada una se deshizo después; `git status` limpio).**
+| Mutación | Resultado |
+|---|---|
+| `/auditoria/eventos` con `acceso_cualquier_rol()` | `test_matriz_endpoint_rol.py`: 4 failed |
+| `/identidad/yo` con `acceso_publico()` | 4 failed |
+| `/identidad/acceso` con `acceso_sesion()` | 4 failed |
+| Quitar el rechazo de `is_anonymous` (`core/sesion.py`) | `test_sesion_anonimos.py`: 9 failed |
+| Quitar `where p.id = auth.uid()` de `/yo` | `test_identidad_api.py`: 2 failed (incluida «supervisor nunca trae otro perfil») |
+| `audit_read` con `using (true)` en el 00 | B-27 sección 1: failed («audit_log: admin 59, secretario 59, inactivo 59») |
+
+**Hallazgos y correcciones.**
+1. (Corregido) El detector `scripts/detectar-cambios-backend.mjs` solo miraba `backend/**`; las pruebas del backend
+   leen `supabase/00_instalar_todo.sql`, el 01, el 37, `huella_esquema.json`, el contrato de la 3.0 y (B-27)
+   `tests/rls.test.mjs`. El PR #94 (39/40) cambia el 00 y `rls.test.mjs` (sección 3 pasa a 11 verificaciones y la 4
+   cambia de pasos) sin tocar `backend/`: se habría unido sin correr B-27 y `main` quedaría en rojo en el PR siguiente.
+   Ahora cuenta también `supabase/`, `frontend/src/datos/contratos/` y `tests/rls.test.mjs` (46 verificaciones; las 7
+   nuevas fallaban antes de la corrección).
+2. (Corregido) `TOTAL_JS` estaba escrito a mano sin atarse al JS. `backend/tests/unit/test_b27_sigue_al_js.py` fija
+   la huella SHA-256 del `rls.test.mjs` que B-27 repite; con el JS del PR #94 falla (comprobado).
+3. (Observación, para el PR #94) Al unir #100 y después #94, este último deberá actualizar
+   `test_rls_por_el_backend.py` (sección 3: cierre con PDF; sección 4: el plan lo crea Control Interno) y la huella.
+4. (Observación) Una dependencia recibe 403 en `/auditoria/eventos`, mientras hoy la 3.0 recibe 0 filas: la adaptación
+   de la 3.0 (conexión por grupos) debe tratar ese 403 como lista vacía o no mostrar la pantalla. Por verificar en ese
+   momento.
+5. (Observación) El turno del límite de `verificar` se gasta aunque la base falle (503): el usuario espera 30 s para
+   reintentar. Aceptable con valores provisionales (P-28); revisar en B-44.
+
+### 15.6 Puesta al día con main a9731a9: scripts 39 y 40 (7-dic-2026, implementador; SIN validar por otro agente)
+
+`git merge origin/main` (a9731a9: PR #94 con los scripts 39 y 40 y PR #101 con la guarda del 40) en
+`feat/backend-b24-27`, sin conflictos. La base de las pruebas del backend es `supabase/00_instalar_todo.sql`
+(`tests/integracion/preparar_bd.py:28`), que ya trae el 39 y el 40; las pruebas siguen a la base («la base manda»).
+
+**Pruebas que repiten `tests/rls.test.mjs` (diff de 2a4d7a6 leído caso por caso).**
+- Sección 3: el cierre exige el PDF (`39:203-205`: `p_path` empieza por la vigencia y `p_hash` de 64 hex). El cierre
+  válido lleva ruta y huella (la huella va como parámetro `$2`) y se agrega «sin el PDF no se cierra» → 11
+  verificaciones.
+- Sección 4: plan y hallazgo los crea Control Interno (políticas del 39, H5); el paso 3 (la dependencia agrega un
+  hallazgo) ahora falla por RLS, como en el JS. Mismo número de verificaciones (32).
+- Sección 5: el aviso «ya fue cargado» trae el nombre de la dependencia y la fecha, sin correo (39, H8).
+- `TOTAL_JS` suma 173; `test_b27_sigue_al_js.py` fija la huella nueva (ab365371…) y anota la vieja (8390815…).
+- Las reglas del 40 (el Super administrador no reporta avances, un plan solo entra a ejecución con todo validado,
+  nadie valida lo propio) NO están en `rls.test.mjs` sino en `tests/permisos-planes-39-40.test.mjs`, que B-27 no repite.
+
+**Código del backend.** `src/` no reporta avances, no crea planes ni cierra requerimientos (los módulos son
+`identidad` y `auditoria`). Lo único que la base nueva exigía: el 39 agrega la marca `req.interno`
+(`39:208` y `:214`), con la que `req_cierre_guard` deja pasar el cierre (`39:506`); es el mismo tipo de marca que
+`pm.interno`. `core/contexto_bd.py` ahora la lee en las 4 consultas de estado y se niega a confirmar (o descarta la
+conexión) si queda encendida, igual que `pm.interno`; el candado de código prohíbe `req.interno` fuera de esa puerta
+(main ya lo prohibía en el SQL que llega, `core/sql_permitido.py`). Pruebas nuevas: `test_contexto_bd.py` (conexión
+contaminada con `req.interno` y «si el código enciende la marca de requerimientos no se confirma nada»),
+`test_ronda2_restos_y_cadenas.py` (verificación por sentencia) y `test_candados_sql.py`.
+
+**Pendiente (fuera de este PR: toca el 37, que pide «sí» expreso).** La verificación del script 37 rechaza ajustes
+persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `req.%`: un `alter role all set
+req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
+`contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.
+
+**Salidas reales (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, rama en fac139a).** ruff check «All checks
+passed!»; ruff format «95 files already formatted»; mypy «Success: no issues found in 94 source files»; lint-imports
+«Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
+revisión de `req.interno` en `contexto_bd.py`): «3 failed» (las 3 pruebas de la marca); archivo restaurado. En la raíz:
+`npm run formato:revisar` «All matched files use Prettier code style!» y `npm run lint` con eslint en salida 0.

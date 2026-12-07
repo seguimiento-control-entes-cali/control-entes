@@ -190,6 +190,8 @@ PROHIBIDOS_FUERA_DE_LA_PUERTA = {
     "set_config(": re.compile(r"\bset_config\b", re.IGNORECASE),
     "request.jwt": re.compile(r"request\.jwt", re.IGNORECASE),
     "pm.interno": re.compile(r"\bpm\.interno\b", re.IGNORECASE),
+    # script 39 (H10): la marca con la que cerrar_requerimiento se salta la guarda del cierre
+    "req.interno": re.compile(r"\breq\.interno\b", re.IGNORECASE),
     "pg_settings": re.compile(r"\bpg_settings\b", re.IGNORECASE),
     "U&": re.compile(r"\bU&[\"']", re.IGNORECASE),
     "do": re.compile(r"(^|;)\s*do\b", re.IGNORECASE),
@@ -741,7 +743,7 @@ def test_el_codigo_de_la_aplicacion_cumple_los_candados() -> None:
 
 def test_la_puerta_unica_si_contiene_las_palabras_prohibidas_fuera_de_ella() -> None:
     texto = (CODIGO / PUERTA_UNICA).read_text(encoding="utf-8")
-    for nombre in ("set_config(", "set local role", "request.jwt", "pm.interno"):
+    for nombre in ("set_config(", "set local role", "request.jwt", "pm.interno", "req.interno"):
         assert nombre in texto
 
 
@@ -765,6 +767,7 @@ PROHIBIDOS = [
     ("await con.fetchval(\"select set_config('x', $1, false)\", v)", "«set_config(»"),
     ('X = "request.jwt.claims"', "«request.jwt»"),
     ("await con.execute(\"select set_config('pm.interno', '1', true)\")", "«pm.interno»"),
+    ('X = "req.interno"', "«req.interno»"),
     ('await con.fetch(f"select * from public.{tabla}")', "SQL armado con f-string"),
     ('await con.fetch(f"select * from t where id = {identificador}")', "SQL armado con f-string"),
     ('await con.fetch("select * from t where id = " + identificador)', "SQL armado con + o %"),

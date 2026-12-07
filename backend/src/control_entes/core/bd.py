@@ -29,13 +29,17 @@ import logging
 from typing import Final
 
 import asyncpg
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from control_entes.core.contexto_bd import (
+    BdNoDisponible,
     ConexionBd,
     ErrorContextoBd,
     verificar_estado_limpio,
     verificar_tras_reinicio,
 )
+from control_entes.core.errores import Codigo, respuesta_problema
 from control_entes.core.registro import registrar
 
 ROL_DE_CONEXION: Final = "ce_app"
@@ -103,3 +107,27 @@ async def crear_pool(
     if pool is None:  # pragma: no cover - create_pool solo devuelve None si se pide un pool sin abrir
         raise ConexionNoPermitida("No se pudo abrir el pool de conexiones.")
     return pool
+
+
+# --- Uso desde la API (B-24) ------------------------------------------------------------------------------------
+
+
+async def _manejar_bd_no_disponible(request: Request, exc: Exception) -> JSONResponse:
+    """Sin conexión libre (pool saturado) o sin base configurada. Falla ajena al usuario: 503 con ``red``, como el 503
+    de autenticación (``core/permisos.py``), para que la app no cierre la sesión."""
+    return respuesta_problema(
+        request, 503, "La base de datos no está disponible; intente de nuevo.", Codigo.RED, {"Retry-After": "5"}
+    )
+
+
+async def _manejar_permiso_de_la_base(request: Request, exc: Exception) -> JSONResponse:
+    """La base (RLS o permisos de ``authenticated``) negó la operación aunque la matriz del backend la dejó pasar. La
+    base es la última defensa (DISENO_BACKEND §1, punto 2): 403 sin el texto de PostgreSQL."""
+    registrar(logging.WARNING, "permiso_negado_por_la_base")
+    return respuesta_problema(request, 403, "La base de datos no permite esta operación.", Codigo.SIN_PERMISO)
+
+
+def registrar_manejadores_bd(app: FastAPI) -> None:
+    """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503) y permiso negado (403)."""
+    app.add_exception_handler(BdNoDisponible, _manejar_bd_no_disponible)
+    app.add_exception_handler(asyncpg.InsufficientPrivilegeError, _manejar_permiso_de_la_base)

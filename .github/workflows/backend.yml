@@ -2,7 +2,8 @@
 # contenedor y, SOLO en un envío a main, publicación en ghcr.io (GitHub Packages).
 # Se dispara en TODA solicitud de cambios y en todo envío a main (sin filtro paths: un check obligatorio cuyo flujo no
 # corre por el filtro queda «Pending» para siempre; ver docs/backend/PLAN_CONSTRUCCION.md, nota de CI, hallazgo AD-11).
-# El trabajo «cambios» detecta si se tocó backend/**, este archivo o el detector; los trabajos pesados solo corren si es así,
+# El trabajo «cambios» detecta si se tocó backend/** o algo que sus pruebas leen (supabase/**, el contrato de la 3.0,
+# tests/rls.test.mjs), este archivo o el detector; los trabajos pesados solo corren si es así,
 # y el trabajo final «backend-puerta» (siempre corre) es el ÚNICO nombre pensado para ser comprobación obligatoria de main.
 # Sin secretos propios: la publicación usa el GITHUB_TOKEN que GitHub entrega a cada ejecución.
 name: Backend
@@ -16,7 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  # Detecta si cambió backend/**, este flujo o el detector (scripts/detectar-cambios-backend.mjs, con pruebas en
+  # Detecta si cambió backend/**, supabase/**, el contrato de la 3.0, tests/rls.test.mjs, este flujo o el detector
+  # (lista exacta en RE_RUTAS_BACKEND de scripts/detectar-cambios-backend.mjs, con pruebas en
   # tests/detectar-cambios-backend.test.mjs). Sin acciones de terceros: solo git y Node. Ante cualquier duda responde «true».
   cambios:
     runs-on: ubuntu-latest

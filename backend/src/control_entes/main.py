@@ -4,9 +4,13 @@ Arranque (ver ``backend/README.md`` y ``docs/backend/INSTALACION_SERVIDOR.md``):
 
     uvicorn --factory control_entes.main:app_desde_entorno --host 0.0.0.0 --port 8000
 
-Bloque A: sin conexión a ninguna base. El verificador de tokens y el proveedor de perfiles por defecto NIEGAN todo
-(``core/sesion.py``); las pruebas inyectan los simulados. B-23: con ``CE_AUTH_MODO=jwks`` (o ``jwks_con_respaldo``) el
-arranque crea el verificador real de ``core/supabase_auth.py``; por defecto (``apagado``) sigue negando todo.
+El verificador de tokens por defecto NIEGA todo (``core/sesion.py``); las pruebas inyectan los simulados. B-23: con
+``CE_AUTH_MODO=jwks`` (o ``jwks_con_respaldo``) el arranque crea el verificador real de ``core/supabase_auth.py``; por
+defecto (``apagado``) sigue negando todo.
+
+B-24: con ``CE_BD_URL`` (rol ``ce_app``) el arranque abre el pool (``core/bd.py``) y los perfiles se leen de la base
+(``core/perfiles_bd.py``). Sin ``CE_BD_URL`` el backend arranca, los perfiles por defecto no conocen a nadie (403) y las
+rutas que necesitan la base responden 503. Si la base no acepta la conexión o el rol no es ``ce_app``, NO arranca.
 """
 
 from __future__ import annotations
@@ -17,14 +21,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
 
+import asyncpg
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
+from control_entes.core.bd import crear_pool, registrar_manejadores_bd
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
+from control_entes.core.limite_frecuencia import RegistroDeLimitadores
+from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
 from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro
 from control_entes.core.sesion import (
@@ -33,6 +41,8 @@ from control_entes.core.sesion import (
     VerificadorRechazaTodo,
     VerificadorToken,
 )
+from control_entes.modules.auditoria.api.rutas import router as router_auditoria
+from control_entes.modules.identidad.api.rutas import router as router_identidad
 
 
 class Salud(BaseModel):
@@ -58,19 +68,34 @@ async def salud() -> Salud:
 
 @asynccontextmanager
 async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
-    """Al apagar el servidor, el verificador (si tiene tareas en segundo plano) las detiene."""
-    yield
-    cerrar = getattr(app.state.verificador, "cerrar", None)
-    if cerrar is not None:
-        await cerrar()
+    """Al arrancar abre el pool si hay ``CE_BD_URL`` y nadie inyectó uno; al apagar lo cierra y para el verificador."""
+    config: Config = app.state.config
+    abierto_aqui: asyncpg.Pool[asyncpg.Record] | None = None
+    if config.bd_url and app.state.pool is None:
+        abierto_aqui = await crear_pool(config.bd_url)  # falla (y no arranca) si el rol no es ce_app o es privilegiado
+        app.state.pool = abierto_aqui
+    try:
+        yield
+    finally:
+        cerrar = getattr(app.state.verificador, "cerrar", None)
+        if cerrar is not None:
+            await cerrar()
+        if abierto_aqui is not None:
+            app.state.pool = None
+            await abierto_aqui.close()
 
 
 def crear_app(
     config: Config,
     verificador: VerificadorToken | None = None,
     perfiles: ProveedorPerfiles | None = None,
+    pool: asyncpg.Pool[asyncpg.Record] | None = None,
 ) -> FastAPI:
-    """Crea la aplicación. ``verificador`` y ``perfiles`` solo los inyectan las pruebas (por defecto, niegan todo)."""
+    """Crea la aplicación. ``verificador``, ``perfiles`` y ``pool`` solo los inyectan las pruebas.
+
+    Perfiles: los inyectados; si no, ``PerfilesBd`` cuando hay base (``pool`` o ``CE_BD_URL``); si no,
+    ``PerfilesVacios`` (nadie tiene perfil: 403).
+    """
     configurar_registro(config.nivel_registro)
     if config.bd_verificar_identidad_por_sentencia and config.entorno == "produccion":
         # Defensa en profundidad: Config.desde_entorno ya lo rechaza, pero una Config armada a mano no pasa por ahí.
@@ -91,9 +116,13 @@ def crear_app(
     )
     app.state.config = config
     app.state.verificador = verificador or VerificadorRechazaTodo()
-    app.state.perfiles = perfiles or PerfilesVacios()
+    app.state.pool = pool
+    app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
+    hay_base = pool is not None or bool(config.bd_url)
+    app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
 
     registrar_manejadores(app)
+    registrar_manejadores_bd(app)
     # El último que se agrega es el más externo: el registro envuelve a todo (también al CORS y a los errores).
     app.add_middleware(
         CORSMiddleware,
@@ -106,6 +135,8 @@ def crear_app(
     app.add_middleware(MiddlewareRegistro)
 
     app.include_router(router_salud)
+    app.include_router(router_identidad)
+    app.include_router(router_auditoria)
 
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
