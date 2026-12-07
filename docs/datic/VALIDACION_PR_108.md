@@ -49,3 +49,9 @@ GitHub.
 ## Veredicto
 
 **APROBADO CON OBSERVACIONES** (resolver el choque con el PR #84 antes de unir).
+
+## Ajuste tras la validación (7-dic-2026, Claude coordinador)
+
+Por la observación 1 (choque con el PR #84): se quitó `.github/dependabot.yml` de este PR. El PR #84
+(`ci/revision-vulnerabilidades`) ya traía un Dependabot más completo (semanal, etiquetas, prefijo de commit) y el flujo
+de revisión de vulnerabilidades; queda como el único. Este PR solo agrega `SECURITY.md`, que ahora remite al #84.
