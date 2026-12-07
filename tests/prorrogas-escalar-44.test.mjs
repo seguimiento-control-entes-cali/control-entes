@@ -233,6 +233,27 @@ async function bateria(d) {
   chk('Mientras está «solicitada» se corrigen las observaciones y el radicado de la solicitud', r[4], filas(1));
   chk('Tocar solo updated_at no es un cambio', r[5], filas(1));
 
+  // Validación independiente (7-dic-2026): solo el estado (sin la respuesta) y por «upsert» (on conflict), que PostgREST
+  // también permite: la guarda actúa igual en los dos caminos.
+  r = await flujo(d, [
+    ['ci', insertarProrroga(44, 22)],
+    ['ci', `update public.pm_prorrogas set estado = 'negada' where id = '${id(44)}'`],
+    [
+      'admin',
+      `insert into public.pm_prorrogas (id, plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva, estado)
+       values ('${id(44)}', '${id(1)}', '${id(22)}', 'accion', '2026-11-01', '2026-11-30', '2026-12-30', 'solicitada')
+       on conflict (id) do update set estado = 'concedida', radicado_respuesta = '20261100000044', fecha_respuesta = '2026-11-05'`
+    ],
+    [
+      'ci',
+      `insert into public.pm_prorrogas (plan_id, accion_id, tipo, fecha_solicitud, fecha_vencimiento_anterior, fecha_nueva, estado)
+       values ('${id(1)}', '${id(21)}', 'accion', '2026-11-01', '2026-11-30', '2026-12-30', 'concedida') on conflict do nothing`
+    ]
+  ]);
+  chk('B11: Control Interno cambia SOLO el estado por la API', r[1], E(filas(1), NO_RESPUESTA));
+  chk('B11: el Super administrador marca «concedida» con un upsert (on conflict do update)', r[2], E(filas(1), NO_RESPUESTA));
+  chk('B11: Control Interno crea una «concedida» con un upsert (on conflict do nothing)', r[3], E(filas(1), NACE_SOLICITADA));
+
   // ---------------- flujo normal: resolver con la función ----------------
   r = await flujo(d, [
     ['ci', insertarProrroga(34, 22)],
