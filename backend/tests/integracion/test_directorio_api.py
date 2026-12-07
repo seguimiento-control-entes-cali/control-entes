@@ -166,11 +166,32 @@ async def test_admin_crea_alcalde_actualiza_la_base_normaliza_y_todo_queda_en_la
 async def test_la_lista_sale_en_el_orden_de_la_base(
     cliente_api: httpx2.AsyncClient, base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:
+    # Validador (7-dic-2026): con filas de UNA sola dependencia la comparación no detecta un orden invertido
+    # (mutación V2 de §16.4 sobrevivía). Se asegura al menos una fila en A y otra en B antes de comparar.
+    for clave in ("secA", "secB"):
+        nombre = await _nombre_dep(conexion_admin, base.cuentas[clave].dependencia_id)
+        r = await cliente_api.put(f"{API}/responsables", headers=_h(base, "admin"), json=_responsable(nombre, _cargo()))
+        assert r.status_code == 204, r.text
     filas = await conexion_admin.fetch(
         "select organismo, cargo, nombre, telefono, correo from public.directorio order by organismo, cargo"
     )
+    assert len({f["organismo"] for f in filas}) >= 2
     r = await cliente_api.get(f"{API}/responsables", headers=_h(base, "ci"))
     assert r.json() == [dict(f) for f in filas]
+
+
+@pytest.mark.parametrize("campo", ["organismo", "cargo", "nombre", "telefono", "correo"])
+async def test_un_texto_de_mas_de_500_caracteres_se_rechaza_sin_tocar_la_base(
+    cliente_api: httpx2.AsyncClient, base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record], campo: str
+) -> None:
+    """Validador (7-dic-2026): el tope ``LARGO_MAXIMO`` solo lo vigilaba ``openapi.json`` (mutación V1 de §16.4)."""
+    nombre_a = await _nombre_dep(conexion_admin, base.cuentas["secA"].dependencia_id)
+    cargo = _cargo()
+    cuerpo = {**_responsable(nombre_a, cargo), campo: "x" * 501}
+    antes = await conexion_admin.fetchval("select count(*) from public.audit_log")
+    r = await cliente_api.put(f"{API}/responsables", headers=_h(base, "admin"), json=cuerpo)
+    assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")
+    assert await conexion_admin.fetchval("select count(*) from public.audit_log") == antes
 
 
 @pytest.mark.parametrize(

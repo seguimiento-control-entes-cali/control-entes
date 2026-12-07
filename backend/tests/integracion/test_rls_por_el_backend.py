@@ -52,12 +52,12 @@ pytestmark = pytest.mark.anyio
 TOTAL_JS = {
     1: 72,
     2: 12,
-    3: 10,
+    3: 11,
     4: 32,
     5: 18,
     6: 21,
     7: 7,
-}  # suma 172 = la salida del JS anotada en docs/backend/AUDITORIA_DATIC.md:172
+}  # suma 173: las 172 anotadas en docs/backend/AUDITORIA_DATIC.md:172 + 1 del script 39 (cierre sin PDF, sección 3)
 
 ANON = "anon"  # en este archivo: ce_app SIN contexto de usuario (ver el encabezado)
 
@@ -279,7 +279,7 @@ async def test_seccion_2_que_puede_cambiar_cada_rol(plantilla: PlantillaRls, cop
     v.cerrar(2)
 
 
-# ---- 3. Funciones (rls.test.mjs:161-181) --------------------------------------------------------------------------
+# ---- 3. Funciones (rls.test.mjs:161-184) --------------------------------------------------------------------------
 
 
 async def test_seccion_3_funciones(
@@ -297,10 +297,15 @@ async def test_seccion_3_funciones(
 
         r = await c("admin", "select public.respaldo_lote('config', 'id', 0, 1)")
         v.ok(r.error is not None, "la app no puede leer la copia completa")
-        cerrar = "select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')"
-        r = await c("secB", cerrar, [id_a])
+        # Script 39 (H10): el cierre exige el PDF del soporte (ruta que empieza por la vigencia y huella SHA-256).
+        hash_ = "a" * 64  # huella ficticia, igual que en el JS (va como parámetro, no pegada al texto)
+        cerrar = "select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte.pdf', $2)"
+        r = await c("secB", cerrar, [id_a, hash_])
         v.ok(_tiene(r, "otra dependencia"), f"un secretario no cierra requerimientos de otra dependencia: {r}")
-        r = await c("secA", cerrar, [id_a])
+        sin_pdf = "select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')"
+        r = await c("secA", sin_pdf, [id_a])
+        v.ok(_tiene(r, "Adjunta el soporte en PDF"), f"sin el PDF no se cierra (script 39, H10): {r}")
+        r = await c("secA", cerrar, [id_a, hash_])
         v.ok(r.error is None, f"el secretario sí cierra los de su dependencia: {r.error}")
         v.ok((await c("inactivo", "select * from public.verificar_cadena_auditoria()")).error is not None, "inactivo")
         r = await c("admin", "select ok from public.verificar_cadena_auditoria()")
@@ -362,16 +367,17 @@ async def test_seccion_4_planes_quien_hace_que(plantilla: PlantillaRls, copia_pr
 
     est: tuple[str, Sequence[object]] = ("select formulacion_estado as e from public.pm_hallazgos where id = $1", [h])
     pasos: list[tuple[str, str, Sequence[object]]] = [
+        # Script 39 (H5): el plan y sus hallazgos los crea Control Interno (o el Super administrador), no la dependencia.
         (
-            "secA",
+            "ci",
             "insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, numero_informe, estado)"
-            " values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan cargado por A', '2026-11-01', 'INF-77',"
-            " 'en_ejecucion')",
+            " values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan cargado por Control Interno',"
+            " '2026-11-01', 'INF-77', 'formulacion')",
             [p],
         ),  # 0
-        ("secA", "select estado from public.pm_planes where id = $1", [p]),  # 1
+        ("ci", "select estado from public.pm_planes where id = $1", [p]),  # 1
         (
-            "secA",
+            "ci",
             "insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id)"
             " values ($1, $2, '1', 'PRUEBA · hallazgo de A', $3)",
             [h, p, dep["A"]],
@@ -438,10 +444,10 @@ async def test_seccion_4_planes_quien_hace_que(plantilla: PlantillaRls, copia_pr
         filas = r[i].filas
         return filas[0].get(col) if filas else r[i].error
 
-    bien(0, "la dependencia carga el informe (crea el plan)")
-    v.igual(fila(1, "estado"), "formulacion", "el plan creado por la dependencia queda en formulación")
-    bien(2, "la dependencia carga su hallazgo")
-    err(3, None, "la dependencia no carga hallazgos de otra dependencia")
+    bien(0, "Control Interno crea el plan (script 39, H5: la dependencia ya no lo crea a mano)")
+    v.igual(fila(1, "estado"), "formulacion", "el plan queda en formulación")
+    bien(2, "Control Interno carga el hallazgo y lo asigna a la dependencia")
+    err(3, "row-level security", "la dependencia no agrega hallazgos a mano (script 39, H5)")
     v.igual(fila(4, "e"), "borrador", "el hallazgo nuevo empieza en borrador")
     err(5, "análisis de causa lo formula la dependencia", "Control Interno no escribe el análisis de causa")
     err(6, "las formula la dependencia", "Control Interno no crea acciones")
@@ -479,6 +485,12 @@ async def test_seccion_4_planes_quien_hace_que(plantilla: PlantillaRls, copia_pr
 async def test_seccion_5_importar_informe(plantilla: PlantillaRls, copia_propia: CopiaRls) -> None:
     v = Cuenta()
     dep = plantilla.dependencias
+    # Nombre de la dependencia A (en el JS, DEP.A.nombre): solo para leer un dato de preparación, nunca para verificar.
+    con = await asyncpg.connect(copia_propia.url_admin)
+    try:
+        nombre_a = await con.fetchval("select nombre from public.dependencias where id = $1", dep["A"])
+    finally:
+        await con.close()
 
     def carga(numero: str, estado: str) -> str:
         return json.dumps(
@@ -580,8 +592,13 @@ async def test_seccion_5_importar_informe(plantilla: PlantillaRls, copia_propia:
     v.igual(f1.get("est"), "borrador,borrador", "los hallazgos quedan en borrador para formular")
     v.igual(r[2].n(), 1, "la dependencia ve el plan que cargó")
     v.ok(
-        _tiene(r[3], "ya fue cargado") and _tiene(r[3], "secA", re.IGNORECASE),
-        f"otra dependencia no lo carga dos veces y sabe quién lo cargó: {r[3]}",
+        _tiene(r[3], "ya fue cargado")
+        and r[3].error is not None
+        and str(nombre_a) in r[3].error
+        and _tiene(r[3], r"\d\d/\d\d/\d{4}")
+        and "@" not in r[3].error,
+        "otra dependencia no lo carga dos veces; sabe qué dependencia lo cargó y cuándo, sin ver ningún correo"
+        f" (script 39, H8): {r[3]}",
     )
     v.ok(_tiene(r[4], "no puede importar"), f"el Alcalde no importa: {r[4]}")
     v.ok(r[5].error is None, f"Control Interno importa igual que antes: {r[5]}")

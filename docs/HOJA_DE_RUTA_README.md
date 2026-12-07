@@ -17,6 +17,10 @@
    (D-19) y que la Fase 1 va primero.
 6. **Meta de carga: unos 80 usuarios simultáneos** (secretarios, despachos y enlaces de cada secretaría), dato dado por
    Erika el 1-dic-2026.
+7. **Cifrado del celular (decisión de Erika, 5-dic-2026):** se cifra con pgcrypto, con la clave guardada en la bóveda de
+   Supabase (Vault). Ven el número **completo** el **alcalde** y **control interno** (quienes envían las notificaciones) y
+   el **admin como respaldo** (cuando quien envía es el alcalde o control interno). Los demás roles, con el número
+   parcialmente oculto, con los últimos 4 dígitos visibles (propuesta de Claude, **confirmada por Erika el 5-dic-2026**).
 
 ## Reglas que valen en las dos fases
 

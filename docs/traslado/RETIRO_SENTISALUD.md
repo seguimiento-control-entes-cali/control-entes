@@ -1,7 +1,28 @@
 # Retiro de la copia vieja de sentisalud.github.io · paso a paso para Erika
 
-Fecha de preparación: 5-dic-2026. Estado: **solo preparado. Nada se ha publicado, nada se tocó en Supabase y nada se subió a `Sentisalud/control-entes`.**
-Todo lo que sigue necesita su «sí» expreso antes de hacerse (lista completa en la sección 9).
+Fecha de preparación: 5-dic-2026.
+
+**Estado al 7-dic-2026 (pasos 1 y 2 HECHOS, con el «sí» de Erika del 5-dic y su autorización del 6-dic):**
+- **Paso 1** (6-dic-2026 ~11:08 p. m. Colombia = 7-dic 04:07:59 UTC, panel de producción). La Site URL **ya era**
+  `https://seguimiento-control-entes-cali.github.io/control-entes/v3/` (no se tocó). Redirect URLs (3): la vieja de
+  sentisalud, `…seguimiento…/control-entes/**` y `…seguimiento…/control-entes/v3/`. Secreto `SITIO_URL`: antes
+  `https://sentisalud.github.io/control-entes/` (identificado comparando el digest SHA-256 que muestra el panel,
+  1f5330d2ee776a55…, con el de las direcciones posibles); después
+  `https://seguimiento-control-entes-cali.github.io/control-entes/v3/` (digest b2ee2f34816c89e04b20…, igual al calculado).
+  Volver atrás: poner de nuevo el valor anterior.
+- **Paso 2** (6-dic-2026 ~10:40 p. m.). Erika entró a la cuenta dueña de `Sentisalud/control-entes`; se subieron
+  `index.html` y `sw.js` de `docs/traslado/aviso-sentisalud/` (envío 9c8dce0…, directo a la rama principal de ese
+  repositorio). Comprobado con curl: publicado al tercer intento (~1 min); huellas `sw.js` 04d03f33… e `index.html`
+  abb3a562…, iguales a las de este plan; título «La aplicación se trasladó · Control de Entes · Alcaldía de Cali»; la
+  dirección nueva `/v3/` responde 200.
+- **Paso 3**: por decisión de Erika («avísales, no importa») no se espera el día hábil ni el mensaje previo.
+  **Por verificar** (sección 7.4): que un equipo con la 2.6.0 instalada muestre el aviso.
+- **Paso 4** (scripts 39 y 40): ejecutados en `control-entes-prueba` (39: 16/16; 40: 12/12) y en PRODUCCIÓN el 7-dic-2026
+  (~0:20 a. m.; 16/16 y 12/12, tras corregir la guarda del 40 en el PR #101; detalle en el plan, §18).
+- **Paso 5**: quitar la Redirect URL vieja desde el 7-ene-2027.
+
+Texto original de la preparación (5-dic): «solo preparado. Nada se ha publicado, nada se tocó en Supabase y nada se subió
+a `Sentisalud/control-entes`». Todo lo que sigue necesitaba su «sí» expreso (lista completa en la sección 9).
 
 Marcas: lo que dice «por verificar» no se pudo comprobar en esta tarea; no se rellenó con suposiciones.
 

@@ -1012,6 +1012,42 @@ verificaciones de permisos (RLS) rol por rol en PostgreSQL»: la cifra 172 coinc
 5. (Observación) El turno del límite de `verificar` se gasta aunque la base falle (503): el usuario espera 30 s para
    reintentar. Aceptable con valores provisionales (P-28); revisar en B-44.
 
+### 15.6 Puesta al día con main a9731a9: scripts 39 y 40 (7-dic-2026, implementador; SIN validar por otro agente)
+
+`git merge origin/main` (a9731a9: PR #94 con los scripts 39 y 40 y PR #101 con la guarda del 40) en
+`feat/backend-b24-27`, sin conflictos. La base de las pruebas del backend es `supabase/00_instalar_todo.sql`
+(`tests/integracion/preparar_bd.py:28`), que ya trae el 39 y el 40; las pruebas siguen a la base («la base manda»).
+
+**Pruebas que repiten `tests/rls.test.mjs` (diff de 2a4d7a6 leído caso por caso).**
+- Sección 3: el cierre exige el PDF (`39:203-205`: `p_path` empieza por la vigencia y `p_hash` de 64 hex). El cierre
+  válido lleva ruta y huella (la huella va como parámetro `$2`) y se agrega «sin el PDF no se cierra» → 11
+  verificaciones.
+- Sección 4: plan y hallazgo los crea Control Interno (políticas del 39, H5); el paso 3 (la dependencia agrega un
+  hallazgo) ahora falla por RLS, como en el JS. Mismo número de verificaciones (32).
+- Sección 5: el aviso «ya fue cargado» trae el nombre de la dependencia y la fecha, sin correo (39, H8).
+- `TOTAL_JS` suma 173; `test_b27_sigue_al_js.py` fija la huella nueva (ab365371…) y anota la vieja (8390815…).
+- Las reglas del 40 (el Super administrador no reporta avances, un plan solo entra a ejecución con todo validado,
+  nadie valida lo propio) NO están en `rls.test.mjs` sino en `tests/permisos-planes-39-40.test.mjs`, que B-27 no repite.
+
+**Código del backend.** `src/` no reporta avances, no crea planes ni cierra requerimientos (los módulos son
+`identidad` y `auditoria`). Lo único que la base nueva exigía: el 39 agrega la marca `req.interno`
+(`39:208` y `:214`), con la que `req_cierre_guard` deja pasar el cierre (`39:506`); es el mismo tipo de marca que
+`pm.interno`. `core/contexto_bd.py` ahora la lee en las 4 consultas de estado y se niega a confirmar (o descarta la
+conexión) si queda encendida, igual que `pm.interno`; el candado de código prohíbe `req.interno` fuera de esa puerta
+(main ya lo prohibía en el SQL que llega, `core/sql_permitido.py`). Pruebas nuevas: `test_contexto_bd.py` (conexión
+contaminada con `req.interno` y «si el código enciende la marca de requerimientos no se confirma nada»),
+`test_ronda2_restos_y_cadenas.py` (verificación por sentencia) y `test_candados_sql.py`.
+
+**Pendiente (fuera de este PR: toca el 37, que pide «sí» expreso).** La verificación del script 37 rechaza ajustes
+persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `req.%`: un `alter role all set
+req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
+`contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.
+
+**Salidas reales (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, rama en fac139a).** ruff check «All checks
+passed!»; ruff format «95 files already formatted»; mypy «Success: no issues found in 94 source files»; lint-imports
+«Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
+revisión de `req.interno` en `contexto_bd.py`): «3 failed» (las 3 pruebas de la marca); archivo restaurado. En la raíz:
+`npm run formato:revisar` «All matched files use Prettier code style!» y `npm run lint` con eslint en salida 0.
 ## 16. Módulos `catalogos` y `directorio` (B-30 y B-31; 6-dic-2026, implementador; SIN validar por otro agente)
 
 Rama `feat/backend-b30-31`, creada desde `feat/backend-b24-27` (PR #100, todavía en validación): depende de él.
@@ -1120,10 +1156,90 @@ B-30/B-31 y la matriz con base siguen en verde, pero B-27 (heredado del PR #100)
 dependencia ya no crea el plan; sección 5, el informe importado). Se corrige en el PR #100 (adaptar B-27 a los scripts
 39 y 40), no aquí, para no repetir trabajo; esta rama lo recibirá al unir #100.
 
+**Tras unir `origin/main` 0eca619 (PR #100 ya unido, con §15.6) en la rama (7-dic-2026):** B-27 llega adaptado a los
+scripts 39 y 40 desde main; esta rama no cambia esas pruebas. Resultado: GitHub Actions del PR #103.
+
+### 16.4 Validación independiente del PR #103 (7-dic-2026, agente validador)
+
+Validador que NO implementó B-30/B-31. Rama `feat/backend-b30-31`, commit validado e680b3f (unida con origin/main
+0eca619). PostgreSQL 17.12 local en 127.0.0.1:54329, `CE_EXIGIR_BD=1`. No se tocó Supabase (ni prueba ni producción).
+Por la temperatura del portátil no se repitió toda la batería (GitHub Actions ya la pasó en verde para e680b3f).
+
+**Veredicto: APROBADO CON OBSERVACIONES.** No hay defectos de permisos ni de seguridad; se encontraron dos huecos de
+cobertura de pruebas (D1 y D2), corregidos en esta rama solo con pruebas (sin cambiar código de `src/`).
+
+**Comandos y salidas reales (en `backend/`):**
+- `uv run ruff check .` «All checks passed!»; `uv run ruff format --check .` «121 files already formatted»;
+  `uv run mypy` «Success: no issues found in 120 source files»; `uv run lint-imports` «Contracts: 4 kept, 0 broken»;
+  `uv run python -m control_entes.herramientas.openapi --revisar` «openapi.json está al día».
+- `pytest tests/unit/test_catalogos.py tests/contrato tests/permisos` «96 passed in 12.18s».
+- `pytest tests/integracion/test_catalogos_api.py test_directorio_api.py test_matriz_endpoint_rol_bd.py` (antes de
+  las pruebas nuevas) «73 passed in 86.98s».
+- Tras las pruebas nuevas: `pytest tests/integracion/test_catalogos_api.py test_directorio_api.py` «63 passed in
+  83.99s» (55 de antes + 8 nuevas); `ruff check tests` «All checks passed!»; `mypy` «Success».
+
+**1. Permisos (rutas frente a RLS).** Leídos `catalogos/api/rutas.py:148-298` y `directorio/api/rutas.py:58-109`:
+lecturas con `acceso_cualquier_rol()`; escrituras de entes, dependencias y plantilla con `acceso_roles(Rol.ADMIN)`
+(:199, :211, :219, :234, :284); `PUT /directorio/responsables` con `acceso_roles(Rol.ADMIN, Rol.ALCALDE)` (:97).
+Coincide con `01_schema.sql:338-345` (`*_read` con `current_rol() is not null`; `entes_ins/upd` y `deps_ins/upd` solo
+`admin`), `04_directorio_notificaciones.sql:36-40` (`dir_ins`/`dir_upd` admin y alcalde), `03_historico.sql:44` y
+`30_proyectar_respuesta.sql:25-36`. `grep` en `supabase/*.sql` (sin el 00): ningún script posterior redefine esas
+políticas (solo aparecen en 01, 03, 04 y 30). El `upsert` del alcalde necesita además ver la fila existente
+(`dir_read` lo incluye, `04:36-38`). La simulación del depósito copia el 30 (`core/almacen.py:228-235`).
+**2. Paridad con la 3.0.** Columnas y orden iguales a `frontend/src/datos/supabase/index.ts:300-303` (entes),
+`:319-321` (dependencias), `:380-385` (configuración, `|| 5`), `:1109-1123` (organismos: primera aparición por id;
+el backend lo hace con `min(id)` por organismo sobre las filas visibles, `directorio/infraestructura/repositorio_bd.py:134-138`)
+y `:1125-1131` (responsables; el backend agrega `cargo` como 2.º criterio de orden, diferencia declarada en §16.2).
+Las respuestas traen `titularNombre`/`titularCargo`/`cargoRemitente` siempre (en `contratos/index.ts:110-111` y :122
+son opcionales): es un superconjunto compatible.
+**3. Seguridad.** Todo el SQL es constante con parámetros `$n` (`catalogos/.../repositorio_bd.py:29-53`,
+`directorio/.../repositorio_bd.py:134-146`); sin SQL dinámico. Cuerpos con `extra="forbid"` y `max_length=500`
+(`catalogos/api/rutas.py:49-51, 69, 104`; `directorio/api/rutas.py:31-32, 45`). Plantilla: el rol se resuelve como
+dependencia antes del cuerpo; luego tipo (:286-288), tope por `content-length` y por lectura en trozos (:263-273) y
+`parece_docx` + tamaño en el caso de uso (`aplicacion/casos.py:72-79`). `errores_de_escritura` envuelve POR FUERA de
+`abrir()` en las 5 escrituras (`catalogos/.../repositorio_bd.py:109-110, 123-124, 138-139, 152-153`;
+`directorio/.../repositorio_bd.py:179-180`): la transacción se deshace antes de traducir. Los textos de error son
+propios o los `raise exception` de los scripts (`core/errores_bd.py:39-50`); el de «dependencia no existe» repite lo
+que escribió el usuario (`07:30`), no datos de otros.
+**4. Auditoría.** `test_catalogos_api.py:143-148` y `:169-171` comprueban que el evento lleva `usuario` = admin real y
+`verificar_cadena_auditoria()` `ok`; el directorio igual (`test_directorio_api.py`, prueba de :92). En verde arriba.
+**6. Contexto de BD.** `git diff --stat origin/main HEAD -- core/contexto_bd.py core/sql_permitido.py
+core/transacciones.py core/bd.py`: vacío. Las marcas `pm.interno` y `req.interno` siguen vigiladas
+(`core/contexto_bd.py:91-121, 315-317, 342-344, 366`).
+
+**5. Mutaciones propias (cada una deshecha con `git checkout -- src`; `git status` sin cambios en `src/` después):**
+
+| # | Mutación | Resultado |
+|---|---|---|
+| V1 | `LARGO_MAXIMO = 10**9` en catalogos y directorio | ANTES: solo `test_openapi.py` (1 failed; ninguna prueba de comportamiento). Tras D1: «6 failed, 2 passed» (las 2 que pasan las rechaza igual la base) |
+| V2 | Responsables con `order by d.organismo desc` | ANTES: `test_directorio_api.py` «16 passed» (SOBREVIVÍA). Tras D2: «1 failed» |
+| V3 | `raise exception` → `Conflicto` (409) en `errores_bd.py` | `test_directorio_api.py`: «5 failed, 37 passed» |
+| V4 | Sin `_cuerpo_con_limite` (lee el cuerpo entero) | `test_la_plantilla_se_revisa_antes_de_guardarla[...413...]`: «1 failed» |
+
+**Defectos y observaciones:**
+- D1 (baja, CORREGIDO con pruebas): el tope de 500 caracteres solo lo vigilaba `openapi.json`; si se regenera, nada lo
+  detecta. Nuevas: `test_catalogos_api.py:303` y `test_directorio_api.py:184` (422 y sin fila de auditoría).
+- D2 (media para la calidad de las pruebas, CORREGIDO): `test_la_lista_sale_en_el_orden_de_la_base`
+  (`test_directorio_api.py:166`) comparaba con la base cuando todas las filas eran de UNA dependencia: un orden
+  invertido pasaba (V2). Ahora crea un responsable en A y otro en B y exige al menos 2 dependencias.
+- O1 (baja, sin cambio): `GET/PUT /dependencias/{id}/plantilla` no comprueba que la dependencia exista (igual que la
+  3.0, `index.ts:352-364`); el admin puede subir `dep-999999.docx`. Decidir en B-34.
+- O2 (baja, sin cambio): `nombre` de ente o dependencia admite texto vacío (`Texto` sin `min_length`); la base tampoco lo
+  impide (`01:25, :34`). Paridad con la 3.0; por verificar si la pantalla lo impide.
+- O3 (informativa): el celular sale completo a todo rol que ve la fila (ya anotado en §16.2; C0/script 42 y B-38).
+- O4 (informativa): plantillas responden 503 fuera de pruebas hasta B-34 (ya anotado en §16.1, P-24).
+
+**7. Cruce con el frente 2.** `origin/feat/backend-b32-33` (113ee01) NACIÓ de esta rama (base común 8795ce5): contiene
+B-30/B-31 salvo la unión e680b3f, así que el PR #103 debe unirse ANTES. Archivos que tocan ambas ramas (su trabajo
+propio `git diff --name-only 8795ce5 origin/feat/backend-b32-33` ∩ `git diff --name-only origin/main...HEAD`):
+`backend/openapi.json` (generado: regenerar tras unir), `backend/src/control_entes/main.py` (routers),
+`backend/tests/contrato/test_openapi.py` y `backend/tests/permisos/matriz_esperada.py`. Además `docs/backend/DISENO_BACKEND.md`
+(esta §16.4) y la bitácora/plan si el frente 2 los edita. Las pruebas que agrega esta validación no tocan esos archivos.
+
 ## 17. Módulos `actividad`, `cruces` e `historico` (B-33 y B-32; 7-dic-2026, implementador del frente 2; SIN validar por otro agente)
 
 Rama `feat/backend-b32-33`, creada desde `feat/backend-b30-31` (PR #103, que depende del PR #100). Hereda las pruebas
-de B-27 que fallan por los scripts 39 y 40 (ver el final de §16); no se tocan aquí: llegan corregidas con el PR #100.
+de B-27 que fallan por los scripts 39 y 40 (ver el final de §16); no se tocan aquí: llegan corregidas con el PR #100. Unida después con `origin/main` (PR #100 y #103 ya unidos); las salidas tras la unión están al final de §17.4.
 
 ### 17.1 B-33 · `actividad`
 Rutas en `backend/src/control_entes/modules/actividad/api/rutas.py`, prefijo `/api/v1/actividad`.

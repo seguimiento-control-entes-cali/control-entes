@@ -111,7 +111,7 @@ const enviar = async (d, quien, h, aal) => {
 // ---------------------------------------------------------------------------------------------------------------
 // 1. Base de producción de hoy (sin el 36): el problema EXISTE
 // ---------------------------------------------------------------------------------------------------------------
-await db.exec(instaladorSin(['36', '39', '40']));
+await db.exec(instaladorSin(['36', '39', '40', '44']));
 await preparar(db);
 const huellaFunc = async (d, f) => (await d.query(`select md5(replace(prosrc, E'\\r', '')) as h from pg_proc where oid = $1::regprocedure`, [f])).rows[0].h;
 const previaCerrar = await huellaFunc(db, CERRAR), previaEnviar = await huellaFunc(db, ENVIAR);

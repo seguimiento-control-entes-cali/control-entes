@@ -289,6 +289,31 @@ async def test_campos_que_no_son_del_contrato_se_rechazan(
     assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")
 
 
+@pytest.mark.parametrize(
+    ("ruta", "cuerpo"),
+    [
+        ("entes", {"nombre": "x" * 501, "sigla": "", "tipo": "Otro", "activo": True}),
+        ("entes", {"nombre": "Largo", "sigla": "", "tipo": "Otro", "activo": True, "titularCargo": "x" * 501}),
+        (
+            "dependencias",
+            {"nombre": "Largo", "secretarioNombre": "x" * 501, "correo": "", "telefono": "", "activo": True},
+        ),
+    ],
+)
+async def test_un_texto_de_mas_de_500_caracteres_se_rechaza_sin_tocar_la_base(
+    cliente_api: httpx2.AsyncClient,
+    base: BaseDePrueba,
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+    ruta: str,
+    cuerpo: dict[str, Any],
+) -> None:
+    """Validador (7-dic-2026): el tope ``LARGO_MAXIMO`` solo lo vigilaba ``openapi.json`` (mutación V1 de §16.4)."""
+    antes = await _max_auditoria(conexion_admin)
+    r = await cliente_api.post(f"{API}/{ruta}", headers=_h(base, "admin"), json=cuerpo)
+    assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")
+    assert await _max_auditoria(conexion_admin) == antes
+
+
 async def test_la_base_niega_aunque_el_filtro_del_backend_fallara(
     pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:

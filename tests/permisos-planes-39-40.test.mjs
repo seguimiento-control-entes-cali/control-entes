@@ -43,11 +43,13 @@ const PDF = 'a'.repeat(64);
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('scripts 39 y 40 (' + modo + ')');
+  // Sin el 39 o el 40 también se quita el 44 (su protección exige la pm_resolver_prorroga del 39); «con40» es el 00
+  // completo, ya con el 44: así esta batería comprueba además que el 44 no cambia nada de lo que piden 39 y 40.
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40'])
+      ? instaladorSin(['39', '40', '44'])
       : modo === 'con39'
-        ? instaladorSin(['40'])
+        ? instaladorSin(['40', '44'])
         : leerScript('00_instalar_todo.sql')
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -1252,7 +1254,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40']));
+  await d.exec(instaladorSin(['39', '40', '44']));
   const previa = await foto(d);
   const datos = async () =>
     (

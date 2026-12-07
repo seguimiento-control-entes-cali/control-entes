@@ -9,16 +9,16 @@
 
 ## Cifra
 
-**68 agentes del proyecto** al 5-dic-2026 (segundo corte, al cierre del día).
+**84 agentes del proyecto** al 6-dic-2026 (tercer corte, 11:10 p. m.).
 
 | Rol | Modelo | Cantidad |
 |---|---|---|
-| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet | 27 |
-| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus | 29 |
-| Análisis, diseño, auditoría, documentos y demo | Opus | 12 |
-| **Total** | | **68** |
+| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet y Opus | 32 |
+| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus (uno Sonnet) | 39 |
+| Análisis, diseño, auditoría, documentos y demo | Opus | 13 |
+| **Total** | | **84** |
 
-Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 41.
+Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 52 · 6-dic: 5.
 
 **Cómo se contó y límites (dicho con franqueza):**
 - Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
@@ -28,15 +28,23 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
   scripts 39 y 40 lanzado después de esa lectura): se suman 3 validadores («Validar plan permisos PR 89», «Validar PR 87 orden
   repositorio» y «Validar PR 89 ronda 2», que revisó las rondas 2 a 5 del PR #89) y 3 implementadores (AD-11, AD-6 y scripts
   39 y 40): **68**. Uno de los 62 aparece en los registros como «Validar guion demo DATIC PR 88»; aquí figura con su nombre completo.
+- Tercer corte (6-dic-2026, 11:10 p. m., misma fuente): 85 registros menos el excluido = **84**; 16 nuevos desde el
+  segundo corte (5 implementadores, 10 validadores y 1 experto en Control Interno). Desde el 5-dic en la tarde varios
+  implementadores usan Opus y un validador (script 41) usó Sonnet: el rol se clasifica por la descripción («Validar» =
+  validador), no solo por el modelo. La lista del corte se tomó a las 11:10 p. m. por fecha de modificación de cada archivo (el
+  último, «Validar PR #101 guarda del 40», figuraba a las 11:04 p. m.; su archivo se volvió a modificar al terminar el agente,
+  05:02 UTC del 7-dic): por verificar
+  la hora exacta de creación de cada uno.
 - Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
   de la 3.0): **por verificar**. La cifra es un mínimo.
 - Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
   (O6/O7)»): son dos registros distintos y se cuentan como dos.
 - El **coordinador** (Claude en la conversación principal con Erika) no está en la cuenta: reparte, une y ejecuta lo autorizado.
-- La clasificación por rol sigue el modelo y la descripción: Sonnet = implementador; Opus con «Validar» o «Revalidar» = validador;
-  el resto de Opus = análisis, diseño, auditoría, documentos y demo.
+- La clasificación por rol sigue la descripción: «Validar» o «Revalidar» = validador; tareas de implementar, corregir, preparar
+  o terminar = implementador; el resto = análisis, diseño, auditoría, documentos y demo. El modelo se anota aparte (hasta el
+  segundo corte coincidía: Sonnet = implementador, Opus = validador o análisis).
 
-## Implementadores (Sonnet) · 27
+## Implementadores · 32
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -67,9 +75,15 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 25 | 5-dic-2026 | Sonnet | AD-11 puerta del backend |
 | 26 | 5-dic-2026 | Sonnet | AD-6 copia de seguridad diaria |
 | 27 | 5-dic-2026 | Sonnet | Implementar scripts 39 y 40 de planes |
-| 28 | 7-dic-2026 | Opus | Frente 2 backend: B-33 y B-32 |
+| 28 | 5-dic-2026 | Sonnet | Preparar retiro de sentisalud |
+| 29 | 5-dic-2026 | Opus | Terminar B-23 token JWKS backend |
+| 30 | 5-dic-2026 | Opus | Textos copia diaria tras el 38 |
+| 31 | 5-dic-2026 | Opus | Backend B-24 a B-27 |
+| 32 | 6-dic-2026 | Opus | Implementar backend B-30 y B-31 |
+| — | 7-dic-2026 | Opus | Script 44: prórrogas y escalar (B11, B12) · rama `fix/prorrogas-y-escalar-44` (después del tercer corte: el número y la cifra se asignan en el próximo corte) |
+| — | 7-dic-2026 | Opus | Frente 2 backend: B-33 y B-32 · rama `feat/backend-b32-33` (después del tercer corte: el número y la cifra se asignan en el próximo corte) |
 
-## Validadores independientes (Opus) · 29
+## Validadores independientes · 39
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -102,8 +116,18 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 27 | 5-dic-2026 | Opus | Validar plan permisos PR 89 |
 | 28 | 5-dic-2026 | Opus | Validar PR 87 orden repositorio |
 | 29 | 5-dic-2026 | Opus | Validar PR 89 ronda 2 (rondas 2 a 5) |
+| 30 | 5-dic-2026 | Opus | Validar PR 92 copia diaria |
+| 31 | 5-dic-2026 | Opus | Validar PR #95 retiro sentisalud |
+| 32 | 5-dic-2026 | Opus | Validar PR #94 scripts 39/40 |
+| 33 | 5-dic-2026 | Opus | Validar PR #96 y #97 documentos |
+| 34 | 5-dic-2026 | Opus | Validar B-23 token JWKS (PR #85) |
+| 35 | 5-dic-2026 | Sonnet | Validar script 41 (auditoría sin celular) |
+| 36 | 6-dic-2026 | Opus | Validar PR #99 textos copia diaria |
+| 37 | 6-dic-2026 | Opus | Validar PR #94 scripts 39 y 40 |
+| 38 | 6-dic-2026 | Opus | Validar PR #100 backend B-24 a B-27 |
+| 39 | 6-dic-2026 | Opus | Validar PR #101 guarda del 40 |
 
-## Análisis, diseño, auditoría, documentos y demo (Opus) · 12
+## Análisis, diseño, auditoría, documentos y demo (Opus) · 13
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -119,6 +143,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 10 | 5-dic-2026 | Opus | Documento y presentación DATIC |
 | 11 | 5-dic-2026 | Opus | Propuesta de orden del repositorio |
 | 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
+| 13 | 5-dic-2026 | Opus | Experto en Control Interno alcaldía |
 
 ## Anotados después del corte del 5-dic-2026 (cada agente se anota al crearse; la cifra se consolida en el próximo corte)
 
