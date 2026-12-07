@@ -106,13 +106,17 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Analogía:** el archivo de gestión con cajas marcadas: soportes, archivo documental, copias y plantillas.
 - **Frase para decir:** «Hay cuatro depósitos privados: soportes, archivo, respaldos y plantillas. Limitan el tipo y el
   tamaño de archivo, y las descargas usan enlaces que vencen en minutos.»
+- **Límite honesto:** hoy cualquier cuenta activa podría leer los PDF del depósito de soportes de otra dependencia usando
+  la API (falla S-1, corrección en construcción). No diga que «cada dependencia solo ve sus archivos» hasta que esté
+  corregida.
 
 ### Edge Functions (funciones del servidor)
 
 - **Qué es:** programas pequeños que corren en Supabase para tareas que no puede hacer el navegador.
 - **Analogía:** un mensajero interno que hace encargos puntuales: sacar la copia, crear una cuenta.
-- **Frase para decir:** «Hay cuatro funciones de servidor: la copia de seguridad, la gestión de cuentas, el resumen
-  semanal y el aviso diario de planes. Los dos últimos están apagados hasta tener el correo institucional.»
+- **Frase para decir:** «En el código hay cuatro funciones de servidor: la copia de seguridad, la gestión de cuentas, el
+  resumen semanal y el aviso diario de planes. El resumen está apagado y el aviso diario no está instalado en producción;
+  los dos esperan el correo institucional.»
 
 ### Deno
 
@@ -134,7 +138,7 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §2.3 (PostgreSQL 17.11, plan gratuito); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`
 (26 tablas en producción, 27 en el repositorio, falta `pm_avisos`); `docs/datic/SEGURIDAD.md` §4.1 (4 depósitos), §4.4
-(enlaces de 300 y 120 segundos), §5 (bóveda); `docs/datic/FUNCIONALIDADES.md` §6.1 y §6.2 (funciones y tareas);
+(enlaces de 300 y 120 segundos), §4.3 (S-1), §5 (bóveda); `docs/datic/FUNCIONALIDADES.md` §6.1 y §6.2 (funciones y tareas);
 `docs/datic/INSTALACION_Y_MIGRACION.md` §6 (copia diaria 11:00 p. m.).</sub>
 
 ---
@@ -147,7 +151,9 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Analogía:** el archivista revisa el carné antes de entregar cada carpeta, aunque la persona haya entrado por la
   puerta de atrás.
 - **Frase para decir:** «Los permisos no dependen de la pantalla. Están en la base, tabla por tabla. Un secretario solo
-  recibe los datos de su dependencia aunque use herramientas técnicas.»
+  recibe los registros de su dependencia aunque use herramientas técnicas.»
+- **Límite honesto:** eso vale para las tablas. Para los PDF de soporte hay una falla abierta (S-1): cualquier cuenta
+  activa podría leerlos por la API. Si le preguntan por archivos, dígalo.
 
 ### Roles
 
@@ -163,23 +169,28 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
   por dentro.
 - **Analogía:** un funcionario con llave maestra que solo abre después de revisar la autorización.
 - **Frase para decir:** «Las funciones con permisos especiales revisan el rol y la dependencia por dentro. Supabase nos
-  avisó que algunas se podían llamar sin iniciar sesión; la corrección está en preparación.»
+  avisó que 11 se podían llamar sin iniciar sesión; la corrección va en el mismo script 45, que está en validación.»
 
 ### anon y authenticated
 
 - **Qué es:** «anon» es quien llega sin iniciar sesión; «authenticated» es quien ya ingresó.
 - **Analogía:** visitante en la portería versus funcionario con carné.
 - **Frase para decir:** «Ninguna regla de las tablas le da datos a quien no ha iniciado sesión.»
+- **Límite honesto:** una función (`org_oficial`) sí responde sin sesión y deja averiguar nombres oficiales de
+  dependencias; se corrige con el script 45 (L-07). No diga «sin sesión no se obtiene nada».
 
 ### Directorio activo (inicio de sesión único)
 
 - **Qué es:** el sistema de cuentas de la Alcaldía con el que se entra a varios programas con el mismo usuario.
 - **Analogía:** un solo carné para todos los edificios.
 - **Frase para decir:** «Hoy no está integrada con el directorio activo. Usa cuentas propias, solo con correo
-  @cali.gov.co. Si DATIC lo pide, se integra; hoy no hay código para eso.»
+  @cali.gov.co, que crea el Super administrador. Si DATIC lo pide, se integra; hoy no hay código para eso.»
+- **Cuidado:** no diga «solo por invitación» mientras el registro público siga abierto (falla S-2).
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §2.1 (cinco roles), §3 (RLS en las 27 tablas; ninguna política para `anon`), §9.3
-(funciones `security definer`), §1.1 (sin directorio activo); `docs/datic/INSTALACION_Y_MIGRACION.md` §8, punto 9.</sub>
+(funciones `security definer`), §1.1 (sin directorio activo), §1.6 (S-2), §4.3 (S-1);
+`docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-01, L-02 y L-07 (11 funciones para `anon`, `org_oficial`);
+`docs/datic/INSTALACION_Y_MIGRACION.md` §8, punto 9.</sub>
 
 ---
 
@@ -224,7 +235,9 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
   servicio salta todos los permisos y nunca va en el código.
 - **Analogía:** la publicable es la dirección del edificio; la secreta es la llave maestra.
 - **Frase para decir:** «En el código solo está la clave publicable, que es pública por diseño. Las claves con privilegio
-  están en los secretos de GitHub, de Supabase y en la bóveda; la construcción se niega a usar una clave de servicio.»
+  están en los secretos de GitHub, de Supabase y en la bóveda. La construcción de la 3.0 y el backend se niegan a usar una
+  clave de servicio.»
+- **Límite honesto:** la construcción de la 2.6.2 (ya retirada) no revisa las claves nuevas `sb_secret_` (S-5, L-32).
 
 ### Variables de entorno y secretos
 
@@ -234,7 +247,8 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
   nombres, nunca los valores.»
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §1.1 (bcrypt, documentación oficial de Supabase), §1.2 (token en cabecera, sin
-cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y barreras); `docs/datic/ARQUITECTURA.md` §5
+cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y barreras: 3.0 y backend sí, 2.6.2 sin
+`sb_secret_`); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-32; `docs/datic/ARQUITECTURA.md` §5
 (JWKS en el backend).</sub>
 
 ---
@@ -255,7 +269,7 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Qué es:** cada cambio queda registrado, y la huella de cada registro incluye la huella del anterior.
 - **Analogía:** un libro foliado y cosido: si se arranca o se cambia una hoja, se nota en la siguiente.
 - **Frase para decir:** «La auditoría no se puede editar ni borrar, y con un botón se verifica que la cadena esté
-  íntegra. En producción tiene 513 registros y ningún eslabón roto.»
+  íntegra. En producción, el 7 de diciembre, tenía 513 registros y ningún eslabón roto.»
 - **Límite honesto:** alguien con acceso total de administrador a la base podría rehacer la cadena completa; guardar la
   última huella fuera de Supabase está pendiente.
 
@@ -265,7 +279,8 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** la fotocopia del expediente guardada en otra oficina.
 - **Frase para decir:** «Hay una copia diaria a las 11 de la noche, se conservan 14, y una copia externa cifrada cada
   lunes en GitHub por 90 días. La restauración se probó en el proyecto de prueba con las huellas idénticas.»
-- **Límite honesto:** restaurar en otro servidor no se ha probado; las plantillas de oficio no tienen copia.
+- **Límite honesto:** restaurar en otro servidor no se ha probado; las plantillas de oficio no tienen copia; las 14
+  copias diarias viven en el mismo proyecto de Supabase y no van cifradas (el depósito es privado).
 
 ### RPO y RTO
 
@@ -280,11 +295,14 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** meter la copia en un sobre con candado de combinación.
 - **Frase para decir:** «La copia externa sale cifrada con AES-256. La clave de cifrado se debe custodiar fuera de
   GitHub.»
+- **Límite honesto:** es un cifrado sin autenticación (modo CBC; hallazgo F-5, L-21): se recomienda pasar a uno
+  autenticado. Solo la copia externa va cifrada; no diga «todo está cifrado».
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §4.5 (huella del PDF y su límite), §6.1 (cadena, inmutable, límite P9);
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (513 filas, 0 eslabones rotos, 7-dic-2026); `docs/datic/INSTALACION_Y_MIGRACION.md`
-§5.1 (plantillas sin copia; otro servidor no probado), §6 (diaria, 14 copias, externa, RPO, RTO no acordado,
-AES-256).</sub>
+§5.1 (plantillas sin copia; otro servidor no probado), §6 (diaria, 14 copias sin cifrar, externa, RPO, RTO no
+acordado, AES-256); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias en Supabase sin cifrar; AES-256-CBC no
+autenticado, F-5).</sub>
 
 ---
 
@@ -372,8 +390,10 @@ AES-256).</sub>
 
 - **Qué es:** una revisión automática que busca vulnerabilidades conocidas en las librerías que usa el programa.
 - **Analogía:** consultar la lista de productos retirados del mercado antes de usarlos.
-- **Frase para decir:** «npm audit da cero vulnerabilidades en lo que llega al navegador. Hay algunas en herramientas que
-  solo usa el programador; están identificadas con su plan.»
+- **Frase para decir:** «npm audit da cero vulnerabilidades en las librerías que llegan al navegador. Hay algunas en
+  herramientas que solo usa el programador; están identificadas con su plan.»
+- **Límite honesto:** npm audit no revisa el lector de PDF (pdf.js), que va incluido aparte y tiene una vulnerabilidad
+  conocida, mitigada (ver «CVE» más abajo). No diga «la app no tiene vulnerabilidades».
 
 ### Dependabot
 
@@ -394,8 +414,8 @@ AES-256).</sub>
 - **Qué es:** Python es un lenguaje de programación muy usado; FastAPI es una herramienta de Python para construir
   servicios web.
 - **Analogía:** Python es el idioma; FastAPI es el formato de oficio para escribir en ese idioma.
-- **Frase para decir:** «El backend está en Python 3.12 con FastAPI. Hoy tiene cuatro módulos; faltan requerimientos,
-  planes y otros.»
+- **Frase para decir:** «El backend está en Python 3.12 con FastAPI. Hoy tiene siete módulos: identidad, auditoría,
+  catálogos, directorio, histórico, actividad y cruces. Faltan archivo, requerimientos, planes y sistema y cuentas.»
 
 ### Vite, ESLint y Prettier
 
@@ -406,7 +426,9 @@ AES-256).</sub>
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §1 (GitHub Pages, no Vercel), §2.1, §2.4, §2.5, §3.1; `docs/datic/CALIDAD_Y_PRUEBAS.md`
 §1 (tres capas; cobertura no medida), §5.1 y §5.2 (cuatro comprobaciones obligatorias; F-2); `docs/datic/SEGURIDAD.md` §8
-(`npm audit`; Dependabot no está en `main`, PR #84); `backend/Dockerfile` citado en `ARQUITECTURA.md` §2.4.</sub>
+(`npm audit`; Dependabot no está en `main`, PR #84); `backend/Dockerfile` citado en `ARQUITECTURA.md` §2.4; módulos
+del backend: `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13 y `docs/datic/VALIDACION_EXPEDIENTE.md` §1
+(`backend/src/control_entes/main.py:148-155`).</sub>
 
 ---
 
@@ -462,7 +484,7 @@ AES-256).</sub>
   basa en la ISO 27001, la necesito revisar con ustedes.»
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §7.1 a §7.6, §9 (54 avisos WARN, ninguno ERROR), §10;
-`docs/datic/DOCUMENTO_DATIC.md` §6 (81 ataques de SQL), §8.4 (pdf.js, CVE-2024-4367 mitigado), §6 tabla de roles (ASVS
+`docs/datic/DOCUMENTO_DATIC.md` §3.6 (81 ataques de SQL; la línea exacta hoy es `docs/backend/PLAN_CONSTRUCCION.md:216-218`), §8.4 (pdf.js, CVE-2024-4367 mitigado), §6 tabla de roles (ASVS
 4.0.3); CLAUDE.md, «Decisiones de Erika sobre la auditoría DATIC» (ISO 27001).</sub>
 
 ---

@@ -82,20 +82,23 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   la Alcaldía, el canal para reclamos y el procedimiento de incidentes. Por eso pido la revisión de DATIC y de
   Planeación.»
 - **Si insisten:** «No guardamos cédulas en columnas propias. Pueden aparecer dentro de un asunto o un PDF, y por eso se
-  ocultan al mostrar.»
+  ocultan al mostrar. Ese ocultamiento lo hace hoy el navegador; que lo haga el servidor está pendiente.»
 - **Respuesta técnica:** `SEGURIDAD.md` §10 (10.1 qué datos, 10.2 cómo se protegen, 10.3 qué falta); `PREGUNTAS_FRECUENTES_TI.md` n.º 15; `LIMITACIONES_Y_PENDIENTES.md` L-04.
 - Número del decreto de la política de datos de la Alcaldía: **por verificar**.
 
 ### 7. ¿Por qué el registro de cuentas estaba abierto? (hallazgo S-2)
 
 - **Respuesta corta:** «Lo encontramos nosotros mismos el 7 de diciembre, revisando para esta reunión. El ajuste de
-  Supabase que permite registrarse estaba abierto, y la base dejaba activa a toda cuenta @cali.gov.co. Revisamos: el
-  único enlace activo entró por invitación, no hubo abuso. La corrección hace que toda cuenta nueva nazca inactiva, y
-  vamos a cerrar el registro público.»
-- **Si insisten:** «Una cuenta así no veía requerimientos, planes ni directorio, porque no tenía dependencia asignada.
-  Pero, por la falla S-1, sí habría podido leer los PDF de soporte. Por eso corregimos las dos.»
+  Supabase que permite registrarse está abierto, y la base deja activa a toda cuenta @cali.gov.co que confirme su correo.
+  Revisamos: ninguna cuenta activa nació de ahí, no hubo abuso. La corrección hace que toda cuenta nueva nazca inactiva,
+  y vamos a cerrar el registro público.»
+- **Si insisten:** «Una cuenta así no vería requerimientos, planes, histórico ni directorio, porque no tiene dependencia
+  asignada; sí vería la lista de entes, de dependencias y la configuración. Y, por la falla S-1, podría leer los PDF de
+  soporte. Por eso corregimos las dos.»
 - **Respuesta técnica:** `SEGURIDAD.md` §1.6 y §11 (fila S-2); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-01.
-- Estado: script 45 **en curso, sin validar ni ejecutar** al 7-dic. [COMPLETAR POR ERIKA: estado el jueves 10-dic.]
+- Estado al 7-dic: script 45 **en validación** (rama `fix/cuentas-nuevas-inactivas-45`, c67fa2a), sin unir ni ejecutar.
+  Lo que ve una cuenta así: encabezado de `supabase/45_cuentas_nuevas_inactivas.sql` en esa rama (prueba en PGlite).
+  [COMPLETAR el jueves: estado final de S-2.]
 
 ### 8. ¿Una dependencia puede ver los documentos de otra? (hallazgo S-1)
 
@@ -105,13 +108,15 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Si insisten:** «Lo confirmamos en nuestra base de pruebas. Cómo se comporta exactamente en Supabase lo vamos a
   comprobar en el proyecto de prueba.»
 - **Respuesta técnica:** `SEGURIDAD.md` §4.2, §4.3 y §11 (fila S-1); `PREGUNTAS_FRECUENTES_TI.md` n.º 10; `LIMITACIONES_Y_PENDIENTES.md` L-02.
-- Estado: script 46 **por hacer** al 7-dic. [COMPLETAR POR ERIKA: estado el jueves 10-dic.]
+- Estado al 7-dic: script 46 **en construcción** (rama `fix/soportes-por-dependencia-46`, 7685101, «en curso»).
+  [COMPLETAR el jueves: estado final de S-1.]
 
 ### 9. ¿Por qué no está integrada con el directorio activo?
 
-- **Respuesta corta:** «Porque se construyó con las cuentas de Supabase, que solo aceptan correos @cali.gov.co y se crean
-  por invitación. Integrarla con el directorio activo es posible, pero hoy no hay código para eso. Si DATIC lo exige, lo
-  planeamos.»
+- **Respuesta corta:** «Porque se construyó con las cuentas de Supabase, que solo quedan activas con correos
+  @cali.gov.co y las crea el Super administrador. Integrarla con el directorio activo es posible, pero hoy no hay código
+  para eso. Si DATIC lo exige, lo planeamos.»
+- **Cuidado:** no diga «solo por invitación» mientras el registro público siga abierto (pregunta 7).
 - **Respuesta técnica:** `SEGURIDAD.md` §1.1; `INSTALACION_Y_MIGRACION.md` §8, punto 9; `PREGUNTAS_FRECUENTES_TI.md` n.º 7.
 
 ### 10. ¿Dónde están las claves con privilegio y quién las tiene?
@@ -125,18 +130,21 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 
 ### 11. ¿Tiene vulnerabilidades? ¿Le hicieron prueba de penetración?
 
-- **Respuesta corta:** «Lo que llega al navegador tiene cero vulnerabilidades conocidas según npm audit. Hay algunas en
-  herramientas que solo usa el programador. El revisor de Supabase dio 54 advertencias, ninguna de nivel error. Prueba
+- **Respuesta corta:** «Las librerías que llegan al navegador tienen cero vulnerabilidades conocidas según npm audit. El
+  lector de PDF, que va aparte, tiene una conocida y la tenemos mitigada. Hay algunas en herramientas que solo usa el
+  programador. El revisor de Supabase dio 54 advertencias, ninguna de nivel error. Prueba
   de penetración externa no se ha hecho; si DATIC la exige, la necesitamos.»
 - **Si insisten:** «Faltan la política de contenido de la página (CSP) y las cabeceras de seguridad. Están en la lista.»
-- **Respuesta técnica:** `SEGURIDAD.md` §7.6, §8 y §9; `DOCUMENTO_DATIC.md` §9, punto 10; `PREGUNTAS_FRECUENTES_TI.md` n.º 13.
+- **Respuesta técnica:** `SEGURIDAD.md` §7.6, §8 y §9; `DOCUMENTO_DATIC.md` §8.4 (pdf.js) y §9, punto 10;
+  `PREGUNTAS_FRECUENTES_TI.md` n.º 13; `LIMITACIONES_Y_PENDIENTES.md` L-08 y L-10.
 
 ### 12. ¿Por qué Control Interno «aprueba y suscribe» el plan si por ley no puede aprobar?
 
 - **Respuesta corta:** «Tienen razón, y ya lo decidí: ese botón pasa a llamarse "Registrar la suscripción" y anotará el
   nombre y cargo de quien firmó el plan. Control Interno registra, no aprueba. Esa corrección está pendiente.»
 - **Si insisten:** «Lo que sí controla hoy la base es que un plan solo se suscribe con todos los hallazgos validados.»
-- **Respuesta técnica:** `MATRIZ_PERMISOS_ROLES.md` §1 (brecha 1) y §5.1; `FUNCIONALIDADES.md` §8, fila 1.
+- **Respuesta técnica:** `MATRIZ_PERMISOS_ROLES.md` §1 (brecha 1) y §5.1; `FUNCIONALIDADES.md` §8, fila 1;
+  `LIMITACIONES_Y_PENDIENTES.md` L-15 (script 43 sin hacer).
 
 ### 13. ¿Cumple la política de contraseñas? ¿Por qué el código de dos pasos no es obligatorio para todos?
 
@@ -207,9 +215,11 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 - **Respuesta corta:** «Porque la aplicación ya funciona sin él: habla con la base y la base aplica los permisos. El
   servidor propio es para que DATIC pueda tenerlo en sus servidores y para quitar la conexión directa a la base. Va por
   partes y no toca lo que funciona hoy.»
-- **Si insisten:** «Tiene cuatro módulos hechos; faltan requerimientos, planes y otros. El calendario depende de lo que
-  decidamos hoy sobre dónde vive.»
-- **Respuesta técnica:** `ARQUITECTURA.md` §1, §5 y §6; `DOCUMENTO_DATIC.md` §3.6 y §10; `PREGUNTAS_FRECUENTES_TI.md` n.º 27.
+- **Si insisten:** «Tiene siete módulos hechos: identidad, auditoría, catálogos, directorio, histórico, actividad y
+  cruces. Faltan archivo, requerimientos, planes y sistema y cuentas. El calendario depende de lo que decidamos hoy sobre
+  dónde vive.»
+- **Respuesta técnica:** `ARQUITECTURA.md` §1, §5 y §6; `DOCUMENTO_DATIC.md` §3.6 y §10; `PREGUNTAS_FRECUENTES_TI.md` n.º 27;
+  `LIMITACIONES_Y_PENDIENTES.md` L-13.
 
 ---
 
@@ -219,6 +229,7 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
   emergencia a la 2.x hasta el 5 de diciembre; desde entonces la dirección principal siempre abre la 3.0.»
 - **Fuente:** `src/index.html:6-22` (redirección a `/v3/` y salida de emergencia `?version=2` solo hasta el 5-dic-2026);
   Manual 1, «Manual de instalación y puesta en marcha», §1.
-- **Ojo:** varios documentos del expediente todavía dicen «2.6.2 en uso» o «retiro por decidir» (`ARQUITECTURA.md` §1,
-  `FUNCIONALIDADES.md` §7). Se reportó para corregirlos. Si DATIC lo nota, diga: «El código de la 2.x sigue en el
-  repositorio, pero ya no se abre; los documentos se están ajustando.»
+- **Ya corregido en el expediente** (validación del 7-dic): `ARQUITECTURA.md` §1 y `FUNCIONALIDADES.md` §7 dicen que la
+  2.6.2 está retirada desde el 20-nov-2026 (`VALIDACION_EXPEDIENTE.md` §3, fila h1). Si preguntan por qué el código
+  sigue ahí: «El código de la 2.x sigue en el repositorio, pero la dirección ya no lo abre» (`LIMITACIONES_Y_PENDIENTES.md`
+  L-16). Ojo: el documento viejo `DOCUMENTO_DATIC.md` (5-dic) no se revisó línea por línea.
