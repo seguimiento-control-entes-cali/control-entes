@@ -132,6 +132,24 @@ def test_fecha_corta_igual_a_la_3_0(caso: dict[str, str]) -> None:
     assert fecha_corta(caso["f"]) == caso["corta"]
 
 
+@pytest.mark.parametrize("fecha", ["20250101", "2025-W01-1", "2025-1-1", "２０２５-０１-０１", "2025-01-01\n"])
+def test_validacion_la_fecha_de_cierre_solo_es_aaaa_mm_dd(fecha: str) -> None:
+    """Validación B-34/B-35: «20250101» (anterior a la radicación) pasaba las comparaciones como texto y llegaba a
+    subir el PDF; la base lo rechazaba después y no hay política para borrar el PDF subido."""
+    assert (
+        validar_cierre("20261100012345", fecha, SoporteRecibido(PDF, TIPO_PDF), "2025-03-01", "2026-12-07", False)
+        == MENSAJE_FECHA_INVALIDA
+    )
+
+
+@pytest.mark.parametrize("fecha", ["20250101", "2025-W01-1"])
+def test_validacion_una_fecha_en_otro_formato_no_sube_el_pdf(fecha: str) -> None:
+    repo, soportes = RepoFalso(_abierto(fecha_radicacion="2025-03-01")), SoportesFalsos()
+    with pytest.raises(DatosRechazados, match=re.escape(MENSAJE_FECHA_INVALIDA)):
+        _cerrar(repo, soportes, fecha=fecha)
+    assert soportes.subidos == []
+
+
 def test_diferencia_documentada_un_pdf_vacio_es_falta_de_soporte() -> None:
     """La 3.0 no deja elegir un archivo vacío como soporte; aquí un cuerpo vacío es «Adjunta el soporte en PDF»."""
     assert validar_cierre(

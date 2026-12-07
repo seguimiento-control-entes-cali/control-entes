@@ -48,6 +48,9 @@ def estado_de(valor: object) -> Estado:
 
 RX_RADICADO: Final = re.compile(r"^[0-9]{4}[A-Z]{2}[0-9]{4,10}$")  # requerimientos.ts:143 (= 12:22-23)
 RX_ORFEO: Final = re.compile(r"^[0-9]{10,20}$")  # requerimientos.ts:189 (= cerrar_requerimiento, 22:108)
+# La fecha del cierre llega como texto y ``date.fromisoformat`` también acepta «20250101» y «2025-W01-1»: no se ordenan
+# como texto igual que AAAA-MM-DD y esquivarían las comparaciones de ``validar_cierre`` (con el PDF ya subido).
+RX_FECHA_ISO: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _DIACRITICOS: Final = re.compile("[̀-ͯ]")
 _NO_SEGURO: Final = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -215,6 +218,8 @@ def validar_cierre(
         return MENSAJE_ORFEO_REPETIDO
     if not fecha:
         return MENSAJE_SIN_FECHA
+    if not RX_FECHA_ISO.fullmatch(fecha):
+        return MENSAJE_FECHA_INVALIDA
     if fecha > hoy:
         return MENSAJE_FECHA_FUTURA
     if fecha < fecha_radicacion:
