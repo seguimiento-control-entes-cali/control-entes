@@ -13,6 +13,7 @@ PRUEBAS.push('aviso-sentisalud.test.mjs'); // aviso de traslado que reemplaza a 
 PRUEBAS.push('auditoria-oculta-celular.test.mjs'); // script 41: la auditoría no guarda el celular en claro (PGlite)
 PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por sus funciones y escalar solo lo propio (PGlite)
 PRUEBAS.push('cuentas-nuevas-45.test.mjs'); // script 45: cuentas nuevas inactivas y anon sin funciones security definer (PGlite)
+PRUEBAS.push('soportes-por-dependencia-46.test.mjs'); // script 46: los PDF de soportes solo de registros que la persona ve (S-1, PGlite)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
