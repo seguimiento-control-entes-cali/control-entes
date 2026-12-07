@@ -239,7 +239,7 @@ L-13).
 ### 28. ¿Cómo se probó? ¿Hay cobertura?
 
 Tres baterías en GitHub Actions: raíz (25 archivos; reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría,
-copias, instalador), 3.0 (99 archivos, 416 casos en Vitest) y backend (45 archivos, 524 funciones de prueba en pytest, con
+copias, instalador), 3.0 (99 archivos, 416 casos en Vitest) y backend (45 archivos, 524 funciones de prueba en pytest en a772665; 50 y 575 tras unir B-32/B-33 en d4ae415, con
 PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cuatro comprobaciones obligatorias para unir a `main`; última
 corrida en verde el 7-dic-2026 (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia permisos trae una prueba que
 falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas automático para la 3.0 (`CALIDAD_Y_PRUEBAS.md`

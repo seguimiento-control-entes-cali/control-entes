@@ -112,9 +112,10 @@ diciembre de 2026.
 | Erika («sí» expreso)  | L-01 (cerrar el registro), L-09 (secreto en Vault), L-12, L-34 (script 37), L-24, L-42        |
 | Equipo de desarrollo  | El resto                                                                                      |
 
-## 6. Inconsistencias encontradas entre los documentos del expediente (por corregir)
+## 6. Inconsistencias encontradas entre los documentos del expediente (corregidas el 7-dic-2026)
 
-Detectadas al redactar este documento; no se corrigieron en los otros archivos (son de otros agentes):
+Detectadas al redactar este documento. **Todas quedaron corregidas por el validador independiente el 7-dic-2026** (detalle
+en `VALIDACION_EXPEDIENTE.md`); se conserva la lista como registro. El punto 8 no era un error: son cortes distintos.
 
 1. **S-2 sigue «por verificar» en `SEGURIDAD.md`** (§0, §1.6, §11, §12 punto 1), pero el CLAUDE.md del proyecto («HALLAZGOS
    DE SEGURIDAD (7-dic-2026)») lo da por **confirmado** en producción (`disable_signup=false`).
