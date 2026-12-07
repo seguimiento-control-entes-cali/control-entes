@@ -28,9 +28,24 @@ def test_acepta_ce_app_en_prueba_por_el_pooler_en_modo_transaccion() -> None:
         (BUENA.replace(HOST, "db.znyodmfsuqegjhaknggt.supabase.co"), "pooler"),
         (BUENA.replace("postgresql://", "http://"), "postgresql://"),
         (BUENA.replace(":6543", ":99999"), "formato"),
+        # Validación del 7-dic-2026: cada caso de abajo PASABA la guarda anterior.
+        (BUENA.replace("sslmode=require", "options=xnerfqmjgunqddpwpoe%70"), "PRODUCCIÓN"),  # ref codificado
+        (BUENA.replace("@aws-0", "@otro.example.com,aws-0"), "UNO solo"),  # asyncpg probaría otro.example.com
+        (BUENA.replace("@aws-0", "@otro.example.com%2Caws-0"), "UNO solo"),  # la misma coma, codificada
+        (BUENA.replace("?sslmode=require", ""), "sslmode"),  # sin sslmode, asyncpg usa «prefer»
+        (BUENA.replace("sslmode=require", "sslmode=disable"), "sslmode"),
+        (BUENA.replace("sslmode=require", "sslmode=prefer"), "sslmode"),
+        (BUENA + "&host=otro.example.com", "sslmode"),
+        (BUENA.replace("/postgres?", "/otra?"), "/postgres"),
     ],
 )
 def test_rechaza_lo_que_no_es_la_prueba_por_el_pooler(url: str, motivo: str) -> None:
     with pytest.raises(UrlNoPermitida, match=motivo) as error:
         validar_url_prueba_real(url)
     assert "clave-ficticia" not in str(error.value)  # el mensaje nunca muestra la contraseña
+
+
+@pytest.mark.parametrize("modo", ["require", "verify-ca", "verify-full"])
+def test_acepta_los_modos_cifrados(modo: str) -> None:
+    url = BUENA.replace("sslmode=require", f"sslmode={modo}")
+    assert validar_url_prueba_real(url) == url

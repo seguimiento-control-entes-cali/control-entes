@@ -36,6 +36,19 @@ jobs:
         env:
           CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
         run: |
+          # Validación del 7-dic-2026: GitHub oculta en los registros el VALOR COMPLETO del secreto, pero no la contraseña
+          # sola. pytest, al fallar, imprime los argumentos de cada función del recorrido del error (por ejemplo, los
+          # parámetros de conexión de asyncpg con password='…'). Por eso se oculta también la contraseña (tal cual y
+          # decodificada) ANTES de cualquier otro paso. La línea ::add-mask:: no se muestra en el registro.
+          resto="${CE_PRUEBA_BD_URL#*://}"
+          credenciales="${resto%@*}"
+          clave="${credenciales#*:}"
+          if [[ -n "$clave" && "$clave" != "$credenciales" ]]; then
+            echo "::add-mask::$clave"
+            barra_x='\x'
+            clave_decodificada="$(printf '%b' "${clave//%/$barra_x}")"
+            echo "::add-mask::$clave_decodificada"
+          fi
           shopt -s nocasematch
           if [[ -z "$CE_PRUEBA_BD_URL" ]]; then
             echo "Falta el secreto CE_PRUEBA_BD_URL (ver docs/backend/GUIA_PRUEBA_REAL_B41.md)."; exit 1
@@ -59,4 +72,6 @@ jobs:
           CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
           # Sin el secreto, las pruebas FALLAN (no se omiten en silencio).
           CE_EXIGIR_PRUEBA_REAL: '1'
-        run: uv run pytest tests/prueba_real -m prueba_real -p no:cacheprovider
+        # --tb=short: sin los argumentos de cada función en el recorrido del error (con el formato largo, pytest los
+        # imprime y entre ellos irían la cadena y la contraseña; comprobado por el validador el 7-dic-2026).
+        run: uv run pytest tests/prueba_real -m prueba_real -p no:cacheprovider --tb=short
