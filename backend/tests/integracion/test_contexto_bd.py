@@ -25,6 +25,7 @@ from control_entes.core.contexto_bd import (
     TransaccionTerminada,
     UsuarioInvalido,
     contexto_de_usuario,
+    esperar_devoluciones,
     validar_sub,
 )
 from control_entes.core.sesion import Sesion
@@ -392,6 +393,8 @@ async def test_si_el_codigo_deja_estado_de_sesion_dentro_del_contexto_se_descart
     async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
         # set_config de SESIÓN (false) dentro de la transacción: sobrevive al commit y contaminaría al siguiente usuario
         await bd.execute("select set_config('request.jwt.claim.sub', $1, false)", base.cuentas["admin"].id)
+    # RS-1: la conexión se devuelve (y se revisa) en segundo plano, después de salir del contexto
+    await esperar_devoluciones()
     assert any(getattr(r, "datos", {}).get("motivo") == "contaminada" for r in caplog.records)
     despues = await estado_crudo(pool)
     assert despues["pid"] != antes["pid"]

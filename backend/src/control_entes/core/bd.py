@@ -10,15 +10,19 @@ Lo que hace el pool, y por qué:
 * ``init``: al abrir cada conexión comprueba que es el rol esperado (por defecto ``ce_app``) y que NO es superusuario
   ni tiene ``BYPASSRLS``. Si por error se configurara la cadena de conexión de ``postgres`` o de ``service_role``, el
   backend no arranca (V-01: el rol de conexión no puede saltarse la RLS).
-* ``reset`` (al devolver la conexión al pool), en tres pasos: (1) verifica que no quedó rol, claims ni marcas de ningún
-  usuario (V-02) y la registra si quedaron; (2) ``DISCARD ALL``, que borra TODO el estado de la sesión: variables,
-  tablas, funciones, tipos y dominios temporales, sentencias preparadas, cursores (también ``WITH HOLD``), ``LISTEN`` y
-  candados de aviso (hallazgo del 2.º validador: el reinicio estándar de asyncpg dejaba funciones y tipos temporales que
-  veía el usuario siguiente); (3) comprueba que no quedó ni el esquema temporal (``pg_my_temp_schema() <> 0``): si algún
-  usuario creó objetos temporales, la conexión se descarta aunque ya esté limpia. Cualquier fallo termina la conexión
-  (asyncpg la cierra) y el pool abre otra; la verificación va ANTES del reinicio para que este no tape el error.
-  ``DISCARD ALL`` es compatible con ``statement_cache_size=0`` (abajo): sin caché, asyncpg no mantiene sentencias
-  preparadas con nombre que el comando pudiera invalidar. Con el pooler de Supabase en modo transacción, por verificar.
+* ``reset`` (al devolver la conexión al pool), en dos pasos: (1) verifica que no quedó rol, claims, marcas, sentencias
+  preparadas ni el esquema temporal de ningún usuario (V-02; ``pg_my_temp_schema() <> 0``: si algún usuario creó objetos
+  temporales, la conexión se descarta) y la registra si quedaron; (2) ``DISCARD ALL``, que borra TODO el estado de la
+  sesión: variables, tablas, funciones, tipos y dominios temporales, sentencias preparadas, cursores (también
+  ``WITH HOLD``), ``LISTEN`` y candados de aviso (hallazgo del 2.º validador: el reinicio estándar de asyncpg dejaba
+  funciones y tipos temporales que veía el usuario siguiente). Cualquier fallo termina la conexión (asyncpg la cierra) y
+  el pool abre otra; la verificación va ANTES del reinicio para que este no tape el error. RS-1 (8-dic-2026): ya no hay
+  una tercera comprobación después de ``DISCARD ALL`` (lo único que veía que ``DISCARD ALL`` no limpia, el esquema
+  temporal, se mira ahora en el paso 1; detalle en ``core/contexto_bd.py``, ``_SQL_ESTADO_LIMPIO``), y la petición ya no
+  espera este ``reset``: ``core/contexto_bd.py`` devuelve la conexión en una tarea aparte (asyncpg la pone otra vez en
+  la cola del pool solo cuando el ``reset`` terminó). ``DISCARD ALL`` es compatible con ``statement_cache_size=0``
+  (abajo): sin caché, asyncpg no mantiene sentencias preparadas con nombre que el comando pudiera invalidar. Con el
+  pooler de Supabase en modo transacción, por verificar (RS-2, B-43).
 
 Quién fija el usuario: SOLO ``core/contexto_bd.py``. Este archivo no toca claims ni roles.
 """
@@ -39,7 +43,6 @@ from control_entes.core.contexto_bd import (
     ConexionBd,
     ErrorContextoBd,
     verificar_estado_limpio,
-    verificar_tras_reinicio,
 )
 from control_entes.core.errores import Codigo, respuesta_problema
 from control_entes.core.registro import registrar
@@ -74,9 +77,8 @@ async def reiniciar_conexion(conexion: ConexionBd) -> None:
 
 
 async def _al_devolver(conexion: asyncpg.Connection[asyncpg.Record], rol_de_conexion: str) -> None:
-    await verificar_estado_limpio(conexion, rol_de_conexion)
-    await reiniciar_conexion(conexion)
-    await verificar_tras_reinicio(conexion, rol_de_conexion)
+    await verificar_estado_limpio(conexion, rol_de_conexion)  # 2 viajes (consulta preparada)
+    await reiniciar_conexion(conexion)  # 1 viaje (protocolo simple)
 
 
 async def crear_pool(
