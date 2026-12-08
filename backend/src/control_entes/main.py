@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from control_entes.core.almacen import AlmacenArchivos, AlmacenNoConectado, registrar_manejadores_almacen
 from control_entes.core.almacen_supabase import AlmacenSupabase
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
-from control_entes.core.bd import crear_pool, la_base_responde, registrar_manejadores_bd
+from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registrar_manejadores_bd
 from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
@@ -104,12 +104,16 @@ async def salud_lista(request: Request) -> SaludLista | JSONResponse:
       ``base = "falla"`` (el proxy o el monitor sacan esta copia del reparto).
     * Sin ``CE_BD_URL`` → 200 con ``base = "no_configurada"``: es una forma de arranque admitida (las rutas que usan la
       base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.
+
+    Las peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la
+    ruta pública no puede ocupar el pool de conexiones.
     """
     config: Config = request.app.state.config
     pool: asyncpg.Pool[asyncpg.Record] | None = request.app.state.pool
     if pool is None and not config.bd_url:
         return SaludLista(estado="lista", base="no_configurada")
-    if pool is not None and await la_base_responde(pool):
+    prueba: PruebaDeLaBaseCompartida = request.app.state.prueba_de_la_base
+    if pool is not None and await prueba.responde(pool):
         return SaludLista(estado="lista", base="ok")
     cuerpo = SaludLista(estado="no_lista", base="falla").model_dump()
     return JSONResponse(cuerpo, status_code=503, headers={"Retry-After": "5"})
@@ -198,6 +202,8 @@ def crear_app(
     app.state.almacen = almacen or _almacen_de_config(config)
     app.state.funciones = funciones or _funciones_de_config(config)
     app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
+    # /salud/lista: una sola prueba de la base a la vez, compartida (validación del PR #139, H-V1)
+    app.state.prueba_de_la_base = PruebaDeLaBaseCompartida()
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
 

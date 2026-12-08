@@ -9349,7 +9349,7 @@
     },
     "/salud/lista": {
       "get": {
-        "description": "«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.\n\n* Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con\n  ``base = \"falla\"`` (el proxy o el monitor sacan esta copia del reparto).\n* Sin ``CE_BD_URL`` → 200 con ``base = \"no_configurada\"``: es una forma de arranque admitida (las rutas que usan la\n  base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.",
+        "description": "«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.\n\n* Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con\n  ``base = \"falla\"`` (el proxy o el monitor sacan esta copia del reparto).\n* Sin ``CE_BD_URL`` → 200 con ``base = \"no_configurada\"``: es una forma de arranque admitida (las rutas que usan la\n  base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.\n\nLas peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la\nruta pública no puede ocupar el pool de conexiones.",
         "operationId": "salud_lista_salud_lista_get",
         "responses": {
           "200": {

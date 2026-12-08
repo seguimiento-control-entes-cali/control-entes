@@ -34,15 +34,21 @@ class _Conexion:
             raise OSError("conexión rechazada por base.invalida.test (dato que no debe salir)")
         if self.modo == "cuelga":
             await asyncio.sleep(30)
+        if self.modo == "lenta":
+            await asyncio.sleep(0.05)
+        if self.modo == "raro":
+            return 0
         return 1
 
 
 class PoolSimulado:
     def __init__(self, modo: str) -> None:
         self.modo = modo
+        self.tomadas = 0
 
     @asynccontextmanager
     async def acquire(self) -> AsyncIterator[_Conexion]:
+        self.tomadas += 1
         yield _Conexion(self.modo)
 
 
@@ -126,6 +132,53 @@ def test_el_contrato_describe_salud_lista() -> None:
     operacion = contrato["paths"]["/salud/lista"]["get"]
     assert set(operacion["responses"]) >= {"200", "503"}
     assert set(contrato["components"]["schemas"]["SaludLista"]["properties"]) == {"estado", "base"}
+
+
+@pytest.mark.anyio
+async def test_una_respuesta_distinta_de_1_no_es_lista() -> None:
+    """Validación del PR #139 (mutación V10): solo ``select 1`` → 1 cuenta como «la base responde»."""
+    assert await bd.la_base_responde(PoolSimulado("raro")) is False  # type: ignore[arg-type]
+
+
+@pytest.mark.anyio
+async def test_las_pruebas_simultaneas_comparten_una_sola_conexion() -> None:
+    """Validación del PR #139 (H-V1): 200 a la vez toman UNA conexión; vencida la validez, se prueba otra vez."""
+    pool = PoolSimulado("lenta")
+    prueba = bd.PruebaDeLaBaseCompartida(segundos_de_validez=60)
+    resultados = await asyncio.gather(*(prueba.responde(pool) for _ in range(200)))  # type: ignore[arg-type]
+    assert resultados == [True] * 200
+    assert pool.tomadas == 1
+    assert await prueba.responde(pool) is True  # type: ignore[arg-type]
+    assert pool.tomadas == 1  # dentro de la validez: sin tocar la base
+    sin_validez = bd.PruebaDeLaBaseCompartida(segundos_de_validez=0)
+    await sin_validez.responde(pool)  # type: ignore[arg-type]
+    await sin_validez.responde(pool)  # type: ignore[arg-type]
+    assert pool.tomadas == 3
+
+
+@pytest.mark.anyio
+async def test_un_cliente_que_se_va_no_cancela_la_prueba_de_los_demas() -> None:
+    pool = PoolSimulado("lenta")
+    prueba = bd.PruebaDeLaBaseCompartida()
+    impaciente = asyncio.ensure_future(prueba.responde(pool))  # type: ignore[arg-type]
+    paciente = asyncio.ensure_future(prueba.responde(pool))  # type: ignore[arg-type]
+    await asyncio.sleep(0)
+    impaciente.cancel()
+    assert await paciente is True
+    assert pool.tomadas == 1
+
+
+@pytest.mark.anyio
+async def test_la_ruta_comparte_la_prueba_entre_peticiones_simultaneas() -> None:
+    import httpx2
+
+    pool = PoolSimulado("lenta")
+    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=PerfilesSimulados(), pool=pool)  # type: ignore[arg-type]
+    transporte = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transporte, base_url="http://backend.prueba") as cliente:
+        respuestas = await asyncio.gather(*(cliente.get("/salud/lista") for _ in range(50)))
+    assert [r.status_code for r in respuestas] == [200] * 50
+    assert pool.tomadas == 1
 
 
 @pytest.fixture
