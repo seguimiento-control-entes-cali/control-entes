@@ -81,7 +81,7 @@ Conjunto: `test_validacion_rs1`, `test_contexto_bd`, `test_ronda2_restos_y_caden
 | M8 | no hacer COMMIT de la escritura | detectada |
 | M9 | no mirar el esquema temporal | detectada: `...no_ve_los_restos_del_anterior[funcion_temporal]` |
 | M10 | devolver a la cola sin reset | detectada |
-| M11 | perfil sin comparación en Python | sobrevivió → prueba nueva (H-2); por repetir en la corrida final (ver §5) |
+| M11 | perfil sin comparación en Python | sobrevivió (186 passed) → prueba nueva (H-2); repetida: detectada, `FAILED test_el_perfil_se_niega_si_la_base_no_reconoce_al_usuario` (1 failed, 3 passed) |
 | M12 | perfil de otro usuario en la consulta | detectada: `test_acceso_deja_una_fila_con_el_usuario_real[alcalde]` |
 | M13 | sin verificación antes de confirmar | detectada: `test_si_el_codigo_cambia_de_rol_dentro_del_contexto_no_se_confirma_nada` |
 | M14 | sin ROLLBACK explícito en `_devolver` | **sobrevive (equivalente)**: asyncpg `Connection._reset` hace ROLLBACK si hay transacción (`connection.py:1565`, `_reset`) |
@@ -122,7 +122,12 @@ con el reloj inyectable (`:44`); `RegistroDeLimitadores.obtener` usa el nombre d
 - `lint-imports`: «Contracts: 4 kept, 0 broken.»
 - `esquema_conocido --revisar`: «core/esquema_conocido.py está al día con supabase/huella_esquema.json.»
 - `pytest tests/unit tests/contrato tests/permisos`: **2977 passed, 4 skipped, 9 xfailed in 363.47s**
-- Integración completa: ver el final de este documento.
+- Integración completa (`pytest tests/integracion`, `CE_EXIGIR_BD=1`, rama con la corrección H-1): **847 passed in
+  2157.30s (0:35:57)**, 0 fallas (recogida antes de agregar la prueba de H-2).
+- `tests/integracion/test_validacion_rs1.py` completo (4 pruebas, con la de H-2): **4 passed in 37.57s**.
+- Raíz: `npm run formato:revisar` → «All matched files use Prettier code style!» (salida 0); `npm run lint` → salida 0.
+- Nota: `ruff`/`mypy` de la última edición de la prueba nueva se corrieron fuera del candado (no usan la base).
+- GitHub Actions sobre el último envío: por verificar (no hay `gh` en este equipo).
 
 ## Por verificar
 
