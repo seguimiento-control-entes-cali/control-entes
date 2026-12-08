@@ -1,4 +1,5 @@
-"""Rutas de ``planes`` (B-36, parte 1 de 4: LECTURA; DISENO_BACKEND §11, «planes», y §19).
+"""Rutas de ``planes`` (B-36, partes 1 y 2 de 4: LECTURA y ESCRITURAS de plan, hallazgo, acción y traslado;
+DISENO_BACKEND §11, «planes», y §19; las escrituras, al final de este archivo y en ``docs/backend/B36_PLANES.md`` §2).
 
 Ruta → contrato de la 3.0 → roles (fuente):
 
@@ -22,13 +23,28 @@ from __future__ import annotations
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
 
-from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, sesion_de
+from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
+from control_entes.core.sesion import Rol
 from control_entes.core.transacciones import transacciones_de
-from control_entes.modules.planes.aplicacion import casos
+from control_entes.modules.planes.api.esquemas_escritura import (
+    AccionCambios,
+    AccionNueva,
+    Guardado,
+    HallazgoCambios,
+    HallazgoNuevo,
+    PlanCambios,
+    PlanNuevo,
+    TrasladoCambios,
+    TrasladoNuevo,
+    recibidos,
+)
+from control_entes.modules.planes.aplicacion import casos, escrituras
+from control_entes.modules.planes.dominio.escrituras import Tipo
 from control_entes.modules.planes.dominio.modelos import Fila, Relacionados
+from control_entes.modules.planes.infraestructura.escrituras_bd import RepositorioEscrituraPlanesBd
 from control_entes.modules.planes.infraestructura.repositorio_bd import RepositorioPlanesBd
 
 router = APIRouter(prefix="/api/v1/planes", tags=["planes"])
@@ -330,3 +346,170 @@ async def detalle(
 ) -> PlanDetalleRespuesta:
     leido = await casos.detalle(_repositorio(request, contexto), str(plan_id))
     return PlanDetalleRespuesta(plan=PlanRespuesta.model_validate(leido.plan), **_relacionados(leido.relacionados))
+
+
+# --- B-36, parte 2: escrituras de plan, hallazgo, acción y traslado ---------------------------------------------------
+# Contrato de la 3.0: guardar / eliminar / eliminarPlan (frontend/src/datos/contratos/index.ts:311-319). Cada ruta lleva
+# los roles de la POLÍTICA de la base de esa operación (defensa en profundidad, no la única barrera): la base decide con
+# sus políticas y disparadores (dominio/escrituras.py). Crear responde 201 con el id; actualizar, 200 con el id;
+# eliminar, 204. Una fila que el usuario no ve: 404; una que ve pero no puede cambiar: 403.
+#
+# Roles por operación (fuente):
+# * plan: crear y actualizar admin y control interno (pm_planes_ins/upd, 39:105-109); eliminar, los mismos
+#   (pm_eliminar_plan, 19:154-156);
+# * hallazgo: crear y eliminar admin y control interno (pm_hall_ins/del, 39:110-112); actualizar también secretario y
+#   enlace (pm_hall_upd, 28:226-234);
+# * acción: crear y actualizar admin, control interno, secretario y enlace (pm_acc_ins/upd, 28:244-256); eliminar admin,
+#   secretario y enlace (pm_acc_del, 39:96-100);
+# * traslado: admin y control interno (pm_tras_write, 18:35-37).
+_SUPERVISA: Final = (Rol.ADMIN, Rol.CONTROL_INTERNO)
+_FORMULA: Final = (Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE)
+_BORRA_ACCION: Final = (Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE)
+
+
+def _escrituras(request: Request, contexto: ContextoAcceso) -> RepositorioEscrituraPlanesBd:
+    return RepositorioEscrituraPlanesBd(transacciones_de(request, sesion_de(contexto)))
+
+
+async def _crear(request: Request, contexto: ContextoAcceso, tipo: Tipo, cuerpo: BaseModel) -> Guardado:
+    return Guardado(id=await escrituras.crear(_escrituras(request, contexto), tipo, recibidos(cuerpo)))
+
+
+async def _actualizar(
+    request: Request, contexto: ContextoAcceso, tipo: Tipo, registro: UUID, cuerpo: BaseModel
+) -> Guardado:
+    hecho = await escrituras.actualizar(_escrituras(request, contexto), tipo, str(registro), recibidos(cuerpo))
+    return Guardado(id=hecho)
+
+
+@router.post("/plan", status_code=201, response_model=Guardado, summary="Crea un plan (admin, control interno)")
+async def crear_plan(
+    request: Request, cuerpo: PlanNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Guardado:
+    return await _crear(request, contexto, "plan", cuerpo)
+
+
+@router.put("/plan/{plan_id}", response_model=Guardado, summary="Actualiza un plan (admin, control interno)")
+async def actualizar_plan(
+    request: Request,
+    plan_id: UUID,
+    cuerpo: PlanCambios,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
+) -> Guardado:
+    return await _actualizar(request, contexto, "plan", plan_id, cuerpo)
+
+
+@router.delete(
+    "/{plan_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina un plan completo con pm_eliminar_plan (admin, control interno)",
+)
+async def eliminar_plan(
+    request: Request, plan_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Response:
+    await escrituras.eliminar_plan(_escrituras(request, contexto), str(plan_id))
+    return Response(status_code=204)
+
+
+@router.post("/hall", status_code=201, response_model=Guardado, summary="Crea un hallazgo (admin, control interno)")
+async def crear_hallazgo(
+    request: Request, cuerpo: HallazgoNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Guardado:
+    return await _crear(request, contexto, "hall", cuerpo)
+
+
+@router.put(
+    "/hall/{hallazgo_id}",
+    response_model=Guardado,
+    summary="Actualiza un hallazgo (admin, control interno, secretario, enlace; la base decide qué columnas)",
+)
+async def actualizar_hallazgo(
+    request: Request,
+    hallazgo_id: UUID,
+    cuerpo: HallazgoCambios,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_FORMULA)],
+) -> Guardado:
+    return await _actualizar(request, contexto, "hall", hallazgo_id, cuerpo)
+
+
+@router.delete(
+    "/hall/{hallazgo_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina un hallazgo con sus acciones (admin, control interno)",
+)
+async def eliminar_hallazgo(
+    request: Request, hallazgo_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Response:
+    await escrituras.eliminar(_escrituras(request, contexto), "hall", str(hallazgo_id))
+    return Response(status_code=204)
+
+
+@router.post(
+    "/acc",
+    status_code=201,
+    response_model=Guardado,
+    summary="Crea una acción (la base solo la deja a la dependencia del hallazgo)",
+)
+async def crear_accion(
+    request: Request, cuerpo: AccionNueva, contexto: Annotated[ContextoAcceso, acceso_roles(*_FORMULA)]
+) -> Guardado:
+    return await _crear(request, contexto, "acc", cuerpo)
+
+
+@router.put(
+    "/acc/{accion_id}",
+    response_model=Guardado,
+    summary="Actualiza una acción (admin, control interno, secretario, enlace; la base decide qué columnas)",
+)
+async def actualizar_accion(
+    request: Request,
+    accion_id: UUID,
+    cuerpo: AccionCambios,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_FORMULA)],
+) -> Guardado:
+    return await _actualizar(request, contexto, "acc", accion_id, cuerpo)
+
+
+@router.delete(
+    "/acc/{accion_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina una acción (admin, secretario, enlace; la base decide)",
+)
+async def eliminar_accion(
+    request: Request, accion_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_BORRA_ACCION)]
+) -> Response:
+    await escrituras.eliminar(_escrituras(request, contexto), "acc", str(accion_id))
+    return Response(status_code=204)
+
+
+@router.post("/tras", status_code=201, response_model=Guardado, summary="Crea un traslado (admin, control interno)")
+async def crear_traslado(
+    request: Request, cuerpo: TrasladoNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Guardado:
+    return await _crear(request, contexto, "tras", cuerpo)
+
+
+@router.put("/tras/{traslado_id}", response_model=Guardado, summary="Actualiza un traslado (admin, control interno)")
+async def actualizar_traslado(
+    request: Request,
+    traslado_id: UUID,
+    cuerpo: TrasladoCambios,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
+) -> Guardado:
+    return await _actualizar(request, contexto, "tras", traslado_id, cuerpo)
+
+
+@router.delete(
+    "/tras/{traslado_id}",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina un traslado (admin, control interno)",
+)
+async def eliminar_traslado(
+    request: Request, traslado_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
+) -> Response:
+    await escrituras.eliminar(_escrituras(request, contexto), "tras", str(traslado_id))
+    return Response(status_code=204)
