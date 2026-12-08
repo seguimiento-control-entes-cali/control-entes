@@ -54,7 +54,8 @@ const MUTACIONES = {
   // Validador (8-dic-2026): V42-1 sin coalesce un secretario/enlace sin dependencia ve los últimos 4 de todo;
   // V42-2 el llenado solo mira nulos y conserva lo escrito a mano durante la reversa
   sin_dependencia_ve: ['public.current_dep_name()), false);', 'public.current_dep_name()), null);'],
-  llenado_solo_nulos: ['   where (d.telefono_huella is distinct from public.celular_huella(d.telefono)', '   where (d.telefono_huella is null']
+  llenado_solo_nulos: ['   where (d.telefono_huella is distinct from public.celular_huella(d.telefono)\n      or (d.telefono_cifrado is null) <> (public.celular_normalizar(d.telefono) is null));',
+    '   where public.celular_normalizar(d.telefono) is not null\n     and (d.telefono_cifrado is null or d.telefono_huella is null);'] // la condición del implementador (0ad4afd)
 };
 const MUTAR = process.env.CE_MUTAR || '';
 let SCRIPT_42 = leerScript('42_cifrado_celular.sql');
