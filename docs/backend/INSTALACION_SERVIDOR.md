@@ -1,11 +1,11 @@
 # Instalación del backend en el servidor · guía para DATIC
 
 > **Para quién:** el equipo de DATIC de la Alcaldía. **Estado (main `c261bed`, 8-dic-2026):** bloques A, B y C
-> construidos y probados con datos ficticios: 11 módulos de negocio, 69 rutas y 85 operaciones (sección 1). Todo lo que
+> construidos y probados con datos ficticios (salvo que la ronda 2 a 4 de B-22c, la seguridad del acceso a la base, aún no tiene validación por otro agente; sección 10): 11 módulos de negocio, 69 rutas y 85 operaciones (sección 1). Todo lo que
 > conecta con Supabase (base, sesión, archivos y funciones) viene **apagado por defecto** y aún **no se ha probado contra
 > un Supabase real** (bloque D, sección 10). Ninguna aplicación en uso depende de él.
 > **Regla:** lo que depende del servidor de la Alcaldía o de Supabase y no se pudo comprobar dice **«por verificar»**.
-> **Fecha:** 2-dic-2026; actualizada el 8-dic-2026 (hallazgo AD-28 de `AUDITORIA_DATIC_BLOQUE_C.md`). **Autor:** agente
+> **Fecha:** 2-dic-2026; actualizada el 8-dic-2026 (hallazgo AD-28 de `AUDITORIA_DATIC_BLOQUE_C.md`, que está en la rama `docs/auditoria-datic-bloque-c` y todavía no en main al 8-dic-2026). **Autor:** agente
 > implementador (Claude), a pedido de Erika.
 
 ## 1. Qué es y qué hace hoy
@@ -30,7 +30,7 @@
 | `requerimientos`                                      | `/api/v1/requerimientos`    | 5           |
 | `sistema`                                             | `/api/v1/sistema`           | 11          |
 | `cuentas`                                             | `/api/v1/cuentas`           | 4           |
-| `planes`                                              | `/api/v1/planes` y otras    | 35          |
+| `planes`                                              | `/api/v1/planes`            | 35          |
 | **Total**                                             |                             | **85**      |
 
   Los prefijos salen de `modules/*/api/rutas.py` (por ejemplo `modules/planes/api/rutas.py:51`); los routers se montan
@@ -67,12 +67,12 @@ Son **19 variables `CE_*`**: 9 en `backend/src/control_entes/core/config.py:27-4
 | Variable                                  | Obligatoria | Por defecto                     | Efecto                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ----------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `CE_ENTORNO`                              | Sí          | (ninguno: sin ella no arranca)  | `desarrollo`, `prueba` o `produccion` (`config.py:103-112`). `/docs` y `/openapi.json` solo existen en `desarrollo` (`config.py:92-95`).                                                                                                                                                                                                                                                                                                                                                   |
-| `CE_ORIGENES_PERMITIDOS`                  | Sí          | (ninguno: sin ella no arranca)  | Direcciones de la **aplicación web** que pueden llamar al backend (CORS), separadas por comas; sin comodines; en `produccion` solo `https://` (`config.py:114-121`, `:179-194`).                                                                                                                                                                                                                                                                                                         |
+| `CE_ORIGENES_PERMITIDOS`                  | Sí          | (ninguno: sin ella no arranca)  | Direcciones de la **aplicación web** que pueden llamar al backend (CORS), separadas por comas; sin comodines; en `produccion` solo `https://` (`config.py:114-121`, `:179-194`). La variable debe existir; puede ir vacía (ningún origen permitido) (`config.py:115-121`).                                                                                                                                                                                                                                                                                                         |
 | `CE_SUPABASE_URL`                         | No          | vacía                           | `https://<proyecto>.supabase.co` (`config.py:123-125`). La necesitan `CE_AUTH_MODO`, `CE_ALMACEN_MODO` y `CE_FUNCIONES_MODO` cuando no están apagados.                                                                                                                                                                                                                                                                                                                                    |
 | `CE_SUPABASE_CLAVE_PUBLICABLE`            | No          | vacía                           | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública en la app (`config.py:127-129`). La necesitan el almacén, las funciones y `jwks_con_respaldo`.                                                                                                                                                                                                                                                                                                                    |
 | `CE_BD_URL`                               | No          | vacía                           | **SECRETO.** `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>` (`config.py:35-38`, `:142-144`). Sin ella el backend arranca, nadie tiene perfil (403) y las rutas que usan la base responden 503 (`main.py:10-13`, `core/transacciones.py:46-48`). Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es privilegiado), **no arranca** (`main.py:88-89`). Nunca se imprime (`config.py:88`).                                                                  |
-| `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:146-152`; `main.py:101-108`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
-| `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:68-72`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:154-162`; `main.py:111-117`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
+| `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:146-152`; `main.py:102-109`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
+| `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:69-73`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:154-162`; `main.py:112-118`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
 | `CE_NIVEL_REGISTRO`                       | No          | `INFO`                          | `DEBUG`, `INFO`, `WARNING`, `ERROR` o `CRITICAL` (`config.py:131-133`).                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No          | `0` (apagada)                   | SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (una consulta más por sentencia). Acepta `1/true/si/sí` y `0/false/no` (`config.py:50-51`, `:135-140`). En `produccion` encendida = **no arranca** (`config.py:139-140`, `main.py:143-145`).                                                                                                                                                                                                     |
 
@@ -126,12 +126,11 @@ cambia el esquema (sección 1), apagar un modo no deja nada a medias en la base:
 
 ## 4. Camino A · con Docker (recomendado)
 
-**Cómo se construye.** El flujo `.github/workflows/backend.yml` corre en toda solicitud de cambios y en todo envío a
-`main` (`backend.yml:2-12`): lint, formato, tipos, reglas de capas, pruebas (con un PostgreSQL 17 de servicio) y
-`openapi.json` al día (`:44-95`); construye la imagen sin publicarla y comprueba que no corre como administrador, que sin
-configuración sale con código 2 y que con `CE_ENTORNO=prueba` responde `/salud` (`:98-134`). **Solo en un envío a
+**Cómo se construye.** El flujo `.github/workflows/backend.yml` se dispara en toda solicitud de cambios y en todo envío a `main` (`backend.yml:2-13`); los trabajos pesados solo corren si cambió `backend/**` o algo que sus pruebas leen (`:20-43`, `:97`). Esos trabajos son: lint, formato, tipos, reglas de capas, pruebas en UTC y America/Bogota (con un PostgreSQL 17 de servicio) y
+`openapi.json` al día (`:41-93`); luego construye la imagen sin publicarla y comprueba que no corre como administrador, que sin
+configuración sale con código 2 y que con `CE_ENTORNO=prueba` responde `/salud` (`:95-134`). **Solo en un envío a
 `main`** la publica en `ghcr.io/seguimiento-control-entes-cali/control-entes/backend` con las etiquetas `sha-<commit>` y
-`latest` (`:136-166`). El trabajo `backend-puerta` es la comprobación obligatoria de `main` (`:177-181`).
+`latest` (`:136-167`). El trabajo `backend-puerta` es la comprobación obligatoria de `main` (`:170-181`; agregada a las reglas de `main` el 5-dic-2026 y verificada con la API de GitHub, según `CLAUDE.md`).
 
 **La imagen** (`backend/Dockerfile`): tres etapas con bases fijadas por huella (`:10-12`, `:26`); dependencias exactas
 de `uv.lock` sin herramientas de desarrollo (`:20-24`); usuario sin privilegios `ce` (uid 10001, `:28-34`); comprobación
@@ -199,10 +198,15 @@ location / {
 }
 ```
 
-Tope de cuerpo: según las reglas de depósito que el backend copia de los scripts de `supabase/` (`DEPOSITOS_SIMULADOS`), los archivos admiten como máximo 5 MB (`plantillas`), 10 MB (`soportes`) y 50 MB
-(`archivo` y `respaldos`) (`core/almacen.py:200-251`; límite real de cada depósito en Supabase: por verificar en B-43). El valor de ejemplo (`55m`) deja un margen sobre 50 MB; qué
-tamaño de cuerpo deben aceptar realmente las rutas de subida y si el propio backend pone un tope general está en
-revisión aparte (por verificar). Con el proxy, una petición más grande se corta antes de llegar al backend.
+Tope de cuerpo: el propio backend corta con 413 las subidas de archivos que pasan de su límite: plantilla Word 5 MB
+(`modules/catalogos/api/rutas.py:294`, `modules/catalogos/dominio/modelos.py:24`), PDF de soporte 10 MB al cerrar un requerimiento
+(`modules/requerimientos/api/rutas.py:216`, `modules/requerimientos/dominio/modelos.py:30`), PDF de avance 10 MB y documento del
+archivo documental 50 MB (`modules/planes/api/rutas_avances_documentos.py:169`, `:217`; `modules/planes/dominio/avances_documentos.py:40-41`).
+Solo esas cuatro rutas de subida leen el cuerpo por trozos con límite (búsqueda de `request.stream` en `backend/src`, 8-dic-2026); en las demás
+el cuerpo es JSON y no se encontró un tope explícito de bytes (el tamaño razonable de la importación de planes y del reemplazo del
+histórico: por verificar). Los depósitos de Supabase que el backend simula admiten 5, 10 y 50 MB (`core/almacen.py:200-254`; el límite
+real de cada depósito en Supabase: por verificar en B-43). Por eso el ejemplo usa `55m`: un margen sobre el mayor tope de archivo (50 MB).
+Es un valor de ejemplo para que DATIC lo ajuste: no se probó contra un nginx real. Con el proxy, una petición más grande se corta antes de llegar al backend.
 
 Importante: uvicorn solo confía en las cabeceras `X-Forwarded-*` de las direcciones que se le indiquen; por defecto
 `127.0.0.1` y `::1` (verificado en `uvicorn --help` de la versión instalada, 2-dic-2026). Si el proxy está en otro equipo
@@ -225,8 +229,9 @@ entorno del backend; si NO hay proxy, asegúrese de que esas variables no queden
 backend enviaría por ahí la descarga de claves y, con el respaldo, el token del usuario). En Windows, sin variables,
 Python también puede leer el proxy configurado en el sistema (por verificar en el servidor real). La conexión a la base
 (`CE_BD_URL`, asyncpg) NO usa estas variables. Las llamadas a Storage y a las Edge Functions (`CE_ALMACEN_MODO`,
-`CE_FUNCIONES_MODO`) usan su propio cliente HTTP (`core/almacen_supabase.py`, `core/funciones_supabase.py`); si respetan
-el proxy de salida: por verificar. Proxy real de la Alcaldía: **por verificar con DATIC**.
+`CE_FUNCIONES_MODO`) usan `urllib.request.build_opener` (`core/almacen_supabase.py:155`; las funciones reutilizan esa misma
+función, `core/funciones_supabase.py:41`), el mismo mecanismo que arriba, así que en principio también respetan `HTTPS_PROXY`; no se
+probó con un proxy real (por verificar). Proxy real de la Alcaldía: **por verificar con DATIC**.
 
 ## 7. Ruta de salud
 
@@ -242,7 +247,8 @@ Cualquier otra ruta sin sesión válida responde 401/403 (o 404 si no existe) en
 
 ## 8. Registros (logs)
 
-- El backend escribe **una línea JSON por petición** en la salida estándar: hora (UTC), método, **plantilla** de la ruta,
+- El backend escribe en la salida estándar **una línea JSON por petición** (más algunos eventos propios, como la apertura del pool,
+  `core/bd.py:96`): hora (UTC), método, **plantilla** de la ruta,
   estado, duración, rol e `id_peticion`. Con Docker: `docker logs control-entes-backend`.
 - **No** registra datos personales: ni parámetros de consulta, ni cuerpos, ni la cabecera `Authorization`, ni el
   mensaje de los errores internos.
@@ -278,11 +284,12 @@ Fuente: `docs/backend/PLAN_CONSTRUCCION.md` (main `c261bed`).
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rol `ce_app` en `control-entes-prueba` (B-40)                                                                | Script 37 ejecutado en prueba el 7-dic-2026; falta la contraseña, que fija Erika (`PLAN_CONSTRUCCION.md:292`).                                                                                                            |
 | Secreto de conexión de prueba (B-41)                                                                         | Un secreto de GitHub Actions, `CE_PRUEBA_BD_URL`, sin crear (`PLAN_CONSTRUCCION.md:293`; guía `docs/backend/GUIA_PRUEBA_REAL_B41.md`).                                                                                    |
-| Pruebas reales contra `control-entes-prueba` (B-43)                                                          | Flujo manual `.github/workflows/backend-prueba-real.yml` (solo `workflow_dispatch`, solo lectura) preparado, **sin correr**; ingreso real con `aal2`, Storage real y funciones reales siguen sin prueba (`PLAN_CONSTRUCCION.md:295`). |
+| Pruebas reales contra `control-entes-prueba` (B-43)                                                          | Flujo manual `.github/workflows/backend-prueba-real.yml` (solo `workflow_dispatch`, solo lectura) preparado, **sin correr**; ingreso real con `aal2` y Storage real siguen sin prueba (`PLAN_CONSTRUCCION.md:295`); las funciones reales y los tiempos, por verificar en B-43 (`:285`). |
 | Dónde se enciende el servicio de verdad, tamaño y copias (B-42)                                              | Bloqueado: se decide con DATIC (`PLAN_CONSTRUCCION.md:294`).                                                                                                                                                              |
 | Prueba de carga con 80 usuarios (B-44)                                                                       | Bloqueada (`PLAN_CONSTRUCCION.md:296`).                                                                                                                                                                                   |
+| Validación de B-22c (rondas 2 a 4 del candado de SQL y del cambio de usuario por transacción) | Sigue `[~]`: «falta la validación por otro agente» (`PLAN_CONSTRUCCION.md:79`; hallazgo AD-12, `AUDITORIA_DATIC.md:82`). |
 | Rol `ce_app` en producción (B-53b)                                                                           | Requiere el «sí» expreso de Erika (`PLAN_CONSTRUCCION.md:314`).                                                                                                                                                           |
-| Conexión de la aplicación 3.0 al backend (bloque E)                                                          | Sin empezar: semana y media (8 días hábiles), cuatro grupos de módulos, con aprobación de Erika por grupo (`PLAN_CONSTRUCCION.md:298`, `:310`; `CONVIVENCIA_SIN_RIESGO.md` §4).                                            |
+| Conexión de la aplicación 3.0 al backend (bloque E)                                                          | Sin empezar: semana y media (8 días hábiles), cuatro grupos de módulos, con aprobación de Erika por grupo (`PLAN_CONSTRUCCION.md:298-306`, B-50 en `:310`; `CONVIVENCIA_SIN_RIESGO.md` §4).                                            |
 
 Hasta entonces, instalar este backend sirve para ensayar el despliegue (descarga, arranque, HTTPS, vigilancia y vuelta
 atrás), no para dar servicio a los usuarios.
