@@ -152,6 +152,8 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 > figuraban: B-30/B-31, script 44, frente 2 y «Validar PR #101 guarda del 40» (validador n.º 39, anotado en el tercer corte;
 > su archivo se modificó después de las 04:10 UTC, ver arriba). Total de registros en el equipo al anotarlos: 123 (incluye el
 > excluido): 84 + 2 (script 44 y frente 2) + 36 = 122 anotados + 1 excluido.
+> 8-dic-2026 (coordinador): se agregan 14 agentes más, creados la tarde y la noche del 7-dic (fuente: los mismos registros;
+> descripción tal cual; comprobados uno por uno contra su registro y su PR). Con ellos son 136 anotados + 1 excluido.
 > La cifra, la clasificación definitiva y la diapositiva se actualizan en el cuarto corte (8-dic-2026).
 
 | Fecha      | Rol                              | Modelo | Tarea                                                                          | Rama / PR                                                      |
@@ -204,7 +206,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 7-dic-2026 | Implementador | Opus | Backend B-36 parte 2 escrituras | PR #128 |
 | 7-dic-2026 | Análisis, documentos y auditoría | Opus | Expediente DATIC: avance backend | PR #130 |
 | 7-dic-2026 | Validador | Sonnet | Validar PR #122 (anotación 37); reutilizado para #125, #129 y #130 | PR #122, #125, #129 y #130 |
-| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | `feat/backend-b36-p3` |
+| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | `feat/backend-b36-p3` (solo en el equipo, sin subir a GitHub al 8-dic) |
 | 7-dic-2026 | Implementador | Opus | Backend B-38 enmascarado | `feat/backend-b38` |
 | 7-dic-2026 | Validador | Opus | Validar B-36 parte 2 | PR #128 |
 
