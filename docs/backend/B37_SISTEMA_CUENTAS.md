@@ -79,6 +79,10 @@ que el cambio (`select … for update`):
    (`frontend/src/dominio/cuentas.ts:100-123`); la base no lo impide. → 422.
 2. El Super administrador no se quita a sí mismo el rol ni se desactiva. → 422.
 
+Comprobado en la integración: como el repositorio bloquea la fila con `select … for update`, PostgreSQL exige
+también la política de UPDATE (`profiles_upd`) para verla; quien no puede cambiar la cuenta (p. ej. Control Interno
+llamando al repositorio sin la ruta) recibe «La cuenta no existe.» (404) y nada cambia.
+
 ## 4. Tabla de errores de las funciones (`core/funciones_supabase.traducir_respuesta`)
 
 | Respuesta de la función | Respuesta del backend |

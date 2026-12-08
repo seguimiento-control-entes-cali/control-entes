@@ -274,9 +274,10 @@ async def test_guardar_una_cuenta_y_sus_barreras(
             )
             assert r.status_code == 403, clave
         # Defensa en profundidad: como Control Interno (ve todas las cuentas, 01:347-348) SIN la ruta: profiles_upd
-        # no deja actualizar.
+        # no deja actualizar. «select … for update» exige también la política de UPDATE, así que la fila ni siquiera
+        # se ve para bloquearla: la cuenta «no existe» para quien no puede cambiarla (404, sin cambio).
         repo = RepositorioCuentasBd(TransaccionesDeUsuario(pool, _sesion(base, "ci")))
-        with pytest.raises(SinPermiso):
+        with pytest.raises(NoEncontrado):
             await repo.guardar(
                 CambioCuenta(id=uid, rol="admin", dependencia_id=None, activo=False), base.cuentas["ci"].id
             )
