@@ -1534,3 +1534,29 @@ Por eso el borrado compensatorio de la 3.0 (`supabase/index.ts:1052-1054`) hoy n
 rechazado queda suelto en el depósito. El backend hace lo mismo que la 3.0 pero lo anota en el registro técnico
 (`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Arreglo de raíz
 sugerido (script nuevo, decisión aparte): política de borrado para el dueño de un PDF que ningún registro usa.
+
+## 19. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026, implementador; SIN validar por otro agente)
+
+Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `supabase/` ni Supabase. Notas largas
+(modo persona y modo cron de cada función, tabla de errores, diferencias con la 3.0 y pendientes de B-43):
+`docs/backend/B37_SISTEMA_CUENTAS.md`.
+
+- **Dos caminos.** Tablas (`config`, `eventos_sistema`, `historico_cargas`, `profiles`) por la base como el usuario,
+  igual que los demás módulos. Funciones (`resumen-semanal`, `avisos-planes`, `respaldo`, `gestion-cuentas`) por
+  `core/funciones_supabase.py`: `POST <CE_SUPABASE_URL>/functions/v1/<nombre>` con `apikey` = clave publicable y
+  `Authorization: Bearer <token del usuario>`, el mismo cuerpo que la 3.0 (comprobado contra supabase-js 2.118.0).
+  Nunca `service_role`, nunca `RESUMEN_CLAVE`, nunca `x-cron-clave`: el modo de pg_cron no se expone.
+- **Encendido.** `CE_FUNCIONES_MODO` = `apagado` (por defecto: 503 con `Retry-After: 5`) o `supabase` (exige URL y
+  clave publicable; si faltan, el backend no arranca). Igual que `CE_ALMACEN_MODO`.
+- **Topes.** Tiempo por función (30/30/60/120 s), respuesta de 1 MiB, sin redirecciones; errores traducidos como en
+  B-34 (tabla en las notas); el token no va al registro.
+- **Copias guardadas.** `GET /sistema/respaldos` lista el depósito con el token del usuario y el tamaño
+  (`core/almacen.ListadoConTamano`, `POST /object/list/respaldos`); el enlace es el firmado de 120 s más
+  `&download=<nombre>`, con `Cache-Control: no-store`.
+- **Barreras nuevas en `PATCH /cuentas/{id}`.** Una cuenta inactiva solo se activa con la acción `activar` de
+  `gestion-cuentas` (L-53); el Super administrador no se quita el rol ni se desactiva.
+- **Límites de frecuencia.** «Crear copia ahora» 1 cada 60 s y «Enviar prueba» 1 cada 30 s por usuario
+  (`core/limite_frecuencia.py`).
+- **Pruebas.** Paridad con la 3.0 y transporte (`tests/unit/test_funciones_supabase.py`), reglas y rutas sin base
+  (`tests/unit/test_sistema_cuentas.py`), contrato (`tests/contrato/test_contratos_sistema_cuentas.py`), 15 filas en la
+  matriz endpoint × rol e integración con PostgreSQL de prueba (`tests/integracion/test_sistema_cuentas_api.py`).
