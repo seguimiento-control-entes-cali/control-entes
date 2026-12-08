@@ -197,7 +197,7 @@ pasar el rol y **la base** recorta las filas.
 - Prueba obligatoria tras cada bloque: `verificar_cadena_auditoria()` con `ok = true`
   (`docs/HOJA_DE_RUTA_README.md:26`).
 - **Cuello de botella conocido:** cada escritura auditada toma el candado global `pg_advisory_xact_lock(727001)`
-  (`01:188`), y `verificar_cadena_auditoria()` recorre toda la tabla (`01:260`). Con 80 usuarios, las escrituras se
+  (`01:188`), y `verificar_cadena_auditoria()` recorre toda la tabla (`01:260`). Con 80 usuarios (meta: 240, Erika, 8-dic-2026), las escrituras se
   ponen en fila en la base aunque el backend tenga muchas conexiones. Medir antes de cambiar (P25 y P28,
   `docs/LEY_1581_README.md:212`, `:215`). Consecuencia de diseño: transacciones de escritura cortas (sin llamadas de red
   dentro), y la verificación completa de la cadena solo a pedido y con límite de frecuencia.
@@ -216,7 +216,7 @@ pasar el rol y **la base** recorta las filas.
 - Secretos del backend (conexión de `ce_app`, y más adelante SMTP): variables de entorno del alojamiento, nunca en el
   repositorio (CLAUDE.md, «Seguridad»).
 
-## 8. Concurrencia para unos 80 usuarios
+## 8. Concurrencia para unos 80 usuarios (meta: 240)
 
 | Tema | Diseño | Por verificar |
 |---|---|---|
@@ -227,7 +227,7 @@ pasar el rol y **la base** recorta las filas.
 | Idempotencia | Las escrituras críticas ya son idempotentes por la base: radicado único (`01:108`), ORFEO único (`01:109`), cierre solo si está abierto (`22:90` y siguientes), aviso único (`24:31`), informe repetido (`pm_buscar_informe`, `28:345`). El backend traduce esas violaciones a 409 con mensaje claro; no se crea tabla nueva al principio | — |
 | Paginación | Obligatoria `{ items, total }` (`README.md:428-429`); hoy la 3.0 baja todo por páginas de 1000 (`frontend/src/datos/supabase/index.ts:533-543`, `:571-580`). En convivencia se respeta el contrato actual (lista completa) y se pagina por dentro | — |
 | Tareas programadas | Mientras vivan las Edge Functions, siguen con pg_cron. Cuando pasen al worker: una sola ejecución a la vez con candado de la base (`pg_try_advisory_lock`, `README.md:449`) y la reserva previa que ya usa el aviso diario (`avisos-planes/index.ts:131-152`) | — |
-| Prueba de carga | 80 usuarios simultáneos con mezcla realista sobre datos ficticios ×10 y ×100 (P28, `docs/LEY_1581_README.md:215`) en `control-entes-prueba` o en el PostgreSQL local | Herramienta (por decidir) |
+| Prueba de carga | 80, 150 y 240 usuarios simultáneos (meta de Erika del 8-dic-2026: 240 con < 2 s) con mezcla realista sobre datos ficticios ×1, ×10 y ×100 (P28, `docs/LEY_1581_README.md:215`) en `control-entes-prueba` (solo lectura) y en un PostgreSQL desechable del runner | Herramienta: B-44, [PRUEBA_CARGA_B44.md](PRUEBA_CARGA_B44.md) (sin validar) |
 
 ## 9. Observabilidad
 - Registro estructurado (JSON) con id de petición, que también se devuelve en la respuesta de error.
