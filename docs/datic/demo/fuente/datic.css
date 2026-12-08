@@ -221,3 +221,14 @@
 #tg-lam .ag .c{font-size:clamp(20px,1.9vw,28px);font-weight:800;color:#4ad991}
 #tg-lam .ag span{font-size:13px}
 #tg-lam .ag small{margin-top:auto;font-size:10px;opacity:.6}
+/* Etiquetas de tecnología en cada pieza de los diagramas */
+#tg-lam .tec{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+#tg-lam .tec span{font-family:Consolas,monospace;font-size:10.5px;padding:2px 7px;border-radius:6px;background:rgba(15,79,184,.35);border:1px solid rgba(120,160,230,.45);color:#e6eeff}
+/* Entrega: lo que es plan se distingue de lo que existe hoy */
+#tg-lam .entrega .tj em{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#4ad991;margin-top:6px}
+#tg-lam .entrega .tj.plan{border-style:dashed}
+#tg-lam .entrega .tj.plan em{color:#d4a72c}
+/* Cierre: el nombre de la autora, en grande */
+#tg-lam .creditos .k{color:#d4a72c;letter-spacing:.2em;text-transform:uppercase;font-size:14px;font-weight:700}
+#tg-lam .creditos .nombre{font-size:clamp(34px,4.6vw,72px);font-weight:800;color:#fff;margin:18px 0;line-height:1.1}
+#tg-lam .creditos p{font-size:clamp(15px,1.4vw,20px);color:#cdd9f2;line-height:1.55}

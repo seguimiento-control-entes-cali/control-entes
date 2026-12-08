@@ -71,7 +71,8 @@ var PAPEL_A_PANTALLA = function (titulo) {
     '<i style="width:80%"></i><i style="width:60%"></i><em>En segundos</em></div></div>' + (titulo ? '<div class="cine" style="margin-top:26px">' + P(titulo) + '</div>' : '');
 };
 // Diagramas (capítulo 5): cajas, cables que se encienden, escudos e interruptores (estilos en datic.css)
-var CAJA = function (t, b, items, cl) { return '<div class="caja it ' + (cl || '') + '"><div class="t">' + t + '</div><b>' + b + '</b><ul>' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; };
+var TEC = function (l) { return l && l.length ? '<div class="tec">' + l.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' : ''; };
+var CAJA = function (t, b, items, cl, tec) { return '<div class="caja it ' + (cl || '') + '"><div class="t">' + t + '</div><b>' + b + '</b><ul>' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' + TEC(tec) + '</div>'; };
 var CABLE = function (et) { return '<div class="cable it"><small>' + (et || '') + '</small><div class="hilo"></div></div>'; };
 var ESCUDO = function (ic, t) { return '<div class="escudo it"><i class="fa-solid ' + ic + '"></i><span>' + t + '</span></div>'; };
 var SW = function (b, s) { return '<div class="tj it sw"><div class="t"></div><div><b>' + b + '</b><span>' + s + '</span><div class="apagado">apagado</div></div></div>'; };
@@ -327,16 +328,10 @@ window.TG_GUION = [
       await a.verTodo(400);
     }, '4.4'],
     ['El Super administrador entra con contraseña y un código de seis dígitos de su aplicación autenticadora.', async function (a) {
-      await a.lamina(null); a.rotulo('Ingreso con dos pasos', 'Super administrador');
+      // La base exige el código al Super administrador: supabase/27_admin_exige_codigo.sql:9-12 (la 4.6 se recortó el 8-dic)
+      await a.lamina(null); a.rotulo('Sin el código, la base no le reconoce el rol (script 27)', 'Ingreso con dos pasos');
       await a.ingresoLento(ADMIN);
     }, '4.5'],
-    ['Sin ese código, la base no le reconoce el rol.', async function (a) {
-      await a.lamina(L.cab('Identidad', 'Sin código, <em>no hay administrador</em>') + '<div class="g2">' +
-        L.tj('fa-key', 'Contraseña + código TOTP', 'El código de 6 dígitos sale de la aplicación autenticadora del celular.') +
-        L.tj('fa-database', 'La base lo exige', 'Sin el segundo paso, la base de datos no le reconoce el rol de administrador.', 'oro') +
-        '</div>' + L.fuente('supabase/27_admin_exige_codigo.sql:9-12 · PantallaIngreso.tsx:152'));
-      await a.verTodo(450);
-    }, '4.6'],
     // M8: comprobado en producción el 7-dic-2026 (CLAUDE.md, «REGISTRO PÚBLICO CERRADO»; SEGURIDAD.md:75-78)
     ['Nadie puede registrarse solo: el registro público está cerrado. Las cuentas se crean por invitación.', async function (a) {
       await a.lamina(L.cab('Cuentas', 'Registro público <em>cerrado</em>', 'Prueba hecha en producción el 7 de diciembre de 2026, con un correo ficticio:') +
@@ -365,14 +360,14 @@ window.TG_GUION = [
     ['Por dentro, la aplicación: React y TypeScript, publicada en GitHub Pages e instalable en el celular.', async function (a) {
       var mod = function (g, s, roles) { return '<div class="mod it" data-roles="' + roles + '"><b>' + g + '</b><span>' + s + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 1 · Frontend', 'La 3.0, <em>por dentro</em>') + '<div class="arq-fila">' +
-        CAJA('Navegador · PWA', 'Control de Entes 3.0', ['React 18.3 y TypeScript 5.8', 'Construida con Vite 6.4', 'GitHub Pages · instalable'], 'nuevo') +
+        CAJA('Navegador · PWA', 'Control de Entes 3.0', ['Publicada en GitHub Pages', 'Instalable y abre sin conexión'], 'nuevo', ['React 18.3.1', 'TypeScript 5.8.3', 'Vite 6.4.5', 'vite-plugin-pwa 2.0.0', 'React Router 7.18.5', 'TanStack Query 5.80.7', 'supabase-js 2.118.0', 'SheetJS 0.20.3', 'pdf.js 3.11.174']) +
         CABLE('módulos') + '<div class="mods">' +
         mod('Centro de mando', 'Mando, expediente, informe', 'todos') + mod('Operación', 'Tablero, requerimientos, carga ORFEO, alertas', 'todos') +
         mod('Mejoramiento', 'Planes de mejoramiento', 'todos') + mod('Directorio', 'Entes, dependencias, gabinete', 'sup') +
         mod('Analítica', 'Cumplimiento, cruces, histórico, reportes', 'todos') + mod('Seguridad', 'Actividad, auditoría, cuentas', 'sup') +
         mod('Sistema', 'Configuración', 'admin') + '</div></div>' +
         '<div class="roles it">' + ['Super administrador', 'Alcalde / Despacho', 'Control Interno', 'Secretario(a) / Director(a)', 'Enlace operativo'].map(function (r) { return '<span class="rolc">' + r + '</span>'; }).join('') + '</div>' +
-        L.fuente('frontend/package.json:28, :47, :49-50 · frontend/src/dominio/menu.ts:23-24, :26-80 · dominio/roles.ts:8-14 · frontend/src/features/'));
+        L.fuente('frontend/package.json:26-51 · vendor/web/LEEME.md:8, :10 · frontend/src/dominio/menu.ts:23-24, :26-80 · dominio/roles.ts:8-14 · frontend/src/features/'));
       a.ver(0); a.ver(1); await a.espera(500); a.encender('.cable'); await VER(a, '.mod', 260);
     }, '5.1'],
     ['Siete grupos de módulos; el menú cambia según el rol.', async function (a) {
@@ -382,39 +377,36 @@ window.TG_GUION = [
     }, '5.1b'],
     // M10 · DIAGRAMA 2 · BACKEND: hoy, mañana, seguridad por capas e interruptor
     ['Hoy, la aplicación habla directo con Supabase: base de datos, autenticación y archivos.', async function (a) {
-      var supa = function () { return CAJA('Supabase', 'Servicios de datos', ['PostgreSQL 17 con RLS', 'Auth: contraseña y código', 'Storage privado', 'Funciones del servidor']); };
+      var supa = function () { return CAJA('Supabase', 'Servicios de datos', ['Base con permisos por fila (RLS)', 'Auth: contraseña y código', 'Storage privado (PDF)', 'Funciones del servidor'], '', ['PostgreSQL 17.11', 'pgcrypto', 'Vault', 'pg_cron 1.6.4', 'pg_net 0.20.4', 'Edge Functions: Deno y TypeScript']); };
       await a.lamina(L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
-        '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages']) + CABLE('HTTPS') + supa() + '</div>' +
+        '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages'], '', ['supabase-js 2.118.0']) + CABLE('HTTPS') + supa() + '</div>' +
         '<div class="arq-fila manana"><span class="arq-et it">Mañana</span>' + CAJA('Navegador', 'La misma 3.0', ['Sin cambios para el usuario']) + CABLE('HTTPS') +
-        CAJA('Backend propio', 'Python 3.12 · FastAPI', ['Contenedor Docker', 'Preproducción: Render, Virginia', 'Junto a la base de prueba'], 'nuevo') + CABLE('rol ce_app') + supa() + '</div>' +
+        CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker', 'Preproducción: Render, Virginia', 'Junto a la base de prueba'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
         '<div class="escudos">' + ESCUDO('fa-key', 'Token verificado con claves públicas (JWKS)') + ESCUDO('fa-user-lock', 'Rol limitado ce_app, con RLS') +
           ESCUDO('fa-weight-hanging', 'Tope de tamaño del cuerpo (413)') + ESCUDO('fa-link', 'Auditoría encadenada') + '</div>' +
         '<div class="g4 grupos">' + SW('Lectura', '2 días') + SW('Requerimientos', '2 días') + SW('Planes', '3 días') + SW('Sistema y cuentas', '1 día') + '</div>' +
-        L.fuente('RESUMEN_EJECUTIVO.md:24-35 · backend/Dockerfile:12, :35 · core/auth_config.py:22 · DISENO_BACKEND.md:145, :659 · core/tope_cuerpo.py:9-11 · ' +
+        L.fuente('RESUMEN_EJECUTIVO.md:24-35 · backend/Dockerfile:10, :12, :35, :41 · backend/uv.lock · 01_schema.sql:11 · 21_programar_tareas_boveda.sql:25 · CLAUDE.md:71, :83 (pg_cron, pg_net) · supabase/functions/respaldo/index.ts:60 · core/auth_config.py:22 · DISENO_BACKEND.md:145, :659 · core/tope_cuerpo.py:9-11 · ' +
           'CLAUDE.md del proyecto: Render srv en Virginia, /salud/lista «base ok» el 8-dic-2026 · interruptor.ts:2-9, :28 · CONVIVENCIA_SIN_RIESGO.md §4 (:95-100)'));
       await VER(a, '.hoy .it', 380); a.encender('.hoy .cable');
     }, '5.2'],
-    ['Mañana, en el medio, nuestro backend en Python y FastAPI, ya encendido en preproducción.', async function (a) {
-      await VER(a, '.manana .it', 380); a.encender('.manana .cable');
+    ['Mañana, en el medio, nuestro backend en Python y FastAPI; se conecta por grupos, con un interruptor.', async function (a) {
+      await VER(a, '.manana .it', 380); a.encender('.manana .cable'); await a.espera(600); await VER(a, '.grupos .it', 250);
     }, '5.3'],
     ['Cuatro capas lo protegen: token verificado, rol limitado, tope de tamaño y auditoría encadenada.', async function (a) {
       await VER(a, '.escudo', 520);
     }, '5.4'],
-    ['Se conecta por grupos, con un interruptor, en ocho días hábiles. Hoy está todo apagado.', async function (a) {
-      await VER(a, '.grupos .it', 300);
-    }, '5.5'],
     // M11 · DIAGRAMA 3 · ESTRUCTURA: repositorio y base de datos
-    ['Todo vive en un solo repositorio: aplicación, backend, scripts de base de datos, pruebas y documentos.', async function (a) {
+    ['Todo vive en un solo repositorio, y GitHub Actions lo prueba en cada cambio, en dos zonas horarias.', async function (a) {
       var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
       var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
-        carp('frontend/', 'La 3.0: React y TypeScript') + carp('backend/', 'Python y FastAPI, en contenedor') + carp('supabase/', '44 scripts numerados (01 a 48) e instalador 00') +
-        carp('tests/', 'Pruebas de reglas, permisos y base') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', '8 flujos automáticos') + '</div>' +
+        carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '44 scripts numerados (01 a 48) e instalador 00 · probados con PGlite 0.5.15') +
+        carp('tests/', 'Reglas, permisos y base · Node 22') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', 'GitHub Actions: 8 flujos · en UTC y America/Bogota') + '</div>' +
         '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 27 tablas, todas con RLS</div><div class="doms">' +
         dom('Requerimientos', 'requerimientos, entes, dependencias, alertas, notificaciones') + dom('Planes', 'planes, hallazgos, acciones, avances, prórrogas') +
         dom('Histórico, directorio y archivo', 'histórico, cargas, directorio, documentos') + dom('Seguridad', 'perfiles, accesos, auditoría encadenada, eventos') +
         '</div><div class="base-p">Copia completa diaria · se conservan 14</div></div>' +
-        L.fuente('ls del repositorio · supabase/ (44 scripts 01-48 sin 11, 35, 42 ni 43, más el 00) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
+        L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (44 scripts 01-48 sin 11, 35, 42 ni 43, más el 00) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
     ['La base tiene veintisiete tablas, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
@@ -465,8 +457,7 @@ window.TG_GUION = [
     }, '6.1'],
     ['La de seguridad halló el registro abierto y PDF visibles; se corrigieron el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
     ['La de rendimiento bajó de treinta y seis a doce los viajes a la base por petición.', async function (a) { await VER(a, '.ag', 0, 3); }, '6.3'],
-    ['La matriz de permisos encontró dos huecos reales, y la prueba de carga, una regla lenta.', async function (a) { await VER(a, '.ag', 400, 5); }, '6.4'],
-    ['El experto en Control Interno ajustó el lenguaje a la ley, y cada validador repitió las pruebas.', async function (a) { await VER(a, '.ag', 400, 7); }, '6.5'],
+    ['La matriz de permisos, la prueba de carga y el experto en Control Interno también cambiaron el rumbo.', async function (a) { await VER(a, '.ag', 900, 7); }, '6.4'],
     // M12
     ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. Las decisiones fueron siempre de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
@@ -476,6 +467,27 @@ window.TG_GUION = [
         L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :22, :24'));
       a.ver(0); await a.cifra('[data-n]', 1400); await a.verTodo(350);
     }, '6.6']
+  ] },
+
+  // ===== ENTREGA · CÓMO SE ENTREGA (pedido de Erika, 8-dic-2026, noche, por el coordinador) =====
+  // Lo que EXISTE hoy y lo que es PLAN se marcan distinto en la lámina. La 7.6 (expediente) quedó dentro de esta lámina.
+  { t: 'Cómo se entrega', abajo: true, frases: [
+    ['Al terminar las pruebas de aceptación, entregamos una versión liberada, con su etiqueta.', async function (a) {
+      var it = function (ic, b, s, hoy) { return '<div class="tj it ' + (hoy ? '' : 'plan') + '"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b><span>' + s + '</span><em>' + (hoy ? 'Existe hoy' : 'Plan') + '</em></div>'; };
+      await a.lamina(L.cab('Cómo se entrega', 'Una <em>versión liberada</em>, lista para instalar', 'Después de la conexión y de las pruebas de aceptación.') + '<div class="g3 entrega">' +
+        it('fa-tag', 'Versión liberada con etiqueta', 'Al terminar la conexión y las pruebas de aceptación', false) +
+        it('fa-box', 'Contenedor del backend', 'Dockerfile listo; la imagen se publica con la versión liberada', true) +
+        it('fa-database', 'Base versionada', '44 scripts numerados y su instalador 00', true) +
+        it('fa-window-maximize', 'Aplicación construida', 'La 3.0 lista para publicar', true) +
+        it('fa-book', 'Manuales y expediente', 'Instalación, migración y operación, con su fuente', true) +
+        it('fa-people-arrows', 'Transferencia de conocimiento', 'Sesiones con el equipo de DATIC', false) +
+        '</div>' + L.fuente('backend/Dockerfile · supabase/00_instalar_todo.sql · docs/datic/INSTALACION_Y_MIGRACION.md · docs/backend/INSTALACION_SERVIDOR.md · docs/datic/GOBIERNO_Y_OPERACION.md · ' +
+          'docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf · etiqueta git existente: v3.0-piloto'));
+      await VER(a, '.entrega .it', 300, 1);
+    }, '7.0a'],
+    ['Contenedor, base versionada, aplicación y manuales, lista para instalar en la infraestructura de DATIC.', async function (a) {
+      await VER(a, '.entrega .it', 450);
+    }, '7.0b']
   ] },
 
   // ===== CAPÍTULO 7 · QUÉ NECESITAMOS DE DATIC Y CIERRE (9:35-10:30) =====
@@ -492,22 +504,24 @@ window.TG_GUION = [
     }, '7.1'],
     ['Segunda: dónde se instala el backend y quién lo monitorea.', function (a) { a.ver(1); }, '7.3'],
     ['Tercera: el correo institucional para los avisos automáticos, hoy apagados.', function (a) { a.ver(2); }, '7.4'],
-    ['Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC.', function (a) { a.ver(3); }, '7.5'],
-    ['El detalle técnico completo, con cada fuente, está en el expediente que les entregamos.', async function (a) {
-      await a.lamina('<div class="vs" style="align-items:center"><div class="it"><div class="k">Expediente técnico</div>' +
-        '<h3>Todo, con su <em>fuente</em></h3><p class="lead">Arquitectura, seguridad, calidad, pruebas, pendientes y lo que se pide a DATIC, con archivo y línea.</p></div>' +
-        '<div></div><div class="it"><div class="portada-pdf"><div class="fr"></div><b>Control de Entes</b>' +
-        '<span>Documentación técnica para DATIC</span><span>Alcaldía Distrital de Santiago de Cali</span>' +
-        '<small>docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf</small></div></div></div>');
-      await a.verTodo(400);
-    }, '7.6']
+    ['Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC.', function (a) { a.ver(3); }, '7.5']
   ] },
+  // CIERRE (Erika, 8-dic-2026, noche): el último momento es de ella. Texto EXACTO del crédito, dicho en dos frases (corte en la
+  // coma) y en pantalla limpia con su nombre en grande. Nada después.
   { t: 'Control de Entes', sinCapitulo: true, frases: [
-    ['Control de Entes: cumplir a tiempo, con evidencia, y preservar la memoria de la Administración Distrital.', function (a) {
+    ['Una idea, una funcionaria y un equipo de inteligencia artificial bajo su dirección.', function (a) {
       a.lamina(null); a.mostrar('tg-final');
     }, '7.7'],
-    ['Desarrollada por Erika Yovanna Torres Valencia, funcionaria de la Secretaría de Gobierno', function (a) { a.autora(); }, '7.8a'],
-    ['que presta sus servicios en la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.', function () {}, '7.8b']
+    ['Control de Entes fue creada por Erika Yovanna Torres Valencia,', async function (a) {
+      var f = document.getElementById('tg-final'); if (f) f.classList.remove('ver');
+      await a.lamina('<div class="centro creditos"><div class="k">Control de Entes fue creada por</div>' +
+        '<div class="nombre it">Erika Yovanna Torres Valencia</div>' +
+        '<p class="it">funcionaria de la Secretaría de Gobierno que presta sus servicios en la Oficina de la Secretaría Privada,<br>al servicio de la Administración Distrital de Santiago de Cali.</p></div>', { oscuro: true });
+      a.ver(0);
+    }, '7.8a'],
+    ['funcionaria de la Secretaría de Gobierno que presta sus servicios en la Oficina de la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.', function (a) {
+      a.ver(1);
+    }, '7.8b']
   ] }
 ];
 // Inserta el capítulo 0b después de la frase 0.2 (posición 2 del primer paso; la 0.3 se quitó)
