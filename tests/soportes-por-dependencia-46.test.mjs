@@ -58,7 +58,10 @@ const REGISTRADOS = [P.reqA, P.reqB, P.avA, P.avB].sort();
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 46 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['46']) : leerScript('00_instalar_todo.sql'));
+  // Ambas bases sin el 49: «antes» porque su protección exige las políticas del 46, y «con46» porque el 49 reescribe
+  // soportes_read con (select …) y esta prueba compara su texto exacto con el que deja el 46 (lectura_previa_46.sql).
+  // El 49 se prueba con todas sus políticas en politicas-rls-rapidas-49.test.mjs.
+  await d.exec(instaladorSin(modo === 'antes' ? ['46', '49'] : ['49']));
   // Como en Supabase: authenticated tiene permisos de tabla sobre storage.objects y la RLS decide (rls.test.mjs:355-356)
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
