@@ -15,6 +15,9 @@ Fuente de cada fila: las políticas y funciones de la base (DISENO §11): ``audi
 «plantillas» (``30_proyectar_respuesta.sql:25-36``); B-31: ``hist_read`` (``03_historico.sql:44-48``) y ``dir_*``
 (``04_directorio_notificaciones.sql:36-40``); B-35: ``req_read`` y ``req_ins`` (``01_schema.sql:354-361``),
 ``cerrar_requerimiento`` (``22:99-101``), ``escalar_requerimiento`` (``44:137-139``) y ``soportes_read`` (``46:81-91``).
+B-37: ``config_*`` (``01:338-339``), ``profiles_*`` (``01:346-351``), ``hcargas_read`` (``16:26-27``),
+``respaldos_leer``, ``eventos_*`` y ``registrar_error_app`` (``17:22-23``, ``:40-46`` y ``:50-63``) y la primera
+barrera de cada Edge Function (admin activo con ``aal2``: ``supabase/functions/*/index.ts``).
 Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
 """
 
@@ -375,5 +378,89 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(404, ROLES_ACTIVOS),
         peticion="/api/v1/requerimientos/soportes/enlace?path=2026/inexistente_1765000000000.pdf",
+    ),
+    # B-37 · sistema (01_schema.sql:338-339; 16_carga_excel.sql:26-27; 17_respaldos_y_monitoreo.sql:22-23, :40-46 y
+    # :50-63) y las funciones resumen-semanal, avisos-planes y respaldo (simuladas en la integración:
+    # tests/ayudas_funciones.py; sin funciones conectadas, 503). Nada cambia datos compartidos: la configuración se
+    # guarda con su valor por defecto (dias_rojo 5, 01:18), el evento y la cuenta no existen (404) y la copia pedida
+    # no está en el depósito (404).
+    FilaMatriz(
+        "GET", "/api/v1/sistema/configuracion", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/sistema/configuracion",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(204, SOLO_ADMIN),
+        json={"dias_rojo": 5},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/sistema/errores",
+        "sesion",
+        usa_base=True,
+        esperado=_con_sesion(204),
+        json={"mensaje": "PRUEBA · matriz B-26", "detalle": {"origen": "matriz"}},
+    ),
+    FilaMatriz(
+        "POST", "/api/v1/sistema/resumen/prueba", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/sistema/avisos/vista-previa", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)
+    ),
+    FilaMatriz("GET", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz("POST", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "GET",
+        "/api/v1/sistema/respaldos/{nombre}/enlace",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion="/api/v1/sistema/respaldos/respaldo_2001-01-01_0000.json.gz/enlace",
+    ),
+    FilaMatriz("GET", "/api/v1/sistema/eventos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/sistema/eventos/{evento_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/sistema/eventos/{ID_INEXISTENTE}",
+        json={"revisado": True},
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/sistema/cargas",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISION),
+    ),
+    # B-37 · cuentas (profiles_read y profiles_upd, 01_schema.sql:346-351; gestion-cuentas, simulada en la integración)
+    FilaMatriz("GET", "/api/v1/cuentas", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "POST",
+        "/api/v1/cuentas/acciones",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+        json={"accion": "enlace_clave", "correo": "persona.ficticia@cali.gov.co"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/cuentas/{cuenta_id}/clave-temporal",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+        peticion=f"/api/v1/cuentas/{UUID_INEXISTENTE}/clave-temporal",
+    ),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/cuentas/{cuenta_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/cuentas/{UUID_INEXISTENTE}",
+        json={"rol": "enlace", "dependencia_id": None, "activo": False},
     ),
 )

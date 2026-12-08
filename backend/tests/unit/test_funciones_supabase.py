@@ -57,7 +57,9 @@ ADAPTADOR_3_0 = RAIZ_REPOSITORIO / "frontend" / "src" / "datos" / "supabase" / "
 
 
 def _usuario(rol: Rol | None = Rol.ADMIN, token: str = TOKEN) -> UsuarioFunciones:
-    sesion = Sesion(sub="00000000-0000-4000-8000-000000000001", aal="aal2", vence=datetime.now(UTC) + timedelta(hours=1))
+    sesion = Sesion(
+        sub="00000000-0000-4000-8000-000000000001", aal="aal2", vence=datetime.now(UTC) + timedelta(hours=1)
+    )
     return UsuarioFunciones(sesion, rol, token)
 
 
@@ -217,9 +219,7 @@ def test_el_backend_da_el_mismo_resultado_que_la_3_0(caso: dict[str, Any]) -> No
         return
     if caso["nombre"] == "avisos_vista_previa":  # la 3.0 pasa el objeto entero; el backend solo el contrato
         contrato = {k: v for k, v in esperado["ok"].items() if k not in ("ok", "vista_previa")}
-        contrato["dependencias"] = [
-            {k: v for k, v in d.items() if k != "activa"} for d in contrato["dependencias"]
-        ]
+        contrato["dependencias"] = [{k: v for k, v in d.items() if k != "activa"} for d in contrato["dependencias"]]
         assert _como_3_0(caso["nombre"], obtenido["ok"]) == contrato
         return
     assert _como_3_0(caso["nombre"], obtenido["ok"]) == esperado["ok"]
@@ -242,27 +242,34 @@ def _error(estado: int, cuerpo: Any) -> ErrorApi:
     return exc.value
 
 
+_SIN_RESPUESTA = (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")
+_SESION = "Sesión no válida. Vuelve a ingresar."
+_SOLO_ADMIN = "Solo el Super administrador puede gestionar cuentas."
+_NO_DESPLEGADA = "La función gestion-cuentas no está desplegada en Supabase (ver docs/DESPLIEGUE.md)."
+_CORREO_REPETIDO = "Ese correo ya pertenece a otra cuenta."
+
+
 @pytest.mark.parametrize(
     ("estado", "cuerpo", "esperado"),
     [
         (400, {"error": "Falta la dependencia."}, (422, "datos_invalidos", "Falta la dependencia.")),
-        (401, {"error": "Sesión no válida. Vuelve a ingresar."}, (401, "credenciales", "Sesión no válida. Vuelve a ingresar.")),
-        (401, b"", (401, "credenciales", "Sesión no válida. Vuelve a ingresar.")),
-        (403, {"error": "Solo el Super administrador puede gestionar cuentas."}, (403, "sin_permiso", "Solo el Super administrador puede gestionar cuentas.")),
+        (401, {"error": _SESION}, (401, "credenciales", _SESION)),
+        (401, b"", (401, "credenciales", _SESION)),
+        (403, {"error": _SOLO_ADMIN}, (403, "sin_permiso", _SOLO_ADMIN)),
         (403, b"<html>", (403, "sin_permiso", "No tiene permiso para esta operación.")),
         (404, {"error": "La cuenta no existe."}, (404, "no_encontrado", "La cuenta no existe.")),
-        (404, {"code": "NOT_FOUND", "message": "Requested function was not found"}, (503, "red", "La función gestion-cuentas no está desplegada en Supabase (ver docs/DESPLIEGUE.md).")),
-        (409, {"error": "Ese correo ya pertenece a otra cuenta."}, (409, "conflicto", "Ese correo ya pertenece a otra cuenta.")),
+        (404, {"code": "NOT_FOUND", "message": "Requested function was not found"}, (503, "red", _NO_DESPLEGADA)),
+        (409, {"error": _CORREO_REPETIDO}, (409, "conflicto", _CORREO_REPETIDO)),
         (500, {"error": "No se pudo crear la dependencia: x"}, (502, "otro", "No se pudo crear la dependencia: x")),
-        (500, b"Internal Server Error", (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
-        (502, {"error": "relevo"}, (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
-        (405, {"error": "Método no permitido"}, (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
-        (302, b"", (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
-        (200, b"[1,2]", (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
-        (200, b"no es json", (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")),
+        (500, b"Internal Server Error", _SIN_RESPUESTA),
+        (502, {"error": "relevo"}, _SIN_RESPUESTA),
+        (405, {"error": "Método no permitido"}, _SIN_RESPUESTA),
+        (302, b"", _SIN_RESPUESTA),
+        (200, b"[1,2]", _SIN_RESPUESTA),
+        (200, b"no es json", _SIN_RESPUESTA),
         (200, {"error": "Acción desconocida."}, (422, "datos_invalidos", "Acción desconocida.")),
     ],
-)  # fmt: skip
+)
 def test_cada_respuesta_de_la_funcion_se_traduce_como_dice_la_tabla(
     estado: int, cuerpo: Any, esperado: tuple[int, str, str]
 ) -> None:
@@ -305,7 +312,12 @@ def test_sin_token_o_sin_rol_no_se_llama_a_nadie(rol: Rol | None, token: str) ->
 
 
 def test_cada_funcion_tiene_su_tope_de_tiempo() -> None:
-    for nombre, segundos in (("gestion-cuentas", 30.0), ("resumen-semanal", 60.0), ("avisos-planes", 30.0), ("respaldo", 120.0)):
+    for nombre, segundos in (
+        ("gestion-cuentas", 30.0),
+        ("resumen-semanal", 60.0),
+        ("avisos-planes", 30.0),
+        ("respaldo", 120.0),
+    ):
         funciones, transporte = _funciones(RespuestaHttp(200, b"{}"))
         asyncio.run(funciones.invocar(_usuario(), nombre, {}))
         assert transporte.pedidas[0][1] == segundos
@@ -407,24 +419,30 @@ def test_con_servidor_local_llega_la_peticion_entera_con_sus_cabeceras() -> None
 
 
 def test_con_servidor_local_un_error_trae_el_texto_de_la_funcion() -> None:
-    with servidor(lambda h: responder(h, 403, '{"error":"Solo el Super administrador."}'.encode())) as (base, _):
-        with pytest.raises(ErrorApi) as exc:
-            asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
+    with (
+        servidor(lambda h: responder(h, 403, b'{"error":"Solo el Super administrador."}')) as (base, _),
+        pytest.raises(ErrorApi) as exc,
+    ):
+        asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
     assert (exc.value.estado, exc.value.detalle) == (403, "Solo el Super administrador.")
 
 
 def test_con_servidor_local_no_sigue_redirecciones() -> None:
-    with servidor(lambda h: responder(h, 307, b"", {"Location": "http://127.0.0.1:9/robado"})) as (base, recibidas):
-        with pytest.raises(ErrorApi) as exc:
-            asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
+    with (
+        servidor(lambda h: responder(h, 307, b"", {"Location": "http://127.0.0.1:9/robado"})) as (base, recibidas),
+        pytest.raises(ErrorApi) as exc,
+    ):
+        asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
     assert exc.value.estado == 503
     assert len(recibidas) == 1  # una sola petición: el token no viajó a otro sitio
 
 
 def test_con_servidor_local_una_respuesta_enorme_se_corta() -> None:
-    with servidor(lambda h: responder(h, 200, b"{" + b" " * (1024 * 1024 + 10) + b"}")) as (base, _):
-        with pytest.raises(ErrorApi) as exc:
-            asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "avisos-planes", {}))
+    with (
+        servidor(lambda h: responder(h, 200, b"{" + b" " * (1024 * 1024 + 10) + b"}")) as (base, _),
+        pytest.raises(ErrorApi) as exc,
+    ):
+        asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "avisos-planes", {}))
     assert exc.value.estado == 503
 
 
@@ -435,10 +453,11 @@ def test_con_servidor_local_el_tiempo_agotado_no_cuelga(monkeypatch: pytest.Monk
         time.sleep(2.5)
         responder(h, 200, b"{}")
 
-    inicio = time.monotonic()
     with servidor(lento) as (base, _):
+        inicio = time.monotonic()
         with pytest.raises(ErrorApi) as exc:
             asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
+        # Medido ANTES de cerrar el servidor (que espera a que el manejador lento termine).
         assert time.monotonic() - inicio < 2.4
     assert exc.value.estado == 503
 
