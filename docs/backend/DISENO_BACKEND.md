@@ -1556,3 +1556,9 @@ decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
   `modules/auditoria/infraestructura/repositorio_bd.py:29`): misma hora, texto distinto al de la 3.0 cuando los
   microsegundos terminan en cero. No se cambió aquí (fuera de B-36); se reporta para decidir.
 - `v19`, `v20`, `v28`, `v31` siempre `true` (el esquema conocido ya tiene 19, 20, 28 y 31); `traslados` nunca `null`.
+- Salidas reales (7-dic-2026, PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida en las
+  pruebas de la API): sin base `1652 passed, 9 xfailed` (tras agregar las 3 rutas a `tests/contrato/test_openapi.py`;
+  antes 1 fallo por eso); integración completa `670 passed in 1080.78s`; `ruff check`, `ruff format --check`, `mypy`
+  (181 archivos), `lint-imports` (4 contratos) y `openapi --revisar` en verde. Mutaciones que hicieron fallar las
+  pruebas: `numeric` como texto (paridad con `to_jsonb`), horas con `isoformat()` (2 unitarias), orden de acciones
+  solo por `id` y una columna menos en el SQL de avances (unitarias).
