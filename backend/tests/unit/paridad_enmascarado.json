@@ -1,0 +1,2090 @@
+{
+  "fuentes": {
+    "frontend/src/dominio/historico.ts": {
+      "encabezado": "export function ocultarDatosPersonales(",
+      "huella": "3a9add354380f73f04324d4c75c96fab0aaa1a09acc447ffb42afdddce2a2b31"
+    },
+    "src/js/10-historico-y-directorio-datos.js": {
+      "encabezado": "function maskPII(s) {",
+      "huella": "1b83d53c7d8c6f17b1a94bc6f8d7ee74108c361f485b882906535d18ff78cf98"
+    }
+  },
+  "casos": [
+    {
+      "entrada": null,
+      "salida": ""
+    },
+    {
+      "entrada": null,
+      "salida": ""
+    },
+    {
+      "entrada": "",
+      "salida": ""
+    },
+    {
+      "entrada": " ",
+      "salida": " "
+    },
+    {
+      "entrada": "\t\n",
+      "salida": "\t\n"
+    },
+    {
+      "entrada": "Solicitud de información presupuestal",
+      "salida": "Solicitud de información presupuestal"
+    },
+    {
+      "entrada": "Derecho de petición del peticionario Juan Pérez Gómez sobre obras",
+      "salida": "Derecho de petición del peticionario [nombre reservado] sobre obras"
+    },
+    {
+      "entrada": "Queja de la señora María de los Ángeles Ruiz, vecina del barrio",
+      "salida": "Queja de la señora [nombre reservado] vecina del barrio"
+    },
+    {
+      "entrada": "Solicitud a favor de Ana Lucía Torres y otros",
+      "salida": "Solicitud a favor [nombre reservado] y otros"
+    },
+    {
+      "entrada": "a favor de la Secretaría de Salud",
+      "salida": "a favor de la Secretaría de Salud"
+    },
+    {
+      "entrada": "menor de edad con discapacidad",
+      "salida": "menor de edad con discapacidad"
+    },
+    {
+      "entrada": "menor de edad Pedro Ramírez",
+      "salida": "menor de edad Pedro Ramírez"
+    },
+    {
+      "entrada": "Caso del menor Pedro Ramírez Díaz de 12 años",
+      "salida": "Caso del menor [nombre reservado] de 12 años"
+    },
+    {
+      "entrada": "niño Juan",
+      "salida": "niño [nombre reservado]"
+    },
+    {
+      "entrada": "niña Sofía Gómez",
+      "salida": "niña [nombre reservado]"
+    },
+    {
+      "entrada": "NIÑA SOFÍA",
+      "salida": "NIÑA [nombre reservado]"
+    },
+    {
+      "entrada": "SEÑORA Luz Marina Ospina",
+      "salida": "SEÑORA [nombre reservado]"
+    },
+    {
+      "entrada": "Señor(a) Pedro",
+      "salida": "Señor(a) [nombre reservado]"
+    },
+    {
+      "entrada": "Sr. Carlos Andrés Mejía",
+      "salida": "Sr. [nombre reservado]"
+    },
+    {
+      "entrada": "Sra. Elena",
+      "salida": "Sra. [nombre reservado]"
+    },
+    {
+      "entrada": "el ciudadano Contralor General pide",
+      "salida": "el ciudadano Contralor General pide"
+    },
+    {
+      "entrada": "accionante Personero Municipal",
+      "salida": "accionante Personero Municipal"
+    },
+    {
+      "entrada": "solicitante: Jorge Iván Duque",
+      "salida": "solicitante: [nombre reservado]"
+    },
+    {
+      "entrada": "quejoso Luis; denunciante Marta",
+      "salida": "quejoso [nombre reservado] denunciante [nombre reservado]"
+    },
+    {
+      "entrada": "usuario Andrés, paciente Rosa",
+      "salida": "usuario [nombre reservado] paciente [nombre reservado]"
+    },
+    {
+      "entrada": "estudiante José y estudiantes Ana María",
+      "salida": "estudiante [nombre reservado] y estudiantes [nombre reservado]"
+    },
+    {
+      "entrada": "joven Kevin Alexis Rodríguez Arango Pérez Mejía Gómez",
+      "salida": "joven [nombre reservado] Gómez"
+    },
+    {
+      "entrada": "C.C. 1.234.567.890 del peticionario",
+      "salida": "[documento reservado] del peticionario"
+    },
+    {
+      "entrada": "CC 12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cc12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "C. C. 12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "C.C.12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cédula No. 12345",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "CÉDULA N° 98.765.432",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "Cédula Nº 98765432",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cedula # 98765432",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cédula: 1234",
+      "salida": "cédula: 1234"
+    },
+    {
+      "entrada": "T.I. 1234567",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "TI 1098765432",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "NUIP 123456",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "PPT #12345",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "ppt: 55555",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "xcédula 123456",
+      "salida": "xcédula 123456"
+    },
+    {
+      "entrada": "radicado 2026-000123 del ente",
+      "salida": "radicado 2026-000123 del ente"
+    },
+    {
+      "entrada": "peticionario Juan Pérez 1.234.567.",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Laura Gil 98765432..",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Laura Gil, cédula 98765432",
+      "salida": "peticionaria [nombre reservado] [documento reservado]"
+    },
+    {
+      "entrada": "Peticionario:   Juan\tPérez\nGómez",
+      "salida": "Peticionario: [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Juan Pérez",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Juan　Pérez﻿Gómez",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Ĵuan Pérez",
+      "salida": "peticionario Ĵuan Pérez"
+    },
+    {
+      "entrada": "peticionario Émile Zola",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Øyvind",
+      "salida": "peticionario Øyvind"
+    },
+    {
+      "entrada": "señor ſantiago",
+      "salida": "señor ſantiago"
+    },
+    {
+      "entrada": "ciudadano Kelvin Kelvin",
+      "salida": "ciudadano [nombre reservado] Kelvin"
+    },
+    {
+      "entrada": "usuarıo Juan",
+      "salida": "usuarıo Juan"
+    },
+    {
+      "entrada": "menor Ñoño Ñáñez",
+      "salida": "menor [nombre reservado]"
+    },
+    {
+      "entrada": "favor del Juan",
+      "salida": "favor [nombre reservado]"
+    },
+    {
+      "entrada": "favor de",
+      "salida": "favor de"
+    },
+    {
+      "entrada": "peticionario",
+      "salida": "peticionario"
+    },
+    {
+      "entrada": "peticionario de la Alcaldía",
+      "salida": "peticionario de la Alcaldía"
+    },
+    {
+      "entrada": "peticionario Juan de",
+      "salida": "peticionario [nombre reservado] de"
+    },
+    {
+      "entrada": "peticionario Juan de la Cruz y Pérez",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario O'Neill-Smith",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "Peticionario J.",
+      "salida": "Peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "Emoji 😀 peticionario Juan 😀 Pérez",
+      "salida": "Emoji 😀 peticionario [nombre reservado] 😀 Pérez"
+    },
+    {
+      "entrada": "solicitante Secretario de Gobierno",
+      "salida": "solicitante Secretario de Gobierno"
+    },
+    {
+      "entrada": "solicitante Alcalde Encargado",
+      "salida": "solicitante Alcalde Encargado"
+    },
+    {
+      "entrada": "Solicitante Procuraduría",
+      "salida": "Solicitante Procuraduría"
+    },
+    {
+      "entrada": "paciente Defensor del Pueblo",
+      "salida": "paciente Defensor del Pueblo"
+    },
+    {
+      "entrada": "[nombre reservado] 123456",
+      "salida": "[nombre reservado]"
+    },
+    {
+      "entrada": "DERECHO DE PETICIÓN PETICIONARIO JUAN PÉREZ C.C. 16.789.123",
+      "salida": "DERECHO DE PETICIÓN PETICIONARIO [nombre reservado] [documento reservado]"
+    },
+    {
+      "entrada": "  peticionario   Juan  ",
+      "salida": "  peticionario [nombre reservado]  "
+    },
+    {
+      "entrada": "peticionario,Juan",
+      "salida": "peticionario,Juan"
+    },
+    {
+      "entrada": "señora(a) Ana",
+      "salida": "señora(a) Ana"
+    },
+    {
+      "entrada": "menor (Juan Pérez)",
+      "salida": "menor (Juan Pérez)"
+    },
+    {
+      "entrada": "Sr.Juan Pérez",
+      "salida": "Sr.Juan Pérez"
+    },
+    {
+      "entrada": "peticionarioJuan Pérez",
+      "salida": "peticionarioJuan Pérez"
+    },
+    {
+      "entrada": "peticionario\u001cJuan\u001dPérez",
+      "salida": "peticionario\u001cJuan\u001dPérez"
+    },
+    {
+      "entrada": "peticionario᠎Juan Pérez",
+      "salida": "peticionario᠎Juan Pérez"
+    },
+    {
+      "entrada": "peticionario Juan Pérez Gómez Ruiz Díaz",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "C.C. 12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "C.C. 12345678",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "Cédula 12345678",
+      "salida": "Cédula 12345678"
+    },
+    {
+      "entrada": "cédulaNo. 12345678",
+      "salida": "cédulaNo. 12345678"
+    },
+    {
+      "entrada": "PETICIONARIO JOSÉ ÁLVAREZ ÑÚÑEZ",
+      "salida": "PETICIONARIO [nombre reservado]"
+    },
+    {
+      "entrada": "SEÑOR(A) ÁNGELA",
+      "salida": "SEÑOR(A) [nombre reservado]"
+    },
+    {
+      "entrada": "SEÑORA ángela",
+      "salida": "SEÑORA ángela"
+    },
+    {
+      "entrada": "señora Ángela María Ñañez",
+      "salida": "señora [nombre reservado]"
+    },
+    {
+      "entrada": "Peticionario Juan Pérez cédula 1 234 567",
+      "salida": "Peticionario [nombre reservado] cédula 1 234 567"
+    },
+    {
+      "entrada": "C.C. 1 234 567 890",
+      "salida": "C.C. 1 234 567 890"
+    },
+    {
+      "entrada": "CC 12.345.678-9",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cédula N. 12.345",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cédula N°: 12345",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "cédula nº12345",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "C.C １２３４５６７８",
+      "salida": "C.C １２３４５６７８"
+    },
+    {
+      "entrada": "TI 12 345",
+      "salida": "TI 12 345"
+    },
+    {
+      "entrada": "NUIP: 1.0.2.3.4",
+      "salida": "[documento reservado]"
+    },
+    {
+      "entrada": "xCC 123456 yCC 1234567",
+      "salida": "xCC 123456 yCC 1234567"
+    },
+    {
+      "entrada": "peticionario İsmail Şahin",
+      "salida": "peticionario İsmail Şahin"
+    },
+    {
+      "entrada": "peticionario Jürgen Müller",
+      "salida": "peticionario Jürgen Müller"
+    },
+    {
+      "entrada": "ciudadana Ẽlena",
+      "salida": "ciudadana Ẽlena"
+    },
+    {
+      "entrada": "ciudadana ELENA DE LA CRUZ, cédula 12345678",
+      "salida": "ciudadana [nombre reservado] [documento reservado]"
+    },
+    {
+      "entrada": "favor de LA SEÑORA ANA",
+      "salida": "favor [nombre reservado]"
+    },
+    {
+      "entrada": "a favor del menor JUAN PABLO",
+      "salida": "a favor del menor [nombre reservado]"
+    },
+    {
+      "entrada": "[nombre reservado] 123456",
+      "salida": "[nombre reservado]"
+    },
+    {
+      "entrada": "[nombre reservado] 1.234.567...",
+      "salida": "[nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Juan Pérez　　123456",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra del barrio. ",
+      "salida": "Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. Derecho de petición del peticionario [nombre reservado] [documento reservado], sobre la obra del barrio. "
+    },
+    {
+      "entrada": "peticionario Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan ",
+      "salida": "peticionario [nombre reservado] Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan Juan "
+    },
+    {
+      "entrada": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx cédula 123456",
+      "salida": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx [documento reservado]"
+    },
+    {
+      "entrada": "peticionaria Ana de las Mercedes Ruiz",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Ana del Carmen Ruiz",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Ana la Mona Ruiz",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Ana los Ríos Ruiz",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Juan y Pedro Ruiz",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionario Juan e Isabel Ruiz",
+      "salida": "peticionario [nombre reservado]"
+    },
+    {
+      "entrada": "peticionaria Ana DE LAS Mercedes Ruiz",
+      "salida": "peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "favor del menor Juan",
+      "salida": "favor del menor [nombre reservado]"
+    },
+    {
+      "entrada": "PPT 12-345-678\tmenor　niño　e",
+      "salida": "[documento reservado]\tmenor　niño　e"
+    },
+    {
+      "entrada": "N°　Alcaldía T.I.\tla e solicitante　Peticionaria la　la　ciudadano　obra",
+      "salida": "N°　Alcaldía T.I.\tla e solicitante [nombre reservado] la　la　ciudadano　obra"
+    },
+    {
+      "entrada": "T.I. Señora Gómez;　María\tContralor",
+      "salida": "T.I. Señora [nombre reservado]　María\tContralor"
+    },
+    {
+      "entrada": "N°　solicitante　menor x niño Señora e 2026-000001 informe　2026-000001　edad",
+      "salida": "N°　solicitante　menor x niño [nombre reservado] e 2026-000001 informe　2026-000001　edad"
+    },
+    {
+      "entrada": "x Señora Ana-María　ciudadano　Juan　1.234.567\tT.I. Gómez; ÑUÑEZ",
+      "salida": "x Señora [nombre reservado]　ciudadano [nombre reservado]\tT.I. Gómez; ÑUÑEZ"
+    },
+    {
+      "entrada": "e obra informe",
+      "salida": "e obra informe"
+    },
+    {
+      "entrada": "María edad x PPT\tinforme PPT\tGómez; Peticionaria\tciudadano",
+      "salida": "María edad x PPT\tinforme PPT\tGómez; Peticionaria\tciudadano"
+    },
+    {
+      "entrada": "Juan\tſ　1.234.567 e Alcaldía 1.234.567 solicitante\te obra　N° T.I.",
+      "salida": "Juan\tſ　1.234.567 e Alcaldía 1.234.567 solicitante\te obra　N° T.I."
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "e edad niño informe Peticionaria　menor edad",
+      "salida": "e edad niño informe Peticionaria　menor edad"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "niño menor obra",
+      "salida": "niño menor obra"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "12-345-678\t2026-000001 obra ſ niño\tMaría Peticionaria\tAna-María ciudadano Juan solicitante",
+      "salida": "12-345-678\t2026-000001 obra ſ niño [nombre reservado] ciudadano [nombre reservado] solicitante"
+    },
+    {
+      "entrada": "Juan PPT\t1.234.567 T.I.　la",
+      "salida": "Juan [documento reservado] T.I.　la"
+    },
+    {
+      "entrada": "cédula Juan\tla",
+      "salida": "cédula Juan\tla"
+    },
+    {
+      "entrada": "María　Juan\tcédula Gómez; Señora",
+      "salida": "María　Juan\tcédula Gómez; Señora"
+    },
+    {
+      "entrada": "Peticionaria obra cédula x e　edad PPT Peticionaria ÑUÑEZ e\tAna-María",
+      "salida": "Peticionaria obra cédula x e　edad PPT Peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "e　cédula Peticionaria edad x",
+      "salida": "e　cédula Peticionaria edad x"
+    },
+    {
+      "entrada": "2026-000001　cédula\tJuan ſ　Juan 12-345-678 cédula",
+      "salida": "2026-000001　cédula\tJuan ſ　Juan 12-345-678 cédula"
+    },
+    {
+      "entrada": "Ana-María　ſ　12-345-678\tAna-María informe",
+      "salida": "Ana-María　ſ　12-345-678\tAna-María informe"
+    },
+    {
+      "entrada": "solicitante edad　12-345-678 N°　la　PPT Señora",
+      "salida": "solicitante edad　12-345-678 N°　la　PPT Señora"
+    },
+    {
+      "entrada": "x PPT ſ 1.234.567\t12-345-678",
+      "salida": "x PPT ſ 1.234.567\t12-345-678"
+    },
+    {
+      "entrada": "solicitante Alcaldía 2026-000001　PPT　2026-000001 Alcaldía 1.234.567",
+      "salida": "solicitante Alcaldía 2026-000001　[documento reservado] Alcaldía 1.234.567"
+    },
+    {
+      "entrada": "x cédula niño\tSeñora menor Contralor\t1.234.567　Contralor　Gómez;",
+      "salida": "x cédula niño [nombre reservado] menor Contralor\t1.234.567　Contralor　Gómez;"
+    },
+    {
+      "entrada": "PPT　Contralor　Señora",
+      "salida": "PPT　Contralor　Señora"
+    },
+    {
+      "entrada": "Peticionaria Ana-María ſ\tobra Juan",
+      "salida": "Peticionaria [nombre reservado] ſ\tobra Juan"
+    },
+    {
+      "entrada": "Alcaldía Señora　edad Ana-María solicitante niño 12-345-678",
+      "salida": "Alcaldía Señora　edad Ana-María solicitante niño 12-345-678"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "menor Juan Peticionaria",
+      "salida": "menor [nombre reservado]"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "edad　menor Contralor informe Gómez; 1.234.567 ciudadano PPT Contralor\tPPT María",
+      "salida": "edad　menor Contralor informe Gómez; 1.234.567 ciudadano [nombre reservado] Contralor\tPPT María"
+    },
+    {
+      "entrada": "Ana-María　N° 1.234.567 edad 2026-000001\t12-345-678\tJuan\tGómez; menor",
+      "salida": "Ana-María　N° 1.234.567 edad 2026-000001\t12-345-678\tJuan\tGómez; menor"
+    },
+    {
+      "entrada": "edad 2026-000001 informe",
+      "salida": "edad 2026-000001 informe"
+    },
+    {
+      "entrada": "Contralor Alcaldía\te solicitante N° obra 12-345-678　Gómez; ÑUÑEZ",
+      "salida": "Contralor Alcaldía\te solicitante N° obra 12-345-678　Gómez; ÑUÑEZ"
+    },
+    {
+      "entrada": "e Gómez;\tla\tedad　PPT la\tx",
+      "salida": "e Gómez;\tla\tedad　PPT la\tx"
+    },
+    {
+      "entrada": "N° edad menor niño Señora",
+      "salida": "N° edad menor niño [nombre reservado]"
+    },
+    {
+      "entrada": "edad　Alcaldía x　PPT\tPeticionaria 12-345-678 María e\tGómez; edad\tPeticionaria",
+      "salida": "edad　Alcaldía x　PPT\tPeticionaria 12-345-678 María e\tGómez; edad\tPeticionaria"
+    },
+    {
+      "entrada": "Contralor\tN°　ſ María N°　la\tN° Señora T.I.",
+      "salida": "Contralor\tN°　ſ María N°　la\tN° Señora [nombre reservado]"
+    },
+    {
+      "entrada": "N°　obra\tsolicitante　12-345-678 obra Ana-María Gómez; 2026-000001 Peticionaria e e",
+      "salida": "N°　obra\tsolicitante　12-345-678 obra Ana-María Gómez; 2026-000001 Peticionaria e e"
+    },
+    {
+      "entrada": "1.234.567",
+      "salida": "1.234.567"
+    },
+    {
+      "entrada": "Peticionaria Contralor Ana-María　Gómez;　Alcaldía　e e",
+      "salida": "Peticionaria Contralor Ana-María　Gómez;　Alcaldía　e e"
+    },
+    {
+      "entrada": "ciudadano",
+      "salida": "ciudadano"
+    },
+    {
+      "entrada": "solicitante Alcaldía cédula niño PPT Juan N°",
+      "salida": "solicitante Alcaldía cédula niño [nombre reservado] N°"
+    },
+    {
+      "entrada": "cédula Juan\tJuan　niño　ÑUÑEZ",
+      "salida": "cédula Juan\tJuan　niño [nombre reservado]"
+    },
+    {
+      "entrada": "PPT 2026-000001　Juan",
+      "salida": "[documento reservado]　Juan"
+    },
+    {
+      "entrada": "Contralor　Alcaldía Ana-María　la ſ\tſ Señora Gómez;\t2026-000001",
+      "salida": "Contralor　Alcaldía Ana-María　la ſ\tſ Señora [nombre reservado]"
+    },
+    {
+      "entrada": "e Ana-María edad",
+      "salida": "e Ana-María edad"
+    },
+    {
+      "entrada": "PPT obra　PPT 2026-000001\t12-345-678",
+      "salida": "PPT obra　[documento reservado]\t12-345-678"
+    },
+    {
+      "entrada": "Peticionaria ſ Alcaldía\tMaría obra Contralor Contralor María Juan la Alcaldía",
+      "salida": "Peticionaria ſ Alcaldía\tMaría obra Contralor Contralor María Juan la Alcaldía"
+    },
+    {
+      "entrada": "Peticionaria　ſ　T.I.\tcédula　obra",
+      "salida": "Peticionaria　ſ　T.I.\tcédula　obra"
+    },
+    {
+      "entrada": "informe\t12-345-678 edad　Señora ciudadano María María",
+      "salida": "informe\t12-345-678 edad　Señora ciudadano [nombre reservado]"
+    },
+    {
+      "entrada": "Peticionaria ciudadano solicitante 12-345-678　T.I.",
+      "salida": "Peticionaria ciudadano solicitante 12-345-678　T.I."
+    },
+    {
+      "entrada": "solicitante 12-345-678\tinforme",
+      "salida": "solicitante 12-345-678\tinforme"
+    },
+    {
+      "entrada": "María Gómez; Alcaldía N° Señora",
+      "salida": "María Gómez; Alcaldía N° Señora"
+    },
+    {
+      "entrada": "María Contralor N°",
+      "salida": "María Contralor N°"
+    },
+    {
+      "entrada": "12-345-678 ſ e 2026-000001 N° x　menor\tMaría\tContralor",
+      "salida": "12-345-678 ſ e 2026-000001 N° x　menor [nombre reservado]\tContralor"
+    },
+    {
+      "entrada": "Peticionaria\t2026-000001 N° cédula Señora　Señora e obra\tContralor 1.234.567 informe",
+      "salida": "Peticionaria\t2026-000001 N° cédula Señora [nombre reservado] e obra\tContralor 1.234.567 informe"
+    },
+    {
+      "entrada": "María",
+      "salida": "María"
+    },
+    {
+      "entrada": "María\tContralor Contralor Gómez; T.I. Señora　Peticionaria 12-345-678　menor　María 1.234.567",
+      "salida": "María\tContralor Contralor Gómez; T.I. Señora [nombre reservado]　menor [nombre reservado]"
+    },
+    {
+      "entrada": "niño\tAlcaldía　Alcaldía solicitante　PPT　x 1.234.567 1.234.567 María",
+      "salida": "niño\tAlcaldía　Alcaldía solicitante [nombre reservado]　x 1.234.567 1.234.567 María"
+    },
+    {
+      "entrada": "Juan　solicitante ciudadano 2026-000001　Ana-María ÑUÑEZ ÑUÑEZ",
+      "salida": "Juan　solicitante ciudadano 2026-000001　Ana-María ÑUÑEZ ÑUÑEZ"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "e\tedad　x　ſ　edad informe María",
+      "salida": "e\tedad　x　ſ　edad informe María"
+    },
+    {
+      "entrada": "N° Peticionaria menor informe PPT",
+      "salida": "N° Peticionaria menor informe PPT"
+    },
+    {
+      "entrada": "Señora María　Gómez; la x　cédula ſ",
+      "salida": "Señora [nombre reservado] la x　cédula ſ"
+    },
+    {
+      "entrada": "1.234.567\tSeñora Contralor Peticionaria Ana-María Alcaldía T.I.　Señora\tGómez;",
+      "salida": "1.234.567\tSeñora Contralor Peticionaria [nombre reservado] Alcaldía T.I.　Señora [nombre reservado]"
+    },
+    {
+      "entrada": "1.234.567　Ana-María　1.234.567\tciudadano 12-345-678　2026-000001　2026-000001",
+      "salida": "1.234.567　Ana-María　1.234.567\tciudadano 12-345-678　2026-000001　2026-000001"
+    },
+    {
+      "entrada": "T.I.\tx　1.234.567 2026-000001 la",
+      "salida": "T.I.\tx　1.234.567 2026-000001 la"
+    },
+    {
+      "entrada": "Ana-María ciudadano María PPT e　1.234.567 Gómez; María T.I. María obra",
+      "salida": "Ana-María ciudadano [nombre reservado] e　1.234.567 Gómez; María T.I. María obra"
+    },
+    {
+      "entrada": "12-345-678\t2026-000001 ſ\tinforme\tÑUÑEZ ſ María　obra x",
+      "salida": "12-345-678\t2026-000001 ſ\tinforme\tÑUÑEZ ſ María　obra x"
+    },
+    {
+      "entrada": "Gómez; la Ana-María",
+      "salida": "Gómez; la Ana-María"
+    },
+    {
+      "entrada": "niño ciudadano\t2026-000001 niño\tciudadano",
+      "salida": "niño ciudadano\t2026-000001 niño\tciudadano"
+    },
+    {
+      "entrada": "menor Señora　niño",
+      "salida": "menor [nombre reservado]　niño"
+    },
+    {
+      "entrada": "niño",
+      "salida": "niño"
+    },
+    {
+      "entrada": "solicitante ÑUÑEZ Juan N° Ana-María la ciudadano 1.234.567\tContralor e　informe",
+      "salida": "solicitante [nombre reservado] N° Ana-María la ciudadano 1.234.567\tContralor e　informe"
+    },
+    {
+      "entrada": "obra",
+      "salida": "obra"
+    },
+    {
+      "entrada": "edad Alcaldía Contralor　informe PPT\tMaría　ÑUÑEZ informe PPT niño x",
+      "salida": "edad Alcaldía Contralor　informe PPT\tMaría　ÑUÑEZ informe PPT niño x"
+    },
+    {
+      "entrada": "Señora María　solicitante María obra　informe\tJuan edad ſ",
+      "salida": "Señora [nombre reservado]　solicitante [nombre reservado] obra　informe\tJuan edad ſ"
+    },
+    {
+      "entrada": "Alcaldía\tPeticionaria　menor cédula T.I.　T.I. cédula Ana-María ÑUÑEZ　ÑUÑEZ　x",
+      "salida": "Alcaldía\tPeticionaria　menor cédula T.I.　T.I. cédula Ana-María ÑUÑEZ　ÑUÑEZ　x"
+    },
+    {
+      "entrada": "Señora Ana-María PPT　e Juan",
+      "salida": "Señora [nombre reservado]"
+    },
+    {
+      "entrada": "Juan　edad　María　12-345-678 Señora Señora　T.I.",
+      "salida": "Juan　edad　María　12-345-678 Señora [nombre reservado]"
+    },
+    {
+      "entrada": "Juan",
+      "salida": "Juan"
+    },
+    {
+      "entrada": "ſ solicitante\tmenor PPT informe cédula ſ",
+      "salida": "ſ solicitante\tmenor [nombre reservado] informe cédula ſ"
+    },
+    {
+      "entrada": "ciudadano",
+      "salida": "ciudadano"
+    },
+    {
+      "entrada": "María x obra　12-345-678\tN°\tciudadano\tedad",
+      "salida": "María x obra　12-345-678\tN°\tciudadano\tedad"
+    },
+    {
+      "entrada": "Peticionaria niño Alcaldía cédula informe　cédula　Ana-María\tÑUÑEZ Contralor",
+      "salida": "Peticionaria niño Alcaldía cédula informe　cédula　Ana-María\tÑUÑEZ Contralor"
+    },
+    {
+      "entrada": "N° menor　niño x　1.234.567\tAna-María　12-345-678",
+      "salida": "N° menor　niño x　1.234.567\tAna-María　12-345-678"
+    },
+    {
+      "entrada": "1.234.567 2026-000001 menor N° Juan e　ſ 1.234.567 la",
+      "salida": "1.234.567 2026-000001 menor N° Juan e　ſ 1.234.567 la"
+    },
+    {
+      "entrada": "Señora\tAna-María\tedad",
+      "salida": "Señora [nombre reservado]\tedad"
+    },
+    {
+      "entrada": "2026-000001 Señora Ana-María N° informe ſ　solicitante N° niño",
+      "salida": "2026-000001 Señora [nombre reservado] N° informe ſ　solicitante N° niño"
+    },
+    {
+      "entrada": "cédula\tÑUÑEZ Señora Señora María x informe　Ana-María T.I.　PPT 1.234.567",
+      "salida": "cédula\tÑUÑEZ Señora [nombre reservado] x informe　Ana-María T.I.　[documento reservado]"
+    },
+    {
+      "entrada": "N° Gómez; menor　Ana-María\tla ÑUÑEZ Alcaldía PPT ciudadano",
+      "salida": "N° Gómez; menor [nombre reservado] Alcaldía PPT ciudadano"
+    },
+    {
+      "entrada": "ciudadano 2026-000001 Ana-María\tPPT informe　ciudadano solicitante solicitante\te\tsolicitante T.I.",
+      "salida": "ciudadano 2026-000001 Ana-María\tPPT informe　ciudadano solicitante solicitante\te\tsolicitante [nombre reservado]"
+    },
+    {
+      "entrada": "menor menor　menor solicitante\tobra　12-345-678\tGómez; informe Señora",
+      "salida": "menor menor　menor solicitante\tobra　12-345-678\tGómez; informe Señora"
+    },
+    {
+      "entrada": "niño Ana-María 1.234.567　PPT ſ ÑUÑEZ ſ",
+      "salida": "niño [nombre reservado]　PPT ſ ÑUÑEZ ſ"
+    },
+    {
+      "entrada": "informe　Alcaldía　cédula\t1.234.567 Contralor",
+      "salida": "informe　Alcaldía　[documento reservado] Contralor"
+    },
+    {
+      "entrada": "Juan　la María",
+      "salida": "Juan　la María"
+    },
+    {
+      "entrada": "e",
+      "salida": "e"
+    },
+    {
+      "entrada": "menor　la　menor",
+      "salida": "menor　la　menor"
+    },
+    {
+      "entrada": "x María\tN° cédula\tla　Alcaldía\t12-345-678 niño Contralor",
+      "salida": "x María\tN° cédula\tla　Alcaldía\t12-345-678 niño Contralor"
+    },
+    {
+      "entrada": "Ana-María ÑUÑEZ la",
+      "salida": "Ana-María ÑUÑEZ la"
+    },
+    {
+      "entrada": "Señora x la\tAna-María　Juan",
+      "salida": "Señora x la\tAna-María　Juan"
+    },
+    {
+      "entrada": "Ana-María　obra\tobra edad ciudadano obra\tsolicitante",
+      "salida": "Ana-María　obra\tobra edad ciudadano obra\tsolicitante"
+    },
+    {
+      "entrada": "x Ana-María\tJuan Alcaldía ciudadano",
+      "salida": "x Ana-María\tJuan Alcaldía ciudadano"
+    },
+    {
+      "entrada": "Peticionaria 2026-000001\tMaría\tla Alcaldía ciudadano ciudadano Juan menor e niño",
+      "salida": "Peticionaria 2026-000001\tMaría\tla Alcaldía ciudadano ciudadano [nombre reservado] menor e niño"
+    },
+    {
+      "entrada": "Señora ciudadano\t1.234.567　ÑUÑEZ　Señora cédula\t2026-000001　N° N°",
+      "salida": "Señora ciudadano\t1.234.567　ÑUÑEZ　Señora [documento reservado]　N° N°"
+    },
+    {
+      "entrada": "obra\tla　cédula",
+      "salida": "obra\tla　cédula"
+    },
+    {
+      "entrada": "María",
+      "salida": "María"
+    },
+    {
+      "entrada": "e informe\tcédula obra x niño Peticionaria Señora\tciudadano　edad informe",
+      "salida": "e informe\tcédula obra x niño [nombre reservado]\tciudadano　edad informe"
+    },
+    {
+      "entrada": "Contralor",
+      "salida": "Contralor"
+    },
+    {
+      "entrada": "Gómez; Juan Juan",
+      "salida": "Gómez; Juan Juan"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "informe 12-345-678 Señora PPT Juan　Alcaldía Juan",
+      "salida": "informe 12-345-678 Señora [nombre reservado]　Alcaldía Juan"
+    },
+    {
+      "entrada": "ciudadano solicitante Señora informe\tContralor\tÑUÑEZ Gómez; Gómez;\tContralor",
+      "salida": "ciudadano solicitante [nombre reservado] informe\tContralor\tÑUÑEZ Gómez; Gómez;\tContralor"
+    },
+    {
+      "entrada": "ſ\tſ x",
+      "salida": "ſ\tſ x"
+    },
+    {
+      "entrada": "x informe T.I. ſ\tPPT menor María ſ\tinforme",
+      "salida": "x informe T.I. ſ\tPPT menor [nombre reservado] ſ\tinforme"
+    },
+    {
+      "entrada": "solicitante　N° cédula x　N° Alcaldía　1.234.567\tJuan Alcaldía　Ana-María\tContralor",
+      "salida": "solicitante　N° cédula x　N° Alcaldía　1.234.567\tJuan Alcaldía　Ana-María\tContralor"
+    },
+    {
+      "entrada": "Gómez;",
+      "salida": "Gómez;"
+    },
+    {
+      "entrada": "Peticionaria Ana-María　N°",
+      "salida": "Peticionaria [nombre reservado]　N°"
+    },
+    {
+      "entrada": "T.I. N°\tPPT\t12-345-678　ÑUÑEZ",
+      "salida": "T.I. N°\t[documento reservado]　ÑUÑEZ"
+    },
+    {
+      "entrada": "x\te　Juan Gómez;　ciudadano\tAlcaldía Peticionaria",
+      "salida": "x\te　Juan Gómez;　ciudadano\tAlcaldía Peticionaria"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "x María cédula T.I.　Gómez;　edad Peticionaria",
+      "salida": "x María cédula T.I.　Gómez;　edad Peticionaria"
+    },
+    {
+      "entrada": "ÑUÑEZ cédula Señora Señora cédula x\te　x 2026-000001",
+      "salida": "ÑUÑEZ cédula Señora [nombre reservado] cédula x\te　x 2026-000001"
+    },
+    {
+      "entrada": "12-345-678 12-345-678\tGómez;\tPPT la\tPeticionaria informe　Alcaldía\tT.I. Gómez; niño",
+      "salida": "12-345-678 12-345-678\tGómez;\tPPT la\tPeticionaria informe　Alcaldía\tT.I. Gómez; niño"
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "Señora 2026-000001\tSeñora obra PPT Gómez; Peticionaria Ana-María T.I. niño edad",
+      "salida": "Señora 2026-000001\tSeñora obra PPT Gómez; Peticionaria [nombre reservado] niño edad"
+    },
+    {
+      "entrada": "x",
+      "salida": "x"
+    },
+    {
+      "entrada": "Contralor　N° 2026-000001",
+      "salida": "Contralor　N° 2026-000001"
+    },
+    {
+      "entrada": "ciudadano",
+      "salida": "ciudadano"
+    },
+    {
+      "entrada": "T.I. informe\tla\tÑUÑEZ　niño Alcaldía niño",
+      "salida": "T.I. informe\tla\tÑUÑEZ　niño Alcaldía niño"
+    },
+    {
+      "entrada": "obra",
+      "salida": "obra"
+    },
+    {
+      "entrada": "1.234.567 Gómez; 1.234.567 Señora　Alcaldía　2026-000001 e edad niño Señora\t12-345-678",
+      "salida": "1.234.567 Gómez; 1.234.567 Señora　Alcaldía　2026-000001 e edad niño [nombre reservado]"
+    },
+    {
+      "entrada": "12-345-678\tAna-María PPT N° la 2026-000001　la 12-345-678 2026-000001",
+      "salida": "12-345-678\tAna-María PPT N° la 2026-000001　la 12-345-678 2026-000001"
+    },
+    {
+      "entrada": "Señora niño N° Juan la\tAna-María cédula\tGómez; N° Ana-María e",
+      "salida": "Señora niño N° Juan la\tAna-María cédula\tGómez; N° Ana-María e"
+    },
+    {
+      "entrada": "Gómez; T.I. obra ſ menor　María e 2026-000001 2026-000001",
+      "salida": "Gómez; T.I. obra ſ menor [nombre reservado] e 2026-000001 2026-000001"
+    },
+    {
+      "entrada": "ÑUÑEZ menor\tniño ſ PPT María\tcédula",
+      "salida": "ÑUÑEZ menor\tniño ſ PPT María\tcédula"
+    },
+    {
+      "entrada": "obra\tx cédula\tcédula ÑUÑEZ 2026-000001 12-345-678　Señora e",
+      "salida": "obra\tx cédula\tcédula ÑUÑEZ 2026-000001 12-345-678　Señora e"
+    },
+    {
+      "entrada": "PPT e　solicitante obra\tcédula menor　obra",
+      "salida": "PPT e　solicitante obra\tcédula menor　obra"
+    },
+    {
+      "entrada": "N° ÑUÑEZ informe\tAna-María la",
+      "salida": "N° ÑUÑEZ informe\tAna-María la"
+    },
+    {
+      "entrada": "x\tContralor　ciudadano　cédula e\tAna-María\tGómez; la ÑUÑEZ　menor\tT.I.",
+      "salida": "x\tContralor　ciudadano　cédula e\tAna-María\tGómez; la ÑUÑEZ　menor [nombre reservado]"
+    },
+    {
+      "entrada": "12-345-678 x edad María Juan\tmenor　ſ\tÑUÑEZ\te",
+      "salida": "12-345-678 x edad María Juan\tmenor　ſ\tÑUÑEZ\te"
+    },
+    {
+      "entrada": "e Ana-María la solicitante\tcédula　Peticionaria　cédula\te Ana-María e Peticionaria",
+      "salida": "e Ana-María la solicitante\tcédula　Peticionaria　cédula\te Ana-María e Peticionaria"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "ciudadano　edad e",
+      "salida": "ciudadano　edad e"
+    },
+    {
+      "entrada": "Juan",
+      "salida": "Juan"
+    },
+    {
+      "entrada": "PPT　2026-000001 ſ",
+      "salida": "[documento reservado] ſ"
+    },
+    {
+      "entrada": "Contralor ſ\tmenor 2026-000001\tciudadano　Gómez;\t2026-000001　Juan Juan",
+      "salida": "Contralor ſ\tmenor 2026-000001\tciudadano [nombre reservado]　Juan Juan"
+    },
+    {
+      "entrada": "x x\tSeñora",
+      "salida": "x x\tSeñora"
+    },
+    {
+      "entrada": "T.I. edad ſ Ana-María N°",
+      "salida": "T.I. edad ſ Ana-María N°"
+    },
+    {
+      "entrada": "cédula Contralor\tx N°\t1.234.567\t2026-000001 niño",
+      "salida": "cédula Contralor\tx N°\t1.234.567\t2026-000001 niño"
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "obra 1.234.567　T.I.　la Alcaldía x　Juan",
+      "salida": "obra 1.234.567　T.I.　la Alcaldía x　Juan"
+    },
+    {
+      "entrada": "María Señora ſ\tAlcaldía　Ana-María",
+      "salida": "María Señora ſ\tAlcaldía　Ana-María"
+    },
+    {
+      "entrada": "T.I. ſ solicitante",
+      "salida": "T.I. ſ solicitante"
+    },
+    {
+      "entrada": "solicitante PPT T.I.　ſ　la",
+      "salida": "solicitante [nombre reservado]　ſ　la"
+    },
+    {
+      "entrada": "ciudadano ciudadano 12-345-678 María e　ſ　niño",
+      "salida": "ciudadano ciudadano 12-345-678 María e　ſ　niño"
+    },
+    {
+      "entrada": "1.234.567 María\tN°\tT.I. e",
+      "salida": "1.234.567 María\tN°\tT.I. e"
+    },
+    {
+      "entrada": "menor María solicitante cédula cédula\tContralor Gómez;",
+      "salida": "menor [nombre reservado] solicitante cédula cédula\tContralor Gómez;"
+    },
+    {
+      "entrada": "Ana-María\t12-345-678 ſ PPT　Contralor",
+      "salida": "Ana-María\t12-345-678 ſ PPT　Contralor"
+    },
+    {
+      "entrada": "Peticionaria niño Juan ſ T.I. cédula solicitante",
+      "salida": "Peticionaria niño [nombre reservado] ſ T.I. cédula solicitante"
+    },
+    {
+      "entrada": "edad",
+      "salida": "edad"
+    },
+    {
+      "entrada": "informe cédula　obra",
+      "salida": "informe cédula　obra"
+    },
+    {
+      "entrada": "Señora",
+      "salida": "Señora"
+    },
+    {
+      "entrada": "edad 1.234.567\tT.I.",
+      "salida": "edad 1.234.567\tT.I."
+    },
+    {
+      "entrada": "ſ obra\tÑUÑEZ 12-345-678 la",
+      "salida": "ſ obra\tÑUÑEZ 12-345-678 la"
+    },
+    {
+      "entrada": "Señora la obra　cédula　ſ Señora obra",
+      "salida": "Señora la obra　cédula　ſ Señora obra"
+    },
+    {
+      "entrada": "informe　solicitante　edad 12-345-678 e",
+      "salida": "informe　solicitante　edad 12-345-678 e"
+    },
+    {
+      "entrada": "2026-000001 PPT　María\tmenor　niño ſ　x",
+      "salida": "2026-000001 PPT　María\tmenor　niño ſ　x"
+    },
+    {
+      "entrada": "Ana-María",
+      "salida": "Ana-María"
+    },
+    {
+      "entrada": "ſ informe niño 12-345-678 María Juan solicitante",
+      "salida": "ſ informe niño 12-345-678 María Juan solicitante"
+    },
+    {
+      "entrada": "PPT",
+      "salida": "PPT"
+    },
+    {
+      "entrada": "ÑUÑEZ Contralor　Contralor\tContralor Ana-María\tx　María　María niño la\t2026-000001",
+      "salida": "ÑUÑEZ Contralor　Contralor\tContralor Ana-María\tx　María　María niño la\t2026-000001"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "T.I. Ana-María\tSeñora　edad menor edad　PPT",
+      "salida": "T.I. Ana-María\tSeñora　edad menor edad　PPT"
+    },
+    {
+      "entrada": "Gómez;",
+      "salida": "Gómez;"
+    },
+    {
+      "entrada": "solicitante la Contralor\tx informe\tla menor　1.234.567 T.I. e Peticionaria",
+      "salida": "solicitante la Contralor\tx informe\tla menor　1.234.567 T.I. e Peticionaria"
+    },
+    {
+      "entrada": "T.I.　1.234.567\tAlcaldía niño 2026-000001 María　ſ　obra\tniño",
+      "salida": "[documento reservado]\tAlcaldía niño 2026-000001 María　ſ　obra\tniño"
+    },
+    {
+      "entrada": "Alcaldía\tcédula\tPPT",
+      "salida": "Alcaldía\tcédula\tPPT"
+    },
+    {
+      "entrada": "obra informe Alcaldía ciudadano\tcédula ſ x edad Alcaldía",
+      "salida": "obra informe Alcaldía ciudadano\tcédula ſ x edad Alcaldía"
+    },
+    {
+      "entrada": "menor\tSeñora ciudadano niño　Juan x T.I.　Contralor PPT　informe x",
+      "salida": "menor [nombre reservado] ciudadano niño [nombre reservado] x T.I.　Contralor PPT　informe x"
+    },
+    {
+      "entrada": "informe",
+      "salida": "informe"
+    },
+    {
+      "entrada": "niño informe\tedad\tMaría　obra Contralor e ÑUÑEZ Ana-María Alcaldía PPT",
+      "salida": "niño informe\tedad\tMaría　obra Contralor e ÑUÑEZ Ana-María Alcaldía PPT"
+    },
+    {
+      "entrada": "ÑUÑEZ obra　informe ſ\tſ　informe\tÑUÑEZ PPT informe",
+      "salida": "ÑUÑEZ obra　informe ſ\tſ　informe\tÑUÑEZ PPT informe"
+    },
+    {
+      "entrada": "Contralor\tJuan　12-345-678 la 1.234.567 Señora 12-345-678　edad\tcédula Peticionaria　ſ",
+      "salida": "Contralor\tJuan　12-345-678 la 1.234.567 Señora 12-345-678　edad\tcédula Peticionaria　ſ"
+    },
+    {
+      "entrada": "Gómez;",
+      "salida": "Gómez;"
+    },
+    {
+      "entrada": "solicitante　ÑUÑEZ N°",
+      "salida": "solicitante [nombre reservado] N°"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "Juan\tinforme Ana-María ciudadano e menor edad　la\tSeñora\tAna-María\t2026-000001",
+      "salida": "Juan\tinforme Ana-María ciudadano e menor edad　la\tSeñora [nombre reservado]"
+    },
+    {
+      "entrada": "Juan\tſ\tPeticionaria\tcédula 2026-000001\tmenor\tT.I. ciudadano Alcaldía",
+      "salida": "Juan\tſ\tPeticionaria\t[documento reservado]\tmenor [nombre reservado] ciudadano Alcaldía"
+    },
+    {
+      "entrada": "ÑUÑEZ　ÑUÑEZ\t2026-000001　menor informe 12-345-678 niño",
+      "salida": "ÑUÑEZ　ÑUÑEZ\t2026-000001　menor informe 12-345-678 niño"
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "ÑUÑEZ\tsolicitante Peticionaria",
+      "salida": "ÑUÑEZ\tsolicitante [nombre reservado]"
+    },
+    {
+      "entrada": "1.234.567",
+      "salida": "1.234.567"
+    },
+    {
+      "entrada": "ſ　Juan\tſ\t12-345-678　Alcaldía\tSeñora\tx",
+      "salida": "ſ　Juan\tſ\t12-345-678　Alcaldía\tSeñora\tx"
+    },
+    {
+      "entrada": "informe T.I. Señora Peticionaria Peticionaria",
+      "salida": "informe T.I. Señora [nombre reservado]"
+    },
+    {
+      "entrada": "cédula\tN° e Señora\tPPT T.I. Peticionaria",
+      "salida": "cédula\tN° e Señora [nombre reservado]"
+    },
+    {
+      "entrada": "ÑUÑEZ　María　T.I. Juan x",
+      "salida": "ÑUÑEZ　María　T.I. Juan x"
+    },
+    {
+      "entrada": "Juan\tPeticionaria\tmenor　x 12-345-678\tx 12-345-678 ſ Contralor\tAlcaldía 1.234.567",
+      "salida": "Juan\tPeticionaria\tmenor　x 12-345-678\tx 12-345-678 ſ Contralor\tAlcaldía 1.234.567"
+    },
+    {
+      "entrada": "PPT Contralor Juan Juan\te\tPeticionaria　Gómez; solicitante\tSeñora",
+      "salida": "PPT Contralor Juan Juan\te\tPeticionaria [nombre reservado] solicitante [nombre reservado]"
+    },
+    {
+      "entrada": "menor Gómez; Juan　Señora Alcaldía\tJuan\tobra\tla\tcédula niño　T.I.",
+      "salida": "menor [nombre reservado] Juan　Señora Alcaldía\tJuan\tobra\tla\tcédula niño [nombre reservado]"
+    },
+    {
+      "entrada": "Juan menor Contralor\tN° N°",
+      "salida": "Juan menor Contralor\tN° N°"
+    },
+    {
+      "entrada": "ciudadano Ana-María Alcaldía\tſ 12-345-678\tciudadano María　menor e\tAna-María ciudadano",
+      "salida": "ciudadano [nombre reservado] Alcaldía\tſ 12-345-678\tciudadano [nombre reservado]　menor e\tAna-María ciudadano"
+    },
+    {
+      "entrada": "menor",
+      "salida": "menor"
+    },
+    {
+      "entrada": "María　1.234.567 PPT 2026-000001 x ciudadano\tN°",
+      "salida": "María　1.234.567 [documento reservado] x ciudadano\tN°"
+    },
+    {
+      "entrada": "la niño　ſ\tPPT PPT",
+      "salida": "la niño　ſ\tPPT PPT"
+    },
+    {
+      "entrada": "ciudadano solicitante\tla",
+      "salida": "ciudadano solicitante\tla"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "N° Señora\tPeticionaria e Contralor Peticionaria\tla 12-345-678　x\tſ\tAlcaldía",
+      "salida": "N° Señora [nombre reservado] e Contralor Peticionaria\tla 12-345-678　x\tſ\tAlcaldía"
+    },
+    {
+      "entrada": "cédula la 2026-000001 Señora 2026-000001 1.234.567　informe N°　Peticionaria",
+      "salida": "cédula la 2026-000001 Señora 2026-000001 1.234.567　informe N°　Peticionaria"
+    },
+    {
+      "entrada": "edad　12-345-678\tSeñora",
+      "salida": "edad　12-345-678\tSeñora"
+    },
+    {
+      "entrada": "ciudadano\tedad\tciudadano　María Contralor\tmenor Peticionaria ÑUÑEZ e",
+      "salida": "ciudadano\tedad\tciudadano [nombre reservado] Contralor\tmenor [nombre reservado] e"
+    },
+    {
+      "entrada": "informe\tniño Alcaldía Ana-María\tx\t1.234.567 Ana-María",
+      "salida": "informe\tniño Alcaldía Ana-María\tx\t1.234.567 Ana-María"
+    },
+    {
+      "entrada": "Juan x PPT menor\tinforme ciudadano　Contralor ſ　Ana-María",
+      "salida": "Juan x PPT menor\tinforme ciudadano　Contralor ſ　Ana-María"
+    },
+    {
+      "entrada": "informe niño　1.234.567 María ÑUÑEZ PPT edad María\tx\tJuan Contralor",
+      "salida": "informe niño　1.234.567 María ÑUÑEZ PPT edad María\tx\tJuan Contralor"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "12-345-678 menor　Alcaldía Gómez; Contralor\t12-345-678 PPT",
+      "salida": "12-345-678 menor　Alcaldía Gómez; Contralor\t12-345-678 PPT"
+    },
+    {
+      "entrada": "Ana-María",
+      "salida": "Ana-María"
+    },
+    {
+      "entrada": "ciudadano e Señora",
+      "salida": "ciudadano e Señora"
+    },
+    {
+      "entrada": "niño",
+      "salida": "niño"
+    },
+    {
+      "entrada": "informe　PPT 1.234.567",
+      "salida": "informe　[documento reservado]"
+    },
+    {
+      "entrada": "niño\tGómez;　Señora Señora\tN° Ana-María　Gómez;\tla　cédula",
+      "salida": "niño [nombre reservado]　Señora [nombre reservado]\tN° Ana-María　Gómez;\tla　cédula"
+    },
+    {
+      "entrada": "Juan\tMaría ciudadano Gómez;　María　N° edad ÑUÑEZ 2026-000001 12-345-678　T.I.",
+      "salida": "Juan\tMaría ciudadano [nombre reservado]　María　N° edad ÑUÑEZ 2026-000001 12-345-678　T.I."
+    },
+    {
+      "entrada": "niño",
+      "salida": "niño"
+    },
+    {
+      "entrada": "niño edad niño",
+      "salida": "niño edad niño"
+    },
+    {
+      "entrada": "la\tN°\tMaría　Ana-María　Peticionaria",
+      "salida": "la\tN°\tMaría　Ana-María　Peticionaria"
+    },
+    {
+      "entrada": "ÑUÑEZ\tmenor Contralor edad María ciudadano obra",
+      "salida": "ÑUÑEZ\tmenor Contralor edad María ciudadano obra"
+    },
+    {
+      "entrada": "2026-000001\tAna-María la edad 2026-000001\t12-345-678 Contralor Señora Señora",
+      "salida": "2026-000001\tAna-María la edad 2026-000001\t12-345-678 Contralor Señora [nombre reservado]"
+    },
+    {
+      "entrada": "la Contralor\tx obra Gómez;　T.I. ÑUÑEZ　T.I.\tcédula e　e",
+      "salida": "la Contralor\tx obra Gómez;　T.I. ÑUÑEZ　T.I.\tcédula e　e"
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "niño　Ana-María　T.I.",
+      "salida": "niño [nombre reservado]"
+    },
+    {
+      "entrada": "Señora　ÑUÑEZ e\te Ana-María",
+      "salida": "Señora [nombre reservado]"
+    },
+    {
+      "entrada": "Ana-María　obra solicitante menor　e　Juan\t1.234.567",
+      "salida": "Ana-María　obra solicitante menor　e　Juan\t1.234.567"
+    },
+    {
+      "entrada": "ciudadano　edad　Señora obra　obra",
+      "salida": "ciudadano　edad　Señora obra　obra"
+    },
+    {
+      "entrada": "ÑUÑEZ T.I. x\tla Contralor ÑUÑEZ　niño\tcédula　solicitante 1.234.567 Ana-María",
+      "salida": "ÑUÑEZ T.I. x\tla Contralor ÑUÑEZ　niño\tcédula　solicitante 1.234.567 Ana-María"
+    },
+    {
+      "entrada": "informe",
+      "salida": "informe"
+    },
+    {
+      "entrada": "Gómez; la e",
+      "salida": "Gómez; la e"
+    },
+    {
+      "entrada": "Juan\tAlcaldía　Ana-María N° menor",
+      "salida": "Juan\tAlcaldía　Ana-María N° menor"
+    },
+    {
+      "entrada": "x solicitante x",
+      "salida": "x solicitante x"
+    },
+    {
+      "entrada": "Peticionaria",
+      "salida": "Peticionaria"
+    },
+    {
+      "entrada": "Juan 2026-000001 PPT",
+      "salida": "Juan 2026-000001 PPT"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "cédula　N°　informe",
+      "salida": "cédula　N°　informe"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "la e　1.234.567 informe　T.I.\tniño N° e menor\t2026-000001 ÑUÑEZ",
+      "salida": "la e　1.234.567 informe　T.I.\tniño N° e menor\t2026-000001 ÑUÑEZ"
+    },
+    {
+      "entrada": "Juan ÑUÑEZ ſ\tPeticionaria solicitante niño Juan Ana-María Juan",
+      "salida": "Juan ÑUÑEZ ſ\tPeticionaria solicitante niño [nombre reservado]"
+    },
+    {
+      "entrada": "niño PPT\tedad",
+      "salida": "niño [nombre reservado]\tedad"
+    },
+    {
+      "entrada": "Ana-María María　12-345-678 Señora\tPeticionaria",
+      "salida": "Ana-María María　12-345-678 Señora [nombre reservado]"
+    },
+    {
+      "entrada": "N°　N°\tobra",
+      "salida": "N°　N°\tobra"
+    },
+    {
+      "entrada": "Juan",
+      "salida": "Juan"
+    },
+    {
+      "entrada": "N°\tla x",
+      "salida": "N°\tla x"
+    },
+    {
+      "entrada": "Gómez;",
+      "salida": "Gómez;"
+    },
+    {
+      "entrada": "informe Ana-María PPT\tciudadano N° Alcaldía 2026-000001\tContralor ſ　2026-000001 obra",
+      "salida": "informe Ana-María PPT\tciudadano N° Alcaldía 2026-000001\tContralor ſ　2026-000001 obra"
+    },
+    {
+      "entrada": "12-345-678　12-345-678　Gómez;　niño　12-345-678 e x Ana-María x",
+      "salida": "12-345-678　12-345-678　Gómez;　niño　12-345-678 e x Ana-María x"
+    },
+    {
+      "entrada": "solicitante menor solicitante Contralor menor 12-345-678　Ana-María\tMaría PPT　ſ\te",
+      "salida": "solicitante menor solicitante Contralor menor 12-345-678　Ana-María\tMaría PPT　ſ\te"
+    },
+    {
+      "entrada": "ciudadano　la Juan　cédula　menor　T.I.\tContralor Peticionaria ſ",
+      "salida": "ciudadano　la Juan　cédula　menor [nombre reservado]\tContralor Peticionaria ſ"
+    },
+    {
+      "entrada": "Señora PPT\tcédula",
+      "salida": "Señora [nombre reservado]\tcédula"
+    },
+    {
+      "entrada": "ſ",
+      "salida": "ſ"
+    },
+    {
+      "entrada": "informe obra　N° Señora　Contralor　la la",
+      "salida": "informe obra　N° Señora　Contralor　la la"
+    },
+    {
+      "entrada": "e obra　2026-000001 Ana-María\tla",
+      "salida": "e obra　2026-000001 Ana-María\tla"
+    },
+    {
+      "entrada": "cédula　2026-000001 Señora　e　ciudadano obra PPT",
+      "salida": "[documento reservado] Señora　e　ciudadano obra PPT"
+    },
+    {
+      "entrada": "menor",
+      "salida": "menor"
+    },
+    {
+      "entrada": "Señora Gómez; Gómez;",
+      "salida": "Señora [nombre reservado] Gómez;"
+    },
+    {
+      "entrada": "Contralor PPT\tſ niño\tſ cédula Gómez; ſ　María",
+      "salida": "Contralor PPT\tſ niño\tſ cédula Gómez; ſ　María"
+    },
+    {
+      "entrada": "T.I.　cédula menor",
+      "salida": "T.I.　cédula menor"
+    },
+    {
+      "entrada": "Contralor\tAna-María 12-345-678　informe Juan",
+      "salida": "Contralor\tAna-María 12-345-678　informe Juan"
+    },
+    {
+      "entrada": "Ana-María\tN°\tx",
+      "salida": "Ana-María\tN°\tx"
+    },
+    {
+      "entrada": "menor　la 2026-000001\tcédula Señora",
+      "salida": "menor　la 2026-000001\tcédula Señora"
+    },
+    {
+      "entrada": "PPT Alcaldía obra",
+      "salida": "PPT Alcaldía obra"
+    },
+    {
+      "entrada": "niño　Alcaldía Ana-María ciudadano　Señora\tx　ſ　Ana-María T.I.",
+      "salida": "niño　Alcaldía Ana-María ciudadano [nombre reservado]\tx　ſ　Ana-María T.I."
+    },
+    {
+      "entrada": "ciudadano 2026-000001\tsolicitante\tPPT menor 1.234.567 2026-000001 Alcaldía Juan Gómez;　N°",
+      "salida": "ciudadano 2026-000001\tsolicitante [nombre reservado] menor 1.234.567 2026-000001 Alcaldía Juan Gómez;　N°"
+    },
+    {
+      "entrada": "Señora cédula Ana-María ſ　Señora ÑUÑEZ Gómez; 1.234.567 cédula",
+      "salida": "Señora cédula Ana-María ſ　Señora [nombre reservado] cédula"
+    },
+    {
+      "entrada": "solicitante x ÑUÑEZ T.I. edad Alcaldía niño",
+      "salida": "solicitante x ÑUÑEZ T.I. edad Alcaldía niño"
+    },
+    {
+      "entrada": "Gómez;　1.234.567 T.I. Señora solicitante",
+      "salida": "Gómez;　1.234.567 T.I. Señora solicitante"
+    },
+    {
+      "entrada": "edad　ſ\tla Alcaldía Contralor\te ſ",
+      "salida": "edad　ſ\tla Alcaldía Contralor\te ſ"
+    },
+    {
+      "entrada": "niño",
+      "salida": "niño"
+    },
+    {
+      "entrada": "T.I.　x Juan",
+      "salida": "T.I.　x Juan"
+    },
+    {
+      "entrada": "12-345-678 Señora Señora Señora N°　x\t12-345-678 e\t12-345-678",
+      "salida": "12-345-678 Señora [nombre reservado] N°　x\t12-345-678 e\t12-345-678"
+    },
+    {
+      "entrada": "ſ ÑUÑEZ　la",
+      "salida": "ſ ÑUÑEZ　la"
+    },
+    {
+      "entrada": "ÑUÑEZ",
+      "salida": "ÑUÑEZ"
+    },
+    {
+      "entrada": "x niño\tJuan\tcédula la niño ÑUÑEZ　menor solicitante\tcédula　la",
+      "salida": "x niño [nombre reservado]\tcédula la niño [nombre reservado]　menor solicitante\tcédula　la"
+    },
+    {
+      "entrada": "PPT menor ciudadano la\tAna-María\tedad N°\tPeticionaria cédula",
+      "salida": "PPT menor ciudadano la\tAna-María\tedad N°\tPeticionaria cédula"
+    },
+    {
+      "entrada": "María\tinforme　Gómez;",
+      "salida": "María\tinforme　Gómez;"
+    },
+    {
+      "entrada": "e",
+      "salida": "e"
+    },
+    {
+      "entrada": "12-345-678 Ana-María　edad",
+      "salida": "12-345-678 Ana-María　edad"
+    },
+    {
+      "entrada": "menor　informe edad　obra ÑUÑEZ",
+      "salida": "menor　informe edad　obra ÑUÑEZ"
+    },
+    {
+      "entrada": "solicitante　cédula　Ana-María edad　N°　2026-000001　obra",
+      "salida": "solicitante　cédula　Ana-María edad　N°　2026-000001　obra"
+    },
+    {
+      "entrada": "12-345-678\tGómez;　ſ María ciudadano",
+      "salida": "12-345-678\tGómez;　ſ María ciudadano"
+    },
+    {
+      "entrada": "la\t1.234.567\tobra　menor T.I.　menor\tedad Ana-María Alcaldía　e 12-345-678",
+      "salida": "la\t1.234.567\tobra　menor [nombre reservado]　menor\tedad Ana-María Alcaldía　e 12-345-678"
+    },
+    {
+      "entrada": "solicitante PPT　ciudadano Ana-María ciudadano",
+      "salida": "solicitante [nombre reservado]　ciudadano [nombre reservado] ciudadano"
+    },
+    {
+      "entrada": "Señora\tPPT solicitante 12-345-678\tPPT Contralor Alcaldía　cédula ÑUÑEZ Peticionaria niño",
+      "salida": "Señora [nombre reservado] solicitante 12-345-678\tPPT Contralor Alcaldía　cédula ÑUÑEZ Peticionaria niño"
+    },
+    {
+      "entrada": "Contralor Señora Juan Contralor　ciudadano",
+      "salida": "Contralor Señora [nombre reservado] Contralor　ciudadano"
+    },
+    {
+      "entrada": "ÑUÑEZ　María edad PPT Juan N° e",
+      "salida": "ÑUÑEZ　María edad PPT Juan N° e"
+    },
+    {
+      "entrada": "Contralor\tedad T.I.\tedad　edad",
+      "salida": "Contralor\tedad T.I.\tedad　edad"
+    },
+    {
+      "entrada": "edad 12-345-678\tT.I.\tniño　x　ciudadano\tniño",
+      "salida": "edad 12-345-678\tT.I.\tniño　x　ciudadano\tniño"
+    },
+    {
+      "entrada": "Alcaldía",
+      "salida": "Alcaldía"
+    },
+    {
+      "entrada": "T.I. Ana-María　Contralor",
+      "salida": "T.I. Ana-María　Contralor"
+    },
+    {
+      "entrada": "N° ÑUÑEZ\tſ niño\tN° Alcaldía\t1.234.567　Gómez; solicitante",
+      "salida": "N° ÑUÑEZ\tſ niño\tN° Alcaldía\t1.234.567　Gómez; solicitante"
+    },
+    {
+      "entrada": "2026-000001\tContralor　PPT　T.I. Ana-María\te Alcaldía　ÑUÑEZ\tContralor 2026-000001 la",
+      "salida": "2026-000001\tContralor　PPT　T.I. Ana-María\te Alcaldía　ÑUÑEZ\tContralor 2026-000001 la"
+    },
+    {
+      "entrada": "informe",
+      "salida": "informe"
+    },
+    {
+      "entrada": "informe edad cédula",
+      "salida": "informe edad cédula"
+    },
+    {
+      "entrada": "informe 12-345-678 12-345-678　N°\tAna-María",
+      "salida": "informe 12-345-678 12-345-678　N°\tAna-María"
+    },
+    {
+      "entrada": "Alcaldía obra\tN°",
+      "salida": "Alcaldía obra\tN°"
+    },
+    {
+      "entrada": "Juan",
+      "salida": "Juan"
+    },
+    {
+      "entrada": "12-345-678　Juan solicitante\tPeticionaria\t2026-000001 solicitante\tniño ſ Peticionaria María　Alcaldía",
+      "salida": "12-345-678　Juan solicitante [nombre reservado] solicitante\tniño ſ Peticionaria [nombre reservado]　Alcaldía"
+    },
+    {
+      "entrada": "Ana-María　2026-000001 PPT edad　2026-000001 Gómez; e 2026-000001 1.234.567",
+      "salida": "Ana-María　2026-000001 PPT edad　2026-000001 Gómez; e 2026-000001 1.234.567"
+    },
+    {
+      "entrada": "menor\tAlcaldía la edad ÑUÑEZ e　2026-000001",
+      "salida": "menor\tAlcaldía la edad ÑUÑEZ e　2026-000001"
+    },
+    {
+      "entrada": "niño　Alcaldía x　la\tAlcaldía ÑUÑEZ la Alcaldía Peticionaria",
+      "salida": "niño　Alcaldía x　la\tAlcaldía ÑUÑEZ la Alcaldía Peticionaria"
+    },
+    {
+      "entrada": "Señora 1.234.567　la e edad\tobra\tContralor",
+      "salida": "Señora 1.234.567　la e edad\tobra\tContralor"
+    },
+    {
+      "entrada": "1.234.567 Alcaldía T.I. e cédula\tÑUÑEZ Señora informe　informe",
+      "salida": "1.234.567 Alcaldía T.I. e cédula\tÑUÑEZ Señora informe　informe"
+    },
+    {
+      "entrada": "Gómez;　menor Gómez;",
+      "salida": "Gómez;　menor [nombre reservado]"
+    },
+    {
+      "entrada": "2026-000001",
+      "salida": "2026-000001"
+    },
+    {
+      "entrada": "ſ\tPeticionaria　Alcaldía PPT ÑUÑEZ Peticionaria\tGómez;\tGómez; obra ciudadano T.I.",
+      "salida": "ſ\tPeticionaria　Alcaldía PPT ÑUÑEZ Peticionaria [nombre reservado]\tGómez; obra ciudadano [nombre reservado]"
+    },
+    {
+      "entrada": "obra PPT menor cédula　niño",
+      "salida": "obra PPT menor cédula　niño"
+    },
+    {
+      "entrada": "Señora e Contralor Señora 2026-000001 ſ María",
+      "salida": "Señora e Contralor Señora 2026-000001 ſ María"
+    },
+    {
+      "entrada": "informe ÑUÑEZ N° Contralor　niño 12-345-678\tN° 12-345-678　informe",
+      "salida": "informe ÑUÑEZ N° Contralor　niño 12-345-678\tN° 12-345-678　informe"
+    },
+    {
+      "entrada": "ÑUÑEZ T.I.\tAna-María",
+      "salida": "ÑUÑEZ T.I.\tAna-María"
+    },
+    {
+      "entrada": "1.234.567 Gómez; PPT la　informe",
+      "salida": "1.234.567 Gómez; PPT la　informe"
+    },
+    {
+      "entrada": "informe ſ Gómez; Señora\tGómez; ſ N° 2026-000001 ſ　ſ　PPT",
+      "salida": "informe ſ Gómez; Señora [nombre reservado] ſ N° 2026-000001 ſ　ſ　PPT"
+    },
+    {
+      "entrada": "ciudadano PPT\te Ana-María　Ana-María",
+      "salida": "ciudadano [nombre reservado]"
+    },
+    {
+      "entrada": "Gómez;　Juan N° Juan　e 12-345-678　12-345-678　solicitante menor edad　Juan",
+      "salida": "Gómez;　Juan N° Juan　e 12-345-678　12-345-678　solicitante menor edad　Juan"
+    },
+    {
+      "entrada": "N° edad Peticionaria cédula 12-345-678 informe x informe la",
+      "salida": "N° edad Peticionaria [documento reservado] informe x informe la"
+    },
+    {
+      "entrada": "ÑUÑEZ niño　María",
+      "salida": "ÑUÑEZ niño [nombre reservado]"
+    },
+    {
+      "entrada": "1.234.567 María\tPeticionaria　edad Contralor Juan\tGómez; edad niño",
+      "salida": "1.234.567 María\tPeticionaria　edad Contralor Juan\tGómez; edad niño"
+    },
+    {
+      "entrada": "12-345-678　1.234.567　solicitante\tN°　cédula Contralor\tPeticionaria　PPT PPT\tcédula Gómez;",
+      "salida": "12-345-678　1.234.567　solicitante\tN°　cédula Contralor\tPeticionaria [nombre reservado]\tcédula Gómez;"
+    },
+    {
+      "entrada": "la",
+      "salida": "la"
+    },
+    {
+      "entrada": "e Juan cédula　e　solicitante informe Gómez;",
+      "salida": "e Juan cédula　e　solicitante informe Gómez;"
+    },
+    {
+      "entrada": "ÑUÑEZ Peticionaria\tPeticionaria\t1.234.567 la",
+      "salida": "ÑUÑEZ Peticionaria [nombre reservado] la"
+    },
+    {
+      "entrada": "Gómez; ÑUÑEZ niño informe Peticionaria informe\tsolicitante　1.234.567 cédula Contralor N°",
+      "salida": "Gómez; ÑUÑEZ niño informe Peticionaria informe\tsolicitante　1.234.567 cédula Contralor N°"
+    },
+    {
+      "entrada": "menor solicitante　la solicitante ÑUÑEZ T.I.　Señora cédula solicitante",
+      "salida": "menor solicitante　la solicitante [nombre reservado] cédula solicitante"
+    },
+    {
+      "entrada": "informe　Contralor ÑUÑEZ\tcédula T.I. 12-345-678 edad",
+      "salida": "informe　Contralor ÑUÑEZ\tcédula [documento reservado] edad"
+    },
+    {
+      "entrada": "ÑUÑEZ\tN°\tobra\tx\tAlcaldía\tGómez; PPT 2026-000001 12-345-678",
+      "salida": "ÑUÑEZ\tN°\tobra\tx\tAlcaldía\tGómez; [documento reservado] 12-345-678"
+    },
+    {
+      "entrada": "Ana-María menor niño Juan informe niño Juan",
+      "salida": "Ana-María menor niño [nombre reservado] informe niño [nombre reservado]"
+    },
+    {
+      "entrada": "menor María María cédula\tedad",
+      "salida": "menor [nombre reservado] cédula\tedad"
+    },
+    {
+      "entrada": "la　N°　edad María Contralor cédula edad",
+      "salida": "la　N°　edad María Contralor cédula edad"
+    },
+    {
+      "entrada": "2026-000001",
+      "salida": "2026-000001"
+    },
+    {
+      "entrada": "Juan\tedad informe solicitante\tGómez; informe Señora x\t1.234.567 ciudadano Señora",
+      "salida": "Juan\tedad informe solicitante [nombre reservado] informe Señora x\t1.234.567 ciudadano [nombre reservado]"
+    },
+    {
+      "entrada": "obra",
+      "salida": "obra"
+    },
+    {
+      "entrada": "Ana-María　obra Alcaldía",
+      "salida": "Ana-María　obra Alcaldía"
+    },
+    {
+      "entrada": "2026-000001 Contralor Ana-María menor\tAna-María",
+      "salida": "2026-000001 Contralor Ana-María menor [nombre reservado]"
+    },
+    {
+      "entrada": "T.I.\tPPT la",
+      "salida": "T.I.\tPPT la"
+    },
+    {
+      "entrada": "PPT",
+      "salida": "PPT"
+    },
+    {
+      "entrada": "Juan 1.234.567\tAlcaldía",
+      "salida": "Juan 1.234.567\tAlcaldía"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "Ana-María　Alcaldía　12-345-678",
+      "salida": "Ana-María　Alcaldía　12-345-678"
+    },
+    {
+      "entrada": "2026-000001 ciudadano ÑUÑEZ T.I. cédula ÑUÑEZ　solicitante niño　ciudadano",
+      "salida": "2026-000001 ciudadano [nombre reservado] cédula ÑUÑEZ　solicitante niño　ciudadano"
+    },
+    {
+      "entrada": "solicitante PPT\tÑUÑEZ Peticionaria N° Gómez; Señora",
+      "salida": "solicitante [nombre reservado] N° Gómez; Señora"
+    },
+    {
+      "entrada": "María",
+      "salida": "María"
+    },
+    {
+      "entrada": "la e la ſ　solicitante niño　N°",
+      "salida": "la e la ſ　solicitante niño　N°"
+    },
+    {
+      "entrada": "x\tÑUÑEZ　cédula T.I.\tciudadano N° Contralor　Señora T.I.",
+      "salida": "x\tÑUÑEZ　cédula T.I.\tciudadano N° Contralor　Señora [nombre reservado]"
+    },
+    {
+      "entrada": "la PPT\tedad　2026-000001\tinforme　2026-000001　ſ ÑUÑEZ Señora menor informe",
+      "salida": "la PPT\tedad　2026-000001\tinforme　2026-000001　ſ ÑUÑEZ Señora menor informe"
+    },
+    {
+      "entrada": "Peticionaria",
+      "salida": "Peticionaria"
+    },
+    {
+      "entrada": "ſ e edad N° menor　Ana-María　obra",
+      "salida": "ſ e edad N° menor [nombre reservado]　obra"
+    },
+    {
+      "entrada": "ÑUÑEZ　x ſ　menor Contralor",
+      "salida": "ÑUÑEZ　x ſ　menor Contralor"
+    },
+    {
+      "entrada": "ſ ÑUÑEZ cédula edad Gómez; Peticionaria 1.234.567 1.234.567 Señora\tAlcaldía Gómez;",
+      "salida": "ſ ÑUÑEZ cédula edad Gómez; Peticionaria 1.234.567 1.234.567 Señora\tAlcaldía Gómez;"
+    },
+    {
+      "entrada": "1.234.567",
+      "salida": "1.234.567"
+    },
+    {
+      "entrada": "Señora e x\te Juan Gómez; e",
+      "salida": "Señora e x\te Juan Gómez; e"
+    },
+    {
+      "entrada": "Gómez; ÑUÑEZ　T.I. ciudadano　Juan　Peticionaria\tÑUÑEZ edad\tSeñora",
+      "salida": "Gómez; ÑUÑEZ　T.I. ciudadano [nombre reservado] edad\tSeñora"
+    },
+    {
+      "entrada": "menor ſ ÑUÑEZ",
+      "salida": "menor ſ ÑUÑEZ"
+    },
+    {
+      "entrada": "informe",
+      "salida": "informe"
+    },
+    {
+      "entrada": "la menor edad\t2026-000001　Gómez;　edad\tsolicitante Peticionaria　cédula María niño",
+      "salida": "la menor edad\t2026-000001　Gómez;　edad\tsolicitante [nombre reservado]　cédula María niño"
+    },
+    {
+      "entrada": "Señora\tinforme　Contralor　PPT Alcaldía Gómez;　María edad Peticionaria",
+      "salida": "Señora\tinforme　Contralor　PPT Alcaldía Gómez;　María edad Peticionaria"
+    },
+    {
+      "entrada": "María　Señora　ÑUÑEZ",
+      "salida": "María　Señora [nombre reservado]"
+    },
+    {
+      "entrada": "T.I.　edad　ſ x　ÑUÑEZ　edad\tmenor\tMaría\t2026-000001",
+      "salida": "T.I.　edad　ſ x　ÑUÑEZ　edad\tmenor [nombre reservado]"
+    },
+    {
+      "entrada": "Juan\tedad N° niño　N°　informe\tMaría",
+      "salida": "Juan\tedad N° niño　N°　informe\tMaría"
+    },
+    {
+      "entrada": "Señora cédula 12-345-678\t12-345-678 Señora",
+      "salida": "Señora [documento reservado]\t12-345-678 Señora"
+    },
+    {
+      "entrada": "ſ Ana-María ſ",
+      "salida": "ſ Ana-María ſ"
+    },
+    {
+      "entrada": "Alcaldía　12-345-678 N°\te 12-345-678　2026-000001　12-345-678\tAna-María menor",
+      "salida": "Alcaldía　12-345-678 N°\te 12-345-678　2026-000001　12-345-678\tAna-María menor"
+    },
+    {
+      "entrada": "x\tAna-María niño María obra　ciudadano　informe",
+      "salida": "x\tAna-María niño [nombre reservado] obra　ciudadano　informe"
+    },
+    {
+      "entrada": "informe　Gómez;　solicitante Peticionaria Juan Ana-María　niño\te\tx",
+      "salida": "informe　Gómez;　solicitante [nombre reservado]　niño\te\tx"
+    },
+    {
+      "entrada": "María PPT\tx e\tPPT　Alcaldía ciudadano Contralor\tMaría　x　Gómez;",
+      "salida": "María PPT\tx e\tPPT　Alcaldía ciudadano Contralor\tMaría　x　Gómez;"
+    },
+    {
+      "entrada": "solicitante\tN°　niño cédula N°",
+      "salida": "solicitante\tN°　niño cédula N°"
+    },
+    {
+      "entrada": "Señora PPT　edad　María 12-345-678 ſ obra",
+      "salida": "Señora [nombre reservado]　edad　María 12-345-678 ſ obra"
+    },
+    {
+      "entrada": "Ana-María",
+      "salida": "Ana-María"
+    },
+    {
+      "entrada": "edad solicitante\tinforme Peticionaria　2026-000001 cédula informe obra María x ÑUÑEZ",
+      "salida": "edad solicitante\tinforme Peticionaria　2026-000001 cédula informe obra María x ÑUÑEZ"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "Gómez; edad N°\tſ\tla PPT Juan\tÑUÑEZ\tGómez;　edad\tN°",
+      "salida": "Gómez; edad N°\tſ\tla PPT Juan\tÑUÑEZ\tGómez;　edad\tN°"
+    },
+    {
+      "entrada": "e e\tÑUÑEZ　menor\te",
+      "salida": "e e\tÑUÑEZ　menor\te"
+    },
+    {
+      "entrada": "Señora\tobra niño Juan Gómez; ÑUÑEZ 2026-000001",
+      "salida": "Señora\tobra niño [nombre reservado] ÑUÑEZ 2026-000001"
+    },
+    {
+      "entrada": "Alcaldía\tmenor x x informe　12-345-678 e Juan　12-345-678",
+      "salida": "Alcaldía\tmenor x x informe　12-345-678 e Juan　12-345-678"
+    },
+    {
+      "entrada": "edad obra solicitante\tcédula N° Gómez; ciudadano\tGómez; menor Contralor PPT",
+      "salida": "edad obra solicitante\tcédula N° Gómez; ciudadano [nombre reservado] menor Contralor PPT"
+    },
+    {
+      "entrada": "solicitante",
+      "salida": "solicitante"
+    },
+    {
+      "entrada": "Peticionaria Juan 2026-000001",
+      "salida": "Peticionaria [nombre reservado]"
+    },
+    {
+      "entrada": "N° e\tJuan\tGómez;\tobra",
+      "salida": "N° e\tJuan\tGómez;\tobra"
+    },
+    {
+      "entrada": "Ana-María Juan\tmenor\tedad　ſ menor\t2026-000001",
+      "salida": "Ana-María Juan\tmenor\tedad　ſ menor\t2026-000001"
+    },
+    {
+      "entrada": "informe PPT N°　2026-000001 informe\tÑUÑEZ niño\tGómez; menor",
+      "salida": "informe [documento reservado] informe\tÑUÑEZ niño [nombre reservado] menor"
+    },
+    {
+      "entrada": "ciudadano solicitante PPT Contralor x 12-345-678 Juan",
+      "salida": "ciudadano solicitante [nombre reservado] Contralor x 12-345-678 Juan"
+    },
+    {
+      "entrada": "1.234.567 PPT ciudadano Ana-María\tniño　PPT N°\tniño\tPPT",
+      "salida": "1.234.567 PPT ciudadano [nombre reservado]\tniño [nombre reservado] N°\tniño [nombre reservado]"
+    },
+    {
+      "entrada": "e 2026-000001 e\tla\tx\tmenor edad",
+      "salida": "e 2026-000001 e\tla\tx\tmenor edad"
+    },
+    {
+      "entrada": "Señora\tobra\tContralor niño　informe 2026-000001 ſ 1.234.567　ÑUÑEZ",
+      "salida": "Señora\tobra\tContralor niño　informe 2026-000001 ſ 1.234.567　ÑUÑEZ"
+    },
+    {
+      "entrada": "informe solicitante PPT solicitante\tcédula　Señora\tGómez;",
+      "salida": "informe solicitante [nombre reservado] solicitante\tcédula　Señora [nombre reservado]"
+    },
+    {
+      "entrada": "cédula",
+      "salida": "cédula"
+    },
+    {
+      "entrada": "x\tSeñora e",
+      "salida": "x\tSeñora e"
+    },
+    {
+      "entrada": "ÑUÑEZ 1.234.567　obra 2026-000001 1.234.567",
+      "salida": "ÑUÑEZ 1.234.567　obra 2026-000001 1.234.567"
+    },
+    {
+      "entrada": "Ana-María　Peticionaria ÑUÑEZ ÑUÑEZ ſ PPT 1.234.567 ÑUÑEZ solicitante　la Señora",
+      "salida": "Ana-María　Peticionaria [nombre reservado] ſ [documento reservado] ÑUÑEZ solicitante　la Señora"
+    },
+    {
+      "entrada": "e Alcaldía Alcaldía　12-345-678　cédula la informe\tGómez;　T.I.",
+      "salida": "e Alcaldía Alcaldía　12-345-678　cédula la informe\tGómez;　T.I."
+    },
+    {
+      "entrada": "menor　Contralor ſ",
+      "salida": "menor　Contralor ſ"
+    },
+    {
+      "entrada": "informe cédula\tmenor niño cédula　Contralor　Juan　Juan la",
+      "salida": "informe cédula\tmenor niño cédula　Contralor　Juan　Juan la"
+    },
+    {
+      "entrada": "niño\tÑUÑEZ niño　menor ſ la 1.234.567",
+      "salida": "niño [nombre reservado] niño　menor ſ la 1.234.567"
+    }
+  ]
+}

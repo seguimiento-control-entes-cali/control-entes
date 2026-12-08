@@ -1577,6 +1577,16 @@ literal (`case when 'col' = any($1)`); 0 filas → 403 si la fila se ve, 404 si 
 4 skipped, 9 xfailed`; integración (escrituras, matriz y lectura de planes) `113 passed`; ruff, formato, mypy,
 lint-imports, `openapi --revisar` y `esquema_conocido --revisar` en verde; 8 mutaciones detectadas.
 
+### 19.2 Parte 3: avances y documentos (B-36; 8-dic-2026; validada por otro agente: `docs/backend/VALIDACION_B36_PARTE3.md`)
+
+Rama `feat/backend-b36-p3`; detalle en `docs/backend/B36_PLANES.md` §4. 8 rutas bajo `/api/v1/planes`: reportar
+avance (secretario y enlace; Storage «soportes» + `pm_reportar_avance`, 47:161-221), revisar avance (admin y control
+interno; `pm_revisar_avance`, 40:285-321), subir documento (Storage «archivo» + `archivo_documentos`), contenido,
+papelera/restaurar, purgar (solo admin y solo en papelera), inventario (`/archivos/inventario`) y descarga. Siempre
+como el usuario (base y Storage con su token, adaptador de B-34); archivo como cuerpo crudo y datos en la dirección
+(como B-35); borrado compensatorio que en la práctica no puede borrar en «soportes» (sin política) ni en «archivo»
+salvo el admin: se anota en el registro técnico. Paridad con la 3.0 por generador `.mjs`; 7 mutaciones detectadas.
+
 ### 19.3 Parte 4: importación, papelera, prórrogas, informes, formulación y SIA (B-36; 8-dic-2026; SIN validar por otro agente)
 
 Rama `feat/backend-b36-p4`; detalle en `docs/backend/B36_PLANES.md` §5. 12 rutas en `api/rutas_parte4.py`, incluidas
@@ -1612,3 +1622,22 @@ Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `s
 - **Pruebas.** Paridad con la 3.0 y transporte (`tests/unit/test_funciones_supabase.py`), reglas y rutas sin base
   (`tests/unit/test_sistema_cuentas.py`), contrato (`tests/contrato/test_contratos_sistema_cuentas.py`), 15 filas en la
   matriz endpoint × rol e integración con PostgreSQL de prueba (`tests/integracion/test_sistema_cuentas_api.py`).
+
+## 21. Enmascarado en el servidor: celular (C0) y política del asunto (B-38; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B38.md`)
+
+Rama `feat/backend-b38`, desde `origin/main` f0c4519. Notas completas: `docs/backend/B38_ENMASCARADO.md`. Completa el
+§7 sin cambiar la base.
+
+- **Función pura** `shared/enmascarado.py` (sin web ni base; `shared` no importa `core`).
+- **Celular (decidido por Erika, C0):** admin, alcalde y control interno reciben el número completo; secretario, enlace
+  y cualquier rol desconocido, `********2233` (mismo formato que `public.ocultar_celular`,
+  `supabase/41_auditoria_oculta_celular.sql:78-83`). Se aplica en `GET /directorio/responsables`,
+  `GET /catalogos/dependencias` y `GET /actividad/notificaciones`. Con el script 42 cambiará la fuente del número, no la
+  regla.
+- **Asunto:** `ocultar_datos_personales` es copia fiel de `ocultarDatosPersonales` (3.0) y `maskPII` (2.x), con
+  paridad generada desde las dos funciones reales (477 casos). Política por ruta y rol (`PoliticaAsunto`): la vigente
+  es `POLITICA_PARIDAD_HOY` (nadie cambia lo que ve); `POLITICA_P09_RECOMENDADA` queda escrita, probada y APAGADA hasta
+  que Erika decida P-09. Una ruta no declarada oculta el asunto (negar por defecto). P-27 (contenido de la auditoría)
+  sigue pendiente; B-38 no lo toca.
+- **Efecto en la 3.0 al conectarla (bloque E):** con el número oculto, `normalizarCelular` devuelve vacío y la 3.0 no
+  muestra el número ni el botón de WhatsApp a secretario y enlace: hay que ajustar la 3.0 para mostrar el texto oculto.

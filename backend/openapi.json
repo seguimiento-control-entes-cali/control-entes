@@ -849,6 +849,44 @@
         "title": "AccionRespuesta",
         "type": "object"
       },
+      "ArchivoInventarioRespuesta": {
+        "description": "``ArchivoInventario`` de la 3.0 (``frontend/src/dominio/respaldo-archivos.ts:6-12``).",
+        "properties": {
+          "deposito": {
+            "enum": [
+              "soportes",
+              "archivo"
+            ],
+            "title": "Deposito",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deposito",
+          "path",
+          "nombre",
+          "sha256",
+          "origen"
+        ],
+        "title": "ArchivoInventarioRespuesta",
+        "type": "object"
+      },
       "ArchivoRespaldoRespuesta": {
         "properties": {
           "kb": {
@@ -872,6 +910,32 @@
           "kb"
         ],
         "title": "ArchivoRespaldoRespuesta",
+        "type": "object"
+      },
+      "AvanceReportado": {
+        "description": "``{ hash }`` del contrato (``contratos:330``) más el id del avance nuevo.",
+        "properties": {
+          "hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hash"
+        ],
+        "title": "AvanceReportado",
         "type": "object"
       },
       "AvanceRespuesta": {
@@ -1818,6 +1882,19 @@
           "tipo"
         ],
         "title": "DocumentoArchivoRespuesta",
+        "type": "object"
+      },
+      "DocumentoCreado": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "DocumentoCreado",
         "type": "object"
       },
       "ElementoPapeleraRespuesta": {
@@ -3506,6 +3583,20 @@
           "nivel"
         ],
         "title": "OrganismoRespuesta",
+        "type": "object"
+      },
+      "PapeleraEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "papelera": {
+            "title": "Papelera",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "papelera"
+        ],
+        "title": "PapeleraEntrada",
         "type": "object"
       },
       "PerfilActividadRespuesta": {
@@ -5378,6 +5469,30 @@
         "title": "RevisadoEntrada",
         "type": "object"
       },
+      "RevisionAvanceEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "estado": {
+            "enum": [
+              "validado",
+              "devuelto"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "observacion": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Observacion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "RevisionAvanceEntrada",
+        "type": "object"
+      },
       "RevisionCruceRespuesta": {
         "description": "``RevisionCruce`` de la 3.0 (``cruces.ts:28-33``).",
         "properties": {
@@ -7116,6 +7231,233 @@
         ]
       }
     },
+    "/api/v1/planes/acciones/{accion_id}/avances": {
+      "post": {
+        "operationId": "reportar_avance_api_v1_planes_acciones__accion_id__avances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Accion Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fecha_corte",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 40,
+              "title": "Fecha Corte",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cantidad",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 40,
+              "title": "Cantidad",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "descripcion",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Descripcion",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radicado_orfeo",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 60,
+              "title": "Radicado Orfeo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvanceReportado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reporta un avance con su soporte: PDF (cuerpo) o radicado ORFEO (secretario, enlace)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/archivos/contenido": {
+      "get": {
+        "operationId": "descargar_archivo_api_v1_planes_archivos_contenido_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "deposito",
+            "required": true,
+            "schema": {
+              "enum": [
+                "soportes",
+                "archivo"
+              ],
+              "title": "Deposito",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 1024,
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Contenido de un archivo del inventario",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/archivos/inventario": {
+      "get": {
+        "operationId": "inventario_archivos_api_v1_planes_archivos_inventario_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArchivoInventarioRespuesta"
+                  },
+                  "title": "Response Inventario Archivos Api V1 Planes Archivos Inventario Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Archivos con su huella registrada: soportes de respuestas y de avances y archivo documental",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/avances/{avance_id}/revision": {
+      "post": {
+        "operationId": "revisar_avance_api_v1_planes_avances__avance_id__revision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "avance_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Avance Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionAvanceEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Valida o devuelve un avance reportado (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
     "/api/v1/planes/datos": {
       "get": {
         "operationId": "datos_api_v1_planes_datos_get",
@@ -7132,6 +7474,260 @@
           }
         },
         "summary": "Todo lo de los planes que el usuario puede ver",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/documentos": {
+      "post": {
+        "operationId": "subir_documento_api_v1_planes_documentos_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "nombre",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 255,
+              "title": "Nombre",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipo",
+            "required": false,
+            "schema": {
+              "default": "otro",
+              "enum": [
+                "informe_final",
+                "plan_excel",
+                "formato_exportado",
+                "informe_avance",
+                "oficio",
+                "soporte",
+                "otro"
+              ],
+              "title": "Tipo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plan Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "requerimiento_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Requerimiento Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radicado_orfeo",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 60,
+              "title": "Radicado Orfeo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "observaciones",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 2000,
+              "title": "Observaciones",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "*/*": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoCreado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guarda un archivo en el archivo documental con su huella (admin, control interno, secretario, enlace)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/documentos/{documento_id}": {
+      "delete": {
+        "operationId": "purgar_documento_api_v1_planes_documentos__documento_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Borra definitivamente un documento que está en la papelera (solo admin)",
+        "tags": [
+          "planes"
+        ]
+      },
+      "patch": {
+        "operationId": "mover_documento_api_v1_planes_documentos__documento_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PapeleraEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Envía un documento a la papelera o lo restaura (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/documentos/{documento_id}/contenido": {
+      "get": {
+        "operationId": "contenido_documento_api_v1_planes_documentos__documento_id__contenido_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Documento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Contenido de un documento del archivo documental",
         "tags": [
           "planes"
         ]

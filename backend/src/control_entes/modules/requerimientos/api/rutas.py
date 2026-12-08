@@ -15,6 +15,9 @@ Diferencias a propósito con la 3.0: el PDF viaja como el cuerpo de la petición
 para no agregar bibliotecas) y el ORFEO y la fecha en la dirección; la huella la calcula el servidor; la ruta del PDF
 sale del radicado y la vigencia LEÍDOS DE LA BASE (no los manda el cliente). Crear responde 201 con el id; el cierre,
 ``{"hash": …}``; el enlace, ``{"url": …}``; escalar, 204.
+
+B-38: el ``asunto`` de ``GET ?vigencia=`` pasa por la política del asunto (``shared/enmascarado``, ruta
+``requerimientos.lista``). Mientras Erika no decida P-09 es la PARIDAD de hoy: todos los roles lo reciben completo.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
 )
 from control_entes.modules.requerimientos.infraestructura.repositorio_bd import RepositorioRequerimientosBd
 from control_entes.modules.requerimientos.infraestructura.soportes_almacen import SoportesEnAlmacen
+from control_entes.shared import enmascarado
 
 router = APIRouter(prefix="/api/v1/requerimientos", tags=["requerimientos"])
 
@@ -140,7 +144,9 @@ async def lista(
             vigencia=r.vigencia,
             ente_id=r.ente_id,
             dependencia_id=r.dependencia_id,
-            asunto=r.asunto,
+            asunto=enmascarado.POLITICA_ASUNTO_VIGENTE.asunto_texto_para(
+                enmascarado.RutaAsunto.REQUERIMIENTOS_LISTA, contexto.rol, r.asunto
+            ),
             fecha_radicacion=r.fecha_radicacion,
             fecha_limite=r.fecha_limite,
             estado=r.estado,
