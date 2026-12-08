@@ -1,0 +1,336 @@
+{
+  "generado_por": "backend/tests/unit/generar_paridad_funciones.mjs",
+  "supabase_js": "2.118.0",
+  "functions_js": "2.118.0",
+  "url_proyecto": "https://abcdefghijklmnopqrst.supabase.co",
+  "clave": "sb_publishable_ABCDEFGHIJ_1234",
+  "token": "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+  "huella_index_ts": "bac47c565b0f5e0669f9dbc53422e4fbbf824b0ca1a1dbd04119e46127d8e68f",
+  "casos": [
+    {
+      "nombre": "resumen_ok",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/resumen-semanal",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"prueba\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"prueba\":true,\"enviados\":1,\"sinCorreo\":[],\"errores\":[]}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "enviados": 1
+        }
+      }
+    },
+    {
+      "nombre": "resumen_error_de_correo",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/resumen-semanal",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"prueba\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"prueba\":true,\"enviados\":0,\"sinCorreo\":[],\"errores\":[\"535 autenticación rechazada\"]}"
+      },
+      "resultado_3_0": {
+        "error": "el servidor de correo respondió: 535 autenticación rechazada"
+      }
+    },
+    {
+      "nombre": "resumen_faltan_secretos",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/resumen-semanal",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"prueba\":true}"
+      },
+      "respuesta": {
+        "estado": 500,
+        "cuerpo": "{\"error\":\"Faltan los secretos SMTP_USER y SMTP_PASS de la función.\"}"
+      },
+      "resultado_3_0": {
+        "error": "Edge Function returned a non-2xx status code"
+      }
+    },
+    {
+      "nombre": "avisos_vista_previa",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/avisos-planes",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"vista_previa\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"vista_previa\":true,\"hoy\":\"2026-12-07\",\"dia_habil\":true,\"activo\":false,\"copia\":\"control.interno@cali.gov.co\",\"dependencias\":[{\"dependencia\":\"Secretaría Ficticia de Cultura\",\"previo\":2,\"atraso\":1,\"correo\":\"titular@cali.gov.co\",\"activa\":true}],\"sin_dependencia\":0}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "ok": true,
+          "vista_previa": true,
+          "hoy": "2026-12-07",
+          "dia_habil": true,
+          "activo": false,
+          "copia": "control.interno@cali.gov.co",
+          "dependencias": [
+            {
+              "dependencia": "Secretaría Ficticia de Cultura",
+              "previo": 2,
+              "atraso": 1,
+              "correo": "titular@cali.gov.co",
+              "activa": true
+            }
+          ],
+          "sin_dependencia": 0
+        }
+      }
+    },
+    {
+      "nombre": "respaldo_ok",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/respaldo",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"archivo\":\"respaldo_2026-12-07_1030.json.gz\",\"formato\":3,\"registros\":4252,\"conteo\":{},\"kb\":414,\"borrados\":0}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "registros": 4252,
+          "kb": 414
+        }
+      }
+    },
+    {
+      "nombre": "respaldo_sin_aal2",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/respaldo",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{}"
+      },
+      "respuesta": {
+        "estado": 403,
+        "cuerpo": "{\"error\":\"Ingrese con su código de verificación en dos pasos.\"}"
+      },
+      "resultado_3_0": {
+        "error": "Edge Function returned a non-2xx status code"
+      }
+    },
+    {
+      "nombre": "cuentas_invitar",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"invitar\",\"correo\":\"persona.ficticia@cali.gov.co\",\"nombre\":\"Persona Ficticia Añez\",\"rol\":\"enlace\",\"dependencia\":\"Secretaría Ficticia de Cultura\"}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"id\":\"00000000-0000-4000-8000-0000000000b1\",\"mensaje\":\"Invitación enviada a persona.ficticia@cali.gov.co.\"}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "mensaje": "Invitación enviada a persona.ficticia@cali.gov.co."
+        }
+      }
+    },
+    {
+      "nombre": "cuentas_cambiar_correo",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"cambiar_correo\",\"id\":\"00000000-0000-4000-8000-0000000000b1\",\"correo\":\"nuevo.titular@cali.gov.co\",\"nombre\":\"Nuevo Titular Ficticio\"}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"mensaje\":\"La cuenta ahora es de nuevo.titular@cali.gov.co.\"}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "mensaje": "La cuenta ahora es de nuevo.titular@cali.gov.co."
+        }
+      }
+    },
+    {
+      "nombre": "cuentas_activar_sin_mensaje",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"activar\",\"id\":\"00000000-0000-4000-8000-0000000000b1\"}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "mensaje": "Listo"
+        }
+      }
+    },
+    {
+      "nombre": "cuentas_preparar_ya_activa",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"preparar\",\"correo\":\"persona.ficticia@cali.gov.co\",\"nombre\":\"Persona Ficticia\",\"rol\":\"secretario\",\"dependencia\":\"Secretaría Ficticia\"}"
+      },
+      "respuesta": {
+        "estado": 409,
+        "cuerpo": "{\"error\":\"Esa cuenta ya existe y está activa.\"}"
+      },
+      "resultado_3_0": {
+        "error": "Esa cuenta ya existe y está activa."
+      }
+    },
+    {
+      "nombre": "cuentas_enlace_correo_invalido",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"enlace_clave\",\"correo\":\"no-institucional@ejemplo.com\"}"
+      },
+      "respuesta": {
+        "estado": 400,
+        "cuerpo": "{\"error\":\"Correo no válido.\"}"
+      },
+      "resultado_3_0": {
+        "error": "Correo no válido."
+      }
+    },
+    {
+      "nombre": "cuentas_clave_temporal",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"clave_temporal\",\"id\":\"00000000-0000-4000-8000-0000000000b1\"}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"clave\":\"CaliABCDabcd23\",\"mensaje\":\"Clave temporal para persona.ficticia@cali.gov.co.\"}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "clave": "CaliABCDabcd23",
+          "mensaje": "Clave temporal para persona.ficticia@cali.gov.co."
+        }
+      }
+    },
+    {
+      "nombre": "cuentas_clave_funcion_vieja",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"clave_temporal\",\"id\":\"00000000-0000-4000-8000-0000000000b1\"}"
+      },
+      "respuesta": {
+        "estado": 400,
+        "cuerpo": "{\"error\":\"Acción desconocida.\"}"
+      },
+      "resultado_3_0": {
+        "error": "Falta actualizar la función gestion-cuentas en Supabase (ver docs/DESPLIEGUE.md, sección Cuentas)."
+      }
+    },
+    {
+      "nombre": "cuentas_clave_sin_clave",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/gestion-cuentas",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"accion\":\"clave_temporal\",\"id\":\"00000000-0000-4000-8000-0000000000b1\"}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true}"
+      },
+      "resultado_3_0": {
+        "error": "No se pudo generar la clave temporal."
+      }
+    }
+  ]
+}

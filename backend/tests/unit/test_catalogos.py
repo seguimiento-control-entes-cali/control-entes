@@ -195,7 +195,7 @@ def test_en_memoria_revisa_tipo_tamano_reemplazo_y_depositos_desconocidos() -> N
     with pytest.raises(ArchivoYaExiste):
         asyncio.run(almacen.subir(admin, "plantillas", "oficio/dep-1.docx", DOCX, TIPO_DOCX, reemplazar=False))
     with pytest.raises(AlmacenSinPermiso):
-        asyncio.run(almacen.descargar(admin, "respaldos", "x.json.gz"))  # depósito que la simulación no conoce
+        asyncio.run(almacen.descargar(admin, "desconocido", "x.json.gz"))  # depósito que la simulación no conoce
     asyncio.run(almacen.subir(admin, "plantillas", "oficio/sub/dep-9.docx", DOCX, TIPO_DOCX, reemplazar=True))
     assert asyncio.run(almacen.listar(admin, "plantillas", "oficio")) == ["dep-1.docx"]  # solo lo de esa carpeta
 

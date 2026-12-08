@@ -1539,7 +1539,7 @@ rechazado queda suelto en el depósito. El backend hace lo mismo que la 3.0 pero
 (`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Arreglo de raíz
 sugerido (script nuevo, decisión aparte): política de borrado para el dueño de un PDF que ningún registro usa.
 
-## 19. Módulo `planes`, parte 1 de 4: lectura (B-36; 7-dic-2026, implementador; SIN validar por otro agente)
+## 19. Módulo `planes`, parte 1 de 4: lectura (B-36; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B36_PARTE1.md`, PR #126)
 
 Rama `feat/backend-b36-planes` (desde `feat/backend-b34-35` a04df80 y luego unida con `origin/main` a5e3ebe). Detalle,
 decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
@@ -1567,7 +1567,7 @@ decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
   pruebas: `numeric` como texto (paridad con `to_jsonb`), horas con `isoformat()` (2 unitarias), orden de acciones
   solo por `id` y una columna menos en el SQL de avances (unitarias).
 
-### 19.1 Parte 2: escrituras (B-36; 7-dic-2026, implementador; SIN validar por otro agente)
+### 19.1 Parte 2: escrituras (B-36; 7-dic-2026; validado por otro agente con una corrección: `docs/backend/VALIDACION_B36_PARTE2.md`)
 
 Rama `feat/backend-b36-p2`; detalle en `docs/backend/B36_PLANES.md` §3. 12 rutas (`POST`/`PUT` de `plan`, `hall`,
 `acc`, `tras`; `DELETE` de `hall`, `acc`, `tras`; `DELETE /{plan_id}` con `pm_eliminar_plan`), siempre como el usuario
@@ -1576,3 +1576,29 @@ una barrera adicional. Cuerpos cerrados por tipo con las columnas que escribe la
 literal (`case when 'col' = any($1)`); 0 filas → 403 si la fila se ve, 404 si no. Salidas: sin base `1769 passed,
 4 skipped, 9 xfailed`; integración (escrituras, matriz y lectura de planes) `113 passed`; ruff, formato, mypy,
 lint-imports, `openapi --revisar` y `esquema_conocido --revisar` en verde; 8 mutaciones detectadas.
+
+## 20. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B37.md`)
+
+Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `supabase/` ni Supabase. Notas largas
+(modo persona y modo cron de cada función, tabla de errores, diferencias con la 3.0 y pendientes de B-43):
+`docs/backend/B37_SISTEMA_CUENTAS.md`.
+
+- **Dos caminos.** Tablas (`config`, `eventos_sistema`, `historico_cargas`, `profiles`) por la base como el usuario,
+  igual que los demás módulos. Funciones (`resumen-semanal`, `avisos-planes`, `respaldo`, `gestion-cuentas`) por
+  `core/funciones_supabase.py`: `POST <CE_SUPABASE_URL>/functions/v1/<nombre>` con `apikey` = clave publicable y
+  `Authorization: Bearer <token del usuario>`, el mismo cuerpo que la 3.0 (comprobado contra supabase-js 2.118.0).
+  Nunca `service_role`, nunca `RESUMEN_CLAVE`, nunca `x-cron-clave`: el modo de pg_cron no se expone.
+- **Encendido.** `CE_FUNCIONES_MODO` = `apagado` (por defecto: 503 con `Retry-After: 5`) o `supabase` (exige URL y
+  clave publicable; si faltan, el backend no arranca). Igual que `CE_ALMACEN_MODO`.
+- **Topes.** Tiempo por función (30/30/60/120 s), respuesta de 1 MiB, sin redirecciones; errores traducidos como en
+  B-34 (tabla en las notas); el token no va al registro.
+- **Copias guardadas.** `GET /sistema/respaldos` lista el depósito con el token del usuario y el tamaño
+  (`core/almacen.ListadoConTamano`, `POST /object/list/respaldos`); el enlace es el firmado de 120 s más
+  `&download=<nombre>`, con `Cache-Control: no-store`.
+- **Barreras nuevas en `PATCH /cuentas/{id}`.** Una cuenta inactiva solo se activa con la acción `activar` de
+  `gestion-cuentas` (L-53); el Super administrador no se quita el rol ni se desactiva.
+- **Límites de frecuencia.** «Crear copia ahora» 1 cada 60 s y «Enviar prueba» 1 cada 30 s por usuario
+  (`core/limite_frecuencia.py`).
+- **Pruebas.** Paridad con la 3.0 y transporte (`tests/unit/test_funciones_supabase.py`), reglas y rutas sin base
+  (`tests/unit/test_sistema_cuentas.py`), contrato (`tests/contrato/test_contratos_sistema_cuentas.py`), 15 filas en la
+  matriz endpoint × rol e integración con PostgreSQL de prueba (`tests/integracion/test_sistema_cuentas_api.py`).
