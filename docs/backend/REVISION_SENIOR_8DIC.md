@@ -175,7 +175,7 @@ Severidad: **crítica** (bloquea), **alta** (resolver antes de producción), **m
 Esta sección responde al encargo del coordinador. Nada de esto está medido: B-44 está `[B]`
 (`docs/backend/PLAN_CONSTRUCCION.md:296`).
 
-| Pieza | Valor hoy (fuente) | 80 usuarios (meta B-00b) | 240 usuarios (propuesta, sin confirmar: `docs/HOJA_DE_RUTA_README.md:148`) |
+| Pieza | Valor hoy (fuente) | 80 usuarios (meta B-00b) | 240 usuarios (meta decidida por Erika el 8-dic-2026, PR #144; antes propuesta en `docs/HOJA_DE_RUTA_README.md:148` de 156b004) |
 |---|---|---|---|
 | Conexiones por copia | `CE_BD_POOL_MIN=1`, `CE_BD_POOL_MAX=10`, espera máx. 5 s y luego 503 (`core/config.py:62-67`, `core/contexto_bd.py:77`, `:451-454`) | Cada petición ocupa una conexión durante ≈ 22 viajes (RS-1). Capacidad ≈ 10 / (22 × latencia): con 1 ms ≈ 450 peticiones/s (sobra); con 50 ms ≈ 9 peticiones/s (**justo**: 80 personas abriendo pantallas a la vez generan picos mayores). Por medir | Con 50 ms de latencia y sin RS-1 **no alcanza** con 10 conexiones; hará falta RS-1 y/o más conexiones o copias |
 | Conexiones en Supabase | Límite del plan gratuito: **por verificar** (P-06, `docs/backend/PREGUNTAS_ABIERTAS.md:13`) | 1-2 copias × 10 = 10-20 conexiones del pooler: probablemente dentro de cualquier plan (por verificar) | 3-4 copias × 10-20 = 30-80: **por verificar** contra el límite del plan; la suma de máximos no debe pasarlo (`docs/backend/INSTALACION_SERVIDOR.md:75`) |
@@ -262,7 +262,7 @@ pool lleno. Repetir después de RS-1.
 6. Que `set_config('role', 'authenticated', true)` se comporte igual que `set local role` en Supabase (RS-1 b).
 7. `iss`/`aud` reales, Storage y Edge Functions reales (P-26, AD-29, B-43).
 8. Procedencia del paquete `httpx2` (RS-11).
-9. Que 240 usuarios sea la meta de crecimiento (propuesta sin confirmar por Erika).
+9. ~~Que 240 usuarios sea la meta de crecimiento.~~ **Confirmado:** Erika la decidió el 8-dic-2026 (240 simultáneos con < 2 s; prueba con 80, 150 y 240; PR #144). Corrección del validador del PR #145.
 
 ## 5. Salidas reales de los comandos (8-dic-2026, equipo de Erika)
 
