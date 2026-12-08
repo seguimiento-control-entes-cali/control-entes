@@ -237,10 +237,10 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 ### 27. ¿Qué es el backend y en qué estado está?
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
-`authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). Al 7-dic-2026 en la noche (`main` f0c4519)
-tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes, este solo con lectura; `backend/openapi.json`: 42 rutas con 53 operaciones) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
+`authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). Al 8-dic-2026 (`main` dc792c6)
+tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 69 rutas con 85 operaciones) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
-(`evidencias/produccion_conteos_2026-12-07.md`; sí existe, sin contraseña, solo en el proyecto de prueba). Faltan las escrituras de planes (B-36 partes 2 a 4; la 2, en validación), el enmascarado en el servidor (B-38, en curso), preproducción y prueba de carga (`LIMITACIONES_Y_PENDIENTES.md`
+(`evidencias/produccion_conteos_2026-12-07.md`; sí existe, sin contraseña, solo en el proyecto de prueba). Faltan las pruebas reales contra `control-entes-prueba` (B-43), preproducción y prueba de carga (`LIMITACIONES_Y_PENDIENTES.md`
 L-13).
 
 ## E. Calidad, desarrollo y propiedad

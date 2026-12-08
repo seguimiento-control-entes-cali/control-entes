@@ -5,7 +5,7 @@
 > conecta con Supabase (base, sesión, archivos y funciones) viene **apagado por defecto** y aún **no se ha probado contra
 > un Supabase real** (bloque D, sección 10). Ninguna aplicación en uso depende de él.
 > **Regla:** lo que depende del servidor de la Alcaldía o de Supabase y no se pudo comprobar dice **«por verificar»**.
-> **Fecha:** 2-dic-2026; actualizada el 8-dic-2026 (hallazgo AD-28 de `AUDITORIA_DATIC_BLOQUE_C.md`, que está en la rama `docs/auditoria-datic-bloque-c` y todavía no en main al 8-dic-2026). **Autor:** agente
+> **Fecha:** 2-dic-2026; actualizada el 8-dic-2026 (hallazgo AD-28 de `AUDITORIA_DATIC_BLOQUE_C.md`, unida a main en el PR #137). **Autor:** agente
 > implementador (Claude), a pedido de Erika.
 
 ## 1. Qué es y qué hace hoy
