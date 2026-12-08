@@ -51,6 +51,7 @@ from control_entes.modules.directorio.api.rutas import router as router_director
 from control_entes.modules.historico.api.rutas import router as router_historico
 from control_entes.modules.identidad.api.rutas import router as router_identidad
 from control_entes.modules.planes.api.rutas import router as router_planes
+from control_entes.modules.planes.api.rutas_avances_documentos import router as router_planes_avances
 from control_entes.modules.requerimientos.api.rutas import router as router_requerimientos
 
 
@@ -170,6 +171,7 @@ def crear_app(
     app.include_router(router_historico)
     app.include_router(router_requerimientos)
     app.include_router(router_planes)
+    app.include_router(router_planes_avances)
 
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie

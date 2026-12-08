@@ -195,6 +195,27 @@ DEPOSITOS_SIMULADOS: Final[dict[str, ReglasDeposito]] = {
         borran=frozenset(),
         dueno_lee=True,
     ),
+    # B-36 parte 3. supabase/20_norma_cgsc_y_memoria.sql:154-161 (privado, 52428800 bytes, PDF, Excel, Word y CSV),
+    # :163-164 (archivo_leer: admin, alcalde, control interno), :166-167 (archivo_subir: admin, control interno) y
+    # :169-170 (archivo_borrar: admin); 29_planes_importa_dependencia.sql:127-133 (secretario y enlace suben en la
+    # carpeta de un plan y leen lo que ellos registraron). Aquí la parte de la dependencia se simplifica a «sube» y
+    # «el dueño lo ve» (la memoria no ve la base: ver el docstring del módulo).
+    "archivo": ReglasDeposito(
+        tamano_maximo=52428800,
+        tipos_admitidos=frozenset(
+            {
+                TIPO_PDF,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-excel",
+                TIPO_DOCX,
+                "text/csv",
+            }
+        ),
+        leen=frozenset({Rol.ADMIN, Rol.ALCALDE, Rol.CONTROL_INTERNO}),
+        escriben=frozenset({Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
+        borran=frozenset({Rol.ADMIN}),
+        dueno_lee=True,
+    ),
 }
 
 
