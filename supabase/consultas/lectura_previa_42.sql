@@ -5,7 +5,8 @@
 --   (1) version_postgres: dato informativo.
 --   (2) Vault: secreto_existe debe ser true y secreto_largo_ok true (mínimo 32 caracteres). Si sale false, crear el secreto
 --       ANTES (docs/backend/SCRIPT_42_CIFRADO_CELULAR.md §2). Solo se muestran true/false, nunca el valor.
---   (3) pgcrypto: las tres funciones deben existir en el esquema extensions (01_schema.sql:11).
+--   (3) pgcrypto: las funciones deben existir en el esquema extensions (01_schema.sql:11), y vault.create_secret (firma a verificar:
+--       si vault_create_secret_ok sale false, mirar la firma real con df vault.create_secret antes de crear la clave).
 --   (4) estado de audit_ocultar_celular: debe salir «versión del 41» (o «versión del 42» si ya se ejecutó). Si sale
 --       «DESCONOCIDA» o «no existe», NO ejecutar el 42: falta el 41 o alguien cambió la función.
 --   (5) las columnas nuevas NO deben existir todavía (0 filas); después del 42, 6 filas.
@@ -27,7 +28,9 @@ select to_regclass('vault.decrypted_secrets') is not null as vault_disponible,
 -- (3) pgcrypto
 select to_regprocedure('extensions.pgp_sym_encrypt(text,text,text)') is not null as cifrar_ok,
        to_regprocedure('extensions.pgp_sym_decrypt(bytea,text)') is not null as descifrar_ok,
-       to_regprocedure('extensions.hmac(text,text,text)') is not null as hmac_ok;
+       to_regprocedure('extensions.hmac(text,text,text)') is not null as hmac_ok,
+       to_regprocedure('extensions.gen_random_bytes(integer)') is not null as gen_random_bytes_ok,
+       to_regprocedure('vault.create_secret(text,text,text,uuid)') is not null as vault_create_secret_ok;
 
 -- (4) audit_ocultar_celular
 select coalesce((select case md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))

@@ -1,0 +1,155 @@
+# Script 42 · Cifrado del celular en modo compatible (C1 a C4)
+
+Estado (8-dic-2026): **hecho en el repositorio, sin validar por otro agente y NO ejecutado en Supabase** (ni en prueba ni en
+producción). Decisión de origen: Erika, 5-dic-2026 (C0 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`): pgcrypto con la clave en
+Vault; número completo para alcalde, control interno y admin (respaldo); secretario y enlace, solo los últimos 4 dígitos.
+
+Archivos: `supabase/42_cifrado_celular.sql` (el script), `supabase/consultas/lectura_previa_42.sql` (solo lectura),
+`supabase/consultas/deshacer_42.sql` (reversa), `tests/cifrado-celular-42.test.mjs` (152 verificaciones en PGlite).
+
+## 1. Qué hace
+
+| Tabla | Columna del celular (no se toca) | Fuente |
+|---|---|---|
+| `dependencias` | `telefono` | `supabase/01_schema.sql:37` |
+| `directorio` | `telefono` | `supabase/04_directorio_notificaciones.sql:12` |
+| `notificaciones` | `telefono` | `supabase/04_directorio_notificaciones.sql:22` |
+
+(Búsqueda de `telefono` en los scripts 01 a 48: no hay otra tabla con celular; `profiles` no tiene.)
+
+A cada tabla se le agregan dos columnas: `telefono_cifrado bytea` (el número cifrado con `pgp_sym_encrypt`, AES-256) y
+`telefono_huella text` (HMAC-SHA256 del número normalizado, solo dígitos). En `directorio` hay además un índice único sobre
+la huella (`ux_directorio_telefono_huella`), con la misma regla que `ux_directorio_telefono` (`06_directorio_validaciones.sql:62`).
+
+- **La clave** vive en Vault con el nombre `ce_clave_celular`. El script NO la crea; si no existe (o tiene menos de 32
+  caracteres) se detiene sin cambiar nada: «Falta el secreto ce_clave_celular en Vault: créelo antes de ejecutar el 42».
+- **Funciones** (todas `security definer` con `search_path` fijo en vacío y todo calificado): `celular_clave`,
+  `celular_normalizar`, `celular_cifrar`, `celular_descifrar`, `celular_huella`, `celular_mantener` (disparador) y
+  `telefono_de(p_tabla text, p_id bigint)` (C3). Las seis internas no tienen permiso para PUBLIC, anon, authenticated ni
+  service_role. `telefono_de` solo para `authenticated` (anon y PUBLIC sin permiso).
+- **`telefono_de`** devuelve el número completo a `admin`, `alcalde` y `control_interno` activos; los últimos 4 con el
+  formato de `public.ocultar_celular` del script 41 (`********4567`) a `secretario` y `enlace`, y solo de lo que la política RLS
+  ya les deja ver (directorio y notificaciones de su dependencia, `04:36-46`; dependencias la lee cualquier rol con sesión,
+  `01_schema.sql:343`); nulo para los demás, para cuentas inactivas y sin sesión (`current_rol()` es nulo, `01_schema.sql:76-78`,
+  script 36). Si la fila aún no tiene el cifrado, usa la columna actual con la misma regla (modo compatible).
+- **Llenado inicial (C2)** desde la columna actual, antes de crear los disparadores, con el candado de tabla
+  `share row exclusive` y sin revalidar ni cambiar `updated_at` del directorio (igual que el script 32).
+- **Disparadores** `trg_dir_zcelular`, `trg_notif_zcelular`, `trg_deps_zcelular` (BEFORE INSERT OR UPDATE): el nombre los hace
+  correr después de `trg_dir_validar`, que normaliza el celular (`06:38-39`, `07:25-27`). Recalculan en alta, en cambio de
+  celular y en filas sin llenar; si el celular no cambió, conservan lo que había (las columnas nuevas no se editan a mano).
+- **Auditoría.** `audit_trigger()` guarda `to_jsonb(new)` (`01_schema.sql:195`), que ahora incluiría el cifrado y la huella.
+  Como la cadena no se puede borrar, el script reemplaza `audit_ocultar_celular(jsonb)` (la del 41) por una versión que además
+  pone «[protegido]» en esas dos claves (payload y cambios). `audit_trigger()` NO se toca. **Cuidado:** volver a ejecutar el 41
+  después del 42 repone la función del 41; si pasa, volver a ejecutar el 42 (la prueba lo comprueba, sección 4).
+
+No se tocan: la columna `telefono`, las políticas RLS, los permisos de tabla, `audit_trigger`, la 2.6.2, la 3.0 ni el backend.
+
+## 2. Cómo se crea la clave (la crea Erika; Claude no la ve ni la escribe)
+
+En el SQL Editor del proyecto (primero `control-entes-prueba`), una sola línea; la clave nace DENTRO de la base y no se muestra:
+
+```sql
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'ce_clave_celular', 'Clave del cifrado del celular (script 42)');
+```
+
+Firma verificada en la documentación oficial de Supabase (https://supabase.com/docs/guides/database/vault, consulta del
+8-dic-2026): `vault.create_secret(secret, unique_name, description)`; devuelve el UUID del secreto nuevo. Que
+`extensions.gen_random_bytes` exista en el proyecto de prueba (con supabase_vault 0.3.1) lo verificó el coordinador el 8-dic-2026 (dato del encargo; este agente no tocó Supabase); en producción: por verificar con la lectura previa. La clave resultante
+tiene 64 caracteres hexadecimales (256 bits). **Cada proyecto (prueba y producción) lleva su propia clave.**
+
+Comprobación sin ver la clave: `select name, length(decrypted_secret) >= 32 from vault.decrypted_secrets where name = 'ce_clave_celular';`
+(la lectura previa `lectura_previa_42.sql` ya lo hace y solo muestra true/false).
+
+## 3. Cómo se respalda la clave (riesgo principal)
+
+**Sin la clave, el celular cifrado no se puede recuperar.** Hechos (documentación de Supabase y del repositorio):
+- Vault guarda el secreto cifrado en la base y Supabase administra su llave aparte (documentación de Vault citada arriba).
+- Las copias que hace la función `respaldo` (`supabase/functions/respaldo/index.ts`, `supabase/23_respaldo_texto.sql`) llevan las
+  tablas, **no** Vault. Una copia restaurada en otro proyecto trae el texto cifrado pero no la clave.
+- Hoy producción está en el plan gratuito de Supabase, sin copias del proveedor (CLAUDE.md, hallazgo F-1).
+
+Procedimiento propuesto (por aprobar con Erika y DATIC; no se ha hecho nada):
+1. Después de crear la clave en producción, Erika la lee ella misma en el SQL Editor
+   (`select decrypted_secret from vault.decrypted_secrets where name = 'ce_clave_celular';`) y la guarda **fuera de línea**:
+   en el gestor de contraseñas institucional que indique DATIC o en un sobre sellado, **en dos lugares distintos** y con dos
+   personas autorizadas (Erika y quien designe DATIC). Nunca por correo, chat, repositorio ni a Claude.
+2. Anotar en un lugar aparte (no la clave) la fecha de creación, el nombre `ce_clave_celular`, el proyecto y quién la custodia.
+3. Prueba de recuperación una vez: con la clave guardada, descifrar un celular de la base de prueba con la clave del sobre
+   (`select extensions.pgp_sym_decrypt(telefono_cifrado, '<clave>') from public.directorio limit 1;`, solo en prueba y con datos
+   ficticios) para confirmar que el papel sirve.
+4. **Rotación de clave: no hay script todavía** (por proponer: un script nuevo que re-cifre con la clave vieja y la nueva y recalcule
+   las huellas). Mientras tanto la clave no se cambia: cambiarla en Vault dejaría todo lo cifrado ilegible (la prueba lo demuestra:
+   «Wrong key or corrupt data») y rompería la unicidad por huella.
+
+## 4. Qué pasa en una restauración
+
+`scripts/restaurar-respaldo.mjs:94` restaura con `session_replication_role = replica`: no corren los disparadores y el cifrado y la
+huella se restauran tal cual desde la copia (`json_populate_recordset`, `:105`; el `bytea` viaja como `\x…`). La prueba restaura
+la copia y las tres tablas quedan idénticas (celular, cifrado y huella).
+- **Mismo proyecto:** nada más que hacer; `telefono_de` sigue descifrando con la clave de Vault.
+- **Otro servidor:** primero crear en su Vault el secreto `ce_clave_celular` con el MISMO valor (de la copia fuera de línea). Con otra
+  clave, el cifrado no se descifra y la huella no coincide.
+- **Copia anterior al 42** (sin las columnas nuevas): se restaura y las columnas quedan vacías; volver a ejecutar el 42 las llena.
+- Sin el secreto en Vault: restaurar funciona (no usa la clave); lo que no funciona es guardar un celular NUEVO (el disparador
+  responde con el mensaje claro). Guardar un registro sin celular o cambiar otros datos sí funciona (probado).
+
+## 5. Lectura previa y verificación
+
+**Antes (prueba y luego producción):** ejecutar `supabase/consultas/lectura_previa_42.sql` (solo lectura, no muestra la clave ni celulares) y
+comprobar: `secreto_existe` y `secreto_largo_ok` en true; `cifrar_ok`, `descifrar_ok`, `hmac_ok` en true; `audit_ocultar_celular` =
+«versión del 41» (o «versión del 42» si ya corrió); 0 columnas nuevas; `directorio_celulares_repetidos` = 0; `puede_leer_vault` = true.
+Si `audit_ocultar_celular` sale «DESCONOCIDA» o «no existe», NO ejecutar. Anotar el conteo de filas de auditoría (el llenado agrega una
+por cada fila de directorio y de dependencias con celular, con el cifrado y la huella ocultos; las notificaciones no se auditan al
+actualizar, `04:56`).
+
+**Después:** el script termina con una consulta de 10 columnas con nombre que deben salir todas en `true`:
+`columnas_nuevas`, `funciones_security_definer_search_path_fijo`, `sin_permiso_public`, `internas_cerradas_a_anon_y_authenticated`,
+`telefono_de_para_sesiones`, `disparadores_activos`, `indice_unico_huella`, `auditoria_protege_cifrado`, `todo_celular_con_huella`,
+`descifrado_coincide_con_la_columna`. Luego repetir la lectura previa: «versión del 42» y 6 columnas.
+
+Primer ensayo manual sugerido en prueba (con datos ficticios): editar un celular ficticio en la 3.0 apuntando a prueba y comprobar
+`select telefono_cifrado is not null, telefono_huella from public.directorio where ...` y `select public.telefono_de('directorio', id)`
+con la sesión de un administrador.
+
+**Diferencias esperadas en la huella del esquema** (`supabase/huella_esquema.json`, `npm run bd:huella -- --comparar`): el 42 NO va en
+el instalador `00` (necesita el secreto de Vault, que no existe en un proyecto vacío; mismo trato que el 21, 25 y 38 en
+`scripts/generar-instalador.mjs`), por eso la huella y los tipos generados del repositorio no cambian y, tras ejecutarlo, la
+comparación con la base mostrará: 6 columnas, 7 funciones, 3 disparadores y 1 índice nuevos, y el cuerpo distinto de
+`audit_ocultar_celular`. No es un error. Una instalación nueva: instalar el `00`, crear el secreto y ejecutar el 42.
+
+## 6. Cómo volver atrás
+
+`supabase/consultas/deshacer_42.sql` (con aprobación de Erika): apaga los tres disparadores y vacía `telefono_cifrado` y
+`telefono_huella` (así `telefono_de` usa la columna `telefono`, que nunca se tocó, y no devuelve números viejos). No borra columnas ni
+funciones (el conector de Supabase rechaza la orden de borrar). Volver a ejecutar el 42 enciende los disparadores y vuelve a llenar.
+La protección de la auditoría se queda (el cifrado nunca debe grabarse allí).
+
+## 7. Revisión de interacciones
+
+- **Backend (`backend/`).** Todas sus consultas sobre estas tablas nombran las columnas, ninguna usa `select *`:
+  `modules/directorio/infraestructura/repositorio_bd.py:31-36` (incluye el `UPSERT … on conflict (organismo, cargo)`, que pasa por el
+  disparador; probado), `modules/catalogos/infraestructura/repositorio_bd.py:34,47,51`, `modules/actividad/infraestructura/repositorio_bd.py:44,52`.
+  El backend sigue enmascarando en Python (`shared/enmascarado.py`, B-38) con la columna actual; leer por `telefono_de` es C5 y no se tocó.
+  El mensaje del backend para el celular repetido (`modules/directorio/dominio/modelos.py:21`, `ux_directorio_telefono`) sigue valiendo: ese índice
+  se evalúa antes que el de la huella (se creó antes).
+- **2.6.2 y 3.0.** Escriben con listas de campos (`src/js/10-historico-y-directorio-datos.js:223-231`, `frontend/src/datos/supabase/index.ts:1142-1150`
+  y `:412-420`) y leen `directorio` con `select('*')` pero arman objetos con los campos que usan (`10-historico…js:208-216`); lo que escriban en
+  las columnas nuevas se ignora. Por verificar: que `src/js/04-capa-de-datos.js:315` (`dependencias`, `select('*')`) no vuelque la fila completa
+  en un lugar visible (solo se leyó la línea de la consulta).
+- **Auditoría.** Ver §1. Las 125 filas viejas con el celular completo en producción no cambian (decisión C9-b abierta).
+- **Copia de seguridad.** `respaldo_lote` usa `select *` por tabla (`23_respaldo_texto.sql:35-36`): incluye las columnas nuevas sin cambiar
+  la función `respaldo`. Los dos formatos de copia anteriores al 42 se restauran igual.
+- **Lo que sigue sin cifrar** (fuera de este script): la columna `telefono` en claro (hasta C6), el celular en las filas viejas de la auditoría y en las copias ya hechas,
+  y el texto libre `notificaciones.mensaje` (por verificar si trae números; P16).
+
+## 8. Pruebas (PGlite, clave ficticia que nace en la prueba)
+
+`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/cifrado-celular-42.test.mjs` → 152 verificaciones:
+protecciones (sin Vault, sin secreto, clave corta, sin el 41, función desconocida), llenado (HMAC calculado en la prueba, el cifrado
+no contiene el número, la columna actual y `updated_at` intactos), auditoría sin cifrado y con cadena íntegra, disparadores, unicidad,
+`telefono_de` por rol (8 cuentas), internas cerradas, repetición, el 41 repetido, copia y restauración (incluida una copia anterior al 42 y
+otra clave), sin el secreto, lectura previa y reversa.
+
+Mutaciones (`CE_MUTAR=<nombre>`; la prueba debe fallar) — las 10 fallaron (8-dic-2026): `sin_recalcular_al_cambiar` (2d), `secretario_ve_completo`
+(3a), `sin_proteger_auditoria` (la autoprueba del script), `sin_llenar_notificaciones` (1a), `ve_otra_dependencia` (3a), `columnas_editables` (2g),
+`internas_abiertas` (1a), `huella_sin_normalizar` (la autoprueba del script), `sin_indice_unico` (1a), `rol_inactivo_ve` (3a).
