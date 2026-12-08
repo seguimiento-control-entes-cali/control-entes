@@ -83,7 +83,7 @@ auditoría en línea; el seguimiento sigue a cargo de Control Interno.
 |---|---|---|
 | ¿Qué hace? | Registra cada requerimiento de un ente de control, lo asigna a una dependencia, controla el plazo con un semáforo, avisa por WhatsApp y correo, recibe la respuesta (radicado ORFEO y PDF) y deja todo auditado. Además gestiona los planes de mejoramiento: formulación, avances con soporte, validación por Control Interno, prórrogas y exportación a los formatos oficiales | `README.md:3-13`; `docs/ENTREGA_DATIC.md:19-27` |
 | ¿A quién sirve? | Despacho del Alcalde y Secretaría Privada (registro y administración), Control Interno (seguimiento y validación), secretarios, directores y enlaces de cada dependencia (responden lo suyo) | `docs/REGLAS_DE_NEGOCIO.md:43-50` |
-| ¿Cuántos usuarios? | Meta de diseño: unos 80 simultáneos, con respuesta menor de 2 segundos por pantalla | `docs/backend/PREGUNTAS_ABIERTAS.md:12` |
+| ¿Cuántos usuarios? | Hoy unos 80 simultáneos; meta de diseño (decisión de Erika del 8-dic-2026): aguantar 240, con respuesta menor de 2 segundos por pantalla | `docs/backend/PREGUNTAS_ABIERTAS.md:12`; `docs/HOJA_DE_RUTA_README.md:148` |
 | ¿Dónde se usa? | Navegador de computador o celular; se instala como app (PWA) y abre sin conexión | `README.md:13`; `public/sw.js:9` |
 | ¿Qué datos maneja? | Requerimientos, histórico por vigencia, directorio de responsables, planes de mejoramiento, auditoría. Puede haber datos personales de ciudadanos dentro del asunto de un requerimiento; se ocultan en listas, informes y exportaciones | `docs/SEGURIDAD.md:9-11` |
 
@@ -344,7 +344,7 @@ servidor propio o con PostgreSQL propio habría que adaptarlo.
 | A | Esqueleto sin base | Validado | `PLAN_CONSTRUCCION.md:26-65` |
 | B | Base local con RLS, seguridad del contexto, token, primeros módulos | Parte 1 validada; rondas 2 a 4 sin registrar su validación (AD-12); B-23 (token) en curso; B-24 a B-27 pendientes | `:71-84` |
 | C | Módulos de negocio (catálogos a planes, enmascarado) | En curso: B-34 a B-37 hechos y validados, salvo las partes 2 a 4 de planes (la 2, en validación); B-38 en curso (corregido el 7-dic-2026, noche) | `:233-247`; `LIMITACIONES_Y_PENDIENTES.md` L-13 |
-| D | Prueba real en el proyecto de prueba, alojamiento, carga | Pendiente; alojamiento y carga bloqueados por DATIC | `:249-257` |
+| D | Prueba real en el proyecto de prueba, alojamiento, carga | Pendiente; preproducción en alojamiento propio (decisión de Erika del 8-dic-2026, P-15), por montar; prueba de carga (B-44) pendiente; el alojamiento definitivo lo decide DATIC | `:249-257` |
 | E | Conexión de la 3.0 | Pendiente | `:259-265` |
 
 **Plan de conexión en semana y media (decisión de Erika, 5-dic-2026).** 8 días hábiles en 4 grupos: lectura (2 días),
@@ -724,7 +724,7 @@ proveedor.
 | # | Decisión o apoyo | Por qué | Opciones o propuesta | Fuente |
 |---|---|---|---|---|
 | 1 | **Dónde vive la producción** | Plan gratuito: sin copias del proveedor, sin acuerdo de servicio, pausa por inactividad | A · Supabase en la nube con plan de pago (costo por verificar) · B1 · Supabase instalado en un servidor de la Alcaldía (cambio mínimo en la app; el backend hoy solo acepta Supabase en la nube, AD-14, y habría que adaptarlo) · B2 · PostgreSQL propio y backend en servidor de la Alcaldía | F-1; P-06 (`PREGUNTAS_ABIERTAS.md:13`); `docs/ENTREGA_DATIC.md:133-177` |
-| 2 | **Alojamiento del backend** (preproducción y producción) | El contenedor ya se construye en GitHub; falta dónde correrlo | Servidor con Docker y proxy HTTPS, o servicio de contenedores; requisitos de memoria por verificar con la prueba de carga | P-15 (`:22`); `docs/backend/INSTALACION_SERVIDOR.md`; AD-19 |
+| 2 | **Alojamiento del backend** (definitivo) | El contenedor ya se construye en GitHub; mientras DATIC decide el definitivo, se enciende en un alojamiento propio, primero sin datos reales (decisión de Erika del 8-dic-2026, P-15) | Servidor con Docker y proxy HTTPS, o servicio de contenedores; requisitos de memoria por verificar con la prueba de carga | P-15 (`:22`); `docs/backend/INSTALACION_SERVIDOR.md`; AD-19 |
 | 3 | **Correo SMTP institucional** | Avisos diarios de planes y resumen semanal están apagados | Cuenta de envío y secretos `SMTP_USER` y `SMTP_PASS` | `CLAUDE.md` («Estado verificado») |
 | 4 | **Ley 1581 y seguridad de la información** | Requisito previo para operar con datos personales | DATIC: revisión técnica y alineación con la política de seguridad (NTC ISO/IEC 27001). Planeación: decreto de la política de tratamiento (número por verificar). Los agentes preparan borradores | AD-5; `CLAUDE.md` (decisiones del 5-dic) |
 | 5 | **Continuidad** | Copia diaria desde el 5-dic-2026 (14 copias en Supabase) y copia externa cifrada semanal en GitHub | Acordar cuánto dato se puede perder y en cuánto se recupera; almacenamiento institucional para la copia externa; simulacro periódico | AD-6; F-5 |

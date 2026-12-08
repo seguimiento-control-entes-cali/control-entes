@@ -34,7 +34,7 @@ prueba en GitHub Actions. Versión de PostgreSQL de producción: **por verificar
    defensa (D-08 `README.md:124`, D-09 `README.md:125`). El backend agrega una primera capa de permisos, no la reemplaza.
 3. **Funcionalmente equivalente.** Mismas reglas y mismos mensajes que hoy (`README.md:47`).
 4. **Sin estado en memoria**, para correr varias copias (`docs/HOJA_DE_RUTA_README.md:137`).
-5. **Portátil:** un contenedor; el alojamiento lo decide DATIC (D-19, `README.md:135`).
+5. **Portátil:** un contenedor; el alojamiento definitivo lo decide DATIC y, mientras tanto, uno propio (Erika, 8-dic-2026, P-15) (D-19, `README.md:135`).
 
 ## 2. Capas y módulos
 
@@ -462,7 +462,7 @@ detienen las demás capas). «Antes» = salidas de la ronda 1 (`.validacion/rond
 | Revisión de SQL en ejecución | — | 0,10 µs en caché; 73 µs la primera vez de cada consulta (39 µs de `tokenizar`): invisible frente a 5 ms |
 | E: verificar tras cada sentencia, transacción con 20 inserciones | 10,3 ms | 23,9 ms (**×2,3**, unos 0,68 ms por sentencia): por eso **solo pruebas y desarrollo** |
 
-Mediciones en `.validacion/ronda2_medicion.txt`. El impacto en 80 usuarios simultáneos se mide en B-44 (prueba de carga).
+Mediciones en `.validacion/ronda2_medicion.txt`. El impacto con 80, 150 y 240 usuarios simultáneos (meta de Erika del 8-dic-2026: 240) se mide en B-44 (prueba de carga).
 
 ### 13.6 Por verificar en Supabase (no se supuso nada)
 

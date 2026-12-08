@@ -137,7 +137,7 @@ Hasta el 4-dic, este documento decía que cada conexión era una publicación nu
   `docs/backend/DISENO_BACKEND.md:368`; las variables hoy salen de `.github/workflows/publicar.yml:66-72`).
 - **Encender o apagar un grupo** durante los 8 días de conexión es cambiar el interruptor en tiempo de ejecución, sin PR ni
   publicación. Cada encendido sigue necesitando la aprobación de Erika, dada en esa conversación.
-- Antes de encender el primer grupo deben estar el backend desplegado y probado en el alojamiento que defina DATIC (B-42).
+- Antes de encender el primer grupo deben estar el backend desplegado y probado en el alojamiento de preproducción (B-42): propio mientras DATIC decide el definitivo (Erika, 8-dic-2026, P-15).
 
 ### 4.5 Comparación automática previa (paridad)
 Antes de conectar cualquier grupo, un programa ejecuta **las mismas operaciones** por el backend y **directo a Supabase**,

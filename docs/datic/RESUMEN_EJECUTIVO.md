@@ -17,7 +17,7 @@ Control Interno (ven todas las dependencias); Secretario(a) / Director(a) y Enla
 secretario y enlace; 27 cuentas de secretario preparadas e inactivas y 1 de Super administrador inactiva) (`evidencias/produccion_conteos_2026-12-07.md`). Piloto con Control Interno: su **preparación** está registrada el
 17-nov-2026 (recorrido de 71 pantallas con los 5 roles; `docs/migracion/README.md:752`); **[DATO POR COMPLETAR POR ERIKA:
 fechas, participantes y resultados del piloto]**. Meta de diseño del backend: 240 usuarios simultáneos (hoy unos 80; decisión de Erika del 8-dic-2026) con respuesta menor de
-2 s (`docs/backend/PLAN_CONSTRUCCION.md:23`); **sin prueba de carga todavía** (B-44, bloqueado, `:296`).
+2 s (`docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148`); **sin prueba de carga todavía** (B-44, bloqueado, `:296`).
 
 **Estado actual (7-dic-2026).**
 
