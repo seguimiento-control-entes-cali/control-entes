@@ -101,6 +101,13 @@ def _col(tipo: str, nula: bool = True) -> Columna:
             "2026-12-07T04:07:59.123456+00:00",
         ),
         ("timestamp with time zone", datetime(2026, 12, 7, 4, 7, 59, tzinfo=UTC), "2026-12-07T04:07:59+00:00"),
+        # PostgreSQL (to_jsonb, lo que entrega PostgREST) quita los ceros de la derecha de los microsegundos
+        (
+            "timestamp with time zone",
+            datetime(2026, 12, 8, 0, 8, 55, 160040, tzinfo=UTC),
+            "2026-12-08T00:08:55.16004+00:00",
+        ),
+        ("timestamp with time zone", datetime(2026, 1, 1, 0, 0, 0, 100000, tzinfo=UTC), "2026-01-01T00:00:00.1+00:00"),
         ("numeric(14,2)", Decimal("10.00"), 10.0),
         ("numeric(18,2)", Decimal("1234567.50"), 1234567.5),
         ("numeric(6,2)", Decimal("87.35"), 87.35),

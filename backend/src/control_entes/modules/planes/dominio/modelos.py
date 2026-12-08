@@ -57,6 +57,18 @@ class Columna:
     nula: bool
 
 
+def marca_como_postgresql(valor: datetime) -> str:
+    """``timestamptz`` en el texto que PostgreSQL pone en JSON (y PostgREST entrega a la 3.0): ISO 8601 con zona y los
+    microsegundos SIN ceros a la derecha (``…55.16004+00:00``, no ``…55.160040+00:00``; sin fracción si son 0).
+    ``datetime.isoformat`` siempre escribe 6 cifras: la prueba de integración lo detectó comparando con ``to_jsonb``."""
+    texto = valor.isoformat()
+    if not valor.microsecond:
+        return texto
+    fecha_hora, punto, resto = texto.partition(".")
+    fraccion, zona = resto[:6], resto[6:]
+    return fecha_hora + punto + fraccion.rstrip("0") + zona
+
+
 def valor_json(columna: Columna, valor: object) -> Any:
     """Convierte el valor que entrega la base al JSON que la 3.0 recibe de PostgREST. Un tipo o un valor inesperado es
     un error del esquema (no del usuario): se lanza ``ValueError`` y la petición responde 500 sin inventar datos."""
@@ -82,7 +94,7 @@ def valor_json(columna: Columna, valor: object) -> Any:
     if tipo == "timestamp with time zone":
         if not isinstance(valor, datetime) or valor.tzinfo is None:
             raise ValueError(f"{columna.nombre}: se esperaba una fecha y hora con zona")
-        return valor.isoformat()
+        return marca_como_postgresql(valor)
     if tipo.startswith("numeric"):
         if isinstance(valor, bool) or not isinstance(valor, Decimal | int | float):
             raise ValueError(f"{columna.nombre}: se esperaba un número")

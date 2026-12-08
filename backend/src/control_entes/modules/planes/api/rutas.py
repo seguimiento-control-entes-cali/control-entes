@@ -40,7 +40,7 @@ SCRIPTS_19_20_28_31: Final = True
 class PlanRespuesta(BaseModel):
     """Fila de ``public.pm_planes`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     contraloria: str
     created_at: str
@@ -76,7 +76,7 @@ class PlanRespuesta(BaseModel):
 class HallazgoRespuesta(BaseModel):
     """Fila de ``public.pm_hallazgos`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     causa: str
     causa_detalle: Any
@@ -112,7 +112,7 @@ class HallazgoRespuesta(BaseModel):
 class AccionRespuesta(BaseModel):
     """Fila de ``public.pm_acciones`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     accion: str
     actividad: str
@@ -149,7 +149,7 @@ class AccionRespuesta(BaseModel):
 class AvanceRespuesta(BaseModel):
     """Fila de ``public.pm_avances`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     accion_id: str
     cantidad: float
@@ -174,7 +174,7 @@ class AvanceRespuesta(BaseModel):
 class TrasladoRespuesta(BaseModel):
     """Fila de ``public.pm_traslados`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     created_at: str
     created_by: str | None
@@ -193,7 +193,7 @@ class TrasladoRespuesta(BaseModel):
 class ProrrogaRespuesta(BaseModel):
     """Fila de ``public.pm_prorrogas`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     accion_id: str | None
     corte: str | None
@@ -216,7 +216,7 @@ class ProrrogaRespuesta(BaseModel):
 class InformeAvanceRespuesta(BaseModel):
     """Fila de ``public.pm_informes_avance`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     corte: str
     created_at: str
@@ -232,7 +232,7 @@ class InformeAvanceRespuesta(BaseModel):
 class DocumentoArchivoRespuesta(BaseModel):
     """Fila de ``public.archivo_documentos`` con TODAS sus columnas (como ``select *`` de la 3.0)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     created_at: str
     eliminado_at: str | None
@@ -255,7 +255,7 @@ class DocumentoArchivoRespuesta(BaseModel):
 class DatosPlanesRespuesta(BaseModel):
     """``DatosPlanes`` de la 3.0 (``frontend/src/dominio/planes.ts:167-185``)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     planes: list[PlanRespuesta]
     hallazgos: list[HallazgoRespuesta]
@@ -274,7 +274,7 @@ class DatosPlanesRespuesta(BaseModel):
 class PlanDetalleRespuesta(BaseModel):
     """Un plan con lo suyo que el usuario puede ver."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     plan: PlanRespuesta
     hallazgos: list[HallazgoRespuesta]

@@ -1,0 +1,145 @@
+# B-36 · Módulo `planes` del backend
+
+Rama `feat/backend-b36-planes`, creada desde `feat/backend-b34-35` (a04df80, ya validada; mismo contenido que el PR
+#119 unido a main). No toca la 2.x, la 3.0, los scripts de `supabase/` ni Supabase. Implementador del 7-dic-2026;
+**SIN validar por otro agente**.
+
+El módulo se hace en 4 partes (`PLAN_CONSTRUCCION.md`, fila B-36): (1) lectura, (2) escrituras, (3) avances y
+documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 y deja el plan exacto de
+las partes 2 a 4.
+
+## 1. Parte 1 · lectura (hecha)
+
+### 1.1 Rutas (`backend/src/control_entes/modules/planes/api/rutas.py`, prefijo `/api/v1/planes`)
+
+| Ruta | Contrato de la 3.0 | Acceso de la ruta | La base decide |
+|---|---|---|---|
+| `GET /datos` → `DatosPlanes` | `datos()` (`frontend/src/datos/contratos/index.ts:308-309`) | cualquier rol activo | políticas de lectura de cada tabla (abajo) |
+| `GET ""` → lista de planes | no está en el contrato (para las partes 2 a 4 y la conexión por grupos) | cualquier rol activo | `pm_planes_read` (28:196-203) |
+| `GET /{plan_id}` → el plan con lo suyo | no está en el contrato | cualquier rol activo | si la RLS no deja ver el plan: 404 «El plan no existe» (no se distingue de uno inexistente) |
+
+La lectura va SIEMPRE como el usuario: `RepositorioPlanesBd` usa `TransaccionesDeUsuario.abrir(solo_lectura=True)`
+(`core/transacciones.py`), que hace `set local role authenticated` con los claims del token. No hay ninguna lectura con
+privilegios. Todas las tablas de una respuesta se leen en UNA transacción de solo lectura (ven el mismo momento).
+
+Políticas de lectura que recortan las filas (leídas el 7-dic-2026; 39, 40 y 44 solo cambian escrituras):
+
+| Tabla | Política | Supervisión (admin, alcalde, control interno) | Secretario y enlace |
+|---|---|---|---|
+| `pm_planes` | `pm_planes_read` (`28_planes_quien_hace_que.sql:196-203`) | todo | los que crearon, o con un hallazgo o una acción de su dependencia |
+| `pm_hallazgos` | `pm_hall_read` (`28:218-224`) | todo | los de su dependencia o con acciones suyas |
+| `pm_acciones` | `pm_acc_read` (`13_planes_mejoramiento.sql:208-211`) | todo | las de su dependencia |
+| `pm_avances` | `pm_av_read` (`13:218-221`) | todo | los de su dependencia |
+| `pm_traslados` | `pm_tras_read` (`18_planes_pdf_y_traslados.sql:32-33`) | todo | nada (lista vacía) |
+| `pm_prorrogas` | `pm_pror_read` (`20_norma_cgsc_y_memoria.sql:103-104`) | todo | nada |
+| `pm_informes_avance` | `pm_inf_read` (`20:240-241`) | todo | nada |
+| `archivo_documentos` | `archivo_doc_leer` (`20:193-194`) y `archivo_doc_leer_dep` (`29_planes_importa_dependencia.sql:124-125`) | todo (también la papelera) | solo los que subió esa cuenta |
+
+### 1.2 Decisiones (con su fuente)
+
+- **Todas las columnas, como `select *`.** La 3.0 lee cada tabla con `select('*')`
+  (`frontend/src/datos/supabase/index.ts:566-581`) y sus pantallas usan columnas que NO están en las interfaces de
+  `frontend/src/dominio/planes.ts`: `ente_id` y `plan_origen_id` del plan (`dominio/planes-norma.ts:247` y `:263`),
+  `fecha_vencimiento_anterior` de la prórroga (`planes-norma.ts:206`). Por eso cada respuesta trae todas las columnas
+  de `supabase/huella_esquema.json`, con su tipo y sus nulos, y `extra="forbid"`: una columna nueva sin revisar hace
+  fallar la respuesta (500) en lugar de colarse o perderse.
+- **Mismo orden que la 3.0**: `todo(tabla, orden)` ordena por la columna y luego por `id` (`index.ts:574-576` y
+  `:584-606`): planes por `fecha_suscripcion`; hallazgos y acciones por `orden`; el resto por `created_at`.
+- **Mismos valores que PostgREST**: `uuid` → texto; `date` → `AAAA-MM-DD`; `timestamptz` → ISO 8601 con zona;
+  `numeric` → número (no texto; la 3.0 lo recibe como número de JavaScript, con la precisión de `float`); `jsonb` → el
+  objeto; `text[]` → lista (`dominio/modelos.py`, `valor_json`). La prueba de integración compara cada fila con
+  `to_jsonb(fila)` de PostgreSQL (lo que arma PostgREST) con la zona UTC de Supabase.
+- **`v19`, `v20`, `v28`, `v31` siempre `true`**: la 3.0 los averigua preguntando por una columna
+  (`index.ts:596-615`). El backend trabaja sobre el esquema conocido de los scripts del repositorio
+  (`core/esquema_conocido.py`; `tests/integracion/test_esquema_conocido_en_bd.py` comprueba que la base lo tiene), que
+  ya incluye 19, 20, 28 y 31. La prueba de contrato comprueba que existen las columnas por las que pregunta la 3.0.
+- **`traslados` nunca es `null`**: la tabla existe (script 18) y a la dependencia la RLS le da una lista vacía (en la
+  3.0 también llega vacía: la consulta no falla, solo no trae filas).
+- **Sin paginación**: la 3.0 lee por páginas de 1000; aquí cada tabla se lee de una vez (DISENO_BACKEND §8,
+  «Paginación»). Hoy producción tiene 3 planes, 5 hallazgos y 7 acciones (CLAUDE.md, lectura previa del 39/40).
+- **Sin generador `.mjs` de paridad**: la lectura no repite ninguna función pura de la 3.0. La paridad se prueba
+  leyendo el TypeScript (`tests/unit/test_planes.py`: mismas tablas y mismo orden que `todo(...)`).
+
+### 1.3 Pruebas (salidas reales en DISENO_BACKEND §19)
+
+- `tests/unit/test_planes.py`: paridad de tablas y orden con la 3.0, el SQL de cada tabla trae todas sus columnas y el
+  orden, conversión de cada tipo, errores de esquema (tipo o valor inesperado, nulo donde no se admite), casos de uso
+  (404 del detalle).
+- `tests/contrato/test_contratos_planes.py`: columnas = huella; respuesta = todas las columnas con su tipo JSON y
+  nulos; respuesta ⊇ interfaz de la 3.0; `DatosPlanesRespuesta` = interfaz `DatosPlanes`; rutas en `openapi.json`.
+- `tests/permisos/matriz_esperada.py`: 3 filas nuevas (las 3 rutas × 10 perfiles), sin base y con base.
+- `tests/integracion/test_planes_api.py`: base APARTE con datos ficticios (3 planes, traslado, prórroga, informe,
+  3 documentos de 3 cuentas distintas); cada rol ve solo lo suyo en `/datos`, en la lista y en el detalle; el enlace
+  de A no ve el plan que creó el secretario de A; nadie de A ve el plan de B; la cuenta inactiva recibe 403; cada fila
+  es igual a `to_jsonb` de la base; leer no escribe en la auditoría.
+
+### 1.4 Por verificar
+
+- Con Supabase real (`control-entes-prueba`, B-43): que la respuesta de `/datos` sea igual a la de PostgREST para las
+  mismas cuentas (aquí se compara con `to_jsonb` en PostgreSQL local, no con PostgREST).
+- Tamaño de la respuesta y tiempo con muchos planes (B-44, prueba de carga).
+- Si la 3.0 usa alguna otra columna fuera de sus interfaces: se revisaron `planes-norma.ts` y las pantallas con
+  búsqueda de texto; como el backend manda todas, no se pierde ninguna.
+
+## 2. Plan de las partes 2 a 4 (NO implementadas)
+
+Reglas para las tres: mismas capas y candados; toda escritura con `TransaccionesDeUsuario.abrir()` (escritura) como el
+usuario; la base decide con sus políticas y funciones `security definer` (nunca se repiten sus reglas como única
+barrera); errores con los textos de `errorPlanes` de la 3.0 (`frontend/src/datos/supabase/index.ts:117`) y los de
+la base tal cual (422); el backend NUNCA escribe en `audit_log` (lo hacen los disparadores). Cada parte con sus pruebas
+de unidad, contrato, matriz y su integración en base aparte, y validada por otro agente antes de la siguiente.
+Las funciones de `public` ya están en la lista blanca de `core/sql_permitido.py` (comprobado con `grep` el 7-dic-2026).
+
+### Parte 2 · escrituras de plan, hallazgo, acción, traslado (tablas)
+
+| Ruta propuesta | Contrato | Hoy en la 3.0 | Quién (la base) |
+|---|---|---|---|
+| `POST /planes/{tipo}` (crear) y `PUT /planes/{tipo}/{id}` (actualizar), `tipo` ∈ `plan`, `hall`, `acc`, `tras` | `guardar(tipo, datos, id?)` (`contratos:311-315`) | `insert`/`update` en `TABLA_PLANES[tipo]` (`index.ts:631-648`) | plan: `pm_planes_ins`/`pm_planes_upd` (28:205-212, ajustadas por 39:105-109); hallazgo: `pm_hall_ins`/`pm_hall_upd` (28:226-234, 39:110-111); acción: `pm_acc_ins`/`pm_acc_upd` (28:244-256); traslado: `pm_tras_write` (18:35-37) |
+| `DELETE /planes/{tipo}/{id}`, `tipo` ∈ `hall`, `acc`, `tras` | `eliminar` (`contratos:317`) | `delete` (`index.ts:649-652`) | `pm_hall_del` (28:236, 39:112), `pm_acc_del` (28:258, 39:96), `pm_tras_write` |
+| `DELETE /planes/{id}` | `eliminarPlan` (`contratos:319`) | RPC `pm_eliminar_plan(p_id uuid)` (`19:151`) | la función |
+
+Cuerpo: NO un diccionario libre como en la 3.0 (`Record<string, unknown>`), sino un modelo cerrado por tipo con las
+columnas que las pantallas escriben (`features/planes/Formularios.tsx`, `Formulacion.tsx`, `Norma.tsx`) y `extra=
+"forbid"`; las columnas que llena la base (`id`, `created_*`, `updated_at`, `formulacion_*` de la función) quedan fuera.
+`pror` e `inf` también van por `guardar` en la 3.0: se dejan para la parte 4 (prórrogas) y la parte 3 (informes). Guardas
+que deciden: disparadores `pm_acciones_rol_guard` (28:157-191), la guarda de formulación del 40 (40:154-157) y H1 del
+40 (suscribir solo con todo validado). Pruebas clave: la dependencia no cambia causa/acciones de un hallazgo enviado o
+validado (40); el Super administrador no cambia la formulación (decisión de Erika del 5-dic, CLAUDE.md); restricciones
+`pm_hallazgos_numero_unq` y `pm_acciones_fechas_ok` → textos de `errorPlanes`.
+
+### Parte 3 · avances y documentos (Storage + RPC, como B-35)
+
+| Ruta propuesta | Contrato | Hoy | Quién |
+|---|---|---|---|
+| `POST /planes/acciones/{id}/avances` (cuerpo PDF opcional + datos en la dirección o `multipart`, a decidir con B-44 como en B-35) | `reportar` (`contratos:321-331`) | Storage «soportes» en `pm/<plan>/<acción>_<hora>.pdf` + RPC `pm_reportar_avance(p_accion, p_fecha, p_cantidad, p_descripcion, p_orfeo, p_path, p_hash, p_validar)` (`47:161-224`; `index.ts:658-683`) | la función: solo la dependencia (39/40: el Super administrador ya no reporta); con el 47 el PDF debe ser propio, sin uso y con el formato; subida por `soportes_ins` (01:395-396; `soportes_ins_pm` cerrada por 39:117-118) |
+| `POST /planes/avances/{id}/revision` | `revisar` (`contratos:332`) | RPC `pm_revisar_avance(p_id, p_estado, p_observacion)` (`40:285`) | la función (Control Interno; nadie valida lo que envió) |
+| `POST /planes/documentos` (archivo + meta) | `subirDocumento` (`contratos:336`) | Storage «archivo» (`rutaDocumento`) + insert en `archivo_documentos` (`index.ts:722-756`) | `archivo_subir`/`archivo_doc_subir` (20:166, 20:196) y `_dep` (29:119-133) |
+| `GET /planes/documentos/{id}/contenido` | `contenidoDocumento` (`contratos:338`) | descarga de «archivo» (`index.ts:757-761`) | `archivo_leer` (20:163) y `archivo_leer_dep` (29:131) |
+| `PATCH /planes/documentos/{id}` `{papelera: bool}` | `moverDocumento` (`contratos:340`) | update `eliminado_at` (`index.ts:762-768`) | `archivo_doc_papelera` (20:199) |
+| `DELETE /planes/documentos/{id}` | `purgarDocumento` (`contratos:342`) | delete + borrar de «archivo» (`index.ts:769-773`) | `archivo_doc_purgar` (20:204, solo admin y solo en papelera) y `archivo_borrar` (20:169) |
+| `GET /planes/archivos` y `GET /planes/archivos/contenido?deposito=&path=` | `inventarioArchivos`, `descargarArchivo` (`contratos:351-353`) | lecturas de 3 tablas y descarga (`index.ts:787-852`) | políticas de cada tabla y depósito |
+
+Reglas de la 3.0 a copiar con paridad (generador `.mjs`, como B-35): `revisarDocumento`, `contenidoNoCoincide` y
+`rutaDocumento` (`frontend/src/dominio/planes-memoria.ts:38`, `:50` y `:70`), la
+ruta del soporte del avance y la huella. Borrado compensatorio: igual que en B-35, «soportes» no tiene política de
+borrado (DISENO §18.2, HALLAZGO): el PDF de un avance rechazado quedaría suelto; se anota en el registro técnico.
+
+### Parte 4 · importación, papelera, prórrogas, formulación y SIA
+
+| Ruta propuesta | Contrato | RPC (script vigente) | Quién |
+|---|---|---|---|
+| `POST /planes/importaciones` | `importar(carga)` (`contratos:334`) | `pm_importar(p jsonb)` (`39:270`, grant 39:494) | la función (decisión de Erika: los importados pueden entrar suscritos y con avances validados) |
+| `GET /planes/papelera` | `papelera()` | `pm_papelera()` (`20:300`) | la función |
+| `POST /planes/papelera/{audit_id}/restauracion` | `restaurar(auditId)` | `pm_restaurar(p_audit_id bigint)` (`20:334`) | la función |
+| `POST /planes/prorrogas` y `PUT /planes/prorrogas/{id}` | `guardar('pror', …)` | insert/update en `pm_prorrogas` | `pm_pror_write` (20:106) + `trg_pm_prorrogas_guard` (44) |
+| `POST /planes/prorrogas/{id}/resolucion` | `resolverProrroga` (`contratos:344-349`) | `pm_resolver_prorroga(p_id, p_estado, p_radicado, p_fecha)` (`44:93`) | Control Interno; admin de respaldo |
+| `POST /planes/informes` y `PUT /planes/informes/{id}` | `guardar('inf', …)` | insert/update en `pm_informes_avance` | `pm_inf_write` (20:243) |
+| `POST /planes/hallazgos/{id}/envio` | `enviarFormulacion` | `pm_enviar_formulacion(p_hallazgo)` (`36:104`) | la dependencia del hallazgo |
+| `POST /planes/hallazgos/{id}/revision` | `revisarFormulacion` | `pm_revisar_formulacion(p_hallazgo, p_estado, p_observacion)` (`40:252`) | Control Interno (H3-A) |
+| `POST /planes/{id}/sia` | `marcarSia` | `pm_marcar_sia(p_plan, p_fecha)` (`28:323`) | la función |
+| `GET /planes/informes/buscar?contraloria=&numero=` | `buscarInforme` | `pm_buscar_informe(p_contraloria, p_numero)` (`39:251`) | la función |
+
+Atención en la parte 4: `pm_importar` recibe la `CargaPlan` de la 3.0 (`frontend/src/dominio/planes-importar.ts`): el
+modelo de entrada se arma con sus campos y topes de tamaño, y la prueba de paridad usa el lector de Excel de la 3.0.
+`pm_papelera` y `pm_restaurar` leen `audit_log`: probar que una dependencia no recupera nada ajeno. «Registrar la
+suscripción» (script 43, aún no escrito) cambiará la parte 2 o la 4: revisar el contrato cuando se una.

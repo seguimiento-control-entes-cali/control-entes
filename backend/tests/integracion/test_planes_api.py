@@ -142,9 +142,11 @@ async def _sembrar(con: asyncpg.Connection[asyncpg.Record], cuentas: dict[str, C
         dep_b,
     )
     await con.execute(
-        "insert into public.pm_avances (id, accion_id, plan_id, dependencia_id, fecha_corte, cantidad, descripcion)"
-        " values ($1::uuid, $2::uuid, $3::uuid, $4, '2026-06-30', 10, 'PRUEBA · avance de A'),"
-        " ($5::uuid, $6::uuid, $3::uuid, $7, '2026-06-30', 2.5, 'PRUEBA · avance de B')",
+        # horas con microsegundos que terminan en cero y sin fracción: PostgreSQL las escribe sin esos ceros
+        "insert into public.pm_avances (id, accion_id, plan_id, dependencia_id, fecha_corte, cantidad, descripcion,"
+        " created_at) values ($1::uuid, $2::uuid, $3::uuid, $4, '2026-06-30', 10, 'PRUEBA · avance de A',"
+        " '2026-07-01 15:00:00.16004+00'),"
+        " ($5::uuid, $6::uuid, $3::uuid, $7, '2026-06-30', 2.5, 'PRUEBA · avance de B', '2026-07-02 15:00:00+00')",
         V1,
         D1,
         P1,
@@ -300,7 +302,9 @@ async def test_tipos_de_un_hallazgo_con_numeros_listas_y_json(e: Entorno) -> Non
     assert h3["dependencia_id"] == e.base.cuentas["secB"].dependencia_id
     v2 = next(v for v in cuerpo["avances"] if v["id"] == V2)
     assert v2["cantidad"] == 2.5
-    assert v2["created_at"].endswith("+00:00")
+    assert v2["created_at"] == "2026-07-02T15:00:00+00:00"
+    v1 = next(v for v in (await e.cliente.get(f"{API}/datos", headers=e.h("secA"))).json()["avances"])
+    assert v1["created_at"] == "2026-07-01T15:00:00.16004+00:00"  # como to_jsonb, no «.160040»
 
 
 # --- GET "" y GET /{id} ---------------------------------------------------------------------------------------------
