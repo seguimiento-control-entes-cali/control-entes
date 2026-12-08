@@ -77,7 +77,7 @@ class AvanceReportado(BaseModel):
     hash: str | None
 
 
-class RevisionEntrada(BaseModel):
+class RevisionAvanceEntrada(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     estado: EstadoRevision
@@ -190,7 +190,7 @@ async def reportar_avance(
 async def revisar_avance(
     request: Request,
     avance_id: UUID,
-    cuerpo: RevisionEntrada,
+    cuerpo: RevisionAvanceEntrada,
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.CONTROL_INTERNO)],
 ) -> Response:
     await casos.revisar(_repositorio(request, contexto), str(avance_id), cuerpo.estado, cuerpo.observacion)

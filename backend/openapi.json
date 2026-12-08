@@ -4540,6 +4540,30 @@
         "title": "RevisadoEntrada",
         "type": "object"
       },
+      "RevisionAvanceEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "estado": {
+            "enum": [
+              "validado",
+              "devuelto"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "observacion": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Observacion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "RevisionAvanceEntrada",
+        "type": "object"
+      },
       "RevisionCruceRespuesta": {
         "description": "``RevisionCruce`` de la 3.0 (``cruces.ts:28-33``).",
         "properties": {
@@ -4574,6 +4598,35 @@
           "ts"
         ],
         "title": "RevisionCruceRespuesta",
+        "type": "object"
+      },
+      "RevisionEntrada": {
+        "additionalProperties": false,
+        "description": "``guardarRevision(clave, estado, nota = '')``; ``estado`` vacío = quita la revisión.",
+        "properties": {
+          "clave": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Clave",
+            "type": "string"
+          },
+          "estado": {
+            "maxLength": 500,
+            "title": "Estado",
+            "type": "string"
+          },
+          "nota": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Nota",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "estado"
+        ],
+        "title": "RevisionEntrada",
         "type": "object"
       },
       "Salud": {
@@ -5013,59 +5066,6 @@
           "dependencias"
         ],
         "title": "VistaPreviaRespuesta",
-        "type": "object"
-      },
-      "control_entes__modules__cruces__api__rutas__RevisionEntrada": {
-        "additionalProperties": false,
-        "description": "``guardarRevision(clave, estado, nota = '')``; ``estado`` vacío = quita la revisión.",
-        "properties": {
-          "clave": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Clave",
-            "type": "string"
-          },
-          "estado": {
-            "maxLength": 500,
-            "title": "Estado",
-            "type": "string"
-          },
-          "nota": {
-            "default": "",
-            "maxLength": 5000,
-            "title": "Nota",
-            "type": "string"
-          }
-        },
-        "required": [
-          "clave",
-          "estado"
-        ],
-        "title": "RevisionEntrada",
-        "type": "object"
-      },
-      "control_entes__modules__planes__api__rutas_avances_documentos__RevisionEntrada": {
-        "additionalProperties": false,
-        "properties": {
-          "estado": {
-            "enum": [
-              "validado",
-              "devuelto"
-            ],
-            "title": "Estado",
-            "type": "string"
-          },
-          "observacion": {
-            "default": "",
-            "maxLength": 2000,
-            "title": "Observacion",
-            "type": "string"
-          }
-        },
-        "required": [
-          "estado"
-        ],
-        "title": "RevisionEntrada",
         "type": "object"
       }
     }
@@ -5687,7 +5687,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/control_entes__modules__cruces__api__rutas__RevisionEntrada"
+                "$ref": "#/components/schemas/RevisionEntrada"
               }
             }
           },
@@ -6466,7 +6466,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/control_entes__modules__planes__api__rutas_avances_documentos__RevisionEntrada"
+                "$ref": "#/components/schemas/RevisionAvanceEntrada"
               }
             }
           },

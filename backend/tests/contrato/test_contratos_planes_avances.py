@@ -90,3 +90,10 @@ def test_las_rutas_estan_en_openapi() -> None:
     }
     for ruta, metodos in esperadas.items():
         assert set(rutas[ruta]) == metodos, ruta
+
+
+def test_ningun_esquema_choca_de_nombre_con_otro_modulo() -> None:
+    """Dos modelos con el mismo nombre (p. ej. ``RevisionEntrada`` de cruces) hacen que FastAPI los renombre con la ruta
+    del módulo y rompen los contratos de los otros módulos (hallado al unir con main el 8-dic-2026)."""
+    esquemas = json.loads((RAIZ_BACKEND / "openapi.json").read_text(encoding="utf-8"))["components"]["schemas"]
+    assert [nombre for nombre in esquemas if nombre.startswith("control_entes__")] == []

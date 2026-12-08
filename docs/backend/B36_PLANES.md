@@ -232,3 +232,85 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 - Paridad con la 3.0 contra `control-entes-prueba` (B-41/B-43), no hecha.
 - El hallazgo 1 de §3.4 (decisión de negocio).
 - «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /plan`.
+
+## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, SIN validar por otro agente)
+
+Rama `feat/backend-b36-p3` (desde la parte 2 validada; unida con `origin/main` 986224a, que trae la parte 2 y B-37).
+No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos en `backend/src/control_entes/modules/planes/`:
+`dominio/avances_documentos.py` (reglas puras y protocolos), `aplicacion/avances_documentos.py` (casos de uso),
+`infraestructura/avances_documentos_bd.py` (SQL literal como el usuario), `infraestructura/archivos_almacen.py`
+(depósitos con el token del usuario, reutiliza `core/almacen.py` de B-34) y `api/rutas_avances_documentos.py`.
+Cambio pequeño en `core/almacen.py`: reglas simuladas del depósito «archivo» (20:154-170 y 29:127-133).
+
+### 4.1 Rutas (prefijo `/api/v1/planes`)
+
+| Ruta | Roles de la ruta (barrera adicional; decide la base) | Qué hace |
+|---|---|---|
+| `POST /acciones/{accion_id}/avances` | secretario, enlace (47:175-177) | cuerpo = PDF opcional (`application/pdf`), datos en la dirección; sube a «soportes» `pm/<plan>/<acción>_<ms>.pdf` y llama `pm_reportar_avance` (47:161-221); 201 `{id, hash}` |
+| `POST /avances/{avance_id}/revision` | admin, control interno (40:291-293) | `pm_revisar_avance`; nadie valida lo que reportó (40:298-300); 204 |
+| `POST /documentos` | admin, control interno, secretario, enlace (20:166-167, 29:119-133) | cuerpo = archivo; sube a «archivo» con `rutaDocumento` e inserta en `archivo_documentos`; 201 `{id}` |
+| `GET /documentos/{id}/contenido` | cualquier rol activo (20:163-164, 29:131-133) | descarga como adjunto con `nosniff` |
+| `PATCH /documentos/{id}` `{papelera}` | admin, control interno (20:199-201) | papelera / restaurar; 204 |
+| `DELETE /documentos/{id}` | admin (20:203-205, 20:169-170) | purgar: solo si está en la papelera (422 si no); borra la fila y después el archivo; 204 |
+| `GET /archivos/inventario` | cualquier rol activo | inventario de soportes de requerimientos, de avances y documentos (lo que el usuario ve) |
+| `GET /archivos/contenido?deposito=&path=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; ruta fuera de formato → 422 |
+
+El inventario va en `/archivos/inventario` y no en `/archivos` del plan de §2 porque las rutas de un solo segmento
+tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).
+
+### 4.2 Decisiones (con su fuente)
+
+1. Formato de subida igual que B-35 (DISENO §18.2): archivo como cuerpo crudo, datos en la dirección; sin `multipart`
+   porque `python-multipart` no está en `backend/pyproject.toml`. Textos acotados a 2000 caracteres (la dirección
+   queda en ~12 KB, por debajo de los 16 KiB de h11). Límite real con uvicorn y el proxy de DATIC: por verificar en B-44.
+2. Antes de subir el PDF se repiten las comprobaciones de la base que no dependen del archivo (plan en formulación,
+   hallazgo no validado, acción pendiente: 47:184-195) para no dejar un PDF suelto en los casos comunes; la base
+   sigue decidiendo (las 47 reglas de propiedad, uso y formato de la ruta: 47:206-212).
+3. Borrado compensatorio: si la base rechaza (`ErrorDeNegocio`), se intenta borrar el archivo con el token del
+   usuario; «soportes» no tiene política de borrado y en «archivo» solo borra el admin (20:169-170), así que en la
+   práctica queda y se anota `archivo_de_planes_sin_borrar` en el registro técnico (sin el nombre del archivo).
+4. Purgar: primero la fila (`archivo_doc_purgar`, solo admin y solo en papelera: 20:203-205), después el archivo solo
+   si la fila se borró.
+5. Reglas copiadas con paridad (generador `tests/unit/generar_paridad_planes_avances.mjs` sobre el TypeScript de la
+   3.0 con esbuild → `paridad_planes_avances.json`): `revisarDocumento`, `contenidoNoCoincide`, `rutaDocumento`
+   (`frontend/src/dominio/planes-memoria.ts:38`, `:50-68`, `:70-75`), validación del avance y ruta del soporte.
+6. Textos de error: los de la 3.0 y los de la base tal cual; textos propios del backend solo para lo que la 3.0 no
+   tiene (documento inexistente, «solo en papelera», ruta inválida, archivo inexistente).
+
+### 4.3 Diferencias con la 3.0 (para la conexión, bloque E)
+
+- `subido_email` sale de `profiles` (la 3.0 usa el correo de Auth); `eliminado_at` lo pone la base con `now()` (la
+  3.0, el reloj del navegador).
+- El contenido del documento se pide por id del documento, no por la ruta que manda el cliente.
+- `descargarArchivo` responde 404 donde la 3.0 devuelve `null`; un cuerpo vacío en el avance se trata como «sin PDF».
+- El inventario sale ordenado por id (la 3.0 no ordena) y los errores de lectura se informan (la 3.0 los traga).
+- Fechas del avance solo en ISO `AAAA-MM-DD` (años 1990-2100); `fechaPlan` de la 3.0 acepta más formatos.
+
+### 4.4 Hallazgos (para decidir; no se cambió nada fuera de B-36)
+
+1. Un PDF en «soportes» queda suelto si la base rechaza después de subirlo (sin política de borrado, igual que B-35).
+   Comprobado en la integración con una descripción de 6 emojis: la 3.0 cuenta 12 unidades UTF-16 y la base 6
+   caracteres, así que pasa la validación del navegador y la rechaza la base después de la subida.
+2. En «archivo» solo el admin borra: lo que suba control interno o una dependencia y la base rechace queda suelto.
+3. `purgarDocumento` de la 3.0 borra el archivo aunque el `delete` de la fila haya afectado 0 filas
+   (`frontend/src/datos/supabase/index.ts:769-773`); el backend no.
+
+### 4.5 Pruebas (salidas reales, 8-dic-2026, PostgreSQL portátil, `CE_EXIGIR_BD=1`)
+
+- Nuevas: `tests/unit/test_planes_avances_documentos.py`, `tests/contrato/test_contratos_planes_avances.py`,
+  `tests/integracion/test_planes_avances_api.py` (base propia con datos ficticios y Storage simulado con las políticas
+  reales de `storage.objects`: el admin NO reporta; la dependencia sí; Control Interno revisa; nadie valida lo que él
+  mismo reportó; PDF ajeno, reusado y fuera de formato rechazados; otra dependencia no ve ni descarga; purgar solo
+  admin y solo en papelera; sin sesión 401; inactivo 403) y 8 filas nuevas en `tests/permisos/matriz_esperada.py`.
+- Antes de unir con main: unidad `136 passed`; contrato `6 passed`; integración `26 passed in 129.10s`.
+- SALIDAS_DESPUES_DE_UNIR
+- Mutaciones (cada una restaurada con `git checkout`): admin admitido en reportar (1 falla, integración); sin la
+  comprobación de plan en formulación (1, unidad); purgar borra el archivo antes de comprobar (4); descarga sin
+  `ruta_valida` (1, integración); sin revisar la cabecera `%PDF-` (2); `txt` con `strip` de Python (1); subir
+  documento sin comprobar que el plan se ve (1, integración). 7 de 7 detectadas.
+
+### 4.6 Por verificar
+
+- Storage real (owner, borrar sin política, códigos de error) en `control-entes-prueba`: B-43.
+- Largo máximo de la dirección con uvicorn y el proxy de DATIC: B-44.
+- Paridad contra la 3.0 conectada a la prueba (B-41/B-43), no hecha.
