@@ -9,6 +9,11 @@ export interface Entorno {
   supabaseAnonKey: string;
   /** Cuenta institucional desde la que se redactan los correos (VITE_REMITENTE; vacío si no es @cali.gov.co). */
   remitente?: string;
+  /**
+   * Dirección del backend FastAPI (VITE_BACKEND_URL, B-50). Ausente = backend desactivado: la 3.0 va directo a
+   * Supabase como siempre y no pregunta nada al backend. Solo https (o http://localhost / 127.0.0.1 en desarrollo).
+   */
+  backendUrl?: string;
 }
 
 export class ErrorEntorno extends Error {
@@ -19,6 +24,18 @@ export class ErrorEntorno extends Error {
 }
 
 const VARIANTES: readonly VarianteEntorno[] = ['institucional', 'demo', 'privada'];
+
+/**
+ * Dirección del backend válida o vacía. Un valor mal escrito NO detiene la app: deja el backend desactivado (la
+ * publicación lo rechaza antes, en publicar.yml). Sin usuario, contraseña, parámetros ni fragmento.
+ */
+export function leerBackendUrl(valor: string | undefined): string {
+  const v = (valor || '').trim().replace(/\/+$/, '');
+  // Se valida con una expresión (no con URL: las pruebas compilan sin los tipos del navegador)
+  return BACKEND_URL_VALIDA.test(v) ? v : '';
+}
+const BACKEND_URL_VALIDA =
+  /^(https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|http:\/\/(?:localhost|127\.0\.0\.1))(?::\d{1,5})?(?:\/[A-Za-z0-9._~-]+)*$/i;
 
 /**
  * Valida las variables. En la demo no hace falta Supabase. En las demás se exige la dirección https de un
@@ -38,7 +55,9 @@ export function leerEntorno(env: Record<string, string | undefined>): Entorno {
     throw new ErrorEntorno(
       'VITE_SUPABASE_ANON_KEY tiene una clave secreta: use solo la clave publicable (sb_publishable_…)'
     );
+  // La demostración nunca usa el backend (datos ficticios en memoria)
   if (variante === 'demo') return { variante, supabaseUrl, supabaseAnonKey, remitente };
+  const backendUrl = leerBackendUrl(env.VITE_BACKEND_URL);
 
   if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(supabaseUrl))
     throw new ErrorEntorno('VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co');
@@ -49,5 +68,5 @@ export function leerEntorno(env: Record<string, string | undefined>): Entorno {
     throw new ErrorEntorno(
       'VITE_SUPABASE_ANON_KEY debe ser la clave publicable del proyecto (sb_publishable_…)'
     );
-  return { variante, supabaseUrl, supabaseAnonKey, remitente };
+  return { variante, supabaseUrl, supabaseAnonKey, remitente, ...(backendUrl ? { backendUrl } : {}) };
 }

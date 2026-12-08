@@ -74,6 +74,14 @@ jobs:
               sb_publishable_*) ;;
               *) echo "configuracion.json no tiene una clave publicable (sb_publishable_): no se publica"; exit 1 ;;
             esac
+            # B-50: dirección del backend; vacía o ausente (hoy) = backend desactivado y la 3.0 igual que antes. Los
+            # módulos se encienden en tiempo de ejecución desde el backend (DISENO_BACKEND §25), no desde aquí.
+            export VITE_BACKEND_URL="$(node -p "require('../configuracion.json').backendUrl || ''")"
+            case "$VITE_BACKEND_URL" in
+              "") ;;
+              https://*) ;;
+              *) echo "configuracion.json: backendUrl debe empezar por https:// (o quedar vacío): no se publica"; exit 1 ;;
+            esac
           fi
           npm run build
           rm -rf ../dist/institucional/v3
@@ -86,7 +94,7 @@ jobs:
         env:
           VITE_VARIANTE: demo
         run: |
-          unset VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_REMITENTE
+          unset VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_REMITENTE VITE_BACKEND_URL
           rm -rf dist
           npm run build
           ref="$(node -p "new URL(require('../configuracion.json').supabaseUrl).hostname.split('.')[0]")"

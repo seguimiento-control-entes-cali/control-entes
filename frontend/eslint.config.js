@@ -1,6 +1,7 @@
 // ESLint del frontend 3.0. Fronteras entre capas: docs/migracion/README.md §7.1.
 //   features/                     → dominio/, datos/contratos, shared/   (nunca supabase-js ni datos/supabase)
 //   datos/supabase/, datos/demo/  → datos/contratos, dominio/
+//   datos/api/ (backend, B-50)    → datos/contratos, dominio/          (nunca supabase-js)
 //   dominio/                      → nada (TypeScript puro: sin React, sin navegador, sin datos)
 //   shared/                       → shared/ (sin features/)
 import js from '@eslint/js';
@@ -27,6 +28,7 @@ export default tseslint.config(
         { type: 'contratos', pattern: 'src/datos/contratos' },
         { type: 'datos-supabase', pattern: 'src/datos/supabase' },
         { type: 'datos-demo', pattern: 'src/datos/demo' },
+        { type: 'datos-api', pattern: 'src/datos/api' },
         { type: 'app', pattern: 'src/app' },
         { type: 'config', pattern: 'src/config' },
         { type: 'dominio', pattern: 'src/dominio' },
@@ -61,9 +63,13 @@ export default tseslint.config(
               ]
             },
             { from: 'features', allow: ['features', 'dominio', 'contratos', 'shared'] },
-            { from: 'datos-entrada', allow: ['contratos', 'datos-supabase', 'datos-demo', 'config'] },
+            {
+              from: 'datos-entrada',
+              allow: ['contratos', 'datos-supabase', 'datos-demo', 'datos-api', 'config']
+            },
             { from: 'datos-supabase', allow: ['datos-supabase', 'contratos', 'dominio'] },
             { from: 'datos-demo', allow: ['datos-demo', 'contratos', 'dominio'] },
+            { from: 'datos-api', allow: ['datos-api', 'contratos', 'dominio'] },
             { from: 'contratos', allow: ['contratos', 'dominio'] },
             { from: 'dominio', allow: ['dominio'] },
             { from: 'shared', allow: ['shared', 'styles'] },
