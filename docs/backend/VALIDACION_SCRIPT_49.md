@@ -6,8 +6,10 @@ Validador independiente (agente Opus, 8-dic-2026). Rama validada: `fix/script-49
 
 ## Veredicto
 
-**APROBADO CON CORRECCIONES** (las correcciones son de documentación y de refuerzo de la prueba; el SQL del 49, su
-lectura previa y su reversa no se cambiaron).
+**APROBADO CON CORRECCIONES.** El SQL del 49, su lectura previa y su reversa no se cambiaron: son correctos. Lo que
+se corrigió: la batería completa (`npm test`) estaba en ROJO en la rama del PR (V-0: tres pruebas de otros scripts
+instalaban una base sin el 39 o sin el 46 y el 49, incluido en el 00, se detenía por su propia protección; la CI lo
+confirma: el trabajo «pruebas» de 0aab38d terminó en *failure*), más documentación y refuerzo de la prueba.
 
 ## Qué se revisó y cómo
 
@@ -19,7 +21,7 @@ lectura previa y su reversa no se cambiaron).
 | 3 | Guarda, repetición, sin pm_avisos, sin «drop» | Correcto. Aborta si el texto, los roles o la volatilidad difieren, sin cambiar nada (`:460-479`); repetir no cambia nada (`:370-374`); sin pm_avisos la omite y lo dice (`:537-548`); la prueba exige que el 49, la reversa y la lectura previa no contengan «drop» (`:45-46`), y `grep -ni drop` sobre el 49 no devolvió nada. |
 | 4 | Reversa | Correcto: tras `deshacer_49.sql` las 73 políticas tienen el texto EXACTO de antes (comparación de `qual` y `with_check` completos, `:358-361`) y el mismo comportamiento. |
 | 5 | Rendimiento | Correcto. Medición propia con 36 000 filas de histórico (ver §Rendimiento). |
-| 6 | Instalador, huella, formato, lint, pruebas | `node scripts/generar-instalador.mjs` → sin diferencias; `frontend: node scripts/huella-bd.mjs --revisar` → «Huella del esquema al día con los scripts»; `npm run formato:revisar` → «All matched files use Prettier code style!»; `npm run lint` → salida 0, sin errores; `npm test` → ver §npm test. |
+| 6 | Instalador, huella, formato, lint, pruebas | En ROJO en el PR (V-0, corregido). `node scripts/generar-instalador.mjs` → sin diferencias; `frontend: node scripts/huella-bd.mjs --revisar` → «Huella del esquema al día con los scripts»; `npm run formato:revisar` → «All matched files use Prettier code style!»; `npm run lint` → salida 0, sin errores; `npm test` → ver §npm test. |
 | 7 | Recursión de políticas en otras tablas | Correcto. Ver §Recursión. |
 
 ## Recursión de políticas (punto 7)
@@ -39,7 +41,13 @@ Refuerzo agregado por el validador (`tests/politicas-rls-rapidas-49.test.mjs`, t
 operación de ninguna sesión termina en «infinite recursion» con el 49, y en `pm_planes`, `pm_hallazgos`, `pm_acciones`,
 `archivo_documentos`, `requerimientos` y `storage.objects` alguna sesión escribe DE VERDAD (UPDATE/DELETE con filas o
 INSERT aceptado), para que la ausencia de recursión quede probada con escrituras reales y no tapada por un disparador.
-Resultado: ver §npm test.
+Resultado (salida real): `public.pm_planes: escriben con el 49 → admin, ci`, `public.pm_hallazgos: … admin, ci`,
+`public.pm_acciones: … admin, ci`, `public.archivo_documentos: … admin, ci`, `public.requerimientos: … admin`,
+`storage.objects: … admin`, y 0 operaciones con «infinite recursion». En la foto, las escrituras del secretario y del
+enlace en planes quedan rechazadas por las reglas (disparadores y RLS, igual que antes del 49); como la recursión se
+detecta al reescribir la consulta, con las mismas políticas para todos los roles, las escrituras reales del admin y de
+Control Interno recorren las mismas cadenas de políticas. Por verificar en control-entes-prueba con la app: una escritura
+real de la dependencia (reportar avance, formular) después del 49.
 
 ## Mutaciones
 
@@ -69,6 +77,27 @@ no son los de Supabase; lo que se compara es la forma del plan y la proporción.
 
 ## Hallazgos
 
+- **V-0 (alta) · `npm test` en rojo en la rama del PR. CORREGIDO.** El implementador solo corrió la prueba del 49. Con el 49
+  dentro de `00_instalar_todo.sql`, las pruebas que instalan una base «de antes» quitando scripts con `instaladorSin`
+  dejaban el 49 adentro, y su protección (correcta) se detenía: `rol-nulo-niega.test.mjs:116` y
+  `permisos-planes-39-40.test.mjs:53,55,1265` (sin el 39: «La política pm_acc_del de public.pm_acciones no tiene el texto
+  esperado … huellas 8b81fcdc…») y `soportes-por-dependencia-46.test.mjs:61` (sin el 46: «La política soportes_read de
+  storage.objects no tiene el texto esperado … huellas 67bb9e75…»). Salida real del primer `npm test` del validador:
+  `FALLA: rol-nulo-niega.test.mjs con TZ=UTC`, `FALLA: permisos-planes-39-40.test.mjs con TZ=UTC`,
+  `FALLA: soportes-por-dependencia-46.test.mjs con TZ=UTC`; y la CI del PR (API de GitHub, check-runs de 0aab38d):
+  `pruebas completed failure`. Corrección (commit 362eedd): esas bases se instalan también sin el 49 (como ya se hacía con
+  el 44 y el 47). En la del 46, el modo «con46» pasa a ser `instaladorSin(['49'])` (el estado justo después del 46): con
+  el 49 la lectura previa del 46 ya no dice «dejada por el 46». Se agregó una comprobación nueva: con el 00 completo, la
+  reversa del 46 se detiene sin cambiar nada y, deshecho antes el 49, funciona. Las tres pruebas fallan sin la corrección
+  (salida de arriba) y pasan con ella: `soportes-por-dependencia-46: 117 verificaciones`, `rol-nulo-niega: 130
+  verificaciones OK`, `permisos-planes-39-40: 716 verificaciones OK` (TZ=UTC).
+- **V-0b (media, operación) · orden de las reversas.** Después del 49: la reversa del 46 (`deshacer_46.sql:16-23`) no
+  reconoce la soportes_read envuelta y se detiene (comprobado en la prueba nueva); la del 39 (`deshacer_39.sql:42-61`) no
+  tiene protección de políticas y reescribiría pm_acc_del, pm_planes_ins/upd y pm_hall_ins/del con el texto anterior al
+  39, sin `(select …)`: los permisos quedarían como antes del 39 (correcto), pero el 49 y su reversa ya no reconocerían
+  esas 5 políticas y se detendrían. Además la verificación propia del 46 (`46_soportes_por_dependencia.sql:130`), si se
+  vuelve a correr después del 49, sale false (compara el texto). **Documentado** en `supabase/README.md` (fila de
+  `consultas/`): «si se deshace el 39 o el 46, antes se deshace el 49».
 - **V-1 (media, documentación) · falta `docs/backend/SCRIPT_49.md`.** Lo citan `supabase/49_politicas_rls_rapidas.sql:33`
   (§2) y `:48`, `supabase/consultas/lectura_previa_49.sql:3` (§4, «se compara con lo esperado»), `deshacer_49.sql:6` y
   `supabase/README.md:22`, pero no existe en la rama. Antes de ejecutar el 49 en control-entes-prueba debe existir con lo
@@ -88,10 +117,17 @@ no son los de Supabase; lo que se compara es la forma del plan y la proporción.
 
 ## npm test
 
-(se completa con la salida real)
+Con las correcciones (commit 362eedd), `CE_PGLITE=<PGlite 0.5.15> npm test` (las dos zonas, 0 pruebas omitidas por falta de
+PGlite): `Todas las pruebas pasaron en UTC y America/Bogota.`, salida 0. En cada zona: `OK: script 49 (políticas RLS rápidas),
+1476 verificaciones.` (1469 del implementador + 7 del refuerzo), `rol-nulo-niega.test.mjs: 130 verificaciones OK`,
+`permisos-planes-39-40.test.mjs: 716 verificaciones OK`, `OK script 46 (soportes por dependencia, S-1): 117 verificaciones`.
+Antes de las correcciones (0aab38d + solo el refuerzo de la prueba del 49): 3 FALLA en UTC (V-0). `npm run formato:revisar`:
+«All matched files use Prettier code style!»; `npm run lint`: salida 0. La rama no tiene conflictos con origin/main 2505b7b
+(`git merge-tree`; main no cambió supabase/ ni tests/ desde la base 1d27017).
 
 ## Qué falta
 
-1. V-1: crear `docs/backend/SCRIPT_49.md` con lo esperado de la lectura previa.
-2. Ejecutar en control-entes-prueba (lectura previa, 49, verificación, reversa de ensayo y 49 de nuevo) antes de
+1. Que la CI del PR quede en verde con el commit del validador (el trabajo «pruebas» estaba en failure).
+2. V-1: crear `docs/backend/SCRIPT_49.md` con lo esperado de la lectura previa.
+3. Ejecutar en control-entes-prueba (lectura previa, 49, verificación, reversa de ensayo y 49 de nuevo) antes de
    producción, según la regla de Supabase de CLAUDE.md.
