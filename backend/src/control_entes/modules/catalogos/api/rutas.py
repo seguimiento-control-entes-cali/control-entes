@@ -26,7 +26,7 @@ from typing import Annotated, Final
 from fastapi import APIRouter, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from control_entes.core.almacen import UsuarioAlmacen, almacen_de_la_app
+from control_entes.core.almacen import almacen_de_la_app, usuario_almacen
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
@@ -139,7 +139,7 @@ def _repositorio(request: Request, contexto: ContextoAcceso) -> RepositorioCatal
 
 
 def _plantillas(request: Request, contexto: ContextoAcceso) -> PlantillasEnAlmacen:
-    return PlantillasEnAlmacen(almacen_de_la_app(request), UsuarioAlmacen(sesion_de(contexto), contexto.rol))
+    return PlantillasEnAlmacen(almacen_de_la_app(request), usuario_almacen(contexto))
 
 
 # --- Lecturas ------------------------------------------------------------------------------------------------

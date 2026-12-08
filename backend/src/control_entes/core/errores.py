@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import HTTPConnection
 
-from control_entes.shared.errores import Conflicto, DatosRechazados, ErrorDeNegocio, NoEncontrado
+from control_entes.shared.errores import Conflicto, DatosRechazados, ErrorDeNegocio, NoEncontrado, SinPermiso
 
 TIPO_CONTENIDO = "application/problem+json"
 PREFIJO_TIPO = "https://control-entes.cali.gov.co/errores/"  # identificador (no se consulta; no es una dirección real)
@@ -166,6 +166,7 @@ _ESTADO_DE_NEGOCIO: tuple[tuple[type[ErrorDeNegocio], int], ...] = (
     (NoEncontrado, 404),
     (Conflicto, 409),
     (DatosRechazados, 422),
+    (SinPermiso, 403),
 )
 
 

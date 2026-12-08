@@ -36,6 +36,11 @@ VAR_VERIFICAR_IDENTIDAD: Final = "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA"
 # CONTRASEÑA: se guarda en el entorno del servidor, nunca en el repositorio, y jamás se imprime (ni en errores ni en el
 # registro). Sin ella el backend arranca, pero toda ruta que necesite la base responde 503.
 VAR_BD_URL: Final = "CE_BD_URL"
+# B-34: almacén de archivos. «apagado» (por defecto) = 503 a todo lo que use archivos; «supabase» = la API de Storage
+# del proyecto con el token de cada usuario (core/almacen_supabase.py). Necesita CE_SUPABASE_URL y la clave publicable.
+VAR_ALMACEN_MODO: Final = "CE_ALMACEN_MODO"
+ModoAlmacen = Literal["apagado", "supabase"]
+MODOS_ALMACEN: Final[tuple[ModoAlmacen, ...]] = ("apagado", "supabase")
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -75,6 +80,7 @@ class Config:
     nivel_registro: str = "INFO"
     bd_verificar_identidad_por_sentencia: bool = False
     bd_url: str = field(default="", repr=False)  # lleva la contraseña de ce_app: nunca se muestra
+    almacen_modo: ModoAlmacen = "apagado"
 
     @property
     def documentacion_visible(self) -> bool:
@@ -130,6 +136,14 @@ class Config:
         if bd_url and not _BD_URL.match(bd_url):
             problemas.append(f"{VAR_BD_URL} debe ser una dirección postgresql://usuario:clave@servidor:puerto/base")
 
+        almacen_txt = env.get(VAR_ALMACEN_MODO, "").strip() or "apagado"
+        almacen = next((m for m in MODOS_ALMACEN if m == almacen_txt), None)
+        if almacen is None:
+            problemas.append(f"{VAR_ALMACEN_MODO} debe ser uno de: {', '.join(MODOS_ALMACEN)}")
+            almacen = "apagado"
+        elif almacen == "supabase" and (not supabase_url or not clave):
+            problemas.append(f"Con {VAR_ALMACEN_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}")
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -140,6 +154,7 @@ class Config:
             nivel_registro=nivel,
             bd_verificar_identidad_por_sentencia=verificar,
             bd_url=bd_url,
+            almacen_modo=almacen,
         )
 
 
