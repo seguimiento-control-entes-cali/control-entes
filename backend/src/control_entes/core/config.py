@@ -41,6 +41,12 @@ VAR_BD_URL: Final = "CE_BD_URL"
 VAR_ALMACEN_MODO: Final = "CE_ALMACEN_MODO"
 ModoAlmacen = Literal["apagado", "supabase"]
 MODOS_ALMACEN: Final[tuple[ModoAlmacen, ...]] = ("apagado", "supabase")
+# B-37: funciones del servidor (Edge Functions gestion-cuentas, respaldo, resumen-semanal y avisos-planes). «apagado»
+# (por defecto) = 503 a las rutas que las usan; «supabase» = se reenvía la petición a la función del proyecto con el
+# token del usuario y la clave publicable (core/funciones_supabase.py). Necesita CE_SUPABASE_URL y la clave publicable.
+VAR_FUNCIONES_MODO: Final = "CE_FUNCIONES_MODO"
+ModoFunciones = Literal["apagado", "supabase"]
+MODOS_FUNCIONES: Final[tuple[ModoFunciones, ...]] = ("apagado", "supabase")
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -81,6 +87,7 @@ class Config:
     bd_verificar_identidad_por_sentencia: bool = False
     bd_url: str = field(default="", repr=False)  # lleva la contraseña de ce_app: nunca se muestra
     almacen_modo: ModoAlmacen = "apagado"
+    funciones_modo: ModoFunciones = "apagado"
 
     @property
     def documentacion_visible(self) -> bool:
@@ -144,6 +151,16 @@ class Config:
         elif almacen == "supabase" and (not supabase_url or not clave):
             problemas.append(f"Con {VAR_ALMACEN_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}")
 
+        funciones_txt = env.get(VAR_FUNCIONES_MODO, "").strip() or "apagado"
+        funciones = next((m for m in MODOS_FUNCIONES if m == funciones_txt), None)
+        if funciones is None:
+            problemas.append(f"{VAR_FUNCIONES_MODO} debe ser uno de: {', '.join(MODOS_FUNCIONES)}")
+            funciones = "apagado"
+        elif funciones == "supabase" and (not supabase_url or not clave):
+            problemas.append(
+                f"Con {VAR_FUNCIONES_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}"
+            )
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -155,6 +172,7 @@ class Config:
             bd_verificar_identidad_por_sentencia=verificar,
             bd_url=bd_url,
             almacen_modo=almacen,
+            funciones_modo=funciones,
         )
 
 

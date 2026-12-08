@@ -19,7 +19,13 @@ B-36 (parte 1, lectura): ``pm_planes_read`` y ``pm_hall_read`` (``28:196-224``),
 (``13:208-221``), ``pm_tras_read`` (``18:32-33``), ``pm_pror_read``, ``pm_inf_read`` y ``archivo_doc_leer``
 (``20:103-104``, ``:240-241``, ``:193-194``) y ``archivo_doc_leer_dep`` (``29:124-125``); B-36 (parte 2, escrituras):
 ``pm_planes_ins/upd``, ``pm_hall_ins/del`` y ``pm_acc_del`` (``39:96-112``), ``pm_hall_upd`` y ``pm_acc_ins/upd``
-(``28:226-256``), ``pm_tras_write`` (``18:35-37``) y ``pm_eliminar_plan`` (``19:151-166``).
+(``28:226-256``), ``pm_tras_write`` (``18:35-37``) y ``pm_eliminar_plan`` (``19:151-166``);
+B-37: ``config_*`` (``01:338-339``), ``profiles_*`` (``01:346-351``), ``hcargas_read`` (``16:26-27``),
+``respaldos_leer``, ``eventos_*`` y ``registrar_error_app`` (``17:22-23``, ``:40-46`` y ``:50-63``) y la primera
+barrera de cada Edge Function (admin activo con ``aal2``: ``supabase/functions/*/index.ts``);
+B-36 (parte 3, avances y documentos): ``pm_reportar_avance`` (``47:161-221``), ``pm_revisar_avance``
+(``40:285-321``), ``archivo_doc_*`` (``20:192-205`` y ``29:119-125``) y el depósito «archivo»
+(``20:163-170`` y ``29:127-133``).
 Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
 """
 
@@ -451,6 +457,90 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(404, ROLES_ACTIVOS),
         peticion="/api/v1/requerimientos/soportes/enlace?path=2026/inexistente_1765000000000.pdf",
+    ),
+    # B-37 · sistema (01_schema.sql:338-339; 16_carga_excel.sql:26-27; 17_respaldos_y_monitoreo.sql:22-23, :40-46 y
+    # :50-63) y las funciones resumen-semanal, avisos-planes y respaldo (simuladas en la integración:
+    # tests/ayudas_funciones.py; sin funciones conectadas, 503). Nada cambia datos compartidos: la configuración se
+    # guarda con su valor por defecto (dias_rojo 5, 01:18), el evento y la cuenta no existen (404) y la copia pedida
+    # no está en el depósito (404).
+    FilaMatriz(
+        "GET", "/api/v1/sistema/configuracion", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)
+    ),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/sistema/configuracion",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(204, SOLO_ADMIN),
+        json={"dias_rojo": 5},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/sistema/errores",
+        "sesion",
+        usa_base=True,
+        esperado=_con_sesion(204),
+        json={"mensaje": "PRUEBA · matriz B-26", "detalle": {"origen": "matriz"}},
+    ),
+    FilaMatriz(
+        "POST", "/api/v1/sistema/resumen/prueba", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)
+    ),
+    FilaMatriz(
+        "GET", "/api/v1/sistema/avisos/vista-previa", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)
+    ),
+    FilaMatriz("GET", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz("POST", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "GET",
+        "/api/v1/sistema/respaldos/{nombre}/enlace",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion="/api/v1/sistema/respaldos/respaldo_2001-01-01_0000.json.gz/enlace",
+    ),
+    FilaMatriz("GET", "/api/v1/sistema/eventos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/sistema/eventos/{evento_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/sistema/eventos/{ID_INEXISTENTE}",
+        json={"revisado": True},
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/sistema/cargas",
+        "roles: admin, alcalde, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISION),
+    ),
+    # B-37 · cuentas (profiles_read y profiles_upd, 01_schema.sql:346-351; gestion-cuentas, simulada en la integración)
+    FilaMatriz("GET", "/api/v1/cuentas", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
+    FilaMatriz(
+        "POST",
+        "/api/v1/cuentas/acciones",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+        json={"accion": "enlace_clave", "correo": "persona.ficticia@cali.gov.co"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/cuentas/{cuenta_id}/clave-temporal",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+        peticion=f"/api/v1/cuentas/{UUID_INEXISTENTE}/clave-temporal",
+    ),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/cuentas/{cuenta_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/cuentas/{UUID_INEXISTENTE}",
+        json={"rol": "enlace", "dependencia_id": None, "activo": False},
     ),
     # B-36 · planes, parte 1 (lectura; las políticas recortan las filas, no el acceso a la ruta). El plan de la ruta de
     # detalle no existe: todo rol activo pasa el filtro y la base responde «no existe» (404).

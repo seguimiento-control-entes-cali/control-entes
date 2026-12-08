@@ -289,6 +289,96 @@
         "title": "AccionCambios",
         "type": "object"
       },
+      "AccionEntrada": {
+        "additionalProperties": false,
+        "description": "``{ accion, ...datos }`` de ``gestionar`` (``index.ts:967``) con los campos que manda la 3.0\n(``PantallaCuentas.tsx:81-87``, ``:179-184``, ``:431``, ``:455-460``; ``cuentas.ts:122``). Campos desconocidos →\n422: a la función solo llega lo que este modelo admite. Qué campo pide cada acción lo revisa la función (400 con su\ntexto → 422).",
+        "properties": {
+          "accion": {
+            "enum": [
+              "preparar",
+              "activar_invitar",
+              "invitar",
+              "cambiar_correo",
+              "enlace_clave",
+              "activar",
+              "desactivar"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "correo": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correo"
+          },
+          "dependencia": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "alcalde",
+                  "secretario",
+                  "enlace",
+                  "control_interno"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rol"
+          }
+        },
+        "required": [
+          "accion"
+        ],
+        "title": "AccionEntrada",
+        "type": "object"
+      },
       "AccionNueva": {
         "additionalProperties": false,
         "description": "``VentanaAccion`` al crear (``Formularios.tsx:523-572``).",
@@ -653,6 +743,31 @@
         "title": "ArchivoInventarioRespuesta",
         "type": "object"
       },
+      "ArchivoRespaldoRespuesta": {
+        "properties": {
+          "kb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kb"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "kb"
+        ],
+        "title": "ArchivoRespaldoRespuesta",
+        "type": "object"
+      },
       "AvanceReportado": {
         "description": "``{ hash }`` del contrato (``contratos:330``) más el id del avance nuevo.",
         "properties": {
@@ -821,6 +936,114 @@
         "title": "AvanceRespuesta",
         "type": "object"
       },
+      "CambioCuentaEntrada": {
+        "additionalProperties": false,
+        "description": "``Pick<Cuenta, 'rol' | 'dependencia_id' | 'activo'>`` (contratos :276); el id va en la dirección.",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "rol": {
+            "enum": [
+              "admin",
+              "alcalde",
+              "secretario",
+              "enlace",
+              "control_interno"
+            ],
+            "title": "Rol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rol",
+          "dependencia_id",
+          "activo"
+        ],
+        "title": "CambioCuentaEntrada",
+        "type": "object"
+      },
+      "CambiosConfiguracionEntrada": {
+        "additionalProperties": false,
+        "description": "``Partial<ConfiguracionGeneral>`` con los campos que edita la 3.0; campos desconocidos → 422.",
+        "properties": {
+          "avisos_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Activo"
+          },
+          "avisos_copia_correo": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Copia Correo"
+          },
+          "correo_disciplinario": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correo Disciplinario"
+          },
+          "dias_rojo": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": -1000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias Rojo"
+          },
+          "resumen_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Activo"
+          }
+        },
+        "title": "CambiosConfiguracionEntrada",
+        "type": "object"
+      },
       "CargaEntrada": {
         "additionalProperties": false,
         "description": "Cuerpo de ``cargarVigencias`` (``contratos/index.ts:165-170``).",
@@ -867,6 +1090,45 @@
         "title": "CargaEntrada",
         "type": "object"
       },
+      "CargaRespuesta": {
+        "description": "``CargaExcel`` (``configuracion.ts:74-79``).",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "registros": {
+            "title": "Registros",
+            "type": "integer"
+          },
+          "usuario": {
+            "title": "Usuario",
+            "type": "string"
+          },
+          "vigencias": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigencias"
+          }
+        },
+        "required": [
+          "created_at",
+          "vigencias",
+          "registros",
+          "usuario"
+        ],
+        "title": "CargaRespuesta",
+        "type": "object"
+      },
       "CierreRespuesta": {
         "description": "``{ hash }`` del contrato (:257).",
         "properties": {
@@ -879,6 +1141,143 @@
           "hash"
         ],
         "title": "CierreRespuesta",
+        "type": "object"
+      },
+      "ClaveTemporalRespuesta": {
+        "description": "``{ clave, mensaje }`` (contratos :274). La clave se entrega en persona; no se guarda en ningún lado.",
+        "properties": {
+          "clave": {
+            "title": "Clave",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clave",
+          "mensaje"
+        ],
+        "title": "ClaveTemporalRespuesta",
+        "type": "object"
+      },
+      "ConfiguracionGeneralRespuesta": {
+        "description": "``ConfiguracionGeneral`` (``frontend/src/dominio/configuracion.ts:6-18``). Las columnas de un script sin\ninstalar NO aparecen (la 3.0 lo pregunta con ``'resumen_activo' in c``, :20-22).",
+        "properties": {
+          "avisos_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Activo"
+          },
+          "avisos_copia_correo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Copia Correo"
+          },
+          "avisos_ultimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Ultimo"
+          },
+          "avisos_ultimo_detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Ultimo Detalle"
+          },
+          "correo_disciplinario": {
+            "title": "Correo Disciplinario",
+            "type": "string"
+          },
+          "dias_rojo": {
+            "title": "Dias Rojo",
+            "type": "integer"
+          },
+          "respaldo_ultimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respaldo Ultimo"
+          },
+          "respaldo_ultimo_detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respaldo Ultimo Detalle"
+          },
+          "resumen_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Activo"
+          },
+          "resumen_ultimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Ultimo"
+          },
+          "resumen_ultimo_detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumen Ultimo Detalle"
+          }
+        },
+        "required": [
+          "dias_rojo",
+          "correo_disciplinario"
+        ],
+        "title": "ConfiguracionGeneralRespuesta",
         "type": "object"
       },
       "ConfiguracionRespuesta": {
@@ -912,6 +1311,52 @@
           "id"
         ],
         "title": "Creado",
+        "type": "object"
+      },
+      "CuentaRespuesta": {
+        "description": "``Cuenta`` (``frontend/src/dominio/cuentas.ts:13-20``).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "rol": {
+            "title": "Rol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "nombre",
+          "rol",
+          "dependencia_id",
+          "activo"
+        ],
+        "title": "CuentaRespuesta",
         "type": "object"
       },
       "DatosPlanesRespuesta": {
@@ -1006,6 +1451,34 @@
           "documentos"
         ],
         "title": "DatosPlanesRespuesta",
+        "type": "object"
+      },
+      "DependenciaAvisoRespuesta": {
+        "properties": {
+          "atraso": {
+            "title": "Atraso",
+            "type": "integer"
+          },
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "dependencia": {
+            "title": "Dependencia",
+            "type": "string"
+          },
+          "previo": {
+            "title": "Previo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dependencia",
+          "previo",
+          "atraso",
+          "correo"
+        ],
+        "title": "DependenciaAvisoRespuesta",
         "type": "object"
       },
       "DependenciaEntrada": {
@@ -1235,6 +1708,19 @@
         "title": "DocumentoCreado",
         "type": "object"
       },
+      "EnlaceRespaldo": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "EnlaceRespaldo",
+        "type": "object"
+      },
       "EnlaceSoporte": {
         "properties": {
           "url": {
@@ -1337,6 +1823,27 @@
         "title": "EnteRespuesta",
         "type": "object"
       },
+      "ErrorAppEntrada": {
+        "additionalProperties": false,
+        "description": "``registrarError(mensaje, detalle)`` (contratos :285).",
+        "properties": {
+          "detalle": {
+            "additionalProperties": true,
+            "title": "Detalle",
+            "type": "object"
+          },
+          "mensaje": {
+            "maxLength": 2000,
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mensaje"
+        ],
+        "title": "ErrorAppEntrada",
+        "type": "object"
+      },
       "EscalamientoEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -1412,6 +1919,56 @@
           "created_at"
         ],
         "title": "EventoRespuesta",
+        "type": "object"
+      },
+      "EventoSistemaRespuesta": {
+        "description": "``EventoSistema`` (``configuracion.ts:60-68``).",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "detalle": {
+            "title": "Detalle"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "nivel": {
+            "title": "Nivel",
+            "type": "string"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "usuario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "origen",
+          "nivel",
+          "mensaje",
+          "detalle",
+          "usuario"
+        ],
+        "title": "EventoSistemaRespuesta",
         "type": "object"
       },
       "FilaHistoricoEntrada": {
@@ -2284,6 +2841,19 @@
           "huella"
         ],
         "title": "InformeRespuesta",
+        "type": "object"
+      },
+      "MensajeRespuesta": {
+        "properties": {
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mensaje"
+        ],
+        "title": "MensajeRespuesta",
         "type": "object"
       },
       "NotificacionEntrada": {
@@ -3835,6 +4405,24 @@
         "title": "RequerimientoRespuesta",
         "type": "object"
       },
+      "RespaldoCreadoRespuesta": {
+        "properties": {
+          "kb": {
+            "title": "Kb",
+            "type": "integer"
+          },
+          "registros": {
+            "title": "Registros",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "registros",
+          "kb"
+        ],
+        "title": "RespaldoCreadoRespuesta",
+        "type": "object"
+      },
       "ResponsableDirectorio": {
         "additionalProperties": false,
         "description": "``Responsable`` de la 3.0 (``frontend/src/dominio/directorio.ts:12-19``), de ida y de vuelta.",
@@ -3923,6 +4511,33 @@
           "despues"
         ],
         "title": "ResultadoCargaRespuesta",
+        "type": "object"
+      },
+      "ResumenRespuesta": {
+        "properties": {
+          "enviados": {
+            "title": "Enviados",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enviados"
+        ],
+        "title": "ResumenRespuesta",
+        "type": "object"
+      },
+      "RevisadoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "revisado": {
+            "title": "Revisado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revisado"
+        ],
+        "title": "RevisadoEntrada",
         "type": "object"
       },
       "RevisionCruceRespuesta": {
@@ -4356,6 +4971,48 @@
           "primer_id_roto"
         ],
         "title": "VerificacionRespuesta",
+        "type": "object"
+      },
+      "VistaPreviaRespuesta": {
+        "description": "``VistaPreviaAvisos`` (``configuracion.ts:80-87``).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "copia": {
+            "title": "Copia",
+            "type": "string"
+          },
+          "dependencias": {
+            "items": {
+              "$ref": "#/components/schemas/DependenciaAvisoRespuesta"
+            },
+            "title": "Dependencias",
+            "type": "array"
+          },
+          "dia_habil": {
+            "title": "Dia Habil",
+            "type": "boolean"
+          },
+          "hoy": {
+            "title": "Hoy",
+            "type": "string"
+          },
+          "sin_dependencia": {
+            "title": "Sin Dependencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hoy",
+          "dia_habil",
+          "activo",
+          "copia",
+          "sin_dependencia",
+          "dependencias"
+        ],
+        "title": "VistaPreviaRespuesta",
         "type": "object"
       },
       "control_entes__modules__cruces__api__rutas__RevisionEntrada": {
@@ -5111,6 +5768,161 @@
         "summary": "Guarda el tema de un requerimiento; vacío = vuelve al automático (supervisión)",
         "tags": [
           "cruces"
+        ]
+      }
+    },
+    "/api/v1/cuentas": {
+      "get": {
+        "operationId": "lista_api_v1_cuentas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CuentaRespuesta"
+                  },
+                  "title": "Response Lista Api V1 Cuentas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Todas las cuentas, por correo (solo admin)",
+        "tags": [
+          "cuentas"
+        ]
+      }
+    },
+    "/api/v1/cuentas/acciones": {
+      "post": {
+        "operationId": "gestionar_api_v1_cuentas_acciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajeRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invitar, preparar, activar, desactivar, cambiar el correo o reenviar el enlace (solo admin)",
+        "tags": [
+          "cuentas"
+        ]
+      }
+    },
+    "/api/v1/cuentas/{cuenta_id}": {
+      "patch": {
+        "operationId": "guardar_api_v1_cuentas__cuenta_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cuenta_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cuenta Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioCuentaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cambia rol, dependencia o estado de una cuenta (solo admin; activar pasa por la acción «activar»)",
+        "tags": [
+          "cuentas"
+        ]
+      }
+    },
+    "/api/v1/cuentas/{cuenta_id}/clave-temporal": {
+      "post": {
+        "operationId": "clave_temporal_api_v1_cuentas__cuenta_id__clave_temporal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cuenta_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cuenta Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaveTemporalRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pone una clave temporal a una cuenta para entregarla en persona (solo admin)",
+        "tags": [
+          "cuentas"
         ]
       }
     },
@@ -6635,6 +7447,326 @@
         "summary": "Registra un escalamiento (admin, alcalde, control interno, enlace)",
         "tags": [
           "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/sistema/avisos/vista-previa": {
+      "get": {
+        "operationId": "vista_previa_avisos_api_v1_sistema_avisos_vista_previa_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Lo que el aviso diario de planes enviaría hoy, sin enviar nada (solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/cargas": {
+      "get": {
+        "operationId": "ultimas_cargas_api_v1_sistema_cargas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "$ref": "#/components/schemas/CargaRespuesta"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Ultimas Cargas Api V1 Sistema Cargas Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Las 5 cargas más recientes del Excel de control (null si falta el script 16)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/configuracion": {
+      "get": {
+        "operationId": "configuracion_api_v1_sistema_configuracion_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfiguracionGeneralRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Configuración general (solo las columnas instaladas)",
+        "tags": [
+          "sistema"
+        ]
+      },
+      "patch": {
+        "operationId": "guardar_configuracion_api_v1_sistema_configuracion_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiosConfiguracionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guarda cambios de la configuración (solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/errores": {
+      "post": {
+        "operationId": "registrar_error_api_v1_sistema_errores_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErrorAppEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra un error del navegador (toda sesión; 20 por hora en la base)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/eventos": {
+      "get": {
+        "operationId": "eventos_api_v1_sistema_eventos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EventoSistemaRespuesta"
+                  },
+                  "title": "Response Eventos Api V1 Sistema Eventos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Errores y avisos sin revisar (los 20 más recientes; solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/eventos/{evento_id}": {
+      "patch": {
+        "operationId": "marcar_revisado_api_v1_sistema_eventos__evento_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evento_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Evento Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisadoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Marca un evento como revisado (solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/respaldos": {
+      "get": {
+        "operationId": "respaldos_api_v1_sistema_respaldos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArchivoRespaldoRespuesta"
+                  },
+                  "title": "Response Respaldos Api V1 Sistema Respaldos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Copias guardadas (las 20 más recientes; solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      },
+      "post": {
+        "operationId": "crear_respaldo_api_v1_sistema_respaldos_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespaldoCreadoRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Crea una copia de seguridad ahora (solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/respaldos/{nombre}/enlace": {
+      "get": {
+        "operationId": "enlace_respaldo_api_v1_sistema_respaldos__nombre__enlace_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "nombre",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Nombre",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnlaceRespaldo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enlace de descarga (2 minutos) de una copia (solo admin)",
+        "tags": [
+          "sistema"
+        ]
+      }
+    },
+    "/api/v1/sistema/resumen/prueba": {
+      "post": {
+        "operationId": "probar_resumen_api_v1_sistema_resumen_prueba_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Envía el resumen semanal de prueba al correo de quien lo pide (solo admin)",
+        "tags": [
+          "sistema"
         ]
       }
     },
