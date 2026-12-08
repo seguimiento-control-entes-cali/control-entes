@@ -4,8 +4,9 @@
    feat/backend-b44-prueba-carga).
    Partes:
      1. Estructura: base SIN el 49 (instaladorSin(['49'])) y base CON el 49 (instalador completo). Las mismas 73 políticas,
-        con el mismo orden, roles y tipo; en las 72 que cambian, quitar la subconsulta devuelve EXACTAMENTE el texto de antes
-        (nada más cambió); soportes_ins_pm queda igual; ninguna política llama las funciones fila por fila.
+        con el mismo orden, roles y tipo; en las 71 que cambian, quitar la subconsulta devuelve EXACTAMENTE el texto de antes
+        (nada más cambió); soportes_ins_pm y pm_acc_read quedan igual; ninguna otra llama las funciones fila por fila.
+        Y se demuestra por qué pm_acc_read se deja igual: con (select …) escribir en pm_acciones da «infinite recursion».
      2. Equivalencia: UNA base con datos en todas las tablas que tienen políticas (dos dependencias), 11 sesiones (admin con
         y sin código, alcalde, Control Interno con y sin código, secretario y enlace de cada dependencia, inactivo, cuenta
         sin perfil y sin sesión). Para cada sesión y tabla: filas visibles (completas), UPDATE sin cambios, DELETE y la
@@ -98,18 +99,18 @@ for (const [k, a] of polAntes) {
   eq([c.cmd, c.roles, c.permissive], [a.cmd, a.roles, a.permissive], `${k}: mismo orden, roles y tipo`);
   eq(quitarSubconsulta(c.qual), a.qual, `${k}: USING igual al de antes salvo la subconsulta`);
   eq(quitarSubconsulta(c.with_check), a.with_check, `${k}: WITH CHECK igual al de antes salvo la subconsulta`);
-  ok(!porFila(c.qual) && !porFila(c.with_check), `${k}: con el 49 no llama ninguna función fila por fila`);
+  if (c.policyname !== 'pm_acc_read') ok(!porFila(c.qual) && !porFila(c.with_check), `${k}: con el 49 no llama ninguna función fila por fila`);
   if (c.qual === a.qual && c.with_check === a.with_check) sinCambio.push(c.policyname);
   else cambiadas++;
 }
-eq(cambiadas, 72, '72 políticas cambian');
-eq(sinCambio, ['soportes_ins_pm'], 'solo soportes_ins_pm (with check false) queda igual');
+eq(cambiadas, 71, '71 políticas cambian');
+eq(sinCambio.sort(), ['pm_acc_read', 'soportes_ins_pm'], 'solo pm_acc_read (a propósito) y soportes_ins_pm (with check false) quedan igual');
 ok([...polAntes.values()].filter(p => porFila(p.qual) || porFila(p.with_check)).length === 72,
   'antes del 49, las 72 llamaban las funciones fila por fila (la prueba distingue los dos estados)');
 // La verificación del 49 sobre la base con el 49 (el instalador ya lo trae): todo true
 {
   const v = await ejecutar(dCon, SCRIPT_49);
-  eq(v.length, 74, 'verificación: 2 filas de resumen + 72 políticas');
+  eq(v.length, 74, 'verificación: 3 filas de resumen + 71 políticas');
   eq(v.filter(f => f.ok !== true), [], 'verificación del 49 sobre el instalador completo: todo true');
   eq(await politicas(dCon), polCon, 'volver a ejecutar el 49 sobre el instalador completo no cambia ninguna política');
 }
@@ -442,10 +443,10 @@ async function lectura(db) {
 {
   const g = await base(ANTES, 'protecciones');
   const pol0 = await politicas(g);
-  eq(ordenar(await lectura(g)), [['antes del 49', 72]].sort(), 'lectura previa antes del 49: 72 «antes del 49»');
+  eq(ordenar(await lectura(g)), [['antes del 49', 71]].sort(), 'lectura previa antes del 49: 71 «antes del 49»');
   // (a) una política con otro texto
   await g.exec(`alter policy hist_read on public.historico_requerimientos using (true)`);
-  eq(ordenar(await lectura(g)), [['antes del 49', 71], ['DISTINTA (texto)', 1]].sort(), 'lectura previa: marca la política distinta');
+  eq(ordenar(await lectura(g)), [['antes del 49', 70], ['DISTINTA (texto)', 1]].sort(), 'lectura previa: marca la política distinta');
   let m = await fallar(g, SCRIPT_49);
   ok(/hist_read .* no tiene el texto esperado/.test(m ?? ''), 'protección: se detiene si una política tiene otro texto: ' + m);
   const pol1 = await politicas(g);
@@ -464,12 +465,50 @@ async function lectura(db) {
   eq(await politicas(g), pol0, 'tras los tres intentos fallidos, todas las políticas siguen como antes');
   // (d) con todo en orden, aplica; la lectura previa lo ve
   eq((await ejecutar(g, SCRIPT_49)).filter(f => f.ok !== true), [], 'tras deshacer los cambios de prueba, el 49 aplica');
-  eq(ordenar(await lectura(g)), [['con el 49', 72]].sort(), 'lectura previa después del 49: 72 «con el 49»');
+  eq(ordenar(await lectura(g)), [['con el 49', 71]].sort(), 'lectura previa después del 49: 71 «con el 49»');
   // (e) estado mixto (una política ya con el 49 y las demás antes): la reversa deja todas antes y el 49 las completa
   await ejecutar(g, DESHACER_49);
   await g.exec(`alter policy hist_read on public.historico_requerimientos using (${polCon.get('public.historico_requerimientos · hist_read').qual})`);
-  eq(ordenar(await lectura(g)), [['antes del 49', 71], ['con el 49', 1]].sort(), 'lectura previa: estado mixto');
+  eq(ordenar(await lectura(g)), [['antes del 49', 70], ['con el 49', 1]].sort(), 'lectura previa: estado mixto');
   eq((await ejecutar(g, SCRIPT_49)).filter(f => f.ok !== true), [], 'estado mixto: el 49 completa las que faltan');
+  // (g) por qué pm_acc_read se deja igual: con (select …) toda escritura en pm_acciones da «infinite recursion»
+  {
+    const uidR = '00000000-0000-4000-8000-0000000049a1';
+    await g.query('insert into auth.users (id, email) values ($1, $2)', [uidR, 'admin.recursion@cali.gov.co']);
+    await g.query("update public.profiles set rol = 'admin', activo = true where id = $1", [uidR]);
+    const escribir = async () => {
+      const res = [];
+      for (const sql of ['update public.pm_acciones set orden = orden', 'delete from public.pm_acciones']) {
+        await g.exec('begin');
+        try {
+          await g.query("select set_config('request.jwt.claim.sub', $1, true)", [uidR]);
+          await g.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ aal: 'aal2' })]);
+          await g.exec('set local role authenticated');
+          await g.query(sql);
+          res.push('ok');
+        } catch (e) {
+          res.push(e.message);
+        } finally {
+          await g.exec('rollback');
+        }
+      }
+      return res;
+    };
+    eq(await escribir(), ['ok', 'ok'], 'con el 49 (pm_acc_read sin subconsulta), el admin escribe en pm_acciones');
+    const original = (await g.query("select qual from pg_policies where policyname = 'pm_acc_read'")).rows[0].qual;
+    await g.exec(`alter policy pm_acc_read on public.pm_acciones using (${quitarSubconsulta(original).replace(/\b(current_rol|current_dep)\(\)/g, '(select public.$1())')})`);
+    const r2 = await escribir();
+    ok(r2.every(m => /infinite recursion detected in policy for relation "pm_acciones"/.test(m)),
+      'si pm_acc_read tuviera (select …), escribir en pm_acciones daría infinite recursion: ' + JSON.stringify(r2));
+    const v = await (async () => {
+      const r = await g.exec(SCRIPT_49.slice(SCRIPT_49.indexOf('with esperado(')));
+      return r[r.length - 1].rows;
+    })();
+    eq(v.filter(f => f.ok !== true).map(f => f.politica), ['(resumen) pm_acc_read sigue sin subconsultas (evita la recursión al escribir en pm_acciones)'],
+      'la verificación del 49 marca en false si alguien envuelve pm_acc_read');
+    await g.exec(`alter policy pm_acc_read on public.pm_acciones using (${original})`);
+    eq(await escribir(), ['ok', 'ok'], 'devuelta pm_acc_read, el admin escribe de nuevo');
+  }
   // (f) la verificación detecta una política que vuelve al patrón por fila
   await g.exec(`alter policy hist_read on public.historico_requerimientos using (${pol0.get('public.historico_requerimientos · hist_read').qual})`);
   const v = await (async () => {
@@ -477,8 +516,8 @@ async function lectura(db) {
     return r[r.length - 1].rows;
   })();
   eq(v.filter(f => f.ok !== true).map(f => f.politica).sort(), [
-    '(resumen) las 72 políticas tienen el patrón (select …)',
-    '(resumen) ninguna política de public ni storage llama las funciones fila por fila',
+    '(resumen) las 71 políticas tienen el patrón (select …)',
+    '(resumen) ninguna política de public ni storage llama las funciones fila por fila (salvo pm_acc_read)',
     'public.historico_requerimientos · hist_read'
   ].sort(), 'la verificación marca en false la política que volvió al patrón por fila');
   await g.close();
@@ -487,7 +526,7 @@ async function lectura(db) {
   // Base sin pm_avisos (script 24), como producción: el 49 la omite y la verificación lo dice
   const p = await base(instaladorSin(['24', '49']), 'sin pm_avisos');
   ok((await p.query(`select to_regclass('public.pm_avisos') is null as x`)).rows[0].x, 'base sin pm_avisos');
-  eq(ordenar(await lectura(p)), [['antes del 49', 71], ['tabla ausente', 1]].sort(), 'lectura previa sin pm_avisos: 71 + 1 tabla ausente');
+  eq(ordenar(await lectura(p)), [['antes del 49', 70], ['tabla ausente', 1]].sort(), 'lectura previa sin pm_avisos: 70 + 1 tabla ausente');
   const v = await ejecutar(p, SCRIPT_49);
   eq(v.filter(f => f.ok !== true), [], 'sin pm_avisos: el 49 aplica y la verificación sale en true');
   ok(v.some(f => f.politica === 'public.pm_avisos · pm_avisos_leer (tabla ausente: omitida)' && f.ok === true), 'la verificación dice que la omitió');

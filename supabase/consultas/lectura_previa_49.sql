@@ -5,7 +5,7 @@
 --   (1) version_postgres: dato informativo (el 49 usa regexp_count en la verificación: PostgreSQL 15 o superior).
 --   (2) funciones: current_rol, current_dep, current_dep_name (public) y uid (auth) deben existir, sin argumentos y con
 --       volatilidad «s» (STABLE). Si alguna sale «v» (VOLATILE), NO ejecutar: el 49 se detendría.
---   (3) resumen por estado de las 72 políticas: antes del 49 debe salir solo «antes del 49» (72, o 71 + 1 «tabla ausente»
+--   (3) resumen por estado de las 71 políticas: antes del 49 debe salir solo «antes del 49» (71, o 70 + 1 «tabla ausente»
 --       si no existe pm_avisos, como en producción). Después del 49, solo «con el 49». Si aparece «DISTINTA» o «FALTA»,
 --       NO ejecutar: el 49 se detendría; revisar esa política con (4).
 --   (4) detalle de las políticas que NO están en «antes del 49» ni «con el 49», con su texto actual.
@@ -26,7 +26,7 @@ select n.nspname || '.' || p.proname as funcion, pg_get_function_identity_argume
     or (n.nspname = 'auth' and p.proname = 'uid')
  order by 1;
 
--- (3) y (4) estado de las 72 políticas
+-- (3) y (4) estado de las 71 políticas
 with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando_nuevo, verif_nuevo) as (values
     ('public', 'accesos', 'acc_ins', 'INSERT',                          'd41d8cd98f00b204e9800998ecf8427e', '7052742a9df243198d9a089f269811a2', 'd41d8cd98f00b204e9800998ecf8427e', '90d0bf00c5b837beca51db14c2959de8'),
     ('public', 'accesos', 'acc_read', 'SELECT',                         '438a63dd3ca5dad54082fd9f93307027', 'd41d8cd98f00b204e9800998ecf8427e', '8faed779712feee7e2508ada37116006', 'd41d8cd98f00b204e9800998ecf8427e'),
@@ -62,7 +62,6 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     ('public', 'notificaciones', 'notif_read', 'SELECT',                '00f9b2bc5e7687d6a6d9c48cd27def69', 'd41d8cd98f00b204e9800998ecf8427e', '0efb4b994fb977e14daa71d2b7fa1af1', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_del', 'DELETE',                   'a9226d7526e7b644e8a11d269d676189', 'd41d8cd98f00b204e9800998ecf8427e', '1a6574ffa570c3faef866c4920d496a3', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_ins', 'INSERT',                   'd41d8cd98f00b204e9800998ecf8427e', '1aafa9e0a9cd9e7a1309225c18fe1e37', 'd41d8cd98f00b204e9800998ecf8427e', '65485d3840f643468481ad27533fcd95'),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba'),
     ('public', 'pm_avances', 'pm_av_read', 'SELECT',                    'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_avisos', 'pm_avisos_leer', 'SELECT',                 '47b917606f4354ebff59921b87fc1210', 'd41d8cd98f00b204e9800998ecf8427e', '63d33fb03faad0c22727f6be7985718f', 'd41d8cd98f00b204e9800998ecf8427e'),
@@ -158,7 +157,6 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     ('public', 'notificaciones', 'notif_read', 'SELECT',                '00f9b2bc5e7687d6a6d9c48cd27def69', 'd41d8cd98f00b204e9800998ecf8427e', '0efb4b994fb977e14daa71d2b7fa1af1', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_del', 'DELETE',                   'a9226d7526e7b644e8a11d269d676189', 'd41d8cd98f00b204e9800998ecf8427e', '1a6574ffa570c3faef866c4920d496a3', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_ins', 'INSERT',                   'd41d8cd98f00b204e9800998ecf8427e', '1aafa9e0a9cd9e7a1309225c18fe1e37', 'd41d8cd98f00b204e9800998ecf8427e', '65485d3840f643468481ad27533fcd95'),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba'),
     ('public', 'pm_avances', 'pm_av_read', 'SELECT',                    'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_avisos', 'pm_avisos_leer', 'SELECT',                 '47b917606f4354ebff59921b87fc1210', 'd41d8cd98f00b204e9800998ecf8427e', '63d33fb03faad0c22727f6be7985718f', 'd41d8cd98f00b204e9800998ecf8427e'),

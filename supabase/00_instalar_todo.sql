@@ -6794,7 +6794,7 @@ select
 --   Antes: 72 de las 73 políticas de los esquemas public y storage escriben las llamadas «a pelo», p. ej.
 --          `current_rol() = any (array['admin', …])`. PostgreSQL no sabe que el resultado es el mismo en toda la consulta
 --          y llama la función (security definer, que lee profiles) en cada fila que revisa.
---   Ahora: las mismas 72 expresiones, con cada llamada envuelta en una subconsulta: `(select public.current_rol())`,
+--   Ahora: 71 de esas 72 expresiones, con cada llamada envuelta en una subconsulta: `(select public.current_rol())`,
 --          `(select public.current_dep())`, `(select public.current_dep_name())` y `(select auth.uid())`. PostgreSQL la
 --          calcula una sola vez por consulta (InitPlan) y reutiliza el valor. Es el patrón que recomienda la guía de
 --          rendimiento de RLS de Supabase. Se usa `alter policy … using (…) with check (…)`: cambia solo la expresión;
@@ -6807,10 +6807,15 @@ select
 --          (columnas, listas de roles, subconsultas EXISTS) queda letra por letra igual: el texto nuevo se obtuvo del texto
 --          vigente de cada política reemplazando solo esas cuatro llamadas, y tests/politicas-rls-rapidas-49.test.mjs lo
 --          comprueba, además de probar con PostgreSQL real (PGlite) que cada rol ve y escribe exactamente las mismas filas.
---   Sin cambio: soportes_ins_pm (storage.objects, `with check (false)`): no llama ninguna función. Tablas, columnas,
---          funciones, disparadores, permisos y datos tampoco cambian.
+--   Sin cambio: soportes_ins_pm (storage.objects, `with check (false)`): no llama ninguna función. Y pm_acc_read
+--          (pm_acciones, SELECT) se deja A PROPÓSITO como está: PostgreSQL solo revisa la recursión de políticas cuando la
+--          política tiene subconsultas, y escribir en pm_acciones recorre pm_acc_ins/upd/del → EXISTS pm_hallazgos →
+--          pm_hall_read → EXISTS pm_acciones → pm_acc_read; con (select …) en pm_acc_read, todo UPDATE, DELETE o INSERT en
+--          pm_acciones fallaría con «infinite recursion detected in policy for relation "pm_acciones"» (lo detectó la
+--          prueba; ver docs/backend/SCRIPT_49.md §2). pm_acciones tiene pocas filas (una por acción de un plan), así que su
+--          lectura fila por fila no pesa. Tablas, columnas, funciones, disparadores, permisos y datos tampoco cambian.
 --
--- Protección: antes de cambiar nada revisa que las cuatro funciones existan y sean STABLE, y que cada una de las 72
+-- Protección: antes de cambiar nada revisa que las cuatro funciones existan y sean STABLE, y que cada una de las 71
 -- políticas exista con el mismo orden, roles (authenticated) y tipo (permisiva), y con el texto de antes del 49 o el del
 -- 49 (huella md5 del texto de pg_policies sin espacios ni saltos de línea y sin el prefijo «public.»). Si alguna no
 -- coincide, se detiene sin cambiar nada (una sola transacción). Solo cambia las que están «antes del 49»; las que ya tienen
@@ -6818,7 +6823,7 @@ select
 -- pm_avisos (script 24, que producción no tiene a propósito; ver CLAUDE.md).
 -- Bloqueo: `alter policy` toma un bloqueo exclusivo breve de cada tabla hasta el final de la transacción (milisegundos);
 -- conviene ejecutarlo en un momento de poco uso.
--- Requiere: scripts 01 a 48 (las 72 políticas en su versión vigente; la última definición de cada una va anotada al lado
+-- Requiere: scripts 01 a 48 (las 71 políticas en su versión vigente; la última definición de cada una va anotada al lado
 -- en la lista). Se puede ejecutar más de una vez. No cambia datos. NO ejecutar en producción sin pasar antes por
 -- control-entes-prueba.
 -- Lectura previa: supabase/consultas/lectura_previa_49.sql. Reversa: supabase/consultas/deshacer_49.sql (vuelve a dejar
@@ -6998,10 +7003,6 @@ begin
      $e$(((select public.current_rol()) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR (((select public.current_rol()) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = (select public.current_dep())) AND (EXISTS ( SELECT 1
    FROM pm_hallazgos h
   WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.dependencia_id = (select public.current_dep())) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))$e$),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  -- 13_planes_mejoramiento.sql:208
-     'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e',
-     $e$(((select public.current_rol()) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR (((select public.current_rol()) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = (select public.current_dep()))))$e$,
-     null),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   -- 28_planes_quien_hace_que.sql:250
      '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba',
      $e$(((select public.current_rol()) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR (((select public.current_rol()) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = (select public.current_dep())) AND (EXISTS ( SELECT 1
@@ -7245,7 +7246,6 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     ('public', 'notificaciones', 'notif_read', 'SELECT',                '00f9b2bc5e7687d6a6d9c48cd27def69', 'd41d8cd98f00b204e9800998ecf8427e', '0efb4b994fb977e14daa71d2b7fa1af1', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_del', 'DELETE',                   'a9226d7526e7b644e8a11d269d676189', 'd41d8cd98f00b204e9800998ecf8427e', '1a6574ffa570c3faef866c4920d496a3', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_ins', 'INSERT',                   'd41d8cd98f00b204e9800998ecf8427e', '1aafa9e0a9cd9e7a1309225c18fe1e37', 'd41d8cd98f00b204e9800998ecf8427e', '65485d3840f643468481ad27533fcd95'),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba'),
     ('public', 'pm_avances', 'pm_av_read', 'SELECT',                    'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_avisos', 'pm_avisos_leer', 'SELECT',                 '47b917606f4354ebff59921b87fc1210', 'd41d8cd98f00b204e9800998ecf8427e', '63d33fb03faad0c22727f6be7985718f', 'd41d8cd98f00b204e9800998ecf8427e'),
@@ -7293,13 +7293,14 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     from esperado e
     left join pg_policies p on p.schemaname = e.esquema and p.tablename = e.tabla and p.policyname = e.politica
 ), filas as (
-  select 0 as n, '(resumen) las 72 políticas tienen el patrón (select …)' as politica,
+  select 0 as n, '(resumen) las 71 políticas tienen el patrón (select …)' as politica,
          bool_and(con_patron or omitida) as ok
     from estado
   union all
-  select 1, '(resumen) ninguna política de public ni storage llama las funciones fila por fila',
+  select 1, '(resumen) ninguna política de public ni storage llama las funciones fila por fila (salvo pm_acc_read)',
          not exists (select 1 from pg_policies p
                       where p.schemaname in ('public', 'storage')
+                        and not (p.schemaname = 'public' and p.tablename = 'pm_acciones' and p.policyname = 'pm_acc_read')
                         and regexp_count(coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''),
                                          '(current_rol|current_dep_name|current_dep|auth\.uid)\(\)')
                             <> regexp_count(coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''),
@@ -7308,6 +7309,12 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
   select 2, esquema || '.' || tabla || ' · ' || politica || case when omitida then ' (tabla ausente: omitida)' else '' end,
          con_patron or omitida
     from estado
+  union all
+  -- pm_acc_read debe seguir SIN subconsultas: con una, escribir en pm_acciones daría «infinite recursion detected in policy»
+  select 1, '(resumen) pm_acc_read sigue sin subconsultas (evita la recursión al escribir en pm_acciones)',
+         coalesce((select position('SELECT' in upper(coalesce(p.qual, '') || coalesce(p.with_check, ''))) = 0
+                     from pg_policies p
+                    where p.schemaname = 'public' and p.tablename = 'pm_acciones' and p.policyname = 'pm_acc_read'), false)
 )
 select politica, ok from filas order by n, politica;
 

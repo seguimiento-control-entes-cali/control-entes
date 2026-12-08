@@ -1,5 +1,5 @@
 -- =====================================================================
--- REVERSA del script 49 (políticas RLS rápidas). SOLO si algo sale mal después de aplicarlo. Vuelve a dejar las 72
+-- REVERSA del script 49 (políticas RLS rápidas). SOLO si algo sale mal después de aplicarlo. Vuelve a dejar las 71
 -- políticas con su expresión de antes del 49 (las llamadas a current_rol(), current_dep(), current_dep_name() y
 -- auth.uid() sin la subconsulta), con `alter policy … using (…) with check (…)`: no se borra ni se crea ninguna
 -- política, y no cambian sus roles ni su orden. Quién ve qué tampoco cambia (el 49 no lo cambió); solo vuelve la lentitud
@@ -166,10 +166,6 @@ begin
      $e$((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1
    FROM pm_hallazgos h
   WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.dependencia_id = current_dep()) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))$e$),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  -- 13_planes_mejoramiento.sql:208
-     'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e',
-     $e$((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))$e$,
-     null),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   -- 28_planes_quien_hace_que.sql:250
      '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba',
      $e$((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1
@@ -406,7 +402,6 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     ('public', 'notificaciones', 'notif_read', 'SELECT',                '00f9b2bc5e7687d6a6d9c48cd27def69', 'd41d8cd98f00b204e9800998ecf8427e', '0efb4b994fb977e14daa71d2b7fa1af1', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_del', 'DELETE',                   'a9226d7526e7b644e8a11d269d676189', 'd41d8cd98f00b204e9800998ecf8427e', '1a6574ffa570c3faef866c4920d496a3', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_ins', 'INSERT',                   'd41d8cd98f00b204e9800998ecf8427e', '1aafa9e0a9cd9e7a1309225c18fe1e37', 'd41d8cd98f00b204e9800998ecf8427e', '65485d3840f643468481ad27533fcd95'),
-    ('public', 'pm_acciones', 'pm_acc_read', 'SELECT',                  'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_acciones', 'pm_acc_upd', 'UPDATE',                   '8b81fcdc7b8a90617c277d33afb084b6', 'f344b07e1bc462a7d5f3f6fc73262f59', '1681b8f14cd32c0ef5e151cb1d06534c', '5f90a2918dff1d2cbb6bacc65bcd02ba'),
     ('public', 'pm_avances', 'pm_av_read', 'SELECT',                    'e607a935f3858554067f861fdd5d4aa2', 'd41d8cd98f00b204e9800998ecf8427e', '4e4902ea53c659634b6bbaa832c3ca6f', 'd41d8cd98f00b204e9800998ecf8427e'),
     ('public', 'pm_avisos', 'pm_avisos_leer', 'SELECT',                 '47b917606f4354ebff59921b87fc1210', 'd41d8cd98f00b204e9800998ecf8427e', '63d33fb03faad0c22727f6be7985718f', 'd41d8cd98f00b204e9800998ecf8427e'),
@@ -453,6 +448,6 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
     from esperado e
     left join pg_policies p on p.schemaname = e.esquema and p.tablename = e.tabla and p.policyname = e.politica
 )
-select '(resumen) las 72 políticas con el texto de antes del 49' as politica, bool_and(como_antes or omitida) as ok from estado
+select '(resumen) las 71 políticas con el texto de antes del 49' as politica, bool_and(como_antes or omitida) as ok from estado
 union all
 select * from (select esquema || '.' || tabla || ' · ' || politica, como_antes or omitida from estado order by 1) s;
