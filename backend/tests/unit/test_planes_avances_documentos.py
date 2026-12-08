@@ -319,7 +319,8 @@ async def test_reportar_con_pdf_sube_a_la_ruta_del_47_y_manda_la_huella() -> Non
 async def test_reportar_solo_con_orfeo_no_sube_nada() -> None:
     repo, almacen = RepoFalso(datos=_datos()), AlmacenFalso()
     _, huella = await casos.reportar(repo, almacen, ACCION, _avance(radicado_orfeo="20261100012345"), None, _reloj)
-    assert huella is None and almacen.subidos == {}
+    assert huella is None
+    assert almacen.subidos == {}
     assert repo.reportados == [(ACCION, None, None)]
 
 
@@ -339,7 +340,8 @@ async def test_reportar_revisa_antes_de_subir_el_pdf(
     repo, almacen = RepoFalso(datos=datos), AlmacenFalso()
     with pytest.raises(error, match=re.escape(mensaje)):
         await casos.reportar(repo, almacen, ACCION, avance, PdfRecibido(PDF, "application/pdf"), _reloj)
-    assert almacen.subidos == {} and repo.reportados == []
+    assert almacen.subidos == {}
+    assert repo.reportados == []
 
 
 async def test_reportar_sin_hallazgo_cuenta_como_validado_como_la_base() -> None:
@@ -403,14 +405,16 @@ async def test_subir_documento_no_sube_nada_si_algo_falla_antes(
     repo, almacen = RepoFalso(planes={PLAN}), AlmacenFalso()
     with pytest.raises(error, match=mensaje):
         await casos.subir_documento(repo, almacen, contenido, nombre, "otro", plan, None, "", "", _reloj, ruta_valida)
-    assert almacen.subidos == {} and repo.documentos == []
+    assert almacen.subidos == {}
+    assert repo.documentos == []
 
 
 async def test_subir_documento_rechazado_por_la_base_intenta_borrar_el_archivo() -> None:
     repo, almacen = RepoFalso(rechazo=DatosRechazados("x")), AlmacenFalso()
     with pytest.raises(DatosRechazados):
         await casos.subir_documento(repo, almacen, PDF, "a.pdf", "otro", None, None, "", "", _reloj, ruta_valida)
-    assert len(almacen.descartados) == 1 and almacen.descartados[0][0] == "archivo"
+    assert len(almacen.descartados) == 1
+    assert almacen.descartados[0][0] == "archivo"
 
 
 @pytest.mark.parametrize(
