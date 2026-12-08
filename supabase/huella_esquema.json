@@ -2445,6 +2445,34 @@
       "defecto": "''::text"
     },
     {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "pm_planes",
+      "columna": "suscripcion_registrada_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_planes",
+      "columna": "suscripcion_registrada_uid",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "suscrito_cargo",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "suscrito_nombre",
+      "defecto": "''::text"
+    },
+    {
       "nula": false,
       "tipo": "text",
       "tabla": "pm_planes",
@@ -3253,6 +3281,16 @@
       "devuelve": "trigger",
       "argumentos": "",
       "configuracion": [],
+      "seguridad_definidor": false
+    },
+    {
+      "md5": "3a8b6ce9c1e14bf8e7835fc73abb7167",
+      "nombre": "pm_planes_suscripcion_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
       "seguridad_definidor": false
     },
     {
@@ -4240,6 +4278,11 @@
       "tabla": "pm_planes",
       "nombre": "trg_pm_planes_touch",
       "definicion": "CREATE TRIGGER trg_pm_planes_touch BEFORE UPDATE ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_touch()"
+    },
+    {
+      "tabla": "pm_planes",
+      "nombre": "trg_pm_suscripcion_registro",
+      "definicion": "CREATE TRIGGER trg_pm_suscripcion_registro BEFORE INSERT OR UPDATE OF estado, fecha_suscripcion, suscrito_nombre, suscrito_cargo, suscripcion_registrada_uid, suscripcion_registrada_at ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_suscripcion_guard()"
     },
     {
       "tabla": "pm_prorrogas",
@@ -5575,6 +5618,11 @@
     {
       "rol": "service_role",
       "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_suscripcion_guard",
       "argumentos": ""
     },
     {
