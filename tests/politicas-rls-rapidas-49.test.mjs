@@ -340,6 +340,19 @@ const fotoDespues = await foto();
 const claves = Object.keys(fotoAntes);
 for (const k of claves) eq(fotoDespues[k], fotoAntes[k], `${k}: lo mismo antes y después del 49 (ver, actualizar, borrar, insertar)`);
 eq(Object.keys(fotoDespues), claves, 'las mismas combinaciones sesión × tabla');
+// (validador) Ninguna lectura ni escritura de ninguna sesión termina en «infinite recursion» con el 49, y en las tablas
+// con políticas encadenadas (EXISTS a otras tablas) alguna sesión SÍ escribe de verdad (no todo queda tapado por un
+// disparador o un rechazo): así la ausencia de recursión se comprueba con escrituras reales.
+{
+  const todos = Object.values(fotoDespues).flatMap(r => [r.ver, r.actualizar, r.borrar, ...r.insertar].flat());
+  eq(todos.filter(x => /infinite recursion/.test(String(x))), [], 'con el 49 ninguna operación da «infinite recursion»');
+  const escribe = r => /^ok [1-9]/.test(r.actualizar) || /^ok [1-9]/.test(r.borrar) || r.insertar.some(x => /^ok [1-9]/.test(x));
+  for (const t of ['public.pm_planes', 'public.pm_hallazgos', 'public.pm_acciones', 'public.archivo_documentos', 'public.requerimientos', 'storage.objects']) {
+    const quienes = SESIONES.filter(q => escribe(fotoDespues[`${q} · ${t}`]));
+    ok(quienes.length > 0, `${t}: con el 49 al menos una sesión escribe de verdad (escribieron: ${quienes.join(', ')})`);
+    console.log(`  ${t}: escriben con el 49 → ${quienes.join(', ')}`);
+  }
+}
 
 // Reversa: vuelve al texto exacto de antes y al mismo comportamiento
 {
