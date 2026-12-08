@@ -1454,7 +1454,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
   C-4, abierto y sin cerrar, y exige `opo` 2, `resp` 0, `fresp` null y `cerradaApp` false: «1 passed» con el código actual.
 
 **Observaciones (sin cambio aquí):**
-- O1 (media, despliegue): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
+- O1 (media, despliegue; **corregido en §24**, sin validar: candado de aviso de la transacción de la carga, 409 en otra copia): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
   pueden correr a la vez, y `historico_requerimientos` no tiene candado (no tiene disparador de auditoría; solo
   `trg_hist_ids`, `32:132-133`). Comprobado en la base local con dos sesiones: borrar+insertar en paralelo deja las DOS
   tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:41`) y la 3.0 tiene el
