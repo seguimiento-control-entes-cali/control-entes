@@ -12,7 +12,7 @@
 **¿Está bien construido?** Sí. El backend está construido con cuidado profesional: el código está ordenado por capas,
 todas las rutas niegan por defecto, nunca usa la llave maestra de Supabase, se conecta con un rol sin privilegios
 (`ce_app`) y deja que la base (RLS) siga siendo la última defensa. Las pruebas son muchas y de verdad (no de adorno):
-pasan todas en este equipo (§5) y varias atacan el sistema a propósito.
+en este equipo pasaron 3790 de 3791 (la única falla fue intermitente y pasó al repetirla: RS-12; salidas en §5), y varias atacan el sistema a propósito.
 
 **¿Está listo para mostrarlo a DATIC el 11-dic?** Sí, **como backend construido y probado en local, pendiente de la
 prueba real y de la prueba de carga**. Es honesto presentarlo así. Lo que **no** se puede decir todavía es que
@@ -236,6 +236,21 @@ pool lleno. Repetir después de RS-1.
   desarrollo (`backend/pyproject.toml:19`), no va en la imagen (`Dockerfile:21`, `--no-dev`).
 - **Recomendación.** `pip-audit` (o `uv` equivalente) en `backend.yml` y medir cobertura una vez para el expediente.
 
+### RS-12 · Baja · Una prueba de integración falló una vez y pasó al repetirla (intermitente)
+
+- **Evidencia.** En la batería completa (§5) falló
+  `tests/integracion/test_ronda2_restos_y_cadenas.py::test_el_usuario_siguiente_no_ve_los_restos_del_anterior[funcion_temporal]`
+  con `BdNoDisponible` en `core/contexto_bd.py:454` (el usuario B no consiguió conexión en 5 s). Esa prueba usa un pool de
+  **una** conexión (`tests/integracion/conftest.py:80-86`); el usuario A crea una función temporal, la conexión se descarta
+  (registro `conexion_descartada`, motivo `contaminada`) y el pool debe abrir otra. Al repetir el archivo solo:
+  **61 passed** (§5). Interpretación (no comprobada): en un equipo cargado (la batería tardó 50 min) reabrir la conexión
+  pasó de los 5 s de espera (`core/contexto_bd.py:77`).
+- **Riesgo.** Para las pruebas: un rojo falso en GitHub de vez en cuando. Para producción: cuando el pool descarta una
+  conexión, la siguiente petición paga una conexión nueva completa (con Supabase remoto: TLS, autenticación y la
+  comprobación `init` de `core/bd.py:63-68`); con el pool lleno eso se traduce en 503.
+- **Recomendación.** En la prueba, dar más espera o dos conexiones; en operación, medir en B-44 el tiempo de abrir una
+  conexión por el pooler real y fijar `CE_BD_POOL_MIN` mayor que 1 para tener conexiones de reserva.
+
 ## 4. Por verificar (no se supuso nada)
 
 1. Latencia real entre el servidor candidato del backend y Supabase (RS-1, RS-6).
@@ -251,4 +266,43 @@ pool lleno. Repetir después de RS-1.
 
 ## 5. Salidas reales de los comandos (8-dic-2026, equipo de Erika)
 
-(Ver bloque siguiente.)
+Todas desde `backend/` de esta rama (main 156b004), con `/c/Users/erika.torres/Herramientas/uv/uv.exe` y el candado de pruebas;
+PostgreSQL 17.12 portátil en 127.0.0.1:54329 con `CE_EXIGIR_BD=1`.
+
+```
+== ruff check
+All checks passed!
+== ruff format --check
+254 files already formatted
+== mypy
+Success: no issues found in 253 source files
+== lint-imports
+Contracts: 4 kept, 0 broken.
+== python -m control_entes.herramientas.openapi --revisar
+openapi.json está al día.
+== python -m control_entes.herramientas.esquema_conocido --revisar
+core/esquema_conocido.py está al día con supabase/huella_esquema.json.
+== pytest tests/unit tests/contrato tests/permisos
+2951 passed, 4 skipped, 9 xfailed in 478.03s (0:07:58)
+== CE_EXIGIR_BD=1 pytest tests/integracion
+FAILED tests/integracion/test_ronda2_restos_y_cadenas.py::test_el_usuario_siguiente_no_ve_los_restos_del_anterior[funcion_temporal]
+  (srccontrol_entescorecontexto_bd.py:454: BdNoDisponible; registro: "conexion_descartada", "motivo": "contaminada")
+1 failed, 839 passed in 2971.33s (0:49:31)
+== repetición: CE_EXIGIR_BD=1 pytest tests/integracion/test_ronda2_restos_y_cadenas.py
+61 passed in 202.84s (0:03:22)
+```
+
+Los 9 `xfailed` son límites conocidos y documentados del candado de código (p. ej. «pool con otro nombre sin anotar»,
+`tests/unit/test_candados_sql.py`). Los 4 `skipped` no se detallaron en la salida (`-q`).
+
+Otras comprobaciones de esta revisión:
+
+```
+openapi.json: 70 rutas, 86 operaciones (node, conteo de paths y métodos)
+asyncpg instalado: 0.32.0 (.venv/Lib/site-packages/asyncpg-*.dist-info/METADATA)
+asyncpg/pool.py:1055  return await asyncio.shield(ch.release(timeout))   # devolver espera el reinicio (RS-1)
+grep -rni "metric|prometheus" src  -> solo palabras de la lista blanca SQL y "asimetricas" (RS-5)
+wc -l core/*.py -> 5580 líneas; core/sql_permitido.py 944; tests/unit/test_candados_sql.py 1779 (RS-9)
+supabase/01_schema.sql:188  perform pg_advisory_xact_lock(727001);   -- serializa la cadena (RS-3)
+backend/Dockerfile:41  CMD ["uvicorn", "--factory", ..., "--no-server-header"]  (sin --workers, RS-4)
+```
