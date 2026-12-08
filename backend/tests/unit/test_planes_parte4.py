@@ -118,6 +118,32 @@ def test_una_fecha_que_no_existe_se_rechaza_antes_de_la_base() -> None:
     assert str(e.value) == MENSAJE_FECHA
 
 
+@pytest.mark.parametrize(
+    ("nivel", "campo"),
+    [
+        ("plan", "fecha_informe"),
+        ("plan", "fecha_suscripcion"),
+        ("plan", "fecha_radicacion_informe"),
+        ("accion", "fecha_inicio"),
+        ("accion", "fecha_fin"),
+        ("accion", "fecha_corte"),
+    ],
+)
+def test_validacion_cada_fecha_de_la_carga_que_no_existe_es_422_sin_llegar_a_la_base(nivel: str, campo: str) -> None:
+    """Validador B-36 p4: cada una de las 6 fechas que ``pm_importar`` convierte con ``::date`` (39:324, :328, :354,
+    :362) se revisa ANTES de la base. Sin esta prueba, quitar ``fecha_corte`` (o otra) de ``revisar_carga`` no se
+    detectaba (mutación V4 de ``docs/backend/VALIDACION_B36_PARTE4.md``)."""
+    carga = carga_de_paridad("excel_pm01")
+    destino = carga["plan"] if nivel == "plan" else carga["hallazgos"][0]["acciones"][0]
+    destino[campo] = "2026-02-31"  # cumple el patrón AAAA-MM-DD pero no existe
+    cuerpo = CargaPlanCuerpo.model_validate_json(json.dumps(carga))  # el modelo de la API la deja pasar
+    repositorio = RepositorioSimulado()
+    with pytest.raises(DatosRechazados) as e:
+        asyncio.run(casos.importar(repositorio, carga_recibida(cuerpo)))
+    assert str(e.value) == MENSAJE_FECHA
+    assert repositorio.llamadas == []
+
+
 def test_demasiadas_acciones_en_total_se_rechazan() -> None:
     accion = {"fecha_inicio": "2026-01-01"}
     hallazgos = [{"acciones": [accion] * 100} for _ in range(MAX_ACCIONES // 100 + 1)]
