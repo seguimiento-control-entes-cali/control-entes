@@ -206,9 +206,13 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 7-dic-2026 | Implementador | Opus | Backend B-36 parte 2 escrituras | PR #128 |
 | 7-dic-2026 | Análisis, documentos y auditoría | Opus | Expediente DATIC: avance backend | PR #130 |
 | 7-dic-2026 | Validador | Sonnet | Validar PR #122 (anotación 37); reutilizado para #125, #129 y #130 | PR #122, #125, #129 y #130 |
-| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | `feat/backend-b36-p3` (solo en el equipo, sin subir a GitHub al 8-dic) |
-| 7-dic-2026 | Implementador | Opus | Backend B-38 enmascarado | `feat/backend-b38` |
+| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | PR #133 |
+| 7-dic-2026 | Implementador | Opus | Backend B-38 enmascarado | PR #132 |
 | 7-dic-2026 | Validador | Opus | Validar B-36 parte 2 | PR #128 |
+| 8-dic-2026 | Validador | Opus | Validar backend B-38 | PR #132 |
+| 8-dic-2026 | Validador | Opus | Validar B-36 parte 3 | PR #133 |
+| 8-dic-2026 | Implementador | Opus | Backend B-36 parte 4 | PR #134 |
+| 8-dic-2026 | Validador | Opus | Validar B-36 parte 4 | PR #134 |
 
 ## Excluido (no es de este proyecto)
 
