@@ -60,7 +60,7 @@ INTERVALO_RESUMEN_S: Final = 30.0
 SIN_CACHE: Final = {"Cache-Control": "no-store"}
 
 
-class ConfiguracionRespuesta(BaseModel):
+class ConfiguracionGeneralRespuesta(BaseModel):
     """``ConfiguracionGeneral`` (``frontend/src/dominio/configuracion.ts:6-18``). Las columnas de un script sin
     instalar NO aparecen (la 3.0 lo pregunta con ``'resumen_activo' in c``, :20-22)."""
 
@@ -141,7 +141,7 @@ class EnlaceRespaldo(BaseModel):
     url: str
 
 
-class EventoRespuesta(BaseModel):
+class EventoSistemaRespuesta(BaseModel):
     """``EventoSistema`` (``configuracion.ts:60-68``)."""
 
     id: int
@@ -212,14 +212,14 @@ def _demasiadas(exc: Limitado, ruta: str, que: str) -> ErrorApi:
 
 @router.get(
     "/configuracion",
-    response_model=ConfiguracionRespuesta,
+    response_model=ConfiguracionGeneralRespuesta,
     response_model_exclude_unset=True,
     summary="Configuración general (solo las columnas instaladas)",
 )
 async def configuracion(
     request: Request, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
-) -> ConfiguracionRespuesta:
-    return ConfiguracionRespuesta.model_validate(await casos.configuracion(_repositorio(request, contexto)))
+) -> ConfiguracionGeneralRespuesta:
+    return ConfiguracionGeneralRespuesta.model_validate(await casos.configuracion(_repositorio(request, contexto)))
 
 
 @router.patch(
@@ -353,14 +353,14 @@ async def enlace_respaldo(
 
 @router.get(
     "/eventos",
-    response_model=list[EventoRespuesta],
+    response_model=list[EventoSistemaRespuesta],
     summary="Errores y avisos sin revisar (los 20 más recientes; solo admin)",
 )
 async def eventos(
     request: Request, contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)]
-) -> list[EventoRespuesta]:
+) -> list[EventoSistemaRespuesta]:
     return [
-        EventoRespuesta(
+        EventoSistemaRespuesta(
             id=e.id,
             created_at=e.created_at,
             origen=e.origen,
