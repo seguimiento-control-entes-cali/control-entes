@@ -184,3 +184,30 @@ async def test_la_ruta_comparte_la_prueba_entre_peticiones_simultaneas() -> None
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+# --- Decisión del coordinador (DISENO_BACKEND §24): sin base, en producción, 503 ----------------------------------
+
+
+@pytest.mark.parametrize("entorno", ["desarrollo", "prueba"])
+def test_sin_base_fuera_de_produccion_sigue_200(entorno: str) -> None:
+    with _cliente(config=config_de_prueba(entorno)) as cliente:  # type: ignore[arg-type]
+        r = cliente.get("/salud/lista")
+    assert r.status_code == 200
+    assert r.json() == {"estado": "lista", "base": "no_configurada"}
+
+
+def test_sin_base_en_produccion_responde_503_no_configurada() -> None:
+    """Los balanceadores miran el código: una copia de producción sin ``CE_BD_URL`` no puede recibir tráfico."""
+    with _cliente(config=Config(entorno="produccion", origenes_permitidos=())) as cliente:
+        r = cliente.get("/salud/lista")
+    assert r.status_code == 503
+    assert r.json() == {"estado": "no_lista", "base": "no_configurada"}
+    assert "retry-after" not in r.headers  # error de configuración: no se arregla esperando
+
+
+def test_en_produccion_con_la_base_que_responde_sigue_200() -> None:
+    with _cliente(PoolSimulado("ok"), Config(entorno="produccion", origenes_permitidos=())) as cliente:
+        r = cliente.get("/salud/lista")
+    assert r.status_code == 200
+    assert r.json() == {"estado": "lista", "base": "ok"}

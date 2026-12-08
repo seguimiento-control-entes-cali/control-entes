@@ -1454,7 +1454,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
   C-4, abierto y sin cerrar, y exige `opo` 2, `resp` 0, `fresp` null y `cerradaApp` false: «1 passed» con el código actual.
 
 **Observaciones (sin cambio aquí):**
-- O1 (media, despliegue): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
+- O1 (media, despliegue; **corregido en §24**, sin validar: candado de aviso de la transacción de la carga, 409 en otra copia): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
   pueden correr a la vez, y `historico_requerimientos` no tiene candado (no tiene disparador de auditoría; solo
   `trg_hist_ids`, `32:132-133`). Comprobado en la base local con dos sesiones: borrar+insertar en paralelo deja las DOS
   tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:41`) y la 3.0 tiene el
@@ -1840,3 +1840,105 @@ ocupaba las 10 conexiones del pool con 50 peticiones sin sesión y daba 261 fals
 compartida, máximo 1 conexión, 0 falsos 503), H-V2 (prueba para la mutación V10, que sobrevivía) y H-V3 (citas de línea
 desfasadas). 11 mutaciones propias, todas detectadas al final. Opinión sin cambio: `no_configurada` debería ser 503 en
 `produccion` (decisión del coordinador).
+
+## 24. Contrato de errores, candado de la carga, tamaño del pool y «listo» en producción (8-dic-2026; implementador; **validado con correcciones de pruebas**, `VALIDACION_PR_140.md`)
+
+Rama `fix/backend-auditoria-c-contrato` (desde main `a4fbc4b`). Cierra AD-32, AD-35 y AD-38 de
+`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md` y aplica la decisión del coordinador sobre `/salud/lista` (opinión del
+validador en §23.7). No toca AD-33, AD-34, AD-36, AD-39 ni AD-40. Ningún cambio en `frontend/`, `src/`, `supabase/` ni
+Supabase; ningún objeto nuevo en la base.
+
+### 24.1 AD-32 · errores y autenticación en el contrato publicado
+
+- `backend/src/control_entes/core/contrato_openapi.py` (nuevo) reemplaza `app.openapi` (`instalar_contrato`, llamado
+  en `main.py:258`, después de incluir las rutas) y completa el contrato que genera FastAPI. **No cambia ninguna
+  respuesta**: solo lo publicado.
+- Esquemas `Problema` (los campos de `core/errores.cuerpo_problema`: `type`, `title`, `status`, `detail`, `instance`,
+  `codigo` con los valores de `Codigo`, `id_peticion` y `errores` opcional) y `ErrorDeCampo` (`campo`, `tipo`).
+- `components.responses`: `NoAutenticado` (401, cabecera `WWW-Authenticate`), `SinPermiso` (403), `NoEncontrado`
+  (404), `Conflicto` (409), `DemasiadoGrande` (413), `DatosInvalidos` (422), `DemasiadasSolicitudes` (429,
+  `Retry-After`), `FuncionFallo` (502) y `NoDisponible` (503, `Retry-After`), todas en `application/problem+json`.
+- `securitySchemes.bearerAuth` (HTTP Bearer, JWT) en las 84 operaciones con sesión; no en `/salud` ni `/salud/lista`.
+- Reglas: con sesión → 401, 403 y 503 (`core/permisos.py`, `Politica.__call__`; `core/bd.py`); con cuerpo o tope
+  propio → 413 (`core/tope_cuerpo.py` vale para todas las rutas; un `GET` con cuerpo enorme también recibe 413 pero no
+  se declara); el 422 de validación de FastAPI pasa de `HTTPValidationError` a `DatosInvalidos` (y los esquemas
+  `HTTPValidationError` y `ValidationError` salen del contrato); 404/409/422/429/502 propios de cada ruta según la
+  tabla `ERRORES_DE_LA_RUTA`.
+- Cómo se dedujo la tabla: recorriendo, desde cada función de ruta, las funciones de su módulo que llama y buscando
+  lo que se traduce a cada estado (`NoEncontrado`, `Conflicto`, `DatosRechazados`, `errores_de_escritura`, el límite
+  de frecuencia, `ErrorApi(n, …)`, el almacén con o sin reemplazo y las Edge Functions según
+  `core/funciones_supabase.traducir_respuesta`). Es una COTA SUPERIOR (p. ej. 409 en los `DELETE` de planes porque van
+  dentro de `errores_de_planes`). La herramienta de recorrido fue un guion de apoyo fuera del repositorio; la tabla
+  queda escrita y revisable en el módulo.
+- Contrato resultante (`backend/openapi.json`, 86 operaciones): 401 en 84, 403 en 84, 503 en 85, 404 en 30, 409 en 47,
+  413 en 39, 422 en 58, 429 en 4, 502 en 5; 0 menciones de `HTTPValidationError`.
+- Prueba nueva `tests/contrato/test_contrato_errores.py`: bearer + 401/403/503 en toda ruta con sesión (falla si
+  falta uno), públicas sin token, todo error en `problem+json` con `Problema`, 413 en toda operación con cuerpo, la
+  tabla cubre EXACTAMENTE las rutas con sesión, el 422 y el 401 reales cumplen el esquema declarado, y TODO estado de
+  error observado al recorrer las 86 operaciones (sin sesión y como admin, sin base) está declarado en su operación.
+  Si falta una ruta en la tabla, la generación no se rompe (recibe los errores generales) y la prueba es la que falla.
+
+### 24.2 AD-35 · candado de la carga del histórico entre copias (O1 de §17)
+
+- Elección: **409 inmediato, sin esperar**. `core/contexto_bd.py` acepta `candado=CandadoDeAviso.X`; dentro de la
+  MISMA transacción, ya como el usuario (después de `set local role authenticated` y de la verificación inicial), pide
+  `pg_catalog.pg_try_advisory_xact_lock($1::int4, $2::int4)` con la llave fija `(7270, 1)` (`CARGA_HISTORICO`). Si
+  devuelve false: `CandadoOcupado` y la transacción se deshace sin haber ejecutado nada del llamador. PostgreSQL lo
+  suelta solo al confirmar o deshacer. Por qué no esperar: una espera ocuparía una conexión del pool (10 por defecto)
+  mientras dura la otra carga (hasta el `statement_timeout`), y el resultado sería reemplazar otra vez lo mismo; el
+  409 dice claro qué pasa y es coherente con el 429 «Hay otra carga en curso» dentro de la misma copia.
+- La llave usa la forma de DOS enteros: no choca con el candado de la auditoría `pg_advisory_xact_lock(727001)`
+  (`supabase/01_schema.sql:188`), que usa la de UN entero (en `pg_locks`, `objsubid` 1 frente a 2).
+- `authenticated` puede ejecutarlo: comprobado en PostgreSQL 17.12 local (54329) con un rol sin privilegios tras
+  `set local role`: `proacl` vacío en las 4 variantes de la función (= EXECUTE para PUBLIC por defecto), `tomado = t`,
+  `pg_locks` con `classid 7270, objid 1, objsubid 2, ExclusiveLock`, y 0 candados tras el `rollback`. En Supabase:
+  **por verificar** en B-43 (se espera igual: es una función de sistema; no hay evidencia de que la revoquen).
+- `modules/historico/infraestructura/repositorio_bd.py`: la carga abre la transacción con el candado y traduce
+  `CandadoOcupado` a `Conflicto` → 409 «Hay otra carga del Excel de control en curso; intente de nuevo en unos
+  segundos.». Red de seguridad en `core/bd.py`: un `CandadoOcupado` sin traducir es 409 genérico, nunca 500.
+- `core/transacciones.TransaccionesDeUsuario.abrir(candado=...)` lo pasa a la puerta única; la lista blanca de SQL no
+  cambia (el texto del candado lo manda `contexto_bd.py`, como sus demás sentencias).
+- Límite: la 3.0 llama a `cargar_historico` desde el navegador y no pasa por este candado; el candado dentro de la
+  función (script nuevo) sigue siendo la opción para cubrirla.
+
+### 24.3 AD-38 · tamaño del pool por variable
+
+`CE_BD_POOL_MIN` (0 a 50, por defecto 1) y `CE_BD_POOL_MAX` (1 a 100, por defecto 10), los mismos valores que
+estaban fijos (`core/bd.py:85-86`). `core/config.py:58-67`, `:195-199` y `:219-230`: entero ASCII en rango, mínimo no
+mayor que el máximo; si no, no arranca y el mensaje nombra la variable (nunca su valor). `main.py:140` los pasa a
+`crear_pool`. Documentadas en `backend/.env.example` e `INSTALACION_SERVIDOR.md` §3.1 (donde además faltaba
+`CE_TOPE_CUERPO_BYTES`). El límite real del pooler de Supabase sigue por verificar (P-06).
+
+### 24.4 `/salud/lista` en producción sin base (decisión del coordinador)
+
+En `CE_ENTORNO=produccion` sin `CE_BD_URL` (y sin pool): `503 {"estado":"no_lista","base":"no_configurada"}`, sin
+`Retry-After` (es configuración, no se arregla esperando) (`main.py:120-125`). En desarrollo y prueba sigue
+`200 {"estado":"lista","base":"no_configurada"}`. Los balanceadores miran el código, no el cuerpo.
+
+### 24.5 Pruebas (salidas reales del implementador, 8-dic-2026, Windows, uv; por repetir por el validador)
+
+- `pytest tests/unit tests/contrato tests/permisos`: `2940 passed, 4 skipped, 9 xfailed` (antes de esta rama, §23.6:
+  2900 passed).
+- Integración con PostgreSQL portátil 54329 y `CE_EXIGIR_BD=1` (`test_matriz_endpoint_rol_bd.py`,
+  `test_historico_api.py` y `test_salud_lista_bd.py`): `108 passed`. Las 3 pruebas nuevas `ad35` de
+  `test_historico_api.py`: `authenticated` toma el candado (7270, 1, objsubid 2) y se suelta al confirmar; con la carga
+  ABIERTA en la copia A, la copia B recibe 409 en menos de 5 s sin cambiar nada y al final hay una sola tanda; dos
+  cargas de 1500 filas lanzadas a la vez desde dos copias dejan 1500 filas.
+- `ruff check` «All checks passed!»; `ruff format --check` «254 files already formatted»; `mypy` «no issues found in
+  253 source files»; `lint-imports` «4 kept, 0 broken»; `openapi --revisar` «al día»; `esquema_conocido --revisar`
+  «al día».
+- Mutaciones (todas restauradas con `git checkout`), todas detectadas: M1 sin `instalar_contrato` (2 fallas); M2 sin
+  `security` (2); M3 el 422 queda el de FastAPI (3); M4 sin 413 (2); M5 sin 404 en `GET /planes/{plan_id}` (1); M6 la
+  carga sin candado (1, unidad); M7 `/salud/lista` 200 en producción (1); M8 pool fijo 1/10 (1); M9 sin la regla
+  mínimo ≤ máximo (2); M10 sin la red 409 de `core/bd.py` (1); M11 `contexto_bd` ignora el candado ocupado (2 fallas
+  de integración; la de dos cargas a la vez: `assert 3000 == 1500`, las DOS tandas del O1 original). M2 a M5 sobrevivían
+  en la primera versión de la prueba, que leía el archivo versionado; ahora la prueba lee el contrato que genera la
+  aplicación y otra exige que el archivo sea idéntico.
+
+### 24.6 Pendiente y cambios visibles
+
+- Para la 3.0: ninguno en lo que lee hoy (no llama al backend). Nuevo: 409 «Hay otra carga del Excel de control en
+  curso…» si dos copias cargan a la vez.
+- Para DATIC/operación: con `CE_ENTORNO=produccion` y sin `CE_BD_URL`, el proxy verá 503 en `/salud/lista`.
+- Por verificar: el candado con el rol `authenticated` de Supabase (B-43); el límite del pooler para fijar
+  `CE_BD_POOL_MAX` (P-06, B-44). Validación independiente: hecha (`VALIDACION_PR_140.md`, APROBADO CON CORRECCIONES: 4 pruebas nuevas del validador, sin cambios en `src/`; hallazgos bajos V-1 a V-4).

@@ -35,6 +35,7 @@ from fastapi.responses import JSONResponse
 
 from control_entes.core.contexto_bd import (
     BdNoDisponible,
+    CandadoOcupado,
     ConexionBd,
     ErrorContextoBd,
     verificar_estado_limpio,
@@ -128,9 +129,19 @@ async def _manejar_permiso_de_la_base(request: Request, exc: Exception) -> JSONR
     return respuesta_problema(request, 403, "La base de datos no permite esta operación.", Codigo.SIN_PERMISO)
 
 
+async def _manejar_candado_ocupado(request: Request, exc: Exception) -> JSONResponse:
+    """AD-35: la misma operación corre en otra transacción (otra copia del backend). Los módulos lo traducen a su propio
+    mensaje; esto es la red por si alguno no lo hace: 409, nunca un 500."""
+    return respuesta_problema(
+        request, 409, "La misma operación ya está en curso; intente de nuevo en unos segundos.", Codigo.CONFLICTO
+    )
+
+
 def registrar_manejadores_bd(app: FastAPI) -> None:
-    """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503) y permiso negado (403)."""
+    """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503), permiso negado (403) y
+    candado de una operación ocupado (409)."""
     app.add_exception_handler(BdNoDisponible, _manejar_bd_no_disponible)
+    app.add_exception_handler(CandadoOcupado, _manejar_candado_ocupado)
     app.add_exception_handler(asyncpg.InsufficientPrivilegeError, _manejar_permiso_de_la_base)
 
 

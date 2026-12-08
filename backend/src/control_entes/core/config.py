@@ -55,6 +55,16 @@ VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"
 TOPE_CUERPO_POR_DEFECTO: Final = 2 * 1024 * 1024
 TOPE_CUERPO_MINIMO: Final = 64 * 1024
 TOPE_CUERPO_MAXIMO: Final = 64 * 1024 * 1024
+# AD-38 (DISENO_BACKEND §24): tamaño del grupo de conexiones (pool) a la base, por copia del backend. Por defecto
+# 1 y 10, los mismos valores que tenía fijos ``core/bd.crear_pool``. El límite real de conexiones del pooler de
+# Supabase en el plan gratuito está por verificar (P-06): con varias copias, la suma de los máximos no debe pasar de ese
+# límite. Se miden en la prueba de carga (B-44).
+VAR_BD_POOL_MIN: Final = "CE_BD_POOL_MIN"
+VAR_BD_POOL_MAX: Final = "CE_BD_POOL_MAX"
+BD_POOL_MIN_POR_DEFECTO: Final = 1
+BD_POOL_MAX_POR_DEFECTO: Final = 10
+BD_POOL_MIN_RANGO: Final = (0, 50)
+BD_POOL_MAX_RANGO: Final = (1, 100)
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -97,6 +107,8 @@ class Config:
     almacen_modo: ModoAlmacen = "apagado"
     funciones_modo: ModoFunciones = "apagado"
     tope_cuerpo_bytes: int = TOPE_CUERPO_POR_DEFECTO
+    bd_pool_min: int = BD_POOL_MIN_POR_DEFECTO
+    bd_pool_max: int = BD_POOL_MAX_POR_DEFECTO
 
     @property
     def documentacion_visible(self) -> bool:
@@ -180,6 +192,12 @@ class Config:
                     f"{VAR_TOPE_CUERPO} debe ser un número de bytes entre {TOPE_CUERPO_MINIMO} y {TOPE_CUERPO_MAXIMO}"
                 )
 
+        pool_min, error_min = _entero_en_rango(env, VAR_BD_POOL_MIN, BD_POOL_MIN_POR_DEFECTO, BD_POOL_MIN_RANGO)
+        pool_max, error_max = _entero_en_rango(env, VAR_BD_POOL_MAX, BD_POOL_MAX_POR_DEFECTO, BD_POOL_MAX_RANGO)
+        problemas.extend(e for e in (error_min, error_max) if e)
+        if not error_min and not error_max and pool_min > pool_max:
+            problemas.append(f"{VAR_BD_POOL_MIN} no puede ser mayor que {VAR_BD_POOL_MAX}")
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -193,7 +211,22 @@ class Config:
             almacen_modo=almacen,
             funciones_modo=funciones,
             tope_cuerpo_bytes=tope_cuerpo,
+            bd_pool_min=pool_min,
+            bd_pool_max=pool_max,
         )
+
+
+def _entero_en_rango(
+    env: Mapping[str, str], variable: str, por_defecto: int, rango: tuple[int, int]
+) -> tuple[int, str | None]:
+    """Entero de una variable (vacía = ``por_defecto``) dentro de ``rango``; si no, el problema (sin el valor)."""
+    texto = env.get(variable, "").strip()
+    if not texto:
+        return por_defecto, None
+    minimo, maximo = rango
+    if texto.isascii() and texto.isdigit() and minimo <= int(texto) <= maximo:
+        return int(texto), None
+    return por_defecto, f"{variable} debe ser un número entero entre {minimo} y {maximo}"
 
 
 def _validar_origenes(texto: str, entorno: Entorno) -> tuple[tuple[str, ...], list[str]]:

@@ -256,3 +256,77 @@ def test_crear_app_se_niega_a_encender_la_verificacion_en_produccion() -> None:
     with pytest.raises(RuntimeError, match="no se permite en producción"):
         crear_app(config)
     assert contexto_bd._VERIFICAR_POR_SENTENCIA_POR_DEFECTO is False
+
+
+# --- AD-38 (DISENO_BACKEND §24): tamaño del grupo de conexiones por variable ---------------------------------------
+def test_tamano_del_pool_por_defecto_igual_al_de_antes() -> None:
+    config = Config.desde_entorno(BASE)
+    assert (config.bd_pool_min, config.bd_pool_max) == (1, 10)
+
+
+def test_tamano_del_pool_se_lee_de_las_variables() -> None:
+    config = Config.desde_entorno({**BASE, "CE_BD_POOL_MIN": "2", "CE_BD_POOL_MAX": " 25 "})
+    assert (config.bd_pool_min, config.bd_pool_max) == (2, 25)
+
+
+@pytest.mark.parametrize(
+    ("variables", "mensaje"),
+    [
+        ({"CE_BD_POOL_MIN": "-1"}, "CE_BD_POOL_MIN debe ser un número entero entre 0 y 50"),
+        ({"CE_BD_POOL_MIN": "51"}, "CE_BD_POOL_MIN debe ser un número entero entre 0 y 50"),
+        ({"CE_BD_POOL_MAX": "0"}, "CE_BD_POOL_MAX debe ser un número entero entre 1 y 100"),
+        ({"CE_BD_POOL_MAX": "101"}, "CE_BD_POOL_MAX debe ser un número entero entre 1 y 100"),
+        ({"CE_BD_POOL_MAX": "diez"}, "CE_BD_POOL_MAX debe ser un número entero entre 1 y 100"),
+        ({"CE_BD_POOL_MAX": "1.5"}, "CE_BD_POOL_MAX debe ser un número entero entre 1 y 100"),
+        ({"CE_BD_POOL_MAX": "²"}, "CE_BD_POOL_MAX debe ser un número entero entre 1 y 100"),
+        ({"CE_BD_POOL_MIN": "5", "CE_BD_POOL_MAX": "4"}, "CE_BD_POOL_MIN no puede ser mayor que CE_BD_POOL_MAX"),
+        ({"CE_BD_POOL_MIN": "11"}, "CE_BD_POOL_MIN no puede ser mayor que CE_BD_POOL_MAX"),
+    ],
+)
+def test_tamano_del_pool_fuera_de_rango_se_rechaza_con_mensaje_claro(variables: dict[str, str], mensaje: str) -> None:
+    with pytest.raises(ErrorConfiguracion) as error:
+        Config.desde_entorno({**BASE, **variables})
+    assert mensaje in error.value.problemas
+
+
+def test_el_arranque_abre_el_pool_con_el_tamano_configurado(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``main._ciclo_de_vida`` pasa CE_BD_POOL_MIN/MAX a ``crear_pool`` (antes, 1 y 10 fijos en el código)."""
+    from fastapi.testclient import TestClient
+
+    import control_entes.main as principal
+
+    pedidos: list[tuple[str, int, int]] = []
+
+    class _PoolFalso:
+        async def close(self) -> None:
+            return None
+
+    async def crear_pool_falso(dsn: str, *, min_size: int, max_size: int) -> _PoolFalso:
+        pedidos.append((dsn, min_size, max_size))
+        return _PoolFalso()
+
+    monkeypatch.setattr(principal, "crear_pool", crear_pool_falso)
+    url = "postgresql://ce_app:clave-ficticia@base.invalida.test:5432/postgres"
+    config = Config.desde_entorno({**BASE, "CE_BD_URL": url, "CE_BD_POOL_MIN": "3", "CE_BD_POOL_MAX": "7"})
+    with TestClient(crear_app(config)):
+        pass
+    assert pedidos == [(url, 3, 7)]
+
+
+@pytest.mark.parametrize(
+    ("minimo", "maximo"),
+    [("0", "1"), ("0", "100"), ("50", "50"), ("50", "100"), ("1", "1"), ("010", "020")],
+)
+def test_tamano_del_pool_acepta_los_extremos_del_rango(minimo: str, maximo: str) -> None:
+    """Validador del PR #140: los rangos son INCLUSIVOS (0..50 y 1..100), como dicen .env.example e
+    INSTALACION_SERVIDOR.md; un ``<`` en lugar de ``<=`` en ``_entero_en_rango`` sobrevivía a las pruebas."""
+    config = Config.desde_entorno({**BASE, "CE_BD_POOL_MIN": minimo, "CE_BD_POOL_MAX": maximo})
+    assert (config.bd_pool_min, config.bd_pool_max) == (int(minimo), int(maximo))
+
+
+def test_el_mensaje_del_pool_nunca_trae_el_valor_recibido() -> None:
+    with pytest.raises(ErrorConfiguracion) as error:
+        Config.desde_entorno({**BASE, "CE_BD_POOL_MIN": "777", "CE_BD_POOL_MAX": "clave-777"})
+    assert len(error.value.problemas) == 2
+    assert not any("777" in p for p in error.value.problemas)
+    assert "777" not in str(error.value)

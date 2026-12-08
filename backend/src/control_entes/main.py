@@ -34,6 +34,7 @@ from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registra
 from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
+from control_entes.core.contrato_openapi import instalar_contrato
 from control_entes.core.errores import registrar_manejadores
 from control_entes.core.funciones import FuncionesNoConectadas, FuncionesServidor
 from control_entes.core.funciones_supabase import FuncionesSupabase
@@ -94,7 +95,12 @@ class SaludLista(BaseModel):
     "/salud/lista",
     response_model=SaludLista,
     summary="El backend está listo para atender (la base responde)",
-    responses={503: {"model": SaludLista, "description": "La base está configurada pero no responde"}},
+    responses={
+        503: {
+            "model": SaludLista,
+            "description": "La base está configurada pero no responde; o, en producción, no hay CE_BD_URL",
+        }
+    },
     dependencies=[acceso_publico()],
 )
 async def salud_lista(request: Request) -> SaludLista | JSONResponse:
@@ -102,8 +108,11 @@ async def salud_lista(request: Request) -> SaludLista | JSONResponse:
 
     * Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con
       ``base = "falla"`` (el proxy o el monitor sacan esta copia del reparto).
-    * Sin ``CE_BD_URL`` → 200 con ``base = "no_configurada"``: es una forma de arranque admitida (las rutas que usan la
-      base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.
+    * Sin ``CE_BD_URL``, en desarrollo o prueba → 200 con ``base = "no_configurada"``: es una forma de arranque admitida
+      (las rutas que usan la base responden 503, ``main.py`` arriba).
+    * Sin ``CE_BD_URL`` en ``CE_ENTORNO=produccion`` → 503 ``{"estado":"no_lista","base":"no_configurada"}``
+      (decisión del coordinador, DISENO_BACKEND §24): los balanceadores miran el CÓDIGO, no el cuerpo, y una copia de
+      producción sin base no puede atender. Sin ``Retry-After``: es un error de configuración, no se arregla solo.
 
     Las peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la
     ruta pública no puede ocupar el pool de conexiones.
@@ -111,6 +120,8 @@ async def salud_lista(request: Request) -> SaludLista | JSONResponse:
     config: Config = request.app.state.config
     pool: asyncpg.Pool[asyncpg.Record] | None = request.app.state.pool
     if pool is None and not config.bd_url:
+        if config.entorno == "produccion":
+            return JSONResponse(SaludLista(estado="no_lista", base="no_configurada").model_dump(), status_code=503)
         return SaludLista(estado="lista", base="no_configurada")
     prueba: PruebaDeLaBaseCompartida = request.app.state.prueba_de_la_base
     if pool is not None and await prueba.responde(pool):
@@ -125,7 +136,8 @@ async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
     config: Config = app.state.config
     abierto_aqui: asyncpg.Pool[asyncpg.Record] | None = None
     if config.bd_url and app.state.pool is None:
-        abierto_aqui = await crear_pool(config.bd_url)  # falla (y no arranca) si el rol no es ce_app o es privilegiado
+        # falla (y no arranca) si el rol no es ce_app o es privilegiado. Tamaño: CE_BD_POOL_MIN/MAX (AD-38)
+        abierto_aqui = await crear_pool(config.bd_url, min_size=config.bd_pool_min, max_size=config.bd_pool_max)
         app.state.pool = abierto_aqui
     try:
         yield
@@ -243,6 +255,7 @@ def crear_app(
     app.include_router(router_planes_avances)
 
     topes.cargar(app)
+    instalar_contrato(app)  # AD-32: errores (RFC 9457) y Bearer en el contrato publicado; no cambia respuestas
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
         raise RuntimeError("Rutas sin regla de acceso declarada: " + ", ".join(sin_regla))

@@ -37,6 +37,13 @@ Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados
   entonces TODA transacción de usuario que no diga lo contrario la usa (una prueba falla si se desconecta:
   ``tests/unit/test_config.py``).
 
+* candado entre copias del backend (AD-35, DISENO_BACKEND §24): con ``candado=CandadoDeAviso.X`` la transacción
+  pide, YA como el usuario (después del cambio de rol y de la verificación inicial), el candado de aviso de
+  TRANSACCIÓN ``pg_catalog.pg_try_advisory_xact_lock(espacio, operacion)`` con la llave FIJA de esa operación. No
+  espera: si otra transacción (de esta u otra copia del backend) lo tiene, aborta con ``CandadoOcupado`` sin haber
+  hecho nada. PostgreSQL lo suelta solo al confirmar o deshacer. No crea objetos en la base (función de sistema,
+  ejecutable por PUBLIC).
+
 Este es el único archivo de ``src/`` que puede contener ``set_config``, ``set role``, ``request.jwt``, ``pm.interno``
 o ``req.interno`` (la marca del script 39 que deja a ``cerrar_requerimiento`` cerrar un requerimiento).
 """
@@ -48,6 +55,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from enum import Enum
 from functools import lru_cache
 from typing import Any, Final
 from uuid import UUID
@@ -82,6 +90,20 @@ _SQL_FIJAR_CLAIMS: Final = (
     " set_config('statement_timeout', $3, true)"
 )
 _SQL_CAMBIAR_ROL: Final = "set local role authenticated"
+# AD-35: candado de aviso de transacción con DOS enteros. No choca con el de la auditoría
+# (``pg_advisory_xact_lock(727001)``, 01_schema.sql:188), que usa la forma de UN entero: PostgreSQL guarda las dos
+# formas aparte (``objsubid`` 1 y 2 en ``pg_locks``). Sin espera: devuelve false si otra transacción lo tiene.
+_SQL_TOMAR_CANDADO: Final = "select pg_catalog.pg_try_advisory_xact_lock($1::int4, $2::int4)"
+ESPACIO_DE_CANDADOS: Final = 7270  # primer entero de TODAS las llaves del backend («72 70»: Control de Entes)
+
+
+class CandadoDeAviso(Enum):
+    """Operaciones que no deben correr a la vez en dos copias del backend. El valor es la llave fija (espacio,
+    operación) del candado; NUNCA se reutiliza un número de operación para otra cosa."""
+
+    CARGA_HISTORICO = (ESPACIO_DE_CANDADOS, 1)  # POST /api/v1/historico/cargas (O1 de §17, AD-35)
+
+
 # La verificación de identidad son DOS consultas. La primera NO toca el esquema auth (ce_app no puede leerlo): así, si
 # el código del llamador cambió de rol, sigue funcionando, no aborta la transacción y puede decir el motivo exacto.
 # Antes
@@ -163,6 +185,14 @@ class SqlNoPermitido(ErrorContextoBd):
 
 class BdNoDisponible(ErrorContextoBd):
     """No hubo una conexión libre dentro del tiempo de espera (pool saturado)."""
+
+
+class CandadoOcupado(ErrorContextoBd):
+    """Otra transacción (de esta u otra copia del backend) tiene el candado de la misma operación: no se hizo nada."""
+
+    def __init__(self, candado: CandadoDeAviso) -> None:
+        super().__init__(f"La operación {candado.name} ya está en curso en otra transacción.")
+        self.candado = candado
 
 
 def validar_sub(sub: object) -> str:
@@ -395,6 +425,7 @@ async def contexto_de_usuario(
     espera_s: float = ESPERA_POR_CONEXION_S,
     verificar_cada_sentencia: bool | None = None,
     revisar_sql: bool | None = None,
+    candado: CandadoDeAviso | None = None,
 ) -> AsyncIterator[ConexionUsuario]:
     """Transacción explícita que actúa como el usuario de ``sesion``. Confirma al salir sin error; si no, deshace.
 
@@ -407,8 +438,11 @@ async def contexto_de_usuario(
     antes de confirmar. ``None`` (lo normal) toma el valor de ``CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA`` (apagado por
     defecto; la configuración lo rechaza en producción); solo las pruebas lo pasan explícito (el candado de código lo
     prohíbe en ``src/``). ``revisar_sql`` (por defecto, SIEMPRE encendido) rechaza antes de enviarla cualquier
-    consulta que no pase la lista blanca de ``core/sql_permitido.py``.
+    consulta que no pase la lista blanca de ``core/sql_permitido.py``. ``candado`` (AD-35): ver el inicio del módulo;
+    si está ocupado, ``CandadoOcupado`` y la transacción se deshace sin haber ejecutado nada del llamador.
     """
+    if candado is not None and not isinstance(candado, CandadoDeAviso):
+        raise TypeError("candado debe ser un CandadoDeAviso (llave fija declarada en core/contexto_bd.py)")
     sub = validar_sub(sesion.sub)
     aal = _validar_aal(sesion.aal)
     timeout = _validar_timeout(timeout_sentencia_ms)
@@ -423,6 +457,8 @@ async def contexto_de_usuario(
             await conexion.fetchrow(_SQL_FIJAR_CLAIMS, claims, sub, timeout)
             await conexion.execute(_SQL_CAMBIAR_ROL)
             inicio = await _verificar_identidad(conexion, sub, "al empezar")
+            if candado is not None and await conexion.fetchval(_SQL_TOMAR_CANDADO, *candado.value) is not True:
+                raise CandadoOcupado(candado)
 
             async def comprobar() -> None:
                 await _verificar_identidad(conexion, sub, "tras la sentencia", inicio)
