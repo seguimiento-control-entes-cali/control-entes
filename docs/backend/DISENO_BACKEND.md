@@ -1468,3 +1468,73 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
 - O3 (baja): `corte` de la carga solo tiene tope de 10 caracteres (`rutas.py:138`); uno mal escrito se rechaza en la base
   al final (`16:124`, `DataError` → 422 genérico, todo deshecho). Podría validarse antes con el mismo `_fecha_iso`.
 - El registro de este agente en `docs/datic/REGISTRO_AGENTES.md` queda para el coordinador.
+
+## 18. Adaptador de Storage y módulo `requerimientos` (B-34 y B-35; 7-dic-2026, implementador; SIN validar por otro agente)
+
+Rama `feat/backend-b34-35`, creada desde `origin/main` b86071c. No toca la 2.x, la 3.0 ni Supabase.
+
+### 18.1 B-34 · Storage con el token del usuario
+- `core/permisos.py`: `ContextoAcceso` lleva ahora el token YA verificado (`token`, sin `repr` ni comparación);
+  `core/almacen.usuario_almacen(contexto)` arma el `UsuarioAlmacen` con él. Las plantillas (B-30) lo usan.
+- `core/almacen_supabase.py` (nuevo): `AlmacenSupabase`, peticiones a `<CE_SUPABASE_URL>/storage/v1` con `apikey` =
+  clave publicable y `Authorization: Bearer <token del usuario>`, como supabase-js. Rutas copiadas de
+  `@supabase/storage-js` 2.118.0 (tabla con líneas en el docstring del módulo). Sin redirecciones, con topes de
+  tiempo (10 s; 60 s para archivos) y de tamaño (límite del depósito + 1 MiB en descargas, 1 MiB en JSON). Errores:
+  401/403 o RLS → 403; 404 → 404 (en descarga, `None`); 409 → 409; 413 → 413; 415/mime → 422; lo demás → 503 y una
+  línea en el registro técnico SIN token ni ruta. Ruta y depósito se validan antes de armar la dirección.
+- `core/config.py`: `CE_ALMACEN_MODO` = `apagado` (por defecto, 503) o `supabase` (exige URL y clave publicable; si
+  faltan, el backend no arranca). Nunca hay clave de servicio: el backend no tiene más permisos que la persona.
+- Cómo se prueba sin Storage local: (1) transporte falso que compara cada petición con storage-js; (2) un servidor HTTP
+  local (subida, sin redirecciones, tope de tamaño, tiempo agotado, puerto cerrado); (3) un DOBLE para la integración,
+  `tests/integracion/storage_en_base_local.py`, que aplica las políticas RLS REALES de `storage.objects` en la base de
+  prueba como `authenticated` con los datos del token (bytes en memoria). Concede los permisos que Supabase da a
+  `authenticated` dentro de cada transacción y los retira antes de confirmar, para no cambiar la base de las demás pruebas.
+- **Por verificar en `control-entes-prueba` (B-43)**: estados y `statusCode` reales de Storage en cada error; que
+  Storage guarde como `owner` el `sub` del token (CLAUDE.md, script 46, V-1, dice que en producción sí lo llena con
+  sesión); qué devuelve `remove` sin política de borrado; tiempos con un PDF de 10 MB.
+
+### 18.2 B-35 · `requerimientos`
+Rutas en `modules/requerimientos/api/rutas.py`, prefijo `/api/v1/requerimientos`:
+
+| Ruta | Contrato 3.0 (`contratos/index.ts:236-262`) | Acceso de la ruta | La base decide |
+|---|---|---|---|
+| `GET ?vigencia=` | `lista` | cualquier rol activo | `req_read` (01:354-357); orden `fecha_limite, id` como `supabase/index.ts:1015-1031` |
+| `POST` → 201 `{id}` | `crear` | admin, enlace | `req_ins` (01:358-361): enlace solo en su dependencia (si no, 403 «Tu rol no tiene permiso para esta operación») |
+| `POST /{id}/cierre?orfeo=&fecha=` (cuerpo = PDF) → `{hash}` | `cerrar` | admin, secretario, enlace | `cerrar_requerimiento` (39:181-219; con el 47, además el PDF) |
+| `POST /{id}/escalamientos` `{canal}` → 204 | `escalar` | admin, alcalde, control interno, enlace | `escalar_requerimiento` (44:134-150) |
+| `GET /soportes/enlace?path=` → `{url}` | `urlSoporte` (300 s) | cualquier rol activo | lectura de «soportes» del 46 (46:81-91) |
+
+**Cierre en dos pasos** (como `supabase/index.ts:1038-1057`), sin red dentro de una transacción: (1) lectura corta como
+el usuario (si no lo ve, 404; si está cerrado, 422; ORFEO repetido entre los que ve; `hoy_colombia()`), y se repiten
+las revisiones de `validarCarga` ANTES de subir nada; (2) se sube el PDF sin reemplazar, con el token del usuario, en
+la ruta de `rutaSoporte`; (3) `cerrar_requerimiento` con la ruta y la huella SHA-256 calculada en el backend; (4) si la
+BASE rechaza el cierre (error de negocio) se intenta borrar el PDF, como la 3.0. Si el error es otro (la conexión se
+cortó al confirmar) NO se borra: no se sabe si el cierre quedó.
+
+**Paridad con la 3.0**: `tests/unit/generar_paridad_requerimientos.mjs` ejecuta el TypeScript (`rutaSoporte`,
+`validarNuevo`, `validarCarga`, `formatoCorto`) y guarda los casos y las huellas de `requerimientos.ts` y `fechas.ts`
+en `paridad_requerimientos.json`; `tests/unit/test_requerimientos.py` exige los mismos resultados. Contrato:
+`tests/contrato/test_contratos_requerimientos.py` compara los esquemas con el TypeScript (campos, `estado`
+'abierto' | 'cerrado' de 01:98, canales del check de 01:143).
+
+**Diferencias con la 3.0 (a propósito)**:
+- El PDF llega como cuerpo `application/pdf` (no `multipart`): no hay nombre de archivo, así que se exige el tipo
+  (la 3.0 acepta también un nombre `.pdf`). Un cuerpo vacío es «Adjunta el soporte en PDF». Uno de más de 10 MB se corta
+  al leerlo y responde 413 «El PDF supera los 10 MB», antes de las demás revisiones. Para B-44: decidir con la 3.0 si
+  se manda así o como `multipart`.
+- «Ese radicado ya existe»: la 3.0 lo revisa con la lista en pantalla; aquí lo dice la base (índice
+  `requerimientos_radicado_app_unq`, 12:27-28 → 409 «Ese radicado ya existe en el sistema», el texto de
+  `errorRequerimiento`, `supabase/index.ts:96-106`).
+- Fecha de envío mal escrita (p. ej. 2026-02-30): 422 con texto propio (la 3.0 mostraría el de PostgreSQL en inglés).
+
+**Con y sin el script 47** (PR #114, sin unir): la ruta de `rutaSoporte` cumple el formato del 47
+(`^<vigencia>/[A-Za-z0-9._-]*_[0-9]+[.]pdf$`, comprobado con todos los casos de paridad) y el PDF lo sube la cuenta que
+cierra (dueño = su `sub`; en Storage real, por verificar en B-43). La integración corre el cierre por la API en una
+base aparte con el 47 instalado (archivo del repositorio cuando se una, o `CE_SCRIPT_47`).
+
+**HALLAZGO (para el coordinador; no se corrige aquí)**: ningún script crea una política de BORRADO para el depósito
+«soportes» (las únicas de borrado en `storage.objects` son `archivo_borrar`, 20:169, y `plantillas_borrar`, 30:35).
+Por eso el borrado compensatorio de la 3.0 (`supabase/index.ts:1052-1054`) hoy no borra nada: el PDF de un cierre
+rechazado queda suelto en el depósito. El backend hace lo mismo que la 3.0 pero lo anota en el registro técnico
+(`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Arreglo de raíz
+sugerido (script nuevo, decisión aparte): política de borrado para el dueño de un PDF que ningún registro usa.

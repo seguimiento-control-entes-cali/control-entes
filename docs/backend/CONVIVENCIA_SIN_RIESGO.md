@@ -14,7 +14,7 @@
 | Todo cambio de base es un script numerado nuevo, idempotente, con verificación; primero en `control-entes-prueba`. Lo ejecuta Claude con el conector de Supabase bajo la regla del 4-dic-2026 (autorización permanente para scripts ya validados); **siguen requiriendo «sí» expreso de Erika el script 37 / rol del backend, los secretos, la configuración de autenticación, borrar datos y conectar las apps al backend** | `docs/HOJA_DE_RUTA_README.md:27-30`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:21-29`; CLAUDE.md, «Seguridad» |
 | Nada se ejecuta contra Supabase desde los agentes, **salvo lo que autorice la regla de Supabase de CLAUDE.md (4-dic-2026, «Seguridad»)**: allí se rigen cualquier lectura de producción que pidan la sombra (§4.6) o el informe diario (§4.9), siempre solo lectura. La sombra está **aprobada en principio por Erika (5-dic-2026)** con las condiciones de §4.6; el informe diario lee los registros del backend y, si alguna vez necesitara Supabase de producción, es solo lectura bajo esa regla | `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:21-29`; CLAUDE.md, «Seguridad» |
 | Criterio de salida de cada paso: auditoría `ok = true`, `tests/rls.test.mjs` en verde, 2.x y 3.0 funcionan | `docs/HOJA_DE_RUTA_README.md:31-32` |
-| Sin cambios en producción del 19-dic-2026 al 6-ene-2027 | `docs/migracion/README.md:469-470` |
+| ~~Sin cambios en producción del 19-dic-2026 al 6-ene-2027~~: ya no rige (Erika, 7-dic-2026: «voy a trabajar todo el tiempo») | CLAUDE.md, «RESPUESTAS de Erika (7-dic-2026, mañana)» |
 | Backend en carpeta y rama aparte, solo datos ficticios y `control-entes-prueba`, conexión al final y reversible | CLAUDE.md, «Backend (decisión de Erika, 1-dic-2026)» |
 
 ## 2. Cómo se construye sin tocar producción
@@ -116,9 +116,8 @@ Notas:
 - **`identidad`** es el segundo contrato de la lista (`frontend/src/datos/contratos/index.ts:376`) y la decisión del
   5-dic no lo nombra en ningún grupo. **Por verificar con Erika** en qué grupo va (P-24 de `PREGUNTAS_ABIERTAS.md`);
   mientras no se decida, no se enciende.
-- **Las fechas no se fijan todavía.** Los 8 días hábiles deben caer fuera de «sin cambios en producción del 19-dic-2026 al
-  6-ene-2027» y de la pausa por vacaciones del 23-dic al 7-ene (`docs/migracion/README.md:469-473`), y sin festivos que
-  quiten un día hábil. Fecha **por definir** con Erika (P-24).
+- **Las fechas no se fijan todavía.** Los 8 días hábiles ya no tienen que evitar la ventana de fin de año ni la pausa por
+  vacaciones, que dejaron de regir (Erika, 7-dic-2026: «voy a trabajar todo el tiempo»); sí deben evitar festivos que quiten un día hábil. Fecha **por definir** con Erika (P-24).
 - **Riesgo declarado por Erika:** unos días de uso real **no cubren todos los picos** de uso (con dos días por grupo se
   cubren más que con uno, pero no todos). Lo compensan: el apagado automático (§4.7), la vuelta atrás en segundos (§5),
   la sombra previa (§4.6), el informe diario (§4.9) y que la 2.x sigue independiente. Además, el grupo 4 (día 8) no tiene
