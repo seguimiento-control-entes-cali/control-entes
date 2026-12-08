@@ -33,12 +33,19 @@ async def configuracion(repositorio: RepositorioSistema) -> dict[str, object]:
     return await repositorio.configuracion()
 
 
-async def guardar_configuracion(repositorio: RepositorioSistema, cambios: CambiosConfiguracion) -> None:
-    """``guardar(c)`` (index.ts:891-894) con las revisiones de la pantalla repetidas aquí."""
+def revisar_configuracion(cambios: CambiosConfiguracion) -> CambiosConfiguracion:
+    """Las revisiones de la pantalla, SIN base: la ruta las hace antes de abrir nada (un dato malo es 422 aunque la
+    base no esté disponible). Devuelve los cambios limpios."""
     limpio, error = limpiar_cambios(cambios)
     if error:
         raise DatosRechazados(error)
-    await repositorio.guardar_configuracion(limpio)
+    return limpio
+
+
+async def guardar_configuracion(repositorio: RepositorioSistema, cambios: CambiosConfiguracion) -> None:
+    """``guardar(c)`` (index.ts:891-894) con las revisiones de la pantalla repetidas aquí (limpiar dos veces da lo
+    mismo: quitar espacios y pasar a minúsculas)."""
+    await repositorio.guardar_configuracion(revisar_configuracion(cambios))
 
 
 async def registrar_error(repositorio: RepositorioSistema, mensaje: str, detalle: dict[str, Any]) -> None:

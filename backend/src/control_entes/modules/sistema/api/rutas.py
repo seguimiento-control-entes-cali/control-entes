@@ -240,7 +240,8 @@ async def guardar_configuracion(
         avisos_activo=cuerpo.avisos_activo,
         avisos_copia_correo=cuerpo.avisos_copia_correo,
     )
-    await casos.guardar_configuracion(_repositorio(request, contexto), cambios)
+    limpio = casos.revisar_configuracion(cambios)  # antes de abrir la base: un dato malo es 422 siempre
+    await casos.guardar_configuracion(_repositorio(request, contexto), limpio)
     return Response(status_code=204)
 
 
