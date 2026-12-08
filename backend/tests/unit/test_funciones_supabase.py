@@ -382,6 +382,10 @@ def servidor(manejador: Manejador) -> Iterator[tuple[str, list[dict[str, Any]]]]
             )
             manejador(self)
 
+        def do_GET(self) -> None:  # validador B-37: una redirección seguida (302/303 → GET) también queda anotada
+            recibidas.append({"ruta": self.path, "cabeceras": {k.lower(): v for k, v in self.headers.items()}})
+            manejador(self)
+
         def log_message(self, format: str, *args: Any) -> None:  # silencio
             return
 
@@ -427,14 +431,25 @@ def test_con_servidor_local_un_error_trae_el_texto_de_la_funcion() -> None:
     assert (exc.value.estado, exc.value.detalle) == (403, "Solo el Super administrador.")
 
 
-def test_con_servidor_local_no_sigue_redirecciones() -> None:
+@pytest.mark.parametrize("estado", [301, 302, 303, 307, 308])
+def test_con_servidor_local_no_sigue_redirecciones(estado: int) -> None:
+    """La redirección apunta al MISMO servidor (validador B-37): si el transporte la siguiera, el servidor anotaría una
+    segunda petición con el token. Antes apuntaba a un puerto cerrado con 307 y no detectaba la mutación «seguir
+    redirecciones» (urllib no sigue un 307 de POST y el puerto cerrado da el mismo 503)."""
+
+    def atiende(h: BaseHTTPRequestHandler) -> None:
+        if h.path.endswith("/robado"):
+            responder(h, 200, b'{"ok":true}')
+        else:
+            responder(h, estado, b"", {"Location": "/functions/v1/robado"})
+
     with (
-        servidor(lambda h: responder(h, 307, b"", {"Location": "http://127.0.0.1:9/robado"})) as (base, recibidas),
+        servidor(atiende) as (base, recibidas),
         pytest.raises(ErrorApi) as exc,
     ):
         asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
     assert exc.value.estado == 503
-    assert len(recibidas) == 1  # una sola petición: el token no viajó a otro sitio
+    assert [r["ruta"] for r in recibidas] == ["/functions/v1/respaldo"]  # el token no viajó a ninguna otra dirección
 
 
 def test_con_servidor_local_una_respuesta_enorme_se_corta() -> None:

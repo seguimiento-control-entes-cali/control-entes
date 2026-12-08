@@ -286,6 +286,50 @@ async def test_guardar_una_cuenta_y_sus_barreras(
         await conexion_admin.execute("delete from auth.users where id = $1::uuid", uid)
 
 
+async def test_guardar_una_cuenta_ya_activa_y_desactivarla_por_la_base(
+    cliente_api: httpx2.AsyncClient, base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Validador B-37: lo que el PATCH SÍ debe poder hacer por la base, también con el script 48
+    (``trg_profiles_activar_guard`` solo frena el PASO a activo de authenticated): cambiar la dependencia de una cuenta
+    YA activa enviando ``activo: true`` (true → true) y desactivarla (true → false). Cuenta propia de esta prueba."""
+    uid = "00000000-0000-4000-8000-0000000b3702"
+    await conexion_admin.execute(
+        "insert into auth.users (id, email) values ($1::uuid, 'cuenta.b37.activa@ficticio.test')", uid
+    )
+    try:
+        dep_a = base.cuentas["secA"].dependencia_id
+        dep_b = base.cuentas["secB"].dependencia_id
+        # Se activa como dueño de la base (lo que haría gestion-cuentas con service_role), no por el backend.
+        await conexion_admin.execute(
+            "update public.profiles set rol = 'enlace', dependencia_id = $2, activo = true where id = $1::uuid",
+            uid,
+            dep_a,
+        )
+        admin = _h(base, "admin")
+        r = await cliente_api.patch(
+            f"{CUENTAS}/{uid}", headers=admin, json={"rol": "enlace", "dependencia_id": dep_b, "activo": True}
+        )
+        assert r.status_code == 204, r.text
+        fila = await conexion_admin.fetchrow(
+            "select dependencia_id, activo from public.profiles where id = $1::uuid", uid
+        )
+        assert fila is not None
+        assert (fila["dependencia_id"], fila["activo"]) == (dep_b, True)
+        r = await cliente_api.patch(
+            f"{CUENTAS}/{uid}", headers=admin, json={"rol": "enlace", "dependencia_id": dep_b, "activo": False}
+        )
+        assert r.status_code == 204, r.text
+        assert await conexion_admin.fetchval("select activo from public.profiles where id = $1::uuid", uid) is False
+        # Y de nuevo a activa por el PATCH: 422 del backend, antes de llegar a la base (ni al disparador del 48).
+        r = await cliente_api.patch(
+            f"{CUENTAS}/{uid}", headers=admin, json={"rol": "enlace", "dependencia_id": dep_b, "activo": True}
+        )
+        assert (r.status_code, r.json()["detail"]) == (422, MENSAJE_ACTIVAR)
+        assert await conexion_admin.fetchval("select activo from public.profiles where id = $1::uuid", uid) is False
+    finally:
+        await conexion_admin.execute("delete from auth.users where id = $1::uuid", uid)
+
+
 async def test_el_admin_no_se_quita_el_rol_ni_se_desactiva(
     cliente_api: httpx2.AsyncClient, base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:
