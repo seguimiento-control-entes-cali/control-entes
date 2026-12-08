@@ -1,8 +1,10 @@
 # Prueba de carga del backend (B-44)
 
-> **Estado (8-dic-2026):** herramienta, flujo de GitHub Actions y guardas **hechos, sin validar por otro agente y sin
-> correr a escala**. Solo se hizo un ensayo local muy pequeño (§10). **Ninguna cifra de la tabla de resultados (§8) está
-> medida todavía: todas dicen «por medir».** Nada de este documento se ejecutó contra Supabase.
+> **Estado (8-dic-2026):** herramienta, flujo de GitHub Actions y guardas **hechos, sin validar por otro agente**.
+> La **parte 2** (base desechable) **sí se corrió** en Actions el 8-dic-2026: corrida 48091131296, commit `b0eaddb`,
+> 9 trabajos (80/150/240 usuarios × volumen ×1/×10/×100), resultados en §8.2 y hallazgos en §8.3. La **parte 1**
+> (`control-entes-prueba`) **no se ha corrido**: sigue «por medir» (§5). Nada de este documento se ejecutó contra
+> Supabase.
 >
 > Rama `feat/backend-b44-prueba-carga`. Paso B-44 de [PLAN_CONSTRUCCION.md](PLAN_CONSTRUCCION.md); diseño en
 > [DISENO_BACKEND.md](DISENO_BACKEND.md) §8 («Concurrencia para unos 80 usuarios»); preguntas P28 y P25 de
@@ -185,9 +187,9 @@ propio medidor. En la parte 1, si el pooler no deja leer esa vista, el resumen l
 
 ## 8. Resultados
 
-Todas las celdas: **por medir** (nada se corrió a escala al escribir esto).
-
 ### 8.1 Parte 1 · `control-entes-prueba` (Nano, pooler, solo lectura)
+
+**Por medir.** Requiere el secreto `CE_PRUEBA_BD_URL` (lo crea Erika) y las cuentas de §5 (requiere su «sí»).
 
 | Usuarios | Workers × pool | p50 pantalla | p95 pantalla (peor) | p99 | máx. | 5xx/red | Peticiones/s | Conexiones `ce_app` máx. | ¿Cumple? |
 |---|---|---|---|---|---|---|---|---|---|
@@ -198,45 +200,175 @@ Todas las celdas: **por medir** (nada se corrió a escala al escribir esto).
 
 JWKS público de prueba (5 descargas): por medir.
 
-### 8.2 Parte 2 · base desechable (con escrituras)
+### 8.2 Parte 2 · base desechable (con escrituras) · MEDIDO el 8-dic-2026
 
-| Usuarios | Volumen | p95 pantalla (peor) | p95 crear y cerrar | p95 reportar avance | 5xx/red | Espera por candado de auditoría (máx. sesiones) | `verificar_cadena_auditoria()` antes / después (s) | Cadena ok | ¿Cumple? |
-|---|---|---|---|---|---|---|---|---|---|
-| 80 | ×1 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 80 | ×10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 80 | ×100 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 150 | ×1 / ×10 / ×100 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 240 | ×1 / ×10 / ×100 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+Fuente: corrida de Actions **48091131296** (etiqueta `prueba-carga` en el PR #142, commit `b0eaddb`). Los 9
+trabajos terminaron en verde; el trabajo queda en verde aunque no se cumpla el criterio, porque el flujo mide y no
+bloquea.
 
-## 9. Qué debe hacer DATIC (lo decidirá el resultado)
+Condiciones, iguales en los 9 trabajos:
 
-Cada punto queda abierto hasta tener las cifras de §8; la regla para decidir está escrita desde ya:
+* runner de GitHub con `nproc` = 4 y unos 16 GB de memoria (`free -m`: 15 982 MB);
+* **1 copia del backend con pool de 10 conexiones**;
+* rampa de 60 s, meseta de 300 s y pausa de 3 a 7 s entre pantallas;
+* backend, cliente de carga y PostgreSQL 17.12 en la misma máquina.
 
-1. **Plan de Supabase (P-06, F-1).** Si la parte 1 cumple §6 con 240 usuarios en Nano, el plan gratuito alcanza para
-   la carga (no para la garantía de servicio ni las copias del proveedor, hallazgo F-1). Si no cumple, repetir con
-   `workers`/`pool_max` distintos; si aun así no cumple, pasar a un tamaño mayor (Micro u otro) o instalar la base en
-   el servidor de la Alcaldía, y repetir la prueba allí (§4.2).
-2. **Tamaño del servidor del backend.** Los núcleos del runner salen en cada corrida (`nproc`). Si cumple con 1 copia, un servidor de 2 núcleos y 2 GB con 2 copias deja margen (estimación, **por verificar** en el
-   servidor real con §4.2). Si el cuello es la CPU del backend (p95 alto con pocas conexiones activas), más copias.
-3. **Copias (workers) y conexiones (pool).** La suma `copias × CE_BD_POOL_MAX` no debe pasar del límite del pooler
-   (200 clientes en Nano y Micro) ni dejar sin aire a las demás conexiones (60 directas). Valor inicial: 2 copias × 10;
-   ajustar con el máximo de conexiones activas medido.
-4. **Proxy de la Alcaldía.** Debe permitir los topes de cuerpo del backend (2 MiB por defecto, importación 23,5 MB,
-   histórico 48,8 MB, `CE_TOPE_CUERPO_BYTES`), mantener conexiones vivas (keep-alive) y un tiempo de espera de al menos
-   30 s (el que usa la prueba por petición).
-5. **Auditoría (P25 y P-28).** Si la parte 2 muestra sesiones esperando el candado `727001` y p95 de escrituras cerca de
-   2 s con ×10 o ×100, evaluar verificar la cadena por tramos y revisar el límite de `POST /auditoria/verificar`; si no,
-   se mantienen los valores provisionales.
+Los tiempos van en segundos. La columna «p95 pantalla (peor)» es la pantalla de lectura con el p95 más alto.
+
+| Usuarios | Volumen | p95 pantalla (peor) | p95 crear y cerrar | p95 reportar avance | 5xx/red (de cuántas) | Peticiones/s | Conexiones activas máx. / promedio (pool 10) | Esperas por candado (máx.) | `verificar_cadena_auditoria()` antes / después (s) | Cadena ok | ¿Cumple? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 80 | ×1 | 0,629 (directorio) | 0,115 | 0,042 | 0 de 6983 | 22,76 | 5 / 1,02 | 0 | 0,008 / 0,011 | sí | **SÍ** |
+| 80 | ×10 | 15,437 (directorio) | 14,37 | 9,732 | 512 de 3128 | 10,03 | 10 / 8,87 | 0 | 0,036 / 0,037 | sí | NO |
+| 80 | ×100 | 16,165 (histórico) | 19,12 | 11,889 | 983 de 2747 | 8,76 | 10 / 9,2 | 0 | 0,19 / 0,174 | sí | NO |
+| 150 | ×1 | 0,524 (directorio) | 0,093 | 0,04 | 0 de 13 413 | 43,83 | 8 / 1,55 | 0 | 0,007 / 0,011 | sí | **SÍ** |
+| 150 | ×10 | 16,685 (histórico) | 19,177 | 12,975 | 2270 de 5167 | 16,48 | 10 / 9,33 | 0 | 0,037 / 0,038 | sí | NO |
+| 150 | ×100 | 16,382 (histórico) | 16,841 | 11,492 | 3083 de 5150 | 16,46 | 10 / 9,37 | 0 | 0,168 / 0,174 | sí | NO |
+| 240 | ×1 | 1,212 (histórico) | 1,026 | 0,261 | 0 de 20 556 | 67,05 | 10 / 4,36 | 0 | 0,006 / 0,011 | sí | **SÍ** |
+| 240 | ×10 | 15,81 (histórico) | 17,848 | 12,708 | 4408 de 8315 | 26,75 | 10 / 9,29 | 0 | 0,025 / 0,025 | sí | NO |
+| 240 | ×100 | 17,147 (directorio) | 17,745 | 13,362 | 6334 de 7898 | 25,13 | 10 / 9,4 | 0 | 0,298 / 0,296 | sí | NO |
+
+**Tamaño de cada base**, según el conteo real al prepararla:
+
+| Volumen | Requerimientos | Filas de histórico | Planes | Filas de auditoría | Preparación |
+|---|---|---|---|---|---|
+| ×1 | 204 | 3651 | 3 | 493 | de 1,0 a 1,4 s |
+| ×10 | 2040 | 36 510 | 30 | 3427 | de 7,2 a 11,9 s |
+| ×100 | 20 400 | 365 100 | 300 | 32 767 | de 22,7 a 43,5 s |
+
+En los 9 trabajos la base se borró al terminar.
+
+**Detalle por pantalla con el volumen ×1 (p95 en s):**
+
+* Con 240 usuarios:
+
+  | Pantalla | p95 |
+  |---|---|
+  | Requerimientos | 0,374 |
+  | Planes | 0,3 |
+  | Inicio | 0,279 |
+  | Directorio | 1,193 |
+  | Histórico | 1,212 |
+  | Crear y cerrar | 1,026 |
+  | Registrar acceso | 0,251 |
+
+* Con 80 y 150 usuarios, ninguna pantalla pasó de 0,63 s.
+
+**Respuestas 4xx (no son fallas del backend):**
+
+* `plan_detalle`:
+  * En la corrida medida, las cuentas de secretario y enlace pedían planes de otras dependencias, y el backend
+    respondía 404/403 como debe. Ejemplo: 251 de 271 con 80 usuarios y volumen ×1.
+  * La herramienta se corrigió en `372abcf`: cada cuenta pide solo planes que puede ver (todos para admin, alcalde
+    y Control Interno; los de su dependencia para las demás).
+  * **Por medir** de nuevo con esa corrección.
+* `reportar_avance`:
+  * La base rechaza un segundo avance mientras haya uno pendiente de validar: «Esta acción ya tiene un avance
+    pendiente de validar» (`supabase/47_soporte_path_propio.sql:194`).
+  * Con pocas acciones por dependencia, casi todos los intentos chocan con esa regla: 74 de 77 con 240 usuarios y
+    volumen ×1.
+  * Es la regla de negocio, no un error. Por eso, con ×1, el p95 de «reportar avance» mide sobre todo el rechazo y
+    no la escritura completa.
+
+### 8.3 Hallazgos de la parte 2
+
+1. **Con el volumen de hoy (×1) el backend cumple la meta de 240 usuarios** con 1 copia y 10 conexiones, en un
+   runner de 4 núcleos:
+   * 0 errores 5xx;
+   * p95 de 1,212 s en la peor pantalla (histórico).
+
+   El margen es corto: 1,2 s está por debajo de 2 s, pero no muy lejos. Directorio e histórico son las pantallas
+   más lentas con todas las cargas.
+2. **Con ×10 y ×100 no cumple con ninguna carga, ni siquiera con 80 usuarios.**
+   * La causa es el volumen, no la cantidad de usuarios: con 80 usuarios y ×10 ya hay 512 respuestas 5xx.
+   * El pool queda lleno: 10 de 10 conexiones activas, con promedio cercano a 9.
+   * Las demás pantallas esperan conexión. Por eso inicio, planes y requerimientos también suben a 7-10 s.
+3. **Qué lo causa: hipótesis por verificar con un plan de consulta (`explain analyze`).**
+
+   En esas corridas, los registros del servidor muestran «canceling statement due to statement timeout». Es el
+   límite de 8 s por sentencia (`backend/src/control_entes/core/contexto_bd.py:75`). El contexto del error está en
+   `current_rol()`/`current_dep_name()` y aparece en las dos consultas que leen **todo** el histórico:
+   * `backend/src/control_entes/modules/historico/infraestructura/repositorio_bd.py:48-53`: lee toda la tabla, sin
+     límite ni páginas, ordenada por id;
+   * `backend/src/control_entes/modules/directorio/infraestructura/repositorio_bd.py:26-27`: recorre el histórico
+     agrupado por organismo.
+
+   Las políticas `hist_read` y `dir_read` (`supabase/00_instalar_todo.sql:504-508` y `:575-576`) llaman a
+   `current_rol()` y `current_dep_name()` sin el patrón `(select …)`.
+   * Es probable, pero no está comprobado, que PostgreSQL evalúe esas funciones fila por fila, sobre 36 510 o
+     365 100 filas.
+   * La 3.0 hace hoy la misma consulta contra Supabase. Si el histórico crece 10 veces, la 3.0 tendría el mismo
+     problema (**por verificar**).
+4. **Auditoría (P25 y P-28):**
+   * En los 9 trabajos la cadena quedó íntegra antes y después (`ok`).
+   * En ninguna de las ~185 muestras por trabajo hubo sesiones esperando un candado, ni el de auditoría `727001` ni
+     otro.
+   * Verificar la cadena entera tardó 0,3 s como máximo, con 32 767 filas (×100).
+
+   Con estos datos, **el candado de auditoría no es el cuello de botella**, y todavía no hace falta verificar la
+   cadena por tramos.
+
+## 9. Qué debe hacer DATIC
+
+Con lo medido hasta hoy (solo la parte 2; la parte 1 sigue por medir):
+
+1. **Plan de Supabase (P-06, F-1).** **Por decidir** cuando se corra la parte 1. La regla:
+   * Si cumple §6 con 240 usuarios en Nano, el plan gratuito alcanza para la carga. No alcanza para la garantía de
+     servicio ni para las copias del proveedor (hallazgo F-1).
+   * Si no cumple, se repite con otros `workers`/`pool_max`.
+   * Si aun así no cumple, hay que pasar a un tamaño mayor (Micro u otro) o instalar la base en el servidor de la
+     Alcaldía, y repetir la prueba allí (§4.2).
+2. **Tamaño del servidor del backend.**
+   * Lo medido: con el volumen de hoy, **1 copia del backend con 10 conexiones** atiende 240 usuarios con p95 de
+     1,2 s. La máquina tenía 4 núcleos y 16 GB, compartidos con la base y el cliente de carga.
+   * Recomendación inicial: 2 núcleos y 2 GB con 2 copias, para tener margen y no depender de una sola copia. Es
+     una estimación, **por verificar** en el servidor real con §4.2.
+3. **Copias (workers) y conexiones (pool).**
+   * La suma `copias × CE_BD_POOL_MAX` no debe pasar del límite del pooler (200 clientes en Nano y Micro) ni dejar
+     sin aire a las demás conexiones (60 directas).
+   * Valor inicial: 2 copias × 10.
+   * Con ×1 y 240 usuarios el máximo medido fue 10 activas (promedio 4,36): el pool de 10 se llenó en algún
+     momento. Con 2 copias × 10 queda margen.
+4. **Antes de que el histórico crezca (ver §8.3).**
+   * Más conexiones o más copias **no** resuelven el volumen ×10, porque cada consulta del histórico pasa de 8 s.
+   * Hace falta una corrección de diseño, con su propio script numerado, prueba y validación. No es tarea de DATIC
+     sino del equipo, pero DATIC debe saberlo. La corrección incluye:
+     * páginas en `/historico/radicados` y en el directorio, en vez de leer toda la tabla;
+     * el patrón `(select public.current_rol())` en las políticas `hist_read` y `dir_read`;
+     * un índice por `organismo`.
+   * Después, repetir esta prueba con ×10 y ×100.
+   * Hoy el histórico de producción tiene 3651 filas (el ×1): **no bloquea la puesta en marcha**, pero sí el
+     crecimiento.
+5. **Proxy de la Alcaldía.** Debe:
+   * permitir los topes de cuerpo del backend (`CE_TOPE_CUERPO_BYTES`: 2 MiB por defecto, importación 23,5 MB,
+     histórico 48,8 MB);
+   * mantener conexiones vivas (keep-alive);
+   * esperar al menos 30 s por petición (el tiempo que usa la prueba).
+6. **Auditoría (P25 y P-28).** Con lo medido (§8.3, punto 4) se mantienen los valores provisionales:
+   * el candado `727001` no produjo esperas;
+   * la verificación completa tarda menos de 0,3 s, con 100 veces el volumen de hoy.
 
 ## 10. Ensayo local muy pequeño (8-dic-2026)
 
-Ver la sección «Ensayo local» al final de este documento: se anota con su salida real cuando termina.
+**No se pudo correr.**
+
+* El ensayo era de 5 usuarios, 20 s y volumen ×1, con PostgreSQL local en el puerto 54329.
+* Se lanzó con el script de candado que comparten los agentes del portátil.
+* Al cerrar esta entrega el candado seguía ocupado por las pruebas de otros agentes, y el ensayo no llegó a empezar.
+* No se corrió sin candado, para no cargar el portátil (hay un máximo de agentes con pruebas pesadas).
+
+En su lugar valen las 9 corridas reales de Actions (§8.2), que usan la misma herramienta a escala completa. **Por
+correr** cuando el candado esté libre.
 
 ## 11. Por verificar
 
-* Que el flujo corra en verde en Actions (primera corrida con la etiqueta `prueba-carga`).
-* Que el pooler de Supabase deje a `ce_app` leer `pg_stat_activity` (si no, la parte 1 sale sin conteo de conexiones).
-* Cuentas de §5 en `control-entes-prueba` (requiere el «sí» de Erika) y el secreto `CE_PRUEBA_BD_URL` (lo crea Erika).
+* Parte 1 contra `control-entes-prueba`: faltan las cuentas de §5 (requieren el «sí» de Erika) y el secreto
+  `CE_PRUEBA_BD_URL` (lo crea Erika). Después, la corrida a mano.
+* Que el pooler de Supabase deje a `ce_app` leer `pg_stat_activity`. Si no, la parte 1 sale sin conteo de
+  conexiones.
+* Causa exacta de la lentitud con ×10 y ×100 (§8.3, punto 3): `explain analyze` de las dos consultas, con una cuenta
+  de secretario y otra de admin.
+* Repetir la parte 2 con la corrección de `plan_detalle` (`372abcf`) y, más adelante, con 2 copias del backend.
 * Los pesos de la mezcla contra el uso real.
 * Cuerpos en el tope de cada ruta (§7).
+* Ensayo local pequeño (§10).
 * Validación por otro agente (CLAUDE.md, regla 4).
