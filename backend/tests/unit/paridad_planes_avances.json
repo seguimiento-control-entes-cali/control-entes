@@ -1,0 +1,740 @@
+{
+  "fuentes": {
+    "frontend/src/dominio/planes.ts": "28a832dd5726393d4cf059dd39c64de71bda88e6554924a52c42ac6b5a9daf1f",
+    "frontend/src/dominio/planes-memoria.ts": "d315e3dbe0aeb31dcac3852a37381c12aeb23beffc1ae9d783ad52aea7af0cfa",
+    "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb",
+    "frontend/src/dominio/huella-archivo.ts": "59a8cba4700db131b0dbbb33129d5b4ab74b7fe4790c91f78d9f9369ae820465"
+  },
+  "hoy": "2026-12-07",
+  "textos": [
+    {
+      "t": "  hola   mundo  ",
+      "r": "hola mundo"
+    },
+    {
+      "t": "a\t\tb",
+      "r": "a b"
+    },
+    {
+      "t": "línea 1  \n   línea 2",
+      "r": "línea 1\nlínea 2"
+    },
+    {
+      "t": " x ",
+      "r": "x"
+    },
+    {
+      "t": "﻿inicio",
+      "r": "inicio"
+    },
+    {
+      "t": "fin　",
+      "r": "fin"
+    },
+    {
+      "t": "a   b",
+      "r": "a   b"
+    },
+    {
+      "t": "uno\r\ndos",
+      "r": "uno\ndos"
+    },
+    {
+      "t": "",
+      "r": ""
+    },
+    {
+      "t": "sin cambios",
+      "r": "sin cambios"
+    }
+  ],
+  "avances": [
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Indica la fecha de corte"
+    },
+    {
+      "fecha_corte": "2026-02-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Indica la fecha de corte"
+    },
+    {
+      "fecha_corte": "1989-12-31",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Indica la fecha de corte"
+    },
+    {
+      "fecha_corte": "2101-01-01",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Indica la fecha de corte"
+    },
+    {
+      "fecha_corte": "abc",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Indica la fecha de corte"
+    },
+    {
+      "fecha_corte": "2026-12-08",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "La fecha de corte no puede ser futura"
+    },
+    {
+      "fecha_corte": "2026-12-07",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": -1,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "-1",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "El avance debe ser un número mayor o igual a cero"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 0,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "0",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": null,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "NaN",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "El avance debe ser un número mayor o igual a cero"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 12.5,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "12.5",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 1e+21,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "1e+21",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "corta",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Describe el avance (mínimo 10 caracteres)"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "123456789",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "Describe el avance (mínimo 10 caracteres)"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "1234567890",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "😀😀😀😀😀",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "123",
+      "cantidad_texto": "50",
+      "archivo": null,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "2026110001234",
+      "cantidad_texto": "50",
+      "archivo": null,
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "١٢٣٤٥٦٧٨٩٠١",
+      "cantidad_texto": "50",
+      "archivo": null,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": null,
+      "error": "Adjunta el PDF del soporte o indica el radicado ORFEO"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "image/png",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": "El soporte debe ser un archivo PDF"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 10485760,
+        "cabecera": "%PDF-"
+      },
+      "error": null
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 10485761,
+        "cabecera": "%PDF-"
+      },
+      "error": "El PDF supera 10 MB"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "<html"
+      },
+      "error": "El archivo no parece ser un PDF válido"
+    },
+    {
+      "fecha_corte": "2026-11-30",
+      "cantidad": 50,
+      "descripcion": "Avance ficticio de la prueba",
+      "radicado_orfeo": "2026110001234",
+      "cantidad_texto": "50",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "PK\u0003\u0004\u0000"
+      },
+      "error": "El archivo no parece ser un PDF válido"
+    },
+    {
+      "fecha_corte": "",
+      "cantidad": -1,
+      "descripcion": "",
+      "radicado_orfeo": "",
+      "cantidad_texto": "-1",
+      "archivo": null,
+      "error": "Indica la fecha de corte"
+    }
+  ],
+  "devoluciones": [
+    {
+      "estado": "validado",
+      "obs": "",
+      "error": null
+    },
+    {
+      "estado": "devuelto",
+      "obs": "",
+      "error": "Indica a la dependencia por qué se devuelve el avance"
+    },
+    {
+      "estado": "devuelto",
+      "obs": "  abc  ",
+      "error": "Indica a la dependencia por qué se devuelve el avance"
+    },
+    {
+      "estado": "devuelto",
+      "obs": "abcd",
+      "error": "Indica a la dependencia por qué se devuelve el avance"
+    },
+    {
+      "estado": "devuelto",
+      "obs": "abcde",
+      "error": null
+    },
+    {
+      "estado": "devuelto",
+      "obs": "😀😀😀",
+      "error": null
+    },
+    {
+      "estado": "devuelto",
+      "obs": "Falta el soporte",
+      "error": null
+    }
+  ],
+  "seguros": [
+    {
+      "n": "Informe final.pdf",
+      "r": "Informe_final.pdf"
+    },
+    {
+      "n": "Résumé ñandú (copia).XLSX",
+      "r": "Resume_nandu_copia_.XLSX"
+    },
+    {
+      "n": "a/b\\c..d.docx",
+      "r": "a_b_c..d.docx"
+    },
+    {
+      "n": "",
+      "r": "documento"
+    },
+    {
+      "n": "###",
+      "r": "_"
+    },
+    {
+      "n": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf",
+      "r": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf"
+    },
+    {
+      "n": "áááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááá.csv",
+      "r": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.csv"
+    },
+    {
+      "n": "  espacios  .pdf ",
+      "r": "espacios_.pdf"
+    },
+    {
+      "n": "😀 emoji.pdf",
+      "r": "_emoji.pdf"
+    }
+  ],
+  "rutas": [
+    {
+      "plan": null,
+      "hoy": "2026-12-01",
+      "marca": 1765000000000,
+      "nombre": "Informe final.pdf",
+      "ruta": "general/2026/mitvfg1s-Informe_final.pdf"
+    },
+    {
+      "plan": "",
+      "hoy": "2026-12-02",
+      "marca": 1765000007919,
+      "nombre": "Résumé ñandú (copia).XLSX",
+      "ruta": "general/2026/mitvfm5r-Resume_nandu_copia_.XLSX"
+    },
+    {
+      "plan": "00000000-0000-4000-8000-000000002001",
+      "hoy": "2026-12-03",
+      "marca": 1765000015838,
+      "nombre": "a/b\\c..d.docx",
+      "ruta": "00000000-0000-4000-8000-000000002001/2026/mitvfs9q-a_b_c..d.docx"
+    },
+    {
+      "plan": null,
+      "hoy": "2026-12-04",
+      "marca": 1765000023757,
+      "nombre": "",
+      "ruta": "general/2026/mitvfydp-documento"
+    },
+    {
+      "plan": "",
+      "hoy": "2026-12-05",
+      "marca": 1765000031676,
+      "nombre": "###",
+      "ruta": "general/2026/mitvg4ho-_"
+    },
+    {
+      "plan": "00000000-0000-4000-8000-000000002001",
+      "hoy": "2026-12-06",
+      "marca": 1765000039595,
+      "nombre": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf",
+      "ruta": "00000000-0000-4000-8000-000000002001/2026/mitvgaln-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.pdf"
+    },
+    {
+      "plan": null,
+      "hoy": "2026-12-07",
+      "marca": 1765000047514,
+      "nombre": "áááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááá.csv",
+      "ruta": "general/2026/mitvggpm-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.csv"
+    },
+    {
+      "plan": "",
+      "hoy": "2026-12-08",
+      "marca": 1765000055433,
+      "nombre": "  espacios  .pdf ",
+      "ruta": "general/2026/mitvgmtl-espacios_.pdf"
+    },
+    {
+      "plan": "00000000-0000-4000-8000-000000002001",
+      "hoy": "2026-12-09",
+      "marca": 1765000063352,
+      "nombre": "😀 emoji.pdf",
+      "ruta": "00000000-0000-4000-8000-000000002001/2026/mitvgsxk-_emoji.pdf"
+    }
+  ],
+  "revisiones": [
+    {
+      "nombre": "a.pdf",
+      "tamano": 10,
+      "r": {
+        "mime": "application/pdf"
+      }
+    },
+    {
+      "nombre": "a.PDF",
+      "tamano": 10,
+      "r": {
+        "mime": "application/pdf"
+      }
+    },
+    {
+      "nombre": "a.xlsx",
+      "tamano": 10,
+      "r": {
+        "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      }
+    },
+    {
+      "nombre": "a.xls",
+      "tamano": 10,
+      "r": {
+        "mime": "application/vnd.ms-excel"
+      }
+    },
+    {
+      "nombre": "a.docx",
+      "tamano": 10,
+      "r": {
+        "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      }
+    },
+    {
+      "nombre": "a.csv",
+      "tamano": 10,
+      "r": {
+        "mime": "text/csv"
+      }
+    },
+    {
+      "nombre": "a.doc",
+      "tamano": 10,
+      "r": {
+        "error": "Tipo de archivo no permitido: use PDF, Excel, Word o CSV"
+      }
+    },
+    {
+      "nombre": "sin_extension",
+      "tamano": 10,
+      "r": {
+        "error": "Tipo de archivo no permitido: use PDF, Excel, Word o CSV"
+      }
+    },
+    {
+      "nombre": "a.pdf",
+      "tamano": 52428800,
+      "r": {
+        "mime": "application/pdf"
+      }
+    },
+    {
+      "nombre": "a.pdf",
+      "tamano": 52428801,
+      "r": {
+        "error": "El archivo supera 50 MB"
+      }
+    },
+    {
+      "nombre": "a.exe",
+      "tamano": 52428801,
+      "r": {
+        "error": "Tipo de archivo no permitido: use PDF, Excel, Word o CSV"
+      }
+    },
+    {
+      "nombre": "",
+      "tamano": 1,
+      "r": {
+        "error": "Tipo de archivo no permitido: use PDF, Excel, Word o CSV"
+      }
+    }
+  ],
+  "contenidos": [
+    {
+      "nombre": "a.pdf",
+      "hex": "255044462d31",
+      "r": null
+    },
+    {
+      "nombre": "a.pdf",
+      "hex": "25504446",
+      "r": "El contenido del archivo no corresponde a un PDF válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.pdf",
+      "hex": "504b0304",
+      "r": "El contenido del archivo no corresponde a un PDF válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.xlsx",
+      "hex": "504b0304",
+      "r": null
+    },
+    {
+      "nombre": "a.docx",
+      "hex": "255044462d",
+      "r": "El contenido del archivo no corresponde a un DOCX válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.xls",
+      "hex": "d0cf11e0a1",
+      "r": null
+    },
+    {
+      "nombre": "a.xls",
+      "hex": "504b",
+      "r": "El contenido del archivo no corresponde a un XLS válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.csv",
+      "hex": "612c620a",
+      "r": null
+    },
+    {
+      "nombre": "a.csv",
+      "hex": "610062",
+      "r": "El contenido del archivo no corresponde a un CSV válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.csv",
+      "hex": "",
+      "r": null
+    },
+    {
+      "nombre": "a.pdf",
+      "hex": "",
+      "r": "El contenido del archivo no corresponde a un PDF válido. Ábralo en su computador para comprobarlo y vuelva a intentarlo."
+    },
+    {
+      "nombre": "a.txt",
+      "hex": "00",
+      "r": null
+    }
+  ],
+  "instantes": [
+    {
+      "t": 1796705999999,
+      "r": "2026-12-07"
+    },
+    {
+      "t": 1796706000000,
+      "r": "2026-12-08"
+    },
+    {
+      "t": 0,
+      "r": "1969-12-31"
+    },
+    {
+      "t": 1765000000000,
+      "r": "2025-12-06"
+    }
+  ],
+  "huellas": [
+    {
+      "hex": "",
+      "r": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "hex": "255044462d312e3420666963746963696f",
+      "r": "c05a2f320b3ea913a4c86f8c157b5d04df393c071e712baca5fe0d4c667d94ea"
+    },
+    {
+      "hex": "c3b1616e64c3ba",
+      "r": "43dbd6bf7148e6e6584eee6d8b61ab8e5dd76374c4587cdabd50a3274e11f9d3"
+    }
+  ]
+}
