@@ -1460,7 +1460,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
   tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:40`) y la 3.0 tiene el
   mismo riesgo (llama la función desde cada navegador). Arreglo de raíz sugerido: `pg_advisory_xact_lock` dentro de
   `cargar_historico` (script nuevo) o en el backend (exige agregarlo a `core/sql_permitido.py`). Decidir antes de B-44.
-- O2 (media, transversal): FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la autenticación
+- O2 (media, transversal; **corregido en §22, sin validar**): FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la autenticación
   (`fastapi/routing.py:471-484` antes de `solve_dependencies`, `:528`), y el backend no tiene tope global de cuerpo
   (`grep` sin resultados en `core/` y `main.py`). En esta ruta caben hasta 50 000 filas con textos de 20 000 caracteres:
   un cliente SIN sesión puede hacer que una copia lea cuerpos muy grandes. Por verificar: tope en el proxy de DATIC o un
@@ -1641,3 +1641,84 @@ Rama `feat/backend-b38`, desde `origin/main` f0c4519. Notas completas: `docs/bac
   sigue pendiente; B-38 no lo toca.
 - **Efecto en la 3.0 al conectarla (bloque E):** con el número oculto, `normalizarCelular` devuelve vacío y la 3.0 no
   muestra el número ni el botón de WhatsApp a secretario y enlace: hay que ajustar la 3.0 para mostrar el texto oculto.
+
+## 22. Tope de tamaño de los cuerpos (O2; 8-dic-2026; implementador; **sin validar por otro agente**)
+
+Rama `fix/backend-tope-cuerpo`, desde `origin/main` c261bed. Cierra el hallazgo O2 de §17 (que el validador de B-36
+parte 4 volvió a encontrar). No toca la 2.x, la 3.0, `supabase/` ni Supabase.
+
+### 22.1 Problema
+
+FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la sesión (`fastapi/routing.py`: la lectura con
+`await request.body()` va antes de `solve_dependencies`, :528). Los topes de los esquemas (cantidad de filas, largo de
+cada texto) se revisan después de tener todo el cuerpo en memoria. Sin tope de bytes, un cliente SIN sesión podía hacer
+que una copia del backend leyera cuerpos enormes (p. ej. en `POST /api/v1/planes/importaciones` los esquemas admiten
+más de 2 GB: 9 textos de 50 000 caracteres por acción × 5000 acciones).
+
+Inventario (8-dic-2026, script sobre `backend/openapi.json`): **39 rutas reciben cuerpo**. 35 son JSON con modelo
+Pydantic (FastAPI lee el cuerpo entero, sin tope de bytes); 4 son binarias y ya leían por partes con su propio tope
+(`_cuerpo_con_limite` en `catalogos/api/rutas.py`, `planes/api/rutas_avances_documentos.py` y `_pdf_con_limite` en
+`requerimientos/api/rutas.py`), pero DESPUÉS de comprobar la sesión. Dos esquemas tienen campos sin ningún tope:
+`causa_detalle` de `HallazgoCambios` (objeto libre) y `detalle` de `ErrorAppEntrada` (este se revisa después: 8 KB).
+
+### 22.2 Diseño
+
+- **Middleware ASGI propio** `core/tope_cuerpo.py` (`MiddlewareTopeCuerpo`), sin dependencias nuevas, el más INTERNO
+  de los del backend (dentro del CORS y del registro, `main.py`): el 413 lleva `X-Request-ID` y las cabeceras CORS.
+  - `Content-Length` mayor que el tope → 413 inmediato, sin llamar a la ruta ni leer un byte del cuerpo.
+  - Sin `Content-Length` (por partes) o con uno falso → cuenta los bytes que llegan y, en cuanto pasan del tope, corta
+    con `CuerpoDemasiadoGrande` (un `HTTPException` 413: FastAPI lo deja pasar tal cual, `routing.py` «If a middleware
+    raises an HTTPException, it should be raised again», y `core/errores.py` lo responde). Si se escapara del
+    manejador, el middleware mismo responde el 413.
+  - Formato: el de siempre (RFC 9457, `application/problem+json`, `codigo` `datos_invalidos`, `id_peticion`).
+  - Como el cuerpo JSON se lee antes de la sesión, el 413 llega ANTES del 401: un cliente sin sesión ya no hace leer
+    un cuerpo mayor que el tope.
+- **Tope de cada ruta:** se declara en la ruta con `openapi_extra=tope_de_cuerpo(bytes, mensaje)` y queda publicado en
+  `openapi.json` como `x-tope-cuerpo-bytes` (y `x-tope-cuerpo-mensaje`). Las demás usan el **tope por defecto**
+  `CE_TOPE_CUERPO_BYTES` (`core/config.py`, 2 MiB = 2 097 152 bytes; admite de 65 536 a 67 108 864; en
+  `.env.example`). La tabla (`TablaDeTopes`) se arma al final de `crear_app` con las mismas plantillas y el mismo orden
+  del enrutador; una dirección que no coincide con ninguna ruta usa el de defecto. Sin tabla cargada, el middleware no
+  atiende (negar por defecto).
+- **Por qué 2 MiB por defecto:** el mayor cuerpo JSON «normal» que admiten los esquemas (texto solo ASCII) es el de
+  `PUT /api/v1/planes/plan/{plan_id}`: 601 848 bytes (cálculo de `tests/contrato/test_topes_cuerpo.py`). 2 MiB lo
+  cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8).
+- Se descartó el `max_body_size` que trae FastAPI 0.165.0 (`fastapi/_body_limit.py`): su respuesta cuando la ruta no
+  lee el cuerpo es texto plano «Content Too Large» desde fuera del registro y del CORS (sin `X-Request-ID` ni formato
+  RFC 9457), y el registro anotaría un `error_no_controlado`.
+
+### 22.3 Tope de cada ruta
+
+| Ruta | Tope | Por qué |
+|---|---|---|
+| 33 rutas JSON | 2 MiB (defecto, `CE_TOPE_CUERPO_BYTES`) | §22.2 |
+| `POST /api/v1/planes/importaciones` | 24 641 536 bytes (23,5 MB) = 5000 × 4 KiB + 500 × 8 KiB + 64 KiB | `TOPE_BYTES_IMPORTACION` (`planes/dominio/parte4.py`). El máximo de los esquemas (más de 2 GB) no sirve de tope. Medido en la carga de paridad de la 3.0 (`tests/unit/paridad_importar.json`, ficticia): acción de 420-472 bytes, hallazgo sin acciones 226, plan 537. Con 4 KiB por acción (unas 9 veces la medida), 8 KiB por hallazgo y 64 KiB del plan cabe un plan con los topes máximos (500 hallazgos, 5000 acciones). Mensaje: «El archivo es demasiado grande para importarlo de una vez: divídalo». Por verificar: el tamaño de un plan F14 real |
+| `POST /api/v1/historico/cargas` | 51 200 000 bytes (48,8 MB) = 50 000 filas × 1 KiB | `TOPE_BYTES_CARGA` (`historico/api/rutas.py`). Medido: las 2568 filas ficticias de `datos/demo/historico.json`, con la forma de `FilaHistoricoEntrada`, miden 658 bytes por fila; los 3 Excel reales suman 3568 registros (unos 2,3 MB, más que el tope por defecto). Mensaje: «La carga es demasiado grande para enviarla de una vez: cárguela por vigencias» |
+| `PUT /api/v1/catalogos/dependencias/{dependencia_id}/plantilla` | 5 MiB | el tope que ya tenía (`TAMANO_MAXIMO_PLANTILLA`), con su mismo mensaje de la 3.0 |
+| `POST /api/v1/planes/acciones/{accion_id}/avances` | 10 MiB | ídem (`TAMANO_MAXIMO_SOPORTE`, «El PDF supera 10 MB») |
+| `POST /api/v1/planes/documentos` | 50 MiB | ídem (`TAMANO_MAXIMO_DOCUMENTO`, «El archivo supera 50 MB») |
+| `POST /api/v1/requerimientos/{requerimiento_id}/cierre` | 10 MiB | ídem (`TAMANO_MAXIMO_SOPORTE` de requerimientos, «El PDF supera los 10 MB») |
+
+Las 4 rutas binarias conservan además su lectura por partes con tope (defensa en profundidad); ahora el 413 llega
+también antes de la sesión. Cambio visible: un cuerpo mayor que el tope en una de esas rutas, enviado sin sesión o sin
+permiso, recibe 413 en vez de 401/403.
+
+### 22.4 Pruebas (salidas reales en el informe del implementador; por repetir por el validador)
+
+- `tests/unit/test_tope_cuerpo.py` (15): `Content-Length` grande → 413 sin pedir un solo trozo del cuerpo y antes de
+  la sesión; importación y plantilla con su tope y su mensaje; un cuerpo entre 2 MiB y el tope de la importación no se
+  corta; cabeceras CORS en el 413; con sesión válida también; por partes sin `Content-Length` (40 trozos de 256 KiB:
+  se piden 9 y se corta); `Content-Length` falso; justo en el tope pasa y un byte más no; vacío y GET intactos; el tope
+  por defecto sale de la configuración y no cambia los propios; middleware aislado; `CE_TOPE_CUERPO_BYTES`.
+- `tests/contrato/test_topes_cuerpo.py` (43): cada ruta con cuerpo del contrato está en la lista de topes revisados
+  (una ruta nueva con cuerpo sin anotar hace FALLAR la prueba); el contrato publica el tope propio; el middleware aplica
+  el tope esperado a cada una de las 39 rutas; los cuerpos JSON con el tope por defecto caben en él; el mayor es el de
+  §22.2.
+- `tests/integracion/test_planes_parte4_api.py::test_tope_de_bytes_de_la_importacion_o2`: una importación de más de
+  2 MiB (320 acciones) entra entera a la base; una mayor que su tope → 413 con sesión y sin sesión, sin crear planes.
+
+### 22.5 Pendiente
+
+- `causa_detalle` (objeto libre en `HallazgoCambios`) solo queda limitado por el tope de 2 MiB: por verificar qué
+  forma le da la 3.0 y si conviene cerrarlo con un modelo.
+- Un proxy delante (DATIC) puede tener su propio tope (p. ej. `client_max_body_size` de nginx, 1 MB por defecto en
+  nginx): debe permitir al menos los topes de esta tabla en las rutas que los necesitan. Por verificar con DATIC.
