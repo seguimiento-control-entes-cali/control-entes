@@ -24,12 +24,8 @@ huecos de prueba; los tres quedan corregidos con pruebas que fallan sin la corre
 | `python -m control_entes.herramientas.esquema_conocido --revisar` | `core/esquema_conocido.py está al día con supabase/huella_esquema.json.` |
 | `pytest tests/unit tests/contrato tests/permisos` (cabeza 2dce66c, con el candado) | `2854 passed, 4 skipped, 9 xfailed in 328.76s` (igual al implementador; xfailed no son fallas) |
 | `pytest tests/unit/test_tope_cuerpo_validacion.py tests/unit/test_tope_cuerpo.py tests/contrato/test_topes_cuerpo.py` (con las correcciones) | `65 passed` (58 del implementador + 7 nuevas) |
-| Integración `test_planes_parte4_api.py` + `test_matriz_endpoint_rol_bd.py` (PostgreSQL portátil 54329, `CE_EXIGIR_BD=1`, con el candado) | ver §1.1 |
-| `pytest tests/unit tests/contrato tests/permisos` (con las correcciones) | ver §1.1 |
-
-### 1.1 Salidas de la integración y de la batería final
-
-(se completan abajo con la salida real)
+| Integración `test_planes_parte4_api.py` + `test_matriz_endpoint_rol_bd.py` (PostgreSQL portátil 54329, `CE_EXIGIR_BD=1`, con el candado; código con la corrección H-1) | `98 passed in 198.17s` (0 omitidas) |
+| `pytest tests/unit tests/contrato tests/permisos` (con las correcciones, commit 783e164, con el candado) | `2861 passed, 4 skipped, 9 xfailed in 242.80s` (2854 + 7 nuevas) |
 
 ## 2. Medición con `uvicorn` real (CE_ENTORNO=produccion, h11 0.16.0, uvicorn 0.55.0)
 
@@ -94,7 +90,8 @@ El 413 con `Origin` permitido (`POST /api/v1/planes/importaciones`, 50 MB):
 - **H-5 (muy baja).** `_ruta_de` no es idéntica a `starlette._utils.get_route_path` (cuando la ruta es igual a la
   raíz da «/» y no «»; recorta aunque el carácter siguiente no sea «/»). No cambia ningún tope real. Una dirección con
   barra final (`/historico/cargas/`) usa el tope por defecto: con un cuerpo grande el cliente recibe 413 en vez de la
-  redirección 307; la 3.0 no usa barra final (por verificar en `frontend/`).
+  redirección 307. La 3.0 todavía no llama a estas rutas del backend (búsqueda de `historico/cargas` y
+`planes/importaciones` en `frontend/src`: 0 resultados; la conexión es el bloque E): revisar al conectarla.
 - **H-6 (documentación; CORREGIDO).** §22.3 y el comentario de `TOPE_BYTES_IMPORTACION` decían «acción de 420-472
   bytes, hallazgo 226, plan 537». Medido por el validador en `tests/unit/paridad_importar.json`: acción 336-442
   (compacto) / 367-473 (con espacios), hallazgo sin acciones 193-308, plan 542-923. La conclusión (4 KiB por acción

@@ -1642,7 +1642,7 @@ Rama `feat/backend-b38`, desde `origin/main` f0c4519. Notas completas: `docs/bac
 - **Efecto en la 3.0 al conectarla (bloque E):** con el número oculto, `normalizarCelular` devuelve vacío y la 3.0 no
   muestra el número ni el botón de WhatsApp a secretario y enlace: hay que ajustar la 3.0 para mostrar el texto oculto.
 
-## 22. Tope de tamaño de los cuerpos (O2; 8-dic-2026; implementador; **sin validar por otro agente**)
+## 22. Tope de tamaño de los cuerpos (O2; 8-dic-2026; implementador; **VALIDADO con correcciones** por otro agente, `docs/backend/VALIDACION_PR_138.md`)
 
 Rama `fix/backend-tope-cuerpo`, desde `origin/main` c261bed. Cierra el hallazgo O2 de §17 (que el validador de B-36
 parte 4 volvió a encontrar). No toca la 2.x, la 3.0, `supabase/` ni Supabase.
@@ -1727,6 +1727,12 @@ Mutaciones (cada una restaurada con `git checkout`; `git status` limpio al final
 que pasa del tope → `1 failed` (débil: la revisión al pedir el trozo SIGUIENTE corta igual, un trozo después; el
 efecto es casi el mismo); M3 importación sin tope propio → `5 failed`; M4 middleware sin registrar → `9 failed`; M5 la
 tabla ignora los topes propios → `10 failed`.
+
+Validación independiente (8-dic-2026, `docs/backend/VALIDACION_PR_138.md`, rama `validar/pr-138`): repitió todo con
+las mismas salidas; uvicorn real en producción: 50 MB sin sesión → 413 en ~0,01 s (antes 0,21-0,44 s leyendo los
+50 MB). Corrigió H-1: un `Content-Length` con dígitos no ASCII («²») daba 500 y `CE_TOPE_CUERPO_BYTES` con esos dígitos
+salía con `ValueError` (se exige `isascii()`); agregó 7 pruebas (`tests/unit/test_tope_cuerpo_validacion.py`) que matan
+sus mutaciones V2 y V3 (antes vivas) y refuerzan M2; corrigió las medidas de la paridad de §22.3.
 
 ### 22.5 Pendiente
 
