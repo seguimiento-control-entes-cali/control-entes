@@ -139,8 +139,8 @@ MAX_ACCIONES: Final = 5000
 MENSAJE_DEMASIADAS_ACCIONES: Final = f"El archivo trae más de {MAX_ACCIONES} acciones: divídalo antes de importarlo"
 # Tope de BYTES del cuerpo de la importación (O2, DISENO_BACKEND §22.3). El máximo que admiten los esquemas no sirve de
 # tope (9 textos de 50 000 caracteres por acción × 5000 acciones pasan de 2 GB). Se reserva para cada acción 4 KiB (la
-# acción ficticia de la paridad con la 3.0 mide 420-472 bytes en JSON: unas 9 veces más), 8 KiB por hallazgo sin sus
-# acciones (la de la paridad mide 226 bytes) y 64 KiB para el plan (537 bytes): 24 641 536 bytes (23,5 MB). Un plan
+# acción ficticia de la paridad con la 3.0 mide 336-473 bytes en JSON: unas 9 veces más), 8 KiB por hallazgo sin sus
+# acciones (193-308 bytes en la paridad) y 64 KiB para el plan (542-923 bytes): 24 641 536 bytes (23,5 MB). Un plan
 # con el máximo de acciones y textos 9 veces más largos que la paridad cabe; uno más grande se divide, como ya pide
 # MENSAJE_DEMASIADAS_ACCIONES.
 TOPE_BYTES_IMPORTACION: Final = MAX_ACCIONES * 4 * 1024 + MAX_HALLAZGOS * 8 * 1024 + 64 * 1024

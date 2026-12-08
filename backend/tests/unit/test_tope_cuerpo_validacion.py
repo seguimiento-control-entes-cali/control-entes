@@ -11,6 +11,8 @@ Cubren huecos que las mutaciones del validador dejaron vivos o casi vivos en ``t
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from control_entes.core.config import TOPE_CUERPO_POR_DEFECTO, VAR_TOPE_CUERPO, Config, ErrorConfiguracion
@@ -109,3 +111,27 @@ async def test_content_length_con_digitos_no_ascii_no_tumba_el_middleware() -> N
 def test_configuracion_del_tope_con_digitos_no_ascii_da_mensaje_claro() -> None:
     with pytest.raises(ErrorConfiguracion, match=VAR_TOPE_CUERPO):
         Config.desde_entorno({**BASE, VAR_TOPE_CUERPO: "²" * 7})
+
+
+async def test_tras_el_corte_no_se_vuelve_a_leer_aunque_la_app_insista() -> None:
+    # Una app que se traga el 413 y vuelve a pedir el cuerpo no debe recibir ni un trozo más del cliente.
+    from fastapi import FastAPI
+
+    from control_entes.core.tope_cuerpo import CuerpoDemasiadoGrande, MiddlewareTopeCuerpo, TablaDeTopes
+
+    intentos: list[str] = []
+
+    async def app_terca(scope: Any, receive: Any, send: Any) -> None:
+        for _ in range(3):
+            try:
+                await receive()
+            except CuerpoDemasiadoGrande:
+                intentos.append("413")
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    tabla = TablaDeTopes(100)
+    tabla.cargar(FastAPI())
+    _, _, _, leidos = await _llamar(MiddlewareTopeCuerpo(app_terca, tabla), "POST", "/x", [b"a" * 150] * 5)
+    assert intentos == ["413", "413", "413"]
+    assert leidos == 1  # solo el primer trozo (que ya pasa del tope); los reintentos no piden más
