@@ -21,8 +21,10 @@ import { fileURLToPath } from 'node:url';
 // ellas, un PR que cambiaba la base o el JS se unía sin correr B-27 y el backend quedaba en rojo en el PR siguiente.
 // Validación del PR #109 (7-dic-2026): también frontend/src/dominio/, que leen las pruebas de contrato y la de paridad
 // del histórico (huellas de historico.ts, dias-habiles.ts, fechas.ts y directorio.ts en tests/unit/paridad_historico.json).
+// 7-dic-2026 (B-41/B-43): también el flujo manual backend-prueba-real.yml, cuya forma revisa
+// backend/tests/unit/test_flujo_prueba_real.py.
 export const RE_RUTAS_BACKEND =
-  /^(backend\/|supabase\/|frontend\/src\/datos\/contratos\/|frontend\/src\/dominio\/|tests\/rls\.test\.mjs$|\.github\/workflows\/backend\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
+  /^(backend\/|supabase\/|frontend\/src\/datos\/contratos\/|frontend\/src\/dominio\/|tests\/rls\.test\.mjs$|\.github\/workflows\/backend(-prueba-real)?\.yml$|scripts\/detectar-cambios-backend\.mjs$)/;
 const RE_SHA = /^[0-9a-f]{40}$/;
 const RE_CEROS = /^0+$/;
 
