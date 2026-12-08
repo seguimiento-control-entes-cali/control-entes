@@ -1592,3 +1592,22 @@ Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `s
 - **Pruebas.** Paridad con la 3.0 y transporte (`tests/unit/test_funciones_supabase.py`), reglas y rutas sin base
   (`tests/unit/test_sistema_cuentas.py`), contrato (`tests/contrato/test_contratos_sistema_cuentas.py`), 15 filas en la
   matriz endpoint × rol e integración con PostgreSQL de prueba (`tests/integracion/test_sistema_cuentas_api.py`).
+
+## 21. Enmascarado en el servidor: celular (C0) y política del asunto (B-38; 7-dic-2026, implementador; SIN validar por otro agente)
+
+Rama `feat/backend-b38`, desde `origin/main` f0c4519. Notas completas: `docs/backend/B38_ENMASCARADO.md`. Completa el
+§7 sin cambiar la base.
+
+- **Función pura** `shared/enmascarado.py` (sin web ni base; `shared` no importa `core`).
+- **Celular (decidido por Erika, C0):** admin, alcalde y control interno reciben el número completo; secretario, enlace
+  y cualquier rol desconocido, `********2233` (mismo formato que `public.ocultar_celular`,
+  `supabase/41_auditoria_oculta_celular.sql:78-83`). Se aplica en `GET /directorio/responsables`,
+  `GET /catalogos/dependencias` y `GET /actividad/notificaciones`. Con el script 42 cambiará la fuente del número, no la
+  regla.
+- **Asunto:** `ocultar_datos_personales` es copia fiel de `ocultarDatosPersonales` (3.0) y `maskPII` (2.x), con
+  paridad generada desde las dos funciones reales (477 casos). Política por ruta y rol (`PoliticaAsunto`): la vigente
+  es `POLITICA_PARIDAD_HOY` (nadie cambia lo que ve); `POLITICA_P09_RECOMENDADA` queda escrita, probada y APAGADA hasta
+  que Erika decida P-09. Una ruta no declarada oculta el asunto (negar por defecto). P-27 (contenido de la auditoría)
+  sigue pendiente; B-38 no lo toca.
+- **Efecto en la 3.0 al conectarla (bloque E):** con el número oculto, `normalizarCelular` devuelve vacío y la 3.0 no
+  muestra el número ni el botón de WhatsApp a secretario y enlace: hay que ajustar la 3.0 para mostrar el texto oculto.
