@@ -89,6 +89,8 @@ def test_la_paridad_cubre_los_casos_pedidos() -> None:
     assert any("cédula" in e.lower() or "C.C." in e for e in textos)
     assert any(any(ord(ch) > 0xFFFF for ch in e) for e in textos)  # emoji (fuera del plano básico)
     assert any(" " in e or "　" in e for e in textos)  # espacios de JavaScript que no son « »
+    assert any("\x85" in e for e in textos)  # U+0085: espacio para Python, no para JavaScript (validador B-38)
+    assert any(len(e) > 3000 for e in textos)  # textos largos (validador B-38)
     ocultos = [c for c in DATOS["casos"] if c["entrada"] and c["entrada"] != c["salida"]]
     assert any("[documento reservado]" in c["salida"] for c in ocultos)
     assert any("[nombre reservado]" in c["salida"] for c in ocultos)

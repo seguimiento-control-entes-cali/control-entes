@@ -146,7 +146,45 @@ const fijos = [
   'peticionario,Juan',
   'señora(a) Ana',
   'menor (Juan Pérez)',
-  'Sr.Juan Pérez'
+  'Sr.Juan Pérez',
+  // Casos difíciles agregados por el validador de B-38 (8-dic-2026): espacios que \s de Python sí cuenta y el de
+  // JavaScript no (U+0085, U+001C-U+001F, U+180E), tildes compuestas, mayúsculas, números con puntos y espacios,
+  // dígitos de ancho completo y textos largos.
+  'peticionario\u0085Juan Pérez',
+  'peticionario\u001cJuan\u001dPérez',
+  'peticionario᠎Juan Pérez',
+  'peticionario Juan Pérez Gómez Ruiz Díaz',
+  'C.C. 12345678',
+  'C.C. 12345678',
+  'Cédula 12345678',
+  'cédula\u0085No. 12345678',
+  'PETICIONARIO JOSÉ ÁLVAREZ ÑÚÑEZ',
+  'SEÑOR(A) ÁNGELA',
+  'SEÑORA ángela',
+  'señora Ángela María Ñañez',
+  'Peticionario Juan Pérez cédula 1 234 567',
+  'C.C. 1 234 567 890',
+  'CC 12.345.678-9',
+  'cédula N. 12.345',
+  'cédula N°: 12345',
+  'cédula nº12345',
+  'C.C １２３４５６７８',
+  'TI 12 345',
+  'NUIP: 1.0.2.3.4',
+  'xCC 123456 yCC 1234567',
+  'peticionario İsmail Şahin',
+  'peticionario Jürgen Müller',
+  'ciudadana Ẽlena',
+  'ciudadana ELENA DE LA CRUZ, cédula 12345678',
+  'favor de LA SEÑORA ANA',
+  'a favor del menor JUAN PABLO',
+  '[nombre reservado] 123456',
+  '[nombre reservado] 1.234.567...',
+  'peticionario Juan Pérez　　123456',
+  ('Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra ' +
+    'del barrio. ').repeat(60),
+  'peticionario ' + 'Juan '.repeat(500),
+  'x'.repeat(3000) + ' cédula 123456'
 ];
 
 // --- Casos generados: combinaciones deterministas (generador congruencial; sin azar del sistema) ---------------------
