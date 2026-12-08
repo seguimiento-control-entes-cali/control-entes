@@ -124,7 +124,18 @@ ahí sale la observación V-1.
 
 ## 6. Repetición final de `npm test` (con la prueba original)
 
-Ver la salida al final de este informe (se agrega al terminar la corrida).
+`npm test` con `CE_PGLITE` sobre la rama del validador (código igual a `3bb1c5f`; solo cambia este informe), 7-dic-2026
+20:45 a 21:05 aprox. Salida real (extracto):
+
+```
+activar-solo-por-funcion-48.test.mjs: 194 verificaciones OK        (UTC)
+activar-solo-por-funcion-48.test.mjs: 194 verificaciones OK        (America/Bogota)
+Todas las pruebas pasaron en UTC y America/Bogota.
+npmtest exit=0
+```
+
+Ninguna suite se omitió (con `CE_PGLITE` las pruebas de PGlite corren; la del 48 imprime «se omite» solo sin esa
+variable, `tests/activar-solo-por-funcion-48.test.mjs:14`).
 
 ## 7. Por verificar en Supabase real (lo hace quien ejecute, con la lectura previa)
 
