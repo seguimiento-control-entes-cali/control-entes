@@ -21,7 +21,7 @@
 
 - **Mensaje:** responde a tiempo a Contraloría, Procuraduría, Personería, Defensoría y otros, y cumple los planes de mejoramiento.
 - **Contenido:** requerimientos con semáforo, responsable, respuesta ORFEO y PDF; planes PM_01 (CGSC) y Formularios 14 y 14.1
-  (CGR); usuarios: Despacho, Secretaría Privada, Control Interno, secretarías y enlaces; meta de 80 usuarios simultáneos.
+  (CGR); usuarios: Despacho, Secretaría Privada, Control Interno, secretarías y enlaces; meta de 240 usuarios simultáneos (hoy unos 80).
 - **Diagrama:** ninguno (íconos de los cinco perfiles).
 
 ### 3. Qué problema resolvió

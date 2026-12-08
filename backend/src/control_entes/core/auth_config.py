@@ -15,6 +15,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
+from urllib.parse import unquote
 
 from control_entes.core.config import Config, ErrorConfiguracion
 
@@ -37,6 +38,9 @@ VAR_AUTH_RESPALDO_CACHE: Final = "CE_AUTH_RESPALDO_CACHE_S"
 RUTA_AUTH: Final = "/auth/v1"
 RUTA_JWKS: Final = "/auth/v1/.well-known/jwks.json"
 RUTA_USUARIO: Final = "/auth/v1/user"
+# Identificador del proyecto de Supabase de PRODUCCIÓN (CLAUDE.md, «Estado verificado»). Solo se usa para NEGAR: un
+# JWKS local (el de la prueba de carga, B-44) nunca se acepta junto a él.
+REF_PROYECTO_PRODUCCION: Final = "xnerfqmjgunqddpwpoep"
 
 _HTTPS: Final = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/:-]*)?$")
 _HTTP_LOCAL: Final = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?(/[A-Za-z0-9._~/:-]*)?$")
@@ -95,6 +99,14 @@ class ConfigAuth:
         jwks_url = env.get(VAR_AUTH_JWKS_URL, "").strip() or (base + RUTA_JWKS if base else "")
         if jwks_url and not _url_permitida(jwks_url, config.entorno):
             problemas.append(f"{VAR_AUTH_JWKS_URL} debe ser https://… (http://localhost solo fuera de producción)")
+        elif jwks_url and _HTTP_LOCAL.match(jwks_url) and _toca_produccion(config):
+            # B-44: la prueba de carga firma sus propios tokens con una llave de prueba y la publica en un JWKS LOCAL
+            # (http://127.0.0.1). Eso jamás puede convivir con la base o el proyecto de PRODUCCIÓN, aunque alguien
+            # ponga CE_ENTORNO=prueba por error: se niega a arrancar (docs/backend/PRUEBA_CARGA_B44.md §3).
+            problemas.append(
+                f"{VAR_AUTH_JWKS_URL} local (http://localhost) no se permite con el proyecto de producción "
+                "en CE_SUPABASE_URL o CE_BD_URL"
+            )
 
         algoritmos = _algoritmos(env.get(VAR_AUTH_ALGORITMOS, ""), problemas)
         intervalo = _numero(env, VAR_AUTH_JWKS_INTERVALO, 600.0, 60.0, 3600.0, problemas)
@@ -119,6 +131,13 @@ class ConfigAuth:
             tolerancia_s=tolerancia,
             respaldo_cache_s=cache,
         )
+
+
+def _toca_produccion(config: Config) -> bool:
+    """True si la dirección del proyecto o la cadena de la base nombran el proyecto de PRODUCCIÓN (también codificado
+    con ``%``, p. ej. ``%78nerf…``)."""
+    textos = (config.supabase_url, config.bd_url)
+    return any(REF_PROYECTO_PRODUCCION in t.lower() or REF_PROYECTO_PRODUCCION in unquote(t).lower() for t in textos)
 
 
 def _url_permitida(url: str, entorno: str) -> bool:
