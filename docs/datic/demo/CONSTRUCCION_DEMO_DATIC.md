@@ -155,8 +155,8 @@ el texto `</head>`), escapa `</script` dentro del código y falla si queda algú
 Salidas (fuera del repositorio): `Proyecto-codigo-actual/presentaciones/Demo_DATIC_Control_de_Entes_3.0.html` y
 `Escritorio/Control de Entes - Entrega DATIC/Demo/Demo_DATIC_Control_de_Entes_3.0.html`.
 
-Último armado (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.835.106 bytes (9,38 MB; tras la corrección jurídica de 0b.3-0b.5),
-SHA-256 `d226aa2ed95164c0834a2ebac763ae3bb5223808d96544be4cba8113c0d80042`; en el HTML: 4 veces «servicios en la Oficina de la
+Último armado (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.835.153 bytes (tras la corrección jurídica de 0b.3-0b.5 y la Sentencia C-209 de 2023),
+SHA-256 `f3ffaf6060bb26c5926ab3e292dae50eb5f8c02ddab10222e32c0fd79b24f5a2`; en el HTML: 4 veces «servicios en la Oficina de la
 Secretaría Privada» y 0 del texto viejo, las frases 0b.1-0b.6, 5.6a y 7.0a, y `A.encender`. Comprobaciones estáticas del primer armado: 1 script de la app en línea,
 0 referencias a `assets/`, sin service worker ni manifiesto, sin direcciones de los proyectos de Supabase, título
 «Control de Entes 3.0 · Demostración para DATIC», orden título → estilos → app → capas → guion → motor; sintaxis de app,

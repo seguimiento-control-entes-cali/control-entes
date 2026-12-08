@@ -94,9 +94,9 @@ el seguimiento es de Control Interno; el plan es de la dependencia; **nunca «ti
 la 0.3**. Frases verificadas por un agente abogado con fuentes oficiales; cada norma está en
 [FUENTES_NORMATIVAS_DEMO.md](FUENTES_NORMATIVAS_DEMO.md). Visual: fondo oscuro; un oficio en papel con su hallazgo escrito;
 abajo, un rótulo con la norma que cambia con cada frase; en la 0b.6 el papel se transforma en el tablero. **Qué no se dice**
-(lista del abogado): Ley 42 de 1993 art. 101 (derogado por el art. 166 del DL 403 de 2020); REG-ORG-0066 como vigente;
+(lista del abogado): REG-ORG-0066 como vigente;
 «Control Interno aprueba»; «incumplir el plan genera responsabilidad fiscal» (exige daño patrimonial); «la ley obliga a
-usar esta app»; «150 salarios mínimos» (son días de salario del sancionado); «todos los secretarios son ordenadores del gasto»; y el Decreto Ley 403 de 2020 art. 81 (vigencia en duda: no citar hasta verificarlo en la relatoría de la Corte Constitucional).
+usar esta app»; «150 salarios mínimos» o cualquier multa del DL 403 art. 83; «todos los secretarios son ordenadores del gasto»; los arts. 78 a 82 del Decreto Ley 403 de 2020 (inexequibles, Sentencia C-209 de 2023); y la Ley 42 de 1993 arts. 99-104, revividos por esa sentencia (texto vigente por verificar). Ver FUENTES_NORMATIVAS_DEMO.md.
 
 | #       | Voz                                                                                                       | Pantalla / acción                                                                        | Fuente                                                                                         |
 | ------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -201,7 +201,7 @@ Reemplazan las frases 5.1, 5.2, 5.4 (81 ataques: queda en el expediente) y 5.8 (
 ### Capítulo 6 · Cómo se construyó: los agentes que más pesaron (CAMBIO de Erika, 8-dic-2026, noche)
 
 Galería de 7 tarjetas (rol → lo que encontró o construyó → impacto con una cifra real, con su fuente en la tarjeta).
-Se descartó la tarjeta del abogado de control fiscal: su hallazgo (Ley 42 de 1993, art. 101 derogado) no está aún en el
+Se descartó la tarjeta del abogado de control fiscal: su hallazgo inicial (Ley 42 de 1993, art. 101 derogado) resultó incorrecto: la C-209 de 2023 lo revivió; además no está en el
 repositorio fuera de esta rama (`FUENTES_NORMATIVAS_DEMO.md`).
 
 | #   | Voz                                                                                                     | Pantalla / acción                                                                                                                                         | Fuente                                                                                                                                                |

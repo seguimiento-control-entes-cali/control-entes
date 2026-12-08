@@ -19,20 +19,24 @@ páginas. Si una cita cambia, se cambia aquí y en `GUION_DEMO_DATIC_FINAL.md` �
 
 ## Qué NO se dice (lista del agente abogado)
 
-- Ley 42 de 1993, art. 101: está derogado por el art. 166 del Decreto Ley 403 de 2020.
+- **CORREGIDO (8-dic-2026, noche)**: la afirmación anterior «Ley 42 de 1993, art. 101, derogado por el art. 166 del
+  Decreto Ley 403 de 2020» es **INCORRECTA**: la Sentencia C-209 de 2023 de la Corte Constitucional (7-jun-2023) revivió
+  los arts. 99 a 104 de la Ley 42 de 1993. Su texto vigente: **por verificar** antes de citarlo. https://www.corteconstitucional.gov.co/relatoria/2023/C-209-23.htm
 - La REG-ORG-0066 de la CGR como vigente: la subrogó la REG-ORG-0073 de 2026.
 - «Control Interno aprueba».
 - «Incumplir el plan genera responsabilidad fiscal»: la responsabilidad fiscal exige daño patrimonial.
 - «La ley obliga a usar esta app».
-- «150 salarios mínimos»: son días de salario del sancionado.
+- «150 salarios mínimos» (ni ninguna multa del Decreto Ley 403 de 2020, art. 83: su numeral 1, la multa, es inexequible y el
+  numeral 2, la suspensión, quedó condicionado; Sentencia C-209 de 2023).
 - «Todos los secretarios son ordenadores del gasto».
-- Decreto Ley 403 de 2020 art. 81 (sanciones): vigencia en duda —una compilación oficial lo marca inexequible—; no citar
-  hasta verificarlo en la relatoría de la Corte Constitucional. (Corrección del coordinador, 8-dic-2026, noche: por eso
-  cambiaron 0b.4 y 0b.5 y la 0b.3 quedó solo con la Ley 610 de 2000.)
+- **No citar los arts. 78 a 82 del Decreto Ley 403 de 2020**: la Sentencia C-209 de 2023 (7-jun-2023) declaró
+  inexequibles sus arts. 78, 79, 80, 81, 82, 85, 86, 87 y 88 (leída por otro agente del coordinador en https://www.corteconstitucional.gov.co/relatoria/2023/C-209-23.htm; este
+  constructor no la abrió). Por eso cambiaron 0b.4 (falta disciplinaria, Ley 1952 de 2019) y 0b.5 (calificación de
+  efectividad, REG-ORG-0073 art. 75), y la 0b.3 quedó solo con la Ley 610 de 2000.
 
 Comprobación hecha por el constructor (8-dic-2026): ninguna voz de `fuente/guion-datic.js` contiene «aprueba» referido a
 Control Interno, «tiempo real», «150 salarios», «0066», «42 de 1993» ni «obliga» (búsqueda con grep; la única «aprueba» de
-la voz es la 6.2, «nadie aprueba su propio trabajo», sobre los agentes).
+la voz es la 6.6, «ninguno se aprueba a sí mismo», sobre los agentes; repetida tras la corrección jurídica: tampoco «403»).
 
 ## Riesgo visible en la demo
 

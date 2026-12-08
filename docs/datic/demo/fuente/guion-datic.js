@@ -32,8 +32,8 @@ var HOJA = function (extra) {
   var filas = function (o) { return f.map(function (x, k) { return '<div class="f"><span>' + (k + 2 + o) + '</span><span>' + x[0] + '</span><span>' + x[2] + '</span><span>' + x[1] + '</span><span class="fe' + (x[4] ? ' v' : '') + '">' + x[3] + '/2026</span></div>'; }).join(''); };
   return '<div class="hoja it ver ' + (extra || '') + '"><div class="rodar">' + filas(0) + filas(f.length) + '</div></div>';
 };
-// CORRECCIÓN 8-dic-2026, noche (riesgo jurídico): la voz NO se apoya en el Decreto Ley 403 de 2020 (vigencia del art. 81 en
-// duda); 0b.4 y 0b.5 cambiadas y 0b.3 solo con la Ley 610 de 2000.
+// CORRECCIÓN 8-dic-2026, noche (riesgo jurídico): la voz no cita los artículos de sanciones declarados inexequibles por la
+// Sentencia C-209 de 2023; 0b.4 y 0b.5 cambiadas y 0b.3 solo con la Ley 610 de 2000 (FUENTES_NORMATIVAS_DEMO.md).
 // CAPÍTULO 0b · POR QUÉ IMPORTA (Erika, 8-dic-2026, por el coordinador; frases verificadas por el agente abogado con
 // fuentes oficiales, tabla en docs/datic/demo/FUENTES_NORMATIVAS_DEMO.md). Va después de la 0.2 y REEMPLAZA a la 0.3.
 // Una sola lámina oscura: el oficio en papel con su hallazgo; el rótulo de abajo cambia con cada frase y en la 0b.6 el papel
