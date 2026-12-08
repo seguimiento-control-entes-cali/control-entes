@@ -22,6 +22,7 @@ from control_entes.core.sesion import Aal, Sesion
 from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.modules.catalogos.dominio.modelos import DatosEnte
 from control_entes.modules.catalogos.infraestructura.repositorio_bd import RepositorioCatalogosBd
+from control_entes.shared.enmascarado import ocultar_celular
 from tests.ayudas import cabecera, token_de
 from tests.integracion.preparar_bd import BaseDePrueba, verificar_cadena_como_admin
 
@@ -92,7 +93,10 @@ async def test_cada_rol_lee_los_catalogos_tal_como_estan_en_la_base(
             "nombre": d["nombre"],
             "secretarioNombre": d["secretario_nombre"],
             "correo": d["correo"],
-            "telefono": d["telefono"],
+            # B-38 (decisión C0): secretario y enlace reciben solo los últimos 4 dígitos.
+            "telefono": d["telefono"]
+            if base.cuentas[clave].rol in ("admin", "alcalde", "control_interno")
+            else ocultar_celular(d["telefono"]),
             "activo": d["activo"],
             "cargoRemitente": d["cargo_remitente"],
         }

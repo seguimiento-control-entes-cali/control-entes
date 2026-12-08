@@ -10,6 +10,10 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts``) → role
 ``PUT /responsables`` crea o actualiza (la clave es dependencia + cargo, ``04:15``): responde 204 en los dos casos. Si
 la base rechaza los datos (dependencia inexistente, celular, correo o nombre incompleto: ``07_correo_institucional.sql``
 líneas 26-41) responde 422 con el MISMO texto de la base; celular o correo repetidos, 409.
+
+B-38 (decisión C0 de Erika, 5-dic-2026): ``GET /responsables`` entrega el celular completo a admin, alcalde y control
+interno, y a secretario y enlace solo los últimos 4 dígitos (``shared/enmascarado.celular_para_rol``). Escribir el
+directorio sigue siendo solo de admin y alcalde, que reciben el número completo (no vuelve a la base un número oculto).
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.directorio.aplicacion import casos
 from control_entes.modules.directorio.dominio.modelos import Responsable
 from control_entes.modules.directorio.infraestructura.repositorio_bd import RepositorioDirectorioBd
+from control_entes.shared.enmascarado import celular_texto_para_rol
 
 router = APIRouter(prefix="/api/v1/directorio", tags=["directorio"])
 
@@ -79,7 +84,11 @@ async def responsables(
 ) -> list[ResponsableDirectorio]:
     return [
         ResponsableDirectorio(
-            organismo=r.organismo, cargo=r.cargo, nombre=r.nombre, telefono=r.telefono, correo=r.correo
+            organismo=r.organismo,
+            cargo=r.cargo,
+            nombre=r.nombre,
+            telefono=celular_texto_para_rol(r.telefono, contexto.rol),
+            correo=r.correo,
         )
         for r in await casos.responsables(_repositorio(request, contexto))
     ]
