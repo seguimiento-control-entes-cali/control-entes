@@ -596,7 +596,7 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 - [ ] FastAPI con `core/`, rol `ce_app` (`0002_rol_aplicacion`), contexto de usuario por transacción.
 - [ ] Módulo `identidad` (ingreso, MFA y sesión por cookie) y `auditoria` como módulos de referencia.
 - [ ] Suite RLS a través del backend; OpenAPI → `frontend/src/datos/api/`.
-- [ ] Decidir D-19 (alojamiento) y desplegar en preproducción.
+- [ ] Decidir D-19 (alojamiento definitivo, DATIC) y desplegar en preproducción (mientras tanto, alojamiento propio: P-15, 8-dic-2026).
 
 **Requisitos de protección de datos y modelo (Ley 1581)** · agregado el 1-dic-2026. Este plan (§9 y F5 a F8) no mencionaba la
 Ley 1581 (hallazgo P29 en [../LEY_1581_README.md](../LEY_1581_README.md)); el backend debe cumplir lo siguiente, que se
