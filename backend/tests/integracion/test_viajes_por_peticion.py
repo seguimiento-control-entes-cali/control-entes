@@ -87,7 +87,11 @@ async def medicion(
         funciones=FuncionesSimuladas(),
     )
     retenidas: list[tuple[Any, Any, bool]] = []
-    monkeypatch.setattr(contexto_bd, "_devolver_sin_esperar", lambda p, c, d: retenidas.append((p, c, d)))
+    monkeypatch.setattr(
+        contexto_bd,
+        "_devolver_sin_esperar",
+        lambda pool, conexion, deshacer: retenidas.append((pool, conexion, deshacer)),
+    )
     try:
         async with httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), base_url="http://backend.prueba"
