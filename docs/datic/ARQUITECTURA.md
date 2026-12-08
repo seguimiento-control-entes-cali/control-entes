@@ -3,7 +3,8 @@
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
 diciembre de 2026.
 
-Describe la aplicación tal como está en el repositorio (`main`, commit `a772665`, 7-dic-2026). Cada afirmación lleva al
+Describe la aplicación tal como está en el repositorio (`main`, commit `a772665`, 7-dic-2026; **la parte del backend se
+actualizó el 7-dic-2026 en la noche con `main` f0c4519**: módulos de B-34 a B-37, §1, §3, §5 y §6). Cada afirmación lleva al
 lado el archivo y la línea de donde se tomó. Lo que no se pudo comprobar dice «por verificar». Reemplaza, para DATIC, a
 `docs/ARQUITECTURA.md`, que describe solo la 2.x (28-oct-2026) y no menciona la 3.0 ni el backend (auditoría del
 7-dic-2026, `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §12). El detalle de tablas está en `docs/datic/MODELO_DE_DATOS.md`.
@@ -58,7 +59,7 @@ flowchart TB
     SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
 
     subgraph BK["Backend propio · EN CONSTRUCCIÓN · NO CONECTADO"]
-        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces"]
+        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes (solo lectura)"]
     end
 
     U --> NAV
@@ -85,6 +86,8 @@ flowchart TB
     V3 -. "conexión futura, por módulos" .-> FAPI
     FAPI -. "rol ce_app sin BYPASSRLS · set local role authenticated" .-> PG
     FAPI -. "valida el token con JWKS" .-> AUTH
+    FAPI -. "archivos con el token del usuario<br/>(B-34, apagado por defecto)" .-> ST
+    FAPI -. "reenvía con el token del usuario<br/>(B-37, apagado por defecto)" .-> EF
 ```
 
 Fuentes del diagrama:
@@ -105,7 +108,8 @@ Fuentes del diagrama:
 | Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml:20-21`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs:2`, `:19`)                                                                                                                             |
 | Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml:1-4`, `:17`                                                                                                                                                                                                        |
 | Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml:2`, `:149`, `:157`                                                                                                                                                                                                       |
-| Backend: rutas existentes                                                            | `backend/openapi.json` (22 rutas: `/salud`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`); `backend/src/control_entes/main.py:148-155` |
+| Backend: rutas existentes                                                            | `backend/openapi.json` en f0c4519: 42 rutas con 53 operaciones (`/salud`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4) y `/api/v1/planes/*` (3, solo lectura)); `backend/src/control_entes/main.py:182-193` |
+| Backend: archivos y funciones del servidor con el token del usuario                  | B-34: `backend/src/control_entes/core/almacen_supabase.py`, `CE_ALMACEN_MODO`; B-37: `core/funciones_supabase.py`, `CE_FUNCIONES_MODO`; ambos apagados por defecto (`backend/.env.example:28`, `:35`; `docs/backend/DISENO_BACKEND.md` §18 y §20). Nunca `service_role` ni `x-cron-clave` (`docs/backend/VALIDACION_B37.md` §2) |
 | Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql:2-7`; `backend/src/control_entes/core/contexto_bd.py:80-84`                                                                                                                                                             |
 | Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                      |
 | Plan gratuito de Supabase, sin garantía de servicio                                  | CLAUDE.md, «Cita con DATIC el 11-dic-2026» (hallazgo F-1)                                                                                                                                                                                               |
@@ -232,7 +236,7 @@ control-entes/
 | `frontend/src/shared/`, `config/`, `styles/` | UI genérica y utilidades; lectura y validación de las variables `VITE_*`; estilos iguales a la 2.x                                                                                                                                                       | `frontend/src/config/entorno.ts:1`                        |
 | `frontend/scripts/`                          | `tipos-bd.mjs` (tipos de la base) y `huella-bd.mjs` (huella del esquema)                                                                                                                                                                                 | encabezados de ambos archivos                             |
 | `backend/src/control_entes/`                 | `main.py` (aplicación FastAPI), `core/` (configuración, conexión a la base, contexto del usuario por transacción, validación del token, permisos, errores, registro), `shared/`, `herramientas/`, `modules/`                                             | `ls backend/src/control_entes/core`                       |
-| `backend/src/control_entes/modules/`         | 7 módulos en `main` (d4ae415): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad` y `cruces`; cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Faltan archivo, requerimientos, planes y sistema/cuentas    | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
+| `backend/src/control_entes/modules/`         | 11 módulos en `main` (f0c4519): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad`, `cruces`, `requerimientos`, `sistema`, `cuentas` y `planes` (este solo con lectura; escrituras en validación, PR #128); cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Los archivos (B-34) van en `core/almacen_supabase.py`, no como módulo | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
 | `backend/tests/`                             | `unit/`, `integracion/`, `contrato/`, `permisos/`, pruebas de mutación                                                                                                                                                                                   | `ls backend/tests`                                        |
 | `supabase/`                                  | Scripts `01`-`44` (sin 11 en el instalador; sin 35, 42 ni 43), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                 | `ls supabase`; `supabase/00_instalar_todo.sql:4-5`        |
 | `scripts/`                                   | `build.mjs` (une la 2.6.2), `servidor.mjs`, `publicar-pages.mjs`, `generar-instalador.mjs`, `copia-externa.mjs`, `restaurar-respaldo.mjs`, `restaurar-archivos.mjs`, `mantener-activo.mjs`, otros                                                        | `ls scripts`                                              |
@@ -325,19 +329,21 @@ Cerrar el requerimiento (responder) sigue otro camino: se sube el PDF al depósi
 `cerrar_requerimiento`, que valida rol, dependencia, ORFEO de 10-20 dígitos, fechas y soporte
 (`frontend/src/datos/supabase/index.ts:1038-1055`; `supabase/39_alinear_permisos_planes.sql:181-215`).
 
-## 5. Flujo planeado cuando se conecte el backend (no implementado para requerimientos)
+## 5. Flujo cuando se conecte el backend (la ruta existe; la 3.0 todavía no la usa)
 
-**Estado real hoy:** el backend tiene los módulos `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad` y `cruces`
-(`backend/openapi.json`; `backend/src/control_entes/main.py:148-155`); el módulo `requerimientos` **no existe todavía** (no hay `backend/src/control_entes/modules/requerimientos/`).
-Lo de abajo es el **diseño** escrito, no código.
+**Estado real hoy (actualizado el 7-dic-2026 en la noche):** el módulo `requerimientos` **ya existe** en el backend
+(B-35, PR #119, validado en `docs/backend/VALIDACION_B34_B35.md`): `GET` y `POST /api/v1/requerimientos`, cierre con PDF,
+escalamiento y enlace del soporte (`backend/openapi.json`; `docs/backend/DISENO_BACKEND.md` §18.2). **La 3.0 no está
+conectada**: sigue hablando directo con Supabase. Lo de abajo describe el camino de una petición cuando se conecte; solo se
+ha probado contra una base PostgreSQL local con datos ficticios, no contra Supabase (B-43, por verificar).
 
 1. La 3.0 sigue iniciando sesión con supabase-js y envía su token al backend en `Authorization: Bearer`
    (`docs/backend/DISENO_BACKEND.md:109-125`).
 2. El backend valida la firma del token con las claves públicas JWKS del proyecto (ES256; verificado por curl el
    5-dic-2026 según CLAUDE.md, «Backend») y toma del token solo el usuario, el `aal` y el vencimiento; el rol y la
    dependencia los decide la base (`docs/backend/DISENO_BACKEND.md:117-118`, §14).
-3. Ruta planeada: `POST /api/v1/requerimientos`, permitida a admin y enlace, igual que `req_ins`
-   (`docs/backend/DISENO_BACKEND.md:308-314`).
+3. Ruta: `POST /api/v1/requerimientos`, permitida a admin y enlace, igual que `req_ins`
+   (`docs/backend/DISENO_BACKEND.md:308-314`, `:1502`).
 4. En una transacción corta, el backend se conecta con el rol `ce_app` (sin `BYPASSRLS`), fija el usuario con alcance
    local (`request.jwt.claims` y `request.jwt.claim.sub`) y se cambia al rol `authenticated`
    (`supabase/37_rol_aplicacion.sql:2-7`; `backend/src/control_entes/core/contexto_bd.py:80-84`). Así las mismas
@@ -349,7 +355,7 @@ Lo de abajo es el **diseño** escrito, no código.
 ```mermaid
 sequenceDiagram
     participant P as App 3.0
-    participant F as Backend FastAPI (planeado)
+    participant F as Backend FastAPI (sin conectar)
     participant A as Supabase Auth (JWKS)
     participant B as PostgreSQL
 
@@ -376,9 +382,13 @@ sequenceDiagram
 - **Código de la 2.6.2 todavía en el repositorio** (`src/`) y en el `index.html` publicado en la raíz, aunque la página
   redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026 (`src/index.html:5-23`). Sus pruebas siguen en
   `tests/`. Quitarla del todo (y de la publicación) es una tarea de limpieza pendiente.
-- **Backend incompleto**: 7 módulos hechos (B-24 a B-33, unidos en los PR #100, #103 y #109); faltan archivo,
-  requerimientos, planes y sistema/cuentas (B-34 a B-37) y el enmascarado en el servidor (B-38); sin despliegue en un servidor (dónde se aloja se define con DATIC,
-  D-19, `docs/migracion/README.md:135`).
+- **Backend incompleto** (al 7-dic-2026 en la noche, `main` f0c4519): hechos B-24 a B-33 (PR #100, #103 y #109) y,
+  validados por otro agente y unidos el 7-dic-2026, B-34 y B-35 (archivos y requerimientos, PR #119), B-36 parte 1 (lectura de planes, PR #126) y B-37 (sistema y
+  cuentas como reenvío a las Edge Functions con el token del usuario, apagado por defecto, PR #124). **En curso:** B-36
+  parte 2 (escrituras de planes, PR #128, en validación) y B-38 (enmascarado en el servidor, rama `feat/backend-b38`);
+  **sin hacer:** B-36 partes 3 y 4 (`docs/backend/B36_PLANES.md` §2). Sin despliegue en un servidor (dónde se aloja se
+  define con DATIC, D-19, `docs/migracion/README.md:135`). El rol `ce_app` existe solo en `control-entes-prueba`, sin
+  contraseña; llevarlo a producción exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
 
 ## 7. Por verificar
 
