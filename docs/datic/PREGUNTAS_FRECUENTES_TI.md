@@ -177,9 +177,9 @@ copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
 de la entrega: **[DATO POR COMPLETAR POR ERIKA: responsable y horario acordados con DATIC]**.
 
-### 20. ¿Soporta unos 80 usuarios simultáneos?
+### 20. ¿Soporta 240 usuarios simultáneos (hoy unos 80)?
 
-Es la meta escrita: 80 usuarios simultáneos con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md:23`).
+Es la meta escrita: hoy unos 80 usuarios simultáneos y, por decisión de Erika del 8-dic-2026, aguantar 240 (3 veces) con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148`). La prueba de carga B-44 mide 80, 150 y 240.
 **No se ha medido**: la prueba de carga (B-44) está bloqueada hasta tener dónde correr el backend (`:296`). Puntos a vigilar:
 el candado global de la auditoría serializa las escrituras auditadas (`MODELO_DE_DATOS.md` §11, punto 6) y los límites del
 plan gratuito de Supabase (**por verificar**). Los datos hoy son pequeños: una copia completa pesa entre 352 y 414 KB

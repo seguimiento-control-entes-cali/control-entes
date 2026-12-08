@@ -663,7 +663,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-1 | Backend sin módulos de negocio | Bloqueante | Bloques B y C |
 | AD-2 | Backend no valida todavía el token real (B-23, PR #85 en pausa) | Bloqueante | Terminar B-23 y validarlo |
 | AD-3 | Backend no se conecta a ninguna base fuera de pruebas | Bloqueante | Bloques B y D |
-| AD-4 | Sin prueba de carga (meta < 2 s con 80 usuarios) | Bloqueante | B-44 |
+| AD-4 | Sin prueba de carga (meta < 2 s con 240 usuarios; hoy unos 80) | Bloqueante | B-44 |
 | AD-5 | Ley 1581: política, aviso de privacidad, reclamos, contratos con encargados, incidentes | Bloqueante | DATIC y Planeación (§9) |
 | AD-6 | Copia solo semanal; sin tiempos de recuperación acordados | Alta | Copia diaria HECHA (5-dic-2026, prueba y producción); falta acordar con DATIC los tiempos de recuperación (RPO/RTO) y el simulacro |
 | AD-7 | Sin límite de peticiones en el backend | Alta | Bloque C |
