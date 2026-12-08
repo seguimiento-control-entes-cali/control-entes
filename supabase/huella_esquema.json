@@ -3780,7 +3780,7 @@
       ],
       "tabla": "pm_acciones",
       "nombre": "pm_acc_read",
-      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))",
+      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },

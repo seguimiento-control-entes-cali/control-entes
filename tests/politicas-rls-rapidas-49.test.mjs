@@ -383,7 +383,8 @@ await d.close();
       select 2020 + (g % 6), (select nombre from public.dependencias order by id offset (g % 20) limit 1), 'Ente', 'A tiempo'
         from generate_series(1, ${N}) g;
     insert into public.directorio (organismo, cargo, nombre)
-      select 'Organismo ficticio ' || g, 'Cargo', 'Persona' from generate_series(1, ${N}) g;
+      select (select nombre from public.dependencias order by id offset (g % 20) limit 1), 'Cargo ficticio ' || g, 'Persona'
+        from generate_series(1, ${N}) g;
     insert into public.requerimientos (radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite)
       select '2026EE' || lpad(g::text, 8, '0'), 2026, ${enteR}, (select id from public.dependencias order by id offset (g % 20) limit 1),
              'PRUEBA', '2026-10-01', '2026-10-22' from generate_series(1, ${N}) g;
