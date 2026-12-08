@@ -70,6 +70,16 @@ var PAPEL_A_PANTALLA = function (titulo) {
     '<div class="pantalla it"><div class="barra-pp"></div><div class="semaforo"><span class="r"></span><span class="y"></span><span class="g"></span></div>' +
     '<i style="width:80%"></i><i style="width:60%"></i><em>En segundos</em></div></div>' + (titulo ? '<div class="cine" style="margin-top:26px">' + P(titulo) + '</div>' : '');
 };
+// Diagramas (capítulo 5): cajas, cables que se encienden, escudos e interruptores (estilos en datic.css)
+var CAJA = function (t, b, items, cl) { return '<div class="caja it ' + (cl || '') + '"><div class="t">' + t + '</div><b>' + b + '</b><ul>' + items.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; };
+var CABLE = function (et) { return '<div class="cable it"><small>' + (et || '') + '</small><div class="hilo"></div></div>'; };
+var ESCUDO = function (ic, t) { return '<div class="escudo it"><i class="fa-solid ' + ic + '"></i><span>' + t + '</span></div>'; };
+var SW = function (b, s) { return '<div class="tj it sw"><div class="t"></div><div><b>' + b + '</b><span>' + s + '</span><div class="apagado">apagado</div></div></div>'; };
+// Muestra, uno tras otro, los elementos de la lámina que cumplen sel (desde el primero oculto, hasta «hasta» en total)
+var VER = async function (a, sel, ms, hasta) {
+  var els = document.querySelectorAll('#tg-lam ' + sel); if (!els.length) { a.clase(sel, 'ver'); return; }
+  for (var k = 0; k < els.length && (!hasta || k < hasta); k++) { if (!els[k].classList.contains('ver')) { els[k].classList.add('ver'); if (ms) await a.espera(ms); } }
+};
 var fmtFecha = function (iso) {
   var m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var p = String(iso || '').split('-'); return p.length === 3 ? +p[2] + ' de ' + m[+p[1] - 1] + ' de ' + p[0] : '';
@@ -232,11 +242,8 @@ window.TG_GUION = [
       await a.marca(/cerrado · huella/, { sel: '.toast' });
     }, '2.6']
   ] },
-  { t: 'Alertas y escalamiento', perfil: 'Control Interno', perfilSub: 'Vigila y escala', rol: CI, ir: '/alertas', frases: [
-    ['Si algo se atrasa, Control Interno lo ve en Alertas y lo escala.', async function (a) {
-      await a.marca(/^Registrar escalamiento/, { sel: 'button' });
-    }, '2.7']
-  ] },
+  // 2.7 (Alertas y escalamiento) RECORTADA el 8-dic-2026 para dar tiempo a los diagramas y la galería: era la primera del
+  // orden de recorte del guion y ahorra dos cambios de perfil. Selector que usaba: PantallaAlertas.tsx:104.
 
   // ===== CAPÍTULO 3 · PLANES DE MEJORAMIENTO, PERFIL POR PERFIL (3:20-5:20) =====
   { t: 'Planes de mejoramiento', perfil: 'Enlace de Salud', perfilSub: 'Formula su plan', rol: ENLACE, ir: '/planes',
@@ -323,7 +330,7 @@ window.TG_GUION = [
       await a.lamina(null); a.rotulo('Ingreso con dos pasos', 'Super administrador');
       await a.ingresoLento(ADMIN);
     }, '4.5'],
-    ['Sin ese código, la base de datos no le reconoce el rol de administrador.', async function (a) {
+    ['Sin ese código, la base no le reconoce el rol.', async function (a) {
       await a.lamina(L.cab('Identidad', 'Sin código, <em>no hay administrador</em>') + '<div class="g2">' +
         L.tj('fa-key', 'Contraseña + código TOTP', 'El código de 6 dígitos sale de la aplicación autenticadora del celular.') +
         L.tj('fa-database', 'La base lo exige', 'Sin el segundo paso, la base de datos no le reconoce el rol de administrador.', 'oro') +
@@ -335,25 +342,13 @@ window.TG_GUION = [
       await a.lamina(L.cab('Cuentas', 'Registro público <em>cerrado</em>', 'Prueba hecha en producción el 7 de diciembre de 2026, con un correo ficticio:') +
         '<div class="consola it"><div class="p">$ registro de una cuenta nueva (correo ficticio)</div>' +
         '<div>respuesta: <span class="r">HTTP 422 · signup_disabled</span></div>' +
-        '<div class="p">invitar una cuenta desde el panel (comprobado en el proyecto de prueba): <span class="v">sigue funcionando</span></div></div>' +
-        L.fuente('CLAUDE.md del proyecto, «REGISTRO PÚBLICO CERRADO» (7-dic-2026) · docs/datic/SEGURIDAD.md:75-78'));
+        '<div class="p">invitar una cuenta desde el panel (comprobado en el proyecto de prueba): <span class="v">sigue funcionando</span></div>' +
+        '<div class="p">toda cuenta nueva nace inactiva hasta que un administrador la activa (scripts 45 y 48)</div></div>' +
+        L.fuente('CLAUDE.md del proyecto, «REGISTRO PÚBLICO CERRADO» (7-dic-2026) · docs/datic/SEGURIDAD.md:75-78 · supabase/45_cuentas_nuevas_inactivas.sql:113-126'));
       await a.verTodo(300);
     }, '4.7'],
-    ['Y toda cuenta nueva nace inactiva hasta que un administrador la activa.', async function (a) {
-      await a.lamina(L.cab('Cuentas', 'Toda cuenta nueva <em>nace inactiva</em>') + '<div class="flujo">' +
-        '<span class="pz it">Invitación</span><span class="fl it"><i class="fa-solid fa-arrow-right"></i></span>' +
-        '<span class="pz it">Cuenta inactiva</span><span class="fl it"><i class="fa-solid fa-arrow-right"></i></span>' +
-        '<span class="pz oro it">Un administrador la activa</span></div>' +
-        L.fuente('supabase/45_cuentas_nuevas_inactivas.sql:113-126 · script 48 (activar solo por gestion-cuentas)'));
-      await a.verTodo(350);
-    }, '4.8'],
-    ['Cada dependencia solo abre sus propios documentos en PDF. El celular se oculta en la auditoría.', async function (a) {
-      await a.lamina(L.cab('Datos y documentos', 'Cada quien, <em>lo suyo</em>') + '<div class="g2">' +
-        L.tj('fa-file-pdf', 'Documentos en PDF por dependencia', 'Cada dependencia abre solo sus propios soportes (script 46).') +
-        L.tj('fa-mobile-screen', 'Celular oculto en la auditoría', 'Los registros nuevos de auditoría ya no guardan el número completo (script 41).') +
-        '</div>' + L.fuente('docs/datic/SEGURIDAD.md:44, :52'));
-      await a.verTodo(450);
-    }, '4.9'],
+    // 4.8 (cuenta nueva inactiva) pasó a la lámina de la 4.7; 4.9 (PDF por dependencia, celular) RECORTADA el 8-dic-2026:
+    // el hallazgo S-1 de los PDF se cuenta en la galería de agentes del capítulo 6.
     ['Hay una copia completa todos los días, y se guardan las últimas catorce.', async function (a) {
       await a.lamina(null);
       await a.navegar(/^Configuración$/, '/config');
@@ -362,35 +357,70 @@ window.TG_GUION = [
     }, '4.10']
   ] },
 
-  // ===== CAPÍTULO 5 · ARQUITECTURA, BACKEND Y CARGA (7:10-8:55) =====
+  // ===== CAPÍTULO 5 · ARQUITECTURA EN TRES DIAGRAMAS, Y CARGA (pedido de Erika, 8-dic-2026, noche, por el coordinador) =====
+  // Tres diagramas que se arman pieza por pieza al ritmo de la voz (frontend, backend, estructura). Reemplazan 5.1, 5.2, 5.4
+  // y 5.8 (lo que dicen quedó dentro de los diagramas). Cifras y nombres con su fuente en el pie de cada lámina.
   { t: 'Arquitectura, backend y carga', abajo: true, frases: [
-    ['Por dentro: una aplicación web en React y TypeScript, sobre PostgreSQL en Supabase.', async function (a) {
-      await a.lamina(L.cab('Despliegue actual', 'Cómo funciona hoy') + '<div class="diag">' +
-        '<div class="nodo it"><div class="t">Navegador</div><b>Control de Entes 3.0</b><ul><li>React 18 y TypeScript</li><li>Publicada en GitHub Pages</li><li>Instalable en el celular</li></ul></div>' +
-        '<div class="une it"><i class="fa-solid fa-arrow-right-arrow-left"></i><small>HTTPS</small></div>' +
-        '<div class="nodo it"><div class="t">Supabase</div><b>Servicios de datos</b><ul><li>Auth: contraseña y código</li><li>PostgreSQL 17 con RLS</li><li>Storage privado (PDF)</li><li>Funciones del servidor</li></ul></div>' +
-        '</div>' + L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:24-35 · docs/datic/ARQUITECTURA.md §1'));
-      await a.verTodo(400);
+    // M9 · DIAGRAMA 1 · FRONTEND
+    ['Por dentro, la aplicación: React y TypeScript, publicada en GitHub Pages e instalable en el celular.', async function (a) {
+      var mod = function (g, s, roles) { return '<div class="mod it" data-roles="' + roles + '"><b>' + g + '</b><span>' + s + '</span></div>'; };
+      await a.lamina(L.cab('Diagrama 1 · Frontend', 'La 3.0, <em>por dentro</em>') + '<div class="arq-fila">' +
+        CAJA('Navegador · PWA', 'Control de Entes 3.0', ['React 18.3 y TypeScript 5.8', 'Construida con Vite 6.4', 'GitHub Pages · instalable'], 'nuevo') +
+        CABLE('módulos') + '<div class="mods">' +
+        mod('Centro de mando', 'Mando, expediente, informe', 'todos') + mod('Operación', 'Tablero, requerimientos, carga ORFEO, alertas', 'todos') +
+        mod('Mejoramiento', 'Planes de mejoramiento', 'todos') + mod('Directorio', 'Entes, dependencias, gabinete', 'sup') +
+        mod('Analítica', 'Cumplimiento, cruces, histórico, reportes', 'todos') + mod('Seguridad', 'Actividad, auditoría, cuentas', 'sup') +
+        mod('Sistema', 'Configuración', 'admin') + '</div></div>' +
+        '<div class="roles it">' + ['Super administrador', 'Alcalde / Despacho', 'Control Interno', 'Secretario(a) / Director(a)', 'Enlace operativo'].map(function (r) { return '<span class="rolc">' + r + '</span>'; }).join('') + '</div>' +
+        L.fuente('frontend/package.json:28, :47, :49-50 · frontend/src/dominio/menu.ts:23-24, :26-80 · dominio/roles.ts:8-14 · frontend/src/features/'));
+      a.ver(0); a.ver(1); await a.espera(500); a.encender('.cable'); await VER(a, '.mod', 260);
     }, '5.1'],
-    ['Construimos además un servicio propio en Python, con FastAPI, que hará de intermediario.', async function (a) {
-      await a.lamina(L.cab('Arquitectura objetivo', 'Un backend propio, <em>en el medio</em>') + '<div class="diag">' +
-        '<div class="nodo it"><div class="t">Navegador</div><b>Control de Entes 3.0</b><ul><li>La misma aplicación</li></ul></div>' +
-        '<div class="une it"><i class="fa-solid fa-arrow-right"></i></div>' +
-        '<div class="nodo nuevo it"><div class="t">Nuevo · no conectado aún</div><b>Backend propio</b><ul><li>Python 3.12</li><li>FastAPI</li><li>En contenedor</li></ul></div>' +
-        '<div class="une it"><i class="fa-solid fa-arrow-right"></i></div>' +
-        '<div class="nodo it"><div class="t">Datos</div><b>PostgreSQL</b><ul><li>Las mismas reglas de permisos</li></ul></div>' +
-        '</div>' + L.fuente('backend/pyproject.toml:5, :8 · RESUMEN_EJECUTIVO.md:29'));
-      await a.verTodo(350);
+    ['Siete grupos de módulos; el menú cambia según el rol.', async function (a) {
+      VER(a, '.roles', 0); await a.espera(900);
+      var rc = document.querySelectorAll('#tg-lam .rolc'); if (rc[4]) rc[4].classList.add('sel');
+      document.querySelectorAll('#tg-lam .mod').forEach(function (m) { if (m.getAttribute('data-roles') !== 'todos') m.classList.add('fuera'); });
+    }, '5.1b'],
+    // M10 · DIAGRAMA 2 · BACKEND: hoy, mañana, seguridad por capas e interruptor
+    ['Hoy, la aplicación habla directo con Supabase: base de datos, autenticación y archivos.', async function (a) {
+      var supa = function () { return CAJA('Supabase', 'Servicios de datos', ['PostgreSQL 17 con RLS', 'Auth: contraseña y código', 'Storage privado', 'Funciones del servidor']); };
+      await a.lamina(L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
+        '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages']) + CABLE('HTTPS') + supa() + '</div>' +
+        '<div class="arq-fila manana"><span class="arq-et it">Mañana</span>' + CAJA('Navegador', 'La misma 3.0', ['Sin cambios para el usuario']) + CABLE('HTTPS') +
+        CAJA('Backend propio', 'Python 3.12 · FastAPI', ['Contenedor Docker', 'Preproducción: Render, Virginia', 'Junto a la base de prueba'], 'nuevo') + CABLE('rol ce_app') + supa() + '</div>' +
+        '<div class="escudos">' + ESCUDO('fa-key', 'Token verificado con claves públicas (JWKS)') + ESCUDO('fa-user-lock', 'Rol limitado ce_app, con RLS') +
+          ESCUDO('fa-weight-hanging', 'Tope de tamaño del cuerpo (413)') + ESCUDO('fa-link', 'Auditoría encadenada') + '</div>' +
+        '<div class="g4 grupos">' + SW('Lectura', '2 días') + SW('Requerimientos', '2 días') + SW('Planes', '3 días') + SW('Sistema y cuentas', '1 día') + '</div>' +
+        L.fuente('RESUMEN_EJECUTIVO.md:24-35 · backend/Dockerfile:12, :35 · core/auth_config.py:22 · DISENO_BACKEND.md:145, :659 · core/tope_cuerpo.py:9-11 · ' +
+          'CLAUDE.md del proyecto: Render srv en Virginia, /salud/lista «base ok» el 8-dic-2026 · interruptor.ts:2-9, :28 · CONVIVENCIA_SIN_RIESGO.md §4 (:95-100)'));
+      await VER(a, '.hoy .it', 380); a.encender('.hoy .cable');
     }, '5.2'],
-    // M9
-    ['Los revisores sembraron ochenta y un ataques de inyección contra la base. Ninguno llegó.', async function (a) {
-      await a.lamina(L.cab('Inyección SQL', 'Ataques sembrados por los revisores') + '<div class="cifras">' +
-        '<div class="cf rojo it"><b data-n="81">0</b><span>ataques de inyección sembrados en las pruebas</span></div>' +
-        '<div class="cf ok it"><b>0</b><span>llegan a la base de datos</span></div>' +
-        '</div>' + L.fuente('docs/backend/PLAN_CONSTRUCCION.md:216-218'));
-      a.ver(0); await a.cifra('[data-n]', 1600); a.ver(1);
+    ['Mañana, en el medio, nuestro backend en Python y FastAPI, ya encendido en preproducción.', async function (a) {
+      await VER(a, '.manana .it', 380); a.encender('.manana .cable');
+    }, '5.3'],
+    ['Cuatro capas lo protegen: token verificado, rol limitado, tope de tamaño y auditoría encadenada.', async function (a) {
+      await VER(a, '.escudo', 520);
     }, '5.4'],
-    // M10 · CAMBIO pedido por el coordinador (8-dic-2026, noche): prueba REAL contra control-entes-prueba (Supabase, nube),
+    ['Se conecta por grupos, con un interruptor, en ocho días hábiles. Hoy está todo apagado.', async function (a) {
+      await VER(a, '.grupos .it', 300);
+    }, '5.5'],
+    // M11 · DIAGRAMA 3 · ESTRUCTURA: repositorio y base de datos
+    ['Todo vive en un solo repositorio: aplicación, backend, scripts de base de datos, pruebas y documentos.', async function (a) {
+      var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
+      var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
+      await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
+        carp('frontend/', 'La 3.0: React y TypeScript') + carp('backend/', 'Python y FastAPI, en contenedor') + carp('supabase/', '44 scripts numerados (01 a 48) e instalador 00') +
+        carp('tests/', 'Pruebas de reglas, permisos y base') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', '8 flujos automáticos') + '</div>' +
+        '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 27 tablas, todas con RLS</div><div class="doms">' +
+        dom('Requerimientos', 'requerimientos, entes, dependencias, alertas, notificaciones') + dom('Planes', 'planes, hallazgos, acciones, avances, prórrogas') +
+        dom('Histórico, directorio y archivo', 'histórico, cargas, directorio, documentos') + dom('Seguridad', 'perfiles, accesos, auditoría encadenada, eventos') +
+        '</div><div class="base-p">Copia completa diaria · se conservan 14</div></div>' +
+        L.fuente('ls del repositorio · supabase/ (44 scripts 01-48 sin 11, 35, 42 ni 43, más el 00) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
+      await VER(a, '.carp', 260);
+    }, '5.6a'],
+    ['La base tiene veintisiete tablas, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
+      VER(a, '.base', 0); await a.espera(400); await VER(a, '.dom', 320);
+    }, '5.6b'],
+    // M13 · CAMBIO pedido por el coordinador (8-dic-2026, noche): prueba REAL contra control-entes-prueba (Supabase, nube),
     // backend con 2 procesos y hasta 20 conexiones, GitHub Actions. Dato del coordinador, POR VERIFICAR por el validador
     // (runs 48163855876, 48169931808, 48168539343, 48166960293 y 48165457173). La voz se limita a la corrida de 240 (p95 ≤ 0,26 s);
     // la de 80 tuvo p95 ≤ 1,07 s, por eso no se dice «menos de un segundo» en general. La corrida atípica se muestra.
@@ -405,7 +435,7 @@ window.TG_GUION = [
         fila(150, 'p95 ≤ 1,0 s', '0 errores / 13.370', true) + fila(150, 'atípica: p50 ~10 s', '99 errores · en estudio', false) + '</div>' +
         L.fuente('GitHub Actions, 8-dic-2026: runs 48166960293 (240), 48163855876 (80), 48169931808 y 48168539343 (150), 48165457173 (150, atípica) · dato del coordinador, por verificar'));
       a.ver(0); a.ver(1); a.ver(2); await a.cifra('[data-n]', 1500); await a.verTodo(300);
-    }, '5.6'],
+    }, '5.7a'],
     ['Con diez veces más datos no cumple. Encontramos la causa y su corrección está en revisión.', async function (a) {
       await a.lamina(L.cab('Lo que falta · prueba de volumen en una base desechable', 'Con diez veces más datos, <em>no cumple</em>') + '<div class="barras">' +
         L.bar('Volumen de hoy · 240 usuarios', 7, 'p95 1,2 s', 'ok') + L.bar('Diez veces más datos · 240', 92, 'p95 15,8 s', 'rojo') +
@@ -414,39 +444,43 @@ window.TG_GUION = [
         L.tj('fa-screwdriver-wrench', 'Corrección en revisión', 'Script 49, con validación de otro agente antes de ejecutarse.') +
         '</div>' + L.fuente('docs/backend/PRUEBA_CARGA_B44.md:231-232, :286-310 · script 49, PR #149 en validación'));
       await a.verTodo(400);
-    }, '5.7'],
-    ['El backend se enciende por grupos, con un interruptor, en ocho días hábiles. Hoy está todo apagado.', async function (a) {
-      var sw = function (b, s) { return '<div class="tj it sw"><div class="t"></div><div><b>' + b + '</b><span>' + s + '</span><div class="apagado">apagado</div></div></div>'; };
-      await a.lamina(L.cab('Conexión sin riesgo', 'Interruptor por grupos: <em>8 días hábiles</em>') + '<div class="g4">' +
-        sw('Lectura', '2 días') + sw('Requerimientos', '2 días') + sw('Planes', '3 días') + sw('Sistema y cuentas', '1 día') +
-        '</div>' + L.fuente('frontend/src/datos/api/interruptor.ts:1-9 · docs/backend/CONVIVENCIA_SIN_RIESGO.md:99'));
-      await a.verTodo(350);
-    }, '5.8']
+    }, '5.7b']
   ] },
 
-  // ===== CAPÍTULO 6 · CÓMO SE CONSTRUYÓ (8:55-9:35) =====
+  // ===== CAPÍTULO 6 · CÓMO SE CONSTRUYÓ: LOS AGENTES QUE MÁS PESARON (pedido de Erika, 8-dic-2026, noche) =====
+  // Galería de tarjetas: rol → lo que encontró o construyó → impacto con una cifra real (cada una con su fuente).
   { t: 'Cómo se construyó', abajo: true, frases: [
-    ['Se construyó con inteligencia artificial y reglas de ingeniería, bajo la supervisión de su autora.', async function (a) {
-      var pz = function (t, cl) { return '<span class="pz it ' + (cl || '') + '">' + t + '</span>'; };
-      var fl = '<span class="fl it"><i class="fa-solid fa-chevron-right"></i></span>';
-      await a.lamina(L.cab('Cómo se construyó', 'Inteligencia artificial <em>con reglas de ingeniería</em>') + '<div class="flujo">' +
-        pz('Tarea') + fl + pz('Rama') + fl + pz('Pruebas') + fl + pz('Validador', 'oro') + fl + pz('Unión') + fl + pz('Auditor', 'oro') +
-        '</div>' + L.fuente('docs/datic/PRESENTACION_DATIC.md:107, :114'));
-      await a.verTodo(220);
+    ['Los agentes que más pesaron: el auditor de DATIC, con cuarenta y dos hallazgos convertidos en tareas.', async function (a) {
+      var ag = function (rol, hizo, c, imp, f) { return '<div class="ag it"><div class="t">' + rol + '</div><p>' + hizo + '</p><div class="c">' + c + '</div><span>' + imp + '</span><small>' + f + '</small></div>'; };
+      await a.lamina(L.cab('Cómo se construyó', 'Los agentes que <em>más pesaron</em>') + '<div class="galeria">' +
+        ag('Auditor DATIC', 'Revisa como el ingeniero que recibe aplicaciones.', 'AD-1 a AD-42', 'Ej.: 35 rutas sin tope de tamaño → cerrado (PR #138)', 'AUDITORIA_DATIC.md:71 · AUDITORIA_DATIC_BLOQUE_C.md:46, :61') +
+        ag('Seguridad', 'Halló el registro público abierto y PDF visibles para todos.', '1 día', 'Scripts 45, 46 y 47 en producción el 7-dic; registro cerrado', 'SEGURIDAD.md:56, :64') +
+        ag('Rendimiento', 'Contó las idas y vueltas a la base por petición.', '36 → 12', 'Viajes por petición (RS-1, PR #147)', 'DISENO_BACKEND.md:2073 · REVISION_SENIOR_8DIC.md:101') +
+        ag('Matriz de permisos', 'Revisó cada permiso por rol contra la base.', '2 huecos', 'Prórrogas editables y escalar lo ajeno → script 44', 'MATRIZ_PERMISOS_ROLES.md:283, :291') +
+        ag('Prueba de carga', 'Con diez veces más datos, buscó la consulta lenta.', '2169 → 18 ms', 'Regla de permisos fila por fila → script 49 (en validación)', 'VALIDACION_B44.md:102') +
+        ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12.', 'No aprueba', '«Registrar la suscripción»; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
+        ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
+        '</div>');
+      await VER(a, '.ag', 0, 1);
     }, '6.1'],
-    // M11
-    ['Ciento cuarenta y un agentes registrados. Sesenta y siete fueron validadores: nadie aprueba su propio trabajo.', async function (a) {
-      await a.lamina(L.cab('Agentes', 'Nadie aprueba <em>su propio trabajo</em>') +
-        '<div class="cifras" style="margin-bottom:18px"><div class="cf oro it"><b data-n="141">0</b><span>agentes registrados (cuarto corte, 8-dic-2026)</span></div></div>' +
-        '<div class="barras">' + L.bar('Validadores', 100, '67', 'oro') + L.bar('Implementadores', 75, '50') + L.bar('Análisis, diseño, auditoría y documentos', 36, '24') +
-        '</div>' + L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :24 · PRESENTACION_DATIC.md:108-109'));
+    ['La de seguridad halló el registro abierto y PDF visibles; se corrigieron el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
+    ['La de rendimiento bajó de treinta y seis a doce los viajes a la base por petición.', async function (a) { await VER(a, '.ag', 0, 3); }, '6.3'],
+    ['La matriz de permisos encontró dos huecos reales, y la prueba de carga, una regla lenta.', async function (a) { await VER(a, '.ag', 400, 5); }, '6.4'],
+    ['El experto en Control Interno ajustó el lenguaje a la ley, y cada validador repitió las pruebas.', async function (a) { await VER(a, '.ag', 400, 7); }, '6.5'],
+    // M12
+    ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. Las decisiones fueron siempre de Erika.', async function (a) {
+      await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
+        '<div class="cifras" style="margin-bottom:18px"><div class="cf oro it"><b data-n="141">0</b><span>agentes registrados</span></div></div>' +
+        '<div class="barras">' + L.bar('Validan', 100, '67', 'oro') + L.bar('Construyen', 75, '50') + L.bar('Analizan, diseñan, auditan y documentan', 36, '24') + '</div>' +
+        '<p class="lead it" style="text-align:center;margin-top:18px">Dirección y decisiones: <em>Erika Yovanna Torres Valencia</em></p>' +
+        L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :22, :24'));
       a.ver(0); await a.cifra('[data-n]', 1400); await a.verTodo(350);
-    }, '6.2']
+    }, '6.6']
   ] },
 
   // ===== CAPÍTULO 7 · QUÉ NECESITAMOS DE DATIC Y CIERRE (9:35-10:30) =====
   { t: 'Qué necesitamos de DATIC', abajo: true, frases: [
-    ['Para llevarla a producción definitiva, necesitamos de DATIC cuatro decisiones.', async function (a) {
+    ['De DATIC necesitamos cuatro decisiones. Primera: dónde vive la producción, hoy en un plan gratuito.', async function (a) {
       var pd = function (n, b, s) { return '<div class="pd it"><div class="n">' + n + '</div><div><b>' + b + '</b><span>' + s + '</span></div></div>'; };
       await a.lamina(L.cab('Qué necesitamos de DATIC', 'Cuatro decisiones') + '<div class="pedidos">' +
         pd(1, 'Dónde vive la producción', 'Hoy: plan gratuito, sin garantía de servicio. Opciones A, B1 y B2.') +
@@ -454,8 +488,8 @@ window.TG_GUION = [
         pd(3, 'Correo institucional para los avisos automáticos', 'Hoy están apagados.') +
         pd(4, 'Revisión de seguridad y de datos personales', 'Con un responsable técnico de DATIC.') +
         '</div>' + L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:28, :58-73 · PRESENTACION_DATIC.md:135-136, :144'));
+      await a.espera(1800); a.ver(0);
     }, '7.1'],
-    ['Primera: dónde vive la producción. Hoy está en un plan gratuito, sin garantía de servicio.', function (a) { a.ver(0); }, '7.2'],
     ['Segunda: dónde se instala el backend y quién lo monitorea.', function (a) { a.ver(1); }, '7.3'],
     ['Tercera: el correo institucional para los avisos automáticos, hoy apagados.', function (a) { a.ver(2); }, '7.4'],
     ['Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC.', function (a) { a.ver(3); }, '7.5'],

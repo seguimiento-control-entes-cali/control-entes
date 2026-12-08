@@ -294,6 +294,8 @@
   };
   // Agrega una clase a un elemento de la lámina (p. ej. la fecha que se pone roja)
   A.clase = function (sel, cl) { var e = document.querySelector('#tg-lam ' + sel); if (e) e.classList.add(cl); else falta('clase', sel); };
+  // A.encender(sel): enciende (clase «on») TODOS los elementos de la lámina que cumplen sel; ej. los cables de un diagrama
+  A.encender = function (sel) { var es = document.querySelectorAll('#tg-lam ' + sel); if (!es.length) falta('encender', sel); es.forEach(function (e) { e.classList.add('on'); }); };
   A.ver = function (n) { var it = document.querySelectorAll('#tg-lam .it')[n]; if (it) it.classList.add('ver'); else falta('ver', 'elemento ' + n + ' de la lámina'); };
   A.verTodo = function (ms) {
     var l = document.querySelectorAll('#tg-lam .it');
