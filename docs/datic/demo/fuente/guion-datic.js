@@ -298,18 +298,25 @@ window.TG_GUION = [
         '</div>' + L.fuente('CLAUDE.md del proyecto (meta de Erika, 8-dic-2026) · docs/backend/PRUEBA_CARGA_B44.md:16-17'));
       await a.verTodo(450);
     }, '5.5'],
-    // M10
-    ['Con los datos de hoy: cero errores y la pantalla más lenta en un segundo y dos décimas.', async function (a) {
-      await a.lamina(L.cab('Resultado con los datos de hoy', '240 usuarios a la vez') + '<div class="cifras">' +
-        '<div class="cf oro it"><b data-n="240">0</b><span>usuarios simultáneos</span></div>' +
-        '<div class="cf ok it"><b>0</b><span>errores de 20 556 respuestas</span></div>' +
-        '<div class="cf ok it"><b data-n="1.2" data-dec="1">0</b><span>segundos (p95) en la pantalla más lenta · meta: menos de 2 s</span></div>' +
-        '</div>' + L.fuente('docs/backend/PRUEBA_CARGA_B44.md:231, :279-283'));
-      await a.verTodo(250); await a.cifra('[data-n]', 1500);
+    // M10 · CAMBIO pedido por el coordinador (8-dic-2026, noche): prueba REAL contra control-entes-prueba (Supabase, nube),
+    // backend con 2 procesos y hasta 20 conexiones, GitHub Actions. Dato del coordinador, POR VERIFICAR por el validador
+    // (runs 48163855876, 48169931808, 48168539343, 48166960293 y 48165457173). La voz se limita a la corrida de 240 (p95 ≤ 0,26 s);
+    // la de 80 tuvo p95 ≤ 1,07 s, por eso no se dice «menos de un segundo» en general. La corrida atípica se muestra.
+    ['Contra la base real: doscientas cuarenta personas a la vez, cero errores, menos de un segundo.', async function (a) {
+      var fila = function (u, p, e, ok) { return '<div class="bar it ' + (ok ? 'ok' : 'rojo') + '" style="--w:' + (ok ? 100 : 100) + '%"><span>' + u + ' usuarios</span>' +
+        '<div class="pista"><i></i></div><span class="v">' + p + ' · ' + e + '</span></div>'; };
+      await a.lamina(L.cab('Prueba real en la nube · control-entes-prueba', '4 de 5 corridas <em>cumplen</em>', 'Meta de Erika: 240 usuarios a la vez y menos de 2 s. Una corrida de 150 fue atípica: su causa está en estudio.') +
+        '<div class="cifras" style="margin-bottom:16px"><div class="cf oro it"><b data-n="240">0</b><span>usuarios a la vez</span></div>' +
+        '<div class="cf ok it"><b>0</b><span>errores en 21.286 peticiones</span></div>' +
+        '<div class="cf ok it"><b data-n="0.26" data-dec="2">0</b><span>segundos (p95, como máximo)</span></div></div>' +
+        '<div class="barras">' + fila(80, 'p95 ≤ 1,07 s', '0 errores / 6.581', true) + fila(150, 'p95 ≤ 1,0 s', '0 errores / 12.345', true) +
+        fila(150, 'p95 ≤ 1,0 s', '0 errores / 13.370', true) + fila(150, 'atípica: p50 ~10 s', '99 errores · en estudio', false) + '</div>' +
+        L.fuente('GitHub Actions, 8-dic-2026: runs 48166960293 (240), 48163855876 (80), 48169931808 y 48168539343 (150), 48165457173 (150, atípica) · dato del coordinador, por verificar'));
+      a.ver(0); a.ver(1); a.ver(2); await a.cifra('[data-n]', 1500); await a.verTodo(300);
     }, '5.6'],
     ['Con diez veces más datos no cumple. Encontramos la causa y su corrección está en revisión.', async function (a) {
-      await a.lamina(L.cab('Lo que falta', 'Con diez veces más datos, <em>no cumple</em>') + '<div class="barras">' +
-        L.bar('Datos de hoy · 240', 7, '1,2 s', 'ok') + L.bar('Diez veces más · 240', 92, '15,8 s', 'rojo') +
+      await a.lamina(L.cab('Lo que falta · prueba de volumen en una base desechable', 'Con diez veces más datos, <em>no cumple</em>') + '<div class="barras">' +
+        L.bar('Volumen de hoy · 240 usuarios', 7, 'p95 1,2 s', 'ok') + L.bar('Diez veces más datos · 240', 92, 'p95 15,8 s', 'rojo') +
         '</div><div class="g2" style="margin-top:20px">' +
         L.tj('fa-magnifying-glass-chart', 'Causa encontrada', 'Una regla de permisos que se evalúa fila por fila.', 'rojo') +
         L.tj('fa-screwdriver-wrench', 'Corrección en revisión', 'Script 49, con validación de otro agente antes de ejecutarse.') +
