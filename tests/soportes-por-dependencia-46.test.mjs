@@ -58,7 +58,10 @@ const REGISTRADOS = [P.reqA, P.reqB, P.avA, P.avB].sort();
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 46 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['46']) : leerScript('00_instalar_todo.sql'));
+  // «antes» = sin el 46 y sin el 49; «con46» = sin el 49 (el estado justo después del 46). El 49 reescribe soportes_read con
+  // (select …): la lectura previa, la verificación y la reversa del 46 ya no la reconocen (se detienen sin cambiar nada);
+  // por eso, si se deshace el 46, antes se deshace el 49 (supabase/README.md).
+  await d.exec(modo === 'antes' ? instaladorSin(['46', '49']) : instaladorSin(['49']));
   // Como en Supabase: authenticated tiene permisos de tabla sobre storage.objects y la RLS decide (rls.test.mjs:355-356)
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
@@ -329,6 +332,26 @@ for (const modo of ['antes', 'con46']) {
     eq(q, "(bucket_id = 'soportes'::text)", 'la política desconocida quedó como estaba (no se cambió nada)');
     eq((await estadoLectura(d)).estado, 'DESCONOCIDA', 'la lectura previa la marca «DESCONOCIDA»');
   }
+  await d.close();
+}
+
+// Con el instalador completo (ya trae el 49, que envuelve soportes_read con (select …)): la reversa del 46 no reconoce la
+// política y se detiene sin cambiar nada; por eso, para deshacer el 46, primero se deshace el 49.
+if (!LISTAR) {
+  const d = await abrirPglite('script 46 (con el 49)');
+  await d.exec(leerScript('00_instalar_todo.sql'));
+  const q0 = (await d.query(`select qual from pg_policies where policyname = 'soportes_read'`)).rows[0].qual;
+  let msg = '';
+  try {
+    await d.exec(DESHACER_46);
+  } catch (e) {
+    msg = e.message;
+  }
+  await d.exec('rollback').catch(() => {});
+  eq(/no es la del script 46 ni la del 01/.test(msg), true, 'con el 49 aplicado, la reversa del 46 se detiene: ' + msg);
+  eq((await d.query(`select qual from pg_policies where policyname = 'soportes_read'`)).rows[0].qual, q0, 'y no cambia soportes_read');
+  await d.exec(leerConsulta('deshacer_49.sql'));
+  eq(Object.values(await ejecutarYVerificar(d, DESHACER_46)), [true], 'deshecho antes el 49, la reversa del 46 funciona');
   await d.close();
 }
 
