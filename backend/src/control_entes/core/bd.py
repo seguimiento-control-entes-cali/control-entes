@@ -25,6 +25,7 @@ Quién fija el usuario: SOLO ``core/contexto_bd.py``. Este archivo no toca claim
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Final
 
@@ -131,3 +132,25 @@ def registrar_manejadores_bd(app: FastAPI) -> None:
     """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503) y permiso negado (403)."""
     app.add_exception_handler(BdNoDisponible, _manejar_bd_no_disponible)
     app.add_exception_handler(asyncpg.InsufficientPrivilegeError, _manejar_permiso_de_la_base)
+
+
+# --- «Listo» (AD-31; DISENO_BACKEND §23) --------------------------------------------------------------------------
+
+SEGUNDOS_PRUEBA_DE_LA_BASE: Final = 2.0
+_SQL_PRUEBA_DE_LA_BASE: Final = "select 1"
+
+
+async def la_base_responde(pool: asyncpg.Pool[asyncpg.Record], *, segundos: float = SEGUNDOS_PRUEBA_DE_LA_BASE) -> bool:
+    """``True`` si una conexión del pool (rol ``ce_app``) responde ``select 1`` antes de ``segundos``.
+
+    Sin claims ni ``set role``: no lee ninguna tabla ni dato. Al devolver la conexión corre el mismo ``reset`` de
+    siempre (verificación y ``DISCARD ALL``). Cualquier falla (pool cerrado o saturado, base caída, tiempo agotado) da
+    ``False`` y se registra solo el TIPO de error (nunca su mensaje, que podría traer la dirección de la base).
+    """
+    try:
+        async with asyncio.timeout(segundos):
+            async with pool.acquire() as conexion:
+                return bool(await conexion.fetchval(_SQL_PRUEBA_DE_LA_BASE) == 1)
+    except Exception as exc:
+        registrar(logging.WARNING, "salud_lista_base_no_responde", tipo=type(exc).__name__)
+        return False

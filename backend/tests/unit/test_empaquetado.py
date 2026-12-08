@@ -55,6 +55,12 @@ def test_dockerfile_arranca_la_fabrica_de_uvicorn_y_usa_el_lock() -> None:
     assert "uv sync --locked" in DOCKERFILE
 
 
+def test_dockerfile_arranca_uvicorn_sin_la_cabecera_server() -> None:
+    """AD-37: la cabecera «server: uvicorn» la agrega uvicorn (no la aplicación); se apaga en el arranque."""
+    cmd = next(linea for linea in DOCKERFILE.splitlines() if linea.startswith("CMD "))
+    assert '"--no-server-header"' in cmd
+
+
 def test_el_flujo_se_dispara_siempre_y_decide_con_el_trabajo_cambios() -> None:
     """AD-11: sin filtro `paths` (un flujo que no corre deja «Pending» a la comprobación obligatoria); quien decide si
     se corren las pruebas pesadas es el trabajo «cambios»."""

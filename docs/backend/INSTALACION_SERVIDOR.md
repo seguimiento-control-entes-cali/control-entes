@@ -11,15 +11,15 @@
 ## 1. Qué es y qué hace hoy
 
 - Es un servicio web (FastAPI, Python 3.12) que escucha en el puerto 8000 (`backend/Dockerfile:35`, `:40`).
-- Arranque: `uvicorn --factory control_entes.main:app_desde_entorno` (`backend/Dockerfile:40`). La fábrica lee las
+- Arranque: `uvicorn --factory control_entes.main:app_desde_entorno --no-server-header` (`backend/Dockerfile:41`; la opción, desde AD-37). La fábrica lee las
   variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:226-233`,
   `:203-207`).
 - Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **69 rutas y 85 operaciones**,
-  contadas con node sobre `paths` del archivo en main `c261bed`:
+  contadas con node sobre `paths` del archivo en main `c261bed`; con `/salud/lista` (AD-31, 8-dic-2026, rama `fix/backend-auditoria-c-medios`) son **70 rutas y 86 operaciones**:
 
 | Módulo (carpeta `backend/src/control_entes/modules/`) | Prefijo                     | Operaciones |
 | ----------------------------------------------------- | --------------------------- | ----------- |
-| (salud, en `main.py:69-80`)                           | `/salud`                    | 1           |
+| (salud, en `main.py:75-115`)                          | `/salud`, `/salud/lista`    | 2           |
 | `identidad`                                           | `/api/v1/identidad`         | 2           |
 | `auditoria`                                           | `/api/v1/auditoria`         | 2           |
 | `catalogos`                                           | `/api/v1/catalogos`         | 10          |
@@ -31,11 +31,11 @@
 | `sistema`                                             | `/api/v1/sistema`           | 11          |
 | `cuentas`                                             | `/api/v1/cuentas`           | 4           |
 | `planes`                                              | `/api/v1/planes`            | 35          |
-| **Total**                                             |                             | **85**      |
+| **Total**                                             |                             | **86**      |
 
   Los prefijos salen de `modules/*/api/rutas.py` (por ejemplo `modules/planes/api/rutas.py:51`); los routers se montan
   en `main.py:183-195`. Si alguna ruta no declara su regla de acceso, la aplicación **no arranca** (`main.py:197-199`).
-- Toda ruta, salvo `/salud`, exige sesión (`core/permisos.py:5`, `main.py:76`). Con la configuración por defecto (`CE_AUTH_MODO=apagado`) el backend
+- Toda ruta, salvo `/salud` y `/salud/lista`, exige sesión (`core/permisos.py:5`, `main.py:76`). Con la configuración por defecto (`CE_AUTH_MODO=apagado`) el backend
   **rechaza todo token** (`core/auth_config.py:4-6`, `main.py:210-213`): instalado tal cual, solo responde `/salud`.
 - El backend **no crea ni cambia tablas**: no tiene sentencias de esquema (búsqueda de `create table`, `alter table` y
   `create function` en `backend/src`: 0 archivos). La base se maneja solo con los scripts numerados de `supabase/`.
@@ -176,7 +176,7 @@ uv sync --locked --no-dev
 
 # 3. Variables de entorno (archivo fuera del repositorio) y arranque
 set -a; . /etc/control-entes/backend.env; set +a
-uv run --no-dev uvicorn --factory control_entes.main:app_desde_entorno --host 127.0.0.1 --port 8000
+uv run --no-dev uvicorn --factory control_entes.main:app_desde_entorno --host 127.0.0.1 --port 8000 --no-server-header
 ```
 
 Para dejarlo como servicio permanente (systemd u otro): por verificar con DATIC; el comando de arranque es el de arriba
@@ -237,13 +237,39 @@ probó con un proxy real (por verificar). Proxy real de la Alcaldía: **por veri
 
 | Ruta              | Qué responde                         | Uso                                                                                                    |
 | ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `GET /salud`      | `200 {"estado":"ok","version":"…"}`  | Vigilancia: «el proceso está vivo». Pública, no necesita sesión ni consulta la base (`main.py:72-80`). |
-| `GET /salud/lista` | (no existe en main)                 | Comprobaría que llega a la base. No está construida (no figura en `backend/openapi.json`); ver P-12 en `PREGUNTAS_ABIERTAS.md:19`. |
+| `GET /salud`      | `200 {"estado":"ok","version":"…"}`  | «Vivo»: el proceso responde. Pública, no necesita sesión ni consulta la base (`main.py:75-83`). La usa el `HEALTHCHECK` del contenedor (`backend/Dockerfile:36-37`). |
+| `GET /salud/lista` | `200 {"estado":"lista","base":"ok"}` · `503 {"estado":"no_lista","base":"falla"}` (con `Retry-After: 5`) · `200 {"estado":"lista","base":"no_configurada"}` | «Listo» (AD-31, 8-dic-2026, sin validar): la base responde `select 1` con la conexión de `ce_app` en menos de 2 s (`main.py:93-115`, `core/bd.py:136-162`). Pública, sin sesión, sin versión ni detalles del error. Sin `CE_BD_URL` dice `no_configurada` (forma de arranque admitida: las rutas que usan la base responden 503). Para el proxy y el monitor: solo `base = "ok"` es «listo para producción». |
+
+El `HEALTHCHECK` del contenedor sigue mirando `/salud` (vivo) a propósito: si mirara `/salud/lista`, una caída de la
+base marcaría el contenedor como dañado y un orquestador podría reiniciarlo sin que eso arregle nada. El proxy o el
+monitor (B-53) usan `/salud/lista` para dejar de enviarle tráfico mientras la base no responda. Qué componentes más
+debería revisar (claves JWKS cargadas, almacén, funciones): por decidir (AD-31 pedía también esos; hoy solo la base).
 
 `version` sale del paquete (`core/config.py:70-75`); hoy `0.1.0` (`backend/pyproject.toml:3`). Mostrarla en una ruta
-pública es el hallazgo AD-25 (riesgo bajo, `docs/backend/AUDITORIA_DATIC.md:95`).
+pública es el hallazgo AD-25 (riesgo bajo, `docs/backend/AUDITORIA_DATIC.md:95`); `/salud/lista` no la muestra.
 Cualquier otra ruta sin sesión válida responde 401/403 (o 404 si no existe) en formato de error estándar
-(`application/problem+json`) con un `id_peticion`; las que necesitan algo apagado responden 503 (sección 3).
+(`application/problem+json`) con un `id_peticion`; las que necesitan algo apagado responden 503 (sección 3). Desde
+AD-41 (8-dic-2026, sin validar) el 404 de una dirección inexistente y el 405 de un método no admitido también salen en
+español con ese mismo formato (`core/errores.py`, `detalle_en_espanol`).
+
+### 7.1 Cabeceras de seguridad (AD-37, 8-dic-2026, sin validar)
+
+Toda respuesta del backend, también los errores (401, 403, 404, 405, 413, 422, 500, 503) y la respuesta previa de
+CORS, lleva (`core/cabeceras_seguridad.py`, el intermedio más externo, `main.py:222-223`):
+
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: no-referrer`;
+- `Cache-Control: no-store` (si una ruta fija el suyo, se respeta).
+
+La cabecera `server: uvicorn` no se envía: el `CMD` del contenedor arranca con `--no-server-header`
+(`backend/Dockerfile:41`); el comando del camino B (sección 5) también la lleva.
+
+`Strict-Transport-Security` (HSTS) **no** la pone el backend: solo tiene efecto sobre HTTPS y el HTTPS lo termina el
+proxy de DATIC (sección 6). Debe ponerla el proxy, por ejemplo en nginx
+`add_header Strict-Transport-Security "max-age=31536000" always;` (valor por acordar con DATIC; no se probó contra un
+proxy real). Tampoco se pone `Content-Security-Policy`: el backend no sirve páginas (solo JSON y archivos como descarga);
+la única es `/docs`, apagada en producción, que carga Swagger desde un CDN
+(`fastapi/openapi/docs.py:79`, versión instalada) y se rompería con una política estricta.
 
 ## 8. Registros (logs)
 

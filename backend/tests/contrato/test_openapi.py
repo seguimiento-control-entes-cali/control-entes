@@ -25,6 +25,7 @@ def test_el_archivo_versionado_coincide_con_la_aplicacion() -> None:
 # matriz endpoint × rol de B-26, ``tests/permisos/test_matriz_endpoint_rol.py``).
 RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/salud": {"get"},
+    "/salud/lista": {"get"},  # AD-31
     "/api/v1/identidad/yo": {"get"},
     "/api/v1/identidad/acceso": {"post"},
     "/api/v1/auditoria/eventos": {"get"},

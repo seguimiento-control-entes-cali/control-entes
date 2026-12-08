@@ -43,7 +43,7 @@ from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_a
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
-from control_entes.core.tope_cuerpo import tope_de_cuerpo
+from control_entes.core.tope_cuerpo import entero_de_content_length, tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.planes.aplicacion import avances_documentos as casos
 from control_entes.modules.planes.dominio.avances_documentos import (
@@ -119,8 +119,9 @@ def _reloj_ms() -> int:
 
 async def _cuerpo_con_limite(request: Request, limite: int, mensaje: str) -> bytes:
     """Lee el cuerpo sin pasar de ``limite`` (uno mayor se corta y responde 413 sin guardarse entero)."""
-    declarado = request.headers.get("content-length", "")
-    if declarado.isdigit() and int(declarado) > limite:
+    # H-2 del PR #138: solo dígitos ASCII (``"²".isdigit()`` es True y ``int("²")`` falla)
+    declarado = entero_de_content_length(request.headers.get("content-length", ""))
+    if declarado is not None and declarado > limite:
         raise ErrorApi(413, mensaje, Codigo.DATOS_INVALIDOS)
     leido = bytearray()
     async for trozo in request.stream():

@@ -67,16 +67,25 @@ _CODIGO_POR_ESTADO: dict[int, Codigo] = {
 }
 
 _TITULOS: dict[int, str] = {
+    400: "Petición no válida",
     401: "No autenticado",
     403: "Sin permiso",
     404: "No encontrado",
     405: "Método no permitido",
     409: "Conflicto",
-    413: "Archivo demasiado grande",
+    413: "Contenido demasiado grande",  # archivos y cuerpos JSON (H-4 del PR #138); el `detail` dice cuál
     422: "Datos inválidos",
     429: "Demasiadas solicitudes",
     500: "Error interno",
     503: "Servicio no disponible",
+}
+
+# AD-41: el enrutador de Starlette responde 404 y 405 con el texto en inglés de HTTPStatus ("Not Found", "Method Not
+# Allowed"). Cuando el detalle es ese texto por defecto, se cambia por uno en español; un detalle propio de la ruta se
+# deja tal cual.
+_DETALLES_EN_ESPANOL: dict[int, str] = {
+    404: "La dirección solicitada no existe.",
+    405: "Esta dirección no admite el método usado.",
 }
 
 
@@ -112,7 +121,8 @@ def cuerpo_problema(
     errores: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Arma el cuerpo del problema; ``errores`` (opcional) lista los campos inválidos sin sus valores."""
-    titulo = _TITULOS.get(estado) or HTTPStatus(estado).phrase
+    # AD-41: un estado sin título propio no cae en la frase en inglés de HTTPStatus
+    titulo = _TITULOS.get(estado) or ("Error del servidor" if estado >= 500 else "Error en la petición")
     cuerpo: dict[str, Any] = {
         "type": f"{PREFIJO_TIPO}{codigo.value}",
         "title": titulo,
@@ -144,10 +154,24 @@ async def _manejar_error_api(request: Request, exc: Exception) -> JSONResponse:
     return respuesta_problema(request, exc.estado, exc.detalle, exc.codigo, exc.cabeceras)
 
 
+def detalle_en_espanol(estado: int, detalle: str) -> str:
+    """El detalle de la ruta; si viene vacío o es la frase en inglés de ``HTTPStatus``, uno en español (AD-41)."""
+    try:
+        frase_en_ingles = HTTPStatus(estado).phrase
+    except ValueError:
+        frase_en_ingles = ""
+    if detalle and detalle != frase_en_ingles:
+        return detalle
+    if estado in _DETALLES_EN_ESPANOL:
+        return _DETALLES_EN_ESPANOL[estado]
+    titulo = _TITULOS.get(estado)
+    return f"{titulo}." if titulo else "No se pudo atender la petición."
+
+
 async def _manejar_http(request: Request, exc: Exception) -> JSONResponse:
     exc = cast(StarletteHTTPException, exc)
     codigo = _CODIGO_POR_ESTADO.get(exc.status_code, Codigo.OTRO)
-    detalle = str(exc.detail) if exc.detail else HTTPStatus(exc.status_code).phrase
+    detalle = detalle_en_espanol(exc.status_code, str(exc.detail) if exc.detail else "")
     return respuesta_problema(request, exc.status_code, detalle, codigo, dict(exc.headers or {}))
 
 

@@ -27,6 +27,9 @@ from control_entes.core.errores import Codigo, respuesta_problema
 
 CABECERA_ID: Final = "X-Request-ID"
 NOMBRE_REGISTRADOR: Final = "control_entes"
+# Llave en ``scope["state"]``: plantilla REGISTRADA de la ruta cuando la respuesta sale antes del enrutador (el 413 por
+# ``Content-Length`` de ``core/tope_cuerpo.py``; H-3 del PR #138). Nunca la dirección escrita por el cliente.
+ESTADO_PLANTILLA: Final = "plantilla_ruta_sin_enrutar"
 _ID_VALIDO = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 
 registrador = logging.getLogger(NOMBRE_REGISTRADOR)
@@ -65,9 +68,12 @@ def plantilla_de_ruta(scope: Mapping[str, Any]) -> str:
     """Dirección con los parámetros de ruta reemplazados por ``{nombre}`` (nunca la dirección real).
 
     Si ninguna ruta coincidió (404, 405) se devuelve ``(sin_ruta)``: la dirección escrita por el cliente no se registra.
+    Si el 413 por ``Content-Length`` salió antes del enrutador, la plantilla que encontró ``core/tope_cuerpo.py``.
     """
     if scope.get("route") is None:
-        return "(sin_ruta)"
+        estado: Mapping[str, Any] = scope.get("state") or {}
+        plantilla = estado.get(ESTADO_PLANTILLA)
+        return plantilla if isinstance(plantilla, str) and plantilla else "(sin_ruta)"
     ruta = str(scope.get("path", ""))
     parametros: Mapping[str, Any] = scope.get("path_params") or {}
     por_valor = {str(v): k for k, v in parametros.items()}

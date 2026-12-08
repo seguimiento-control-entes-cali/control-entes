@@ -33,6 +33,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from control_entes.core.config import TOPE_CUERPO_POR_DEFECTO
 from control_entes.core.errores import Codigo, respuesta_problema
+from control_entes.core.registro import ESTADO_PLANTILLA
 
 LLAVE_BYTES: Final = "x-tope-cuerpo-bytes"
 LLAVE_MENSAJE: Final = "x-tope-cuerpo-mensaje"
@@ -101,11 +102,18 @@ class TablaDeTopes:
         self._rutas = tuple(rutas)
         self.cargada = True
 
-    def para(self, metodo: str, ruta: str) -> tuple[int, str]:
-        """(tope, mensaje) de la primera ruta que coincide con método y dirección (el orden del enrutador)."""
+    def buscar(self, metodo: str, ruta: str) -> TopeDeRuta | None:
+        """La primera ruta que coincide con método y dirección (el orden del enrutador); ``None`` si ninguna."""
         for r in self._rutas:
             if metodo in r.metodos and r.patron.match(ruta):
-                return r.tope, r.mensaje
+                return r
+        return None
+
+    def para(self, metodo: str, ruta: str) -> tuple[int, str]:
+        """(tope, mensaje) de la ruta que coincide o, si ninguna, los de defecto."""
+        r = self.buscar(metodo, ruta)
+        if r is not None:
+            return r.tope, r.mensaje
         return self.tope_por_defecto, mensaje_por_defecto(self.tope_por_defecto)
 
 
@@ -117,12 +125,20 @@ def _ruta_de(scope: Scope) -> str:
     return ruta
 
 
+def entero_de_content_length(texto: str) -> int | None:
+    """El número de un ``Content-Length`` si son solo dígitos ASCII; si no, ``None`` (no se confía en él).
+
+    ``isascii``: ``"²".isdigit()`` es True pero ``int("²")`` falla con ``ValueError`` (validación del PR #138, H-1 y
+    H-2). Lo usan este middleware y las lecturas binarias de los módulos (catálogos, planes y requerimientos).
+    """
+    texto = texto.strip()
+    return int(texto) if texto.isascii() and texto.isdigit() else None
+
+
 def _content_length(scope: Scope) -> int | None:
     for nombre, valor in scope.get("headers", []):
         if nombre == b"content-length":
-            texto = valor.decode("latin-1").strip()
-            # isascii: "²".isdigit() es True pero int("²") falla (validación del PR #138).
-            return int(texto) if texto.isascii() and texto.isdigit() else None
+            return entero_de_content_length(valor.decode("latin-1"))
     return None
 
 
@@ -139,10 +155,19 @@ class MiddlewareTopeCuerpo:
             return
         if not self.tabla.cargada:  # negar por defecto: sin tabla no se atiende a nadie
             raise RuntimeError("La tabla de topes de cuerpo no se cargó (main.crear_app)")
-        tope, mensaje = self.tabla.para(str(scope.get("method", "")), _ruta_de(scope))
+        ruta_de_tope = self.tabla.buscar(str(scope.get("method", "")), _ruta_de(scope))
+        if ruta_de_tope is not None:
+            tope, mensaje = ruta_de_tope.tope, ruta_de_tope.mensaje
+        else:
+            tope = self.tabla.tope_por_defecto
+            mensaje = mensaje_por_defecto(tope)
 
         declarado = _content_length(scope)
         if declarado is not None and declarado > tope:
+            # H-3 del PR #138: el enrutador no llegó a correr; el registro anota la PLANTILLA registrada de la ruta
+            # (nunca la dirección escrita por el cliente), o «(sin_ruta)» si no coincide con ninguna.
+            if ruta_de_tope is not None:
+                scope.setdefault("state", {})[ESTADO_PLANTILLA] = ruta_de_tope.plantilla
             respuesta = respuesta_problema(Request(scope), 413, mensaje, Codigo.DATOS_INVALIDOS)
             await respuesta(scope, receive, send)
             return
