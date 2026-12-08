@@ -1,7 +1,7 @@
 # B-37 · Módulos `sistema` y `cuentas` (proxy a las Edge Functions con el token del usuario)
 
-Implementador: agente B-37, 7-dic-2026. Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. **Estado: hecho, SIN
-validar por otro agente.** No toca la 2.x (`src/`), la 3.0 (`frontend/`), `supabase/` ni Supabase.
+Implementador: agente B-37, 7-dic-2026. Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. **Estado: hecho y
+validado por otro agente** (`VALIDACION_B37.md`; unido en el PR #124). No toca la 2.x (`src/`), la 3.0 (`frontend/`), `supabase/` ni Supabase.
 
 Resumen corto en `docs/backend/DISENO_BACKEND.md` §19. Aquí van las notas largas: qué hace cada función de Supabase
 para una persona y qué solo para la tarea programada, la tabla de errores, las diferencias con la 3.0 y lo que queda por

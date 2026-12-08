@@ -1,7 +1,7 @@
 [project]
 name = "control-entes-backend"
 version = "0.1.0"
-description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI, bloque A (esqueleto sin base de datos)."
+description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI con los módulos de negocio (bloques A a C; conexión a Supabase apagada por defecto)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
