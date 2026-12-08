@@ -143,3 +143,92 @@ Atención en la parte 4: `pm_importar` recibe la `CargaPlan` de la 3.0 (`fronten
 modelo de entrada se arma con sus campos y topes de tamaño, y la prueba de paridad usa el lector de Excel de la 3.0.
 `pm_papelera` y `pm_restaurar` leen `audit_log`: probar que una dependencia no recupera nada ajeno. «Registrar la
 suscripción» (script 43, aún no escrito) cambiará la parte 2 o la 4: revisar el contrato cuando se una.
+
+## 3. Parte 2 · escrituras de plan, hallazgo, acción y traslado (hecha el 7-dic-2026, SIN validar por otro agente)
+
+Rama `feat/backend-b36-p2` (desde la parte 1; unida con `origin/main` 0207747, PR #126). No toca la 2.x, la 3.0,
+`supabase/` ni Supabase.
+
+### 3.1 Rutas (`modules/planes/api/rutas.py`, prefijo `/api/v1/planes`)
+
+| Ruta | Roles en la ruta (= políticas de la base) | Respuesta | En la 3.0 |
+|---|---|---|---|
+| `POST /plan`, `PUT /plan/{plan_id}` | admin, control interno (`pm_planes_ins`/`upd`, 28:205-212 y 39:105-109) | 201 / 200 `{"id"}` | `guardar('plan', …)` (`index.ts:631-647`) |
+| `DELETE /{plan_id}` | admin, control interno | 204 | `eliminarPlan` → RPC `pm_eliminar_plan` (`index.ts:653-656`, 19:151) |
+| `POST /hall`, `DELETE /hall/{id}` | admin, control interno (`pm_hall_ins`/`del`, 39:110-113) | 201 / 204 | `guardar('hall')`, `eliminar('hall')` (`index.ts:649-652`) |
+| `PUT /hall/{id}` | los 4 roles (`pm_hall_upd`, 28:230-234) | 200 | `guardar('hall', …, id)` |
+| `POST /acc`, `PUT /acc/{id}` | los 4 roles (`pm_acc_ins`/`upd`, 28:244-256) | 201 / 200 | `guardar('acc')` |
+| `DELETE /acc/{id}` | admin, secretario, enlace (`pm_acc_del`, 39:96-100) | 204 | `eliminar('acc')` |
+| `POST /tras`, `PUT /tras/{id}`, `DELETE /tras/{id}` | admin, control interno (`pm_tras_write`, 18:35-37) | 201 / 200 / 204 | `guardar('tras')`, `eliminar('tras')` |
+
+El rol de la ruta es una barrera ADICIONAL (defensa en profundidad); la que decide es la base: toda escritura va en
+`TransaccionesDeUsuario` de escritura como el usuario (`set local role authenticated` y sus claims), con las políticas
+RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), la guarda H1 del 40 y
+`pm_calificacion_guard` (20:59-73). El backend no escribe en `audit_log` (lo escriben los disparadores; la prueba lo comprueba).
+
+### 3.2 Decisiones
+
+- Cuerpos cerrados por tipo (`api/esquemas_escritura.py`, `extra="forbid"`, `strict=True`) con SOLO las columnas que
+  escriben las pantallas de la 3.0 (`Formularios.tsx`, `Formulacion.tsx`, `Norma.tsx`, `Evaluacion.tsx`); la prueba de
+  contrato busca cada columna en esas fuentes y compara tipos y nulos con la huella (`supabase/huella_esquema.json`).
+  Al crear, todas las columnas son obligatorias (la 3.0 siempre las manda); al actualizar, solo cambian las recibidas
+  (`model_fields_set`); un `null` explícito se guarda si la columna lo admite y si no da 422 «El campo X no puede quedar vacío».
+- SQL literal y en la lista blanca: la actualización parcial usa `col = case when 'col' = any($1::text[]) then $n else col end`.
+- 0 filas actualizadas o borradas → en la misma transacción, ¿el usuario ve la fila? sí → 403 «Tu rol no tiene permiso
+  para esta operación»; no → 404 «El registro no existe» (`DELETE /{plan_id}`: «El plan no existe»).
+- Errores: `pm_hallazgos_numero_unq` (13:58) → 409 «Ya existe un hallazgo con ese número en el plan»;
+  `pm_acciones_fechas_ok` (13:82) → 422 «La fecha de terminación no puede ser anterior a la de inicio» (los dos textos
+  de `errorPlanes`, `index.ts:117-123`); `raise exception` de disparadores y funciones → 422 con el texto de la base
+  tal cual; política RLS que rechaza la fila → 403; llave foránea → 422 «El plan, el hallazgo, la dependencia o el
+  oficio indicado no existe»; número fuera de rango → 422.
+
+### 3.3 Diferencias con la 3.0 (para la conexión, bloque E)
+
+1. Una ruta por tipo en vez de `guardar(tipo, …)` con un diccionario libre; columnas desconocidas o que llena la base → 422.
+2. Hallazgo con número repetido: 409 (en la 3.0, `ErrorDatos('otro')`); mismo texto.
+3. Actualizar o borrar lo que no se ve o no existe: 403/404. En la 3.0, PostgREST con 0 filas NO da error: p. ej. la
+   dependencia que edita una acción de un hallazgo enviado ve «Acción actualizada» sin que nada cambie
+   (`index.ts:633-639` no revisa filas). El backend sí avisa.
+4. `pror` e `inf` siguen fuera (partes 3 y 4, §2).
+
+### 3.4 Hallazgos (para decidir; no se cambió nada fuera de B-36)
+
+1. **Hallazgo creado a mano sin dependencia**: el formulario de hallazgo de la 3.0 no envía `dependencia_id`
+   (`Formularios.tsx:401-410`) y solo el cargue del informe lo llena (18, 29). Sin él, la dependencia no puede crear
+   acciones (`pm_acc_ins` exige `h.dependencia_id = current_dep()`, 28:244-248) y el Super administrador tampoco
+   (40, «Las acciones las formula la dependencia…»). Por verificar con Erika y Control Interno si es intencional.
+2. **Texto engañoso para otra dependencia**: si una dependencia intenta crear una acción en un hallazgo ajeno, la
+   frena primero `pm_acciones_guard` (13:126-131), cuya consulta corre con el RLS del usuario, no ve el hallazgo y
+   responde «La acción no corresponde al plan de su hallazgo» (422) en vez de «sin permiso». No escribe nada.
+3. `obs_ci_at` y `daci_por` los manda el navegador, igual que en la 3.0; la base no los comprueba.
+4. `trg_pm_planes_suscribir_guard` (`update of estado`) se dispara en toda actualización de plan del backend, porque
+   el SQL literal asigna todas las columnas (inofensivo: el valor no cambia).
+5. Hallado al probar: el plan de la prueba es de la Res. 24.043 (20:46-56) y `pm_calificacion_guard` rechaza el 1;
+   el backend devuelve su texto tal cual (422).
+6. Fuera de B-36: `C:\Users\erika.torres\Herramientas\pg-prueba.log` pesa 438 MB (PostgreSQL portátil).
+
+### 3.5 Pruebas (salidas reales, 7-dic-2026, PostgreSQL portátil 54329, `CE_EXIGIR_BD=1`)
+
+- Nuevas: `tests/unit/test_planes_escrituras.py`, `tests/contrato/test_contratos_planes_escrituras.py`,
+  `tests/integracion/test_planes_escrituras_api.py` (23 pruebas en base propia con datos ficticios: sin sesión 401 e
+  inactivo 403; H1; la dependencia no cambia causa/acciones de un hallazgo enviado o validado; el Super administrador
+  no cambia la formulación pero sí califica; Control Interno observa, verifica y evalúa pero no formula; otra
+  dependencia no escribe lo ajeno; 409/422 con los textos de `errorPlanes`; borrar plan con la función; traslados) y
+  12 filas nuevas en `tests/permisos/matriz_esperada.py`.
+- Sin base: `uv run pytest tests/unit tests/contrato tests/permisos` → `1769 passed, 4 skipped, 9 xfailed in 192.49s`.
+- Integración: `tests/integracion/test_planes_escrituras_api.py tests/integracion/test_matriz_endpoint_rol_bd.py
+  tests/integracion/test_planes_api.py` → `113 passed in 175.84s`. (Corrida anterior: 2 fallas de la PRUEBA, no del
+  código: calificación 1 en un plan 24.043 y el texto del hallazgo 2 de §3.4; corregidas.)
+- `ruff check` «All checks passed!»; `ruff format --check` «195 files already formatted»; `mypy` «no issues found in
+  194 source files»; `lint-imports` «4 kept, 0 broken»; `openapi --revisar` «openapi.json está al día»;
+  `esquema_conocido --revisar` «está al día con supabase/huella_esquema.json».
+- Mutaciones (cada una restaurada después; `git status` limpio): quitar `extra="forbid"`, quitar `strict`, dar a
+  control interno el borrado de acciones, dar a secretario las rutas de supervisión, aceptar nulos en columnas no
+  nulas, quitar los textos de `errorPlanes`, quitar la traducción RLS → 403 (todas detectadas por las pruebas de
+  unidad: 1 fallo cada una) y responder siempre 404 con 0 filas (detectada por la integración: `1 failed, 11 passed`).
+
+### 3.6 Por verificar
+
+- Paridad con la 3.0 contra `control-entes-prueba` (B-41/B-43), no hecha.
+- El hallazgo 1 de §3.4 (decisión de negocio).
+- «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /plan`.
