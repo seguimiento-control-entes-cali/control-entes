@@ -303,7 +303,15 @@ tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).
   mismo reportó; PDF ajeno, reusado y fuera de formato rechazados; otra dependencia no ve ni descarga; purgar solo
   admin y solo en papelera; sin sesión 401; inactivo 403) y 8 filas nuevas en `tests/permisos/matriz_esperada.py`.
 - Antes de unir con main: unidad `136 passed`; contrato `6 passed`; integración `26 passed in 129.10s`.
-- SALIDAS_DESPUES_DE_UNIR
+- Después de unir con `origin/main` 986224a: sin base `uv run pytest tests/unit tests/contrato tests/permisos` →
+  `2104 passed, 4 skipped, 9 xfailed in 240.23s`; integración `tests/integracion/test_planes_avances_api.py
+  tests/integracion/test_matriz_endpoint_rol_bd.py` → `99 passed in 259.90s`; `ruff check` «All checks passed!»;
+  `ruff format --check` «230 files already formatted»; `mypy` «no issues found in 229 source files»; `lint-imports`
+  «4 kept, 0 broken»; `openapi --revisar` «al día»; `esquema_conocido --revisar` «al día».
+- Hallado al unir: el modelo `RevisionEntrada` de esta parte chocaba de nombre con el de `cruces`; FastAPI renombraba
+  los dos esquemas y fallaba `test_las_firmas_de_cruces_son_las_que_usa_el_cuerpo` (`1 failed, 2102 passed`). Se
+  renombró a `RevisionAvanceEntrada` y una prueba nueva de contrato impide otro choque (con el nombre viejo falla:
+  `1 failed, 6 passed`).
 - Mutaciones (cada una restaurada con `git checkout`): admin admitido en reportar (1 falla, integración); sin la
   comprobación de plan en formulación (1, unidad); purgar borra el archivo antes de comprobar (4); descarga sin
   `ruta_valida` (1, integración); sin revisar la cabecera `%PDF-` (2); `txt` con `strip` de Python (1); subir
