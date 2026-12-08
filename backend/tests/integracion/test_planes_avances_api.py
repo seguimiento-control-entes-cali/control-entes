@@ -576,3 +576,62 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
         f"{API}/archivos/contenido", params={"deposito": "soportes", "path": "../x.pdf"}, headers=e.h("admin")
     )
     _error(r, 422)
+
+
+# --- validación (8-dic-2026): rutas manipuladas y saltos entre depósitos ------------------------------------------
+
+
+async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno) -> None:
+    """Validador de B-36 p3: la dependencia B no llega al soporte de A ni a un documento de A por ninguna forma de
+    escribir la ruta (``..``, barras de más, ``%2F``, mayúsculas, otro depósito, bytes de control); la A sí llega a lo
+    suyo con la ruta exacta, también si la barra viaja codificada como ``%2F``."""
+    (avance_a,) = await e.avances_de(AV1)
+    ruta = str(avance_a["soporte_path"])
+    url = f"{API}/archivos/contenido"
+    for path in (
+        "../" + ruta,
+        "./" + ruta,
+        ruta.replace("/", "//", 1),
+        "/" + ruta,
+        ruta + "/",
+        ruta.replace("/", "/../", 1),
+        ruta.replace("/", "\\"),
+        ruta + "\x00",
+        ruta + "?x=1",
+        ruta + "#x",
+        "%2E%2E/" + ruta,
+        "pm/" + "a" * 1100,
+    ):
+        _error(await e.cliente.get(url, params={"deposito": "soportes", "path": path}, headers=e.h("secB")), 422)
+    for deposito in ("respaldos", "plantillas", "Soportes", "SOPORTES", "soportes/..", ""):
+        r = await e.cliente.get(url, params={"deposito": deposito, "path": ruta}, headers=e.h("secB"))
+        _error(r, 422)
+    # Con formato válido pero de otra cuenta, en mayúsculas o en el otro depósito: «no existe» (la política decide)
+    for deposito, path in (("soportes", ruta), ("soportes", ruta.upper()), ("archivo", ruta)):
+        r = await e.cliente.get(url, params={"deposito": deposito, "path": path}, headers=e.h("secB"))
+        _error(r, 404, MENSAJE_ARCHIVO_NO_EXISTE)
+    # La barra codificada (%2F) llega decodificada y la decide la política igual que la ruta normal
+    crudo = f"{url}?deposito=soportes&path={ruta.replace('/', '%2F')}"
+    _error(await e.cliente.get(crudo, headers=e.h("secB")), 404, MENSAJE_ARCHIVO_NO_EXISTE)
+    r = await e.cliente.get(crudo, headers=e.h("secA"))
+    assert r.status_code == 200, r.text
+    assert r.content == PDF
+    assert r.headers["content-disposition"] == "attachment"
+    assert r.headers["x-content-type-options"] == "nosniff"
+    # Un documento de A: ni por id ni por su ruta en «archivo» ni en «soportes» para B; un id mal escrito es 422
+    sub = await _subir(e, "secA", PE, "Validacion ficticia.pdf")
+    assert sub.status_code == 201, sub.text
+    doc = sub.json()["id"]
+    fila = await _documento(e, doc)
+    assert fila is not None
+    for deposito in ("archivo", "soportes"):
+        r = await e.cliente.get(url, params={"deposito": deposito, "path": fila["path"]}, headers=e.h("secB"))
+        _error(r, 404, MENSAJE_ARCHIVO_NO_EXISTE)
+    _error(await e.cliente.get(f"{API}/documentos/{doc}/contenido", headers=e.h("secB")), 404)
+    for malo in ("..%2F..%2Fx", "not-a-uuid"):
+        _error(await e.cliente.get(f"{API}/documentos/{malo}/contenido", headers=e.h("secB")), 422)
+    # La dependencia no mueve ni purga, ni el admin purga fuera de la papelera: el archivo sigue con su fila
+    _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("secA")), 403)
+    _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin")), 422, MENSAJE_SOLO_EN_PAPELERA)
+    assert e.storage.contiene("archivo", fila["path"])
+    assert await _documento(e, doc) is not None
