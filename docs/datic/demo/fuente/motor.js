@@ -1,0 +1,583 @@
+// MOTOR de la demostración guiada: lee window.TG_GUION y, frase por frase, habla y mueve la aplicación.
+(function () {
+  var G = window.TG_GUION, paso = 0, frase = 0, pausado = false, gen = 0, sesion = null, temporizador = null, voz = null;
+  var $ = function (s) { return document.querySelector(s); };
+  var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var caja = $('#tg-sub');
+  try { sessionStorage.setItem('ce_mfa_aviso', '1'); } catch (e) {}
+
+  async function hasta(fn, ms) {
+    var t0 = Date.now();
+    while (Date.now() - t0 < (ms || 6000)) { var v = fn(); if (v) return v; await espera(120); }
+    return null;
+  }
+  var visible = function (e) { return e && e.offsetParent !== null; };
+  var fuera = function (e) { return e.closest('#tg-sub,#tg-diapo,#tg-final,#tg-portada,#tg-cel,#tg-correo,#tg-linea,#tg-movil,#tg-rotulo,#tg-hud,#tg-cortina,#tg-telon,#tg-capt,#tg-palabra,#tg-mira,#tg-cursor'); };
+  function buscar(re, sel) {
+    var mejor = null, largo = 1e9;
+    document.querySelectorAll(sel).forEach(function (e) {
+      if (!visible(e) || fuera(e)) return;
+      if (!re) { if (!mejor) mejor = e; return; }
+      var t = (e.textContent || '').replace(/\s+/g, ' ').trim();
+      if ((re.test(t) || re.test(e.getAttribute('aria-label') || '')) && t.length < largo) { mejor = e; largo = t.length; }
+    });
+    return mejor;
+  }
+  function foco(e, o) {
+    document.querySelectorAll('.tg-foco').forEach(function (x) { x.classList.remove('tg-foco'); });
+    if (!e) { halo(null); return; }
+    e.classList.add('tg-foco');
+    e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    halo(e, o); despejar(e);
+  }
+
+  function poner(inp, v) {
+    var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function botonTexto(re) { return buscar(re, 'button, a'); }
+
+  var A = {
+    espera: espera,
+    marca: async function (re, o) {
+      o = o || {};
+      if (typeof re === 'string') re = new RegExp('^' + re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+      var e = await hasta(function () { return buscar(re, o.sel || 'h1,h2,h3,h4,button,a,label,b,strong'); }, 5000);
+      if (e && o.caja) e = e.closest('.card, section, .pm-plan, [role=dialog]') || e;
+      foco(e);
+    },
+    clic: async function (re) {
+      var b = await hasta(function () { var x = botonTexto(re); return x && !x.disabled ? x : null; }, 5000);
+      if (b) { foco(b); await espera(500); b.click(); await espera(700); }
+    },
+    cerrarVentana: async function () {
+      var b = buscar(/^(Cancelar|Cerrar)$/, '[role=dialog] button');
+      if (b) b.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await espera(500);
+    },
+    ir: async function (ruta) {
+      if (location.hash !== '#' + ruta) { location.hash = '#' + ruta; await espera(1100); }
+      var m = document.querySelector('.main'); if (m) m.scrollTo(0, 0); window.scrollTo(0, 0);
+    },
+    abrirPlan: async function (nombre) {
+      await A.ir('/planes');
+      var vuelta = buscar(/^Planes$/, 'main button'); if (vuelta) { vuelta.click(); await espera(800); }
+      var b = await hasta(function () { return buscar(new RegExp('Abrir ' + nombre), 'button, a, [role=button]'); }, 4000);
+      if (b) { b.click(); await espera(1300); }
+    },
+    item: function (n) { var it = document.querySelectorAll('#tg-dg .it')[n]; if (it) it.classList.add('ver'); },
+    mostrar: function (id) {
+      if (id === 'tg-final' || id === 'tg-cel') caja.style.display = 'none';
+      requestAnimationFrame(function () { requestAnimationFrame(function () { $('#' + id).classList.add('ver'); }); });
+    },
+    autora: function () { $('#tg-final .autora').classList.add('ver'); },
+    entrar: function (c) { return entrar(c); },
+    limpiarCapas: function () { ['tg-correo', 'tg-linea', 'tg-movil', 'tg-cel'].forEach(function (id) { $('#' + id).classList.remove('ver'); }); },
+    volverPlanes: async function () {
+      await A.ir('/planes');
+      var v = buscar(/^Planes$/, 'main button'); if (v) { v.click(); await espera(900); }
+    },
+    // Escribe letra por letra, como lo haría una persona
+    escribir: async function (sel, texto) {
+      if (!sel) return;
+      var e = await hasta(function () { return $(sel); }, 4000); if (!e) return;
+      foco(e); e.focus();
+      var proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      var set = Object.getOwnPropertyDescriptor(proto, 'value').set;
+      for (var k = 1; k <= texto.length; k++) { set.call(e, texto.slice(0, k)); e.dispatchEvent(new Event('input', { bubbles: true })); await espera(32); }
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    // Elige una opción de una lista por su texto (o por su valor)
+    elegir: async function (sel, re) {
+      if (!sel) return;
+      var e = await hasta(function () { return $(sel); }, 4000); if (!e) return;
+      foco(e);
+      var op = [].slice.call(e.options).find(function (o) { return re.test(o.textContent) || re.test(o.value); });
+      if (!op) return;
+      var set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+      set.call(e, op.value); e.dispatchEvent(new Event('change', { bubbles: true }));
+      await espera(500);
+    },
+    // Campo por su etiqueta, dentro de la ventana abierta
+    campo: function (re) {
+      var raiz = document.querySelector('[role=dialog]') || document;
+      var l = [].slice.call(raiz.querySelectorAll('label')).find(function (x) { return re.test(x.textContent); });
+      if (!l) return null;
+      var c = l.htmlFor ? document.getElementById(l.htmlFor) : l.querySelector('input,select,textarea');
+      if (c && !c.id) c.id = 'tg-c' + Math.random().toString(36).slice(2);
+      return c ? '#' + CSS.escape(c.id) : null;
+    },
+    // Baja por toda la pantalla y vuelve a subir, para que se vea todo lo que contiene
+    recorrer: async function (ms) {
+      foco(null);
+      var m = document.querySelector('.main');
+      var caja2 = m && m.scrollHeight > m.clientHeight + 10 ? m : document.scrollingElement;
+      var total = caja2.scrollHeight - caja2.clientHeight; if (total <= 0) return;
+      var bajar = ms * 0.82, t0 = performance.now();
+      await new Promise(function (ok) {
+        (function paso(t) {
+          var x = Math.min(1, (t - t0) / bajar), s = x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+          caja2.scrollTop = total * s; if (x < 1) requestAnimationFrame(paso); else ok();
+        })(t0);
+      });
+      await espera(300);
+      caja2.scrollTo({ top: 0, behavior: 'smooth' });
+      await espera(ms * 0.15);
+    },
+    // Muestra en el celular el mensaje que se envía por WhatsApp
+    whatsapp: function () {
+      var m = $('#nMsg'); $('#tg-burbuja').textContent = m ? m.value : '';
+      var d = $('#tg-dest'); var t = $('#nTel'); if (d) d.textContent = t ? '+57 ' + t.value : 'WhatsApp';
+      $('#tg-movil').classList.add('ver');
+    }
+  };
+
+  // ===================== LENGUAJE 3.3 =====================
+  var arrastrada = false, cur = { x: innerWidth * 0.6, y: innerHeight * 0.55 }, despT = 0;
+  var H = { e: null, x: 0, y: 0, w: 0, h: 0, raf: 0, nuevo: true, pad: 8 };
+  function capa(id, html) {
+    var e = document.getElementById(id);
+    if (!e) { e = document.createElement('div'); e.id = id; if (html) e.innerHTML = html; document.body.appendChild(e); }
+    return e;
+  }
+  function subir(e, o) {
+    if (!e || !o) return e;
+    if (o.caja) { var c = e.closest('.card, section, .pm-plan, [role=dialog]'); if (c && c.getBoundingClientRect().height < innerHeight * 0.7) e = c; }
+    for (var k = 0; k < (o.padre || 0) && e.parentElement && e.parentElement !== document.body; k++) e = e.parentElement;
+    return e;
+  }
+  async function objetivo(t, sel, ms) {
+    if (!t) return null;
+    if (t.nodeType === 1) return t;
+    return await hasta(function () {
+      if (typeof t === 'string') { try { var e = document.querySelector(t); return visible(e) && !fuera(e) ? e : null; } catch (x) { return null; } }
+      return buscar(t, sel || 'h1,h2,h3,h4,button,a,label,b,strong');
+    }, ms || 2500);
+  }
+  var norm = function (e) { return (e.textContent || '').replace(/\s+/g, ' ').trim(); };
+
+  // --- HALO: un solo marco que se desliza de un elemento al siguiente; nunca parpadea
+  function halo(e, o) {
+    o = o || {};
+    var h = capa('tg-halo');
+    if (!e) { H.e = null; h.classList.remove('ver', 'velo'); return; }
+    if (!h.classList.contains('ver')) H.nuevo = true;
+    H.e = e; H.pad = o.pad == null ? 8 : o.pad;
+    h.classList.toggle('velo', o.velo !== false);
+    h.classList.add('ver');
+    if (H.raf) return;
+    (function seguir() {
+      if (!H.e) { H.raf = 0; return; }
+      if (!H.e.isConnected) { H.raf = 0; halo(null); return; }
+      var r = H.e.getBoundingClientRect(), p = H.pad;
+      if (!r.width && !r.height) { h.style.opacity = '0'; H.raf = requestAnimationFrame(seguir); return; }
+      h.style.opacity = '';
+      var x = Math.max(4, r.left - p), y = Math.max(4, r.top - p);
+      var w = Math.min(innerWidth - 4, r.right + p) - x, hh = Math.min(innerHeight - 4, r.bottom + p) - y;
+      if (H.nuevo) { H.x = x; H.y = y; H.w = w; H.h = hh; H.nuevo = false; }
+      else { var k = 0.12; H.x += (x - H.x) * k; H.y += (y - H.y) * k; H.w += (w - H.w) * k; H.h += (hh - H.h) * k; }
+      h.style.transform = 'translate(' + H.x + 'px,' + H.y + 'px)';
+      h.style.width = Math.max(0, H.w) + 'px'; h.style.height = Math.max(0, H.h) + 'px';
+      h.style.borderRadius = Math.min(14, Math.max(4, H.h / 2)) + 'px';
+      H.raf = requestAnimationFrame(seguir);
+    })();
+  }
+  // --- El subtítulo nunca tapa lo resaltado: primero se desplaza la pantalla; si no se puede, el subtítulo sube
+  function despejar(e) {
+    clearTimeout(despT);
+    despT = setTimeout(function () {
+      if (!e || !e.isConnected) return;
+      var r = e.getBoundingClientRect(), w = caja.offsetWidth, h = caja.offsetHeight;
+      var sl = (innerWidth - w) / 2, st = innerHeight - 20 - h - 16;
+      var choca = r.bottom > st && r.right > sl && r.left < sl + w;
+      if (!choca) { caja.classList.remove('arriba'); return; }
+      var m = e.closest('.main');
+      if (m && !e.closest('[role=dialog]') && r.height < st - 120) { m.scrollBy({ top: r.bottom - st + 24, behavior: 'smooth' }); caja.classList.remove('arriba'); return; }
+      if (r.top > 140 + h) caja.classList.add('arriba');
+    }, 650);
+  }
+  // --- El texto del subtítulo cambia con un fundido corto
+  function ponerTexto(t) {
+    var el = $('#tg-txt'); if (!el || el.textContent === t) return;
+    el.classList.add('cambia');
+    setTimeout(function () { el.textContent = t; el.classList.remove('cambia'); }, 180);
+  }
+
+  A.soltar = function () { foco(null); };
+  A.marca = async function (re, o) {
+    o = o || {};
+    if (typeof re === 'string') re = new RegExp('^' + re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+    var e = await hasta(function () { return buscar(re, o.sel || 'h1,h2,h3,h4,button,a,label,b,strong'); }, o.ms || 4000);
+    if (!e) { foco(null); return; }
+    foco(subir(e, o), o);
+  };
+
+  // --- Apertura: escudo que viaja al logo del menú y fundido
+  A.telon = function () {
+    var logo = document.querySelector('#tg-portada img, #tg-final img');
+    var t = capa('tg-telon', logo ? '<img src="' + logo.src + '" alt="">' : '');
+    t.classList.remove('abrir'); void t.offsetWidth; t.classList.add('ver');
+  };
+  A.revelar = async function () {
+    var t = $('#tg-telon'); if (!t) { A.telon(); t = $('#tg-telon'); }
+    await espera(900);
+    var img = t.querySelector('img'), dst = document.querySelector('aside img');
+    if (img && dst && dst.getBoundingClientRect().width) {
+      var a = img.getBoundingClientRect(), b = dst.getBoundingClientRect();
+      img.style.transition = 'transform 1s cubic-bezier(.22,.61,.36,1), filter 1s';
+      img.style.transform = 'translate(' + (b.left + b.width / 2 - a.left - a.width / 2) + 'px,' + (b.top + b.height / 2 - a.top - a.height / 2) + 'px) scale(' + (b.width / a.width) + ')';
+      img.style.filter = 'none';
+      await espera(700);
+    }
+    t.classList.add('abrir');
+    await espera(1150);
+    t.remove();
+  };
+
+  // --- Puntero sobrio. o.clic: true (hace clic) | 'simula' (solo la onda)
+  A.cursor = async function (t, o) {
+    o = o || {};
+    var e = await objetivo(t, o.sel || 'button,a,input,select,textarea,[role=button],h2,h3');
+    if (!e) return null;
+    if (o.scroll !== false) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); await espera(450); }
+    var c = capa('tg-cursor', '<svg viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.4L20 11z" fill="#fff" stroke="#041a40" stroke-width="1.6" stroke-linejoin="round"/></svg>');
+    var r = e.getBoundingClientRect(); if (!r.width) return e;
+    var x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2;
+    if (!c.classList.contains('ver')) { c.style.transition = 'none'; c.style.transform = 'translate(' + cur.x + 'px,' + cur.y + 'px)'; void c.offsetWidth; c.style.transition = ''; c.classList.add('ver'); }
+    var ms = Math.max(450, Math.min(900, Math.hypot(x - cur.x, y - cur.y) * 0.9));
+    c.style.transitionDuration = ms + 'ms, .4s';
+    c.style.transform = 'translate(' + (x - 4) + 'px,' + (y - 2.5) + 'px)';
+    cur = { x: x, y: y };
+    await espera(ms + 60);
+    if (o.clic) {
+      c.classList.add('pulsa');
+      var w = document.createElement('div'); w.className = 'tg-onda'; w.style.left = x + 'px'; w.style.top = y + 'px';
+      document.body.appendChild(w); setTimeout(function () { w.remove(); }, 600);
+      await espera(150); c.classList.remove('pulsa');
+      if (o.clic === true) e.click();
+    }
+    return e;
+  };
+  A.ocultarCursor = function () { var c = $('#tg-cursor'); if (c) c.classList.remove('ver'); };
+
+  // --- Efectos retirados: quedan sin efecto para que ninguna llamada del guion falle
+  A.zoom = function () { return Promise.resolve(); };
+  A.pulso = function () { return Promise.resolve(); };
+  A.cascada = function () { return Promise.resolve(); };
+  A.mira = function (t, etiqueta, o) { return t ? A.marca(t, o) : Promise.resolve(); };
+
+  // --- Contadores (solo en la apertura): respeta 2.417 y 39,6 %; no toca fechas, horas, teléfonos ni años
+  A.contar = async function (t, o) {
+    o = o || {};
+    var r = subir(await objetivo(t, o.sel || 'h1,h2,h3,div'), o); if (!r) return;
+    var NUM = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g, nodos = [];
+    var w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, null);
+    while (w.nextNode()) { var n = w.currentNode; if (/\d/.test(n.nodeValue) && !/[\/:+@]/.test(n.nodeValue)) nodos.push({ n: n, orig: n.nodeValue }); }
+    if (!nodos.length) return;
+    var fmt = function (m, k) {
+      if (/^(19|20)\d\d$/.test(m)) return m;
+      var dec = (m.split(',')[1] || '').length, v = parseFloat(m.replace(/\./g, '').replace(',', '.')) * k;
+      var p = v.toFixed(dec).split('.'), ent = p[0];
+      if (m.indexOf('.') > -1) ent = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return ent + (dec ? ',' + p[1] : '');
+    };
+    var dur = o.ms || 1400, t0 = performance.now();
+    await new Promise(function (ok) {
+      (function cuadro(tt) {
+        var x = Math.min(1, (tt - t0) / dur), k = 1 - Math.pow(1 - x, 3);
+        nodos.forEach(function (d) { if (d.n.isConnected) d.n.nodeValue = d.orig.replace(NUM, function (m) { return fmt(m, k); }); });
+        if (x < 1) requestAnimationFrame(cuadro); else ok();
+      })(t0);
+    });
+    nodos.forEach(function (d) { if (d.n.isConnected) d.n.nodeValue = d.orig; });
+  };
+
+  // --- Pasos del ciclo dentro del subtítulo: A.hud([etiquetas]) | A.hud(n) | A.hud('todo') | A.hud(null)
+  A.hud = function (x) {
+    var t = caja.querySelector('.tit'); if (!t) return;
+    var h = t.querySelector('#tg-pasos'); if (!h) { h = document.createElement('span'); h.id = 'tg-pasos'; t.appendChild(h); }
+    if (x === null || x === false) { caja.classList.remove('con-pasos'); return; }
+    if (Array.isArray(x)) {
+      if (h.dataset.l !== x.join('|')) { h.dataset.l = x.join('|'); h.innerHTML = x.map(function (p) { return '<span>' + p + '</span>'; }).join('<i></i>'); }
+      caja.classList.add('con-pasos'); return;
+    }
+    var s = h.querySelectorAll('span');
+    caja.classList.add('con-pasos');
+    if (x === 'todo') { [].forEach.call(s, function (e, k) { setTimeout(function () { e.className = 'on'; }, k * 150); }); return; }
+    [].forEach.call(s, function (e, k) { e.className = k < x ? 'hecho' : k === x ? 'on' : ''; });
+  };
+
+  // --- Rótulo en la cabecera, con fundido al cambiar
+  A.rotulo = function (titulo, ante) {
+    var r = capa('tg-rotulo', '<i></i><div><small></small><b></b></div>');
+    var b = r.querySelector('b'), s = r.querySelector('small'), n = (r._n = (r._n || 0) + 1);
+    if (!titulo) { r.classList.remove('ver'); return; }
+    ante = ante || 'Perfil';
+    if (r.classList.contains('ver') && b.textContent === titulo && s.textContent === ante) return;
+    var poner = function () { if (n !== r._n) return; s.textContent = ante; b.textContent = titulo; r.classList.add('ver'); };
+    if (r.classList.contains('ver')) { r.classList.remove('ver'); setTimeout(poner, 320); } else requestAnimationFrame(poner);
+  };
+
+  // --- Barra de capítulos (sin píldora)
+  A.capitulo = function (n) {
+    var b = capa('tg-cap'), p = G[n];
+    if (b.children.length !== G.length) b.innerHTML = G.map(function () { return '<i></i>'; }).join('');
+    [].forEach.call(b.children, function (s, k) { s.className = k < n ? 'hecho' : k === n ? 'ahora' : ''; });
+    b.style.opacity = p.sinCapitulo ? 0 : 1;
+  };
+
+  // --- Cortina (fundido): A.cortina(titulo, sub, ante) | A.cortina(null)
+  A.cortina = async function (titulo, sub, ante) {
+    var c = capa('tg-cortina', '<div><small></small><b></b><span></span><em></em></div>');
+    if (!titulo) {
+      var falta = 1300 - (Date.now() - (c._t || 0)); if (falta > 0) await espera(falta);
+      c.classList.add('sale'); await espera(500);
+      c.style.transition = 'none'; c.classList.remove('ver', 'sale'); void c.offsetWidth; c.style.transition = '';
+      return;
+    }
+    c.querySelector('small').textContent = ante || 'Cambio de perfil';
+    c.querySelector('b').textContent = titulo;
+    c.querySelector('span').textContent = sub || '';
+    c.classList.remove('sale'); void c.offsetWidth; c.classList.add('ver'); c._t = Date.now();
+    await espera(500);
+  };
+
+  // --- Navegación y clics con el puntero; al abrir una ventana el halo se suelta
+  A.navegar = async function (re, ruta) {
+    var e = await objetivo(re, 'a.nav-item', 1500);
+    if (e) { foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(900); }
+    else if (ruta) await A.ir(ruta);
+    var m = document.querySelector('.main'); if (m) m.scrollTo(0, 0);
+  };
+  A.clic = async function (re) {
+    var b = await hasta(function () { var x = botonTexto(re); return x && !x.disabled ? x : null; }, 5000);
+    if (!b) return;
+    foco(b, { pad: 6 }); await A.cursor(b, { clic: 'simula' }); b.click(); await espera(250);
+    if (document.querySelector('[role=dialog]')) foco(null);
+    await espera(400);
+  };
+  // --- Detiene «Reproducir» y deja el tablero en el último mes (las cifras vuelven a 12 y 8)
+  A.detener = async function () {
+    var p = buscar(/^(Pausa|Pausar)$/, 'main button'); if (p) { p.click(); await espera(200); }
+    var r = document.querySelector('main input[type=range], .main input[type=range]');
+    if (r) {
+      var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(r, r.max); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    await espera(500);
+  };
+  var _escribir = A.escribir, _elegir = A.elegir, _recorrer = A.recorrer, _mostrar = A.mostrar;
+  A.escribir = async function (sel, texto) { if (sel) await A.cursor(sel, { clic: 'simula' }); return _escribir(sel, texto); };
+  A.elegir = async function (sel, re) { if (sel) await A.cursor(sel, { clic: 'simula' }); return _elegir(sel, re); };
+  A.recorrer = async function (ms) { A.ocultarCursor(); return _recorrer(ms); };
+  A.mostrar = function (id) { A.ocultarCursor(); foco(null); return _mostrar(id); };
+
+  A.limpiarEfectos = function () {
+    A.ocultarCursor(); caja.classList.remove('arriba');
+    var t = $('#tg-telon'); if (t && paso !== 0) t.remove();
+    var c = $('#tg-cortina'); if (c) { c.style.transition = 'none'; c.classList.remove('ver', 'sale'); void c.offsetWidth; c.style.transition = ''; }
+  };
+  // =================== FIN LENGUAJE 3.3 ===================
+
+  // Una sola entrada a la vez (la diapositiva puede adelantar la del paso siguiente)
+  var entrando = Promise.resolve();
+  function entrar(correo) { entrando = entrando.then(function () { return entrarYa(correo); }); return entrando; }
+  async function entrarYa(correo) {
+    if (sesion === correo && $('a.nav-item')) return;
+    var salir = $('[aria-label="Salir"]');
+    if (salir) { salir.click(); await hasta(function () { return $('input[type=email]'); }, 8000); }
+    var em = await hasta(function () { return $('input[type=email]'); }, 8000);
+    if (!em) return;
+    poner(em, correo); poner($('input[type=password]'), 'demo');
+    await espera(250);
+    var b = botonTexto(/^Ingresar$/); if (b) b.click();
+    await espera(900);
+    var c = $('input[autocomplete="one-time-code"], input[inputmode="numeric"]');
+    if (c) { poner(c, '123456'); await espera(250); b = botonTexto(/^Ingresar$/); if (b) b.click(); }
+    await hasta(function () { return $('a.nav-item'); }, 10000);
+    sesion = correo;
+  }
+
+  function limpiar() {
+    foco(null);
+    ['tg-correo', 'tg-linea', 'tg-final', 'tg-diapo', 'tg-cel', 'tg-movil'].forEach(function (id) { $('#' + id).classList.remove('ver'); });
+    var d = document.querySelector('[role=dialog]');
+    if (d) { var b = buscar(/^(Cancelar|Cerrar)$/, '[role=dialog] button'); if (b) b.click(); }
+    caja.style.display = '';
+    if (A.limpiarEfectos) A.limpiarEfectos();
+  }
+
+  function totalFrases() { return G.reduce(function (n, p) { return n + p.frases.length; }, 0); }
+  function hechas() { var n = 0; for (var k = 0; k < paso; k++) n += G[k].frases.length; return n + frase + 1; }
+
+  async function irPaso(n) {
+    paso = Math.max(0, Math.min(G.length - 1, n)); frase = 0;
+    var g = ++gen, p = G[paso];
+    limpiar();
+    if (p.apertura) A.telon();
+    $('#tg-tit').textContent = p.t;
+    A.capitulo(paso);
+    if (p.diapo) {
+      caja.classList.add('abajo'); A.rotulo(null);
+      $('#tg-dk').textContent = p.diapo.k; $('#tg-dh').textContent = p.diapo.h; $('#tg-dp').textContent = p.diapo.pie || '';
+      $('#tg-dg').innerHTML = (p.diapo.columnas || []).map(function (c) { return '<div class="col">' + c + '</div>'; }).join('') + p.diapo.i.map(function (x, k) {
+        return '<div class="it"' + (p.diapo.i.length % 2 === 1 && k === p.diapo.i.length - 1 ? ' style="grid-column:1/-1"' : '') + '><b>' + x[0] + '</b><span>' + x[1] + '</span></div>';
+      }).join('');
+      $('#tg-diapo').classList.toggle('vidrio', !!p.diapo.vidrio);
+      A.mostrar('tg-diapo');
+      var sig = G[paso + 1];
+      // Con vidrio, solo se prepara el paso siguiente si no exige otro perfil (no debe verse el inicio de sesión)
+      if (sig && sig.rol && (!p.diapo.vidrio || sig.rol === sesion)) entrar(sig.rol).then(function () { if (sig.ir && G[paso] === p) return A.ir(sig.ir); });
+    } else {
+      caja.classList.toggle('abajo', !!p.abajo);
+      if (p.rol && p.rol !== sesion && !p.apertura) {
+        var ct = p.cortina || ['Cambio de perfil', p.perfil || p.t, p.perfilSub];
+        ponerTexto('');
+        await A.cortina(ct[1], ct[2], ct[0]);
+        if (g !== gen) return;
+        await entrar(p.rol); if (g !== gen) return;
+        if (p.ir) await A.ir(p.ir);
+        await A.cortina(null);
+      } else {
+        if (p.rol) await entrar(p.rol);
+        if (g !== gen) return;
+        if (p.ir) await A.ir(p.ir);
+      }
+      if (p.rotulo) A.rotulo(p.rotulo[1], p.rotulo[0]); else if (p.perfil) A.rotulo(p.perfil, 'Perfil'); else A.rotulo(null);
+    }
+    if (g !== gen) return;
+    decir(g);
+  }
+
+  async function decir(g) {
+    var p = G[paso], f = p.frases[frase];
+    ponerTexto(f[0]);
+    $('#tg-prog').style.width = (hechas() / totalFrases() * 100) + '%';
+    // La pantalla se mueve MIENTRAS la voz dice la frase (sincronizado); se pasa a la siguiente cuando ambas terminan
+    var accion = Promise.resolve().then(function () { return f[1](A); }).catch(function (e) { console.warn('guion', e); });
+    hablar(f[0], async function () {
+      await accion;
+      if (g !== gen || pausado) return;
+      temporizador = setTimeout(function () {
+        if (g !== gen || pausado) return;
+        if (frase < p.frases.length - 1) { frase++; decir(g); }
+        else if (paso < G.length - 1) irPaso(paso + 1);
+        else if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 1200);
+      }, 300);
+    });
+  }
+
+  // Voz masculina más humana disponible: primero las voces neuronales (Natural/Online) de Colombia, México y España;
+  // si el equipo no las tiene, la voz masculina local en español.
+  function elegirVoz() {
+    var v = speechSynthesis.getVoices();
+    var natural = function (x) { return /natural|online/i.test(x.name); };
+    var nombres = [/Gonzalo/i, /Jorge/i, /Alvaro|Álvaro/i, /Tomas|Tomás/i, /Emilio|Gerardo|Alonso|Arnau|Dario|Darío/i];
+    for (var k = 0; k < nombres.length; k++) {
+      var e = v.find(function (x) { return /^es/i.test(x.lang) && natural(x) && nombres[k].test(x.name); });
+      if (e) return e;
+    }
+    return v.find(function (x) { return /^es/i.test(x.lang) && /Raul|Raúl|Pablo|Jorge|Gonzalo/i.test(x.name); }) ||
+      v.find(function (x) { return /^es/i.test(x.lang) && natural(x); }) ||
+      v.find(function (x) { return /^es/i.test(x.lang); }) || null;
+  }
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = function () { voz = elegirVoz(); };
+  // VOZ ROBUSTA. En Edge/Chrome la voz puede quedar muda en sesiones largas: si se cancela justo antes de hablar,
+  // si el navegador descarta la frase antes de terminarla, o si la frase es larga. Por eso: se habla por trozos
+  // cortos, se conservan las frases vivas, no se cancela sin necesidad y se reintenta si una frase no arranca.
+  var habla = 0, vivos = [];
+  function trozos(texto) {
+    var partes = texto.split(/(?<=[.;:?!])\s+/), r = [], buf = '';
+    partes.forEach(function (s) {
+      if (buf && (buf + ' ' + s).split(/\s+/).length > 26) { r.push(buf); buf = s; } else buf = buf ? buf + ' ' + s : s;
+    });
+    if (buf) r.push(buf);
+    return r;
+  }
+  function hablar(texto, fin) {
+    clearTimeout(temporizador);
+    if (window.TG_SILENCIO || !('speechSynthesis' in window)) {
+      temporizador = setTimeout(fin, window.TG_SILENCIO === 'auto' ? texto.split(' ').length * 375 : window.TG_SILENCIO ? window.TG_SILENCIO : texto.split(' ').length * 400);
+      return;
+    }
+    var gid = ++habla, partes = trozos(texto), k = 0, listo = false, vigia = null;
+    var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); fin(); } };
+    function decirTrozo(t, intento) {
+      if (gid !== habla || pausado) return;
+      voz = voz || elegirVoz();
+      var u = new SpeechSynthesisUtterance(t), empezo = false, acabo = false;
+      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.25;
+      vivos.push(u); if (vivos.length > 30) vivos.shift();
+      var seguir = function () { if (acabo) return; acabo = true; clearTimeout(vigia); if (gid === habla && !pausado) setTimeout(siguiente, 60); };
+      u.onstart = function () { empezo = true; };
+      u.onend = seguir;
+      u.onerror = function (e) { if (e && e.error === 'interrupted' && gid !== habla) return; seguir(); };
+      // Si no arranca en 4 s (la voz natural llega por internet y a veces tarda), se reintenta una vez; nunca se
+      // corta una frase que ya está sonando o en cola. Si nunca avisa el final, se sigue por tiempo.
+      setTimeout(function () {
+        if (gid !== habla || pausado || empezo || acabo || speechSynthesis.speaking || speechSynthesis.pending) return;
+        acabo = true;
+        if (intento < 1) { try { speechSynthesis.cancel(); } catch (x) {} setTimeout(function () { decirTrozo(t, intento + 1); }, 150); }
+        else setTimeout(siguiente, 60);
+      }, 4000);
+      var limite = t.split(/\s+/).length * 650 + 3500;
+      (function vigilar(ms) {
+        vigia = setTimeout(function () {
+          if (gid !== habla || acabo) return;
+          if (speechSynthesis.speaking && ms < limite * 2) vigilar(1000); else seguir();
+        }, ms);
+      })(limite);
+      speechSynthesis.speak(u);
+    }
+    function siguiente() {
+      if (gid !== habla || pausado) return;
+      if (k >= partes.length) return terminar();
+      decirTrozo(partes[k++], 0);
+    }
+    if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(siguiente, 150); }
+    else siguiente();
+  }
+
+  // Espera (hasta 4 s) a que el navegador cargue las voces naturales: Edge las trae unos segundos después
+  async function esperarVoz() {
+    if (!('speechSynthesis' in window)) return;
+    var t0 = Date.now();
+    while (Date.now() - t0 < 4000) {
+      var v = speechSynthesis.getVoices();
+      if (v.some(function (x) { return /^es/i.test(x.lang) && /natural|online/i.test(x.name) && /Gonzalo|Jorge|Alvaro|Álvaro/i.test(x.name); })) break;
+      await espera(200);
+    }
+    voz = elegirVoz();
+  }
+  $('#tg-iniciar').onclick = async function () {
+    this.textContent = 'Preparando la voz…'; await esperarVoz();
+    var pt = $('#tg-portada'); pt.style.opacity = 0; setTimeout(function () { pt.remove(); }, 1000);
+    document.body.classList.add('tg-activo', 'tg-reflector'); caja.classList.add('ver'); irPaso(0);
+  };
+  $('#tg-min').onclick = function () { caja.classList.toggle('mini'); };
+  $('#tg-sig').onclick = function () { pausado = false; $('#tg-pausa').textContent = 'Pausa'; try { speechSynthesis.cancel(); } catch (e) {} irPaso(paso + 1); };
+  $('#tg-ant').onclick = function () { pausado = false; $('#tg-pausa').textContent = 'Pausa'; try { speechSynthesis.cancel(); } catch (e) {} irPaso(paso - 1); };
+  $('#tg-pausa').onclick = function (e) {
+    pausado = !pausado; e.target.textContent = pausado ? 'Continuar' : 'Pausa';
+    if (pausado) { clearTimeout(temporizador); try { speechSynthesis.cancel(); } catch (x) {} } else decir(gen);
+  };
+  // Arrastrar el recuadro de subtítulos
+  (function () {
+    var ax, ay, ox, oy, mov = false;
+    caja.addEventListener('pointerdown', function (e) { if (e.target.tagName === 'BUTTON') return; mov = true; caja.classList.add('arrastrando'); ax = e.clientX; ay = e.clientY; ox = caja.offsetLeft; oy = caja.offsetTop; caja.setPointerCapture(e.pointerId); });
+    caja.addEventListener('pointermove', function (e) { if (!mov) return; arrastrada = true; caja.style.left = Math.min(innerWidth - 60, Math.max(0, ox + e.clientX - ax)) + 'px'; caja.style.top = Math.min(innerHeight - 40, Math.max(0, oy + e.clientY - ay)) + 'px'; });
+    caja.addEventListener('pointerup', function () { mov = false; caja.classList.remove('arrastrando'); });
+  })();
+  // Entra con el perfil de apertura detrás de la portada: al pulsar Iniciar, el Centro de mando ya está listo
+  if (G[0].rol) entrar(G[0].rol).then(function () { if (G[0].ir) return A.ir(G[0].ir); });
+  if ('speechSynthesis' in window) speechSynthesis.getVoices();
+  // Atajos: Espacio = pausa, flechas = paso anterior o siguiente
+  document.addEventListener('keydown', function (e) {
+    if (!document.body.classList.contains('tg-activo')) return;
+    if (e.target.matches && e.target.matches('input,textarea,select')) return;
+    if (e.key === ' ') { e.preventDefault(); $('#tg-pausa').click(); }
+    else if (e.key === 'ArrowRight') $('#tg-sig').click();
+    else if (e.key === 'ArrowLeft') $('#tg-ant').click();
+  });
+  window.__tg = { ir: irPaso, paso: function () { return [paso, frase]; }, total: G.length };
+})();
