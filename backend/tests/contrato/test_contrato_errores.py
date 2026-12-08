@@ -39,8 +39,13 @@ PUBLICAS = {("GET", "/salud"), ("GET", "/salud/lista")}
 
 
 def _contrato() -> dict[str, Any]:
-    contrato: dict[str, Any] = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
-    return contrato
+    """El contrato que genera la aplicación AHORA (no el archivo): así una falla del generador se ve aquí mismo. Que
+    ``backend/openapi.json`` sea idéntico lo exige ``test_el_archivo_versionado_es_el_que_genera_la_aplicacion``."""
+    return openapi_de_referencia()
+
+
+def test_el_archivo_versionado_es_el_que_genera_la_aplicacion() -> None:
+    assert json.loads(RUTA_OPENAPI.read_text(encoding="utf-8")) == openapi_de_referencia()
 
 
 def _operaciones(contrato: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
