@@ -1,7 +1,7 @@
 # Backend · Control de Entes
 
 API (FastAPI, Python 3.12) del backend. **Bloques A, B y C construidos y probados con datos ficticios** (salvo la validación de B-22c por otro agente, que el plan aún marca pendiente: `PLAN_CONSTRUCCION.md:79`; 11 módulos;
-69 rutas y 85 operaciones en `openapi.json`; ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
+70 rutas y 86 operaciones en `openapi.json` (contadas con node en main `156b004`, 8-dic-2026); ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
 Todo lo que habla con Supabase viene apagado por defecto y aún no se probó contra un Supabase real (bloque D). La 3.0 en
 uso no depende de él (su conexión es el bloque E).
 
