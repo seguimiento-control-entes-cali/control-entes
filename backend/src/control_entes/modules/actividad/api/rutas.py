@@ -18,8 +18,9 @@ las dependencias (su perfil propio está en ``GET /identidad/yo``). Donde la 3.0
 lista vacía (``index.ts:445``, ``:465``), el backend responde el error (503 sin base, 403 sin permiso). Los dos
 registros responden 204.
 
-POR VERIFICAR (B-38 y decisión C0 de Erika, script 42): el celular (``tel``) de la bitácora sale completo a todo rol que
-ve la fila, igual que hoy.
+B-38 (decisión C0 de Erika, 5-dic-2026): el celular (``tel``) de la bitácora sale completo a admin, alcalde y control
+interno, y a secretario y enlace solo con los últimos 4 dígitos (``shared/enmascarado.celular_para_rol``). Registrar
+notificaciones es solo de supervisión. POR VERIFICAR: si ``mensaje`` (texto libre) puede traer un celular escrito.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.actividad.aplicacion import casos
 from control_entes.modules.actividad.dominio.modelos import InformeNuevo, NotificacionNueva
 from control_entes.modules.actividad.infraestructura.repositorio_bd import RepositorioActividadBd
+from control_entes.shared.enmascarado import celular_texto_para_rol
 
 router = APIRouter(prefix="/api/v1/actividad", tags=["actividad"])
 
@@ -154,7 +156,7 @@ async def notificaciones(
             n=n.n,
             nombre=n.nombre,
             tpl=n.tpl,
-            tel=n.tel,
+            tel=celular_texto_para_rol(n.tel, contexto.rol),  # B-38, decisión C0
             correo=n.correo,
             canal=n.canal,
             mensaje=n.mensaje,

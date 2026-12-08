@@ -17,6 +17,10 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts``) → role
 Diferencias a propósito con DISENO §11 (que decía ``PUT /entes[/{id}]``): crear es ``POST`` (201 con el id nuevo) y
 actualizar es ``PUT`` con el id en la ruta (204); actualizar un id que no existe responde 404 (la 3.0 hoy no se
 entera). La plantilla viaja como el archivo mismo (cuerpo binario ``.docx``), no como JSON; sin plantilla, 204.
+
+B-38 (decisión C0 de Erika, 5-dic-2026): ``GET /dependencias`` entrega el ``telefono`` completo a admin, alcalde y
+control interno, y a secretario y enlace solo los últimos 4 dígitos (``shared/enmascarado.celular_para_rol``). Las
+dependencias solo las escribe el admin, que recibe el número completo.
 """
 
 from __future__ import annotations
@@ -42,6 +46,7 @@ from control_entes.modules.catalogos.dominio.modelos import (
 )
 from control_entes.modules.catalogos.infraestructura.plantillas_almacen import PlantillasEnAlmacen
 from control_entes.modules.catalogos.infraestructura.repositorio_bd import RepositorioCatalogosBd
+from control_entes.shared.enmascarado import celular_texto_para_rol
 
 router = APIRouter(prefix="/api/v1/catalogos", tags=["catalogos"])
 
@@ -171,7 +176,7 @@ async def dependencias(
             nombre=d.nombre,
             secretarioNombre=d.secretario_nombre,
             correo=d.correo,
-            telefono=d.telefono,
+            telefono=celular_texto_para_rol(d.telefono, contexto.rol),  # B-38, decisión C0
             activo=d.activo,
             cargoRemitente=d.cargo_remitente,
         )

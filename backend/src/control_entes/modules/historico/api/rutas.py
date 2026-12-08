@@ -14,8 +14,9 @@ La carga BORRA y reinserta las vigencias (``16:63``): va en una sola transacció
 contrato (``FilaHistorico``, ``frontend/src/dominio/excel-control/lectura.ts:397-419``) y se rechazan los campos
 desconocidos; las fechas deben ser ``AAAA-MM-DD`` y los enteros caben en ``int`` de PostgreSQL.
 
-POR VERIFICAR (B-38): el enmascarado del ``asunto`` en el servidor (P13; DISENO §7). Hoy ``GET /radicados`` lo entrega
-completo, igual que la base a la 3.0 (que enmascara en el navegador).
+B-38: el ``asunto`` (``asu``) pasa por la política del asunto (``shared/enmascarado.POLITICA_ASUNTO_VIGENTE``, ruta
+``historico.radicados``). Mientras Erika no decida P-09 la política es la PARIDAD de hoy: todos los roles lo reciben
+completo, igual que la base a la 3.0 (que lo oculta en el navegador al mostrarlo y exportarlo).
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga
 from control_entes.modules.historico.infraestructura.repositorio_bd import RepositorioHistoricoBd
+from control_entes.shared import enmascarado
 
 router = APIRouter(prefix="/api/v1/historico", tags=["historico"])
 
@@ -182,7 +184,9 @@ async def radicados(
                 rec=r.rec,
                 org=r.org,
                 niv=r.niv,
-                asu=r.asu,
+                asu=enmascarado.POLITICA_ASUNTO_VIGENTE.asunto_para(
+                    enmascarado.RutaAsunto.HISTORICO_RADICADOS, contexto.rol, r.asu
+                ),
                 term=r.term,
                 fmax=r.fmax,
                 orfR=r.orfR,
