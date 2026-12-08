@@ -25,7 +25,8 @@ Comandos desde `backend/` con `uv` (el mismo orden que `.github/workflows/backen
 | `uv run python -m control_entes.herramientas.openapi --revisar` | `openapi.json está al día.` |
 | `CE_EXIGIR_BD=1 uv run pytest tests/unit tests/permisos tests/contrato -q` (commit `dd119a8`, sin mis cambios) | `1652 passed, 9 xfailed in 160.65s (0:02:40)` (los 9 xfail son los «límites conocidos» de `test_candados_sql.py`, igual que dijo el implementador) |
 | `CE_EXIGIR_BD=1 uv run pytest tests/integracion/test_planes_api.py -q` (base aparte, lista blanca de SQL encendida) | `40 passed in 105.29s (0:01:45)` |
-| Integración completa (`CE_EXIGIR_BD=1 uv run pytest tests/integracion -q -rs`), una sola vez, al final | VER SECCIÓN 10 |
+| Integración completa (`CE_EXIGIR_BD=1 uv run pytest tests/integracion -q -rs`), una sola vez, al final | `670 passed in 1481.21s (0:24:41)`, sin ninguna omitida (`-rs` no listó omisiones; con `CE_EXIGIR_BD=1` faltar la base sería error). Mismo número que dijo el implementador (670). Corrida con mi rama (commit `dd119a8` + mi prueba nueva) |
+| Suite sin base, de nuevo, con mi prueba nueva y al final | `1654 passed, 9 xfailed in 122.40s (0:02:02)`; `ruff check`: `All checks passed!`; `ruff format --check`: `182 files already formatted` |
 
 
 ## 2. Mutaciones (cada una debe hacer fallar alguna prueba)
@@ -161,4 +162,4 @@ CONFIRMADO y SIN efecto en la 3.0; no lo corregí (otros módulos; solo reporte)
 
 ## 10. Integración completa
 
-Ver el final de este archivo (se agrega al terminar la corrida, una sola vez).
+`CE_PG_ADMIN_URL=postgresql://postgres@127.0.0.1:54329/postgres CE_EXIGIR_BD=1 uv run pytest tests/integracion -q -rs`: `670 passed in 1481.21s (0:24:41)` (21:29 a 21:54 del 7-dic-2026; el tiempo incluye la espera de turno entre agentes en el equipo). Son 40 de `test_planes_api.py` más los de los demás módulos; ninguna prueba falló ni se omitió.
