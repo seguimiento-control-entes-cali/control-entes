@@ -59,8 +59,11 @@ verificar**). Brecha que cierra: B1 / PB2 de la matriz (`MATRIZ_PERMISOS_ROLES.m
   3.0 nueva. No daña datos. Por eso el cambio de pantalla va en este mismo PR.
 - **3.0 nueva** (este PR): detecta si el 43 está instalado (`v43`, igual que `v19`/`v20`/`v28`) y solo entonces pide y
   envía nombre y cargo; sin el 43 funciona como hoy. Orden recomendado: publicar la 3.0 nueva y después ejecutar el 43.
-- **Backend** (B-36, sin conectar): el contrato de escritura del plan no acepta todavía las columnas nuevas; queda
-  anotado como paso siguiente (§6) para que el validador decida.
+- **Backend** (B-36, sin conectar): la LECTURA ya devuelve las 4 columnas (`modelos.py` COLUMNAS_PLANES,
+  `repositorio_bd.py` _SQL_PLANES, `rutas.py` PlanRespuesta, `openapi.json` y `core/esquema_conocido.py` regenerados).
+  La ESCRITURA (`ACTUALIZAR_PLAN`, `escrituras_bd.py`) todavía no acepta `suscrito_nombre`/`suscrito_cargo` y la
+  respuesta de `/planes` no trae `v43`: si se encendiera el grupo de planes hacia el backend con el 43 instalado,
+  «Registrar la suscripción» sería rechazado por la base con el mensaje del firmante. Paso siguiente (§6), antes de B-50.
 - **2.x**: retirada; no aplica.
 
 ## 5. Riesgos
@@ -69,9 +72,30 @@ verificar**). Brecha que cierra: B1 / PB2 de la matriz (`MATRIZ_PERMISOS_ROLES.m
 - El texto exacto del art. 65 de la REG-ORG-0073 y el decreto de delegación de la Alcaldía siguen **por verificar**; el
   script no los cita como regla, solo pide nombre y cargo.
 
-## 6. Pendiente / pasos siguientes
+## 6. Lo hecho en la rama (8-dic-2026)
+
+- `supabase/43_registrar_suscripcion.sql` (huella de la guarda `5fb8d024ab3cd656dbecd9e22473ad78`, sin la palabra
+  prohibida del conector), `consultas/lectura_previa_43.sql`, `consultas/deshacer_43.sql`, 00 regenerado,
+  `huella_esquema.json` y `tipos.generados.ts` regenerados, `supabase/README.md`.
+- `tests/registrar-suscripcion-43.test.mjs` (PGlite, en `npm test`): reproduce la brecha en la base sin el 43; con el 43:
+  datos obligatorios, límites, fecha futura, columnas protegidas, Control Interno y Super administrador registran,
+  dependencia y alcalde no (RLS), H1 primero, planes de antes, SQL Editor y `pm.interno` pasan, auditoría guarda el
+  nombre; verificación, repetición, lectura previa, reversa y volver a aplicar; mutación (sin el disparador la batería
+  falla); protecciones (sin H1, función ajena, disparador ajeno, columna con otro tipo, reversa sin el 43) se detienen
+  sin cambiar disparadores ni columnas; variante CRLF aceptada.
+- 3.0: ventana «Registrar la suscripción del plan» (antes «Aprobar y suscribir»), con nombre (precargado con el
+  representante legal del plan) y cargo de quien firmó y la nota de la Ley 87; «Editar plan» pide los mismos datos si el
+  plan no está en formulación; `v43` decide si se piden y envían. Mismo diseño (clases `row2`, `field`, `hint`).
+  Pruebas: `src/dominio/registrar-suscripcion.test.ts` y `src/app/PlanesOficio.test.tsx`.
+
+## 7. Pendiente / pasos siguientes
 
 - Validación por otro agente; luego `control-entes-prueba` y producción con lectura previa
-  (`supabase/consultas/lectura_previa_43.sql`).
-- Backend: aceptar `suscrito_nombre` y `suscrito_cargo` en `ACTUALIZAR_PLAN` (B-36) antes de conectar el grupo de planes.
+  (`supabase/consultas/lectura_previa_43.sql`). Orden: publicar la 3.0 nueva y después ejecutar el 43.
+- Backend: aceptar `suscrito_nombre` y `suscrito_cargo` en `ACTUALIZAR_PLAN` y devolver `v43` (B-36) antes de conectar
+  el grupo de planes (B-50).
+- Documentos que aún dicen «Aprobar y suscribir» (guion de la demo, presentación, matriz B1/PB2, FUNCIONALIDADES,
+  PLANES_DE_MEJORAMIENTO, etc.; búsqueda `grep -rl "Aprobar y suscribir" docs`): actualizar cuando se una el PR.
+- Mostrar en la ficha del plan y en las exportaciones quién firmó (opcional; hoy solo se guarda y se edita).
 - Opcional (decisión de Erika): que «Importar Excel» lea nombre y cargo del archivo.
+- Por verificar: texto exacto del art. 65 de la REG-ORG-0073 y decreto de delegación de la Alcaldía.

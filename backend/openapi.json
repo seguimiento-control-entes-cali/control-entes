@@ -4707,6 +4707,36 @@
             "title": "Resolucion",
             "type": "string"
           },
+          "suscripcion_registrada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscripcion Registrada At"
+          },
+          "suscripcion_registrada_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscripcion Registrada Uid"
+          },
+          "suscrito_cargo": {
+            "title": "Suscrito Cargo",
+            "type": "string"
+          },
+          "suscrito_nombre": {
+            "title": "Suscrito Nombre",
+            "type": "string"
+          },
           "tipo_ejercicio": {
             "title": "Tipo Ejercicio",
             "type": "string"
@@ -4747,6 +4777,10 @@
           "representante_legal",
           "requerimiento_id",
           "resolucion",
+          "suscripcion_registrada_at",
+          "suscripcion_registrada_uid",
+          "suscrito_cargo",
+          "suscrito_nombre",
           "tipo_ejercicio",
           "updated_at",
           "vigencia_pvcft"
