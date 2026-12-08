@@ -1587,7 +1587,7 @@ como el usuario (base y Storage con su token, adaptador de B-34); archivo como c
 (como B-35); borrado compensatorio que en la práctica no puede borrar en «soportes» (sin política) ni en «archivo»
 salvo el admin: se anota en el registro técnico. Paridad con la 3.0 por generador `.mjs`; 7 mutaciones detectadas.
 
-### 19.3 Parte 4: importación, papelera, prórrogas, informes, formulación y SIA (B-36; 8-dic-2026; SIN validar por otro agente)
+### 19.3 Parte 4: importación, papelera, prórrogas, informes, formulación y SIA (B-36; 8-dic-2026; validada por otro agente: `docs/backend/VALIDACION_B36_PARTE4.md`)
 
 Rama `feat/backend-b36-p4`; detalle en `docs/backend/B36_PLANES.md` §5. 12 rutas en `api/rutas_parte4.py`, incluidas
 antes de `GET /{plan_id}`: `pm_importar` (39) con un cuerpo cerrado armado de `CargaPlan`/`PlanImp` de la 3.0 y topes

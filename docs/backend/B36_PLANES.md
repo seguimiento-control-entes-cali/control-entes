@@ -6,7 +6,7 @@ partes 1, 2 y 3 validadas por otro agente (`VALIDACION_B36_PARTE1.md`, `_PARTE2.
 
 El módulo se hace en 4 partes (`PLAN_CONSTRUCCION.md`, fila B-36): (1) lectura, (2) escrituras, (3) avances y
 documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 (§1), la parte 2 (§3, escrituras;
-validada), la parte 3 (§4, validada), la parte 4 (§5, sin validar) y el plan original de las partes 3 y 4 (§2).
+validada), la parte 3 (§4, validada), la parte 4 (§5, validada: `VALIDACION_B36_PARTE4.md`) y el plan original de las partes 3 y 4 (§2).
 
 ## 1. Parte 1 · lectura (hecha)
 
@@ -124,7 +124,7 @@ Reglas de la 3.0 a copiar con paridad (generador `.mjs`, como B-35): `revisarDoc
 ruta del soporte del avance y la huella. Borrado compensatorio: igual que en B-35, «soportes» no tiene política de
 borrado (DISENO §18.2, HALLAZGO): el PDF de un avance rechazado quedaría suelto; se anota en el registro técnico.
 
-### Parte 4 · importación, papelera, prórrogas, formulación y SIA · HECHA el 8-dic-2026 (§5, sin validar)
+### Parte 4 · importación, papelera, prórrogas, formulación y SIA · HECHA el 8-dic-2026 (§5, validada)
 
 | Ruta propuesta | Contrato | RPC (script vigente) | Quién |
 |---|---|---|---|
@@ -323,7 +323,7 @@ tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).
 - Largo máximo de la dirección con uvicorn y el proxy de DATIC: B-44.
 - Paridad contra la 3.0 conectada a la prueba (B-41/B-43), no hecha.
 
-## 5. Parte 4 · importación, papelera, prórrogas, informes, formulación y SIA (hecha el 8-dic-2026, SIN validar por otro agente)
+## 5. Parte 4 · importación, papelera, prórrogas, informes, formulación y SIA (hecha el 8-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE4.md`)
 
 Rama `feat/backend-b36-p4` (desde `origin/main` 986224a, con la parte 2 unida; la parte 3, PR #133, NO está en esta
 rama). No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos: `modules/planes/dominio/parte4.py`,
