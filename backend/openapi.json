@@ -5600,6 +5600,34 @@
         "title": "Salud",
         "type": "object"
       },
+      "SaludLista": {
+        "description": "Respuesta de ``GET /salud/lista`` (AD-31). Solo estados: ni versión, ni dirección, ni mensajes de error.",
+        "properties": {
+          "base": {
+            "enum": [
+              "ok",
+              "falla",
+              "no_configurada"
+            ],
+            "title": "Base",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "lista",
+              "no_lista"
+            ],
+            "title": "Estado",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "base"
+        ],
+        "title": "SaludLista",
+        "type": "object"
+      },
       "SiaMarcado": {
         "description": "``marcarSia`` devuelve cuántos hallazgos marcó (``pm_marcar_sia``, 28:341).",
         "properties": {
@@ -9299,7 +9327,7 @@
     },
     "/salud": {
       "get": {
-        "description": "Responde si el proceso está vivo. No consulta la base (``/salud/lista`` llega con el bloque B).",
+        "description": "Responde si el proceso está vivo («vivo»). No consulta la base: eso lo hace ``/salud/lista``.",
         "operationId": "salud_salud_get",
         "responses": {
           "200": {
@@ -9314,6 +9342,38 @@
           }
         },
         "summary": "El proceso está vivo",
+        "tags": [
+          "salud"
+        ]
+      }
+    },
+    "/salud/lista": {
+      "get": {
+        "description": "«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.\n\n* Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con\n  ``base = \"falla\"`` (el proxy o el monitor sacan esta copia del reparto).\n* Sin ``CE_BD_URL`` → 200 con ``base = \"no_configurada\"``: es una forma de arranque admitida (las rutas que usan la\n  base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.\n\nLas peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la\nruta pública no puede ocupar el pool de conexiones.",
+        "operationId": "salud_lista_salud_lista_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaludLista"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaludLista"
+                }
+              }
+            },
+            "description": "La base está configurada pero no responde"
+          }
+        },
+        "summary": "El backend está listo para atender (la base responde)",
         "tags": [
           "salud"
         ]

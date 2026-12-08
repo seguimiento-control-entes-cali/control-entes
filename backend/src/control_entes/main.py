@@ -22,14 +22,16 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import asyncpg
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from control_entes.core.almacen import AlmacenArchivos, AlmacenNoConectado, registrar_manejadores_almacen
 from control_entes.core.almacen_supabase import AlmacenSupabase
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
-from control_entes.core.bd import crear_pool, registrar_manejadores_bd
+from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registrar_manejadores_bd
+from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
@@ -77,8 +79,44 @@ router_salud = APIRouter(tags=["salud"])
     dependencies=[acceso_publico()],
 )
 async def salud() -> Salud:
-    """Responde si el proceso está vivo. No consulta la base (``/salud/lista`` llega con el bloque B)."""
+    """Responde si el proceso está vivo («vivo»). No consulta la base: eso lo hace ``/salud/lista``."""
     return Salud(estado="ok", version=version_de_la_app())
+
+
+class SaludLista(BaseModel):
+    """Respuesta de ``GET /salud/lista`` (AD-31). Solo estados: ni versión, ni dirección, ni mensajes de error."""
+
+    estado: Literal["lista", "no_lista"]
+    base: Literal["ok", "falla", "no_configurada"]
+
+
+@router_salud.get(
+    "/salud/lista",
+    response_model=SaludLista,
+    summary="El backend está listo para atender (la base responde)",
+    responses={503: {"model": SaludLista, "description": "La base está configurada pero no responde"}},
+    dependencies=[acceso_publico()],
+)
+async def salud_lista(request: Request) -> SaludLista | JSONResponse:
+    """«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.
+
+    * Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con
+      ``base = "falla"`` (el proxy o el monitor sacan esta copia del reparto).
+    * Sin ``CE_BD_URL`` → 200 con ``base = "no_configurada"``: es una forma de arranque admitida (las rutas que usan la
+      base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.
+
+    Las peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la
+    ruta pública no puede ocupar el pool de conexiones.
+    """
+    config: Config = request.app.state.config
+    pool: asyncpg.Pool[asyncpg.Record] | None = request.app.state.pool
+    if pool is None and not config.bd_url:
+        return SaludLista(estado="lista", base="no_configurada")
+    prueba: PruebaDeLaBaseCompartida = request.app.state.prueba_de_la_base
+    if pool is not None and await prueba.responde(pool):
+        return SaludLista(estado="lista", base="ok")
+    cuerpo = SaludLista(estado="no_lista", base="falla").model_dump()
+    return JSONResponse(cuerpo, status_code=503, headers={"Retry-After": "5"})
 
 
 @asynccontextmanager
@@ -164,6 +202,8 @@ def crear_app(
     app.state.almacen = almacen or _almacen_de_config(config)
     app.state.funciones = funciones or _funciones_de_config(config)
     app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
+    # /salud/lista: una sola prueba de la base a la vez, compartida (validación del PR #139, H-V1)
+    app.state.prueba_de_la_base = PruebaDeLaBaseCompartida()
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
 
@@ -185,6 +225,8 @@ def crear_app(
         expose_headers=[CABECERA_ID],
     )
     app.add_middleware(MiddlewareRegistro)
+    # AD-37 (DISENO_BACKEND §23): las cabeceras de seguridad, el MÁS externo: cubren también el 500 del registro.
+    app.add_middleware(MiddlewareCabecerasSeguridad)
 
     app.include_router(router_salud)
     app.include_router(router_identidad)
@@ -220,7 +262,7 @@ def _verificador_real(auth: ConfigAuth) -> VerificadorToken | None:
         return None
     try:
         from control_entes.core.supabase_auth import DependenciaFaltante, crear_verificador
-    except ImportError as exc:  # PyJWT no está instalado (hoy es solo de desarrollo: DISENO_BACKEND §14.8)
+    except ImportError as exc:  # pyjwt[crypto] es dependencia de ejecución (pyproject.toml); esto cubre una imagen rota
         raise _salir_con_problemas(
             [f"{VAR_AUTH_MODO}={auth.modo} necesita la biblioteca PyJWT con el extra crypto (pyjwt[crypto])"]
         ) from exc

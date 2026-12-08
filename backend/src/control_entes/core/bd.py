@@ -25,6 +25,7 @@ Quién fija el usuario: SOLO ``core/contexto_bd.py``. Este archivo no toca claim
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Final
 
@@ -131,3 +132,59 @@ def registrar_manejadores_bd(app: FastAPI) -> None:
     """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503) y permiso negado (403)."""
     app.add_exception_handler(BdNoDisponible, _manejar_bd_no_disponible)
     app.add_exception_handler(asyncpg.InsufficientPrivilegeError, _manejar_permiso_de_la_base)
+
+
+# --- «Listo» (AD-31; DISENO_BACKEND §23) --------------------------------------------------------------------------
+
+SEGUNDOS_PRUEBA_DE_LA_BASE: Final = 2.0
+_SQL_PRUEBA_DE_LA_BASE: Final = "select 1"
+
+
+async def la_base_responde(pool: asyncpg.Pool[asyncpg.Record], *, segundos: float = SEGUNDOS_PRUEBA_DE_LA_BASE) -> bool:
+    """``True`` si una conexión del pool (rol ``ce_app``) responde ``select 1`` antes de ``segundos``.
+
+    Sin claims ni ``set role``: no lee ninguna tabla ni dato. Al devolver la conexión corre el mismo ``reset`` de
+    siempre (verificación y ``DISCARD ALL``). Cualquier falla (pool cerrado o saturado, base caída, tiempo agotado) da
+    ``False`` y se registra solo el TIPO de error (nunca su mensaje, que podría traer la dirección de la base).
+    """
+    try:
+        async with asyncio.timeout(segundos):
+            async with pool.acquire() as conexion:
+                return bool(await conexion.fetchval(_SQL_PRUEBA_DE_LA_BASE) == 1)
+    except Exception as exc:
+        registrar(logging.WARNING, "salud_lista_base_no_responde", tipo=type(exc).__name__)
+        return False
+
+
+SEGUNDOS_VALIDEZ_PRUEBA: Final = 1.0
+
+
+class PruebaDeLaBaseCompartida:
+    """Una sola prueba de la base a la vez por copia del backend (validación del PR #139, H-V1).
+
+    ``/salud/lista`` es pública: sin esto, cada petición tomaba una conexión del pool (10 como máximo) y 1000 peticiones
+    simultáneas sin sesión ocupaban TODO el pool durante segundos y daban 261 falsos 503 con la base sana
+    (``docs/backend/VALIDACION_PR_139.md``). Aquí las peticiones simultáneas esperan la MISMA prueba y su resultado se
+    reutiliza durante ``segundos_de_validez``: la ruta usa como mucho UNA conexión a la vez. La prueba compartida va
+    protegida con ``shield``: si un cliente se desconecta, no se cancela la prueba de los demás.
+    """
+
+    def __init__(self, segundos_de_validez: float = SEGUNDOS_VALIDEZ_PRUEBA) -> None:
+        self._validez = segundos_de_validez
+        self._en_curso: asyncio.Task[bool] | None = None
+        self._ultimo = False
+        self._vigente_hasta = 0.0
+
+    async def responde(self, pool: asyncpg.Pool[asyncpg.Record]) -> bool:
+        bucle = asyncio.get_running_loop()
+        if bucle.time() < self._vigente_hasta:
+            return self._ultimo
+        if self._en_curso is None or self._en_curso.done():
+            self._en_curso = asyncio.ensure_future(self._probar(pool))
+        return await asyncio.shield(self._en_curso)
+
+    async def _probar(self, pool: asyncpg.Pool[asyncpg.Record]) -> bool:
+        resultado = await la_base_responde(pool)
+        self._ultimo = resultado
+        self._vigente_hasta = asyncio.get_running_loop().time() + self._validez
+        return resultado

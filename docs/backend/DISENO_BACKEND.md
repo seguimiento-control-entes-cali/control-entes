@@ -1457,7 +1457,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
 - O1 (media, despliegue): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
   pueden correr a la vez, y `historico_requerimientos` no tiene candado (no tiene disparador de auditoría; solo
   `trg_hist_ids`, `32:132-133`). Comprobado en la base local con dos sesiones: borrar+insertar en paralelo deja las DOS
-  tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:40`) y la 3.0 tiene el
+  tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:41`) y la 3.0 tiene el
   mismo riesgo (llama la función desde cada navegador). Arreglo de raíz sugerido: `pg_advisory_xact_lock` dentro de
   `cargar_historico` (script nuevo) o en el backend (exige agregarlo a `core/sql_permitido.py`). Decidir antes de B-44.
 - O2 (media, transversal; **corregido en §22, sin validar**): FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la autenticación
@@ -1740,3 +1740,103 @@ sus mutaciones V2 y V3 (antes vivas) y refuerzan M2; corrigió las medidas de la
   forma le da la 3.0 y si conviene cerrarlo con un modelo.
 - Un proxy delante (DATIC) puede tener su propio tope (p. ej. `client_max_body_size` de nginx, 1 MB por defecto en
   nginx): debe permitir al menos los topes de esta tabla en las rutas que los necesitan. Por verificar con DATIC.
+
+## 23. Hallazgos medios de la auditoría del bloque C (8-dic-2026; implementador; **VALIDADO con correcciones**, `VALIDACION_PR_139.md`)
+
+Rama `fix/backend-auditoria-c-medios` (desde main `63063e3`). Cierra AD-31, AD-37 y AD-41 de
+`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md` y H-2, H-3 y H-4 de `docs/backend/VALIDACION_PR_138.md`. No toca AD-32, AD-33,
+AD-34, AD-35, AD-36, AD-38 ni AD-40 (quedan para después). Ningún cambio en `frontend/`, `src/`, `supabase/` ni Supabase.
+
+### 23.1 AD-31 · `GET /salud/lista` («listo»)
+
+- Ruta pública (`main.py:93-119`), sin sesión, en la matriz endpoint × rol (`tests/permisos/matriz_esperada.py`, 200
+  para los 10 perfiles) y en `openapi.json` (esquema `SaludLista`, respuestas 200 y 503).
+- Prueba de la base: `core/bd.py:137-156` (`la_base_responde`): toma una conexión del pool de `ce_app` y ejecuta
+  `select 1` con un tiempo máximo TOTAL de 2 s (`asyncio.timeout`, incluye esperar conexión). Sin claims ni `set role`:
+  no lee tablas ni datos. Al devolver la conexión corre el `reset` de siempre (verificación y `DISCARD ALL`).
+- Corrección del validador (H-V1, `VALIDACION_PR_139.md`): las peticiones simultáneas comparten UNA prueba y su
+  resultado vale 1 s (`core/bd.py:159-190`, `PruebaDeLaBaseCompartida`; `main.py:115-116`, `:205-206`). Sin esto, 1000
+  peticiones sin sesión ocupaban las 10 conexiones del pool y daban 261 falsos 503 con la base sana.
+- Respuestas (solo estados, sin versión ni mensajes de error, que podrían traer la dirección de la base):
+  `200 {"estado":"lista","base":"ok"}`; `503 {"estado":"no_lista","base":"falla"}` con `Retry-After: 5` (base
+  configurada que no responde o pool aún sin abrir); `200 {"estado":"lista","base":"no_configurada"}` sin `CE_BD_URL`
+  (forma de arranque admitida, `main.py:11-13`; se dice explícito y el monitor de producción debe tratarlo como falla).
+- La falla se registra con el evento `salud_lista_base_no_responde` y solo el TIPO de la excepción.
+- El `HEALTHCHECK` del contenedor sigue en `/salud` (vivo) a propósito: ver `INSTALACION_SERVIDOR.md` §7.
+- Pendiente de AD-31 (no hecho aquí): revisar también claves JWKS cargadas, almacén y funciones. Por decidir.
+
+### 23.2 AD-37 · cabeceras de seguridad
+
+- `core/cabeceras_seguridad.py`: intermedio ASGI puro, el MÁS externo (`main.py:228-229`), así cubre también el 500 que
+  arma `core/registro.py`, el 413 de `core/tope_cuerpo.py` (antes del enrutador), los 404/405, los 503 y la respuesta
+  previa de CORS. Agrega `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y `Cache-Control: no-store`
+  si la respuesta no las trae; si la ruta fija la suya (la descarga de documentos fija `nosniff`,
+  `planes/api/rutas_avances_documentos.py:144`; cuentas y sistema fijan `no-store`), se conserva y no se duplica.
+- `server: uvicorn`: la pone uvicorn, no la aplicación; se apaga con `--no-server-header` en el `CMD`
+  (`backend/Dockerfile:41`; opción comprobada en `uvicorn --help` de uvicorn 0.55.0: «--server-header /
+  --no-server-header  Enable/Disable default Server header»).
+- Sin HSTS (solo sirve sobre HTTPS y el HTTPS lo termina el proxy de DATIC: va en el proxy) ni CSP (el backend no sirve
+  páginas; `/docs`, apagada en producción, carga Swagger de un CDN, `fastapi/openapi/docs.py:79`).
+
+### 23.3 AD-41 · 404 y 405 en español
+
+`core/errores.py`: `detalle_en_espanol` cambia el texto por defecto en inglés de `HTTPStatus` («Not Found», «Method Not
+Allowed») por «La dirección solicitada no existe.» y «Esta dirección no admite el método usado.»; un detalle propio de
+la ruta (p. ej. «El plan no existe.») no se toca. Mismo formato RFC 9457 que los demás errores (`codigo`
+`no_encontrado` y `otro`, `id_peticion`); el 405 conserva `Allow`. Además, un estado sin título propio ya no cae en la
+frase inglesa (título «Error en la petición» o «Error del servidor»; se agregó 400 «Petición no válida»).
+
+### 23.4 H-2, H-3 y H-4 del PR #138
+
+- H-2: `core/tope_cuerpo.py` `entero_de_content_length` (`isascii()` + `isdigit()`) la usan el intermedio y las tres
+  lecturas binarias (`catalogos/api/rutas.py:272`, `planes/api/rutas_avances_documentos.py:123`,
+  `requerimientos/api/rutas.py:190`). Antes, un `Content-Length: ²` llevaba a `int("²")` → `ValueError` (con h11 no
+  se alcanza, VALIDACION_PR_138 H-2; sí con un servidor que no lo filtre).
+- H-3: cuando el 413 sale por `Content-Length` antes del enrutador, el intermedio deja la PLANTILLA registrada de la
+  ruta en `scope["state"]` y `core/registro.py` la anota (nunca la dirección escrita; si no coincide con ninguna ruta,
+  sigue «(sin_ruta)»).
+- H-4: el título del 413 pasa a «Contenido demasiado grande» (sirve para archivos y JSON). Los `detail` no cambian; la
+  3.0 no lee el título (búsqueda de «demasiado grande» en `frontend/src`: 0 resultados, 8-dic-2026).
+
+### 23.5 Cambios visibles para la 3.0
+
+Ninguno en lo que la 3.0 lee hoy (todavía no llama al backend, bloque E): los `detail` de negocio, los `codigo` y los
+cuerpos de éxito no cambian. Cambian: el texto del 404/405 del enrutador, el título del 413 y las cabeceras nuevas
+(`Cache-Control: no-store` evita que el navegador guarde respuestas de la API).
+
+### 23.6 Pruebas (salidas reales en el informe del implementador; por repetir por el validador)
+
+Nuevas: `tests/contrato/test_salud_lista.py`, `tests/contrato/test_cabeceras_y_errores.py` (recorre TODAS las rutas
+de `openapi.json`, sin sesión y como admin, más 404, 405, 413 leyendo y por `Content-Length`, 500, CORS y `/docs`),
+`tests/unit/test_pr138_hallazgos_bajos.py`, `tests/integracion/test_salud_lista_bd.py` y una prueba del `CMD` en
+`tests/unit/test_empaquetado.py`; ajustadas: `tests/contrato/test_openapi.py`, `tests/permisos/matriz_esperada.py` y
+`tests/integracion/test_planes_avances_api.py:633` (el 404 del enrutador ahora en español).
+
+Salidas del implementador (8-dic-2026, Windows, uv; por repetir por el validador):
+
+- `pytest tests/unit tests/contrato tests/permisos`: `2900 passed, 4 skipped, 9 xfailed` (los 4 omitidos:
+  `test_flujo_prueba_real.py:86`, «se ejecuta con bash (GitHub Actions, Linux)»).
+- Integración con PostgreSQL portátil 54329 y `CE_EXIGIR_BD=1` (`test_salud_lista_bd`, `test_matriz_endpoint_rol_bd`,
+  `test_planes_avances_api`, `test_catalogos_api`, `test_requerimientos_api`): `180 passed`.
+- `ruff check` «All checks passed!»; `ruff format --check` «250 files already formatted»; `mypy` «no issues found in 250
+  source files»; `lint-imports` «4 kept, 0 broken»; `openapi --revisar` «al día»; `esquema_conocido --revisar` «al día».
+- 10 mutaciones, todas detectadas por las pruebas nuevas (restauradas con `git checkout`): M1 sin el intermedio (4
+  fallas); M2 404/405 sin traducir (4); M3 `/salud/lista` sin consultar la base (1); M4 sin `isascii` (3); M5 413 sin
+  anotar la plantilla (1); M6 título «Archivo» (1); M7 cabeceras por dentro del registro (1, el 500); M8 sin tiempo
+  máximo (1); M9 `CMD` sin `--no-server-header` (1); M10 la ruta pierde su `Cache-Control` (1).
+- uvicorn real (`CE_ENTORNO=produccion`, sin base, `--no-server-header`): `/salud` 200, `/salud/lista` 200
+  `{"estado":"lista","base":"no_configurada"}`, `/no/existe` 404 «La dirección solicitada no existe.», `DELETE /salud`
+  405 con `allow: GET`, `POST /api/v1/catalogos/entes` con 3 000 000 bytes 413 «Contenido demasiado grande»,
+  `/api/v1/identidad/yo` sin sesión 401: TODAS con `x-content-type-options: nosniff`, `referrer-policy: no-referrer`,
+  `cache-control: no-store` y SIN `server`. El registro del 413 anotó `"ruta": "/api/v1/catalogos/entes"` (antes
+  «(sin_ruta)»). Sin la opción, el mismo arranque responde `server: uvicorn`. `/salud/lista` con base real en uvicorn:
+  por verificar (cubierto solo por la prueba de integración con el pool de `ce_app`).
+
+### 23.7 Validación (8-dic-2026, validador independiente; detalle en `VALIDACION_PR_139.md`)
+
+APROBADO CON CORRECCIONES. Repetidas todas las comprobaciones (mismas cifras que el implementador: 2900 passed, 180
+passed, 70 rutas y 86 operaciones) y medido con uvicorn real y PostgreSQL 54329. Correcciones: H-V1 (`/salud/lista`
+ocupaba las 10 conexiones del pool con 50 peticiones sin sesión y daba 261 falsos 503 con 1000; ahora una sola prueba
+compartida, máximo 1 conexión, 0 falsos 503), H-V2 (prueba para la mutación V10, que sobrevivía) y H-V3 (citas de línea
+desfasadas). 11 mutaciones propias, todas detectadas al final. Opinión sin cambio: `no_configurada` debería ser 503 en
+`produccion` (decisión del coordinador).

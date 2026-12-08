@@ -37,4 +37,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/salud', timeout=3).status == 200 else 1)"]
 # Las variables CE_* (ver .env.example) las entrega quien instala el contenedor; sin ellas el arranque se detiene
 # con un mensaje claro (código de salida 2). Sin ninguna clave dentro de la imagen.
-CMD ["uvicorn", "--factory", "control_entes.main:app_desde_entorno", "--host", "0.0.0.0", "--port", "8000"]
+# --no-server-header (AD-37): uvicorn no envía «server: uvicorn» (las demás cabeceras: core/cabeceras_seguridad.py).
+CMD ["uvicorn", "--factory", "control_entes.main:app_desde_entorno", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
