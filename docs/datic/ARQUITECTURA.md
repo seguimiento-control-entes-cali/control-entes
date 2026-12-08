@@ -59,7 +59,7 @@ flowchart TB
     SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
 
     subgraph BK["Backend propio · EN CONSTRUCCIÓN · NO CONECTADO"]
-        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes (solo lectura)"]
+        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes"]
     end
 
     U --> NAV
@@ -236,7 +236,7 @@ control-entes/
 | `frontend/src/shared/`, `config/`, `styles/` | UI genérica y utilidades; lectura y validación de las variables `VITE_*`; estilos iguales a la 2.x                                                                                                                                                                                                                                                                               | `frontend/src/config/entorno.ts:1`                        |
 | `frontend/scripts/`                          | `tipos-bd.mjs` (tipos de la base) y `huella-bd.mjs` (huella del esquema)                                                                                                                                                                                                                                                                                                         | encabezados de ambos archivos                             |
 | `backend/src/control_entes/`                 | `main.py` (aplicación FastAPI), `core/` (configuración, conexión a la base, contexto del usuario por transacción, validación del token, permisos, errores, registro), `shared/`, `herramientas/`, `modules/`                                                                                                                                                                     | `ls backend/src/control_entes/core`                       |
-| `backend/src/control_entes/modules/`         | 11 módulos en `main` (f0c4519): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad`, `cruces`, `requerimientos`, `sistema`, `cuentas` y `planes` (este solo con lectura; escrituras en validación, PR #128); cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Los archivos (B-34) van en `core/almacen_supabase.py`, no como módulo | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
+| `backend/src/control_entes/modules/`         | 11 módulos en `main` (dc792c6, 8-dic-2026): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad`, `cruces`, `requerimientos`, `sistema`, `cuentas` y `planes` (completo: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA; PR #126, #128, #133 y #134); cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Los archivos (B-34) van en `core/almacen_supabase.py`, no como módulo | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
 | `backend/tests/`                             | `unit/`, `integracion/`, `contrato/`, `permisos/`, pruebas de mutación                                                                                                                                                                                                                                                                                                           | `ls backend/tests`                                        |
 | `supabase/`                                  | Scripts `01`-`44` (sin 11 en el instalador; sin 35, 42 ni 43), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                                                                                                                                         | `ls supabase`; `supabase/00_instalar_todo.sql:4-5`        |
 | `scripts/`                                   | `build.mjs` (une la 2.6.2), `servidor.mjs`, `publicar-pages.mjs`, `generar-instalador.mjs`, `copia-externa.mjs`, `restaurar-respaldo.mjs`, `restaurar-archivos.mjs`, `mantener-activo.mjs`, otros                                                                                                                                                                                | `ls scripts`                                              |
@@ -382,11 +382,10 @@ sequenceDiagram
 - **Código de la 2.6.2 todavía en el repositorio** (`src/`) y en el `index.html` publicado en la raíz, aunque la página
   redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026 (`src/index.html:5-23`). Sus pruebas siguen en
   `tests/`. Quitarla del todo (y de la publicación) es una tarea de limpieza pendiente.
-- **Backend incompleto** (al 7-dic-2026 en la noche, `main` f0c4519): hechos B-24 a B-33 (PR #100, #103 y #109) y,
-  validados por otro agente y unidos el 7-dic-2026, B-34 y B-35 (archivos y requerimientos, PR #119), B-36 parte 1 (lectura de planes, PR #126) y B-37 (sistema y
-  cuentas como reenvío a las Edge Functions con el token del usuario, apagado por defecto, PR #124). **En curso:** B-36
-  parte 2 (escrituras de planes, PR #128, en validación) y B-38 (enmascarado en el servidor, rama `feat/backend-b38`);
-  **sin hacer:** B-36 partes 3 y 4 (`docs/backend/B36_PLANES.md` §2). Sin despliegue en un servidor (dónde se aloja se
+- **Backend incompleto** (al 8-dic-2026, `main` dc792c6): hechos B-24 a B-33 (PR #100, #103 y #109) y,
+  validados por otro agente y unidos, B-34 y B-35 (archivos y requerimientos, PR #119), B-36 en sus 4 partes (planes, PR #126, #128, #133 y #134), B-37 (sistema y
+  cuentas como reenvío a las Edge Functions con el token del usuario, apagado por defecto, PR #124) y B-38 (celular oculto según el rol en el servidor, PR #132; P-09 sigue abierta).
+  **Sin hacer:** las pruebas reales contra `control-entes-prueba` (B-43), la prueba de carga (B-44) y la conexión de la 3.0 (bloque E). Sin despliegue en un servidor (dónde se aloja se
   define con DATIC, D-19, `docs/migracion/README.md:135`). El rol `ce_app` existe solo en `control-entes-prueba`, sin
   contraseña; llevarlo a producción exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
 

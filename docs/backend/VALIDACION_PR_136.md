@@ -90,3 +90,7 @@ no está en main, dos aseveraciones «por verificar» que sí se podían verific
 - `uv lock --check` (desde `backend/`): código de salida 0.
 - `uvicorn --help`: «…or '127.0.0.1,::1'».
 - Búsqueda de sentencias de esquema en `backend/src`: sin coincidencias.
+
+## 5. Revisión adicional del commit 1ccaa18 (8-dic-2026)
+
+Veredicto: **APROBADO CON CORRECCIONES MÍNIMAS**. Se comprobó el diff `50fd403..1ccaa18` (INSTALACION_SERVIDOR.md:8, PLAN_CONSTRUCCION.md B-43, LIMITACIONES_Y_PENDIENTES.md L-13, PREGUNTAS_FRECUENTES_TI.md:241-243): cifras 69 rutas / 85 operaciones iguales a `openapi.json`; PR #128, #132, #133, #134 y #137 existen en `git log origin/main` (main dc792c6, #137 = auditoría del bloque C); los `VALIDACION_B36_PARTE2` a `_PARTE4` y `VALIDACION_B38` existen; las frases quedan bien construidas. Pendiente que se detectó y se corrigió aquí: seguían con «planes solo lectura» o con el estado del 7-dic `docs/datic/ARQUITECTURA.md` (diagrama `:62`, tabla `:239`, «Backend incompleto» `:386-390`), `docs/datic/PRESENTACION_DATIC.md:78-85` y `docs/datic/RESUMEN_EJECUTIVO.md:29`; actualizados al estado de main dc792c6 (planes completo, B-38 unido, faltan B-43, B-44 y bloque E). Ya no hay «42 rutas» ni «53 operaciones» en `docs/` (salvo esta validación). No corregido: `B37_SISTEMA_CUENTAS.md:3-4` aún dice «SIN validar» (existe `VALIDACION_B37.md`) y los encabezados «actualizado con f0c4519» de ARQUITECTURA.md:7, LIMITACIONES_Y_PENDIENTES.md:15, RESUMEN_EJECUTIVO.md:4 y SEGURIDAD.md:24 son de la fecha de esas secciones.
