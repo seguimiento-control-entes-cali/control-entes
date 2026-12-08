@@ -1,10 +1,49 @@
 // MOTOR de la demostración guiada: lee window.TG_GUION y, frase por frase, habla y mueve la aplicación.
+// Rescatado de la demo aprobada 3.3 (presentaciones/Demo_guiada_Control_de_Entes_3.0.html, líneas 733-1316) y
+// ampliado para la demo de DATIC (8-dic-2026): voz Gonzalo primero, registro de la hora de cada frase, registro de
+// elementos no encontrados, láminas explicativas, adjuntar un PDF ficticio, fijar fechas e ingreso visible con código.
+// Parámetros en la dirección (no hace falta abrir la consola):
+//   ?silencio=auto  pasada sin voz con el tiempo aproximado de cada frase (375 ms por palabra)
+//   ?silencio=1     pasada sin voz lo más rápida posible ·  ?silencio=2500  2,5 s por frase
+//   ?paso=N         empieza en el paso N del guion (solo para ensayar: los pasos anteriores no dejan sus datos)
 (function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get('silencio') && window.TG_SILENCIO == null) {
+    var s0 = q.get('silencio');
+    window.TG_SILENCIO = s0 === '1' ? true : isNaN(+s0) ? s0 : +s0;
+  }
   var G = window.TG_GUION, paso = 0, frase = 0, pausado = false, gen = 0, sesion = null, temporizador = null, voz = null;
   var $ = function (s) { return document.querySelector(s); };
   var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   var caja = $('#tg-sub');
   try { sessionStorage.setItem('ce_mfa_aviso', '1'); } catch (e) {}
+
+  // --- REGISTRO para medir la duración real y para la pasada técnica (consola y sessionStorage)
+  //   tg_tiempos: una fila por frase (segundo de inicio desde «Ver la demostración»)
+  //   tg_faltas:  cada acción del guion que no encontró su elemento en la pantalla
+  var T0 = null, tiempos = [], faltas = [];
+  var mmss = function (s) { var m = Math.floor(s / 60), r = Math.round(s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r; };
+  function guardarRegistro() {
+    try { sessionStorage.setItem('tg_tiempos', JSON.stringify(tiempos)); sessionStorage.setItem('tg_faltas', JSON.stringify(faltas)); } catch (e) {}
+  }
+  function registrar(f) {
+    var ahora = Date.now(); if (T0 === null) T0 = ahora;
+    var r = { paso: paso, capitulo: G[paso].t, id: f[2] || paso + '.' + frase, seg: Math.round((ahora - T0) / 100) / 10,
+      hora: new Date(ahora).toLocaleTimeString('es-CO'), voz: window.TG_SILENCIO ? 'silencio' : voz ? voz.name : 'ninguna', texto: f[0] };
+    tiempos.push(r); guardarRegistro();
+    console.log('[demo] ' + mmss(r.seg) + ' · frase ' + r.id + ' · ' + r.texto);
+  }
+  function falta(que, dato) {
+    var r = { paso: paso, frase: (G[paso].frases[frase] || [])[2] || paso + '.' + frase, que: que, dato: String(dato) };
+    faltas.push(r); guardarRegistro();
+    console.warn('[demo] NO ENCONTRADO · frase ' + r.frase + ' · ' + que + ' · ' + r.dato);
+  }
+  // Una confirmación nativa del navegador detendría la demo: durante la demostración se acepta sola y queda registrada
+  var confirmar = window.confirm;
+  window.confirm = function (m) {
+    if (!document.body.classList.contains('tg-activo')) return confirmar.call(window, m);
+    falta('confirmación aceptada automáticamente', m); return true;
+  };
 
   async function hasta(fn, ms) {
     var t0 = Date.now();
@@ -63,7 +102,7 @@
       await A.ir('/planes');
       var vuelta = buscar(/^Planes$/, 'main button'); if (vuelta) { vuelta.click(); await espera(800); }
       var b = await hasta(function () { return buscar(new RegExp('Abrir ' + nombre), 'button, a, [role=button]'); }, 4000);
-      if (b) { b.click(); await espera(1300); }
+      if (b) { b.click(); await espera(1300); } else falta('abrirPlan', nombre);
     },
     item: function (n) { var it = document.querySelectorAll('#tg-dg .it')[n]; if (it) it.classList.add('ver'); },
     mostrar: function (id) {
@@ -79,8 +118,8 @@
     },
     // Escribe letra por letra, como lo haría una persona
     escribir: async function (sel, texto) {
-      if (!sel) return;
-      var e = await hasta(function () { return $(sel); }, 4000); if (!e) return;
+      if (!sel) { falta('escribir', 'sin selector'); return; }
+      var e = await hasta(function () { return $(sel); }, 4000); if (!e) { falta('escribir', sel); return; }
       foco(e); e.focus();
       var proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       var set = Object.getOwnPropertyDescriptor(proto, 'value').set;
@@ -89,11 +128,11 @@
     },
     // Elige una opción de una lista por su texto (o por su valor)
     elegir: async function (sel, re) {
-      if (!sel) return;
-      var e = await hasta(function () { return $(sel); }, 4000); if (!e) return;
+      if (!sel) { falta('elegir', 'sin selector'); return; }
+      var e = await hasta(function () { return $(sel); }, 4000); if (!e) { falta('elegir', sel); return; }
       foco(e);
       var op = [].slice.call(e.options).find(function (o) { return re.test(o.textContent) || re.test(o.value); });
-      if (!op) return;
+      if (!op) { falta('elegir: opción', sel + ' ' + re); return; }
       var set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
       set.call(e, op.value); e.dispatchEvent(new Event('change', { bubbles: true }));
       await espera(500);
@@ -203,13 +242,94 @@
     setTimeout(function () { el.textContent = t; el.classList.remove('cambia'); }, 180);
   }
 
-  A.soltar = function () { foco(null); };
+  // soltar() sin datos suelta el halo (como en la 3.3). soltar(sel, nombre) adjunta un PDF FICTICIO al campo de archivo:
+  // se arma en memoria con la cabecera %PDF- que exige validarCarga (frontend/src/dominio/requerimientos.ts:200) y se
+  // asigna con DataTransfer, que Chrome y Edge permiten en un input type=file.
+  A.soltar = async function (sel, nombre) {
+    if (!sel) { foco(null); return; }
+    var e = await hasta(function () { return $(sel); }, 4000); if (!e) { falta('soltar', sel); return; }
+    await A.cursor(e, { clic: 'simula' });
+    var pdf = '%PDF-1.4\n% Soporte FICTICIO de la demostración de Control de Entes 3.0 (datos de ejemplo)\n' +
+      '1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type /Pages /Kids [] /Count 0>> endobj\n' +
+      'trailer <</Root 1 0 R>>\n%%EOF\n';
+    try {
+      var dt = new DataTransfer(); dt.items.add(new File([pdf], nombre || 'soporte-ejemplo.pdf', { type: 'application/pdf' }));
+      e.files = dt.files;
+      e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+    } catch (x) { falta('soltar: el navegador no permitió adjuntar', x && x.message); }
+    foco(e, { pad: 6 });
+    await espera(600);
+  };
+  // Fija el valor de un campo (fechas) de una vez, con los eventos que espera React
+  A.fijar = async function (sel, valor) {
+    var e = await hasta(function () { return $(sel); }, 4000); if (!e) { falta('fijar', sel); return; }
+    await A.cursor(e, { clic: 'simula' }); foco(e, { pad: 6 });
+    poner(e, valor); e.dispatchEvent(new Event('change', { bubbles: true }));
+    await espera(500);
+  };
+  // Valor actual de un campo (para rotular lo que la app calculó, sin escribir cifras a mano)
+  A.valor = function (sel) { var e = $(sel); return e ? e.value : ''; };
   A.marca = async function (re, o) {
     o = o || {};
     if (typeof re === 'string') re = new RegExp('^' + re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
     var e = await hasta(function () { return buscar(re, o.sel || 'h1,h2,h3,h4,button,a,label,b,strong'); }, o.ms || 4000);
-    if (!e) { foco(null); return; }
+    if (!e) { foco(null); falta('marca', (re || '') + ' en ' + (o.sel || 'títulos y botones')); return; }
     foco(subir(e, o), o);
+  };
+
+  // --- LÁMINAS (demo DATIC): panel con la identidad de la 3.0 para arquitectura, seguridad, cifras y agentes.
+  // A.lamina(html, {vidrio}) | A.lamina(null) · A.ver(n) muestra el elemento .it número n · A.verTodo()
+  // A.cifra() anima de 0 al valor de cada [data-n] visible (formato de Colombia; data-dec = decimales)
+  A.lamina = function (html, o) {
+    o = o || {};
+    var l = capa('tg-lam', '<div class="lam-in"></div>'), c = l.querySelector('.lam-in');
+    if (!html) { l.classList.remove('ver'); c.classList.remove('entra'); return espera(350); }
+    A.ocultarCursor(); foco(null); A.rotulo(null); caja.classList.add('abajo');
+    var poner2 = function () {
+      c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio);
+      void l.offsetWidth; l.classList.add('ver'); requestAnimationFrame(function () { c.classList.add('entra'); });
+    };
+    if (l.classList.contains('ver')) { c.classList.remove('entra'); c.classList.add('sale'); return espera(330).then(function () { c.classList.remove('sale'); poner2(); return espera(450); }); }
+    poner2(); return espera(600);
+  };
+  A.ver = function (n) { var it = document.querySelectorAll('#tg-lam .it')[n]; if (it) it.classList.add('ver'); else falta('ver', 'elemento ' + n + ' de la lámina'); };
+  A.verTodo = function (ms) {
+    var l = document.querySelectorAll('#tg-lam .it');
+    [].forEach.call(l, function (e, k) { setTimeout(function () { e.classList.add('ver'); }, k * (ms || 350)); });
+    return espera(l.length * (ms || 350));
+  };
+  A.cifra = async function (sel, ms) {
+    var l = [].slice.call(document.querySelectorAll('#tg-lam ' + (sel || '[data-n]')));
+    if (!l.length) { falta('cifra', sel || '[data-n]'); return; }
+    var fmt = function (v, d) { return v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var dur = ms || 1600, t0 = performance.now();
+    await new Promise(function (ok) {
+      (function cuadro(t) {
+        var x = Math.min(1, (t - t0) / dur), k = 1 - Math.pow(1 - x, 3);
+        l.forEach(function (e) { var d = +(e.dataset.dec || 0); e.textContent = fmt(+e.dataset.n * k, d); });
+        if (x < 1) requestAnimationFrame(cuadro); else ok();
+      })(t0);
+    });
+  };
+
+  // --- Ingreso visible del Super administrador: correo, contraseña, pantalla del código de 6 dígitos y entrada.
+  // Usa la cuenta ficticia y el código ficticio 123456 de la variante demo (frontend/src/datos/demo/index.ts:1-3, :47-48).
+  A.ingresoLento = async function (correo) {
+    var salir = $('[aria-label="Salir"]');
+    if (salir) { await A.cursor(salir, { clic: 'simula' }); salir.click(); }
+    var em = await hasta(function () { return $('input[type=email]'); }, 8000);
+    if (!em) { falta('ingreso visible', 'campo de correo'); return; }
+    A.ocultarCursor(); poner(em, correo); foco(em, { pad: 6 }); await espera(700);
+    await A.escribir('input[type=password]', 'demo'); await espera(300);
+    var b = botonTexto(/^Ingresar$/); if (b) { await A.cursor(b, { clic: 'simula' }); b.click(); }
+    var c = await hasta(function () { return $('input[autocomplete="one-time-code"]'); }, 6000);
+    if (!c) { falta('ingreso visible', 'pantalla del código'); return; }
+    await A.marca(/^Código de 6 dígitos/, { sel: 'label', padre: 1 }); await espera(1200);
+    await A.escribir('input[autocomplete="one-time-code"]', '123456'); await espera(500);
+    b = botonTexto(/^Ingresar$/); if (b) { await A.cursor(b, { clic: 'simula' }); b.click(); }
+    await hasta(function () { return $('a.nav-item'); }, 10000);
+    A.ocultarCursor(); foco(null);
+    sesion = correo;
   };
 
   // --- Apertura: escudo que viaja al logo del menú y fundido
@@ -346,12 +466,12 @@
   A.navegar = async function (re, ruta) {
     var e = await objetivo(re, 'a.nav-item', 1500);
     if (e) { foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(900); }
-    else if (ruta) await A.ir(ruta);
+    else { falta('navegar: opción del menú', re); if (ruta) await A.ir(ruta); }
     var m = document.querySelector('.main'); if (m) m.scrollTo(0, 0);
   };
   A.clic = async function (re) {
     var b = await hasta(function () { var x = botonTexto(re); return x && !x.disabled ? x : null; }, 5000);
-    if (!b) return;
+    if (!b) { falta('clic', re); return; }
     foco(b, { pad: 6 }); await A.cursor(b, { clic: 'simula' }); b.click(); await espera(250);
     if (document.querySelector('[role=dialog]')) foco(null);
     await espera(400);
@@ -400,7 +520,7 @@
 
   function limpiar() {
     foco(null);
-    ['tg-correo', 'tg-linea', 'tg-final', 'tg-diapo', 'tg-cel', 'tg-movil'].forEach(function (id) { $('#' + id).classList.remove('ver'); });
+    ['tg-correo', 'tg-linea', 'tg-final', 'tg-diapo', 'tg-cel', 'tg-movil', 'tg-lam'].forEach(function (id) { var e = $('#' + id); if (e) e.classList.remove('ver'); });
     var d = document.querySelector('[role=dialog]');
     if (d) { var b = buscar(/^(Cancelar|Cerrar)$/, '[role=dialog] button'); if (b) b.click(); }
     caja.style.display = '';
@@ -451,6 +571,7 @@
 
   async function decir(g) {
     var p = G[paso], f = p.frases[frase];
+    registrar(f);
     ponerTexto(f[0]);
     $('#tg-prog').style.width = (hechas() / totalFrases() * 100) + '%';
     // La pantalla se mueve MIENTRAS la voz dice la frase (sincronizado); se pasa a la siguiente cuando ambas terminan
@@ -462,26 +583,51 @@
         if (g !== gen || pausado) return;
         if (frase < p.frases.length - 1) { frase++; decir(g); }
         else if (paso < G.length - 1) irPaso(paso + 1);
-        else if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 1200);
+        else {
+          // Fin: duración total y tabla por frase en la consola (también quedan en sessionStorage)
+          var tot = Math.round((Date.now() - T0) / 100) / 10;
+          tiempos.push({ paso: paso, capitulo: 'FIN', id: 'fin', seg: tot, hora: new Date().toLocaleTimeString('es-CO'), voz: '', texto: '' });
+          guardarRegistro();
+          console.log('[demo] FIN · duración total ' + mmss(tot) + ' · elementos no encontrados: ' + faltas.length);
+          if (console.table) { console.table(tiempos.map(function (r) { return { frase: r.id, inicio: mmss(r.seg), capitulo: r.capitulo }; })); if (faltas.length) console.table(faltas); }
+          if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 1200);
+        }
       }, 300);
     });
   }
 
   // Voz masculina más humana disponible: primero las voces neuronales (Natural/Online) de Colombia, México y España;
   // si el equipo no las tiene, la voz masculina local en español.
+  // Demo DATIC: 1) «Microsoft Gonzalo Online (Natural) - Spanish (Colombia)» (Edge con internet); 2) cualquier otra voz
+  // natural de Colombia (es-CO); 3) voces naturales masculinas de México y España; 4) cualquier voz es-CO; 5) cualquier
+  // voz en español. La voz elegida se muestra en la portada antes de iniciar.
   function elegirVoz() {
     var v = speechSynthesis.getVoices();
     var natural = function (x) { return /natural|online/i.test(x.name); };
-    var nombres = [/Gonzalo/i, /Jorge/i, /Alvaro|Álvaro/i, /Tomas|Tomás/i, /Emilio|Gerardo|Alonso|Arnau|Dario|Darío/i];
+    var es = function (x) { return /^es/i.test(x.lang); };
+    var co = function (x) { return /^es[-_]CO/i.test(x.lang); };
+    var g = v.find(function (x) { return es(x) && natural(x) && /Gonzalo/i.test(x.name); });
+    if (g) return g;
+    var c = v.find(function (x) { return co(x) && natural(x); });
+    if (c) return c;
+    var nombres = [/Jorge/i, /Alvaro|Álvaro/i, /Tomas|Tomás/i, /Emilio|Gerardo|Alonso|Arnau|Dario|Darío/i];
     for (var k = 0; k < nombres.length; k++) {
-      var e = v.find(function (x) { return /^es/i.test(x.lang) && natural(x) && nombres[k].test(x.name); });
+      var e = v.find(function (x) { return es(x) && natural(x) && nombres[k].test(x.name); });
       if (e) return e;
     }
-    return v.find(function (x) { return /^es/i.test(x.lang) && /Raul|Raúl|Pablo|Jorge|Gonzalo/i.test(x.name); }) ||
-      v.find(function (x) { return /^es/i.test(x.lang) && natural(x); }) ||
-      v.find(function (x) { return /^es/i.test(x.lang); }) || null;
+    return v.find(co) ||
+      v.find(function (x) { return es(x) && /Raul|Raúl|Pablo|Jorge|Gonzalo/i.test(x.name); }) ||
+      v.find(function (x) { return es(x) && natural(x); }) ||
+      v.find(es) || null;
   }
-  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = function () { voz = elegirVoz(); };
+  function mostrarVoz() {
+    var i = $('#tg-vozinfo'); if (!i) return;
+    if (window.TG_SILENCIO) { i.textContent = 'Modo sin voz (pasada técnica): ' + window.TG_SILENCIO; return; }
+    var v = voz || ('speechSynthesis' in window ? elegirVoz() : null);
+    i.textContent = v ? 'Voz: ' + v.name + (/Gonzalo/i.test(v.name) ? ' ✓' : ' · no es Gonzalo: abra en Microsoft Edge con internet') : 'Sin voz en este navegador: abra en Microsoft Edge con internet';
+    i.classList.toggle('mal', !v || !/Gonzalo/i.test(v.name));
+  }
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = function () { voz = elegirVoz(); mostrarVoz(); };
   // VOZ ROBUSTA. En Edge/Chrome la voz puede quedar muda en sesiones largas: si se cancela justo antes de hablar,
   // si el navegador descarta la frase antes de terminarla, o si la frase es larga. Por eso: se habla por trozos
   // cortos, se conservan las frases vivas, no se cancela sin necesidad y se reintenta si una frase no arranca.
@@ -542,18 +688,22 @@
   async function esperarVoz() {
     if (!('speechSynthesis' in window)) return;
     var t0 = Date.now();
-    while (Date.now() - t0 < 4000) {
+    while (Date.now() - t0 < 5000) {
       var v = speechSynthesis.getVoices();
-      if (v.some(function (x) { return /^es/i.test(x.lang) && /natural|online/i.test(x.name) && /Gonzalo|Jorge|Alvaro|Álvaro/i.test(x.name); })) break;
+      if (v.some(function (x) { return /^es/i.test(x.lang) && /natural|online/i.test(x.name) && /Gonzalo/i.test(x.name); })) break;
       await espera(200);
     }
-    voz = elegirVoz();
+    voz = elegirVoz(); mostrarVoz();
+    console.log('[demo] voz elegida: ' + (voz ? voz.name + ' (' + voz.lang + ')' : 'ninguna'));
   }
   $('#tg-iniciar').onclick = async function () {
-    this.textContent = 'Preparando la voz…'; await esperarVoz();
+    if (!window.TG_SILENCIO) { this.textContent = 'Preparando la voz…'; await esperarVoz(); }
     var pt = $('#tg-portada'); pt.style.opacity = 0; setTimeout(function () { pt.remove(); }, 1000);
-    document.body.classList.add('tg-activo', 'tg-reflector'); caja.classList.add('ver'); irPaso(0);
+    document.body.classList.add('tg-activo', 'tg-reflector'); caja.classList.add('ver');
+    var desde = +(q.get('paso') || 0);
+    irPaso(desde > 0 && desde < G.length ? desde : 0);
   };
+  setTimeout(mostrarVoz, 1500);
   $('#tg-min').onclick = function () { caja.classList.toggle('mini'); };
   $('#tg-sig').onclick = function () { pausado = false; $('#tg-pausa').textContent = 'Pausa'; try { speechSynthesis.cancel(); } catch (e) {} irPaso(paso + 1); };
   $('#tg-ant').onclick = function () { pausado = false; $('#tg-pausa').textContent = 'Pausa'; try { speechSynthesis.cancel(); } catch (e) {} irPaso(paso - 1); };
@@ -579,5 +729,6 @@
     else if (e.key === 'ArrowRight') $('#tg-sig').click();
     else if (e.key === 'ArrowLeft') $('#tg-ant').click();
   });
-  window.__tg = { ir: irPaso, paso: function () { return [paso, frase]; }, total: G.length };
+  window.__tg = { ir: irPaso, paso: function () { return [paso, frase]; }, total: G.length,
+    tiempos: function () { return tiempos.slice(); }, faltas: function () { return faltas.slice(); } };
 })();
