@@ -1942,3 +1942,129 @@ En `CE_ENTORNO=produccion` sin `CE_BD_URL` (y sin pool): `503 {"estado":"no_list
 - Para DATIC/operación: con `CE_ENTORNO=produccion` y sin `CE_BD_URL`, el proxy verá 503 en `/salud/lista`.
 - Por verificar: el candado con el rol `authenticated` de Supabase (B-43); el límite del pooler para fijar
   `CE_BD_POOL_MAX` (P-06, B-44). Validación independiente: hecha (`VALIDACION_PR_140.md`, APROBADO CON CORRECCIONES: 4 pruebas nuevas del validador, sin cambios en `src/`; hallazgos bajos V-1 a V-4).
+
+## 25. Menos idas y vueltas a la base por petición (RS-1, RS-2 en parte y RS-12; 8-dic-2026; implementador; **hecho, sin validar**)
+
+Rama `fix/backend-rs1-menos-viajes` (desde main `156b004`). Responde a RS-1, RS-2 y RS-12 de la revisión senior
+(`docs/backend/REVISION_SENIOR_8DIC.md`, PR #145). Meta de Erika (8-dic-2026): 240 usuarios simultáneos con respuesta
+menor de 2 s. Solo cambian `core/contexto_bd.py`, `core/bd.py` y `core/perfiles_bd.py`; ninguna ruta, ningún módulo,
+nada en `supabase/`, `frontend/` ni `src/`, ningún objeto nuevo en la base, ninguna dependencia nueva. No se tocaron
+`core/config.py`, `core/sesion.py` ni `core/supabase_auth.py` (los usa en paralelo la rama de B-44).
+
+### 25.1 Cómo se cuenta un viaje (medido, no supuesto)
+
+`backend/tests/integracion/proxy_viajes.py` es un proxy TCP de prueba entre el pool y el PostgreSQL local: cuenta un
+viaje cada vez que el backend vuelve a enviar algo después de recibir una respuesta (cada espera de red). Se mide así
+porque asyncpg con `statement_cache_size=0` (requisito del pooler en modo transacción, `core/bd.py`) hace **dos** viajes
+por cada consulta con resultados o con parámetros: preparar y luego ejecutar (asyncpg 0.32.0: `connection.py`
+`_get_statement` → `protocol.prepare`, que envía Parse+Describe+Flush y espera; luego `bind_execute`, que envía
+Bind+Execute+Sync y espera: `protocol/coreproto.pyx` `_prepare_and_describe` y `_send_bind_message`). Un `execute` sin
+parámetros va por el protocolo simple: **un** viaje (`connection.py` `execute` → `protocol.query`). Por eso la cuenta
+de la revisión (22 «viajes», contando sentencias) se quedaba corta: medidos, eran 36.
+
+### 25.2 Antes y después (salida real; `pytest -s tests/integracion/test_viajes_por_peticion.py`)
+
+| Petición | Antes (main 156b004) | Después: en el camino (lo que espera el usuario) | Después: en total (con lo de segundo plano) |
+|---|---|---|---|
+| `GET /api/v1/identidad/yo` (solo sesión, 1 lectura) | 18 | **8** | 12 |
+| `POST /api/v1/identidad/acceso` (perfil + 1 escritura) | 35 | **12** | 19 |
+| `GET /api/v1/catalogos/entes` (perfil + 1 lectura) | 36 | **12** | 20 |
+
+«Antes» se midió con el mismo proxy sobre una copia de main (`pruebas-ramas/rs1-antes`, sin cambios en `src/`); allí
+todo iba en el camino porque la petición esperaba también la limpieza de la conexión. La prueba falla si una petición
+pasa del tope (`MAX_EN_EL_CAMINO` y `MAX_EN_TOTAL`), y `test_el_proxy_cuenta_de_verdad` comprueba que el contador no está
+pegado (dos peticiones cuentan el doble). Para medir «en el camino» sin que se cuele lo que corre a la vez, la prueba retiene las devoluciones en segundo plano
+hasta que llega la respuesta; con el mecanismo real y un pool de UNA conexión, la lectura con perfil midió 16 (la
+transacción de datos espera a que se limpie la conexión del perfil): con el pool lleno, lo que cuenta es el tiempo que
+cada conexión queda ocupada (en total: 20), no solo lo que espera el usuario.
+
+**Tiempo con latencia simulada** (el mismo proxy con 10 ms en cada sentido, es decir 20 ms por viaje; pool de 2
+conexiones; 10 peticiones tras 2 de calentamiento; medición de una sola vez, no se sube al repositorio):
+`GET /identidad/yo` **607 ms → 270 ms** (mediana; antes mín. 572 / máx. 634; después 241 / 293);
+`GET /catalogos/entes` **1200 ms → 288 ms** (antes 1168 / 1231; después 264 / 303). Con la latencia real entre el
+servidor del backend y Supabase (por verificar, B-43/B-44) el tiempo escala con el número de viajes.
+
+### 25.3 Qué cambió, viaje por viaje
+
+Una transacción de usuario (`contexto_de_usuario`):
+
+| Paso | Antes | Ahora |
+|---|---|---|
+| `BEGIN` | 1 | 1 (`begin` / `begin read only`, protocolo simple) |
+| Fijar claims, `claim.sub` y `statement_timeout` | 2 | — (va en la consulta de abajo) |
+| `set local role authenticated` | 1 | 1 (protocolo simple; tiene que ir antes porque `auth.uid()` necesita el permiso de `authenticated` desde que se analiza la consulta) |
+| Comprobar identidad al empezar | 2 | 2: **una sola** consulta fija y comprueba (`_SQL_FIJAR_Y_VERIFICAR`, CTE `materialized`) |
+| Cada consulta del llamador | 2 | 2 (sin cambio) |
+| Verificación antes de confirmar | 4 (dos consultas) | 2 (**una** consulta, `_SQL_ESTADO_FINAL`) |
+| `COMMIT` | 1 | 1 solo si es de escritura; la de solo lectura se termina en segundo plano |
+| Devolver: comprobación + `DISCARD ALL` + comprobación | 5, **esperados por la petición** | 3 (comprobación + `DISCARD ALL`), **en segundo plano** |
+
+El perfil de la matriz de permisos (`core/perfiles_bd.py`) era una transacción completa (18 viajes). Ahora
+`leer_perfil_propio` lo lee **en la misma consulta** que fija y comprueba al usuario
+(`_SQL_FIJAR_VERIFICAR_Y_LEER_PERFIL`): 4 viajes en el camino. No hace falta otra verificación al final porque entre la
+verificación y la lectura no corre ningún código del llamador (es la misma sentencia).
+
+### 25.4 Garantías que se conservan y cómo se prueban
+
+- **Rol `ce_app` sin privilegios** (`core/bd.py` `_inicializar`): sin cambio.
+- **Usuario fijado por transacción, nunca de sesión**: siguen `set_config(..., true)` y `set local role`, dentro de un
+  `BEGIN` explícito; el candado de código (`tests/unit/test_candados_sql.py`, 433 pruebas) pasa sin cambios: `set role`,
+  `set_config(`, `request.jwt` y `pm.interno` solo en `core/contexto_bd.py`, una sola sentencia por texto (no se usó
+  `begin; set local role ...` en un solo envío precisamente para no tocar esa regla).
+- **La identidad se comprueba antes de que corra código del llamador**: la misma consulta que la fija devuelve
+  `auth.uid()`, `current_user`, las marcas, el marcador de la transacción y lo que devolvió `set_config` (`sub_fijado`);
+  Python compara todo (`_comprobar_estado`). El orden lo obliga el CTE `materialized` (la fila del CTE, que llama a
+  `set_config`, se produce antes de la fila de afuera); si alguna vez no fuera así, `auth.uid()` no daría el usuario
+  pedido y se **niega** (falla cerrado). Lo prueban todas las pruebas de integración que entran como un usuario.
+- **Verificación antes de confirmar**: ahora una consulta. Si el llamador dejó un rol sin permiso sobre el esquema auth
+  (`reset role`, o una cadena que devuelve el rol a `ce_app`), PostgreSQL rechaza la consulta (InsufficientPrivilege) y
+  se niega igual; para decir el motivo exacto se mira si el llamador envió una sentencia de control de transacción
+  (`commit`, `end`, `rollback`, `abort`, `begin`, `start`): entonces `TransaccionEncadenada`, si no
+  `IdentidadNoVerificada`. Esa mirada solo elige el mensaje; la decisión de no confirmar no depende de ella. Pruebas sin
+  cambios: cadenas (`test_ronda2_restos_y_cadenas.py`, secciones C y E), cambio de rol y de usuario, marcas internas.
+- **Ninguna fuga entre usuarios**: asyncpg pone la conexión otra vez en la cola del pool solo DESPUÉS de terminar el
+  `reset` (`pool.py` `PoolConnectionHolder.release` → `_release()` → `_queue.put_nowait`); por eso devolverla en una
+  tarea aparte no deja que otra petición la tome a medias. Si la limpieza falla, asyncpg termina la conexión
+  (`release`, rama `except`). `Pool.close` espera a que vuelvan todas (`wait_until_released`). Pruebas sin cambios:
+  restos de sesión (16 casos de `test_ronda2_restos_y_cadenas.py`, sección A) y conexiones contaminadas
+  (`test_contexto_bd.py`); una sola prueba espera ahora la devolución (`esperar_devoluciones`) antes de mirar el
+  registro, porque el aviso `conexion_descartada` llega después de salir del contexto.
+- **Comprobación de la conexión al volver**: ahora UNA consulta antes de `DISCARD ALL` que mira también el esquema
+  temporal (`pg_my_temp_schema() <> 0`). La segunda comprobación, después de `DISCARD ALL`, se quitó: lo único que veía
+  que `DISCARD ALL` no limpia es justamente el esquema temporal, que `DISCARD ALL` no cambia y ahora se mira antes; el
+  resto (rol, variables, preparadas, cursores) es lo que `DISCARD ALL` deja en cero (documentación de PostgreSQL 17,
+  DISCARD). Las pruebas que exigen descartar la conexión con «esquema temporal» siguen pasando sin cambios.
+- **Transacción de solo lectura terminada después de responder**: lo leído ya se verificó antes de salir del contexto;
+  terminarla con `ROLLBACK` o con `COMMIT` da lo mismo. Una escritura sigue esperando su `COMMIT` antes de responder.
+- **Mejora lateral**: antes, un error al devolver la conexión (red caída en la limpieza) llegaba a la petición como
+  500 aunque los datos ya estuvieran confirmados; ahora se registra (`conexion_descartada`, motivo
+  `error_al_devolver`) y la respuesta es la correcta.
+
+### 25.5 RS-12 (prueba intermitente)
+
+Causa (por lectura del código instalado; la medición del tiempo en el equipo cargado: por verificar): cuando una
+conexión se descarta, el pool de UNA conexión tiene que abrir otra y asyncpg cuenta ese tiempo dentro de la espera de
+`acquire` (asyncpg 0.32.0 `pool.py` `Pool._acquire` → `PoolConnectionHolder.acquire` → `connect`, todo dentro de
+`wait_for(timeout)`). Con la batería de 50 minutos el equipo va lento y abrir un proceso de PostgreSQL en Windows pudo
+pasar de los 5 s. La prueba mide que el usuario B no ve los restos de A, no el tiempo de reconexión: ahora B espera hasta
+60 s (`ESPERA_RECONEXION_S`). En producción la misma causa existe (la petición que sigue a un descarte paga la conexión
+nueva): asyncpg 0.32.0 ya repone en segundo plano las conexiones por debajo del mínimo (`_maintain_min_size`), así que
+la recomendación de la revisión sigue en pie: `CE_BD_POOL_MIN` mayor que 1 (se decide con B-44; no se tocó
+`core/config.py`).
+
+### 25.6 Lo que NO se hizo, y por qué
+
+- **Perfil y datos en una sola transacción** (lo que bajaría una lectura con perfil a unos 8 viajes en el camino): exige
+  abrir la transacción en la dependencia de permisos y mantenerla hasta la ruta (y elegir antes si será de solo lectura,
+  su tiempo máximo y su candado), y dejaría la conexión ocupada mientras la ruta llama a Storage o a una Edge Function.
+  Es un cambio de arquitectura de las 68 aperturas de transacción de los módulos: se deja como siguiente paso, con
+  medición de B-44 que diga si hace falta.
+- **`begin; set local role authenticated` en un solo envío** (1 viaje menos por transacción): exige aflojar la regla
+  «una sola sentencia» del candado de código para `core/contexto_bd.py`. No se hizo.
+- **Comparar al final dentro de la base y confirmar en el mismo envío**: obligaría a comparar contra valores guardados
+  en la propia transacción en vez de contra lo que Python sabe del token. Sería más débil. No se hizo.
+- **RS-2 (pooler en modo transacción)**: el `reset` sigue haciendo una comprobación y `DISCARD ALL` FUERA de una
+  transacción; con el pooler de Supabase en modo transacción cada una puede ir a otra conexión real del servidor (por
+  verificar en B-43, igual que si el pooler acepta `DISCARD ALL` y `application_name`). Lo que protege de verdad sigue
+  siendo que todo lo del usuario es local a la transacción. Ahora esa limpieza ya no hace esperar al usuario; quitarla o
+  cambiarla según el modo del pooler se decide con la prueba real (B-43), con una prueba en `backend/tests/prueba_real/`.

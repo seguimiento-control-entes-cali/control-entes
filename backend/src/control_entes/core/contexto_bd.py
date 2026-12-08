@@ -1,16 +1,17 @@
 """Usuario por transacción: la ÚNICA puerta para ejecutar consultas como un usuario (B-22; DISENO_BACKEND §4.2).
 
 El backend se conecta con el rol ``ce_app``, que no puede nada por sí mismo (``supabase/37_rol_aplicacion.sql``). Para
-trabajar abre una transacción explícita y, dentro de ella, en este orden:
+trabajar abre una transacción explícita y, dentro de ella, en este orden (RS-1, 8-dic-2026: 4 viajes a la base en
+total, DISENO_BACKEND §25):
 
-1. fija con alcance LOCAL a la transacción (``set_config(..., true)``) ``request.jwt.claims`` (el payload completo del
-   token ya validado, con ``sub``, ``role = authenticated`` y ``aal`` impuestos por esta función, V-05) y
-   ``request.jwt.claim.sub`` (se fijan las dos variables porque cuál lee el ``auth.uid()`` real de Supabase está por
-   verificar) y el ``statement_timeout`` (V-05);
-2. cambia al rol de trabajo con ``set local role authenticated``;
-3. comprueba, en la misma transacción, que ``auth.uid()`` es el ``sub`` pedido y que el rol actual es ``authenticated``
-   (V-01): si no coincide, aborta. Lo mismo se comprueba otra vez justo antes de confirmar (si el código del llamador
-   cambió de rol o dejó ``pm.interno`` o ``req.interno`` encendido, no se confirma nada).
+1. cambia al rol de trabajo con ``set local role authenticated``;
+2. en UNA sola consulta fija con alcance LOCAL a la transacción (``set_config(..., true)``) ``request.jwt.claims`` (el
+   payload completo del token ya validado, con ``sub``, ``role = authenticated`` y ``aal`` impuestos por esta función,
+   V-05) y ``request.jwt.claim.sub`` (se fijan las dos variables porque cuál lee el ``auth.uid()`` real de Supabase está
+   por verificar) y el ``statement_timeout`` (V-05), y devuelve lo que la base ve después;
+3. comprueba en Python, con lo que devolvió esa consulta, que ``auth.uid()`` es el ``sub`` pedido y que el rol actual es
+   ``authenticated`` (V-01): si no coincide, aborta. Lo mismo se comprueba otra vez justo antes de confirmar (si el
+   código del llamador cambió de rol o dejó ``pm.interno`` o ``req.interno`` encendido, no se confirma nada).
 
 Reglas que este módulo hace cumplir y que el candado ``tests/unit/test_candados_sql.py`` vigila (V-02, V-04):
 
