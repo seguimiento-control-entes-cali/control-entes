@@ -124,7 +124,7 @@ Reglas de la 3.0 a copiar con paridad (generador `.mjs`, como B-35): `revisarDoc
 ruta del soporte del avance y la huella. Borrado compensatorio: igual que en B-35, «soportes» no tiene política de
 borrado (DISENO §18.2, HALLAZGO): el PDF de un avance rechazado quedaría suelto; se anota en el registro técnico.
 
-### Parte 4 · importación, papelera, prórrogas, formulación y SIA
+### Parte 4 · importación, papelera, prórrogas, formulación y SIA · HECHA el 8-dic-2026 (§5, sin validar)
 
 | Ruta propuesta | Contrato | RPC (script vigente) | Quién |
 |---|---|---|---|
@@ -232,3 +232,108 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 - Paridad con la 3.0 contra `control-entes-prueba` (B-41/B-43), no hecha.
 - El hallazgo 1 de §3.4 (decisión de negocio).
 - «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /plan`.
+
+## 5. Parte 4 · importación, papelera, prórrogas, informes, formulación y SIA (hecha el 8-dic-2026, SIN validar por otro agente)
+
+Rama `feat/backend-b36-p4` (desde `origin/main` 986224a, con la parte 2 unida; la parte 3, PR #133, NO está en esta
+rama). No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos: `modules/planes/dominio/parte4.py`,
+`aplicacion/parte4.py`, `infraestructura/parte4_bd.py`, `api/esquemas_parte4.py`, `api/rutas_parte4.py`; en los
+compartidos solo se agregó: `api/rutas.py` incluye `rutas_parte4` justo después de crear el `router` (ANTES de
+`GET /{plan_id}`, para que `GET /papelera` no se tome como el id de un plan), `openapi.json` regenerado,
+`tests/contrato/test_openapi.py` (12 rutas) y `tests/permisos/matriz_esperada.py` (12 filas al final).
+
+### 5.1 Rutas (prefijo `/api/v1/planes`; siempre como el usuario, la base decide)
+
+| Ruta | Roles en la ruta | Llama a (script vigente) | Respuesta |
+|---|---|---|---|
+| `POST /importaciones` | admin, control interno, secretario, enlace | `pm_importar(p jsonb)` (39:270-371) | 201 `{"id"}` |
+| `GET /papelera` | admin, control interno | `pm_papelera()` (20:300-332; filas solo a ellos, 20:317) | lista |
+| `POST /papelera/{audit_id}/restauracion` | admin, control interno | `pm_restaurar(bigint)` (20:334-375) | `{"resumen"}` |
+| `POST /prorrogas`, `PUT /prorrogas/{id}` | admin, control interno | insert/update en `pm_prorrogas` (`pm_pror_write` 20:106-108 + guarda del 44, 44:153-198) | 201 / 200 `{"id"}` |
+| `POST /prorrogas/{id}/resolucion` | admin, control interno | `pm_resolver_prorroga(uuid, text, text, date)` (44:93-127) | 204 |
+| `POST /informes`, `PUT /informes/{id}` | admin, control interno | insert/update en `pm_informes_avance` (`pm_inf_write` 20:243-245) | 201 / 200 `{"id"}` |
+| `GET /informes/buscar?contraloria=&numero=` | cualquier rol activo | `pm_buscar_informe(text, text)` (39:251-267) | lista |
+| `POST /hallazgos/{id}/envio` | admin, secretario, enlace | `pm_enviar_formulacion(uuid)` (36:104-130) | 204 |
+| `POST /hallazgos/{id}/revision` | admin, control interno | `pm_revisar_formulacion(uuid, text, text)` (40:252-282) | 204 |
+| `POST /{plan_id}/sia` | admin, control interno, secretario, enlace | `pm_marcar_sia(uuid, date)` (28:323-342) | `{"hallazgos"}` |
+
+El rol de la ruta es una barrera adicional; la prueba de integración comprueba además que la BASE niega lo mismo
+llamando al repositorio con la sesión de la cuenta (sin pasar por la ruta): papelera vacía y «Solo el Super
+administrador o Control Interno restauran desde la papelera» (20:342) para secretarios; «Solo el Super administrador o
+Control Interno registran prórrogas» (44:101); «Solo la dependencia responsable del hallazgo envía su formulación»
+(36:114) para Control Interno; «Solo Control Interno o el Super administrador validan o devuelven la formulación» (40:260).
+
+### 5.2 Decisiones
+
+- **Importación**: cuerpo cerrado (`extra="forbid"`, `strict=True`) armado con las interfaces `AccionCarga`,
+  `HallazgoCarga`, `CargaPlan` y `PlanImp` de `frontend/src/dominio/planes-importar.ts` más las llaves que agregan
+  `Importar.tsx` (`requerimiento_id`, `fecha_radicacion_informe`) y `planes-norma.ts` (`resolucion`, `plan_origen_id`);
+  la prueba de contrato lee esas fuentes y además comprueba que `pm_importar` (39) lee cada llave aceptada. Topes:
+  500 hallazgos, 200 acciones por hallazgo y 5000 acciones en total (`dominio/parte4.py`); `archivo` máx. 1000
+  caracteres; fechas que no existen en el calendario → 422 antes de ir a la base. Se envía a la base SOLO lo recibido
+  (`model_dump(exclude_unset=True)`), como JSON. `cantidad` admite `null` (el `NaN` de la 3.0 llega así en JSON).
+- **Paridad con la 3.0**: `tests/unit/generar_paridad_importar.mjs` arma con el TypeScript REAL (`leerLibroPlan` +
+  `cargaImportacion` sobre la hoja PM_01 ficticia de `frontend/pruebas/datos-planes-importar.test.ts`, y `cargaNuevoPlan`
+  sobre la semilla de la demo) 3 cargas en `tests/unit/paridad_importar.json`, con la huella SHA-256 de las 3 fuentes.
+  La unidad comprueba que el backend las acepta tal cual; la integración importa `excel_pm01` y `nuevo_plan` en la base.
+- **Prórrogas e informes**: columnas exactamente las que manda `guardar('pror'|'inf', …)` en `Norma.tsx`; actualización
+  parcial con SQL literal (`case when 'col' = any($1)`), igual que la parte 2; 0 filas → 403 si se ve, 404 si no.
+  Errores traducidos (`MENSAJES_DE_RESTRICCION_P4`): `pm_prorrogas_una_accion` / `_una_present` / `_una_informe` → 409
+  «Ya existe una prórroga para este caso: solo se permite una vez»; `pm_informes_avance_plan_id_corte_key` (20:236) → 409
+  «Ya existe un registro con esos datos»; los `check` → 422 con su texto; `raise exception` → 422 con el texto de la base.
+- **Resolución y SIA**: la fecha se convierte ANTES de pedir la conexión (una fecha inexistente da 422, no 503).
+- **Papelera**: `audit_id` (bigint) viaja como TEXTO, igual que `ElementoPapelera.audit_id: string`
+  (`planes-memoria.ts:95-102`); la ruta de restauración lo recibe como entero entre 1 y el máximo de bigint.
+- **H3-A**: la ruta de revisión admite al Super administrador (respaldo), y la base le niega validar lo que él mismo
+  envió (40:271); la prueba lo ejercita.
+- **Script 43** («Registrar la suscripción»): NO existe en el repositorio; no se inventó. Cuando se escriba, revisar
+  `PlanImportado` (si `pm_importar` cambia) y las columnas de `PUT /plan` (parte 2).
+
+### 5.3 Diferencias con la 3.0 (para la conexión, bloque E)
+
+1. Una ruta por operación en vez de `guardar('pror'|'inf', …)` y RPC sueltas; llaves desconocidas → 422.
+2. `PUT` de prórroga o informe que no cambia filas → 403/404 (en la 3.0, PostgREST con 0 filas no avisa).
+3. `GET /papelera` → 403 para secretario, enlace y alcalde (en la 3.0 la base les devolvería una lista vacía, 20:317).
+4. Prórroga repetida → 409 con texto propio (en la 3.0, el error de índice único de PostgREST).
+5. `plan_origen_id` debe ser UUID: la semilla de la DEMO usa «pm-demo-1»; con datos reales siempre es UUID. La paridad
+   lo reemplaza por un UUID ficticio.
+
+### 5.4 Hallazgos (no se cambió nada fuera de B-36)
+
+1. Al importar como dependencia, `pm_importar` SALTA en silencio las acciones de otra dependencia (39:341-344, con el
+   comentario «las demás las formula cada dependencia») pero crea el hallazgo igual, con la dependencia que traiga la
+   carga (39:338): queda un hallazgo sin acciones para que la otra dependencia formule las suyas. La integración lo
+   confirma (la acción de la dependencia B no entra). Parece intencional; igual en la 3.0 (misma función).
+2. La búsqueda de informe repetido encuentra planes que la dependencia no ve (es la intención del 39, para avisar
+   «Este informe ya fue cargado…», 39:309); devuelve el nombre de quien lo cargó, sin correo (la prueba revisa que no
+   haya «@»).
+3. Por verificar: en qué pantalla y para qué roles muestra la 3.0 el botón «Papelera» (`PantallaPlanes.tsx:542-546`,
+   condición `ctx.d.v20`).
+
+### 5.5 Pruebas (salidas reales, 8-dic-2026, PostgreSQL portátil 54329, `CE_EXIGIR_BD=1`, con el candado)
+
+- Nuevas: `tests/unit/test_planes_parte4.py` (62), `tests/contrato/test_contratos_planes_parte4.py` (23),
+  `tests/integracion/test_planes_parte4_api.py` (12, base aparte `ce_planes_p4_<hex>` con datos ficticios: sin sesión
+  401 e inactivo 403; importación de Control Interno igual a la carga de la 3.0 con avance validado; nuevo plan del
+  art. 12 enlazado; la dependencia importa en formulación, sin avances ni acciones ajenas; otra dependencia no repite
+  el informe; papelera sin fuga entre dependencias (ruta y base) y restauración con su texto; prórroga solo
+  «solicitada», editable solo en radicado/fecha de solicitud/observaciones, resuelta por Control Interno con cambio del
+  plazo y fecha original, art. 16 y «negada» por el admin; informes 409/422/404; envío solo por la dependencia del
+  hallazgo; devolución con observación; nadie valida lo propio (H3-A); SIA solo de lo suyo para la dependencia).
+- Integración: `test_planes_parte4_api.py` → `12 passed in 90.27s`; `test_matriz_endpoint_rol_bd.py` → `77 passed in 86.06s`.
+- Sin base (`tests/unit tests/contrato tests/permisos`): RESULTADO_SIN_BASE.
+- `ruff check` «All checks passed!»; `ruff format --check` «230 files already formatted»; `mypy` «Success: no issues
+  found in 229 source files»; `lint-imports` «4 kept, 0 broken»; `openapi --revisar` «openapi.json está al día»;
+  `esquema_conocido --revisar` «está al día con supabase/huella_esquema.json».
+- Mutaciones (cada una restaurada con `git checkout` del archivo; `git status` limpio al final). Resultados de
+  `unidad+contrato+permisos` / integración de la parte 4:
+  M1 cuerpos abiertos (`extra="ignore"`): `14 failed, 172 passed`;
+  M2 papelera abierta a los 4 roles: `6 failed, 180 passed` / `1 failed, 11 passed`;
+  M3 sin traducir la prórroga repetida: `1 failed, 185 passed` / `1 failed, 11 passed`;
+  M4 Control Interno en la ruta de envío: `5 failed, 181 passed` / `1 failed, 11 passed`.
+
+### 5.6 Por verificar
+
+- Paridad contra `control-entes-prueba` (B-41/B-43), no hecha.
+- La unión con la parte 3 (PR #133) y con main 12f2838 (B-38) la hace el coordinador; repetir las pruebas después.
+- El hallazgo 1 de §5.4 y el script 43.
