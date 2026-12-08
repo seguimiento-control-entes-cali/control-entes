@@ -357,8 +357,8 @@ async def detalle(
 # Roles por operación (fuente):
 # * plan: crear y actualizar admin y control interno (pm_planes_ins/upd, 39:105-109); eliminar, los mismos
 #   (pm_eliminar_plan, 19:154-156);
-# * hallazgo: crear y eliminar admin y control interno (pm_hall_ins/del, 39:110-112); actualizar también secretario y
-#   enlace (pm_hall_upd, 28:226-234);
+# * hallazgo: crear y eliminar admin y control interno (pm_hall_ins/del, 39:110-113); actualizar también secretario y
+#   enlace (pm_hall_upd, 28:230-234);
 # * acción: crear y actualizar admin, control interno, secretario y enlace (pm_acc_ins/upd, 28:244-256); eliminar admin,
 #   secretario y enlace (pm_acc_del, 39:96-100);
 # * traslado: admin y control interno (pm_tras_write, 18:35-37).

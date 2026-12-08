@@ -73,8 +73,8 @@ MENSAJE_NUMERO: Final = "Se esperaba un número"
 MENSAJE_NO_NULO: Final = "El campo {columna} no puede quedar vacío"
 
 MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
-    "pm_hallazgos_numero_unq": MENSAJE_HALLAZGO_REPETIDO,  # 13_planes_mejoramiento.sql:55
-    "pm_acciones_fechas_ok": MENSAJE_FECHAS_ACCION,  # 13:80
+    "pm_hallazgos_numero_unq": MENSAJE_HALLAZGO_REPETIDO,  # 13_planes_mejoramiento.sql:58
+    "pm_acciones_fechas_ok": MENSAJE_FECHAS_ACCION,  # 13:82
 }
 
 # Columnas que escribe cada tipo (ver el docstring). El ORDEN es el de los parámetros del SQL del repositorio

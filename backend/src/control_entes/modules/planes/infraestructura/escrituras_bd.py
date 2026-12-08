@@ -1,6 +1,6 @@
 """Escrituras de ``planes`` (B-36, parte 2) sobre PostgreSQL, SIEMPRE como el usuario (``core/transacciones.py``:
 ``set local role authenticated`` con sus claims). La base decide: políticas ``pm_planes_ins/upd`` y ``pm_hall_ins/del``
-(39:105-112), ``pm_hall_upd`` (28:226-234), ``pm_acc_ins/upd`` (28:244-256) y ``pm_acc_del`` (39:96-100),
+(39:105-113), ``pm_hall_upd`` (28:230-234), ``pm_acc_ins/upd`` (28:244-256) y ``pm_acc_del`` (39:96-100),
 ``pm_tras_write`` (18:35-37), y los disparadores de los scripts 13, 28 y 40. El backend NUNCA escribe en ``audit_log``:
 lo hace ``audit_trigger`` de cada tabla.
 

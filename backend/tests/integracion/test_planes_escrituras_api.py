@@ -63,7 +63,7 @@ AA1, AE, AV, AD, AS, AX = _id(0x2201), _id(0x2202), _id(0x2203), _id(0x2204), _i
 INEXISTENTE = _id(0xFFFFF)
 
 # Textos de la base (scripts 13, 19, 28 y 40), tal cual.
-YA_ENVIADO = "El hallazgo ya fue enviado a Control Interno o validado: no se puede modificar"  # 40:166
+YA_ENVIADO = "El hallazgo ya fue enviado a Control Interno o validado: no se puede modificar"  # 40:159
 CAUSA_DE_LA_DEPENDENCIA = "El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve"
 ACCIONES_DE_LA_DEPENDENCIA = "Las acciones las formula la dependencia; Control Interno las valida o las devuelve"
 PLAN_NUEVO_EN_EJECUCION = (
@@ -432,7 +432,7 @@ async def test_la_dependencia_no_cambia_causa_ni_acciones_de_un_hallazgo_enviado
     r = await e.cliente.put(f"{API}/hall/{hallazgo}", json={"causa_raiz": "Otra causa"}, headers=e.h("secA"))
     _error(r, 422, YA_ENVIADO)
     r = await e.cliente.put(f"{API}/acc/{accion}", json={"accion": "Otra acción ficticia"}, headers=e.h("secA"))
-    _error(r, 403, MENSAJE_SIN_PERMISO)  # la ve, pero pm_acc_upd (28:250-254) no la deja cambiar
+    _error(r, 403, MENSAJE_SIN_PERMISO)  # la ve, pero pm_acc_upd (28:250-256) no la deja cambiar
     _error(await e.cliente.delete(f"{API}/acc/{accion}", headers=e.h("enlA")), 403, MENSAJE_SIN_PERMISO)
     assert await e.fila("pm_hallazgos", hallazgo) == antes_h
     assert await e.fila("pm_acciones", accion) == antes_a
@@ -445,12 +445,15 @@ async def test_el_super_administrador_no_cambia_la_formulacion(e: Entorno) -> No
     _error(r, 422, ACCIONES_DE_LA_DEPENDENCIA)
     r = await e.cliente.post(f"{API}/acc", json=_accion(), headers=e.h("admin"))
     _error(r, 422, ACCIONES_DE_LA_DEPENDENCIA)
-    # el seguimiento sí (40:197-205)
+    # el seguimiento sí (40:197-205); el plan es de la Res. 24.043 (20:46-56: PM_01_CGSC suscrito desde 2025), que
+    # califica solo con 0 o 2: el 1 lo rechaza pm_calificacion_guard (20:59-73) y su texto llega tal cual
     r = await e.cliente.put(f"{API}/acc/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 1}, headers=e.h("admin"))
+    _error(r, 422, "La Resolución 24.043 (artículo 12) califica cada acción solo con 0 (no cumple) o 2 (sí cumple)")
+    r = await e.cliente.put(f"{API}/acc/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 0}, headers=e.h("admin"))
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_acciones", AV)
     assert fila is not None
-    assert (fila["cal_cumplimiento"], fila["cal_efectividad"], fila["accion"]) == (2, 1, "PRUEBA · acción validada")
+    assert (fila["cal_cumplimiento"], fila["cal_efectividad"], fila["accion"]) == (2, 0, "PRUEBA · acción validada")
 
 
 async def test_control_interno_observa_verifica_y_evalua_pero_no_formula(e: Entorno) -> None:
@@ -482,7 +485,9 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
     r = await e.cliente.post(
         f"{API}/acc", json=_accion(dependencia_id=e.base.cuentas["secB"].dependencia_id), headers=e.h("secB")
     )
-    _error(r, 403, MENSAJE_SIN_PERMISO)  # pm_acc_ins (28:244-248): el hallazgo no es de su dependencia
+    # No escribe. Lo frena primero pm_acciones_guard (13:128-130): su consulta del hallazgo corre con el RLS del
+    # usuario, no ve el hallazgo ajeno y responde con este texto (engañoso aquí; hallazgo anotado en B36_PLANES §3).
+    _error(r, 422, "La acción no corresponde al plan de su hallazgo")
     assert await e.fila("pm_hallazgos", HA1) == antes_h
     assert await e.fila("pm_acciones", AA1) == antes_a
 

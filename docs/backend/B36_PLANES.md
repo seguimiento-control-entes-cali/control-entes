@@ -5,8 +5,8 @@ Rama `feat/backend-b36-planes`, creada desde `feat/backend-b34-35` (a04df80, ya 
 **SIN validar por otro agente**.
 
 El módulo se hace en 4 partes (`PLAN_CONSTRUCCION.md`, fila B-36): (1) lectura, (2) escrituras, (3) avances y
-documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 y deja el plan exacto de
-las partes 2 a 4.
+documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 (§1), la parte 2 (§3, escrituras;
+SIN validar) y deja el plan exacto de las partes 3 y 4 (§2).
 
 ## 1. Parte 1 · lectura (hecha)
 
@@ -81,7 +81,7 @@ Políticas de lectura que recortan las filas (leídas el 7-dic-2026; 39, 40 y 44
 - Si la 3.0 usa alguna otra columna fuera de sus interfaces: se revisaron `planes-norma.ts` y las pantallas con
   búsqueda de texto; como el backend manda todas, no se pierde ninguna.
 
-## 2. Plan de las partes 2 a 4 (NO implementadas)
+## 2. Plan de las partes 2 a 4 (la parte 2 ya está HECHA: §3; las partes 3 y 4, sin hacer)
 
 Reglas para las tres: mismas capas y candados; toda escritura con `TransaccionesDeUsuario.abrir()` (escritura) como el
 usuario; la base decide con sus políticas y funciones `security definer` (nunca se repiten sus reglas como única
@@ -90,7 +90,7 @@ la base tal cual (422); el backend NUNCA escribe en `audit_log` (lo hacen los di
 de unidad, contrato, matriz y su integración en base aparte, y validada por otro agente antes de la siguiente.
 Las funciones de `public` ya están en la lista blanca de `core/sql_permitido.py` (comprobado con `grep` el 7-dic-2026).
 
-### Parte 2 · escrituras de plan, hallazgo, acción, traslado (tablas)
+### Parte 2 · escrituras de plan, hallazgo, acción, traslado (tablas) · HECHA el 7-dic-2026 (§3, sin validar)
 
 | Ruta propuesta | Contrato | Hoy en la 3.0 | Quién (la base) |
 |---|---|---|---|
