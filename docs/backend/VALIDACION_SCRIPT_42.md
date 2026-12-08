@@ -126,9 +126,9 @@ conservando lo de ambos en `docs/datic/REGISTRO_AGENTES.md`, `supabase/README.md
 diferencias); `tests/instalador.test.cjs` → `OK: 58 verificaciones`; `generar-instalador.mjs --revisar` → al día.
 
 CI de GitHub en el commit 34271bd (antes de unir main): Pruebas y Frontend 3.0 en verde (run 48182845926 y 48182845760).
-Estado en el commit final: ver el informe del validador al coordinador (se anota abajo al terminar).
-
-CI_FINAL
+CI en el commit bae68c4 (rama ya unida con `main` ccf4d49), todo en verde: Pruebas (pull_request 48188543156 y push 48188533372),
+Backend (pull_request 48188543108) y Frontend 3.0 (pull_request 48188543102 y push 48188533862). Este documento se terminó en un commit
+posterior que solo cambia este archivo.
 
 ## 7. Qué falta para ejecutarlo en `control-entes-prueba`
 
