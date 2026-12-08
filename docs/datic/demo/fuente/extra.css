@@ -13,9 +13,9 @@
     box-shadow:0 24px 70px rgba(0,0,0,.55);font-family:Arial,Helvetica,sans-serif;opacity:0;
     transition:left .9s cubic-bezier(.2,.8,.2,1),top .9s cubic-bezier(.2,.8,.2,1),opacity .5s}
   #tg-sub.ver{opacity:1}#tg-sub.arrastrando{transition:opacity .5s;cursor:grabbing}#tg-sub.mini .txt,#tg-sub.mini .barra{display:none}
-  #tg-sub .tit{color:#d4a72c;font-weight:bold;text-transform:uppercase;letter-spacing:.12em;font-size:12px;margin-bottom:6px}
+  #tg-sub .tit{color:#d4a72c;font-weight:bold;text-transform:uppercase;letter-spacing:.12em;font-size:16px;margin-bottom:6px}
   #tg-sub .mover{float:right;opacity:.6;letter-spacing:0;text-transform:none}
-  #tg-sub .txt{font-size:clamp(14px,1.2vw,17px);line-height:1.45}
+  #tg-sub .txt{font-size:clamp(16px,1.2vw,17px);line-height:1.45}
   #tg-sub .barra{height:4px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:10px;overflow:hidden}
   #tg-sub .barra i{display:block;height:100%;background:#d4a72c;width:0;transition:width .5s}
   #tg-ctrl{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
@@ -67,15 +67,15 @@
     background:radial-gradient(1100px 650px at 60% 30%,#0f4fb8 0%,#041a40 55%,#020b1c 100%);font-family:Arial,Helvetica,sans-serif;color:#fff}
   #tg-diapo.ver{opacity:1}
   #tg-diapo .marco{width:min(1150px,90vw)}
-  #tg-diapo .k{color:#d4a72c;font-weight:bold;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(13px,1.1vw,16px)}
+  #tg-diapo .k{color:#d4a72c;font-weight:bold;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(16px,1.1vw,16px)}
   #tg-diapo h3{font-size:clamp(30px,3.6vw,52px);margin:8px 0 26px;letter-spacing:-.01em}
   #tg-diapo .g{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   #tg-diapo .it{background:rgba(255,255,255,.07);border:1px solid rgba(212,167,44,.55);border-left:6px solid #d4a72c;border-radius:16px;padding:18px 22px;
     opacity:0;transform:translateY(18px);transition:all .7s}
   #tg-diapo.ver .it{opacity:1;transform:none}
   #tg-diapo .it b{display:block;color:#d4a72c;font-size:clamp(17px,1.6vw,23px);margin-bottom:6px}
-  #tg-diapo .it span{font-size:clamp(15px,1.3vw,19px);line-height:1.45;color:#e3ebfa}
-  #tg-diapo .pie{margin-top:22px;color:#cdd9f2;font-size:13px;opacity:.8}
+  #tg-diapo .it span{font-size:clamp(16px,1.3vw,19px);line-height:1.45;color:#e3ebfa}
+  #tg-diapo .pie{margin-top:22px;color:#cdd9f2;font-size:16px;opacity:.8}
   #tg-cel{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .8s;
     background:radial-gradient(1100px 650px at 50% 30%,#0f4fb8 0%,#041a40 55%,#020b1c 100%);font-family:Arial,Helvetica,sans-serif;color:#fff;text-align:center}
   #tg-cel.ver{opacity:1}
@@ -92,7 +92,7 @@
   #tg-final .autora b{color:#d4a72c;font-size:1.15em}
   #tg-final .autora.ver{opacity:1;transform:none}
   #tg-diapo .marco{margin-bottom:120px}
-  #tg-diapo .col{background:#d4a72c;color:#041a40;font-weight:bold;border-radius:12px;padding:10px 16px;font-size:clamp(15px,1.35vw,19px)}
+  #tg-diapo .col{background:#d4a72c;color:#041a40;font-weight:bold;border-radius:12px;padding:10px 16px;font-size:clamp(16px,1.35vw,19px)}
   #tg-diapo .it span{display:block}
   #tg-portada .lema{max-width:52ch}
 /* ====== LENGUAJE VISUAL 3.3 · un halo, una curva, un fondo ====== */
@@ -144,9 +144,9 @@
 #tg-cortina.ver{opacity:1}#tg-cortina.ver.sale{opacity:0}
 #tg-cortina div{opacity:0;transform:translateY(14px);transition:opacity .6s .15s var(--tg-suave),transform .6s .15s var(--tg-suave)}
 #tg-cortina.ver div{opacity:1;transform:none}#tg-cortina.sale div{opacity:0;transform:translateY(-8px);transition-delay:0s}
-#tg-cortina small{display:block;color:#d4a72c;font-weight:bold;letter-spacing:.2em;text-transform:uppercase;font-size:13px}
+#tg-cortina small{display:block;color:#d4a72c;font-weight:bold;letter-spacing:.2em;text-transform:uppercase;font-size:16px}
 #tg-cortina b{display:block;font-size:clamp(32px,4vw,56px);margin-top:12px;letter-spacing:-.01em}
-#tg-cortina span{display:block;color:#cdd9f2;font-size:clamp(15px,1.3vw,19px);margin-top:12px}
+#tg-cortina span{display:block;color:#cdd9f2;font-size:clamp(16px,1.3vw,19px);margin-top:12px}
 #tg-cortina em{display:block;width:56px;height:2px;background:#d4a72c;margin:20px auto 0}
 #tg-cursor{position:fixed;left:0;top:0;z-index:100006;width:26px;height:26px;pointer-events:none;opacity:0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55));
   transition:transform .8s var(--tg-suave),opacity .4s var(--tg-suave)}

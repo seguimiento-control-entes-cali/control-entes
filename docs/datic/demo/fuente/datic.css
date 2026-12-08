@@ -1,7 +1,7 @@
 /* Láminas de la demo para DATIC (8-dic-2026). Misma paleta de la 3.0 y de la demo aprobada 3.3: azul noche #041a40,
    azul institucional #0f4fb8, dorado #d4a72c, texto #e3ebfa; letra Archivo (la de la app) con respaldo Arial.
    No cambia nada de la aplicación: solo dibuja el panel #tg-lam encima de ella. */
-#tg-vozinfo{font-size:13px;color:#9fe0b0;margin:6px 0 10px;min-height:18px}
+#tg-vozinfo{font-size:16px;color:#9fe0b0;margin:6px 0 10px;min-height:18px}
 #tg-vozinfo.mal{color:#ffb4a8}
 
 #tg-lam{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:4vh 4vw 170px;opacity:0;pointer-events:none;
@@ -12,11 +12,11 @@
 #tg-lam .lam-in{width:min(1180px,92vw);opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
 #tg-lam .lam-in.entra{opacity:1;transform:none}
 #tg-lam .lam-in.sale{opacity:0;transform:translateY(-10px)}
-#tg-lam .k{color:#d4a72c;font-weight:700;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(12px,1vw,15px)}
+#tg-lam .k{color:#d4a72c;font-weight:700;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(16px,1vw,15px)}
 #tg-lam h3{font-size:clamp(28px,3.3vw,50px);line-height:1.12;margin:8px 0 22px;letter-spacing:-.015em;font-weight:800}
 #tg-lam h3 em{font-style:normal;color:#d4a72c}
 #tg-lam .lead{font-size:clamp(17px,1.6vw,23px);color:#cdd9f2;line-height:1.45;margin:-8px 0 22px;max-width:60ch}
-#tg-lam .fuente{margin-top:20px;font-size:12px;color:#9db0d6;opacity:.85}
+#tg-lam .fuente{margin-top:20px;font-size:16px;color:#9db0d6;opacity:.85}
 #tg-lam .fuente code{font-family:inherit;color:#cdd9f2}
 
 /* Elementos que aparecen uno por uno (A.ver / A.verTodo) */
@@ -32,7 +32,7 @@
   box-shadow:0 18px 50px rgba(0,0,0,.25);backdrop-filter:blur(4px)}
 #tg-lam .tj i.fa-solid,#tg-lam .tj i.fa-regular{font-size:26px;color:#d4a72c;margin-bottom:12px;display:block}
 #tg-lam .tj b{display:block;font-size:clamp(17px,1.5vw,22px);margin-bottom:6px}
-#tg-lam .tj span{display:block;font-size:clamp(14px,1.15vw,17px);line-height:1.45;color:#cdd9f2}
+#tg-lam .tj span{display:block;font-size:clamp(16px,1.15vw,17px);line-height:1.45;color:#cdd9f2}
 #tg-lam .tj.oro{border-color:rgba(212,167,44,.65);background:linear-gradient(160deg,rgba(212,167,44,.16),rgba(255,255,255,.04))}
 #tg-lam .tj.ok{border-color:rgba(46,204,113,.55)}
 #tg-lam .tj.ok i.fa-solid{color:#4ad991}
@@ -49,31 +49,31 @@
 #tg-lam .vs .flecha{display:grid;place-items:center;font-size:34px;color:#d4a72c}
 #tg-lam .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 #tg-lam .chip{padding:8px 14px;border-radius:999px;background:rgba(212,167,44,.15);border:1px solid rgba(212,167,44,.6);color:#fff;
-  font-size:clamp(14px,1.15vw,17px);font-weight:600}
+  font-size:clamp(16px,1.15vw,17px);font-weight:600}
 
 /* Diagramas de cajas */
 #tg-lam .diag{display:flex;align-items:stretch;gap:0;justify-content:center}
 #tg-lam .nodo{flex:1;max-width:330px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:18px 20px}
-#tg-lam .nodo .t{color:#d4a72c;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+#tg-lam .nodo .t{color:#d4a72c;font-weight:700;font-size:16px;letter-spacing:.14em;text-transform:uppercase}
 #tg-lam .nodo b{display:block;font-size:clamp(18px,1.6vw,24px);margin:6px 0 10px}
-#tg-lam .nodo ul{margin:0;padding-left:18px;color:#cdd9f2;font-size:clamp(13px,1.05vw,16px);line-height:1.55}
+#tg-lam .nodo ul{margin:0;padding-left:18px;color:#cdd9f2;font-size:clamp(16px,1.05vw,16px);line-height:1.55}
 #tg-lam .nodo.nuevo{border:1.5px dashed rgba(212,167,44,.8);background:rgba(212,167,44,.08)}
 #tg-lam .une{display:grid;place-items:center;min-width:70px;color:#d4a72c;font-size:28px;position:relative}
-#tg-lam .une small{position:absolute;top:calc(50% + 18px);font-size:11px;color:#9db0d6;white-space:nowrap}
+#tg-lam .une small{position:absolute;top:calc(50% + 18px);font-size:16px;color:#9db0d6;white-space:nowrap}
 
 /* Cifras grandes */
 #tg-lam .cifras{display:flex;gap:18px;flex-wrap:wrap}
 #tg-lam .cf{flex:1;min-width:200px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 22px}
 #tg-lam .cf b{display:block;font-size:clamp(44px,5.4vw,82px);line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 #tg-lam .cf b small{font-size:.42em;font-weight:700;margin-left:4px}
-#tg-lam .cf span{display:block;margin-top:8px;color:#cdd9f2;font-size:clamp(14px,1.1vw,17px);line-height:1.4}
+#tg-lam .cf span{display:block;margin-top:8px;color:#cdd9f2;font-size:clamp(16px,1.1vw,17px);line-height:1.4}
 #tg-lam .cf.oro b{color:#d4a72c}
 #tg-lam .cf.ok b{color:#4ad991}
 #tg-lam .cf.rojo b{color:#ff7a66}
 
 /* Barras */
 #tg-lam .barras{display:grid;gap:14px}
-#tg-lam .bar{display:grid;grid-template-columns:minmax(150px,230px) 1fr minmax(90px,150px);gap:14px;align-items:center;font-size:clamp(14px,1.2vw,18px)}
+#tg-lam .bar{display:grid;grid-template-columns:minmax(150px,230px) 1fr minmax(90px,150px);gap:14px;align-items:center;font-size:clamp(16px,1.2vw,18px)}
 #tg-lam .bar .pista{height:26px;border-radius:13px;background:rgba(255,255,255,.08);overflow:hidden}
 #tg-lam .bar .pista i{display:block;height:100%;width:0;border-radius:13px;background:linear-gradient(90deg,#0f4fb8,#4f8ff7);transition:width 1.2s cubic-bezier(.22,.61,.36,1)}
 #tg-lam .bar.ver .pista i{width:var(--w)}
@@ -84,7 +84,7 @@
 
 /* Consola (evidencia textual) */
 #tg-lam .consola{background:#020b1c;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 22px;
-  font-family:Consolas,'Courier New',monospace;font-size:clamp(14px,1.25vw,19px);line-height:1.7;color:#cdd9f2;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  font-family:Consolas,'Courier New',monospace;font-size:clamp(16px,1.25vw,19px);line-height:1.7;color:#cdd9f2;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 #tg-lam .consola .p{color:#9db0d6}
 #tg-lam .consola .r{color:#ff7a66;font-weight:700}
 #tg-lam .consola .v{color:#4ad991;font-weight:700}
@@ -94,12 +94,12 @@
 #tg-lam .sw .t{width:56px;height:30px;border-radius:15px;background:rgba(255,255,255,.15);position:relative;flex:none}
 #tg-lam .sw .t::after{content:'';position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#9db0d6}
 #tg-lam .sw b{font-size:clamp(16px,1.4vw,21px);display:block}
-#tg-lam .sw span{color:#cdd9f2;font-size:clamp(13px,1.05vw,16px)}
-#tg-lam .apagado{color:#9db0d6;font-weight:700;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+#tg-lam .sw span{color:#cdd9f2;font-size:clamp(16px,1.05vw,16px)}
+#tg-lam .apagado{color:#9db0d6;font-weight:700;letter-spacing:.08em;font-size:16px;text-transform:uppercase}
 
 /* Flujo con flechas */
 #tg-lam .flujo{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-#tg-lam .flujo .pz{padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-weight:700;font-size:clamp(15px,1.3vw,19px)}
+#tg-lam .flujo .pz{padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-weight:700;font-size:clamp(16px,1.3vw,19px)}
 #tg-lam .flujo .pz.oro{border-color:#d4a72c;background:rgba(212,167,44,.14)}
 #tg-lam .flujo .fl{color:#d4a72c;font-size:20px}
 
@@ -108,15 +108,15 @@
 #tg-lam .pd{display:grid;grid-template-columns:54px 1fr;gap:16px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 18px}
 #tg-lam .pd .n{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#d4a72c;color:#041a40;font-weight:800;font-size:22px}
 #tg-lam .pd b{display:block;font-size:clamp(17px,1.5vw,22px)}
-#tg-lam .pd span{color:#cdd9f2;font-size:clamp(13px,1.05vw,16px)}
+#tg-lam .pd span{color:#cdd9f2;font-size:clamp(16px,1.05vw,16px)}
 
 /* Portada del expediente */
 #tg-lam .portada-pdf{width:min(430px,70vw);aspect-ratio:1/1.32;margin:0 auto;background:#fff;color:#041a40;border-radius:8px;padding:34px 30px;
   box-shadow:0 40px 100px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;transform:rotate(-1.5deg)}
 #tg-lam .portada-pdf .fr{height:6px;background:linear-gradient(90deg,#0f4fb8 0 40%,#d4a72c 40% 60%,#c8102e 60%)}
 #tg-lam .portada-pdf b{font-size:26px;line-height:1.15}
-#tg-lam .portada-pdf span{color:#3b4a6b;font-size:15px;line-height:1.4}
-#tg-lam .portada-pdf small{margin-top:auto;color:#6b7a99;font-size:12px}
+#tg-lam .portada-pdf span{color:#3b4a6b;font-size:16px;line-height:1.4}
+#tg-lam .portada-pdf small{margin-top:auto;color:#6b7a99;font-size:16px}
 
 @media (max-width:900px){#tg-lam .g3,#tg-lam .g4{grid-template-columns:repeat(2,1fr)}#tg-lam .vs{grid-template-columns:1fr}#tg-lam .vs .flecha{display:none}}
 
@@ -131,7 +131,7 @@
 #tg-lam .org i{display:grid;place-items:center;margin:0 auto 12px;width:clamp(70px,7vw,100px);height:clamp(70px,7vw,100px);border-radius:50%;
   border:1.5px solid rgba(212,167,44,.7);color:#d4a72c;font-size:clamp(28px,3vw,40px);background:rgba(212,167,44,.08)}
 #tg-lam .org b{font-size:clamp(16px,1.5vw,22px)}
-#tg-lam .org small{display:block;color:#9db0d6;margin-top:6px;font-size:clamp(12px,1vw,15px)}
+#tg-lam .org small{display:block;color:#9db0d6;margin-top:6px;font-size:clamp(16px,1vw,15px)}
 #tg-lam .plazo{display:inline-flex;align-items:center;gap:12px;margin-top:20px;padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.2);
   font-family:Consolas,monospace;font-size:clamp(16px,1.6vw,22px);color:#cdd9f2;transition:all .8s}
 #tg-lam .plazo.rojo{border-color:#ff7a66;color:#ff7a66;background:rgba(255,99,82,.12);box-shadow:0 0 40px rgba(255,99,82,.25)}
@@ -141,7 +141,7 @@
 #tg-lam .marca-ce span{color:#d4a72c}
 /* Hoja de cálculo ilustrativa: filas que se desplazan y fechas que se ponen rojas */
 #tg-lam .hoja{position:relative;height:clamp(220px,32vh,320px);overflow:hidden;border-radius:12px;border:1px solid rgba(255,255,255,.16);
-  background:#f4f6fa;color:#1d2a44;font-family:Calibri,Arial,sans-serif;font-size:clamp(12px,1vw,15px);
+  background:#f4f6fa;color:#1d2a44;font-family:Calibri,Arial,sans-serif;font-size:clamp(16px,1vw,15px);
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
 #tg-lam .hoja .rodar{animation:tgRodar 16s linear infinite}
 #tg-lam .hoja .f{display:grid;grid-template-columns:42px 1.2fr 1.6fr 1fr 1fr;border-bottom:1px solid #d5dbe6}
@@ -164,7 +164,7 @@
 #tg-lam .papel i{display:block;height:7px;border-radius:4px;background:#cfc6b3;width:100%}
 #tg-lam .pantalla{aspect-ratio:4/3;background:#0b1f45;border:1.5px solid rgba(212,167,44,.7);box-shadow:0 0 60px rgba(15,79,184,.45)}
 #tg-lam .pantalla i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.25)}
-#tg-lam .papel em,#tg-lam .pantalla em{font-style:normal;margin-top:auto;font-size:13px;opacity:.8}
+#tg-lam .papel em,#tg-lam .pantalla em{font-style:normal;margin-top:auto;font-size:16px;opacity:.8}
 #tg-lam .barra-pp{height:6px;background:linear-gradient(90deg,#0f4fb8 0 40%,#d4a72c 40% 60%,#c8102e 60%);border-radius:3px}
 #tg-lam .semaforo{display:flex;gap:8px}
 #tg-lam .semaforo span{flex:1;height:40px;border-radius:8px}
@@ -173,62 +173,65 @@
 /* Capítulo 0b · rótulo con la norma y papel vencido */
 #tg-lam .pp-cap{margin:30px auto 0;text-align:center;max-width:900px;min-height:64px;transition:color .4s}
 #tg-lam .pp-cap b{display:block;font-size:clamp(20px,2.2vw,30px);color:#fff}
-#tg-lam .pp-cap small{display:block;margin-top:6px;font-size:14px;color:#d4a72c;opacity:.9}
+#tg-lam .pp-cap small{display:block;margin-top:6px;font-size:16px;color:#d4a72c;opacity:.9}
 #tg-lam .pp-cap.alerta b{color:#ff7a66}
 #tg-lam .papel.vence em{color:#c8102e;font-weight:700;opacity:1}
 /* Capítulo 5 · diagramas que se arman pieza por pieza (cajas, cables que se encienden, escudos) */
 #tg-lam .arq-fila{display:flex;align-items:center;justify-content:center;margin:10px 0}
-#tg-lam .arq-et{width:86px;flex:0 0 86px;color:#d4a72c;font-weight:800;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+#tg-lam .arq-et{width:86px;flex:0 0 86px;color:#d4a72c;font-weight:800;letter-spacing:.14em;font-size:16px;text-transform:uppercase}
 #tg-lam .caja{flex:0 1 260px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:12px 16px}
-#tg-lam .caja .t{color:#d4a72c;font-weight:700;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-#tg-lam .caja b{display:block;font-size:clamp(15px,1.3vw,20px);margin:4px 0 6px}
-#tg-lam .caja ul{margin:0;padding-left:16px;color:#cdd9f2;font-size:clamp(12px,.95vw,14px);line-height:1.45}
+#tg-lam .caja .t{color:#d4a72c;font-weight:700;font-size:16px;letter-spacing:.14em;text-transform:uppercase}
+#tg-lam .caja b{display:block;font-size:clamp(16px,1.3vw,20px);margin:4px 0 6px}
+#tg-lam .caja ul{margin:0;padding-left:16px;color:#cdd9f2;font-size:clamp(16px,.95vw,14px);line-height:1.45}
 #tg-lam .caja.nuevo{border-color:#d4a72c;box-shadow:0 0 40px rgba(212,167,44,.28)}
 #tg-lam .cable{flex:0 0 clamp(46px,5vw,96px);text-align:center}
-#tg-lam .cable small{display:block;font-size:11px;color:#9fb3d9;margin-bottom:4px;white-space:nowrap}
+#tg-lam .cable small{display:block;font-size:16px;color:#9fb3d9;margin-bottom:4px;white-space:nowrap}
 #tg-lam .cable .hilo{height:3px;border-radius:2px;background:rgba(255,255,255,.18);position:relative;overflow:hidden}
 #tg-lam .cable.on .hilo{background:rgba(212,167,44,.45);box-shadow:0 0 12px rgba(212,167,44,.6)}
 #tg-lam .cable.on .hilo::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffe08a,transparent);animation:tgFlujo 1.1s linear infinite}
 @keyframes tgFlujo{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 #tg-lam .escudos{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
-#tg-lam .escudo{display:flex;gap:8px;align-items:center;padding:8px 14px;border-radius:12px;background:rgba(74,217,145,.12);border:1px solid rgba(74,217,145,.55);font-size:14px}
+#tg-lam .escudo{display:flex;gap:8px;align-items:center;padding:8px 14px;border-radius:12px;background:rgba(74,217,145,.12);border:1px solid rgba(74,217,145,.55);font-size:16px}
 #tg-lam .escudo i{color:#4ad991}
 #tg-lam .grupos{margin-top:8px}
 #tg-lam .mods{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;flex:1;max-width:760px}
 #tg-lam .mod{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;transition:opacity .5s,filter .5s,transform .55s}
-#tg-lam .mod b{display:block;color:#d4a72c;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-#tg-lam .mod span{font-size:13px;color:#cdd9f2}
+#tg-lam .mod b{display:block;color:#d4a72c;font-size:16px;letter-spacing:.08em;text-transform:uppercase}
+#tg-lam .mod span{font-size:16px;color:#cdd9f2}
 #tg-lam .mod.fuera{opacity:.16 !important;filter:grayscale(1)}
 #tg-lam .roles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
-#tg-lam .rolc{padding:6px 14px;border-radius:999px;border:1px solid rgba(212,167,44,.6);font-size:14px;transition:all .4s}
+#tg-lam .rolc{padding:6px 14px;border-radius:999px;border:1px solid rgba(212,167,44,.6);font-size:16px;transition:all .4s}
 #tg-lam .rolc.sel{background:#d4a72c;color:#0b1f45;font-weight:700;transform:scale(1.08)}
 #tg-lam .arbol{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 #tg-lam .carp{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:12px;padding:10px 14px}
 #tg-lam .carp i{grid-row:span 2;color:#d4a72c;font-size:22px}
-#tg-lam .carp b{font-family:Consolas,monospace;font-size:15px}
-#tg-lam .carp span{font-size:13px;color:#cdd9f2}
+#tg-lam .carp b{font-family:Consolas,monospace;font-size:16px}
+#tg-lam .carp span{font-size:16px;color:#cdd9f2}
 #tg-lam .base{border:1.5px solid rgba(15,79,184,.9);border-radius:16px;padding:12px 16px;background:rgba(15,79,184,.14)}
 #tg-lam .base-t{font-weight:800;margin-bottom:10px}#tg-lam .base-t i{color:#d4a72c}
 #tg-lam .doms{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 #tg-lam .dom{background:rgba(255,255,255,.07);border-radius:10px;padding:8px 10px}
-#tg-lam .dom b{display:block;color:#d4a72c;font-size:13px}#tg-lam .dom span{font-size:12px;color:#cdd9f2}
-#tg-lam .base-p{margin-top:10px;font-size:13px;color:#4ad991}
+#tg-lam .dom b{display:block;color:#d4a72c;font-size:16px}#tg-lam .dom span{font-size:16px;color:#cdd9f2}
+#tg-lam .base-p{margin-top:10px;font-size:16px;color:#4ad991}
 /* Capítulo 6 · galería de agentes */
 #tg-lam .galeria{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 #tg-lam .ag{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
-#tg-lam .ag .t{color:#d4a72c;font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
-#tg-lam .ag p{margin:0;font-size:13px;color:#cdd9f2}
+#tg-lam .ag .t{color:#d4a72c;font-weight:800;font-size:16px;letter-spacing:.1em;text-transform:uppercase}
+#tg-lam .ag p{margin:0;font-size:16px;color:#cdd9f2}
 #tg-lam .ag .c{font-size:clamp(20px,1.9vw,28px);font-weight:800;color:#4ad991}
-#tg-lam .ag span{font-size:13px}
-#tg-lam .ag small{margin-top:auto;font-size:10px;opacity:.6}
+#tg-lam .ag span{font-size:16px}
+#tg-lam .ag small{margin-top:auto;font-size:16px;opacity:.6}
 /* Etiquetas de tecnología en cada pieza de los diagramas */
 #tg-lam .tec{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
-#tg-lam .tec span{font-family:Consolas,monospace;font-size:10.5px;padding:2px 7px;border-radius:6px;background:rgba(15,79,184,.35);border:1px solid rgba(120,160,230,.45);color:#e6eeff}
+#tg-lam .tec span{font-family:Consolas,monospace;font-size:16px;padding:2px 7px;border-radius:6px;background:rgba(15,79,184,.35);border:1px solid rgba(120,160,230,.45);color:#e6eeff}
 /* Entrega: lo que es plan se distingue de lo que existe hoy */
-#tg-lam .entrega .tj em{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#4ad991;margin-top:6px}
+#tg-lam .entrega .tj em{font-style:normal;font-size:16px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#4ad991;margin-top:6px}
 #tg-lam .entrega .tj.plan{border-style:dashed}
 #tg-lam .entrega .tj.plan em{color:#d4a72c}
 /* Cierre: el nombre de la autora, en grande */
-#tg-lam .creditos .k{color:#d4a72c;letter-spacing:.2em;text-transform:uppercase;font-size:14px;font-weight:700}
+#tg-lam .creditos .k{color:#d4a72c;letter-spacing:.2em;text-transform:uppercase;font-size:16px;font-weight:700}
 #tg-lam .creditos .nombre{font-size:clamp(34px,4.6vw,72px);font-weight:800;color:#fff;margin:18px 0;line-height:1.1}
-#tg-lam .creditos p{font-size:clamp(15px,1.4vw,20px);color:#cdd9f2;line-height:1.55}
+#tg-lam .creditos p{font-size:clamp(16px,1.4vw,20px);color:#cdd9f2;line-height:1.55}
+/* Revisión del público (8-dic-2026, noche): letra mínima 16 px en láminas y pies (ajustado arriba) y nota de la prueba de carga */
+#tg-lam .nota{margin:12px 0 0;font-size:16px;color:#d4a72c;text-align:center}
+#tg-lam .caja{flex-basis:300px;max-width:340px}
