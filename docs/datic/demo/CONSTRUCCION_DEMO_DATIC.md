@@ -15,16 +15,26 @@ Insumos: guion `GUION_DEMO_DATIC_FINAL.md` (PR #150, sin validar) y plan `PLAN_C
 | `extra.css` | Estilos de la 3.3 (subtítulo, halo, cortina, rótulo, final) | Línea 8 (tras `</title>`) a 164 del mismo HTML, sin cambios |
 | `datic.css` | Estilos nuevos de las láminas (`#tg-lam`) con la paleta de la 3.0 (azul noche, azul institucional, dorado; letra Archivo) | Nuevo |
 | `guion-3.3-aprobado.js` | Guion 3.3 aprobado, solo como referencia | Líneas 506-731 del mismo HTML |
-| `guion-datic.js` | Guion de DATIC: 13 pasos, 56 frases | Traducción frase a frase de `GUION_DEMO_DATIC_FINAL.md` §3 (§2 de este documento) |
+| `guion-datic.js` | Guion de DATIC: 12 pasos, 63 frases (más el bloque reservado, hoy vacío) | Traducción frase a frase de `GUION_DEMO_DATIC_FINAL.md` §3 (§2 de este documento) |
 | `armar.mjs` | Construye la 3.0 demo en un solo archivo e inyecta todo | Nuevo |
 
 El HTML construido **no** se sube al repositorio (unos 9,4 MB, derivado).
 
 ## 2. Fidelidad al guion
 
-Comprobado con un script de node que lee la tabla del guion final y la compara con `guion-datic.js` (8-dic-2026):
-**56 frases, 0 distintas, ninguna frase del guion sin usar**. Excepciones deliberadas:
+Primera versión (8-dic-2026, tarde): comprobado con un script de node que lee la tabla del guion final y la compara con
+`guion-datic.js`: **56 frases, 0 distintas, ninguna sin usar**. Después llegaron tres cambios del coordinador, ya
+llevados también a `GUION_DEMO_DATIC_FINAL.md` en esta rama:
 
+- **Capítulos 0 y 1 reemplazados por la versión de Erika** (apertura cinemática: 0.1-0.4 y 1.1-1.16, textos exactos del
+  coordinador). Ajustes por realidad de la app: en 1.8 el botón se llama «Cargar Excel de control» y está en Configuración
+  (`PantallaConfiguracion.tsx:305`), así que la demo va a `/config` para marcarlo; la lámina de 0.2 dice «Ejemplo: plazo de 15
+  días hábiles»; en 1.3 no se pone cifra a «cientos de plazos» (no está en el código: es lo que dice Erika). La frase 0.3
+  tiene 20 palabras (regla ≤ 18): se dejó igual por ser texto de Erika; el motor la habla entera.
+- **Bloque reservado «transformación digital»** (20-30 s entre 0.4 y 1.1): lista `TRANSFORMACION` vacía y lámina
+  `PAPEL_A_PANTALLA` lista; las frases las envía el coordinador con su norma verificada. Mientras esté vacío no suena nada.
+- **Recorte para compensar** (~30 s): se quitaron 5.3, 5.5 y 6.3 (las tres están en el orden de recorte del guion o su
+  contenido ya lo cubre la lámina de la 5.6).
 - **7.8** (crédito) se dividió en dos frases (7.8a de 12 palabras y 7.8b de 18), como pide el guion, con el texto completo
   de `GUION_DEMO_DATIC.md:265`.
 - **5.6 CAMBIADA por pedido del coordinador (8-dic-2026, noche)**: dato nuevo de la prueba REAL contra
@@ -67,7 +77,41 @@ coordinador, §2) y dos detalles visibles tomados de las mismas fuentes del guio
 
 ## 4. Selectores verificados en el código de la 3.0 (rama al día con `origin/main` 2505b7b; el frontend no cambió)
 
-SELECTORES_AQUI
+Rutas relativas a `frontend/src/`. Las líneas se obtuvieron con `grep -n` en esta rama (8-dic-2026). «Por verificar» = el
+elemento existe en el código, pero su comportamiento en la variante demo se confirma en la pasada técnica (§7).
+
+| Frases | Acción del motor | Elemento | Archivo:línea |
+| --- | --- | --- | --- |
+| todas | `entrar` (cambio de perfil) | botón `aria-label="Salir"`; correo `input[type=email]`; contraseña `input[type=password]`; código `input[autocomplete="one-time-code"]`; botón «Ingresar» | `features/navegacion/Marco.tsx:193`; `features/sesion/PantallaIngreso.tsx:136`, `:155`, `:163`; `shared/ui/componentes.tsx:88` |
+| 1.6 | `telon` + `revelar` | escudo del menú `aside img` | `features/navegacion/Marco.tsx:137` |
+| 1.6 (M1) | `clic(/^Reproducir$/)`, `detener` | botón «Reproducir/Pausar» `#tmPlay`; barra `#tmRange` | `features/mando/PantallaMando.tsx:323-324`, `:328` |
+| 1.8 | `navegar` + `marca` | menú «Configuración»; botón «Cargar Excel de control» | `dominio/menu.ts:80`; `features/configuracion/PantallaConfiguracion.tsx:305` |
+| 1.11 | `marca` | aviso «Versión de demostración con datos de ejemplo.» | `features/navegacion/Marco.tsx:229` |
+| 1.12, 1.14 | `marca(null, aside nav)` | menú lateral | `features/navegacion/Marco.tsx:153` |
+| 1.15 | `marca` h2 | nombre de la dependencia | `features/dependencia/PantallaExpediente.tsx:228` |
+| 2.1 | `clic(/^Nuevo$/)`, `escribir`, `elegir` | «Nuevo»; `#nrRad`, `#nrEnte` (opción «Contraloría General de Santiago de Cali», `datos/demo/catalogos-semilla.ts:7`), `#nrAsu` | `features/requerimientos/PantallaRequerimientos.tsx:439`, `:286`, `:299`, `:321` |
+| 2.2 | `fijar`, `escribir` | `#nrFr` (tipo fecha, `max` = hoy), `#nrTe` | `PantallaRequerimientos.tsx:331`, `:344` |
+| 2.3 (M3) | `marca` + `valor('#nrFl')` | «Fecha límite de respuesta» | `PantallaRequerimientos.tsx:358` |
+| 2.4 | `clic(/^Guardar$/)`, `navegar`, `marca` | «Guardar»; menú «Tablero y métricas»; «Semáforo por ente de control», «Próximos vencimientos» | `PantallaRequerimientos.tsx:278`; `dominio/menu.ts:39`; `features/requerimientos/PantallaTablero.tsx:48`, `:75` |
+| 2.5 | `navegar`, `elegir`, `escribir`, `marca` | menú «Cargar respuesta ORFEO»; `#cSel`; `#cOrfeo`; «Soporte PDF» | `dominio/menu.ts:41`; `features/requerimientos/PantallaCarga.tsx:119`, `:131`, `:148` |
+| 2.6 (M4) | `marca`, `soltar`, `clic`, `marca(.toast)` | pista «se calcula su huella SHA-256»; `#cFile`; «Guardar y marcar en verde»; aviso «… cerrado · huella …» | `PantallaCarga.tsx:150`, `:149`, `:165`, `:73`; `shared/ui/superpuestos.tsx:98` |
+| 2.7 | `marca` | «Registrar escalamiento de N» (solo si hay vencidos: por verificar) | `features/requerimientos/PantallaAlertas.tsx:104` |
+| 3.2 | `marca`, `clic` | «Lo que le toca hacer»; botón con `aria-label` «Formular hallazgo 1 de …» | `features/planes/PantallaPlanes.tsx:1038`, `:1062` |
+| 3.3 | `clic`, `elegir`, `escribir`, `clic` | «Análisis de causa»; `#ac-h-pm-demo-3-1-metodo` («5 porqués», `dominio/detalle-causas.ts:14`); `#ac-h-pm-demo-3-1-raiz`; «Guardar» | `features/planes/Formulacion.tsx:138`, `:318`, `:382`, `:393`, `:341-342` |
+| 3.4 | `clic` ×4 | «Acción»; «Usar» (primera sugerencia); «Guardar»; «Enviar a Control Interno» | `Formulacion.tsx:152`; `features/planes/Formularios.tsx:1134`, `:74`; `Formulacion.tsx:170` |
+| 3.5, 3.9 | `abrirPlan` | tarjeta `role=button` con `aria-label` «Abrir Actuación especial…» | `PantallaPlanes.tsx:630` |
+| 3.5, 3.8 | `clic(/^Aprobar y suscribir$/)` | botón de la barra del plan | `PantallaPlanes.tsx:1564` |
+| 3.6 (M5) | `marca` | «Antes de aprobar:» con «Faltan 2 hallazgo(s) por validar…» | `features/planes/Oficio.tsx:179`; regla `dominio/planes-oficio.ts:82-87`; base `supabase/40_suscribir_y_autovalidacion.sql:421` |
+| 3.7 | `cerrarVentana`, `clic` | «Cancelar»/«Cerrar»; «Ver análisis de causa»; «Validar» | `Oficio.tsx:164`; `Formulacion.tsx:338`, `:138`, `:186` |
+| 3.8 | `marca` | «Todos los hallazgos están validados…» | `Oficio.tsx:186` |
+| 3.9 (M6) | `marca(.pm-top)` | barra del plan sin botones de cambio para el Despacho | `PantallaPlanes.tsx:1554`, `:97` |
+| 4.1, 4.3 (M7) | `clic`, `marca` | «Verificar integridad»; «Cadena íntegra.»; «Integridad comprometida.» | `features/auditoria/PantallaAuditoria.tsx:93`, `:74`, `:80` |
+| 4.2 | `clic` | «Simular manipulación» (solo en la demo) | `PantallaAuditoria.tsx:89`; `datos/demo/index.ts:702-707` |
+| 4.5 | `ingresoLento` | etiqueta «Código de 6 dígitos de la app autenticadora» | `features/sesion/PantallaIngreso.tsx:152` |
+| 4.10 | `navegar`, `marca` | menú «Configuración»; «Copias de seguridad» | `dominio/menu.ts:80`; `features/configuracion/PantallaConfiguracion.tsx:409` |
+
+Las demás frases (0.1-1.5, 1.7, 1.9, 1.10, 1.13, 1.16, 3.1, 4.4, 4.6-4.9 y capítulos 5 a 7) son láminas del motor: no
+dependen de la app.
 
 ## 5. Los «por verificar» del guion (§7.1) resueltos leyendo el código
 

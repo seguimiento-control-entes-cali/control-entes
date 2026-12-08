@@ -32,11 +32,37 @@ var HOJA = function (extra) {
   var filas = function (o) { return f.map(function (x, k) { return '<div class="f"><span>' + (k + 2 + o) + '</span><span>' + x[0] + '</span><span>' + x[2] + '</span><span>' + x[1] + '</span><span class="fe' + (x[4] ? ' v' : '') + '">' + x[3] + '/2026</span></div>'; }).join(''); };
   return '<div class="hoja it ver ' + (extra || '') + '"><div class="rodar">' + filas(0) + filas(f.length) + '</div></div>';
 };
-// HUECO RESERVADO (Erika, 8-dic-2026, por el coordinador): bloque de 20-30 s entre la 0.4 y la 1.1 sobre la
-// transformación digital (ordenadores del gasto que responden por los hallazgos; del oficio en papel a la pantalla).
-// LAS FRASES LAS ENVÍA EL COORDINADOR con su fuente normativa verificada: NO inventarlas. Mientras esté vacío, no suena nada.
-// Forma de llenarlo: ['frase de la voz', async function (a) { await a.lamina(PAPEL_A_PANTALLA(), { oscuro: true }); ... }, '0.5'],
-var TRANSFORMACION = [];
+// CAPÍTULO 0b · POR QUÉ IMPORTA (Erika, 8-dic-2026, por el coordinador; frases verificadas por el agente abogado con
+// fuentes oficiales, tabla en docs/datic/demo/FUENTES_NORMATIVAS_DEMO.md). Va después de la 0.2 y REEMPLAZA a la 0.3.
+// Una sola lámina oscura: el oficio en papel con su hallazgo; el rótulo de abajo cambia con cada frase y en la 0b.6 el papel
+// se transforma en el tablero. Las normas del rótulo son las de la tabla de fuentes; no se agregan otras.
+var rotuloPP = function (a, txt, norma, cl) {
+  var r = document.querySelector('#tg-lam .pp-cap'); if (!r) { a.clase('.pp-cap', 'x'); return; }
+  r.className = 'pp-cap ' + (cl || ''); r.innerHTML = '<b>' + txt + '</b><small>' + norma + '</small>';
+};
+var TRANSFORMACION = [
+  ['La Alcaldía avanza en llevar sus procesos al mundo digital; este es uno de los que más pesan.', async function (a) {
+    await a.lamina(PAPEL_A_PANTALLA() + '<div class="pp-cap"></div>', { oscuro: true });
+    a.ver(0); rotuloPP(a, 'Transformación digital', 'Decreto 767 de 2022 · Plan de Desarrollo de Cali 2024-2027 (DATIC)');
+  }, '0b.1'],
+  ['El alcalde dirige el gasto y la contratación; sus secretarios lo ejercen por delegación.', function (a) {
+    rotuloPP(a, 'Ordenación del gasto y delegación', 'Ley 80 de 1993 arts. 11 y 12 · Decreto 111 de 1996 art. 110 · Ley 489 de 1998 arts. 9 y 12');
+  }, '0b.2'],
+  ['Quien ejecuta los recursos públicos es quien responde ante los organismos de control por cada hallazgo.', function (a) {
+    rotuloPP(a, 'Responde quien gestiona los recursos', 'Ley 610 de 2000 arts. 1 y 3 · Decreto Ley 403 de 2020 art. 80');
+  }, '0b.3'],
+  ['No responder a tiempo a una Contraloría no es un descuido: la ley lo sanciona con multa o suspensión.', function (a) {
+    a.clase('.papel', 'vence'); var e = document.querySelector('#tg-lam .papel em'); if (e) e.textContent = 'Plazo vencido';
+    rotuloPP(a, 'Multa o suspensión', 'Decreto Ley 403 de 2020 arts. 81 y 83 · Ley 1952 de 2019 arts. 38 y 39', 'alerta');
+  }, '0b.4'],
+  ['Dejar sin corregir lo que señala un hallazgo también es una conducta sancionable.', function (a) {
+    rotuloPP(a, 'Hallazgo sin corregir: conducta sancionable', 'Decreto Ley 403 de 2020 art. 81 lit. c', 'alerta');
+  }, '0b.5'],
+  ['Por eso este proceso debía pasar del oficio en papel a una realidad que se ve en segundos.', async function (a) {
+    a.ver(1); await a.espera(500); a.ver(2);
+    rotuloPP(a, 'Del oficio en papel a la pantalla', 'Control de Entes 3.0');
+  }, '0b.6']
+];
 // Lámina lista para ese bloque: un oficio en papel que se transforma en la pantalla del tablero (fondo oscuro)
 var PAPEL_A_PANTALLA = function (titulo) {
   return '<div class="papel-pantalla"><div class="papel it"><b>OFICIO</b><i></i><i></i><i style="width:70%"></i><i></i><i style="width:55%"></i><em>Hallazgo escrito</em></div>' +
@@ -65,10 +91,6 @@ window.TG_GUION = [
         L.fuente('docs/datic/PRESENTACION_DATIC.md:22-23') + '</div>', { oscuro: true });
       await a.verTodo(700);
     }, '0.2'],
-    ['Y un plazo perdido ante un organismo de control no es un simple retraso: es un riesgo para la Administración.', async function (a) {
-      await a.espera(1200); a.clase('.plazo', 'rojo');
-      var p = document.querySelector('#tg-lam .plazo'); if (p) p.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Plazo vencido';
-    }, '0.3'],
     ['Esta es la historia de cómo dejamos de perseguir los plazos y empezamos a verlos venir.', async function (a) {
       await a.lamina('<div class="centro"><div class="marca-ce">Control de <span>Entes</span></div>' +
         '<p class="lead" style="margin:22px auto 0;text-align:center">Alcaldía Distrital de Santiago de Cali</p></div>', { oscuro: true });
@@ -219,9 +241,9 @@ window.TG_GUION = [
   // ===== CAPÍTULO 3 · PLANES DE MEJORAMIENTO, PERFIL POR PERFIL (3:20-5:20) =====
   { t: 'Planes de mejoramiento', perfil: 'Enlace de Salud', perfilSub: 'Formula su plan', rol: ENLACE, ir: '/planes',
     cortina: ['Planes de mejoramiento', 'Enlace de Salud', 'Formula la dependencia; Control Interno hace seguimiento'], frases: [
-    ['El plan de mejoramiento es de la dependencia. Control Interno hace seguimiento.', async function (a) {
-      await a.lamina('<div class="frase">El plan es de la <em>dependencia</em>.<small>Control Interno hace seguimiento: revisa y valida, no formula.</small></div>' +
-        L.fuente('supabase/40_suscribir_y_autovalidacion.sql:153, :208'), { vidrio: true });
+    ['La dependencia formula y cumple su plan; Control Interno hace el seguimiento, sin aprobar ni refrendar.', async function (a) {
+      await a.lamina('<div class="frase">El plan es de la <em>dependencia</em>.<small>Control Interno hace el seguimiento: revisa y valida, no aprueba ni refrenda.</small></div>' +
+        L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208'), { vidrio: true });
     }, '3.1'],
     ['El enlace ve lo que le toca hacer y formula el hallazgo uno.', async function (a) {
       await a.lamina(null); a.rotulo('Enlace de Salud', 'Perfil');
@@ -454,5 +476,5 @@ window.TG_GUION = [
     ['que presta sus servicios en la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.', function () {}, '7.8b']
   ] }
 ];
-// Inserta el bloque reservado después de la frase 0.4 (posición 4 del primer paso)
-window.TG_GUION[0].frases.splice.apply(window.TG_GUION[0].frases, [4, 0].concat(TRANSFORMACION));
+// Inserta el capítulo 0b después de la frase 0.2 (posición 2 del primer paso; la 0.3 se quitó)
+window.TG_GUION[0].frases.splice.apply(window.TG_GUION[0].frases, [2, 0].concat(TRANSFORMACION));

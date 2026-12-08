@@ -170,3 +170,9 @@
 #tg-lam .semaforo span{flex:1;height:40px;border-radius:8px}
 #tg-lam .semaforo .r{background:#ff7a66}#tg-lam .semaforo .y{background:#d4a72c}#tg-lam .semaforo .g{background:#4ad991}
 #tg-lam .flecha-pp{color:#d4a72c;font-size:34px}
+/* Capítulo 0b · rótulo con la norma y papel vencido */
+#tg-lam .pp-cap{margin:30px auto 0;text-align:center;max-width:900px;min-height:64px;transition:color .4s}
+#tg-lam .pp-cap b{display:block;font-size:clamp(20px,2.2vw,30px);color:#fff}
+#tg-lam .pp-cap small{display:block;margin-top:6px;font-size:14px;color:#d4a72c;opacity:.9}
+#tg-lam .pp-cap.alerta b{color:#ff7a66}
+#tg-lam .papel.vence em{color:#c8102e;font-weight:700;opacity:1}
