@@ -1972,6 +1972,8 @@ de la revisión (22 «viajes», contando sentencias) se quedaba corta: medidos, 
 
 Corrida final (8-dic-2026, rama con main 1d27017 unida): `yo: 8 / 12`, `acceso: 12 / 19`, `entes: 12 / 20`; `4 passed in 19.27s`.
 
+Efecto lateral visto en la batería: al ser más rápida cada carga (~10 ms), `test_ad35_validador_una_carga_que_falla_a_la_mitad_suelta_el_candado` dio un 429 del límite de frecuencia: en Windows `time.monotonic` avanza de 15,6 en 15,6 ms (`GetTickCount64`, `resolution=0.015625`) y dos cargas en el mismo «tic» miden 0 s < 0,001 s (intervalo de la prueba). Se corrigió SOLO en la prueba (`tests/integracion/test_historico_api.py`, fixture `entorno`: el limitador usa `time.perf_counter`); en producción el intervalo es 30 s (`modules/historico/api/rutas.py:46`) y el reloj no cambia. Tras el ajuste: 3 corridas del archivo, `22 passed` cada una.
+
 «Antes» se midió con el mismo proxy sobre una copia de main (`pruebas-ramas/rs1-antes`, sin cambios en `src/`); allí
 todo iba en el camino porque la petición esperaba también la limpieza de la conexión. La prueba falla si una petición
 pasa del tope (`MAX_EN_EL_CAMINO` y `MAX_EN_TOTAL`), y `test_el_proxy_cuenta_de_verdad` comprueba que el contador no está

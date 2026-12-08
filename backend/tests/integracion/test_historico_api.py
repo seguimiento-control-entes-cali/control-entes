@@ -18,6 +18,7 @@ nunca en la base compartida de la sesión.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import time
 from collections.abc import AsyncIterator, Iterator
@@ -30,6 +31,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from control_entes.core import limite_frecuencia
 from control_entes.core.bd import crear_pool
 from control_entes.core.sesion import Sesion
 from control_entes.core.transacciones import CandadoDeAviso, TransaccionesDeUsuario
@@ -105,6 +107,14 @@ async def entorno(
 ) -> AsyncIterator[Entorno]:
     # Un intervalo mínimo para poder cargar varias veces en una prueba; el 429 se prueba aparte (tests/unit).
     monkeypatch.setattr(rutas_historico, "INTERVALO_CARGA_S", 0.001)
+    # En Windows time.monotonic avanza de 15,6 en 15,6 ms (GetTickCount64): desde RS-1 una carga dura ~10 ms y dos
+    # cargas seguidas pueden caer en el mismo «tic» (diferencia 0 < 0,001 s) y dar un 429 que no es lo que se prueba.
+    # Solo en esta prueba el limitador usa un reloj de alta resolución; en producción el intervalo es de 30 s.
+    monkeypatch.setattr(
+        limite_frecuencia,
+        "LimitadorFrecuencia",
+        functools.partial(limite_frecuencia.LimitadorFrecuencia, reloj=time.perf_counter),
+    )
     admin = await asyncpg.connect(copia.url_admin)
     pool = await crear_pool(copia.url_app, min_size=1, max_size=2)
     try:
