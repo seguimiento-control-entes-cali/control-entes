@@ -55,6 +55,10 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/requerimientos/{requerimiento_id}/cierre": {"post"},
     "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {"post"},
     "/api/v1/requerimientos/soportes/enlace": {"get"},
+    # B-36 · planes, parte 1 (lectura)
+    "/api/v1/planes/datos": {"get"},
+    "/api/v1/planes": {"get"},
+    "/api/v1/planes/{plan_id}": {"get"},
 }
 
 
