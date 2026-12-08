@@ -146,6 +146,7 @@ async def test_admin_crea_alcalde_actualiza_la_base_normaliza_y_todo_queda_en_la
     assert (await verificar_cadena_como_admin(conexion_admin, base.cuentas["admin"].id))["ok"] is True
 
     # Lectura: supervisión ve la fila; la dependencia A también (su nombre coincide); la B no.
+    # B-38 (decisión C0 de Erika): supervisión ve el celular completo; secretario y enlace, los últimos 4 dígitos.
     esperado = {
         "organismo": nombre_a,
         "cargo": cargo,
@@ -153,10 +154,15 @@ async def test_admin_crea_alcalde_actualiza_la_base_normaliza_y_todo_queda_en_la
         "telefono": "57" + celular,
         "correo": "",
     }
-    for clave in ("admin", "alcalde", "ci", "secA", "enlA"):
+    for clave in ("admin", "alcalde", "ci"):
         r = await cliente_api.get(f"{API}/responsables", headers=_h(base, clave))
         assert r.status_code == 200, r.text
         assert esperado in r.json(), clave
+    for clave in ("secA", "enlA"):
+        r = await cliente_api.get(f"{API}/responsables", headers=_h(base, clave))
+        assert r.status_code == 200, r.text
+        assert {**esperado, "telefono": "********" + celular[-4:]} in r.json(), clave
+        assert all(x["telefono"] == "" or x["telefono"].startswith("*") for x in r.json()), clave
     r = await cliente_api.get(f"{API}/responsables", headers=_h(base, "secB"))
     assert esperado not in r.json()
     nombre_b = await _nombre_dep(conexion_admin, base.cuentas["secB"].dependencia_id)

@@ -123,7 +123,7 @@ def test_ejemplos_legibles() -> None:
         ("3001112233", "******2233"),
         ("300 111 2233", "********2233"),
         ("+57 300 111 2233", "************2233"),
-        ("ñandú😀12", "***ú😀12"),  # cuenta caracteres, como length() de PostgreSQL
+        ("ñandú😀12", "****ú😀12"),  # 8 caracteres (el emoji es uno, como en length() de PostgreSQL)
     ],
 )
 def test_ocultar_celular_igual_que_el_script_41(entrada: str | None, salida: str | None) -> None:
