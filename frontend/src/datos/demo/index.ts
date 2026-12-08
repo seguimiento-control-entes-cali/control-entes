@@ -29,7 +29,7 @@ import {
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
 import { enviar, estadoDe, puedeFormular, revisar } from '../../dominio/formulacion';
-import { revisionAprobacion } from '../../dominio/planes-oficio';
+import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
 import {
   contenidoNoCoincide,
   revisarDocumento,
@@ -285,6 +285,12 @@ export function datosDemo(): Datos {
       if (plan && o.estado === 'en_ejecucion' && plan.estado !== 'en_ejecucion') {
         const { bloqueos } = revisionAprobacion(plan, { ...planes, v28: true } as unknown as DatosPlanes);
         if (bloqueos.length) throw new ErrorDatos('otro', bloqueos[0] as string);
+        // Script 43: nombre y cargo de quien firmó (después de H1, como la base)
+        const errF = errorFirmante(
+          String(o.suscrito_nombre ?? plan.suscrito_nombre ?? ''),
+          String(o.suscrito_cargo ?? plan.suscrito_cargo ?? '')
+        );
+        if (errF) throw new ErrorDatos('otro', errF);
       }
     }
     if (tipo === 'hall') {
@@ -756,6 +762,7 @@ export function datosDemo(): Datos {
             v20: true,
             v28: true,
             v31: true,
+            v43: true,
             prorrogas: [],
             informes: [],
             // Script 29: la dependencia ve los documentos que ella misma subió
@@ -771,6 +778,7 @@ export function datosDemo(): Datos {
           v20: true,
           v28: true,
           v31: true,
+          v43: true,
           prorrogas: JSON.parse(JSON.stringify(prorrogas)) as Prorroga[],
           informes: JSON.parse(JSON.stringify(informesAvance)) as InformeAvance[],
           documentos: JSON.parse(JSON.stringify(documentos)) as DocumentoArchivo[]

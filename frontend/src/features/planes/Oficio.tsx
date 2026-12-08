@@ -1,5 +1,5 @@
-// Planes (entrega 4c-2): oficio de remisión del informe (pmReqHtml/pmEnlazarReq), aprobar y suscribir el plan
-// (pmAprobarModal/pmAprobar) y notificar a la dependencia (pmNotifyModal/pmSendNotif) de la 2.x. Mismo HTML y clases.
+// Planes (entrega 4c-2): oficio de remisión del informe (pmReqHtml/pmEnlazarReq), registrar la suscripción del plan
+// (pmAprobarModal/pmAprobar, «Aprobar y suscribir» en la 2.x; nombre y cargo de quien firmó: script 43) y notificar a la dependencia (pmNotifyModal/pmSendNotif) de la 2.x. Mismo HTML y clases.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { diasEntre, fechaColombia, formatoCorto } from '../../dominio/fechas';
 import { enlaceGmail, enlaceWhatsApp } from '../../dominio/notificaciones';
 import { fechaPlan, type DatosPlanes, type Plan } from '../../dominio/planes';
 import {
+  errorFirmante,
   mensajeDependencia,
   oficioSugerido,
   revisionAprobacion,
@@ -129,16 +130,27 @@ export function VentanaAprobar({
   const r = p.requerimiento_id ? reqs.find(x => String(x.id) === String(p.requerimiento_id)) : null;
   const [fs, setFs] = useState(hoy);
   const [orfeo, setOrfeo] = useState(p.radicado_orfeo ?? '');
+  // Script 43: nombre y cargo de quien firmó (por defecto, el representante legal que trae el plan)
+  const [nombre, setNombre] = useState(p.suscrito_nombre || p.representante_legal || '');
+  const [cargo, setCargo] = useState(p.suscrito_cargo ?? '');
   const aprobar = async () => {
     const orf = orfeo.replace(/\D/g, '');
     if (!fechaPlan(fs)) return avisar('Indique la fecha de suscripción', 'error');
+    if (fs > hoy) return avisar('La fecha de suscripción no puede ser futura', 'error');
+    const errF = d.v43 ? errorFirmante(nombre, cargo) : null;
+    if (errF) return avisar(errF, 'error');
     try {
       await planes.guardar(
         'plan',
-        { estado: 'en_ejecucion', fecha_suscripcion: fs, radicado_orfeo: orf || p.radicado_orfeo || '' },
+        {
+          estado: 'en_ejecucion',
+          fecha_suscripcion: fs,
+          radicado_orfeo: orf || p.radicado_orfeo || '',
+          ...(d.v43 ? { suscrito_nombre: nombre.trim(), suscrito_cargo: cargo.trim() } : {})
+        },
         p.id
       );
-      avisar('Plan aprobado y suscrito: queda en ejecución', 'ok');
+      avisar('Suscripción registrada: el plan queda en ejecución', 'ok');
       await cliente.invalidateQueries({ queryKey: ['planes'] });
       alCerrar();
       // canClose de la 2.x: Super administrador, secretaría o enlace
@@ -156,7 +168,7 @@ export function VentanaAprobar({
   return (
     <Modal
       abierto
-      titulo="Aprobar y suscribir el plan"
+      titulo="Registrar la suscripción del plan"
       alCerrar={alCerrar}
       pie={
         <>
@@ -169,14 +181,14 @@ export function VentanaAprobar({
             disabled={bloqueos.length > 0}
             onClick={() => void aprobar()}
           >
-            <Icono nombre="fa-file-signature" /> Aprobar y suscribir
+            <Icono nombre="fa-file-signature" /> Registrar la suscripción
           </button>
         </>
       }
     >
       {bloqueos.length ? (
         <div className="pm-note r">
-          <b>Antes de aprobar:</b>
+          <b>Antes de registrar la suscripción:</b>
           {bloqueos.map(b => (
             <div key={b}>{b}</div>
           ))}
@@ -189,10 +201,32 @@ export function VentanaAprobar({
       )}
       {avisos.length > 0 && (
         <div className="pm-note y" style={{ marginTop: 8 }}>
-          <b>Revise también (no impide aprobar):</b>
+          <b>Revise también (no impide registrarla):</b>
           {avisos.map(a => (
             <div key={a}>{a}</div>
           ))}
+        </div>
+      )}
+      <div className="hint" style={{ marginTop: 12 }}>
+        El plan lo firma el representante legal o su delegado. Aquí se registra quién lo firmó y cuándo;
+        Control Interno no lo aprueba ni lo refrenda (Ley 87 de 1993, art. 12, parágrafo).
+      </div>
+      {d.v43 && (
+        <div className="row2" style={{ marginTop: 12 }}>
+          <div className="field">
+            <label htmlFor="pmApNom">Nombre de quien firmó *</label>
+            <input id="pmApNom" maxLength={200} value={nombre} onChange={e => setNombre(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="pmApCar">Cargo de quien firmó *</label>
+            <input
+              id="pmApCar"
+              maxLength={200}
+              placeholder="Ej.: Alcalde Distrital o su delegado"
+              value={cargo}
+              onChange={e => setCargo(e.target.value)}
+            />
+          </div>
         </div>
       )}
       <div className="row2" style={{ marginTop: 12 }}>
@@ -207,8 +241,8 @@ export function VentanaAprobar({
       </div>
       {r && r.estado === 'abierto' && (
         <div className="hint">
-          Al aprobar podrá registrar la respuesta del oficio <span className="mono">{r.radicado}</span> con
-          este radicado.
+          Al registrar la suscripción podrá registrar la respuesta del oficio{' '}
+          <span className="mono">{r.radicado}</span> con este radicado.
         </div>
       )}
     </Modal>

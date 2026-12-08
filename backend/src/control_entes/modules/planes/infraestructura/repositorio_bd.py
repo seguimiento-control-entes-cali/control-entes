@@ -55,7 +55,8 @@ _SQL_PLANES: Final = (
     "p.estado, p.eval_cgsc_fecha, p.fecha_informe, p.fecha_radicacion_informe, p.fecha_suscripcion, p.formato, "
     "p.id, p.modalidad, p.nit, p.numero_informe, p.observaciones, p.ordenador_gasto, p.periodo_auditado, "
     "p.plan_origen_id, p.puntaje_cgsc, p.radicado_orfeo, p.representante_legal, p.requerimiento_id, "
-    "p.resolucion, p.tipo_ejercicio, p.updated_at, p.vigencia_pvcft from public.pm_planes p order by "
+    "p.resolucion, p.suscripcion_registrada_at, p.suscripcion_registrada_uid, p.suscrito_cargo, "
+    "p.suscrito_nombre, p.tipo_ejercicio, p.updated_at, p.vigencia_pvcft from public.pm_planes p order by "
     "p.fecha_suscripcion, p.id"
 )
 _SQL_PLANES_DE_PLAN: Final = (
@@ -63,7 +64,8 @@ _SQL_PLANES_DE_PLAN: Final = (
     "p.estado, p.eval_cgsc_fecha, p.fecha_informe, p.fecha_radicacion_informe, p.fecha_suscripcion, p.formato, "
     "p.id, p.modalidad, p.nit, p.numero_informe, p.observaciones, p.ordenador_gasto, p.periodo_auditado, "
     "p.plan_origen_id, p.puntaje_cgsc, p.radicado_orfeo, p.representante_legal, p.requerimiento_id, "
-    "p.resolucion, p.tipo_ejercicio, p.updated_at, p.vigencia_pvcft from public.pm_planes p where p.id = $1 "
+    "p.resolucion, p.suscripcion_registrada_at, p.suscripcion_registrada_uid, p.suscrito_cargo, "
+    "p.suscrito_nombre, p.tipo_ejercicio, p.updated_at, p.vigencia_pvcft from public.pm_planes p where p.id = $1 "
     "order by p.fecha_suscripcion, p.id"
 )
 _SQL_HALLAZGOS: Final = (

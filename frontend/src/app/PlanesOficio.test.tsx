@@ -33,7 +33,7 @@ async function entrarAdmin() {
   fireEvent.click(menu.getByRole('link', { name: 'Planes de mejoramiento' }));
 }
 
-it('Aprobar y suscribir: un plan en formulación sin acciones no se puede aprobar', async () => {
+it('Registrar la suscripción: un plan en formulación sin acciones no se puede registrar; pide nombre y cargo de quien firmó', async () => {
   await entrarAdmin();
   fireEvent.click(await screen.findByRole('button', { name: /Nuevo plan/ }, { timeout: 8000 }));
   const v = await screen.findByRole('dialog');
@@ -42,13 +42,20 @@ it('Aprobar y suscribir: un plan en formulación sin acciones no se puede aproba
   });
   fireEvent.change(within(v).getByLabelText(/Fecha de suscripción/), { target: { value: '2026-11-01' } });
   fireEvent.change(within(v).getByLabelText('Estado'), { target: { value: 'formulacion' } });
+  // En formulación el formulario no pide quién firmó (script 43)
+  expect(within(v).queryByLabelText(/Nombre de quien firmó/)).toBeNull();
   fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Aprobar y suscribir/ }));
-  const a = await screen.findByRole('dialog');
+  expect(screen.queryByRole('button', { name: /Aprobar y suscribir/ })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: /Registrar la suscripción/ }));
+  const a = await screen.findByRole('dialog', { name: /Registrar la suscripción del plan/ });
   expect(within(a).getByText('El plan no tiene acciones.')).toBeTruthy();
-  expect((within(a).getByRole('button', { name: /Aprobar y suscribir/ }) as HTMLButtonElement).disabled).toBe(
-    true
-  );
+  expect(
+    (within(a).getByRole('button', { name: /Registrar la suscripción/ }) as HTMLButtonElement).disabled
+  ).toBe(true);
+  // Script 43: nombre y cargo de quien firmó, y la nota de que Control Interno registra, no aprueba ni refrenda
+  expect(within(a).getByLabelText(/Nombre de quien firmó/)).toBeTruthy();
+  expect(within(a).getByLabelText(/Cargo de quien firmó/)).toBeTruthy();
+  expect(within(a).getByText(/no lo aprueba ni lo refrenda/)).toBeTruthy();
 });
 
 it('Notificar: mensaje de la 2.x a la dependencia y registro al abrir WhatsApp', async () => {

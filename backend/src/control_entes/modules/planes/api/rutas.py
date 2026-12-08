@@ -87,6 +87,10 @@ class PlanRespuesta(BaseModel):
     representante_legal: str
     requerimiento_id: str | None
     resolucion: str
+    suscripcion_registrada_at: str | None
+    suscripcion_registrada_uid: str | None
+    suscrito_cargo: str
+    suscrito_nombre: str
     tipo_ejercicio: str
     updated_at: str
     vigencia_pvcft: str

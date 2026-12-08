@@ -930,6 +930,10 @@ export interface Database {
           plan_origen_id: string | null;
           puntaje_cgsc: number | null;
           eval_cgsc_fecha: string | null;
+          suscrito_nombre: string;
+          suscrito_cargo: string;
+          suscripcion_registrada_uid: string | null;
+          suscripcion_registrada_at: string | null;
         };
         Insert: {
           id?: string;
@@ -961,6 +965,10 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
         };
         Update: {
           id?: string;
@@ -992,6 +1000,10 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
         };
         Relationships: [];
       };

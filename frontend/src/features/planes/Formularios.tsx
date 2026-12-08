@@ -40,7 +40,7 @@ import {
   type Hallazgo,
   type Plan
 } from '../../dominio/planes';
-import { revisionAprobacion } from '../../dominio/planes-oficio';
+import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
@@ -140,7 +140,10 @@ export function VentanaPlan({
     entidad: e.entidad ?? '',
     representante_legal: e.representante_legal ?? '',
     ordenador_gasto: e.ordenador_gasto ?? '',
-    observaciones: e.observaciones ?? ''
+    observaciones: e.observaciones ?? '',
+    // Script 43: quién firmó el plan (solo se envía si el 43 está instalado: columnasInstaladas)
+    suscrito_nombre: e.suscrito_nombre ?? '',
+    suscrito_cargo: e.suscrito_cargo ?? ''
   });
   const [ocupado, setOcupado] = useState(false);
   // H1: toda ENTRADA a «En ejecución» (al crear, desde formulación o desde cerrado) pide los mismos requisitos que
@@ -163,6 +166,17 @@ export function VentanaPlan({
       o as Pick<Plan, 'contraloria' | 'ejercicio' | 'fecha_suscripcion'> & { fecha_informe?: string | null }
     );
     if (err) return avisar(err, 'error');
+    // Script 43: al entrar a «En ejecución», o al corregir quién firmó un plan suscrito o cerrado, se exigen nombre y
+    // cargo (mismas reglas que la base); los planes de antes sin firmante se siguen editando si no se toca ese dato
+    if (d.v43 && o.estado !== 'formulacion') {
+      const entra = o.estado === 'en_ejecucion' && entraAEjecucion;
+      const cambiaFirmante =
+        String(o.suscrito_nombre) !== (p?.suscrito_nombre ?? '') ||
+        String(o.suscrito_cargo) !== (p?.suscrito_cargo ?? '');
+      const errF =
+        entra || cambiaFirmante ? errorFirmante(String(o.suscrito_nombre), String(o.suscrito_cargo)) : null;
+      if (errF) return avisar(errF, 'error');
+    }
     if (p) {
       const fuera = d.acciones.filter(
         a => a.plan_id === p.id && a.fecha_fin < String(o.fecha_suscripcion)
@@ -292,6 +306,30 @@ export function VentanaPlan({
           {bloqueosEjecucion.map(b => (
             <div key={b}>{b}</div>
           ))}
+        </div>
+      )}
+      {d.v43 && f.estado !== 'formulacion' && (
+        <div className="row2">
+          <Campo
+            id="pmPSNom"
+            label="Nombre de quien firmó el plan *"
+            hint="Representante legal o su delegado"
+          >
+            <input
+              id="pmPSNom"
+              maxLength={200}
+              value={f.suscrito_nombre}
+              onChange={cambiar('suscrito_nombre')}
+            />
+          </Campo>
+          <Campo id="pmPSCar" label="Cargo de quien firmó el plan *">
+            <input
+              id="pmPSCar"
+              maxLength={200}
+              value={f.suscrito_cargo}
+              onChange={cambiar('suscrito_cargo')}
+            />
+          </Campo>
         </div>
       )}
       {d.v19 && (
