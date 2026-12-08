@@ -1,7 +1,7 @@
 # Resumen ejecutivo · Control de Entes
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
-diciembre de 2026. Base leída: `origin/main` **a772665** (7-dic-2026). Detalle y fuentes completas en los demás documentos
+diciembre de 2026. Base leída: `origin/main` **a772665** (7-dic-2026; backend y seguridad al día con **f0c4519**, 7-dic-2026 en la noche). Detalle y fuentes completas en los demás documentos
 de esta carpeta; aquí cada dato lleva su fuente entre paréntesis.
 
 **Qué problema resuelve.** El seguimiento de los requerimientos que los entes de control (Contraloría, Procuraduría,
@@ -26,7 +26,7 @@ fechas, participantes y resultados del piloto]**. Meta de diseño del backend: 8
 | App 3.0 (React + TypeScript)      | **Única en uso**, en `/v3/` de GitHub Pages, conectada directo a Supabase de producción. Es la que se entrega                                                                       | `ARQUITECTURA.md` §1                                                  |
 | App 2.6.2 (JavaScript)            | **Retirada el 20-nov-2026:** la dirección principal redirige a `/v3/`; la salida de emergencia `?version=2` venció el 5-dic-2026                                                    | `src/index.html:5-23`; `ARQUITECTURA.md` §1                           |
 | Base de datos y servicios         | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor), PostgreSQL 17.11, 26 tablas con RLS en producción                                                    | `ARQUITECTURA.md` §2.3; `evidencias/produccion_conteos_2026-12-07.md` |
-| Backend propio (Python + FastAPI) | **En construcción y no conectado**: 7 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces); faltan archivo, requerimientos, planes y sistema/cuentas | `ARQUITECTURA.md` §1, §5; `backend/openapi.json`                      |
+| Backend propio (Python + FastAPI) | **En construcción y no conectado** (al 7-dic-2026 en la noche): identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, archivos, requerimientos, sistema y cuentas, y la lectura de planes; en curso las escrituras de planes y el enmascarado en el servidor | `ARQUITECTURA.md` §1, §6; `LIMITACIONES_Y_PENDIENTES.md` L-13; `backend/openapi.json` |
 | Copias de seguridad               | Diaria (14 copias) en Supabase y externa semanal cifrada en GitHub                                                                                                                  | `INSTALACION_Y_MIGRACION.md` §6                                       |
 
 **Tecnologías** (versiones exactas en `ARQUITECTURA.md` §2): React 18.3.1, TypeScript 5.8.3 y Vite 6.4.5 (3.0);
@@ -42,12 +42,15 @@ obligatorias en GitHub para unir cambios (`CALIDAD_Y_PRUEBAS.md` §5.2).
 **Debilidades que se dicen de frente** (lista priorizada en `LIMITACIONES_Y_PENDIENTES.md`). Las dos fallas altas del 7-dic-2026
 **ya están corregidas en producción**: PDF de soportes legibles por cualquier cuenta activa (S-1), corregido con el script
 46 el 7-dic-2026 en prueba y producción, 5/5 verificaciones (`supabase/46_soportes_por_dependencia.sql`; validación en
-`docs/backend/VALIDACION_SCRIPT_46.md`; queda un riesgo medio, una ruta ajena en dos funciones, para el script 47); y registro público de cuentas abierto (S-2): hasta el 7-dic-2026 una cuenta `@cali.gov.co` nacía activa. **Ese día se
+`docs/backend/VALIDACION_SCRIPT_46.md`; el riesgo medio que quedaba, una ruta ajena en dos funciones, lo corrigió el script 47 el mismo día); y registro público de cuentas abierto (S-2): hasta el 7-dic-2026 una cuenta `@cali.gov.co` nacía activa. **Ese día se
 cerró de raíz:** el script 45, ejecutado en prueba y en producción con 8/8 verificaciones, hace que toda cuenta nueva nazca
 inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`; validación en
 `docs/backend/VALIDACION_SCRIPT_45.md`), y por decisión de la responsable el **registro público quedó cerrado** en prueba y
 producción (`disable_signup: true`; un intento de registro responde HTTP 422): **las cuentas se crean solo por invitación**
-(`SEGURIDAD.md` S-1, S-2 y §1.6). **Siguen abiertas:** sin CSP; Ley 1581 parcial;
+(`SEGURIDAD.md` S-1, S-2 y §1.6). **Siguen abiertas:** sin CSP; Ley 1581 parcial; antes de llevar a producción el rol
+de conexión del backend (`ce_app`, hoy solo en el proyecto de prueba y sin contraseña) hay que decidir con DATIC el riesgo
+de la extensión `pg_net`, que Supabase deja al alcance de todo rol y no se puede revocar desde el proyecto (`SEGURIDAD.md`
+§9.5; L-59);
 restauración en otro servidor y traslado de cuentas nunca probados; cobertura de pruebas no medida; solo la opción A de
 alojamiento funciona sin desarrollo. Gobierno, riesgos, continuidad y operación:
 `GOBIERNO_Y_OPERACION.md`.
@@ -63,6 +66,8 @@ alojamiento funciona sin desarrollo. Gobierno, riesgos, continuidad y operación
    automáticos están apagados por falta de ella).
 3. Custodio de secretos, RTO/RPO y simulacro acordados, monitoreo, responsable de soporte y ventana de mantenimiento.
 4. Revisión de Ley 1581 (DATIC, parte técnica; Planeación, decreto de la política, número **por verificar**) y decisión
-   sobre directorio activo (hoy **no integrado**).
+   sobre directorio activo (hoy **no integrado**). Además, dos decisiones de Erika con Jurídica que fijan qué datos ve
+   cada rol desde el backend: quién ve el asunto completo de un requerimiento (P-09) y el contenido completo de la
+   auditoría (P-27) (`docs/backend/PREGUNTAS_ABIERTAS.md:16`, `:35`; `LIMITACIONES_Y_PENDIENTES.md` L-48).
 5. Ensayo completo del traslado (base, archivos, plantillas y cuentas de `auth.users`) en un servidor de prueba antes de
    tocar producción.

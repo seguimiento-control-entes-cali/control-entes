@@ -76,7 +76,15 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  873 pruebas según el plan; aún sin módulos de negocio (bloques A hecho, B en curso, C a E pendientes). Conexión: 8 días
+  **estado al 7-dic-2026 en la noche** (`main` f0c4519): módulos hechos y validados por otro agente para identidad,
+  auditoría, catálogos, directorio, histórico, actividad, cruces, archivos y requerimientos (B-34/B-35, PR #119), lectura
+  de planes (B-36 parte 1, PR #126) y sistema y cuentas como reenvío a las funciones de Supabase con el token del usuario,
+  apagado por defecto (B-37, PR #124); en curso, sin resultado todavía: escrituras de planes (PR #128, en validación) y
+  enmascarado en el servidor (B-38, a la espera de P-09 para el asunto); faltan las partes 3 y 4 de planes. Pruebas de la
+  última validación unida (B-36 parte 1): 1654 sin base (más 9 fallos esperados) y 670 de integración con PostgreSQL local
+  (`docs/backend/VALIDACION_B36_PARTE1.md` §1). Script 37 (rol `ce_app`) solo en el proyecto de prueba, sin contraseña;
+  para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5). Nada conectado a la 3.0
+  todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en
   principio (lee producción, solo lectura, con la confirmación de Erika ese día).
 - **Diagrama:** §3.3 «Arquitectura objetivo» y §3.5 «Backend: capas».
