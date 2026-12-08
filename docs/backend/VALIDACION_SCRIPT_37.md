@@ -124,7 +124,7 @@ Fuentes (documentación oficial de Supabase):
 En el repositorio: las tareas programadas mandan `x-cron-clave` = secreto `ce_resumen_clave` de la bóveda
 (`supabase/21_programar_tareas_boveda.sql:26-27` y `:32-33`; `25_programar_avisos.sql:21-22`, el 25 no está en
 producción), y con esa clave la función `respaldo` crea copias sin sesión (`supabase/functions/respaldo/index.ts:72-74`)
-y borra las que pasen de 14 (`:40`, `:146-148`).
+y borra las que pasen de 14 (`:40`, `:147-149`; minuto distinto por copia, `:53`).
 
 Conclusión: **sí**. `ce_app` es el primer rol del proyecto pensado para iniciar sesión desde fuera además de
 `postgres`; quien tenga su contraseña (o una inyección SQL en el backend) puede leer la cola mientras una llamada
@@ -167,7 +167,25 @@ cuatro filas (y solo en ellas, por el PR #119) el resultado de esta validación.
 
 ## 7. Después de las correcciones (rama `validar/script-37`)
 
-POR COMPLETAR con las salidas finales (ver el final del archivo).
+- `npm run formato:revisar` → salida 0; `npm run lint` → salida 0.
+- `npm test` con `CE_PGLITE` → salida 0; «OK: 198 verificaciones del script 37 (rol ce_app)» y «OK: 55 verificaciones
+  del instalador completo (00_instalar_todo.sql)» en las dos zonas; «Todas las pruebas pasaron en UTC y
+  America/Bogota.»; 0 omitidas.
+- backend: `ruff check` «All checks passed!»; `ruff format --check` «160 files already formatted»; `mypy` «Success: no
+  issues found in 159 source files»; `lint-imports` «Contracts: 4 kept, 0 broken.»
+- pytest (PostgreSQL 17.12, `CE_EXIGIR_BD=1`) de `test_rol_aplicacion.py`, `test_flujo_prueba_real.py`,
+  `test_prueba_real_guardas.py`, `test_candados_sql.py` y `tests/prueba_real`: «521 passed, 10 skipped, 9 xfailed in
+  94.96s». Omitidas: las 6 reales (sin secreto, como debe ser) y las 4 de la guarda ejecutada con bash (solo en Linux;
+  la misma guarda se ejecutó a mano con bash en este equipo, sección 3). Los 9 xfailed son límites conocidos de
+  `test_candados_sql.py`, ajenos al 37.
+- Las 6 pruebas REALES (`tests/prueba_real/test_conexion_real.py`) corridas contra PostgreSQL 17.12 local (base
+  ficticia con el 00, `ce_app` con contraseña aleatoria en memoria; la guarda de servidor apagada SOLO para esa corrida
+  con un complemento en la carpeta temporal): «1 failed, 5 passed». La que falla es
+  `test_solo_puede_cambiarse_a_authenticated` con «role "authenticator" does not exist»: la base local simula Supabase
+  sin el rol `authenticator` (en Supabase existe; es el de la Data API). No es un defecto del 37; en
+  `control-entes-prueba` se espera «permiso denegado». Las otras 5 (sesión como `ce_app`, parámetros sin sentencias
+  preparadas, sin leer tablas ni ejecutar security definer, `auth.uid()` con claims locales, pool y
+  `contexto_de_usuario` con reutilización) pasan. El pooler real sigue sin probar.
 
 ## 8. Por verificar en Supabase real
 
