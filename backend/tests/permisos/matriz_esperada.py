@@ -314,6 +314,8 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     FilaMatriz("GET", "/salud", "publico", usa_base=False, esperado=_todos(200)),
     # AD-31: sin base configurada responde 200 «no_configurada»; con base, 200 si responde (503 si no)
     FilaMatriz("GET", "/salud/lista", "publico", usa_base=False, esperado=_todos(200)),
+    # B-50 (P-22): interruptor de la 3.0; público, sin base y sin datos (todo apagado por defecto)
+    FilaMatriz("GET", "/api/v1/interruptor", "publico", usa_base=False, esperado=_todos(200)),
     FilaMatriz("GET", "/api/v1/identidad/yo", "sesion", usa_base=True, esperado=_con_sesion(200)),
     FilaMatriz(
         "POST", "/api/v1/identidad/acceso", "cualquier_rol", usa_base=True, esperado=_con_rol(204, ROLES_ACTIVOS)

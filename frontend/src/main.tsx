@@ -28,7 +28,8 @@ createRoot(raiz).render(
         VITE_VARIANTE: import.meta.env.VITE_VARIANTE,
         VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
         VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
-        VITE_REMITENTE: import.meta.env.VITE_REMITENTE
+        VITE_REMITENTE: import.meta.env.VITE_REMITENTE,
+        VITE_BACKEND_URL: import.meta.env.VITE_BACKEND_URL
       })}
     />
   </StrictMode>

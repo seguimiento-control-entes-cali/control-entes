@@ -57,7 +57,10 @@ pruebas. No era un hueco explotable: la misma consulta filtra el perfil por `pr.
 
 - **O-1 conflicto de numeración**: el PR #143 (B-50, `origin/feat/frontend-b50-interruptor`) agrega también un `## 25.`
   en `docs/backend/DISENO_BACKEND.md` (línea 1946 de esa rama). Al unir el segundo de los dos habrá conflicto de texto
-  y hay que renumerar uno (propuesta: el que se una después pasa a §26). No se arregló aquí.
+  y hay que renumerar uno. ACTUALIZADO: el PR #143 se unió a main (3dc16f8) durante esta validación; al traer main
+  a la rama el conflicto se resolvió conservando las DOS secciones (B-50 primero, como en main; RS-1 después), así que
+  hoy hay dos `## 25.`: falta renumerar la de RS-1 a §26 (y sus referencias «DISENO_BACKEND §25» en `core/contexto_bd.py`,
+  `core/bd.py`, `tests/integracion/test_viajes_por_peticion.py` y este documento). No se renumeró aquí, por encargo.
 - **O-2 candado de pruebas no atómico**: `scratchpad/con-candado.sh` comprueba (`while [ -e "$L" ]`) y luego crea el
   archivo: dos esperas pueden entrar a la vez al liberarse. Apoyo fuera del repositorio; se avisa al coordinador.
 - **O-3** una petición cancelada a mitad de consulta deja la conexión en cancelación; el ROLLBACK fallará y asyncpg la

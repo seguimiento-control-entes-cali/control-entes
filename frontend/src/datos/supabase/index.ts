@@ -52,6 +52,15 @@ export function crearClienteSupabase(url: string, clave: string): ClienteSupabas
   return createClient<Database>(url, clave, { auth: { persistSession: true, autoRefreshToken: true } });
 }
 
+/**
+ * Token de acceso de la sesión actual, para el backend (B-50, CONVIVENCIA §4.2.3: el ingreso lo sigue haciendo
+ * supabase-js y el backend recibe el mismo token). null si no hay sesión.
+ */
+export async function tokenDeAcceso(sb: ClienteSupabase): Promise<string | null> {
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 interface FilaPerfil {
   id: string;
   email: string | null;

@@ -26,6 +26,7 @@ def test_el_archivo_versionado_coincide_con_la_aplicacion() -> None:
 RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/salud": {"get"},
     "/salud/lista": {"get"},  # AD-31
+    "/api/v1/interruptor": {"get"},  # B-50 (P-22): pública, sin datos
     "/api/v1/identidad/yo": {"get"},
     "/api/v1/identidad/acceso": {"post"},
     "/api/v1/auditoria/eventos": {"get"},

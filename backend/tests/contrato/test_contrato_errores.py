@@ -35,7 +35,7 @@ from control_entes.main import crear_app
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
 from tests.conftest import config_de_prueba
 
-PUBLICAS = {("GET", "/salud"), ("GET", "/salud/lista")}
+PUBLICAS = {("GET", "/salud"), ("GET", "/salud/lista"), ("GET", "/api/v1/interruptor")}
 
 
 def _contrato() -> dict[str, Any]:
@@ -96,7 +96,7 @@ def test_toda_ruta_con_sesion_declara_bearer_401_403_y_503() -> None:
         for estado in (401, 403, 503):
             if str(estado) not in op["responses"]:
                 faltan.append(f"{metodo} {ruta}: sin {estado}")
-    assert revisadas == len(con_sesion) == 84  # 86 operaciones menos /salud y /salud/lista
+    assert revisadas == len(con_sesion) == 84  # 87 operaciones menos /salud, /salud/lista y /api/v1/interruptor (B-50)
     assert faltan == []
 
 

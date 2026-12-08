@@ -65,6 +65,16 @@ BD_POOL_MIN_POR_DEFECTO: Final = 1
 BD_POOL_MAX_POR_DEFECTO: Final = 10
 BD_POOL_MIN_RANGO: Final = (0, 50)
 BD_POOL_MAX_RANGO: Final = (1, 100)
+# B-50 (P-22, DISENO_BACKEND §25): interruptor por módulo de la 3.0. Lista de «grupo:modo» separados por comas, p. ej.
+# «lectura:solo_lectura,requerimientos:completo». Vacía o ausente (por defecto) = TODO APAGADO: la 3.0 sigue directo a
+# Supabase. La 3.0 la lee en tiempo de ejecución con GET /api/v1/interruptor. Solo la cambia quien administra el
+# servidor del backend (no un administrador de la app); apagar = quitar el grupo y reiniciar, o detener el backend.
+VAR_GRUPOS_API: Final = "CE_GRUPOS_API"
+GrupoApi = Literal["lectura", "requerimientos", "planes", "sistema_cuentas"]
+GRUPOS_API: Final[tuple[GrupoApi, ...]] = ("lectura", "requerimientos", "planes", "sistema_cuentas")
+# completo = lecturas y escrituras del grupo por el backend (opción A de P-24); solo_lectura = solo las lecturas (B)
+ModoGrupo = Literal["completo", "solo_lectura"]
+MODOS_GRUPO: Final[tuple[ModoGrupo, ...]] = ("completo", "solo_lectura")
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -109,6 +119,7 @@ class Config:
     tope_cuerpo_bytes: int = TOPE_CUERPO_POR_DEFECTO
     bd_pool_min: int = BD_POOL_MIN_POR_DEFECTO
     bd_pool_max: int = BD_POOL_MAX_POR_DEFECTO
+    grupos_api: tuple[tuple[GrupoApi, ModoGrupo], ...] = ()
 
     @property
     def documentacion_visible(self) -> bool:
@@ -198,6 +209,9 @@ class Config:
         if not error_min and not error_max and pool_min > pool_max:
             problemas.append(f"{VAR_BD_POOL_MIN} no puede ser mayor que {VAR_BD_POOL_MAX}")
 
+        grupos_api, errores_grupos = _validar_grupos(env.get(VAR_GRUPOS_API, ""))
+        problemas.extend(errores_grupos)
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -213,6 +227,7 @@ class Config:
             tope_cuerpo_bytes=tope_cuerpo,
             bd_pool_min=pool_min,
             bd_pool_max=pool_max,
+            grupos_api=grupos_api,
         )
 
 
@@ -227,6 +242,29 @@ def _entero_en_rango(
     if texto.isascii() and texto.isdigit() and minimo <= int(texto) <= maximo:
         return int(texto), None
     return por_defecto, f"{variable} debe ser un número entero entre {minimo} y {maximo}"
+
+
+def _validar_grupos(texto: str) -> tuple[tuple[tuple[GrupoApi, ModoGrupo], ...], list[str]]:
+    """``grupo:modo`` separados por comas; el modo es OBLIGATORIO (encender es una decisión consciente, P-24)."""
+    grupos: list[tuple[GrupoApi, ModoGrupo]] = []
+    problemas: list[str] = []
+    for bruto in texto.split(","):
+        parte = bruto.strip()
+        if not parte:
+            continue
+        nombre, _, modo_txt = (x.strip() for x in parte.partition(":"))
+        grupo = next((g for g in GRUPOS_API if g == nombre), None)
+        modo = next((m for m in MODOS_GRUPO if m == modo_txt), None)
+        if grupo is None or modo is None:
+            problemas.append(
+                f"{VAR_GRUPOS_API} admite grupo:modo con grupo en {', '.join(GRUPOS_API)} y modo en "
+                f"{', '.join(MODOS_GRUPO)}"
+            )
+        elif any(g == grupo for g, _ in grupos):
+            problemas.append(f"{VAR_GRUPOS_API} repite un grupo")
+        else:
+            grupos.append((grupo, modo))
+    return tuple(grupos), problemas
 
 
 def _validar_origenes(texto: str, entorno: Entorno) -> tuple[tuple[str, ...], list[str]]:
