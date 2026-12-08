@@ -60,6 +60,7 @@ ignore = [
 "tests/unit/test_sql_palabras_con_parentesis.py" = ["E501", "S608"]  # consultas de ataque y legítimas armadas con texto a propósito
 "tests/integracion/test_sql_diferencial_en_bd.py" = ["S608"]  # idem: consultas de ataque armadas con texto
 "tests/integracion/test_rls_por_el_backend.py" = ["E501", "S608"]  # copia de tests/rls.test.mjs: SQL de la prueba con nombres de tabla y datos ficticios
+"tests/carga/*" = ["T201"]  # la prueba de carga (B-44) es una herramienta de línea de comandos: imprime su avance
 "tests/**" = ["S101", "S105", "S106", "S404", "S603"]  # aserciones y credenciales ficticias son normales en pruebas
 
 [tool.ruff.format]
