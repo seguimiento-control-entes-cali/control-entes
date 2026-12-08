@@ -217,11 +217,13 @@ Se ejecutó el bloque `begin … commit` tal cual (sin los comentarios) y despu�
   `pm_interno`, `pm_misma_operacion` y `pm_resolucion_de`), más funciones de disparador. Ninguna security definer
   invocable.
 - **Objetos fuera de `public` con permiso por PUBLIC:**
-  - lista: `extensions.pg_stat_statements(_info)`, `cron.job`, `cron.job_run_details`, `net.http_request_queue` y
+  - lista (son seis tablas, más que las dos de `net` que la §4 esperaba ver en la lectura (7)):
+    `extensions.pg_stat_statements(_info)`, `cron.job`, `cron.job_run_details`, `net.http_request_queue` y
     `net._http_response`;
   - `ce_app` NO tiene USAGE sobre los esquemas `cron`, `extensions`, `vault`, `auth` ni `storage`, así que de esa
     lista solo alcanza los dos de `net` (riesgo de la §4, que se decide con DATIC antes de B-53b).
 - **Después:** auditoría con 50 filas, igual que antes. Producción: **NO ejecutado** (B-53b exige el «sí» aparte).
 
-Siguen por verificar los puntos 3 a 5 de la §8. Dependen de que Erika fije la contraseña y cree el secreto
+Por verificar: la salida de la lectura (8) de la §8 (funciones de `net`, `vault` y `cron` que PUBLIC puede ejecutar) no
+quedó anotada; hay que repetirla (solo lectura) antes de B-53b. Siguen por verificar los puntos 3 a 5 de la §8. Dependen de que Erika fije la contraseña y cree el secreto
 `CE_PRUEBA_BD_URL`.
