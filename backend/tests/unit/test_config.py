@@ -311,3 +311,22 @@ def test_el_arranque_abre_el_pool_con_el_tamano_configurado(monkeypatch: pytest.
     with TestClient(crear_app(config)):
         pass
     assert pedidos == [(url, 3, 7)]
+
+
+@pytest.mark.parametrize(
+    ("minimo", "maximo"),
+    [("0", "1"), ("0", "100"), ("50", "50"), ("50", "100"), ("1", "1"), ("010", "020")],
+)
+def test_tamano_del_pool_acepta_los_extremos_del_rango(minimo: str, maximo: str) -> None:
+    """Validador del PR #140: los rangos son INCLUSIVOS (0..50 y 1..100), como dicen .env.example e
+    INSTALACION_SERVIDOR.md; un ``<`` en lugar de ``<=`` en ``_entero_en_rango`` sobrevivía a las pruebas."""
+    config = Config.desde_entorno({**BASE, "CE_BD_POOL_MIN": minimo, "CE_BD_POOL_MAX": maximo})
+    assert (config.bd_pool_min, config.bd_pool_max) == (int(minimo), int(maximo))
+
+
+def test_el_mensaje_del_pool_nunca_trae_el_valor_recibido() -> None:
+    with pytest.raises(ErrorConfiguracion) as error:
+        Config.desde_entorno({**BASE, "CE_BD_POOL_MIN": "777", "CE_BD_POOL_MAX": "clave-777"})
+    assert len(error.value.problemas) == 2
+    assert not any("777" in p for p in error.value.problemas)
+    assert "777" not in str(error.value)

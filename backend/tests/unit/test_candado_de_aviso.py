@@ -103,3 +103,31 @@ def test_un_candado_ocupado_que_ningun_modulo_traduce_es_409_y_no_500() -> None:
     assert r.status_code == 409
     assert r.headers["content-type"].startswith(TIPO_CONTENIDO)
     assert r.json()["codigo"] == "conflicto"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        contexto_bd.IdentidadNoVerificada("prueba"),
+        contexto_bd.SqlNoPermitido("prueba"),
+        contexto_bd.TransaccionAbortada("prueba"),
+        contexto_bd.UsuarioInvalido("prueba"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+def test_la_red_409_no_esconde_los_demas_errores_de_la_puerta(error: Exception) -> None:
+    """Validador del PR #140: la red de ``core/bd.py`` es SOLO para ``CandadoOcupado``. Si se registrara para toda
+    ``ErrorContextoBd`` (mutación que sobrevivía), una identidad no verificada o un SQL fuera de la lista blanca se
+    responderían como un 409 «operación en curso» en lugar de un 500 que se registra y se investiga."""
+    app = crear_app(config_de_prueba())
+    router = APIRouter()
+
+    @router.get("/prueba/otro-error", dependencies=[acceso_publico()])
+    async def falla() -> None:
+        raise error
+
+    app.include_router(router)
+    with TestClient(app, raise_server_exceptions=False) as cliente:
+        r = cliente.get("/prueba/otro-error")
+    assert r.status_code == 500
+    assert r.json()["codigo"] != "conflicto"

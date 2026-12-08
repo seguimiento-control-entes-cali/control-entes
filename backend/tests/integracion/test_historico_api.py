@@ -570,3 +570,78 @@ async def test_ad35_dos_copias_cargan_a_la_vez_y_queda_una_sola_tanda(entorno: E
     assert await _filas_de_vig(e) == 1500
     cargas = int(await e.admin.fetchval("select count(*) from public.historico_cargas")) - cargas_antes
     assert cargas == estados.count(200)
+
+
+# --- AD-35, pruebas del validador del PR #140 (VALIDACION_PR_140.md) ----------
+
+
+async def _candados_de_la_carga(e: Entorno) -> int:
+    return int(
+        await e.admin.fetchval(
+            "select count(*) from pg_catalog.pg_locks where locktype = 'advisory' and classid = 7270 and objid = 1"
+        )
+    )
+
+
+async def test_ad35_validador_una_carga_que_falla_a_la_mitad_suelta_el_candado(entorno: Entorno) -> None:
+    """La carga toma el candado, BORRA la vigencia (16:63) y falla en la última fila (422): la transacción se deshace,
+    el candado se suelta con ella y la conexión vuelve al pool sin candado. La carga siguiente (en la misma copia y en
+    otra) entra: 200, no 409."""
+    e = entorno
+    buena = [_fila(e.nombre_a, "R-1")]
+    mala = _fila(e.nombre_a, "R-9", respondio="Quizás")
+    for _ in range(3):  # pool de 2 conexiones: las dos pasan al menos una vez por una carga fallida
+        r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga([*buena, mala]))
+        assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos"), r.text
+        assert await _candados_de_la_carga(e) == 0
+    r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(buena))
+    assert r.status_code == 200, r.text
+    async with _otra_copia(e) as copia_b:
+        r = await copia_b.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(buena))
+        assert r.status_code == 200, r.text
+    assert await _filas_de_vig(e) == 1
+    assert await _candados_de_la_carga(e) == 0
+
+
+async def test_ad35_validador_la_llave_de_dos_enteros_no_choca_con_la_de_un_entero(entorno: Entorno) -> None:
+    """Otra sesión con el candado de UN entero cuyo valor tiene la misma mitad alta y baja (7270 << 32 | 1) NO bloquea
+    la carga; la misma sesión con la llave de DOS enteros (7270, 1) sí (409)."""
+    e = entorno
+    filas = [_fila(e.nombre_a, "K-1")]
+    otra = await asyncpg.connect(e.url_app)
+    try:
+        async with otra.transaction():
+            assert await otra.fetchval("select pg_catalog.pg_try_advisory_xact_lock($1::int8)", (7270 << 32) | 1)
+            r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+            assert r.status_code == 200, r.text
+        async with otra.transaction():
+            assert await otra.fetchval("select pg_catalog.pg_try_advisory_xact_lock(7270, 1)")
+            r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+            assert (r.status_code, r.json()["detail"]) == (409, MENSAJE_CARGA_EN_CURSO), r.text
+        r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+        assert r.status_code == 200, r.text
+    finally:
+        await otra.close()
+
+
+async def test_ad35_validador_dos_cargas_reales_por_la_api_la_segunda_recibe_409_al_instante(entorno: Entorno) -> None:
+    """Copia A: una carga GRANDE por la API (no una transacción preparada a mano). Cuando su candado ya aparece en
+    pg_locks, la copia B carga lo mismo: 409 inmediato. Al terminar, A responde 200 y queda una sola tanda."""
+    e = entorno
+    filas = [_fila(e.nombre_a if n % 2 else e.nombre_b, f"G-{n}", fila_excel=n) for n in range(4000)]
+    async with _otra_copia(e) as copia_b:
+        tarea_a = asyncio.create_task(e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas)))
+        limite = time.monotonic() + 20
+        while await _candados_de_la_carga(e) == 0:
+            assert not tarea_a.done(), "la carga A terminó antes de ver su candado (no hubo simultaneidad)"
+            assert time.monotonic() < limite
+            await asyncio.sleep(0.005)
+        inicio = time.monotonic()
+        r_b = await copia_b.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+        espera_b = time.monotonic() - inicio
+        r_a = await tarea_a
+    assert (r_b.status_code, r_b.json()["detail"]) == (409, MENSAJE_CARGA_EN_CURSO), r_b.text
+    assert espera_b < 2, f"la copia B esperó {espera_b:.2f} s"
+    assert r_a.status_code == 200, r_a.text
+    assert await _filas_de_vig(e) == 4000
+    assert await _candados_de_la_carga(e) == 0
