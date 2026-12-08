@@ -76,6 +76,8 @@ class Contexto:
     ente_id: int | None
     acciones_por_dep: dict[int, list[str]]
     inicio: float
+    planes_por_dep: dict[int, list[str]] = field(default_factory=dict)
+    detalles: dict[str, str] = field(default_factory=dict)  # primer texto de cada error, por ruta y código
     muestras_pantallas: list[Muestra] = field(default_factory=list)
     muestras_peticiones: list[Muestra] = field(default_factory=list)
 
@@ -88,10 +90,21 @@ async def _peticion(
     try:
         r: httpx2.Response | None = await ctx.cliente.request(metodo, ruta, headers=cabeceras, **kw)
         estado = r.status_code if r is not None else 0
-    except httpx2.HTTPError:
+    except httpx2.HTTPError as exc:
         r, estado = None, 0
+        ctx.detalles.setdefault(f"{nombre} sin respuesta", type(exc).__name__)
+    if r is not None and estado >= 400:
+        ctx.detalles.setdefault(f"{nombre} {estado}", r.text[:200])
     ctx.muestras_peticiones.append(Muestra(nombre, estado, time.perf_counter() - t0, t0 - ctx.inicio))
     return r
+
+
+def _planes_de(ctx: Contexto, cuenta: CuentaViva) -> list[str]:
+    """Planes que esa cuenta puede abrir: todos para supervisión; para una dependencia, los que tienen acciones suyas
+    (la primera corrida en Actions, 8-dic-2026, dio 404 al pedir a una dependencia planes ajenos)."""
+    if cuenta.rol in escenario.SUPERVISION:
+        return ctx.planes
+    return ctx.planes_por_dep.get(cuenta.dependencia_id or -1, [])
 
 
 async def _pantalla_lectura(ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva) -> list[int]:
@@ -99,7 +112,7 @@ async def _pantalla_lectura(ctx: Contexto, pantalla: escenario.Pantalla, cuenta:
     for p in pantalla.peticiones:
         ruta = p.ruta.replace("{vigencia}", str(ctx.vigencia))
         if "{plan_id}" in ruta:
-            ruta = ruta.replace("{plan_id}", random.choice(ctx.planes))  # noqa: S311 - mezcla de carga, no seguridad
+            ruta = ruta.replace("{plan_id}", random.choice(_planes_de(ctx, cuenta)))  # noqa: S311 - mezcla, no seguridad
         rutas.append((p, ruta))
     respuestas = await asyncio.gather(*(_peticion(ctx, p.nombre, p.metodo, r, cuenta.token) for p, r in rutas))
     return [r.status_code if r is not None else 0 for r in respuestas]
@@ -182,7 +195,7 @@ async def _usuario(ctx: Contexto, n: int, args: argparse.Namespace, fin: float) 
     disponibles = [
         p
         for p in escenario.pantallas(cuenta.rol, escrituras=ctx.escrituras)
-        if (p.nombre != "plan_detalle" or ctx.planes)
+        if (p.nombre != "plan_detalle" or _planes_de(ctx, cuenta))
         and (p.nombre != "reportar_avance" or ctx.acciones_por_dep.get(cuenta.dependencia_id or -1))
         and (p.nombre != "crear_y_cerrar_requerimiento" or (ctx.ente_id and cuenta.dependencia_id))
     ]
@@ -244,12 +257,13 @@ async def _cuentas_vivas(cliente: httpx2.AsyncClient, ids: list[str], firmante: 
 
 async def _datos_de_apoyo(
     cliente: httpx2.AsyncClient, cuentas: list[CuentaViva]
-) -> tuple[list[str], int | None, dict[int, list[str]]]:
+) -> tuple[list[str], int | None, dict[int, list[str]], dict[int, list[str]]]:
     """Planes visibles, un ente y las acciones de cada dependencia (para las pantallas que los necesitan)."""
     supervisor = next((c for c in cuentas if c.rol in escenario.SUPERVISION), cuentas[0])
     h = {"Authorization": f"Bearer {supervisor.token}"}
     planes: list[str] = []
     acciones: dict[int, list[str]] = {}
+    planes_por_dep: dict[int, list[str]] = {}
     r = await cliente.get(escenario.API + "/planes/datos", headers=h)
     if r.status_code == 200:
         datos = r.json()
@@ -257,9 +271,12 @@ async def _datos_de_apoyo(
         for a in datos.get("acciones", []):
             if a.get("dependencia_id") is not None:
                 acciones.setdefault(int(a["dependencia_id"]), []).append(a["id"])
+                de_la_dep = planes_por_dep.setdefault(int(a["dependencia_id"]), [])
+                if a["plan_id"] not in de_la_dep:
+                    de_la_dep.append(a["plan_id"])
     e = await cliente.get(escenario.API + "/catalogos/entes", headers=h)
     entes = e.json() if e.status_code == 200 else []
-    return planes, (int(entes[0]["id"]) if entes else None), acciones
+    return planes, (int(entes[0]["id"]) if entes else None), acciones, planes_por_dep
 
 
 async def _medir_jwks_supabase() -> dict[str, Any]:
@@ -314,6 +331,9 @@ def _markdown(resultado: dict[str, Any]) -> str:
             f"Cadena de auditoría antes: {json.dumps(loc['cadena_antes'])}; "
             f"después: {json.dumps(loc['cadena_despues'])}",
         ]
+    if resultado.get("primer_error_por_ruta"):
+        lineas += ["", "Primer texto de cada error (ruta y código):"]
+        lineas += [f"- `{k}`: {v}" for k, v in resultado["primer_error_por_ruta"].items()]
     if "jwks_supabase" in resultado:
         lineas.append(f"JWKS público de control-entes-prueba (ms): {resultado['jwks_supabase']['milisegundos']}")
     return "\n".join(lineas) + "\n"
@@ -405,9 +425,10 @@ async def _correr_con_base(
                 if not cuentas:
                     print("Ninguna cuenta respondió con perfil activo: la prueba no es válida (§5).", file=sys.stderr)
                     return 1
-                planes, ente_id, acciones = await _datos_de_apoyo(cliente, cuentas)
+                planes, ente_id, acciones, planes_por_dep = await _datos_de_apoyo(cliente, cuentas)
                 inicio = time.perf_counter()
                 ctx = Contexto(cliente, cuentas, args.parte == "local", _hoy().year, planes, ente_id, acciones, inicio)
+                ctx.planes_por_dep = planes_por_dep
                 parar = asyncio.Event()
                 muestreador = MuestreadorConexiones(base.url_admin if base is not None else url_bd)
                 tarea_conexiones = asyncio.create_task(muestreador.correr(parar))
@@ -437,6 +458,7 @@ async def _correr_con_base(
             "pantallas_en_rampa": len(ctx.muestras_pantallas) - len(en_meseta_p),
         }
         resultado["conexiones"] = muestreador.resumen()
+        resultado["primer_error_por_ruta"] = dict(sorted(ctx.detalles.items()))
         resultado["cumple"], resultado["motivos"] = cumple(resultado["pantallas"])
         if base is not None:
             resultado["local"]["cadena_despues"] = await verificar_cadena(base)
