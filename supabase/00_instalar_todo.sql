@@ -7396,8 +7396,8 @@ declare
     'pm_acciones_rol_guard',  jsonb_build_array('f82e28da6fbe0ed8ca1e31678027ef0f', '0ee0889fa8d0fe42ea7754a0ab7a38a9'));
   -- funciones nuevas de este script (si ya existen): huella normalizada
   v_nuevas constant jsonb := jsonb_build_object(
-    'pm_hallazgos_integridad_guard', 'c073804c4b1a03bf3e2cd1bb325facff',
-    'pm_acciones_integridad_guard',  '6549c99c1ea1d46cd5a5e54b960cc8d7',
+    'pm_hallazgos_integridad_guard', 'd397f40f53ed4bfecef474a8442f9644',
+    'pm_acciones_integridad_guard',  'a9b876d8a8a7f013f73870b71d1e1bbe',
     'archivo_doc_integridad_guard',  '834d531702a458ea7ffee7314025ab5d');
   -- disparadores nuevos: tabla, función y tgtype (1 por fila + 2 BEFORE + 4 INSERT + 16 UPDATE)
   v_disp constant jsonb := jsonb_build_array(
@@ -7454,14 +7454,13 @@ end $$;
 create or replace function public.pm_hallazgos_integridad_guard()
 returns trigger language plpgsql set search_path = '' as $$
 declare
-  v_rol text;
+  v_rol text := coalesce(public.current_rol(), '');
   v_dif text[];
 begin
   -- Las funciones del módulo (pm.interno) y lo que corre sin usuario (SQL Editor, tareas del servidor) pasan
   if public.pm_interno() or auth.uid() is null then
     return new;
   end if;
-  v_rol := coalesce(public.current_rol(), '');
   -- A-2 · nadie pasa un hallazgo a otro plan
   if new.plan_id is distinct from old.plan_id then
     raise exception 'Un hallazgo no se pasa a otro plan: Control Interno lo borra y lo vuelve a crear en el plan correcto';
@@ -7490,13 +7489,12 @@ end $$;
 create or replace function public.pm_acciones_integridad_guard()
 returns trigger language plpgsql set search_path = '' as $$
 declare
-  v_rol text;
+  v_rol text := coalesce(public.current_rol(), '');
   v_hoy date;
 begin
   if public.pm_interno() or auth.uid() is null then
     return new;
   end if;
-  v_rol := coalesce(public.current_rol(), '');
   if tg_op = 'INSERT' then
     -- M-1 · la dependencia no crea una acción con una observación de Control Interno ya escrita
     if v_rol in ('secretario', 'enlace')
@@ -7805,9 +7803,9 @@ select
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
     where oid = 'public.pm_importar(jsonb)'::regprocedure) = '2b48ce1412c24b79263bf48dff093d7c'                       as huella_importar,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
-    where oid = 'public.pm_hallazgos_integridad_guard()'::regprocedure) = 'c073804c4b1a03bf3e2cd1bb325facff'         as huella_guarda_hallazgos,
+    where oid = 'public.pm_hallazgos_integridad_guard()'::regprocedure) = 'd397f40f53ed4bfecef474a8442f9644'         as huella_guarda_hallazgos,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
-    where oid = 'public.pm_acciones_integridad_guard()'::regprocedure) = '6549c99c1ea1d46cd5a5e54b960cc8d7'           as huella_guarda_acciones,
+    where oid = 'public.pm_acciones_integridad_guard()'::regprocedure) = 'a9b876d8a8a7f013f73870b71d1e1bbe'           as huella_guarda_acciones,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
     where oid = 'public.archivo_doc_integridad_guard()'::regprocedure) = '834d531702a458ea7ffee7314025ab5d'            as huella_guarda_archivo,
   exists (select 1 from pg_proc where oid = 'public.pm_importar(jsonb)'::regprocedure

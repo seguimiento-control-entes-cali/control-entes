@@ -17,6 +17,7 @@ PRUEBAS.push('soportes-por-dependencia-46.test.mjs'); // script 46: los PDF de s
 PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se registra al cerrar o reportar lo subió la misma cuenta (PGlite)
 PRUEBAS.push('activar-solo-por-funcion-48.test.mjs'); // script 48: una cuenta inactiva solo se activa por la función gestion-cuentas (O1, PGlite)
 PRUEBAS.push('politicas-rls-rapidas-49.test.mjs'); // script 49: políticas RLS con (select …), una llamada por consulta y no por fila (B-44, PGlite)
+PRUEBAS.push('integridad-planes-50.test.mjs'); // script 50: integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2; PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 
 let fallas = 0;

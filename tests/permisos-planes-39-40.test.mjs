@@ -49,11 +49,12 @@ async function nuevaBase(modo) {
   // pm_reportar_avance que dejan el 39 y el 40); «con40» lo trae, y por eso los PDF de abajo se «suben» (storage.objects
   // con owner = quien registra) y usan el formato de la app.
   // Sin el 39 o el 40 también se quita el 49: su protección exige las políticas que dejan 01 a 48 (el 39 cambia las de planes).
+  // Y el 50: su protección exige pm_importar del 39 y las guardas del 40.
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40', '44', '47', '49'])
+      ? instaladorSin(['39', '40', '44', '47', '49', '50'])
       : modo === 'con39'
-        ? instaladorSin(['40', '44', '47', '49'])
+        ? instaladorSin(['40', '44', '47', '49', '50'])
         : leerScript('00_instalar_todo.sql')
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -1263,7 +1264,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40', '44', '47', '49']));
+  await d.exec(instaladorSin(['39', '40', '44', '47', '49', '50']));
   const previa = await foto(d);
   const datos = async () =>
     (

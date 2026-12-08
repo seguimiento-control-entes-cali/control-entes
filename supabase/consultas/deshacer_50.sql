@@ -22,8 +22,8 @@ begin
                          or md5(replace(p.prosrc, E'\r', '')) = '674747ef175345c06f160954e727a949')) then
     raise exception 'La función public.pm_importar no es la del script 50 ni la del 39. No se cambió nada.';
   end if;
-  for r in select * from (values ('pm_hallazgos_integridad_guard', 'c073804c4b1a03bf3e2cd1bb325facff'),
-                                 ('pm_acciones_integridad_guard',  '6549c99c1ea1d46cd5a5e54b960cc8d7'),
+  for r in select * from (values ('pm_hallazgos_integridad_guard', 'd397f40f53ed4bfecef474a8442f9644'),
+                                 ('pm_acciones_integridad_guard',  'a9b876d8a8a7f013f73870b71d1e1bbe'),
                                  ('archivo_doc_integridad_guard',  '834d531702a458ea7ffee7314025ab5d')) v(nombre, huella) loop
     if not exists (select 1 from pg_proc p
                     where p.oid = to_regprocedure('public.' || r.nombre || '()')

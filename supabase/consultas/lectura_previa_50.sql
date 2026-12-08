@@ -30,7 +30,7 @@ select p.proname as funcion,
          when p.proname = 'pm_acciones_rol_guard' and (md5(replace(p.prosrc, E'\r', '')) = 'f82e28da6fbe0ed8ca1e31678027ef0f'
               or md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) = '0ee0889fa8d0fe42ea7754a0ab7a38a9') then 'del 40'
          when md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))
-              in ('c073804c4b1a03bf3e2cd1bb325facff', '6549c99c1ea1d46cd5a5e54b960cc8d7', '834d531702a458ea7ffee7314025ab5d') then 'del 50'
+              in ('d397f40f53ed4bfecef474a8442f9644', 'a9b876d8a8a7f013f73870b71d1e1bbe', '834d531702a458ea7ffee7314025ab5d') then 'del 50'
          else 'DESCONOCIDA'
        end as estado,
        p.prosecdef as security_definer, p.proconfig as configuracion

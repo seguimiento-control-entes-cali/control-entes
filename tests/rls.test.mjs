@@ -190,9 +190,11 @@ async function flujo(pasos) {
   const res = [];
   await db.exec('begin');
   try {
-    for (const [quien, sql, params = []] of pasos) {
+    // previo: SQL opcional que corre sin usuario (como el SQL Editor) justo antes del paso, p. ej. «subir» un archivo
+    for (const [quien, sql, params = [], previo] of pasos) {
       await db.exec('savepoint paso');
       try {
+        if (previo) await db.query(previo, params);
         await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U[quien][0]]);
         await db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ aal: 'aal2' })]);
         await db.exec('set local role authenticated');
@@ -323,7 +325,10 @@ async function flujo(pasos) {
     /* 7 */ ['enlA', `select public.pm_importar($1::jsonb)`, [carga('', 'formulacion')]],
     /* 8 */ ['secA', `insert into public.archivo_documentos (plan_id, tipo, nombre, path, sha256, subido_por)
        select p.id, 'informe_final', 'informe.pdf', p.id || '/2026/x-a.pdf', repeat('a', 64), auth.uid()
-         from public.pm_planes p where p.numero_informe = 'INF-IMP-1'`],
+         from public.pm_planes p where p.numero_informe = 'INF-IMP-1'`, [],
+       // script 50 (B-1): la ruta debe ser un archivo que la misma cuenta subió al depósito «archivo» (como hace la 3.0)
+       `insert into storage.objects (bucket_id, name, owner)
+          select 'archivo', p.id || '/2026/x-a.pdf', '${U.secA[0]}' from public.pm_planes p where p.numero_informe = 'INF-IMP-1'`],
     /* 9 */ ['secA', `select count(*)::int as n from public.archivo_documentos where nombre = 'informe.pdf'`],
     /* 10 */ ['secB', `insert into public.archivo_documentos (plan_id, tipo, nombre, path, sha256, subido_por)
        select id, 'otro', 'ajeno.pdf', id || '/2026/b.pdf', repeat('b', 64), auth.uid() from public.pm_planes where numero_informe = 'INF-IMP-1'`],
