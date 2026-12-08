@@ -3,6 +3,11 @@
    No cambia nada de la aplicación: solo dibuja el panel #tg-lam encima de ella. */
 #tg-vozinfo{font-size:16px;color:#9fe0b0;margin:6px 0 10px;min-height:18px}
 #tg-vozinfo.mal{color:#ffb4a8}
+/* Selector de voz de la portada (8-dic-2026, noche: Erika pidió la voz más humana; por defecto Salome) */
+#tg-vozbox{display:flex;gap:10px;justify-content:center;align-items:center;margin:10px 0 4px;font-size:16px;color:#fff}
+#tg-vozbox select{font-size:16px;padding:6px 10px;border-radius:10px;max-width:440px;background:#0b1f45;color:#fff;border:1px solid rgba(212,167,44,.7)}
+#tg-vozbox button{font-size:16px;padding:6px 14px;border-radius:10px;background:transparent;color:#d4a72c;border:1px solid #d4a72c;cursor:pointer}
+#tg-voznat{font-size:clamp(20px,2.2vw,28px);font-weight:800;color:#ffb4a8;background:rgba(200,16,46,.18);border:1.5px solid #ff7a66;border-radius:14px;padding:12px 18px;margin:10px auto;max-width:760px}
 
 #tg-lam{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:4vh 4vw 170px;opacity:0;pointer-events:none;
   transition:opacity .6s;color:#fff;font-family:Archivo,Arial,Helvetica,sans-serif;

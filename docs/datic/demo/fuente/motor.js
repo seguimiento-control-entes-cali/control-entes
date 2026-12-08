@@ -3,7 +3,7 @@
 // ampliado para la demo de DATIC (8-dic-2026): voz Gonzalo primero, registro de la hora de cada frase, registro de
 // elementos no encontrados, láminas explicativas, adjuntar un PDF ficticio, fijar fechas e ingreso visible con código.
 // Parámetros en la dirección (no hace falta abrir la consola):
-//   ?silencio=auto  pasada sin voz con el tiempo aproximado de cada frase (375 ms por palabra)
+//   ?silencio=auto  pasada sin voz con el tiempo aproximado de cada frase (420 ms por palabra, voz a velocidad 1,0)
 //   ?silencio=1     pasada sin voz lo más rápida posible ·  ?silencio=2500  2,5 s por frase
 //   ?paso=N         empieza en el paso N del guion (solo para ensayar: los pasos anteriores no dejan sus datos)
 (function () {
@@ -600,37 +600,58 @@
     });
   }
 
-  // Voz masculina más humana disponible: primero las voces neuronales (Natural/Online) de Colombia, México y España;
-  // si el equipo no las tiene, la voz masculina local en español.
-  // Demo DATIC: 1) «Microsoft Gonzalo Online (Natural) - Spanish (Colombia)» (Edge con internet); 2) cualquier otra voz
-  // natural de Colombia (es-CO); 3) voces naturales masculinas de México y España; 4) cualquier voz es-CO; 5) cualquier
-  // voz en español. La voz elegida se muestra en la portada antes de iniciar.
+  // VOZ MÁS HUMANA (Erika, 8-dic-2026, noche: la voz de Chrome «Microsoft Raúl» le pareció horrible; puede ser de mujer).
+  // Orden: 1) Salome (es-CO, mujer) natural; 2) Gonzalo (es-CO, hombre) natural; 3) cualquier otra voz «Online (Natural)» en
+  // español, primero de Colombia, luego México (Dalia, Jorge…) y España (Elvira, Álvaro…); 4) cualquier es-CO; 5) cualquier es.
+  // Nombres neuronales verificados en la documentación oficial de Microsoft (Azure Speech, language-support, 8-dic-2026):
+  // es-CO-SalomeNeural, es-CO-GonzaloNeural, es-MX-DaliaNeural, es-ES-ElviraNeural. Edge las muestra con otro nombre
+  // visible («… Online (Natural) - Spanish (…)», no confirmado en documentación oficial): por eso se empareja por subcadenas.
+  // La portada tiene un selector «Voz» (por defecto la primera de este orden) y el botón «Probar voz».
+  var vozElegida = '';
+  var esNatural = function (x) { return /natural/i.test(x.name) || /online/i.test(x.name); };
+  var esEs = function (x) { return /^es/i.test(x.lang); };
+  function vocesNaturales() {
+    var v = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+    var pr = function (x) {
+      if (/Salome/i.test(x.name)) return 0; if (/Gonzalo/i.test(x.name)) return 1;
+      if (/^es[-_]CO/i.test(x.lang)) return 2; if (/Dalia/i.test(x.name)) return 3; if (/Elvira/i.test(x.name)) return 4;
+      if (/^es[-_]MX/i.test(x.lang)) return 5; if (/^es[-_]ES/i.test(x.lang)) return 6; return 7;
+    };
+    return v.filter(function (x) { return esEs(x) && esNatural(x); }).sort(function (p, q2) { return pr(p) - pr(q2); });
+  }
   function elegirVoz() {
     var v = speechSynthesis.getVoices();
-    var natural = function (x) { return /natural|online/i.test(x.name); };
-    var es = function (x) { return /^es/i.test(x.lang); };
-    var co = function (x) { return /^es[-_]CO/i.test(x.lang); };
-    var g = v.find(function (x) { return es(x) && natural(x) && /Gonzalo/i.test(x.name); });
-    if (g) return g;
-    var c = v.find(function (x) { return co(x) && natural(x); });
-    if (c) return c;
-    var nombres = [/Jorge/i, /Alvaro|Álvaro/i, /Tomas|Tomás/i, /Emilio|Gerardo|Alonso|Arnau|Dario|Darío/i];
-    for (var k = 0; k < nombres.length; k++) {
-      var e = v.find(function (x) { return es(x) && natural(x) && nombres[k].test(x.name); });
-      if (e) return e;
-    }
-    return v.find(co) ||
-      v.find(function (x) { return es(x) && /Raul|Raúl|Pablo|Jorge|Gonzalo/i.test(x.name); }) ||
-      v.find(function (x) { return es(x) && natural(x); }) ||
-      v.find(es) || null;
+    if (vozElegida) { var s = v.find(function (x) { return x.name === vozElegida; }); if (s) return s; }
+    var n = vocesNaturales(); if (n.length) return n[0];
+    return v.find(function (x) { return /^es[-_]CO/i.test(x.lang); }) || v.find(esEs) || null;
+  }
+  // Llena el selector de la portada: las voces naturales en español; si no hay ninguna, las demás voces en español y el aviso
+  function llenarVoces() {
+    var sel = $('#tg-vozsel'), av = $('#tg-voznat'); if (!sel || !('speechSynthesis' in window)) return;
+    var n = vocesNaturales(), lista = n.length ? n : speechSynthesis.getVoices().filter(esEs);
+    if (av) av.hidden = n.length > 0 || !!window.TG_SILENCIO;
+    var actual = (voz && voz.name) || vozElegida;
+    sel.innerHTML = lista.map(function (x) { return '<option value="' + x.name.replace(/"/g, '&quot;') + '">' + x.name + ' (' + x.lang + ')</option>'; }).join('') ||
+      '<option value="">Sin voces en este navegador</option>';
+    if (actual && lista.some(function (x) { return x.name === actual; })) sel.value = actual;
   }
   function mostrarVoz() {
     var i = $('#tg-vozinfo'); if (!i) return;
     if (window.TG_SILENCIO) { i.textContent = 'Modo sin voz (pasada técnica): ' + window.TG_SILENCIO; return; }
     var v = voz || ('speechSynthesis' in window ? elegirVoz() : null);
-    i.textContent = v ? 'Voz: ' + v.name + (/Gonzalo/i.test(v.name) ? ' ✓' : ' · no es Gonzalo: abra en Microsoft Edge con internet') : 'Sin voz en este navegador: abra en Microsoft Edge con internet';
-    i.classList.toggle('mal', !v || !/Gonzalo/i.test(v.name));
+    llenarVoces();
+    var nat = v && esNatural(v);
+    i.textContent = v ? 'Voz: ' + v.name + (nat ? ' ✓ natural' : ' · no es una voz natural') : 'Sin voz en este navegador';
+    i.classList.toggle('mal', !nat);
   }
+  if ($('#tg-vozsel')) $('#tg-vozsel').onchange = function () { vozElegida = this.value; voz = elegirVoz(); mostrarVoz(); };
+  if ($('#tg-probar')) $('#tg-probar').onclick = function () {
+    if (!('speechSynthesis' in window)) return;
+    voz = elegirVoz(); try { speechSynthesis.cancel(); } catch (e) {}
+    var u = new SpeechSynthesisUtterance('Bienvenidos. Esta es la demostración de Control de Entes.');
+    u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.0; u.pitch = 1.0;
+    speechSynthesis.speak(u);
+  };
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = function () { voz = elegirVoz(); mostrarVoz(); };
   // VOZ ROBUSTA. En Edge/Chrome la voz puede quedar muda en sesiones largas: si se cancela justo antes de hablar,
   // si el navegador descarta la frase antes de terminarla, o si la frase es larga. Por eso: se habla por trozos
@@ -647,30 +668,31 @@
   function hablar(texto, fin) {
     clearTimeout(temporizador);
     if (window.TG_SILENCIO || !('speechSynthesis' in window)) {
-      temporizador = setTimeout(fin, window.TG_SILENCIO === 'auto' ? texto.split(' ').length * 375 : window.TG_SILENCIO ? window.TG_SILENCIO : texto.split(' ').length * 400);
+      temporizador = setTimeout(fin, window.TG_SILENCIO === 'auto' ? texto.split(' ').length * 420 : window.TG_SILENCIO ? window.TG_SILENCIO : texto.split(' ').length * 400);
       return;
     }
     var gid = ++habla, partes = trozos(texto), k = 0, listo = false, vigia = null;
-    var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); fin(); } };
+    // Pausa breve y natural (350 ms) al terminar cada frase, antes de la siguiente
+    var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); setTimeout(fin, 350); } };
     function decirTrozo(t, intento) {
       if (gid !== habla || pausado) return;
       voz = voz || elegirVoz();
       var u = new SpeechSynthesisUtterance(t), empezo = false, acabo = false;
-      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.25;
+      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.0; u.pitch = 1.0;
       vivos.push(u); if (vivos.length > 30) vivos.shift();
       var seguir = function () { if (acabo) return; acabo = true; clearTimeout(vigia); if (gid === habla && !pausado) setTimeout(siguiente, 60); };
       u.onstart = function () { empezo = true; };
       u.onend = seguir;
       u.onerror = function (e) { if (e && e.error === 'interrupted' && gid !== habla) return; seguir(); };
-      // Si no arranca en 4 s (la voz natural llega por internet y a veces tarda), se reintenta una vez; nunca se
-      // corta una frase que ya está sonando o en cola. Si nunca avisa el final, se sigue por tiempo.
+      // Si no arranca en 6 s (la voz Online llega por internet y a veces tarda en empezar), se reintenta una vez; nunca se
+      // corta una frase que ya está sonando o en cola. Si nunca llega el evento de fin, se sigue por tiempo de seguridad.
       setTimeout(function () {
         if (gid !== habla || pausado || empezo || acabo || speechSynthesis.speaking || speechSynthesis.pending) return;
         acabo = true;
         if (intento < 1) { try { speechSynthesis.cancel(); } catch (x) {} setTimeout(function () { decirTrozo(t, intento + 1); }, 150); }
         else setTimeout(siguiente, 60);
-      }, 4000);
-      var limite = t.split(/\s+/).length * 650 + 3500;
+      }, 6000);
+      var limite = t.split(/\s+/).length * 700 + 6000;
       (function vigilar(ms) {
         vigia = setTimeout(function () {
           if (gid !== habla || acabo) return;
@@ -694,7 +716,7 @@
     var t0 = Date.now();
     while (Date.now() - t0 < 5000) {
       var v = speechSynthesis.getVoices();
-      if (v.some(function (x) { return /^es/i.test(x.lang) && /natural|online/i.test(x.name) && /Gonzalo/i.test(x.name); })) break;
+      if (v.some(function (x) { return /^es/i.test(x.lang) && esNatural(x) && /Salome|Gonzalo/i.test(x.name); })) break;
       await espera(200);
     }
     voz = elegirVoz(); mostrarVoz();
