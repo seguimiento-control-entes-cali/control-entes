@@ -86,6 +86,11 @@ salen del token: se leen del perfil en la base (`core/perfiles_bd.py`).
 | La herramienta se detiene antes de crear la llave si `CE_ENTORNO=produccion`, si cualquier variable `CE_*` nombra producción, si la parte 1 no trae la cadena de `control-entes-prueba` (misma guarda de B-43) o si la parte 2 no usa un servidor local | `tests/carga/guardas.py` | `test_guardas_*` y `test_la_fabrica_de_la_parte_2_se_niega_con_produccion` |
 | El flujo de Actions vuelve a revisar la cadena (y oculta la contraseña) antes de instalar nada; la parte 1 nunca corre en solicitudes de cambios | `.github/workflows/backend-carga.yml` | `test_la_parte_real_nunca_corre_en_pull_request_y_es_la_unica_con_el_secreto` |
 
+Límite de la barrera nueva (validación B-44, `VALIDACION_B44.md` §2): reconoce producción por su identificador en el
+texto. Si un servidor tuviera `CE_ENTORNO` distinto de `produccion` y llegara a la base de producción por una
+dirección IP o un dominio propio (sin el identificador), solo quedaría la primera barrera. Por eso la regla de
+operación es que el servidor de producción **siempre** tenga `CE_ENTORNO=produccion`.
+
 Además, un token firmado con la llave de prueba **no sirve en ningún otro lado**: ni Supabase ni otro backend conocen
 esa llave (prueba: `test_el_verificador_real_acepta_el_token_de_prueba_y_rechaza_otra_llave`).
 
@@ -282,7 +287,7 @@ En los 9 trabajos la base se borró al terminar.
    * La causa es el volumen, no la cantidad de usuarios: con 80 usuarios y ×10 ya hay 512 respuestas 5xx.
    * El pool queda lleno: 10 de 10 conexiones activas, con promedio cercano a 9.
    * Las demás pantallas esperan conexión. Por eso inicio, planes y requerimientos también suben a 7-10 s.
-3. **Qué lo causa: hipótesis por verificar con un plan de consulta (`explain analyze`).**
+3. **Qué lo causa: COMPROBADO por el validador con `explain analyze` (`docs/backend/VALIDACION_B44.md` §4).**
 
    En esas corridas, los registros del servidor muestran «canceling statement due to statement timeout». Es el
    límite de 8 s por sentencia (`backend/src/control_entes/core/contexto_bd.py:75`). El contexto del error está en
@@ -292,10 +297,13 @@ En los 9 trabajos la base se borró al terminar.
    * `backend/src/control_entes/modules/directorio/infraestructura/repositorio_bd.py:26-27`: recorre el histórico
      agrupado por organismo.
 
-   Las políticas `hist_read` y `dir_read` (`supabase/00_instalar_todo.sql:504-508` y `:575-576`) llaman a
-   `current_rol()` y `current_dep_name()` sin el patrón `(select …)`.
-   * Es probable, pero no está comprobado, que PostgreSQL evalúe esas funciones fila por fila, sobre 36 510 o
-     365 100 filas.
+   La política `hist_read` (`supabase/00_instalar_todo.sql:504-508`) llama a `current_rol()` y `current_dep_name()`
+   sin el patrón `(select …)`. (Las dos consultas leen `historico_requerimientos`; la política `dir_read`, `:575-576`,
+   es de la tabla `directorio`, de 30 filas, y no influye.)
+   * Comprobado (validador, base local ×10, 36 510 filas): PostgreSQL llama `current_rol()` UNA VEZ POR FILA (36 512
+     llamadas con admin; 73 022, más 36 511 de `current_dep_name()`, con un secretario). Sin carga, leer el histórico
+     tarda 0,96 s (admin) y 2,17 s (secretario); la consulta de organismos, 0,92 s y 3,56 s. Con la misma política
+     escrita con `(select …)` las funciones se llaman de 1 a 4 veces y las cuatro bajan a 89, 18, 33 y 19 ms.
    * La 3.0 hace hoy la misma consulta contra Supabase. Si el histórico crece 10 veces, la 3.0 tendría el mismo
      problema (**por verificar**).
 4. **Auditoría (P25 y P-28):**
@@ -333,7 +341,8 @@ Con lo medido hasta hoy (solo la parte 2; la parte 1 sigue por medir):
    * Hace falta una corrección de diseño, con su propio script numerado, prueba y validación. No es tarea de DATIC
      sino del equipo, pero DATIC debe saberlo. La corrección incluye:
      * páginas en `/historico/radicados` y en el directorio, en vez de leer toda la tabla;
-     * el patrón `(select public.current_rol())` en las políticas `hist_read` y `dir_read`;
+     * el patrón `(select public.current_rol())` en la política `hist_read` (la que pesa, medido por el validador) y,
+       por coherencia, en `dir_read`;
      * un índice por `organismo`.
    * Después, repetir esta prueba con ×10 y ×100.
    * Hoy el histórico de producción tiene 3651 filas (el ×1): **no bloquea la puesta en marcha**, pero sí el
@@ -380,9 +389,9 @@ Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la ba
   `CE_PRUEBA_BD_URL` (lo crea Erika). Después, la corrida a mano.
 * Que el pooler de Supabase deje a `ce_app` leer `pg_stat_activity`. Si no, la parte 1 sale sin conteo de
   conexiones.
-* Causa exacta de la lentitud con ×10 y ×100 (§8.3, punto 3): `explain analyze` de las dos consultas, con una cuenta
-  de secretario y otra de admin.
+* Que la corrección `(select …)` de `hist_read` (medida por el validador, sin carga) quite también las respuestas 5xx
+  con carga ×10 y ×100: repetir la parte 2 con el script que la aplique.
 * Repetir la parte 2 con la corrección de `plan_detalle` (`372abcf`) y, más adelante, con 2 copias del backend.
 * Los pesos de la mezcla contra el uso real.
 * Cuerpos en el tope de cada ruta (§7).
-* Validación por otro agente (CLAUDE.md, regla 4).
+* Validación por otro agente (CLAUDE.md, regla 4): hecha el 8-dic-2026, `docs/backend/VALIDACION_B44.md`.
