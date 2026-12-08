@@ -119,7 +119,16 @@ formato, backend) la corre GitHub Actions (portátil con poca memoria).
 
 ## 6. CI de GitHub
 
-CI_AQUI
+El PR quedó en conflicto con `main` al unirse el script 49 (PR #149, ccf4d49): el validador unió `main` en la rama (sin forzar),
+conservando lo de ambos en `docs/datic/REGISTRO_AGENTES.md`, `supabase/README.md` (se agregaron además las consultas del 42) y
+`tests/ejecutar-pruebas.cjs`, y regeneró `supabase/00_instalar_todo.sql` (ahora con el 49, sin el 42). Después de unir: prueba del 42
+`233 verificaciones OK` en UTC y America/Bogota (la 3w compara `telefono_de` con las políticas YA reescritas por el 49, sin
+diferencias); `tests/instalador.test.cjs` → `OK: 58 verificaciones`; `generar-instalador.mjs --revisar` → al día.
+
+CI de GitHub en el commit 34271bd (antes de unir main): Pruebas y Frontend 3.0 en verde (run 48182845926 y 48182845760).
+Estado en el commit final: ver el informe del validador al coordinador (se anota abajo al terminar).
+
+CI_FINAL
 
 ## 7. Qué falta para ejecutarlo en `control-entes-prueba`
 
