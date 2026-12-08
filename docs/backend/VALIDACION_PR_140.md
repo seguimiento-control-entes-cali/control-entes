@@ -199,7 +199,7 @@ Pasada final con todo (rama del validador): ver §7.1.
 
 ### 7.1 Pasada final
 
-PENDIENTE_FINAL
+Rama `validar/pr-140` (commit `ee9b46d`: código del PR + 4 pruebas nuevas): `openapi --revisar` «al día»; `lint-imports` «4 kept, 0 broken»; `pytest tests/unit tests/contrato tests/permisos`: **`2951 passed, 4 skipped, 9 xfailed in 238.67s`** (2940 + 11 casos nuevos: 6 de extremos, 1 del mensaje y 4 de la red 409); integración (`test_matriz_endpoint_rol_bd`, `test_historico_api`, `test_salud_lista_bd`): **`111 passed in 590.29s`** (108 + 3 nuevas). 0 fallas.
 
 ## 8. Por verificar
 
