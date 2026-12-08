@@ -53,6 +53,10 @@ este agente).
   - Cotejo fila por fila (script de node que empareja la descripción de cada fila con su registro): las 140 filas del proyecto
     tienen su registro y no sobra ningún registro. Una descripción no estaba tal cual: el script 44 figuraba como «Script 44:
     prórrogas y escalar (B11, B12)» (título de su PR #107) y su registro dice «Script 44: cerrar huecos B11 y B12»; se corrigió.
+    Corrección del validador del PR #135: había una segunda, la fila 26 de validadores («Validar guion de la demo DATIC (PR
+    #88)»; su registro dice «Validar guion demo DATIC PR 88»); se corrigió. Tres filas llevan una aclaración después del texto
+    del registro («Validar PR 89 ronda 2 (rondas 2 a 5)», «Plan para alinear base y pantalla (permisos de Planes)» y «Validar
+    PR #122 (anotación 37); reutilizado…») y la fila B-30/B-31 de «Anotados después…» (duplicada, no contada) tiene texto propio.
   - Modelo: el registro dice `sonnet`, `claude-sonnet-5-5`, `opus` o `claude-opus-5-5`; se agrupan en Sonnet (34) y Opus
     (107).
   - Fechas: el desglose «Por fecha de creación» se recalculó completo en hora de Colombia. En las tablas, 28 filas de los
@@ -137,7 +141,7 @@ este agente).
 | 23 | 5-dic-2026 | Opus | Validar auditoría DATIC PR 83 |
 | 24 | 5-dic-2026 | Opus | Validar corrección informe auditor |
 | 25 | 5-dic-2026 | Opus | Validar documento DATIC PR 86 |
-| 26 | 5-dic-2026 | Opus | Validar guion de la demo DATIC (PR #88) |
+| 26 | 5-dic-2026 | Opus | Validar guion demo DATIC PR 88 |
 | 27 | 5-dic-2026 | Opus | Validar plan permisos PR 89 |
 | 28 | 5-dic-2026 | Opus | Validar PR 87 orden repositorio |
 | 29 | 5-dic-2026 | Opus | Validar PR 89 ronda 2 (rondas 2 a 5) |
