@@ -19,7 +19,7 @@
 | El backend lo construimos nosotros, en `backend/`, sin tocar lo que corre | CLAUDE.md, sección «Backend (decisión de Erika, 1-dic-2026)» |
 | Base = almacenamiento y **última defensa** (llaves, `check`, RLS, auditoría se quedan) | `docs/HOJA_DE_RUTA_README.md:96-103` |
 | Permisos por rol en cada endpoint, negar por defecto | `docs/HOJA_DE_RUTA_README.md:109-116` |
-| Meta: unos 80 usuarios simultáneos | encargo de Erika del 1-dic-2026 (no está escrita aún en `docs/`; ver PREGUNTAS_ABIERTAS P-05) |
+| Meta: unos 80 usuarios simultáneos hoy; aguantar 240 (Erika, 8-dic-2026) | encargo de Erika del 1-dic-2026 y decisión del 8-dic-2026 (PREGUNTAS_ABIERTAS P-05) |
 
 **Entorno del equipo (dato del coordinador, 1-dic-2026, no comprobado por este agente):** Python 3.12.16 y uv 0.13.12
 instalados por usuario; FastAPI 0.165.0, uvicorn 0.55.0 y pytest 9.2.0 instalaron y corrieron una prueba; PostgreSQL 17.12
