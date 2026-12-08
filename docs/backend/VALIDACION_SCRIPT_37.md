@@ -224,11 +224,11 @@ Se ejecutó el bloque `begin … commit` tal cual (sin los comentarios) y despu�
     lista solo alcanza los dos de `net` (riesgo de la §4, que se decide con DATIC antes de B-53b).
 - **Después:** auditoría con 50 filas, igual que antes. Producción: **NO ejecutado** (B-53b exige el «sí» aparte).
 
-- **Lectura (8)** (repetida por Claude después de la ejecución, solo lectura, 7-dic-2026): PUBLIC ejecuta 13
+- **Lectura (8)** (repetida por Claude después de la ejecución, solo lectura, 7-dic-2026): PUBLIC ejecuta 12
   funciones de `net` (entre ellas `http_get`, `http_post`, `http_delete`, `worker_restart` y `wake`) y 5 de `cron`
-  (`schedule` y `unschedule` en sus dos formas, y `job_cache_invalidate`); de `vault`, ninguna. `ce_app` no tiene
-  USAGE sobre `cron`, así que no alcanza esas 5. Las 13 de `net` SÍ las alcanza: además de leer la cola (§4), `ce_app`
-  podría hacer que la base envíe peticiones HTTP hacia afuera. Esto amplía el riesgo de la §4 y se decide con DATIC
+  (`schedule` y `unschedule` en sus dos formas, y `job_cache_invalidate`); de `vault`, ninguna; ninguna de las 17 es security definer. `ce_app` no tiene
+  USAGE sobre `cron`, así que no alcanza esas 5. Las 12 de `net` SÍ las alcanza: además de leer la cola (§4), `ce_app`
+  podría hacer que la base envíe peticiones HTTP hacia afuera (deducido de la lista de funciones, no probado). Esto amplía el riesgo de la §4 y se decide con DATIC
   antes de B-53b. No afecta a `control-entes-prueba` mientras `ce_app` no tenga contraseña.
 
 Siguen por verificar los puntos 3 a 5 de la §8. Dependen de que Erika fije la contraseña y cree el secreto
