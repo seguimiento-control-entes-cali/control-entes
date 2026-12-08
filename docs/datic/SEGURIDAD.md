@@ -21,6 +21,12 @@
   tabla `pm_avisos` (script 24 no instalado a propósito): una tabla, su política, su disparador y sus 4 índices. El rol
   `ce_app` (script 37) **no existe** en producción. Que el **texto** de cada política y función sea idéntico al del
   repositorio sigue **por verificar** (hallazgo AD-15, `docs/datic/AUDITORIA_COMPLETA_7DIC.md:51`).
+- **Actualizado el 7-dic-2026 en la noche** (`origin/main` **f0c4519**): scripts 47 y 48 ejecutados en prueba y
+  producción (§4.3, §1.6, §2.3); script 37 ejecutado **solo** en `control-entes-prueba`, con `ce_app` sin contraseña
+  (§2.1); riesgo nuevo de `pg_net` con `ce_app`, para decidir con DATIC (§9.5); enmascarado en el servidor (B-38) en
+  curso (§10.3). El script 48 agrega un disparador en `profiles` (`trg_profiles_activar_guard`,
+  `docs/backend/SCRIPT_48.md`, «Diseño»): los conteos de disparadores de arriba son anteriores; el conteo nuevo de
+  producción está **por verificar**.
 - **Documentos relacionados (no se repiten aquí):** `docs/datic/MATRIZ_PERMISOS_ROLES.md` (qué hace cada rol, con la norma),
   `docs/datic/AUDITORIA_COMPLETA_7DIC.md` (auditoría del repositorio), `docs/LEY_1581_README.md` (agenda de datos
   personales), `docs/RESPALDOS.md` (copias), `SECURITY.md` (cómo reportar una vulnerabilidad). La arquitectura y el modelo
@@ -35,7 +41,7 @@
 | ------------------------------ | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inicio de sesión               | **Cubierto**                                                  | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                                                                                    |
 | Permisos por rol y dependencia | **Cubierto (técnico)**                                        | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                                                                                                                        |
-| Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026), con riesgo residual medio** | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). Queda el caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` (script 47 propuesto). |
+| Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026)**                            | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). El caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` lo corrigió el script 47 (§4.3). |
 | Secretos                       | **Cubierto**                                                  | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                                                                                 |
 | Auditoría                      | **Cubierto, con límites**                                     | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                                                                                                                              |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**                          | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                               |
@@ -51,8 +57,10 @@
   cualquier sesión con rol (`supabase/01_schema.sql:393-394`): un secretario o enlace podía listar y descargar los PDF de
   respuesta de otras dependencias y los soportes de avances de planes. Confirmado en PGlite (§4.3). **Corregido con el
   script 46** (`supabase/46_soportes_por_dependencia.sql`; validación en `docs/backend/VALIDACION_SCRIPT_46.md`; PR #111,
-  `main` aab8def), ejecutado en prueba y producción con 5/5 verificaciones (dato del coordinador). Riesgo residual medio:
-  ruta ajena en `cerrar_requerimiento` y `pm_reportar_avance` (script 47 propuesto; §4.3).
+  `main` aab8def), ejecutado en prueba y producción con 5/5 verificaciones (dato del coordinador). El riesgo residual
+  (ruta ajena en `cerrar_requerimiento` y `pm_reportar_avance`) quedó **corregido con el script 47** (PR #114, `main`
+  b5df5b0), ejecutado el 7-dic-2026 en prueba y producción con 6/6 verificaciones (CLAUDE.md, «SCRIPT 47»;
+  `docs/backend/VALIDACION_SCRIPT_47.md`); por verificar en la app con un cierre real.
 - **S-2 · Alta (confirmado en producción el 7-dic-2026; cerrado de raíz ese mismo día).** El registro público de Supabase
   Auth estaba **abierto** (`/auth/v1/settings` de producción, lectura de la mañana: `disable_signup: false`,
   `mailer_autoconfirm: false`; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público de Supabase
@@ -185,7 +193,14 @@ false`; exigía confirmar el correo, `mailer_autoconfirm: false`), leído en el 
   ni la creó la función, le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace para que el
   titular defina la suya (`supabase/functions/gestion-cuentas/index.ts:95-121`; regla de confianza en
   `gestion-cuentas/reglas.js:33`). Esa corrección está **unida en el repositorio pero sin desplegar** en Supabase: por
-  desplegar, primero en prueba. Procedimiento de revisión de cuentas: `GOBIERNO_Y_OPERACION.md` §6.
+  desplegar, primero en prueba; (3) el **script 48** (PR #123, `main` 0151090): una cuenta inactiva solo pasa a activa por
+  la acción «activar» de `gestion-cuentas` (que usa `service_role`) o desde el SQL Editor; un cambio directo por la API
+  con la sesión de un usuario responde 42501 (`supabase/48_activar_solo_por_funcion.sql:95`, `:119`;
+  `docs/backend/SCRIPT_48.md`, «Diseño»). Ejecutado el 7-dic-2026 en `control-entes-prueba` y en producción, 6/6
+  verificaciones; en producción, antes y después: 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos
+  (`docs/backend/SCRIPT_48.md`, «Ejecución»). La 3.0 ya activa por la función (`frontend/src/dominio/cuentas.ts:115-120`).
+  Por verificar en la app con un caso real: «Activar» en Gestión de cuentas y en «Otras cuentas». Procedimiento de
+  revisión de cuentas: `GOBIERNO_Y_OPERACION.md` §6.
 
 ---
 
@@ -197,7 +212,11 @@ Cinco roles de usuario, fijados por una restricción de la columna `profiles.rol
 `admin` (Super administrador), `alcalde` (Alcalde / Despacho), `control_interno`, `secretario` y `enlace`. «Su dependencia»
 es la de la cuenta (`current_dep()`, `supabase/01_schema.sql:81-84`). El rol `ce_app` del script 37 no es de usuario: es la
 conexión técnica del backend, sin permisos propios (`supabase/37_rol_aplicacion.sql:4-8`); **no existe en producción**:
-el script 37 no se ha ejecutado (requiere el «sí» expreso de Erika; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`). La pantalla solo decide qué se
+el script 37 no se ha ejecutado allí (requiere el «sí» expreso de Erika; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
+Sí existe en `control-entes-prueba` desde el 7-dic-2026 en la noche (con el «sí» de Erika para la prueba): 16/16
+verificaciones, **sin contraseña** (nadie puede entrar con él hasta que Erika la fije) y solo puede convertirse en
+`authenticated`; ninguna función `security definer` le queda ejecutable (`docs/backend/VALIDACION_SCRIPT_37.md` §9). Antes
+de llevarlo a producción (B-53b) hay que decidir con DATIC el riesgo de `pg_net` (§9.5). La pantalla solo decide qué se
 muestra; la seguridad real la da la base (`frontend/src/dominio/roles.ts:2-3`).
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo (resumen)
@@ -213,7 +232,7 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 | Auditoría y actividad                   | Ve                                                             | Ve              | Ve                                                                       | Solo su actividad                           | Solo su actividad                     |
 | Cuentas, configuración, copias, eventos | Únicamente él                                                  | No              | No                                                                       | No                                          | No                                    |
 
-### 2.3 Cambios de los scripts 39, 40, 41 y 44 (todos ejecutados en producción)
+### 2.3 Cambios de los scripts 39, 40, 41, 44 y 48 (todos ejecutados en producción)
 
 | Script | Qué cambió en permisos                                                                                                                                                 | Fuente                                                                       | En producción                            |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------- |
@@ -221,6 +240,7 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 | 40     | Solo la dependencia formula causa y acciones y reporta avances; nadie valida lo que él mismo envió; el plan solo se suscribe con todo validado                         | `supabase/40_suscribir_y_autovalidacion.sql:102-229`, `:252-320`, `:325-379` | 7-dic-2026, 12/12 (CLAUDE.md, línea 188) |
 | 41     | No cambia permisos: la auditoría deja de guardar el celular en claro                                                                                                   | `supabase/41_auditoria_oculta_celular.sql:1-16`                              | 5-dic-2026, 6/6 (CLAUDE.md, línea 128)   |
 | 44     | **B11 cerrada:** prórrogas solo por sus funciones (disparador `trg_pm_prorrogas_guard`). **B12 cerrada:** el enlace solo escala requerimientos de su dependencia       | `supabase/44_prorrogas_y_escalar.sql:153-207`, `:134-150`                    | 7-dic-2026, 8/8 (CLAUDE.md, línea 235)   |
+| 48     | Una cuenta inactiva solo se activa por la acción «activar» de `gestion-cuentas` (o el SQL Editor); un cambio directo por la API con sesión de usuario, aunque sea del Super administrador, se rechaza (42501; en la app real, por verificar) | `supabase/48_activar_solo_por_funcion.sql:95-119`; `docs/backend/SCRIPT_48.md` | 7-dic-2026, 6/6 (`SCRIPT_48.md`, «Ejecución») |
 
 La matriz (`MATRIZ_PERMISOS_ROLES.md`) se escribió antes del 44: sus brechas B11 y B12 (`:283-295`) quedaron corregidas por
 este script. Siguen abiertas las brechas normativas B1 a B10 (la principal: «Aprobar y suscribir» lo hace Control Interno;
@@ -314,11 +334,13 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
   ninguno. En producción, simulación de solo lectura con las cuentas activas: el único PDF lo ven el administrador y
   Control Interno; el enlace y el secretario de otras dependencias, no. Storage sí llena el dueño (`owner`) de los objetos
   subidos con sesión (datos del coordinador; informe en `docs/backend/VALIDACION_SCRIPT_46.md`).
-- **Riesgo residual (medio):** `cerrar_requerimiento` y `pm_reportar_avance` aceptan cualquier ruta en `p_path`. Quien
+- **Riesgo residual (medio; corregido con el 47):** hasta el 47, `cerrar_requerimiento` y `pm_reportar_avance` aceptaban cualquier ruta en `p_path`. Quien
   conozca la ruta exacta de un PDF ajeno (ya no la puede listar; incluye la hora en milisegundos) podría colgarlo de un
-  registro suyo y leerlo. Reproducido en PGlite por el validador; arreglo propuesto: **script 47** (exigir que el objeto
+  registro suyo y leerlo. Reproducido en PGlite por el validador; arreglo: **script 47** (exigir que el objeto
   exista, sea de quien llama, no esté ya en otro registro y tenga el formato esperado)
-  (`docs/backend/VALIDACION_SCRIPT_46.md` §5; `LIMITACIONES_Y_PENDIENTES.md` L-02).
+  (`docs/backend/VALIDACION_SCRIPT_46.md` §5; `LIMITACIONES_Y_PENDIENTES.md` L-02). **Corregido el 7-dic-2026:** el 47 (PR #114,
+  `main` b5df5b0) se ejecutó en prueba y producción con 6/6 verificaciones; en prueba, un PDF ajeno, inexistente, fuera
+  de formato o reutilizado se rechazó y el propio cerró (CLAUDE.md, «SCRIPT 47»; `docs/backend/VALIDACION_SCRIPT_47.md`).
 - **Cómo era antes:** la política de lectura solo pedía un rol: `bucket_id = 'soportes' and public.current_rol() is not null`
   (`01_schema.sql:393-394`).
 - Las rutas son previsibles: `<vigencia>/<radicado>_<hora>.pdf` (`frontend/src/dominio/requerimientos.ts:208-215`) y
@@ -469,7 +491,7 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 - **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
-- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1, script 47 propuesto). S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
+- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47 el 7-dic-2026. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
   el script 45; ambos el 7-dic-2026. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
 - **La 2.6.2** mostraba botones que la base ya rechaza (`MATRIZ_PERMISOS_ROLES.md:304-307`); está retirada desde el
   20-nov-2026 y no se puede abrir desde el 5-dic-2026 (`src/index.html:5-23`), así que ya nadie los ve.
@@ -586,6 +608,40 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
   la regla de 10 caracteres con letras y números de la pantalla y el código de dos pasos del Super administrador son las
   defensas.
 
+### 9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC antes de llevar `ce_app` a producción)
+
+No es un aviso del asesor de Supabase: lo encontró la validación del script 37 (hallazgo V37-5) y se amplió al ejecutarlo
+en `control-entes-prueba` el 7-dic-2026 en la noche (`docs/backend/VALIDACION_SCRIPT_37.md` §4 y §9).
+
+- **Qué pasa.** La extensión `pg_net` (la que usan las tareas programadas para llamar a las funciones del servidor) le da a
+  PUBLIC, es decir a todo rol de la base, todos los permisos sobre su cola `net.http_request_queue` y sus respuestas
+  `net._http_response`, y la ejecución de 12 funciones de `net` (entre ellas `http_get`, `http_post`, `http_delete`,
+  `worker_restart` y `wake`; ninguna `security definer`). Fuentes: documentación oficial de Supabase citada en la §4 de la
+  validación y lectura (8) de la §9, hecha en `control-entes-prueba`.
+- **Por qué importa con `ce_app`.** `ce_app` es el primer rol pensado para entrar a la base desde fuera además de
+  `postgres`. En prueba no alcanza `cron`, `extensions`, `vault`, `auth` ni `storage`, pero sí `net` (§9 de la
+  validación). Quien tuviera su contraseña, o lograra una inyección SQL en el backend, podría: (1) leer la cola mientras una
+  llamada espera (unos segundos, a las 04:00 UTC); por ella pasan las llamadas de las tareas programadas con la cabecera
+  `x-cron-clave` (`supabase/21_programar_tareas_boveda.sql:26-27`, `:32-33`, según la validación), y con esa clave la
+  función `respaldo` crea copias y borra las que pasen de 14; (2) insertar o borrar llamadas en la cola; (3) **deducido de
+  la lista de funciones, no probado**, hacer que la base envíe peticiones HTTP hacia afuera. El cambio a `authenticated`
+  por transacción no lo evita: lo dado a PUBLIC vale para todos los roles.
+- **Por qué no se corrige desde el proyecto.** El dueño de esos objetos es `supabase_admin`; un rol solo puede revocar lo
+  que él concedió y PostgreSQL no permite excluir a un rol de lo dado a PUBLIC (documentación de Supabase citada en la §4).
+- **Exposición hoy: ninguna.** `ce_app` no existe en producción y en prueba no tiene contraseña (§2.1).
+
+**Opciones para que DATIC decida** (no se ha elegido ninguna; cada una dice qué falta verificar):
+
+| Opción | Qué es | Qué resuelve | Qué falta verificar |
+| ------ | ------ | ------------ | ------------------- |
+| A. Aceptar el riesgo con controles | La contraseña de `ce_app` se trata como la clave `service_role` y vive solo en el servidor del backend; candado en el código del backend que prohíba nombrar `net.`, `vault.` y `cron.`; si la contraseña se expusiera, cambiar `ce_resumen_clave` / `RESUMEN_CLAVE`; que `respaldo` no acepte dos copias en pocos minutos (recomendaciones de la §4 de la validación) | Reduce la probabilidad; no quita el permiso | Que la lista blanca de SQL del backend ya rechace `net.*` (por su diseño solo deja llamar funciones de sus listas y nombres `esquema.objeto` conocidos, `backend/src/control_entes/core/sql_permitido.py:16-18`, `:37-49`; **sin prueba específica todavía**) |
+| B. Limitar por red quién se conecta | Que solo la dirección del servidor del backend pueda abrir conexiones directas o por el pooler | Sin la red correcta, la contraseña sola no basta | Si el plan de Supabase elegido lo permite y cómo se aplica al pooler (**por verificar** en la documentación y el plan; punto (c) de la §4) |
+| C. Otro mecanismo para las tareas programadas | Que las llamadas con la clave no pasen por la cola de `pg_net` (p. ej. dispararlas desde fuera, como ya hacen `copia-externa.yml` y `mantener-activo.yml` en GitHub Actions, o desde un servidor de DATIC) | Saca la clave de la cola | Diseño y ensayo; mientras `pg_net` siga instalada, `ce_app` conserva sus funciones (salidas HTTP); si se puede desinstalar en Supabase sin afectar otras piezas: **por verificar** |
+| D. Alojar la base donde DATIC controle las extensiones | Supabase autoalojado (B1) o PostgreSQL propio (B2), donde `pg_net` no se instala o se instala con permisos propios | Quita el problema de raíz | B1: si trae `pg_net` con los mismos permisos (L-36, no probado); B2: exige el backend completo (L-13) y reemplazar `pg_cron`/`pg_net` |
+
+Decisión: con DATIC, **antes** de ejecutar el script 37 en producción (B-53b), que además exige el «sí» expreso de Erika
+(CLAUDE.md, «SÍ DE ERIKA AL SCRIPT 37»). Fila en `LIMITACIONES_Y_PENDIENTES.md`: L-59.
+
 ---
 
 ## 10. Ley 1581 de 2012 (datos personales)
@@ -634,7 +690,7 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes (`:185-186`)                                                                         |
 | **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por Erika el 5-dic-2026; **sin hacer**: no existe `supabase/42_*` (listado de `supabase/`)       |
 | Cifrado de las copias de Supabase                                                                 | Media    | P27 pendiente (`:214`)                                                                                    |
-| Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`)                                                                                    |
+| Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`); B-38 en curso en el backend (rama `feat/backend-b38`, sin unir): celular con la regla C0 de Erika; asunto igual que hoy hasta que Erika decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md:16`, `:35`) |
 | 125 filas antiguas de auditoría con celular completo                                              | Media    | Decisión C9-b de Jurídica y DATIC                                                                         |
 
 ---
@@ -643,10 +699,11 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 | Id    | Debilidad                                                                                                      | Gravedad | Propuesta                                                                                                                   | Requiere                                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | **Hecho** con el script 46; queda `p_path` ajeno (media): script 47 propuesto                                               | 46 ejecutado el 7-dic-2026 en prueba y producción; el 47, por hacer                       |
+| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta** | **Hecho** con el script 46; el `p_path` ajeno (media), **hecho** con el script 47                                           | 46 y 47 ejecutados el 7-dic-2026 en prueba y producción                                   |
 | S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta** | **Cerrado de raíz:** registro público apagado el 7-dic-2026 (decisión de Erika) y script 45 (perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; L-53 corregida en código, falta desplegar |
 | AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                                  | DATIC                                                                                     |
 | §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta     | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                              | DATIC (plan); «sí» de Erika                                                               |
+| §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)               | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                                        | DATIC; antes de B-53b y del «sí» de Erika                                                 |
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta     | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media    | **Hecho** con el script 45 (`45:128-138`)                                                                                   | Ejecutado el 7-dic-2026 en prueba y producción                                            |
 | §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media    | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                                     | Validación de otro agente                                                                 |
@@ -678,6 +735,12 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 8. SQL dinámico dentro de todas las funciones del servidor.
 9. Número del decreto de la política de tratamiento de datos de la Alcaldía.
 10. (Resuelto: la 2.6.2 está retirada y no se puede abrir desde el 5-dic-2026, `src/index.html:5-23`.)
+11. Scripts 47 y 48 en la app real: cerrar un requerimiento con un PDF real; «Activar» en Gestión de cuentas y en «Otras
+    cuentas»; que un cambio directo por la API con la sesión del administrador responda 42501 (`docs/backend/SCRIPT_48.md`).
+12. `pg_net` (§9.5): que `ce_app` pueda de verdad enviar peticiones HTTP hacia afuera (deducido, no probado); que la lista
+    blanca de SQL del backend rechace `net.*`; si el plan de Supabase permite limitar por red las conexiones directas y del
+    pooler.
+13. Conteo de disparadores de producción después del script 48 (uno más en `profiles`).
 
 ---
 
