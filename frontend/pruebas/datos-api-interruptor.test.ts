@@ -41,12 +41,12 @@ function supabaseGrabador(respuestas: Record<string, unknown> = {}) {
       },
       apply(_t, _esto, args: unknown[]) {
         log.push(ruta + '(' + JSON.stringify(args) + ')');
-        return crear(ruta + '()');
+        return crear(ruta + '(' + JSON.stringify(args) + ')');
       }
     });
   return { sb: crear('sb') as ClienteSupabase, log };
 }
-const CON_SESION = { 'sb.auth.getSession()': { data: { session: { access_token: 'token-de-prueba' } } } };
+const CON_SESION = { 'sb.auth.getSession([])': { data: { session: { access_token: 'token-de-prueba' } } } };
 
 interface Pedido {
   url: string;
@@ -396,14 +396,14 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     );
     const d = armarDatos(s.sb, CON_BACKEND, pedidor);
     expect(await d.catalogos.entes()).toEqual([]); // la respuesta (simulada) de Supabase
-    expect(s.log.filter(l => l.includes('from(["entes"])'))).toHaveLength(1);
+    expect(s.log.filter(l => l === 'sb.from(["entes"])')).toHaveLength(1);
     const aviso = s.log.find(l => l.includes('rpc(["registrar_error_app"'));
     expect(aviso).toContain('Backend: el módulo catalogos volvió a Supabase directo');
     expect(aviso).toContain('"operacion":"entes"');
     // Apagado en esta pestaña: la siguiente lectura ya no pregunta al backend
     await d.catalogos.entes();
     expect(llamadasEntes).toBe(1);
-    expect(s.log.filter(l => l.includes('from(["entes"])'))).toHaveLength(2);
+    expect(s.log.filter(l => l === 'sb.from(["entes"])')).toHaveLength(2);
     expect(s.log.filter(l => l.includes('registrar_error_app'))).toHaveLength(1); // un solo aviso
   });
 

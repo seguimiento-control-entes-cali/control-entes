@@ -164,6 +164,8 @@ backend recibe **una copia de las consultas de LECTURA reales** de los usuarios 
   sin ejecutar).
 
 ### 4.7 Interruptor en tiempo de ejecución y monitor con apagado
+> **8-dic-2026 (B-50, sin validar ni unir):** propuesta de P-22 implementada en la rama `feat/frontend-b50-interruptor`: el interruptor vive en la configuración del servidor del backend (`CE_GRUPOS_API`) y la 3.0 lo lee con `GET /api/v1/interruptor`; si no responde, todo apagado; un módulo que falla vuelve solo a Supabase. Detalle: `DISENO_BACKEND.md` §25. Lo de abajo es el texto del 5-dic.
+
 - **Interruptor por módulo,** leído **al abrir la app** (o cada cierto tiempo) desde un lugar que no dependa de publicar. Es
   la opción que V-08 dejó pendiente («un archivo que no quede en caché, como el `config.js` de la 2.x, o `config` en la
   base», `docs/backend/DISENO_BACKEND.md:368`). Hoy la elección se fija al construir (`frontend/src/datos/index.ts:7-12`,

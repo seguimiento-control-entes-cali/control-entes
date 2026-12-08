@@ -1942,3 +1942,104 @@ En `CE_ENTORNO=produccion` sin `CE_BD_URL` (y sin pool): `503 {"estado":"no_list
 - Para DATIC/operación: con `CE_ENTORNO=produccion` y sin `CE_BD_URL`, el proxy verá 503 en `/salud/lista`.
 - Por verificar: el candado con el rol `authenticated` de Supabase (B-43); el límite del pooler para fijar
   `CE_BD_POOL_MAX` (P-06, B-44). Validación independiente: hecha (`VALIDACION_PR_140.md`, APROBADO CON CORRECCIONES: 4 pruebas nuevas del validador, sin cambios en `src/`; hallazgos bajos V-1 a V-4).
+
+## 25. Interruptor por módulo de la 3.0 y adaptador `datos/api/` (B-50; P-22; 8-dic-2026; implementador; **sin validar, sin unir ni publicar: requiere aprobación de Erika**)
+
+Resuelve la observación V-08 (§«Observaciones del validador», `DISENO_BACKEND.md:368`) y la pregunta P-22
+(`PREGUNTAS_ABIERTAS.md:30`): la 3.0 decide **en tiempo de ejecución**, sin publicar, qué grupos del bloque E van por el
+backend. Con todo apagado (hoy) se comporta **exactamente igual** que antes.
+
+### 25.1 Decisión sobre P-22 (dónde vive el interruptor y quién lo enciende)
+
+Opciones revisadas en el repositorio:
+
+| Opción | Cómo se cambia | Quién puede encender | Script de base | Veredicto |
+|---|---|---|---|---|
+| (a) archivo publicado junto a la 3.0 (como el `config.js` de la 2.x) | Hay que publicar en GitHub Pages (`scripts/publicar-pages.mjs` solo publica `origin/main`, `:24-30`) | Quien une un PR | No | **No sirve:** cambiarlo es publicar, justo lo que V-08 quiere evitar |
+| (b) columna nueva en la tabla `config` | Desde la app | **Cualquier administrador** (hoy solo el administrador actualiza `config`, `INVENTARIO.md:23`; no hay rol «Super administrador» aparte del `admin` en la base) | **Sí** (columna + regla para reservar el encendido) | Descartada: necesita script, es un cambio que solo el backend entiende (CONVIVENCIA §5) y no separa a Erika de otro administrador |
+| (c) **la configuración del servidor del backend** (`CE_GRUPOS_API`), leída por la 3.0 con `GET /api/v1/interruptor` | En el servidor del backend (variable + reinicio) | Solo quien administra el servidor (DATIC / Erika), **nunca un usuario de la app** | **No** | **Elegida** |
+
+Razones de (c): (1) no requiere script de base ni toca producción; (2) encender queda fuera del alcance de cualquier
+cuenta de la app; (3) **falla hacia lo seguro**: si el backend no responde, la ruta del interruptor tampoco, y la 3.0
+deja todo apagado y sigue directo a Supabase; (4) apagar es rápido y siempre posible: quitar el grupo y reiniciar, o
+detener el backend (cada pestaña lo nota en ≤ 1 minuto, `VIGENCIA_MS`); (5) el encendido queda registrado en el registro
+técnico del backend al arrancar (`backend/src/control_entes/main.py:287-291`) y en el despliegue (quién y cuándo).
+Límite honesto: no queda en `audit_log` (eso exigiría escribir en la base); la regla de proceso sigue siendo que ningún
+grupo se enciende sin el informe diario (§4.9 de CONVIVENCIA) y el «sí» de Erika.
+
+**Dos llaves:** (1) la **dirección** del backend se fija al construir (`VITE_BACKEND_URL`, desde `configuracion.json`
+→ `backendUrl`; hoy **no existe** esa clave, así que queda vacía y la 3.0 ni siquiera pregunta al backend); (2) los
+**grupos** se encienden en tiempo de ejecución desde el servidor. Consecuencia: el día que DATIC defina el alojamiento
+(B-42) hace falta **una publicación más** para poner la dirección (con todo apagado, igual que hoy). No se agregó la
+clave a `configuracion.json` porque `scripts/build.mjs:40` lee ese archivo para la 2.x y el encargo era no cambiar lo
+que se publica hoy (por verificar si la 2.x incrusta claves desconocidas antes de agregarla).
+
+### 25.2 Backend
+
+- `CE_GRUPOS_API` (`backend/src/control_entes/core/config.py:68-77`, `:212-213`, `:247-268`): `grupo:modo` separados por
+  comas. Grupos: `lectura`, `requerimientos`, `planes`, `sistema_cuentas` (los cuatro de CONVIVENCIA §4.3). Modos:
+  `completo` (opción A de P-24: lecturas y escrituras) o `solo_lectura` (opción B: las escrituras siguen directo a
+  Supabase). El modo es **obligatorio**; grupo o modo desconocido, `identidad`, `auth` o grupo repetido → **no arranca**,
+  con un mensaje que nombra la variable y nunca el valor. Vacía = todo apagado.
+- `GET /api/v1/interruptor` (`backend/src/control_entes/main.py:133-156`): pública (`acceso_publico()`), sin base, sin
+  datos personales; responde `{"grupos": {...}}` con `Cache-Control: no-store` (intermedio de cabeceras, AD-37). Rutas:
+  71 rutas y 87 operaciones (antes 70/86); las operaciones con sesión siguen siendo 84
+  (`tests/contrato/test_contrato_errores.py`).
+- Pruebas: `backend/tests/contrato/test_interruptor.py` (por defecto apagado, sin sesión y sin caché; CORS; valores
+  inválidos no arrancan y no repiten el valor; solo GET), matriz endpoint × rol (`tests/permisos/matriz_esperada.py`),
+  rutas esperadas (`tests/contrato/test_openapi.py`), `openapi.json` regenerado y `.env.example` / `INSTALACION_SERVIDOR.md`.
+
+### 25.3 Frontend (`frontend/src/datos/api/`)
+
+- `http.ts`: lo mínimo del navegador (fetch, temporizador, consola) declarado a mano, porque `pruebas/` compila sin los
+  tipos DOM (`frontend/tsconfig.node.json`), como ya hacen `src/dominio/huella-archivo.ts` y `src/datos/demo/index.ts`.
+- `cliente.ts`: cliente HTTP con el **token de la sesión de supabase-js** (`tokenDeAcceso`,
+  `frontend/src/datos/supabase/index.ts:59-62`; CONVIVENCIA §4.2.3), `cache: 'no-store'`, `credentials: 'omit'`, tiempo
+  máximo 15 s (lecturas) y 120 s (escrituras). `clasificar` (`cliente.ts:77`) separa:
+  - **error de negocio** (403, 404 de un registro, 409, 422 sin lista `errores`, 429) → `ErrorDatos` con el texto del
+    backend: se muestra igual que hoy, **sin** volver a Supabase ni apagar el módulo;
+  - **fallo del backend** (`FalloBackend`): sin respuesta, tiempo agotado, 5xx, 401, ruta inexistente (404 con el texto
+    de AD-41 o 405), 413, 422 de validación del contrato. Es **seguro repetir** en Supabase si es lectura o si el
+    backend contestó ANTES de ejecutar nada (401, ruta inexistente, 413, 422 de validación, 503).
+- `index.ts`: `datosApi`, una ruta de `backend/openapi.json` por método de los 10 contratos conectables; donde la
+  implementación de Supabase devuelve vacío ante un error (notificaciones, temas, cargas…) se hace lo mismo con los
+  errores de negocio. `subirDocumento` conserva las revisiones del navegador (`revisarDocumento`, `contenidoNoCoincide`).
+  `ESCRITURAS` (`index.ts:34`) lista los métodos que escriben (para el modo `solo_lectura`).
+- `interruptor.ts`: `GRUPOS` (`:28`), lectura de `GET /api/v1/interruptor` sin sesión ni caché, vigente 60 s, espera 3 s;
+  cualquier respuesta rara, grupo o modo desconocido → apagado. `apagarPorFallo` deja el módulo directo a Supabase en
+  esa pestaña durante 5 minutos (`ENFRIAMIENTO_MS`). `auth` (al final, P-02) e `identidad` (sin grupo, P-24) **nunca**
+  se conectan en B-50.
+- `combinar.ts`: `conInterruptor` envuelve cada método de los 10 módulos: apagado → **la misma función de Supabase de
+  hoy**; encendido → backend; si falla → apaga el módulo, registra el hecho y (a) repite en Supabase si es seguro, o
+  (b) en una escritura sin respuesta **no la repite sola** (podría quedar doble: un cierre, un registro) y muestra
+  «No se pudo confirmar…» (`MENSAJE_SIN_CONFIRMAR`); el siguiente intento ya va a Supabase. El registro va a la consola y
+  a «Salud del sistema» (`registrar_error_app` del script 17, por Supabase directo), una vez por módulo cada 5 minutos,
+  sin datos personales (módulo, operación, motivo, estado).
+- `frontend/src/datos/index.ts`: sin `backendUrl` devuelve el mismo objeto de antes (`{...datosSupabase(sb), remitente}`)
+  y **no hace ninguna llamada nueva**; `armarDatos` existe para probarlo con un cliente simulado.
+- `frontend/src/config/entorno.ts:32-37`: `VITE_BACKEND_URL` solo `https://` (o `http://localhost`/`127.0.0.1`), sin
+  usuario, parámetros ni fragmento; un valor mal escrito deja el backend desactivado (no detiene la app). La demo nunca
+  usa el backend. `main.tsx` pasa la variable; ESLint tiene la capa nueva `datos-api` (solo contratos y dominio).
+- `.github/workflows/publicar.yml:77-84`: arma `VITE_BACKEND_URL` desde `configuracion.json` (`backendUrl || ''`, hoy
+  vacía); si no empieza por `https://` no publica; la app de prueba (`/prueba/`) la quita (`unset`, `:97`).
+- Pruebas: `frontend/pruebas/datos-api-interruptor.test.ts` (18): (a) sin dirección, o con todo apagado, o con el
+  interruptor caído o con respuestas raras → el registro de llamadas a Supabase es **idéntico** al de `datosSupabase`
+  solo, y sin dirección no hay ninguna petición de red; (b) encendido → backend con `Bearer` y `no-store`, otro grupo sigue
+  en Supabase, `solo_lectura` manda las escrituras a Supabase, un 403 se muestra sin volver a Supabase; cada método de los
+  10 módulos tiene implementación y su ruta existe en `backend/openapi.json`; (c) lectura sin respuesta → Supabase, aviso
+  único y módulo apagado; 500 en lectura y 503 en escritura → Supabase; escritura sin respuesta → no se repite; 422 de
+  validación → Supabase; sin sesión no se pregunta al backend; vigencia y enfriamiento del interruptor.
+
+### 25.4 Riesgos y «por verificar»
+
+- **Paridad de respuestas** backend ↔ Supabase (forma exacta de cada respuesta, p. ej. `planes.datos().traslados` es
+  `null` en Supabase cuando la tabla no se ve y el esquema del backend lo declara lista): **por verificar en B-51**; el
+  adaptador no transforma, confía en la paridad del backend.
+- **CORS y tiempos reales** con el alojamiento de DATIC: por verificar (B-42); el origen de la 3.0 debe estar en
+  `CE_ORIGENES_PERMITIDOS`.
+- **Apagado por el monitor sin reiniciar** (B-53): hoy apagar = cambiar `CE_GRUPOS_API` y reiniciar, o detener el
+  backend. Que el monitor apague solo un grupo sin reiniciar: por diseñar en B-53.
+- **Escritura con resultado incierto:** si el backend hizo la escritura pero la respuesta se perdió, el usuario ve «no se
+  pudo confirmar» y debe revisar antes de repetir; las restricciones únicas de la base (radicado, ORFEO) evitan la mayoría
+  de los duplicados, no todos (p. ej. registrar una notificación).
+- Tiempo real en que una pestaña abierta nota el apagado: ≤ 60 s por diseño; **medir en B-55**.
