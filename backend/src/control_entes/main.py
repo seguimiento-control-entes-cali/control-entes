@@ -45,6 +45,7 @@ from control_entes.core.sesion import (
     VerificadorRechazaTodo,
     VerificadorToken,
 )
+from control_entes.core.tope_cuerpo import MiddlewareTopeCuerpo, TablaDeTopes
 from control_entes.modules.actividad.api.rutas import router as router_actividad
 from control_entes.modules.auditoria.api.rutas import router as router_auditoria
 from control_entes.modules.catalogos.api.rutas import router as router_catalogos
@@ -170,6 +171,11 @@ def crear_app(
     registrar_manejadores_bd(app)
     registrar_manejadores_almacen(app)
     # El último que se agrega es el más externo: el registro envuelve a todo (también al CORS y a los errores).
+    # O2 (DISENO_BACKEND §22): el tope de bytes del cuerpo va por DENTRO de los dos (su 413 lleva id y cabeceras CORS).
+    # La tabla se llena al final, cuando ya están todas las rutas.
+    topes = TablaDeTopes(config.tope_cuerpo_bytes)
+    app.state.topes_cuerpo = topes
+    app.add_middleware(MiddlewareTopeCuerpo, tabla=topes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(config.origenes_permitidos),
@@ -194,6 +200,7 @@ def crear_app(
     app.include_router(router_planes)
     app.include_router(router_planes_avances)
 
+    topes.cargar(app)
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
         raise RuntimeError("Rutas sin regla de acceso declarada: " + ", ".join(sin_regla))

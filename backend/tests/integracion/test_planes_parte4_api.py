@@ -34,15 +34,18 @@ import pytest
 
 from control_entes.core.almacen import AlmacenEnMemoria
 from control_entes.core.bd import crear_pool
+from control_entes.core.config import TOPE_CUERPO_POR_DEFECTO
 from control_entes.core.sesion import Sesion
 from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.main import crear_app
 from control_entes.modules.planes.dominio.escrituras import MENSAJE_NO_EXISTE, MENSAJE_SIN_PERMISO
 from control_entes.modules.planes.dominio.parte4 import (
     MENSAJE_CORTE_INFORME,
+    MENSAJE_IMPORTACION_GRANDE,
     MENSAJE_PRORROGA_FECHA_NUEVA,
     MENSAJE_PRORROGA_UNA_VEZ,
     MENSAJE_REGISTRO_REPETIDO,
+    TOPE_BYTES_IMPORTACION,
     CambioP4,
     valores_para_bd_p4,
 )
@@ -392,6 +395,38 @@ async def test_importar_sin_hallazgos_o_con_el_alcalde(e: Entorno) -> None:
     carga["hallazgos"] = []
     _error(await e.cliente.post(f"{API}/importaciones", json=carga, headers=e.h("admin")), 422, SIN_HALLAZGOS)
     assert (await e.cliente.post(f"{API}/importaciones", json=carga, headers=e.h("alcalde"))).status_code == 403
+
+
+async def test_tope_de_bytes_de_la_importacion_o2(e: Entorno) -> None:
+    """O2 (DISENO_BACKEND §22): la importación admite más que el tope por defecto (2 MB) y entra entera a la base; un
+    cuerpo mayor que su tope propio se rechaza con 413 antes de leerlo, también con sesión, y no deja nada."""
+    carga = e.carga("excel_pm01", numero_informe="O2-TOPE-1")
+    for h in carga["hallazgos"]:
+        base = h["acciones"][0]
+        h["acciones"] = [{**base, "accion": f"{i:04d} " + "x" * 7000} for i in range(160)]
+    cuerpo = json.dumps(carga, ensure_ascii=False).encode("utf-8")
+    assert TOPE_CUERPO_POR_DEFECTO < len(cuerpo) < TOPE_BYTES_IMPORTACION
+    r = await e.cliente.post(
+        f"{API}/importaciones", content=cuerpo, headers={**e.h("ci"), "content-type": "application/json"}
+    )
+    assert r.status_code == 201, r.text[:300]
+    filas = await e.consulta(
+        "select jsonb_build_object('n', count(*))::text from public.pm_acciones where plan_id = $1::uuid",
+        r.json()["id"],
+    )
+    assert filas[0]["n"] == 320
+
+    planes_antes = await e.consulta("select jsonb_build_object('n', count(*))::text from public.pm_planes")
+    grande = b'{"archivo": "' + b"x" * TOPE_BYTES_IMPORTACION + b'"}'
+    r = await e.cliente.post(
+        f"{API}/importaciones", content=grande, headers={**e.h("ci"), "content-type": "application/json"}
+    )
+    assert r.status_code == 413
+    assert r.headers["content-type"].startswith("application/problem+json")
+    assert (r.json()["detail"], r.json()["codigo"]) == (MENSAJE_IMPORTACION_GRANDE, "datos_invalidos")
+    r = await e.cliente.post(f"{API}/importaciones", content=grande, headers={"content-type": "application/json"})
+    assert r.status_code == 413  # sin sesión: el tope va ANTES de la sesión (no se lee el cuerpo para dar 401)
+    assert await e.consulta("select jsonb_build_object('n', count(*))::text from public.pm_planes") == planes_antes
 
 
 # --- papelera (pm_papelera y pm_restaurar, 20:300-375) ----------------------------------------------------------------

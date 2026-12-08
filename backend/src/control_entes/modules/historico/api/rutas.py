@@ -34,6 +34,7 @@ from control_entes.core.limite_frecuencia import Limitado, LimitadorFrecuencia, 
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.registro import registrar
 from control_entes.core.sesion import Rol
+from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga
@@ -53,6 +54,11 @@ MAXIMO_FILAS: Final = 50_000
 MAXIMO_VIGENCIAS: Final = 20
 LARGO_CORTO: Final = 2_000
 LARGO_LARGO: Final = 20_000
+# Tope de BYTES del cuerpo de la carga (O2, DISENO_BACKEND §22.3): 1 KiB por fila × MAXIMO_FILAS = 51 200 000 bytes
+# (48,8 MB). Medido el 8-dic-2026: las 2568 filas ficticias de datos/demo/historico.json, con la forma de
+# FilaHistoricoEntrada, miden 658 bytes por fila en JSON; los 3 Excel reales suman 3568 registros (unos 2,3 MB).
+TOPE_BYTES_CARGA: Final = MAXIMO_FILAS * 1024
+MENSAJE_CARGA_GRANDE: Final = "La carga es demasiado grande para enviarla de una vez: cárguela por vigencias"
 
 Corto = Annotated[str, Field(max_length=LARGO_CORTO)]
 Largo = Annotated[str, Field(max_length=LARGO_LARGO)]
@@ -206,6 +212,7 @@ async def radicados(
 @router.post(
     "/cargas",
     response_model=ResultadoCargaRespuesta,
+    openapi_extra=tope_de_cuerpo(TOPE_BYTES_CARGA, MENSAJE_CARGA_GRANDE),
     summary="Reemplaza las vigencias del histórico con lo leído del Excel de control (Super administrador)",
 )
 async def cargar(

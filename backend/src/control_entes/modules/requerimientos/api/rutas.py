@@ -34,6 +34,7 @@ from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_a
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
+from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
@@ -202,7 +203,10 @@ _PDF_BINARIO: Final = {"application/pdf": {"schema": {"type": "string", "format"
 @router.post(
     "/{requerimiento_id}/cierre",
     response_model=CierreRespuesta,
-    openapi_extra={"requestBody": {"required": True, "content": _PDF_BINARIO}},
+    openapi_extra={
+        "requestBody": {"required": True, "content": _PDF_BINARIO},
+        **tope_de_cuerpo(TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE),
+    },
     summary="Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
 )
 async def cerrar(

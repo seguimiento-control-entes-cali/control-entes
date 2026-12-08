@@ -34,6 +34,7 @@ from control_entes.core.almacen import almacen_de_la_app, usuario_almacen
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
+from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.catalogos.aplicacion import casos
 from control_entes.modules.catalogos.dominio.modelos import (
@@ -282,7 +283,10 @@ async def _cuerpo_con_limite(request: Request, limite: int) -> bytes:
     "/dependencias/{dependencia_id}/plantilla",
     status_code=204,
     response_class=Response,
-    openapi_extra={"requestBody": {"required": True, "content": _DOCX_BINARIO}},
+    openapi_extra={
+        "requestBody": {"required": True, "content": _DOCX_BINARIO},
+        **tope_de_cuerpo(TAMANO_MAXIMO_PLANTILLA, MENSAJE_PLANTILLA_GRANDE),
+    },
     summary="Sube o reemplaza la plantilla Word de la dependencia (solo admin; .docx de hasta 5 MB)",
 )
 async def subir_plantilla(
