@@ -68,7 +68,7 @@ Script de `origin/main` 0151090 (PR #123). El archivo tiene md5 fb74078c44726965
 |---|---|---|
 | Lectura previa | guarda «no existe»; solo `trg_audit_profiles`; la única security definer que escribe `profiles` es `handle_new_user`; `postgres` puede tomar el rol `authenticated` | igual; 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos |
 | Ejecución | sin error; la autoprueba no dejó tabla temporal | sin error |
-| Verificación | 6/6 true | 6/6 true (huella 11637ffc…) |
+| Verificación | 6/6 true | 6/6 true (la verificación compara con la huella 11637ffc… de la función, escrita en el script) |
 | Después | 1 perfil, auditoría con 50 filas | 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos, 204 requerimientos, 3 planes |
 
 **Compatibilidad con la 3.0:** al activar una cuenta inactiva, `guardarOtraCuenta` escribe `activo = false` directo en
