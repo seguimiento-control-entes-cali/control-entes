@@ -145,7 +145,7 @@ Cada punto trae algo que se **mide**; sin una meta no se sabe si alcanza.
 
 | Tema | Qué se necesita |
 |---|---|
-| **Meta de carga** | **Hoy: unos 80 usuarios simultáneos** (dato de Erika, 1-dic-2026). Propuesta, por confirmar: probar con 3 veces esa cifra (unos 240) como margen de crecimiento. Falta confirmar el crecimiento esperado a 2 años |
+| **Meta de carga** | **Hoy: unos 80 usuarios simultáneos** (dato de Erika, 1-dic-2026). **Decidido por Erika el 8-dic-2026: el backend debe aguantar 240 usuarios simultáneos** (3 veces los de hoy), con respuesta de menos de 2 segundos; la prueba de carga (B-44) mide 80, 150 y 240 |
 | **Sin estado** | El backend no guarda nada en memoria; se pueden correr varias copias detrás de un balanceador |
 | **Conexiones** | Usar el pooler de la base y un tope de conexiones por copia (el plan ya contempla el modo transacción) |
 | **La auditoría no debe hacer fila** | Hoy cada escritura toma un candado global ([01_schema.sql:188](../supabase/01_schema.sql#L188)); medir y rediseñar (P25) |
@@ -172,7 +172,7 @@ la base y se rotan las claves.
 ## Preguntas abiertas
 
 1. ~~¿La Fase 2 la construimos nosotros o sigue para DATIC?~~ **Respondida 1-dic-2026: la construimos nosotros.**
-2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** Falta: ¿cuántos a 2 años y se acepta probar con 3 veces esa cifra?
+2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** **Meta decidida el 8-dic-2026: 240 simultáneos** (Erika).
 3. ¿Estás de acuerdo con que la base conserve llaves, restricciones, RLS y auditoría (sección 2.1)?
 4. ¿Quién aprueba el cifrado y el criterio de seguridad por parte de la Alcaldía (Jurídica, DATIC)?
 5. ¿Dónde se instala el backend? Lo decide DATIC (D-19); hay que preguntarles antes de construir.

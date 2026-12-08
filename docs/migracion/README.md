@@ -132,7 +132,7 @@ La columna **Etapa** indica cuándo aplica. Cada decisión importante tiene su A
 | D-16 | Variante demo: **implementación en memoria de los contratos** (`datos/demo/`), portada del objeto `DEMO` | 1 | 🟡 | Funciona sin red y sin Supabase. |
 | D-17 | Destino de la variante "privada" (HTML único con datos reales) | 1 (F2) | ⏳ | Confirmar si aún se usa. |
 | D-18 | Lectura de PDF de planes en el cliente o en el backend | 2 | ⏳ | En Etapa 1 se queda en el cliente (`pdfjs-dist`). |
-| D-19 | Dónde se aloja el backend | 2 | ⏳ | Depende de DATIC. |
+| D-19 | Dónde se aloja el backend | 2 | ⏳ | El definitivo lo decide DATIC; mientras tanto, alojamiento propio (Erika, 8-dic-2026; P-15 de `docs/backend/PREGUNTAS_ABIERTAS.md`). |
 | D-20 | **El backend es el único intermediario** entre la interfaz y Supabase | 2 | ✅ | Pedido del proyecto; aplazado a la Etapa 2. |
 | D-21 | Sesión con cookie httpOnly cifrada | 2 | 🟡 | Protege los tokens contra XSS. |
 | D-22 | Desactivar la Data API pública y el registro abierto al terminar | 2 | 🟡 | Cierra el acceso directo. |

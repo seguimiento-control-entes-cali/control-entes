@@ -259,9 +259,9 @@ Claude los instaló** (ver B9 y la bitácora).
 - [x] E2. Agregar a la F5 de [migracion/README.md](migracion/README.md) y a [ENTREGA_DATIC.md](ENTREGA_DATIC.md) los
   requisitos de cifrado, enmascarado y llaves (P29, P30). Hecho: sección «Requisitos de protección de datos y modelo
   (Ley 1581)» en ambos documentos.
-- [~] E3. Meta de usuarios simultáneos: **unos 80 hoy** (Erika, 1-dic-2026), anotada en la hoja de ruta. Falta confirmar el
-  crecimiento a 2 años y el margen de prueba (propuesta: 3 veces, unos 240).
-- [B] E4. Prueba de carga con datos ficticios ×10 y ×100 (P28) y con 80 y 240 usuarios simultáneos; medir auditoría
+- [x] E3. Meta de usuarios simultáneos: **unos 80 hoy** (Erika, 1-dic-2026); **meta decidida el 8-dic-2026: aguantar 240**
+  (3 veces), con respuesta de menos de 2 segundos (Erika).
+- [B] E4. Prueba de carga con datos ficticios ×10 y ×100 (P28) y con 80, 150 y 240 usuarios simultáneos; medir auditoría
   (P25) y RLS (P26). **Bloqueado:** necesita el backend o al menos la base de prueba, y confirmar E3.
 - [~] E5. Construir el backend, sin tocar la 2.6.2, la 3.0 ni la base de producción. Diseño validado (aprobado con
   correcciones) en [backend/](backend/): [DISENO_BACKEND.md](backend/DISENO_BACKEND.md), inventario, convivencia y
