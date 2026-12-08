@@ -1716,6 +1716,18 @@ permiso, recibe 413 en vez de 401/403.
 - `tests/integracion/test_planes_parte4_api.py::test_tope_de_bytes_de_la_importacion_o2`: una importación de más de
   2 MiB (320 acciones) entra entera a la base; una mayor que su tope → 413 con sesión y sin sesión, sin crear planes.
 
+Salidas reales del implementador (8-dic-2026, con el candado; PostgreSQL portátil 54329, `CE_EXIGIR_BD=1`):
+`tests/unit tests/contrato tests/permisos` → `2854 passed, 4 skipped, 9 xfailed in 436.60s`;
+`test_planes_parte4_api.py` → `13 passed in 116.63s`; `ruff check` «All checks passed!»; `ruff format --check` «245
+files already formatted»; `mypy` «Success: no issues found in 244 source files»; `lint-imports` «4 kept, 0 broken»;
+`openapi --revisar` «openapi.json está al día»; `esquema_conocido --revisar` «está al día».
+
+Mutaciones (cada una restaurada con `git checkout`; `git status` limpio al final), sobre `test_tope_cuerpo.py` +
+`test_topes_cuerpo.py` (58 pruebas): M1 sin revisar `Content-Length` → `4 failed`; M2 sin cortar al contar el trozo
+que pasa del tope → `1 failed` (débil: la revisión al pedir el trozo SIGUIENTE corta igual, un trozo después; el
+efecto es casi el mismo); M3 importación sin tope propio → `5 failed`; M4 middleware sin registrar → `9 failed`; M5 la
+tabla ignora los topes propios → `10 failed`.
+
 ### 22.5 Pendiente
 
 - `causa_detalle` (objeto libre en `HallazgoCambios`) solo queda limitado por el tope de 2 MiB: por verificar qué
