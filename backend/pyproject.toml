@@ -33,6 +33,9 @@ module-name = "control_entes"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 filterwarnings = ["error"]
+markers = [
+    "prueba_real: contra control-entes-prueba REAL (B-43); solo con CE_PRUEBA_BD_URL, desde backend-prueba-real.yml",
+]
 
 [tool.ruff]
 line-length = 120

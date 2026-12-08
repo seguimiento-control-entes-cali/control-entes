@@ -3340,6 +3340,16 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "f506de5c8bbfbce044603bb11b097c78",
+      "nombre": "profiles_activar_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "094160aedfbdbe1c9cabebd1c88d3ccc",
       "nombre": "registrar_error_app",
       "devuelve": "void",
@@ -4250,6 +4260,11 @@
       "tabla": "profiles",
       "nombre": "trg_audit_profiles",
       "definicion": "CREATE TRIGGER trg_audit_profiles AFTER DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "profiles",
+      "nombre": "trg_profiles_activar_guard",
+      "definicion": "CREATE TRIGGER trg_profiles_activar_guard BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profiles_activar_guard()"
     },
     {
       "tabla": "requerimientos",
@@ -5630,6 +5645,11 @@
     {
       "rol": "service_role",
       "funcion": "pm_touch",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "profiles_activar_guard",
       "argumentos": ""
     },
     {

@@ -1043,6 +1043,10 @@ persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `
 req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
 `contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.
 
+**Hecho (7-dic-2026, rama `fix/script-37-listo-prueba`):** la columna `sin_ajustes_peligrosos_para_todos_los_roles` del 37 también
+rechaza `req.%` (`supabase/37_rol_aplicacion.sql:197`); pruebas que fallan sin el ajuste en `tests/rol-aplicacion.test.mjs` y
+`backend/tests/integracion/test_rol_aplicacion.py` (mutación: 3 failed). Falta la validación de otro agente.
+
 **Salidas reales (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, rama en fac139a).** ruff check «All checks
 passed!»; ruff format «95 files already formatted»; mypy «Success: no issues found in 94 source files»; lint-imports
 «Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la

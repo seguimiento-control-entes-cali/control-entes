@@ -21,6 +21,9 @@ for (const k of ['strictEqual', 'deepStrictEqual', 'ok']) assert[k] = (...a) => 
 assert.strictEqual(hayCambioDeBackend(['backend/src/control_entes/main.py']), true);
 assert.strictEqual(hayCambioDeBackend(['README.md', 'backend/Dockerfile']), true);
 assert.strictEqual(hayCambioDeBackend(['.github/workflows/backend.yml']), true);
+// el flujo manual de pruebas reales (B-43): sus pruebas de forma viven en backend/tests/unit/test_flujo_prueba_real.py
+assert.strictEqual(hayCambioDeBackend(['.github/workflows/backend-prueba-real.yml']), true);
+assert.strictEqual(hayCambioDeBackend(['.github/workflows/backend-prueba-real.yml.bak']), false);
 assert.strictEqual(hayCambioDeBackend(['scripts/detectar-cambios-backend.mjs']), true);
 assert.strictEqual(hayCambioDeBackend(['docs/backend/PLAN_CONSTRUCCION.md']), false);
 // Validación del PR #100 (6-dic-2026): las pruebas del backend LEEN estos archivos de fuera de backend/ (el 00 y los
