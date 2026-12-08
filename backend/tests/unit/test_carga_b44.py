@@ -57,6 +57,12 @@ def test_jwks_local_se_acepta_con_el_proyecto_de_prueba() -> None:
         },
         # el identificador escrito con %-codificación (%78 = x) también se detecta
         {"CE_SUPABASE_URL": URL_PRUEBA, "CE_BD_URL": "postgresql://ce_app.%78nerfqmjgunqddpwpoep:x@h:6543/postgres"},
+        # validación B-44: también en MAYÚSCULAS (un nombre de servidor no distingue: db.XNERF… es producción)
+        {
+            "CE_SUPABASE_URL": URL_PRUEBA,
+            "CE_BD_URL": "postgresql://postgres:x@db.XNERFQMJGUNQDDPWPOEP.supabase.co:5432/postgres",
+        },
+        {"CE_SUPABASE_URL": URL_PRUEBA, "CE_BD_URL": "postgresql://ce_app.%58NERFQMJGUNQDDPWPOEP:x@h:6543/postgres"},
         {
             "CE_SUPABASE_URL": URL_PRUEBA,
             "CE_ENTORNO": "produccion",
@@ -81,7 +87,16 @@ def test_produccion_con_su_propio_jwks_sigue_funcionando() -> None:
 def test_guardas_rechazan_produccion_en_cualquier_variable() -> None:
     with pytest.raises(CargaNoPermitida, match="producción"):
         validar_entorno("local", {"CE_ENTORNO": "produccion", "CE_PG_ADMIN_URL": "postgresql://p@127.0.0.1/x"}, BACKEND)
-    for valor in (URL_PROD, "postgresql://u:c@h/%78nerfqmjgunqddpwpoep"):
+    # validación B-44: CE_ENTORNO con mayúsculas o espacios también se detiene
+    for entorno in ("PRODUCCION", " Produccion "):
+        with pytest.raises(CargaNoPermitida, match="producción"):
+            validar_entorno("local", {"CE_ENTORNO": entorno, "CE_PG_ADMIN_URL": "postgresql://p@127.0.0.1/x"}, BACKEND)
+    for valor in (
+        URL_PROD,
+        "postgresql://u:c@h/%78nerfqmjgunqddpwpoep",
+        "postgresql://u:c@db.XNERFQMJGUNQDDPWPOEP.supabase.co/postgres",
+        "postgresql://u:c@h/%58NERFQMJGUNQDDPWPOEP",
+    ):
         with pytest.raises(CargaNoPermitida, match="PRODUCCIÓN"):
             validar_entorno("local", {"CE_OTRA": valor, "CE_PG_ADMIN_URL": "postgresql://p@127.0.0.1/x"}, BACKEND)
 

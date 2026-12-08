@@ -32,8 +32,9 @@ class CargaNoPermitida(Exception):
 
 
 def _nombra_produccion(texto: str) -> bool:
-    bajo = texto.lower()
-    return REF_PRODUCCION in bajo or REF_PRODUCCION in unquote(bajo)
+    # Primero se decodifica y LUEGO se pasa a minúsculas: «%58NERF…» decodifica a «XNERF…» (validación B-44: al revés,
+    # «%58» quedaba como «X» mayúscula y no se detectaba; un nombre de servidor no distingue mayúsculas).
+    return REF_PRODUCCION in texto.lower() or REF_PRODUCCION in unquote(texto).lower()
 
 
 def validar_entorno(parte: str, env: Mapping[str, str], url_backend: str) -> str:
