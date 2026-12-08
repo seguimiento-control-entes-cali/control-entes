@@ -21,6 +21,8 @@ from control_entes.core.sql_permitido import revisar_sql
 from control_entes.main import crear_app
 from control_entes.modules.planes.aplicacion import escrituras as casos
 from control_entes.modules.planes.dominio.escrituras import (
+    ACTUALIZAR_ACCION,
+    ACTUALIZAR_ACCION_SIN_CALIFICACION,
     COLUMNAS_AL_ACTUALIZAR,
     COLUMNAS_AL_CREAR,
     MENSAJE_FECHA,
@@ -36,6 +38,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     Resultado,
     Tipo,
     TipoBorrable,
+    columnas_al_actualizar,
     valor_para_bd,
 )
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE, Columna
@@ -119,6 +122,42 @@ def test_update_cambia_solo_las_columnas_recibidas(tipo: Tipo) -> None:
     assert _sql(f"_SQL_ACTUALIZAR_{SUFIJO[tipo]}") == esperado
 
 
+def test_la_accion_sin_calificacion_no_nombra_las_columnas_de_la_guarda() -> None:
+    """Validador B-36 p2: ``trg_pm_calificacion_guard`` es ``before update of cal_cumplimiento, cal_efectividad``
+    (20:72); si no se califica, el SQL no las nombra (como la 3.0) y el resto queda igual."""
+    columnas = ACTUALIZAR_ACCION_SIN_CALIFICACION
+    assert set(ACTUALIZAR_ACCION) - set(columnas) == {"cal_cumplimiento", "cal_efectividad"}
+    tipos = TIPOS_DE_COLUMNA["acc"]
+    sets = ", ".join(
+        f"{c} = case when '{c}' = any($1::text[]) then ${i + 2}::{CAST[tipos[c].tipo]} else a.{c} end"
+        for i, c in enumerate(columnas)
+    )
+    esperado = f"update public.pm_acciones a set {sets} where a.id = ${len(columnas) + 2} returning a.id"  # noqa: S608 - texto esperado
+    texto = _sql("_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION")
+    assert texto == esperado
+    assert "cal_" not in texto
+
+
+@pytest.mark.parametrize(
+    ("recibidos", "esperadas"),
+    [
+        ({"obs_ci": "x"}, ACTUALIZAR_ACCION_SIN_CALIFICACION),
+        ({"daci_por": "x", "meta": "y"}, ACTUALIZAR_ACCION_SIN_CALIFICACION),
+        ({"cal_cumplimiento": 2}, ACTUALIZAR_ACCION),
+        ({"cal_efectividad": None, "obs_ci": "x"}, ACTUALIZAR_ACCION),
+    ],
+)
+def test_la_accion_usa_la_variante_sin_calificacion_solo_si_no_se_califica(
+    recibidos: dict[str, object], esperadas: tuple[str, ...]
+) -> None:
+    assert columnas_al_actualizar("acc", recibidos) == esperadas
+
+
+@pytest.mark.parametrize("tipo", ["plan", "hall", "tras"])
+def test_los_demas_tipos_nombran_todas_sus_columnas(tipo: Tipo) -> None:
+    assert columnas_al_actualizar(tipo, {}) == COLUMNAS_AL_ACTUALIZAR[tipo]
+
+
 @pytest.mark.parametrize("tipo", ["hall", "acc", "tras"])
 def test_delete_y_visible_por_id(tipo: Tipo) -> None:
     tabla, a = TABLA[tipo]
@@ -135,7 +174,8 @@ def test_el_plan_se_borra_solo_con_la_funcion_del_modulo() -> None:
 
 def test_todo_el_sql_pasa_la_lista_blanca_y_no_toca_la_auditoria() -> None:
     nombres = [n for n in dir(escrituras_bd) if n.startswith("_SQL_")]
-    assert len(nombres) == 4 * 3 + 3 + 1  # crear, actualizar y visible por tipo; borrar 3; eliminar plan
+    # crear, actualizar y visible por tipo; borrar 3; eliminar plan; acción sin calificación (validador B-36 p2)
+    assert len(nombres) == 4 * 3 + 3 + 1 + 1
     for nombre in nombres:
         texto = _sql(nombre)
         assert revisar_sql(texto) == [], nombre

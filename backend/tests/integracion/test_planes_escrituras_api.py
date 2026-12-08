@@ -477,6 +477,54 @@ async def test_control_interno_observa_verifica_y_evalua_pero_no_formula(e: Ento
     assert r.status_code == 200, r.text
 
 
+async def test_la_observacion_no_dispara_la_guarda_de_calificacion_si_no_se_califica(e: Entorno) -> None:
+    """Validador B-36 p2 (paridad con la 3.0): ``trg_pm_calificacion_guard`` es ``before update of cal_cumplimiento,
+    cal_efectividad`` (20:72) y mira el valor NUEVO, no si cambió (20:63). En la 3.0, ``update({obs_ci…})`` de PostgREST
+    no nombra esas columnas y la guarda no se dispara. Si el backend las asignara a sí mismas en toda actualización, una
+    acción calificada con 1 antes de que su plan pasara a la Res. 24.043 (p. ej. Control Interno cambia la resolución
+    del plan) ya no admitiría ni la observación ni la verificación del DACI."""
+    plan, hallazgo, accion = _id(0x2007), _id(0x2107), _id(0x2207)
+    dep_a = e.base.cuentas["secA"].dependencia_id
+    await e.interno(
+        "insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, estado, resolucion)"
+        " values ($1::uuid, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA validador · P7', '2026-02-01',"
+        " 'en_ejecucion', '24.003')",
+        plan,
+    )
+    await e.interno(
+        "insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id, formulacion_estado, orden)"
+        " values ($1::uuid, $2::uuid, '7', 'PRUEBA · hallazgo calificado', $3, 'validado', 1)",
+        hallazgo,
+        plan,
+        dep_a,
+    )
+    await e.interno(
+        "insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin,"
+        " cal_cumplimiento, cal_efectividad) values ($1::uuid, $2::uuid, $3::uuid, $4, 'PRUEBA · acción calificada',"
+        " '2026-02-01', '2026-06-30', 1, 1)",
+        accion,
+        plan,
+        hallazgo,
+        dep_a,
+    )
+    await e.interno("update public.pm_planes set resolucion = '' where id = $1::uuid", plan)  # ahora es la 24.043
+    cuerpo = {"obs_ci": "Observación ficticia", "obs_ci_estado": "pendiente", "obs_ci_at": "2026-05-02T15:00:00Z"}
+    r = await e.cliente.put(f"{API}/acc/{accion}", json=cuerpo, headers=e.h("ci"))
+    assert (r.status_code, r.json()) == (200, {"id": accion}), r.text
+    r = await e.cliente.put(f"{API}/acc/{accion}", json={"daci_verificacion": "verificada"}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    fila = await e.fila("pm_acciones", accion)
+    assert fila is not None
+    assert (fila["obs_ci"], fila["daci_verificacion"], fila["cal_cumplimiento"]) == (
+        "Observación ficticia",
+        "verificada",
+        1,
+    )
+    # Si SÍ se califica, la guarda sigue actuando (la base decide)
+    r = await e.cliente.put(f"{API}/acc/{accion}", json={"cal_cumplimiento": 1}, headers=e.h("ci"))
+    _error(r, 422, "La Resolución 24.043 (artículo 12) califica cada acción solo con 0 (no cumple) o 2 (sí cumple)")
+
+
 async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> None:
     antes_h, antes_a = await e.fila("pm_hallazgos", HA1), await e.fila("pm_acciones", AA1)
     _error(await e.cliente.put(f"{API}/hall/{HA1}", json={"causa": "x"}, headers=e.h("secB")), 404, MENSAJE_NO_EXISTE)

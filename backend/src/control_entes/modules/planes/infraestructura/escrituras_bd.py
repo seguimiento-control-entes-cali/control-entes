@@ -14,7 +14,10 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   recibidos), como ``update(o)`` de PostgREST (:633-639). Las que no llegaron se asignan a sí mismas: los
   disparadores comparan valores (``is distinct from``) y no ven cambio. OJO: ``trg_pm_planes_suscribir_guard`` es
   ``before update of estado`` (40:429) y se dispara en cada actualización del plan; su regla solo actúa si el estado
-  ENTRA a ``en_ejecucion`` (40:404), así que no cambia nada;
+  ENTRA a ``en_ejecucion`` (40:404), así que no cambia nada. En cambio ``trg_pm_calificacion_guard`` (``before update
+  of cal_cumplimiento, cal_efectividad``, 20:72) mira el valor nuevo (20:63): por eso, si la actualización de una
+  acción no trae calificación, se usa ``_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION``, que no nombra esas columnas (como
+  la 3.0; corrección del validador de B-36 p2);
 * borrar: ``delete ... returning id``; el plan, con la RPC ``pm_eliminar_plan`` (19:151-166; la 3.0, index.ts:649-652);
 * si ``update``/``delete`` no tocó ninguna fila, en la MISMA transacción se mira si el usuario la ve (``exists``): si la
   ve, la política de escritura se lo negó (403); si no, no existe para él (404). La 3.0 en ese caso no avisa nada
@@ -49,6 +52,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     Resultado,
     Tipo,
     TipoBorrable,
+    columnas_al_actualizar,
 )
 from control_entes.shared.errores import DatosRechazados, SinPermiso
 
@@ -139,6 +143,28 @@ _SQL_ACTUALIZAR_ACCION: Final = (
     "'daci_por' = any($1::text[]) then $24::text else a.daci_por end where a.id = $25 returning a.id"
 )
 _SQL_BORRAR_ACCION: Final = "delete from public.pm_acciones a where a.id = $1 returning a.id"
+_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION: Final = (
+    "update public.pm_acciones a set plan_id = case when 'plan_id' = any($1::text[]) then $2::uuid else a.plan_id "
+    "end, hallazgo_id = case when 'hallazgo_id' = any($1::text[]) then $3::uuid else a.hallazgo_id end, accion = "
+    "case when 'accion' = any($1::text[]) then $4::text else a.accion end, proposito = case when 'proposito' = "
+    "any($1::text[]) then $5::text else a.proposito end, actividad = case when 'actividad' = any($1::text[]) then "
+    "$6::text else a.actividad end, meta = case when 'meta' = any($1::text[]) then $7::text else a.meta end, "
+    "unidad_medida = case when 'unidad_medida' = any($1::text[]) then $8::text else a.unidad_medida end, cantidad "
+    "= case when 'cantidad' = any($1::text[]) then $9::numeric else a.cantidad end, fecha_inicio = case when "
+    "'fecha_inicio' = any($1::text[]) then $10::date else a.fecha_inicio end, fecha_fin = case when 'fecha_fin' = "
+    "any($1::text[]) then $11::date else a.fecha_fin end, dependencia_id = case when 'dependencia_id' = "
+    "any($1::text[]) then $12::bigint else a.dependencia_id end, responsable = case when 'responsable' = "
+    "any($1::text[]) then $13::text else a.responsable end, fuente_verificacion = case when 'fuente_verificacion' "
+    "= any($1::text[]) then $14::text else a.fuente_verificacion end, lugar_verificacion = case when "
+    "'lugar_verificacion' = any($1::text[]) then $15::text else a.lugar_verificacion end, obs_ci = case when "
+    "'obs_ci' = any($1::text[]) then $16::text else a.obs_ci end, obs_ci_estado = case when 'obs_ci_estado' = "
+    "any($1::text[]) then $17::text else a.obs_ci_estado end, obs_ci_at = case when 'obs_ci_at' = any($1::text[]) "
+    "then $18::timestamptz else a.obs_ci_at end, daci_verificacion = case when 'daci_verificacion' = "
+    "any($1::text[]) then $19::text else a.daci_verificacion end, daci_fecha = case when 'daci_fecha' = "
+    "any($1::text[]) then $20::date else a.daci_fecha end, daci_observacion = case when 'daci_observacion' = "
+    "any($1::text[]) then $21::text else a.daci_observacion end, daci_por = case when 'daci_por' = "
+    "any($1::text[]) then $22::text else a.daci_por end where a.id = $23 returning a.id"
+)
 _SQL_VISIBLE_ACCION: Final = "select exists (select 1 from public.pm_acciones a where a.id = $1) as visible"
 _SQL_CREAR_TRASLADO: Final = (
     "insert into public.pm_traslados (plan_id, hallazgo_id, tipo, estado, destino, radicado, fecha, "
@@ -188,11 +214,15 @@ async def _insertar(bd: ConexionUsuario, tipo: Tipo, parametros: list[object]) -
     return await bd.fetchval(_SQL_CREAR_TRASLADO, *parametros)
 
 
-async def _actualizar(bd: ConexionUsuario, tipo: Tipo, parametros: list[object]) -> object:
+async def _actualizar(
+    bd: ConexionUsuario, tipo: Tipo, parametros: list[object], *, sin_calificacion: bool = False
+) -> object:
     if tipo == "plan":
         return await bd.fetchval(_SQL_ACTUALIZAR_PLAN, *parametros)
     if tipo == "hall":
         return await bd.fetchval(_SQL_ACTUALIZAR_HALLAZGO, *parametros)
+    if tipo == "acc" and sin_calificacion:
+        return await bd.fetchval(_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION, *parametros)
     if tipo == "acc":
         return await bd.fetchval(_SQL_ACTUALIZAR_ACCION, *parametros)
     return await bd.fetchval(_SQL_ACTUALIZAR_TRASLADO, *parametros)
@@ -235,13 +265,14 @@ class RepositorioEscrituraPlanesBd:
         return str(nuevo)
 
     async def actualizar(self, cambio: Cambio, registro_id: str) -> Resultado:
-        columnas = COLUMNAS_AL_ACTUALIZAR[cambio.tipo]
+        columnas = columnas_al_actualizar(cambio.tipo, cambio.valores)
+        sin_calificacion = columnas != COLUMNAS_AL_ACTUALIZAR[cambio.tipo]
         recibidas = [c for c in columnas if c in cambio.valores]
         parametros: list[object] = [recibidas, *(cambio.valores.get(c) for c in columnas)]
         registro = UUID(registro_id)
         with errores_de_planes():
             async with self._transacciones.abrir() as bd:
-                hecho = await _actualizar(bd, cambio.tipo, [*parametros, registro])
+                hecho = await _actualizar(bd, cambio.tipo, [*parametros, registro], sin_calificacion=sin_calificacion)
                 if hecho is None:
                     return await _sin_filas(bd, cambio.tipo, registro)
         return "hecho"

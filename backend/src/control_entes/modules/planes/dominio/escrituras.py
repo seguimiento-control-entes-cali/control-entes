@@ -152,6 +152,14 @@ ACTUALIZAR_ACCION: Final[tuple[str, ...]] = (
     "daci_observacion",
     "daci_por",
 )
+# Calificación de seguimiento: ``trg_pm_calificacion_guard`` es ``before update of cal_cumplimiento, cal_efectividad``
+# (``20_norma_cgsc_y_memoria.sql:72``) y mira el valor NUEVO, no si cambió (20:63). Si la actualización no trae
+# ninguna de las dos, el SQL NO las nombra (como ``update`` de PostgREST en la 3.0) para no disparar la guarda sobre una
+# calificación ya guardada (validador B-36 p2).
+CALIFICACION: Final[tuple[str, ...]] = ("cal_cumplimiento", "cal_efectividad")
+ACTUALIZAR_ACCION_SIN_CALIFICACION: Final[tuple[str, ...]] = tuple(
+    c for c in ACTUALIZAR_ACCION if c not in CALIFICACION
+)
 CREAR_TRASLADO: Final[tuple[str, ...]] = (
     "plan_id",
     "hallazgo_id",
@@ -183,6 +191,14 @@ TIPOS_DE_COLUMNA: Final[dict[Tipo, dict[str, Columna]]] = {
     "acc": {c.nombre: c for c in COLUMNAS_ACCIONES},
     "tras": {c.nombre: c for c in COLUMNAS_TRASLADOS},
 }
+
+
+def columnas_al_actualizar(tipo: Tipo, recibidos: Mapping[str, object]) -> tuple[str, ...]:
+    """Columnas que nombra el ``update`` (en el orden de los parámetros del SQL). Para la acción, sin las de la
+    calificación cuando no llegó ninguna (ver ``CALIFICACION``)."""
+    if tipo == "acc" and not any(c in recibidos for c in CALIFICACION):
+        return ACTUALIZAR_ACCION_SIN_CALIFICACION
+    return COLUMNAS_AL_ACTUALIZAR[tipo]
 
 
 def valor_para_bd(columna: Columna, valor: object) -> object:
