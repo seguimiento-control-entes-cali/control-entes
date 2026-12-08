@@ -379,6 +379,150 @@
         "title": "AccionEntrada",
         "type": "object"
       },
+      "AccionImportada": {
+        "additionalProperties": false,
+        "description": "``AccionCarga`` (``planes-importar.ts:1018-1035``).",
+        "properties": {
+          "accion": {
+            "maxLength": 50000,
+            "title": "Accion",
+            "type": "string"
+          },
+          "actividad": {
+            "maxLength": 50000,
+            "title": "Actividad",
+            "type": "string"
+          },
+          "avance": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1000000000000.0,
+                "exclusiveMinimum": -1000000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avance"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1000000000000.0,
+                "exclusiveMinimum": -1000000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "descripcion_avance": {
+            "maxLength": 50000,
+            "title": "Descripcion Avance",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Corte"
+          },
+          "fecha_fin": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin"
+          },
+          "fecha_inicio": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "fuente_verificacion": {
+            "maxLength": 50000,
+            "title": "Fuente Verificacion",
+            "type": "string"
+          },
+          "lugar_verificacion": {
+            "maxLength": 50000,
+            "title": "Lugar Verificacion",
+            "type": "string"
+          },
+          "meta": {
+            "maxLength": 50000,
+            "title": "Meta",
+            "type": "string"
+          },
+          "obs_ci": {
+            "maxLength": 50000,
+            "title": "Obs Ci",
+            "type": "string"
+          },
+          "proposito": {
+            "maxLength": 50000,
+            "title": "Proposito",
+            "type": "string"
+          },
+          "responsable": {
+            "maxLength": 50000,
+            "title": "Responsable",
+            "type": "string"
+          },
+          "unidad_medida": {
+            "maxLength": 200,
+            "title": "Unidad Medida",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dependencia_id",
+          "responsable",
+          "accion",
+          "proposito",
+          "actividad",
+          "meta",
+          "unidad_medida",
+          "cantidad",
+          "fuente_verificacion",
+          "lugar_verificacion",
+          "fecha_inicio",
+          "fecha_fin",
+          "avance",
+          "fecha_corte",
+          "descripcion_avance",
+          "obs_ci"
+        ],
+        "title": "AccionImportada",
+        "type": "object"
+      },
       "AccionNueva": {
         "additionalProperties": false,
         "description": "``VentanaAccion`` al crear (``Formularios.tsx:523-572``).",
@@ -1090,6 +1234,35 @@
         "title": "CargaEntrada",
         "type": "object"
       },
+      "CargaPlanCuerpo": {
+        "additionalProperties": false,
+        "description": "``CargaPlan`` (``planes-importar.ts:1048-1052``): lo que la 3.0 manda a ``pm_importar``.",
+        "properties": {
+          "archivo": {
+            "maxLength": 1000,
+            "title": "Archivo",
+            "type": "string"
+          },
+          "hallazgos": {
+            "items": {
+              "$ref": "#/components/schemas/HallazgoImportado"
+            },
+            "maxItems": 500,
+            "title": "Hallazgos",
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanImportado"
+          }
+        },
+        "required": [
+          "archivo",
+          "plan",
+          "hallazgos"
+        ],
+        "title": "CargaPlanCuerpo",
+        "type": "object"
+      },
       "CargaRespuesta": {
         "description": "``CargaExcel`` (``configuracion.ts:74-79``).",
         "properties": {
@@ -1127,6 +1300,22 @@
           "usuario"
         ],
         "title": "CargaRespuesta",
+        "type": "object"
+      },
+      "CargueSia": {
+        "additionalProperties": false,
+        "description": "``marcarSia(planId, fecha)`` (``contratos/index.ts:359-360``).",
+        "properties": {
+          "fecha": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fecha"
+        ],
+        "title": "CargueSia",
         "type": "object"
       },
       "CierreRespuesta": {
@@ -1706,6 +1895,56 @@
           "id"
         ],
         "title": "DocumentoCreado",
+        "type": "object"
+      },
+      "ElementoPapeleraRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``pm_papelera()`` (20:300-302) con TODAS sus columnas; ``audit_id`` como texto, igual que la 3.0\n(``supabase/index.ts:856-859``: ``audit_id: String(x.audit_id)``).",
+        "properties": {
+          "audit_id": {
+            "title": "Audit Id",
+            "type": "string"
+          },
+          "dependientes": {
+            "title": "Dependientes",
+            "type": "integer"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "eliminado_at": {
+            "title": "Eliminado At",
+            "type": "string"
+          },
+          "eliminado_por": {
+            "title": "Eliminado Por",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "registro_id": {
+            "title": "Registro Id",
+            "type": "string"
+          },
+          "tabla": {
+            "title": "Tabla",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audit_id",
+          "tabla",
+          "registro_id",
+          "plan_id",
+          "descripcion",
+          "eliminado_por",
+          "eliminado_at",
+          "dependientes"
+        ],
+        "title": "ElementoPapeleraRespuesta",
         "type": "object"
       },
       "EnlaceRespaldo": {
@@ -2411,6 +2650,99 @@
         "title": "HallazgoCambios",
         "type": "object"
       },
+      "HallazgoImportado": {
+        "additionalProperties": false,
+        "description": "``HallazgoCarga`` (``planes-importar.ts:1036-1047``).",
+        "properties": {
+          "acciones": {
+            "items": {
+              "$ref": "#/components/schemas/AccionImportada"
+            },
+            "maxItems": 200,
+            "title": "Acciones",
+            "type": "array"
+          },
+          "causa": {
+            "maxLength": 50000,
+            "title": "Causa",
+            "type": "string"
+          },
+          "connotaciones": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Connotaciones",
+            "type": "array"
+          },
+          "cuantia": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1e+16,
+                "exclusiveMinimum": -1e+16,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuantia"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "dependencia_texto": {
+            "maxLength": 50000,
+            "title": "Dependencia Texto",
+            "type": "string"
+          },
+          "descripcion": {
+            "maxLength": 50000,
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "efecto": {
+            "maxLength": 50000,
+            "title": "Efecto",
+            "type": "string"
+          },
+          "macroproceso": {
+            "maxLength": 50000,
+            "title": "Macroproceso",
+            "type": "string"
+          },
+          "numero": {
+            "maxLength": 200,
+            "title": "Numero",
+            "type": "string"
+          }
+        },
+        "required": [
+          "numero",
+          "descripcion",
+          "causa",
+          "efecto",
+          "connotaciones",
+          "cuantia",
+          "macroproceso",
+          "dependencia_id",
+          "dependencia_texto",
+          "acciones"
+        ],
+        "title": "HallazgoImportado",
+        "type": "object"
+      },
       "HallazgoNuevo": {
         "additionalProperties": false,
         "description": "``VentanaHallazgo`` al crear (``Formularios.tsx:398-420``).",
@@ -2763,6 +3095,115 @@
         "title": "InformeAvanceRespuesta",
         "type": "object"
       },
+      "InformeCambios": {
+        "additionalProperties": false,
+        "properties": {
+          "corte": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte"
+          },
+          "documento_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documento Id"
+          },
+          "fecha_envio": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Envio"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "radicado_orfeo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado Orfeo"
+          }
+        },
+        "title": "InformeCambios",
+        "type": "object"
+      },
+      "InformeEncontrado": {
+        "additionalProperties": false,
+        "description": "Fila de ``pm_buscar_informe`` (39:251-252). La 3.0 usa ``plan_id``, ``ejercicio`` y ``creado_por``\n(``supabase/index.ts:709-720``); ``fecha_suscripcion`` también la devuelve la función.",
+        "properties": {
+          "creado_por": {
+            "title": "Creado Por",
+            "type": "string"
+          },
+          "ejercicio": {
+            "title": "Ejercicio",
+            "type": "string"
+          },
+          "fecha_suscripcion": {
+            "title": "Fecha Suscripcion",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "ejercicio",
+          "creado_por",
+          "fecha_suscripcion"
+        ],
+        "title": "InformeEncontrado",
+        "type": "object"
+      },
       "InformeEntrada": {
         "additionalProperties": false,
         "description": "Cuerpo de ``registrarInforme`` (``contratos/index.ts:213-219``).",
@@ -2802,6 +3243,59 @@
           "huella"
         ],
         "title": "InformeEntrada",
+        "type": "object"
+      },
+      "InformeNuevo": {
+        "additionalProperties": false,
+        "description": "``VentanaInforme`` (``Norma.tsx:497-504``).",
+        "properties": {
+          "corte": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Corte",
+            "type": "string"
+          },
+          "documento_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documento Id"
+          },
+          "fecha_envio": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Envio",
+            "type": "string"
+          },
+          "observaciones": {
+            "maxLength": 50000,
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado_orfeo": {
+            "maxLength": 200,
+            "title": "Radicado Orfeo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "corte",
+          "fecha_envio",
+          "radicado_orfeo",
+          "documento_id",
+          "observaciones"
+        ],
+        "title": "InformeNuevo",
         "type": "object"
       },
       "InformeRespuesta": {
@@ -3561,6 +4055,187 @@
         "title": "PlanDetalleRespuesta",
         "type": "object"
       },
+      "PlanImportado": {
+        "additionalProperties": false,
+        "description": "``PlanImp & { ente_id }`` (``planes-importar.ts:70-89`` y :1050) con las 4 llaves que agregan ``Importar.tsx``\ny ``cargaNuevoPlan`` (opcionales).",
+        "properties": {
+          "contraloria": {
+            "maxLength": 50000,
+            "title": "Contraloria",
+            "type": "string"
+          },
+          "direccion_tecnica": {
+            "default": "",
+            "maxLength": 50000,
+            "title": "Direccion Tecnica",
+            "type": "string"
+          },
+          "ejercicio": {
+            "maxLength": 50000,
+            "title": "Ejercicio",
+            "type": "string"
+          },
+          "ente_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente Id"
+          },
+          "entidad": {
+            "maxLength": 50000,
+            "title": "Entidad",
+            "type": "string"
+          },
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_informe": {
+            "anyOf": [
+              {
+                "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Informe"
+          },
+          "fecha_radicacion_informe": {
+            "anyOf": [
+              {
+                "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Radicacion Informe"
+          },
+          "fecha_suscripcion": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Suscripcion",
+            "type": "string"
+          },
+          "formato": {
+            "maxLength": 200,
+            "title": "Formato",
+            "type": "string"
+          },
+          "modalidad": {
+            "maxLength": 50000,
+            "title": "Modalidad",
+            "type": "string"
+          },
+          "nit": {
+            "maxLength": 200,
+            "title": "Nit",
+            "type": "string"
+          },
+          "numero_informe": {
+            "maxLength": 50000,
+            "title": "Numero Informe",
+            "type": "string"
+          },
+          "observaciones": {
+            "maxLength": 50000,
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "ordenador_gasto": {
+            "maxLength": 50000,
+            "title": "Ordenador Gasto",
+            "type": "string"
+          },
+          "periodo_auditado": {
+            "maxLength": 50000,
+            "title": "Periodo Auditado",
+            "type": "string"
+          },
+          "plan_origen_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Origen Id"
+          },
+          "radicado_orfeo": {
+            "maxLength": 200,
+            "title": "Radicado Orfeo",
+            "type": "string"
+          },
+          "representante_legal": {
+            "maxLength": 50000,
+            "title": "Representante Legal",
+            "type": "string"
+          },
+          "requerimiento_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requerimiento Id"
+          },
+          "resolucion": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Resolucion",
+            "type": "string"
+          },
+          "tipo_ejercicio": {
+            "maxLength": 50000,
+            "title": "Tipo Ejercicio",
+            "type": "string"
+          },
+          "vigencia_pvcft": {
+            "maxLength": 50000,
+            "title": "Vigencia Pvcft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formato",
+          "contraloria",
+          "entidad",
+          "nit",
+          "representante_legal",
+          "ordenador_gasto",
+          "ejercicio",
+          "tipo_ejercicio",
+          "modalidad",
+          "vigencia_pvcft",
+          "periodo_auditado",
+          "numero_informe",
+          "radicado_orfeo",
+          "fecha_informe",
+          "fecha_suscripcion",
+          "estado",
+          "observaciones",
+          "ente_id"
+        ],
+        "title": "PlanImportado",
+        "type": "object"
+      },
       "PlanNuevo": {
         "additionalProperties": false,
         "description": "``VentanaPlan`` al crear (``frontend/src/features/planes/Formularios.tsx:122-181``).",
@@ -3927,6 +4602,218 @@
           "vigencia_pvcft"
         ],
         "title": "PlanRespuesta",
+        "type": "object"
+      },
+      "ProrrogaCambios": {
+        "additionalProperties": false,
+        "description": "Las mismas columnas, opcionales (la 3.0 no edita prórrogas; la guarda del 44 decide qué se puede cambiar).",
+        "properties": {
+          "accion_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accion Id"
+          },
+          "corte": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte"
+          },
+          "estado": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "fecha_nueva": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Nueva"
+          },
+          "fecha_solicitud": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Solicitud"
+          },
+          "fecha_vencimiento_anterior": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Vencimiento Anterior"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "radicado_solicitud": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado Solicitud"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          }
+        },
+        "title": "ProrrogaCambios",
+        "type": "object"
+      },
+      "ProrrogaNueva": {
+        "additionalProperties": false,
+        "description": "``VentanaProrroga`` (``Norma.tsx:307-318``).",
+        "properties": {
+          "accion_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accion Id"
+          },
+          "corte": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte"
+          },
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_nueva": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Nueva",
+            "type": "string"
+          },
+          "fecha_solicitud": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Solicitud",
+            "type": "string"
+          },
+          "fecha_vencimiento_anterior": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Vencimiento Anterior",
+            "type": "string"
+          },
+          "observaciones": {
+            "maxLength": 50000,
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado_solicitud": {
+            "maxLength": 200,
+            "title": "Radicado Solicitud",
+            "type": "string"
+          },
+          "tipo": {
+            "maxLength": 200,
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "accion_id",
+          "tipo",
+          "corte",
+          "fecha_solicitud",
+          "radicado_solicitud",
+          "fecha_vencimiento_anterior",
+          "fecha_nueva",
+          "estado",
+          "observaciones"
+        ],
+        "title": "ProrrogaNueva",
         "type": "object"
       },
       "ProrrogaRespuesta": {
@@ -4405,6 +5292,34 @@
         "title": "RequerimientoRespuesta",
         "type": "object"
       },
+      "ResolucionProrroga": {
+        "additionalProperties": false,
+        "description": "``resolverProrroga(id, estado, radicado, fecha)`` (``contratos/index.ts:344-349``; ``Norma.tsx:403``).",
+        "properties": {
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha",
+            "type": "string"
+          },
+          "radicado": {
+            "maxLength": 200,
+            "title": "Radicado",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "radicado",
+          "fecha"
+        ],
+        "title": "ResolucionProrroga",
+        "type": "object"
+      },
       "RespaldoCreadoRespuesta": {
         "properties": {
           "kb": {
@@ -4461,6 +5376,20 @@
           "correo"
         ],
         "title": "ResponsableDirectorio",
+        "type": "object"
+      },
+      "Restaurado": {
+        "description": "``restaurar(auditId)`` devuelve el texto de ``pm_restaurar`` («n registro(s) restaurado(s)», 20:372).",
+        "properties": {
+          "resumen": {
+            "title": "Resumen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resumen"
+        ],
+        "title": "Restaurado",
         "type": "object"
       },
       "ResultadoCargaRespuesta": {
@@ -4629,6 +5558,28 @@
         "title": "RevisionEntrada",
         "type": "object"
       },
+      "RevisionFormulacion": {
+        "additionalProperties": false,
+        "description": "``revisarFormulacion(hallazgoId, estado, observacion)`` (``contratos/index.ts:357-358``).",
+        "properties": {
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "observacion": {
+            "maxLength": 50000,
+            "title": "Observacion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "observacion"
+        ],
+        "title": "RevisionFormulacion",
+        "type": "object"
+      },
       "Salud": {
         "description": "Respuesta de ``GET /salud``.",
         "properties": {
@@ -4647,6 +5598,20 @@
           "version"
         ],
         "title": "Salud",
+        "type": "object"
+      },
+      "SiaMarcado": {
+        "description": "``marcarSia`` devuelve cuántos hallazgos marcó (``pm_marcar_sia``, 28:341).",
+        "properties": {
+          "hallazgos": {
+            "title": "Hallazgos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hallazgos"
+        ],
+        "title": "SiaMarcado",
         "type": "object"
       },
       "TemaEntrada": {
@@ -6896,6 +7861,359 @@
         ]
       }
     },
+    "/api/v1/planes/hallazgos/{hallazgo_id}/envio": {
+      "post": {
+        "operationId": "enviar_formulacion_api_v1_planes_hallazgos__hallazgo_id__envio_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hallazgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hallazgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "La dependencia envía el análisis de causa y las acciones a Control Interno (pm_enviar_formulacion)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/hallazgos/{hallazgo_id}/revision": {
+      "post": {
+        "operationId": "revisar_formulacion_api_v1_planes_hallazgos__hallazgo_id__revision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hallazgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hallazgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionFormulacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Control Interno valida o devuelve la formulación (pm_revisar_formulacion; nunca la propia)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/importaciones": {
+      "post": {
+        "operationId": "importar_api_v1_planes_importaciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CargaPlanCuerpo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Importa un plan con hallazgos, acciones y avances (pm_importar; la base decide qué entra)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/informes": {
+      "post": {
+        "operationId": "crear_informe_api_v1_planes_informes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformeNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra un informe semestral de avance (admin, control interno)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/informes/buscar": {
+      "get": {
+        "operationId": "buscar_informe_api_v1_planes_informes_buscar_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contraloria",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 1000,
+              "title": "Contraloria",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "numero",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 1000,
+              "title": "Numero",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InformeEncontrado"
+                  },
+                  "title": "Response Buscar Informe Api V1 Planes Informes Buscar Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "¿Ya se cargó un informe con ese número en esa contraloría? (pm_buscar_informe)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/informes/{informe_id}": {
+      "put": {
+        "operationId": "actualizar_informe_api_v1_planes_informes__informe_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "informe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Informe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InformeCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza un informe semestral de avance (admin, control interno)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/papelera": {
+      "get": {
+        "operationId": "papelera_api_v1_planes_papelera_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ElementoPapeleraRespuesta"
+                  },
+                  "title": "Response Papelera Api V1 Planes Papelera Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Planes, hallazgos, acciones y traslados eliminados que se pueden restaurar (admin, control interno)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/papelera/{audit_id}/restauracion": {
+      "post": {
+        "operationId": "restaurar_api_v1_planes_papelera__audit_id__restauracion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audit_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Audit Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restaurado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restaura un elemento con lo que se eliminó junto con él (admin, control interno)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
     "/api/v1/planes/plan": {
       "post": {
         "operationId": "crear_plan_api_v1_planes_plan_post",
@@ -6986,6 +8304,149 @@
         },
         "summary": "Actualiza un plan (admin, control interno)",
         "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/prorrogas": {
+      "post": {
+        "operationId": "crear_prorroga_api_v1_planes_prorrogas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProrrogaNueva"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra una solicitud de prórroga (admin, control interno; nace «solicitada»)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/prorrogas/{prorroga_id}": {
+      "put": {
+        "operationId": "actualizar_prorroga_api_v1_planes_prorrogas__prorroga_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prorroga_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prorroga Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProrrogaCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Corrige una prórroga solicitada (admin, control interno; la guarda del script 44 decide qué cambia)",
+        "tags": [
+          "planes",
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/prorrogas/{prorroga_id}/resolucion": {
+      "post": {
+        "operationId": "resolver_prorroga_api_v1_planes_prorrogas__prorroga_id__resolucion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prorroga_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prorroga Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolucionProrroga"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra la respuesta de la Contraloría a una prórroga (pm_resolver_prorroga; Control Interno)",
+        "tags": [
+          "planes",
           "planes"
         ]
       }
@@ -7191,6 +8652,60 @@
         },
         "summary": "Un plan con lo suyo que el usuario puede ver",
         "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/{plan_id}/sia": {
+      "post": {
+        "operationId": "marcar_sia_api_v1_planes__plan_id__sia_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CargueSia"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiaMarcado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Registra la fecha del cargue en el SIA de los hallazgos validados (pm_marcar_sia)",
+        "tags": [
+          "planes",
           "planes"
         ]
       }
