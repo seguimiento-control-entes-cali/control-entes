@@ -50,6 +50,7 @@ o ``req.interno`` (la marca del script 39 que deja a ``cerrar_requerimiento`` ce
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -84,15 +85,43 @@ _REVISAR_SQL_POR_DEFECTO = True
 _VERIFICAR_POR_SENTENCIA_POR_DEFECTO = False
 MAXIMO_BYTES_CLAIMS: Final = 16_384
 
-_SQL_FIJAR_CLAIMS: Final = (
-    "select set_config('request.jwt.claims', $1, true),"
-    " set_config('request.jwt.claim.sub', $2, true),"
-    " set_config('statement_timeout', $3, true)"
-)
+# RS-1 (8-dic-2026): la transacción la abre y la cierra este módulo con sentencias SIMPLES (protocolo simple de
+# PostgreSQL, UN viaje cada una: asyncpg ``Connection.execute`` sin parámetros → ``protocol.query``). Antes se usaba
+# ``conexion.transaction()``, que envía el mismo ``BEGIN``/``COMMIT``; hacerlo aquí deja terminar en segundo plano una
+# transacción de solo lectura (ver ``_devolver``) sin el aviso de asyncpg por una transacción «administrada» abierta.
+_SQL_EMPEZAR: Final = "begin"
+_SQL_EMPEZAR_SOLO_LECTURA: Final = "begin read only"
+_SQL_CONFIRMAR: Final = "commit"
+_SQL_DESHACER: Final = "rollback"
 _SQL_CAMBIAR_ROL: Final = "set local role authenticated"
-# AD-35: candado de aviso de transacción con DOS enteros. No choca con el de la auditoría
-# (``pg_advisory_xact_lock(727001)``, 01_schema.sql:188), que usa la forma de UN entero: PostgreSQL guarda las dos
-# formas aparte (``objsubid`` 1 y 2 en ``pg_locks``). Sin espera: devuelve false si otra transacción lo tiene.
+# Fijar el usuario y comprobarlo en UNA sola consulta (antes eran dos: fijar y luego verificar). El CTE MATERIALIZED
+# obliga el orden: PostgreSQL produce la fila del CTE (que llama a los set_config) antes de calcular la fila de afuera
+# (auth.uid(), current_user...). Si algún día el orden fallara, auth.uid() no daría el usuario pedido y la verificación
+# NEGARÍA (nunca concede de más). ``sub_fijado`` (lo que devolvió set_config) se compara también en Python. Va DESPUÉS
+# de ``set local role authenticated``: ``auth.uid()`` necesita el permiso de ``authenticated`` sobre el esquema auth
+# desde que se analiza la consulta (``ce_app`` no lo tiene).
+_SQL_FIJAR_Y_VERIFICAR: Final = (
+    "with fijar as materialized (select set_config('request.jwt.claims', $1, true) as claims,"
+    " set_config('request.jwt.claim.sub', $2, true) as sub, set_config('statement_timeout', $3, true) as tiempo)"
+    " select auth.uid()::text as uid, current_user::text as usuario,"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio,"
+    " f.sub as sub_fijado from fijar f"
+)
+# Lo mismo y, en la MISMA consulta, el perfil propio para la matriz de permisos (``core/perfiles_bd.py``): rol, activo y
+# ``public.current_rol()`` (``supabase/27_admin_exige_codigo.sql:28-42``). El perfil se busca por el ``sub`` que acaba
+# de fijarse (columna del CTE: obliga a leerlo DESPUÉS de fijarlo) Y por ``auth.uid()``; la RLS (``profiles_read``,
+# ``supabase/05_actividad_informes.sql:35-36``) se aplica igual que antes porque el rol ya es ``authenticated``.
+_SQL_FIJAR_VERIFICAR_Y_LEER_PERFIL: Final = (
+    "with fijar as materialized (select set_config('request.jwt.claims', $1, true) as claims,"
+    " set_config('request.jwt.claim.sub', $2, true) as sub, set_config('statement_timeout', $3, true) as tiempo)"
+    " select auth.uid()::text as uid, current_user::text as usuario,"
+    " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
+    " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio,"
+    " f.sub as sub_fijado, p.rol as perfil_rol, p.activo as perfil_activo, public.current_rol() as rol_efectivo"
+    " from fijar f left join lateral (select pr.rol, pr.activo from public.profiles pr"
+    " where pr.id = f.sub::uuid and pr.id = auth.uid()) p on true"
+)
 _SQL_TOMAR_CANDADO: Final = "select pg_catalog.pg_try_advisory_xact_lock($1::int4, $2::int4)"
 ESPACIO_DE_CANDADOS: Final = 7270  # primer entero de TODAS las llaves del backend («72 70»: Control de Entes)
 
@@ -104,47 +133,42 @@ class CandadoDeAviso(Enum):
     CARGA_HISTORICO = (ESPACIO_DE_CANDADOS, 1)  # POST /api/v1/historico/cargas (O1 de §17, AD-35)
 
 
-# La verificación de identidad son DOS consultas. La primera NO toca el esquema auth (ce_app no puede leerlo): así, si
-# el código del llamador cambió de rol, sigue funcionando, no aborta la transacción y puede decir el motivo exacto.
-# Antes
-# que nada detecta que la transacción ya no es la misma (``transaction_timestamp()`` cambia con un commit and chain).
-# La segunda lee auth.uid() y solo corre si el rol sigue siendo el de trabajo.
-_SQL_ESTADO_DE_TRANSACCION: Final = (
-    "select current_user::text as usuario, coalesce(current_setting('pm.interno', true), '') as pm_interno,"
-    " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio"
-)
-_SQL_QUIEN_ES: Final = "select auth.uid()::text as uid"
-# Al EMPEZAR (el rol acaba de cambiarse y aún no hay con qué comparar) basta una sola consulta: se ahorra un viaje.
-_SQL_IDENTIDAD_INICIAL: Final = (
+# Verificación ANTES DE CONFIRMAR (y tras cada sentencia con ``verificar_cada_sentencia``): UNA consulta (antes dos).
+# Si el código del llamador dejó un rol sin permiso sobre el esquema auth (``reset role``, o una cadena de transacción
+# que devuelve el rol a ``ce_app``), PostgreSQL la rechaza al analizarla (InsufficientPrivilege): se niega igual (ver
+# ``_verificar_identidad``). Lo que compara: el marcador de la transacción (``transaction_timestamp()`` cambia con un
+# commit and chain), el rol, las dos marcas internas y ``auth.uid()``.
+_SQL_ESTADO_FINAL: Final = (
     "select auth.uid()::text as uid, current_user::text as usuario,"
     " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
     " coalesce(current_setting('req.interno', true), '') as req_interno, transaction_timestamp() as inicio"
 )
-# Estado de una conexión que vuelve al pool: sin rol cambiado, sin claims, sin la marca que apaga las guardas de planes,
-# y sin tablas temporales ni sentencias preparadas con nombre (sobreviven al RESET ALL de asyncpg y quedarían a la vista
-# del siguiente usuario de la misma conexión: hallazgo del validador, 2-dic-2026).
+# Estado de una conexión que vuelve al pool (se comprueba ANTES de ``DISCARD ALL``, ``core/bd.py``): sin rol cambiado,
+# sin claims, sin las marcas internas, sin sentencias preparadas con nombre (hallazgo del validador, 2-dic-2026) y SIN
+# ESQUEMA TEMPORAL: ``DISCARD ALL`` borra las funciones, tipos, dominios y tablas temporales, pero el esquema pg_temp_N
+# sigue existiendo; si existe, algún usuario creó objetos temporales o hizo referencia a pg_temp y la conexión se
+# descarta (hallazgo del 2.º validador). RS-1: antes había una SEGUNDA comprobación después de ``DISCARD ALL``; lo único
+# que esa veía y ``DISCARD ALL`` no limpia es el esquema temporal, que no cambia con ``DISCARD ALL`` y ahora se mira
+# aquí. Lo demás que miraba (rol, variables, preparadas, cursores) es justamente lo que ``DISCARD ALL`` deja en cero
+# (documentación de PostgreSQL 17, DISCARD: equivale a CLOSE ALL, SET SESSION AUTHORIZATION DEFAULT, RESET ALL,
+# DEALLOCATE ALL, UNLISTEN *, pg_advisory_unlock_all, DISCARD PLANS/TEMP/SEQUENCES). Se ahorran dos viajes por
+# transacción.
 _SQL_ESTADO_LIMPIO: Final = (
     "select current_user::text as usuario, session_user::text as sesion,"
     " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
     " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
     " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
     " coalesce(current_setting('req.interno', true), '') as req_interno,"
+    " pg_catalog.pg_my_temp_schema()::int as esquema_temporal,"
     " (select count(*) from pg_catalog.pg_class where relnamespace = pg_catalog.pg_my_temp_schema()) as temporales,"
     " (select count(*) from pg_catalog.pg_prepared_statements) as preparadas"
 )
-# Estado de una conexión justo DESPUÉS de ``DISCARD ALL`` (bd.py): ningún esquema temporal en la sesión. ``DISCARD ALL``
-# borra las funciones, tipos, dominios y tablas temporales, pero el esquema pg_temp_N sigue existiendo; si existe, algún
-# usuario creó objetos temporales o hizo referencia a pg_temp: la conexión se descarta (hallazgo del 2.º validador).
-_SQL_TRAS_REINICIO: Final = (
-    "select current_user::text as usuario, session_user::text as sesion,"
-    " coalesce(current_setting('request.jwt.claims', true), '') as claims,"
-    " coalesce(current_setting('request.jwt.claim.sub', true), '') as sub,"
-    " coalesce(current_setting('pm.interno', true), '') as pm_interno,"
-    " coalesce(current_setting('req.interno', true), '') as req_interno,"
-    " pg_catalog.pg_my_temp_schema()::int as esquema_temporal,"
-    " (select count(*) from pg_catalog.pg_prepared_statements) as preparadas,"
-    " (select count(*) from pg_catalog.pg_cursors where name <> '') as cursores"
-)
+# Palabras con las que empieza una sentencia que termina o encadena la transacción (``commit and chain``,
+# ``rollback and chain``, ``end and chain``, ``commit; begin``...). Solo sirve para DECIR el motivo cuando la
+# verificación final falla por falta de permiso (ver ``_verificar_identidad``); no decide si se confirma: eso lo decide
+# siempre la verificación, que niega en todos los casos.
+_CONTROL_DE_TRANSACCION: Final = ("commit", "end", "rollback", "abort", "begin", "start")
+_ESPACIOS_Y_PARENTESIS: Final = " \t\r\n("
 
 
 class ErrorContextoBd(Exception):
@@ -257,7 +281,7 @@ class ConexionUsuario:
     reconoce lo suyo sin dar falsas alarmas con nombres genéricos como ``_activa`` o ``_cerrar`` en el código ajeno.
     """
 
-    __slots__ = ("_cebd_activa", "_cebd_conexion", "_cebd_revisar_sql", "_cebd_verificar")
+    __slots__ = ("_cebd_activa", "_cebd_conexion", "_cebd_control", "_cebd_revisar_sql", "_cebd_verificar")
 
     def __init__(
         self,
@@ -269,6 +293,9 @@ class ConexionUsuario:
         self._cebd_activa = True
         self._cebd_verificar = verificar  # solo con ``verificar_cada_sentencia`` (pruebas y desarrollo)
         self._cebd_revisar_sql = revisar_sql
+        # ¿El llamador envió una sentencia que termina o encadena la transacción? Solo para decir el motivo exacto si la
+        # verificación falla (``_verificar_identidad``); la decisión de no confirmar no depende de esto.
+        self._cebd_control = False
 
     def _cebd_viva(self) -> ConexionBd:
         if not self._cebd_activa or self._cebd_conexion is None:
@@ -276,6 +303,8 @@ class ConexionUsuario:
         return self._cebd_conexion
 
     def _cebd_permitir(self, consulta: str) -> None:
+        if consulta.lstrip(_ESPACIOS_Y_PARENTESIS).lower().startswith(_CONTROL_DE_TRANSACCION):
+            self._cebd_control = True
         if self._cebd_revisar_sql:
             problemas = _cebd_problemas_del_sql(consulta)
             if problemas:
@@ -323,43 +352,58 @@ class ConexionUsuario:
         return resultado
 
 
-async def _verificar_identidad(conexion: ConexionBd, sub: str, cuando: str, inicio: datetime | None = None) -> datetime:
-    """Comprueba usuario, rol, marca interna y que sigue siendo LA MISMA transacción; devuelve su marcador de inicio.
+def _comprobar_estado(estado: asyncpg.Record | None, sub: str, cuando: str, inicio: datetime | None) -> datetime:
+    """Compara en Python el estado leído de la base con el usuario pedido; devuelve el marcador de la transacción.
 
-    ``inicio`` es el marcador tomado al empezar (``None`` la primera vez, que es cuando se toma).
+    ``inicio`` es el marcador tomado al empezar (``None`` la primera vez, que es cuando se toma). El orden de las
+    comprobaciones es el de siempre: primero si sigue siendo LA MISMA transacción; luego rol, marcas y usuario.
     """
-    try:
-        if inicio is None:  # la primera vez: una sola consulta
-            estado = await conexion.fetchrow(_SQL_IDENTIDAD_INICIAL)
-        else:
-            estado = await conexion.fetchrow(_SQL_ESTADO_DE_TRANSACCION)
-        if estado is None:  # pragma: no cover - un SELECT sin FROM siempre devuelve una fila
-            raise IdentidadNoVerificada(f"No se pudo leer el estado de la transacción ({cuando}).")
-        marcador: datetime = estado["inicio"]
-        if inicio is not None and marcador != inicio:
-            raise TransaccionEncadenada(
-                f"La transacción del usuario cambió mientras corría (commit and chain o equivalente) ({cuando})."
-            )
-        if estado["usuario"] != ROL_DE_TRABAJO:
-            raise IdentidadNoVerificada(f"El rol actual no es {ROL_DE_TRABAJO} ({cuando}).")
-        if estado["pm_interno"] != "":
-            raise IdentidadNoVerificada(f"La marca interna de planes quedó encendida ({cuando}).")
-        if estado["req_interno"] != "":  # script 39 (H10): la marca que deja cerrar un requerimiento sin la función
-            raise IdentidadNoVerificada(f"La marca interna de requerimientos quedó encendida ({cuando}).")
-        uid = estado["uid"] if inicio is None else await conexion.fetchval(_SQL_QUIEN_ES)
-    except asyncpg.InFailedSQLTransactionError as exc:
-        raise TransaccionAbortada("Un error de SQL abortó la transacción: no se confirma nada.") from exc
-    except asyncpg.InsufficientPrivilegeError as exc:  # el rol cambió entre las dos consultas (no debería pasar)
-        raise IdentidadNoVerificada(f"El rol actual ya no es {ROL_DE_TRABAJO} ({cuando}).") from exc
-    if uid != sub:
+    if estado is None:  # pragma: no cover - un SELECT sin FROM (o de un CTE de una fila) siempre devuelve una fila
+        raise IdentidadNoVerificada(f"No se pudo leer el estado de la transacción ({cuando}).")
+    marcador: datetime = estado["inicio"]
+    if inicio is not None and marcador != inicio:
+        raise TransaccionEncadenada(
+            f"La transacción del usuario cambió mientras corría (commit and chain o equivalente) ({cuando})."
+        )
+    if estado["usuario"] != ROL_DE_TRABAJO:
+        raise IdentidadNoVerificada(f"El rol actual no es {ROL_DE_TRABAJO} ({cuando}).")
+    if estado["pm_interno"] != "":
+        raise IdentidadNoVerificada(f"La marca interna de planes quedó encendida ({cuando}).")
+    if estado["req_interno"] != "":  # script 39 (H10): la marca que deja cerrar un requerimiento sin la función
+        raise IdentidadNoVerificada(f"La marca interna de requerimientos quedó encendida ({cuando}).")
+    if inicio is None and estado["sub_fijado"] != sub:
+        raise IdentidadNoVerificada(f"El usuario fijado no es el pedido ({cuando}).")
+    if estado["uid"] != sub:
         raise IdentidadNoVerificada(f"auth.uid() no coincide con el usuario pedido ({cuando}).")
     return marcador
 
 
-async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) -> None:
-    """Falla con ``ConexionContaminada`` si la conexión conserva rol, claims o marcas de un usuario (V-02).
+async def _verificar_identidad(
+    conexion: ConexionBd, sub: str, cuando: str, inicio: datetime, hubo_control: Callable[[], bool]
+) -> None:
+    """Verificación antes de confirmar (y tras cada sentencia, si se pidió): UNA consulta y la comparación en Python.
 
-    Lo llama el ``reset`` del pool al devolver cada conexión, ANTES del ``RESET ALL`` estándar (que taparía el error).
+    Si el rol actual ya no puede usar el esquema auth (el llamador hizo ``reset role`` o una cadena devolvió el rol a
+    ``ce_app``), PostgreSQL rechaza la consulta: se niega igual. Para decir el motivo exacto se mira si el llamador
+    envió una sentencia de control de transacción (``hubo_control``): entonces es ``TransaccionEncadenada``.
+    """
+    try:
+        estado = await conexion.fetchrow(_SQL_ESTADO_FINAL)
+    except asyncpg.InFailedSQLTransactionError as exc:
+        raise TransaccionAbortada("Un error de SQL abortó la transacción: no se confirma nada.") from exc
+    except asyncpg.InsufficientPrivilegeError as exc:
+        if hubo_control():
+            raise TransaccionEncadenada(
+                f"La transacción del usuario cambió mientras corría (commit and chain o equivalente) ({cuando})."
+            ) from exc
+        raise IdentidadNoVerificada(f"El rol actual ya no es {ROL_DE_TRABAJO} ({cuando}).") from exc
+    _comprobar_estado(estado, sub, cuando, inicio)
+
+
+async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) -> None:
+    """Falla con ``ConexionContaminada`` si la conexión conserva rol, claims, marcas, sentencias preparadas o un esquema
+    temporal de un usuario (V-02). Lo llama el ``reset`` del pool (``core/bd.py``) al devolver cada conexión, ANTES de
+    ``DISCARD ALL`` (que taparía el error). Si falla, asyncpg termina la conexión y el pool abre otra.
     """
     fila = await conexion.fetchrow(_SQL_ESTADO_LIMPIO)
     if fila is None:  # pragma: no cover - un SELECT sin FROM siempre devuelve una fila
@@ -375,44 +419,82 @@ async def verificar_estado_limpio(conexion: ConexionBd, rol_de_conexion: str) ->
         problemas.append("marca interna de requerimientos encendida")
     if fila["temporales"] or fila["preparadas"]:
         problemas.append("tablas temporales o sentencias preparadas de un usuario")
+    if fila["esquema_temporal"] != 0:
+        problemas.append("esquema temporal creado en la sesión")
     if conexion.is_in_transaction():
         problemas.append("transacción abierta")
     if problemas:
         raise ConexionContaminada("Conexión contaminada al volver al pool: " + ", ".join(problemas) + ".")
 
 
-async def verificar_tras_reinicio(conexion: ConexionBd, rol_de_conexion: str) -> None:
-    """Falla con ``ConexionContaminada`` si, después de ``DISCARD ALL``, la conexión conserva algo de un usuario.
-
-    Lo llama el ``reset`` del pool (``core/bd.py``). Lo que ``DISCARD ALL`` no deshace es el propio esquema temporal
-    (``pg_my_temp_schema() <> 0``): si existe, la conexión se termina y el pool abre otra.
-    """
-    fila = await conexion.fetchrow(_SQL_TRAS_REINICIO)
-    if fila is None:  # pragma: no cover - un SELECT sin FROM siempre devuelve una fila
-        raise ConexionContaminada("No se pudo leer el estado de la conexión tras el reinicio.")
-    problemas: list[str] = []
-    if fila["usuario"] != rol_de_conexion or fila["sesion"] != rol_de_conexion:
-        problemas.append("rol distinto del de conexión")
-    if fila["claims"] != "" or fila["sub"] != "" or fila["pm_interno"] != "" or fila["req_interno"] != "":
-        problemas.append("claims o marcas sin limpiar")
-    if fila["esquema_temporal"] != 0:
-        problemas.append("esquema temporal creado en la sesión")
-    if fila["preparadas"] or fila["cursores"]:
-        problemas.append("sentencias preparadas o cursores abiertos")
-    if conexion.is_in_transaction():
-        problemas.append("transacción abierta")
-    if problemas:
-        raise ConexionContaminada("Conexión contaminada tras el reinicio: " + ", ".join(problemas) + ".")
+# --- Devolver la conexión SIN hacer esperar la respuesta (RS-1) -----------------------------------------------------
+# asyncpg espera la limpieza (``reset``) dentro de ``Pool.release`` (asyncpg 0.32.0 ``pool.py`` ``release`` →
+# ``PoolConnectionHolder.release`` → ``self._pool._reset``). Antes la petición esperaba eso; ahora lo hace una tarea
+# aparte. Es SEGURO porque asyncpg devuelve la conexión a la cola del pool solo DESPUÉS de limpiarla
+# (``PoolConnectionHolder.release`` llama a ``_release()`` al final, que hace ``_queue.put_nowait``): ninguna otra
+# petición puede tomarla antes. Si la limpieza falla, asyncpg termina la conexión. ``Pool.close`` espera a que todas las
+# conexiones vuelvan (``wait_until_released``), así que al apagar no queda ninguna a medias.
+_DEVOLUCIONES: set[asyncio.Task[None]] = set()
 
 
 async def _devolver(
-    pool: asyncpg.Pool[asyncpg.Record], conexion: asyncpg.pool.PoolConnectionProxy[asyncpg.Record]
+    pool: asyncpg.Pool[asyncpg.Record], conexion: asyncpg.pool.PoolConnectionProxy[asyncpg.Record], deshacer: bool
 ) -> None:
+    if deshacer:
+        # Transacción de solo lectura que ya respondió, o una que falló: se deshace aquí, fuera del camino de la
+        # respuesta. Si no se puede, el ``reset`` del pool (asyncpg ``Connection._reset``) hace ROLLBACK o la termina.
+        try:
+            if not conexion.is_closed() and conexion.is_in_transaction():
+                await conexion.execute(_SQL_DESHACER)
+        except Exception as exc:
+            registrar(logging.WARNING, "conexion_sin_deshacer", tipo=type(exc).__name__)
     try:
         await pool.release(conexion)
     except ConexionContaminada:
-        # asyncpg ya terminó esa conexión (no se reutiliza). Se avisa; la petición en curso no debe fallar por esto.
+        # asyncpg ya terminó esa conexión (no se reutiliza). Se avisa; la petición ya respondió.
         registrar(logging.ERROR, "conexion_descartada", motivo="contaminada")
+    except Exception as exc:
+        registrar(logging.ERROR, "conexion_descartada", motivo="error_al_devolver", tipo=type(exc).__name__)
+
+
+def _devolver_sin_esperar(
+    pool: asyncpg.Pool[asyncpg.Record], conexion: asyncpg.pool.PoolConnectionProxy[asyncpg.Record], deshacer: bool
+) -> None:
+    tarea = asyncio.get_running_loop().create_task(_devolver(pool, conexion, deshacer))
+    _DEVOLUCIONES.add(tarea)  # referencia fuerte: una tarea sin referencia puede desaparecer antes de terminar
+    tarea.add_done_callback(_DEVOLUCIONES.discard)
+
+
+async def esperar_devoluciones() -> None:
+    """Espera a que terminen las devoluciones en curso (de este bucle de eventos). Para las pruebas y para medir."""
+    bucle = asyncio.get_running_loop()
+    while pendientes := [t for t in _DEVOLUCIONES if t.get_loop() is bucle and not t.done()]:
+        await asyncio.gather(*pendientes, return_exceptions=True)
+
+
+async def _tomar_conexion(
+    pool: asyncpg.Pool[asyncpg.Record], espera_s: float
+) -> asyncpg.pool.PoolConnectionProxy[asyncpg.Record]:
+    try:
+        return await pool.acquire(timeout=espera_s)
+    except TimeoutError as exc:
+        raise BdNoDisponible("No hay conexiones libres a la base de datos.") from exc
+
+
+async def _empezar_como_usuario(
+    conexion: ConexionBd, solo_lectura: bool, con_perfil: bool, claims: str, sub: str, tiempo_ms: str
+) -> asyncpg.Record | None:
+    """Abre la transacción y fija y comprueba al usuario: 4 viajes (BEGIN, SET LOCAL ROLE y una consulta preparada,
+    que en asyncpg con ``statement_cache_size=0`` son dos: preparar y ejecutar). ``con_perfil``: la misma consulta
+    lee también el perfil propio (``leer_perfil_propio``)."""
+    if solo_lectura:
+        await conexion.execute(_SQL_EMPEZAR_SOLO_LECTURA)
+    else:
+        await conexion.execute(_SQL_EMPEZAR)
+    await conexion.execute(_SQL_CAMBIAR_ROL)
+    if con_perfil:
+        return await conexion.fetchrow(_SQL_FIJAR_VERIFICAR_Y_LEER_PERFIL, claims, sub, tiempo_ms)
+    return await conexion.fetchrow(_SQL_FIJAR_Y_VERIFICAR, claims, sub, tiempo_ms)
 
 
 @asynccontextmanager
@@ -440,6 +522,10 @@ async def contexto_de_usuario(
     prohíbe en ``src/``). ``revisar_sql`` (por defecto, SIEMPRE encendido) rechaza antes de enviarla cualquier
     consulta que no pase la lista blanca de ``core/sql_permitido.py``. ``candado`` (AD-35): ver el inicio del módulo;
     si está ocupado, ``CandadoOcupado`` y la transacción se deshace sin haber ejecutado nada del llamador.
+
+    Viajes a la base (RS-1, DISENO_BACKEND §25): 4 para empezar, 2 por cada consulta del llamador, 2 de la verificación
+    final y, si es de escritura, 1 del COMMIT. Una transacción de solo lectura (o una que falló) se deshace DESPUÉS, en
+    segundo plano, junto con la limpieza de la conexión: la petición no espera esos viajes.
     """
     if candado is not None and not isinstance(candado, CandadoDeAviso):
         raise TypeError("candado debe ser un CandadoDeAviso (llave fija declarada en core/contexto_bd.py)")
@@ -448,30 +534,60 @@ async def contexto_de_usuario(
     timeout = _validar_timeout(timeout_sentencia_ms)
     claims = _armar_claims(sesion, sub, aal)
 
+    conexion = await _tomar_conexion(pool, espera_s)
+    confirmada = False
     try:
-        conexion = await pool.acquire(timeout=espera_s)
-    except TimeoutError as exc:
-        raise BdNoDisponible("No hay conexiones libres a la base de datos.") from exc
-    try:
-        async with conexion.transaction(readonly=solo_lectura):
-            await conexion.fetchrow(_SQL_FIJAR_CLAIMS, claims, sub, timeout)
-            await conexion.execute(_SQL_CAMBIAR_ROL)
-            inicio = await _verificar_identidad(conexion, sub, "al empezar")
-            if candado is not None and await conexion.fetchval(_SQL_TOMAR_CANDADO, *candado.value) is not True:
-                raise CandadoOcupado(candado)
+        estado = await _empezar_como_usuario(conexion, solo_lectura, False, claims, sub, timeout)
+        inicio = _comprobar_estado(estado, sub, "al empezar", None)
+        if candado is not None and await conexion.fetchval(_SQL_TOMAR_CANDADO, *candado.value) is not True:
+            raise CandadoOcupado(candado)
 
-            async def comprobar() -> None:
-                await _verificar_identidad(conexion, sub, "tras la sentencia", inicio)
+        revisar = _REVISAR_SQL_POR_DEFECTO if revisar_sql is None else revisar_sql
+        verificar = (
+            _VERIFICAR_POR_SENTENCIA_POR_DEFECTO if verificar_cada_sentencia is None else verificar_cada_sentencia
+        )
+        envoltura = ConexionUsuario(conexion, None, revisar)
 
-            revisar = _REVISAR_SQL_POR_DEFECTO if revisar_sql is None else revisar_sql
-            verificar = (
-                _VERIFICAR_POR_SENTENCIA_POR_DEFECTO if verificar_cada_sentencia is None else verificar_cada_sentencia
-            )
-            envoltura = ConexionUsuario(conexion, comprobar if verificar else None, revisar)
-            try:
-                yield envoltura
-                await _verificar_identidad(conexion, sub, "antes de confirmar", inicio)
-            finally:
-                envoltura._cebd_cerrar()
+        def hubo_control() -> bool:
+            return envoltura._cebd_control
+
+        async def comprobar() -> None:
+            await _verificar_identidad(conexion, sub, "tras la sentencia", inicio, hubo_control)
+
+        if verificar:
+            envoltura._cebd_verificar = comprobar
+        try:
+            yield envoltura
+            await _verificar_identidad(conexion, sub, "antes de confirmar", inicio, hubo_control)
+        finally:
+            envoltura._cebd_cerrar()
+        if not solo_lectura:
+            await conexion.execute(_SQL_CONFIRMAR)
+            confirmada = True
     finally:
-        await _devolver(pool, conexion)
+        # Solo lectura: lo leído ya se verificó antes de salir; terminarla con ROLLBACK o con COMMIT da lo mismo y se
+        # hace fuera del camino de la respuesta. Escritura que falló: igual, se deshace en segundo plano.
+        _devolver_sin_esperar(pool, conexion, deshacer=not confirmada)
+
+
+async def leer_perfil_propio(
+    pool: asyncpg.Pool[asyncpg.Record], sesion: Sesion, *, espera_s: float = ESPERA_POR_CONEXION_S
+) -> asyncpg.Record | None:
+    """Perfil propio para la matriz de permisos (``core/perfiles_bd.py``): UNA transacción de solo lectura, 4 viajes.
+
+    Fija y comprueba al usuario y lee el perfil EN LA MISMA consulta (``_SQL_FIJAR_VERIFICAR_Y_LEER_PERFIL``): no corre
+    ningún código del llamador entre la verificación y la lectura, así que no hace falta otra verificación al final.
+    Devuelve la fila con ``perfil_rol``, ``perfil_activo`` y ``rol_efectivo`` (``perfil_rol`` nulo si no hay perfil), o
+    falla con ``IdentidadNoVerificada`` si la base no reconoce al usuario. La transacción se termina en segundo plano.
+    """
+    sub = validar_sub(sesion.sub)
+    aal = _validar_aal(sesion.aal)
+    timeout = _validar_timeout(TIMEOUT_SENTENCIA_MS)
+    claims = _armar_claims(sesion, sub, aal)
+    conexion = await _tomar_conexion(pool, espera_s)
+    try:
+        estado = await _empezar_como_usuario(conexion, True, True, claims, sub, timeout)
+        _comprobar_estado(estado, sub, "al leer el perfil", None)
+        return estado
+    finally:
+        _devolver_sin_esperar(pool, conexion, deshacer=True)

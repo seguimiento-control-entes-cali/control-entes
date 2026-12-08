@@ -36,6 +36,7 @@ from tests.integracion.preparar_bd import BaseDePrueba, Cuenta
 
 pytestmark = pytest.mark.anyio
 
+ESPERA_RECONEXION_S = 60.0  # RS-12: ver test_el_usuario_siguiente_no_ve_los_restos_del_anterior
 TEMP_PROCS = "select count(*) from pg_catalog.pg_proc where pronamespace = pg_catalog.pg_my_temp_schema()"
 TEMP_TIPOS = "select count(*) from pg_catalog.pg_type where typnamespace = pg_catalog.pg_my_temp_schema()"
 TEMP_RELS = "select count(*) from pg_catalog.pg_class where relnamespace = pg_catalog.pg_my_temp_schema()"
@@ -233,7 +234,12 @@ async def test_el_usuario_siguiente_no_ve_los_restos_del_anterior(
                 await bd.fetchval(sentencia)
             else:
                 await bd.execute(sentencia)
-    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secB"])) as bd:
+    # RS-12 (revisión senior del 8-dic-2026): cuando la conexión de A se descarta, el pool de UNA conexión tiene que
+    # abrir otra, y asyncpg cuenta ese tiempo dentro de la espera de ``acquire`` (asyncpg 0.32.0 ``pool.py``
+    # ``Pool._acquire`` → ``PoolConnectionHolder.acquire`` → ``connect``). En un equipo cargado (batería de 50 min)
+    # abrir una conexión de PostgreSQL en Windows pasó de los 5 s de ``ESPERA_POR_CONEXION_S`` y dio ``BdNoDisponible``.
+    # Lo que esta prueba comprueba es que B no ve los restos de A, no el tiempo de reconexión: B espera hasta 60 s.
+    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secB"]), espera_s=ESPERA_RECONEXION_S) as bd:
         pid = await bd.fetchval("select pg_backend_pid()")
         for consulta, esperado in resto.sondas:
             assert await bd.fetchval(consulta) == esperado, consulta

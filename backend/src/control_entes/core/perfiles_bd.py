@@ -7,6 +7,11 @@ inactivo. Junto con el perfil se pide ``public.current_rol()`` (``supabase/27_ad
 fuente única de la regla del rol efectivo: el backend NO lee ``auth.mfa_factors`` (no se supone que ``authenticated``
 pueda leerla en Supabase; por verificar) y deduce el «factor verificado» del resultado de la base.
 
+RS-1 (8-dic-2026): la lectura va en la MISMA consulta que fija y comprueba al usuario
+(``core/contexto_bd.leer_perfil_propio``, consulta ``_SQL_FIJAR_VERIFICAR_Y_LEER_PERFIL``): una transacción de solo
+lectura de 4 viajes en lugar de 18. La consulta es la misma de antes (perfil por ``auth.uid()`` y ``current_rol()``),
+ahora escrita en ``core/contexto_bd.py`` porque va pegada al ``set_config`` que solo ese archivo puede contener.
+
 Si el rol que calcula Python (``sesion.rol_efectivo``) no coincide con el de la base, se registra un error y se niega
 (``None`` → 403): ante una discrepancia manda la base, nunca se concede de más.
 """
@@ -19,13 +24,10 @@ from typing import Final
 
 import asyncpg
 
-from control_entes.core.contexto_bd import BdNoDisponible, contexto_de_usuario
+from control_entes.core.contexto_bd import BdNoDisponible, leer_perfil_propio
 from control_entes.core.registro import registrar
 from control_entes.core.sesion import Perfil, Rol, Sesion, rol_efectivo
 
-_SQL_PERFIL_Y_ROL: Final = (
-    "select p.rol, p.activo, public.current_rol() as rol_efectivo from public.profiles p where p.id = auth.uid()"
-)
 _ROLES_QUE_EXIGEN_CODIGO_SI_LO_TIENEN: Final = frozenset({Rol.ALCALDE, Rol.CONTROL_INTERNO})
 
 
@@ -49,15 +51,14 @@ class PerfilesBd:
         pool = self._pool_de()
         if pool is None:
             raise BdNoDisponible("La base de datos no está configurada.")
-        async with contexto_de_usuario(pool, sesion, solo_lectura=True) as bd:
-            fila = await bd.fetchrow(_SQL_PERFIL_Y_ROL)
-        if fila is None:
+        fila = await leer_perfil_propio(pool, sesion)
+        if fila is None or fila["perfil_rol"] is None:  # sin perfil (la consulta devuelve la fila con el perfil nulo)
             return None
-        rol = _rol_o_nada(fila["rol"])
+        rol = _rol_o_nada(fila["perfil_rol"])
         if rol is None:  # el check de 01_schema.sql:49-50 lo impide; si pasara, se niega
             registrar(logging.ERROR, "perfil_con_rol_desconocido")
             return None
-        activo = bool(fila["activo"])
+        activo = bool(fila["perfil_activo"])
         en_la_base = _rol_o_nada(fila["rol_efectivo"])
         # current_rol() da null a alcalde y control interno sin aal2 SOLO si tienen un factor verificado (27:35-38)
         factor = rol in _ROLES_QUE_EXIGEN_CODIGO_SI_LO_TIENEN and activo and sesion.aal != "aal2" and en_la_base is None
