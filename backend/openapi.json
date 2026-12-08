@@ -1,6 +1,364 @@
 {
   "components": {
     "schemas": {
+      "AccionRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_acciones`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "accion": {
+            "title": "Accion",
+            "type": "string"
+          },
+          "actividad": {
+            "title": "Actividad",
+            "type": "string"
+          },
+          "avance": {
+            "title": "Avance",
+            "type": "number"
+          },
+          "cal_cumplimiento": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cal Cumplimiento"
+          },
+          "cal_efectividad": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cal Efectividad"
+          },
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "daci_fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Fecha"
+          },
+          "daci_observacion": {
+            "title": "Daci Observacion",
+            "type": "string"
+          },
+          "daci_por": {
+            "title": "Daci Por",
+            "type": "string"
+          },
+          "daci_verificacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Verificacion"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "fecha_corte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Corte"
+          },
+          "fecha_fin": {
+            "title": "Fecha Fin",
+            "type": "string"
+          },
+          "fecha_fin_original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin Original"
+          },
+          "fecha_inicio": {
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "fuente_verificacion": {
+            "title": "Fuente Verificacion",
+            "type": "string"
+          },
+          "hallazgo_id": {
+            "title": "Hallazgo Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lugar_verificacion": {
+            "title": "Lugar Verificacion",
+            "type": "string"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "obs_ci": {
+            "title": "Obs Ci",
+            "type": "string"
+          },
+          "obs_ci_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Ci At"
+          },
+          "obs_ci_estado": {
+            "title": "Obs Ci Estado",
+            "type": "string"
+          },
+          "orden": {
+            "title": "Orden",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "proposito": {
+            "title": "Proposito",
+            "type": "string"
+          },
+          "responsable": {
+            "title": "Responsable",
+            "type": "string"
+          },
+          "unidad_medida": {
+            "title": "Unidad Medida",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accion",
+          "actividad",
+          "avance",
+          "cal_cumplimiento",
+          "cal_efectividad",
+          "cantidad",
+          "created_at",
+          "daci_fecha",
+          "daci_observacion",
+          "daci_por",
+          "daci_verificacion",
+          "dependencia_id",
+          "fecha_corte",
+          "fecha_fin",
+          "fecha_fin_original",
+          "fecha_inicio",
+          "fuente_verificacion",
+          "hallazgo_id",
+          "id",
+          "lugar_verificacion",
+          "meta",
+          "obs_ci",
+          "obs_ci_at",
+          "obs_ci_estado",
+          "orden",
+          "plan_id",
+          "proposito",
+          "responsable",
+          "unidad_medida",
+          "updated_at"
+        ],
+        "title": "AccionRespuesta",
+        "type": "object"
+      },
+      "AvanceRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_avances`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "accion_id": {
+            "title": "Accion Id",
+            "type": "string"
+          },
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observacion": {
+            "title": "Observacion",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado_orfeo": {
+            "title": "Radicado Orfeo",
+            "type": "string"
+          },
+          "reportado_email": {
+            "title": "Reportado Email",
+            "type": "string"
+          },
+          "reportado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reportado Por"
+          },
+          "revisado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisado At"
+          },
+          "revisado_email": {
+            "title": "Revisado Email",
+            "type": "string"
+          },
+          "revisado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisado Por"
+          },
+          "soporte_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soporte Hash"
+          },
+          "soporte_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soporte Path"
+          }
+        },
+        "required": [
+          "accion_id",
+          "cantidad",
+          "created_at",
+          "dependencia_id",
+          "descripcion",
+          "estado",
+          "fecha_corte",
+          "id",
+          "observacion",
+          "plan_id",
+          "radicado_orfeo",
+          "reportado_email",
+          "reportado_por",
+          "revisado_at",
+          "revisado_email",
+          "revisado_por",
+          "soporte_hash",
+          "soporte_path"
+        ],
+        "title": "AvanceRespuesta",
+        "type": "object"
+      },
       "CargaEntrada": {
         "additionalProperties": false,
         "description": "Cuerpo de ``cargarVigencias`` (``contratos/index.ts:165-170``).",
@@ -94,6 +452,100 @@
         "title": "Creado",
         "type": "object"
       },
+      "DatosPlanesRespuesta": {
+        "additionalProperties": false,
+        "description": "``DatosPlanes`` de la 3.0 (``frontend/src/dominio/planes.ts:167-185``).",
+        "properties": {
+          "acciones": {
+            "items": {
+              "$ref": "#/components/schemas/AccionRespuesta"
+            },
+            "title": "Acciones",
+            "type": "array"
+          },
+          "avances": {
+            "items": {
+              "$ref": "#/components/schemas/AvanceRespuesta"
+            },
+            "title": "Avances",
+            "type": "array"
+          },
+          "documentos": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentoArchivoRespuesta"
+            },
+            "title": "Documentos",
+            "type": "array"
+          },
+          "hallazgos": {
+            "items": {
+              "$ref": "#/components/schemas/HallazgoRespuesta"
+            },
+            "title": "Hallazgos",
+            "type": "array"
+          },
+          "informes": {
+            "items": {
+              "$ref": "#/components/schemas/InformeAvanceRespuesta"
+            },
+            "title": "Informes",
+            "type": "array"
+          },
+          "planes": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRespuesta"
+            },
+            "title": "Planes",
+            "type": "array"
+          },
+          "prorrogas": {
+            "items": {
+              "$ref": "#/components/schemas/ProrrogaRespuesta"
+            },
+            "title": "Prorrogas",
+            "type": "array"
+          },
+          "traslados": {
+            "items": {
+              "$ref": "#/components/schemas/TrasladoRespuesta"
+            },
+            "title": "Traslados",
+            "type": "array"
+          },
+          "v19": {
+            "title": "V19",
+            "type": "boolean"
+          },
+          "v20": {
+            "title": "V20",
+            "type": "boolean"
+          },
+          "v28": {
+            "title": "V28",
+            "type": "boolean"
+          },
+          "v31": {
+            "title": "V31",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "planes",
+          "hallazgos",
+          "acciones",
+          "avances",
+          "traslados",
+          "v19",
+          "v20",
+          "v28",
+          "v31",
+          "prorrogas",
+          "informes",
+          "documentos"
+        ],
+        "title": "DatosPlanesRespuesta",
+        "type": "object"
+      },
       "DependenciaEntrada": {
         "additionalProperties": false,
         "description": "``Omit<Dependencia, 'id'>``: el id va en la ruta. Campos desconocidos → 422.",
@@ -181,6 +633,131 @@
           "cargoRemitente"
         ],
         "title": "DependenciaRespuesta",
+        "type": "object"
+      },
+      "DocumentoArchivoRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.archivo_documentos`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "eliminado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eliminado At"
+          },
+          "eliminado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eliminado Por"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mime": {
+            "title": "Mime",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "observaciones": {
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "radicado_orfeo": {
+            "title": "Radicado Orfeo",
+            "type": "string"
+          },
+          "requerimiento_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requerimiento Id"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "subido_email": {
+            "title": "Subido Email",
+            "type": "string"
+          },
+          "subido_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subido Por"
+          },
+          "tamano": {
+            "title": "Tamano",
+            "type": "integer"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "eliminado_at",
+          "eliminado_por",
+          "id",
+          "mime",
+          "nombre",
+          "observaciones",
+          "path",
+          "plan_id",
+          "radicado_orfeo",
+          "requerimiento_id",
+          "sha256",
+          "subido_email",
+          "subido_por",
+          "tamano",
+          "tipo"
+        ],
+        "title": "DocumentoArchivoRespuesta",
         "type": "object"
       },
       "EnlaceSoporte": {
@@ -607,6 +1184,281 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HallazgoRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_hallazgos`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "causa": {
+            "title": "Causa",
+            "type": "string"
+          },
+          "causa_detalle": {
+            "title": "Causa Detalle"
+          },
+          "causa_documento": {
+            "title": "Causa Documento",
+            "type": "string"
+          },
+          "causa_metodo": {
+            "title": "Causa Metodo",
+            "type": "string"
+          },
+          "causa_raiz": {
+            "title": "Causa Raiz",
+            "type": "string"
+          },
+          "connotaciones": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Connotaciones",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "cuantia": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuantia"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "dependencia_texto": {
+            "title": "Dependencia Texto",
+            "type": "string"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "efecto": {
+            "title": "Efecto",
+            "type": "string"
+          },
+          "eval_cgsc": {
+            "title": "Eval Cgsc",
+            "type": "string"
+          },
+          "eval_cgsc_fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc Fecha"
+          },
+          "eval_cgsc_obs": {
+            "title": "Eval Cgsc Obs",
+            "type": "string"
+          },
+          "formulacion_enviado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formulacion Enviado At"
+          },
+          "formulacion_enviado_por": {
+            "title": "Formulacion Enviado Por",
+            "type": "string"
+          },
+          "formulacion_enviado_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formulacion Enviado Uid"
+          },
+          "formulacion_estado": {
+            "title": "Formulacion Estado",
+            "type": "string"
+          },
+          "formulacion_obs": {
+            "title": "Formulacion Obs",
+            "type": "string"
+          },
+          "formulacion_revisado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formulacion Revisado At"
+          },
+          "formulacion_revisado_por": {
+            "title": "Formulacion Revisado Por",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "macroproceso": {
+            "title": "Macroproceso",
+            "type": "string"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "string"
+          },
+          "orden": {
+            "title": "Orden",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "sia_cargado_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sia Cargado At"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "causa",
+          "causa_detalle",
+          "causa_documento",
+          "causa_metodo",
+          "causa_raiz",
+          "connotaciones",
+          "created_at",
+          "cuantia",
+          "dependencia_id",
+          "dependencia_texto",
+          "descripcion",
+          "efecto",
+          "eval_cgsc",
+          "eval_cgsc_fecha",
+          "eval_cgsc_obs",
+          "formulacion_enviado_at",
+          "formulacion_enviado_por",
+          "formulacion_enviado_uid",
+          "formulacion_estado",
+          "formulacion_obs",
+          "formulacion_revisado_at",
+          "formulacion_revisado_por",
+          "id",
+          "macroproceso",
+          "numero",
+          "orden",
+          "plan_id",
+          "sia_cargado_at",
+          "updated_at"
+        ],
+        "title": "HallazgoRespuesta",
+        "type": "object"
+      },
+      "InformeAvanceRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_informes_avance`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "corte": {
+            "title": "Corte",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "documento_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documento Id"
+          },
+          "fecha_envio": {
+            "title": "Fecha Envio",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observaciones": {
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado_orfeo": {
+            "title": "Radicado Orfeo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "corte",
+          "created_at",
+          "created_by",
+          "documento_id",
+          "fecha_envio",
+          "id",
+          "observaciones",
+          "plan_id",
+          "radicado_orfeo"
+        ],
+        "title": "InformeAvanceRespuesta",
+        "type": "object"
+      },
       "InformeEntrada": {
         "additionalProperties": false,
         "description": "Cuerpo de ``registrarInforme`` (``contratos/index.ts:213-219``).",
@@ -1021,6 +1873,405 @@
           "activo"
         ],
         "title": "PerfilRespuesta",
+        "type": "object"
+      },
+      "PlanDetalleRespuesta": {
+        "additionalProperties": false,
+        "description": "Un plan con lo suyo que el usuario puede ver.",
+        "properties": {
+          "acciones": {
+            "items": {
+              "$ref": "#/components/schemas/AccionRespuesta"
+            },
+            "title": "Acciones",
+            "type": "array"
+          },
+          "avances": {
+            "items": {
+              "$ref": "#/components/schemas/AvanceRespuesta"
+            },
+            "title": "Avances",
+            "type": "array"
+          },
+          "documentos": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentoArchivoRespuesta"
+            },
+            "title": "Documentos",
+            "type": "array"
+          },
+          "hallazgos": {
+            "items": {
+              "$ref": "#/components/schemas/HallazgoRespuesta"
+            },
+            "title": "Hallazgos",
+            "type": "array"
+          },
+          "informes": {
+            "items": {
+              "$ref": "#/components/schemas/InformeAvanceRespuesta"
+            },
+            "title": "Informes",
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanRespuesta"
+          },
+          "prorrogas": {
+            "items": {
+              "$ref": "#/components/schemas/ProrrogaRespuesta"
+            },
+            "title": "Prorrogas",
+            "type": "array"
+          },
+          "traslados": {
+            "items": {
+              "$ref": "#/components/schemas/TrasladoRespuesta"
+            },
+            "title": "Traslados",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan",
+          "hallazgos",
+          "acciones",
+          "avances",
+          "traslados",
+          "prorrogas",
+          "informes",
+          "documentos"
+        ],
+        "title": "PlanDetalleRespuesta",
+        "type": "object"
+      },
+      "PlanRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_planes`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "contraloria": {
+            "title": "Contraloria",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "direccion_tecnica": {
+            "title": "Direccion Tecnica",
+            "type": "string"
+          },
+          "ejercicio": {
+            "title": "Ejercicio",
+            "type": "string"
+          },
+          "ente_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ente Id"
+          },
+          "entidad": {
+            "title": "Entidad",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "eval_cgsc_fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc Fecha"
+          },
+          "fecha_informe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Informe"
+          },
+          "fecha_radicacion_informe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Radicacion Informe"
+          },
+          "fecha_suscripcion": {
+            "title": "Fecha Suscripcion",
+            "type": "string"
+          },
+          "formato": {
+            "title": "Formato",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "modalidad": {
+            "title": "Modalidad",
+            "type": "string"
+          },
+          "nit": {
+            "title": "Nit",
+            "type": "string"
+          },
+          "numero_informe": {
+            "title": "Numero Informe",
+            "type": "string"
+          },
+          "observaciones": {
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "ordenador_gasto": {
+            "title": "Ordenador Gasto",
+            "type": "string"
+          },
+          "periodo_auditado": {
+            "title": "Periodo Auditado",
+            "type": "string"
+          },
+          "plan_origen_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Origen Id"
+          },
+          "puntaje_cgsc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puntaje Cgsc"
+          },
+          "radicado_orfeo": {
+            "title": "Radicado Orfeo",
+            "type": "string"
+          },
+          "representante_legal": {
+            "title": "Representante Legal",
+            "type": "string"
+          },
+          "requerimiento_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requerimiento Id"
+          },
+          "resolucion": {
+            "title": "Resolucion",
+            "type": "string"
+          },
+          "tipo_ejercicio": {
+            "title": "Tipo Ejercicio",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "vigencia_pvcft": {
+            "title": "Vigencia Pvcft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contraloria",
+          "created_at",
+          "created_by",
+          "direccion_tecnica",
+          "ejercicio",
+          "ente_id",
+          "entidad",
+          "estado",
+          "eval_cgsc_fecha",
+          "fecha_informe",
+          "fecha_radicacion_informe",
+          "fecha_suscripcion",
+          "formato",
+          "id",
+          "modalidad",
+          "nit",
+          "numero_informe",
+          "observaciones",
+          "ordenador_gasto",
+          "periodo_auditado",
+          "plan_origen_id",
+          "puntaje_cgsc",
+          "radicado_orfeo",
+          "representante_legal",
+          "requerimiento_id",
+          "resolucion",
+          "tipo_ejercicio",
+          "updated_at",
+          "vigencia_pvcft"
+        ],
+        "title": "PlanRespuesta",
+        "type": "object"
+      },
+      "ProrrogaRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_prorrogas`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "accion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accion Id"
+          },
+          "corte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_nueva": {
+            "title": "Fecha Nueva",
+            "type": "string"
+          },
+          "fecha_respuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Respuesta"
+          },
+          "fecha_solicitud": {
+            "title": "Fecha Solicitud",
+            "type": "string"
+          },
+          "fecha_vencimiento_anterior": {
+            "title": "Fecha Vencimiento Anterior",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observaciones": {
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado_respuesta": {
+            "title": "Radicado Respuesta",
+            "type": "string"
+          },
+          "radicado_solicitud": {
+            "title": "Radicado Solicitud",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accion_id",
+          "corte",
+          "created_at",
+          "created_by",
+          "estado",
+          "fecha_nueva",
+          "fecha_respuesta",
+          "fecha_solicitud",
+          "fecha_vencimiento_anterior",
+          "id",
+          "observaciones",
+          "plan_id",
+          "radicado_respuesta",
+          "radicado_solicitud",
+          "tipo",
+          "updated_at"
+        ],
+        "title": "ProrrogaRespuesta",
         "type": "object"
       },
       "RadicadoRespuesta": {
@@ -1608,6 +2859,90 @@
           "ts"
         ],
         "title": "TemaManualRespuesta",
+        "type": "object"
+      },
+      "TrasladoRespuesta": {
+        "additionalProperties": false,
+        "description": "Fila de ``public.pm_traslados`` con TODAS sus columnas (como ``select *`` de la 3.0).",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "destino": {
+            "title": "Destino",
+            "type": "string"
+          },
+          "estado": {
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "hallazgo_id": {
+            "title": "Hallazgo Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "observaciones": {
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado": {
+            "title": "Radicado",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "created_by",
+          "destino",
+          "estado",
+          "fecha",
+          "hallazgo_id",
+          "id",
+          "observaciones",
+          "plan_id",
+          "radicado",
+          "tipo",
+          "updated_at"
+        ],
+        "title": "TrasladoRespuesta",
         "type": "object"
       },
       "ValidationError": {
@@ -2568,6 +3903,95 @@
         "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
         "tags": [
           "identidad"
+        ]
+      }
+    },
+    "/api/v1/planes": {
+      "get": {
+        "operationId": "planes_api_v1_planes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanRespuesta"
+                  },
+                  "title": "Response Planes Api V1 Planes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Planes que el usuario puede ver",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/datos": {
+      "get": {
+        "operationId": "datos_api_v1_planes_datos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatosPlanesRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Todo lo de los planes que el usuario puede ver",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/{plan_id}": {
+      "get": {
+        "operationId": "detalle_api_v1_planes__plan_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDetalleRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Un plan con lo suyo que el usuario puede ver",
+        "tags": [
+          "planes"
         ]
       }
     },
