@@ -1739,6 +1739,10 @@
           "v31": {
             "title": "V31",
             "type": "boolean"
+          },
+          "v43": {
+            "title": "V43",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1751,6 +1755,7 @@
           "v20",
           "v28",
           "v31",
+          "v43",
           "prorrogas",
           "informes",
           "documentos"

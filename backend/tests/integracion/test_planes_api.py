@@ -257,6 +257,7 @@ async def test_datos_cada_rol_ve_solo_lo_suyo(e: Entorno, quien: str) -> None:
     cuerpo = r.json()
     assert {lista: _ids(cuerpo, lista) for lista in LISTAS} == ESPERADO[quien]
     assert (cuerpo["v19"], cuerpo["v20"], cuerpo["v28"], cuerpo["v31"]) == (True, True, True, True)
+    assert cuerpo["v43"] is False  # script 43: la escritura del backend aún no acepta el firmante (rutas.py)
 
 
 async def test_la_cuenta_inactiva_no_ve_nada(e: Entorno) -> None:

@@ -122,7 +122,7 @@ def test_datos_es_el_datos_planes_de_la_3_0() -> None:
         propiedad = modelo["properties"][campo]
         assert propiedad["type"] == "array", tabla
         assert propiedad["items"]["$ref"].endswith("/" + esquema), tabla
-    for bandera in ("v19", "v20", "v28", "v31"):
+    for bandera in ("v19", "v20", "v28", "v31", "v43"):
         assert modelo["properties"][bandera]["type"] == "boolean"
 
 
