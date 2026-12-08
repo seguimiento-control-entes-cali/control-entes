@@ -215,3 +215,88 @@ def test_detalle_datos_y_planes_devuelven_lo_del_repositorio() -> None:
     assert asyncio.run(casos.detalle(repo, "p")) is detalle
     assert asyncio.run(casos.datos(repo)).planes == [{"id": "p"}]
     assert asyncio.run(casos.planes(repo)) == [{"id": "p"}]
+
+
+# --- El repositorio: qué consultas manda cada operación (sin base; validación de B-36 parte 1) -----------------------
+# El detalle de UN plan solo puede pedir lo de ESE plan: si usara las consultas de «todo lo visible» (por ejemplo
+# ``_relacionados_todos``), el plan A traería los hallazgos del plan B. Antes solo lo atrapaba la prueba de integración.
+
+_UN_VALOR_POR_TIPO: dict[str, object] = {
+    "uuid": UUID("00000000-0000-4000-8000-0000000000b1"),
+    "text": "x",
+    "date": date(2026, 1, 15),
+    "timestamp with time zone": datetime(2026, 1, 15, 12, 0, tzinfo=UTC),
+    "numeric(14,2)": Decimal("1.50"),
+    "numeric(18,2)": Decimal("1.50"),
+    "numeric(6,2)": Decimal("1.50"),
+    "bigint": 1,
+    "integer": 1,
+    "smallint": 1,
+    "jsonb": "{}",
+    "text[]": ["a"],
+}
+
+
+class _ConexionGrabadora:
+    """Hace de ``ConexionUsuario``: anota cada consulta y sus parámetros; el plan existe y lo demás sale vacío."""
+
+    def __init__(self) -> None:
+        self.consultas: list[tuple[str, tuple[object, ...]]] = []
+
+    async def fetch(self, consulta: str, *parametros: object) -> list[dict[str, object]]:
+        self.consultas.append((consulta, parametros))
+        return []
+
+    async def fetchrow(self, consulta: str, *parametros: object) -> dict[str, object] | None:
+        self.consultas.append((consulta, parametros))
+        return {c.nombre: _UN_VALOR_POR_TIPO[c.tipo] for c in PLANES.columnas}
+
+
+class _TransaccionesGrabadoras:
+    """Hace de ``TransaccionesDeUsuario``: anota con qué opciones se abre cada transacción."""
+
+    def __init__(self) -> None:
+        self.conexion = _ConexionGrabadora()
+        self.aperturas: list[bool] = []
+
+    def abrir(self, *, solo_lectura: bool = False) -> Any:
+        self.aperturas.append(solo_lectura)
+        conexion = self.conexion
+
+        class _Contexto:
+            async def __aenter__(self) -> _ConexionGrabadora:
+                return conexion
+
+            async def __aexit__(self, *_: object) -> None:
+                return None
+
+        return _Contexto()
+
+
+def _repositorio() -> tuple[repositorio_bd.RepositorioPlanesBd, _TransaccionesGrabadoras]:
+    transacciones = _TransaccionesGrabadoras()
+    return repositorio_bd.RepositorioPlanesBd(transacciones), transacciones  # type: ignore[arg-type]
+
+
+def test_el_detalle_de_un_plan_solo_pide_lo_de_ese_plan() -> None:
+    repo, transacciones = _repositorio()
+    plan = "00000000-0000-4000-8000-0000000000b1"
+    asyncio.run(repo.detalle(plan))
+    consultas = transacciones.conexion.consultas
+    assert len(consultas) == 1 + 7  # el plan y las 7 tablas que cuelgan de él
+    assert all(parametros == (UUID(plan),) for _, parametros in consultas)
+    assert re.search(r"where p\.id = \$1 ", consultas[0][0])
+    for sql, _ in consultas[1:]:
+        assert re.search(r"where \w\.plan_id = \$1 ", sql), sql
+    assert transacciones.aperturas == [True]
+
+
+def test_datos_y_planes_leen_todo_lo_visible_sin_parametros() -> None:
+    repo, transacciones = _repositorio()
+    asyncio.run(repo.datos())
+    asyncio.run(repo.planes())
+    consultas = transacciones.conexion.consultas
+    assert len(consultas) == len(TABLAS) + 1  # datos(): las 8 tablas; planes(): solo la de planes
+    assert all(parametros == () for _, parametros in consultas)
+    assert not any(" where " in sql for sql, _ in consultas)
+    assert transacciones.aperturas == [True, True]  # SIEMPRE transacción de solo lectura, como el usuario
