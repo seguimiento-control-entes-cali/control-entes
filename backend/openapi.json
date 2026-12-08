@@ -1,6 +1,294 @@
 {
   "components": {
     "schemas": {
+      "AccionCambios": {
+        "additionalProperties": false,
+        "description": "``VentanaAccion`` al editar, calificación (``Formularios.tsx:979``), observación de Control Interno (:1043-1049\ny :1104) y verificación del DACI (``SeguimientoDaci.tsx:127``).",
+        "properties": {
+          "accion": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accion"
+          },
+          "actividad": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad"
+          },
+          "cal_cumplimiento": {
+            "anyOf": [
+              {
+                "maximum": 32767.0,
+                "minimum": -32768.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cal Cumplimiento"
+          },
+          "cal_efectividad": {
+            "anyOf": [
+              {
+                "maximum": 32767.0,
+                "minimum": -32768.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cal Efectividad"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1000000000000.0,
+                "exclusiveMinimum": -1000000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "daci_fecha": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Fecha"
+          },
+          "daci_observacion": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Observacion"
+          },
+          "daci_por": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Por"
+          },
+          "daci_verificacion": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daci Verificacion"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "fecha_fin": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Fin"
+          },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio"
+          },
+          "fuente_verificacion": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente Verificacion"
+          },
+          "hallazgo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hallazgo Id"
+          },
+          "lugar_verificacion": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lugar Verificacion"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
+          },
+          "obs_ci": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Ci"
+          },
+          "obs_ci_at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Ci At"
+          },
+          "obs_ci_estado": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obs Ci Estado"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "proposito": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposito"
+          },
+          "responsable": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsable"
+          },
+          "unidad_medida": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Medida"
+          }
+        },
+        "title": "AccionCambios",
+        "type": "object"
+      },
       "AccionEntrada": {
         "additionalProperties": false,
         "description": "``{ accion, ...datos }`` de ``gestionar`` (``index.ts:967``) con los campos que manda la 3.0\n(``PantallaCuentas.tsx:81-87``, ``:179-184``, ``:431``, ``:455-460``; ``cuentas.ts:122``). Campos desconocidos →\n422: a la función solo llega lo que este modelo admite. Qué campo pide cada acción lo revisa la función (400 con su\ntexto → 422).",
@@ -89,6 +377,116 @@
           "accion"
         ],
         "title": "AccionEntrada",
+        "type": "object"
+      },
+      "AccionNueva": {
+        "additionalProperties": false,
+        "description": "``VentanaAccion`` al crear (``Formularios.tsx:523-572``).",
+        "properties": {
+          "accion": {
+            "maxLength": 50000,
+            "title": "Accion",
+            "type": "string"
+          },
+          "actividad": {
+            "maxLength": 50000,
+            "title": "Actividad",
+            "type": "string"
+          },
+          "cantidad": {
+            "exclusiveMaximum": 1000000000000.0,
+            "exclusiveMinimum": -1000000000000.0,
+            "title": "Cantidad",
+            "type": "number"
+          },
+          "dependencia_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependencia Id"
+          },
+          "fecha_fin": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Fin",
+            "type": "string"
+          },
+          "fecha_inicio": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Inicio",
+            "type": "string"
+          },
+          "fuente_verificacion": {
+            "maxLength": 50000,
+            "title": "Fuente Verificacion",
+            "type": "string"
+          },
+          "hallazgo_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Hallazgo Id",
+            "type": "string"
+          },
+          "lugar_verificacion": {
+            "maxLength": 50000,
+            "title": "Lugar Verificacion",
+            "type": "string"
+          },
+          "meta": {
+            "maxLength": 50000,
+            "title": "Meta",
+            "type": "string"
+          },
+          "orden": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "Orden",
+            "type": "integer"
+          },
+          "plan_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "proposito": {
+            "maxLength": 50000,
+            "title": "Proposito",
+            "type": "string"
+          },
+          "responsable": {
+            "maxLength": 50000,
+            "title": "Responsable",
+            "type": "string"
+          },
+          "unidad_medida": {
+            "maxLength": 200,
+            "title": "Unidad Medida",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "hallazgo_id",
+          "accion",
+          "proposito",
+          "actividad",
+          "meta",
+          "unidad_medida",
+          "cantidad",
+          "fecha_inicio",
+          "fecha_fin",
+          "dependencia_id",
+          "responsable",
+          "fuente_verificacion",
+          "lugar_verificacion",
+          "orden"
+        ],
+        "title": "AccionNueva",
         "type": "object"
       },
       "AccionRespuesta": {
@@ -1728,6 +2126,20 @@
         "title": "FilaHistoricoEntrada",
         "type": "object"
       },
+      "Guardado": {
+        "description": "Respuesta de crear y actualizar: el id, como ``guardar`` de la 3.0 (``contratos/index.ts:311-315``).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "Guardado",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1739,6 +2151,264 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HallazgoCambios": {
+        "additionalProperties": false,
+        "description": "``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).",
+        "properties": {
+          "causa": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa"
+          },
+          "causa_detalle": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Detalle"
+          },
+          "causa_metodo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Metodo"
+          },
+          "causa_raiz": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Raiz"
+          },
+          "connotaciones": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connotaciones"
+          },
+          "cuantia": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1e+16,
+                "exclusiveMinimum": -1e+16,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuantia"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "efecto": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efecto"
+          },
+          "eval_cgsc": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc"
+          },
+          "eval_cgsc_fecha": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc Fecha"
+          },
+          "eval_cgsc_obs": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc Obs"
+          },
+          "macroproceso": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Macroproceso"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          }
+        },
+        "title": "HallazgoCambios",
+        "type": "object"
+      },
+      "HallazgoNuevo": {
+        "additionalProperties": false,
+        "description": "``VentanaHallazgo`` al crear (``Formularios.tsx:398-420``).",
+        "properties": {
+          "causa": {
+            "maxLength": 50000,
+            "title": "Causa",
+            "type": "string"
+          },
+          "connotaciones": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Connotaciones",
+            "type": "array"
+          },
+          "cuantia": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 1e+16,
+                "exclusiveMinimum": -1e+16,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuantia"
+          },
+          "descripcion": {
+            "maxLength": 50000,
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "efecto": {
+            "maxLength": 50000,
+            "title": "Efecto",
+            "type": "string"
+          },
+          "macroproceso": {
+            "maxLength": 50000,
+            "title": "Macroproceso",
+            "type": "string"
+          },
+          "numero": {
+            "maxLength": 200,
+            "title": "Numero",
+            "type": "string"
+          },
+          "orden": {
+            "maximum": 2147483647.0,
+            "minimum": -2147483648.0,
+            "title": "Orden",
+            "type": "integer"
+          },
+          "plan_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Plan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "numero",
+          "descripcion",
+          "causa",
+          "efecto",
+          "connotaciones",
+          "cuantia",
+          "macroproceso",
+          "orden"
+        ],
+        "title": "HallazgoNuevo",
         "type": "object"
       },
       "HallazgoRespuesta": {
@@ -2445,6 +3115,291 @@
         "title": "PerfilRespuesta",
         "type": "object"
       },
+      "PlanCambios": {
+        "additionalProperties": false,
+        "description": "``VentanaPlan`` al editar, ``Evaluacion.tsx:120``, ``Oficio.tsx:60`` y ``Oficio.tsx:136-140``.",
+        "properties": {
+          "contraloria": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contraloria"
+          },
+          "direccion_tecnica": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direccion Tecnica"
+          },
+          "ejercicio": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ejercicio"
+          },
+          "entidad": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entidad"
+          },
+          "estado": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "eval_cgsc_fecha": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Cgsc Fecha"
+          },
+          "fecha_informe": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Informe"
+          },
+          "fecha_radicacion_informe": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Radicacion Informe"
+          },
+          "fecha_suscripcion": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Suscripcion"
+          },
+          "formato": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formato"
+          },
+          "modalidad": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modalidad"
+          },
+          "nit": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nit"
+          },
+          "numero_informe": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Informe"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "ordenador_gasto": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ordenador Gasto"
+          },
+          "periodo_auditado": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Auditado"
+          },
+          "puntaje_cgsc": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 10000.0,
+                "exclusiveMinimum": -10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Puntaje Cgsc"
+          },
+          "radicado_orfeo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado Orfeo"
+          },
+          "representante_legal": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Representante Legal"
+          },
+          "requerimiento_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requerimiento Id"
+          },
+          "resolucion": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolucion"
+          },
+          "tipo_ejercicio": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Ejercicio"
+          },
+          "vigencia_pvcft": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigencia Pvcft"
+          }
+        },
+        "title": "PlanCambios",
+        "type": "object"
+      },
       "PlanDetalleRespuesta": {
         "additionalProperties": false,
         "description": "Un plan con lo suyo que el usuario puede ver.",
@@ -2513,6 +3468,163 @@
           "documentos"
         ],
         "title": "PlanDetalleRespuesta",
+        "type": "object"
+      },
+      "PlanNuevo": {
+        "additionalProperties": false,
+        "description": "``VentanaPlan`` al crear (``frontend/src/features/planes/Formularios.tsx:122-181``).",
+        "properties": {
+          "contraloria": {
+            "maxLength": 50000,
+            "title": "Contraloria",
+            "type": "string"
+          },
+          "direccion_tecnica": {
+            "maxLength": 50000,
+            "title": "Direccion Tecnica",
+            "type": "string"
+          },
+          "ejercicio": {
+            "maxLength": 50000,
+            "title": "Ejercicio",
+            "type": "string"
+          },
+          "entidad": {
+            "maxLength": 50000,
+            "title": "Entidad",
+            "type": "string"
+          },
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha_informe": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Informe"
+          },
+          "fecha_radicacion_informe": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Radicacion Informe"
+          },
+          "fecha_suscripcion": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Suscripcion",
+            "type": "string"
+          },
+          "formato": {
+            "maxLength": 200,
+            "title": "Formato",
+            "type": "string"
+          },
+          "modalidad": {
+            "maxLength": 50000,
+            "title": "Modalidad",
+            "type": "string"
+          },
+          "nit": {
+            "maxLength": 200,
+            "title": "Nit",
+            "type": "string"
+          },
+          "numero_informe": {
+            "maxLength": 50000,
+            "title": "Numero Informe",
+            "type": "string"
+          },
+          "observaciones": {
+            "maxLength": 50000,
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "ordenador_gasto": {
+            "maxLength": 50000,
+            "title": "Ordenador Gasto",
+            "type": "string"
+          },
+          "periodo_auditado": {
+            "maxLength": 50000,
+            "title": "Periodo Auditado",
+            "type": "string"
+          },
+          "radicado_orfeo": {
+            "maxLength": 200,
+            "title": "Radicado Orfeo",
+            "type": "string"
+          },
+          "representante_legal": {
+            "maxLength": 50000,
+            "title": "Representante Legal",
+            "type": "string"
+          },
+          "requerimiento_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requerimiento Id"
+          },
+          "resolucion": {
+            "maxLength": 200,
+            "title": "Resolucion",
+            "type": "string"
+          },
+          "tipo_ejercicio": {
+            "maxLength": 50000,
+            "title": "Tipo Ejercicio",
+            "type": "string"
+          },
+          "vigencia_pvcft": {
+            "maxLength": 50000,
+            "title": "Vigencia Pvcft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formato",
+          "contraloria",
+          "ejercicio",
+          "tipo_ejercicio",
+          "fecha_suscripcion",
+          "vigencia_pvcft",
+          "periodo_auditado",
+          "modalidad",
+          "nit",
+          "numero_informe",
+          "fecha_informe",
+          "radicado_orfeo",
+          "estado",
+          "resolucion",
+          "fecha_radicacion_informe",
+          "direccion_tecnica",
+          "requerimiento_id",
+          "entidad",
+          "representante_legal",
+          "ordenador_gasto",
+          "observaciones"
+        ],
+        "title": "PlanNuevo",
         "type": "object"
       },
       "PlanRespuesta": {
@@ -3474,6 +4586,174 @@
           "ts"
         ],
         "title": "TemaManualRespuesta",
+        "type": "object"
+      },
+      "TrasladoCambios": {
+        "additionalProperties": false,
+        "properties": {
+          "destino": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destino"
+          },
+          "estado": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "hallazgo_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hallazgo Id"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "maxLength": 50000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "plan_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Id"
+          },
+          "radicado": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radicado"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          }
+        },
+        "title": "TrasladoCambios",
+        "type": "object"
+      },
+      "TrasladoNuevo": {
+        "additionalProperties": false,
+        "description": "``VentanaTraslado`` (``Traslados.tsx:132-145``), igual al crear y al editar.",
+        "properties": {
+          "destino": {
+            "maxLength": 50000,
+            "title": "Destino",
+            "type": "string"
+          },
+          "estado": {
+            "maxLength": 200,
+            "title": "Estado",
+            "type": "string"
+          },
+          "fecha": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha"
+          },
+          "hallazgo_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Hallazgo Id",
+            "type": "string"
+          },
+          "observaciones": {
+            "maxLength": 50000,
+            "title": "Observaciones",
+            "type": "string"
+          },
+          "plan_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "radicado": {
+            "maxLength": 200,
+            "title": "Radicado",
+            "type": "string"
+          },
+          "tipo": {
+            "maxLength": 200,
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "hallazgo_id",
+          "tipo",
+          "estado",
+          "destino",
+          "radicado",
+          "fecha",
+          "observaciones"
+        ],
+        "title": "TrasladoNuevo",
         "type": "object"
       },
       "TrasladoRespuesta": {
@@ -4743,6 +6023,134 @@
         ]
       }
     },
+    "/api/v1/planes/acc": {
+      "post": {
+        "operationId": "crear_accion_api_v1_planes_acc_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccionNueva"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea una acción (la base solo la deja a la dependencia del hallazgo)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/acc/{accion_id}": {
+      "delete": {
+        "operationId": "eliminar_accion_api_v1_planes_acc__accion_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Accion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Elimina una acción (admin, secretario, enlace; la base decide)",
+        "tags": [
+          "planes"
+        ]
+      },
+      "put": {
+        "operationId": "actualizar_accion_api_v1_planes_acc__accion_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Accion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccionCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza una acción (admin, control interno, secretario, enlace; la base decide qué columnas)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
     "/api/v1/planes/datos": {
       "get": {
         "operationId": "datos_api_v1_planes_datos_get",
@@ -4764,7 +6172,391 @@
         ]
       }
     },
+    "/api/v1/planes/hall": {
+      "post": {
+        "operationId": "crear_hallazgo_api_v1_planes_hall_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HallazgoNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea un hallazgo (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/hall/{hallazgo_id}": {
+      "delete": {
+        "operationId": "eliminar_hallazgo_api_v1_planes_hall__hallazgo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hallazgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hallazgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Elimina un hallazgo con sus acciones (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      },
+      "put": {
+        "operationId": "actualizar_hallazgo_api_v1_planes_hall__hallazgo_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hallazgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hallazgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HallazgoCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza un hallazgo (admin, control interno, secretario, enlace; la base decide qué columnas)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/plan": {
+      "post": {
+        "operationId": "crear_plan_api_v1_planes_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea un plan (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/plan/{plan_id}": {
+      "put": {
+        "operationId": "actualizar_plan_api_v1_planes_plan__plan_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza un plan (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/tras": {
+      "post": {
+        "operationId": "crear_traslado_api_v1_planes_tras_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrasladoNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Crea un traslado (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/tras/{traslado_id}": {
+      "delete": {
+        "operationId": "eliminar_traslado_api_v1_planes_tras__traslado_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "traslado_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Traslado Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Elimina un traslado (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      },
+      "put": {
+        "operationId": "actualizar_traslado_api_v1_planes_tras__traslado_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "traslado_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Traslado Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrasladoCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Actualiza un traslado (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
     "/api/v1/planes/{plan_id}": {
+      "delete": {
+        "operationId": "eliminar_plan_api_v1_planes__plan_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Elimina un plan completo con pm_eliminar_plan (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      },
       "get": {
         "operationId": "detalle_api_v1_planes__plan_id__get",
         "parameters": [

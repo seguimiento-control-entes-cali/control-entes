@@ -1,0 +1,54 @@
+"""Casos de uso de las ESCRITURAS de ``planes`` (B-36, parte 2). La ruta ya filtró el rol (defensa en profundidad); la
+BASE decide si la escritura procede (políticas y disparadores, ver ``dominio/escrituras.py``). Aquí solo se traduce el
+resultado del repositorio a la respuesta: una fila que el usuario no ve es 404 (no se revela que existe) y una que ve
+pero no puede cambiar es 403 con el texto de la 3.0."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from control_entes.modules.planes.dominio.escrituras import (
+    MENSAJE_NADA_QUE_GUARDAR,
+    MENSAJE_NO_EXISTE,
+    MENSAJE_SIN_PERMISO,
+    Cambio,
+    RepositorioEscrituraPlanes,
+    Resultado,
+    Tipo,
+    TipoBorrable,
+    valores_para_bd,
+)
+from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
+from control_entes.shared.errores import DatosRechazados, NoEncontrado, SinPermiso
+
+
+def _segun(resultado: Resultado, no_existe: str = MENSAJE_NO_EXISTE) -> None:
+    if resultado == "no_visible":
+        raise NoEncontrado(no_existe)
+    if resultado == "sin_permiso":
+        raise SinPermiso(MENSAJE_SIN_PERMISO)
+
+
+async def crear(repositorio: RepositorioEscrituraPlanes, tipo: Tipo, recibidos: Mapping[str, object]) -> str:
+    """``guardar(tipo, datos)`` sin id (``frontend/src/datos/supabase/index.ts:641-647``): devuelve el id nuevo."""
+    return await repositorio.crear(Cambio(tipo, valores_para_bd(tipo, recibidos)))
+
+
+async def actualizar(
+    repositorio: RepositorioEscrituraPlanes, tipo: Tipo, registro_id: str, recibidos: Mapping[str, object]
+) -> str:
+    """``guardar(tipo, datos, id)`` (``index.ts:632-639``): solo cambian las columnas recibidas."""
+    if not recibidos:
+        raise DatosRechazados(MENSAJE_NADA_QUE_GUARDAR)
+    _segun(await repositorio.actualizar(Cambio(tipo, valores_para_bd(tipo, recibidos)), registro_id))
+    return registro_id
+
+
+async def eliminar(repositorio: RepositorioEscrituraPlanes, tipo: TipoBorrable, registro_id: str) -> None:
+    """``eliminar(tipo, id)`` (``index.ts:649-652``)."""
+    _segun(await repositorio.eliminar(tipo, registro_id))
+
+
+async def eliminar_plan(repositorio: RepositorioEscrituraPlanes, plan_id: str) -> None:
+    """``eliminarPlan(id)`` (``index.ts:653-656``, RPC ``pm_eliminar_plan``)."""
+    _segun(await repositorio.eliminar_plan(plan_id), MENSAJE_PLAN_NO_EXISTE)

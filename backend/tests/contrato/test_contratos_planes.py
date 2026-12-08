@@ -140,7 +140,7 @@ def test_rutas_de_lectura_y_detalle() -> None:
     rutas = _openapi()["paths"]
     assert set(rutas["/api/v1/planes/datos"]) == {"get"}
     assert set(rutas["/api/v1/planes"]) == {"get"}
-    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"get"}
+    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"get", "delete"}  # delete: parte 2 (pm_eliminar_plan)
     parametro = rutas["/api/v1/planes/{plan_id}"]["get"]["parameters"][0]
     assert (parametro["name"], parametro["in"], parametro["schema"]["format"]) == ("plan_id", "path", "uuid")
     detalle = _openapi()["components"]["schemas"]["PlanDetalleRespuesta"]

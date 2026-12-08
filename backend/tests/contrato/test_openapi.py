@@ -72,7 +72,16 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     # B-36 · planes, parte 1 (lectura)
     "/api/v1/planes/datos": {"get"},
     "/api/v1/planes": {"get"},
-    "/api/v1/planes/{plan_id}": {"get"},
+    "/api/v1/planes/{plan_id}": {"get", "delete"},
+    # B-36 · planes, parte 2 (escrituras de plan, hallazgo, acción y traslado)
+    "/api/v1/planes/plan": {"post"},
+    "/api/v1/planes/plan/{plan_id}": {"put"},
+    "/api/v1/planes/hall": {"post"},
+    "/api/v1/planes/hall/{hallazgo_id}": {"put", "delete"},
+    "/api/v1/planes/acc": {"post"},
+    "/api/v1/planes/acc/{accion_id}": {"put", "delete"},
+    "/api/v1/planes/tras": {"post"},
+    "/api/v1/planes/tras/{traslado_id}": {"put", "delete"},
 }
 
 
