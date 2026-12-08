@@ -32,6 +32,8 @@ var HOJA = function (extra) {
   var filas = function (o) { return f.map(function (x, k) { return '<div class="f"><span>' + (k + 2 + o) + '</span><span>' + x[0] + '</span><span>' + x[2] + '</span><span>' + x[1] + '</span><span class="fe' + (x[4] ? ' v' : '') + '">' + x[3] + '/2026</span></div>'; }).join(''); };
   return '<div class="hoja it ver ' + (extra || '') + '"><div class="rodar">' + filas(0) + filas(f.length) + '</div></div>';
 };
+// CORRECCIÓN 8-dic-2026, noche (riesgo jurídico): la voz NO se apoya en el Decreto Ley 403 de 2020 (vigencia del art. 81 en
+// duda); 0b.4 y 0b.5 cambiadas y 0b.3 solo con la Ley 610 de 2000.
 // CAPÍTULO 0b · POR QUÉ IMPORTA (Erika, 8-dic-2026, por el coordinador; frases verificadas por el agente abogado con
 // fuentes oficiales, tabla en docs/datic/demo/FUENTES_NORMATIVAS_DEMO.md). Va después de la 0.2 y REEMPLAZA a la 0.3.
 // Una sola lámina oscura: el oficio en papel con su hallazgo; el rótulo de abajo cambia con cada frase y en la 0b.6 el papel
@@ -49,14 +51,14 @@ var TRANSFORMACION = [
     rotuloPP(a, 'Ordenación del gasto y delegación', 'Ley 80 de 1993 arts. 11 y 12 · Decreto 111 de 1996 art. 110 · Ley 489 de 1998 arts. 9 y 12');
   }, '0b.2'],
   ['Quien ejecuta los recursos públicos es quien responde ante los organismos de control por cada hallazgo.', function (a) {
-    rotuloPP(a, 'Responde quien gestiona los recursos', 'Ley 610 de 2000 arts. 1 y 3 · Decreto Ley 403 de 2020 art. 80');
+    rotuloPP(a, 'Responde quien gestiona los recursos', 'Ley 610 de 2000 arts. 1 y 3');
   }, '0b.3'],
-  ['No responder a tiempo a una Contraloría no es un descuido: la ley lo sanciona con multa o suspensión.', function (a) {
+  ['No responder a tiempo a un organismo de control no es un descuido: puede ser una falta disciplinaria.', function (a) {
     a.clase('.papel', 'vence'); var e = document.querySelector('#tg-lam .papel em'); if (e) e.textContent = 'Plazo vencido';
-    rotuloPP(a, 'Multa o suspensión', 'Decreto Ley 403 de 2020 arts. 81 y 83 · Ley 1952 de 2019 arts. 38 y 39', 'alerta');
+    rotuloPP(a, 'Puede ser una falta disciplinaria', 'Ley 1952 de 2019 art. 38 num. 8 y art. 39 num. 8', 'alerta');
   }, '0b.4'],
-  ['Dejar sin corregir lo que señala un hallazgo también es una conducta sancionable.', function (a) {
-    rotuloPP(a, 'Hallazgo sin corregir: conducta sancionable', 'Decreto Ley 403 de 2020 art. 81 lit. c', 'alerta');
+  ['Y la Contraloría califica si el plan de mejoramiento corrigió de verdad la causa del hallazgo.', function (a) {
+    rotuloPP(a, 'La Contraloría califica la efectividad del plan', 'Resolución REG-ORG-0073 de 2026 de la CGR, art. 75');
   }, '0b.5'],
   ['Por eso este proceso debía pasar del oficio en papel a una realidad que se ve en segundos.', async function (a) {
     a.ver(1); await a.espera(500); a.ver(2);
