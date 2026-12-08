@@ -11,6 +11,10 @@
 
 **141 agentes del proyecto** al 8-dic-2026 (cuarto corte, lectura a las 3:25 a. m. hora de Colombia = 08:25 UTC).
 Tercer corte: 84 al 6-dic-2026, 11:10 p. m.
+**Después del cuarto corte: 14 agentes** (8-dic-2026, de las 3:36 a las 9:19 a. m. hora de Colombia; lectura a las 9:30 a. m.):
+4 implementadores, 6 validadores y 4 de análisis, documentos y auditoría; 12 con Opus y 2 con Sonnet. Con ellos, **155** al
+8-dic-2026, 9:30 a. m. (sin cerrar como quinto corte: falta que otro agente lo valide). Fuente: 156 registros
+`agent-*.meta.json` en el equipo = 141 + 1 excluido + 14 (detalle en «Anotados después del cuarto corte», abajo).
 
 | Rol | Modelo | Cantidad |
 |---|---|---|
@@ -244,6 +248,30 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | Backend B-36 parte 4 | PR #134 |
 | 8-dic-2026 | Validador | Opus | Validar B-36 parte 4 | PR #134 |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Cuarto corte de agentes | `docs/registro-agentes-8dic` |
+
+## Anotados después del cuarto corte (8-dic-2026, 3:25 a. m.); por contar en el quinto corte
+
+> 8-dic-2026 (agente de documentos «Expediente al día y registro»): fuente, los registros `agent-*.meta.json` de Claude Code
+> modificados después de las 3:32 a. m. del 8-dic-2026 (hora de Colombia), leídos a las 9:30 a. m.; descripción tal cual. El
+> modelo sale del campo `model` del registro (los tres últimos no nombran modelo y corrieron con `claude-opus-5-5`). La hora es
+> la de modificación del registro, no la de creación. Total de registros en el equipo: 156 = 141 + 1 excluido + 14.
+
+| Fecha | Rol | Modelo | Tarea | Rama / PR |
+|---|---|---|---|---|
+| 8-dic-2026 | Validador | Opus | Validar cuarto corte PR #135 | PR #135 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Auditor DATIC bloque C backend | PR #137 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | AD-28 documentación de operación | PR #136 |
+| 8-dic-2026 | Validador | Sonnet | Validar auditoría DATIC bloque C | PR #137 |
+| 8-dic-2026 | Implementador | Opus | Tope de bytes de cuerpos backend | PR #138 |
+| 8-dic-2026 | Validador | Sonnet | Validar PR #136 operación backend | PR #136 |
+| 8-dic-2026 | Validador | Opus | Validar PR #138 tope de cuerpos | PR #138 |
+| 8-dic-2026 | Implementador | Opus | Hallazgos AD-31/37/41 y menores | PR #139 |
+| 8-dic-2026 | Validador | Opus | Validar PR #139 hallazgos medios | PR #139 |
+| 8-dic-2026 | Implementador | Opus | Hallazgos AD-32/35/38 y salud 503 | PR #140 |
+| 8-dic-2026 | Validador | Opus | Validar PR #140 contrato y candado | PR #140 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Expediente al día y registro | `docs/expediente-al-dia-8dic` (PR por anotar) |
+| 8-dic-2026 | Implementador | Opus | B-50 interruptor 3.0 | `feat/frontend-b50-interruptor` (sin PR a las 9:30 a. m.) |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 
 ## Excluido (no es de este proyecto)
 
