@@ -525,8 +525,9 @@ async def contexto_de_usuario(
     si está ocupado, ``CandadoOcupado`` y la transacción se deshace sin haber ejecutado nada del llamador.
 
     Viajes a la base (RS-1, DISENO_BACKEND §25): 4 para empezar, 2 por cada consulta del llamador, 2 de la verificación
-    final y, si es de escritura, 1 del COMMIT. Una transacción de solo lectura (o una que falló) se deshace DESPUÉS, en
-    segundo plano, junto con la limpieza de la conexión: la petición no espera esos viajes.
+    final y, si es de escritura, 1 del COMMIT. Una transacción de solo lectura se deshace DESPUÉS, en segundo plano,
+    junto con la limpieza de la conexión: la petición no espera esos viajes. Una de escritura que falló se deshace
+    ANTES de responder (1 viaje, solo en el camino del error) y la limpieza sigue en segundo plano.
     """
     if candado is not None and not isinstance(candado, CandadoDeAviso):
         raise TypeError("candado debe ser un CandadoDeAviso (llave fija declarada en core/contexto_bd.py)")
@@ -566,9 +567,24 @@ async def contexto_de_usuario(
             await conexion.execute(_SQL_CONFIRMAR)
             confirmada = True
     finally:
-        # Solo lectura: lo leído ya se verificó antes de salir; terminarla con ROLLBACK o con COMMIT da lo mismo y se
-        # hace fuera del camino de la respuesta. Escritura que falló: igual, se deshace en segundo plano.
-        _devolver_sin_esperar(pool, conexion, deshacer=not confirmada)
+        # Solo lectura (sin candado): lo leído ya se verificó antes de salir; terminarla con ROLLBACK o con COMMIT da lo
+        # mismo y se hace fuera del camino de la respuesta. Escritura que NO se confirmó (o una con candado de aviso):
+        # se deshace AQUÍ, antes de responder, para que sus candados de filas y el de AD-35 no sigan tomados mientras
+        # el usuario ya recibió el error y reintenta (validación de RS-1, VALIDACION_RS1.md H-1). Solo cuesta en el
+        # camino del error; la devolución se programa SIEMPRE, también si este ROLLBACK falla o se cancela.
+        try:
+            if not confirmada and (not solo_lectura or candado is not None):
+                await _deshacer_ahora(conexion)
+        finally:
+            _devolver_sin_esperar(pool, conexion, deshacer=not confirmada)
+
+
+async def _deshacer_ahora(conexion: ConexionBd) -> None:
+    try:
+        if not conexion.is_closed() and conexion.is_in_transaction():
+            await conexion.execute(_SQL_DESHACER)
+    except Exception as exc:  # la devolución en segundo plano (o el reset del pool) lo intenta de nuevo o la termina
+        registrar(logging.WARNING, "conexion_sin_deshacer", tipo=type(exc).__name__)
 
 
 async def leer_perfil_propio(
