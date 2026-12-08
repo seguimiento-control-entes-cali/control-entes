@@ -18,7 +18,12 @@ import asyncpg
 import pytest
 
 from control_entes.core import contexto_bd
-from control_entes.core.contexto_bd import CandadoDeAviso, contexto_de_usuario
+from control_entes.core.contexto_bd import (
+    CandadoDeAviso,
+    IdentidadNoVerificada,
+    contexto_de_usuario,
+    leer_perfil_propio,
+)
 from tests.integracion.preparar_bd import BaseDePrueba
 from tests.integracion.test_contexto_bd import sesion_de
 
@@ -56,7 +61,9 @@ async def test_una_escritura_que_falla_suelta_sus_candados_antes_de_responder(
 ) -> None:
     pid = None
     with pytest.raises(_Fallo):
-        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"]), candado=CandadoDeAviso.CARGA_HISTORICO) as bd:
+        async with contexto_de_usuario(
+            pool, sesion_de(base.cuentas["admin"]), candado=CandadoDeAviso.CARGA_HISTORICO
+        ) as bd:
             pid = await bd.fetchval("select pg_backend_pid()")
             assert await conexion_admin.fetchval(CANDADOS_DE_LA_CARGA) == 1
             raise _Fallo
@@ -74,7 +81,9 @@ async def test_una_escritura_con_error_de_sql_suelta_sus_candados_antes_de_respo
 ) -> None:
     pid = None
     with pytest.raises(asyncpg.DivisionByZeroError):
-        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"]), candado=CandadoDeAviso.CARGA_HISTORICO) as bd:
+        async with contexto_de_usuario(
+            pool, sesion_de(base.cuentas["admin"]), candado=CandadoDeAviso.CARGA_HISTORICO
+        ) as bd:
             pid = await bd.fetchval("select pg_backend_pid()")
             await bd.fetchval("select 1 / $1::int", 0)
     assert len(retenidas) == 1
@@ -93,3 +102,25 @@ async def test_la_lectura_sigue_terminando_en_segundo_plano(
         pid = await bd.fetchval("select pg_backend_pid()")
     assert retenidas == [(pool, retenidas[0][1], True)]
     assert await conexion_admin.fetchval(ESTADO_DEL_PROCESO, pid) == "idle in transaction"
+
+
+async def test_el_perfil_se_niega_si_la_base_no_reconoce_al_usuario(
+    pool: asyncpg.Pool[asyncpg.Record],
+    base: BaseDePrueba,
+    monkeypatch: pytest.MonkeyPatch,
+    retenidas: list[tuple[Any, Any, bool]],
+) -> None:
+    """``leer_perfil_propio`` compara en Python lo que la base devolvió con el usuario pedido (como el contexto): si
+    ``auth.uid()`` no fuera el ``sub`` del token, niega aunque la consulta trajera un perfil. Sin esta prueba, quitar
+    esa comparación no la detectaba ninguna otra (mutación M11 de VALIDACION_RS1.md)."""
+    real = contexto_bd._empezar_como_usuario
+
+    async def con_otro_usuario(*argumentos: Any) -> Any:
+        fila = await real(*argumentos)
+        assert fila is not None
+        return {**dict(fila), "uid": base.cuentas["secB"].id}
+
+    monkeypatch.setattr(contexto_bd, "_empezar_como_usuario", con_otro_usuario)
+    with pytest.raises(IdentidadNoVerificada):
+        await leer_perfil_propio(pool, sesion_de(base.cuentas["admin"]))
+    assert len(retenidas) == 1  # la conexión se devuelve igual

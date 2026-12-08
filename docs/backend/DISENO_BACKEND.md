@@ -2040,6 +2040,10 @@ verificación y la lectura no corre ningún código del llamador (es la misma se
   DISCARD). Las pruebas que exigen descartar la conexión con «esquema temporal» siguen pasando sin cambios.
 - **Transacción de solo lectura terminada después de responder**: lo leído ya se verificó antes de salir del contexto;
   terminarla con `ROLLBACK` o con `COMMIT` da lo mismo. Una escritura sigue esperando su `COMMIT` antes de responder.
+  **Corrección del validador (H-1, `VALIDACION_RS1.md`):** una escritura que FALLA (o cualquier transacción con
+  candado de aviso) se deshace antes de responder, no en segundo plano: si no, el usuario recibía el error mientras la
+  transacción seguía abierta con sus candados (filas y AD-35) y un reintento inmediato podía recibir un 409 falso.
+  Solo cuesta un viaje en el camino del error; la limpieza de la conexión sigue en segundo plano.
 - **Mejora lateral**: antes, un error al devolver la conexión (red caída en la limpieza) llegaba a la petición como
   500 aunque los datos ya estuvieran confirmados; ahora se registra (`conexion_descartada`, motivo
   `error_al_devolver`) y la respuesta es la correcta.
