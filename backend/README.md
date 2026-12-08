@@ -1,7 +1,9 @@
 # Backend · Control de Entes
 
-API (FastAPI, Python 3.12) del backend. **Bloques A y B (parte 1): esqueleto y conexión a una base de PRUEBA con el usuario por transacción** (ver
-[`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)). No toca Supabase ni la 2.6.2 / 3.0.
+API (FastAPI, Python 3.12) del backend. **Bloques A, B y C construidos y probados con datos ficticios** (salvo la validación de B-22c por otro agente, que el plan aún marca pendiente: `PLAN_CONSTRUCCION.md:79`; 11 módulos;
+69 rutas y 85 operaciones en `openapi.json`; ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
+Todo lo que habla con Supabase viene apagado por defecto y aún no se probó contra un Supabase real (bloque D). La 3.0 en
+uso no depende de él (su conexión es el bloque E).
 
 ## Comandos (desde esta carpeta)
 
@@ -35,10 +37,12 @@ CE_ENTORNO=desarrollo CE_ORIGENES_PERMITIDOS=http://localhost:5173 \
 
 | Carpeta / archivo | Qué es |
 |---|---|
-| `src/control_entes/main.py` | `crear_app` y `GET /salud` |
-| `src/control_entes/core/` | `config` (variables `CE_*`), `errores` (RFC 9457), `registro` (JSON + id de petición), `permisos` (niega por defecto), `sesion` (sesión simulada y rol efectivo), `bd` (pool asyncpg con el rol `ce_app`) y `contexto_bd` (**la única puerta** para actuar como un usuario: transacción explícita, claims locales, `set local role authenticated`) |
-| `src/control_entes/modules/` | vacío: aquí irán los módulos (`api`, `aplicacion`, `dominio`, `infraestructura`) |
-| `tests/` | `unit/` (incluye los candados de código `test_candados_sql.py` y `test_candados_codigo.py`), `contrato/`, `permisos/`, `integracion/` (PostgreSQL real; `carga/` llega después) |
+| `src/control_entes/main.py` | `crear_app` (monta los routers y no arranca si una ruta no declara su acceso), `GET /salud` y `app_desde_entorno` (lee las variables `CE_*`) |
+| `src/control_entes/core/` | `config` y `auth_config` (las 19 variables `CE_*`), `errores` y `errores_bd` (RFC 9457), `registro` (JSON + id de petición), `permisos` (niega por defecto), `sesion` y `supabase_auth` (verificación del token por JWKS, apagada por defecto), `bd` (pool asyncpg con el rol `ce_app`), `contexto_bd` (**la única puerta** para actuar como un usuario: transacción explícita, claims locales, `set local role authenticated`), `transacciones`, `perfiles_bd`, `sql_permitido`, `esquema_conocido`, `limite_frecuencia`, `almacen` y `almacen_supabase` (Storage, `CE_ALMACEN_MODO`), `funciones` y `funciones_supabase` (Edge Functions, `CE_FUNCIONES_MODO`) |
+| `src/control_entes/shared/` | `enmascarado` (enmascarado en el servidor, B-38) y `errores` |
+| `src/control_entes/herramientas/` | `openapi` (regenera o revisa `openapi.json`) y `esquema_conocido` |
+| `src/control_entes/modules/` | 11 módulos: `identidad`, `auditoria`, `catalogos`, `directorio`, `actividad`, `cruces`, `historico`, `requerimientos`, `sistema`, `cuentas` y `planes`; cada uno con las capas `api` (rutas y esquemas), `aplicacion` (casos de uso), `dominio` e `infraestructura` |
+| `tests/` | `unit/` (incluye los candados de código `test_candados_sql.py` y `test_candados_codigo.py`), `contrato/`, `permisos/`, `integracion/` (PostgreSQL real) y `prueba_real/` (solo lectura contra `control-entes-prueba`, solo con el flujo manual `backend-prueba-real.yml`; aún sin correr). `carga/` llega después |
 | `openapi.json` | contrato versionado; una prueba falla si no coincide con la app |
 | `Dockerfile` | imagen (usuario no root); se construye en GitHub Actions |
 | `.env.example` | solo nombres de variables, sin secretos |
@@ -51,4 +55,4 @@ Instalación en el servidor: [`docs/backend/INSTALACION_SERVIDOR.md`](../docs/ba
   declaración responde 403 y la aplicación no arranca.
 - Nada de claves secretas (`service_role`, `sb_secret_…`) ni datos reales; el backend las rechaza al arrancar.
 - Solo `core/contexto_bd.py` puede cambiar de rol o fijar claims; las consultas llevan sus valores por parámetros (`$1`, `$2`...). Un candado de pruebas lo vigila.
-- Todavía sin conexión a Supabase ni a producción (bloque D, con aprobación de Erika). El rol `ce_app` lo crea `supabase/37_rol_aplicacion.sql` (sin contraseña: se fija aparte).
+- Todavía sin conexión real a Supabase ni a producción: `CE_BD_URL` vacía y `CE_AUTH_MODO`, `CE_ALMACEN_MODO` y `CE_FUNCIONES_MODO` apagados por defecto (bloque D, con aprobación de Erika). El rol `ce_app` lo crea `supabase/37_rol_aplicacion.sql` (sin contraseña: se fija aparte); ejecutado en `control-entes-prueba` el 7-dic-2026, no en producción.
