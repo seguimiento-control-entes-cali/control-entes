@@ -43,14 +43,18 @@ const MUTACIONES = {
   sin_recalcular_al_cambiar: ['v_calcular := new.telefono is distinct from old.telefono\n                  or (', 'v_calcular := ('],
   secretario_ve_completo: ['return public.ocultar_celular(v_num);', 'return v_num;'],
   sin_proteger_auditoria: ["foreach k in array array['telefono_cifrado', 'telefono_huella'] loop", "foreach k in array array['xx'] loop"],
-  sin_llenar_notificaciones: ['where public.celular_normalizar(n.telefono) is not null', 'where false and public.celular_normalizar(n.telefono) is not null'],
+  sin_llenar_notificaciones: [' where (n.telefono_huella is distinct from', ' where false and (n.telefono_huella is distinct from'],
   ve_otra_dependencia: ["or (v_rol in ('secretario', 'enlace') and v_org = public.current_dep_name())", "or v_rol in ('secretario', 'enlace')"],
   columnas_editables: ['new.telefono_cifrado := old.telefono_cifrado;', 'new.telefono_cifrado := new.telefono_cifrado;'],
   internas_abiertas: ['public.celular_descifrar(bytea), public.celular_huella(text), public.celular_mantener()\n  from public, anon, authenticated, service_role;',
     'public.celular_descifrar(bytea), public.celular_huella(text), public.celular_mantener()\n  from public, anon;'],
   huella_sin_normalizar: ['declare v_n text := public.celular_normalizar(p);', 'declare v_n text := p;'],
   sin_indice_unico: ['create unique index if not exists ux_directorio_telefono_huella on public.directorio (telefono_huella) where telefono_huella is not null;', ''],
-  rol_inactivo_ve: ['if v_rol is null then return null; end if;', "if v_rol is null then v_rol := 'admin'; end if;"]
+  rol_inactivo_ve: ['if v_rol is null then return null; end if;', "if v_rol is null then v_rol := 'admin'; end if;"],
+  // Validador (8-dic-2026): V42-1 sin coalesce un secretario/enlace sin dependencia ve los últimos 4 de todo;
+  // V42-2 el llenado solo mira nulos y conserva lo escrito a mano durante la reversa
+  sin_dependencia_ve: ['public.current_dep_name()), false);', 'public.current_dep_name()), null);'],
+  llenado_solo_nulos: ['   where (d.telefono_huella is distinct from public.celular_huella(d.telefono)', '   where (d.telefono_huella is null']
 };
 const MUTAR = process.env.CE_MUTAR || '';
 let SCRIPT_42 = leerScript('42_cifrado_celular.sql');
@@ -76,7 +80,9 @@ const U = {
   enlA: ['00000000-0000-4000-8000-0000000042a5', 'enlace', 'A', true],
   secB: ['00000000-0000-4000-8000-0000000042a6', 'secretario', 'B', true],
   adminInactivo: ['00000000-0000-4000-8000-0000000042a7', 'admin', null, false],
-  enlInactivo: ['00000000-0000-4000-8000-0000000042a8', 'enlace', 'A', false]
+  enlInactivo: ['00000000-0000-4000-8000-0000000042a8', 'enlace', 'A', false],
+  secSinDep: ['00000000-0000-4000-8000-0000000042a9', 'secretario', null, true], // activa, sin dependencia asignada (validador)
+  enlSinDep: ['00000000-0000-4000-8000-0000000042aa', 'enlace', null, true]
 };
 const TEL_A = '573001234567', TEL_B = '573109876543', TEL_DEP = '573205550001', TEL_NOTIF = '573001112233';
 
@@ -307,6 +313,23 @@ falla(await ver(db, 'anon', 'directorio', idA), /permission denied/, '3f. anon n
 eq(valor(await ver(db, 'admin', 'directorio', 999999)), null, '3g. un id que no existe: nulo');
 eq(valor(await ver(db, 'admin', 'directorio', idSin)), null, '3h. fila sin celular: nulo');
 falla(await ver(db, 'admin', 'profiles', 1), /no tiene celular protegido/, '3i. otra tabla: error claro');
+// 3v. (validador, V42-1) secretario o enlace activo SIN dependencia: la política RLS no le deja ver nada; telefono_de tampoco
+for (const quien of ['secSinDep', 'enlSinDep']) {
+  eq((await como(db, quien, 'select count(*)::int as c from public.directorio')).filas[0].c, 0, `3v. ${quien}: RLS no le muestra el directorio`);
+  eq(valor(await ver(db, quien, 'directorio', idA)), null, `3v. ${quien}: telefono_de del directorio es nulo`);
+  eq(valor(await ver(db, quien, 'notificaciones', nId)), null, `3v. ${quien}: telefono_de de notificaciones es nulo`);
+}
+// 3w. (validador) telefono_de y RLS dicen lo mismo: para cada cuenta y cada fila con celular, hay valor sí y solo si la fila es visible
+for (const quien of Object.keys(U)) {
+  for (const [tabla, filtro] of [['directorio', "telefono <> ''"], ['notificaciones', "telefono <> ''"], ['dependencias', "telefono <> ''"]]) {
+    const todas = (await db.query(`select id from public.${tabla} where ${filtro} order by id`)).rows.map(x => x.id);
+    const visibles = new Set((await como(db, quien, `select id from public.${tabla} where ${filtro}`)).filas.map(x => x.id));
+    for (const id of todas) {
+      const v = valor(await ver(db, quien, tabla, id));
+      eq(v !== null, visibles.has(id), `3w. ${quien}, ${tabla} ${id}: telefono_de ${v === null ? "nulo" : "con valor"} y RLS ${visibles.has(id) ? "visible" : "oculta"}`);
+    }
+  }
+}
 // 3j. fila aún sin cifrar (compatible): se usa la columna actual, con la misma regla de ocultar
 // el dueño de la base deja la fila como una fila vieja (con el disparador apagado, porque encendido repone lo que había)
 await db.exec(`alter table public.directorio disable trigger trg_dir_zcelular;
@@ -439,11 +462,26 @@ eq(valor(await ver(db, 'admin', 'directorio', idA)), COMPLETO, '6h. y el adminis
 await como(db, 'admin', `update public.directorio set telefono = '3140005555' where id = ${idA}`, { guardar: true });
 eq((await cif(idA)).c, null, '6i. con la reversa aplicada, un cambio de celular ya no cifra (no deja un número viejo cifrado)');
 eq(valor(await ver(db, 'admin', 'directorio', idA)), '573140005555', '6j. y telefono_de devuelve el número nuevo, no uno viejo');
+// 6o. (validador, V42-2) con la reversa aplicada los disparadores están apagados: un administrador puede escribir por la API valores
+// falsos en las columnas nuevas. Al repetir el 42 deben reemplazarse (antes solo se llenaban las filas con nulos).
+await como(db, 'admin', `update public.directorio set telefono_huella = 'falsa', telefono_cifrado = '\\x00'::bytea where id = ${idB}`, { guardar: true });
+await como(db, 'admin', `update public.directorio set telefono_huella = 'falsa-sin-celular', telefono_cifrado = '\\x01'::bytea where id = ${idSin}`, { guardar: true });
+eq((await cif(idB)).h, 'falsa', '6o. (preparación) con la reversa, lo escrito a mano queda');
 const rev2 = await ejecutarYVerificar(db, DESHACER);
 eq(rev2.disparadores_apagados, true, '6k. la reversa se puede repetir');
 const v6 = await ejecutarYVerificar(db, SCRIPT_42);
 eq(Object.entries(v6).filter(([, v]) => v !== true).map(([k]) => k), [], '6l. volver a ejecutar el 42 deja todo como antes (verificación en true)');
 eq((await cif(idA)).h, huellaJs('573140005555'), '6m. y vuelve a llenar las columnas');
+// (la reversa repetida ya vació lo escrito a mano; se vuelve a escribir con los disparadores apagados y se repite el 42)
+await ejecutarYVerificar(db, DESHACER);
+await como(db, 'admin', `update public.directorio set telefono_huella = 'falsa', telefono_cifrado = '\\x00'::bytea where id = ${idB}`, { guardar: true });
+await como(db, 'admin', `update public.directorio set telefono_huella = 'falsa-sin-celular', telefono_cifrado = '\\x01'::bytea where id = ${idSin}`, { guardar: true });
+await db.query(`update public.directorio set telefono_huella = null where id = $1`, [idA]); // solo la huella vacía
+const v6b = await ejecutarYVerificar(db, SCRIPT_42);
+eq(Object.entries(v6b).filter(([, v]) => v !== true).map(([k]) => k), [], '6p. repetir el 42 tras escribir a mano durante la reversa: verificación en true');
+eq((await cif(idB)).h, huellaJs(TEL_B), '6q. la huella falsa se reemplaza por la del celular');
+eq((await db.query('select public.celular_descifrar(telefono_cifrado) as t from public.directorio where id = $1', [idB])).rows[0].t, TEL_B, '6r. el cifrado falso se reemplaza');
+eq([(await cif(idSin)).c, (await cif(idSin)).h], [null, null], '6s. en una fila sin celular, lo escrito a mano se vacía');
 eq((await db.query(`select count(*)::int as c from pg_trigger where tgname like 'trg\_%zcelular' and tgenabled = 'O'`)).rows[0].c, 3, '6n. los tres disparadores quedan encendidos');
 await db.close();
 fs.rmSync(tmp, { recursive: true, force: true });

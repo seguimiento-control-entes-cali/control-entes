@@ -12,11 +12,13 @@ Reemplaza, para DATIC, a `docs/MODELO_DE_DATOS.md`, que quedó desactualizado (d
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
   idempotente y con verificación al final (CLAUDE.md, «Seguridad», regla de Supabase). Existen del `01` al `44`, sin el
-  `35` (reservado), el `42` ni el `43` (todavía no escritos: el 42 será el cifrado del celular y el 43 «Registrar la
-  suscripción», según CLAUDE.md, «NUMERACIÓN Y SESIONES EN PARALELO»). Listado: `ls supabase/` en esta tarea.
+  `35` (reservado) ni el `43` (en construcción: «Registrar la suscripción», según CLAUDE.md, «NUMERACIÓN Y SESIONES EN
+  PARALELO»). El `42` (cifrado del celular, PR #151) agrega a `dependencias`, `directorio` y `notificaciones` las columnas
+  `telefono_cifrado` y `telefono_huella`, pero NO va en el instalador ni en la huella del esquema (necesita el secreto de Vault):
+  ver `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`. Listado: `ls supabase/` en esta tarea.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts (`scripts/generar-instalador.mjs`; no se edita
   a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41 y 44; no contiene el 11 (datos reales), el 15
-  (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`) (`supabase/00_instalar_todo.sql:4-5`).
+  (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`) ni el 42 (necesita el secreto de Vault) (`supabase/00_instalar_todo.sql:4-5`).
 - **Los nombres, tipos, llaves, índices, disparadores, funciones y políticas de las tablas de abajo se tomaron de
   `supabase/huella_esquema.json`**, la «huella» del esquema `public`: `npm run bd:huella` instala el `00` en un
   PostgreSQL local en memoria (PGlite) y corre la consulta de solo lectura `supabase/consultas/huella_esquema.sql`

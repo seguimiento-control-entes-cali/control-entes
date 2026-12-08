@@ -1,11 +1,11 @@
 # Script 42 · Cifrado del celular en modo compatible (C1 a C4)
 
-Estado (8-dic-2026): **hecho en el repositorio, sin validar por otro agente y NO ejecutado en Supabase** (ni en prueba ni en
+Estado (8-dic-2026): **hecho en el repositorio, VALIDADO CON CORRECCIONES por otro agente (`docs/backend/VALIDACION_SCRIPT_42.md`) y NO ejecutado en Supabase** (ni en prueba ni en
 producción). Decisión de origen: Erika, 5-dic-2026 (C0 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`): pgcrypto con la clave en
 Vault; número completo para alcalde, control interno y admin (respaldo); secretario y enlace, solo los últimos 4 dígitos.
 
 Archivos: `supabase/42_cifrado_celular.sql` (el script), `supabase/consultas/lectura_previa_42.sql` (solo lectura),
-`supabase/consultas/deshacer_42.sql` (reversa), `tests/cifrado-celular-42.test.mjs` (152 verificaciones en PGlite).
+`supabase/consultas/deshacer_42.sql` (reversa), `tests/cifrado-celular-42.test.mjs` (233 verificaciones en PGlite tras la validación).
 
 ## 1. Qué hace
 
@@ -68,16 +68,27 @@ Comprobación sin ver la clave: `select name, length(decrypted_secret) >= 32 fro
   tablas, **no** Vault. Una copia restaurada en otro proyecto trae el texto cifrado pero no la clave.
 - Hoy producción está en el plan gratuito de Supabase, sin copias del proveedor (CLAUDE.md, hallazgo F-1).
 
-Procedimiento propuesto (por aprobar con Erika y DATIC; no se ha hecho nada):
-1. Después de crear la clave en producción, Erika la lee ella misma en el SQL Editor
-   (`select decrypted_secret from vault.decrypted_secrets where name = 'ce_clave_celular';`) y la guarda **fuera de línea**:
-   en el gestor de contraseñas institucional que indique DATIC o en un sobre sellado, **en dos lugares distintos** y con dos
-   personas autorizadas (Erika y quien designe DATIC). Nunca por correo, chat, repositorio ni a Claude.
-2. Anotar en un lugar aparte (no la clave) la fecha de creación, el nombre `ce_clave_celular`, el proyecto y quién la custodia.
-3. Prueba de recuperación una vez: con la clave guardada, descifrar un celular de la base de prueba con la clave del sobre
-   (`select extensions.pgp_sym_decrypt(telefono_cifrado, '<clave>') from public.directorio limit 1;`, solo en prueba y con datos
-   ficticios) para confirmar que el papel sirve.
-4. **Rotación de clave: no hay script todavía** (por proponer: un script nuevo que re-cifre con la clave vieja y la nueva y recalcule
+Procedimiento propuesto (por aprobar con Erika y DATIC; no se ha hecho nada). Ajustado por el validador (8-dic-2026,
+`docs/backend/VALIDACION_SCRIPT_42.md` §4) para que la clave nunca quede escrita en el texto de una consulta (el SQL Editor guarda
+el historial de consultas y la base puede registrar el texto de las órdenes; el resultado de una consulta no se guarda así):
+1. La clave se crea DENTRO de la base con la línea de §2 (no se escribe en ningún lado). Antes de hacerlo y mientras dura el
+   paso 2, la extensión Claude in Chrome **no** debe estar conectada a esa pestaña (así la clave no pasa por la conversación).
+2. Erika la lee ella misma en el SQL Editor (`select decrypted_secret from vault.decrypted_secrets where name = 'ce_clave_celular';`)
+   y la guarda **fuera de línea**: en el gestor de contraseñas institucional que indique DATIC o impresa en sobre sellado, **en dos
+   lugares distintos** y con dos custodios (Erika y quien designe DATIC). Nunca por correo, chat, repositorio, captura de pantalla
+   ni a Claude. Cada proyecto tiene su propia clave: la de `control-entes-prueba` no necesita custodia (son datos ficticios).
+3. Anotar en un lugar aparte (no la clave) la fecha de creación, el nombre `ce_clave_celular`, el proyecto y quién la custodia,
+   y la **huella** de la clave: `select encode(extensions.digest(decrypted_secret, 'sha256'), 'hex') from vault.decrypted_secrets
+   where name = 'ce_clave_celular';` (la huella no permite reconstruir la clave y sí comprobarla).
+4. Prueba de recuperación (una vez y cada vez que cambie el custodio): calcular la SHA-256 de la copia guardada en el propio equipo
+   de Erika, sin internet (en PowerShell: un ayudante como el de `ce_app`, que lee la clave de un archivo temporal y lo borra) y
+   compararla con la huella del paso 3. Si coinciden, la copia sirve. **No** escribir la clave dentro de una consulta SQL para
+   probarla (quedaría en el historial).
+5. Recuperación real (otro proyecto u otro servidor): crear el secreto con el valor guardado. Ese único paso sí escribe la clave en una
+   consulta; hacerlo en una sesión que Erika controle y borrar después esa consulta del historial del SQL Editor (o usar `psql`).
+   Alternativa de Supabase, sin escribir la clave: un restaurado al MISMO proyecto, o «restaurar en un proyecto nuevo», conservan la
+   llave de Vault (documentación oficial de Vault, consultada el 8-dic-2026); un `pg_dump`/`pg_restore` manual a otro proyecto NO.
+6. **Rotación de clave: no hay script todavía** (por proponer: un script nuevo que re-cifre con la clave vieja y la nueva y recalcule
    las huellas). Mientras tanto la clave no se cambia: cambiarla en Vault dejaría todo lo cifrado ilegible (la prueba lo demuestra:
    «Wrong key or corrupt data») y rompería la unicidad por huella.
 
@@ -134,8 +145,9 @@ La protección de la auditoría se queda (el cifrado nunca debe grabarse allí).
   se evalúa antes que el de la huella (se creó antes).
 - **2.6.2 y 3.0.** Escriben con listas de campos (`src/js/10-historico-y-directorio-datos.js:223-231`, `frontend/src/datos/supabase/index.ts:1142-1150`
   y `:412-420`) y leen `directorio` con `select('*')` pero arman objetos con los campos que usan (`10-historico…js:208-216`); lo que escriban en
-  las columnas nuevas se ignora. Por verificar: que `src/js/04-capa-de-datos.js:315` (`dependencias`, `select('*')`) no vuelque la fila completa
-  en un lugar visible (solo se leyó la línea de la consulta).
+  las columnas nuevas se ignora. La 2.x está retirada desde el 20-nov-2026 (`src/index.html:5-12` redirige a /v3/), así que su `select('*')` de
+  `src/js/04-capa-de-datos.js:315` ya no corre para los usuarios; la 3.0 lee `dependencias` con lista de columnas
+  (`frontend/src/datos/supabase/index.ts:330`) y no recibe el cifrado ni la huella (validador, 8-dic-2026).
 - **Auditoría.** Ver §1. Las 125 filas viejas con el celular completo en producción no cambian (decisión C9-b abierta).
 - **Copia de seguridad.** `respaldo_lote` usa `select *` por tabla (`23_respaldo_texto.sql:35-36`): incluye las columnas nuevas sin cambiar
   la función `respaldo`. Los dos formatos de copia anteriores al 42 se restauran igual.
@@ -144,12 +156,12 @@ La protección de la auditoría se queda (el cifrado nunca debe grabarse allí).
 
 ## 8. Pruebas (PGlite, clave ficticia que nace en la prueba)
 
-`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/cifrado-celular-42.test.mjs` → 152 verificaciones:
+`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/cifrado-celular-42.test.mjs` → 233 verificaciones (152 del implementador + 81 del validador: `telefono_de` igual a RLS cuenta por cuenta y fila por fila, cuentas sin dependencia y valores escritos a mano durante la reversa):
 protecciones (sin Vault, sin secreto, clave corta, sin el 41, función desconocida), llenado (HMAC calculado en la prueba, el cifrado
 no contiene el número, la columna actual y `updated_at` intactos), auditoría sin cifrado y con cadena íntegra, disparadores, unicidad,
 `telefono_de` por rol (8 cuentas), internas cerradas, repetición, el 41 repetido, copia y restauración (incluida una copia anterior al 42 y
 otra clave), sin el secreto, lectura previa y reversa.
 
-Mutaciones (`CE_MUTAR=<nombre>`; la prueba debe fallar) — las 10 fallaron (8-dic-2026): `sin_recalcular_al_cambiar` (2d), `secretario_ve_completo`
+Mutaciones (`CE_MUTAR=<nombre>`; la prueba debe fallar) — las 12 fallaron (8-dic-2026; repetidas por el validador con el script final; `sin_dependencia_ve` y `llenado_solo_nulos` son del validador): `sin_recalcular_al_cambiar` (2d), `secretario_ve_completo`
 (3a), `sin_proteger_auditoria` (la autoprueba del script), `sin_llenar_notificaciones` (1a), `ve_otra_dependencia` (3a), `columnas_editables` (2g),
 `internas_abiertas` (1a), `huella_sin_normalizar` (la autoprueba del script), `sin_indice_unico` (1a), `rol_inactivo_ve` (3a).

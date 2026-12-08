@@ -190,8 +190,11 @@ begin
   if p_tabla = 'dependencias' then
     v_visible := true;
   else
-    v_visible := v_rol in ('admin', 'alcalde', 'control_interno')
-                 or (v_rol in ('secretario', 'enlace') and v_org = public.current_dep_name());
+    -- coalesce: un secretario o enlace SIN dependencia asignada (current_dep_name() nulo) da NULL en la comparación;
+    -- sin coalesce, «if not NULL» no entra y vería los últimos 4 de todo (validación del 8-dic-2026, hallazgo V42-1;
+    -- mismo error que corrigió el script 36). La política RLS con NULL niega; aquí también.
+    v_visible := coalesce(v_rol in ('admin', 'alcalde', 'control_interno')
+                 or (v_rol in ('secretario', 'enlace') and v_org = public.current_dep_name()), false);
   end if;
   if not v_visible then return null; end if;
 
@@ -258,25 +261,28 @@ revoke execute on function public.audit_ocultar_celular(jsonb) from public, anon
 -- 5. Llenado inicial (C2), ANTES de crear los disparadores (así cada fila se cifra una sola vez) ----------------------
 -- Directorio: sin revalidar ni cambiar updated_at (la validación de 07_correo_institucional.sql:44 pone updated_at en now();
 -- mismo cuidado que el script 32). Si algo falla, la transacción entera se deshace y el disparador queda como estaba.
+-- Se recalcula toda fila cuya huella no sea la del celular actual o cuyo cifrado falte o sobre. Así, al repetir el 42
+-- después de la reversa (disparadores apagados), lo que alguien haya escrito a mano en las columnas nuevas mientras tanto
+-- se reemplaza (validación del 8-dic-2026, hallazgo V42-2); una fila ya correcta no se toca (su texto cifrado no cambia).
 do $$
 begin
   alter table public.directorio disable trigger trg_dir_validar;
   update public.directorio d
      set telefono_cifrado = public.celular_cifrar(d.telefono), telefono_huella = public.celular_huella(d.telefono)
-   where public.celular_normalizar(d.telefono) is not null
-     and (d.telefono_cifrado is null or d.telefono_huella is null);
+   where (d.telefono_huella is distinct from public.celular_huella(d.telefono)
+      or (d.telefono_cifrado is null) <> (public.celular_normalizar(d.telefono) is null));
   alter table public.directorio enable trigger trg_dir_validar;
 end $$;
 
 update public.dependencias d
    set telefono_cifrado = public.celular_cifrar(d.telefono), telefono_huella = public.celular_huella(d.telefono)
- where public.celular_normalizar(d.telefono) is not null
-   and (d.telefono_cifrado is null or d.telefono_huella is null);
+ where (d.telefono_huella is distinct from public.celular_huella(d.telefono)
+    or (d.telefono_cifrado is null) <> (public.celular_normalizar(d.telefono) is null));
 
 update public.notificaciones n
    set telefono_cifrado = public.celular_cifrar(n.telefono), telefono_huella = public.celular_huella(n.telefono)
- where public.celular_normalizar(n.telefono) is not null
-   and (n.telefono_cifrado is null or n.telefono_huella is null);
+ where (n.telefono_huella is distinct from public.celular_huella(n.telefono)
+    or (n.telefono_cifrado is null) <> (public.celular_normalizar(n.telefono) is null));
 
 -- 6. Unicidad por huella en el directorio (igual regla que ux_directorio_telefono, 06:62) y disparadores ---------------
 create unique index if not exists ux_directorio_telefono_huella on public.directorio (telefono_huella) where telefono_huella is not null;
