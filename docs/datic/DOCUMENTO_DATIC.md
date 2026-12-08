@@ -7,6 +7,8 @@
 > `docs/datic/RESUMEN_EJECUTIVO.md` y los demás documentos de `docs/datic/` (ARQUITECTURA, MODELO_DE_DATOS, SEGURIDAD,
 > FUNCIONALIDADES, INSTALACION_Y_MIGRACION, CALIDAD_Y_PRUEBAS, LIMITACIONES_Y_PENDIENTES, PREGUNTAS_FRECUENTES_TI). Solo se
 > corrigieron aquí cinco frases falsas, marcadas con «corregido el 7-dic-2026». Se conserva como historia; no se actualiza.
+> El 7-dic-2026 en la noche se corrigieron además tres frases sobre el estado del backend que ya no eran ciertas, marcadas
+> con «corregido el 7-dic-2026, noche»; el estado vigente está en `LIMITACIONES_Y_PENDIENTES.md` L-13 y `ARQUITECTURA.md` §6.
 
 **Para:** Departamento Administrativo de Tecnologías de la Información y las Comunicaciones (DATIC), Alcaldía Distrital
 de Santiago de Cali · **Cita:** 11 de diciembre de 2026 · **Fecha del documento:** 5 de diciembre de 2026
@@ -46,7 +48,7 @@ auditoría en línea; el seguimiento sigue a cargo de Control Interno.
 | Versión 2.6.2 (HTML y JavaScript) | En uso, publicada el 10-nov-2026 en GitHub Pages | `package.json:3`; `CLAUDE.md` («Qué es la aplicación») |
 | Versión 3.0 (React y TypeScript) | En uso en `/v3/` del mismo sitio, conectada a la misma base | `.github/workflows/publicar.yml:9-16`; `docs/ENTREGA_DATIC.md:39` |
 | Base de datos, usuarios, archivos y tareas | Supabase (PostgreSQL 17.11 en producción, medido el 4-dic-2026) | `docs/backend/PREGUNTAS_ABIERTAS.md:21` |
-| Backend propio (Python, FastAPI) | En construcción: cimiento terminado y muy probado, **sin módulos de negocio todavía**; aún no se puede recibir para producción | `docs/backend/PLAN_CONSTRUCCION.md:26-84`; `docs/backend/AUDITORIA_DATIC.md:19-24` (AD-1) |
+| Backend propio (Python, FastAPI) | En construcción y sin conectar: al 7-dic-2026 en la noche tiene los módulos de requerimientos, sistema y cuentas y la lectura de planes, validados por otro agente; faltan las escrituras de planes y el enmascarado (`LIMITACIONES_Y_PENDIENTES.md` L-13; corregido el 7-dic-2026, noche); aún no se puede recibir para producción | `docs/backend/PLAN_CONSTRUCCION.md:26-84`; `docs/backend/AUDITORIA_DATIC.md:19-24` (AD-1) |
 
 **Qué se necesita de DATIC (detalle en el §9).**
 1. **Decidir dónde vive la producción.** Hoy está en el plan gratuito de Supabase: sin acuerdo de servicio, sin copias del
@@ -321,8 +323,10 @@ y ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`).
 
 **Usuario por transacción.** El backend entra con el rol `ce_app` (sin permisos propios ni BYPASSRLS) y en cada transacción se
 convierte en `authenticated` con los datos del usuario real, así que la RLS y la auditoría siguen funcionando igual
-(`docs/backend/PLAN_CONSTRUCCION.md:101-103`). El script 37 que crea ese rol **no se ha ejecutado** en Supabase: requiere el «sí»
-expreso de Erika (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:247-249`).
+(`docs/backend/PLAN_CONSTRUCCION.md:101-103`). El script 37 que crea ese rol se ejecutó **solo en el proyecto de prueba**
+el 7-dic-2026 en la noche, con el «sí» de Erika, y el rol quedó sin contraseña; en producción no se ha ejecutado y antes hay
+que decidir con DATIC el riesgo de `pg_net` (`docs/backend/VALIDACION_SCRIPT_37.md` §9; `SEGURIDAD.md` §9.5; corregido el
+7-dic-2026, noche).
 
 **Pruebas (cifras escritas, no repetidas en esta tarea).** 873 pasan y 3 fallos esperados con PostgreSQL 17.12 en UTC y
 America/Bogota (`docs/backend/PLAN_CONSTRUCCION.md:230`; registro de Actions citado en `docs/backend/AUDITORIA_DATIC.md` §2).
@@ -339,7 +343,7 @@ servidor propio o con PostgreSQL propio habría que adaptarlo.
 |---|---|---|---|
 | A | Esqueleto sin base | Validado | `PLAN_CONSTRUCCION.md:26-65` |
 | B | Base local con RLS, seguridad del contexto, token, primeros módulos | Parte 1 validada; rondas 2 a 4 sin registrar su validación (AD-12); B-23 (token) en curso; B-24 a B-27 pendientes | `:71-84` |
-| C | Módulos de negocio (catálogos a planes, enmascarado) | Pendiente | `:233-247` |
+| C | Módulos de negocio (catálogos a planes, enmascarado) | En curso: B-34 a B-37 hechos y validados, salvo las partes 2 a 4 de planes (la 2, en validación); B-38 en curso (corregido el 7-dic-2026, noche) | `:233-247`; `LIMITACIONES_Y_PENDIENTES.md` L-13 |
 | D | Prueba real en el proyecto de prueba, alojamiento, carga | Pendiente; alojamiento y carga bloqueados por DATIC | `:249-257` |
 | E | Conexión de la 3.0 | Pendiente | `:259-265` |
 
