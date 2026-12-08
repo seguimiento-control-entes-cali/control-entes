@@ -296,6 +296,10 @@ begin
       for each row execute function public.celular_mantener();
   end if;
 end $$;
+-- Si alguien los apagó con la reversa (consultas/deshacer_42.sql), al repetir el 42 vuelven a quedar encendidos.
+alter table public.directorio     enable trigger trg_dir_zcelular;
+alter table public.notificaciones enable trigger trg_notif_zcelular;
+alter table public.dependencias   enable trigger trg_deps_zcelular;
 
 -- 7. Autoprueba: si algo no da lo esperado, se deshace todo. -------------------------------------------------------------
 do $$

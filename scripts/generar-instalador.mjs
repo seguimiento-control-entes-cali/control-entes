@@ -12,6 +12,7 @@
      15  ya no hace nada (la programación de tareas pasó al 21).
      21  programa las tareas (pg_cron) leyendo la bóveda: se ejecuta aparte, solo donde haya que programarlas.
      25  aviso diario de planes (pg_cron, apagado); 38  copia de seguridad diaria (cambia una tarea de pg_cron): igual que el 21.
+     42  cifrado del celular: se detiene si no existe el secreto ce_clave_celular en Vault, que se crea aparte y no existe en un proyecto vacío.
    Los begin; y commit; propios de cada script se quitan: todo el instalador va en una sola transacción.
    ===================================================================== */
 import fs from 'node:fs';
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(RAIZ, 'supabase');
 const SALIDA = path.join(DIR, '00_instalar_todo.sql');
-export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas' };
+export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault' };
 /* Las 27 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
 const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones',
   'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos',
