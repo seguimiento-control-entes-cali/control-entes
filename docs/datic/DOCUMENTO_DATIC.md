@@ -571,7 +571,8 @@ dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y s
 **Cifra:** **141 agentes del proyecto al 8-dic-2026** (cuarto corte): 50 implementadores, 67 validadores independientes
 y 24 de análisis, diseño, auditoría, documentos y demo (107 con el modelo Opus y 34 con Sonnet). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
-actualiza cada vez que se crea un agente.
+actualiza cada vez que se crea un agente: después del cuarto corte se anotaron 14 más (155 al 8-dic-2026, 9:30 a. m.; por
+validar como quinto corte).
 
 | Rol | Qué hace | Qué revisa | Qué NO puede hacer |
 |---|---|---|---|
@@ -608,9 +609,10 @@ flowchart LR
 - **Cuidado del equipo:** como máximo 2 o 3 agentes a la vez y uno solo con pruebas pesadas; lo pesado se corre en GitHub
   Actions (decisión de Erika registrada en la memoria de trabajo de Claude; **por anotar en el repositorio**).
 
-**PR en GitHub** (API de GitHub, consulta del 5-dic-2026 a las 15:41 UTC; se vuelve a consultar justo antes del 11-dic): **88 PR**
-creados, **81 unidos**, 0 cerrados sin unir y 7 abiertos en borrador (#78, #82, #84, #85, #86, #87, #88). El primero se unió el
-8-nov-2026 y el último, el #83 (auditoría DATIC), el 5-dic-2026 a las 15:25 UTC.
+**PR en GitHub** (API de GitHub, consulta del 8-dic-2026 a las 14:33 UTC = 9:33 a. m. de Colombia; se vuelve a consultar
+justo antes del 11-dic): **140 PR** creados, **138 unidos**, 1 cerrado sin unir (#93) y 1 abierto en borrador (#84). El
+primero se unió el 8-nov-2026 y el último, el #140 (contrato de errores, candado del histórico y pool del backend), el
+8-dic-2026 a las 12:59 UTC. (Consulta anterior, 5-dic-2026 15:41 UTC: 88 PR, 81 unidos.)
 
 **Ejemplo real de validación.** En el bloque B1 del backend los validadores sembraron 81 ataques de SQL que antes pasaban; hoy
 ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`). Al mismo tiempo, el auditor señaló que esa ronda se unió
