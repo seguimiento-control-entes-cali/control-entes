@@ -1,0 +1,397 @@
+# Prueba de carga del backend (B-44)
+
+> **Estado (8-dic-2026):** herramienta, flujo de GitHub Actions y guardas **hechos, sin validar por otro agente**.
+> La **parte 2** (base desechable) **sí se corrió** en Actions el 8-dic-2026: corrida 48091131296, commit `b0eaddb`,
+> 9 trabajos (80/150/240 usuarios × volumen ×1/×10/×100), resultados en §8.2 y hallazgos en §8.3. La **parte 1**
+> (`control-entes-prueba`) **no se ha corrido**: sigue «por medir» (§5). Nada de este documento se ejecutó contra
+> Supabase.
+>
+> Rama `feat/backend-b44-prueba-carga`. Paso B-44 de [PLAN_CONSTRUCCION.md](PLAN_CONSTRUCCION.md); diseño en
+> [DISENO_BACKEND.md](DISENO_BACKEND.md) §8 («Concurrencia para unos 80 usuarios»); preguntas P28 y P25 de
+> [`docs/LEY_1581_README.md`](../LEY_1581_README.md) (líneas 212 y 215) y P-06 y P-28 de
+> [PREGUNTAS_ABIERTAS.md](PREGUNTAS_ABIERTAS.md).
+
+## 1. En pocas palabras
+
+* **Meta (decisión de Erika, 8-dic-2026):** el backend debe atender **240 personas a la vez** (3 veces las ~80 de hoy)
+  con respuesta **menor de 2 segundos** por pantalla (B-00b). Se mide con **80, 150 y 240** usuarios.
+* **Pregunta que responde:** ¿aguanta el **plan gratuito de Supabase** (Nano) o hace falta otro tamaño o el servidor de
+  la Alcaldía? ¿Cuántas copias del backend y cuántas conexiones por copia?
+* **Dos partes**, las dos en GitHub Actions (nunca en el portátil, nunca contra producción):
+  1. **Concurrencia real, solo lectura,** contra `control-entes-prueba` (mismo plan Nano que producción) por el pooler.
+  2. **Volumen y escrituras** en una base PostgreSQL **desechable** del propio runner, con datos ficticios ×1, ×10 y
+     ×100 y verificación de la cadena de auditoría al final.
+
+Datos del plan (documentación oficial de Supabase «Compute and Disk», leída por el coordinador el 8-dic-2026):
+
+| Plan | CPU | Memoria | Conexiones directas máx. | Clientes del pooler máx. |
+|---|---|---|---|---|
+| Gratuito = **Nano** | compartida | hasta 0,5 GB | 60 | 200 |
+| Micro (~10 USD/mes) | 2 núcleos ARM compartidos | 1 GB | 60 | 200 |
+
+## 2. Qué se prueba y dónde
+
+| | Parte 1 · «real» | Parte 2 · «local» |
+|---|---|---|
+| Base | `control-entes-prueba` (`znyodmfsuqegjhaknggt`), plan Nano | PostgreSQL 17.12 en un contenedor del runner, se destruye al terminar |
+| Conexión | Pooler de Supabase en modo transacción (puerto 6543), rol `ce_app` (secreto `CE_PRUEBA_BD_URL`, el mismo de B-43) | Directa al contenedor, rol `ce_app` con contraseña aleatoria en memoria |
+| Datos | Los que tenga la base de prueba (hoy muy pocos: §5) | Ficticios ×1, ×10 o ×100 del volumen de producción (`backend/tests/carga/sql/volumen_ficticio.sql`) |
+| Operaciones | **Solo lectura** (solo `GET`) | Lecturas **y** escrituras: registrar acceso, crear y cerrar un requerimiento con PDF, reportar un avance |
+| Backend | `control_entes.main:app_desde_entorno` **tal cual** se instala | El mismo, con el almacén de archivos simulado sobre la base (`tests/integracion/storage_en_base_local.py`) |
+| Mide | Latencia real hasta el Nano por el pooler, límite de conexiones, comportamiento con 80/150/240 | Efecto del volumen (P28), espera por el candado de la auditoría `727001` (P25), `verificar_cadena_auditoria()` |
+| Cuándo | A mano, con el secreto y las cuentas de §5 | A mano o con la etiqueta `prueba-carga` en una solicitud de cambios |
+
+Archivos:
+
+* `backend/tests/carga/ejecutar.py` — la herramienta (orquesta todo; `--help` explica cada opción).
+* `backend/tests/carga/escenario.py` — las pantallas, sus peticiones y sus pesos.
+* `backend/tests/carga/sesiones.py` — llave de prueba y JWKS local (§3).
+* `backend/tests/carga/guardas.py` — las barreras contra producción.
+* `backend/tests/carga/medicion.py` — percentiles, errores, peticiones por segundo y muestreo de conexiones.
+* `backend/tests/carga/preparar_local.py`, `servidor_local.py`, `sql/volumen_ficticio.sql` — la parte 2.
+* `backend/tests/carga/sql/cuentas_carga_prueba.sql` — preparación de la parte 1 (**no ejecutado**, §5).
+* `.github/workflows/backend-carga.yml` — el flujo de Actions.
+* `backend/tests/unit/test_carga_b44.py` — pruebas de las guardas, las sesiones, la medición y el flujo.
+
+Herramienta: **sin dependencias nuevas**. Usa `httpx2` (ya en el grupo `dev` de `backend/pyproject.toml`), `asyncio`,
+`asyncpg` y `uvicorn` (ya en las dependencias), y la ayuda de llaves de las pruebas de B-23 (`tests/ayudas_auth.par_ec`,
+que usa `cryptography`, ya en `uv.lock` por `pyjwt[crypto]`).
+
+## 3. Sesiones de prueba (sin cuentas ni contraseñas reales) y su guarda
+
+**Cómo valida hoy el backend el token** (`backend/src/control_entes/core/supabase_auth.py`, B-23): con
+`CE_AUTH_MODO=jwks` descarga las claves públicas del proyecto (JWKS) desde `CE_AUTH_JWKS_URL` (por defecto
+`<CE_SUPABASE_URL>/auth/v1/.well-known/jwks.json`, `core/auth_config.py`), las guarda en memoria y las renueva cada
+600 s sin bloquear a nadie; cada petición se verifica **localmente**: firma ES256/RS256, `iss`, `aud`, `role`,
+`iat`, `nbf`, `exp` y `sub` (`supabase_auth.py`, `_verificar_local` y `_sesion_de`). El rol y la dependencia **no**
+salen del token: se leen del perfil en la base (`core/perfiles_bd.py`).
+
+**Cómo genera sesiones la prueba** (`backend/tests/carga/sesiones.py`):
+
+1. En cada corrida se crea **en memoria** un par de llaves EC P-256 con un `kid` aleatorio (`carga-<16 hex>`). La llave
+   privada no se escribe en disco ni se imprime y desaparece al terminar el proceso.
+2. La llave **pública** se publica como JWKS en `http://127.0.0.1:<puerto>/jwks.json`, dentro del runner.
+3. El backend arranca con `CE_ENTORNO=prueba`, `CE_AUTH_MODO=jwks` y `CE_AUTH_JWKS_URL` apuntando a ese JWKS local: es
+   el **verificador real**, sin ningún atajo de código; solo cambia de dónde salen las claves.
+4. Cada usuario virtual recibe un token con los mismos claims de Supabase (`iss` = `<proyecto>/auth/v1`, `aud` y
+   `role` = `authenticated`, `aal` = `aal2`, `is_anonymous` = `false`) y el `sub` de una cuenta ficticia. Antes de
+   empezar, la herramienta llama `GET /api/v1/identidad/yo` con cada cuenta y descarta las que no tengan perfil activo.
+
+**Por qué es imposible activarlo en producción** (cuatro barreras independientes):
+
+| Barrera | Dónde | Prueba que falla si se quita |
+|---|---|---|
+| Un JWKS `http://localhost` se rechaza con `CE_ENTORNO=produccion` (ya existía) | `core/auth_config.py`, `_url_permitida` | `tests/unit/test_carga_b44.py::test_jwks_local_con_produccion_no_arranca` (último caso) |
+| **Nueva:** un JWKS local se rechaza si `CE_SUPABASE_URL` o `CE_BD_URL` nombran el proyecto de producción (`xnerfqmjgunqddpwpoep`), también escrito con `%`, aunque digan `CE_ENTORNO=prueba` | `core/auth_config.py`, `_toca_produccion` | `test_jwks_local_con_produccion_no_arranca` (tres primeros casos) |
+| La herramienta se detiene antes de crear la llave si `CE_ENTORNO=produccion`, si cualquier variable `CE_*` nombra producción, si la parte 1 no trae la cadena de `control-entes-prueba` (misma guarda de B-43) o si la parte 2 no usa un servidor local | `tests/carga/guardas.py` | `test_guardas_*` y `test_la_fabrica_de_la_parte_2_se_niega_con_produccion` |
+| El flujo de Actions vuelve a revisar la cadena (y oculta la contraseña) antes de instalar nada; la parte 1 nunca corre en solicitudes de cambios | `.github/workflows/backend-carga.yml` | `test_la_parte_real_nunca_corre_en_pull_request_y_es_la_unica_con_el_secreto` |
+
+Límite de la barrera nueva (validación B-44, `VALIDACION_B44.md` §2): reconoce producción por su identificador en el
+texto. Si un servidor tuviera `CE_ENTORNO` distinto de `produccion` y llegara a la base de producción por una
+dirección IP o un dominio propio (sin el identificador), solo quedaría la primera barrera. Por eso la regla de
+operación es que el servidor de producción **siempre** tenga `CE_ENTORNO=produccion`.
+
+Además, un token firmado con la llave de prueba **no sirve en ningún otro lado**: ni Supabase ni otro backend conocen
+esa llave (prueba: `test_el_verificador_real_acepta_el_token_de_prueba_y_rechaza_otra_llave`).
+
+**Qué parte del costo real queda FUERA de la medición y cómo se estima:**
+
+* **Verificar la firma:** queda DENTRO. En producción también se verifica localmente con la llave en memoria (mismo
+  código, mismo algoritmo ES256).
+* **Bajar el JWKS de Supabase Auth:** queda fuera (aquí se baja de 127.0.0.1). Ocurre **una vez cada 600 s por copia**
+  (`jwks_intervalo_s`, `core/auth_config.py`) y nunca bloquea una petición (`DISENO_BACKEND.md` §14.3). Se estima
+  con la parte 1, que mide 5 descargas del JWKS **público** de `control-entes-prueba` (dato «JWKS público… (ms)» del
+  resumen): su costo repartido entre las peticiones de 10 minutos es despreciable. **Por medir.**
+* **Respaldo `/auth/v1/user`** (`CE_AUTH_MODO=jwks_con_respaldo`): no se mide; no hace falta mientras el proyecto
+  use claves asimétricas (P-26 (1) respondida). Si se encendiera, cada token nuevo costaría una llamada a Supabase Auth
+  (caché de 30 s).
+* **Ingreso, renovación del token y código de dos pasos:** los hace el navegador directamente con Supabase Auth, no el
+  backend; no entran en esta prueba.
+
+## 4. Cómo se dispara y cómo repetirla en otro servidor
+
+### 4.1 En GitHub Actions
+
+* **A mano:** Actions → «Backend · prueba de carga (B-44)» → *Run workflow*. Entradas: `parte` (local, real, ambas),
+  `usuarios` (80, 150, 240), `duracion` (segundos de meseta; por defecto 300), `factor` (1, 10, 100), `workers`,
+  `pool_max` y `cuentas` (solo parte real). **Requisito de GitHub:** el botón aparece cuando el archivo del flujo ya
+  está en `main`; mientras viva solo en la rama no se puede lanzar a mano.
+* **Con etiqueta (solo parte 2):** en una solicitud de cambios, poner la etiqueta `prueba-carga`. Corre la matriz
+  completa: 80, 150 y 240 usuarios × volumen ×1, ×10 y ×100 (9 trabajos, de a 3 en paralelo, 300 s de meseta cada
+  uno). No usa secretos y **no alarga** las solicitudes normales: sin la etiqueta no corre (`backend.yml` no se tocó).
+* **Resultado:** cada trabajo escribe una tabla en el resumen de la ejecución (*Summary*) y el JSON completo en su
+  registro (paso «Resultado completo (JSON)»).
+
+### 4.2 En el servidor de DATIC (o cualquier equipo Linux con PostgreSQL de prueba)
+
+Requisitos: Python 3.12 con `uv`, el repositorio, y un PostgreSQL 17 **de prueba** donde el usuario pueda crear bases y
+roles. Desde `backend/`:
+
+```bash
+uv sync --locked
+export CE_PG_ADMIN_URL=postgresql://postgres:<clave de prueba>@127.0.0.1:5432/postgres   # SOLO un servidor de prueba
+uv run python -m tests.carga.ejecutar --parte local --usuarios 240 --factor 10 --duracion 300 \
+       --workers 2 --pool-max 10 --salida resultado.json
+```
+
+Para la parte 1 contra la base de prueba de la Alcaldía, la guarda de hoy solo acepta `control-entes-prueba`: medir
+contra otra base exige ajustar `tests/carga/guardas.py` con su propia regla (no se hace sin decisión).
+`--pausa-min`/`--pausa-max` cambian el ritmo de cada usuario; `--exigir-criterio` hace que el comando termine con
+código 3 si no se cumple §6 (útil para automatizar).
+
+## 5. Preparación de `control-entes-prueba` para la parte 1 (NO hecha; requiere el «sí» de Erika)
+
+La parte 1 necesita cuentas **activas** en la base de prueba: el backend lee el rol del perfil, y sin perfil activo
+todo responde 403 (`core/perfiles_bd.py`). Hoy la base de prueba tiene una sola cuenta, inactiva (CLAUDE.md, 7-dic:
+invitación de prueba con perfil inactivo); **por verificar** al momento de correr. Pasos propuestos:
+
+1. En el panel de `control-entes-prueba` (Authentication → Users → *Add user* → *Create new user*, con
+   *Auto Confirm User*): crear 7 cuentas `carga.b44.{admin,alcalde,ci,sec1,enl1,sec2,enl2}@ficticio.test` con
+   contraseña aleatoria. **Por verificar** que así no se envía ningún correo con el registro público cerrado.
+2. Ejecutar `backend/tests/carga/sql/cuentas_carga_prueba.sql` en el SQL Editor de **prueba**: les da rol y
+   dependencia, las activa y lista sus ids. Se detiene sin cambiar nada si la base tiene datos que no son de PRUEBA.
+3. Pasar esos ids en la entrada `cuentas` del flujo. (No son secretos: sin la llave de la corrida no sirven para nada;
+   igual quedan visibles en la ejecución, por eso son cuentas ficticias.)
+4. Opcional, con otro «sí»: cargar volumen ×1 en prueba con `sql/volumen_ficticio.sql` (deja filas permanentes en la
+   auditoría de prueba). Sin él, la parte 1 mide la red y el pooler con muy pocos datos y la parte 2 mide el volumen.
+
+Deshacer: borrar las 7 cuentas en el mismo panel (requiere el «sí»; las filas de auditoría quedan).
+
+## 6. Criterio de éxito y mezcla de uso
+
+**Criterio (B-00b, por pantalla, en la meseta):** p95 **< 2 s** y **0 %** de respuestas 5xx o sin respuesta. Una
+respuesta 4xx no es falla del servidor, pero se reporta por ruta (una 4xx alta indica un problema del escenario).
+
+**Pantalla** = el grupo de peticiones que la 3.0 lanza a la vez al abrirla; su tiempo es el de la más lenta. Pesos
+(estimación, **por verificar** con el uso real): requerimientos 30, planes 20, inicio 10 (perfil y catálogos),
+histórico 10, directorio 8, detalle de un plan 6, actividad 5, supervisión 4 y auditoría 4 (solo admin, alcalde y
+Control Interno), cruces 3. Parte 2 además: registrar acceso 3, crear y cerrar requerimiento 4 (admin y enlace),
+reportar avance 3 (secretario y enlace).
+
+**Ritmo:** cada usuario abre una pantalla, espera entre 3 y 7 s (al azar) y abre otra; todos entran en 60 s (rampa) y
+luego se mide la **meseta** (300 s por defecto). Es más exigente que el uso real (una persona suele tardar más entre
+pantallas). Cuentas: en la parte 2, un secretario y dos enlaces por dependencia más 2 administradores, 2 alcaldes y
+3 de Control Interno (97 cuentas con las 30 dependencias del instalador); en la parte 1, las 7 de §5, repartidas en
+turno entre los usuarios virtuales.
+
+**Conexiones:** cada 2 s se cuenta en `pg_stat_activity` (solo lectura): sesiones totales, las de `ce_app`, las
+activas y las que esperan un candado (y entre ellas el `advisory` de la auditoría). La cuenta incluye la conexión del
+propio medidor. En la parte 1, si el pooler no deja leer esa vista, el resumen lo dice y la prueba sigue.
+
+## 7. Qué NO mide esta prueba (dicho con claridad)
+
+* **Storage y Edge Functions** (PDF de soportes, respaldos, correo, cuentas): en el runner están apagados (503) y su
+  costo es de Supabase. En la parte 2 el cierre usa un doble de Storage sobre la base que **no** representa su costo.
+* **La red real** entre los equipos de la Alcaldía y el servidor (el cliente de carga corre en el mismo runner que el
+  backend). En la parte 1 sí está la red del runner (Estados Unidos) a Supabase (East US).
+* **El navegador** (dibujar la pantalla, la 3.0 bajando todo por páginas) ni GitHub Pages.
+* **Cuerpos en el tope de cada ruta** (2 MiB por defecto, importación 23,5 MB, histórico 48,8 MB; nota de B-44 en
+  PLAN_CONSTRUCCION): **por hacer** en una ronda siguiente; hoy la mezcla usa cuerpos normales.
+* **Varias máquinas:** todo (backend y cliente de carga) corre en un solo runner de GitHub, que comparten la CPU;
+  núcleos y memoria del runner: **por verificar** en cada corrida (el flujo imprime `nproc` y `free -m`).
+
+## 8. Resultados
+
+### 8.1 Parte 1 · `control-entes-prueba` (Nano, pooler, solo lectura)
+
+**Por medir.** Requiere el secreto `CE_PRUEBA_BD_URL` (lo crea Erika) y las cuentas de §5 (requiere su «sí»).
+
+| Usuarios | Workers × pool | p50 pantalla | p95 pantalla (peor) | p99 | máx. | 5xx/red | Peticiones/s | Conexiones `ce_app` máx. | ¿Cumple? |
+|---|---|---|---|---|---|---|---|---|---|
+| 80 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+| 150 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+| 240 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+| 240 | 2 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+
+JWKS público de prueba (5 descargas): por medir.
+
+### 8.2 Parte 2 · base desechable (con escrituras) · MEDIDO el 8-dic-2026
+
+Fuente: corrida de Actions **48091131296** (etiqueta `prueba-carga` en el PR #142, commit `b0eaddb`). Los 9
+trabajos terminaron en verde; el trabajo queda en verde aunque no se cumpla el criterio, porque el flujo mide y no
+bloquea.
+
+Condiciones, iguales en los 9 trabajos:
+
+* runner de GitHub con `nproc` = 4 y unos 16 GB de memoria (`free -m`: 15 982 MB);
+* **1 copia del backend con pool de 10 conexiones**;
+* rampa de 60 s, meseta de 300 s y pausa de 3 a 7 s entre pantallas;
+* backend, cliente de carga y PostgreSQL 17.12 en la misma máquina.
+
+Los tiempos van en segundos. La columna «p95 pantalla (peor)» es la pantalla de lectura con el p95 más alto.
+
+| Usuarios | Volumen | p95 pantalla (peor) | p95 crear y cerrar | p95 reportar avance | 5xx/red (de cuántas) | Peticiones/s | Conexiones activas máx. / promedio (pool 10) | Esperas por candado (máx.) | `verificar_cadena_auditoria()` antes / después (s) | Cadena ok | ¿Cumple? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 80 | ×1 | 0,629 (directorio) | 0,115 | 0,042 | 0 de 6983 | 22,76 | 5 / 1,02 | 0 | 0,008 / 0,011 | sí | **SÍ** |
+| 80 | ×10 | 15,437 (directorio) | 14,37 | 9,732 | 512 de 3128 | 10,03 | 10 / 8,87 | 0 | 0,036 / 0,037 | sí | NO |
+| 80 | ×100 | 16,165 (histórico) | 19,12 | 11,889 | 983 de 2747 | 8,76 | 10 / 9,2 | 0 | 0,19 / 0,174 | sí | NO |
+| 150 | ×1 | 0,524 (directorio) | 0,093 | 0,04 | 0 de 13 413 | 43,83 | 8 / 1,55 | 0 | 0,007 / 0,011 | sí | **SÍ** |
+| 150 | ×10 | 16,685 (histórico) | 19,177 | 12,975 | 2270 de 5167 | 16,48 | 10 / 9,33 | 0 | 0,037 / 0,038 | sí | NO |
+| 150 | ×100 | 16,382 (histórico) | 16,841 | 11,492 | 3083 de 5150 | 16,46 | 10 / 9,37 | 0 | 0,168 / 0,174 | sí | NO |
+| 240 | ×1 | 1,212 (histórico) | 1,026 | 0,261 | 0 de 20 556 | 67,05 | 10 / 4,36 | 0 | 0,006 / 0,011 | sí | **SÍ** |
+| 240 | ×10 | 15,81 (histórico) | 17,848 | 12,708 | 4408 de 8315 | 26,75 | 10 / 9,29 | 0 | 0,025 / 0,025 | sí | NO |
+| 240 | ×100 | 17,147 (directorio) | 17,745 | 13,362 | 6334 de 7898 | 25,13 | 10 / 9,4 | 0 | 0,298 / 0,296 | sí | NO |
+
+**Tamaño de cada base**, según el conteo real al prepararla:
+
+| Volumen | Requerimientos | Filas de histórico | Planes | Filas de auditoría | Preparación |
+|---|---|---|---|---|---|
+| ×1 | 204 | 3651 | 3 | 493 | de 1,0 a 1,4 s |
+| ×10 | 2040 | 36 510 | 30 | 3427 | de 7,2 a 11,9 s |
+| ×100 | 20 400 | 365 100 | 300 | 32 767 | de 22,7 a 43,5 s |
+
+En los 9 trabajos la base se borró al terminar.
+
+**Detalle por pantalla con el volumen ×1 (p95 en s):**
+
+* Con 240 usuarios:
+
+  | Pantalla | p95 |
+  |---|---|
+  | Requerimientos | 0,374 |
+  | Planes | 0,3 |
+  | Inicio | 0,279 |
+  | Directorio | 1,193 |
+  | Histórico | 1,212 |
+  | Crear y cerrar | 1,026 |
+  | Registrar acceso | 0,251 |
+
+* Con 80 y 150 usuarios, ninguna pantalla pasó de 0,63 s.
+
+**Respuestas 4xx (no son fallas del backend):**
+
+* `plan_detalle`:
+  * En la corrida medida, las cuentas de secretario y enlace pedían planes de otras dependencias, y el backend
+    respondía 404/403 como debe. Ejemplo: 251 de 271 con 80 usuarios y volumen ×1.
+  * La herramienta se corrigió en `372abcf`: cada cuenta pide solo planes que puede ver (todos para admin, alcalde
+    y Control Interno; los de su dependencia para las demás).
+  * **Por medir** de nuevo con esa corrección.
+* `reportar_avance`:
+  * La base rechaza un segundo avance mientras haya uno pendiente de validar: «Esta acción ya tiene un avance
+    pendiente de validar» (`supabase/47_soporte_path_propio.sql:194`).
+  * Con pocas acciones por dependencia, casi todos los intentos chocan con esa regla: 74 de 77 con 240 usuarios y
+    volumen ×1.
+  * Es la regla de negocio, no un error. Por eso, con ×1, el p95 de «reportar avance» mide sobre todo el rechazo y
+    no la escritura completa.
+
+### 8.3 Hallazgos de la parte 2
+
+1. **Con el volumen de hoy (×1) el backend cumple la meta de 240 usuarios** con 1 copia y 10 conexiones, en un
+   runner de 4 núcleos:
+   * 0 errores 5xx;
+   * p95 de 1,212 s en la peor pantalla (histórico).
+
+   El margen es corto: 1,2 s está por debajo de 2 s, pero no muy lejos. Directorio e histórico son las pantallas
+   más lentas con todas las cargas.
+2. **Con ×10 y ×100 no cumple con ninguna carga, ni siquiera con 80 usuarios.**
+   * La causa es el volumen, no la cantidad de usuarios: con 80 usuarios y ×10 ya hay 512 respuestas 5xx.
+   * El pool queda lleno: 10 de 10 conexiones activas, con promedio cercano a 9.
+   * Las demás pantallas esperan conexión. Por eso inicio, planes y requerimientos también suben a 7-10 s.
+3. **Qué lo causa: COMPROBADO por el validador con `explain analyze` (`docs/backend/VALIDACION_B44.md` §4).**
+
+   En esas corridas, los registros del servidor muestran «canceling statement due to statement timeout». Es el
+   límite de 8 s por sentencia (`backend/src/control_entes/core/contexto_bd.py:75`). El contexto del error está en
+   `current_rol()`/`current_dep_name()` y aparece en las dos consultas que leen **todo** el histórico:
+   * `backend/src/control_entes/modules/historico/infraestructura/repositorio_bd.py:48-53`: lee toda la tabla, sin
+     límite ni páginas, ordenada por id;
+   * `backend/src/control_entes/modules/directorio/infraestructura/repositorio_bd.py:26-27`: recorre el histórico
+     agrupado por organismo.
+
+   La política `hist_read` (`supabase/00_instalar_todo.sql:504-508`) llama a `current_rol()` y `current_dep_name()`
+   sin el patrón `(select …)`. (Las dos consultas leen `historico_requerimientos`; la política `dir_read`, `:575-576`,
+   es de la tabla `directorio`, de 30 filas, y no influye.)
+   * Comprobado (validador, base local ×10, 36 510 filas): PostgreSQL llama `current_rol()` UNA VEZ POR FILA (36 512
+     llamadas con admin; 73 022, más 36 511 de `current_dep_name()`, con un secretario). Sin carga, leer el histórico
+     tarda 0,96 s (admin) y 2,17 s (secretario); la consulta de organismos, 0,92 s y 3,56 s. Con la misma política
+     escrita con `(select …)` las funciones se llaman de 1 a 4 veces y las cuatro bajan a 89, 18, 33 y 19 ms.
+   * La 3.0 hace hoy la misma consulta contra Supabase. Si el histórico crece 10 veces, la 3.0 tendría el mismo
+     problema (**por verificar**).
+4. **Auditoría (P25 y P-28):**
+   * En los 9 trabajos la cadena quedó íntegra antes y después (`ok`).
+   * En ninguna de las ~185 muestras por trabajo hubo sesiones esperando un candado, ni el de auditoría `727001` ni
+     otro.
+   * Verificar la cadena entera tardó 0,3 s como máximo, con 32 767 filas (×100).
+
+   Con estos datos, **el candado de auditoría no es el cuello de botella**, y todavía no hace falta verificar la
+   cadena por tramos.
+
+## 9. Qué debe hacer DATIC
+
+Con lo medido hasta hoy (solo la parte 2; la parte 1 sigue por medir):
+
+1. **Plan de Supabase (P-06, F-1).** **Por decidir** cuando se corra la parte 1. La regla:
+   * Si cumple §6 con 240 usuarios en Nano, el plan gratuito alcanza para la carga. No alcanza para la garantía de
+     servicio ni para las copias del proveedor (hallazgo F-1).
+   * Si no cumple, se repite con otros `workers`/`pool_max`.
+   * Si aun así no cumple, hay que pasar a un tamaño mayor (Micro u otro) o instalar la base en el servidor de la
+     Alcaldía, y repetir la prueba allí (§4.2).
+2. **Tamaño del servidor del backend.**
+   * Lo medido: con el volumen de hoy, **1 copia del backend con 10 conexiones** atiende 240 usuarios con p95 de
+     1,2 s. La máquina tenía 4 núcleos y 16 GB, compartidos con la base y el cliente de carga.
+   * Recomendación inicial: 2 núcleos y 2 GB con 2 copias, para tener margen y no depender de una sola copia. Es
+     una estimación, **por verificar** en el servidor real con §4.2.
+3. **Copias (workers) y conexiones (pool).**
+   * La suma `copias × CE_BD_POOL_MAX` no debe pasar del límite del pooler (200 clientes en Nano y Micro) ni dejar
+     sin aire a las demás conexiones (60 directas).
+   * Valor inicial: 2 copias × 10.
+   * Con ×1 y 240 usuarios el máximo medido fue 10 activas (promedio 4,36): el pool de 10 se llenó en algún
+     momento. Con 2 copias × 10 queda margen.
+4. **Antes de que el histórico crezca (ver §8.3).**
+   * Más conexiones o más copias **no** resuelven el volumen ×10, porque cada consulta del histórico pasa de 8 s.
+   * Hace falta una corrección de diseño, con su propio script numerado, prueba y validación. No es tarea de DATIC
+     sino del equipo, pero DATIC debe saberlo. La corrección incluye:
+     * páginas en `/historico/radicados` y en el directorio, en vez de leer toda la tabla;
+     * el patrón `(select public.current_rol())` en la política `hist_read` (la que pesa, medido por el validador) y,
+       por coherencia, en `dir_read`;
+     * un índice por `organismo`.
+   * Después, repetir esta prueba con ×10 y ×100.
+   * Hoy el histórico de producción tiene 3651 filas (el ×1): **no bloquea la puesta en marcha**, pero sí el
+     crecimiento.
+5. **Proxy de la Alcaldía.** Debe:
+   * permitir los topes de cuerpo del backend (`CE_TOPE_CUERPO_BYTES`: 2 MiB por defecto, importación 23,5 MB,
+     histórico 48,8 MB);
+   * mantener conexiones vivas (keep-alive);
+   * esperar al menos 30 s por petición (el tiempo que usa la prueba).
+6. **Auditoría (P25 y P-28).** Con lo medido (§8.3, punto 4) se mantienen los valores provisionales:
+   * el candado `727001` no produjo esperas;
+   * la verificación completa tarda menos de 0,3 s, con 100 veces el volumen de hoy.
+
+## 10. Ensayo local muy pequeño (8-dic-2026)
+
+**Corrido** el 8-dic-2026 a las 16:05 UTC, en el portátil. Era solo para comprobar que la herramienta funciona de
+punta a punta: no mide capacidad.
+
+Condiciones:
+
+* 5 usuarios, rampa de 5 s, meseta de 20 s y pausa de 1 a 2 s;
+* volumen ×1, con PostgreSQL 17 local en el puerto 54329;
+* bajo el candado que comparten los agentes, después de esperar unos 65 minutos a que lo soltaran otros agentes.
+
+Salida real (resumen):
+
+* «Base lista en 15.9 s», con 204 requerimientos, 3651 filas de histórico, 493 de auditoría y 97 cuentas usables.
+* «Cumple el criterio: SÍ»: 89 peticiones en la meseta (4,13 por s), 0 respuestas 5xx y 0 respuestas 4xx.
+* El peor p95 fue el de directorio, 0,827 s; el de histórico, 0,615 s.
+* Cadena de auditoría `ok` antes y después: 493 filas, 0,053 s / 0,065 s.
+* `salida=0`.
+
+Lo que **no** cubrió este ensayo:
+
+* En 20 s con 5 usuarios **no salió ninguna escritura** (el volumen quedó igual antes y después). Las escrituras sí
+  se midieron en Actions (§8.2).
+
+Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la base desechable se borró
+(`psql … select datname from pg_database`).
+
+## 11. Por verificar
+
+* Parte 1 contra `control-entes-prueba`: faltan las cuentas de §5 (requieren el «sí» de Erika) y el secreto
+  `CE_PRUEBA_BD_URL` (lo crea Erika). Después, la corrida a mano.
+* Que el pooler de Supabase deje a `ce_app` leer `pg_stat_activity`. Si no, la parte 1 sale sin conteo de
+  conexiones.
+* Que la corrección `(select …)` de `hist_read` (medida por el validador, sin carga) quite también las respuestas 5xx
+  con carga ×10 y ×100: repetir la parte 2 con el script que la aplique.
+* Repetir la parte 2 con la corrección de `plan_detalle` (`372abcf`) y, más adelante, con 2 copias del backend.
+* Los pesos de la mezcla contra el uso real.
+* Cuerpos en el tope de cada ruta (§7).
+* Validación por otro agente (CLAUDE.md, regla 4): hecha el 8-dic-2026, `docs/backend/VALIDACION_B44.md`.

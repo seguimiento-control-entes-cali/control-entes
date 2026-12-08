@@ -21,7 +21,7 @@
 
 - **Mensaje:** responde a tiempo a Contraloría, Procuraduría, Personería, Defensoría y otros, y cumple los planes de mejoramiento.
 - **Contenido:** requerimientos con semáforo, responsable, respuesta ORFEO y PDF; planes PM_01 (CGSC) y Formularios 14 y 14.1
-  (CGR); usuarios: Despacho, Secretaría Privada, Control Interno, secretarías y enlaces; meta de 80 usuarios simultáneos.
+  (CGR); usuarios: Despacho, Secretaría Privada, Control Interno, secretarías y enlaces; meta de 240 usuarios simultáneos (hoy unos 80).
 - **Diagrama:** ninguno (íconos de los cinco perfiles).
 
 ### 3. Qué problema resolvió
@@ -76,12 +76,16 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  **estado al 8-dic-2026** (`main` dc792c6): módulos hechos y validados por otro agente para identidad,
+  **estado al 8-dic-2026** (`main` 156b004): 70 rutas y 86 operaciones (`backend/openapi.json`, contadas con node); módulos hechos y validados por otro agente para identidad,
   auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos y el adaptador de archivos (B-34/B-35, PR #119), planes
   completo (B-36 partes 1 a 4, PR #126, #128, #133 y #134), el celular oculto según el rol en el servidor (B-38, PR #132) y sistema y cuentas como reenvío a las funciones de Supabase con el token del usuario,
-  apagado por defecto (B-37, PR #124); P-09 (quién ve el asunto completo) sigue abierta. Pruebas de la
-  validación de B-36 parte 1 (las cifras de las partes 2 a 4 están en `docs/backend/VALIDACION_B36_PARTE2.md` a `_PARTE4.md`): 1654 sin base (más 9 casos de límites conocidos marcados como fallo esperado, xfail) y 670 de integración con PostgreSQL local
-  (`docs/backend/VALIDACION_B36_PARTE1.md` §1). Script 37 (rol `ce_app`) solo en el proyecto de prueba, sin contraseña;
+  apagado por defecto (B-37, PR #124); P-09 (quién ve el asunto completo) sigue abierta. Tras la auditoría DATIC del
+  bloque C, cerrados y unidos con validación de otro agente: tope de tamaño de los cuerpos (AD-27, PR #138), documentación
+  de operación (AD-28, PR #136), `/salud/lista`, cabeceras de seguridad y errores en español (AD-31, AD-37, AD-41 y AD-8,
+  PR #139), contrato de errores, candado de la carga del histórico y pool por variable (AD-32, AD-35 y AD-38, PR #140);
+  quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40. Última corrida completa de pruebas sin base (validación del
+  PR #140, `docs/backend/VALIDACION_PR_140.md:202`): 2951 pasan, 4 omitidas y 9 casos de límites conocidos marcados como
+  fallo esperado (xfail), más 111 de integración con PostgreSQL local en esa misma validación. Script 37 (rol `ce_app`) solo en el proyecto de prueba, sin contraseña;
   para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5). Nada conectado a la 3.0
   todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en
@@ -103,8 +107,9 @@
 - **Mensaje:** IA con reglas de ingeniería: nadie valida su propio trabajo y todo queda probado y grabado.
 - **Contenido:** **141 agentes del proyecto** (cuarto corte, 8-dic-2026, 3:25 a. m.): 50 implementadores, 67 validadores
   independientes y 24 de análisis, diseño, auditoría, documentos y demo; 107 con Opus y 34 con Sonnet; más el coordinador. Cifra mínima: antes
-  de las sesiones con registro pudo haber otros. 101 PR, 96 unidos (API de GitHub, 7-dic-2026 05:00 UTC; actualizar antes de la
-  cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
+  de las sesiones con registro pudo haber otros. Después del cuarto corte se crearon 14 más (155 al 8-dic-2026, 9:30 a. m.;
+  por validar como quinto corte, `REGISTRO_AGENTES.md`). 140 PR, 138 unidos, 1 abierto (#84) y 1 cerrado sin unir (API de
+  GitHub, 8-dic-2026 14:33 UTC = 9:33 a. m. de Colombia; actualizar antes de la cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
   validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
@@ -150,4 +155,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio)                                                                                                    | §8.1                      |
 | ¿Qué pasa si Supabase falla?            | Copia externa cifrada semanal y restauración probada; falta acordar tiempos                                                                                                                                   | §7, §9 punto 5            |
 | ¿Se puede instalar en casa?             | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6          |
-| ¿El código lo escribió una IA?          | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 141 agentes registrados (8-dic-2026)                                                                                        | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA?          | Sí, bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 141 agentes registrados (cuarto corte, 8-dic-2026)                                                                                 | §6; `REGISTRO_AGENTES.md` |

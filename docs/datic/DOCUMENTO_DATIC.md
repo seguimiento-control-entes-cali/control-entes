@@ -83,7 +83,7 @@ auditoría en línea; el seguimiento sigue a cargo de Control Interno.
 |---|---|---|
 | ¿Qué hace? | Registra cada requerimiento de un ente de control, lo asigna a una dependencia, controla el plazo con un semáforo, avisa por WhatsApp y correo, recibe la respuesta (radicado ORFEO y PDF) y deja todo auditado. Además gestiona los planes de mejoramiento: formulación, avances con soporte, validación por Control Interno, prórrogas y exportación a los formatos oficiales | `README.md:3-13`; `docs/ENTREGA_DATIC.md:19-27` |
 | ¿A quién sirve? | Despacho del Alcalde y Secretaría Privada (registro y administración), Control Interno (seguimiento y validación), secretarios, directores y enlaces de cada dependencia (responden lo suyo) | `docs/REGLAS_DE_NEGOCIO.md:43-50` |
-| ¿Cuántos usuarios? | Meta de diseño: unos 80 simultáneos, con respuesta menor de 2 segundos por pantalla | `docs/backend/PREGUNTAS_ABIERTAS.md:12` |
+| ¿Cuántos usuarios? | Hoy unos 80 simultáneos; meta de diseño (decisión de Erika del 8-dic-2026): aguantar 240, con respuesta menor de 2 segundos por pantalla | `docs/backend/PREGUNTAS_ABIERTAS.md:12`; `docs/HOJA_DE_RUTA_README.md:148` |
 | ¿Dónde se usa? | Navegador de computador o celular; se instala como app (PWA) y abre sin conexión | `README.md:13`; `public/sw.js:9` |
 | ¿Qué datos maneja? | Requerimientos, histórico por vigencia, directorio de responsables, planes de mejoramiento, auditoría. Puede haber datos personales de ciudadanos dentro del asunto de un requerimiento; se ocultan en listas, informes y exportaciones | `docs/SEGURIDAD.md:9-11` |
 
@@ -344,7 +344,7 @@ servidor propio o con PostgreSQL propio habría que adaptarlo.
 | A | Esqueleto sin base | Validado | `PLAN_CONSTRUCCION.md:26-65` |
 | B | Base local con RLS, seguridad del contexto, token, primeros módulos | Parte 1 validada; rondas 2 a 4 sin registrar su validación (AD-12); B-23 (token) en curso; B-24 a B-27 pendientes | `:71-84` |
 | C | Módulos de negocio (catálogos a planes, enmascarado) | En curso: B-34 a B-37 hechos y validados, salvo las partes 2 a 4 de planes (la 2, en validación); B-38 en curso (corregido el 7-dic-2026, noche) | `:233-247`; `LIMITACIONES_Y_PENDIENTES.md` L-13 |
-| D | Prueba real en el proyecto de prueba, alojamiento, carga | Pendiente; alojamiento y carga bloqueados por DATIC | `:249-257` |
+| D | Prueba real en el proyecto de prueba, alojamiento, carga | Pendiente; preproducción en alojamiento propio (decisión de Erika del 8-dic-2026, P-15), por montar; prueba de carga (B-44) pendiente; el alojamiento definitivo lo decide DATIC | `:249-257` |
 | E | Conexión de la 3.0 | Pendiente | `:259-265` |
 
 **Plan de conexión en semana y media (decisión de Erika, 5-dic-2026).** 8 días hábiles en 4 grupos: lectura (2 días),
@@ -571,7 +571,8 @@ dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y s
 **Cifra:** **141 agentes del proyecto al 8-dic-2026** (cuarto corte): 50 implementadores, 67 validadores independientes
 y 24 de análisis, diseño, auditoría, documentos y demo (107 con el modelo Opus y 34 con Sonnet). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
-actualiza cada vez que se crea un agente.
+actualiza cada vez que se crea un agente: después del cuarto corte se anotaron 14 más (155 al 8-dic-2026, 9:30 a. m.; por
+validar como quinto corte).
 
 | Rol | Qué hace | Qué revisa | Qué NO puede hacer |
 |---|---|---|---|
@@ -608,9 +609,10 @@ flowchart LR
 - **Cuidado del equipo:** como máximo 2 o 3 agentes a la vez y uno solo con pruebas pesadas; lo pesado se corre en GitHub
   Actions (decisión de Erika registrada en la memoria de trabajo de Claude; **por anotar en el repositorio**).
 
-**PR en GitHub** (API de GitHub, consulta del 5-dic-2026 a las 15:41 UTC; se vuelve a consultar justo antes del 11-dic): **88 PR**
-creados, **81 unidos**, 0 cerrados sin unir y 7 abiertos en borrador (#78, #82, #84, #85, #86, #87, #88). El primero se unió el
-8-nov-2026 y el último, el #83 (auditoría DATIC), el 5-dic-2026 a las 15:25 UTC.
+**PR en GitHub** (API de GitHub, consulta del 8-dic-2026 a las 14:33 UTC = 9:33 a. m. de Colombia; se vuelve a consultar
+justo antes del 11-dic): **140 PR** creados, **138 unidos**, 1 cerrado sin unir (#93) y 1 abierto en borrador (#84). El
+primero se unió el 8-nov-2026 y el último, el #140 (contrato de errores, candado del histórico y pool del backend), el
+8-dic-2026 a las 12:59 UTC. (Consulta anterior, 5-dic-2026 15:41 UTC: 88 PR, 81 unidos.)
 
 **Ejemplo real de validación.** En el bloque B1 del backend los validadores sembraron 81 ataques de SQL que antes pasaban; hoy
 ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`). Al mismo tiempo, el auditor señaló que esa ronda se unió
@@ -661,7 +663,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-1 | Backend sin módulos de negocio | Bloqueante | Bloques B y C |
 | AD-2 | Backend no valida todavía el token real (B-23, PR #85 en pausa) | Bloqueante | Terminar B-23 y validarlo |
 | AD-3 | Backend no se conecta a ninguna base fuera de pruebas | Bloqueante | Bloques B y D |
-| AD-4 | Sin prueba de carga (meta < 2 s con 80 usuarios) | Bloqueante | B-44 |
+| AD-4 | Sin prueba de carga (meta < 2 s con 240 usuarios; hoy unos 80) | Bloqueante | B-44 |
 | AD-5 | Ley 1581: política, aviso de privacidad, reclamos, contratos con encargados, incidentes | Bloqueante | DATIC y Planeación (§9) |
 | AD-6 | Copia solo semanal; sin tiempos de recuperación acordados | Alta | Copia diaria HECHA (5-dic-2026, prueba y producción); falta acordar con DATIC los tiempos de recuperación (RPO/RTO) y el simulacro |
 | AD-7 | Sin límite de peticiones en el backend | Alta | Bloque C |
@@ -722,7 +724,7 @@ proveedor.
 | # | Decisión o apoyo | Por qué | Opciones o propuesta | Fuente |
 |---|---|---|---|---|
 | 1 | **Dónde vive la producción** | Plan gratuito: sin copias del proveedor, sin acuerdo de servicio, pausa por inactividad | A · Supabase en la nube con plan de pago (costo por verificar) · B1 · Supabase instalado en un servidor de la Alcaldía (cambio mínimo en la app; el backend hoy solo acepta Supabase en la nube, AD-14, y habría que adaptarlo) · B2 · PostgreSQL propio y backend en servidor de la Alcaldía | F-1; P-06 (`PREGUNTAS_ABIERTAS.md:13`); `docs/ENTREGA_DATIC.md:133-177` |
-| 2 | **Alojamiento del backend** (preproducción y producción) | El contenedor ya se construye en GitHub; falta dónde correrlo | Servidor con Docker y proxy HTTPS, o servicio de contenedores; requisitos de memoria por verificar con la prueba de carga | P-15 (`:22`); `docs/backend/INSTALACION_SERVIDOR.md`; AD-19 |
+| 2 | **Alojamiento del backend** (definitivo) | El contenedor ya se construye en GitHub; mientras DATIC decide el definitivo, se enciende en un alojamiento propio, primero sin datos reales (decisión de Erika del 8-dic-2026, P-15) | Servidor con Docker y proxy HTTPS, o servicio de contenedores; requisitos de memoria por verificar con la prueba de carga | P-15 (`:22`); `docs/backend/INSTALACION_SERVIDOR.md`; AD-19 |
 | 3 | **Correo SMTP institucional** | Avisos diarios de planes y resumen semanal están apagados | Cuenta de envío y secretos `SMTP_USER` y `SMTP_PASS` | `CLAUDE.md` («Estado verificado») |
 | 4 | **Ley 1581 y seguridad de la información** | Requisito previo para operar con datos personales | DATIC: revisión técnica y alineación con la política de seguridad (NTC ISO/IEC 27001). Planeación: decreto de la política de tratamiento (número por verificar). Los agentes preparan borradores | AD-5; `CLAUDE.md` (decisiones del 5-dic) |
 | 5 | **Continuidad** | Copia diaria desde el 5-dic-2026 (14 copias en Supabase) y copia externa cifrada semanal en GitHub | Acordar cuánto dato se puede perder y en cuánto se recupera; almacenamiento institucional para la copia externa; simulacro periódico | AD-6; F-5 |
