@@ -86,12 +86,18 @@ Pruebas: `test_planes_avances_api.py`, `test_planes_avances_documentos.py`, `tes
 | V5 | `validar_avance` acepta otro Content-Type | `7 failed` |
 | V6 | contenido por id sin comprobar la fila | `1 failed` (unidad) |
 
-6 de 6 detectadas. V1 a V3 se corrieron cuando la prueba nueva aún tenía la expectativa equivocada; se repitieron con
+6 de 6 detectadas (V3 solo la detecta la prueba nueva). V1 a V3 se corrieron cuando la prueba nueva aún tenía la expectativa equivocada; se repitieron con
 la expectativa corregida (§3.2).
 
 ### 3.2 Repetición con la prueba corregida
 
-PENDIENTE DE ANOTAR (ver el commit siguiente).
+- Archivo completo sin mutar: `tests/integracion/test_planes_avances_api.py` → `27 passed in 131.33s`.
+- V2 (`ruta_valida` acepta `..`), solo la prueba nueva y la que crea el avance de AV1: `1 failed, 1 passed`; falla en
+  la línea del primer bucle (`assert 404 == 422`: con la mutación la ruta con `..` llega al depósito).
+- V3 (sin `nosniff`): `1 failed, 1 passed`; `KeyError: 'x-content-type-options'` en la línea que revisa la cabecera.
+- Nota: la prueba nueva necesita el avance de AV1 que crea `test_la_dependencia_reporta_con_pdf_propio…` (igual que
+  `test_inventario_recortado_por_la_base`, que ya dependía del orden). Corrida sola con `-k` falla en
+  `(avance_a,) = await e.avances_de(AV1)`; en el archivo completo pasa. Se deja así por coherencia con la existente.
 
 ## 4. Paridad con la 3.0 (las 7 diferencias declaradas)
 
