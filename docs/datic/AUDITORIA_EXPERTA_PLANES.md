@@ -1,5 +1,8 @@
 # Auditoría experta del módulo de Planes de mejoramiento (SIN VALIDAR)
 
+Actualización (8-dic-2026, noche): §6 con las seis preguntas respondidas (P-5 = decisión de Erika del 8-dic-2026: firma el
+Alcalde), §7 reescrita como plan de corrección cerrado, y N4 corregida con la Sentencia C-209 de 2023 (N5).
+
 Fecha: 8-dic-2026. Rama `docs/auditoria-experta-planes`, desde `origin/main` 2505b7b. Autor: agente auditor (perfil:
 auditor de la CGR y de una contraloría territorial, jefe de Control Interno de una alcaldía, lector de código).
 Alcance: SOLO lectura y propuestas. No se tocó Supabase, ni código, ni datos. Este documento **no está validado**: por la
@@ -20,6 +23,8 @@ mismos permisos). «Por verificar» = no se pudo comprobar en la fuente.
 | N2 | Contraloría General de Santiago de Cali (CGSC), Res. Reglamentaria **1000.30.00.24.043 del 17-jun-2024** | Solo la reseña de la Alcaldía | **Texto oficial NO leído**: www.contraloriacali.gov.co rechazó la conexión (certificado TLS no verificable, 3 intentos). Reseña: https://www.cali.gov.co/salud/publicaciones/191352/ (18-feb-2026, Departamento Administrativo de Control Interno; fuente secundaria) |
 | N3 | **Ley 87 de 1993**, art. 12, parágrafo | Texto literal | https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=300 |
 | N4 | **Decreto Ley 403 de 2020**, art. 81, lit. c | Texto literal | https://cancilleria.gov.co/sites/default/files/Normograma/docs/decreto_0403_2020.htm (en Función Pública, i=111608, la página dice «No disponible») |
+| N5 | Corte Constitucional, **Sentencia C-209 de 2023** (7-jun-2023) | Parte resolutiva | Texto literal. https://www.corteconstitucional.gov.co/relatoria/2023/C-209-23.htm |
+| N6 | SIMEJORA / SIRECI (CGR) | Intento de leer la guía | **No leído**: www.contraloria.gov.co responde HTTP 403 a clientes automatizados (4 páginas, 8-dic-2026). Campos de SIMEJORA: por verificar |
 
 Lo que dicen, en lo que importa al módulo:
 
@@ -64,12 +69,22 @@ Lo que dicen, en lo que importa al módulo:
   sus veces, participar en los procedimientos administrativos de la entidad a través de autorizaciones y
   refrendaciones.» (Función Pública dice «y»; `MATRIZ_PERMISOS_ROLES.md:191` lo cita con «o» desde otra compilación:
   diferencia de una palabra, sin efecto de fondo.)
-- **N4, Decreto Ley 403 de 2020, art. 81**: la compilación lo marca «<Artículo INEXEQUIBLE>». Su lit. c («Omitir adelantar
-  las acciones tendientes a subsanar las deficiencias asociadas a la gestión fiscal previamente señaladas por los
-  órganos de control fiscal») **ya no rige**. Los considerandos de N1 mencionan la Sentencia C-209 de 2023 sobre los
-  arts. 78 a 88 y la revivencia de la Ley 42 de 1993. **Consecuencia práctica:** ningún documento, texto de pantalla o
-  presentación para DATIC debe citar el art. 81 del 403 como fundamento vigente de sanción. Búsqueda en el repositorio
-  (`grep "403 de 2020"` en .md, .ts, .tsx, .js y .sql): 0 menciones; está bien.
+- **N4, Decreto Ley 403 de 2020, art. 81 — INEXEQUIBLE (Sentencia C-209 de 2023).** La compilación marca el art. 81
+  «DE LAS CONDUCTAS SANCIONABLES. <Artículo INEXEQUIBLE>» (también los arts. 78, 79, 80 y 82; el art. 83 no lleva marca en
+  el encabezado: su numeral 1 «<Numeral INEXEQUIBLE> Multa.» y su numeral 2 «<Numeral CONDICIONALMENTE EXEQUIBLE>
+  Suspensión.»). La compilación no muestra el texto de la nota de vigencia (solo el enlace «Jurisprudencia Vigencia»).
+  **Fuente que decide (N5):** Corte Constitucional, **Sentencia C-209 de 2023**, 7 de junio de 2023, expediente D-14857,
+  M. P. Paola Andrea Meneses Mosquera, https://www.corteconstitucional.gov.co/relatoria/2023/C-209-23.htm. Resuelve:
+  PRIMERO «Declarar la INEXEQUIBILIDAD de los artículos 78, 79, 80, 81, 82, 85, 86, 87 y 88 del Decreto Ley 403 de 2020.»;
+  SEGUNDO exequibilidad condicionada de los arts. 83 y 84 «en el entendido de que la sanción de suspensión únicamente
+  podrá aplicarse por la Contraloría General de la República» (y no por la Auditoría General), con los numerales primeros
+  de ambos artículos inexequibles; TERCERO revive los arts. 99 a 104 de la Ley 42 de 1993 y el segundo parágrafo del art.
+  114 de la Ley 1474 de 2011. La parte resolutiva no fija ni difiere efectos (fecha de efectos: por verificar). Por eso el
+  lit. c del art. 81 («Omitir adelantar las acciones tendientes a subsanar las deficiencias asociadas a la gestión fiscal
+  previamente señaladas por los órganos de control fiscal») **no rige**; el régimen sancionatorio aplicable es el de los
+  arts. 99 a 104 de la Ley 42 de 1993 (revividos) y N1 art. 77 solo remite a «la normativa vigente». **Consecuencia
+  práctica:** ningún documento, pantalla o presentación para DATIC debe citar el art. 81 del 403. Búsqueda en el
+  repositorio (`grep "403 de 2020"` en .md, .ts, .tsx, .js y .sql): 0 menciones.
 
 ---
 
@@ -385,41 +400,244 @@ instructivo de SIRECI (por verificar).
 
 ---
 
-## 6. Preguntas que solo Control Interno o la Contraloría pueden responder
+## 6. Las seis preguntas, respondidas por el auditor (decisiones listas para implementar)
 
-- **P-1 (C)**: cuando un hallazgo compromete a varias secretarías, ¿cómo lo formulan hoy: una dependencia principal que
-  consolida, o cada una sus acciones? (decide M-8).
-- **P-2 (C / CGSC)**: ¿lo que se carga en el SIA Contralorías es el PM_01 ya firmado por el representante legal (o su
-  delegado), es decir, la carga **es** la presentación del plan? (decide M-5).
-- **P-3 (C)**: ¿cuándo se da por cerrado un plan en la Alcaldía: al llegar todas las acciones al 100 % validado o solo
-  con el concepto de la Contraloría? (decide M-4).
-- **P-4 (C / CGSC)**: en el PM_01 que se rinde, ¿la entidad diligencia las columnas de cumplimiento 20 %, efectividad
-  80 % y estado C/A, o son solo de la Contraloría? (decide M-7).
-- **P-5 (C)**: ¿quién firma hoy los planes ante la CGSC y la CGR: el Alcalde o un delegado por decreto? ¿Cuál es el
-  decreto de delegación? (ya «por verificar» en CLAUDE.md; afecta los textos del 43).
-- **P-6 (C / CGR)**: ¿la Alcaldía ya tiene planes CGR en SIMEJORA y con qué campos? (decide M-6 y el futuro del F14).
+Encargo de Erika (8-dic-2026, autonomía): el auditor responde las preguntas y deja la decisión lista. Regla de diseño:
+lo que solo Control Interno de Cali puede confirmar queda marcado **«por confirmar con Control Interno»** y **no
+bloquea**: la regla nace configurable o con el valor más seguro por defecto. Fuentes: N1 a N6 de la sección 0.
+
+### P-1 · Hallazgos que comprometen a varias dependencias (decide M-8)
+
+- **(a) Decisión.** Un hallazgo tiene **una dependencia principal** (la de hoy, `pm_hallazgos.dependencia_id`) y cero o
+  más **corresponsables**. La principal escribe el análisis de causa (es uno solo por hallazgo) y envía la formulación a
+  Control Interno. Cada corresponsable formula **sus propias acciones** (con su `dependencia_id`) y reporta sus avances.
+  La principal no puede enviar mientras una corresponsable no tenga al menos una acción (o la principal no la retire).
+- **(b) Fundamento.** N1 art. 64: el plan son acciones para subsanar «las causas administrativas que dieron origen a los
+  hallazgos»; art. 65: lo suscribe el alcalde por **toda** la entidad. La norma no regula el reparto interno: es decisión
+  de la entidad (Circular 15 de 2020, «Es del resorte del sujeto de control definir los mecanismos…», citada en
+  `MATRIZ_PERMISOS_ROLES.md:197`, no releída hoy). Una sola causa raíz por hallazgo evita planes incoherentes.
+- **(c) Regla.** Base (script 52, ver §7): tabla `pm_hallazgo_corresponsables (hallazgo_id, dependencia_id)`, la escriben
+  A y C solo en borrador o devuelto; `pm_acc_ins`/guarda: la dependencia crea acciones si es la principal **o**
+  corresponsable; `pm_hall_read`: la corresponsable ve el hallazgo; `pm_enviar_formulacion`: solo la principal y con
+  cada corresponsable con ≥ 1 acción. 3.0: selector múltiple «Corresponsables» junto a «Dependencia responsable».
+  Backend: mismos campos. Exportación: el PM_01 y el F14 ya salen por acción con su dependencia (sin cambio).
+  **Seguro por defecto:** sin corresponsables, todo funciona como hoy.
+- **(d) Por confirmar con Control Interno:** si hoy designan una principal o cada secretaría formula aparte (la regla
+  aguanta ambas: sin corresponsables = hoy).
+
+### P-2 · Orden entre suscripción y cargue en el SIA / SIRECI (decide M-5)
+
+- **(a) Decisión.** El cargue en el SIA Contralorías (CGSC) o la transmisión en SIRECI-SIMEJORA (CGR) se anota **después**
+  de registrar la suscripción: lo que se rinde es el plan firmado. Se anota **por plan** (fecha y radicado o constancia),
+  y se conserva la marca por hallazgo solo como detalle.
+- **(b) Fundamento.** N1 art. 74: la suscripción «se realizará exclusivamente a través del módulo SIMEJORA del SIRECI»
+  (para la CGR suscribir y transmitir son el mismo acto); N2 (reseña): registrar «los planes y sus avances» en el
+  sistema de rendición «mediante el Formato PM_01 CGSC» (el PM_01 lleva las firmas: `planes-exportar.ts:540-543` y la
+  plantilla con «FIRMA DEL REPRESENTANTE LEGAL»). Manual 5 §9.1 → §10 ya describe ese orden.
+- **(c) Regla.** Base (script 51): `pm_marcar_sia` rechaza si el plan está en `formulacion` («Primero registre la
+  suscripción»); columnas nuevas en `pm_planes`: `rendicion_fecha date`, `rendicion_radicado text` (las llena una
+  función nueva `pm_registrar_rendicion(plan, fecha, radicado)`, A, C o D con hallazgos en el plan; fecha no futura).
+  Configuración: `config.pm_sia_antes_de_suscribir boolean default false` (si Control Interno confirma otra práctica, se
+  enciende sin script). 3.0: `puedeSia` mira el estado del plan y la casilla. Backend: misma validación (la base decide).
+- **(d) Por confirmar con Control Interno:** si el SIA de la CGSC acepta cargar el PM_01 antes de la firma (por defecto,
+  no).
+
+### P-3 · ¿Cuándo se cierra un plan? (decide M-4)
+
+- **(a) Decisión.** Dos momentos distintos: (1) **«Ejecutado»** (indicador, no estado): todas las acciones con avance
+  validado al 100 %; (2) **«Cerrado»** (estado): solo con el **pronunciamiento de la Contraloría** registrado: concepto o
+  calificación de efectividad (`eval_cgsc` en todos los hallazgos o `puntaje_cgsc` del plan) **con su radicado y fecha**.
+  Lo cierra Control Interno (registra; no decide) o el Super administrador como respaldo, con una función, nunca con un
+  update directo. Si la Contraloría declara acciones no efectivas, el plan se cierra igual y se crea el nuevo plan con
+  `plan_origen_id` (20:28).
+- **(b) Fundamento.** N1 art. 75: la CGR «emitirá un concepto o calificación sobre la efectividad del Plan de
+  Mejoramiento»; N3: Control Interno no refrenda, por eso el cierre no puede ser una decisión propia de C sino el
+  registro de lo que dijo la Contraloría. CGSC: el nuevo plan por acciones con menos de 100 puntos
+  (`PLANES_DE_MEJORAMIENTO.md:125`, por verificar en N2).
+- **(c) Regla.** Base (script 51): función `pm_cerrar_plan(p_plan, p_radicado, p_fecha, p_observacion)` (A, C; ninguna
+  acción con avance pendiente de validar; todos los hallazgos con `eval_cgsc` o el plan con `puntaje_cgsc`; radicado de 10
+  a 20 dígitos o texto de constancia; fecha no futura); columnas `cierre_radicado`, `cierre_fecha`, `cierre_por`
+  (las llena la función); disparador que niega el paso directo a `cerrado` con usuario y sin `pm.interno` (patrón de
+  `req_cierre_guard`, 39:503-527). Reabrir (`cerrado` → `en_ejecucion`) solo por función con motivo. 3.0: botón «Registrar
+  cierre» en lugar del selector de estado (`Formularios.tsx:277-278` deja de ofrecer «cerrado»); indicador «Ejecutado».
+  **Seguro por defecto:** sin el pronunciamiento no se cierra.
+- **(d) Por confirmar con Control Interno:** si la CGSC comunica formalmente el cierre o solo el puntaje en el informe
+  siguiente (ambos caben como «constancia»).
+
+### P-4 · Columnas de evaluación del PM_01 (decide M-7)
+
+- **(a) Decisión.** En el PM_01 **que se entrega a la Contraloría**, las columnas «CUMPLIMIENTO 20%», «EFECTIVIDAD 80%»,
+  «ESTADO DE LA ACCIÓN (C/A)» y el bloque «RESULTADO EVALUACIÓN PLAN DE MEJORAMIENTO» salen **vacías por defecto**. La
+  calificación de seguimiento de Control Interno se exporta solo en una opción «Copia interna con autoevaluación de
+  Control Interno», rotulada así en la cabecera y en el nombre del archivo. Nunca se exporta el valor «sugerido» por la app
+  como si fuera una calificación.
+- **(b) Fundamento.** N1 art. 75 y el resumen de la Res. 24.043 (art. 12, por verificar en N2): la calificación de
+  cumplimiento y efectividad es de la Contraloría. N3: Control Interno no refrenda; un puntaje suyo en el formato firmado
+  por el alcalde parecería una aprobación. Hoy `calificacionAccion` usa el sugerido si no hay calificación
+  (`planes.ts:389-394`).
+- **(c) Regla.** Exportación (`planes-exportar.ts` / `plantilla-cgsc.ts`): parámetro `modo: 'contraloria' | 'interna'`,
+  por defecto `'contraloria'` (columnas M, N, O de la fila de datos y bloque U-Y en blanco; las fórmulas de la plantilla
+  se conservan). `'interna'` solo para A y C, con rótulo. Sin cambio de base ni backend (la exportación es de la 3.0).
+  Prueba: el archivo `'contraloria'` no tiene números en M/N/O.
+- **(d) Por confirmar con Control Interno:** si en el informe semestral la CGSC pide a la entidad su autoevaluación en
+  esas columnas (si la pide, se cambia el valor por defecto en Configuración: `config.pm01_incluir_autoevaluacion`,
+  apagado).
+
+### P-5 · ¿Quién firma el plan? — RESUELTA POR ERIKA (8-dic-2026)
+
+- **(a) Decisión de Erika (8-dic-2026):** los planes de mejoramiento los **firma el Alcalde**. Firmante = el **Alcalde
+  Distrital de Santiago de Cali**; no hay delegación que registrar como regla general.
+- **(b) Fundamento.** N1 art. 65: «Son responsables de suscribir el plan de mejoramiento … los gobernadores, alcaldes
+  distritales y municipales…». Para la CGSC, la reseña N2 no lo dice; la decisión de Erika lo fija igual.
+- **(c) Regla.** En «Registrar la suscripción» (script 43, PR #154, sin validar): `suscrito_cargo` por defecto
+  **«Alcalde Distrital de Santiago de Cali»** y `suscrito_nombre` por defecto el de Configuración
+  (`config.alcalde_nombre text not null default ''`, lo edita el Super administrador), para no escribirlo cada vez. Si
+  quien registra cambia el nombre o el cargo (excepción), la base exige `suscripcion_excepcion` (texto ≥ 20 caracteres:
+  acto de delegación o encargo y su número) y, en la pantalla, adjuntar el soporte al archivo del plan. Recomendación de
+  coordinación: incluirlo **en el 43 mientras no esté validado** (columna `config.alcalde_nombre`, columna
+  `pm_planes.suscripcion_excepcion` y la regla en `pm_planes_suscripcion_guard`); si el 43 se valida antes, va en el 51.
+  3.0: la ventana prellena nombre y cargo y bloquea los campos salvo «Registrar una excepción».
+- **(d) Por confirmar con Control Interno:** nada para la regla general. Solo, el día que ocurra, el número del acto de
+  delegación o encargo de una excepción (va en el campo de excepción).
+
+### P-6 · Planes de la CGR en SIMEJORA (decide M-6)
+
+- **(a) Decisión.** Cada plan lleva su **sistema de rendición**: `STORM` (CGR, planes de actuaciones de 2025 y anteriores,
+  F14/F14.1), `SIMEJORA` (CGR, desde el segundo semestre de 2026) o `SIA` (CGSC, PM_01). Para SIMEJORA, la app sigue
+  siendo la herramienta interna (formulación, avances, soportes, revisión de C) y exporta un **formato de trabajo** con
+  los mismos campos del F14/F14.1, rotulado «para transcribir en SIMEJORA», hasta conocer los campos oficiales. Las
+  reglas de plazos de la CGR se aplican por formato, no las de la CGSC.
+- **(b) Fundamento.** N1 art. 68 parágrafo transitorio (SIMEJORA «a partir del segundo semestre de la vigencia 2026»;
+  2025 y anteriores en STORM), art. 74 (exclusivamente SIMEJORA), art. 68 (plazo de suscripción = días fijados en el
+  informe), art. 72-73 (cortes 30-jun y 31-dic; fecha límite entre el día hábil 15 y 20 de julio y enero, «una única fecha
+  límite» por sujeto), art. 76 (prórroga solo de la rendición, fuerza mayor, pedida ≥ 5 días hábiles antes, máx. 10 días
+  hábiles, silencio positivo a 3 días). N6: la guía de SIMEJORA no se pudo leer (HTTP 403).
+- **(c) Regla.** Base (script 51): `pm_planes.sistema_rendicion text check in ('STORM','SIMEJORA','SIA','')`, por defecto
+  calculado al importar (PM_01 → SIA; F14 con `fecha_informe` < 2026-07-01 → STORM; si no → SIMEJORA; editable por A/C);
+  `pm_planes.plazo_suscripcion_dias int` (CGR, lo trae el informe); `pm_informes_avance.fecha_limite date` (la «única
+  fecha límite» que asigna SIRECI). `pm_resolver_prorroga`: para planes no PM_01 rechaza el tipo `accion` («La CGR no
+  regula prórrogas de acciones: registre la modificación aprobada como observación con su radicado») y para `presentacion`
+  e `informe` los 10 días hábiles los verifica la app con su calendario de festivos (la base no tiene función de días hábiles: búsqueda en `supabase/*.sql`; igual que hoy, 20:115-118) — la regla del art. 16 de la
+  CGSC solo para PM_01. 3.0 (`planes-norma.ts`): reglas por formato; alerta de suscripción CGR = recibo del informe +
+  `plazo_suscripcion_dias`; alerta de reporte semestral = `fecha_limite` o, si falta, el día hábil 15 de julio/enero
+  (el más temprano: seguro por defecto). Exportación: rótulo «Formato de trabajo para SIMEJORA» cuando aplique.
+- **(d) Por confirmar con Control Interno:** si la Alcaldía ya tiene planes CGR en SIMEJORA y su lista de campos (con
+  ella se ajusta la exportación; mientras tanto, el formato de trabajo).
 
 ---
 
-## 7. Propuesta de tareas, en orden
+## 7. PLAN DE CORRECCIÓN (cerrado y ordenado)
 
-1. **Script 50 «Integridad del hallazgo y de la acción»** (A-1 parte base, A-2, A-3, M-1, M-2, B-1, B-2): lista blanca
-   de columnas para D en `pm_hallazgos`; `plan_id`/`hallazgo_id` fijos en acciones; dependencia del hallazgo solo por A/C
-   en borrador o devuelto; `obs_ci_estado` en la guarda de D; `obs_ci_at`, `daci_por` y `daci_fecha` puestos por la
-   base; `archivo_documentos` de D con plan visible, requerimiento propio y ruta propia; `pm_importar` de D sin asignar
-   hallazgos ajenos. Con guarda de huellas, autopruebas, prueba en PGlite que falle sin el cambio, validador aparte,
-   primero en `control-entes-prueba`. (Numeración: 42 cifrado, 43 suscripción, 44-48 ejecutados, 49 en curso; 50 libre a
-   la fecha de este documento: **confirmar** antes de crearlo.)
-2. **3.0 + backend para A-1**: campo «Dependencia responsable» al crear y «Reasignar» en borrador o devuelto; esquemas del
-   backend con `dependencia_id`; rechazar en `AccionCambios` un `plan_id`/`hallazgo_id` distinto del actual y aceptar de D solo columnas de causa.
-3. **Script 51 «Lectura de la dependencia»** (M-3): prórrogas e informes semestrales de lo suyo.
-4. **Textos y manual** (M-9) junto con la entrega del 43; corregir la fila P5 de `MATRIZ_PERMISOS_ROLES.md`.
-5. **Tras P-3: función de cierre** (M-4). **Tras P-2: orden SIA** (M-5). **Tras P-4: opción en la exportación** (M-7).
-6. **Reglas por formato** (M-6): CGR con REG-ORG-0073 (plazo del informe, ventana 15-20 hábiles, prórroga art. 76) y
-   aviso sobre SIMEJORA; tras P-6, formato SIMEJORA.
-7. **Tras P-1: hallazgos compartidos** (M-8).
-8. Bajos B-3 y B-4 cuando haya hueco.
-9. **Validación de este documento por otro agente** antes de usarlo con DATIC (regla 4).
+Reglas para todas las tareas (CLAUDE.md): implementador y **validador distinto**; script nuevo numerado, idempotente,
+con protección por huellas, autopruebas dentro de la transacción y consulta de verificación final; sin la palabra
+«drop» (el conector la rechaza); prueba en PGlite (`CE_PGLITE`) **que falle sin la corrección** (el validador lo
+comprueba revirtiendo el cambio: mutación); `npm run formato:revisar`, `npm run lint`, `npm test` y, si toca `backend/`,
+sus pruebas; primero `control-entes-prueba`, luego producción con lectura previa. Commit y push en cada paso.
+
+**Numeración confirmada en `origin/main` ccf4d49 (8-dic-2026):** existen hasta el 49 (`49_politicas_rls_rapidas.sql`,
+unido); 42 y 43 están reservados (ramas abiertas; el 43 es el PR #154); **50, 51 y 52 libres** (sin archivos ni ramas
+con esos números: `git ls-tree origin/main supabase/` y `git branch -r`). El 52 se propone aquí para M-8.
+
+**Coordinación con el 49:** el 49 reescribió con `(select …)` 71 políticas y guarda sus huellas (49:443-482). Para no
+invalidar su protección, el 50 y el 51 cambian lo mínimo en políticas y prefieren **disparadores de guarda**; si
+alteran una política, escriben el patrón `(select public.current_rol())` y documentan que el 49 ya no debe
+re-ejecutarse después (igual que la nota del 39 respecto del 40, 39:37-38). **No** tocar `pm_acc_read` con `(select …)`:
+provoca recursión infinita en pm_acciones (49:29-34).
+
+**Coordinación con el 43 (PR #154, sin validar):** P-5 va dentro del 43 si aún no se valida (ver P-5 c); el 51 y el 52
+exigen el 43 instalado (sus guardas corren después de `trg_pm_suscripcion_registro`).
+
+### Tarea 1 · Script 50 «Integridad del hallazgo y de la acción» (A-1 base, A-2, A-3, M-1, M-2, B-1, B-2)
+Requiere 01-49 (y el 43 si ya está). Cambios:
+1. Guarda de hallazgos (copia de 40:102-173 con huella): para D, lista blanca de columnas (`causa_metodo`, `causa_raiz`,
+   `causa_documento`, `causa_detalle`, `updated_at`); cualquier otra → «El texto del hallazgo es el del informe de la
+   Contraloría: lo corrige Control Interno». `dependencia_id` solo la cambian A o C y solo con el hallazgo en borrador o
+   devuelto. `plan_id` no cambia para nadie con usuario y sin `pm.interno`.
+2. Guarda de acciones (copia de 40:184-248): `plan_id` y `hallazgo_id` no cambian para nadie con usuario y sin
+   `pm.interno`; D no cambia `obs_ci_estado`.
+3. Disparador nuevo en pm_acciones (BEFORE UPDATE, con usuario y sin `pm.interno`): si cambia `obs_ci` u
+   `obs_ci_estado` → `obs_ci_at := now()`; si cambia algo de `daci_*` → `daci_por :=` correo de `auth.uid()` y
+   `daci_fecha <= hoy_colombia()` (si es nula, hoy).
+4. `archivo_doc_subir_dep` (o guarda): `plan_id` de un plan que D ve (mismo criterio de `pm_planes_read`);
+   `requerimiento_id` nulo o de su dependencia; `path` que empiece por `<plan_id>/` y cuyo objeto en «archivo» tenga
+   `owner = auth.uid()` (patrón del 47).
+5. `pm_importar` (copia de 39:270-371): para D, `dependencia_id` del hallazgo nulo o la suya (otro valor → nulo, para que
+   C asigne); `requerimiento_id` y `plan_origen_id` solo si D los ve.
+**Criterios de aceptación:** D no cambia descripción, causa de la Contraloría, connotación, cuantía, número ni plan de su
+hallazgo (42501 o mensaje propio); D no mueve acciones; D no toca `obs_ci_estado`; C con `obs_ci_at` o `daci_por` falsos
+→ quedan los de la base; D no registra documento de un plan que no ve ni con ruta ajena; D importa un plan con un hallazgo
+asignado a otra dependencia → queda sin dependencia. Todo lo de hoy sigue: D formula su causa y acciones; C valida; A/C
+asignan dependencia en borrador.
+**Pruebas que deben fallar sin el 50** (tests/planes-integridad-50.test.mjs, PGlite): una por cada criterio anterior, más
+las de no regresión de `tests/permisos-planes-39-40.test.mjs` y `tests/rls.test.mjs` en verde.
+
+### Tarea 2 · 3.0 y backend para A-1 (asignar la dependencia del hallazgo)
+- 3.0: campo obligatorio «Dependencia responsable» en `VentanaHallazgo` al crear (A y C) y acción «Reasignar
+  dependencia» en la tarjeta mientras el hallazgo esté en borrador o devuelto; pantalla de hallazgos «sin dependencia»
+  en Calidad de datos con el botón de asignar.
+- Backend: `dependencia_id` en `HallazgoNuevo` y `HallazgoCambios` (`esquemas_escritura.py:101-135`); en PUT hall, de D
+  solo las columnas de causa (422 si manda otras); `AccionCambios`: 409/422 si `plan_id` o `hallazgo_id` difieren del
+  actual (la 3.0 los manda iguales: `Formularios.tsx:524-525`); dejar de aceptar `obs_ci_at` y `daci_por`.
+- **Aceptación:** un plan creado a mano llega a «en ejecución» sin SQL Editor (crear → asignar → D formula → C valida →
+  registrar suscripción). **Pruebas que fallan sin el cambio:** prueba de la 3.0 (Vitest) del formulario sin dependencia
+  → error; prueba de contrato del backend con `dependencia_id`; prueba de integración del flujo completo.
+
+### Tarea 3 · P-5 en el 43 (antes de validarlo) o en el 51
+`config.alcalde_nombre`; `suscrito_cargo` por defecto «Alcalde Distrital de Santiago de Cali»; `suscripcion_excepcion`
+obligatoria si nombre o cargo difieren de los de Configuración. 3.0: ventana prellenada y bloqueada salvo excepción.
+**Aceptación y pruebas:** registrar sin tocar nada → queda el alcalde de Configuración; cambiar el nombre sin excepción
+→ rechazo (falla sin el cambio); con excepción → pasa y queda auditado.
+
+### Tarea 4 · Script 51 «Ciclo del plan» (M-3, M-4, M-5, M-6 base, B-3, B-4)
+1. **M-3:** lectura para D de `pm_prorrogas` (acción de su dependencia o plan que ve) y de `pm_informes_avance` (planes
+   que ve). Sin escritura (B9 sigue como decisión).
+2. **M-4 (P-3):** `pm_cerrar_plan` + columnas `cierre_*` + disparador que niega `cerrado` directo; reabrir por función con
+   motivo.
+3. **M-5 (P-2):** `pm_marcar_sia` niega con plan en formulación salvo `config.pm_sia_antes_de_suscribir`;
+   `pm_registrar_rendicion` y columnas `rendicion_*`.
+4. **M-6 (P-6):** `sistema_rendicion`, `plazo_suscripcion_dias`, `pm_informes_avance.fecha_limite`;
+   `pm_resolver_prorroga` por formato (art. 16 CGSC solo PM_01; CGR: sin tipo `accion`; los 10 días hábiles, en la app).
+5. **B-3:** `pm_acciones.justificacion_plazo text` obligatoria (≥ 20 caracteres) cuando `fecha_fin` supera 6 meses desde
+   el inicio en planes de la 24.043 (y 12 en la 24.003), con usuario; lo importado no se toca.
+6. **B-4:** `fecha_suscripcion` admite nulo mientras el plan esté en formulación (la carga por PDF deja nulo en vez de la
+   fecha del informe o de hoy, `planes-importar.ts:1068`); la guarda del 43 exige la fecha al registrar la suscripción.
+   Revisar antes todas las lecturas de `fecha_suscripcion` en la 3.0 y el backend (lista en el PR).
+**Aceptación:** D ve su prórroga y su informe; nadie cierra sin pronunciamiento; SIA antes de suscribir rechazado (y
+permitido con la casilla); prórroga de acción en un plan F14 rechazada; acción de 7 meses sin justificación rechazada en
+un plan de la 24.043; plan cargado por PDF sin fecha de suscripción. **Pruebas que fallan sin el 51:** una por punto.
+
+### Tarea 5 · 3.0 y backend del 51 (M-4, M-5, M-6)
+Botón «Registrar cierre» (sin «cerrado» en el selector), indicador «Ejecutado», «Registrar rendición» por plan, `puedeSia`
+con estado y casilla, reglas por formato en `planes-norma.ts` (alertas CGR), campos nuevos en el backend. **Pruebas:**
+Vitest de `puedeSia`, de las alertas CGR (día hábil 15 por defecto) y de que el selector no ofrece «cerrado»; contrato del
+backend.
+
+### Tarea 6 · Exportación PM_01 (M-7, P-4)
+`modo 'contraloria'` por defecto con M/N/O y U-Y en blanco; `'interna'` para A y C, rotulada; nunca el sugerido como
+calificación; F14/F14.1 con rótulo «Formato de trabajo para SIMEJORA» si `sistema_rendicion = 'SIMEJORA'`. **Pruebas que
+fallan sin el cambio:** `tests` de exportación (PGlite no hace falta): el archivo por defecto no tiene números en M/N/O; el
+interno sí y lleva el rótulo; `plantilla-pm01.test.ts` sigue en verde.
+
+### Tarea 7 · Script 52 «Hallazgos compartidos» (M-8, P-1)
+Tabla `pm_hallazgo_corresponsables`, reglas de P-1 (c), 3.0 y backend. **Aceptación:** sin corresponsables, igual que hoy
+(no regresión); con una corresponsable, ella crea y reporta sus acciones y no toca la causa; la principal no envía
+mientras la corresponsable no tenga acción. **Pruebas que fallan sin el 52:** la corresponsable no puede crear acción hoy.
+
+### Tarea 8 · Textos, Manual 5 y documentos (M-9, B-5)
+Junto con la entrega del 43: «Registrar la suscripción» en `Oficio.tsx:141`, `:159`, `:172` y `PantallaPlanes.tsx:1564`;
+nota fija en «Validado» (`formulacion.ts:28-31`: «La revisión de Control Interno no es aprobación ni refrendación — Ley 87
+de 1993, art. 12, parágrafo»); Manual 5 §2, §9 («Validado» sin «Aprobado»), §9.1, §10 (orden SIA) y p. 22 (el Super
+administrador no reporta); fila P5 de `MATRIZ_PERMISOS_ROLES.md` (los traslados no son entre dependencias); B-5: en la
+tarjeta del hallazgo, «Texto corregido el … por …» si cambió después de la suscripción (lee la auditoría; sin cambio de
+regla). **Pruebas:** Vitest de los textos (el botón dice «Registrar la suscripción»; la ayuda de «Validado» trae la
+nota); el validador revisa el Manual contra la app.
+
+### Tarea 9 · Validación de este documento
+Otro agente repite las lecturas (normas y archivo:línea), reproduce en PGlite A-2, A-3, M-1 y M-2 **antes** de la
+Tarea 1, y deja su informe en `docs/datic/`.
+
+**Orden de ejecución:** 9 → 1 → 2 → 3 (dentro del 43 si aún no se valida) → 4 → 5 → 6 → 8 → 7. Las tareas 6 y 8 no
+dependen de la base y pueden ir en paralelo con la 4 (máximo 3 agentes a la vez, CLAUDE.md).
 
 ---
 
@@ -429,5 +647,5 @@ instructivo de SIRECI (por verificar).
   significa **confirmado leyendo el código** (archivo:línea); para A-2, A-3, M-1 y M-2 conviene que el validador o el
   implementador los reproduzca en PGlite (`CE_PGLITE`) antes de corregir.
 - No se leyó el texto oficial de la Res. CGSC 1000.30.00.24.043 (sitio de la Contraloría con certificado inválido) ni el
-  instructivo de SIMEJORA.
+  instructivo de SIMEJORA (www.contraloria.gov.co respondió HTTP 403 a la lectura automática).
 - No se revisó la 2.6.2 (retirada desde el 20-nov-2026 según CLAUDE.md).
