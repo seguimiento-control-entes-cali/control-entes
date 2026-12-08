@@ -12,14 +12,14 @@
 
 - Es un servicio web (FastAPI, Python 3.12) que escucha en el puerto 8000 (`backend/Dockerfile:35`, `:40`).
 - Arranque: `uvicorn --factory control_entes.main:app_desde_entorno --no-server-header` (`backend/Dockerfile:41`; la opción, desde AD-37). La fábrica lee las
-  variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:226-233`,
-  `:203-207`).
+  variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:275-282`,
+  `:252-256`).
 - Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **69 rutas y 85 operaciones**,
   contadas con node sobre `paths` del archivo en main `c261bed`; con `/salud/lista` (AD-31, 8-dic-2026, rama `fix/backend-auditoria-c-medios`) son **70 rutas y 86 operaciones**:
 
 | Módulo (carpeta `backend/src/control_entes/modules/`) | Prefijo                     | Operaciones |
 | ----------------------------------------------------- | --------------------------- | ----------- |
-| (salud, en `main.py:75-115`)                          | `/salud`, `/salud/lista`    | 2           |
+| (salud, en `main.py:75-119`)                          | `/salud`, `/salud/lista`    | 2           |
 | `identidad`                                           | `/api/v1/identidad`         | 2           |
 | `auditoria`                                           | `/api/v1/auditoria`         | 2           |
 | `catalogos`                                           | `/api/v1/catalogos`         | 10          |
@@ -34,9 +34,9 @@
 | **Total**                                             |                             | **86**      |
 
   Los prefijos salen de `modules/*/api/rutas.py` (por ejemplo `modules/planes/api/rutas.py:51`); los routers se montan
-  en `main.py:183-195`. Si alguna ruta no declara su regla de acceso, la aplicación **no arranca** (`main.py:197-199`).
-- Toda ruta, salvo `/salud` y `/salud/lista`, exige sesión (`core/permisos.py:5`, `main.py:76`). Con la configuración por defecto (`CE_AUTH_MODO=apagado`) el backend
-  **rechaza todo token** (`core/auth_config.py:4-6`, `main.py:210-213`): instalado tal cual, solo responde `/salud`.
+  en `main.py:231-243`. Si alguna ruta no declara su regla de acceso, la aplicación **no arranca** (`main.py:246-248`).
+- Toda ruta, salvo `/salud` y `/salud/lista`, exige sesión (`core/permisos.py:5`, `main.py:79`). Con la configuración por defecto (`CE_AUTH_MODO=apagado`) el backend
+  **rechaza todo token** (`core/auth_config.py:4-6`, `main.py:261-262`): instalado tal cual, solo responde `/salud`.
 - El backend **no crea ni cambia tablas**: no tiene sentencias de esquema (búsqueda de `create table`, `alter table` y
   `create function` en `backend/src`: 0 archivos). La base se maneja solo con los scripts numerados de `supabase/`.
 - Las aplicaciones en uso (la 3.0; la 2.x está retirada) **no dependen de él**: instalarlo o apagarlo no las afecta. La
@@ -50,14 +50,14 @@
 | Memoria y CPU     | Para ensayar el despliegue basta con 1 CPU y 512 MB (por verificar en el servidor). Para unos 80 usuarios simultáneos: por verificar con la prueba de carga (paso B-44, sin hacer).                                                            |
 | Puerto            | 8000 (dentro del servidor). Hacia afuera se publica solo por HTTPS (sección 6).                                                                                                                                                                |
 | Salida a internet | Para instalar: sí (ghcr.io o PyPI). En funcionamiento: solo si se enciende algún modo `supabase`/`jwks` (llama a `https://<proyecto>.supabase.co`) o si la base está fuera del servidor. Con todo apagado no sale a ninguna parte.              |
-| Base de datos     | PostgreSQL con los scripts de `supabase/` y el rol `ce_app` (`supabase/37_rol_aplicacion.sql`). El pool abre de 1 a 10 conexiones, fijo en el código (`core/bd.py:84-85`), sin caché de sentencias preparadas (`core/bd.py:102`, para el pooler). |
+| Base de datos     | PostgreSQL con los scripts de `supabase/` y el rol `ce_app` (`supabase/37_rol_aplicacion.sql`). El pool abre de 1 a 10 conexiones, fijo en el código (`core/bd.py:85-86`), sin caché de sentencias preparadas (`core/bd.py:102`, para el pooler). |
 | Camino con Docker | Docker Engine o equivalente. Versión mínima: por verificar.                                                                                                                                                                                    |
 | Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.12 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
 | Hora del servidor | Con la hora correcta (NTP): la validación del token mira vencimiento y emisión. Los registros salen en UTC.                                                                                                                                   |
 
 ## 3. Variables de entorno
 
-El backend lee el entorno en un solo lugar: `main.py:229-230` (`Config.desde_entorno` y `ConfigAuth.desde_entorno`).
+El backend lee el entorno en un solo lugar: `main.py:278-279` (`Config.desde_entorno` y `ConfigAuth.desde_entorno`).
 Son **19 variables `CE_*`**: 9 en `backend/src/control_entes/core/config.py:27-47` y 10 en
 `backend/src/control_entes/core/auth_config.py:26-35`. Todas están en `backend/.env.example` con su explicación.
 **Nunca** se escriben valores secretos en el repositorio.
@@ -70,11 +70,11 @@ Son **19 variables `CE_*`**: 9 en `backend/src/control_entes/core/config.py:27-4
 | `CE_ORIGENES_PERMITIDOS`                  | Sí          | (ninguno: sin ella no arranca)  | Direcciones de la **aplicación web** que pueden llamar al backend (CORS), separadas por comas; sin comodines; en `produccion` solo `https://` (`config.py:114-121`, `:179-194`). La variable debe existir; puede ir vacía (ningún origen permitido) (`config.py:115-121`).                                                                                                                                                                                                                                                                                                         |
 | `CE_SUPABASE_URL`                         | No          | vacía                           | `https://<proyecto>.supabase.co` (`config.py:123-125`). La necesitan `CE_AUTH_MODO`, `CE_ALMACEN_MODO` y `CE_FUNCIONES_MODO` cuando no están apagados.                                                                                                                                                                                                                                                                                                                                    |
 | `CE_SUPABASE_CLAVE_PUBLICABLE`            | No          | vacía                           | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública en la app (`config.py:127-129`). La necesitan el almacén, las funciones y `jwks_con_respaldo`.                                                                                                                                                                                                                                                                                                                    |
-| `CE_BD_URL`                               | No          | vacía                           | **SECRETO.** `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>` (`config.py:35-38`, `:142-144`). Sin ella el backend arranca, nadie tiene perfil (403) y las rutas que usan la base responden 503 (`main.py:10-13`, `core/transacciones.py:46-48`). Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es privilegiado), **no arranca** (`main.py:88-89`). Nunca se imprime (`config.py:88`).                                                                  |
-| `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:146-152`; `main.py:102-109`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
-| `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:69-73`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:154-162`; `main.py:112-118`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
+| `CE_BD_URL`                               | No          | vacía                           | **SECRETO.** `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>` (`config.py:35-38`, `:142-144`). Sin ella el backend arranca, nadie tiene perfil (403) y las rutas que usan la base responden 503 (`main.py:10-13`, `core/transacciones.py:46-48`). Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es privilegiado), **no arranca** (`main.py:127-128`). Nunca se imprime (`config.py:88`).                                                                  |
+| `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:146-152`; `main.py:141-148`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
+| `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:69-73`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:154-162`; `main.py:151-157`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
 | `CE_NIVEL_REGISTRO`                       | No          | `INFO`                          | `DEBUG`, `INFO`, `WARNING`, `ERROR` o `CRITICAL` (`config.py:131-133`).                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No          | `0` (apagada)                   | SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (una consulta más por sentencia). Acepta `1/true/si/sí` y `0/false/no` (`config.py:50-51`, `:135-140`). En `produccion` encendida = **no arranca** (`config.py:139-140`, `main.py:143-145`).                                                                                                                                                                                                     |
+| `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No          | `0` (apagada)                   | SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (una consulta más por sentencia). Acepta `1/true/si/sí` y `0/false/no` (`config.py:50-51`, `:135-140`). En `produccion` encendida = **no arranca** (`config.py:139-140`, `main.py:182-184`).                                                                                                                                                                                                     |
 
 ### 3.2 Validación del token de sesión (`core/auth_config.py`, B-23)
 
@@ -83,7 +83,7 @@ valores no válidos detienen el arranque (`auth_config.py:138-152`).
 
 | Variable                    | Por defecto                                          | Efecto                                                                                                                                                                                                      |
 | --------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CE_AUTH_MODO`              | `apagado`                                            | `apagado` (rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta) (`auth_config.py:21-22`, `:72-80`). Necesita `CE_SUPABASE_URL`; el respaldo, también la clave publicable (`:82-86`). Necesita `pyjwt[crypto]`, que la imagen trae (`pyproject.toml:9`; si faltara, no arranca: `main.py:210-223`). |
+| `CE_AUTH_MODO`              | `apagado`                                            | `apagado` (rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta) (`auth_config.py:21-22`, `:72-80`). Necesita `CE_SUPABASE_URL`; el respaldo, también la clave publicable (`:82-86`). Necesita `pyjwt[crypto]`, que la imagen trae (`pyproject.toml:9`; si faltara, no arranca: `main.py:259-272`). |
 | `CE_AUTH_EMISOR`            | `<CE_SUPABASE_URL>/auth/v1`                          | `iss` esperado (`auth_config.py:88-90`).                                                                                                                                                                    |
 | `CE_AUTH_AUDIENCIA`         | `authenticated`                                      | `aud` esperado (`auth_config.py:91-93`).                                                                                                                                                                    |
 | `CE_AUTH_JWKS_URL`          | `<CE_SUPABASE_URL>/auth/v1/.well-known/jwks.json`    | Dónde están las claves públicas. Solo `https://` (`http://localhost` fuera de producción) (`auth_config.py:95-97`, `:124-125`).                                                                              |
@@ -106,7 +106,7 @@ de confirmar `iss`/`aud` con un token real y la clave *standby* (P-26 (2) y (3),
 - Si **cualquier** variable `CE_*` trae una clave de servicio (`sb_secret_…`, el texto `service_role` o un JWT con ese
   rol), el backend **se niega a arrancar** y dice cuál variable es, sin mostrar el valor (`config.py:197-219`).
 - Si falta algo, se detiene con un mensaje en español y código de salida 2, por ejemplo
-  `Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)` (`config.py:106`, `main.py:203-207`).
+  `Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)` (`config.py:106`, `main.py:252-256`).
 - Variables que no son `CE_*` pero cambian el comportamiento: `FORWARDED_ALLOW_IPS` (uvicorn, sección 6) y
   `HTTPS_PROXY` / `NO_PROXY` (sección 6.1).
 
@@ -238,7 +238,7 @@ probó con un proxy real (por verificar). Proxy real de la Alcaldía: **por veri
 | Ruta              | Qué responde                         | Uso                                                                                                    |
 | ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `GET /salud`      | `200 {"estado":"ok","version":"…"}`  | «Vivo»: el proceso responde. Pública, no necesita sesión ni consulta la base (`main.py:75-83`). La usa el `HEALTHCHECK` del contenedor (`backend/Dockerfile:36-37`). |
-| `GET /salud/lista` | `200 {"estado":"lista","base":"ok"}` · `503 {"estado":"no_lista","base":"falla"}` (con `Retry-After: 5`) · `200 {"estado":"lista","base":"no_configurada"}` | «Listo» (AD-31, 8-dic-2026, sin validar): la base responde `select 1` con la conexión de `ce_app` en menos de 2 s (`main.py:93-115`, `core/bd.py:136-162`). Pública, sin sesión, sin versión ni detalles del error. Sin `CE_BD_URL` dice `no_configurada` (forma de arranque admitida: las rutas que usan la base responden 503). Para el proxy y el monitor: solo `base = "ok"` es «listo para producción». |
+| `GET /salud/lista` | `200 {"estado":"lista","base":"ok"}` · `503 {"estado":"no_lista","base":"falla"}` (con `Retry-After: 5`) · `200 {"estado":"lista","base":"no_configurada"}` | «Listo» (AD-31, 8-dic-2026, validado: `VALIDACION_PR_139.md`): la base responde `select 1` con la conexión de `ce_app` en menos de 2 s (`main.py:93-119`, `core/bd.py:137-190`). Pública, sin sesión, sin versión ni detalles del error. Las peticiones simultáneas comparten una sola prueba y su resultado vale 1 s (`core/bd.py:159-190`): la ruta usa como mucho una conexión a la vez. Sin `CE_BD_URL` dice `no_configurada` (forma de arranque admitida: las rutas que usan la base responden 503). Para el proxy y el monitor: solo `base = "ok"` es «listo para producción». |
 
 El `HEALTHCHECK` del contenedor sigue mirando `/salud` (vivo) a propósito: si mirara `/salud/lista`, una caída de la
 base marcaría el contenedor como dañado y un orquestador podría reiniciarlo sin que eso arregle nada. El proxy o el
@@ -249,13 +249,13 @@ debería revisar (claves JWKS cargadas, almacén, funciones): por decidir (AD-31
 pública es el hallazgo AD-25 (riesgo bajo, `docs/backend/AUDITORIA_DATIC.md:95`); `/salud/lista` no la muestra.
 Cualquier otra ruta sin sesión válida responde 401/403 (o 404 si no existe) en formato de error estándar
 (`application/problem+json`) con un `id_peticion`; las que necesitan algo apagado responden 503 (sección 3). Desde
-AD-41 (8-dic-2026, sin validar) el 404 de una dirección inexistente y el 405 de un método no admitido también salen en
+AD-41 (8-dic-2026, validado) el 404 de una dirección inexistente y el 405 de un método no admitido también salen en
 español con ese mismo formato (`core/errores.py`, `detalle_en_espanol`).
 
-### 7.1 Cabeceras de seguridad (AD-37, 8-dic-2026, sin validar)
+### 7.1 Cabeceras de seguridad (AD-37, 8-dic-2026, validado: `VALIDACION_PR_139.md`)
 
 Toda respuesta del backend, también los errores (401, 403, 404, 405, 413, 422, 500, 503) y la respuesta previa de
-CORS, lleva (`core/cabeceras_seguridad.py`, el intermedio más externo, `main.py:222-223`):
+CORS, lleva (`core/cabeceras_seguridad.py`, el intermedio más externo, `main.py:228-229`):
 
 - `X-Content-Type-Options: nosniff`;
 - `Referrer-Policy: no-referrer`;

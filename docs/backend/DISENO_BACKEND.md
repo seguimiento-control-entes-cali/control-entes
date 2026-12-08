@@ -1457,7 +1457,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
 - O1 (media, despliegue): el límite es por proceso. Con dos réplicas (o `--workers` > 1) dos cargas de la MISMA vigencia
   pueden correr a la vez, y `historico_requerimientos` no tiene candado (no tiene disparador de auditoría; solo
   `trg_hist_ids`, `32:132-133`). Comprobado en la base local con dos sesiones: borrar+insertar en paralelo deja las DOS
-  tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:40`) y la 3.0 tiene el
+  tandas (4 filas en vez de 2). Hoy el contenedor arranca un solo proceso (`backend/Dockerfile:41`) y la 3.0 tiene el
   mismo riesgo (llama la función desde cada navegador). Arreglo de raíz sugerido: `pg_advisory_xact_lock` dentro de
   `cargar_historico` (script nuevo) o en el backend (exige agregarlo a `core/sql_permitido.py`). Decidir antes de B-44.
 - O2 (media, transversal; **corregido en §22, sin validar**): FastAPI 0.165.0 lee y convierte TODO el cuerpo JSON antes de resolver la autenticación
@@ -1741,7 +1741,7 @@ sus mutaciones V2 y V3 (antes vivas) y refuerzan M2; corrigió las medidas de la
 - Un proxy delante (DATIC) puede tener su propio tope (p. ej. `client_max_body_size` de nginx, 1 MB por defecto en
   nginx): debe permitir al menos los topes de esta tabla en las rutas que los necesitan. Por verificar con DATIC.
 
-## 23. Hallazgos medios de la auditoría del bloque C (8-dic-2026; implementador; **SIN VALIDAR**)
+## 23. Hallazgos medios de la auditoría del bloque C (8-dic-2026; implementador; **VALIDADO con correcciones**, `VALIDACION_PR_139.md`)
 
 Rama `fix/backend-auditoria-c-medios` (desde main `63063e3`). Cierra AD-31, AD-37 y AD-41 de
 `docs/backend/AUDITORIA_DATIC_BLOQUE_C.md` y H-2, H-3 y H-4 de `docs/backend/VALIDACION_PR_138.md`. No toca AD-32, AD-33,
@@ -1749,11 +1749,14 @@ AD-34, AD-35, AD-36, AD-38 ni AD-40 (quedan para después). Ningún cambio en `f
 
 ### 23.1 AD-31 · `GET /salud/lista` («listo»)
 
-- Ruta pública (`main.py:93-115`), sin sesión, en la matriz endpoint × rol (`tests/permisos/matriz_esperada.py`, 200
+- Ruta pública (`main.py:93-119`), sin sesión, en la matriz endpoint × rol (`tests/permisos/matriz_esperada.py`, 200
   para los 10 perfiles) y en `openapi.json` (esquema `SaludLista`, respuestas 200 y 503).
-- Prueba de la base: `core/bd.py:136-162` (`la_base_responde`): toma una conexión del pool de `ce_app` y ejecuta
+- Prueba de la base: `core/bd.py:137-156` (`la_base_responde`): toma una conexión del pool de `ce_app` y ejecuta
   `select 1` con un tiempo máximo TOTAL de 2 s (`asyncio.timeout`, incluye esperar conexión). Sin claims ni `set role`:
   no lee tablas ni datos. Al devolver la conexión corre el `reset` de siempre (verificación y `DISCARD ALL`).
+- Corrección del validador (H-V1, `VALIDACION_PR_139.md`): las peticiones simultáneas comparten UNA prueba y su
+  resultado vale 1 s (`core/bd.py:159-190`, `PruebaDeLaBaseCompartida`; `main.py:115-116`, `:205-206`). Sin esto, 1000
+  peticiones sin sesión ocupaban las 10 conexiones del pool y daban 261 falsos 503 con la base sana.
 - Respuestas (solo estados, sin versión ni mensajes de error, que podrían traer la dirección de la base):
   `200 {"estado":"lista","base":"ok"}`; `503 {"estado":"no_lista","base":"falla"}` con `Retry-After: 5` (base
   configurada que no responde o pool aún sin abrir); `200 {"estado":"lista","base":"no_configurada"}` sin `CE_BD_URL`
@@ -1764,11 +1767,11 @@ AD-34, AD-35, AD-36, AD-38 ni AD-40 (quedan para después). Ningún cambio en `f
 
 ### 23.2 AD-37 · cabeceras de seguridad
 
-- `core/cabeceras_seguridad.py`: intermedio ASGI puro, el MÁS externo (`main.py:222-223`), así cubre también el 500 que
+- `core/cabeceras_seguridad.py`: intermedio ASGI puro, el MÁS externo (`main.py:228-229`), así cubre también el 500 que
   arma `core/registro.py`, el 413 de `core/tope_cuerpo.py` (antes del enrutador), los 404/405, los 503 y la respuesta
   previa de CORS. Agrega `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y `Cache-Control: no-store`
   si la respuesta no las trae; si la ruta fija la suya (la descarga de documentos fija `nosniff`,
-  `planes/api/rutas_avances_documentos.py:143`; cuentas y sistema fijan `no-store`), se conserva y no se duplica.
+  `planes/api/rutas_avances_documentos.py:144`; cuentas y sistema fijan `no-store`), se conserva y no se duplica.
 - `server: uvicorn`: la pone uvicorn, no la aplicación; se apaga con `--no-server-header` en el `CMD`
   (`backend/Dockerfile:41`; opción comprobada en `uvicorn --help` de uvicorn 0.55.0: «--server-header /
   --no-server-header  Enable/Disable default Server header»).
@@ -1828,3 +1831,12 @@ Salidas del implementador (8-dic-2026, Windows, uv; por repetir por el validador
   `cache-control: no-store` y SIN `server`. El registro del 413 anotó `"ruta": "/api/v1/catalogos/entes"` (antes
   «(sin_ruta)»). Sin la opción, el mismo arranque responde `server: uvicorn`. `/salud/lista` con base real en uvicorn:
   por verificar (cubierto solo por la prueba de integración con el pool de `ce_app`).
+
+### 23.7 Validación (8-dic-2026, validador independiente; detalle en `VALIDACION_PR_139.md`)
+
+APROBADO CON CORRECCIONES. Repetidas todas las comprobaciones (mismas cifras que el implementador: 2900 passed, 180
+passed, 70 rutas y 86 operaciones) y medido con uvicorn real y PostgreSQL 54329. Correcciones: H-V1 (`/salud/lista`
+ocupaba las 10 conexiones del pool con 50 peticiones sin sesión y daba 261 falsos 503 con 1000; ahora una sola prueba
+compartida, máximo 1 conexión, 0 falsos 503), H-V2 (prueba para la mutación V10, que sobrevivía) y H-V3 (citas de línea
+desfasadas). 11 mutaciones propias, todas detectadas al final. Opinión sin cambio: `no_configurada` debería ser 503 en
+`produccion` (decisión del coordinador).
