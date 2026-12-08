@@ -1567,6 +1567,16 @@ decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
   pruebas: `numeric` como texto (paridad con `to_jsonb`), horas con `isoformat()` (2 unitarias), orden de acciones
   solo por `id` y una columna menos en el SQL de avances (unitarias).
 
+### 19.1 Parte 2: escrituras (B-36; 7-dic-2026; validado por otro agente con una corrección: `docs/backend/VALIDACION_B36_PARTE2.md`)
+
+Rama `feat/backend-b36-p2`; detalle en `docs/backend/B36_PLANES.md` §3. 12 rutas (`POST`/`PUT` de `plan`, `hall`,
+`acc`, `tras`; `DELETE` de `hall`, `acc`, `tras`; `DELETE /{plan_id}` con `pm_eliminar_plan`), siempre como el usuario
+en una transacción de escritura; deciden las políticas y disparadores de la base (28, 39, 40, 20); el rol de la ruta es
+una barrera adicional. Cuerpos cerrados por tipo con las columnas que escribe la 3.0; actualización parcial con SQL
+literal (`case when 'col' = any($1)`); 0 filas → 403 si la fila se ve, 404 si no. Salidas: sin base `1769 passed,
+4 skipped, 9 xfailed`; integración (escrituras, matriz y lectura de planes) `113 passed`; ruff, formato, mypy,
+lint-imports, `openapi --revisar` y `esquema_conocido --revisar` en verde; 8 mutaciones detectadas.
+
 ## 20. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B37.md`)
 
 Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `supabase/` ni Supabase. Notas largas

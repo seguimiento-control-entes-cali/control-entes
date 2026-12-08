@@ -17,7 +17,9 @@ Fuente de cada fila: las políticas y funciones de la base (DISENO §11): ``audi
 ``cerrar_requerimiento`` (``22:99-101``), ``escalar_requerimiento`` (``44:137-139``) y ``soportes_read`` (``46:81-91``);
 B-36 (parte 1, lectura): ``pm_planes_read`` y ``pm_hall_read`` (``28:196-224``), ``pm_acc_read`` y ``pm_av_read``
 (``13:208-221``), ``pm_tras_read`` (``18:32-33``), ``pm_pror_read``, ``pm_inf_read`` y ``archivo_doc_leer``
-(``20:103-104``, ``:240-241``, ``:193-194``) y ``archivo_doc_leer_dep`` (``29:124-125``);
+(``20:103-104``, ``:240-241``, ``:193-194``) y ``archivo_doc_leer_dep`` (``29:124-125``); B-36 (parte 2, escrituras):
+``pm_planes_ins/upd``, ``pm_hall_ins/del`` y ``pm_acc_del`` (``39:96-112``), ``pm_hall_upd`` y ``pm_acc_ins/upd``
+(``28:226-256``), ``pm_tras_write`` (``18:35-37``) y ``pm_eliminar_plan`` (``19:151-166``);
 B-37: ``config_*`` (``01:338-339``), ``profiles_*`` (``01:346-351``), ``hcargas_read`` (``16:26-27``),
 ``respaldos_leer``, ``eventos_*`` y ``registrar_error_app`` (``17:22-23``, ``:40-46`` y ``:50-63``) y la primera
 barrera de cada Edge Function (admin activo con ``aal2``: ``supabase/functions/*/index.ts``).
@@ -168,6 +170,75 @@ ADMIN_Y_ENLACE: Final[tuple[Perfil, ...]] = ("admin", "enlace")
 CIERRAN: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
 ESCALAN: Final[tuple[Perfil, ...]] = ("admin", "alcalde", "control_interno", "enlace")
 UUID_INEXISTENTE: Final = "00000000-0000-4000-8000-00000000ffff"
+
+# B-36, parte 2 (escrituras de planes). Cuerpos VÁLIDOS que la base rechaza sin cambiar datos: el plan nace «en
+# ejecución» (H1, 40:398-400 → 422), el hallazgo y el traslado cuelgan de un plan que no existe (llave foránea → 422) y
+# la acción de un hallazgo que no existe (pm_acciones_guard, 13:128-130 → 422). Actualizar o borrar un id que no existe:
+# 404.
+SUPERVISA_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno")
+FORMULAN_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno", "secretario", "enlace")
+BORRAN_ACCIONES: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
+_PLAN_EN_EJECUCION = {
+    "formato": "PM_01_CGSC",
+    "contraloria": "Contraloría ficticia de la matriz B-26",
+    "ejercicio": "PRUEBA matriz B-26",
+    "tipo_ejercicio": "",
+    "fecha_suscripcion": "2026-01-15",
+    "vigencia_pvcft": "",
+    "periodo_auditado": "",
+    "modalidad": "",
+    "nit": "",
+    "numero_informe": "",
+    "fecha_informe": None,
+    "radicado_orfeo": "",
+    "estado": "en_ejecucion",
+    "resolucion": "",
+    "fecha_radicacion_informe": None,
+    "direccion_tecnica": "",
+    "requerimiento_id": None,
+    "entidad": "Distrito Especial de Santiago de Cali",
+    "representante_legal": "",
+    "ordenador_gasto": "",
+    "observaciones": "",
+}
+_HALLAZGO_SIN_PLAN = {
+    "plan_id": UUID_INEXISTENTE,
+    "numero": "1",
+    "descripcion": "Hallazgo ficticio de la matriz B-26",
+    "causa": "",
+    "efecto": "",
+    "connotaciones": ["administrativa"],
+    "cuantia": None,
+    "macroproceso": "",
+    "orden": 1,
+}
+_ACCION_SIN_HALLAZGO = {
+    "plan_id": UUID_INEXISTENTE,
+    "hallazgo_id": UUID_INEXISTENTE,
+    "accion": "Acción ficticia de la matriz B-26",
+    "proposito": "",
+    "actividad": "",
+    "meta": "",
+    "unidad_medida": "Porcentaje",
+    "cantidad": 100,
+    "fecha_inicio": "2026-01-15",
+    "fecha_fin": "2026-06-30",
+    "dependencia_id": None,
+    "responsable": "",
+    "fuente_verificacion": "",
+    "lugar_verificacion": "",
+    "orden": 1,
+}
+_TRASLADO_SIN_PLAN = {
+    "plan_id": UUID_INEXISTENTE,
+    "hallazgo_id": UUID_INEXISTENTE,
+    "tipo": "fiscal",
+    "estado": "trasladado",
+    "destino": "Destino ficticio de la matriz B-26",
+    "radicado": "",
+    "fecha": None,
+    "observaciones": "",
+}
 _NUEVO_REQ = {
     "radicado": "2026EE00999001",
     "vigencia": 2026,
@@ -477,5 +548,106 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(404, ROLES_ACTIVOS),
         peticion=f"/api/v1/planes/{UUID_INEXISTENTE}",
+    ),
+    # B-36 · planes, parte 2 (escrituras; 39:96-112, 28:226-256, 18:35-37, 19:151-166)
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/plan",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        json=_PLAN_EN_EJECUCION,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/plan/{plan_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/plan/{UUID_INEXISTENTE}",
+        json={"observaciones": "matriz"},
+    ),
+    FilaMatriz(
+        "DELETE",
+        "/api/v1/planes/{plan_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/hall",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        json=_HALLAZGO_SIN_PLAN,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/hall/{hallazgo_id}",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, FORMULAN_PLANES),
+        peticion=f"/api/v1/planes/hall/{UUID_INEXISTENTE}",
+        json={"macroproceso": "matriz"},
+    ),
+    FilaMatriz(
+        "DELETE",
+        "/api/v1/planes/hall/{hallazgo_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/hall/{UUID_INEXISTENTE}",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/acc",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(422, FORMULAN_PLANES),
+        json=_ACCION_SIN_HALLAZGO,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/acc/{accion_id}",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, FORMULAN_PLANES),
+        peticion=f"/api/v1/planes/acc/{UUID_INEXISTENTE}",
+        json={"obs_ci": "matriz"},
+    ),
+    FilaMatriz(
+        "DELETE",
+        "/api/v1/planes/acc/{accion_id}",
+        "roles: admin, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, BORRAN_ACCIONES),
+        peticion=f"/api/v1/planes/acc/{UUID_INEXISTENTE}",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/tras",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        json=_TRASLADO_SIN_PLAN,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/tras/{traslado_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
+        json={"radicado": "matriz"},
+    ),
+    FilaMatriz(
+        "DELETE",
+        "/api/v1/planes/tras/{traslado_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
     ),
 )
