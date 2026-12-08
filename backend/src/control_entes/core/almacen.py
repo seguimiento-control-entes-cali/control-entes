@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Final, Protocol
+from typing import Final, Protocol, runtime_checkable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -127,6 +127,27 @@ class AlmacenArchivos(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class ObjetoListado:
+    """Un archivo de una carpeta con su tamaño en bytes (``metadata.size`` de Storage; ``None`` si no viene)."""
+
+    nombre: str
+    tamano: int | None
+
+
+@runtime_checkable
+class ListadoConTamano(Protocol):
+    """B-37: listar una carpeta con el TAMAÑO de cada archivo, en orden de nombre y con un tope (lo que necesita
+    «Copias de seguridad»: ``list('', { limit: 20, sortBy: { column: 'name', order: 'desc' } })``,
+    ``frontend/src/datos/supabase/index.ts:906-916``). Va aparte de ``AlmacenArchivos`` para no obligar a los dobles de
+    prueba que ya existen; lo cumplen ``AlmacenSupabase``, ``AlmacenNoConectado`` y ``AlmacenEnMemoria``. Un almacén
+    que no lo cumpla responde 503 en esa pantalla (``modules/sistema``)."""
+
+    async def listar_con_tamano(
+        self, usuario: UsuarioAlmacen, deposito: str, carpeta: str, *, limite: int, descendente: bool
+    ) -> list[ObjetoListado]: ...
+
+
 MENSAJE_NO_CONECTADO: Final = (
     "El almacenamiento de archivos todavía no está conectado al backend; intente de nuevo más tarde."
 )
@@ -152,6 +173,11 @@ class AlmacenNoConectado:
         raise AlmacenNoDisponible(MENSAJE_NO_CONECTADO)
 
     async def enlace_temporal(self, usuario: UsuarioAlmacen, deposito: str, ruta: str, segundos: int) -> str:
+        raise AlmacenNoDisponible(MENSAJE_NO_CONECTADO)
+
+    async def listar_con_tamano(
+        self, usuario: UsuarioAlmacen, deposito: str, carpeta: str, *, limite: int, descendente: bool
+    ) -> list[ObjetoListado]:
         raise AlmacenNoDisponible(MENSAJE_NO_CONECTADO)
 
 
@@ -194,6 +220,15 @@ DEPOSITOS_SIMULADOS: Final[dict[str, ReglasDeposito]] = {
         escriben=frozenset({Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
         borran=frozenset(),
         dueno_lee=True,
+    ),
+    # B-37 · supabase/17_respaldos_y_monitoreo.sql:18-19: privado, 52428800 bytes, gzip o JSON; respaldos_leer
+    # (:22-23): solo admin. Escribir y borrar lo hace solo la función «respaldo» con la llave de servicio (:24): la
+    # app no escribe (aquí, nadie escribe; las pruebas siembran con ``sembrar``).
+    "respaldos": ReglasDeposito(
+        tamano_maximo=52428800,
+        tipos_admitidos=frozenset({"application/gzip", "application/json"}),
+        leen=frozenset({Rol.ADMIN}),
+        escriben=frozenset(),
     ),
 }
 
@@ -277,6 +312,28 @@ class AlmacenEnMemoria:
         if guardado is None or not self._puede_leer(usuario, reglas, guardado):
             raise ArchivoNoEncontrado(MENSAJE_NO_ENCONTRADO)
         return f"memoria://{deposito}/{ruta}?vence_en={segundos}"
+
+    async def listar_con_tamano(
+        self, usuario: UsuarioAlmacen, deposito: str, carpeta: str, *, limite: int, descendente: bool
+    ) -> list[ObjetoListado]:
+        reglas = self._reglas(deposito)
+        if usuario.rol is None:
+            raise AlmacenSinPermiso(MENSAJE_SIN_PERMISO)
+        prefijo = carpeta.strip("/") + "/" if carpeta.strip("/") else ""
+        objetos = [
+            ObjetoListado(r[len(prefijo) :], len(g.contenido))
+            for (d, r), g in self._archivos.items()
+            if d == deposito
+            and r.startswith(prefijo)
+            and "/" not in r[len(prefijo) :]
+            and self._puede_leer(usuario, reglas, g)
+        ]
+        return sorted(objetos, key=lambda o: o.nombre, reverse=descendente)[: max(limite, 0)]
+
+    def sembrar(self, deposito: str, ruta: str, contenido: bytes, tipo: str, dueno: str = "") -> None:
+        """Para las pruebas: guarda un archivo SIN revisar reglas (lo que haría la llave de servicio, p. ej. la copia
+        de seguridad que sube la función «respaldo»)."""
+        self._archivos[(deposito, ruta)] = _Guardado(bytes(contenido), tipo, dueno)
 
     def contiene(self, deposito: str, ruta: str) -> bool:
         """Para las pruebas: si el archivo sigue guardado (sin revisar permisos)."""

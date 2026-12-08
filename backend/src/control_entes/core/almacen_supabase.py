@@ -68,6 +68,7 @@ from control_entes.core.almacen import (
     ArchivoNoEncontrado,
     ArchivoYaExiste,
     ErrorAlmacen,
+    ObjetoListado,
     TipoNoPermitido,
     UsuarioAlmacen,
     ruta_valida,
@@ -311,6 +312,36 @@ class AlmacenSupabase:
         if not isinstance(datos, list):
             raise clasificar_error("listar", RespuestaHttp(502, b""))
         return [str(o["name"]) for o in datos if isinstance(o, dict) and isinstance(o.get("name"), str)]
+
+    async def listar_con_tamano(
+        self, usuario: UsuarioAlmacen, deposito: str, carpeta: str, *, limite: int, descendente: bool
+    ) -> list[ObjetoListado]:
+        """B-37: ``list(carpeta, { limit, sortBy: { column: 'name', order } })`` de storage-js (``list``, :1547-1557:
+        el cuerpo es ``{...DEFAULT_SEARCH_OPTIONS, ...options, sortBy, prefix}``) con el tamaño de ``metadata.size``."""
+        cuerpo = {
+            "limit": int(limite),
+            "offset": 0,
+            "sortBy": {"column": "name", "order": "desc" if descendente else "asc"},
+            "prefix": carpeta,
+        }
+        cabeceras = self._cabeceras(usuario, {"content-type": "application/json"})
+        url = self._url("object", "list", deposito=deposito)
+        peticion = PeticionHttp("POST", url, cabeceras, self._cuerpo_json(cuerpo))
+        respuesta = await self._pedir("listar_con_tamano", peticion, TIEMPO_CORTO_S, MAXIMO_JSON)
+        if respuesta.estado != 200:
+            raise clasificar_error("listar_con_tamano", respuesta)
+        datos = _json(respuesta.cuerpo)
+        if not isinstance(datos, list):
+            raise clasificar_error("listar_con_tamano", RespuestaHttp(502, b""))
+        objetos: list[ObjetoListado] = []
+        for o in datos:
+            if not isinstance(o, dict) or not isinstance(o.get("name"), str):
+                continue
+            meta = o.get("metadata")
+            tamano = meta.get("size") if isinstance(meta, dict) else None
+            valido = isinstance(tamano, int) and not isinstance(tamano, bool) and tamano >= 0
+            objetos.append(ObjetoListado(str(o["name"]), tamano if valido else None))
+        return objetos
 
     async def borrar(self, usuario: UsuarioAlmacen, deposito: str, ruta: str) -> bool:
         if not ruta_valida(ruta):
