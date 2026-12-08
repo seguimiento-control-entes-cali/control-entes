@@ -184,7 +184,16 @@ const fijos = [
   ('Derecho de petición del peticionario Carlos Alberto Restrepo Gómez, C.C. 16.789.123, sobre la obra ' +
     'del barrio. ').repeat(60),
   'peticionario ' + 'Juan '.repeat(500),
-  'x'.repeat(3000) + ' cédula 123456'
+  'x'.repeat(3000) + ' cédula 123456',
+  // Cada conector de CONN entre nombres (la mutación «sin las» no la detectaba ningún caso anterior).
+  'peticionaria Ana de las Mercedes Ruiz',
+  'peticionaria Ana del Carmen Ruiz',
+  'peticionaria Ana la Mona Ruiz',
+  'peticionaria Ana los Ríos Ruiz',
+  'peticionario Juan y Pedro Ruiz',
+  'peticionario Juan e Isabel Ruiz',
+  'peticionaria Ana DE LAS Mercedes Ruiz',
+  'favor del menor Juan'
 ];
 
 // --- Casos generados: combinaciones deterministas (generador congruencial; sin azar del sistema) ---------------------
