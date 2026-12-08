@@ -198,3 +198,30 @@ cuatro filas (y solo en ellas, por el PR #119) el resultado de esta validación.
    role` y los `set_config` locales funcionen por él (las 6 pruebas reales; aquí solo corrieron contra PostgreSQL local).
 4. El nombre exacto de la opción «Transaction pooler» en el botón Connect del panel.
 5. Si el registro de la base de Supabase muestra algo de la orden con la huella (no debería importar).
+
+## 9. Ejecución en `control-entes-prueba` (Claude, 7-dic-2026 en la noche; «sí» de Erika del 7-dic para la prueba)
+
+Script tomado de `origin/main` 4aa2189 (md5 del archivo 9ed3f85378fb55d2d78d5a8cfaeab683, 253 líneas, sin «drop»).
+Se ejecutó el bloque `begin … commit` tal cual (sin los comentarios) y después la verificación.
+
+- **Lectura previa** (punto 1 de la §8): PostgreSQL 170011, usuario `postgres` sin superusuario, con CREATEROLE y
+  `puede_dar_authenticated` = true; `supautils` reserva `authenticated*` (no impidió el GRANT); `createrole_self_grant`
+  vacío; `ce_app` no existía; sin ajustes persistentes `request.%`, `pm.%` ni `req.%`.
+- **Ejecución:** sin error.
+- **Verificación** (punto 2): las 16 columnas en `true`, también `solo_llega_a_authenticated`.
+- **Pertenencias reales:** `ce_app` → `authenticated` (admin false, inherit false, set true, la concedió `postgres`) y
+  `postgres` → `ce_app` (admin true, inherit false, set false, la concedió `supabase_admin`: es la que PostgreSQL 16+ da
+  a quien crea el rol). `ce_app` queda **sin contraseña**: nadie puede entrar con él hasta que Erika la fije
+  (`GUIA_PRUEBA_REAL_B41.md`).
+- **Funciones de `public` que `ce_app` ejecuta sin cambiar de rol:** las 5 previstas (`audit_hash`, `org_key`,
+  `pm_interno`, `pm_misma_operacion` y `pm_resolucion_de`), más funciones de disparador. Ninguna security definer
+  invocable.
+- **Objetos fuera de `public` con permiso por PUBLIC:**
+  - lista: `extensions.pg_stat_statements(_info)`, `cron.job`, `cron.job_run_details`, `net.http_request_queue` y
+    `net._http_response`;
+  - `ce_app` NO tiene USAGE sobre los esquemas `cron`, `extensions`, `vault`, `auth` ni `storage`, así que de esa
+    lista solo alcanza los dos de `net` (riesgo de la §4, que se decide con DATIC antes de B-53b).
+- **Después:** auditoría con 50 filas, igual que antes. Producción: **NO ejecutado** (B-53b exige el «sí» aparte).
+
+Siguen por verificar los puntos 3 a 5 de la §8. Dependen de que Erika fije la contraseña y cree el secreto
+`CE_PRUEBA_BD_URL`.
