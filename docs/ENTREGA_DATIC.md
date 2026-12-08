@@ -122,7 +122,8 @@ SUPABASE · PostgreSQL + RLS + funciones RPC + auditoría · Auth con MFA · Sto
   las tablas; secretaría y enlace solo ven su dependencia.
 - **Auditoría:** cada cambio queda en `audit_log` con una cadena SHA-256; `verificar_cadena_auditoria` comprueba que no
   se haya alterado.
-- **Copias:** respaldo completo cada domingo (se conservan 12) y descarga manual; los archivos (PDF y documentos) se
+- **Copias:** respaldo completo todos los días a las 11:00 p. m. (se conservan 14; desde el
+  5-dic-2026, antes cada domingo) y descarga manual; los archivos (PDF y documentos) se
   verifican por huella y se descargan en ZIP con manifiesto desde Configuración. Ver `docs/RESPALDOS.md`.
 - **Claves:** en el código solo está la clave pública (`sb_publishable_…`). Las claves secretas viven en la bóveda de
   Supabase y en los secretos de GitHub; ninguna está en el repositorio.
@@ -139,7 +140,7 @@ La aplicación queda como está: base, usuarios, archivos y funciones en Supabas
 | | |
 |---|---|
 | **Esfuerzo para empezar** | Ninguno: ya funciona. |
-| **Qué hace DATIC** | Administrar las cuentas de Supabase y GitHub, revisar las copias semanales, aplicar los scripts nuevos y autorizar el piloto. |
+| **Qué hace DATIC** | Administrar las cuentas de Supabase y GitHub, revisar las copias diarias, aplicar los scripts nuevos y autorizar el piloto. |
 | **Ventajas** | Sin migración ni riesgo de traslado; actualizaciones de seguridad de la plataforma a cargo de Supabase; respaldos ya probados (copia y restauración verificadas por huella). |
 | **Cuidados** | Los datos están en la nube de un proveedor externo; revisar el plan contratado (límites y costo) y la política de datos de la Alcaldía; la clave pública es visible en el navegador (protegida por RLS) hasta cerrar el acceso directo (F7). |
 | **Siguiente paso opcional** | Backend propio en Python (F5 a F7) alojado donde DATIC decida, manteniendo Supabase como base. |
@@ -213,7 +214,8 @@ El plan técnico de F5 a F8 no mencionaba la Ley 1581 de 2012; estos requisitos 
 
 ## 9. Condiciones vigentes
 
-- **Sin cambios en producción del 19-dic-2026 al 6-ene-2027.**
+- Ya no hay ventana sin cambios de fin de año: Erika decidió el 7-dic-2026 trabajar todo el periodo (antes: sin cambios en
+  producción del 19-dic-2026 al 6-ene-2027).
 - El resumen semanal y el aviso diario de planes **no se encienden** sin autorización de DATIC.
 - Todo cambio en Supabase (SQL, funciones, secretos, configuración) se hace con aprobación y queda en un script numerado y
   en la bitácora (`docs/migracion/README.md` §13).

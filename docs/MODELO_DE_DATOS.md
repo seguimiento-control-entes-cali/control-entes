@@ -1,7 +1,10 @@
 # Modelo de datos (Supabase / PostgreSQL)
 
+> **Aviso (validación del 7-dic-2026):** documento anterior al expediente técnico del 7-dic-2026; la versión vigente es
+> `docs/datic/MODELO_DE_DATOS.md`. Se conserva como historia; no se actualiza.
+
 Ejecutar en orden los scripts de `supabase/` (o `00_instalar_todo.sql` en un proyecto vacío, que contiene todos
-los scripts numerados, hoy del 01 al 34, salvo el 11, el 15, el 21 y el 25; ver `docs/DESPLIEGUE.md` y
+los scripts numerados, hoy del 01 al 37 (el 35 está reservado y todavía no existe), salvo el 11, el 15, el 21 y el 25; ver `docs/DESPLIEGUE.md` y
 `scripts/generar-instalador.mjs:24`).
 
 | Tabla / vista | Para qué sirve | Quién lee | Quién escribe |

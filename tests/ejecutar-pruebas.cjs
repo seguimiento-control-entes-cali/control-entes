@@ -7,8 +7,16 @@ const path = require('path');
 const ZONAS = ['UTC', 'America/Bogota'];
 const PRUEBAS = ['reglas.test.cjs', 'planes.test.cjs', 'excel-control.test.cjs', 'dependencias.test.cjs', 'fecha-colombia.test.cjs',
   'respaldo.test.cjs', 'instalador.test.cjs', 'avisos-planes.test.cjs', 'funciones.test.cjs',
-  'mantener-activo.test.mjs', 'copia-externa.test.mjs', 'rls.test.mjs', 'permisos-sobrantes.test.mjs',
-  'medir-p20-p22.test.mjs', 'medir-p16.test.mjs', 'llaves-foraneas.test.mjs', 'respaldo-con-ids.test.mjs', 'rol-nulo-niega.test.mjs', 'rol-aplicacion.test.mjs']; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
+  'mantener-activo.test.mjs', 'detectar-cambios-backend.test.mjs', 'copia-externa.test.mjs', 'rls.test.mjs', 'permisos-sobrantes.test.mjs',
+  'medir-p20-p22.test.mjs', 'medir-p16.test.mjs', 'llaves-foraneas.test.mjs', 'respaldo-con-ids.test.mjs', 'rol-nulo-niega.test.mjs', 'rol-aplicacion.test.mjs', 'respaldo-diario.test.mjs', 'permisos-planes-39-40.test.mjs']; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
+PRUEBAS.push('aviso-sentisalud.test.mjs'); // aviso de traslado que reemplaza a la 2.6.0 de sentisalud (sin red ni PGlite)
+PRUEBAS.push('auditoria-oculta-celular.test.mjs'); // script 41: la auditoría no guarda el celular en claro (PGlite)
+PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por sus funciones y escalar solo lo propio (PGlite)
+PRUEBAS.push('cuentas-nuevas-45.test.mjs'); // script 45: cuentas nuevas inactivas y anon sin funciones security definer (PGlite)
+PRUEBAS.push('soportes-por-dependencia-46.test.mjs'); // script 46: los PDF de soportes solo de registros que la persona ve (S-1, PGlite)
+PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se registra al cerrar o reportar lo subió la misma cuenta (PGlite)
+PRUEBAS.push('activar-solo-por-funcion-48.test.mjs'); // script 48: una cuenta inactiva solo se activa por la función gestion-cuentas (O1, PGlite)
+PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 
 let fallas = 0;
 for (const TZ of ZONAS) {

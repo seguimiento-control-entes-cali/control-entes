@@ -49,7 +49,8 @@ def firmar_token(
     if aal is not None:
         claims["aal"] = aal
     claims.update(extra or {})
-    return jwt.encode(claims, None if algoritmo == "none" else clave, algorithm=algoritmo)
+    clave_o_vacia = "" if algoritmo == "none" else clave  # para «none» PyJWT acepta "" (NoneAlgorithm.prepare_key)
+    return jwt.encode(claims, clave_o_vacia, algorithm=algoritmo)
 
 
 class VerificadorSimulado:
@@ -78,8 +79,8 @@ class PerfilesSimulados:
         self._perfiles[sub] = Perfil(rol=rol, activo=activo, tiene_factor_verificado=factor)
         return sub
 
-    async def obtener(self, sub: str) -> Perfil | None:
-        return self._perfiles.get(sub)
+    async def obtener(self, sesion: Sesion) -> Perfil | None:
+        return self._perfiles.get(sesion.sub)
 
 
 def token_de(sub: str, aal: Aal = "aal2", **kwargs: Any) -> str:

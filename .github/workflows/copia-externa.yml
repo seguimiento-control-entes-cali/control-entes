@@ -2,7 +2,7 @@
 # Cada lunes descarga la copia de datos más reciente y todos los archivos PDF (scripts/copia-externa.mjs), los
 # empaqueta y los CIFRA con AES-256 (openssl, clave del secreto RESPALDO_CLAVE_CIFRADO) antes de guardarlos aquí como
 # artefacto por 90 días. El repositorio es público: sin la clave, el archivo cifrado no se puede leer.
-# Si algo falla (o la copia semanal de Supabase tiene más de 9 días), GitHub avisa por correo.
+# Si algo falla (o la copia diaria de Supabase tiene más de 3 días), GitHub avisa por correo.
 #
 # Secretos necesarios (GitHub → Settings → Secrets and variables → Actions → New repository secret):
 #   SUPABASE_SERVICE_ROLE_KEY   clave de servicio de Supabase (Project Settings → API Keys → secret)

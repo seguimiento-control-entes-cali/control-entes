@@ -25,6 +25,7 @@ from control_entes.core.contexto_bd import (
     TransaccionTerminada,
     UsuarioInvalido,
     contexto_de_usuario,
+    esperar_devoluciones,
     validar_sub,
 )
 from control_entes.core.sesion import Sesion
@@ -358,6 +359,7 @@ async def test_un_pool_sin_reinicio_si_deja_pasar_la_identidad_con_set_config_de
         "select set_config('request.jwt.claims', '{\"aal\":\"aal2\"}', false)",
         "select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', false)",
         "select set_config('pm.interno', '1', false)",
+        "select set_config('req.interno', '1', false)",
         "set role authenticated",
         "create temp table tabla_de_un_usuario (x int)",
         "prepare sentencia_de_un_usuario as select 1",
@@ -366,6 +368,7 @@ async def test_un_pool_sin_reinicio_si_deja_pasar_la_identidad_con_set_config_de
         "claims_de_sesion",
         "sub_de_sesion",
         "pm_interno_de_sesion",
+        "req_interno_de_sesion",
         "set_role_de_sesion",
         "tabla_temporal",
         "sentencia_preparada",
@@ -390,6 +393,8 @@ async def test_si_el_codigo_deja_estado_de_sesion_dentro_del_contexto_se_descart
     async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
         # set_config de SESIÓN (false) dentro de la transacción: sobrevive al commit y contaminaría al siguiente usuario
         await bd.execute("select set_config('request.jwt.claim.sub', $1, false)", base.cuentas["admin"].id)
+    # RS-1: la conexión se devuelve (y se revisa) en segundo plano, después de salir del contexto
+    await esperar_devoluciones()
     assert any(getattr(r, "datos", {}).get("motivo") == "contaminada" for r in caplog.records)
     despues = await estado_crudo(pool)
     assert despues["pid"] != antes["pid"]
@@ -455,6 +460,30 @@ async def test_si_el_codigo_enciende_la_marca_interna_de_planes_no_se_confirma_n
     with pytest.raises(IdentidadNoVerificada, match="marca interna"):
         async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
             await bd.execute("select set_config('pm.interno', '1', true)")
+    assert_limpia(await estado_crudo(pool))
+
+
+async def test_si_el_codigo_enciende_la_marca_interna_de_requerimientos_no_se_confirma_nada(
+    pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Script 39 (H10): ``req.interno`` deja pasar el cierre directo de un requerimiento (``req_cierre_guard``); si el
+    código del backend la encendiera, el contexto debe negarse a confirmar y el cambio no debe quedar."""
+    antes = await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
+    id_abierto = await conexion_admin.fetchval("select id from public.requerimientos where estado = 'abierto' limit 1")
+    assert id_abierto is not None  # la base de prueba trae requerimientos abiertos (preparar_bd.py)
+    cierre_directo = (
+        "update public.requerimientos set estado = 'cerrado', orfeo_salida = '2026120700000001',"
+        " fecha_cierre = fecha_radicacion where id = $1"
+    )
+    with pytest.raises(IdentidadNoVerificada, match="marca interna de requerimientos"):
+        async with contexto_de_usuario(pool, sesion_de(base.cuentas["admin"])) as bd:
+            await bd.execute("select set_config('req.interno', '1', true)")
+            # con la marca, la guarda del cierre (sin PDF) deja pasar el cambio: por eso el contexto no debe confirmar
+            assert await bd.execute(cierre_directo, id_abierto) == "UPDATE 1"
+    assert (
+        await conexion_admin.fetchval("select count(*)::int from public.requerimientos where estado = 'cerrado'")
+        == antes
+    )
     assert_limpia(await estado_crudo(pool))
 
 

@@ -151,12 +151,12 @@ Permisos de `v_requerimientos`: solo `select` para `authenticated` (`26_permisos
 
 | Tarea | Horario (UTC) | Hora Colombia | Estado según los scripts | Programada en |
 |---|---|---|---|---|
-| `respaldo-semanal` | `0 4 * * 1` | domingo 11:00 p. m. | activa | `21_programar_tareas_boveda.sql:55-57` |
-| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:64-66` |
+| `respaldo-semanal` (nombre histórico) | `0 4 * * *` (en producción desde el script 38, ejecutado el 5-dic-2026; antes `0 4 * * 1`) y en el 21 actual | todos los días 11:00 p. m. (antes, domingo 11:00 p. m.) | activa | `21_programar_tareas_boveda.sql:57-59` (diario) y `38_respaldo_diario.sql` (pasa la existente a diaria) |
+| `resumen-semanal` | `0 12 * * 1` | lunes 7:00 a. m. | **siempre desactivada** | `21:66-68` |
 | `avisos-planes` | `0 12 * * 1-5` | lunes a viernes 7:00 a. m. | **siempre desactivada**; fuera del instalador | `25_programar_avisos.sql:41-44` |
 
 Cada tarea hace `net.http_post` a `<ce_proyecto_url>/functions/v1/<función>` con la cabecera `x-cron-clave`, leyendo de la
-bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:22-34`, `25:19-24`). Estado real en producción:
+bóveda los secretos **`ce_proyecto_url`** y **`ce_resumen_clave`** (`21:24-36`, `25:19-24`). Estado real en producción:
 **por verificar** (CLAUDE.md anota que en oct-2026 había dos tareas y que `resumen-semanal` se desactivó).
 
 Tareas **fuera de Supabase** (GitHub Actions), que el backend no debe romper:
@@ -174,7 +174,7 @@ leen `profiles` y exigen `aal2` decodificando el JWT (`nivelSesion`/`exigeCodigo
 | Función | Qué hace | Quién la llama | Secretos (solo nombres) | Escribe |
 |---|---|---|---|---|
 | `gestion-cuentas` | Acciones `invitar`, `preparar`, `activar_invitar`, `cambiar_correo`, `enlace_clave`, `clave_temporal`, `activar`, `desactivar` (`gestion-cuentas/index.ts:91-243`) con la API de administración de Auth (`inviteUserByEmail` `:102`, `createUser` `:129`, `updateUserById` `:150`, `getUserById` `:217`); crea dependencias si no existen (`:74-81`) | admin activo con `aal2` (`:56-62`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SITIO_URL` (`:49-51`) | `profiles`, `dependencias`, `cuentas_eventos`, `auth.users` |
-| `respaldo` | Lee las 27 tablas por lotes con `respaldo_lote` (formato 3, `respaldo/index.ts:88-101`) o con select (formato 2, `:109`), comprime, sube a `respaldos` (`:143`), conserva las 12 más recientes (`:147-149`), anota en `config` (`:153`) | tarea con `x-cron-clave` o admin con `aal2` (`:73-82`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE` (`:64-66`) | depósito `respaldos`, `config`, `eventos_sistema` |
+| `respaldo` | Lee las 27 tablas por lotes con `respaldo_lote` (formato 3, `respaldo/index.ts:88-101`) o con select (formato 2, `:109`), comprime, sube a `respaldos` (`:143`), conserva las 14 más recientes (`CONSERVAR = 14`, `:40`; borrado en `:146-149`), anota en `config` (`:153`) | tarea con `x-cron-clave` o admin con `aal2` (`:73-82`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE` (`:64-66`) | depósito `respaldos`, `config`, `eventos_sistema` |
 | `resumen-semanal` | Correo semanal por dependencia con requerimientos por vencer y acciones de planes (`resumen-semanal/index.ts:150-161`); SMTP `smtp.gmail.com:465` con denomailer 1.6.0 (`:21`, `:176`) | tarea con `x-cron-clave` (solo si `config.resumen_activo`, `:140-141`) o admin `aal2` en modo prueba (`:124-136`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` (`:113-118`) | `notificaciones` (`resumen-semanal/index.ts:239`), `config` (`:269`), `eventos_sistema` (`:260`) |
 | `avisos-planes` | Aviso diario por dependencia (vence el próximo día hábil y atrasadas); reglas en `reglas.js`; reserva en `pm_avisos` con `upsert ... ignoreDuplicates` antes de enviar y la libera si el correo falla (`avisos-planes/index.ts:131-152`) | tarea con `x-cron-clave` o admin `aal2` en vista previa (`:58-69`) | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` (`:47-50`, `:109-110`) | `pm_avisos`, `notificaciones`, `config`, `eventos_sistema` |
 

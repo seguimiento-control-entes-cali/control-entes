@@ -1,0 +1,180 @@
+# Prueba de carga del backend (docs/backend/PRUEBA_CARGA_B44.md; paso B-44 de docs/backend/PLAN_CONSTRUCCION.md).
+# NUNCA corre en cada envío: solo
+#   (a) a mano (Actions → «Backend · prueba de carga (B-44)» → Run workflow; exige que el archivo ya esté en main), o
+#   (b) en una solicitud de cambios cuando alguien le pone la etiqueta «prueba-carga» (SOLO la parte 2, sin secretos).
+# Parte 1 «real»: SOLO LECTURA contra control-entes-prueba por el pooler, con el secreto CE_PRUEBA_BD_URL (el mismo de
+#   backend-prueba-real.yml) y las cuentas ficticias activas que se preparan con docs/backend/PRUEBA_CARGA_B44.md §5.
+#   Nunca en pull_request (ni aunque tenga la etiqueta).
+# Parte 2 «local»: base PostgreSQL DESECHABLE del propio runner (servicio de contenedor), instalada con
+#   supabase/00_instalar_todo.sql y volumen ficticio ×1, ×10 o ×100, con escrituras y verificación de la cadena de
+#   auditoría. Nada sale del runner.
+# Las sesiones son de PRUEBA: una llave EC generada en memoria en cada corrida y publicada como JWKS en 127.0.0.1
+# (backend/tests/carga/sesiones.py). El backend se niega a usar un JWKS local con el proyecto de producción
+# (core/auth_config.py) y la herramienta se detiene antes si ve producción (backend/tests/carga/guardas.py).
+name: Backend · prueba de carga (B-44)
+on:
+  workflow_dispatch:
+    inputs:
+      parte:
+        description: 'local = base desechable del runner (con escrituras); real = control-entes-prueba (solo lectura)'
+        type: choice
+        options: [local, real, ambas]
+        default: local
+      usuarios:
+        description: 'Usuarios a la vez'
+        type: choice
+        options: ['80', '150', '240']
+        default: '80'
+      duracion:
+        description: 'Segundos de meseta (después de 60 s de rampa)'
+        type: string
+        default: '300'
+      factor:
+        description: 'Volumen ficticio de la parte local (×1, ×10 o ×100 del de producción)'
+        type: choice
+        options: ['1', '10', '100']
+        default: '10'
+      workers:
+        description: 'Copias del backend (uvicorn --workers)'
+        type: string
+        default: '1'
+      pool_max:
+        description: 'Conexiones máximas por copia (CE_BD_POOL_MAX)'
+        type: string
+        default: '10'
+      cuentas:
+        description: 'Parte real: ids (uuid) de las cuentas ficticias activas de control-entes-prueba, separados por comas'
+        type: string
+        default: ''
+  pull_request:
+    types: [labeled]
+
+# Permisos mínimos: solo leer el código.
+permissions:
+  contents: read
+
+# Una sola corrida a la vez por rama (no se cruzan dos cargas contra la misma base de prueba).
+concurrency:
+  group: backend-carga-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  local:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.parte != 'real') ||
+      (github.event_name == 'pull_request' && github.event.label.name == 'prueba-carga')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        # A mano: la combinación pedida. Con la etiqueta: 80, 150 y 240 usuarios × volumen ×1, ×10 y ×100 (P28).
+        usuarios: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{0}]', inputs.usuarios) || '[80, 150, 240]') }}
+        factor: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{0}]', inputs.factor) || '[1, 10, 100]') }}
+    # El mismo PostgreSQL que backend.yml (imagen fijada por versión y huella). La contraseña es de un contenedor que se
+    # destruye al terminar el trabajo (no es un secreto).
+    services:
+      postgres:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: prueba-ficticia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CE_PG_ADMIN_URL: postgresql://postgres:prueba-ficticia@127.0.0.1:5432/postgres
+      USUARIOS: ${{ matrix.usuarios }}
+      FACTOR: ${{ matrix.factor }}
+      DURACION: ${{ github.event_name == 'workflow_dispatch' && inputs.duracion || '300' }}
+      WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.workers || '1' }}
+      POOL_MAX: ${{ github.event_name == 'workflow_dispatch' && inputs.pool_max || '10' }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - name: Dependencias (exactas, de uv.lock)
+        run: uv sync --locked
+      - name: Datos del runner (para interpretar los tiempos)
+        run: |
+          nproc
+          free -m
+      - name: Carga en base desechable (con escrituras)
+        run: >-
+          uv run python -m tests.carga.ejecutar --parte local
+          --usuarios "$USUARIOS" --factor "$FACTOR" --duracion "$DURACION"
+          --workers "$WORKERS" --pool-max "$POOL_MAX"
+          --salida resultado-local.json --resumen-md "$GITHUB_STEP_SUMMARY"
+      - name: Resultado completo (JSON)
+        if: always()
+        run: cat resultado-local.json || true
+
+  real:
+    if: github.event_name == 'workflow_dispatch' && inputs.parte != 'local'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Comprobar que NO es producción (sin mostrar la cadena)
+        shell: bash
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+        run: |
+          # Igual que backend-prueba-real.yml: se oculta también la contraseña sola (tal cual y decodificada).
+          resto="${CE_PRUEBA_BD_URL#*://}"
+          credenciales="${resto%@*}"
+          clave="${credenciales#*:}"
+          if [[ -n "$clave" && "$clave" != "$credenciales" ]]; then
+            echo "::add-mask::$clave"
+            barra_x='\x'
+            clave_decodificada="$(printf '%b' "${clave//%/$barra_x}")"
+            echo "::add-mask::$clave_decodificada"
+          fi
+          shopt -s nocasematch
+          if [[ -z "$CE_PRUEBA_BD_URL" ]]; then
+            echo "Falta el secreto CE_PRUEBA_BD_URL (ver docs/backend/GUIA_PRUEBA_REAL_B41.md)."; exit 1
+          fi
+          if [[ "$CE_PRUEBA_BD_URL" == *xnerfqmjgunqddpwpoep* ]]; then
+            echo "DETENIDO: la cadena apunta a PRODUCCIÓN. La prueba de carga solo corre contra control-entes-prueba."; exit 1
+          fi
+          if [[ "$CE_PRUEBA_BD_URL" != *znyodmfsuqegjhaknggt* ]]; then
+            echo "DETENIDO: la cadena no es la de control-entes-prueba."; exit 1
+          fi
+          echo "La cadena es de control-entes-prueba."
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - name: Dependencias (exactas, de uv.lock)
+        run: uv sync --locked
+      - name: Carga de SOLO LECTURA contra control-entes-prueba
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+          CE_CARGA_CUENTAS: ${{ inputs.cuentas }}
+          USUARIOS: ${{ inputs.usuarios }}
+          DURACION: ${{ inputs.duracion }}
+          WORKERS: ${{ inputs.workers }}
+          POOL_MAX: ${{ inputs.pool_max }}
+        run: >-
+          uv run python -m tests.carga.ejecutar --parte real
+          --usuarios "$USUARIOS" --duracion "$DURACION" --workers "$WORKERS" --pool-max "$POOL_MAX"
+          --salida resultado-real.json --resumen-md "$GITHUB_STEP_SUMMARY"
+      - name: Resultado completo (JSON)
+        if: always()
+        run: cat resultado-real.json || true

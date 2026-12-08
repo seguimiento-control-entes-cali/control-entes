@@ -12,10 +12,16 @@ import os
 from collections.abc import AsyncIterator, Iterator
 
 import asyncpg
+import httpx2
 import pytest
 
 from control_entes.core import contexto_bd
+from control_entes.core.almacen import AlmacenEnMemoria
 from control_entes.core.bd import crear_pool
+from control_entes.main import crear_app
+from tests.ayudas import VerificadorSimulado
+from tests.ayudas_funciones import FuncionesSimuladas
+from tests.conftest import config_de_prueba
 from tests.integracion.preparar_bd import (
     BaseDePrueba,
     borrar_base_de_prueba,
@@ -90,3 +96,31 @@ def sql_libre_en_las_pruebas_de_integracion(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 __all__ = ["ejecutar"]
+
+
+@pytest.fixture
+def sql_revisado_como_en_produccion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Para las pruebas de la API (B-24 a B-26): la lista blanca de SQL ENCENDIDA, como en producción, para comprobar
+    que las consultas de los módulos la pasan. Se pide explícitamente y se aplica después del fixture de arriba."""
+    monkeypatch.setattr(contexto_bd, "_REVISAR_SQL_POR_DEFECTO", True)
+
+
+@pytest.fixture
+async def cliente_api(
+    pool: asyncpg.Pool[asyncpg.Record], sql_revisado_como_en_produccion: None
+) -> AsyncIterator[httpx2.AsyncClient]:
+    """Cliente HTTP de la aplicación REAL (rutas de los módulos) con el pool de ``ce_app`` y los perfiles leídos de la
+    base (``core/perfiles_bd.py``). Solo el verificador de tokens es el simulado (HS256 con clave de la prueba) y el
+    almacén de archivos es la simulación en memoria (``core/almacen.py``, B-30; uno nuevo y vacío por prueba) y las
+    funciones del servidor, la simulación de ``tests/ayudas_funciones.py`` (B-37; nunca se llama a Supabase).
+    Usa el transporte ASGI en el MISMO bucle de eventos que el pool (``TestClient`` usaría otro hilo y otro bucle)."""
+    app = crear_app(
+        config_de_prueba(),
+        verificador=VerificadorSimulado(),
+        pool=pool,
+        almacen=AlmacenEnMemoria(),
+        funciones=FuncionesSimuladas(),
+    )
+    transporte = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transporte, base_url="http://backend.prueba") as cliente:
+        yield cliente

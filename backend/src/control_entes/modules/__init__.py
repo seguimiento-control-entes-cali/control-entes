@@ -1,4 +1,5 @@
 """Módulos de negocio: ``modules/<módulo>/{api,aplicacion,dominio,infraestructura}``.
 
-En el bloque A todavía no hay ninguno; las fronteras entre capas ya se revisan (``[tool.importlinter]``).
+Las fronteras entre capas se revisan con ``[tool.importlinter]`` (``pyproject.toml``). Módulos: ``identidad`` (B-24) y
+``auditoria`` (B-25).
 """

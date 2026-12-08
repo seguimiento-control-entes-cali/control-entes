@@ -1,8 +1,9 @@
 // Planes de mejoramiento: QUIÉN HACE QUÉ (script 28, pedido de Control Interno del 17-nov-2026).
 // La dependencia dueña del hallazgo formula el análisis de causa y las acciones y los envía; Control Interno
-// valida o devuelve con observación; nadie se valida a sí mismo. Son las mismas reglas que aplica la base de
-// datos (pm_hallazgos_rol_guard, pm_enviar_formulacion, pm_revisar_formulacion): aquí se usan para mostrar
-// los botones correctos y en la demostración.
+// valida o devuelve con observación; nadie se valida a sí mismo (ni el Super administrador: scripts 39 y 40, decisión
+// de Erika del 5-dic-2026; el Super administrador conserva validar como respaldo, nunca sobre lo que él envió). Son las
+// mismas reglas que aplica la base de datos (pm_hallazgos_rol_guard, pm_enviar_formulacion, pm_revisar_formulacion):
+// aquí se usan para mostrar los botones correctos y en la demostración.
 import type { Accion, Hallazgo } from './planes';
 
 export type EstadoFormulacion = 'borrador' | 'enviado' | 'validado' | 'devuelto';
@@ -36,13 +37,17 @@ export const estadoDe = (h: Pick<Hallazgo, 'formulacion_estado'>): EstadoFormula
 
 const DEPENDENCIA = ['secretario', 'enlace'];
 
-/** ¿Puede escribir el análisis de causa y las acciones de este hallazgo? */
+/**
+ * ¿Puede escribir el análisis de causa y las acciones de este hallazgo? Solo la dependencia responsable, mientras el
+ * hallazgo está en borrador o devuelto. El Super administrador y Control Interno NO los escriben (decisión de Erika,
+ * 5-dic-2026, script 40: «el que cambia la causa o las acciones es la dependencia»; si hay un error, Control Interno
+ * devuelve el hallazgo y la dependencia lo corrige y lo reenvía).
+ */
 export function puedeFormular(
   h: Pick<Hallazgo, 'dependencia_id' | 'formulacion_estado'>,
   rol: string,
   depPropia: number | null
 ): boolean {
-  if (rol === 'admin') return true;
   return (
     DEPENDENCIA.includes(rol) &&
     depPropia != null &&
@@ -51,16 +56,45 @@ export function puedeFormular(
   );
 }
 
-/** ¿Puede validar o devolver la formulación? (Control Interno o el Super administrador, cuando está enviada) */
-export const puedeRevisarFormulacion = (h: Pick<Hallazgo, 'formulacion_estado'>, rol: string) =>
-  ['admin', 'control_interno'].includes(rol) && estadoDe(h) === 'enviado';
+/** Quién tiene la sesión (id y correo), para comparar con quien envió o reportó (H3-A, script 40). */
+export interface Quien {
+  id: string;
+  correo: string;
+}
 
-/** ¿Puede enviarla a Control Interno? (la dependencia dueña, o el admin, solo en borrador o devuelto) */
+/**
+ * ¿La formulación la envió esta misma cuenta? Igual que la base (pm_revisar_formulacion, script 40): si el hallazgo
+ * guarda el id de quien lo envió, se compara por id; si no (enviado antes del script 40), por correo.
+ */
+export function loEnvioLaSesion(
+  h: Pick<Hallazgo, 'formulacion_enviado_uid' | 'formulacion_enviado_por'>,
+  quien: Quien | null | undefined
+): boolean {
+  if (!quien) return false;
+  if (h.formulacion_enviado_uid) return h.formulacion_enviado_uid === quien.id;
+  const por = (h.formulacion_enviado_por ?? '').trim();
+  return por !== '' && por.toLowerCase() === quien.correo.trim().toLowerCase();
+}
+
+/**
+ * ¿Puede validar o devolver la formulación? (Control Interno o el Super administrador, cuando está enviada, y nunca la
+ * que envió la misma cuenta: la revisa otra persona.)
+ */
+export const puedeRevisarFormulacion = (
+  h: Pick<Hallazgo, 'formulacion_estado' | 'formulacion_enviado_uid' | 'formulacion_enviado_por'>,
+  rol: string,
+  quien?: Quien | null
+) => ['admin', 'control_interno'].includes(rol) && estadoDe(h) === 'enviado' && !loEnvioLaSesion(h, quien);
+
+/**
+ * ¿Puede enviarla a Control Interno? La dependencia dueña, o el Super administrador (como pm_enviar_formulacion), solo en
+ * borrador o devuelto. Enviar no cambia la causa ni las acciones: solo las pasa a revisión.
+ */
 export const puedeEnviar = (
   h: Pick<Hallazgo, 'dependencia_id' | 'formulacion_estado'>,
   rol: string,
   depPropia: number | null
-) => ['borrador', 'devuelto'].includes(estadoDe(h)) && puedeFormular(h, rol, depPropia);
+) => ['borrador', 'devuelto'].includes(estadoDe(h)) && (rol === 'admin' || puedeFormular(h, rol, depPropia));
 
 /**
  * ¿El hallazgo es del flujo de formulación? Los de planes anteriores al script 28 quedaron «validados» sin haber
@@ -107,22 +141,30 @@ export function enviar(
   h: Hallazgo,
   acciones: readonly Accion[],
   usuario: string,
-  ahora: string
+  ahora: string,
+  uid?: string
 ): Partial<Hallazgo> {
   const falta = faltaParaEnviar(h, acciones);
   if (falta.length) throw new Error('Falta ' + falta.join(', '));
   if (!['borrador', 'devuelto'].includes(estadoDe(h)))
     throw new Error('Este hallazgo ya fue enviado o validado');
-  return { formulacion_estado: 'enviado', formulacion_enviado_por: usuario, formulacion_enviado_at: ahora };
+  return {
+    formulacion_estado: 'enviado',
+    formulacion_enviado_por: usuario,
+    formulacion_enviado_at: ahora,
+    formulacion_enviado_uid: uid ?? null
+  };
 }
 export function revisar(
   h: Hallazgo,
   estado: 'validado' | 'devuelto',
   observacion: string,
   usuario: string,
-  ahora: string
+  ahora: string,
+  uid?: string
 ): Partial<Hallazgo> {
   if (estadoDe(h) !== 'enviado') throw new Error('La dependencia aún no ha enviado este hallazgo a revisión');
+  if (uid && loEnvioLaSesion(h, { id: uid, correo: usuario })) throw new Error(MENSAJE_AUTOVALIDACION);
   if (estado === 'devuelto' && observacion.trim().length < 5)
     throw new Error('Para devolverlo escriba la observación con los ajustes que debe hacer la dependencia');
   return {
@@ -132,6 +174,10 @@ export function revisar(
     formulacion_revisado_at: ahora
   };
 }
+
+/** Mismo texto que la base (supabase/40_suscribir_y_autovalidacion.sql, pm_revisar_formulacion). */
+export const MENSAJE_AUTOVALIDACION =
+  'No puede validar ni devolver una formulación que usted mismo envió: la revisa otra persona de Control Interno';
 
 export const EVALUACIONES_CGSC = [
   ['efectiva', 'Efectiva'],

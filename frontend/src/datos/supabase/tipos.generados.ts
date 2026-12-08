@@ -797,6 +797,7 @@ export interface Database {
           eval_cgsc: string;
           eval_cgsc_obs: string;
           eval_cgsc_fecha: string | null;
+          formulacion_enviado_uid: string | null;
         };
         Insert: {
           id?: string;
@@ -827,6 +828,7 @@ export interface Database {
           eval_cgsc?: string;
           eval_cgsc_obs?: string;
           eval_cgsc_fecha?: string | null;
+          formulacion_enviado_uid?: string | null;
         };
         Update: {
           id?: string;
@@ -857,6 +859,7 @@ export interface Database {
           eval_cgsc?: string;
           eval_cgsc_obs?: string;
           eval_cgsc_fecha?: string | null;
+          formulacion_enviado_uid?: string | null;
         };
         Relationships: [];
       };
@@ -1291,6 +1294,12 @@ export interface Database {
         };
         Returns: string;
       };
+      audit_ocultar_celular: {
+        Args: {
+          p: Json;
+        };
+        Returns: Json;
+      };
       cargar_historico: {
         Args: {
           p: Json;
@@ -1346,6 +1355,12 @@ export interface Database {
       };
       hoy_colombia: {
         Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      ocultar_celular: {
+        Args: {
+          p: string;
+        };
         Returns: string;
       };
       org_key: {

@@ -13,10 +13,14 @@
 3. El backend **restringe por rol cada endpoint**: quien no tiene el rol adecuado no puede llamar a ese endpoint.
 4. Se diseña pensando en **seguridad, estabilidad, crecimiento y alta concurrencia de usuarios**.
 5. **La Fase 2 la construimos nosotros** (decisión de Erika, 1-dic-2026). Esto **cambia** la decisión del 11-nov-2026
-   (migración hasta la F4 y F5 a F8 como hoja de ruta para DATIC). Sigue en pie que **el alojamiento lo decide DATIC**
-   (D-19) y que la Fase 1 va primero.
+   (migración hasta la F4 y F5 a F8 como hoja de ruta para DATIC). Sigue en pie que **el alojamiento definitivo lo decide DATIC**
+   (D-19; mientras tanto, alojamiento propio: Erika, 8-dic-2026) y que la Fase 1 va primero.
 6. **Meta de carga: unos 80 usuarios simultáneos** (secretarios, despachos y enlaces de cada secretaría), dato dado por
    Erika el 1-dic-2026.
+7. **Cifrado del celular (decisión de Erika, 5-dic-2026):** se cifra con pgcrypto, con la clave guardada en la bóveda de
+   Supabase (Vault). Ven el número **completo** el **alcalde** y **control interno** (quienes envían las notificaciones) y
+   el **admin como respaldo** (cuando quien envía es el alcalde o control interno). Los demás roles, con el número
+   parcialmente oculto, con los últimos 4 dígitos visibles (propuesta de Claude, **confirmada por Erika el 5-dic-2026**).
 
 ## Reglas que valen en las dos fases
 
@@ -57,7 +61,7 @@ obligatorio; uuid sueltos hacia `profiles(id)` (P23).
 
 ### 1.3 Cifrado de datos sensibles (P8, P27, P16)
 Qué se cifra y por qué: Resumen sencillo del [README de la Ley 1581](LEY_1581_README.md) (parte A). Primero el **celular**
-y las **copias semanales**.
+y las **copias de Supabase** (diarias desde el 5-dic-2026).
 
 **Aviso honesto:** el cifrado **no puede ser totalmente invisible**, porque la app publicada lee el celular
 directamente de la tabla y hoy hay un índice único sobre el número en claro (`ux_directorio_telefono`) y una restricción
@@ -71,7 +75,7 @@ de formato. Por eso se hace en modo compatible:
 | 4 | Versión nueva de la app (2.x y 3.0) que lee por esa función. **Aquí sí hay una publicación** y se prueba el envío de WhatsApp | Sí: con tu aprobación, versión nueva |
 | 5 | Vaciar la columna de celular en claro y ajustar índice y restricción | Solo después del paso 4 |
 
-Mientras tanto: **cifrar la copia semanal de Supabase** (P27), **no guardar el texto completo** del WhatsApp ni datos
+Mientras tanto: **cifrar la copia de Supabase** (diaria) (P27), **no guardar el texto completo** del WhatsApp ni datos
 personales innecesarios (P12) y **revisar si hay datos sensibles** en el texto libre y en los PDF de esta aplicación (P16).
 
 ### 1.4 Documentos de la Fase 1
@@ -93,7 +97,7 @@ paralelo**; no dependen del código.
 > backend** en el repositorio. Esta fase deja escrito **qué debe cumplir** ese backend y se construye **después de la
 > Fase 1**. El plan técnico base es la sección 9 de [migracion/README.md](migracion/README.md).
 > **Sigue abierto:** dónde se instala el backend. GitHub Pages solo sirve páginas estáticas; un backend necesita un
-> servidor o servicio aparte, y el alojamiento lo decide DATIC (D-19).
+> servidor o servicio aparte, y el alojamiento definitivo lo decide DATIC (D-19); mientras tanto, alojamiento propio (Erika, 8-dic-2026, P-15).
 
 ### 2.1 Qué hace cada pieza
 
@@ -141,7 +145,7 @@ Cada punto trae algo que se **mide**; sin una meta no se sabe si alcanza.
 
 | Tema | Qué se necesita |
 |---|---|
-| **Meta de carga** | **Hoy: unos 80 usuarios simultáneos** (dato de Erika, 1-dic-2026). Propuesta, por confirmar: probar con 3 veces esa cifra (unos 240) como margen de crecimiento. Falta confirmar el crecimiento esperado a 2 años |
+| **Meta de carga** | **Hoy: unos 80 usuarios simultáneos** (dato de Erika, 1-dic-2026). **Decidido por Erika el 8-dic-2026: el backend debe aguantar 240 usuarios simultáneos** (3 veces los de hoy), con respuesta de menos de 2 segundos; la prueba de carga (B-44) mide 80, 150 y 240 |
 | **Sin estado** | El backend no guarda nada en memoria; se pueden correr varias copias detrás de un balanceador |
 | **Conexiones** | Usar el pooler de la base y un tope de conexiones por copia (el plan ya contempla el modo transacción) |
 | **La auditoría no debe hacer fila** | Hoy cada escritura toma un candado global ([01_schema.sql:188](../supabase/01_schema.sql#L188)); medir y rediseñar (P25) |
@@ -150,7 +154,7 @@ Cada punto trae algo que se **mide**; sin una meta no se sabe si alcanza.
 | **Tareas programadas** | Un solo ejecutor a la vez (candado en la base), para que dos copias no manden dos veces el mismo aviso |
 | **Observabilidad** | Registro con identificador de petición, métricas, chequeo de salud |
 | **Pruebas de carga** | Con datos ficticios a 10 y 100 veces el volumen actual (P28), antes de producción |
-| **Alojamiento y plan de la base** | Lo decide DATIC (D-19). El plan gratuito de Supabase tiene límites: por verificar |
+| **Alojamiento y plan de la base** | El definitivo lo decide DATIC (D-19); mientras tanto, alojamiento propio (Erika, 8-dic-2026, P-15). El plan gratuito de Supabase tiene límites: por verificar |
 
 ### 2.4 Orden de construcción (resumen del plan de migración)
 `identidad` y `auditoria` primero, luego `catalogos`, `directorio`, `historico`, `analitica`, `archivo`,
@@ -168,10 +172,10 @@ la base y se rotan las claves.
 ## Preguntas abiertas
 
 1. ~~¿La Fase 2 la construimos nosotros o sigue para DATIC?~~ **Respondida 1-dic-2026: la construimos nosotros.**
-2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** Falta: ¿cuántos a 2 años y se acepta probar con 3 veces esa cifra?
+2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** **Meta decidida el 8-dic-2026: 240 simultáneos** (Erika).
 3. ¿Estás de acuerdo con que la base conserve llaves, restricciones, RLS y auditoría (sección 2.1)?
 4. ¿Quién aprueba el cifrado y el criterio de seguridad por parte de la Alcaldía (Jurídica, DATIC)?
-5. ¿Dónde se instala el backend? Lo decide DATIC (D-19); hay que preguntarles antes de construir.
+5. ¿Dónde se instala el backend? El definitivo lo decide DATIC (D-19). **Mientras tanto (Erika, 8-dic-2026): en un alojamiento nuestro** (P-15 de `backend/PREGUNTAS_ABIERTAS.md`).
 6. ~~¿Se actualiza `CLAUDE.md`?~~ **Respondida 1-dic-2026: actualizado** (secciones «Backend» y «NO ALUCINAR»).
 
 ## Bitácora

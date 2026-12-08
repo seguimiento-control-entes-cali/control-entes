@@ -18,13 +18,13 @@ const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
 const S37 = leerScript('37_rol_aplicacion.sql');
 await db.exec(leerScript('00_instalar_todo.sql')); // ya trae el 37
 
-// ---- La consulta de verificación del propio script: 13 columnas, todas en true
+// ---- La consulta de verificación del propio script: 16 columnas, todas en true
 const i = S37.indexOf("select\n  exists (select 1 from pg_roles where rolname = 'ce_app')");
 const VERIFICACION = S37.slice(i, S37.indexOf(';\n', i));
 const verificar = async () => (await db.query(VERIFICACION)).rows[0];
 {
   const v = await verificar();
-  eq(Object.keys(v).length, 15, 'la verificación tiene 15 columnas');
+  eq(Object.keys(v).length, 16, 'la verificación tiene 16 columnas');
   for (const [k, val] of Object.entries(v)) ok(val === true, `verificación del 37: ${k}`);
 }
 
@@ -38,6 +38,8 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     ['authenticated', "\"Statement_Timeout\" = '8s'", 'authenticated_sin_ajustes_peligrosos', true], // ronda 4: mayúsculas
     ['authenticated', "\"PM.interno\" = '1'", 'authenticated_sin_ajustes_peligrosos', false],
     ['authenticated', "\"Search_Path\" = 'pg_temp, public'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['authenticated', "req.interno = '1'", 'authenticated_sin_ajustes_peligrosos', false],
+    ['ce_app', "req.interno = '1'", 'ce_app_sin_ajustes_propios', false],
   ]) {
     await db.exec(`alter role ${rol} set ${ajuste}`);
     eq((await verificar())[columna], esperado, `${rol} con «${ajuste}»: ${columna}`);
@@ -56,6 +58,12 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
     ["\"PM.interno\" = '1'", false], ["\"Pm.Interno\" = '1'", false], ["\"REQUEST.jwt.claim.sub\" = 'x'", false],
     ["\"Request.JWT.claims\" = '{}'", false], ["\"Search_Path\" = 'pg_temp, public'", false], ["\"ROLE\" = 'postgres'", false],
     ["\"Statement_Timeout\" = '8s'", true],
+    // Ronda 5 (O-6): zona horaria y formato de fechas
+    ["timezone = 'America/Bogota'", false], ["timezone = 'UTC'", false], ["datestyle = 'SQL, DMY'", false],
+    ["\"TimeZone\" = 'UTC'", false], ["\"DATESTYLE\" = 'ISO, MDY'", false], ["intervalstyle = 'sql_standard'", true],
+    // 7-dic-2026 (DISENO_BACKEND «Pendiente req.%»): la marca req.interno del script 39 (39:208) tampoco puede quedar fija
+    ["req.interno = '1'", false], ["\"REQ.Interno\" = '1'", false], ["\"Req.cualquier\" = 'x'", false],
+    ["requisito.algo = 'x'", true], // no empieza por «req.»: no es la marca
   ]) {
     await db.exec(`alter role all set ${ajuste}`);
     eq((await verificar())[COL_TODOS], esperado, `alter role all set ${ajuste}: ${COL_TODOS}`);
@@ -74,6 +82,80 @@ const verificar = async () => (await db.query(VERIFICACION)).rows[0];
   eq((await db.query(INFO)).rows, [{ esquema: 'extra_ajeno', objeto: 't', tipo: 'r' }], 'la consulta de información lista lo que ce_app puede leer');
   await db.exec('drop schema extra_ajeno cascade');
   ok(Object.values(await verificar()).every(v => v === true), 'tras limpiar, todo vuelve a true');
+}
+
+// ---- Script 45 (7-dic-2026): ninguna security definer ejecutable por ce_app sin cambiar de rol; si una vuelve a PUBLIC,
+// la columna funciones_ejecutables_conocidas sale false (antes del ajuste aceptaba seis por nombre)
+for (const f of ['public.current_rol()', 'public.org_oficial(text)', 'public.verificar_cadena_auditoria()']) {
+  await db.exec(`grant execute on function ${f} to public`);
+  eq((await verificar()).funciones_ejecutables_conocidas, false, `${f} ejecutable por PUBLIC se detecta`);
+  await db.exec(`revoke execute on function ${f} from public`);
+  ok(Object.values(await verificar()).every(v => v === true), `tras quitarle ${f} a PUBLIC, todo vuelve a true`);
+}
+
+// ---- Validación del 7-dic-2026: SET ROLE sigue la cadena. ce_app solo llega a authenticated; nadie (salvo superusuarios)
+// llega a ce_app.
+for (const [preparar, deshacer, msg] of [
+  ['create role zz_extra nologin; grant zz_extra to authenticated', 'drop role zz_extra', 'authenticated miembro de otro rol'],
+  ['create role zz_extra nologin; grant ce_app to zz_extra', 'drop role zz_extra', 'otro rol puede cambiarse a ce_app'],
+]) {
+  await db.exec(preparar);
+  eq((await verificar()).solo_llega_a_authenticated, false, `se detecta: ${msg}`);
+  await db.exec(deshacer);
+  ok(Object.values(await verificar()).every(v => v === true), `tras limpiar (${msg}), todo vuelve a true`);
+}
+{
+  await db.exec('create role zz_extra nologin; grant ce_app to zz_extra with admin true, set false, inherit false');
+  eq((await verificar()).solo_llega_a_authenticated, true, 'ADMIN sin SET ni herencia (lo que deja CREATE ROLE en PostgreSQL 16+) se acepta');
+  await db.exec('drop role zz_extra');
+}
+{
+  // Heredar de ce_app sin SET no permite cambiarse a authenticated (SET ROLE exige SET en toda la cadena) y ce_app no
+  // tiene permisos propios que heredar: se acepta.
+  await db.exec('create role zz_extra nologin; grant ce_app to zz_extra with set false, inherit true');
+  eq((await db.query("select pg_has_role('zz_extra', 'authenticated', 'SET') as s")).rows[0].s, false, 'herencia sin SET no llega a authenticated');
+  eq((await verificar()).solo_llega_a_authenticated, true, 'herencia sin SET se acepta');
+  await db.exec('drop role zz_extra');
+}
+
+// ---- El conector de Supabase rechaza toda orden que contenga la palabra «drop» (CLAUDE.md, regla 6 de Supabase)
+for (const nombre of ['37_rol_aplicacion.sql', 'consultas/deshacer_37.sql', 'consultas/lectura_previa_37.sql'])
+  ok(!/drop/i.test(leerScript(nombre)), `${nombre} no contiene la palabra «drop» (ni en los comentarios)`);
+
+// ---- Paso 0: sin ADMIN OPTION sobre authenticated el script se detiene ANTES de cambiar nada
+{
+  await db.exec('create role ce_prueba_sin_admin nologin createrole');
+  await db.exec('revoke authenticated from ce_app');
+  let error = '';
+  try { await db.exec('set role ce_prueba_sin_admin;\n' + S37); } catch (e) { error = e.message; }
+  await db.exec('rollback'); await db.exec('reset role');
+  ok(/no tiene ADMIN OPTION sobre authenticated/.test(error), `sin ADMIN OPTION se detiene con mensaje claro: ${error}`);
+  eq((await db.query("select count(*)::int as n from pg_auth_members where member = 'ce_app'::regrole")).rows[0].n, 0,
+     'no se cambió nada (sigue sin la pertenencia)');
+  await db.exec(S37);
+  await db.exec('drop role ce_prueba_sin_admin');
+  ok(Object.values(await verificar()).every(v => v === true), 'tras volver a ejecutarlo como administrador, todo en true');
+}
+
+// ---- Lectura previa (solo lectura) y reversa (deshacer_37.sql): ce_app queda inerte y el 37 lo devuelve a su estado
+{
+  const LECTURA = leerScript('consultas/lectura_previa_37.sql');
+  const antes = (await db.query("select count(*)::int as n from pg_auth_members")).rows[0].n;
+  await db.exec(LECTURA);
+  eq((await db.query("select count(*)::int as n from pg_auth_members")).rows[0].n, antes, 'la lectura previa no cambia nada');
+  const r6 = (await db.query(LECTURA.slice(LECTURA.indexOf('-- (6)'), LECTURA.indexOf('-- (7)')))).rows;
+  eq(r6, [], 'lectura previa (6): ninguna security definer ejecutable por PUBLIC (script 45)');
+  const r4 = (await db.query(LECTURA.slice(LECTURA.indexOf('-- (4)'), LECTURA.indexOf('-- (5)')))).rows;
+  eq(r4.map(x => [x.miembro_de, x.admin_option, x.inherit_option, x.set_option]), [['authenticated', false, false, true]],
+     'lectura previa (4): solo authenticated, sin admin, sin herencia, con set');
+  const DESHACER = leerScript('consultas/deshacer_37.sql');
+  await db.exec(DESHACER); await db.exec(DESHACER); // se puede repetir
+  const iv = DESHACER.indexOf('-- Verificación');
+  const vd = (await db.query(DESHACER.slice(iv, DESHACER.indexOf(';', iv)))).rows[0];
+  for (const [k, val] of Object.entries(vd)) ok(val === true, `reversa: ${k}`);
+  ok(!(await db.query("select pg_has_role('ce_app', 'authenticated', 'member') as m")).rows[0].m, 'tras la reversa no puede cambiarse a authenticated');
+  await db.exec(S37);
+  ok(Object.values(await verificar()).every(v => v === true), 'tras la reversa, el 37 lo deja como antes (todo en true)');
 }
 
 // ---- Idempotente: se puede ejecutar de nuevo (el instalador ya lo ejecutó una vez)
@@ -147,19 +229,23 @@ const PRIVILEGIADAS = ['cargar_historico', 'sembrar_desde_historico', 'pm_import
 {
   const fs = (await db.query(`select p.proname, p.prosecdef, p.prorettype = 'trigger'::regtype as disparador
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('ce_app', p.oid, 'execute')`)).rows;
-  eq([...new Set(fs.filter(x => x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
-    ['current_dep', 'current_dep_name', 'current_rol', 'escalar_requerimiento', 'org_oficial', 'verificar_cadena_auditoria'],
+  // Desde el script 45 PUBLIC ya no ejecuta ninguna función security definer (solo authenticated las que necesita): ce_app,
+  // que no hereda permisos de authenticated, no ejecuta ninguna sin cambiar de rol. Cierra el hallazgo V-03 de org_oficial.
+  eq([...new Set(fs.filter(x => x.prosecdef && !x.disparador).map(x => x.proname))].sort(), [],
     'security definer ejecutables (revisar V-03 si cambia)');
   eq([...new Set(fs.filter(x => !x.prosecdef && !x.disparador).map(x => x.proname))].sort(),
     ['audit_hash', 'org_key', 'pm_interno', 'pm_misma_operacion', 'pm_resolucion_de'], 'funciones sin security definer ejecutables');
 
-  eq((await comoApp('select public.current_rol() as r')).filas[0].r, null, 'current_rol() sin usuario es nulo');
-  eq((await comoApp('select public.current_dep() as r')).filas[0].r, null, 'current_dep() sin usuario es nulo');
-  eq((await comoApp('select public.current_dep_name() as r')).filas[0].r, null, 'current_dep_name() sin usuario es nulo');
-  ok(/Sin permiso/.test((await comoApp('select * from public.verificar_cadena_auditoria()')).error), 'verificar_cadena_auditoria niega sin usuario');
-  ok(/Tu rol no puede escalar alertas/.test((await comoApp('select public.escalar_requerimiento(gen_random_uuid())')).error), 'escalar_requerimiento niega sin usuario');
   const nombre = (await db.query('select nombre from public.dependencias order by id limit 1')).rows[0].nombre;
-  eq((await comoApp('select public.org_oficial($1) as r', [nombre])).filas[0].r, nombre, 'HALLAZGO V-03: org_oficial no exige usuario (solo devuelve un nombre)');
+  for (const [sql, params, f] of [
+    ['select public.current_rol() as r', [], 'current_rol'],
+    ['select public.current_dep() as r', [], 'current_dep'],
+    ['select public.current_dep_name() as r', [], 'current_dep_name'],
+    ['select * from public.verificar_cadena_auditoria()', [], 'verificar_cadena_auditoria'],
+    ['select public.escalar_requerimiento(gen_random_uuid())', [], 'escalar_requerimiento'],
+    ['select public.org_oficial($1) as r', [nombre], 'org_oficial']
+  ])
+    ok(new RegExp(`permission denied for function ${f}`).test((await comoApp(sql, params)).error ?? ''), `${f}: ce_app sin cambiar de rol no la ejecuta (script 45)`);
 }
 
 console.log(`OK: ${n} verificaciones del script 37 (rol ce_app)`);

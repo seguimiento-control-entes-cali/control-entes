@@ -102,5 +102,32 @@ const V3 = {
   assert.ok(funcion.includes("const version = prueba.error ? 2 : 3;") && funcion.includes('tablas_texto: tablasTexto')); ok();
 }
 
+// --- 6. Retención de la función: 14 copias (decisión de Erika del 5-dic-2026, AD-6). Con la copia DIARIA del script 38,
+//        las 12 copias de antes eran solo 12 días. Con 14 (dos semanas) las copias semanales que hay hoy se van
+//        reemplazando por las diarias en las primeras dos semanas; la historia más vieja la guarda la copia externa de
+//        GitHub (90 días). El borrado cuenta todas las copias del depósito (también las manuales), ordenadas por nombre
+//        (que lleva la fecha), y quita las que pasen de CONSERVAR.
+{
+  const funcion = fs.readFileSync(path.join(RAIZ, 'supabase', 'functions', 'respaldo', 'index.ts'), 'utf8');
+  const m = funcion.match(/const CONSERVAR = (\d+);/);
+  assert.ok(m); ok();
+  const CONSERVAR = Number(m[1]);
+  assert.strictEqual(CONSERVAR, 14); ok(); // falla con 12 (la de antes) y con 35 (la propuesta descartada)
+  assert.ok(/Conserva las 14 copias más recientes/.test(funcion)); ok(); // el encabezado dice lo mismo que la constante
+  // El borrado de la función es: lista ordenada por nombre descendente, filtro por nombre de copia y slice(CONSERVAR)
+  assert.ok(funcion.includes("sortBy: { column: 'name', order: 'desc' }") && funcion.includes('.slice(CONSERVAR)')); ok();
+  const borrados = nombres => nombres.filter(f => /^respaldo_.*\.json\.gz$/.test(f)).sort().reverse().slice(CONSERVAR);
+  const dia = i => 'respaldo_2026-12-' + String(i).padStart(2, '0') + '_2300.json.gz';
+  // Hoy: hasta 12 copias semanales (domingos). Peor caso: 12 semanales y luego una copia diaria cada día
+  const semanales = Array.from({ length: 12 }, (_, i) => 'respaldo_2026-09-' + String(i + 1).padStart(2, '0') + '_2300.json.gz');
+  const diarias = Array.from({ length: 31 }, (_, i) => dia(i + 1));
+  assert.deepStrictEqual(borrados([...semanales, ...diarias.slice(0, 2)]), []); ok();                  // 12 + 2 = 14: no se borra ninguna
+  assert.deepStrictEqual(borrados([...semanales, ...diarias.slice(0, 3)]), [semanales[0]]); ok();      // la 3.ª diaria borra la semanal más vieja
+  assert.deepStrictEqual(borrados([...semanales, ...diarias.slice(0, 14)]), semanales.slice().reverse()); ok(); // tras 14 diarias ya no queda ninguna semanal
+  assert.deepStrictEqual(borrados([...semanales, ...diarias.slice(0, 2), 'otro_archivo.txt']), []); ok(); // lo que no es copia no cuenta
+  // Con el valor viejo (12) la primera copia diaria ya borraba una semanal
+  assert.strictEqual([...semanales, dia(1)].sort().reverse().slice(12).length, 1); ok();
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`OK: ${n} verificaciones de la copia de seguridad y su restauración`);

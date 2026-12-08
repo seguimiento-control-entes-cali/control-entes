@@ -1,61 +1,150 @@
 # Instalación del backend en el servidor · guía para DATIC
 
-> **Para quién:** el equipo de DATIC de la Alcaldía. **Estado:** bloque A (esqueleto). El backend **todavía no se
-> conecta a ninguna base de datos**: hoy solo responde que está vivo (`/salud`). Esta guía deja listo el servidor para
-> cuando lleguen los bloques siguientes (ver «Lo que falta», al final).
-> **Regla:** lo que depende del servidor de la Alcaldía y no se pudo comprobar dice **«por verificar»**.
-> **Fecha:** 2-dic-2026 · **Autor:** agente implementador (Claude), a pedido de Erika.
+> **Para quién:** el equipo de DATIC de la Alcaldía. **Estado (main `156b004`, 8-dic-2026):** bloques A, B y C
+> construidos y probados con datos ficticios (salvo que la ronda 2 a 4 de B-22c, la seguridad del acceso a la base, aún no tiene validación por otro agente; sección 10): 11 módulos de negocio, 70 rutas y 86 operaciones (sección 1). Todo lo que
+> conecta con Supabase (base, sesión, archivos y funciones) viene **apagado por defecto** y aún **no se ha probado contra
+> un Supabase real** (bloque D, sección 10). Ninguna aplicación en uso depende de él.
+> **Regla:** lo que depende del servidor de la Alcaldía o de Supabase y no se pudo comprobar dice **«por verificar»**.
+> **Fecha:** 2-dic-2026; actualizada el 8-dic-2026 (hallazgo AD-28 de `AUDITORIA_DATIC_BLOQUE_C.md`, unida a main en el PR #137); cifras y citas de línea de `main.py`, `core/config.py`, `core/bd.py`, `core/transacciones.py`, el `Dockerfile` y las rutas de subida revisadas contra main `156b004` el 8-dic-2026 (los PR #138 a #140 habían movido líneas). **Autor:** agente
+> implementador (Claude), a pedido de Erika.
 
-## 1. Qué es y qué NO hace todavía
+## 1. Qué es y qué hace hoy
 
-- Es un servicio web (FastAPI) que se instala en un servidor y escucha en el puerto 8000.
-- Hoy ofrece una sola ruta pública: `GET /salud` → `{"estado":"ok","version":"0.1.0"}`.
-- **No** guarda datos, **no** se conecta a Supabase ni a PostgreSQL, **no** necesita ninguna clave secreta.
-- Las aplicaciones en uso (la 2.6.2 y la 3.0) **no dependen de él**: instalarlo o apagarlo no las afecta.
+- Es un servicio web (FastAPI, Python 3.12) que escucha en el puerto 8000 (`backend/Dockerfile:35`, `:41`).
+- Arranque: `uvicorn --factory control_entes.main:app_desde_entorno --no-server-header` (`backend/Dockerfile:41`; la opción, desde AD-37). La fábrica lee las
+  variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:288-295`,
+  `:265-269`).
+- Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **70 rutas y 86 operaciones**,
+  contadas con node sobre `paths` del archivo en main `156b004` (8-dic-2026; incluye `/salud/lista`, AD-31, PR #139):
+
+| Módulo (carpeta `backend/src/control_entes/modules/`) | Prefijo                     | Operaciones |
+| ----------------------------------------------------- | --------------------------- | ----------- |
+| (salud, en `main.py:76-130`)                          | `/salud`, `/salud/lista`    | 2           |
+| `identidad`                                           | `/api/v1/identidad`         | 2           |
+| `auditoria`                                           | `/api/v1/auditoria`         | 2           |
+| `catalogos`                                           | `/api/v1/catalogos`         | 10          |
+| `directorio`                                          | `/api/v1/directorio`        | 3           |
+| `actividad`                                           | `/api/v1/actividad`         | 6           |
+| `cruces`                                              | `/api/v1/cruces`            | 4           |
+| `historico`                                           | `/api/v1/historico`         | 2           |
+| `requerimientos`                                      | `/api/v1/requerimientos`    | 5           |
+| `sistema`                                             | `/api/v1/sistema`           | 11          |
+| `cuentas`                                             | `/api/v1/cuentas`           | 4           |
+| `planes`                                              | `/api/v1/planes`            | 35          |
+| **Total**                                             |                             | **86**      |
+
+  Los prefijos salen de `modules/*/api/rutas.py` (por ejemplo `modules/planes/api/rutas.py:51`); los routers se montan
+  en `main.py:243-255`. Si alguna ruta no declara su regla de acceso, la aplicación **no arranca** (`main.py:259-261`).
+- Toda ruta, salvo `/salud` y `/salud/lista`, exige sesión (`core/permisos.py:5`, `main.py:80`). Con la configuración por defecto (`CE_AUTH_MODO=apagado`) el backend
+  **rechaza todo token** (`core/auth_config.py:4-6`, `main.py:274-275`): instalado tal cual, solo responde `/salud`.
+- El backend **no crea ni cambia tablas**: no tiene sentencias de esquema (búsqueda de `create table`, `alter table` y
+  `create function` en `backend/src`: 0 archivos). La base se maneja solo con los scripts numerados de `supabase/`.
+- Las aplicaciones en uso (la 3.0; la 2.x está retirada) **no dependen de él**: instalarlo o apagarlo no las afecta. La
+  conexión de la 3.0 es el bloque E (sección 10).
 
 ## 2. Requisitos del servidor
 
-| Requisito | Detalle |
-|---|---|
-| Sistema | Linux x86_64 (recomendado). Windows Server: por verificar. |
-| Memoria y CPU | Para el bloque A basta con 1 CPU y 512 MB. Para unos 80 usuarios simultáneos: por verificar con la prueba de carga (paso B-44). |
-| Puerto | 8000 (dentro del servidor). Hacia afuera se publica solo por HTTPS (sección 6). |
-| Salida a internet | Para instalar: sí (Docker Hub / ghcr.io o PyPI). En funcionamiento, el bloque A no necesita salir a ninguna parte. |
-| Camino con Docker | Docker Engine o equivalente. Versión mínima: por verificar. |
-| Camino sin Docker | Python 3.12 y `uv` 0.13.12 (las versiones con las que se probó). |
-| Hora del servidor | Con la hora correcta (NTP). Los registros salen en UTC. |
+| Requisito         | Detalle                                                                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sistema           | Linux x86_64 (recomendado). Windows Server: por verificar.                                                                                                                                                                                     |
+| Memoria y CPU     | Para ensayar el despliegue basta con 1 CPU y 512 MB (por verificar en el servidor). Para 240 usuarios simultáneos (meta de Erika, 8-dic-2026; hoy unos 80): ver PRUEBA_CARGA_B44.md §9 (B-44, sin validar).                                                            |
+| Puerto            | 8000 (dentro del servidor). Hacia afuera se publica solo por HTTPS (sección 6).                                                                                                                                                                |
+| Salida a internet | Para instalar: sí (ghcr.io o PyPI). En funcionamiento: solo si se enciende algún modo `supabase`/`jwks` (llama a `https://<proyecto>.supabase.co`) o si la base está fuera del servidor. Con todo apagado no sale a ninguna parte.              |
+| Base de datos     | PostgreSQL con los scripts de `supabase/` y el rol `ce_app` (`supabase/37_rol_aplicacion.sql`). El pool abre por defecto de 1 a 10 conexiones (`core/bd.py:86-87`), ajustable con `CE_BD_POOL_MIN` y `CE_BD_POOL_MAX` (AD-38, `core/config.py:58-67`; ver la tabla de variables), sin caché de sentencias preparadas (`core/bd.py:104`, para el pooler). |
+| Camino con Docker | Docker Engine o equivalente. Versión mínima: por verificar.                                                                                                                                                                                    |
+| Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.12 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
+| Hora del servidor | Con la hora correcta (NTP): la validación del token mira vencimiento y emisión. Los registros salen en UTC.                                                                                                                                   |
 
-## 3. Variables de entorno (solo nombres)
+## 3. Variables de entorno
 
-Están en `backend/.env.example` con su explicación. **Nunca** se escriben valores secretos en el repositorio.
+El backend lee el entorno en un solo lugar: `main.py:291-292` (`Config.desde_entorno` y `ConfigAuth.desde_entorno`).
+Son **22 variables `CE_*`**: 12 en `backend/src/control_entes/core/config.py:27-63` y 10 en
+`backend/src/control_entes/core/auth_config.py:26-35`. Todas están en `backend/.env.example` con su explicación.
+**Nunca** se escriben valores secretos en el repositorio.
 
-| Variable | ¿Obligatoria? | Para qué sirve |
-|---|---|---|
-| `CE_ENTORNO` | Sí | `desarrollo`, `prueba` o `produccion`. En `produccion` no se ofrece `/docs` ni `/openapi.json`. |
-| `CE_ORIGENES_PERMITIDOS` | Sí | Direcciones de la app web que pueden llamar al backend, separadas por comas. Sin comodines; en producción solo `https://`. |
-| `CE_SUPABASE_URL` | No (bloque A) | Dirección del proyecto de Supabase (`https://<proyecto>.supabase.co`). |
-| `CE_SUPABASE_CLAVE_PUBLICABLE` | No (bloque A) | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública. |
-| `CE_NIVEL_REGISTRO` | No | `DEBUG`, `INFO` (por defecto), `WARNING`, `ERROR` o `CRITICAL`. |
-| `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No | `0` (por defecto) o `1`. SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (cuesta una consulta más por sentencia, unas 2,3 veces más lento con 20 inserciones). En `produccion` el backend no arranca si está en `1`. La aplicación la aplica al armarse (`crear_app`) a todas las transacciones de usuario. |
+### 3.1 Generales (`core/config.py`)
 
-Protección: si cualquier variable `CE_*` trae una clave de servicio (`sb_secret_…`, el texto `service_role` o un token
-con ese rol), el backend **se niega a arrancar** y dice cuál variable es (sin mostrar el valor). Las variables de
-conexión a la base (bloque B) todavía no existen.
+| Variable                                  | Obligatoria | Por defecto                     | Efecto                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------- | ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CE_ENTORNO`                              | Sí          | (ninguno: sin ella no arranca)  | `desarrollo`, `prueba` o `produccion` (`config.py:124-133`). `/docs` y `/openapi.json` solo existen en `desarrollo` (`config.py:113-116`).                                                                                                                                                                                                                                                                                                                                                   |
+| `CE_ORIGENES_PERMITIDOS`                  | Sí          | (ninguno: sin ella no arranca)  | Direcciones de la **aplicación web** que pueden llamar al backend (CORS), separadas por comas; sin comodines; en `produccion` solo `https://` (`config.py:135-142`, `:232-247`). La variable debe existir; puede ir vacía (ningún origen permitido) (`config.py:136-142`).                                                                                                                                                                                                                                                                                                         |
+| `CE_SUPABASE_URL`                         | No          | vacía                           | `https://<proyecto>.supabase.co` (`config.py:144-146`). La necesitan `CE_AUTH_MODO`, `CE_ALMACEN_MODO` y `CE_FUNCIONES_MODO` cuando no están apagados.                                                                                                                                                                                                                                                                                                                                    |
+| `CE_SUPABASE_CLAVE_PUBLICABLE`            | No          | vacía                           | La clave **publicable** (`sb_publishable_…`), la misma que ya es pública en la app (`config.py:148-150`). La necesitan el almacén, las funciones y `jwks_con_respaldo`.                                                                                                                                                                                                                                                                                                                    |
+| `CE_BD_URL`                               | No          | vacía                           | **SECRETO.** `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>` (`config.py:35-38`, `:163-165`). Sin ella el backend arranca, nadie tiene perfil (403) y las rutas que usan la base responden 503 (`main.py:11-13`, `core/transacciones.py:60-62`). Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es privilegiado), **no arranca** (`main.py:138-140`). Nunca se imprime (`config.py:106`).                                                                  |
+| `CE_BD_POOL_MIN`                          | No          | `1`                             | AD-38 (8-dic-2026, §24 de `DISENO_BACKEND.md`, validado: `VALIDACION_PR_140.md`): conexiones a la base que el grupo (pool) mantiene abiertas en cada copia del backend; entero de 0 a 50 (`config.py:58-67`, `:195-199`, `:219-230`). Se pasa a `crear_pool` al arrancar (`main.py:140`). Valor de antes: 1 fijo en el código.                                                                                                                                                                                  |
+| `CE_BD_POOL_MAX`                          | No          | `10`                            | AD-38: máximo de conexiones a la base por copia; entero de 1 a 100 y no menor que `CE_BD_POOL_MIN` (si no, **no arranca** con un mensaje que nombra la variable, nunca su valor). Con varias copias, la suma de los máximos no debe pasar del límite de conexiones del pooler de la base (plan gratuito de Supabase: **por verificar**, P-06). Se ajusta con la prueba de carga (B-44). Valor de antes: 10 fijo.                                                                           |
+| `CE_GRUPOS_API`                           | No          | vacía (todo apagado)            | B-50 (§25 de `DISENO_BACKEND.md`): interruptor de la 3.0, `grupo:modo` separados por comas (grupos `lectura`, `requerimientos`, `planes`, `sistema_cuentas`; modos `completo` o `solo_lectura`). La 3.0 lo lee sin publicar con `GET /api/v1/interruptor`. Un grupo o modo desconocido, sin modo o repetido: **no arranca** (el mensaje nombra la variable, nunca su valor). Encender exige el informe diario y el «sí» de Erika; apagar: quitar el grupo y reiniciar, o detener el backend (la 3.0 vuelve sola a Supabase en un minuto como máximo). |
+| `CE_TOPE_CUERPO_BYTES`                    | No          | `2097152` (2 MB)                | O2 (§22): tope en bytes del cuerpo de las rutas que no declaran uno propio; entre 65536 y 67108864 (`config.py:50-57`, `:185-193`). Faltaba en esta tabla (se agrega el 8-dic-2026).                                                                                                                                                                                                                                                                                                       |
+| `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:167-173`; `main.py:153-160`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
+| `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:69-73`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:175-183`; `main.py:163-169`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
+| `CE_NIVEL_REGISTRO`                       | No          | `INFO`                          | `DEBUG`, `INFO`, `WARNING`, `ERROR` o `CRITICAL` (`config.py:152-154`).                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA` | No          | `0` (apagada)                   | SOLO `desarrollo` y `prueba`: comprueba el usuario de la base después de CADA consulta (una consulta más por sentencia). Acepta `1/true/si/sí` y `0/false/no` (`config.py:68-69`, `:156-161`). En `produccion` encendida = **no arranca** (`config.py:160-161`, `main.py:194-196`).                                                                                                                                                                                                     |
 
-Si falta algo, el arranque se detiene con un mensaje en español y código de salida 2, por ejemplo:
-`Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)`.
+### 3.2 Validación del token de sesión (`core/auth_config.py`, B-23)
+
+Con `CE_AUTH_MODO=apagado` las otras nueve se ignoran (`auth_config.py:77-80`). Los rangos fuera de límite o los
+valores no válidos detienen el arranque (`auth_config.py:138-152`).
+
+| Variable                    | Por defecto                                          | Efecto                                                                                                                                                                                                      |
+| --------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CE_AUTH_MODO`              | `apagado`                                            | `apagado` (rechaza todo token), `jwks` (verifica la firma con las claves públicas del proyecto) o `jwks_con_respaldo` (además pregunta a Supabase Auth con caché corta) (`auth_config.py:21-22`, `:72-80`). Necesita `CE_SUPABASE_URL`; el respaldo, también la clave publicable (`:82-86`). Necesita `pyjwt[crypto]`, que la imagen trae (`pyproject.toml:9`; si faltara, no arranca: `main.py:272-285`). |
+| `CE_AUTH_EMISOR`            | `<CE_SUPABASE_URL>/auth/v1`                          | `iss` esperado (`auth_config.py:88-90`).                                                                                                                                                                    |
+| `CE_AUTH_AUDIENCIA`         | `authenticated`                                      | `aud` esperado (`auth_config.py:91-93`).                                                                                                                                                                    |
+| `CE_AUTH_JWKS_URL`          | `<CE_SUPABASE_URL>/auth/v1/.well-known/jwks.json`    | Dónde están las claves públicas. Solo `https://` (`http://localhost` fuera de producción) (`auth_config.py:95-97`, `:124-125`).                                                                              |
+| `CE_AUTH_ALGORITMOS`        | `ES256,RS256`                                        | Subconjunto de `ES256,RS256`; HS256 nunca (`auth_config.py:23-24`, `:128-135`).                                                                                                                             |
+| `CE_AUTH_JWKS_INTERVALO_S`  | `600`                                                | Renovación de las claves en segundo plano; de 60 a 3600 s (`auth_config.py:100`).                                                                                                                           |
+| `CE_AUTH_JWKS_MAX_EDAD_S`   | `3600`                                               | Edad máxima de las claves sin poder renovarlas; desde el intervalo hasta 86400 s (`auth_config.py:101`).                                                                                                    |
+| `CE_AUTH_JWKS_ESPERA_MIN_S` | `30`                                                 | Espera mínima entre descargas ante una clave desconocida o una falla; de 5 a 600 s (`auth_config.py:102`).                                                                                                  |
+| `CE_AUTH_TOLERANCIA_S`      | `30`                                                 | Tolerancia del reloj; de 0 a 120 s (`auth_config.py:103`). Según `backend/.env.example:61`, aplica a `nbf` e `iat` y no a `exp`.                                                                             |
+| `CE_AUTH_RESPALDO_CACHE_S`  | `30`                                                 | Caché del respaldo por token; de 1 a 60 s (`auth_config.py:104`).                                                                                                                                           |
+
+Estado de `CE_AUTH_MODO`: los dos proyectos firman con ES256, así que el modo indicado es `jwks`; **no encender** antes
+de confirmar `iss`/`aud` con un token real y la clave *standby* (P-26 (2) y (3), `PREGUNTAS_ABIERTAS.md:34`;
+`PLAN_CONSTRUCCION.md:80`).
+
+### 3.3 Cuáles son secretas y qué protege el arranque
+
+- **Secreta:** solo `CE_BD_URL` (lleva la contraseña de `ce_app`). Va en el archivo de variables del servidor con
+  permisos de solo lectura para el administrador; nunca en el repositorio ni en la imagen.
+- **No secretas:** las otras 18 (la clave publicable ya es pública en la app).
+- Si **cualquier** variable `CE_*` trae una clave de servicio (`sb_secret_…`, el texto `service_role` o un JWT con ese
+  rol), el backend **se niega a arrancar** y dice cuál variable es, sin mostrar el valor (`config.py:250-272`).
+- Si falta algo, se detiene con un mensaje en español y código de salida 2, por ejemplo
+  `Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)` (`config.py:127`, `main.py:265-269`).
+- Variables que no son `CE_*` pero cambian el comportamiento: `FORWARDED_ALLOW_IPS` (uvicorn, sección 6) y
+  `HTTPS_PROXY` / `NO_PROXY` (sección 6.1).
+
+### 3.4 Orden de encendido (de menos a más riesgo)
+
+Cada paso se enciende solo cuando el anterior funciona y fue probado en `control-entes-prueba` (bloque D):
+
+1. Solo `CE_ENTORNO` y `CE_ORIGENES_PERMITIDOS`: el backend responde `/salud` y niega todo lo demás.
+2. `CE_BD_URL` (rol `ce_app`): abre el pool al arrancar; si el rol o la conexión fallan, no arranca.
+3. `CE_AUTH_MODO=jwks` (con `CE_SUPABASE_URL`): empieza a aceptar sesiones reales. Requiere P-26 (2) y (3).
+4. `CE_ALMACEN_MODO=supabase` (con la clave publicable): archivos con el token del usuario.
+5. `CE_FUNCIONES_MODO=supabase`: funciones del servidor (cuentas, respaldos, resumen, avisos).
+
+**Apagar o volver atrás:** quitar la variable (o ponerla en `apagado`) y reiniciar el contenedor. Como el backend no
+cambia el esquema (sección 1), apagar un modo no deja nada a medias en la base: las rutas afectadas vuelven a responder
+503 (o 403 sin perfiles).
 
 ## 4. Camino A · con Docker (recomendado)
 
-La imagen se construye y se publica sola en GitHub cuando se une un cambio de `backend/` a `main`
-(flujo `.github/workflows/backend.yml`). Nombre de la imagen: `ghcr.io/seguimiento-control-entes-cali/control-entes/backend`.
-Etiquetas: `latest` (la más reciente) y `sha-<7 primeros caracteres del commit>` (una por cada versión).
+**Cómo se construye.** El flujo `.github/workflows/backend.yml` se dispara en toda solicitud de cambios y en todo envío a `main` (`backend.yml:2-13`); los trabajos pesados solo corren si cambió `backend/**` o algo que sus pruebas leen (`:20-43`, `:97`). Esos trabajos son: lint, formato, tipos, reglas de capas, pruebas en UTC y America/Bogota (con un PostgreSQL 17 de servicio) y
+`openapi.json` al día (`:41-93`); luego construye la imagen sin publicarla y comprueba que no corre como administrador, que sin
+configuración sale con código 2 y que con `CE_ENTORNO=prueba` responde `/salud` (`:95-134`). **Solo en un envío a
+`main`** la publica en `ghcr.io/seguimiento-control-entes-cali/control-entes/backend` con las etiquetas `sha-<commit>` y
+`latest` (`:136-167`). El trabajo `backend-puerta` es la comprobación obligatoria de `main` (`:170-181`; agregada a las reglas de `main` el 5-dic-2026 y verificada con la API de GitHub, según `CLAUDE.md`).
+
+**La imagen** (`backend/Dockerfile`): tres etapas con bases fijadas por huella (`:10-12`, `:26`); dependencias exactas
+de `uv.lock` sin herramientas de desarrollo (`:20-24`); usuario sin privilegios `ce` (uid 10001, `:28-34`); comprobación
+de salud interna cada 30 s contra `/salud` (`:36-37`); sin ninguna clave dentro (`:38-39`).
 
 Pendientes de verificar por Erika/DATIC (no se pudieron comprobar desde el equipo de desarrollo):
-- que la primera publicación en `ghcr.io` haya ocurrido (aparece en la pestaña «Packages» del repositorio);
-- que el paquete esté **visible** para el servidor: si el repositorio es público, el paquete puede quedar privado por
-  defecto en GitHub; en ese caso hay que cambiar su visibilidad a pública o dar un token de solo lectura
-  (`read:packages`) al servidor. **Por verificar** cuál prefiere DATIC.
+- que la publicación en `ghcr.io` haya ocurrido (pestaña «Packages» del repositorio);
+- que el paquete esté **visible** para el servidor: el paquete puede quedar privado por defecto aunque el repositorio
+  sea público; en ese caso, cambiar su visibilidad o dar al servidor un token de solo lectura (`read:packages`).
+  **Por verificar** cuál prefiere DATIC.
 
 Pasos (ejemplo; ajuste las rutas):
 
@@ -64,7 +153,7 @@ Pasos (ejemplo; ajuste las rutas):
 docker pull ghcr.io/seguimiento-control-entes-cali/control-entes/backend:sha-XXXXXXX
 
 # 2. Crear un archivo de variables en el servidor (NO en el repositorio), por ejemplo /etc/control-entes/backend.env
-#    con las variables de la sección 3.  Permisos: solo lectura para el administrador.
+#    con las variables de la sección 3.  Permisos: solo lectura para el administrador (lleva CE_BD_URL).
 
 # 3. Arrancar
 docker run -d --name control-entes-backend --restart unless-stopped \
@@ -76,8 +165,8 @@ docker run -d --name control-entes-backend --restart unless-stopped \
 curl -fsS http://127.0.0.1:8000/salud
 ```
 
-La imagen corre con un usuario sin privilegios (no `root`), trae una comprobación de salud interna
-(`docker ps` muestra `healthy`) y no contiene ninguna clave.
+`docker ps` debe mostrar `healthy`. Si el contenedor se detiene enseguida, `docker logs control-entes-backend` muestra
+qué variable falta o está mal (sin valores).
 
 ## 5. Camino B · sin Docker (Python 3.12 + uv)
 
@@ -91,7 +180,7 @@ uv sync --locked --no-dev
 
 # 3. Variables de entorno (archivo fuera del repositorio) y arranque
 set -a; . /etc/control-entes/backend.env; set +a
-uv run --no-dev uvicorn --factory control_entes.main:app_desde_entorno --host 127.0.0.1 --port 8000
+uv run --no-dev uvicorn --factory control_entes.main:app_desde_entorno --host 127.0.0.1 --port 8000 --no-server-header
 ```
 
 Para dejarlo como servicio permanente (systemd u otro): por verificar con DATIC; el comando de arranque es el de arriba
@@ -100,7 +189,7 @@ y debe correr con un usuario sin privilegios.
 ## 6. HTTPS con proxy inverso
 
 El backend habla HTTP simple dentro del servidor; **el proxy inverso** (nginx, Apache, IIS o el que use DATIC) pone el
-certificado HTTPS y reenvía a `127.0.0.1:8000`. Ejemplo de lo que debe reenviar (nginx; por verificar contra el proxy real):
+certificado HTTPS y reenvía a `127.0.0.1:8000`. Ejemplo (nginx; por verificar contra el proxy real):
 
 ```nginx
 location / {
@@ -108,29 +197,88 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
+    # Tope del cuerpo de cada petición: ver la nota de abajo antes de fijar el valor.
+    client_max_body_size 55m;
 }
 ```
 
+Tope de cuerpo: el propio backend corta con 413 las subidas de archivos que pasan de su límite: plantilla Word 5 MB
+(`modules/catalogos/api/rutas.py:299`, `modules/catalogos/dominio/modelos.py:24`), PDF de soporte 10 MB al cerrar un requerimiento
+(`modules/requerimientos/api/rutas.py:221`, `modules/requerimientos/dominio/modelos.py:30`), PDF de avance 10 MB y documento del
+archivo documental 50 MB (`modules/planes/api/rutas_avances_documentos.py:174`, `:225`; `modules/planes/dominio/avances_documentos.py:40-41`).
+Solo esas cuatro rutas de subida leen el cuerpo por trozos con límite (búsqueda de `request.stream` en `backend/src`, 8-dic-2026); en las demás
+el cuerpo es JSON y no se encontró un tope explícito de bytes (el tamaño razonable de la importación de planes y del reemplazo del
+histórico: por verificar). Los depósitos de Supabase que el backend simula admiten 5, 10 y 50 MB (`core/almacen.py:200-254`; el límite
+real de cada depósito en Supabase: por verificar en B-43). Por eso el ejemplo usa `55m`: un margen sobre el mayor tope de archivo (50 MB).
+Es un valor de ejemplo para que DATIC lo ajuste: no se probó contra un nginx real. Con el proxy, una petición más grande se corta antes de llegar al backend.
+
 Importante: uvicorn solo confía en las cabeceras `X-Forwarded-*` de las direcciones que se le indiquen; por defecto
-`127.0.0.1` y `::1` (verificado en `uvicorn --help` de la versión instalada). Si el proxy está en otro equipo o en otro
-contenedor, defina la variable `FORWARDED_ALLOW_IPS` con **la dirección del proxy** (nunca `*` en producción).
+`127.0.0.1` y `::1` (verificado en `uvicorn --help` de la versión instalada, 2-dic-2026). Si el proxy está en otro equipo
+o en otro contenedor, defina la variable `FORWARDED_ALLOW_IPS` con **la dirección del proxy** (nunca `*` en producción).
 Con Docker (camino A), aunque el proxy esté en el mismo servidor, dentro del contenedor la petición suele llegar desde
 la puerta de enlace de la red de Docker y no desde `127.0.0.1`; qué dirección exacta ve el contenedor: **por verificar**
 en el servidor (por ejemplo con `docker network inspect bridge`, campo `Gateway`).
 La dirección que debe aparecer en `CE_ORIGENES_PERMITIDOS` es la de la **aplicación web** (no la del backend).
 
+### 6.1 Proxy de SALIDA (si el servidor de la Alcaldía solo sale a internet por un proxy)
+
+Con `CE_AUTH_MODO=jwks` el backend descarga las claves públicas de Supabase (`…/auth/v1/.well-known/jwks.json`) y, con
+`jwks_con_respaldo`, consulta `…/auth/v1/user`. Lo hace con la biblioteca estándar de Python (`urllib`,
+`backend/src/control_entes/core/supabase_auth.py:112-113`, `build_opener`), que **respeta las variables de entorno
+`HTTPS_PROXY` y `NO_PROXY`** (observación O2 del validador de B-23). Comprobado el 5-dic-2026 en el equipo de
+desarrollo con Python 3.12.16: con `HTTPS_PROXY=http://proxy.ficticio.test:3128` el abridor incluye un `ProxyHandler`
+con `{'https': 'http://proxy.ficticio.test:3128', 'no': 'localhost'}` y `proxy_bypass('localhost')` da `True`.
+Por tanto: si DATIC exige proxy de salida, defina `HTTPS_PROXY` (y `NO_PROXY` para las direcciones internas) en el
+entorno del backend; si NO hay proxy, asegúrese de que esas variables no queden definidas por error en el servidor (el
+backend enviaría por ahí la descarga de claves y, con el respaldo, el token del usuario). En Windows, sin variables,
+Python también puede leer el proxy configurado en el sistema (por verificar en el servidor real). La conexión a la base
+(`CE_BD_URL`, asyncpg) NO usa estas variables. Las llamadas a Storage y a las Edge Functions (`CE_ALMACEN_MODO`,
+`CE_FUNCIONES_MODO`) usan `urllib.request.build_opener` (`core/almacen_supabase.py:155`; las funciones reutilizan esa misma
+función, `core/funciones_supabase.py:41`), el mismo mecanismo que arriba, así que en principio también respetan `HTTPS_PROXY`; no se
+probó con un proxy real (por verificar). Proxy real de la Alcaldía: **por verificar con DATIC**.
+
 ## 7. Ruta de salud
 
-| Ruta | Qué responde | Uso |
-|---|---|---|
-| `GET /salud` | `200 {"estado":"ok","version":"…"}` | Vigilancia: «el proceso está vivo». No necesita sesión ni consulta ninguna base. |
-| `GET /salud/lista` | (aún no existe) | Llegará con el bloque B: comprobará que llega a la base. **No** se usará contra producción sin aprobación. |
+| Ruta              | Qué responde                         | Uso                                                                                                    |
+| ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `GET /salud`      | `200 {"estado":"ok","version":"…"}`  | «Vivo»: el proceso responde. Pública, no necesita sesión ni consulta la base (`main.py:76-84`). La usa el `HEALTHCHECK` del contenedor (`backend/Dockerfile:36-37`). |
+| `GET /salud/lista` | `200 {"estado":"lista","base":"ok"}` · `503 {"estado":"no_lista","base":"falla"}` (con `Retry-After: 5`) · sin `CE_BD_URL`: `200 {"estado":"lista","base":"no_configurada"}` en desarrollo y prueba, **`503 {"estado":"no_lista","base":"no_configurada"}` en `produccion`** (8-dic-2026, §24, validado: `VALIDACION_PR_140.md`; sin `Retry-After`) | «Listo» (AD-31, 8-dic-2026, validado: `VALIDACION_PR_139.md`): la base responde `select 1` con la conexión de `ce_app` en menos de 2 s (`main.py:94-130`, `core/bd.py:150-167`). Pública, sin sesión, sin versión ni detalles del error. Las peticiones simultáneas comparten una sola prueba y su resultado vale 1 s (`core/bd.py:170-201`): la ruta usa como mucho una conexión a la vez. Sin `CE_BD_URL` dice `no_configurada` (forma de arranque admitida: las rutas que usan la base responden 503); en `CE_ENTORNO=produccion` ese caso responde **503** (`main.py:122-125`), porque los balanceadores miran el código y no el cuerpo: una copia de producción sin base sale del reparto sola. Para el proxy y el monitor: solo `base = "ok"` es «listo para producción». |
 
-Cualquier otra ruta responde 401/403/404 en formato de error estándar (`application/problem+json`) con un `id_peticion`.
+El `HEALTHCHECK` del contenedor sigue mirando `/salud` (vivo) a propósito: si mirara `/salud/lista`, una caída de la
+base marcaría el contenedor como dañado y un orquestador podría reiniciarlo sin que eso arregle nada. El proxy o el
+monitor (B-53) usan `/salud/lista` para dejar de enviarle tráfico mientras la base no responda. Qué componentes más
+debería revisar (claves JWKS cargadas, almacén, funciones): por decidir (AD-31 pedía también esos; hoy solo la base).
+
+`version` sale del paquete (`core/config.py:88-93`); hoy `0.1.0` (`backend/pyproject.toml:3`). Mostrarla en una ruta
+pública es el hallazgo AD-25 (riesgo bajo, `docs/backend/AUDITORIA_DATIC.md:95`); `/salud/lista` no la muestra.
+Cualquier otra ruta sin sesión válida responde 401/403 (o 404 si no existe) en formato de error estándar
+(`application/problem+json`) con un `id_peticion`; las que necesitan algo apagado responden 503 (sección 3). Desde
+AD-41 (8-dic-2026, validado) el 404 de una dirección inexistente y el 405 de un método no admitido también salen en
+español con ese mismo formato (`core/errores.py`, `detalle_en_espanol`).
+
+### 7.1 Cabeceras de seguridad (AD-37, 8-dic-2026, validado: `VALIDACION_PR_139.md`)
+
+Toda respuesta del backend, también los errores (401, 403, 404, 405, 413, 422, 500, 503) y la respuesta previa de
+CORS, lleva (`core/cabeceras_seguridad.py`, el intermedio más externo, `main.py:240-241`):
+
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: no-referrer`;
+- `Cache-Control: no-store` (si una ruta fija el suyo, se respeta).
+
+La cabecera `server: uvicorn` no se envía: el `CMD` del contenedor arranca con `--no-server-header`
+(`backend/Dockerfile:41`); el comando del camino B (sección 5) también la lleva.
+
+`Strict-Transport-Security` (HSTS) **no** la pone el backend: solo tiene efecto sobre HTTPS y el HTTPS lo termina el
+proxy de DATIC (sección 6). Debe ponerla el proxy, por ejemplo en nginx
+`add_header Strict-Transport-Security "max-age=31536000" always;` (valor por acordar con DATIC; no se probó contra un
+proxy real). Tampoco se pone `Content-Security-Policy`: el backend no sirve páginas (solo JSON y archivos como descarga);
+la única es `/docs`, apagada en producción, que carga Swagger desde un CDN
+(`fastapi/openapi/docs.py:79`, versión instalada) y se rompería con una política estricta.
 
 ## 8. Registros (logs)
 
-- El backend escribe **una línea JSON por petición** en la salida estándar: hora (UTC), método, **plantilla** de la ruta,
+- El backend escribe en la salida estándar **una línea JSON por petición** (más algunos eventos propios, como la apertura del pool,
+  `core/bd.py:98`): hora (UTC), método, **plantilla** de la ruta,
   estado, duración, rol e `id_peticion`. Con Docker: `docker logs control-entes-backend`.
 - **No** registra datos personales: ni parámetros de consulta, ni cuerpos, ni la cabecera `Authorization`, ni el
   mensaje de los errores internos.
@@ -153,17 +301,25 @@ Cualquier otra ruta responde 401/403/404 en formato de error estándar (`applica
 2. `git fetch` y `git checkout <commit nuevo>`; `uv sync --locked --no-dev`; reinicie el servicio.
 3. Volver atrás: `git checkout <commit anotado>`, `uv sync --locked --no-dev` y reiniciar.
 
-En el bloque A no hay datos ni cambios de base: actualizar o volver atrás no pierde nada.
+**Con la base conectada:** el backend no cambia el esquema (sección 1), así que cambiar de versión del backend no exige
+tocar la base. Los datos que los usuarios escribieron a través del backend quedan en la base y no se deshacen al volver
+atrás. Si una versión nueva del backend necesita un script nuevo de `supabase/`, ese script se ejecuta aparte, con su
+propia lectura previa y su reversa, según las reglas del repositorio.
 
-## 10. Lo que falta (no se instala todavía)
+## 10. Lo que falta (no da servicio todavía)
 
-| Pendiente | Dónde está |
-|---|---|
-| Conexión a la base (rol `ce_app`, usuario por transacción, variables `CE_BD_*`) | Bloque B del plan (`PLAN_CONSTRUCCION.md`, B-20 a B-27); necesita la aprobación de Erika y el script 37 en `control-entes-prueba`. |
-| Validación real de la sesión (Supabase) | B-23, depende de la decisión P-01 (`PREGUNTAS_ABIERTAS.md`). |
-| Módulos de negocio (requerimientos, planes, etc.) | Bloque C. |
-| Dónde se enciende el servicio de verdad (servidor de la Alcaldía u otro), tamaño y copias | Bloque D (B-42), decisión de Erika con DATIC. |
-| Conexión de la aplicación 3.0 al backend | Bloque E, módulo por módulo, con aprobación de Erika. |
+Fuente: `docs/backend/PLAN_CONSTRUCCION.md` (main `c261bed`).
 
-Hasta entonces, instalar este backend sirve para ensayar el despliegue (descarga, arranque, HTTPS, vigilancia y
-vuelta atrás), no para dar servicio a los usuarios.
+| Pendiente                                                                                                    | Estado y dónde está                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rol `ce_app` en `control-entes-prueba` (B-40)                                                                | Script 37 ejecutado en prueba el 7-dic-2026; falta la contraseña, que fija Erika (`PLAN_CONSTRUCCION.md:292`).                                                                                                            |
+| Secreto de conexión de prueba (B-41)                                                                         | Un secreto de GitHub Actions, `CE_PRUEBA_BD_URL`, sin crear (`PLAN_CONSTRUCCION.md:293`; guía `docs/backend/GUIA_PRUEBA_REAL_B41.md`).                                                                                    |
+| Pruebas reales contra `control-entes-prueba` (B-43)                                                          | Flujo manual `.github/workflows/backend-prueba-real.yml` (solo `workflow_dispatch`, solo lectura) preparado, **sin correr**; ingreso real con `aal2` y Storage real siguen sin prueba (`PLAN_CONSTRUCCION.md:295`); las funciones reales y los tiempos, por verificar en B-43 (`:285`). |
+| Dónde se enciende el servicio de verdad, tamaño y copias (B-42)                                              | Bloqueado: se decide con DATIC (`PLAN_CONSTRUCCION.md:294`).                                                                                                                                                              |
+| Prueba de carga con 80, 150 y 240 usuarios (B-44)                                                            | Parte 2 corrida en Actions; parte 1 (`control-entes-prueba`) por medir; sin validar (`PRUEBA_CARGA_B44.md` §8).                                                                                                          |
+| Validación de B-22c (rondas 2 a 4 del candado de SQL y del cambio de usuario por transacción) | Sigue `[~]`: «falta la validación por otro agente» (`PLAN_CONSTRUCCION.md:79`; hallazgo AD-12, `AUDITORIA_DATIC.md:82`). |
+| Rol `ce_app` en producción (B-53b)                                                                           | Requiere el «sí» expreso de Erika (`PLAN_CONSTRUCCION.md:314`).                                                                                                                                                           |
+| Conexión de la aplicación 3.0 al backend (bloque E)                                                          | Sin empezar: semana y media (8 días hábiles), cuatro grupos de módulos, con aprobación de Erika por grupo (`PLAN_CONSTRUCCION.md:298-306`, B-50 en `:310`; `CONVIVENCIA_SIN_RIESGO.md` §4).                                            |
+
+Hasta entonces, instalar este backend sirve para ensayar el despliegue (descarga, arranque, HTTPS, vigilancia y vuelta
+atrás), no para dar servicio a los usuarios.

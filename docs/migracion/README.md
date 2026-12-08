@@ -132,7 +132,7 @@ La columna **Etapa** indica cuándo aplica. Cada decisión importante tiene su A
 | D-16 | Variante demo: **implementación en memoria de los contratos** (`datos/demo/`), portada del objeto `DEMO` | 1 | 🟡 | Funciona sin red y sin Supabase. |
 | D-17 | Destino de la variante "privada" (HTML único con datos reales) | 1 (F2) | ⏳ | Confirmar si aún se usa. |
 | D-18 | Lectura de PDF de planes en el cliente o en el backend | 2 | ⏳ | En Etapa 1 se queda en el cliente (`pdfjs-dist`). |
-| D-19 | Dónde se aloja el backend | 2 | ⏳ | Depende de DATIC. |
+| D-19 | Dónde se aloja el backend | 2 | ⏳ | El definitivo lo decide DATIC; mientras tanto, alojamiento propio (Erika, 8-dic-2026; P-15 de `docs/backend/PREGUNTAS_ABIERTAS.md`). |
 | D-20 | **El backend es el único intermediario** entre la interfaz y Supabase | 2 | ✅ | Pedido del proyecto; aplazado a la Etapa 2. |
 | D-21 | Sesión con cookie httpOnly cifrada | 2 | 🟡 | Protege los tokens contra XSS. |
 | D-22 | Desactivar la Data API pública y el registro abierto al terminar | 2 | 🟡 | Cierra el acceso directo. |
@@ -202,7 +202,7 @@ control-entes/
 │   │   ├── features/<funcionalidad>/      # componentes/, hooks.ts, index.ts
 │   │   ├── shared/ui/                     # Tabla, Modal, Semaforo, Kpi, Toast…
 │   │   ├── shared/lib/                    # fechas, formato, utilidades
-│   │   └── styles/                        # tokens (docs/tokens.json) y temas
+│   │   └── styles/                        # tokens (docs/diseno/tokens.json) y temas
 │   └── e2e/                               # Playwright
 │
 ├── backend/                               # ◄ ETAPA 2 (se construye desde el 2-dic-2026; ver docs/backend/)
@@ -328,7 +328,7 @@ de paridad con los mismos datos que usan las pruebas actuales.
 
 - **Por funcionalidad** (`features/planes/…`), no por tipo de archivo.
 - React escapa el HTML: se eliminan los 101 `innerHTML` y el escape manual `esc()`.
-- Los estilos (`src/css/01-14`) pasan a **CSS Modules** por componente + tokens de `docs/tokens.json` como
+- Los estilos (`src/css/01-14`) pasan a **CSS Modules** por componente + tokens de `docs/diseno/tokens.json` como
   variables CSS; se conservan los temas actuales (incluido "sala de control").
 - El `switch` de `18-acciones.js` desaparece: cada botón tiene su manejador en su componente.
 - El estado global `S` se reemplaza por TanStack Query (datos del servidor), la URL (filtros, vista,
@@ -466,11 +466,11 @@ personas y se ajustan al cerrar cada fase.
 > 2026-11-17).
 >
 > **Condiciones fijas:**
-> - **Sin cambios en producción del 2026-12-19 al 2027-01-06**; se retoman normalmente desde el 2027-01-07. Del 14 al
->   18-dic, la Etapa 2 solo hace pasos de lectura en producción (por ejemplo, el `pg_dump --schema-only` de la F4) y
->   trabajo local.
-> - **Pausa por vacaciones** de la responsable del 2026-12-23 al 2027-01-07: la Etapa 2 se detiene y sigue el
->   2027-01-07. Los pasos que cambian producción, como el `alembic stamp` de la F4, se retoman a partir del 2027-01-07.
+> - ~~Sin cambios en producción del 2026-12-19 al 2027-01-06~~: **ya no rige** (Erika, 7-dic-2026: «voy a trabajar
+>   todo el tiempo»).
+> - ~~Pausa por vacaciones del 2026-12-23 al 2027-01-07~~: **ya no rige** (misma decisión). Los cambios en producción
+>   siguen las reglas de siempre (CLAUDE.md, «Seguridad»): primero `control-entes-prueba`, lectura previa y validación
+>   de otro agente.
 > - **El resumen semanal y el aviso diario de planes no se encienden** hasta que DATIC autorice el piloto.
 > - **El proyecto de Supabase de prueba** (para verificar los bloqueos 4 y 5) se decide antes de empezar el bloqueo 4.
 
@@ -530,7 +530,7 @@ F0 ─► F1 ─► F2 ──────────► F3 pantallas restantes 
       rol con paridad con NAV de la 2.x, barra del celular con 3 accesos y "Más", pantallas ajenas al rol llevan a la
       inicial, `LimiteErrores`).
 - [x] `shared/ui/` base: Botón, Tarjeta, Kpi, Tabla, Modal, Toast, Semáforo, Vacío; tokens y temas (2026-11-09: todos los
-      componentes hechos con pruebas en `shared/ui/ui.test.tsx`; temas claro y oscuro con los colores de `docs/tokens.json`, automático según el equipo
+      componentes hechos con pruebas en `shared/ui/ui.test.tsx`; temas claro y oscuro con los colores de `docs/diseno/tokens.json`, automático según el equipo
       o elegido con el botón "Tema").
 - [x] `dominio/`: semáforo, días hábiles, roles con sus pruebas portadas (adelantado el 2026-11-08: `fechas.ts`,
       `dias-habiles.ts`, `semaforo.ts`, `roles.ts`; paridad con el código real de la 2.x en `frontend/pruebas/paridad-2x.test.ts`:
@@ -576,7 +576,7 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 
 **Salida:** la 3.0 publicada en `/v3/` con 5 pantallas reales, probadas y aprobadas por el piloto.
 
-### Etapa 2 · Backend (desde 2026-12-14, pausa del 2026-12-23 al 2027-01-07) y resto del frontend
+### Etapa 2 · Backend (desde 2026-12-14; la pausa por vacaciones ya no rige) y resto del frontend
 
 #### F3 · Pantallas restantes sobre Supabase (en paralelo con F4-F6)
 - [ ] Ola A: Mando, Dependencia, Cruces (`dominio/temas.ts`), Informe ejecutivo (`dominio/informe.ts`), Entes/Dependencias.
@@ -596,7 +596,7 @@ Alcaldía). F5 a F8 quedan como hoja de ruta para DATIC. Documento de entrega: [
 - [ ] FastAPI con `core/`, rol `ce_app` (`0002_rol_aplicacion`), contexto de usuario por transacción.
 - [ ] Módulo `identidad` (ingreso, MFA y sesión por cookie) y `auditoria` como módulos de referencia.
 - [ ] Suite RLS a través del backend; OpenAPI → `frontend/src/datos/api/`.
-- [ ] Decidir D-19 (alojamiento) y desplegar en preproducción.
+- [ ] Decidir D-19 (alojamiento definitivo, DATIC) y desplegar en preproducción (mientras tanto, alojamiento propio: P-15, 8-dic-2026).
 
 **Requisitos de protección de datos y modelo (Ley 1581)** · agregado el 1-dic-2026. Este plan (§9 y F5 a F8) no mencionaba la
 Ley 1581 (hallazgo P29 en [../LEY_1581_README.md](../LEY_1581_README.md)); el backend debe cumplir lo siguiente, que se
@@ -717,7 +717,7 @@ Fecha: AAAA-MM-DD
 | 2 | F8 Retiro del legado | ⬜ hoja de ruta para DATIC | | | |
 
 Leyenda: ⬜ no iniciada · 🔵 en curso · ✅ terminada · ⛔ bloqueada. Fechas entre paréntesis = planeadas.
-Pausa: 2026-12-23 → 2027-01-07. Sin cambios en producción del 2026-12-19 al 2027-01-06.
+~~Pausa: 2026-12-23 → 2027-01-07. Sin cambios en producción del 2026-12-19 al 2027-01-06.~~ Ya no rigen (Erika, 7-dic-2026).
 
 ### Bitácora
 

@@ -1,0 +1,430 @@
+{
+  "fuentes": {
+    "frontend/src/dominio/requerimientos.ts": "565a89de5284ab1a30649efb134d5eb40a0eaf173358e136fc990421126a6572",
+    "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb"
+  },
+  "rutas": [
+    {
+      "radicado": "2026EE004812",
+      "vigencia": 2025,
+      "ahora": 1765000000000,
+      "ruta": "2025/2026EE004812_1765000000000.pdf"
+    },
+    {
+      "radicado": "2026ee004812",
+      "vigencia": 2026,
+      "ahora": 1765000000001,
+      "ruta": "2026/2026ee004812_1765000000001.pdf"
+    },
+    {
+      "radicado": "Radicación ñandú 1",
+      "vigencia": 2025,
+      "ahora": 1765000000002,
+      "ruta": "2025/Radicacion_nandu_1_1765000000002.pdf"
+    },
+    {
+      "radicado": "a/b\\c..d",
+      "vigencia": 2026,
+      "ahora": 1765000000003,
+      "ruta": "2026/a_b_c..d_1765000000003.pdf"
+    },
+    {
+      "radicado": "  espacios  y   tabs\t",
+      "vigencia": 2025,
+      "ahora": 1765000000004,
+      "ruta": "2025/_espacios_y_tabs__1765000000004.pdf"
+    },
+    {
+      "radicado": "ÁÉÍÓÚ-üÜ_ok.pdf",
+      "vigencia": 2026,
+      "ahora": 1765000000005,
+      "ruta": "2026/AEIOU-uU_ok.pdf_1765000000005.pdf"
+    },
+    {
+      "radicado": "",
+      "vigencia": 2025,
+      "ahora": 1765000000006,
+      "ruta": "2025/_1765000000006.pdf"
+    },
+    {
+      "radicado": "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "vigencia": 2026,
+      "ahora": 1765000000007,
+      "ruta": "2026/XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX_1765000000007.pdf"
+    },
+    {
+      "radicado": "áááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááá",
+      "vigencia": 2025,
+      "ahora": 1765000000008,
+      "ruta": "2025/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_1765000000008.pdf"
+    },
+    {
+      "radicado": "#$%&()=?¿¡",
+      "vigencia": 2026,
+      "ahora": 1765000000009,
+      "ruta": "2026/__1765000000009.pdf"
+    }
+  ],
+  "nuevos": [
+    {
+      "radicado": "2026EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": " 2026ee004812 ",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": null
+    },
+    {
+      "radicado": "2026EE12",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+    },
+    {
+      "radicado": "26EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+    },
+    {
+      "radicado": "2026E1004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+    },
+    {
+      "radicado": "2026EE00481234567",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+    },
+    {
+      "radicado": "",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "  abc ",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Escribe el asunto del requerimiento"
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "abcd",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Completa las fechas"
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "",
+      "vigencia": 2026,
+      "error": "Completa las fechas"
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-09-30",
+      "vigencia": 2025,
+      "error": "La fecha límite no puede ser anterior a la radicación"
+    },
+    {
+      "radicado": "2026EE004812",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-01",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": "malo",
+      "asunto": "",
+      "fechaRadicacion": "",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+    }
+  ],
+  "cargas": [
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": null
+    },
+    {
+      "orfeo": "123456789",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    },
+    {
+      "orfeo": "123456789012345678901",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    },
+    {
+      "orfeo": "20261100A12345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": true,
+      "error": "Este radicado ORFEO ya está asociado a otro requerimiento"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "Indica la fecha de envío"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-12-08",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "La fecha de envío no puede ser futura"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-12-07",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": null
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-09-30",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "La fecha de envío no puede ser anterior a la radicación (01/10/2026)"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-10-01",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": null
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": null,
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "Adjunta el soporte en PDF"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "image/png",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El soporte debe ser un archivo PDF"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "",
+        "tamano": 2048,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El soporte debe ser un archivo PDF"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 10485760,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": null
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 10485761,
+        "cabecera": "%PDF-"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El PDF supera los 10 MB"
+    },
+    {
+      "orfeo": "20261100012345",
+      "fecha": "2026-11-10",
+      "archivo": {
+        "nombre": "soporte.bin",
+        "tipo": "application/pdf",
+        "tamano": 2048,
+        "cabecera": "<html"
+      },
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": false,
+      "error": "El archivo no parece ser un PDF válido"
+    },
+    {
+      "orfeo": "x",
+      "fecha": "",
+      "archivo": null,
+      "fecha_radicacion": "2026-10-01",
+      "hoy": "2026-12-07",
+      "orfeo_repetido": true,
+      "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    }
+  ],
+  "fechas": [
+    {
+      "f": "2026-10-01",
+      "corta": "01/10/2026"
+    },
+    {
+      "f": "2026-12-31T23:59:59Z",
+      "corta": "31/12/2026"
+    },
+    {
+      "f": "",
+      "corta": "—"
+    },
+    {
+      "f": "1999-01-02",
+      "corta": "02/01/1999"
+    }
+  ]
+}

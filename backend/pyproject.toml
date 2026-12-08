@@ -1,18 +1,18 @@
 [project]
 name = "control-entes-backend"
 version = "0.1.0"
-description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI, bloque A (esqueleto sin base de datos)."
+description = "Backend de Control de Entes (Alcaldía Distrital de Santiago de Cali): API FastAPI con los módulos de negocio (bloques A a C; conexión a Supabase apagada por defecto)."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.165.0",
+    "pyjwt[crypto]>=2.15.1",
     "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
-    "pyjwt>=2.15.1",
     "ruff>=0.17.6",
     "mypy>=2.4.1",
     "import-linter>=2.17",
@@ -33,6 +33,9 @@ module-name = "control_entes"
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
 filterwarnings = ["error"]
+markers = [
+    "prueba_real: contra control-entes-prueba REAL (B-43); solo con CE_PRUEBA_BD_URL, desde backend-prueba-real.yml",
+]
 
 [tool.ruff]
 line-length = 120
@@ -52,7 +55,12 @@ ignore = [
 "src/control_entes/herramientas/*" = ["T201"]  # herramientas de línea de comandos: imprimen en pantalla
 "tests/integracion/**" = ["PT012"]  # `pytest.raises` envuelve gestores de contexto asíncronos a propósito
 "tests/integracion/preparar_bd.py" = ["E501", "S608"]  # datos ficticios con SQL en texto; sin entrada externa
+"tests/mutaciones.py" = ["E501", "T201"]  # imprime el informe; los textos a mutar son copias exactas de líneas del código
 "tests/unit/test_candados_sql.py" = ["S608"]  # los ataques sembrados se arman con texto A PROPÓSITO (UID ficticio)
+"tests/unit/test_sql_palabras_con_parentesis.py" = ["E501", "S608"]  # consultas de ataque y legítimas armadas con texto a propósito
+"tests/integracion/test_sql_diferencial_en_bd.py" = ["S608"]  # idem: consultas de ataque armadas con texto
+"tests/integracion/test_rls_por_el_backend.py" = ["E501", "S608"]  # copia de tests/rls.test.mjs: SQL de la prueba con nombres de tabla y datos ficticios
+"tests/carga/*" = ["T201"]  # la prueba de carga (B-44) es una herramienta de línea de comandos: imprime su avance
 "tests/**" = ["S101", "S105", "S106", "S404", "S603"]  # aserciones y credenciales ficticias son normales en pruebas
 
 [tool.ruff.format]

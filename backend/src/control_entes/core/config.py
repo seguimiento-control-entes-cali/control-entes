@@ -15,7 +15,7 @@ import binascii
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata
 from typing import Final, Literal
 
@@ -32,6 +32,49 @@ VAR_NIVEL_REGISTRO: Final = "CE_NIVEL_REGISTRO"
 # Solo desarrollo y prueba: comprueba el usuario de la base después de CADA consulta (core/contexto_bd.py). Cuesta una
 # consulta más por sentencia; en producción debe estar apagada y la configuración se niega a arrancar si se enciende.
 VAR_VERIFICAR_IDENTIDAD: Final = "CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA"
+# B-24: cadena de conexión del rol ce_app (postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>). Lleva una
+# CONTRASEÑA: se guarda en el entorno del servidor, nunca en el repositorio, y jamás se imprime (ni en errores ni en el
+# registro). Sin ella el backend arranca, pero toda ruta que necesite la base responde 503.
+VAR_BD_URL: Final = "CE_BD_URL"
+# B-34: almacén de archivos. «apagado» (por defecto) = 503 a todo lo que use archivos; «supabase» = la API de Storage
+# del proyecto con el token de cada usuario (core/almacen_supabase.py). Necesita CE_SUPABASE_URL y la clave publicable.
+VAR_ALMACEN_MODO: Final = "CE_ALMACEN_MODO"
+ModoAlmacen = Literal["apagado", "supabase"]
+MODOS_ALMACEN: Final[tuple[ModoAlmacen, ...]] = ("apagado", "supabase")
+# B-37: funciones del servidor (Edge Functions gestion-cuentas, respaldo, resumen-semanal y avisos-planes). «apagado»
+# (por defecto) = 503 a las rutas que las usan; «supabase» = se reenvía la petición a la función del proyecto con el
+# token del usuario y la clave publicable (core/funciones_supabase.py). Necesita CE_SUPABASE_URL y la clave publicable.
+VAR_FUNCIONES_MODO: Final = "CE_FUNCIONES_MODO"
+ModoFunciones = Literal["apagado", "supabase"]
+MODOS_FUNCIONES: Final[tuple[ModoFunciones, ...]] = ("apagado", "supabase")
+# O2 (DISENO_BACKEND §22): tope de bytes del cuerpo de las rutas que no declaran uno propio (core/tope_cuerpo.py). El
+# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/plan/{plan_id}, 601 848
+# bytes: 2 MiB lo cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8). Las rutas que necesitan más
+# (importación de planes, carga del histórico, archivos) declaran su propio tope y esta variable no las cambia.
+VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"
+TOPE_CUERPO_POR_DEFECTO: Final = 2 * 1024 * 1024
+TOPE_CUERPO_MINIMO: Final = 64 * 1024
+TOPE_CUERPO_MAXIMO: Final = 64 * 1024 * 1024
+# AD-38 (DISENO_BACKEND §24): tamaño del grupo de conexiones (pool) a la base, por copia del backend. Por defecto
+# 1 y 10, los mismos valores que tenía fijos ``core/bd.crear_pool``. El límite real de conexiones del pooler de
+# Supabase en el plan gratuito está por verificar (P-06): con varias copias, la suma de los máximos no debe pasar de ese
+# límite. Se miden en la prueba de carga (B-44).
+VAR_BD_POOL_MIN: Final = "CE_BD_POOL_MIN"
+VAR_BD_POOL_MAX: Final = "CE_BD_POOL_MAX"
+BD_POOL_MIN_POR_DEFECTO: Final = 1
+BD_POOL_MAX_POR_DEFECTO: Final = 10
+BD_POOL_MIN_RANGO: Final = (0, 50)
+BD_POOL_MAX_RANGO: Final = (1, 100)
+# B-50 (P-22, DISENO_BACKEND §25): interruptor por módulo de la 3.0. Lista de «grupo:modo» separados por comas, p. ej.
+# «lectura:solo_lectura,requerimientos:completo». Vacía o ausente (por defecto) = TODO APAGADO: la 3.0 sigue directo a
+# Supabase. La 3.0 la lee en tiempo de ejecución con GET /api/v1/interruptor. Solo la cambia quien administra el
+# servidor del backend (no un administrador de la app); apagar = quitar el grupo y reiniciar, o detener el backend.
+VAR_GRUPOS_API: Final = "CE_GRUPOS_API"
+GrupoApi = Literal["lectura", "requerimientos", "planes", "sistema_cuentas"]
+GRUPOS_API: Final[tuple[GrupoApi, ...]] = ("lectura", "requerimientos", "planes", "sistema_cuentas")
+# completo = lecturas y escrituras del grupo por el backend (opción A de P-24); solo_lectura = solo las lecturas (B)
+ModoGrupo = Literal["completo", "solo_lectura"]
+MODOS_GRUPO: Final[tuple[ModoGrupo, ...]] = ("completo", "solo_lectura")
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -41,6 +84,7 @@ _CLAVE_PUBLICABLE = re.compile(r"^sb_publishable_[A-Za-z0-9_-]{10,}$")
 _JWT = re.compile(r"^eyJ[\w-]+\.([\w-]+)\.[\w-]+$")
 _ORIGEN_HTTPS = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?$")
 _ORIGEN_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$")
+_BD_URL = re.compile(r"^postgres(ql)?://[^\s]+$")
 
 
 class ErrorConfiguracion(Exception):
@@ -69,6 +113,13 @@ class Config:
     clave_publicable: str = ""
     nivel_registro: str = "INFO"
     bd_verificar_identidad_por_sentencia: bool = False
+    bd_url: str = field(default="", repr=False)  # lleva la contraseña de ce_app: nunca se muestra
+    almacen_modo: ModoAlmacen = "apagado"
+    funciones_modo: ModoFunciones = "apagado"
+    tope_cuerpo_bytes: int = TOPE_CUERPO_POR_DEFECTO
+    bd_pool_min: int = BD_POOL_MIN_POR_DEFECTO
+    bd_pool_max: int = BD_POOL_MAX_POR_DEFECTO
+    grupos_api: tuple[tuple[GrupoApi, ModoGrupo], ...] = ()
 
     @property
     def documentacion_visible(self) -> bool:
@@ -120,6 +171,47 @@ class Config:
         elif verificar and entorno == "produccion":
             problemas.append(f"{VAR_VERIFICAR_IDENTIDAD} no se permite en producción (solo desarrollo y prueba)")
 
+        bd_url = env.get(VAR_BD_URL, "").strip()
+        if bd_url and not _BD_URL.match(bd_url):
+            problemas.append(f"{VAR_BD_URL} debe ser una dirección postgresql://usuario:clave@servidor:puerto/base")
+
+        almacen_txt = env.get(VAR_ALMACEN_MODO, "").strip() or "apagado"
+        almacen = next((m for m in MODOS_ALMACEN if m == almacen_txt), None)
+        if almacen is None:
+            problemas.append(f"{VAR_ALMACEN_MODO} debe ser uno de: {', '.join(MODOS_ALMACEN)}")
+            almacen = "apagado"
+        elif almacen == "supabase" and (not supabase_url or not clave):
+            problemas.append(f"Con {VAR_ALMACEN_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}")
+
+        funciones_txt = env.get(VAR_FUNCIONES_MODO, "").strip() or "apagado"
+        funciones = next((m for m in MODOS_FUNCIONES if m == funciones_txt), None)
+        if funciones is None:
+            problemas.append(f"{VAR_FUNCIONES_MODO} debe ser uno de: {', '.join(MODOS_FUNCIONES)}")
+            funciones = "apagado"
+        elif funciones == "supabase" and (not supabase_url or not clave):
+            problemas.append(
+                f"Con {VAR_FUNCIONES_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}"
+            )
+
+        tope_txt = env.get(VAR_TOPE_CUERPO, "").strip()
+        tope_cuerpo = TOPE_CUERPO_POR_DEFECTO
+        if tope_txt:
+            if tope_txt.isascii() and tope_txt.isdigit() and TOPE_CUERPO_MINIMO <= int(tope_txt) <= TOPE_CUERPO_MAXIMO:
+                tope_cuerpo = int(tope_txt)
+            else:
+                problemas.append(
+                    f"{VAR_TOPE_CUERPO} debe ser un número de bytes entre {TOPE_CUERPO_MINIMO} y {TOPE_CUERPO_MAXIMO}"
+                )
+
+        pool_min, error_min = _entero_en_rango(env, VAR_BD_POOL_MIN, BD_POOL_MIN_POR_DEFECTO, BD_POOL_MIN_RANGO)
+        pool_max, error_max = _entero_en_rango(env, VAR_BD_POOL_MAX, BD_POOL_MAX_POR_DEFECTO, BD_POOL_MAX_RANGO)
+        problemas.extend(e for e in (error_min, error_max) if e)
+        if not error_min and not error_max and pool_min > pool_max:
+            problemas.append(f"{VAR_BD_POOL_MIN} no puede ser mayor que {VAR_BD_POOL_MAX}")
+
+        grupos_api, errores_grupos = _validar_grupos(env.get(VAR_GRUPOS_API, ""))
+        problemas.extend(errores_grupos)
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -129,7 +221,50 @@ class Config:
             clave_publicable=clave,
             nivel_registro=nivel,
             bd_verificar_identidad_por_sentencia=verificar,
+            bd_url=bd_url,
+            almacen_modo=almacen,
+            funciones_modo=funciones,
+            tope_cuerpo_bytes=tope_cuerpo,
+            bd_pool_min=pool_min,
+            bd_pool_max=pool_max,
+            grupos_api=grupos_api,
         )
+
+
+def _entero_en_rango(
+    env: Mapping[str, str], variable: str, por_defecto: int, rango: tuple[int, int]
+) -> tuple[int, str | None]:
+    """Entero de una variable (vacía = ``por_defecto``) dentro de ``rango``; si no, el problema (sin el valor)."""
+    texto = env.get(variable, "").strip()
+    if not texto:
+        return por_defecto, None
+    minimo, maximo = rango
+    if texto.isascii() and texto.isdigit() and minimo <= int(texto) <= maximo:
+        return int(texto), None
+    return por_defecto, f"{variable} debe ser un número entero entre {minimo} y {maximo}"
+
+
+def _validar_grupos(texto: str) -> tuple[tuple[tuple[GrupoApi, ModoGrupo], ...], list[str]]:
+    """``grupo:modo`` separados por comas; el modo es OBLIGATORIO (encender es una decisión consciente, P-24)."""
+    grupos: list[tuple[GrupoApi, ModoGrupo]] = []
+    problemas: list[str] = []
+    for bruto in texto.split(","):
+        parte = bruto.strip()
+        if not parte:
+            continue
+        nombre, _, modo_txt = (x.strip() for x in parte.partition(":"))
+        grupo = next((g for g in GRUPOS_API if g == nombre), None)
+        modo = next((m for m in MODOS_GRUPO if m == modo_txt), None)
+        if grupo is None or modo is None:
+            problemas.append(
+                f"{VAR_GRUPOS_API} admite grupo:modo con grupo en {', '.join(GRUPOS_API)} y modo en "
+                f"{', '.join(MODOS_GRUPO)}"
+            )
+        elif any(g == grupo for g, _ in grupos):
+            problemas.append(f"{VAR_GRUPOS_API} repite un grupo")
+        else:
+            grupos.append((grupo, modo))
+    return tuple(grupos), problemas
 
 
 def _validar_origenes(texto: str, entorno: Entorno) -> tuple[tuple[str, ...], list[str]]:

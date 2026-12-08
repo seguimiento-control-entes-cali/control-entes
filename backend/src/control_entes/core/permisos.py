@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal, cast
 
 from fastapi import Depends, FastAPI, Request
@@ -33,6 +33,7 @@ from starlette.status import WS_1008_POLICY_VIOLATION
 from control_entes.core.errores import Codigo, ErrorApi, id_de_peticion
 from control_entes.core.registro import plantilla_de_ruta, registrar
 from control_entes.core.sesion import (
+    AutenticacionNoDisponible,
     PerfilesVacios,
     ProveedorPerfiles,
     Rol,
@@ -53,10 +54,16 @@ RUTAS_DE_DOCUMENTACION: Final[frozenset[str]] = frozenset({"/openapi.json", "/do
 
 @dataclass(frozen=True, slots=True)
 class ContextoAcceso:
-    """Resultado de evaluar la política de una ruta."""
+    """Resultado de evaluar la política de una ruta.
+
+    ``token`` (B-34) es el token de acceso YA VERIFICADO de esta petición: el adaptador de Storage lo reenvía tal cual
+    para que las políticas de ``storage.objects`` decidan como el usuario (DISENO_BACKEND §4.4). No se imprime
+    (``repr=False``) ni se compara, y nunca va al registro técnico.
+    """
 
     sesion: Sesion | None
     rol: Rol | None
+    token: str | None = field(default=None, repr=False, compare=False)
 
 
 def _token_de_cabecera(request: Request) -> str | None:
@@ -87,7 +94,7 @@ def _denegar(
     )
     if es_websocket:
         return WebSocketException(code=WS_1008_POLICY_VIOLATION, reason=detalle)
-    cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else None
+    cabeceras = {"WWW-Authenticate": "Bearer"} if estado == 401 else {"Retry-After": "5"} if estado == 503 else None
     return ErrorApi(estado, detalle, codigo, cabeceras)
 
 
@@ -123,12 +130,14 @@ class Politica:
             raise _denegar(request, 401, "El token venció; vuelva a ingresar.", Codigo.CREDENCIALES) from exc
         except TokenInvalido as exc:
             raise _denegar(request, 401, "El token de acceso no es válido.", Codigo.CREDENCIALES) from exc
+        except AutenticacionNoDisponible as exc:  # falla ajena al usuario: 503, para que la app no cierre su sesión
+            raise _denegar(request, 503, "El servicio de autenticación no está disponible.", Codigo.RED) from exc
 
         if self.tipo == "sesion":
-            return self._entregar(request, ContextoAcceso(sesion, None))
+            return self._entregar(request, ContextoAcceso(sesion, None, token))
 
         perfiles: ProveedorPerfiles = getattr(request.app.state, "perfiles", None) or PerfilesVacios()
-        perfil = await perfiles.obtener(sesion.sub)
+        perfil = await perfiles.obtener(sesion)
         if perfil is None:
             raise _denegar(request, 403, "La cuenta no tiene perfil en la aplicación.", Codigo.SIN_PERMISO)
         if not perfil.activo:
@@ -140,7 +149,7 @@ class Politica:
             )
         if self.tipo == "roles" and rol not in self.roles:
             raise _denegar(request, 403, "Su rol no tiene permiso para esta operación.", Codigo.SIN_PERMISO, rol)
-        return self._entregar(request, ContextoAcceso(sesion, rol))
+        return self._entregar(request, ContextoAcceso(sesion, rol, token))
 
     @staticmethod
     def _entregar(request: Request, contexto: ContextoAcceso) -> ContextoAcceso:
@@ -148,6 +157,17 @@ class Politica:
         if contexto.rol is not None:
             request.state.rol = contexto.rol.value  # lo lee el registro de peticiones
         return contexto
+
+
+def sesion_de(contexto: ContextoAcceso) -> Sesion:
+    """Sesión validada de una ruta con política ``sesion``, ``cualquier_rol`` o ``roles`` (B-24).
+
+    Si por error se llamara en una ruta pública (sin sesión), responde 401 en lugar de seguir sin usuario: nada se
+    ejecuta en la base sin la identidad del usuario (``core/contexto_bd.py``).
+    """
+    if contexto.sesion is None:
+        raise ErrorApi(401, "Falta el token de acceso (cabecera Authorization: Bearer).", Codigo.CREDENCIALES)
+    return contexto.sesion
 
 
 def acceso_publico() -> ParamDepends:

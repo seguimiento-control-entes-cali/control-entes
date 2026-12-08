@@ -36,6 +36,7 @@ from tests.integracion.preparar_bd import BaseDePrueba, Cuenta
 
 pytestmark = pytest.mark.anyio
 
+ESPERA_RECONEXION_S = 60.0  # RS-12: ver test_el_usuario_siguiente_no_ve_los_restos_del_anterior
 TEMP_PROCS = "select count(*) from pg_catalog.pg_proc where pronamespace = pg_catalog.pg_my_temp_schema()"
 TEMP_TIPOS = "select count(*) from pg_catalog.pg_type where typnamespace = pg_catalog.pg_my_temp_schema()"
 TEMP_RELS = "select count(*) from pg_catalog.pg_class where relnamespace = pg_catalog.pg_my_temp_schema()"
@@ -233,7 +234,12 @@ async def test_el_usuario_siguiente_no_ve_los_restos_del_anterior(
                 await bd.fetchval(sentencia)
             else:
                 await bd.execute(sentencia)
-    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secB"])) as bd:
+    # RS-12 (revisión senior del 8-dic-2026): cuando la conexión de A se descarta, el pool de UNA conexión tiene que
+    # abrir otra, y asyncpg cuenta ese tiempo dentro de la espera de ``acquire`` (asyncpg 0.32.0 ``pool.py``
+    # ``Pool._acquire`` → ``PoolConnectionHolder.acquire`` → ``connect``). En un equipo cargado (batería de 50 min)
+    # abrir una conexión de PostgreSQL en Windows pasó de los 5 s de ``ESPERA_POR_CONEXION_S`` y dio ``BdNoDisponible``.
+    # Lo que esta prueba comprueba es que B no ve los restos de A, no el tiempo de reconexión: B espera hasta 60 s.
+    async with contexto_de_usuario(pool, sesion_de(base.cuentas["secB"]), espera_s=ESPERA_RECONEXION_S) as bd:
         pid = await bd.fetchval("select pg_backend_pid()")
         for consulta, esperado in resto.sondas:
             assert await bd.fetchval(consulta) == esperado, consulta
@@ -369,8 +375,9 @@ async def test_sin_la_opcion_el_cambio_de_rol_solo_se_ve_al_final(
         ("reset role", ()),
         ("select set_config('request.jwt.claim.sub', $1, true)", ("00000000-0000-4000-8000-0000000000a1",)),
         ("select set_config('pm.interno', '1', true)", ()),
+        ("select set_config('req.interno', '1', true)", ()),  # script 39 (H10)
     ],
-    ids=["reset_role", "cambio_de_usuario", "marca_interna"],
+    ids=["reset_role", "cambio_de_usuario", "marca_interna", "marca_interna_requerimientos"],
 )
 async def test_con_la_opcion_el_cambio_de_identidad_se_detiene_en_esa_misma_sentencia(
     pool: asyncpg.Pool[asyncpg.Record],

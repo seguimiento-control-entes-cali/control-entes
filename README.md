@@ -34,7 +34,7 @@ En Visual Studio Code, al abrir la carpeta aparecerán las extensiones recomenda
 | `npm run build` | Construye la versión institucional (Supabase) en `dist/institucional/` |
 | `npm run build:demo` | Construye la demostración en `dist/demo/` y el archivo único `dist/Control_de_Entes_DEMO.html` |
 | `npm run build:privada` | Construye el archivo con datos reales a partir de `datos_privados/` (no se publica) |
-| `npm test` | Construye y ejecuta las 34 verificaciones de reglas de negocio |
+| `npm test` | Construye y ejecuta las pruebas de `tests/` en UTC y America/Bogota (ver `tests/README.md`) |
 | `npm run lint` | Revisión estática con ESLint de toda la aplicación |
 | `npm run formato` | Formatea el código con Prettier |
 
@@ -44,26 +44,30 @@ Pruebas de extremo a extremo (recorren cada pantalla y botón con cada rol): ver
 
 ```
 control-entes/
+├── README.md, CHANGELOG.md, LICENCIAS-TERCEROS.md
 ├── configuracion.json        ← URL y clave pública de Supabase, remitente de correos (lo único que se configura)
-├── src/
-│   ├── index.html            ← plantilla HTML (marcado de la app)
-│   ├── css/01…14-*.css       ← estilos por sección
-│   ├── js/01…21-*.js         ← lógica por sección (configuración, datos, reglas, cada pantalla, acciones, planes, arranque)
-│   └── assets/escudo.png     ← escudo oficial de la Alcaldía
-├── public/                   ← service worker, manifiesto e íconos (se copian a la publicación)
+├── package.json              ← herramientas de la 2.6.2 (Prettier, ESLint, SheetJS para pruebas)
+├── src/                      ← versión 2.6.2: index.html, css/01…14, js/01…21, assets/escudo.png
+├── public/                   ← service worker, manifiesto e íconos de la 2.6.2 (se copian a la publicación)
+├── vendor/                   ← librerías, íconos y fuentes para funcionar sin internet
 ├── datos/demo/               ← datos ficticios para la demostración
 ├── datos_privados/           ← datos reales (EXCLUIDOS de git)
-├── supabase/                 ← base de datos: tablas, seguridad RLS, auditoría (00 = instalador completo)
-├── etl/                      ← convierte los Excel de control en CSV para Supabase (Python)
-├── scripts/                  ← build.mjs (construcción), servidor.mjs (desarrollo), extraer-js.mjs (lint)
-├── tests/                    ← reglas de negocio (Node) y recorrido de extremo a extremo (Playwright)
-├── vendor/                   ← íconos y fuentes para la versión sin conexión
-├── docs/                     ← arquitectura, guía de desarrollo, despliegue, seguridad, modelo de datos, reglas
-└── .github/workflows/        ← pruebas automáticas y publicación en GitHub Pages
+├── frontend/                 ← versión 3.0 (React + TypeScript), publicada en /v3/
+├── backend/                  ← backend FastAPI (en construcción; ver docs/backend/)
+├── supabase/                 ← base de datos: scripts 01…37, 00 = instalador generado, consultas, funciones
+├── etl/                      ← convierte los Excel de control en CSV (Python, 2.x)
+├── scripts/                  ← construcción, servidor local, publicación, instalador, respaldos
+├── tests/                    ← pruebas de la 2.6.2 y de la base (PGlite); herramientas manuales; e2e
+├── docs/                     ← documentación (índice en docs/README.md), manuales, backend, migración, DATIC
+├── .vscode/                  ← extensiones recomendadas y formato al guardar
+└── .github/workflows/        ← pruebas automáticas, publicación y tareas programadas
 ```
 
-**Cómo funciona la construcción:** `scripts/build.mjs` une la plantilla, los estilos y los 21 archivos de
-lógica en un único `index.html` autosuficiente (así funciona sin servidor, como app instalable y sin conexión).
+Cada carpeta principal de código, base de datos, pruebas, scripts, datos y documentos tiene su propio `README.md` con el
+detalle (`public/` y `.vscode/` solo guardan archivos de instalación y del editor, y no lo necesitan).
+
+**Cómo funciona la construcción:** `scripts/build.mjs` une la plantilla, los estilos y los 22 archivos de
+lógica (dos llevan el número 19) en un único `index.html` autosuficiente (así funciona sin servidor, como app instalable y sin conexión).
 Nunca se edita el archivo publicado: se edita `src/` y se reconstruye. Detalle en `docs/ARQUITECTURA.md`.
 
 ## Variantes
@@ -78,6 +82,7 @@ Nunca se edita el archivo publicado: se edita `src/` y se reconstruye. Detalle e
 
 | Documento | Contenido |
 |---|---|
+| [docs/README.md](docs/README.md) | Índice de toda la documentación (incluye la de DATIC, el backend y la 3.0) |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Capas, flujo de datos, mapa de archivos y pantallas |
 | [docs/GUIA_DESARROLLO.md](docs/GUIA_DESARROLLO.md) | Cómo hacer cambios: agregar una pantalla, un botón, un rol, un tema; convenciones |
 | [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Supabase, GitHub Pages, actualizaciones e instalación en el celular |

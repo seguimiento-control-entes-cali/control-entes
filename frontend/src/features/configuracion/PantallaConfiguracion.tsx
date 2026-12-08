@@ -369,7 +369,8 @@ function Respaldos({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
       <div className="pm-note y">
         Para activarlas, ejecute en Supabase los scripts <Mono>17_respaldos_y_monitoreo.sql</Mono> y{' '}
         <Mono>23_respaldo_texto.sql</Mono>, despliegue la función <Mono>respaldo</Mono> y, para la copia
-        semanal, ejecute <Mono>21_programar_tareas_boveda.sql</Mono> (ver docs/RESPALDOS.md).
+        diaria, ejecute <Mono>21_programar_tareas_boveda.sql</Mono> y <Mono>38_respaldo_diario.sql</Mono> (ver
+        docs/RESPALDOS.md).
       </div>
     );
   else
@@ -407,8 +408,8 @@ function Respaldos({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
     <div className="card">
       <h3>Copias de seguridad</h3>
       <div className="sub">
-        Cada domingo a las 11:00 p. m. se guarda una copia completa de la información (se conservan las 12 más
-        recientes). Descargue una copia a su computador al menos una vez al mes.
+        Todos los días a las 11:00 p. m. se guarda una copia completa de la información (se conservan las 14
+        más recientes). Descargue una copia a su computador al menos una vez al mes.
       </div>
       <div id="rpCaja">{caja}</div>
       <div className="rp-arch">

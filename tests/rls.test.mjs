@@ -51,7 +51,7 @@ const deps = (await db.query('select id, nombre from public.dependencias order b
 const DEP = { A: deps[0], B: deps[1] };
 const ente = (await db.query('select min(id) as id from public.entes')).rows[0].id;
 for (const [clave, [id, rol, dep]] of Object.entries(U)) {
-  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@cali.gov.co`]);
+  await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${clave.toLowerCase()}.ficticio@ficticio.test`]);
   await db.query('update public.profiles set rol = $2, dependencia_id = $3, activo = $4 where id = $1',
     [id, rol, dep ? DEP[dep].id : null, clave !== 'inactivo']);
 }
@@ -164,9 +164,14 @@ for (const t of ['requerimientos', 'audit_log', 'profiles', 'pm_acciones', 'conf
   assert.ok((await como('admin', `select public.respaldo_lote('config', 'id', 0, 1)`)).error, 'la app no puede leer la copia completa'); ok();
   // cerrar_requerimiento: un secretario no cierra el de otra dependencia
   const idA = (await db.query(`select id from public.requerimientos where dependencia_id = $1 limit 1`, [DEP.A.id])).rows[0].id;
-  const c = await como('secB', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')`, [idA]);
+  const HASH = 'a'.repeat(64); // huella SHA-256 ficticia (script 39: el cierre exige el PDF con su huella)
+  const c = await como('secB', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte.pdf', '${HASH}')`, [idA]);
   assert.ok(c.error && /otra dependencia/.test(c.error), 'un secretario no cierra requerimientos de otra dependencia'); ok();
-  const c2 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')`, [idA]);
+  const c1 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05')`, [idA]);
+  assert.ok(c1.error && /Adjunta el soporte en PDF/.test(c1.error), 'sin el PDF no se cierra (script 39, H10): ' + (c1.error || '')); ok();
+  // Script 47: el PDF tiene que haberlo subido la misma cuenta (owner), con el formato de la app (<vigencia>/<radicado>_<hora>.pdf)
+  await db.query(`insert into storage.objects (bucket_id, name, owner) values ('soportes', '2026/soporte_1765000000000.pdf', $1)`, [U.secA[0]]);
+  const c2 = await como('secA', `select public.cerrar_requerimiento($1, '2026111000000001', '2026-10-05', '2026/soporte_1765000000000.pdf', '${HASH}')`, [idA]);
   assert.ok(!c2.error, 'el secretario sí cierra los de su dependencia: ' + (c2.error || '')); ok();
   // verificar_cadena_auditoria: exige una cuenta activa
   assert.ok((await como('inactivo', `select * from public.verificar_cadena_auditoria()`)).error); ok();
@@ -212,10 +217,10 @@ async function flujo(pasos) {
     values ($1, $2, $3, $4, 'PRUEBA · acción formulada', '2026-12-01', '2027-06-30')`, [id, P, H, DEP.A.id]];
   const est = ['select formulacion_estado as e from public.pm_hallazgos where id = $1', [H]];
   const r = await flujo([
-    /* 0 */ ['secA', `insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, numero_informe, estado)
-              values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan cargado por A', '2026-11-01', 'INF-77', 'en_ejecucion')`, [P]],
-    /* 1 */ ['secA', 'select estado from public.pm_planes where id = $1', [P]],
-    /* 2 */ ['secA', `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id) values ($1, $2, '1', 'PRUEBA · hallazgo de A', $3)`, [H, P, DEP.A.id]],
+    /* 0 */ ['ci', `insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, numero_informe, estado)
+              values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan cargado por Control Interno', '2026-11-01', 'INF-77', 'formulacion')`, [P]],
+    /* 1 */ ['ci', 'select estado from public.pm_planes where id = $1', [P]],
+    /* 2 */ ['ci', `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id) values ($1, $2, '1', 'PRUEBA · hallazgo de A', $3)`, [H, P, DEP.A.id]],
     /* 3 */ ['secA', `insert into public.pm_hallazgos (plan_id, numero, descripcion, dependencia_id) values ($1, '2', 'PRUEBA · hallazgo ajeno', $2)`, [P, DEP.B.id]],
     /* 4 */ ['secA', ...est],
     /* 5 */ ['ci', `update public.pm_hallazgos set causa_raiz = 'Control Interno no formula' where id = $1`, [H]],
@@ -248,10 +253,10 @@ async function flujo(pasos) {
   ]);
   const err = (i, re, msg) => { assert.ok(r[i].error && (!re || re.test(r[i].error)), `${msg} (paso ${i}: ${JSON.stringify(r[i])})`); ok(); };
   const bien = (i, msg) => { assert.ok(!r[i].error, `${msg} (paso ${i}: ${r[i].error})`); ok(); };
-  bien(0, 'la dependencia carga el informe (crea el plan)');
-  assert.strictEqual(r[1].filas[0].estado, 'formulacion', 'el plan creado por la dependencia queda en formulación'); ok();
-  bien(2, 'la dependencia carga su hallazgo');
-  err(3, null, 'la dependencia no carga hallazgos de otra dependencia');
+  bien(0, 'Control Interno crea el plan (script 39, H5: la dependencia ya no lo crea a mano)');
+  assert.strictEqual(r[1].filas[0].estado, 'formulacion', 'el plan queda en formulación'); ok();
+  bien(2, 'Control Interno carga el hallazgo y lo asigna a la dependencia');
+  err(3, /row-level security/, 'la dependencia no agrega hallazgos a mano (script 39, H5)');
   assert.strictEqual(r[4].filas[0].e, 'borrador', 'el hallazgo nuevo empieza en borrador'); ok();
   err(5, /análisis de causa lo formula la dependencia/, 'Control Interno no escribe el análisis de causa');
   err(6, /las formula la dependencia/, 'Control Interno no crea acciones');
@@ -334,7 +339,7 @@ async function flujo(pasos) {
   assert.strictEqual(r[1].filas[0].v, 0, 'no importa avances'); ok();
   assert.strictEqual(r[1].filas[0].est, 'borrador,borrador', 'los hallazgos quedan en borrador para formular'); ok();
   assert.strictEqual(r[2].filas?.[0]?.n, 1, 'la dependencia ve el plan que cargó'); ok();
-  assert.ok(r[3].error && /ya fue cargado/.test(r[3].error) && /secA/i.test(r[3].error), 'otra dependencia no lo carga dos veces y sabe quién lo cargó: ' + det(3)); ok();
+  assert.ok(r[3].error && /ya fue cargado/.test(r[3].error) && r[3].error.includes(DEP.A.nombre) && /\d\d\/\d\d\/\d{4}/.test(r[3].error) && !/@/.test(r[3].error), 'otra dependencia no lo carga dos veces; sabe qué dependencia lo cargó y cuándo, sin ver ningún correo (script 39, H8): ' + det(3)); ok();
   assert.ok(r[4].error && /no puede importar/.test(r[4].error), 'el Alcalde no importa: ' + det(4)); ok();
   assert.ok(!r[5].error, 'Control Interno importa igual que antes: ' + det(5)); ok();
   assert.deepStrictEqual([r[6].filas?.[0]?.estado, r[6].filas?.[0]?.a, r[6].filas?.[0]?.v], ['en_ejecucion', 2, 1],

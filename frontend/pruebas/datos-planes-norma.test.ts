@@ -40,10 +40,16 @@ describe('norma · demostración', () => {
 
   it('conceder una prórroga de acción: exige más de la mitad cumplida y el 30 % del plazo; cambia la fecha', async () => {
     const d = await admin();
-    const x = await d.planes.datos();
     // acción ficticia con 60 % validado, del 1-ene al 31-dic de 2026 (30 % de 364 días = 110 días)
     const pid = 'pm-demo-1';
-    const hid = x.hallazgos.find(h => h.plan_id === pid)?.id as string;
+    // Decisión de Erika (5-dic-2026): el hallazgo lo agrega el Super administrador, la acción la formula la dependencia
+    const hid = await d.planes.guardar('hall', {
+      plan_id: pid,
+      numero: '90',
+      descripcion: 'Hallazgo ficticio de prórroga',
+      dependencia_id: 21
+    });
+    await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
     const aid = await d.planes.guardar('acc', {
       plan_id: pid,
       hallazgo_id: hid,
@@ -51,8 +57,11 @@ describe('norma · demostración', () => {
       unidad_medida: 'Porcentaje',
       cantidad: 100,
       fecha_inicio: '2026-01-01',
-      fecha_fin: '2026-12-31'
+      fecha_fin: '2026-12-31',
+      dependencia_id: 21
     });
+    await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
+    await d.auth.verificarCodigo(CODIGO_DEMO);
     await d.planes.guardar('acc', { avance: 60 }, aid);
     const base = {
       plan_id: pid,

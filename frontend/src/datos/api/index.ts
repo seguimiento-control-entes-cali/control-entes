@@ -1,0 +1,416 @@
+// Implementación de los contratos por el backend FastAPI (B-50; ADR 0003: «se agrega datos/api/ con los mismos
+// contratos»). Una ruta de backend/openapi.json por método; la lógica de negocio la tiene el backend (y la base):
+// aquí solo se traduce. Donde la implementación de Supabase devuelve un valor vacío ante un error (p. ej.
+// notificaciones → []), se hace lo mismo con los errores de negocio; los fallos del backend (FalloBackend) suben a
+// combinar.ts, que vuelve a Supabase directo.
+import { ErrorDatos, type Datos, type ResultadoCargaExcel } from '../contratos';
+import type { Requerimiento } from '../../dominio/requerimientos';
+import type { Organismo, Responsable } from '../../dominio/directorio';
+import type { RadicadoHistorico } from '../../dominio/historico';
+import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
+import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
+import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
+import type { Cuenta } from '../../dominio/cuentas';
+import type { DatosPlanes } from '../../dominio/planes';
+import type { ElementoPapelera } from '../../dominio/planes-memoria';
+import { contenidoNoCoincide, revisarDocumento } from '../../dominio/planes-memoria';
+import type { ArchivoInventario } from '../../dominio/respaldo-archivos';
+import type {
+  ArchivoRespaldo,
+  CargaExcel,
+  ConfiguracionGeneral,
+  EventoSistema,
+  VistaPreviaAvisos
+} from '../../dominio/configuracion';
+import type { ClienteApi } from './cliente';
+import type { ModuloConectable } from './interruptor';
+
+export type DatosApi = Pick<Datos, ModuloConectable>;
+
+/**
+ * Métodos que ESCRIBEN (con el modo «solo_lectura» siguen directo a Supabase). Los que no están aquí solo leen
+ * (incluida auditoria.verificar, que es POST pero no cambia nada).
+ */
+export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> = {
+  catalogos: ['guardarEnte', 'guardarDependencia', 'subirPlantillaOficio'],
+  auditoria: [],
+  directorio: ['guardar'],
+  historico: ['cargarVigencias'],
+  actividad: ['registrarNotificacion', 'registrarInforme'],
+  cruces: ['guardarTema', 'guardarRevision'],
+  requerimientos: ['crear', 'cerrar', 'escalar'],
+  planes: [
+    'guardar',
+    'eliminar',
+    'eliminarPlan',
+    'reportar',
+    'revisar',
+    'importar',
+    'subirDocumento',
+    'moverDocumento',
+    'purgarDocumento',
+    'resolverProrroga',
+    'enviarFormulacion',
+    'revisarFormulacion',
+    'marcarSia',
+    'restaurar'
+  ],
+  sistema: ['registrarError', 'guardar', 'probarResumen', 'crearRespaldo', 'marcarRevisado'],
+  cuentas: ['gestionar', 'claveTemporal', 'guardar']
+};
+
+/** Ante un error de NEGOCIO devuelve `vacio` (como la implementación de Supabase); un fallo del backend sigue. */
+async function oVacio<T>(p: Promise<T>, vacio: T): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    if (e instanceof ErrorDatos) return vacio;
+    throw e;
+  }
+}
+
+const id = (x: string | number) => encodeURIComponent(String(x));
+
+/** Ruta de cada tipo de registro de planes (backend/openapi.json: /planes/plan, /hall, /acc, /prorrogas…). */
+const RUTA_PLANES = {
+  plan: '/planes/plan',
+  hall: '/planes/hall',
+  acc: '/planes/acc',
+  pror: '/planes/prorrogas',
+  inf: '/planes/informes',
+  tras: '/planes/tras'
+} as const;
+
+export function datosApi(c: ClienteApi): DatosApi {
+  return {
+    catalogos: {
+      entes: () => c.pedir('GET', '/catalogos/entes'),
+      dependencias: () => c.pedir('GET', '/catalogos/dependencias'),
+      configuracion: () => c.pedir('GET', '/catalogos/configuracion'),
+      async guardarEnte({ id: n, ...e }) {
+        const cuerpo = {
+          nombre: e.nombre,
+          sigla: e.sigla,
+          tipo: e.tipo,
+          activo: e.activo,
+          titularNombre: e.titularNombre ?? '',
+          titularCargo: e.titularCargo ?? ''
+        };
+        if (n === undefined) await c.pedir('POST', '/catalogos/entes', { json: cuerpo });
+        else await c.pedir('PUT', '/catalogos/entes/' + id(n), { json: cuerpo, respuesta: 'nada' });
+      },
+      async guardarDependencia({ id: n, ...d }) {
+        const cuerpo = {
+          nombre: d.nombre,
+          secretarioNombre: d.secretarioNombre,
+          correo: d.correo,
+          telefono: d.telefono,
+          activo: d.activo,
+          cargoRemitente: d.cargoRemitente ?? ''
+        };
+        if (n === undefined) await c.pedir('POST', '/catalogos/dependencias', { json: cuerpo });
+        else await c.pedir('PUT', '/catalogos/dependencias/' + id(n), { json: cuerpo, respuesta: 'nada' });
+      },
+      async plantillaOficio(dependenciaId) {
+        const b = await oVacio(
+          c.pedir<ArrayBuffer | null>('GET', `/catalogos/dependencias/${id(dependenciaId)}/plantilla`, {
+            respuesta: 'binario'
+          }),
+          null
+        );
+        // Sin plantilla el backend responde 204 (cuerpo vacío): null, igual que Supabase (VALIDACION_B50 H-1)
+        return b && b.byteLength > 0 ? new Uint8Array(b) : null;
+      },
+      async subirPlantillaOficio(dependenciaId, archivo) {
+        await c.pedir('PUT', `/catalogos/dependencias/${id(dependenciaId)}/plantilla`, {
+          binario: {
+            datos: await archivo.arrayBuffer(),
+            tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          },
+          respuesta: 'nada'
+        });
+      },
+      dependenciasConPlantilla: () => oVacio(c.pedir<number[]>('GET', '/catalogos/plantillas'), [])
+    },
+    directorio: {
+      organismos: () => c.pedir<Organismo[]>('GET', '/directorio/organismos'),
+      responsables: () => c.pedir<Responsable[]>('GET', '/directorio/responsables'),
+      async guardar(r) {
+        await c.pedir('PUT', '/directorio/responsables', {
+          json: {
+            organismo: r.organismo,
+            cargo: r.cargo,
+            nombre: r.nombre,
+            telefono: r.telefono,
+            correo: r.correo
+          },
+          respuesta: 'nada'
+        });
+      }
+    },
+    historico: {
+      radicados: () => c.pedir<{ filas: RadicadoHistorico[]; corte: string }>('GET', '/historico/radicados'),
+      cargarVigencias: carga =>
+        c.pedir<ResultadoCargaExcel>('POST', '/historico/cargas', {
+          json: {
+            vigencias: carga.vigencias,
+            archivos: carga.archivos,
+            corte: carga.corte,
+            filas: carga.filas
+          }
+        })
+    },
+    auditoria: {
+      eventos: () => c.pedir<EventoAuditoria[]>('GET', '/auditoria/eventos'),
+      verificar: () => c.pedir<ResultadoVerificacion>('POST', '/auditoria/verificar', { repetible: true })
+    },
+    actividad: {
+      perfiles: () => c.pedir<PerfilActividad[]>('GET', '/actividad/perfiles'),
+      ultimosAccesos: () => oVacio(c.pedir<Record<string, string>>('GET', '/actividad/accesos'), {}),
+      notificaciones: () => oVacio(c.pedir<Notificacion[]>('GET', '/actividad/notificaciones'), []),
+      informes: () => oVacio(c.pedir('GET', '/actividad/informes'), []),
+      async registrarNotificacion(n) {
+        await c.pedir('POST', '/actividad/notificaciones', {
+          json: {
+            org: n.org,
+            n: n.n,
+            nombre: n.nombre ?? '',
+            tel: n.tel ?? '',
+            correo: n.correo ?? '',
+            tpl: n.tpl ?? '',
+            canal: n.canal ?? '',
+            mensaje: n.mensaje ?? ''
+          },
+          respuesta: 'nada'
+        });
+      },
+      async registrarInforme(e) {
+        await c.pedir('POST', '/actividad/informes', {
+          json: { alcance: e.alcance, vigencias: e.vigencias, corte: e.corte, n: e.n, huella: e.huella },
+          respuesta: 'nada'
+        });
+      }
+    },
+    cruces: {
+      temasManuales: () => oVacio(c.pedir<Record<string, TemaManual>>('GET', '/cruces/temas'), {}),
+      revisiones: () => oVacio(c.pedir<Record<string, RevisionCruce>>('GET', '/cruces/revisiones'), {}),
+      async guardarTema(llave, tema) {
+        await c.pedir('PUT', '/cruces/temas', { json: { llave, tema }, respuesta: 'nada' });
+      },
+      async guardarRevision(clave, estado, nota = '') {
+        await c.pedir('PUT', '/cruces/revisiones', { json: { clave, estado, nota }, respuesta: 'nada' });
+      }
+    },
+    requerimientos: {
+      lista: vigencia => c.pedir<Requerimiento[]>('GET', '/requerimientos', { consulta: { vigencia } }),
+      async crear(r) {
+        await c.pedir('POST', '/requerimientos', { json: r });
+      },
+      async cerrar(r, orfeo, fecha, archivo) {
+        const x = await c.pedir<{ hash: string }>('POST', `/requerimientos/${id(r.id)}/cierre`, {
+          consulta: { orfeo, fecha },
+          binario: { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' }
+        });
+        return { hash: x.hash };
+      },
+      async escalar(n, canal) {
+        await c.pedir('POST', `/requerimientos/${id(n)}/escalamientos`, {
+          json: { canal },
+          respuesta: 'nada'
+        });
+      },
+      async urlSoporte(path) {
+        return (
+          await c.pedir<{ url: string }>('GET', '/requerimientos/soportes/enlace', { consulta: { path } })
+        ).url;
+      }
+    },
+    cuentas: {
+      lista: () => c.pedir<Cuenta[]>('GET', '/cuentas'),
+      async gestionar(accion, datos) {
+        const r = await c.pedir<{ mensaje: string }>('POST', '/cuentas/acciones', {
+          json: { accion, ...datos }
+        });
+        return { mensaje: r.mensaje };
+      },
+      async claveTemporal(n) {
+        const r = await c.pedir<{ clave: string; mensaje: string }>(
+          'POST',
+          `/cuentas/${id(n)}/clave-temporal`
+        );
+        return { clave: r.clave, mensaje: r.mensaje };
+      },
+      async guardar({ id: n, ...cambio }) {
+        await c.pedir('PATCH', '/cuentas/' + id(n), {
+          json: { rol: cambio.rol, dependencia_id: cambio.dependencia_id, activo: cambio.activo },
+          respuesta: 'nada'
+        });
+      }
+    },
+    sistema: {
+      general: () => c.pedir<ConfiguracionGeneral>('GET', '/sistema/configuracion'),
+      async registrarError(mensaje, detalle) {
+        // Igual que Supabase: registrar un error nunca interrumpe (un error de negocio, p. ej. el límite por hora, se
+        // ignora); repetirlo en Supabase si el backend falla no hace daño (repetible)
+        await oVacio(
+          c.pedir('POST', '/sistema/errores', {
+            json: { mensaje, detalle },
+            respuesta: 'nada',
+            repetible: true
+          }),
+          undefined
+        );
+      },
+      async guardar(cambios) {
+        await c.pedir('PATCH', '/sistema/configuracion', { json: cambios, respuesta: 'nada' });
+      },
+      async probarResumen() {
+        const r = await c.pedir<{ enviados: number }>('POST', '/sistema/resumen/prueba');
+        return { enviados: Number(r.enviados ?? 0) };
+      },
+      vistaPreviaAvisos: () => c.pedir<VistaPreviaAvisos>('GET', '/sistema/avisos/vista-previa'),
+      respaldos: () => c.pedir<ArchivoRespaldo[]>('GET', '/sistema/respaldos'),
+      async crearRespaldo() {
+        const r = await c.pedir<{ registros: number; kb: number }>('POST', '/sistema/respaldos');
+        return { registros: Number(r.registros ?? 0), kb: Number(r.kb ?? 0) };
+      },
+      async urlRespaldo(nombre) {
+        return (await c.pedir<{ url: string }>('GET', `/sistema/respaldos/${id(nombre)}/enlace`)).url;
+      },
+      eventos: () => c.pedir<EventoSistema[]>('GET', '/sistema/eventos'),
+      async marcarRevisado(n) {
+        await c.pedir('PATCH', '/sistema/eventos/' + id(n), { json: { revisado: true }, respuesta: 'nada' });
+      },
+      ultimasCargas: () => oVacio(c.pedir<CargaExcel[] | null>('GET', '/sistema/cargas'), null)
+    },
+    planes: {
+      datos: () => c.pedir<DatosPlanes>('GET', '/planes/datos'),
+      async guardar(tipo, datos, n) {
+        const ruta = RUTA_PLANES[tipo];
+        const r = n
+          ? await c.pedir<{ id: string }>('PUT', ruta + '/' + id(n), { json: datos })
+          : await c.pedir<{ id: string }>('POST', ruta, { json: datos });
+        return String(r.id);
+      },
+      async eliminar(tipo, n) {
+        await c.pedir('DELETE', RUTA_PLANES[tipo] + '/' + id(n), { respuesta: 'nada' });
+      },
+      async eliminarPlan(n) {
+        await c.pedir('DELETE', '/planes/' + id(n), { respuesta: 'nada' });
+      },
+      async reportar(a, o, archivo) {
+        const r = await c.pedir<{ hash: string | null; id: string }>(
+          'POST',
+          `/planes/acciones/${id(a.id)}/avances`,
+          {
+            consulta: {
+              fecha_corte: o.fecha_corte,
+              cantidad: o.cantidad,
+              descripcion: o.descripcion,
+              radicado_orfeo: o.radicado_orfeo || ''
+            },
+            binario: archivo ? { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' } : undefined
+          }
+        );
+        return { hash: r.hash ?? null };
+      },
+      async revisar(n, estado, observacion) {
+        await c.pedir('POST', `/planes/avances/${id(n)}/revision`, {
+          json: { estado, observacion: observacion || '' },
+          respuesta: 'nada'
+        });
+      },
+      async importar(carga) {
+        return String((await c.pedir<{ id: string }>('POST', '/planes/importaciones', { json: carga })).id);
+      },
+      // Las mismas revisiones del navegador que hoy (tipo, tamaño y contenido); la huella y la ruta las pone el backend
+      async subirDocumento(archivo, meta) {
+        const nombre = meta.nombre || archivo.name || 'documento';
+        const r = revisarDocumento(nombre, archivo.size);
+        if ('error' in r) throw new ErrorDatos('otro', r.error);
+        const buf = await archivo.arrayBuffer();
+        const malo = contenidoNoCoincide(nombre, new Uint8Array(buf.slice(0, 4096)));
+        if (malo) throw new ErrorDatos('otro', malo);
+        const x = await c.pedir<{ id: string }>('POST', '/planes/documentos', {
+          consulta: {
+            nombre,
+            tipo: meta.tipo || 'otro',
+            plan_id: meta.plan_id || undefined,
+            requerimiento_id: meta.requerimiento_id || undefined,
+            radicado_orfeo: meta.radicado_orfeo || '',
+            observaciones: meta.observaciones || ''
+          },
+          binario: { datos: buf, tipo: r.mime }
+        });
+        return String(x.id);
+      },
+      contenidoDocumento: d =>
+        c.pedir<ArrayBuffer>('GET', `/planes/documentos/${id(d.id)}/contenido`, { respuesta: 'binario' }),
+      async moverDocumento(n, aPapelera) {
+        await c.pedir('PATCH', '/planes/documentos/' + id(n), {
+          json: { papelera: aPapelera },
+          respuesta: 'nada'
+        });
+      },
+      async purgarDocumento(d) {
+        await c.pedir('DELETE', '/planes/documentos/' + id(d.id), { respuesta: 'nada' });
+      },
+      async resolverProrroga(n, estado, radicado, fecha) {
+        await c.pedir('POST', `/planes/prorrogas/${id(n)}/resolucion`, {
+          json: { estado, radicado, fecha },
+          respuesta: 'nada'
+        });
+      },
+      inventarioArchivos: () => c.pedir<ArchivoInventario[]>('GET', '/planes/archivos/inventario'),
+      descargarArchivo: it =>
+        oVacio(
+          c.pedir<ArrayBuffer | null>('GET', '/planes/archivos/contenido', {
+            consulta: { deposito: it.deposito, path: it.path },
+            respuesta: 'binario'
+          }),
+          null
+        ),
+      async enviarFormulacion(n) {
+        await c.pedir('POST', `/planes/hallazgos/${id(n)}/envio`, { respuesta: 'nada' });
+      },
+      async revisarFormulacion(n, estado, observacion) {
+        await c.pedir('POST', `/planes/hallazgos/${id(n)}/revision`, {
+          json: { estado, observacion: observacion || '' },
+          respuesta: 'nada'
+        });
+      },
+      async marcarSia(planId, fecha) {
+        const r = await c.pedir<{ hallazgos: number }>('POST', `/planes/${id(planId)}/sia`, {
+          json: { fecha }
+        });
+        return Number(r.hallazgos ?? 0);
+      },
+      async buscarInforme(contraloria, numero) {
+        const filas = await oVacio(
+          c.pedir<{ plan_id: string; ejercicio: string; creado_por: string }[]>(
+            'GET',
+            '/planes/informes/buscar',
+            {
+              consulta: { contraloria, numero }
+            }
+          ),
+          []
+        );
+        return filas.map(r => ({
+          plan_id: String(r.plan_id),
+          ejercicio: String(r.ejercicio ?? ''),
+          creado_por: String(r.creado_por ?? '')
+        }));
+      },
+      async papelera() {
+        const filas = await c.pedir<ElementoPapelera[]>('GET', '/planes/papelera');
+        return filas.map(x => ({ ...x, audit_id: String(x.audit_id) }));
+      },
+      async restaurar(auditId) {
+        return String(
+          (await c.pedir<{ resumen: string }>('POST', `/planes/papelera/${id(auditId)}/restauracion`)).resumen
+        );
+      }
+    }
+  };
+}

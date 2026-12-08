@@ -2,9 +2,9 @@
 
 Contrato:
 * Un ``VerificadorToken`` convierte un token en ``Sesion`` o falla con ``TokenInvalido``. La implementación real
-  (preguntar a Supabase Auth o verificar la firma, decisión P-01 / B-23) llega en el bloque B; por ahora el
-  verificador de la aplicación RECHAZA todo, y las pruebas firman tokens ficticios con una clave generada en la
-  propia prueba (``tests/ayudas.py``).
+  (verificar la firma con las claves públicas del proyecto, decisión P-01 / B-23) es ``core/supabase_auth.py`` y solo
+  se enciende con ``CE_AUTH_MODO``; por defecto el verificador de la aplicación RECHAZA todo, y las pruebas firman
+  tokens ficticios con una clave generada en la propia prueba (``tests/ayudas.py``).
 * Del token solo se toman ``sub`` (usuario), ``aal`` y el vencimiento ``exp``. El rol y la dependencia NUNCA se
   aceptan del cliente: salen del perfil (DISENO_BACKEND §3.2, punto 2).
 * ``rol_efectivo`` repite la regla de ``public.current_rol()`` de ``supabase/27_admin_exige_codigo.sql:30-39``.
@@ -59,6 +59,13 @@ class TokenVencido(TokenInvalido):
     """Token válido pero vencido."""
 
 
+class AutenticacionNoDisponible(Exception):
+    """No se pudo comprobar el token por una falla ajena al usuario (claves de firma o Auth sin respuesta): 503, no 401.
+
+    El mensaje es para el registro técnico; ``core/permisos.py`` responde un texto fijo.
+    """
+
+
 class VerificadorToken(Protocol):
     """Valida un token de acceso y devuelve la sesión (o falla con ``TokenInvalido``)."""
 
@@ -66,9 +73,10 @@ class VerificadorToken(Protocol):
 
 
 class ProveedorPerfiles(Protocol):
-    """Busca el perfil de un usuario (en el bloque B: ``profiles`` dentro de la transacción del usuario)."""
+    """Busca el perfil de quien tiene la sesión (B-24: ``core/perfiles_bd.py`` lo lee de ``profiles`` DENTRO de la
+    transacción del propio usuario, por eso recibe la ``Sesion`` completa y no solo el ``sub``)."""
 
-    async def obtener(self, sub: str) -> Perfil | None: ...
+    async def obtener(self, sesion: Sesion) -> Perfil | None: ...
 
 
 class VerificadorRechazaTodo:
@@ -81,7 +89,7 @@ class VerificadorRechazaTodo:
 class PerfilesVacios:
     """Proveedor por defecto del bloque A: no conoce a nadie."""
 
-    async def obtener(self, sub: str) -> Perfil | None:
+    async def obtener(self, sesion: Sesion) -> Perfil | None:
         return None
 
 
@@ -90,7 +98,15 @@ def sesion_desde_claims(claims: Mapping[str, Any], ahora: datetime | None = None
 
     ``aal`` falta o es desconocido -> ``aal1`` (igual que ``coalesce(auth.jwt() ->> 'aal', 'aal1')``). Cualquier
     claim de rol o dependencia que traiga el token se ignora.
+
+    Sesiones ANÓNIMAS (observación O1 del validador de B-23, 5-dic-2026): Supabase da el rol ``authenticated`` también
+    a los usuarios anónimos y los distingue con el claim ``is_anonymous`` (``true`` para anónimos, ``false`` para
+    cuentas permanentes; https://supabase.com/docs/guides/auth/auth-anonymous, leída el 5-dic-2026). Esta aplicación
+    no tiene usuarios anónimos: se rechaza todo token cuyo ``is_anonymous`` exista y no sea exactamente ``false``
+    (también ``"true"``, ``1`` o ``null``: ante la duda, se niega). Un token sin ese claim se acepta como hasta hoy.
     """
+    if claims.get("is_anonymous", False) is not False:
+        raise TokenInvalido("Las sesiones anónimas no se aceptan.")
     sub = claims.get("sub")
     if not isinstance(sub, str):
         raise TokenInvalido("El token no trae usuario (sub).")

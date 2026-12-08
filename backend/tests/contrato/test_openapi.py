@@ -21,12 +21,106 @@ def test_el_archivo_versionado_coincide_con_la_aplicacion() -> None:
     )
 
 
+# Rutas publicadas y sus métodos. Una ruta nueva hace fallar esta prueba hasta que se agrega aquí A PROPÓSITO (y a la
+# matriz endpoint × rol de B-26, ``tests/permisos/test_matriz_endpoint_rol.py``).
+RUTAS_ESPERADAS: dict[str, set[str]] = {
+    "/salud": {"get"},
+    "/salud/lista": {"get"},  # AD-31
+    "/api/v1/interruptor": {"get"},  # B-50 (P-22): pública, sin datos
+    "/api/v1/identidad/yo": {"get"},
+    "/api/v1/identidad/acceso": {"post"},
+    "/api/v1/auditoria/eventos": {"get"},
+    "/api/v1/auditoria/verificar": {"post"},
+    # B-30 · catalogos
+    "/api/v1/catalogos/entes": {"get", "post"},
+    "/api/v1/catalogos/entes/{ente_id}": {"put"},
+    "/api/v1/catalogos/dependencias": {"get", "post"},
+    "/api/v1/catalogos/dependencias/{dependencia_id}": {"put"},
+    "/api/v1/catalogos/configuracion": {"get"},
+    "/api/v1/catalogos/dependencias/{dependencia_id}/plantilla": {"get", "put"},
+    "/api/v1/catalogos/plantillas": {"get"},
+    # B-31 · directorio
+    "/api/v1/directorio/organismos": {"get"},
+    "/api/v1/directorio/responsables": {"get", "put"},
+    # B-33 · actividad y cruces
+    "/api/v1/actividad/perfiles": {"get"},
+    "/api/v1/actividad/accesos": {"get"},
+    "/api/v1/actividad/notificaciones": {"get", "post"},
+    "/api/v1/actividad/informes": {"get", "post"},
+    "/api/v1/cruces/temas": {"get", "put"},
+    "/api/v1/cruces/revisiones": {"get", "put"},
+    # B-32 · historico
+    "/api/v1/historico/radicados": {"get"},
+    "/api/v1/historico/cargas": {"post"},
+    # B-35 · requerimientos
+    "/api/v1/requerimientos": {"get", "post"},
+    "/api/v1/requerimientos/{requerimiento_id}/cierre": {"post"},
+    "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {"post"},
+    "/api/v1/requerimientos/soportes/enlace": {"get"},
+    # B-37 · sistema y cuentas
+    "/api/v1/sistema/configuracion": {"get", "patch"},
+    "/api/v1/sistema/errores": {"post"},
+    "/api/v1/sistema/resumen/prueba": {"post"},
+    "/api/v1/sistema/avisos/vista-previa": {"get"},
+    "/api/v1/sistema/respaldos": {"get", "post"},
+    "/api/v1/sistema/respaldos/{nombre}/enlace": {"get"},
+    "/api/v1/sistema/eventos": {"get"},
+    "/api/v1/sistema/eventos/{evento_id}": {"patch"},
+    "/api/v1/sistema/cargas": {"get"},
+    "/api/v1/cuentas": {"get"},
+    "/api/v1/cuentas/acciones": {"post"},
+    "/api/v1/cuentas/{cuenta_id}/clave-temporal": {"post"},
+    "/api/v1/cuentas/{cuenta_id}": {"patch"},
+    # B-36 · planes, parte 1 (lectura)
+    "/api/v1/planes/datos": {"get"},
+    "/api/v1/planes": {"get"},
+    "/api/v1/planes/{plan_id}": {"get", "delete"},
+    # B-36 · planes, parte 2 (escrituras de plan, hallazgo, acción y traslado)
+    "/api/v1/planes/plan": {"post"},
+    "/api/v1/planes/plan/{plan_id}": {"put"},
+    "/api/v1/planes/hall": {"post"},
+    "/api/v1/planes/hall/{hallazgo_id}": {"put", "delete"},
+    "/api/v1/planes/acc": {"post"},
+    "/api/v1/planes/acc/{accion_id}": {"put", "delete"},
+    "/api/v1/planes/tras": {"post"},
+    "/api/v1/planes/tras/{traslado_id}": {"put", "delete"},
+    # B-36 · planes, parte 3 (avances y documentos)
+    "/api/v1/planes/acciones/{accion_id}/avances": {"post"},
+    "/api/v1/planes/avances/{avance_id}/revision": {"post"},
+    "/api/v1/planes/documentos": {"post"},
+    "/api/v1/planes/documentos/{documento_id}/contenido": {"get"},
+    "/api/v1/planes/documentos/{documento_id}": {"patch", "delete"},
+    "/api/v1/planes/archivos/inventario": {"get"},
+    "/api/v1/planes/archivos/contenido": {"get"},
+    # B-36 · planes, parte 4 (importación, papelera, prórrogas, informes, formulación y SIA)
+    "/api/v1/planes/importaciones": {"post"},
+    "/api/v1/planes/papelera": {"get"},
+    "/api/v1/planes/papelera/{audit_id}/restauracion": {"post"},
+    "/api/v1/planes/prorrogas": {"post"},
+    "/api/v1/planes/prorrogas/{prorroga_id}": {"put"},
+    "/api/v1/planes/prorrogas/{prorroga_id}/resolucion": {"post"},
+    "/api/v1/planes/informes": {"post"},
+    "/api/v1/planes/informes/buscar": {"get"},
+    "/api/v1/planes/informes/{informe_id}": {"put"},
+    "/api/v1/planes/hallazgos/{hallazgo_id}/envio": {"post"},
+    "/api/v1/planes/hallazgos/{hallazgo_id}/revision": {"post"},
+    "/api/v1/planes/{plan_id}/sia": {"post"},
+}
+
+
 def test_el_contrato_describe_salud() -> None:
     contrato = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
     assert contrato["openapi"].startswith("3.")
-    assert set(contrato["paths"]) == {"/salud"}
-    assert set(contrato["paths"]["/salud"]) == {"get"}
+    assert {ruta: set(metodos) for ruta, metodos in contrato["paths"].items()} == RUTAS_ESPERADAS
     assert set(contrato["components"]["schemas"]["Salud"]["properties"]) == {"estado", "version"}
+
+
+def test_el_perfil_tiene_los_nombres_del_contrato_de_la_3_0() -> None:
+    """``Perfil`` de ``frontend/src/datos/contratos/index.ts:89-96``: id, correo, nombre, rol, dependenciaId, activo."""
+    contrato = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
+    perfil = contrato["components"]["schemas"]["PerfilRespuesta"]
+    assert set(perfil["properties"]) == {"id", "correo", "nombre", "rol", "dependenciaId", "activo"}
+    assert set(perfil["properties"]["rol"]["enum"]) == {"admin", "alcalde", "secretario", "enlace", "control_interno"}
 
 
 def test_la_generacion_es_estable() -> None:
@@ -46,3 +140,21 @@ def test_la_revision_falla_si_el_archivo_esta_desactualizado(tmp_path: Path, mon
 def test_en_desarrollo_la_app_sirve_el_mismo_contrato(cliente: TestClient) -> None:
     servido = cliente.get("/openapi.json").json()
     assert "/salud" in servido["paths"]
+
+
+def test_auditoria_tiene_los_nombres_del_contrato_de_la_3_0() -> None:
+    """``EventoAuditoria`` y ``ResultadoVerificacion`` de ``frontend/src/dominio/auditoria.ts:6-22``."""
+    esquemas = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))["components"]["schemas"]
+    assert set(esquemas["EventoRespuesta"]["properties"]) == {
+        "id",
+        "tabla",
+        "accion",
+        "registro_id",
+        "usuario",
+        "payload",
+        "cambios",
+        "prev_hash",
+        "hash",
+        "created_at",
+    }
+    assert set(esquemas["VerificacionRespuesta"]["properties"]) == {"ok", "total", "primer_id_roto"}

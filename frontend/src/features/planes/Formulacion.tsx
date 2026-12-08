@@ -24,9 +24,11 @@ import {
   ESTADOS_FORMULACION,
   estadoDe,
   faltaParaEnviar,
+  loEnvioLaSesion,
   puedeEnviar,
   puedeFormular,
-  puedeRevisarFormulacion
+  puedeRevisarFormulacion,
+  type Quien
 } from '../../dominio/formulacion';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
@@ -65,12 +67,15 @@ export function BloqueFormulacion({
   acciones,
   rol,
   depPropia,
+  quien,
   nuevaAccion
 }: {
   h: Hallazgo;
   acciones: readonly Accion[];
   rol: string;
   depPropia: number | null;
+  /** Quién tiene la sesión: no valida ni devuelve lo que él mismo envió (script 40, H3-A). */
+  quien?: Quien;
   nuevaAccion: () => void;
 }) {
   const { planes } = useDatos();
@@ -81,7 +86,9 @@ export function BloqueFormulacion({
   const estado = estadoDe(h);
   const info = ESTADOS_FORMULACION[estado];
   const formula = puedeFormular(h, rol, depPropia);
-  const revisa = puedeRevisarFormulacion(h, rol);
+  const revisa = puedeRevisarFormulacion(h, rol, quien);
+  const loEnvioYo =
+    ['admin', 'control_interno'].includes(rol) && estado === 'enviado' && loEnvioLaSesion(h, quien);
   const falta = faltaParaEnviar(h, acciones);
   const metodo = METODOS_CAUSA.find(([k]) => k === h.causa_metodo)?.[1];
   const conFormato = formatoConDatos(h.causa_detalle);
@@ -140,7 +147,7 @@ export function BloqueFormulacion({
             <Icono nombre="fa-file-excel" /> Formato de Calidad
           </button>
         )}
-        {formula && rol !== 'admin' && (
+        {formula && (
           <button type="button" className="btn sm" onClick={nuevaAccion}>
             <Icono nombre="fa-plus" /> Acción
           </button>
@@ -214,6 +221,7 @@ export function BloqueFormulacion({
         <div className="muted" style={{ fontSize: '.76rem', marginTop: 4 }}>
           Enviado por {h.formulacion_enviado_por || 'la dependencia'} el{' '}
           {formatoFechaHora(h.formulacion_enviado_at)}
+          {loEnvioYo && ' · Lo revisa otra persona de Control Interno: usted no puede validar lo que envió.'}
         </div>
       )}
       {estado === 'validado' && h.formulacion_revisado_at && (
