@@ -628,8 +628,9 @@ async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno)
         r = await e.cliente.get(url, params={"deposito": deposito, "path": fila["path"]}, headers=e.h("secB"))
         _error(r, 404, MENSAJE_ARCHIVO_NO_EXISTE)
     _error(await e.cliente.get(f"{API}/documentos/{doc}/contenido", headers=e.h("secB")), 404)
-    for malo in ("..%2F..%2Fx", "not-a-uuid"):
-        _error(await e.cliente.get(f"{API}/documentos/{malo}/contenido", headers=e.h("secB")), 422)
+    _error(await e.cliente.get(f"{API}/documentos/no-es-un-uuid/contenido", headers=e.h("secB")), 422)
+    # «..%2F..» se decodifica antes de elegir la ruta: no coincide con ninguna y responde el 404 del enrutador
+    _error(await e.cliente.get(f"{API}/documentos/..%2F..%2Fx/contenido", headers=e.h("secB")), 404, "Not Found")
     # La dependencia no mueve ni purga, ni el admin purga fuera de la papelera: el archivo sigue con su fila
     _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("secA")), 403)
     _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin")), 422, MENSAJE_SOLO_EN_PAPELERA)
