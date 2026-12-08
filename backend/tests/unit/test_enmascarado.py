@@ -231,7 +231,8 @@ def test_las_tres_rutas_con_celular_aplican_la_decision_c0(
         "notificaciones",
         [Notificacion("2026-12-07T10:00:00Z", "Dep A", None, 1, "N", "", CELULAR, "", "whatsapp", "m")],
     )
-    esperado = CELULAR if rol in ROLES_CELULAR_COMPLETO else OCULTO
+    # Esperado escrito a mano (decisión C0), no leído del código: así una mutación de la lista no pasa inadvertida.
+    esperado = CELULAR if rol in (Rol.ADMIN, Rol.ALCALDE, Rol.CONTROL_INTERNO) else OCULTO
     r = cliente.get("/api/v1/directorio/responsables", headers=tokens[rol])
     assert r.status_code == 200, r.text
     assert r.json()[0]["telefono"] == esperado

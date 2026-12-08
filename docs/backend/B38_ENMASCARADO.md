@@ -110,4 +110,30 @@ respuesta del backend.
 
 ## 7. Salidas reales
 
-Se completan al correr las pruebas (ver el informe del implementador y la sección 21 de `DISENO_BACKEND.md`).
+Equipo de Erika, 7 y 8-dic-2026; PostgreSQL 17 portátil en 54329 con `CE_EXIGIR_BD=1` (con el candado de pruebas).
+
+- Generador: `Escrito backend\tests\unit\paridad_enmascarado.json: 477 casos (180 con algo oculto)` (la 2.x y la 3.0
+  dieron lo mismo en los 477).
+- Corrida final (`pytest tests/unit/test_enmascarado.py tests/contrato tests/permisos` más la integración de
+  enmascarado, directorio, catálogos, actividad y cruces, histórico, requerimientos y matriz en base):
+  **918 passed in 875.54s**, 0 omitidas, 0 fallas.
+- `ruff check`: All checks passed; `ruff format --check`: 218 files already formatted; `mypy`: Success, 218 source
+  files; `lint-imports`: 4 kept, 0 broken; `openapi --revisar`: al día; `esquema_conocido --revisar`: al día.
+- Mutaciones (cada una cambia una línea, corre las pruebas y restaura con git; todas quedaron «restaurado»):
+
+| Id | Mutación | Pruebas | Resultado |
+|---|---|---|---|
+| MB1 | el secretario ve el celular completo | unidad / integración | 2 failed / 6 failed: DETECTADA |
+| MB2 | el enlace ve el celular completo | unidad / integración | 2 failed / 5 failed: DETECTADA |
+| MB3 | `maskPII` corta en 5 nombres en vez de 6 | unidad (paridad) | 1 failed: DETECTADA |
+| MB4 | un documento exige 6 cifras en vez de 5 | unidad (paridad) | 3 failed: DETECTADA |
+| MB5 | sin `re.ASCII` (reglas de Python, no de JavaScript) | unidad (paridad) | 1 failed: DETECTADA |
+| MB6 | celular con 3 dígitos visibles | unidad | 17 failed: DETECTADA |
+| MB7 | la paridad oculta el asunto a la dependencia | unidad | 6 failed: DETECTADA |
+| MB8-MB10 | directorio, dependencias o notificaciones sin aplicar la regla | unidad | 2 failed cada una: DETECTADAS |
+| MB11 | el histórico usa otra política que la vigente | unidad | 5 failed: DETECTADA |
+
+Para MB1 y MB2 se excluyó la prueba que compara la lista literal de roles (`-k "not los_roles_de_la_politica"`): así
+se comprueba que las pruebas de comportamiento también lo notan. La primera versión de las pruebas de integración
+calculaba lo esperado con la misma lista del código y NO detectaba MB1/MB2 (14 passed): se corrigió escribiendo la
+decisión C0 a mano en las pruebas. Las pruebas de integración de MB3-MB11 no se corrieron (bastó la unidad).

@@ -18,7 +18,7 @@ import httpx2
 import pytest
 
 from control_entes.core.sesion import Aal
-from control_entes.shared.enmascarado import ROLES_CELULAR_COMPLETO, ocultar_celular, ocultar_datos_personales
+from control_entes.shared.enmascarado import ocultar_celular, ocultar_datos_personales
 from tests.ayudas import cabecera, token_de
 from tests.integracion.preparar_bd import BaseDePrueba
 
@@ -32,7 +32,9 @@ def _h(base: BaseDePrueba, clave: str, aal: Aal = "aal2") -> dict[str, str]:
 
 
 def _esperado(base: BaseDePrueba, clave: str, numero: str) -> str:
-    return numero if base.cuentas[clave].rol in ROLES_CELULAR_COMPLETO else "********" + numero[-4:]
+    # Decisión C0 escrita a mano (no se lee del código: una mutación de la lista de roles debe hacer fallar esto).
+    completo = base.cuentas[clave].rol in ("admin", "alcalde", "control_interno")
+    return numero if completo else "********" + numero[-4:]
 
 
 async def _celular_libre(con: asyncpg.Connection[asyncpg.Record]) -> str:
