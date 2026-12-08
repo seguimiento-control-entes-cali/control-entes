@@ -122,8 +122,9 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs:1-15`). No se edita a mano.
 2. **Qué contiene hoy** (rama al día con `main` aab8def): 01 a 46 salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No
-   contiene:** 11 (datos reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas)
-   (`scripts/generar-instalador.mjs:24`). Los scripts 35, 42 y 43 **no existen** (reservados).
+   contiene:** 11 (datos reales), 15 (ya no hace nada), 21, 25 y 38 (programan tareas) y 42 (cifrado del celular: necesita
+   el secreto `ce_clave_celular` de Vault, que se crea aparte; `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`)
+   (`scripts/generar-instalador.mjs:25`). Los scripts 35 y 43 **no existen** en `main` (reservados; el 43 está en construcción).
 3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
    `psql "<cadena de conexión del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql` (la cadena está en
    Supabase → Connect; la forma general la muestra `docs/RESPALDOS.md:200-203`; la contraseña nunca se escribe en un
@@ -137,7 +138,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    producción no estorban (el aviso queda apagado: `supabase/24_avisos_planes.sql:13`; `ce_app` no puede iniciar sesión
    sin contraseña: `supabase/37_rol_aplicacion.sql:24-27`), pero **[Recomendación]** decidir antes si se quieren.
    **Instalar sin el 24 y el 37 (hallazgo I-8):** el generador no tiene una opción para eso (`scripts/generar-instalador.mjs:24`
-   solo excluye 11, 15, 21, 25 y 38). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
+   solo excluye 11, 15, 21, 25, 38 y 42). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
    `supabase/00_instalar_todo.sql:4`, saltando el 24 y el 37, con la verificación final de cada uno. Así está producción
    (sin 24 ni 37; evidencia del 7-dic-2026), pero ojo: los encabezados del 39 y del 40 dicen «Requiere: scripts 01 a 37»
    (`supabase/39_alinear_permisos_planes.sql:41`; `supabase/40_suscribir_y_autovalidacion.sql:39`) aunque en producción se
