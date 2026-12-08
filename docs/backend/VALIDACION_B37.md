@@ -113,12 +113,12 @@ la prueba nueva de integración).
 - GitHub, commit 71bcf32 (PR #124): `calidad (UTC)` failure, `calidad (America/Bogota)` failure (la misma prueba del
   `.env.example`), `backend-puerta` failure, `contenedor` y `publicar` skipped, `pruebas`, `frontend (UTC)`,
   `frontend (America/Bogota)` y `cambios` success. En la corrida de GitHub los pasos de `openapi --revisar` posteriores
-  a pytest no corrieron por la falla; se corrieron en local (arriba). Resultado de GitHub con las correcciones: ver el
-  PR #127 (por verificar al momento de unir).
+  a pytest no corrieron por la falla; se corrieron en local (arriba). Resultado de GitHub con las correcciones (PR #127, commit 0bd3afd): `calidad (UTC)`, `calidad (America/Bogota)`,
+  `backend-puerta`, `contenedor`, `cambios`, `pruebas`, `frontend (UTC)` y `frontend (America/Bogota)` success; `publicar` skipped.
 
 ## 6. Por verificar
 
-1. Resultado de GitHub del PR #127 (y del #124 cuando reciba las correcciones).
+1. Resultado de GitHub del PR #124 cuando reciba las correcciones (las del #127 ya están en verde).
 2. Todo lo de `B37_SISTEMA_CUENTAS.md` §7 en `control-entes-prueba` (B-43): forma real del 404 de la pasarela, tiempos
    reales de las funciones, `metadata.size` del listado, las cuatro funciones con un admin real con `aal2`.
 3. Que la integración siga en verde cuando el 48 entre al `00` de `main` (probado aquí añadiéndolo a mano).
