@@ -1043,6 +1043,10 @@ persistentes `pm.%` y `request.%` para todos los roles (`37:166-167`), pero no `
 req.interno = '1'` no saldría en esa columna (el backend sí lo notaría: con la marca encendida desde el inicio,
 `contexto_bd` rechaza toda transacción; falla cerrado). Proponer el ajuste junto con B-40.
 
+**Hecho (7-dic-2026, rama `fix/script-37-listo-prueba`):** la columna `sin_ajustes_peligrosos_para_todos_los_roles` del 37 también
+rechaza `req.%` (`supabase/37_rol_aplicacion.sql:197`); pruebas que fallan sin el ajuste en `tests/rol-aplicacion.test.mjs` y
+`backend/tests/integracion/test_rol_aplicacion.py` (mutación: 3 failed). Falta la validación de otro agente.
+
 **Salidas reales (7-dic-2026, PostgreSQL 17.12 local, `CE_EXIGIR_BD=1`, rama en fac139a).** ruff check «All checks
 passed!»; ruff format «95 files already formatted»; mypy «Success: no issues found in 94 source files»; lint-imports
 «Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
@@ -1535,7 +1539,35 @@ rechazado queda suelto en el depósito. El backend hace lo mismo que la 3.0 pero
 (`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Arreglo de raíz
 sugerido (script nuevo, decisión aparte): política de borrado para el dueño de un PDF que ningún registro usa.
 
-## 19. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026, implementador; SIN validar por otro agente)
+## 19. Módulo `planes`, parte 1 de 4: lectura (B-36; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B36_PARTE1.md`, PR #126)
+
+Rama `feat/backend-b36-planes` (desde `feat/backend-b34-35` a04df80 y luego unida con `origin/main` a5e3ebe). Detalle,
+decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
+
+- Rutas (`modules/planes/api/rutas.py`, prefijo `/api/v1/planes`, todas `cualquier_rol`): `GET /datos` (= `datos()`
+  de la 3.0, `contratos/index.ts:308-309`), `GET ""` (planes visibles) y `GET /{plan_id}` (el plan con sus hallazgos,
+  acciones, avances, traslados, prórrogas, informes y documentos; 404 «El plan no existe» si no existe o la RLS no lo
+  deja ver).
+- Siempre como el usuario (`TransaccionesDeUsuario.abrir(solo_lectura=True)`), una transacción por respuesta; las
+  políticas `pm_*_read` (13, 18, 20, 28) y `archivo_doc_leer*` (20, 29) recortan las filas. Ninguna lectura privilegiada.
+- Todas las columnas de cada tabla, como `select('*')` de la 3.0 (`supabase/index.ts:566-581`), porque las pantallas
+  usan columnas fuera de sus interfaces (`planes-norma.ts:206`, `:247`, `:263`). Columnas, tipos y nulos = huella;
+  modelos de respuesta `extra="forbid"` y `strict=True`.
+- Valores como PostgREST: cada fila es igual a `to_jsonb(fila)` de PostgreSQL con zona UTC (prueba de integración).
+  HALLAZGO de esa prueba: `datetime.isoformat()` escribe siempre 6 cifras de microsegundos y PostgreSQL quita los
+  ceros de la derecha (`.16004`, no `.160040`); `planes` usa `marca_como_postgresql`. Los módulos `auditoria`,
+  `actividad`, `cruces` y `requerimientos` (`escalado_at`) usan `isoformat()` (p. ej.
+  `modules/auditoria/infraestructura/repositorio_bd.py:29`): misma hora, texto distinto al de la 3.0 cuando los
+  microsegundos terminan en cero. No se cambió aquí (fuera de B-36); se reporta para decidir.
+- `v19`, `v20`, `v28`, `v31` siempre `true` (el esquema conocido ya tiene 19, 20, 28 y 31); `traslados` nunca `null`.
+- Salidas reales (7-dic-2026, PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida en las
+  pruebas de la API): sin base `1652 passed, 9 xfailed` (tras agregar las 3 rutas a `tests/contrato/test_openapi.py`;
+  antes 1 fallo por eso); integración completa `670 passed in 1080.78s`; `ruff check`, `ruff format --check`, `mypy`
+  (181 archivos), `lint-imports` (4 contratos) y `openapi --revisar` en verde. Mutaciones que hicieron fallar las
+  pruebas: `numeric` como texto (paridad con `to_jsonb`), horas con `isoformat()` (2 unitarias), orden de acciones
+  solo por `id` y una columna menos en el SQL de avances (unitarias).
+
+## 20. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B37.md`)
 
 Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `supabase/` ni Supabase. Notas largas
 (modo persona y modo cron de cada función, tabla de errores, diferencias con la 3.0 y pendientes de B-43):

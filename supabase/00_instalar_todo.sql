@@ -1,7 +1,7 @@
 -- =====================================================================
 -- INSTALADOR COMPLETO · Control de Entes · Alcaldía de Santiago de Cali
 -- GENERADO por scripts/generar-instalador.mjs: no editar a mano; editar los scripts y volver a generarlo.
--- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 44, 45, 46, 47.
+-- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 44, 45, 46, 47, 48.
 -- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas), 38 (programa tareas).
 -- Ejecutar UNA sola vez en el SQL Editor de un proyecto de Supabase VACÍO. Va en una sola transacción: si algo
 -- falla, no queda nada instalado. No trae datos reales: solo los catálogos de entes y dependencias (02).
@@ -3989,30 +3989,61 @@ select
 --   · una sola pertenencia: ce_app es miembro de authenticated (para poder hacer SET ROLE authenticated) SIN heredar
 --     sus permisos. Cómo se declara depende de la versión de PostgreSQL:
 --       - PostgreSQL 16 o más nuevo: GRANT authenticated TO ce_app WITH INHERIT FALSE, SET TRUE (opciones por
---         concesión, documentadas en la página de GRANT de PostgreSQL 16);
+--         concesión; página GRANT de la documentación de PostgreSQL 17);
 --       - PostgreSQL 15 o anterior: no existen esas opciones; vale el atributo NOINHERIT del rol, que desde siempre
 --         impide heredar permisos (GRANT authenticated TO ce_app a secas).
---     La versión de PostgreSQL de producción está POR VERIFICAR (docs/backend/PREGUNTAS_ABIERTAS.md, P-14): el script
---     decide por server_version_num y funciona en ambas. Si Supabase impide el GRANT al usuario del SQL Editor (en
---     PostgreSQL 16+ hace falta ADMIN OPTION sobre authenticated), el script se detiene con el error de PostgreSQL y no
---     queda nada a medias (una sola transacción): POR VERIFICAR en control-entes-prueba.
+--     Producción y control-entes-prueba son PostgreSQL 17.11 (medido el 4-dic-2026; CLAUDE.md, sección del proyecto de
+--     prueba): se usa la primera forma.
+--   · Quién puede ejecutar el GRANT (documentación de PostgreSQL 17, GRANT: «The ADMIN option allows the member to in
+--     turn grant membership in the role to others [...] Without the admin option, ordinary users cannot do that [...]
+--     Database superusers can grant or revoke membership in any role to anyone»): hace falta ser superusuario o tener
+--     ADMIN OPTION sobre authenticated; el atributo CREATEROLE solo NO basta (comprobado en PostgreSQL 17.12 local:
+--     «permission denied to grant role [...] Only roles with the ADMIN option [...] may grant this role»).
+--     En producción, postgres tiene admin_option = true sobre authenticated (lectura del 4-dic-2026,
+--     docs/backend/PLAN_CONSTRUCCION.md, punto 4 de «Hallazgos del bloque B1»); en control-entes-prueba: POR VERIFICAR con
+--     supabase/consultas/lectura_previa_37.sql. La documentación de Supabase solo dice que postgres «has admin
+--     privileges» (guides/database/postgres/roles), sin precisar esto. Por eso el paso 0 de abajo lo comprueba ANTES de
+--     tocar nada y, si falta, se detiene con un mensaje claro; todo va en una sola transacción: no queda nada a medias.
 --
 -- NO incluye contraseña. El rol queda con LOGIN pero SIN contraseña: nadie puede iniciar sesión con él hasta que Erika
 -- la fije, por separado, en el SQL Editor de ese proyecto, con una contraseña larga y aleatoria que se guarda SOLO en
--- los secretos del alojamiento del backend (nunca en el repositorio ni en un mensaje):
---     alter role ce_app password '<la contraseña, escrita solo en el SQL Editor>';
--- (Para el pooler de Supabase en modo transacción el nombre de usuario de conexión puede llevar un sufijo del proyecto:
--- POR VERIFICAR en el panel, paso B-40.)
+-- los secretos de GitHub Actions o del alojamiento del backend (nunca en el repositorio ni en un mensaje). Paso a paso:
+-- docs/backend/GUIA_PRUEBA_REAL_B41.md.
+-- Conexión por el pooler compartido de Supabase (documentación «Connect to your database»: «If you connect as a custom
+-- role through the shared pooler, the username is [ROLE].[PROJECT-REF]»; modo transacción en el puerto 6543): el usuario
+-- de conexión es ce_app.<ref del proyecto>.
 --
--- Lo que ce_app SÍ puede hacer sin cambiar de rol, y por qué es aceptable (observación V-03): PostgreSQL da EXECUTE a
--- PUBLIC en toda función nueva y los scripts anteriores solo lo quitaron en algunas. Por eso ce_app puede ejecutar las
--- funciones que listan las consultas de verificación de abajo. No se revoca nada a PUBLIC aquí (cambiaría permisos de
--- producción y necesita un script aparte aprobado por Erika). Ver el hallazgo sobre org_oficial en PLAN_CONSTRUCCION.
+-- Lo que ce_app puede hacer sin cambiar de rol (observación V-03): desde el script 45 PUBLIC ya no ejecuta ninguna
+-- función security definer de public (las 6 que la app necesita quedaron solo para authenticated), y ce_app NO hereda
+-- los permisos de authenticated. Por eso la columna funciones_ejecutables_conocidas exige que ce_app no ejecute NINGUNA
+-- función security definer de public (salvo las de disparador, que PostgreSQL no deja llamar a mano). Sí ejecuta las
+-- funciones sin security definer que PUBLIC conserva (audit_hash, org_key, pm_interno, pm_misma_operacion,
+-- pm_resolucion_de: no leen tablas con privilegios). Supabase además da a PUBLIC TODOS los permisos (leer, insertar,
+-- cambiar, borrar) sobre net.http_request_queue y net._http_response cuando pg_net está activo (base de conocimiento de
+-- Supabase «Custom role inherits privileges that were not explicitly granted» y «Revoking access to pg_net objects has
+-- no effect»): mientras una llamada espera en la cola, cualquier rol que inicie sesión, también ce_app, puede leer sus
+-- cabeceras, y las tareas programadas mandan ahí x-cron-clave (21:27, :33; 25:22). No se puede revocar desde aquí: el
+-- dueño es supabase_admin y PostgreSQL no excluye a un rol de lo dado a PUBLIC (mismas fuentes). Riesgo y mitigaciones:
+-- docs/backend/VALIDACION_SCRIPT_37.md, sección «pg_net».
 --
--- Requiere: scripts 01 a 34 y el rol authenticated (lo crea Supabase). Se puede ejecutar más de una vez. No cambia datos.
--- NO ejecutar en producción sin aprobación de Erika: primero en control-entes-prueba (paso B-40).
--- Para deshacerlo: reasignar nada (el rol no es dueño de objetos) y  drop role ce_app;  (ver CONVIVENCIA §5).
+-- Requiere: scripts 01 a 46 (en especial el 45) y el rol authenticated (lo crea Supabase). Se puede ejecutar más de una
+-- vez. No cambia datos. Antes: supabase/consultas/lectura_previa_37.sql (solo lectura).
+-- NO ejecutar en producción sin el «sí» expreso de Erika (B-53b): primero en control-entes-prueba (paso B-40).
+-- Para deshacerlo: supabase/consultas/deshacer_37.sql (quita la pertenencia y el inicio de sesión; el rol no es dueño de
+-- objetos). Eliminar el rol por completo es un paso aparte, a mano y con aprobación de Erika (ver ese archivo).
 -- =====================================================================
+
+-- 0. ¿Puede quien ejecuta dar la pertenencia a authenticated? (si no, se detiene ANTES de crear o cambiar nada)
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+    raise exception 'No existe el rol authenticated (lo crea Supabase). No se cambió nada.';
+  end if;
+  if current_setting('server_version_num')::int >= 160000
+     and not pg_has_role(current_user, 'authenticated', 'MEMBER WITH ADMIN OPTION') then
+    raise exception 'El usuario % no tiene ADMIN OPTION sobre authenticated (ni es superusuario): PostgreSQL no le dejaría dar la pertenencia. No se cambió nada. Revise la lectura previa (supabase/consultas/lectura_previa_37.sql).', current_user;
+  end if;
+end $$;
 
 -- 1. El rol (si ya existe, se deja con los mismos atributos; si trae privilegios de más, se detiene SIN cambiar nada)
 do $$
@@ -4072,6 +4103,20 @@ select
      join pg_roles u on u.oid = m.member
     where u.rolname = 'ce_app')                                                               as solo_miembro_de_authenticated,
   pg_has_role('ce_app', 'authenticated', 'member')                                            as puede_cambiarse_a_authenticated,
+  -- Validación del 7-dic-2026: SET ROLE sigue la cadena de pertenencias. Si authenticated fuera miembro de otro rol, ce_app
+  -- podría cambiarse también a ese; y quien pueda cambiarse a ce_app (o herede de él) podría luego cambiarse a
+  -- authenticated. Se exige que ce_app solo llegue a authenticated y que ningún rol que no sea superusuario llegue a
+  -- ce_app. (En PostgreSQL 16+, quien crea un rol sin ser superusuario queda como miembro con ADMIN, pero sin SET ni
+  -- herencia salvo que createrole_self_grant diga otra cosa: documentación de PostgreSQL 17, CREATE ROLE.)
+  not exists (
+    select 1 from pg_roles r
+     where r.rolname not in ('ce_app', 'authenticated')
+       and pg_has_role('ce_app', r.oid, case when current_setting('server_version_num')::int >= 160000 then 'SET' else 'MEMBER' end)
+  ) and not exists (
+    select 1 from pg_roles r
+     where r.rolname <> 'ce_app' and not r.rolsuper
+       and pg_has_role(r.oid, 'ce_app', case when current_setting('server_version_num')::int >= 160000 then 'SET' else 'MEMBER' end)
+  )                                                                                           as solo_llega_a_authenticated,
   not pg_has_role('ce_app', 'authenticated', 'usage')                                         as no_hereda_permisos,
   not exists (
     select 1 from pg_class c
@@ -4085,16 +4130,15 @@ select
        and case when c.relkind = 'S' then has_sequence_privilege('ce_app', c.oid, 'usage, select, update') end
   )                                                                                           as sin_permisos_sobre_secuencias,
   not has_schema_privilege('ce_app', 'public', 'create')                                      as sin_crear_en_public,
-  -- Toda función security definer que ce_app pueda ejecutar (por el permiso por defecto de PUBLIC) debe ser una de las
-  -- revisadas el 2-dic-2026 (o una función de disparador, que PostgreSQL no deja llamar a mano). Si una función nueva
-  -- aparece aquí, esta columna sale false: hay que revisar si niega la ejecución sin usuario (observación V-03).
+  -- Desde el script 45, ce_app no debe poder ejecutar NINGUNA función security definer de public sin cambiar de rol
+  -- (salvo las de disparador, que PostgreSQL no deja llamar a mano). Antes del 45 se aceptaban seis (current_dep,
+  -- current_dep_name, current_rol, escalar_requerimiento, org_oficial y verificar_cadena_auditoria); el 45 se las quitó a
+  -- PUBLIC. Si esta columna sale false: falta el 45 o una función nueva quedó para PUBLIC; revisar (observación V-03).
   not exists (
     select 1 from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prosecdef
        and p.prorettype <> 'trigger'::regtype
        and has_function_privilege('ce_app', p.oid, 'execute')
-       and p.proname not in ('current_dep', 'current_dep_name', 'current_rol', 'escalar_requerimiento',
-                             'org_oficial', 'verificar_cadena_auditoria')
   )                                                                                           as funciones_ejecutables_conocidas,
   -- Las funciones que NUNCA deben poder ejecutarse sin ser authenticated (las cinco que se saltan su control sin
   -- usuario, V-01, más las dos del script 36).
@@ -4126,7 +4170,8 @@ select
   -- Ajustes persistentes que valen para TODOS los roles (setrole = 0: «alter role all set ...» o «alter database ... set ...»)
   -- en esta base: se aplican también a ce_app y a authenticated aunque ellos no tengan fila propia (ronda 3, 4-dic-2026).
   -- Se rechazan los que cambian la ruta de búsqueda o la identidad (search_path, role, session_authorization, request.*,
-  -- pm.*) y, desde la ronda 5 (4-dic-2026, observación O-6), los que cambian cómo se leen y se escriben las fechas
+  -- pm.* y, desde el 7-dic-2026, req.*: la marca req.interno del script 39, 39:208 y :214) y, desde la ronda 5
+  -- (4-dic-2026, observación O-6), los que cambian cómo se leen y se escriben las fechas
   -- (timezone, datestyle: el backend cuenta días hábiles y fechas de Colombia); los demás (p. ej. app.settings.* que
   -- Supabase pueda traer) no. Si Supabase fija timezone o datestyle a nivel de base (por verificar, P-19), esta columna
   -- saldrá false: se revisa que el valor sea el esperado (UTC / ISO) y se decide; no se pasa por alto. Si sale false,
@@ -4140,7 +4185,8 @@ select
      where s.setrole = 0
        and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_database d where d.datname = current_database()))
        and (lower(split_part(c, '=', 1)) in ('search_path', 'role', 'session_authorization', 'timezone', 'datestyle')
-            or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%')
+            or lower(split_part(c, '=', 1)) like 'request.%' or lower(split_part(c, '=', 1)) like 'pm.%'
+            or lower(split_part(c, '=', 1)) like 'req.%')
   )                                                                                           as sin_ajustes_peligrosos_para_todos_los_roles,
   -- ce_app no debe poder crear objetos en NINGÚN esquema (sin_crear_en_public solo mira public; ronda 3, 4-dic-2026).
   not exists (
@@ -4171,7 +4217,7 @@ select n.nspname::text as esquema, c.relname::text as objeto, c.relkind::text as
 
 -- Información (V-05, P-14): ajustes persistentes por rol y por base de datos (pg_db_role_setting). De solo lectura, se
 -- puede correr ANTES de instalar el script. En Supabase, authenticated puede traer, por ejemplo, statement_timeout: por
--- verificar. Lo que no debe aparecer jamás: search_path, role, session_authorization ni nombres que empiecen por request.
+-- verificar. Lo que no debe aparecer jamás: search_path, role, session_authorization ni nombres que empiecen por request., pm. o req.
 select coalesce(r.rolname::text, '(todos los roles)') as rol,
        coalesce(d.datname::text, '(todas las bases)') as base,
        s.setconfig                                    as ajustes
@@ -6530,6 +6576,208 @@ select
   exists (select 1 from information_schema.columns
            where table_schema = 'storage' and table_name = 'objects' and column_name = 'owner' and data_type = 'uuid')
                                                                                             as storage_tiene_owner;
+
+-- >>>>>>>>>>>>>>>>>>>> 48_activar_solo_por_funcion.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 48 · Una cuenta inactiva solo se ACTIVA por la función gestion-cuentas (o por el dueño de la base), nunca escribiendo
+-- directo en profiles con una sesión de usuario (observación O1 de docs/backend/VALIDACION_PR_113.md §3).
+--
+--   Antes: la política profiles_upd (01_schema.sql:350-351) deja al Super administrador cambiar CUALQUIER columna de
+--          public.profiles, y authenticated tiene UPDATE sobre la tabla (01_schema.sql:379). Con eso, un Super
+--          administrador podía poner activo = true por la API (PostgREST) sin pasar por la función gestion-cuentas, y así
+--          se saltaba el aseguramiento de L-53: antes de activar una cuenta que no nació por invitación, la función le
+--          pone una contraseña aleatoria, le quita los factores de dos pasos y la desbloquea
+--          (supabase/functions/gestion-cuentas/index.ts:100-122 «asegurar», llamada en :140, :184, :212 y :309; la regla
+--          de quién es «de confianza» en reglas.js). La 2.6.2 lo hacía así (src/js/04-capa-de-datos.js:579-580), pero está
+--          retirada (src/index.html:5-23 redirige a /v3/). La 3.0 ya no lo hace: «Otras cuentas» guarda rol y dependencia
+--          con la cuenta aún inactiva y activa con la acción 'activar' de la función (frontend/src/dominio/cuentas.ts:
+--          101-124). Quedaba abierto el camino directo por la API.
+--   Ahora: un disparador nuevo, trg_profiles_activar_guard (BEFORE INSERT OR UPDATE en public.profiles, función
+--          public.profiles_activar_guard), rechaza el PASO A ACTIVO (un UPDATE de activo false → true, o un INSERT con
+--          activo = true) salvo que quien hace el cambio sea:
+--            · service_role: el rol con el que PostgREST atiende la llave de servicio, que es la que usa gestion-cuentas
+--              para escribir profiles (index.ts:57-59 crea el cliente con SUPABASE_SERVICE_ROLE_KEY; escribe activo en
+--              :152-153, :215, :241 y :312);
+--            · postgres o supabase_admin: el dueño de la base (SQL Editor, tareas del servidor);
+--            · un superusuario (instalación propia, p. ej. la base de prueba del backend, .github/workflows/backend.yml:67).
+--          Se identifica con current_user. Como la función del disparador NO es security definer, current_user es el rol
+--          con el que corre la orden: con PostgREST, el rol del token (authenticated para una sesión de usuario,
+--          service_role con la llave de servicio); en el SQL Editor, postgres. Es el mismo criterio con el que el backend
+--          trabaja (`set local role authenticated`, tests/rol-aplicacion.test.mjs:140). (Los scripts 39, 40 y 44 usan
+--          «auth.uid() is null» para dejar pasar las sesiones sin usuario; aquí no basta: lo que se busca es negar a
+--          authenticated aunque traiga usuario, y dejar pasar a service_role, que tampoco trae usuario.)
+--          Una función security definer cuyo dueño sea postgres que escribiera activo también pasaría (corre como su
+--          dueño). Hoy ninguna lo hace: ningún script de supabase/ hace «update public.profiles» y el único «insert into
+--          public.profiles» es handle_new_user, que crea la cuenta INACTIVA (45_cuentas_nuevas_inactivas.sql:118-124). La
+--          lectura previa (7) las lista por si apareciera una.
+--   Sigue igual (con sesión de Super administrador, por la API): desactivar (true → false; «Otras cuentas» de la 3.0,
+--          frontend/src/datos/supabase/index.ts:1009-1012, observación O3), cambiar rol, dependencia, nombre o correo, y
+--          guardar una cuenta YA activa con activo = true (no es un paso a activo). Toda la función gestion-cuentas
+--          (service_role). handle_new_user (crea inactivo). El backend solo LEE profiles
+--          (backend/src/control_entes/core/perfiles_bd.py:27, modules/identidad/infraestructura/repositorio_bd.py:22,
+--          modules/actividad/infraestructura/repositorio_bd.py:38). Las políticas, los permisos de la tabla y los datos no
+--          cambian. Restaurar una copia (scripts/restaurar-respaldo.mjs) corre con session_replication_role = replica, que
+--          no dispara este disparador.
+--   Qué ve el usuario si lo intenta: el error «Una cuenta inactiva solo se activa con «Activar» en Gestión de cuentas…»
+--          (código 42501, sin permiso). La 3.0 muestra el mensaje tal cual (frontend/src/datos/supabase/index.ts:96-106).
+--
+-- La función del disparador no la llama nadie a mano: se le quita EXECUTE a PUBLIC, anon y authenticated y lo conserva
+-- service_role (igual que las funciones de disparador del 45, 45_cuentas_nuevas_inactivas.sql:131-134). Un disparador se
+-- ejecuta sin revisar EXECUTE de quien hace el cambio (lo prueba tests/cuentas-nuevas-45.test.mjs y la prueba del 48).
+--
+-- Protección: antes de cambiar algo revisa que exista public.profiles con la columna activo boolean; que, si la función
+-- profiles_activar_guard ya existe, sea la de este script (huella md5 del código SIN los CR ni los espacios o tabuladores
+-- al final de cada línea, como el 41, el 44 y el 45); y que, si el disparador trg_profiles_activar_guard ya existe, use esa
+-- función y esté definido BEFORE INSERT OR UPDATE por fila. Si algo no coincide, se detiene sin cambiar nada (una sola
+-- transacción). Al final se prueba la función dentro de la misma transacción, sobre una tabla temporal que se deshace
+-- (sin tocar profiles ni datos reales): el dueño activa; authenticated no activa (UPDATE ni INSERT), sí desactiva y sí
+-- cambia otra columna. Si alguna prueba falla, se deshace todo.
+-- Requiere: scripts 01 a 45 (el 45 deja handle_new_user creando inactivo; 46 y 47 no son requisito). Se puede ejecutar más
+-- de una vez. No cambia datos. NO ejecutar en producción sin pasar antes por control-entes-prueba.
+-- Lectura previa: supabase/consultas/lectura_previa_48.sql. Reversa: supabase/consultas/deshacer_48.sql (desactiva el
+-- disparador; no lo borra).
+-- =====================================================================
+
+-- 1. Protección --------------------------------------------------------------------------------------------------
+do $$
+declare
+  -- versión de este script, huella md5 sin CR ni espacios al final de línea
+  v_huella constant text := '11637ffcf7aa5e165626beb03545aa98';
+begin
+  if to_regclass('public.profiles') is null then
+    raise exception 'No existe la tabla public.profiles. No se cambió nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'profiles' and column_name = 'activo'
+                    and data_type = 'boolean') then
+    raise exception 'La tabla public.profiles no tiene la columna activo de tipo boolean. No se cambió nada.';
+  end if;
+  if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'profiles_activar_guard') > 1 then
+    raise exception 'Hay más de una función public.profiles_activar_guard. No se cambió nada.';
+  end if;
+  if to_regprocedure('public.profiles_activar_guard()') is not null
+     and not exists (select 1 from pg_proc p
+                      where p.oid = to_regprocedure('public.profiles_activar_guard()')
+                        and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) = v_huella) then
+    raise exception 'Ya existe public.profiles_activar_guard y no es la de este script. No se cambió nada.';
+  end if;
+  if exists (select 1 from pg_trigger t
+              where t.tgrelid = 'public.profiles'::regclass and t.tgname = 'trg_profiles_activar_guard'
+                and (t.tgfoid <> coalesce(to_regprocedure('public.profiles_activar_guard()')::oid, 0)
+                     -- tgtype: 1 = por fila, 2 = BEFORE, 4 = INSERT, 16 = UPDATE (y nada más: 8 DELETE, 32 TRUNCATE)
+                     or t.tgtype <> (1 + 2 + 4 + 16))) then
+    raise exception 'Ya existe un disparador trg_profiles_activar_guard en profiles que no es el de este script. No se cambió nada.';
+  end if;
+end $$;
+
+-- 2. Función del disparador (NO es security definer: current_user es el rol de quien hace el cambio) -----------------
+create or replace function public.profiles_activar_guard()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  -- Solo interesa el PASO A ACTIVO: crear una cuenta ya activa o pasar una inactiva a activa.
+  if new.activo is not true or (tg_op = 'UPDATE' and old.activo is true) then
+    return new;
+  end if;
+  -- Pasan: gestion-cuentas (llave de servicio = rol service_role), el dueño de la base (SQL Editor) y un superusuario.
+  if current_user in ('service_role', 'postgres', 'supabase_admin')
+     or coalesce((select r.rolsuper from pg_catalog.pg_roles r where r.rolname = current_user), false) then
+    return new;
+  end if;
+  raise exception using
+    errcode = '42501',
+    message = 'Una cuenta inactiva solo se activa con «Activar» en Gestión de cuentas',
+    hint = 'La activación pasa por la función gestion-cuentas, que asegura la cuenta antes de activarla (script 48).';
+end $$;
+revoke execute on function public.profiles_activar_guard() from public, anon, authenticated;
+grant execute on function public.profiles_activar_guard() to service_role;
+
+-- 3. Disparador (se crea solo si no existe; si una reversa lo desactivó, se vuelve a activar) -------------------------
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_profiles_activar_guard'
+                   and tgrelid = 'public.profiles'::regclass) then
+    create trigger trg_profiles_activar_guard before insert or update on public.profiles
+      for each row execute function public.profiles_activar_guard();
+  end if;
+end $$;
+alter table public.profiles enable trigger trg_profiles_activar_guard;
+
+-- 4. Autopruebas dentro de la transacción, sobre una tabla temporal con el mismo disparador (no se toca profiles). Todo
+--    va en un bloque que termina siempre con un error propio: PostgreSQL deshace la tabla, los permisos y el cambio de rol.
+--    La parte con authenticated se hace solo si quien ejecuta puede tomar ese rol (en Supabase, postgres: por verificar en
+--    la lectura previa (8)); si no puede, se avisa con un NOTICE y queda la prueba de PGlite.
+do $$
+declare
+  v_msg  text;
+  v_rol  boolean := pg_has_role(current_user, 'authenticated', 'member')
+                    and has_database_privilege('authenticated', current_database(), 'TEMPORARY');
+  v_esperado constant text := 'Una cuenta inactiva solo se activa con «Activar» en Gestión de cuentas';
+begin
+  begin
+    create temporary table ce48_autoprueba (id int primary key, rol text, activo boolean not null default false);
+    create trigger trg_ce48_autoprueba before insert or update on ce48_autoprueba
+      for each row execute function public.profiles_activar_guard();
+    insert into ce48_autoprueba values (1, 'enlace', false), (2, 'enlace', true);
+    -- (a) el dueño de la base sí activa
+    update ce48_autoprueba set activo = true where id = 1;
+    if not (select activo from ce48_autoprueba where id = 1) then
+      raise exception 'Autoprueba 48 (el dueño activa) fallida. Se deshace todo.';
+    end if;
+    update ce48_autoprueba set activo = false where id = 1;
+    if v_rol then
+      grant select, insert, update on ce48_autoprueba to authenticated;
+      execute 'set local role authenticated';
+      -- (b) authenticated no activa por UPDATE
+      begin
+        update ce48_autoprueba set activo = true where id = 1;
+        v_msg := 'NO SE RECHAZÓ';
+      exception when others then v_msg := sqlerrm; end;
+      if v_msg is distinct from v_esperado then
+        raise exception 'Autoprueba 48 (activar por UPDATE) fallida: dio «%». Se deshace todo.', v_msg;
+      end if;
+      -- (c) authenticated no crea una fila ya activa
+      begin
+        insert into ce48_autoprueba values (3, 'enlace', true);
+        v_msg := 'NO SE RECHAZÓ';
+      exception when others then v_msg := sqlerrm; end;
+      if v_msg is distinct from v_esperado then
+        raise exception 'Autoprueba 48 (crear activa) fallida: dio «%». Se deshace todo.', v_msg;
+      end if;
+      -- (d) authenticated sí desactiva, sí cambia el rol y sí guarda una fila ya activa con activo = true
+      update ce48_autoprueba set rol = 'secretario', activo = true where id = 2;
+      update ce48_autoprueba set activo = false where id = 2;
+      update ce48_autoprueba set rol = 'secretario' where id = 1;
+      execute 'reset role';
+      if (select string_agg(id || ':' || rol || ':' || activo, ',' order by id) from ce48_autoprueba)
+         is distinct from '1:secretario:false,2:secretario:false' then
+        raise exception 'Autoprueba 48 (desactivar y cambiar el rol) fallida. Se deshace todo.';
+      end if;
+    else
+      raise notice 'Autoprueba 48: % no puede tomar el rol authenticated en esta base; la parte con sesión de usuario la cubre tests/activar-solo-por-funcion-48.test.mjs.', current_user;
+    end if;
+    raise exception using message = '__AUTOPRUEBA__';
+  exception when others then
+    if sqlerrm <> '__AUTOPRUEBA__' then raise; end if;
+  end;
+end $$;
+
+
+-- =====================================================================
+-- Verificación (solo lectura). Todas las columnas deben salir en true.
+-- =====================================================================
+select
+  (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
+    where oid = 'public.profiles_activar_guard()'::regprocedure) = '11637ffcf7aa5e165626beb03545aa98'                  as huella_profiles_activar_guard,
+  exists (select 1 from pg_proc where oid = 'public.profiles_activar_guard()'::regprocedure and not prosecdef) as guarda_no_es_security_definer,
+  exists (select 1 from pg_trigger t
+           where t.tgrelid = 'public.profiles'::regclass and t.tgname = 'trg_profiles_activar_guard'
+             and t.tgfoid = 'public.profiles_activar_guard()'::regprocedure
+             and t.tgtype = (1 + 2 + 4 + 16) and t.tgenabled in ('O', 'A'))                            as disparador_activo,
+  not has_function_privilege('anon', 'public.profiles_activar_guard()', 'execute')
+  and not has_function_privilege('authenticated', 'public.profiles_activar_guard()', 'execute')        as guarda_sin_execute_de_usuarios,
+  exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profiles'
+            and policyname = 'profiles_upd')                                                        as profiles_upd_sigue,
+  exists (select 1 from pg_trigger where tgrelid = 'auth.users'::regclass and tgname = 'on_auth_user_created'
+            and tgenabled <> 'D')                                                                   as alta_de_cuentas_sigue;
 
 commit;
 

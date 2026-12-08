@@ -14,7 +14,10 @@ Fuente de cada fila: las políticas y funciones de la base (DISENO §11): ``audi
 (``05:35-36``); B-30: ``entes_*``, ``deps_*`` y ``config_read`` (``01:338-345``) y las políticas del depósito
 «plantillas» (``30_proyectar_respuesta.sql:25-36``); B-31: ``hist_read`` (``03_historico.sql:44-48``) y ``dir_*``
 (``04_directorio_notificaciones.sql:36-40``); B-35: ``req_read`` y ``req_ins`` (``01_schema.sql:354-361``),
-``cerrar_requerimiento`` (``22:99-101``), ``escalar_requerimiento`` (``44:137-139``) y ``soportes_read`` (``46:81-91``).
+``cerrar_requerimiento`` (``22:99-101``), ``escalar_requerimiento`` (``44:137-139``) y ``soportes_read`` (``46:81-91``);
+B-36 (parte 1, lectura): ``pm_planes_read`` y ``pm_hall_read`` (``28:196-224``), ``pm_acc_read`` y ``pm_av_read``
+(``13:208-221``), ``pm_tras_read`` (``18:32-33``), ``pm_pror_read``, ``pm_inf_read`` y ``archivo_doc_leer``
+(``20:103-104``, ``:240-241``, ``:193-194``) y ``archivo_doc_leer_dep`` (``29:124-125``);
 B-37: ``config_*`` (``01:338-339``), ``profiles_*`` (``01:346-351``), ``hcargas_read`` (``16:26-27``),
 ``respaldos_leer``, ``eventos_*`` y ``registrar_error_app`` (``17:22-23``, ``:40-46`` y ``:50-63``) y la primera
 barrera de cada Edge Function (admin activo con ``aal2``: ``supabase/functions/*/index.ts``).
@@ -462,5 +465,17 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         esperado=_con_rol(404, SOLO_ADMIN),
         peticion=f"/api/v1/cuentas/{UUID_INEXISTENTE}",
         json={"rol": "enlace", "dependencia_id": None, "activo": False},
+    ),
+    # B-36 · planes, parte 1 (lectura; las políticas recortan las filas, no el acceso a la ruta). El plan de la ruta de
+    # detalle no existe: todo rol activo pasa el filtro y la base responde «no existe» (404).
+    FilaMatriz("GET", "/api/v1/planes/datos", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)),
+    FilaMatriz("GET", "/api/v1/planes", "cualquier_rol", usa_base=True, esperado=_con_rol(200, ROLES_ACTIVOS)),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/{plan_id}",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(404, ROLES_ACTIVOS),
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}",
     ),
 )

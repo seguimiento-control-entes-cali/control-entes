@@ -69,6 +69,10 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/cuentas/acciones": {"post"},
     "/api/v1/cuentas/{cuenta_id}/clave-temporal": {"post"},
     "/api/v1/cuentas/{cuenta_id}": {"patch"},
+    # B-36 · planes, parte 1 (lectura)
+    "/api/v1/planes/datos": {"get"},
+    "/api/v1/planes": {"get"},
+    "/api/v1/planes/{plan_id}": {"get"},
 }
 
 
