@@ -22,6 +22,7 @@ POST /identidad/acceso 36; GET /catalogos/entes 36. Todo en el camino (la petici
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -101,8 +102,14 @@ async def medicion(
         while retenidas:
             await contexto_bd._devolver(*retenidas.pop(0))
         await esperar_devoluciones()
-        await pool.close()
-        await proxy.cerrar()
+        try:  # nunca colgarse aquí (un error de la prueba que deje conexiones sin devolver no traba la batería)
+            async with asyncio.timeout(30):
+                await pool.close()
+        except TimeoutError:
+            pool.terminate()
+            raise
+        finally:
+            await proxy.cerrar()
 
 
 async def _medir(m: Medicion, metodo: str, ruta: str, cabeceras: dict[str, str]) -> tuple[int, int, int]:

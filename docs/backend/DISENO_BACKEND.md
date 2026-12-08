@@ -1970,6 +1970,8 @@ de la revisión (22 «viajes», contando sentencias) se quedaba corta: medidos, 
 | `POST /api/v1/identidad/acceso` (perfil + 1 escritura) | 35 | **12** | 19 |
 | `GET /api/v1/catalogos/entes` (perfil + 1 lectura) | 36 | **12** | 20 |
 
+Corrida final (8-dic-2026, rama con main 1d27017 unida): `yo: 8 / 12`, `acceso: 12 / 19`, `entes: 12 / 20`; `4 passed in 19.27s`.
+
 «Antes» se midió con el mismo proxy sobre una copia de main (`pruebas-ramas/rs1-antes`, sin cambios en `src/`); allí
 todo iba en el camino porque la petición esperaba también la limpieza de la conexión. La prueba falla si una petición
 pasa del tope (`MAX_EN_EL_CAMINO` y `MAX_EN_TOTAL`), y `test_el_proxy_cuenta_de_verdad` comprueba que el contador no está
