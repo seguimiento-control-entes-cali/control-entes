@@ -58,3 +58,23 @@ de `supabase/functions/gestion-cuentas/index.ts` (que antes llama a `asegurar`, 
 `gestion-cuentas` no revisa el error de varias escrituras en `profiles` (`index.ts:215`, `:241`, `:306`, `:312`): si
 alguna fallara, la función respondería como si hubiera funcionado. Con el 48 no deberían fallar (corren como
 `service_role`), pero conviene revisar el error en cada una.
+
+## Ejecución (Claude, 7-dic-2026 en la noche; autorización permanente de Erika para scripts validados)
+
+Script de `origin/main` 0151090 (PR #123). El archivo tiene md5 fb74078c4472696585044ddaed4bbce4 y ninguna orden
+«drop». Se ejecutó el bloque `begin … commit` sin los comentarios de cabecera y después la verificación.
+
+| | control-entes-prueba | Producción (PostgreSQL 17.11) |
+|---|---|---|
+| Lectura previa | guarda «no existe»; solo `trg_audit_profiles`; la única security definer que escribe `profiles` es `handle_new_user`; `postgres` puede tomar el rol `authenticated` | igual; 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos |
+| Ejecución | sin error; la autoprueba no dejó tabla temporal | sin error |
+| Verificación | 6/6 true | 6/6 true (huella 11637ffc…) |
+| Después | 1 perfil, auditoría con 50 filas | 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos, 204 requerimientos, 3 planes |
+
+**Compatibilidad con la 3.0:** al activar una cuenta inactiva, `guardarOtraCuenta` escribe `activo = false` directo en
+`profiles` y la activa por la acción «activar» de `gestion-cuentas` (`frontend/src/dominio/cuentas.ts:115-120`). La 2.x
+está retirada.
+
+**Por verificar en la app con un caso real:**
+- «Activar» en Gestión de cuentas y en «Otras cuentas».
+- Que un intento directo por la API con la sesión del administrador responda 42501.
