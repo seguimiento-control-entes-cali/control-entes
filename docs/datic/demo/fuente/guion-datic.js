@@ -20,70 +20,153 @@ var L = {
   fuente: function (t) { return '<div class="fuente">Fuente: ' + t + '</div>'; },
   bar: function (et, w, v, cl) { return '<div class="bar it ' + (cl || '') + '" style="--w:' + w + '%"><span>' + et + '</span><div class="pista"><i></i></div><span class="v">' + v + '</span></div>'; }
 };
+// Palabras que aparecen una tras otra (apertura cinemática)
+var P = function (html, ms) {
+  var k = 0; return html.split(/(\s+)/).map(function (w) { return /^\s+$/.test(w) ? w : '<span style="animation-delay:' + ((k++) * (ms || 260)) + 'ms">' + w + '</span>'; }).join('');
+};
+// Hoja de cálculo ILUSTRATIVA con datos de ejemplo (no es el Excel real): filas que se desplazan; .vence pone fechas en rojo
+var HOJA = function (extra) {
+  var f = [['EJ-0101', 'Contraloría', 'Dependencia A', '02/12', 1], ['EJ-0102', 'Procuraduría', 'Dependencia B', '05/12', 0], ['EJ-0103', 'Personería', 'Dependencia C', '28/11', 1],
+    ['EJ-0104', 'Contraloría', 'Dependencia D', '11/12', 0], ['EJ-0105', 'Contraloría', 'Dependencia A', '30/11', 1], ['EJ-0106', 'Procuraduría', 'Dependencia E', '15/12', 0],
+    ['EJ-0107', 'Personería', 'Dependencia B', '01/12', 1], ['EJ-0108', 'Contraloría', 'Dependencia F', '18/12', 0], ['EJ-0109', 'Procuraduría', 'Dependencia C', '27/11', 1]];
+  var filas = function (o) { return f.map(function (x, k) { return '<div class="f"><span>' + (k + 2 + o) + '</span><span>' + x[0] + '</span><span>' + x[2] + '</span><span>' + x[1] + '</span><span class="fe' + (x[4] ? ' v' : '') + '">' + x[3] + '/2026</span></div>'; }).join(''); };
+  return '<div class="hoja it ver ' + (extra || '') + '"><div class="rodar">' + filas(0) + filas(f.length) + '</div></div>';
+};
+// HUECO RESERVADO (Erika, 8-dic-2026, por el coordinador): bloque de 20-30 s entre la 0.4 y la 1.1 sobre la
+// transformación digital (ordenadores del gasto que responden por los hallazgos; del oficio en papel a la pantalla).
+// LAS FRASES LAS ENVÍA EL COORDINADOR con su fuente normativa verificada: NO inventarlas. Mientras esté vacío, no suena nada.
+// Forma de llenarlo: ['frase de la voz', async function (a) { await a.lamina(PAPEL_A_PANTALLA(), { oscuro: true }); ... }, '0.5'],
+var TRANSFORMACION = [];
+// Lámina lista para ese bloque: un oficio en papel que se transforma en la pantalla del tablero (fondo oscuro)
+var PAPEL_A_PANTALLA = function (titulo) {
+  return '<div class="papel-pantalla"><div class="papel it"><b>OFICIO</b><i></i><i></i><i style="width:70%"></i><i></i><i style="width:55%"></i><em>Hallazgo escrito</em></div>' +
+    '<div class="flecha-pp it"><i class="fa-solid fa-arrow-right"></i></div>' +
+    '<div class="pantalla it"><div class="barra-pp"></div><div class="semaforo"><span class="r"></span><span class="y"></span><span class="g"></span></div>' +
+    '<i style="width:80%"></i><i style="width:60%"></i><em>En segundos</em></div></div>' + (titulo ? '<div class="cine" style="margin-top:26px">' + P(titulo) + '</div>' : '');
+};
 var fmtFecha = function (iso) {
   var m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var p = String(iso || '').split('-'); return p.length === 3 ? +p[2] + ' de ' + m[+p[1] - 1] + ' de ' + p[0] : '';
 };
 
 window.TG_GUION = [
-  // ===== CAPÍTULO 0 · APERTURA (0:00-0:35) =====
-  { t: 'Control de Entes 3.0', rol: ADMIN, ir: '/mando', apertura: true, abajo: true, sinCapitulo: true, frases: [
-    ['Esto es Control de Entes, versión tres punto cero, en uso hoy en la Alcaldía de Santiago de Cali.', async function (a) {
-      await a.revelar(); a.rotulo('Centro de mando', 'Super administrador');
+  // ===== CAPÍTULOS 0 y 1 · EL POR QUÉ, EL PROBLEMA, LA IDEA Y CÓMO FUNCIONA (0:00-2:20) =====
+  // Versión de Erika (8-dic-2026, por el coordinador): apertura cinemática y sobria; la app real se «abre» en la frase 1.6.
+  // Un solo paso del motor para 0.1-1.13: así la pantalla oscura no deja ver la app entre capítulos.
+  { t: 'Por qué existe Control de Entes', rol: ADMIN, ir: '/mando', oscuro: true, abajo: true, frases: [
+    ['Cada semana, la Alcaldía de Cali recibe preguntas de quienes la vigilan.', async function (a) {
+      await a.lamina('<div class="cine">' + P('Cada semana, la Alcaldía de Cali recibe preguntas de quienes la <em>vigilan</em>.') + '</div>', { oscuro: true });
     }, '0.1'],
-    // M1: botón real «Reproducir» del Centro de mando (PantallaMando.tsx:323-324)
-    ['Así evolucionó el cumplimiento de las dependencias, mes a mes.', async function (a) {
-      await a.clic(/^Reproducir$/); await a.espera(5000); await a.detener();
+    ['La Contraloría, la Procuraduría, la Personería. Cada pregunta trae un plazo.', async function (a) {
+      var org = function (ic, b, s) { return '<div class="org it"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b><small>' + s + '</small></div>'; };
+      await a.lamina('<div class="centro"><div class="organismos">' + org('fa-landmark', 'Contraloría', 'control fiscal') +
+        org('fa-scale-balanced', 'Procuraduría', 'control disciplinario') + org('fa-building-columns', 'Personería', 'control disciplinario') +
+        '</div><div class="plazo it"><i class="fa-regular fa-clock"></i> Ejemplo: plazo de 15 días hábiles</div>' +
+        L.fuente('docs/datic/PRESENTACION_DATIC.md:22-23') + '</div>', { oscuro: true });
+      await a.verTodo(700);
     }, '0.2'],
-    ['Todo lo que verán usa datos y cuentas de ejemplo. Ningún nombre ni radicado es real.', async function (a) {
-      a.rotulo('Datos de ejemplo', 'Demostración');
-      await a.marca(/^Versión de demostración con datos de ejemplo\.$/, { sel: 'b', padre: 1 });
-    }, '0.3']
-  ] },
-
-  // ===== CAPÍTULO 1 · QUÉ RESUELVE Y QUIÉN LA USA (0:35-1:40) =====
-  { t: 'Qué resuelve y quién la usa', rol: ADMIN, ir: '/mando', frases: [
-    ['Sirve para responder a tiempo a los organismos de control y cumplir los planes de mejoramiento.', async function (a) {
-      await a.lamina(L.cab('Qué resuelve', 'Responder <em>a tiempo</em>, con evidencia') +
-        '<div class="g2">' +
-        L.tj('fa-file-lines', 'Requerimientos de los organismos de control', 'Cada oficio con responsable, plazo en días hábiles y respuesta con soporte.') +
-        L.tj('fa-list-check', 'Planes de mejoramiento', 'Hallazgos, análisis de causa, acciones, avances y seguimiento de Control Interno.') +
-        '</div>' + L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:7-9'), { vidrio: true });
-      await a.verTodo(500);
+    ['Y un plazo perdido ante un organismo de control no es un simple retraso: es un riesgo para la Administración.', async function (a) {
+      await a.espera(1200); a.clase('.plazo', 'rojo');
+      var p = document.querySelector('#tg-lam .plazo'); if (p) p.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> Plazo vencido';
+    }, '0.3'],
+    ['Esta es la historia de cómo dejamos de perseguir los plazos y empezamos a verlos venir.', async function (a) {
+      await a.lamina('<div class="centro"><div class="marca-ce">Control de <span>Entes</span></div>' +
+        '<p class="lead" style="margin:22px auto 0;text-align:center">Alcaldía Distrital de Santiago de Cali</p></div>', { oscuro: true });
+      await a.espera(500); a.clase('.marca-ce', 'ver');
+    }, '0.4'],
+    ['Antes, la Secretaría Privada recibía cada solicitud en ORFEO y la trasladaba a Control Interno.', async function (a) {
+      var nodo = function (t, b, s, cl) { return '<div class="nodo it ' + (cl || '') + '"><div class="t">' + t + '</div><b>' + b + '</b><ul><li>' + s + '</li></ul></div>'; };
+      var une = '<div class="une it"><i class="fa-solid fa-arrow-right"></i></div>';
+      await a.lamina(L.cab('Antes', 'Así se hacía el seguimiento') + '<div class="diag">' +
+        nodo('Llega', 'ORFEO', 'Se radica la solicitud del organismo') + une +
+        nodo('Recibe', 'Secretaría Privada', 'La traslada a Control Interno') + une +
+        nodo('Hace el seguimiento', 'Control Interno', 'Lleva un Excel de control', 'nuevo') +
+        '</div>' + L.fuente('docs/datic/PRESENTACION_DATIC.md:31-32 (según Erika)'), { oscuro: true });
+      await a.verTodo(650);
     }, '1.1'],
-    ['Contraloría, Procuraduría, Personería y Defensoría, con plazos que no se pueden perder.', async function (a) {
-      await a.lamina(L.cab('A quién se responde', 'Organismos de control') + '<div class="g4">' +
-        L.tj('fa-landmark', 'Contraloría', 'Control fiscal') + L.tj('fa-scale-balanced', 'Procuraduría', 'Control disciplinario') +
-        L.tj('fa-building-columns', 'Personería', 'Control disciplinario') + L.tj('fa-shield-heart', 'Defensoría', 'Derechos humanos') +
-        '</div>' + L.fuente('docs/datic/PRESENTACION_DATIC.md:22'), { vidrio: true });
-      await a.verTodo(450);
+    ['Control Interno llevaba un Excel y revisaba por muestreo, cada quince días o cada mes.', async function (a) {
+      await a.lamina(L.cab('Antes · el Excel de control', 'Revisión por muestreo, cada quince días o cada mes') + HOJA() +
+        L.fuente('Ilustración con datos de ejemplo · RESUMEN_EJECUTIVO.md:9-10'), { oscuro: true });
+      await a.espera(2600); a.clase('.hoja', 'vence');
     }, '1.2'],
-    ['Antes, Control Interno llevaba un Excel de control y hacía seguimiento cada quince días o cada mes.', async function (a) {
-      await a.lamina(L.cab('Antes y ahora', 'De un Excel a un solo lugar') + '<div class="vs">' +
-        '<div class="tj it"><i class="fa-solid fa-table"></i><b>Antes</b><span>Control Interno llevaba un Excel de control y hacía seguimiento cada quince días o cada mes.</span></div>' +
-        '<div class="flecha it"><i class="fa-solid fa-arrow-right"></i></div>' +
-        '<div class="tj oro it"><i class="fa-solid fa-satellite-dish"></i><b>Ahora</b><div class="chips">' +
-        '<span class="chip">Responsable</span><span class="chip">Plazo</span><span class="chip">Semáforo</span><span class="chip">Soporte</span><span class="chip">Auditoría</span>' +
-        '</div></div></div>' + L.fuente('PRESENTACION_DATIC.md:31-32 (según Erika) · RESUMEN_EJECUTIVO.md:11-12'), { vidrio: true });
-      a.ver(0);
+    ['Una persona, con otras funciones, cuidando cientos de plazos de toda la Administración.', async function (a) {
+      await a.lamina('<div class="uno"><div class="it persona"><i class="fa-solid fa-user"></i></div>' +
+        '<div class="it"><div class="cf oro" style="min-width:0"><b data-n="1">0</b><span>persona, con otras funciones</span></div></div>' +
+        '<div class="it" style="flex:1;max-width:520px">' + HOJA() + '</div></div>', { oscuro: true });
+      await a.verTodo(500); await a.cifra('[data-n]', 600); a.clase('.hoja', 'vence');
     }, '1.3'],
-    ['Ahora cada caso tiene responsable, plazo, semáforo, soporte y auditoría, en un solo lugar.', async function (a) {
-      a.ver(1); await a.espera(500); a.ver(2);
+    ['La pregunta de cada lunes era sencilla: ¿qué vence esta semana, y quién debe responder?', async function (a) {
+      await a.lamina('<div class="pregunta">¿Qué <em>vence</em> esta semana,<br>y <em>quién</em> debe responder?</div>', { oscuro: true });
     }, '1.4'],
-    ['Hay cinco perfiles. El Super administrador tiene el menú completo.', async function (a) {
-      await a.lamina(null); a.rotulo('Super administrador', 'Perfil');
+    ['Responderla exigía abrir el Excel y revisarlo fila por fila.', async function (a) {
+      await a.lamina(L.cab('Antes', 'Fila por fila') + HOJA('lupa'), { oscuro: true });
+    }, '1.5'],
+    // Transición: el escudo «abre» la app real en vivo (motor: telon + revelar) y M1: «Reproducir» (PantallaMando.tsx:323-324)
+    ['Por eso nació Control de Entes: un tablero que responde esa pregunta apenas se abre.', async function (a) {
+      a.telon(); await a.espera(150); await a.lamina(null);
+      await a.revelar(); a.rotulo('Centro de mando', 'La app, en vivo');
+      await a.clic(/^Reproducir$/); await a.espera(5000); await a.detener();
+    }, '1.6'],
+    ['Cada caso tiene responsable, fecha límite en días hábiles, semáforo, soporte y auditoría.', async function (a) {
+      await a.lamina(L.cab('Ahora', 'Cada caso, completo y en un solo lugar') + '<div class="chips">' +
+        '<span class="chip it">Responsable</span><span class="chip it">Fecha límite en días hábiles</span><span class="chip it">Semáforo</span>' +
+        '<span class="chip it">Soporte</span><span class="chip it">Auditoría</span></div>' + L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:11-12'), { vidrio: true });
+      await a.verTodo(450);
+    }, '1.7'],
+    // «Cargar Excel de control» está en Configuración (PantallaConfiguracion.tsx:305; ventana VentanaExcel.tsx:179)
+    ['Los datos llegan del Excel que se alimenta desde ORFEO; se puede cargar cada semana.', async function (a) {
+      await a.lamina(null);
+      await a.navegar(/^Configuración$/, '/config');
+      await a.marca(/^Cargar Excel de control$/, { sel: 'button' });
+      a.rotulo('Cargar Excel de control', 'Configuración');
+    }, '1.8'],
+    ['Control de Entes no reemplaza a ORFEO: lo complementa. ORFEO tramita; aquí se vigilan los plazos.', async function (a) {
+      await a.lamina(L.cab('Complementa, no reemplaza', 'ORFEO tramita; Control de Entes <em>vigila los plazos</em>') + '<div class="g2">' +
+        L.tj('fa-inbox', 'ORFEO', 'Radica y tramita las comunicaciones.') +
+        L.tj('fa-satellite-dish', 'Control de Entes', 'Vigila plazos, responsables, soportes y planes de mejoramiento.', 'oro') + '</div>', { vidrio: true });
+      await a.verTodo(500);
+    }, '1.9'],
+    ['También lleva los planes de mejoramiento con la Contraloría de Cali y la General de la República.', async function (a) {
+      await a.lamina(L.cab('Planes de mejoramiento', 'Con las dos contralorías') + '<div class="g2">' +
+        L.tj('fa-landmark', 'Contraloría General de Santiago de Cali', 'Formato PM_01.') +
+        L.tj('fa-landmark-flag', 'Contraloría General de la República', 'Formularios 14 y 14.1.') + '</div>' +
+        L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:9-10 · PRESENTACION_DATIC.md:23'), { vidrio: true });
+      await a.verTodo(500);
+    }, '1.10'],
+    ['Todo lo que verán usa datos y cuentas de ejemplo; ningún nombre ni radicado es real.', async function (a) {
+      await a.lamina(null); a.rotulo('Datos de ejemplo', 'Demostración');
+      await a.marca(/^Versión de demostración con datos de ejemplo\.$/, { sel: 'b', padre: 1 });
+    }, '1.11'],
+    ['Hay cinco perfiles, y cada uno ve solo lo que le corresponde.', async function (a) {
+      a.rotulo('Super administrador · menú completo', 'Perfil');
       await a.marca(null, { sel: 'aside nav' });
-    }, '1.5']
+    }, '1.12'],
+    // Supervisión (admin, alcalde, control_interno) ve toda la Administración; secretario y enlace, su dependencia (dominio/menu.ts:23-24, :84-91)
+    ['El Despacho y Control Interno ven toda la Administración; una secretaría, solo lo suyo.', async function (a) {
+      await a.lamina(L.cab('Cinco perfiles', 'Cada quien ve <em>lo que le corresponde</em>') + '<div class="g2">' +
+        L.tj('fa-eye', 'Despacho y Control Interno', 'Ven toda la Administración.') +
+        L.tj('fa-building', 'Secretaría y enlace', 'Ven solo su dependencia.', 'oro') + '</div>' +
+        L.fuente('frontend/src/dominio/menu.ts:23-24, :84-91 · supabase/01_schema.sql:49-50'), { vidrio: true });
+      await a.verTodo(500);
+    }, '1.13']
   ] },
   // M2: cambio de perfil sin recargar (motor: «Salir» y entrar con la cuenta ficticia); el menú se reduce (dominio/menu.ts:26-81)
   { t: 'Con los ojos del enlace', perfil: 'Enlace de Salud', perfilSub: 'Ejemplo: Secretaría de Salud', rol: ENLACE, ir: '/dependencia', frases: [
     ['Miren el mismo sistema con los ojos del enlace de la Secretaría de Salud.', async function (a) {
       await a.marca(null, { sel: 'aside nav' });
-    }, '1.6'],
+    }, '1.14'],
     ['Solo ve su dependencia. Y eso no lo decide la pantalla: lo decide la base de datos.', async function (a) {
       await a.marca(/^Secretaría de Salud/, { sel: 'main h2' });
       a.rotulo('Permisos en la base de datos', 'Seguridad');
-    }, '1.7']
+    }, '1.15'],
+    // Registran: admin y enlace; cierran: admin, secretario y enlace; escalan: admin, alcalde, Control Interno y enlace (comun.tsx:81-83)
+    ['Control Interno no registra ni cierra requerimientos: los vigila. En los planes, hace el seguimiento.', async function (a) {
+      await a.lamina(L.cab('Control Interno', 'Vigila y hace <em>seguimiento</em>') + '<div class="g2">' +
+        L.tj('fa-bell', 'Requerimientos', 'No registra ni cierra: vigila y escala lo que se atrasa.') +
+        L.tj('fa-list-check', 'Planes de mejoramiento', 'Hace el seguimiento: revisa y valida; el plan es de la dependencia.', 'oro') + '</div>' +
+        L.fuente('frontend/src/features/requerimientos/comun.tsx:81-83 · supabase/40_suscribir_y_autovalidacion.sql:153, :208'), { vidrio: true });
+      await a.verTodo(500);
+    }, '1.16']
   ] },
 
   // ===== CAPÍTULO 2 · UN REQUERIMIENTO DE PUNTA A PUNTA (1:40-3:20) =====
@@ -277,13 +360,6 @@ window.TG_GUION = [
         '</div>' + L.fuente('backend/pyproject.toml:5, :8 · RESUMEN_EJECUTIVO.md:29'));
       await a.verTodo(350);
     }, '5.2'],
-    ['Hoy tiene setenta y una rutas y actúa como el usuario: los permisos de la base siguen intactos.', async function (a) {
-      await a.lamina(L.cab('Backend propio', 'Actúa <em>como el usuario</em>') + '<div class="cifras">' +
-        '<div class="cf oro it"><b data-n="71">0</b><span>rutas de la API (87 operaciones)</span></div>' +
-        '<div class="cf it" style="flex:2"><b style="font-size:clamp(22px,2.2vw,32px);font-family:Consolas,monospace">set local role authenticated</b><span>Cada consulta corre con el rol del usuario: las reglas RLS de la base se siguen aplicando.</span></div>' +
-        '</div>' + L.fuente('backend/openapi.json (conteo del guion, main 2505b7b) · backend/src/control_entes/core/contexto_bd.py:97'));
-      a.ver(0); await a.cifra('[data-n]', 1400); a.ver(1);
-    }, '5.3'],
     // M9
     ['Los revisores sembraron ochenta y un ataques de inyección contra la base. Ninguno llegó.', async function (a) {
       await a.lamina(L.cab('Inyección SQL', 'Ataques sembrados por los revisores') + '<div class="cifras">' +
@@ -292,12 +368,6 @@ window.TG_GUION = [
         '</div>' + L.fuente('docs/backend/PLAN_CONSTRUCCION.md:216-218'));
       a.ver(0); await a.cifra('[data-n]', 1600); a.ver(1);
     }, '5.4'],
-    ['Medimos la carga: doscientas cuarenta personas a la vez, tres veces las de hoy.', async function (a) {
-      await a.lamina(L.cab('Prueba de carga', 'Usuarios a la vez', 'Hoy hay unos 80 usuarios. La meta es 240: tres veces más.') + '<div class="barras">' +
-        L.bar('80 usuarios (hoy)', 33, '80') + L.bar('150 usuarios', 62, '150') + L.bar('240 usuarios (meta)', 100, '240', 'oro') +
-        '</div>' + L.fuente('CLAUDE.md del proyecto (meta de Erika, 8-dic-2026) · docs/backend/PRUEBA_CARGA_B44.md:16-17'));
-      await a.verTodo(450);
-    }, '5.5'],
     // M10 · CAMBIO pedido por el coordinador (8-dic-2026, noche): prueba REAL contra control-entes-prueba (Supabase, nube),
     // backend con 2 procesos y hasta 20 conexiones, GitHub Actions. Dato del coordinador, POR VERIFICAR por el validador
     // (runs 48163855876, 48169931808, 48168539343, 48166960293 y 48165457173). La voz se limita a la corrida de 240 (p95 ≤ 0,26 s);
@@ -349,14 +419,7 @@ window.TG_GUION = [
         '<div class="barras">' + L.bar('Validadores', 100, '67', 'oro') + L.bar('Implementadores', 75, '50') + L.bar('Análisis, diseño, auditoría y documentos', 36, '24') +
         '</div>' + L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :24 · PRESENTACION_DATIC.md:108-109'));
       a.ver(0); await a.cifra('[data-n]', 1400); await a.verTodo(350);
-    }, '6.2'],
-    ['Cada cambio se une con cuatro comprobaciones automáticas obligatorias en GitHub.', async function (a) {
-      var ck = function (t) { return '<div class="tj ok it"><i class="fa-solid fa-circle-check"></i><b style="font-family:Consolas,monospace">' + t + '</b></div>'; };
-      await a.lamina(L.cab('Calidad', 'Cuatro comprobaciones <em>obligatorias</em>') + '<div class="g4">' +
-        ck('pruebas') + ck('frontend (UTC)') + ck('frontend (America/Bogota)') + ck('backend-puerta') +
-        '</div>' + L.fuente('docs/datic/CALIDAD_Y_PRUEBAS.md:173-174'));
-      await a.verTodo(350);
-    }, '6.3']
+    }, '6.2']
   ] },
 
   // ===== CAPÍTULO 7 · QUÉ NECESITAMOS DE DATIC Y CIERRE (9:35-10:30) =====
@@ -391,3 +454,5 @@ window.TG_GUION = [
     ['que presta sus servicios en la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.', function () {}, '7.8b']
   ] }
 ];
+// Inserta el bloque reservado después de la frase 0.4 (posición 4 del primer paso)
+window.TG_GUION[0].frases.splice.apply(window.TG_GUION[0].frases, [4, 0].concat(TRANSFORMACION));

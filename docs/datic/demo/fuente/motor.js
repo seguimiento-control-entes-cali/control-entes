@@ -286,12 +286,14 @@
     if (!html) { l.classList.remove('ver'); c.classList.remove('entra'); return espera(350); }
     A.ocultarCursor(); foco(null); A.rotulo(null); caja.classList.add('abajo');
     var poner2 = function () {
-      c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio);
+      c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio); l.classList.toggle('oscuro', !!o.oscuro);
       void l.offsetWidth; l.classList.add('ver'); requestAnimationFrame(function () { c.classList.add('entra'); });
     };
     if (l.classList.contains('ver')) { c.classList.remove('entra'); c.classList.add('sale'); return espera(330).then(function () { c.classList.remove('sale'); poner2(); return espera(450); }); }
     poner2(); return espera(600);
   };
+  // Agrega una clase a un elemento de la lámina (p. ej. la fecha que se pone roja)
+  A.clase = function (sel, cl) { var e = document.querySelector('#tg-lam ' + sel); if (e) e.classList.add(cl); else falta('clase', sel); };
   A.ver = function (n) { var it = document.querySelectorAll('#tg-lam .it')[n]; if (it) it.classList.add('ver'); else falta('ver', 'elemento ' + n + ' de la lámina'); };
   A.verTodo = function (ms) {
     var l = document.querySelectorAll('#tg-lam .it');
@@ -698,6 +700,8 @@
   }
   $('#tg-iniciar').onclick = async function () {
     if (!window.TG_SILENCIO) { this.textContent = 'Preparando la voz…'; await esperarVoz(); }
+    // Apertura oscura (guion de DATIC): la lámina cubre la app ANTES de que la portada se desvanezca
+    if (G[0].oscuro) A.lamina('<div></div>', { oscuro: true });
     var pt = $('#tg-portada'); pt.style.opacity = 0; setTimeout(function () { pt.remove(); }, 1000);
     document.body.classList.add('tg-activo', 'tg-reflector'); caja.classList.add('ver');
     var desde = +(q.get('paso') || 0);

@@ -119,3 +119,54 @@
 #tg-lam .portada-pdf small{margin-top:auto;color:#6b7a99;font-size:12px}
 
 @media (max-width:900px){#tg-lam .g3,#tg-lam .g4{grid-template-columns:repeat(2,1fr)}#tg-lam .vs{grid-template-columns:1fr}#tg-lam .vs .flecha{display:none}}
+
+/* ===== APERTURA CINEMÁTICA (cambio de Erika, 8-dic-2026): fondo oscuro, palabras al ritmo de la voz ===== */
+#tg-lam.oscuro{background:radial-gradient(900px 600px at 50% 45%,#0b1f45 0%,#030a19 60%,#01050d 100%)}
+#tg-lam .cine{font-size:clamp(30px,4vw,60px);font-weight:700;line-height:1.2;letter-spacing:-.015em;text-align:center;max-width:22ch;margin:0 auto}
+#tg-lam .cine span{display:inline-block;opacity:0;transform:translateY(12px);filter:blur(6px);animation:tgPal .7s cubic-bezier(.22,.61,.36,1) forwards}
+#tg-lam .cine em{font-style:normal;color:#d4a72c}
+@keyframes tgPal{to{opacity:1;transform:none;filter:none}}
+#tg-lam .organismos{display:flex;justify-content:center;gap:clamp(18px,4vw,60px);margin-top:34px}
+#tg-lam .org{text-align:center;width:clamp(120px,14vw,190px)}
+#tg-lam .org i{display:grid;place-items:center;margin:0 auto 12px;width:clamp(70px,7vw,100px);height:clamp(70px,7vw,100px);border-radius:50%;
+  border:1.5px solid rgba(212,167,44,.7);color:#d4a72c;font-size:clamp(28px,3vw,40px);background:rgba(212,167,44,.08)}
+#tg-lam .org b{font-size:clamp(16px,1.5vw,22px)}
+#tg-lam .org small{display:block;color:#9db0d6;margin-top:6px;font-size:clamp(12px,1vw,15px)}
+#tg-lam .plazo{display:inline-flex;align-items:center;gap:12px;margin-top:20px;padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.2);
+  font-family:Consolas,monospace;font-size:clamp(16px,1.6vw,22px);color:#cdd9f2;transition:all .8s}
+#tg-lam .plazo.rojo{border-color:#ff7a66;color:#ff7a66;background:rgba(255,99,82,.12);box-shadow:0 0 40px rgba(255,99,82,.25)}
+#tg-lam .centro{text-align:center}
+#tg-lam .marca-ce{font-size:clamp(52px,8vw,120px);font-weight:800;letter-spacing:-.03em;line-height:1;opacity:0;transform:scale(.94);transition:all 1.2s cubic-bezier(.22,.61,.36,1)}
+#tg-lam .marca-ce.ver{opacity:1;transform:none}
+#tg-lam .marca-ce span{color:#d4a72c}
+/* Hoja de cálculo ilustrativa: filas que se desplazan y fechas que se ponen rojas */
+#tg-lam .hoja{position:relative;height:clamp(220px,32vh,320px);overflow:hidden;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+  background:#f4f6fa;color:#1d2a44;font-family:Calibri,Arial,sans-serif;font-size:clamp(12px,1vw,15px);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(180deg,transparent,#000 14%,#000 86%,transparent)}
+#tg-lam .hoja .rodar{animation:tgRodar 16s linear infinite}
+#tg-lam .hoja .f{display:grid;grid-template-columns:42px 1.2fr 1.6fr 1fr 1fr;border-bottom:1px solid #d5dbe6}
+#tg-lam .hoja .f span{padding:7px 10px;border-right:1px solid #d5dbe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tg-lam .hoja .f span:first-child{background:#e6eaf2;color:#6b7a99;text-align:center}
+#tg-lam .hoja .f .fe{transition:background .6s,color .6s}
+#tg-lam .hoja.vence .f .fe.v{background:#ffd8d2;color:#b8321f;font-weight:700}
+#tg-lam .hoja.lupa .f:nth-child(odd){animation:tgLupa 4s ease-in-out infinite}
+@keyframes tgRodar{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@keyframes tgLupa{0%,100%{background:transparent}50%{background:rgba(212,167,44,.22)}}
+#tg-lam .pregunta{font-size:clamp(34px,4.6vw,70px);font-weight:800;line-height:1.15;text-align:center;letter-spacing:-.02em}
+#tg-lam .pregunta em{font-style:normal;color:#d4a72c}
+#tg-lam .uno{display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,60px)}
+#tg-lam .uno .persona{font-size:clamp(70px,9vw,130px);color:#d4a72c}
+
+/* Bloque reservado «transformación digital»: papel → pantalla */
+#tg-lam .papel-pantalla{display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,60px)}
+#tg-lam .papel,#tg-lam .pantalla{width:clamp(180px,20vw,280px);aspect-ratio:3/4;border-radius:8px;padding:22px 20px;display:flex;flex-direction:column;gap:10px}
+#tg-lam .papel{background:#f3eee2;color:#5b5140;transform:rotate(-3deg);box-shadow:0 30px 70px rgba(0,0,0,.5)}
+#tg-lam .papel i{display:block;height:7px;border-radius:4px;background:#cfc6b3;width:100%}
+#tg-lam .pantalla{aspect-ratio:4/3;background:#0b1f45;border:1.5px solid rgba(212,167,44,.7);box-shadow:0 0 60px rgba(15,79,184,.45)}
+#tg-lam .pantalla i{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.25)}
+#tg-lam .papel em,#tg-lam .pantalla em{font-style:normal;margin-top:auto;font-size:13px;opacity:.8}
+#tg-lam .barra-pp{height:6px;background:linear-gradient(90deg,#0f4fb8 0 40%,#d4a72c 40% 60%,#c8102e 60%);border-radius:3px}
+#tg-lam .semaforo{display:flex;gap:8px}
+#tg-lam .semaforo span{flex:1;height:40px;border-radius:8px}
+#tg-lam .semaforo .r{background:#ff7a66}#tg-lam .semaforo .y{background:#d4a72c}#tg-lam .semaforo .g{background:#4ad991}
+#tg-lam .flecha-pp{color:#d4a72c;font-size:34px}
