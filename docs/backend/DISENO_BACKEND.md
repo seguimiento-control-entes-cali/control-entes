@@ -1841,7 +1841,7 @@ compartida, máximo 1 conexión, 0 falsos 503), H-V2 (prueba para la mutación V
 desfasadas). 11 mutaciones propias, todas detectadas al final. Opinión sin cambio: `no_configurada` debería ser 503 en
 `produccion` (decisión del coordinador).
 
-## 24. Contrato de errores, candado de la carga, tamaño del pool y «listo» en producción (8-dic-2026; implementador; **sin validar**)
+## 24. Contrato de errores, candado de la carga, tamaño del pool y «listo» en producción (8-dic-2026; implementador; **validado con correcciones de pruebas**, `VALIDACION_PR_140.md`)
 
 Rama `fix/backend-auditoria-c-contrato` (desde main `a4fbc4b`). Cierra AD-32, AD-35 y AD-38 de
 `docs/backend/AUDITORIA_DATIC_BLOQUE_C.md` y aplica la decisión del coordinador sobre `/salud/lista` (opinión del
@@ -1941,4 +1941,4 @@ En `CE_ENTORNO=produccion` sin `CE_BD_URL` (y sin pool): `503 {"estado":"no_list
   curso…» si dos copias cargan a la vez.
 - Para DATIC/operación: con `CE_ENTORNO=produccion` y sin `CE_BD_URL`, el proxy verá 503 en `/salud/lista`.
 - Por verificar: el candado con el rol `authenticated` de Supabase (B-43); el límite del pooler para fijar
-  `CE_BD_POOL_MAX` (P-06, B-44). Validación independiente: pendiente.
+  `CE_BD_POOL_MAX` (P-06, B-44). Validación independiente: hecha (`VALIDACION_PR_140.md`, APROBADO CON CORRECCIONES: 4 pruebas nuevas del validador, sin cambios en `src/`; hallazgos bajos V-1 a V-4).
