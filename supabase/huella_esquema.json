@@ -3408,7 +3408,7 @@
       "nombre": "acc_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((user_id = auth.uid()) AND (current_rol() IS NOT NULL))"
+      "verificando": "((user_id = ( SELECT auth.uid() AS uid)) AND (( SELECT current_rol() AS current_rol) IS NOT NULL))"
     },
     {
       "orden": "SELECT",
@@ -3417,7 +3417,7 @@
       ],
       "tabla": "accesos",
       "nombre": "acc_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR (user_id = auth.uid()))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR (user_id = ( SELECT auth.uid() AS uid)))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3428,7 +3428,7 @@
       ],
       "tabla": "alertas_log",
       "nombre": "alertas_read",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3439,7 +3439,7 @@
       ],
       "tabla": "archivo_documentos",
       "nombre": "archivo_doc_leer",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3450,7 +3450,7 @@
       ],
       "tabla": "archivo_documentos",
       "nombre": "archivo_doc_leer_dep",
-      "usando": "((COALESCE(current_rol(), ''::text) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (subido_por = auth.uid()))",
+      "usando": "((COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (subido_por = ( SELECT auth.uid() AS uid)))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3461,9 +3461,9 @@
       ],
       "tabla": "archivo_documentos",
       "nombre": "archivo_doc_papelera",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "DELETE",
@@ -3472,7 +3472,7 @@
       ],
       "tabla": "archivo_documentos",
       "nombre": "archivo_doc_purgar",
-      "usando": "((COALESCE(current_rol(), ''::text) = 'admin'::text) AND (eliminado_at IS NOT NULL))",
+      "usando": "((COALESCE(( SELECT current_rol() AS current_rol), ''::text) = 'admin'::text) AND (eliminado_at IS NOT NULL))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3485,7 +3485,7 @@
       "nombre": "archivo_doc_subir",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "INSERT",
@@ -3496,7 +3496,7 @@
       "nombre": "archivo_doc_subir_dep",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((COALESCE(current_rol(), ''::text) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (subido_por = auth.uid()) AND (plan_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM pm_planes p\n  WHERE (p.id = archivo_documentos.plan_id))))"
+      "verificando": "((COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (subido_por = ( SELECT auth.uid() AS uid)) AND (plan_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM pm_planes p\n  WHERE (p.id = archivo_documentos.plan_id))))"
     },
     {
       "orden": "SELECT",
@@ -3505,7 +3505,7 @@
       ],
       "tabla": "audit_log",
       "nombre": "audit_read",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3516,7 +3516,7 @@
       ],
       "tabla": "config",
       "nombre": "config_read",
-      "usando": "(current_rol() IS NOT NULL)",
+      "usando": "(( SELECT current_rol() AS current_rol) IS NOT NULL)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3527,9 +3527,9 @@
       ],
       "tabla": "config",
       "nombre": "config_write",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -3538,7 +3538,7 @@
       ],
       "tabla": "cruce_revision",
       "nombre": "cruce_read",
-      "usando": "(current_rol() IS NOT NULL)",
+      "usando": "(( SELECT current_rol() AS current_rol) IS NOT NULL)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3549,9 +3549,9 @@
       ],
       "tabla": "cruce_revision",
       "nombre": "cruce_write",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3560,7 +3560,7 @@
       ],
       "tabla": "cuentas_eventos",
       "nombre": "cuentas_eventos_read",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3573,7 +3573,7 @@
       "nombre": "deps_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -3582,7 +3582,7 @@
       ],
       "tabla": "dependencias",
       "nombre": "deps_read",
-      "usando": "(current_rol() IS NOT NULL)",
+      "usando": "(( SELECT current_rol() AS current_rol) IS NOT NULL)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3593,9 +3593,9 @@
       ],
       "tabla": "dependencias",
       "nombre": "deps_upd",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "INSERT",
@@ -3606,7 +3606,7 @@
       "nombre": "dir_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3615,7 +3615,7 @@
       ],
       "tabla": "directorio",
       "nombre": "dir_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = current_dep_name())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = ( SELECT current_dep_name() AS current_dep_name))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3626,9 +3626,9 @@
       ],
       "tabla": "directorio",
       "nombre": "dir_upd",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text]))"
     },
     {
       "orden": "INSERT",
@@ -3639,7 +3639,7 @@
       "nombre": "entes_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -3648,7 +3648,7 @@
       ],
       "tabla": "entes",
       "nombre": "entes_read",
-      "usando": "(current_rol() IS NOT NULL)",
+      "usando": "(( SELECT current_rol() AS current_rol) IS NOT NULL)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3659,9 +3659,9 @@
       ],
       "tabla": "entes",
       "nombre": "entes_upd",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -3670,7 +3670,7 @@
       ],
       "tabla": "eventos_sistema",
       "nombre": "eventos_leer",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3681,9 +3681,9 @@
       ],
       "tabla": "eventos_sistema",
       "nombre": "eventos_revisar",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -3692,7 +3692,7 @@
       ],
       "tabla": "historico_cargas",
       "nombre": "hcargas_read",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3703,7 +3703,7 @@
       ],
       "tabla": "historico_requerimientos",
       "nombre": "hist_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = current_dep_name())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = ( SELECT current_dep_name() AS current_dep_name))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3716,7 +3716,7 @@
       "nombre": "inf_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((generado_por = auth.uid()) AND (current_rol() IS NOT NULL))"
+      "verificando": "((generado_por = ( SELECT auth.uid() AS uid)) AND (( SELECT current_rol() AS current_rol) IS NOT NULL))"
     },
     {
       "orden": "SELECT",
@@ -3725,7 +3725,7 @@
       ],
       "tabla": "informes",
       "nombre": "inf_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR (generado_por = auth.uid()))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR (generado_por = ( SELECT auth.uid() AS uid)))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3738,7 +3738,7 @@
       "nombre": "notif_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3747,7 +3747,7 @@
       ],
       "tabla": "notificaciones",
       "nombre": "notif_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = current_dep_name())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (organismo = ( SELECT current_dep_name() AS current_dep_name))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3758,7 +3758,7 @@
       ],
       "tabla": "pm_acciones",
       "nombre": "pm_acc_del",
-      "usando": "((current_rol() = 'admin'::text) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
+      "usando": "((( SELECT current_rol() AS current_rol) = 'admin'::text) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep)) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3771,7 +3771,7 @@
       "nombre": "pm_acc_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.dependencia_id = current_dep()) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))"
+      "verificando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep)) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.dependencia_id = ( SELECT current_dep() AS current_dep)) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))"
     },
     {
       "orden": "SELECT",
@@ -3791,9 +3791,9 @@
       ],
       "tabla": "pm_acciones",
       "nombre": "pm_acc_upd",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep()) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep)) AND (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.id = pm_acciones.hallazgo_id) AND (h.formulacion_estado = ANY (ARRAY['borrador'::text, 'devuelto'::text])))))))",
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))"
+      "verificando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))"
     },
     {
       "orden": "SELECT",
@@ -3802,7 +3802,7 @@
       ],
       "tabla": "pm_avances",
       "nombre": "pm_av_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3813,7 +3813,7 @@
       ],
       "tabla": "pm_avisos",
       "nombre": "pm_avisos_leer",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3824,7 +3824,7 @@
       ],
       "tabla": "pm_hallazgos",
       "nombre": "pm_hall_del",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3837,7 +3837,7 @@
       "nombre": "pm_hall_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3846,7 +3846,7 @@
       ],
       "tabla": "pm_hallazgos",
       "nombre": "pm_hall_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND ((dependencia_id = current_dep()) OR (EXISTS ( SELECT 1\n   FROM pm_acciones a\n  WHERE ((a.hallazgo_id = pm_hallazgos.id) AND (a.dependencia_id = current_dep())))))))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND ((dependencia_id = ( SELECT current_dep() AS current_dep)) OR (EXISTS ( SELECT 1\n   FROM pm_acciones a\n  WHERE ((a.hallazgo_id = pm_hallazgos.id) AND (a.dependencia_id = ( SELECT current_dep() AS current_dep))))))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3857,9 +3857,9 @@
       ],
       "tabla": "pm_hallazgos",
       "nombre": "pm_hall_upd",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))",
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))"
+      "verificando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))"
     },
     {
       "orden": "SELECT",
@@ -3868,7 +3868,7 @@
       ],
       "tabla": "pm_informes_avance",
       "nombre": "pm_inf_read",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3879,9 +3879,9 @@
       ],
       "tabla": "pm_informes_avance",
       "nombre": "pm_inf_write",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "DELETE",
@@ -3890,7 +3890,7 @@
       ],
       "tabla": "pm_planes",
       "nombre": "pm_planes_del",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3903,7 +3903,7 @@
       "nombre": "pm_planes_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3912,7 +3912,7 @@
       ],
       "tabla": "pm_planes",
       "nombre": "pm_planes_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND ((created_by = auth.uid()) OR (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.plan_id = pm_planes.id) AND (h.dependencia_id = current_dep())))) OR (EXISTS ( SELECT 1\n   FROM pm_acciones a\n  WHERE ((a.plan_id = pm_planes.id) AND (a.dependencia_id = current_dep())))))))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND ((created_by = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1\n   FROM pm_hallazgos h\n  WHERE ((h.plan_id = pm_planes.id) AND (h.dependencia_id = ( SELECT current_dep() AS current_dep))))) OR (EXISTS ( SELECT 1\n   FROM pm_acciones a\n  WHERE ((a.plan_id = pm_planes.id) AND (a.dependencia_id = ( SELECT current_dep() AS current_dep))))))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3923,9 +3923,9 @@
       ],
       "tabla": "pm_planes",
       "nombre": "pm_planes_upd",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3934,7 +3934,7 @@
       ],
       "tabla": "pm_prorrogas",
       "nombre": "pm_pror_read",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3945,9 +3945,9 @@
       ],
       "tabla": "pm_prorrogas",
       "nombre": "pm_pror_write",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3956,7 +3956,7 @@
       ],
       "tabla": "pm_restauraciones",
       "nombre": "pm_rest_read",
-      "usando": "(COALESCE(current_rol(), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3967,7 +3967,7 @@
       ],
       "tabla": "pm_traslados",
       "nombre": "pm_tras_read",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -3978,9 +3978,9 @@
       ],
       "tabla": "pm_traslados",
       "nombre": "pm_tras_write",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
       "orden": "SELECT",
@@ -3989,7 +3989,7 @@
       ],
       "tabla": "profiles",
       "nombre": "profiles_read",
-      "usando": "((id = auth.uid()) OR (current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])))",
+      "usando": "((id = ( SELECT auth.uid() AS uid)) OR (( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -4000,9 +4000,9 @@
       ],
       "tabla": "profiles",
       "nombre": "profiles_upd",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "INSERT",
@@ -4013,7 +4013,7 @@
       "nombre": "req_ins",
       "usando": null,
       "permisiva": "PERMISSIVE",
-      "verificando": "((current_rol() = 'admin'::text) OR ((current_rol() = 'enlace'::text) AND (dependencia_id = current_dep())))"
+      "verificando": "((( SELECT current_rol() AS current_rol) = 'admin'::text) OR ((( SELECT current_rol() AS current_rol) = 'enlace'::text) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))"
     },
     {
       "orden": "SELECT",
@@ -4022,7 +4022,7 @@
       ],
       "tabla": "requerimientos",
       "nombre": "req_read",
-      "usando": "((current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((current_rol() = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = current_dep())))",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) = ANY (ARRAY['secretario'::text, 'enlace'::text])) AND (dependencia_id = ( SELECT current_dep() AS current_dep))))",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -4033,9 +4033,9 @@
       ],
       "tabla": "requerimientos",
       "nombre": "req_upd",
-      "usando": "(current_rol() = 'admin'::text)",
+      "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = 'admin'::text)"
+      "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
       "orden": "SELECT",
@@ -4044,7 +4044,7 @@
       ],
       "tabla": "tema_manual",
       "nombre": "tema_read",
-      "usando": "(current_rol() IS NOT NULL)",
+      "usando": "(( SELECT current_rol() AS current_rol) IS NOT NULL)",
       "permisiva": "PERMISSIVE",
       "verificando": null
     },
@@ -4055,9 +4055,9 @@
       ],
       "tabla": "tema_manual",
       "nombre": "tema_write",
-      "usando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
       "permisiva": "PERMISSIVE",
-      "verificando": "(current_rol() = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
+      "verificando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))"
     }
   ],
   "disparadores": [
