@@ -102,7 +102,7 @@ Cuerpo: NO un diccionario libre como en la 3.0 (`Record<string, unknown>`), sino
 columnas que las pantallas escriben (`features/planes/Formularios.tsx`, `Formulacion.tsx`, `Norma.tsx`) y `extra=
 "forbid"`; las columnas que llena la base (`id`, `created_*`, `updated_at`, `formulacion_*` de la función) quedan fuera.
 `pror` e `inf` también van por `guardar` en la 3.0: se dejan para la parte 4 (prórrogas) y la parte 3 (informes). Guardas
-que deciden: disparadores `pm_acciones_rol_guard` (28:157-191), la guarda de formulación del 40 (40:154-157) y H1 del
+que deciden: disparadores `pm_acciones_rol_guard` (28:157-191), la guarda de formulación del 40 (`pm_hallazgos_rol_guard`, 40:102-173; bloquea a la dependencia en 40:157-160 y al Super administrador en 40:149-156) y H1 del
 40 (suscribir solo con todo validado). Pruebas clave: la dependencia no cambia causa/acciones de un hallazgo enviado o
 validado (40); el Super administrador no cambia la formulación (decisión de Erika del 5-dic, CLAUDE.md); restricciones
 `pm_hallazgos_numero_unq` y `pm_acciones_fechas_ok` → textos de `errorPlanes`.
