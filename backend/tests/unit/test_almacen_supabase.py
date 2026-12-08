@@ -374,13 +374,23 @@ def test_con_servidor_local_un_error_trae_su_cuerpo_para_clasificarlo() -> None:
             asyncio.run(a.enlace_temporal(_usuario(), "soportes", "2026/X_1.pdf", 300))
 
 
-def test_con_servidor_local_no_sigue_redirecciones() -> None:
-    destino = "http://127.0.0.1:9/robado"
-    with servidor(lambda h: responder(h, 302, b"", {"Location": destino})) as (base, recibidas):
+@pytest.mark.parametrize("estado", [301, 302, 303, 307, 308])
+def test_con_servidor_local_no_sigue_redirecciones(estado: int) -> None:
+    """La redirección apunta al MISMO servidor (validador B-37): si el transporte la siguiera, el servidor anotaría una
+    segunda petición con el token. Antes apuntaba a un puerto cerrado (127.0.0.1:9) y la mutación «seguir
+    redirecciones» pasaba sin ser detectada: la conexión rechazada daba el mismo error que no seguirla."""
+
+    def atiende(h: BaseHTTPRequestHandler) -> None:
+        if h.path.endswith("/robado"):
+            responder(h, 200, b"[]")
+        else:
+            responder(h, estado, b"", {"Location": "/storage/v1/robado"})
+
+    with servidor(atiende) as (base, recibidas):
         a = AlmacenSupabase(base, CLAVE)
         with pytest.raises(AlmacenNoDisponible):
             asyncio.run(a.listar(_usuario(), "plantillas", "oficio"))
-    assert len(recibidas) == 1  # una sola petición: la redirección no se siguió
+    assert [r["ruta"] for r in recibidas] == ["/storage/v1/object/list/plantillas"]  # el token no viajó a otro sitio
 
 
 def test_con_servidor_local_una_respuesta_enorme_se_corta() -> None:

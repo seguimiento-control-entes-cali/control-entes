@@ -33,6 +33,8 @@ from control_entes.core.bd import crear_pool, registrar_manejadores_bd
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.errores import registrar_manejadores
+from control_entes.core.funciones import FuncionesNoConectadas, FuncionesServidor
+from control_entes.core.funciones_supabase import FuncionesSupabase
 from control_entes.core.limite_frecuencia import RegistroDeLimitadores
 from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
@@ -47,11 +49,13 @@ from control_entes.modules.actividad.api.rutas import router as router_actividad
 from control_entes.modules.auditoria.api.rutas import router as router_auditoria
 from control_entes.modules.catalogos.api.rutas import router as router_catalogos
 from control_entes.modules.cruces.api.rutas import router as router_cruces
+from control_entes.modules.cuentas.api.rutas import router as router_cuentas
 from control_entes.modules.directorio.api.rutas import router as router_directorio
 from control_entes.modules.historico.api.rutas import router as router_historico
 from control_entes.modules.identidad.api.rutas import router as router_identidad
 from control_entes.modules.planes.api.rutas import router as router_planes
 from control_entes.modules.requerimientos.api.rutas import router as router_requerimientos
+from control_entes.modules.sistema.api.rutas import router as router_sistema
 
 
 class Salud(BaseModel):
@@ -104,18 +108,32 @@ def _almacen_de_config(config: Config) -> AlmacenArchivos:
     return AlmacenNoConectado()
 
 
+def _funciones_de_config(config: Config) -> FuncionesServidor:
+    """B-37: ``CE_FUNCIONES_MODO=supabase`` → Edge Functions con el token del usuario; si no, 503 a todo."""
+    if config.funciones_modo == "supabase":
+        if not config.supabase_url or not config.clave_publicable:
+            raise RuntimeError("CE_FUNCIONES_MODO=supabase necesita CE_SUPABASE_URL y CE_SUPABASE_CLAVE_PUBLICABLE")
+        return FuncionesSupabase.desde_proyecto(config.supabase_url, config.clave_publicable)
+    return FuncionesNoConectadas()
+
+
 def crear_app(
     config: Config,
     verificador: VerificadorToken | None = None,
     perfiles: ProveedorPerfiles | None = None,
     pool: asyncpg.Pool[asyncpg.Record] | None = None,
     almacen: AlmacenArchivos | None = None,
+    funciones: FuncionesServidor | None = None,
 ) -> FastAPI:
     """Crea la aplicación. ``verificador``, ``perfiles``, ``pool`` y ``almacen`` solo los inyectan las pruebas.
 
     Almacén de archivos (B-30 y B-34): el inyectado (las pruebas usan ``core/almacen.AlmacenEnMemoria``); si no, con
     ``CE_ALMACEN_MODO=supabase`` el adaptador real de Storage (``core/almacen_supabase.AlmacenSupabase``, con el token
     de cada usuario) y, por defecto, ``AlmacenNoConectado`` (503).
+
+    Funciones del servidor (B-37): las inyectadas; si no, con ``CE_FUNCIONES_MODO=supabase`` las Edge Functions con el
+    token de cada usuario (``core/funciones_supabase.FuncionesSupabase``) y, por defecto, ``FuncionesNoConectadas``
+    (503).
 
     Perfiles: los inyectados; si no, ``PerfilesBd`` cuando hay base (``pool`` o ``CE_BD_URL``); si no,
     ``PerfilesVacios`` (nadie tiene perfil: 403).
@@ -142,6 +160,7 @@ def crear_app(
     app.state.verificador = verificador or VerificadorRechazaTodo()
     app.state.pool = pool
     app.state.almacen = almacen or _almacen_de_config(config)
+    app.state.funciones = funciones or _funciones_de_config(config)
     app.state.limitadores = RegistroDeLimitadores()  # límites de frecuencia de esta copia (P-10)
     hay_base = pool is not None or bool(config.bd_url)
     app.state.perfiles = perfiles or (PerfilesBd(lambda: app.state.pool) if hay_base else PerfilesVacios())
@@ -169,6 +188,8 @@ def crear_app(
     app.include_router(router_cruces)
     app.include_router(router_historico)
     app.include_router(router_requerimientos)
+    app.include_router(router_sistema)
+    app.include_router(router_cuentas)
     app.include_router(router_planes)
 
     sin_regla = rutas_sin_politica(app)
