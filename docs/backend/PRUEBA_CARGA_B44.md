@@ -349,15 +349,30 @@ Con lo medido hasta hoy (solo la parte 2; la parte 1 sigue por medir):
 
 ## 10. Ensayo local muy pequeño (8-dic-2026)
 
-**No se pudo correr.**
+**Corrido** el 8-dic-2026 a las 16:05 UTC, en el portátil. Era solo para comprobar que la herramienta funciona de
+punta a punta: no mide capacidad.
 
-* El ensayo era de 5 usuarios, 20 s y volumen ×1, con PostgreSQL local en el puerto 54329.
-* Se lanzó con el script de candado que comparten los agentes del portátil.
-* Al cerrar esta entrega el candado seguía ocupado por las pruebas de otros agentes, y el ensayo no llegó a empezar.
-* No se corrió sin candado, para no cargar el portátil (hay un máximo de agentes con pruebas pesadas).
+Condiciones:
 
-En su lugar valen las 9 corridas reales de Actions (§8.2), que usan la misma herramienta a escala completa. **Por
-correr** cuando el candado esté libre.
+* 5 usuarios, rampa de 5 s, meseta de 20 s y pausa de 1 a 2 s;
+* volumen ×1, con PostgreSQL 17 local en el puerto 54329;
+* bajo el candado que comparten los agentes, después de esperar unos 65 minutos a que lo soltaran otros agentes.
+
+Salida real (resumen):
+
+* «Base lista en 15.9 s», con 204 requerimientos, 3651 filas de histórico, 493 de auditoría y 97 cuentas usables.
+* «Cumple el criterio: SÍ»: 89 peticiones en la meseta (4,13 por s), 0 respuestas 5xx y 0 respuestas 4xx.
+* El peor p95 fue el de directorio, 0,827 s; el de histórico, 0,615 s.
+* Cadena de auditoría `ok` antes y después: 493 filas, 0,053 s / 0,065 s.
+* `salida=0`.
+
+Lo que **no** cubrió este ensayo:
+
+* En 20 s con 5 usuarios **no salió ninguna escritura** (el volumen quedó igual antes y después). Las escrituras sí
+  se midieron en Actions (§8.2).
+
+Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la base desechable se borró
+(`psql … select datname from pg_database`).
 
 ## 11. Por verificar
 
@@ -370,5 +385,4 @@ correr** cuando el candado esté libre.
 * Repetir la parte 2 con la corrección de `plan_detalle` (`372abcf`) y, más adelante, con 2 copias del backend.
 * Los pesos de la mezcla contra el uso real.
 * Cuerpos en el tope de cada ruta (§7).
-* Ensayo local pequeño (§10).
 * Validación por otro agente (CLAUDE.md, regla 4).
