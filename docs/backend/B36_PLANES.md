@@ -2,11 +2,11 @@
 
 Rama `feat/backend-b36-planes`, creada desde `feat/backend-b34-35` (a04df80, ya validada; mismo contenido que el PR
 #119 unido a main). No toca la 2.x, la 3.0, los scripts de `supabase/` ni Supabase. Implementador del 7-dic-2026;
-**SIN validar por otro agente**.
+partes 1, 2 y 3 validadas por otro agente (`VALIDACION_B36_PARTE1.md`, `_PARTE2.md`, `_PARTE3.md`).
 
 El módulo se hace en 4 partes (`PLAN_CONSTRUCCION.md`, fila B-36): (1) lectura, (2) escrituras, (3) avances y
 documentos, (4) importación, papelera, prórrogas y formulación. Este archivo cuenta la parte 1 (§1), la parte 2 (§3, escrituras;
-SIN validar) y deja el plan exacto de las partes 3 y 4 (§2).
+validada), la parte 3 (§4, validada) y deja el plan exacto de las partes 3 y 4 (§2).
 
 ## 1. Parte 1 · lectura (hecha)
 
@@ -90,7 +90,7 @@ la base tal cual (422); el backend NUNCA escribe en `audit_log` (lo hacen los di
 de unidad, contrato, matriz y su integración en base aparte, y validada por otro agente antes de la siguiente.
 Las funciones de `public` ya están en la lista blanca de `core/sql_permitido.py` (comprobado con `grep` el 7-dic-2026).
 
-### Parte 2 · escrituras de plan, hallazgo, acción, traslado (tablas) · HECHA el 7-dic-2026 (§3, sin validar)
+### Parte 2 · escrituras de plan, hallazgo, acción, traslado (tablas) · HECHA el 7-dic-2026 (§3, validada)
 
 | Ruta propuesta | Contrato | Hoy en la 3.0 | Quién (la base) |
 |---|---|---|---|
@@ -107,7 +107,7 @@ que deciden: disparadores `pm_acciones_rol_guard` (28:157-191), la guarda de for
 validado (40); el Super administrador no cambia la formulación (decisión de Erika del 5-dic, CLAUDE.md); restricciones
 `pm_hallazgos_numero_unq` y `pm_acciones_fechas_ok` → textos de `errorPlanes`.
 
-### Parte 3 · avances y documentos (Storage + RPC, como B-35) · HECHA el 8-dic-2026 (§4, sin validar; citas de esta tabla verificadas contra los scripts el 8-dic-2026)
+### Parte 3 · avances y documentos (Storage + RPC, como B-35) · HECHA el 8-dic-2026 (§4, validada; citas de esta tabla verificadas contra los scripts el 8-dic-2026)
 
 | Ruta propuesta | Contrato | Hoy | Quién |
 |---|---|---|---|
@@ -144,7 +144,7 @@ modelo de entrada se arma con sus campos y topes de tamaño, y la prueba de pari
 `pm_papelera` y `pm_restaurar` leen `audit_log`: probar que una dependencia no recupera nada ajeno. «Registrar la
 suscripción» (script 43, aún no escrito) cambiará la parte 2 o la 4: revisar el contrato cuando se una.
 
-## 3. Parte 2 · escrituras de plan, hallazgo, acción y traslado (hecha el 7-dic-2026, SIN validar por otro agente)
+## 3. Parte 2 · escrituras de plan, hallazgo, acción y traslado (hecha el 7-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE2.md`)
 
 Rama `feat/backend-b36-p2` (desde la parte 1; unida con `origin/main` 0207747, PR #126). No toca la 2.x, la 3.0,
 `supabase/` ni Supabase.
@@ -233,7 +233,7 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 - El hallazgo 1 de §3.4 (decisión de negocio).
 - «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /plan`.
 
-## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, SIN validar por otro agente)
+## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE3.md`)
 
 Rama `feat/backend-b36-p3` (desde la parte 2 validada; unida con `origin/main` 986224a, que trae la parte 2 y B-37).
 No toca la 2.x, la 3.0, `supabase/` ni Supabase. Archivos nuevos en `backend/src/control_entes/modules/planes/`:

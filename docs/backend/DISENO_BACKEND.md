@@ -1577,7 +1577,7 @@ literal (`case when 'col' = any($1)`); 0 filas → 403 si la fila se ve, 404 si 
 4 skipped, 9 xfailed`; integración (escrituras, matriz y lectura de planes) `113 passed`; ruff, formato, mypy,
 lint-imports, `openapi --revisar` y `esquema_conocido --revisar` en verde; 8 mutaciones detectadas.
 
-### 19.2 Parte 3: avances y documentos (B-36; 8-dic-2026, implementador; SIN validar por otro agente)
+### 19.2 Parte 3: avances y documentos (B-36; 8-dic-2026; validada por otro agente: `docs/backend/VALIDACION_B36_PARTE3.md`)
 
 Rama `feat/backend-b36-p3`; detalle en `docs/backend/B36_PLANES.md` §4. 8 rutas bajo `/api/v1/planes`: reportar
 avance (secretario y enlace; Storage «soportes» + `pm_reportar_avance`, 47:161-221), revisar avance (admin y control
