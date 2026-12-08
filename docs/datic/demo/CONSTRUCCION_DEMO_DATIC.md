@@ -66,9 +66,7 @@ coordinador, §2) y dos detalles visibles tomados de las mismas fuentes del guio
 
 ## 3. Cambios al motor (todos en `motor.js`; la app no se tocó)
 
-1. **Voz**: 1) «Microsoft Gonzalo Online (Natural)» (Edge con internet); 2) otra voz natural es-CO; 3) voces naturales
-   masculinas de México y España; 4) cualquier es-CO; 5) cualquier es-\*. La portada muestra la voz elegida y avisa si no es
-   Gonzalo (`#tg-vozinfo`). Sincronización frase a frase como en la 3.3 (la siguiente frase espera a la voz y a la acción).
+1. **Voz** (CAMBIO de Erika, 8-dic-2026, noche: la voz «Microsoft Raúl» de Chrome le pareció horrible; quiere la más humana, puede ser de mujer): 1) Salome natural (es-CO); 2) Gonzalo natural (es-CO); 3) cualquier otra voz «Online (Natural)» en español (Colombia, luego Dalia y México, Elvira y España); 4) cualquier es-CO; 5) cualquier es-\*. Nombres neuronales verificados en la documentación oficial de Azure Speech (`es-CO-SalomeNeural`, `es-CO-GonzaloNeural`, `es-MX-DaliaNeural`, `es-ES-ElviraNeural`); el nombre visible en Edge se empareja por subcadenas (no confirmado en documentación oficial). La portada tiene un selector «Voz» (por defecto la primera del orden), el botón «Probar voz» y, si no hay voz natural, el aviso grande «Para la voz natural, abra este archivo en Microsoft Edge con internet». Velocidad y tono 1,0 (antes 1,25), pausa de 350 ms entre frases, 6 s de espera a que arranque una voz Online (se reintenta una vez) y tiempo de seguridad (700 ms por palabra + 6 s) si no llega el evento de fin. Sincronización frase a frase como en la 3.3. **Ojo**: a velocidad 1,0 la demo dura más que lo estimado (~12:00 con la voz anterior); hay que medirla.
 2. **Registro de tiempos**: cada frase registra su segundo de inicio en la consola (`[demo] m:ss · frase N · texto`) y en
    `sessionStorage.tg_tiempos`; al final, la duración total y una tabla (`console.table`). También `window.__tg.tiempos()`.
 3. **Registro de faltas**: toda acción cuyo elemento no aparece queda en la consola (`[demo] NO ENCONTRADO …`) y en
@@ -155,8 +153,8 @@ el texto `</head>`), escapa `</script` dentro del código y falla si queda algú
 Salidas (fuera del repositorio): `Proyecto-codigo-actual/presentaciones/Demo_DATIC_Control_de_Entes_3.0.html` y
 `Escritorio/Control de Entes - Entrega DATIC/Demo/Demo_DATIC_Control_de_Entes_3.0.html`.
 
-Último armado (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.835.457 bytes (tras la revisión del público, PR #155),
-SHA-256 `2483eccb58a101c0f49dca863b4923169d97f0f6034cd44f35716c50ebf27243`; en el HTML: 4 veces «servicios en la Oficina de la
+Último armado (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.838.384 bytes (tras el cambio de voz del 8-dic noche),
+SHA-256 `c8b42b19c4666842cb0da4863c4cc33b581c566da28c70b18b023fbed0e66c86`; en el HTML: 4 veces «servicios en la Oficina de la
 Secretaría Privada» y 0 del texto viejo, las frases 0b.1-0b.6, 5.6a y 7.0a, y `A.encender`. Comprobaciones estáticas del primer armado: 1 script de la app en línea,
 0 referencias a `assets/`, sin service worker ni manifiesto, sin direcciones de los proyectos de Supabase, título
 «Control de Entes 3.0 · Demostración para DATIC», orden título → estilos → app → capas → guion → motor; sintaxis de app,
