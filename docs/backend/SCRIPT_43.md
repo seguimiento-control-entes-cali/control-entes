@@ -99,3 +99,24 @@ verificar**). Brecha que cierra: B1 / PB2 de la matriz (`MATRIZ_PERMISOS_ROLES.m
 - Mostrar en la ficha del plan y en las exportaciones quién firmó (opcional; hoy solo se guarda y se edita).
 - Opcional (decisión de Erika): que «Importar Excel» lea nombre y cargo del archivo.
 - Por verificar: texto exacto del art. 65 de la REG-ORG-0073 y decreto de delegación de la Alcaldía.
+
+## 8. Firmante por defecto: el Alcalde (decisión de Erika del 8-dic-2026; agregado por el validador)
+
+Decisión: los planes los firma el Alcalde (REG-ORG-0073 de 2026, art. 65; texto exacto **por verificar**). El firmante por
+defecto es el Alcalde Distrital, con cargo «Alcalde Distrital de Santiago de Cali» y nombre configurable en Configuración;
+otro firmante (un delegado) solo por excepción.
+
+- **Base (43)**: dos columnas nuevas en `public.config`: `firmante_planes_nombre text not null default ''` y
+  `firmante_planes_cargo text not null default 'Alcalde Distrital de Santiago de Cali'`, con la restricción
+  `config_firmante_planes_largo` (hasta 200 caracteres). Las escribe solo el Super administrador (política `config_write`,
+  `01_schema.sql:339`); las leen todos los roles activos (`config_read`, `01:338`). La guarda de `pm_planes` NO cambia
+  (huella `5fb8d024…` igual): la base no impone el firmante por defecto, solo que haya nombre y cargo. Protección: se
+  detiene si alguna de esas columnas ya existe con otro tipo. Verificación: columna nueva `firmante_por_defecto`.
+- **3.0**: tarjeta «Quién firma los planes de mejoramiento» en Configuración (solo si la columna existe); la ventana
+  «Registrar la suscripción del plan» propone ese firmante en campos de solo lectura y la casilla «Lo firmó otra persona
+  (delegado): excepción» los habilita. Si el nombre del Alcalde no está configurado, la ventana lo dice y la base no deja
+  registrar sin nombre (hay que configurarlo o marcar la excepción). «Editar plan» sigue con los campos libres (camino
+  excepcional para corregir).
+- **Backend**: `core/esquema_conocido.py` regenerado. La ruta de configuración (`sistema`) todavía NO devuelve ni guarda
+  `firmante_planes_*` (`CAMPOS_CONFIGURACION`, `modules/sistema/dominio/modelos.py:24`): mismo pendiente que la escritura
+  del firmante (§7), antes de conectar los grupos de planes y de sistema (B-50).

@@ -5667,6 +5667,10 @@ select
 --            suscrito_nombre, suscrito_cargo      nombre y cargo de quien FIRMÓ el plan (representante legal o delegado);
 --            suscripcion_registrada_uid, _at      quién lo REGISTRÓ en la app y cuándo (las llena la base).
 --          La fecha de la firma es la columna que ya existe, fecha_suscripcion.
+--          Firmante por defecto (decisión de Erika del 8-dic-2026: los planes los firma el Alcalde, REG-ORG-0073 de 2026,
+--          art. 65): dos columnas nuevas en public.config, firmante_planes_nombre (vacío hasta que el Super administrador
+--          lo escriba en Configuración) y firmante_planes_cargo («Alcalde Distrital de Santiago de Cali»). La 3.0 las
+--          propone al registrar la suscripción; otro firmante (delegado) es la excepción. La base no las impone.
 --          Una función y un disparador NUEVOS (no reemplazan ninguno): public.pm_planes_suscripcion_guard() y
 --          trg_pm_suscripcion_registro, BEFORE INSERT OR UPDATE OF estado, fecha_suscripcion, suscrito_nombre,
 --          suscrito_cargo, suscripcion_registrada_uid, suscripcion_registrada_at. Con usuario y sin pm.interno:
@@ -5735,6 +5739,16 @@ begin
         r.column_name, r.data_type, v_esperado ->> r.column_name;
     end if;
   end loop;
+  if to_regclass('public.config') is null then
+    raise exception 'No existe la tabla public.config. No se cambió nada.';
+  end if;
+  for r in select c.column_name, c.data_type from information_schema.columns c
+            where c.table_schema = 'public' and c.table_name = 'config'
+              and c.column_name in ('firmante_planes_nombre', 'firmante_planes_cargo') loop
+    if r.data_type <> 'text' then
+      raise exception 'La columna config.% ya existe con el tipo % (se esperaba text). No se cambió nada.', r.column_name, r.data_type;
+    end if;
+  end loop;
   if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'pm_planes_suscripcion_guard') > 1 then
     raise exception 'Hay más de una función public.pm_planes_suscripcion_guard. No se cambió nada.';
   end if;
@@ -5771,6 +5785,21 @@ comment on column public.pm_planes.suscripcion_registrada_uid is
   'Cuenta que registró la suscripción en la app; la llena la base (script 43).';
 comment on column public.pm_planes.suscripcion_registrada_at is
   'Cuándo se registró la suscripción en la app; la llena la base (script 43).';
+-- Firmante por defecto de los planes (lo edita el Super administrador en Configuración: política config_write, 01:339)
+alter table public.config add column if not exists firmante_planes_nombre text not null default '';
+alter table public.config add column if not exists firmante_planes_cargo text not null
+  default 'Alcalde Distrital de Santiago de Cali';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.config'::regclass
+                   and conname = 'config_firmante_planes_largo') then
+    alter table public.config add constraint config_firmante_planes_largo
+      check (char_length(firmante_planes_nombre) <= 200 and char_length(firmante_planes_cargo) <= 200);
+  end if;
+end $$;
+comment on column public.config.firmante_planes_nombre is
+  'Nombre del Alcalde Distrital, firmante por defecto de los planes de mejoramiento (script 43; decisión del 8-dic-2026).';
+comment on column public.config.firmante_planes_cargo is
+  'Cargo del firmante por defecto de los planes de mejoramiento (script 43).';
 
 -- 3. Función del disparador (NO es security definer) --------------------------------------------------------------
 create or replace function public.pm_planes_suscripcion_guard()
@@ -5938,7 +5967,14 @@ select
   (select string_agg(tgname, ',' order by tgname) from pg_trigger
     where tgrelid = 'public.pm_planes'::regclass and not tgisinternal and tgname like 'trg\_pm\_planes\_%'
       and (tgtype & 2) = 2)
-    = 'trg_pm_planes_rol_guard,trg_pm_planes_suscribir_guard,trg_pm_planes_touch'               as orden_del_40_intacto;
+    = 'trg_pm_planes_rol_guard,trg_pm_planes_suscribir_guard,trg_pm_planes_touch'               as orden_del_40_intacto,
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'config' and data_type = 'text' and is_nullable = 'NO'
+      and ((column_name = 'firmante_planes_nombre' and column_default = '''''::text')
+           or (column_name = 'firmante_planes_cargo'
+               and column_default = '''Alcalde Distrital de Santiago de Cali''::text'))) = 2
+  and exists (select 1 from pg_constraint where conrelid = 'public.config'::regclass
+                and conname = 'config_firmante_planes_largo')                                  as firmante_por_defecto;
 
 -- >>>>>>>>>>>>>>>>>>>> 44_prorrogas_y_escalar.sql <<<<<<<<<<<<<<<<<<<<
 -- =====================================================================

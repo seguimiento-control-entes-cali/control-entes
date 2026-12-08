@@ -45,3 +45,10 @@ select policyname, cmd, qual, with_check
 
 -- (7) planes por estado (informativo). Si las columnas aún no existen, esta consulta solo cuenta por estado.
 select estado, count(*) as planes from public.pm_planes group by estado order by estado;
+
+-- (8) firmante por defecto en Configuración (decisión del 8-dic-2026). Antes del 43: 0 filas.
+select column_name, data_type, is_nullable, column_default
+  from information_schema.columns
+ where table_schema = 'public' and table_name = 'config'
+   and column_name in ('firmante_planes_nombre', 'firmante_planes_cargo')
+ order by column_name;

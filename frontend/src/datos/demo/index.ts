@@ -462,7 +462,10 @@ export function datosDemo(): Datos {
     avisos_activo: false,
     avisos_copia_correo: '',
     avisos_ultimo: null,
-    avisos_ultimo_detalle: ''
+    avisos_ultimo_detalle: '',
+    // Script 43: firmante por defecto de los planes (nombre ficticio en la demostración)
+    firmante_planes_nombre: 'Nombre Ficticio del Alcalde',
+    firmante_planes_cargo: 'Alcalde Distrital de Santiago de Cali'
   };
   const soloEnDemo = (que: string) => new ErrorDatos('otro', 'En modo demostración ' + que);
   // Cuentas de la pantalla Cuentas y roles (copia editable; el ingreso de la demo sigue usando PERFILES_DEMO)

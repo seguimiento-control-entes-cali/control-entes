@@ -275,7 +275,7 @@ async function bateria(d, activo = true) {
   const audit0 = (await d.query('select count(*)::int as c from public.audit_log')).rows[0].c;
   const v1 = await ejecutarYVerificar(d, SCRIPT_43);
   eq(Object.values(v1).every(x => x === true), true, `43: todas las columnas de la verificación en true (${JSON.stringify(v1)})`);
-  eq(Object.keys(v1).length, 7, '43: la verificación trae 7 columnas');
+  eq(Object.keys(v1).length, 8, '43: la verificación trae 8 columnas');
   eq((await d.query(`select ${HUELLA} as m from pg_proc where proname = 'pm_planes_suscripcion_guard'`)).rows[0].m, HUELLA_43, '43: huella');
   const v2 = await ejecutarYVerificar(d, SCRIPT_43);
   eq(Object.values(v2).every(x => x === true), true, 'repetir el 43: la verificación sigue en true');
@@ -293,6 +293,26 @@ async function bateria(d, activo = true) {
   );
   await d.exec(LECTURA_43);
   ok(true, 'lectura previa después del 43 sin error');
+
+  /* ---- Validador (8-dic-2026): firmante por defecto en Configuración (decisión de Erika: firma el Alcalde) ---- */
+  {
+    const r = await flujo(d, [
+      ['sql', `select row(firmante_planes_nombre, firmante_planes_cargo)::text as v from public.config where id = 1`],
+      ['admin', `update public.config set firmante_planes_nombre = 'Nombre Ficticio del Alcalde' where id = 1`],
+      ['ci', `update public.config set firmante_planes_nombre = 'Otro nombre ficticio' where id = 1`],
+      ['alc', `update public.config set firmante_planes_cargo = 'Otro cargo' where id = 1`],
+      ['ci', `select firmante_planes_cargo as v from public.config where id = 1`],
+      ['admin', `update public.config set firmante_planes_nombre = repeat('N', 201) where id = 1`],
+      ['admin', `update public.config set firmante_planes_cargo = repeat('C', 201) where id = 1`]
+    ]);
+    chk('config: el cargo por defecto es el del Alcalde y el nombre está vacío', r[0], valor('("","Alcalde Distrital de Santiago de Cali")'));
+    chk('config: el Super administrador escribe el nombre del firmante', r[1], cambio(1));
+    chk('config: Control Interno no lo cambia (RLS: 0 filas)', r[2], cambio(0));
+    chk('config: el alcalde no lo cambia (RLS: 0 filas)', r[3], cambio(0));
+    chk('config: Control Interno lee el firmante por defecto', r[4], valor('Alcalde Distrital de Santiago de Cali'));
+    chk('config: nombre de más de 200 caracteres rechazado', r[5], /config_firmante_planes_largo/);
+    chk('config: cargo de más de 200 caracteres rechazado', r[6], /config_firmante_planes_largo/);
+  }
 
   const vd = await ejecutarYVerificar(d, DESHACER_43);
   eq(Object.values(vd).every(x => x === true), true, `deshacer_43: verificación en true (${JSON.stringify(vd)})`);
@@ -383,6 +403,15 @@ async function debeDetenerse(d, sql, patron, nombre) {
   const d = await nuevaBase('antes');
   await d.exec('alter table public.pm_planes add column suscrito_nombre integer');
   await debeDetenerse(d, SCRIPT_43, /La columna pm_planes.suscrito_nombre ya existe con el tipo integer/, '4e (columna con otro tipo)');
+  // 4e-bis (validador). La columna del firmante por defecto ya existe en config con otro tipo
+  await d.exec('alter table public.pm_planes drop column suscrito_nombre');
+  await d.exec('alter table public.config add column firmante_planes_cargo integer');
+  await debeDetenerse(d, SCRIPT_43, /La columna config.firmante_planes_cargo ya existe con el tipo integer/, '4e-bis (config con otro tipo)');
+  eq(
+    (await d.query(`select count(*)::int as c from information_schema.columns where table_name = 'config' and column_name = 'firmante_planes_nombre'`)).rows[0].c,
+    0,
+    '4e-bis: no se agregó el nombre del firmante'
+  );
   // 4f. La reversa se detiene si la función no es la del 43
   await d.close();
   const d2 = await nuevaBase('con43');

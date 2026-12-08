@@ -15,9 +15,38 @@ export interface ConfiguracionGeneral {
   avisos_copia_correo?: string;
   avisos_ultimo?: string | null;
   avisos_ultimo_detalle?: string;
+  /** Script 43: firmante por defecto de los planes de mejoramiento (decisión de Erika del 8-dic-2026: el Alcalde). */
+  firmante_planes_nombre?: string;
+  firmante_planes_cargo?: string;
 }
 /** ¿Está instalado el script que agrega estas columnas? (la 2.x pregunta 'resumen_activo' in S.cfg, etc.). */
 export const tieneResumen = (c: ConfiguracionGeneral) => 'resumen_activo' in c;
+export const tieneFirmantePlanes = (c: ConfiguracionGeneral) => 'firmante_planes_nombre' in c;
+
+/** Cargo por defecto de quien firma los planes (supabase/43_registrar_suscripcion.sql, default de la columna). */
+export const CARGO_ALCALDE = 'Alcalde Distrital de Santiago de Cali';
+/**
+ * Firmante por defecto de los planes (script 43): el Alcalde Distrital, con el nombre que el Super administrador
+ * guarda en Configuración. Sin la configuración (script sin instalar o sin leer), nombre vacío y el cargo del Alcalde.
+ */
+export function firmantePorDefecto(c: ConfiguracionGeneral | null | undefined): {
+  nombre: string;
+  cargo: string;
+} {
+  return {
+    nombre: (c?.firmante_planes_nombre ?? '').trim(),
+    cargo: (c?.firmante_planes_cargo ?? '').trim() || CARGO_ALCALDE
+  };
+}
+/** Configuración: el nombre del firmante es vacío (sin configurar) o de 5 a 200 caracteres; el cargo, de 3 a 200. */
+export function validarFirmantePlanes(nombre: string, cargo: string): string | null {
+  const n = nombre.trim(),
+    c = cargo.trim();
+  if (n && n.length < 5) return 'El nombre del Alcalde debe tener al menos 5 caracteres';
+  if (c.length < 3) return 'Indique el cargo de quien firma los planes';
+  if (n.length > 200 || c.length > 200) return 'El nombre y el cargo admiten hasta 200 caracteres';
+  return null;
+}
 export const tieneAvisos = (c: ConfiguracionGeneral) => 'avisos_activo' in c;
 export const tieneRespaldos = (c: ConfiguracionGeneral) => 'respaldo_ultimo' in c;
 

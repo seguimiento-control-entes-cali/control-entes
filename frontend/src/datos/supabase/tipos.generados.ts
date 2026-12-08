@@ -160,6 +160,8 @@ export interface Database {
           avisos_copia_correo: string;
           avisos_ultimo: string | null;
           avisos_ultimo_detalle: string;
+          firmante_planes_nombre: string;
+          firmante_planes_cargo: string;
         };
         Insert: {
           id?: number;
@@ -174,6 +176,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Update: {
           id?: number;
@@ -188,6 +192,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Relationships: [];
       };

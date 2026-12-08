@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { textoCorto } from '../../dominio/actividad';
 import { claveOrganismo, nombreCorto, normalizarCelular, normalizarCorreo } from '../../dominio/directorio';
 import { diasEntre, fechaColombia, formatoCorto } from '../../dominio/fechas';
+import { firmantePorDefecto } from '../../dominio/configuracion';
 import { enlaceGmail, enlaceWhatsApp } from '../../dominio/notificaciones';
 import { fechaPlan, type DatosPlanes, type Plan } from '../../dominio/planes';
 import {
@@ -121,7 +122,7 @@ export function VentanaAprobar({
   rol: string;
   alCerrar: () => void;
 }) {
-  const { planes } = useDatos();
+  const { planes, sistema } = useDatos();
   const avisar = useAvisos();
   const cliente = useQueryClient();
   const ir = useNavigate();
@@ -130,14 +131,26 @@ export function VentanaAprobar({
   const r = p.requerimiento_id ? reqs.find(x => String(x.id) === String(p.requerimiento_id)) : null;
   const [fs, setFs] = useState(hoy);
   const [orfeo, setOrfeo] = useState(p.radicado_orfeo ?? '');
-  // Script 43: nombre y cargo de quien firmó (por defecto, el representante legal que trae el plan)
-  const [nombre, setNombre] = useState(p.suscrito_nombre || p.representante_legal || '');
-  const [cargo, setCargo] = useState(p.suscrito_cargo ?? '');
+  // Script 43: nombre y cargo de quien firmó. Decisión de Erika (8-dic-2026): los planes los firma el Alcalde; por
+  // defecto se registra el firmante de Configuración y otro (un delegado) solo como excepción.
+  const cfg = useQuery({ queryKey: ['sistema'], queryFn: () => sistema.general(), enabled: !!d.v43 });
+  const def = firmantePorDefecto(cfg.data);
+  const [excepcion, setExcepcion] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [cargo, setCargo] = useState('');
+  const firmante = excepcion ? { nombre, cargo } : def;
+  const marcarExcepcion = (si: boolean) => {
+    setExcepcion(si);
+    if (si && !nombre && !cargo) {
+      setNombre(def.nombre);
+      setCargo(def.cargo);
+    }
+  };
   const aprobar = async () => {
     const orf = orfeo.replace(/\D/g, '');
     if (!fechaPlan(fs)) return avisar('Indique la fecha de suscripción', 'error');
     if (fs > hoy) return avisar('La fecha de suscripción no puede ser futura', 'error');
-    const errF = d.v43 ? errorFirmante(nombre, cargo) : null;
+    const errF = d.v43 ? errorFirmante(firmante.nombre, firmante.cargo) : null;
     if (errF) return avisar(errF, 'error');
     try {
       await planes.guardar(
@@ -146,7 +159,7 @@ export function VentanaAprobar({
           estado: 'en_ejecucion',
           fecha_suscripcion: fs,
           radicado_orfeo: orf || p.radicado_orfeo || '',
-          ...(d.v43 ? { suscrito_nombre: nombre.trim(), suscrito_cargo: cargo.trim() } : {})
+          ...(d.v43 ? { suscrito_nombre: firmante.nombre.trim(), suscrito_cargo: firmante.cargo.trim() } : {})
         },
         p.id
       );
@@ -212,22 +225,45 @@ export function VentanaAprobar({
         Control Interno no lo aprueba ni lo refrenda (Ley 87 de 1993, art. 12, parágrafo).
       </div>
       {d.v43 && (
-        <div className="row2" style={{ marginTop: 12 }}>
-          <div className="field">
-            <label htmlFor="pmApNom">Nombre de quien firmó *</label>
-            <input id="pmApNom" maxLength={200} value={nombre} onChange={e => setNombre(e.target.value)} />
+        <>
+          <div className="row2" style={{ marginTop: 12 }}>
+            <div className="field">
+              <label htmlFor="pmApNom">Nombre de quien firmó *</label>
+              <input
+                id="pmApNom"
+                maxLength={200}
+                readOnly={!excepcion}
+                value={firmante.nombre}
+                onChange={e => setNombre(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="pmApCar">Cargo de quien firmó *</label>
+              <input
+                id="pmApCar"
+                maxLength={200}
+                readOnly={!excepcion}
+                value={firmante.cargo}
+                onChange={e => setCargo(e.target.value)}
+              />
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="pmApCar">Cargo de quien firmó *</label>
+          <label className="hint" style={{ display: 'block' }}>
             <input
-              id="pmApCar"
-              maxLength={200}
-              placeholder="Ej.: Alcalde Distrital o su delegado"
-              value={cargo}
-              onChange={e => setCargo(e.target.value)}
-            />
-          </div>
-        </div>
+              id="pmApExc"
+              type="checkbox"
+              checked={excepcion}
+              onChange={e => marcarExcepcion(e.target.checked)}
+            />{' '}
+            Lo firmó otra persona (delegado): excepción
+          </label>
+          {!excepcion && !def.nombre && !cfg.isPending && (
+            <div className="pm-note y" style={{ marginTop: 8 }}>
+              Falta el nombre del Alcalde en Configuración (lo escribe el Super administrador). Mientras
+              tanto, marque la excepción y escriba quién firmó.
+            </div>
+          )}
+        </>
       )}
       <div className="row2" style={{ marginTop: 12 }}>
         <div className="field">

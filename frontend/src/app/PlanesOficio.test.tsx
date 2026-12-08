@@ -56,6 +56,18 @@ it('Registrar la suscripción: un plan en formulación sin acciones no se puede 
   expect(within(a).getByLabelText(/Nombre de quien firmó/)).toBeTruthy();
   expect(within(a).getByLabelText(/Cargo de quien firmó/)).toBeTruthy();
   expect(within(a).getByText(/no lo aprueba ni lo refrenda/)).toBeTruthy();
+  // Decisión de Erika (8-dic-2026): por defecto firma el Alcalde (Configuración) y no se edita; otro firmante es la
+  // excepción (casilla), que habilita los campos
+  const nom = within(a).getByLabelText(/Nombre de quien firmó/) as HTMLInputElement;
+  const car = within(a).getByLabelText(/Cargo de quien firmó/) as HTMLInputElement;
+  expect(await within(a).findByDisplayValue('Nombre Ficticio del Alcalde')).toBe(nom);
+  expect(car.value).toBe('Alcalde Distrital de Santiago de Cali');
+  expect([nom.readOnly, car.readOnly]).toEqual([true, true]);
+  fireEvent.click(within(a).getByLabelText(/Lo firmó otra persona \(delegado\)/));
+  expect([nom.readOnly, car.readOnly]).toEqual([false, false]);
+  fireEvent.change(car, { target: { value: 'Delegado ficticio' } });
+  expect(car.value).toBe('Delegado ficticio');
+  expect(nom.value).toBe('Nombre Ficticio del Alcalde');
 });
 
 it('Notificar: mensaje de la 2.x a la dependencia y registro al abrir WhatsApp', async () => {

@@ -66,6 +66,8 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "avisos_ultimo_detalle",
         "correo_disciplinario",
         "dias_rojo",
+        "firmante_planes_cargo",
+        "firmante_planes_nombre",
         "id",
         "respaldo_ultimo",
         "respaldo_ultimo_detalle",

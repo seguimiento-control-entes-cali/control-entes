@@ -885,6 +885,20 @@
     },
     {
       "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "firmante_planes_cargo",
+      "defecto": "'Alcalde Distrital de Santiago de Cali'::text"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "firmante_planes_nombre",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
       "tipo": "integer",
       "tabla": "config",
       "columna": "id",
@@ -4395,6 +4409,11 @@
       "tabla": "config",
       "nombre": "config_dias_rojo_check",
       "definicion": "CHECK (((dias_rojo >= 1) AND (dias_rojo <= 30)))"
+    },
+    {
+      "tabla": "config",
+      "nombre": "config_firmante_planes_largo",
+      "definicion": "CHECK (((char_length(firmante_planes_nombre) <= 200) AND (char_length(firmante_planes_cargo) <= 200)))"
     },
     {
       "tabla": "config",

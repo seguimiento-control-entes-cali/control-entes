@@ -11,6 +11,9 @@ import { formatoFechaHora } from '../../dominio/auditoria';
 import {
   errorDeEvento,
   fechaRespaldo,
+  firmantePorDefecto,
+  tieneFirmantePlanes,
+  validarFirmantePlanes,
   textoAvisosGuardado,
   textoResumenGuardado,
   tieneAvisos,
@@ -85,6 +88,48 @@ function Parametros({ c }: { c: ConfiguracionGeneral }) {
       </div>
       <button type="button" className="btn primary" onClick={() => void guardar()}>
         <Icono nombre="fa-floppy-disk" /> Guardar parámetros
+      </button>
+    </div>
+  );
+}
+
+// Script 43 (decisión de Erika del 8-dic-2026): los planes de mejoramiento los firma el Alcalde; su nombre y cargo se
+// proponen al registrar la suscripción (Planes → «Registrar la suscripción»). Otro firmante es la excepción.
+function FirmantePlanes({ c }: { c: ConfiguracionGeneral }) {
+  const { sistema } = useDatos();
+  const cliente = useQueryClient();
+  const avisar = useAvisos();
+  const def = firmantePorDefecto(c);
+  const [nombre, setNombre] = useState(def.nombre);
+  const [cargo, setCargo] = useState(def.cargo);
+  const guardar = async () => {
+    const e = validarFirmantePlanes(nombre, cargo);
+    if (e) return avisar(e, 'error');
+    try {
+      await sistema.guardar({ firmante_planes_nombre: nombre.trim(), firmante_planes_cargo: cargo.trim() });
+      await cliente.invalidateQueries({ queryKey: ['sistema'] });
+      avisar('Firmante de los planes guardado', 'ok');
+    } catch (er) {
+      avisar((er as Error).message, 'error');
+    }
+  };
+  return (
+    <div className="card">
+      <h3>Quién firma los planes de mejoramiento</h3>
+      <div className="sub">
+        Los planes los firma el Alcalde Distrital. Al registrar la suscripción se propone este firmante; otro
+        (un delegado) se registra solo como excepción.
+      </div>
+      <div className="field">
+        <label htmlFor="cfFirNom">Nombre del Alcalde Distrital</label>
+        <input id="cfFirNom" maxLength={200} value={nombre} onChange={e => setNombre(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="cfFirCar">Cargo</label>
+        <input id="cfFirCar" maxLength={200} value={cargo} onChange={e => setCargo(e.target.value)} />
+      </div>
+      <button type="button" className="btn primary" onClick={() => void guardar()}>
+        <Icono nombre="fa-floppy-disk" /> Guardar firmante
       </button>
     </div>
   );
@@ -529,6 +574,7 @@ export function PantallaConfiguracion({ demo = false }: { demo?: boolean }) {
             (configuracion.json), con su clave pública; no se cambia desde el navegador.
           </div>
         </div>
+        {tieneFirmantePlanes(c) && <FirmantePlanes c={c} />}
         <Resumen c={c} demo={demo} />
         <AvisoDiario c={c} demo={demo} />
         <ExcelControl demo={demo} />
