@@ -245,6 +245,21 @@ async function bateria(d) {
     chk('otro rol (sin ser superusuario) NO activa con el 48', r[5], E(cambio(1), rechazo));
     chk('otro rol: la cuenta queda activa (antes) / inactiva (con48)', r[6], E(valor(true), valor(false)));
   }
+  // 5b. (Validación del 48) Desde una sesión de usuario (authenticated) no se puede cambiar de rol para pasar la guarda:
+  //     authenticated no es miembro de service_role ni de postgres. Con PostgREST la sesión no ejecuta SET ROLE, pero sí
+  //     podría llamar set_config por RPC si alguna función lo expusiera; aquí se prueba directo.
+  {
+    const r = await flujo(d, [
+      ['admin', `select set_config('role', 'service_role', true)`],
+      ['admin', `select set_config('role', 'postgres', true)`],
+      ['admin', `set role service_role`],
+      ['sql', activoDe(P)]
+    ]);
+    chk('authenticated no toma service_role con set_config', r[0], /permission denied to set role/);
+    chk('authenticated no toma postgres con set_config', r[1], /permission denied to set role/);
+    chk('authenticated no toma service_role con SET ROLE', r[2], /permission denied to set role/);
+    chk('la cuenta preparada sigue inactiva', r[3], valor(false));
+  }
   // 6. Enlace y cuentas inactivas: no tocan nada (RLS), antes y después
   {
     const r = await flujo(d, [
