@@ -654,7 +654,7 @@
         "type": "object"
       },
       "AvanceReportado": {
-        "description": "``{ hash }`` del contrato (``contratos:331``) más el id del avance nuevo.",
+        "description": "``{ hash }`` del contrato (``contratos:330``) más el id del avance nuevo.",
         "properties": {
           "hash": {
             "anyOf": [

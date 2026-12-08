@@ -81,7 +81,7 @@ Políticas de lectura que recortan las filas (leídas el 7-dic-2026; 39, 40 y 44
 - Si la 3.0 usa alguna otra columna fuera de sus interfaces: se revisaron `planes-norma.ts` y las pantallas con
   búsqueda de texto; como el backend manda todas, no se pierde ninguna.
 
-## 2. Plan de las partes 2 a 4 (la parte 2 ya está HECHA: §3; las partes 3 y 4, sin hacer)
+## 2. Plan de las partes 2 a 4 (la parte 2 ya está HECHA: §3; la parte 3, HECHA: §4; la parte 4, sin hacer)
 
 Reglas para las tres: mismas capas y candados; toda escritura con `TransaccionesDeUsuario.abrir()` (escritura) como el
 usuario; la base decide con sus políticas y funciones `security definer` (nunca se repiten sus reglas como única
@@ -107,7 +107,7 @@ que deciden: disparadores `pm_acciones_rol_guard` (28:157-191), la guarda de for
 validado (40); el Super administrador no cambia la formulación (decisión de Erika del 5-dic, CLAUDE.md); restricciones
 `pm_hallazgos_numero_unq` y `pm_acciones_fechas_ok` → textos de `errorPlanes`.
 
-### Parte 3 · avances y documentos (Storage + RPC, como B-35)
+### Parte 3 · avances y documentos (Storage + RPC, como B-35) · HECHA el 8-dic-2026 (§4, sin validar; citas de esta tabla verificadas contra los scripts el 8-dic-2026)
 
 | Ruta propuesta | Contrato | Hoy | Quién |
 |---|---|---|---|

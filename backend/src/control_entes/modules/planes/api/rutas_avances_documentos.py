@@ -71,7 +71,7 @@ _TIPO_BINARIO: Final = "application/octet-stream"
 
 
 class AvanceReportado(BaseModel):
-    """``{ hash }`` del contrato (``contratos:331``) más el id del avance nuevo."""
+    """``{ hash }`` del contrato (``contratos:330``) más el id del avance nuevo."""
 
     id: str
     hash: str | None
