@@ -321,7 +321,7 @@ Control Interno registran prórrogas» (44:101); «Solo la dependencia responsab
   plazo y fecha original, art. 16 y «negada» por el admin; informes 409/422/404; envío solo por la dependencia del
   hallazgo; devolución con observación; nadie valida lo propio (H3-A); SIA solo de lo suyo para la dependencia).
 - Integración: `test_planes_parte4_api.py` → `12 passed in 90.27s`; `test_matriz_endpoint_rol_bd.py` → `77 passed in 86.06s`.
-- Sin base (`tests/unit tests/contrato tests/permisos`): RESULTADO_SIN_BASE.
+- Sin base (`tests/unit tests/contrato tests/permisos`): `2043 passed, 4 skipped, 9 xfailed in 215.44s`.
 - `ruff check` «All checks passed!»; `ruff format --check` «230 files already formatted»; `mypy` «Success: no issues
   found in 229 source files»; `lint-imports` «4 kept, 0 broken»; `openapi --revisar` «openapi.json está al día»;
   `esquema_conocido --revisar` «está al día con supabase/huella_esquema.json».
