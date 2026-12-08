@@ -1,0 +1,155 @@
+// Cliente HTTP del backend FastAPI (B-50; contrato en backend/openapi.json, errores RFC 9457 de
+// backend/src/control_entes/core/errores.py). Distingue dos clases de fallo:
+//  · ErrorDatos: el backend RESPONDIÓ con una regla de negocio o de permisos (403, 404 de un registro, 409, 422 de
+//    negocio, 429): se muestra al usuario igual que hoy, sin volver a Supabase (Supabase diría lo mismo).
+//  · FalloBackend: el backend no respondió, respondió mal o no pudo atender (red, tiempo agotado, 5xx, 401, ruta
+//    inexistente, contrato distinto). Quien lo recibe (combinar.ts) apaga el módulo y vuelve a Supabase directo.
+//    `seguroReintentar` dice si la operación se puede repetir en Supabase sin riesgo de hacerla dos veces.
+import { ErrorDatos, type CodigoError } from '../contratos';
+import { conTiempo, consultaUrl, pedidorDelNavegador, type Pedidor, type RespuestaHttp } from './http';
+
+export type { Pedidor } from './http';
+
+export class FalloBackend extends Error {
+  /** true: el backend con seguridad NO hizo la operación (o es una lectura): se puede repetir en Supabase. */
+  readonly seguroReintentar: boolean;
+  /** Estado HTTP (0 si no hubo respuesta). */
+  readonly estado: number;
+  /** false solo cuando no es culpa del backend (p. ej. no hay sesión): ese caso no apaga el módulo. */
+  readonly apagaModulo: boolean;
+  constructor(motivo: string, estado: number, seguroReintentar: boolean, apagaModulo = true) {
+    super(motivo);
+    this.name = 'FalloBackend';
+    this.estado = estado;
+    this.seguroReintentar = seguroReintentar;
+    this.apagaModulo = apagaModulo;
+  }
+}
+
+export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface OpcionesPedido {
+  /** Parámetros de la dirección (?a=1&b=2); los null o undefined se omiten. */
+  consulta?: Record<string, string | number | null | undefined>;
+  /** Cuerpo JSON. */
+  json?: unknown;
+  /** Cuerpo binario (PDF, Word, documento del archivo) y su tipo. */
+  binario?: { datos: ArrayBuffer; tipo: string };
+  /** Qué se espera de vuelta (por defecto JSON). */
+  respuesta?: 'json' | 'binario' | 'nada';
+  /**
+   * La operación se puede repetir sin efecto doble aunque no sea GET (p. ej. verificar la cadena o registrar un error
+   * del navegador). Las lecturas (GET) siempre lo son.
+   */
+  repetible?: boolean;
+}
+
+export interface ClienteApi {
+  pedir<T>(metodo: MetodoHttp, ruta: string, o?: OpcionesPedido): Promise<T>;
+}
+
+/** Tiempo máximo de una lectura y de una escritura (subir un PDF o cargar el Excel del histórico tarda más). */
+export const TIEMPO_LECTURA_MS = 15_000;
+export const TIEMPO_ESCRITURA_MS = 120_000;
+
+/** Texto exacto del 404 del enrutador del backend cuando la RUTA no existe (AD-41, core/errores.py). */
+const RUTA_INEXISTENTE = 'La dirección solicitada no existe.';
+
+const CODIGOS_DE_LA_3_0: readonly CodigoError[] = [
+  'credenciales',
+  'codigo',
+  'sin_permiso',
+  'cuenta_inactiva',
+  'red',
+  'otro'
+];
+/** Código del backend → código que ya conoce la interfaz (los propios del backend se tratan como «otro»). */
+const codigoDe = (c: unknown): CodigoError =>
+  CODIGOS_DE_LA_3_0.includes(c as CodigoError) ? (c as CodigoError) : 'otro';
+
+/**
+ * Decide si una respuesta con error es una regla de negocio (ErrorDatos) o un fallo del backend (FalloBackend).
+ * Se marcan «seguras de repetir» las respuestas que el backend da ANTES de ejecutar nada: 401 (no pudo validar la
+ * sesión), 404/405 de una RUTA que no existe, 413 (tope del cuerpo, se rechaza antes de leerlo), 422 de validación del
+ * contrato (trae la lista `errores`) y 503 (no pudo tomar la base, el almacén o el servicio). Un 500 u otra respuesta
+ * rara en una escritura NO es segura de repetir (no se sabe si quedó hecha).
+ */
+export function clasificar(
+  estado: number,
+  cuerpo: Record<string, unknown> | null,
+  lectura: boolean
+): ErrorDatos | FalloBackend {
+  const detalle = typeof cuerpo?.detail === 'string' ? cuerpo.detail : '';
+  const rutaInexistente = (estado === 404 && detalle === RUTA_INEXISTENTE) || estado === 405;
+  const validacion = estado === 422 && Array.isArray(cuerpo?.errores);
+  if (estado === 401 || rutaInexistente || estado === 413 || validacion || estado === 503)
+    return new FalloBackend(`estado ${estado}`, estado, true);
+  if (estado >= 500 || estado < 400 || !cuerpo || !detalle)
+    return new FalloBackend(`estado ${estado}`, estado, lectura);
+  return new ErrorDatos(codigoDe(cuerpo.codigo), detalle);
+}
+
+export function crearClienteApi(
+  base: string,
+  token: () => Promise<string | null>,
+  pedidor: Pedidor = pedidorDelNavegador
+): ClienteApi {
+  const raiz = base.replace(/\/+$/, '') + '/api/v1';
+  return {
+    async pedir<T>(metodo: MetodoHttp, ruta: string, o: OpcionesPedido = {}): Promise<T> {
+      const lectura = metodo === 'GET' || !!o.repetible;
+      const url = raiz + ruta + consultaUrl(o.consulta);
+      const t = await token();
+      // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
+      if (!t) throw new FalloBackend('sin sesión', 0, true, false);
+      const cabeceras: Record<string, string> = { Authorization: 'Bearer ' + t, Accept: 'application/json' };
+      let cuerpo: string | ArrayBuffer | undefined;
+      if (o.json !== undefined) {
+        cabeceras['Content-Type'] = 'application/json';
+        cuerpo = JSON.stringify(o.json);
+      } else if (o.binario) {
+        cabeceras['Content-Type'] = o.binario.tipo;
+        cuerpo = o.binario.datos;
+      }
+      let r: RespuestaHttp;
+      try {
+        // no-store: ni el navegador ni el service worker guardan respuestas del backend (igual que con Supabase)
+        r = await conTiempo(metodo === 'GET' ? TIEMPO_LECTURA_MS : TIEMPO_ESCRITURA_MS, signal =>
+          pedidor(url, {
+            method: metodo,
+            headers: cabeceras,
+            body: cuerpo,
+            cache: 'no-store',
+            credentials: 'omit',
+            signal
+          })
+        );
+      } catch (e) {
+        // Sin respuesta: en una escritura no se sabe si el backend alcanzó a hacerla → no se repite sola
+        throw new FalloBackend(
+          (e as Error)?.name === 'AbortError' ? 'tiempo agotado' : 'sin respuesta',
+          0,
+          lectura
+        );
+      }
+      if (!r.ok) {
+        let problema: Record<string, unknown> | null = null;
+        try {
+          const j = await r.json();
+          problema = j && typeof j === 'object' ? (j as Record<string, unknown>) : null;
+        } catch {
+          problema = null;
+        }
+        throw clasificar(r.status, problema, lectura);
+      }
+      const espera = o.respuesta ?? 'json';
+      if (espera === 'nada') return undefined as T;
+      try {
+        if (espera === 'binario') return (await r.arrayBuffer()) as T;
+        return (await r.json()) as T;
+      } catch {
+        throw new FalloBackend('respuesta ilegible', r.status, lectura);
+      }
+    }
+  };
+}

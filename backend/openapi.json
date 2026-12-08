@@ -2237,6 +2237,35 @@
         "title": "EscalamientoEntrada",
         "type": "object"
       },
+      "EstadoInterruptor": {
+        "description": "Respuesta de ``GET /api/v1/interruptor`` (B-50, P-22; DISENO_BACKEND §25): qué grupos de la 3.0 van por el\nbackend y en qué modo. Vacío = todo apagado. No lleva datos personales ni de configuración.",
+        "properties": {
+          "grupos": {
+            "additionalProperties": {
+              "enum": [
+                "completo",
+                "solo_lectura"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "lectura",
+                "requerimientos",
+                "planes",
+                "sistema_cuentas"
+              ]
+            },
+            "title": "Grupos",
+            "type": "object"
+          }
+        },
+        "required": [
+          "grupos"
+        ],
+        "title": "EstadoInterruptor",
+        "type": "object"
+      },
       "EventoRespuesta": {
         "description": "``EventoAuditoria`` de la 3.0 (``frontend/src/dominio/auditoria.ts:6-17``).",
         "properties": {
@@ -7723,6 +7752,28 @@
         "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
         "tags": [
           "identidad"
+        ]
+      }
+    },
+    "/api/v1/interruptor": {
+      "get": {
+        "description": "Lo lee la 3.0 al abrir y cada minuto, sin sesión y sin caché (``Cache-Control: no-store`` del intermedio de\ncabeceras). Lo fija ``CE_GRUPOS_API`` en el servidor: ningún usuario de la app puede encenderlo. Si esta ruta no\nresponde, la 3.0 deja todo apagado y sigue directo a Supabase.",
+        "operationId": "interruptor_api_v1_interruptor_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoInterruptor"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Grupos de la 3.0 que van por el backend (interruptor por módulo, B-50)",
+        "tags": [
+          "interruptor"
         ]
       }
     },

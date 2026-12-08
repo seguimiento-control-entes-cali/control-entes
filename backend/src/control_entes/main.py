@@ -32,7 +32,7 @@ from control_entes.core.almacen_supabase import AlmacenSupabase
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
 from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registrar_manejadores_bd
 from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
-from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
+from control_entes.core.config import Config, ErrorConfiguracion, GrupoApi, ModoGrupo, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.contrato_openapi import instalar_contrato
 from control_entes.core.errores import registrar_manejadores
@@ -41,7 +41,7 @@ from control_entes.core.funciones_supabase import FuncionesSupabase
 from control_entes.core.limite_frecuencia import RegistroDeLimitadores
 from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
-from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro
+from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro, registrador
 from control_entes.core.sesion import (
     PerfilesVacios,
     ProveedorPerfiles,
@@ -128,6 +128,30 @@ async def salud_lista(request: Request) -> SaludLista | JSONResponse:
         return SaludLista(estado="lista", base="ok")
     cuerpo = SaludLista(estado="no_lista", base="falla").model_dump()
     return JSONResponse(cuerpo, status_code=503, headers={"Retry-After": "5"})
+
+
+class EstadoInterruptor(BaseModel):
+    """Respuesta de ``GET /api/v1/interruptor`` (B-50, P-22; DISENO_BACKEND §25): qué grupos de la 3.0 van por el
+    backend y en qué modo. Vacío = todo apagado. No lleva datos personales ni de configuración."""
+
+    grupos: dict[GrupoApi, ModoGrupo]
+
+
+router_interruptor = APIRouter(tags=["interruptor"])
+
+
+@router_interruptor.get(
+    "/api/v1/interruptor",
+    response_model=EstadoInterruptor,
+    summary="Grupos de la 3.0 que van por el backend (interruptor por módulo, B-50)",
+    dependencies=[acceso_publico()],
+)
+async def interruptor(request: Request) -> EstadoInterruptor:
+    """Lo lee la 3.0 al abrir y cada minuto, sin sesión y sin caché (``Cache-Control: no-store`` del intermedio de
+    cabeceras). Lo fija ``CE_GRUPOS_API`` en el servidor: ningún usuario de la app puede encenderlo. Si esta ruta no
+    responde, la 3.0 deja todo apagado y sigue directo a Supabase."""
+    config: Config = request.app.state.config
+    return EstadoInterruptor(grupos=dict(config.grupos_api))
 
 
 @asynccontextmanager
@@ -241,6 +265,7 @@ def crear_app(
     app.add_middleware(MiddlewareCabecerasSeguridad)
 
     app.include_router(router_salud)
+    app.include_router(router_interruptor)
     app.include_router(router_identidad)
     app.include_router(router_auditoria)
     app.include_router(router_catalogos)
@@ -259,6 +284,11 @@ def crear_app(
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
         raise RuntimeError("Rutas sin regla de acceso declarada: " + ", ".join(sin_regla))
+    # B-50: el registro técnico deja qué grupos encendió la configuración del servidor (quién y cuándo: el despliegue)
+    registrador.info(
+        "Interruptor de la 3.0 (CE_GRUPOS_API): %s",
+        ", ".join(f"{g}={m}" for g, m in config.grupos_api) or "todo apagado",
+    )
     return app
 
 
