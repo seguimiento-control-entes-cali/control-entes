@@ -1,0 +1,121 @@
+/* Láminas de la demo para DATIC (8-dic-2026). Misma paleta de la 3.0 y de la demo aprobada 3.3: azul noche #041a40,
+   azul institucional #0f4fb8, dorado #d4a72c, texto #e3ebfa; letra Archivo (la de la app) con respaldo Arial.
+   No cambia nada de la aplicación: solo dibuja el panel #tg-lam encima de ella. */
+#tg-vozinfo{font-size:13px;color:#9fe0b0;margin:6px 0 10px;min-height:18px}
+#tg-vozinfo.mal{color:#ffb4a8}
+
+#tg-lam{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:4vh 4vw 170px;opacity:0;pointer-events:none;
+  transition:opacity .6s;color:#fff;font-family:Archivo,Arial,Helvetica,sans-serif;
+  background:radial-gradient(1100px 650px at 62% 22%,#0f4fb8 0%,#041a40 55%,#020b1c 100%)}
+#tg-lam.ver{opacity:1}
+#tg-lam.vidrio{background:rgba(4,20,52,.72);backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1)}
+#tg-lam .lam-in{width:min(1180px,92vw);opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
+#tg-lam .lam-in.entra{opacity:1;transform:none}
+#tg-lam .lam-in.sale{opacity:0;transform:translateY(-10px)}
+#tg-lam .k{color:#d4a72c;font-weight:700;text-transform:uppercase;letter-spacing:.16em;font-size:clamp(12px,1vw,15px)}
+#tg-lam h3{font-size:clamp(28px,3.3vw,50px);line-height:1.12;margin:8px 0 22px;letter-spacing:-.015em;font-weight:800}
+#tg-lam h3 em{font-style:normal;color:#d4a72c}
+#tg-lam .lead{font-size:clamp(17px,1.6vw,23px);color:#cdd9f2;line-height:1.45;margin:-8px 0 22px;max-width:60ch}
+#tg-lam .fuente{margin-top:20px;font-size:12px;color:#9db0d6;opacity:.85}
+#tg-lam .fuente code{font-family:inherit;color:#cdd9f2}
+
+/* Elementos que aparecen uno por uno (A.ver / A.verTodo) */
+#tg-lam .it{opacity:0;transform:translateY(16px) scale(.98);transition:opacity .55s cubic-bezier(.22,.61,.36,1),transform .55s cubic-bezier(.22,.61,.36,1)}
+#tg-lam .it.ver{opacity:1;transform:none}
+
+/* Tarjetas */
+#tg-lam .g2,#tg-lam .g3,#tg-lam .g4{display:grid;gap:16px}
+#tg-lam .g2{grid-template-columns:repeat(2,1fr)}
+#tg-lam .g3{grid-template-columns:repeat(3,1fr)}
+#tg-lam .g4{grid-template-columns:repeat(4,1fr)}
+#tg-lam .tj{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px 22px;
+  box-shadow:0 18px 50px rgba(0,0,0,.25);backdrop-filter:blur(4px)}
+#tg-lam .tj i.fa-solid,#tg-lam .tj i.fa-regular{font-size:26px;color:#d4a72c;margin-bottom:12px;display:block}
+#tg-lam .tj b{display:block;font-size:clamp(17px,1.5vw,22px);margin-bottom:6px}
+#tg-lam .tj span{display:block;font-size:clamp(14px,1.15vw,17px);line-height:1.45;color:#cdd9f2}
+#tg-lam .tj.oro{border-color:rgba(212,167,44,.65);background:linear-gradient(160deg,rgba(212,167,44,.16),rgba(255,255,255,.04))}
+#tg-lam .tj.ok{border-color:rgba(46,204,113,.55)}
+#tg-lam .tj.ok i.fa-solid{color:#4ad991}
+#tg-lam .tj.rojo{border-color:rgba(255,99,82,.6);background:linear-gradient(160deg,rgba(255,99,82,.14),rgba(255,255,255,.03))}
+#tg-lam .tj.rojo i.fa-solid{color:#ff7a66}
+
+/* Frase grande (cortina con mensaje) */
+#tg-lam .frase{font-size:clamp(34px,4.6vw,68px);font-weight:800;line-height:1.12;letter-spacing:-.02em;text-align:center}
+#tg-lam .frase em{font-style:normal;color:#d4a72c}
+#tg-lam .frase small{display:block;font-size:.42em;font-weight:500;color:#cdd9f2;margin-top:18px;letter-spacing:0}
+
+/* Antes y ahora */
+#tg-lam .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:22px;align-items:stretch}
+#tg-lam .vs .flecha{display:grid;place-items:center;font-size:34px;color:#d4a72c}
+#tg-lam .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#tg-lam .chip{padding:8px 14px;border-radius:999px;background:rgba(212,167,44,.15);border:1px solid rgba(212,167,44,.6);color:#fff;
+  font-size:clamp(14px,1.15vw,17px);font-weight:600}
+
+/* Diagramas de cajas */
+#tg-lam .diag{display:flex;align-items:stretch;gap:0;justify-content:center}
+#tg-lam .nodo{flex:1;max-width:330px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:18px 20px}
+#tg-lam .nodo .t{color:#d4a72c;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+#tg-lam .nodo b{display:block;font-size:clamp(18px,1.6vw,24px);margin:6px 0 10px}
+#tg-lam .nodo ul{margin:0;padding-left:18px;color:#cdd9f2;font-size:clamp(13px,1.05vw,16px);line-height:1.55}
+#tg-lam .nodo.nuevo{border:1.5px dashed rgba(212,167,44,.8);background:rgba(212,167,44,.08)}
+#tg-lam .une{display:grid;place-items:center;min-width:70px;color:#d4a72c;font-size:28px;position:relative}
+#tg-lam .une small{position:absolute;top:calc(50% + 18px);font-size:11px;color:#9db0d6;white-space:nowrap}
+
+/* Cifras grandes */
+#tg-lam .cifras{display:flex;gap:18px;flex-wrap:wrap}
+#tg-lam .cf{flex:1;min-width:200px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 22px}
+#tg-lam .cf b{display:block;font-size:clamp(44px,5.4vw,82px);line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#tg-lam .cf b small{font-size:.42em;font-weight:700;margin-left:4px}
+#tg-lam .cf span{display:block;margin-top:8px;color:#cdd9f2;font-size:clamp(14px,1.1vw,17px);line-height:1.4}
+#tg-lam .cf.oro b{color:#d4a72c}
+#tg-lam .cf.ok b{color:#4ad991}
+#tg-lam .cf.rojo b{color:#ff7a66}
+
+/* Barras */
+#tg-lam .barras{display:grid;gap:14px}
+#tg-lam .bar{display:grid;grid-template-columns:minmax(150px,230px) 1fr minmax(90px,150px);gap:14px;align-items:center;font-size:clamp(14px,1.2vw,18px)}
+#tg-lam .bar .pista{height:26px;border-radius:13px;background:rgba(255,255,255,.08);overflow:hidden}
+#tg-lam .bar .pista i{display:block;height:100%;width:0;border-radius:13px;background:linear-gradient(90deg,#0f4fb8,#4f8ff7);transition:width 1.2s cubic-bezier(.22,.61,.36,1)}
+#tg-lam .bar.ver .pista i{width:var(--w)}
+#tg-lam .bar.oro .pista i{background:linear-gradient(90deg,#a87f15,#d4a72c)}
+#tg-lam .bar.ok .pista i{background:linear-gradient(90deg,#1f9d5c,#4ad991)}
+#tg-lam .bar.rojo .pista i{background:linear-gradient(90deg,#b8321f,#ff7a66)}
+#tg-lam .bar .v{font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Consola (evidencia textual) */
+#tg-lam .consola{background:#020b1c;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 22px;
+  font-family:Consolas,'Courier New',monospace;font-size:clamp(14px,1.25vw,19px);line-height:1.7;color:#cdd9f2;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#tg-lam .consola .p{color:#9db0d6}
+#tg-lam .consola .r{color:#ff7a66;font-weight:700}
+#tg-lam .consola .v{color:#4ad991;font-weight:700}
+
+/* Interruptores (todos apagados) */
+#tg-lam .sw{display:flex;align-items:center;gap:14px}
+#tg-lam .sw .t{width:56px;height:30px;border-radius:15px;background:rgba(255,255,255,.15);position:relative;flex:none}
+#tg-lam .sw .t::after{content:'';position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#9db0d6}
+#tg-lam .sw b{font-size:clamp(16px,1.4vw,21px);display:block}
+#tg-lam .sw span{color:#cdd9f2;font-size:clamp(13px,1.05vw,16px)}
+#tg-lam .apagado{color:#9db0d6;font-weight:700;letter-spacing:.08em;font-size:12px;text-transform:uppercase}
+
+/* Flujo con flechas */
+#tg-lam .flujo{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#tg-lam .flujo .pz{padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-weight:700;font-size:clamp(15px,1.3vw,19px)}
+#tg-lam .flujo .pz.oro{border-color:#d4a72c;background:rgba(212,167,44,.14)}
+#tg-lam .flujo .fl{color:#d4a72c;font-size:20px}
+
+/* Lista numerada (pedidos a DATIC) */
+#tg-lam .pedidos{display:grid;gap:12px}
+#tg-lam .pd{display:grid;grid-template-columns:54px 1fr;gap:16px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 18px}
+#tg-lam .pd .n{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#d4a72c;color:#041a40;font-weight:800;font-size:22px}
+#tg-lam .pd b{display:block;font-size:clamp(17px,1.5vw,22px)}
+#tg-lam .pd span{color:#cdd9f2;font-size:clamp(13px,1.05vw,16px)}
+
+/* Portada del expediente */
+#tg-lam .portada-pdf{width:min(430px,70vw);aspect-ratio:1/1.32;margin:0 auto;background:#fff;color:#041a40;border-radius:8px;padding:34px 30px;
+  box-shadow:0 40px 100px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;transform:rotate(-1.5deg)}
+#tg-lam .portada-pdf .fr{height:6px;background:linear-gradient(90deg,#0f4fb8 0 40%,#d4a72c 40% 60%,#c8102e 60%)}
+#tg-lam .portada-pdf b{font-size:26px;line-height:1.15}
+#tg-lam .portada-pdf span{color:#3b4a6b;font-size:15px;line-height:1.4}
+#tg-lam .portada-pdf small{margin-top:auto;color:#6b7a99;font-size:12px}
+
+@media (max-width:900px){#tg-lam .g3,#tg-lam .g4{grid-template-columns:repeat(2,1fr)}#tg-lam .vs{grid-template-columns:1fr}#tg-lam .vs .flecha{display:none}}
