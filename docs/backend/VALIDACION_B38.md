@@ -126,7 +126,16 @@ En la rama `validar/b38` (equipo de Erika, 8-dic-2026):
 
 ## 7. Salidas de las pruebas
 
-PENDIENTE_SALIDAS
+Con el candado de pruebas y PostgreSQL 17 portátil (127.0.0.1:54329), `CE_EXIGIR_BD=1` (ninguna prueba de base puede
+omitirse), en `validar/b38` con los casos nuevos:
+
+```
+uv run pytest -q -p no:cacheprovider tests/unit/test_enmascarado.py tests/contrato   tests/integracion/test_enmascarado_api.py tests/integracion/test_directorio_api.py tests/integracion/test_catalogos_api.py
+770 passed in 111.45s (0:01:51)
+```
+
+Sin base (unidad y contrato de B-38): `596 passed in 3.74s`. Mutación MV3 contra la base real
+(`test_enmascarado_api.py`): `1 failed, 13 passed in 33.46s` (DETECTADA). Tras cada mutación, `git status` limpio.
 
 ## 8. Por verificar
 
