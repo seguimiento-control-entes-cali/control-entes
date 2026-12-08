@@ -90,6 +90,19 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/planes/documentos/{documento_id}": {"patch", "delete"},
     "/api/v1/planes/archivos/inventario": {"get"},
     "/api/v1/planes/archivos/contenido": {"get"},
+    # B-36 · planes, parte 4 (importación, papelera, prórrogas, informes, formulación y SIA)
+    "/api/v1/planes/importaciones": {"post"},
+    "/api/v1/planes/papelera": {"get"},
+    "/api/v1/planes/papelera/{audit_id}/restauracion": {"post"},
+    "/api/v1/planes/prorrogas": {"post"},
+    "/api/v1/planes/prorrogas/{prorroga_id}": {"put"},
+    "/api/v1/planes/prorrogas/{prorroga_id}/resolucion": {"post"},
+    "/api/v1/planes/informes": {"post"},
+    "/api/v1/planes/informes/buscar": {"get"},
+    "/api/v1/planes/informes/{informe_id}": {"put"},
+    "/api/v1/planes/hallazgos/{hallazgo_id}/envio": {"post"},
+    "/api/v1/planes/hallazgos/{hallazgo_id}/revision": {"post"},
+    "/api/v1/planes/{plan_id}/sia": {"post"},
 }
 
 

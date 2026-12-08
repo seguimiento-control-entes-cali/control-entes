@@ -1587,6 +1587,16 @@ como el usuario (base y Storage con su token, adaptador de B-34); archivo como c
 (como B-35); borrado compensatorio que en la práctica no puede borrar en «soportes» (sin política) ni en «archivo»
 salvo el admin: se anota en el registro técnico. Paridad con la 3.0 por generador `.mjs`; 7 mutaciones detectadas.
 
+### 19.3 Parte 4: importación, papelera, prórrogas, informes, formulación y SIA (B-36; 8-dic-2026; validada por otro agente: `docs/backend/VALIDACION_B36_PARTE4.md`)
+
+Rama `feat/backend-b36-p4`; detalle en `docs/backend/B36_PLANES.md` §5. 12 rutas en `api/rutas_parte4.py`, incluidas
+antes de `GET /{plan_id}`: `pm_importar` (39) con un cuerpo cerrado armado de `CargaPlan`/`PlanImp` de la 3.0 y topes
+de tamaño; `pm_papelera`/`pm_restaurar` (20); prórrogas e informes por insert/update como el usuario (20 + guarda del 44);
+`pm_resolver_prorroga` (44), `pm_enviar_formulacion` (36), `pm_revisar_formulacion` (40), `pm_marcar_sia` (28) y
+`pm_buscar_informe` (39). Paridad de la importación con un generador `.mjs` que usa el lector de Excel REAL de la 3.0.
+Salidas: integración de la parte 4 `12 passed`, matriz con base `77 passed`; ruff, formato, mypy, lint-imports,
+`openapi --revisar` y `esquema_conocido --revisar` en verde; 4 mutaciones detectadas. El script 43 no existe aún.
+
 ## 20. Módulos `sistema` y `cuentas`: proxy a las Edge Functions con el token del usuario (B-37; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B37.md`)
 
 Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `supabase/` ni Supabase. Notas largas
