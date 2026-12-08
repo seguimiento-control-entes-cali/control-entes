@@ -209,6 +209,8 @@ describe('B-50 (b) · módulo encendido = backend', () => {
     for (const p of alBackend) {
       expect(p.init.headers.Authorization).toBe('Bearer token-de-prueba');
       expect(p.init.cache).toBe('no-store');
+      expect(p.init.credentials).toBe('omit'); // validador B-50: sin cookies hacia el backend
+      expect(p.url.startsWith(BACKEND + '/api/v1/')).toBe(true); // el token solo va al backend configurado
     }
     expect(JSON.parse(String(alBackend[1]?.init.body))).toEqual({
       nombre: 'N',
@@ -222,6 +224,25 @@ describe('B-50 (b) · módulo encendido = backend', () => {
     // Un módulo de otro grupo (requerimientos) sigue directo a Supabase
     await d.requerimientos.lista(2026);
     expect(s.log.some(l => l.includes('from(["v_requerimientos"])'))).toBe(true);
+  });
+
+  it('sin plantilla (204 del backend) devuelve null, igual que Supabase (validador B-50, H-1)', async () => {
+    const s = supabaseGrabador(CON_SESION);
+    const docx = new Uint8Array([0x50, 0x4b, 0x03, 0x04]).buffer;
+    const { pedidor } = backendSimulado(
+      { grupos: { lectura: 'completo' } },
+      {
+        'GET /api/v1/catalogos/dependencias/3/plantilla': () => respuesta(204, null),
+        'GET /api/v1/catalogos/dependencias/4/plantilla': () => ({
+          ...respuesta(200, null),
+          arrayBuffer: async () => docx
+        })
+      }
+    );
+    const d = armarDatos(s.sb, CON_BACKEND, pedidor);
+    expect(await d.catalogos.plantillaOficio(3)).toBeNull();
+    expect(Array.from((await d.catalogos.plantillaOficio(4)) ?? [])).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    expect(s.log.some(l => l.includes('storage'))).toBe(false); // las dos fueron por el backend
   });
 
   it('modo «solo_lectura» (opción B de P-24): las lecturas al backend, las escrituras directo a Supabase', async () => {

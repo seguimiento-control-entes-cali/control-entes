@@ -118,7 +118,8 @@ export function datosApi(c: ClienteApi): DatosApi {
           }),
           null
         );
-        return b ? new Uint8Array(b) : null;
+        // Sin plantilla el backend responde 204 (cuerpo vacío): null, igual que Supabase (VALIDACION_B50 H-1)
+        return b && b.byteLength > 0 ? new Uint8Array(b) : null;
       },
       async subirPlantillaOficio(dependenciaId, archivo) {
         await c.pedir('PUT', `/catalogos/dependencias/${id(dependenciaId)}/plantilla`, {
