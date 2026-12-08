@@ -1,0 +1,285 @@
+{
+  "fuentes": {
+    "frontend/src/dominio/planes-importar.ts": "eed57245fc50a6e8f0cab13ebf9bfc859288f2f4ea15805a434f048f8357c518",
+    "frontend/src/dominio/planes-norma.ts": "bf9aa01f9efb2d3c1b45404c2717dc34074cd3dc303a63bd4787f976ac1f9bfc",
+    "frontend/src/datos/demo/planes-semilla.ts": "e24c4cd102778b1dab5121bcc3ced0603b6e597054bc4467684be487bce28439"
+  },
+  "hoy": "2026-11-15",
+  "cargas": [
+    {
+      "nombre": "excel_pm01",
+      "carga": {
+        "archivo": "plan-ficticio.xlsx",
+        "plan": {
+          "formato": "PM_01_CGSC",
+          "contraloria": "Contraloría General de Santiago de Cali",
+          "entidad": "Distrito Especial de Santiago de Cali",
+          "nit": "",
+          "representante_legal": "",
+          "ordenador_gasto": "",
+          "ejercicio": "Auditoría ficticia de importación",
+          "tipo_ejercicio": "",
+          "modalidad": "",
+          "vigencia_pvcft": "",
+          "periodo_auditado": "",
+          "numero_informe": "",
+          "radicado_orfeo": "",
+          "fecha_informe": null,
+          "fecha_suscripcion": "2026-01-15",
+          "estado": "en_ejecucion",
+          "observaciones": "Importado del archivo plan-ficticio.xlsx",
+          "ente_id": 3
+        },
+        "hallazgos": [
+          {
+            "numero": "1",
+            "descripcion": "Los expedientes no tienen lista de chequeo",
+            "causa": "",
+            "efecto": "",
+            "connotaciones": [
+              "administrativa"
+            ],
+            "cuantia": null,
+            "macroproceso": "",
+            "dependencia_id": null,
+            "dependencia_texto": "",
+            "acciones": [
+              {
+                "dependencia_id": 21,
+                "responsable": "Secretario de Salud Pública",
+                "accion": "Adoptar lista de chequeo",
+                "proposito": "",
+                "actividad": "",
+                "meta": "Lista adoptada",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "",
+                "lugar_verificacion": "Secretaría de Salud Pública",
+                "fecha_inicio": "2026-01-15",
+                "fecha_fin": "2026-12-31",
+                "avance": 50,
+                "fecha_corte": "2026-06-30",
+                "descripcion_avance": "Se adoptó la lista",
+                "obs_ci": "Precisar la meta"
+              }
+            ]
+          },
+          {
+            "numero": "2",
+            "descripcion": "Pagos sin soporte",
+            "causa": "",
+            "efecto": "",
+            "connotaciones": [
+              "administrativa",
+              "fiscal"
+            ],
+            "cuantia": null,
+            "macroproceso": "",
+            "dependencia_id": null,
+            "dependencia_texto": "",
+            "acciones": [
+              {
+                "dependencia_id": null,
+                "responsable": "",
+                "accion": "Conciliar pagos",
+                "proposito": "",
+                "actividad": "",
+                "meta": "Conciliaciones",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "",
+                "lugar_verificacion": "",
+                "fecha_inicio": "2026-01-15",
+                "fecha_fin": "2026-09-30",
+                "avance": null,
+                "fecha_corte": null,
+                "descripcion_avance": "",
+                "obs_ci": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nombre": "excel_pm01_con_oficio",
+      "carga": {
+        "archivo": "plan-ficticio.xlsx",
+        "plan": {
+          "formato": "PM_01_CGSC",
+          "contraloria": "Contraloría General de Santiago de Cali",
+          "entidad": "Distrito Especial de Santiago de Cali",
+          "nit": "",
+          "representante_legal": "",
+          "ordenador_gasto": "",
+          "ejercicio": "Auditoría ficticia de importación",
+          "tipo_ejercicio": "",
+          "modalidad": "",
+          "vigencia_pvcft": "",
+          "periodo_auditado": "",
+          "numero_informe": "",
+          "radicado_orfeo": "",
+          "fecha_informe": null,
+          "fecha_suscripcion": "2026-01-15",
+          "estado": "en_ejecucion",
+          "observaciones": "Importado del archivo plan-ficticio.xlsx",
+          "ente_id": 3,
+          "requerimiento_id": null,
+          "fecha_radicacion_informe": null
+        },
+        "hallazgos": [
+          {
+            "numero": "1",
+            "descripcion": "Los expedientes no tienen lista de chequeo",
+            "causa": "",
+            "efecto": "",
+            "connotaciones": [
+              "administrativa"
+            ],
+            "cuantia": null,
+            "macroproceso": "",
+            "dependencia_id": null,
+            "dependencia_texto": "",
+            "acciones": [
+              {
+                "dependencia_id": 21,
+                "responsable": "Secretario de Salud Pública",
+                "accion": "Adoptar lista de chequeo",
+                "proposito": "",
+                "actividad": "",
+                "meta": "Lista adoptada",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "",
+                "lugar_verificacion": "Secretaría de Salud Pública",
+                "fecha_inicio": "2026-01-15",
+                "fecha_fin": "2026-12-31",
+                "avance": 50,
+                "fecha_corte": "2026-06-30",
+                "descripcion_avance": "Se adoptó la lista",
+                "obs_ci": "Precisar la meta"
+              }
+            ]
+          },
+          {
+            "numero": "2",
+            "descripcion": "Pagos sin soporte",
+            "causa": "",
+            "efecto": "",
+            "connotaciones": [
+              "administrativa",
+              "fiscal"
+            ],
+            "cuantia": null,
+            "macroproceso": "",
+            "dependencia_id": null,
+            "dependencia_texto": "",
+            "acciones": [
+              {
+                "dependencia_id": null,
+                "responsable": "",
+                "accion": "Conciliar pagos",
+                "proposito": "",
+                "actividad": "",
+                "meta": "Conciliaciones",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "",
+                "lugar_verificacion": "",
+                "fecha_inicio": "2026-01-15",
+                "fecha_fin": "2026-09-30",
+                "avance": null,
+                "fecha_corte": null,
+                "descripcion_avance": "",
+                "obs_ci": ""
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "nombre": "nuevo_plan",
+      "carga": {
+        "archivo": "nuevo plan (art. 12, par. 5)",
+        "plan": {
+          "formato": "PM_01_CGSC",
+          "contraloria": "Contraloría General de Santiago de Cali",
+          "ente_id": null,
+          "entidad": "Distrito Especial de Santiago de Cali",
+          "nit": "",
+          "representante_legal": "Representante legal (ejemplo)",
+          "ordenador_gasto": "Ordenador del gasto (ejemplo)",
+          "ejercicio": "Nuevo plan (art. 12, par. 5) · Auditoría de cumplimiento a la contratación (DATOS DE EJEMPLO)",
+          "tipo_ejercicio": "Auditoría de cumplimiento",
+          "modalidad": "",
+          "vigencia_pvcft": "2025",
+          "periodo_auditado": "",
+          "numero_informe": "EJEMPLO-001",
+          "radicado_orfeo": "",
+          "fecha_informe": "2026-02-28",
+          "fecha_suscripcion": "2026-11-15",
+          "estado": "formulacion",
+          "resolucion": "",
+          "plan_origen_id": "pm-demo-1",
+          "direccion_tecnica": "",
+          "observaciones": "Acciones con calificación inferior a 100 puntos en el plan «Auditoría de cumplimiento a la contratación (DATOS DE EJEMPLO)»."
+        },
+        "hallazgos": [
+          {
+            "numero": "1",
+            "descripcion": "Publicación extemporánea en SECOP II de documentos del proceso contractual (ejemplo).",
+            "causa": "",
+            "efecto": "",
+            "connotaciones": [
+              "administrativa",
+              "disciplinaria"
+            ],
+            "cuantia": null,
+            "macroproceso": "Gestión contractual",
+            "dependencia_id": null,
+            "dependencia_texto": "",
+            "acciones": [
+              {
+                "dependencia_id": 21,
+                "responsable": "",
+                "accion": "Capacitar a supervisores en publicación oportuna en SECOP II",
+                "proposito": "",
+                "actividad": "",
+                "meta": "100% de supervisores capacitados",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "Expedientes contractuales",
+                "lugar_verificacion": "Archivo de gestión",
+                "fecha_inicio": "2026-11-15",
+                "fecha_fin": "2027-01-08",
+                "avance": null,
+                "fecha_corte": null,
+                "descripcion_avance": "",
+                "obs_ci": ""
+              },
+              {
+                "dependencia_id": 21,
+                "responsable": "",
+                "accion": "Implementar lista de chequeo de publicación por proceso",
+                "proposito": "",
+                "actividad": "",
+                "meta": "100% de procesos con lista de chequeo",
+                "unidad_medida": "Porcentaje",
+                "cantidad": 100,
+                "fuente_verificacion": "Expedientes contractuales",
+                "lugar_verificacion": "Archivo de gestión",
+                "fecha_inicio": "2026-11-15",
+                "fecha_fin": "2027-01-22",
+                "avance": null,
+                "fecha_corte": null,
+                "descripcion_avance": "",
+                "obs_ci": ""
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -142,9 +142,8 @@ async def resolver_prorroga(
     cuerpo: ResolucionProrroga,
     contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
 ) -> Response:
-    await casos.resolver_prorroga(
-        _repo(request, contexto), str(prorroga_id), cuerpo.estado, cuerpo.radicado, fecha_de(cuerpo.fecha)
-    )
+    fecha = fecha_de(cuerpo.fecha)  # antes de pedir la conexión: una fecha que no existe no llega a la base
+    await casos.resolver_prorroga(_repo(request, contexto), str(prorroga_id), cuerpo.estado, cuerpo.radicado, fecha)
     return Response(status_code=204)
 
 
@@ -227,5 +226,6 @@ async def revisar_formulacion(
 async def marcar_sia(
     request: Request, plan_id: UUID, cuerpo: CargueSia, contexto: Annotated[ContextoAcceso, acceso_roles(*_EDITAN)]
 ) -> SiaMarcado:
-    n = await casos.marcar_sia(_repo(request, contexto), str(plan_id), fecha_de(cuerpo.fecha))
+    fecha = fecha_de(cuerpo.fecha)
+    n = await casos.marcar_sia(_repo(request, contexto), str(plan_id), fecha)
     return SiaMarcado(hallazgos=n)

@@ -20,6 +20,10 @@ B-36 (parte 1, lectura): ``pm_planes_read`` y ``pm_hall_read`` (``28:196-224``),
 (``20:103-104``, ``:240-241``, ``:193-194``) y ``archivo_doc_leer_dep`` (``29:124-125``); B-36 (parte 2, escrituras):
 ``pm_planes_ins/upd``, ``pm_hall_ins/del`` y ``pm_acc_del`` (``39:96-112``), ``pm_hall_upd`` y ``pm_acc_ins/upd``
 (``28:226-256``), ``pm_tras_write`` (``18:35-37``) y ``pm_eliminar_plan`` (``19:151-166``);
+B-36 (parte 4): ``pm_importar`` (``39:270-371``), ``pm_papelera`` y ``pm_restaurar`` (``20:300-375``),
+``pm_pror_write`` y ``pm_inf_write`` (``20:106-108`` y ``:243-245``), ``pm_resolver_prorroga`` (``44:93-127``),
+``pm_enviar_formulacion`` (``36:104-130``), ``pm_revisar_formulacion`` (``40:252-282``), ``pm_marcar_sia``
+(``28:323-342``) y ``pm_buscar_informe`` (``39:251-267``);
 B-37: ``config_*`` (``01:338-339``), ``profiles_*`` (``01:346-351``), ``hcargas_read`` (``16:26-27``),
 ``respaldos_leer``, ``eventos_*`` y ``registrar_error_app`` (``17:22-23``, ``:40-46`` y ``:50-63``) y la primera
 barrera de cada Edge Function (admin activo con ``aal2``: ``supabase/functions/*/index.ts``).
@@ -237,6 +241,57 @@ _TRASLADO_SIN_PLAN = {
     "destino": "Destino ficticio de la matriz B-26",
     "radicado": "",
     "fecha": None,
+    "observaciones": "",
+}
+# B-36, parte 4. Peticiones VÁLIDAS que la base rechaza sin cambiar datos: importar sin hallazgos («El archivo no trae
+# hallazgos», 39:288-290 → 422), prórroga e informe de un plan que no existe (llave foránea → 422), ids que no existen
+# (restaurar: «No es un elemento de la papelera», 20:345-347; resolver: «La prórroga no existe», 44:105; enviar y
+# revisar: «Hallazgo no encontrado», 36:112 y 40:264; SIA: «No hay hallazgos validados…», 28:340 → 422; actualizar:
+# 404). La papelera y la búsqueda solo leen (200).
+EDITAN_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno", "secretario", "enlace")
+ENVIAN_FORMULACION: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
+_CARGA_SIN_HALLAZGOS = {
+    "archivo": "matriz_b26.xlsx",
+    "plan": {
+        "formato": "PM_01_CGSC",
+        "contraloria": "Contraloría ficticia de la matriz B-26",
+        "entidad": "Distrito Especial de Santiago de Cali",
+        "nit": "",
+        "representante_legal": "",
+        "ordenador_gasto": "",
+        "ejercicio": "PRUEBA matriz B-26",
+        "tipo_ejercicio": "",
+        "modalidad": "",
+        "vigencia_pvcft": "",
+        "periodo_auditado": "",
+        "numero_informe": "MATRIZ-B26",
+        "radicado_orfeo": "",
+        "fecha_informe": None,
+        "fecha_suscripcion": "2026-01-15",
+        "estado": "formulacion",
+        "observaciones": "",
+        "ente_id": None,
+    },
+    "hallazgos": [],
+}
+_PRORROGA_SIN_PLAN = {
+    "plan_id": UUID_INEXISTENTE,
+    "accion_id": None,
+    "tipo": "presentacion",
+    "corte": None,
+    "fecha_solicitud": "2026-01-02",
+    "radicado_solicitud": "",
+    "fecha_vencimiento_anterior": "2026-01-30",
+    "fecha_nueva": "2026-02-15",
+    "estado": "solicitada",
+    "observaciones": "",
+}
+_INFORME_SIN_PLAN = {
+    "plan_id": UUID_INEXISTENTE,
+    "corte": "2026-06-30",
+    "fecha_envio": "2026-07-15",
+    "radicado_orfeo": "",
+    "documento_id": None,
     "observaciones": "",
 }
 _NUEVO_REQ = {
@@ -649,5 +704,107 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
         peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
+    ),
+    # B-36 · planes, parte 4 (39:281-283, 20:317 y :341-343, 20:106-108, 44:100-102, 20:243-245, 39:263, 36:113-115,
+    # 40:259-261, 28:329-331)
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/importaciones",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(422, EDITAN_PLANES),
+        json=_CARGA_SIN_HALLAZGOS,
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/papelera",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(200, SUPERVISA_PLANES),
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/papelera/{audit_id}/restauracion",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/papelera/{ID_INEXISTENTE}/restauracion",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/prorrogas",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        json=_PRORROGA_SIN_PLAN,
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/prorrogas/{prorroga_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/prorrogas/{UUID_INEXISTENTE}",
+        json={"observaciones": "matriz"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/prorrogas/{prorroga_id}/resolucion",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/prorrogas/{UUID_INEXISTENTE}/resolucion",
+        json={"estado": "negada", "radicado": "", "fecha": "2026-01-15"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/informes",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        json=_INFORME_SIN_PLAN,
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/informes/buscar",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(200, ROLES_ACTIVOS),
+        peticion="/api/v1/planes/informes/buscar?contraloria=Contraloria%20ficticia&numero=MATRIZ-B26",
+    ),
+    FilaMatriz(
+        "PUT",
+        "/api/v1/planes/informes/{informe_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/informes/{UUID_INEXISTENTE}",
+        json={"observaciones": "matriz"},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/hallazgos/{hallazgo_id}/envio",
+        "roles: admin, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(422, ENVIAN_FORMULACION),
+        peticion=f"/api/v1/planes/hallazgos/{UUID_INEXISTENTE}/envio",
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/hallazgos/{hallazgo_id}/revision",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(422, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/hallazgos/{UUID_INEXISTENTE}/revision",
+        json={"estado": "validado", "observacion": ""},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/{plan_id}/sia",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(422, EDITAN_PLANES),
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}/sia",
+        json={"fecha": "2026-01-15"},
     ),
 )
