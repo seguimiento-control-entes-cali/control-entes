@@ -1603,7 +1603,7 @@ Rama `feat/backend-b37`, desde `origin/main` a5e3ebe. No toca la 2.x, la 3.0, `s
   (`tests/unit/test_sistema_cuentas.py`), contrato (`tests/contrato/test_contratos_sistema_cuentas.py`), 15 filas en la
   matriz endpoint × rol e integración con PostgreSQL de prueba (`tests/integracion/test_sistema_cuentas_api.py`).
 
-## 21. Enmascarado en el servidor: celular (C0) y política del asunto (B-38; 7-dic-2026, implementador; SIN validar por otro agente)
+## 21. Enmascarado en el servidor: celular (C0) y política del asunto (B-38; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B38.md`)
 
 Rama `feat/backend-b38`, desde `origin/main` f0c4519. Notas completas: `docs/backend/B38_ENMASCARADO.md`. Completa el
 §7 sin cambiar la base.

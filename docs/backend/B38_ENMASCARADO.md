@@ -1,6 +1,6 @@
 # B-38 · Enmascarado en el servidor (celular C0 y política del asunto)
 
-Rama `feat/backend-b38`, desde `origin/main` f0c4519 (7-dic-2026). Implementador; **SIN validar por otro agente**.
+Rama `feat/backend-b38`, desde `origin/main` f0c4519 (7-dic-2026). Implementador; **validado por otro agente** con correcciones de pruebas (`docs/backend/VALIDACION_B38.md`).
 No toca la 2.x (`src/`), la 3.0 (`frontend/`), `supabase/` ni Supabase. No cambia la base: el enmascarado es solo de la
 respuesta del backend.
 
