@@ -33,7 +33,7 @@ Pruebas locales con el candado del portátil (PostgreSQL portátil 54329, `CE_EX
 - Con la corrección: `tests/integracion/test_planes_escrituras_api.py` + `tests/unit/test_planes_escrituras.py`:
   `91 passed in 91.00s`.
 - Unitarias de escrituras + candados de SQL: `491 passed, 9 xfailed in 18.03s`.
-- Batería completa: ver §6.
+- Batería completa: §6.
 
 ## 2. Corrección: la acción sin calificación no dispara `pm_calificacion_guard`
 
@@ -90,11 +90,11 @@ Mutaciones propias (con el candado; cada una se deshizo con `git checkout`):
 | Mutación | Resultado |
 |---|---|
 | M1 (primer intento, mal escrita: `if false and A or B…` no anulaba la regla por la precedencia de `and`/`or`) | 1 passed: mutación inválida, se repitió como M1b |
-| M1b: el Super administrador sale antes de la regla de causa (40:149-154) | ver §6 |
+| M1b: el Super administrador sale antes de la regla de causa (40:149-154) | DETECTADA: `1 failed` (`test_el_super_administrador_no_cambia_la_formulacion`: respondió 200) |
 | M2: H1 sin exigir hallazgos validados (cambio dentro del 40) | la instalación del 00 da error (`1 error`): la propia autoprueba del 40 la detecta antes de las pruebas del backend (por verificar el texto exacto); se repitió como M2b |
-| M2b: disparador `trg_pm_planes_suscribir_guard` apagado al final del 00 | ver §6 |
+| M2b: disparador `trg_pm_planes_suscribir_guard` apagado al final del 00 | DETECTADA: `2 failed` (`test_un_plan_nuevo_no_nace_en_ejecucion_h1`, `test_suscribir_solo_con_todo_validado_h1`) |
 | M3: la dependencia modifica un hallazgo enviado (3 lugares del 00) | `2 errors` en la instalación (igual que M2); se repitió como M3b |
-| M3b: disparador `trg_pm_hallazgos_rol_guard` apagado al final del 00 | ver §6 |
+| M3b: disparador `trg_pm_hallazgos_rol_guard` apagado al final del 00 | DETECTADA: `3 failed, 1 passed` (enviado, validado y Super administrador) |
 | M4 backend: 0 filas → siempre 403 (revelaría que el registro ajeno existe) | DETECTADA: `2 failed` (`test_actualizar_o_borrar_lo_que_no_existe_es_404`, `test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve`) |
 | M5 backend: cuerpos sin `extra="forbid"` | DETECTADA: `8 failed, 6 passed` (`test_cuerpo_con_columnas_ajenas…`) |
 | M6 backend: sin la variante sin calificación (la corrección de §2) | DETECTADA: `1 failed` (422 de la Res. 24.043) |
@@ -157,7 +157,19 @@ Revisadas contra los archivos de la rama: 28:205-212 (`pm_planes_ins/upd`), 39:1
 
 ## 6. Batería completa y mutaciones repetidas
 
-(se completa abajo con las salidas reales)
+Batería completa del backend en la rama `validar/b36-p2` (`2c4cceb` + informe), con el candado, PostgreSQL portátil
+54329 y `CE_EXIGIR_BD=1` (8-dic-2026):
+
+```
+2499 passed, 10 skipped, 9 xfailed in 1632.73s (0:27:12)
+```
+
+Omitidas: 4 de `tests/prueba_real/test_conexion_real.py` (falta `CE_PRUEBA_BD_URL`, solo en el flujo manual) y 4 de
+`tests/unit/test_flujo_prueba_real.py` (se ejecutan con bash en GitHub Actions); las otras 2 no quedaron en la parte
+visible de la salida (por verificar cuáles; en `d5d3d3e` la batería de GitHub está en verde). Los 9 xfailed son los
+límites conocidos del candado de SQL (`test_candados_sql.py`).
+
+Mutaciones: 8 válidas, 8 detectadas (M1b, M2b, M3b, M4, M5, M6 y, en la instalación, M2 y M3); M1 era inválida.
 
 ## 7. Por verificar
 
