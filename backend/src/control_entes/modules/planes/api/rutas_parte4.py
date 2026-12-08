@@ -34,6 +34,7 @@ from fastapi import APIRouter, Path, Query, Request, Response
 
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
+from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.planes.api.esquemas_escritura import Guardado, recibidos
 from control_entes.modules.planes.api.esquemas_parte4 import (
@@ -53,7 +54,7 @@ from control_entes.modules.planes.api.esquemas_parte4 import (
     carga_recibida,
 )
 from control_entes.modules.planes.aplicacion import parte4 as casos
-from control_entes.modules.planes.dominio.parte4 import fecha_de
+from control_entes.modules.planes.dominio.parte4 import MENSAJE_IMPORTACION_GRANDE, TOPE_BYTES_IMPORTACION, fecha_de
 from control_entes.modules.planes.infraestructura.parte4_bd import RepositorioParte4Bd
 
 router = APIRouter(tags=["planes"])
@@ -72,6 +73,7 @@ def _repo(request: Request, contexto: ContextoAcceso) -> RepositorioParte4Bd:
     "/importaciones",
     status_code=201,
     response_model=Guardado,
+    openapi_extra=tope_de_cuerpo(TOPE_BYTES_IMPORTACION, MENSAJE_IMPORTACION_GRANDE),
     summary="Importa un plan con hallazgos, acciones y avances (pm_importar; la base decide qué entra)",
 )
 async def importar(

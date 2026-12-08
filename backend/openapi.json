@@ -6481,7 +6481,9 @@
         "summary": "Sube o reemplaza la plantilla Word de la dependencia (solo admin; .docx de hasta 5 MB)",
         "tags": [
           "catalogos"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 5242880,
+        "x-tope-cuerpo-mensaje": "La plantilla supera 5 MB."
       }
     },
     "/api/v1/catalogos/entes": {
@@ -7011,7 +7013,9 @@
         "summary": "Reemplaza las vigencias del histórico con lo leído del Excel de control (Super administrador)",
         "tags": [
           "historico"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 51200000,
+        "x-tope-cuerpo-mensaje": "La carga es demasiado grande para enviarla de una vez: cárguela por vigencias"
       }
     },
     "/api/v1/historico/radicados": {
@@ -7326,7 +7330,9 @@
         "summary": "Reporta un avance con su soporte: PDF (cuerpo) o radicado ORFEO (secretario, enlace)",
         "tags": [
           "planes"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-mensaje": "El PDF supera 10 MB"
       }
     },
     "/api/v1/planes/archivos/contenido": {
@@ -7606,7 +7612,9 @@
         "summary": "Guarda un archivo en el archivo documental con su huella (admin, control interno, secretario, enlace)",
         "tags": [
           "planes"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 52428800,
+        "x-tope-cuerpo-mensaje": "El archivo supera 50 MB"
       }
     },
     "/api/v1/planes/documentos/{documento_id}": {
@@ -7984,7 +7992,9 @@
         "tags": [
           "planes",
           "planes"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 24641536,
+        "x-tope-cuerpo-mensaje": "El archivo es demasiado grande para importarlo de una vez: divídalo"
       }
     },
     "/api/v1/planes/informes": {
@@ -8916,7 +8926,9 @@
         "summary": "Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
         "tags": [
           "requerimientos"
-        ]
+        ],
+        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-mensaje": "El PDF supera los 10 MB"
       }
     },
     "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {

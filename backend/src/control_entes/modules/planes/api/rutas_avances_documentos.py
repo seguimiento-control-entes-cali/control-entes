@@ -43,6 +43,7 @@ from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_a
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
+from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.planes.aplicacion import avances_documentos as casos
 from control_entes.modules.planes.dominio.avances_documentos import (
@@ -154,7 +155,10 @@ _DESCARGA: Final[dict[int | str, dict[str, Any]]] = {
     "/acciones/{accion_id}/avances",
     status_code=201,
     response_model=AvanceReportado,
-    openapi_extra={"requestBody": {"required": False, "content": _PDF_BINARIO}},
+    openapi_extra={
+        "requestBody": {"required": False, "content": _PDF_BINARIO},
+        **tope_de_cuerpo(TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE),
+    },
     summary="Reporta un avance con su soporte: PDF (cuerpo) o radicado ORFEO (secretario, enlace)",
 )
 async def reportar_avance(
@@ -201,7 +205,10 @@ async def revisar_avance(
     "/documentos",
     status_code=201,
     response_model=DocumentoCreado,
-    openapi_extra={"requestBody": {"required": True, "content": _BINARIO}},
+    openapi_extra={
+        "requestBody": {"required": True, "content": _BINARIO},
+        **tope_de_cuerpo(TAMANO_MAXIMO_DOCUMENTO, MENSAJE_DOCUMENTO_GRANDE),
+    },
     summary="Guarda un archivo en el archivo documental con su huella (admin, control interno, secretario, enlace)",
 )
 async def subir_documento(

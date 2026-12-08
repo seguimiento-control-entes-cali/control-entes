@@ -47,6 +47,14 @@ MODOS_ALMACEN: Final[tuple[ModoAlmacen, ...]] = ("apagado", "supabase")
 VAR_FUNCIONES_MODO: Final = "CE_FUNCIONES_MODO"
 ModoFunciones = Literal["apagado", "supabase"]
 MODOS_FUNCIONES: Final[tuple[ModoFunciones, ...]] = ("apagado", "supabase")
+# O2 (DISENO_BACKEND §22): tope de bytes del cuerpo de las rutas que no declaran uno propio (core/tope_cuerpo.py). El
+# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/plan/{plan_id}, 601 748
+# bytes: 2 MiB lo cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8). Las rutas que necesitan más
+# (importación de planes, carga del histórico, archivos) declaran su propio tope y esta variable no las cambia.
+VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"
+TOPE_CUERPO_POR_DEFECTO: Final = 2 * 1024 * 1024
+TOPE_CUERPO_MINIMO: Final = 64 * 1024
+TOPE_CUERPO_MAXIMO: Final = 64 * 1024 * 1024
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -88,6 +96,7 @@ class Config:
     bd_url: str = field(default="", repr=False)  # lleva la contraseña de ce_app: nunca se muestra
     almacen_modo: ModoAlmacen = "apagado"
     funciones_modo: ModoFunciones = "apagado"
+    tope_cuerpo_bytes: int = TOPE_CUERPO_POR_DEFECTO
 
     @property
     def documentacion_visible(self) -> bool:
@@ -161,6 +170,16 @@ class Config:
                 f"Con {VAR_FUNCIONES_MODO}=supabase hacen falta {VAR_SUPABASE_URL} y {VAR_CLAVE_PUBLICABLE}"
             )
 
+        tope_txt = env.get(VAR_TOPE_CUERPO, "").strip()
+        tope_cuerpo = TOPE_CUERPO_POR_DEFECTO
+        if tope_txt:
+            if tope_txt.isdigit() and TOPE_CUERPO_MINIMO <= int(tope_txt) <= TOPE_CUERPO_MAXIMO:
+                tope_cuerpo = int(tope_txt)
+            else:
+                problemas.append(
+                    f"{VAR_TOPE_CUERPO} debe ser un número de bytes entre {TOPE_CUERPO_MINIMO} y {TOPE_CUERPO_MAXIMO}"
+                )
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -173,6 +192,7 @@ class Config:
             bd_url=bd_url,
             almacen_modo=almacen,
             funciones_modo=funciones,
+            tope_cuerpo_bytes=tope_cuerpo,
         )
 
 
