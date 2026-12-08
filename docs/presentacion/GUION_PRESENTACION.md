@@ -313,7 +313,7 @@ pruebas, y un auditor revisa como lo haría DATIC. Yo dirijo y apruebo.»**
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §1 (GitHub Pages, no Vercel; backend no conectado), §2.1 (React 18.3.1,
 TypeScript 5.8.3), §2.3 (PostgreSQL 17.11, plan gratuito), §2.4 (Python 3.12, FastAPI 0.165.0);
 `docs/datic/CALIDAD_Y_PRUEBAS.md` §1 y §5.2; `docs/datic/DOCUMENTO_DATIC.md` §6 (agentes);
-`docs/datic/REGISTRO_AGENTES.md` («84 agentes del proyecto» al 6-dic-2026).</sub>
+`docs/datic/REGISTRO_AGENTES.md` («141 agentes del proyecto» al 8-dic-2026, cuarto corte).</sub>
 
 ---
 

@@ -821,7 +821,7 @@ RS256. Ninguna prueba puede distinguirlo sin quitar también esas barreras. Se d
 el respaldo, que con ES256 no hace falta); la batería en America/Bogota y la de integración las corre Actions; validación por
 otro agente.
 
-## 15. Módulos `identidad` y `auditoria`, matriz endpoint × rol y RLS por el backend (B-24 a B-27; 5-dic-2026, implementador; SIN validar por otro agente)
+## 15. Módulos `identidad` y `auditoria`, matriz endpoint × rol y RLS por el backend (B-24 a B-27; 5-dic-2026, implementador; validado por otro agente y unido en el PR #100, según PLAN_CONSTRUCCION B-24 a B-27)
 
 ### 15.1 B-24 · `identidad` y piezas comunes para los módulos
 **Rutas** (`backend/src/control_entes/modules/identidad/api/rutas.py`):
@@ -1012,7 +1012,7 @@ verificaciones de permisos (RLS) rol por rol en PostgreSQL»: la cifra 172 coinc
 5. (Observación) El turno del límite de `verificar` se gasta aunque la base falle (503): el usuario espera 30 s para
    reintentar. Aceptable con valores provisionales (P-28); revisar en B-44.
 
-### 15.6 Puesta al día con main a9731a9: scripts 39 y 40 (7-dic-2026, implementador; SIN validar por otro agente)
+### 15.6 Puesta al día con main a9731a9: scripts 39 y 40 (7-dic-2026, implementador; validado y unido con B-24 a B-27, PR #100)
 
 `git merge origin/main` (a9731a9: PR #94 con los scripts 39 y 40 y PR #101 con la guarda del 40) en
 `feat/backend-b24-27`, sin conflictos. La base de las pruebas del backend es `supabase/00_instalar_todo.sql`
@@ -1052,7 +1052,7 @@ passed!»; ruff format «95 files already formatted»; mypy «Success: no issues
 «Contracts: 4 kept, 0 broken.»; openapi «al día»; pytest «1748 passed, 9 xfailed in 667.35s». Mutación (quitar la
 revisión de `req.interno` en `contexto_bd.py`): «3 failed» (las 3 pruebas de la marca); archivo restaurado. En la raíz:
 `npm run formato:revisar` «All matched files use Prettier code style!» y `npm run lint` con eslint en salida 0.
-## 16. Módulos `catalogos` y `directorio` (B-30 y B-31; 6-dic-2026, implementador; SIN validar por otro agente)
+## 16. Módulos `catalogos` y `directorio` (B-30 y B-31; 6-dic-2026, implementador; validado por otro agente y unido en el PR #103)
 
 Rama `feat/backend-b30-31`, creada desde `feat/backend-b24-27` (PR #100, todavía en validación): depende de él.
 
@@ -1240,7 +1240,7 @@ propio `git diff --name-only 8795ce5 origin/feat/backend-b32-33` ∩ `git diff -
 `backend/tests/contrato/test_openapi.py` y `backend/tests/permisos/matriz_esperada.py`. Además `docs/backend/DISENO_BACKEND.md`
 (esta §16.4) y la bitácora/plan si el frente 2 los edita. Las pruebas que agrega esta validación no tocan esos archivos.
 
-## 17. Módulos `actividad`, `cruces` e `historico` (B-33 y B-32; 7-dic-2026, implementador del frente 2; SIN validar por otro agente)
+## 17. Módulos `actividad`, `cruces` e `historico` (B-33 y B-32; 7-dic-2026, implementador del frente 2; validado por otro agente y unido en el PR #109)
 
 Rama `feat/backend-b32-33`, creada desde `feat/backend-b30-31` (PR #103, que depende del PR #100). Hereda las pruebas
 de B-27 que fallan por los scripts 39 y 40 (ver el final de §16); no se tocan aquí: llegan corregidas con el PR #100. Unida después con `origin/main` (PR #100 y #103 ya unidos); las salidas tras la unión están al final de §17.4.
@@ -1469,7 +1469,7 @@ igual (`test_actividad_cruces_api.py:140, 152, 168, 267, 306, 318`). En verde ar
   al final (`16:124`, `DataError` → 422 genérico, todo deshecho). Podría validarse antes con el mismo `_fecha_iso`.
 - El registro de este agente en `docs/datic/REGISTRO_AGENTES.md` queda para el coordinador.
 
-## 18. Adaptador de Storage y módulo `requerimientos` (B-34 y B-35; 7-dic-2026, implementador; SIN validar por otro agente)
+## 18. Adaptador de Storage y módulo `requerimientos` (B-34 y B-35; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B34_B35.md`, PR #119)
 
 Rama `feat/backend-b34-35`, creada desde `origin/main` b86071c. No toca la 2.x, la 3.0 ni Supabase.
 

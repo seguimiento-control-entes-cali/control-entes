@@ -260,8 +260,8 @@ La desarrolló **[DATO POR COMPLETAR POR ERIKA: nombre y cargo como quiera que f
 Privada y Despacho del Alcalde, con **inteligencia artificial generativa (Claude, de Anthropic)** usada mediante Claude Code
 en Visual Studio Code (`DOCUMENTO_DATIC.md` §5.7, §6). El trabajo se organizó en agentes con papeles separados: el
 implementador escribe código y pruebas, **otro** agente lo valida repitiendo las pruebas y buscando errores, y un auditor
-revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo. Al 6-dic-2026 se registraron **84 agentes**
-(32 implementadores, 39 validadores, 13 de análisis, diseño, auditoría y documentos); la cifra es un mínimo
+revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo. Al 8-dic-2026 se registraron **141 agentes**
+(50 implementadores, 67 validadores, 24 de análisis, diseño, auditoría y documentos); la cifra es un mínimo
 (`REGISTRO_AGENTES.md`, «Cifra»). Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable
 (CLAUDE.md, reglas de Supabase y de `git push`). Todo el historial está en el repositorio.
 

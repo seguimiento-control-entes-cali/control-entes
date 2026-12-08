@@ -146,7 +146,8 @@ en `VALIDACION_EXPEDIENTE.md`); se conserva la lista como registro. El punto 8 n
    acción» y que secretario y enlace «crean e importan planes», lo que contradice los scripts 39/40 descritos en
    `FUNCIONALIDADES.md` §4 y `SEGURIDAD.md` §2.3; su §7 dice «35 scripts (01 a 37)… el 35 reservado al cifrado del celular»
    (hoy el cifrado es el 42). Cifra de agentes: 60 (CLAUDE.md, corte del 5-dic), 68 (`DOCUMENTO_DATIC.md` §6) y 84
-   (`REGISTRO_AGENTES.md`, corte del 6-dic): son cortes distintos y hay que dar una sola con su fecha.
+   (`REGISTRO_AGENTES.md`, corte del 6-dic): son cortes distintos y hay que dar una sola con su fecha. Atendido el 8-dic-2026
+   (cuarto corte): `REGISTRO_AGENTES.md`, `DOCUMENTO_DATIC.md` §6 y la presentación dicen 141 al 8-dic.
 7. **Fuera de los 6 documentos:** `docs/backend/PLAN_CONSTRUCCION.md:81-84`, `:278-279` marca B-24 a B-27, B-30 y B-31 como
    `[~]` (sin validar), pero ya están unidos a `main` tras su validación (PR #100 y #103; `git log origin/main`: de2a8d3).
 8. **Conteos de pruebas de distintos cortes:** `AUDITORIA_COMPLETA_7DIC.md` §8 (cb15971) dice 24 archivos en `tests/` y 32

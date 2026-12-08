@@ -568,8 +568,8 @@ Las funciones `resumen-semanal` y `avisos-planes` envían por SMTP con denomaile
 La aplicación se construyó con **IA generativa (Claude, de Anthropic)** usada como equipo de agentes especialistas, bajo la
 dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y se copian en cada encargo.
 
-**Cifra:** **68 agentes del proyecto al 5-dic-2026**: 27 implementadores (modelo Sonnet), 29 validadores independientes (Opus)
-y 12 de análisis, diseño, auditoría, documentos y demo (Opus). Detalle por agente, fecha, método de conteo y límites (por
+**Cifra:** **141 agentes del proyecto al 8-dic-2026** (cuarto corte): 50 implementadores, 67 validadores independientes
+y 24 de análisis, diseño, auditoría, documentos y demo (107 con el modelo Opus y 34 con Sonnet). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
 actualiza cada vez que se crea un agente.
 

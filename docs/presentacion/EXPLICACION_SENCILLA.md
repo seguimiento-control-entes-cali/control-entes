@@ -501,8 +501,8 @@ del backend: `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13 y `docs/datic/VALIDA
   concreta con reglas escritas.
 - **Analogía:** un equipo de contratistas especializados, cada uno con su encargo por escrito y un interventor que revisa.
 - **Frase para decir:** «Trabajamos con agentes de IA bajo reglas: cada afirmación con su fuente, nada se da por listo
-  sin la prueba, y ningún agente valida su propio trabajo. Hasta el 6 de diciembre fueron 84 agentes: 32 escribieron, 39
-  validaron y 13 analizaron, diseñaron o auditaron. Yo dirijo y apruebo cada paso.»
+  sin la prueba, y ningún agente valida su propio trabajo. Hasta el 8 de diciembre fueron 141 agentes: 50 escribieron, 67
+  validaron y 24 analizaron, diseñaron o auditaron. Yo dirijo y apruebo cada paso.»
 
 ### Validador independiente y auditor DATIC
 
@@ -518,4 +518,4 @@ del backend: `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13 y `docs/datic/VALIDA
 - **Frase para decir:** «Antes de conectar el backend, lo pondremos en sombra: solo lectura, para comparar.»
 
 <sub>Fuentes: `docs/datic/DOCUMENTO_DATIC.md` §6 (roles y reglas), §11.1 (modo sombra); `docs/datic/REGISTRO_AGENTES.md`,
-«Cifra» (84 agentes al 6-dic-2026: 32, 39 y 13; cifra mínima).</sub>
+«Cifra» (141 agentes al 8-dic-2026: 50, 67 y 24; cifra mínima).</sub>

@@ -1,7 +1,7 @@
 # Registro de agentes · Control de Entes
 
 > **Qué es:** cuántos agentes de IA (Claude) se crearon para este proyecto, con qué papel y para qué tarea.
-> **Corte:** 5-dic-2026. **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
+> **Corte:** 8-dic-2026 (cuarto corte; antes: 5-dic, 5-dic al cierre y 6-dic). **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
 > diapositiva de agentes de `PRESENTACION_DATIC.md` cada 2 días.
 > **Fuente:** los registros de agentes que Claude Code guarda en el equipo de desarrollo (una línea por agente creado, con
 > fecha, modelo y descripción de la tarea), leídos el 5-dic-2026 por el coordinador y entregados a este agente; más el
@@ -9,16 +9,19 @@
 
 ## Cifra
 
-**84 agentes del proyecto** al 6-dic-2026 (tercer corte, 11:10 p. m.).
+**141 agentes del proyecto** al 8-dic-2026 (cuarto corte, lectura a las 3:25 a. m. hora de Colombia = 08:25 UTC).
+Tercer corte: 84 al 6-dic-2026, 11:10 p. m.
 
 | Rol | Modelo | Cantidad |
 |---|---|---|
-| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | Sonnet y Opus | 32 |
-| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | Opus (uno Sonnet) | 39 |
-| Análisis, diseño, auditoría, documentos y demo | Opus | 13 |
-| **Total** | | **84** |
+| Implementadores (escriben código, scripts, pruebas y documentos; corrigen lo que señala el validador) | 28 Sonnet y 22 Opus | 50 |
+| Validadores independientes (repiten las pruebas, buscan errores; nunca validan su propio trabajo) | 61 Opus y 6 Sonnet | 67 |
+| Análisis, diseño, auditoría, documentos y demo | 24 Opus | 24 |
+| **Total** | **107 Opus y 34 Sonnet** | **141** |
 
-Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5-dic: 52 · 6-dic: 5.
+Por fecha de creación (hora de Colombia, UTC−5, tomada de la primera línea con hora del archivo `.jsonl` de cada agente):
+19-nov-2026: 5 · 1-dic: 10 · 2-dic: 9 · 4-dic: 18 · 5-dic: 37 · 6-dic: 5 · 7-dic: 52 · 8-dic: 5 (hasta las 3:25 a. m.; incluye
+este agente).
 
 **Cómo se contó y límites (dicho con franqueza):**
 - Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
@@ -35,6 +38,32 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
   último, «Validar PR #101 guarda del 40», figuraba a las 11:04 p. m.; su archivo se volvió a modificar al terminar el agente,
   05:02 UTC del 7-dic): por verificar
   la hora exacta de creación de cada uno.
+- Cuarto corte (8-dic-2026, 3:25 a. m. de Colombia = 08:25 UTC; agente de documentos «Cuarto corte de agentes»). Fuente:
+  todos los archivos `subagents/agent-*.meta.json` de las **9 sesiones** guardadas bajo la carpeta del proyecto en
+  `~/.claude/projects/`, contados con node: **142 registros**, en 4 sesiones con agentes (134 en la conversación principal; 6 en
+  otra: los 5 del 19/20-nov y «Estrategia de presentación para premio»; el validador del script 41 en otra y el excluido en otra). Menos el excluido («Leer consolidado CNE
+  declaraciones», tipo web-fetch, Haiku, 26-nov) = **141**. **Se incluye este mismo agente** (su registro ya existía al leer;
+  es de documentos). No se incluye el validador que revisará este corte: aún no existía; entra en el quinto corte.
+  - Herramientas internas: los 141 son del tipo `general-purpose`; no hay agentes de tipo Explore, Plan ni claude-code-guide.
+    El único de otro tipo (web-fetch) es el excluido. Mismo criterio que los cortes anteriores: se cuenta todo registro del
+    proyecto, sea cual sea su tipo, y se excluye solo lo que no es de Control de Entes.
+  - Conciliación con el tercer corte: 84 + 57 creados después = 141. Los 57: 2 que ya figuraban con «—» (script 44 y frente 2),
+    54 de la tabla «Anotados después…» (55 filas, pero la primera, B-30/B-31, es el implementador n.º 32 ya contado) y este agente
+    (fila nueva). Clasificación de los 57: 18 implementadores, 28 validadores y 11 de análisis, documentos y auditoría.
+  - Cotejo fila por fila (script de node que empareja la descripción de cada fila con su registro): las 140 filas del proyecto
+    tienen su registro y no sobra ningún registro. Una descripción no estaba tal cual: el script 44 figuraba como «Script 44:
+    prórrogas y escalar (B11, B12)» (título de su PR #107) y su registro dice «Script 44: cerrar huecos B11 y B12»; se corrigió.
+    Corrección del validador del PR #135: había una segunda, la fila 26 de validadores («Validar guion de la demo DATIC (PR
+    #88)»; su registro dice «Validar guion demo DATIC PR 88»); se corrigió. Tres filas llevan una aclaración después del texto
+    del registro («Validar PR 89 ronda 2 (rondas 2 a 5)», «Plan para alinear base y pantalla (permisos de Planes)» y «Validar
+    PR #122 (anotación 37); reutilizado…») y la fila B-30/B-31 de «Anotados después…» (duplicada, no contada) tiene texto propio.
+  - Modelo: el registro dice `sonnet`, `claude-sonnet-5-5`, `opus` o `claude-opus-5-5`; se agrupan en Sonnet (34) y Opus
+    (107).
+  - Fechas: el desglose «Por fecha de creación» se recalculó completo en hora de Colombia. En las tablas, 28 filas de los
+    primeros cortes (agentes creados entre las 7 p. m. y la medianoche de Colombia del 19-nov, 1-dic y 4-dic) llevan la fecha
+    UTC (un día después); se dejan como estaban y por eso el desglose del tercer corte (20-nov: 5 · 1-dic: 2 · 2-dic: 17 ·
+    4-dic: 3 · 5-dic: 52 · 6-dic: 5) no coincide con el de hoy. La hora exacta de creación de los agentes de los cortes
+    anteriores ya no es «por verificar»: está en su `.jsonl`.
 - Antes de las sesiones que guardan registro de agentes pudo haber otros (por ejemplo, durante la versión 2.6 y las fases F0 a F3
   de la 3.0): **por verificar**. La cifra es un mínimo.
 - Un agente que se reanuda se cuenta una vez. Dos tareas aparecen repetidas («Implementar backend bloque A» y «Validar script 36
@@ -44,7 +73,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
   o terminar = implementador; el resto = análisis, diseño, auditoría, documentos y demo. El modelo se anota aparte (hasta el
   segundo corte coincidía: Sonnet = implementador, Opus = validador o análisis).
 
-## Implementadores · 32
+## Implementadores · 32 hasta el tercer corte (50 en el cuarto: los demás están en «Anotados después…»)
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -80,10 +109,10 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 30 | 5-dic-2026 | Opus | Textos copia diaria tras el 38 |
 | 31 | 5-dic-2026 | Opus | Backend B-24 a B-27 |
 | 32 | 6-dic-2026 | Opus | Implementar backend B-30 y B-31 |
-| — | 7-dic-2026 | Opus | Script 44: prórrogas y escalar (B11, B12) · rama `fix/prorrogas-y-escalar-44` (después del tercer corte: el número y la cifra se asignan en el próximo corte) |
-| — | 7-dic-2026 | Opus | Frente 2 backend: B-33 y B-32 · rama `feat/backend-b32-33` (después del tercer corte: el número y la cifra se asignan en el próximo corte) |
+| — | 7-dic-2026 | Opus | Script 44: cerrar huecos B11 y B12 · rama `fix/prorrogas-y-escalar-44`, PR #107 (después del tercer corte; contado en el cuarto corte) |
+| — | 7-dic-2026 | Opus | Frente 2 backend: B-33 y B-32 · rama `feat/backend-b32-33`, PR #109 (después del tercer corte; contado en el cuarto corte) |
 
-## Validadores independientes · 39
+## Validadores independientes · 39 hasta el tercer corte (67 en el cuarto)
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -112,7 +141,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 23 | 5-dic-2026 | Opus | Validar auditoría DATIC PR 83 |
 | 24 | 5-dic-2026 | Opus | Validar corrección informe auditor |
 | 25 | 5-dic-2026 | Opus | Validar documento DATIC PR 86 |
-| 26 | 5-dic-2026 | Opus | Validar guion de la demo DATIC (PR #88) |
+| 26 | 5-dic-2026 | Opus | Validar guion demo DATIC PR 88 |
 | 27 | 5-dic-2026 | Opus | Validar plan permisos PR 89 |
 | 28 | 5-dic-2026 | Opus | Validar PR 87 orden repositorio |
 | 29 | 5-dic-2026 | Opus | Validar PR 89 ronda 2 (rondas 2 a 5) |
@@ -127,7 +156,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 38 | 6-dic-2026 | Opus | Validar PR #100 backend B-24 a B-27 |
 | 39 | 6-dic-2026 | Opus | Validar PR #101 guarda del 40 |
 
-## Análisis, diseño, auditoría, documentos y demo (Opus) · 13
+## Análisis, diseño, auditoría, documentos y demo (Opus) · 13 hasta el tercer corte (24 en el cuarto)
 
 | # | Fecha | Modelo | Tarea |
 |---|---|---|---|
@@ -145,7 +174,7 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 12 | 5-dic-2026 | Opus | Plan para alinear base y pantalla (permisos de Planes) |
 | 13 | 5-dic-2026 | Opus | Experto en Control Interno alcaldía |
 
-## Anotados después del corte del 5-dic-2026 (cada agente se anota al crearse; la cifra se consolida en el próximo corte)
+## Anotados después del tercer corte (6-dic-2026); todos contados en el cuarto corte (8-dic-2026)
 
 > 7-dic-2026 (coordinador): se agregan 36 agentes creados el 7-dic que no estaban anotados (fuente: registros
 > `agent-*.meta.json` de Claude Code modificados después del tercer corte; descripción tal cual). No se repiten los 4 que ya
@@ -154,7 +183,8 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 > excluido): 84 + 2 (script 44 y frente 2) + 36 = 122 anotados + 1 excluido.
 > 8-dic-2026 (coordinador): se agregan 14 agentes más, creados la tarde y la noche del 7-dic (fuente: los mismos registros;
 > descripción tal cual; comprobados uno por uno contra su registro y su PR). Con ellos son 136 anotados + 1 excluido.
-> La cifra, la clasificación definitiva y la diapositiva se actualizan en el cuarto corte (8-dic-2026).
+> 8-dic-2026, cuarto corte (agente de documentos): cotejadas las 140 filas con sus registros y agregada la fila de este
+> agente: 141. La primera fila (B-30/B-31) es el implementador n.º 32 de arriba y no se cuenta dos veces.
 
 | Fecha      | Rol                              | Modelo | Tarea                                                                          | Rama / PR                                                      |
 | ---------- | -------------------------------- | ------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
@@ -206,9 +236,14 @@ Por fecha de creación: 20-nov-2026: 5 · 1-dic: 2 · 2-dic: 17 · 4-dic: 3 · 5
 | 7-dic-2026 | Implementador | Opus | Backend B-36 parte 2 escrituras | PR #128 |
 | 7-dic-2026 | Análisis, documentos y auditoría | Opus | Expediente DATIC: avance backend | PR #130 |
 | 7-dic-2026 | Validador | Sonnet | Validar PR #122 (anotación 37); reutilizado para #125, #129 y #130 | PR #122, #125, #129 y #130 |
-| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | `feat/backend-b36-p3` (solo en el equipo, sin subir a GitHub al 8-dic) |
-| 7-dic-2026 | Implementador | Opus | Backend B-38 enmascarado | `feat/backend-b38` |
+| 7-dic-2026 | Implementador | Opus | Backend B-36 parte 3 avances | PR #133 |
+| 7-dic-2026 | Implementador | Opus | Backend B-38 enmascarado | PR #132 |
 | 7-dic-2026 | Validador | Opus | Validar B-36 parte 2 | PR #128 |
+| 8-dic-2026 | Validador | Opus | Validar backend B-38 | PR #132 |
+| 8-dic-2026 | Validador | Opus | Validar B-36 parte 3 | PR #133 |
+| 8-dic-2026 | Implementador | Opus | Backend B-36 parte 4 | PR #134 |
+| 8-dic-2026 | Validador | Opus | Validar B-36 parte 4 | PR #134 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Cuarto corte de agentes | `docs/registro-agentes-8dic` |
 
 ## Excluido (no es de este proyecto)
 
