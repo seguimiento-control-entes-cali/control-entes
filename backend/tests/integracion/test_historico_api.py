@@ -17,8 +17,11 @@ nunca en la base compartida de la sesión.
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -29,11 +32,14 @@ import pytest
 
 from control_entes.core.bd import crear_pool
 from control_entes.core.sesion import Sesion
-from control_entes.core.transacciones import TransaccionesDeUsuario
+from control_entes.core.transacciones import CandadoDeAviso, TransaccionesDeUsuario
 from control_entes.main import crear_app
 from control_entes.modules.historico.api import rutas as rutas_historico
-from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga
-from control_entes.modules.historico.infraestructura.repositorio_bd import RepositorioHistoricoBd
+from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga, carga_como_json
+from control_entes.modules.historico.infraestructura.repositorio_bd import (
+    MENSAJE_CARGA_EN_CURSO,
+    RepositorioHistoricoBd,
+)
 from control_entes.shared.errores import DatosRechazados
 from tests.ayudas import VerificadorSimulado, cabecera, token_de
 from tests.conftest import config_de_prueba
@@ -71,6 +77,7 @@ class Entorno:
     plantilla: PlantillaRls
     nombre_a: str
     nombre_b: str
+    url_app: str = ""  # la de la copia de la base, como ce_app (AD-35: para abrir una segunda copia del backend)
 
     def h(self, clave: str) -> dict[str, str]:
         return cabecera(token_de(self.plantilla.cuentas[clave].id, "aal2"))
@@ -108,7 +115,7 @@ async def entorno(
         async with httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app), base_url="http://backend.prueba"
         ) as cliente:
-            yield Entorno(cliente, admin, pool, plantilla_historico, nombre_a, nombre_b)
+            yield Entorno(cliente, admin, pool, plantilla_historico, nombre_a, nombre_b, copia.url_app)
     finally:
         await pool.close()
         await admin.close()
@@ -461,3 +468,105 @@ async def test_una_carga_grande_de_4000_registros_cabe_en_el_tiempo_maximo(entor
     assert duracion < 8, f"la carga de 4000 registros tardó {duracion:.1f} s"
     lectura = await e.cliente.get(f"{API}/radicados", headers=e.h("admin"))
     assert sum(1 for f in lectura.json()["filas"] if f["v"] == VIG) == 4000
+
+
+# --- AD-35 (O1 de DISENO_BACKEND §17; §24): candado de la carga entre copias del backend ----------
+
+
+@asynccontextmanager
+async def _otra_copia(e: Entorno) -> AsyncIterator[httpx2.AsyncClient]:
+    """Una SEGUNDA copia del backend: su propia aplicación, su propio pool y su propio límite de frecuencia (por copia),
+    sobre la MISMA base. Así se simulan dos réplicas o ``--workers`` > 1."""
+    pool_b = await crear_pool(e.url_app, min_size=1, max_size=2)
+    try:
+        app_b = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), pool=pool_b)
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app_b), base_url="http://copia-b.prueba"
+        ) as cliente_b:
+            yield cliente_b
+    finally:
+        await pool_b.close()
+
+
+async def _filas_de_vig(e: Entorno) -> int:
+    return int(await e.admin.fetchval("select count(*) from public.historico_requerimientos where vigencia = $1", VIG))
+
+
+async def test_ad35_authenticated_puede_tomar_el_candado_de_aviso_de_la_carga(entorno: Entorno) -> None:
+    """La transacción del backend toma el candado YA como ``authenticated`` (rol de trabajo): la función de sistema se
+    ejecuta por PUBLIC en PostgreSQL 17 y la llave es la fija de ``CandadoDeAviso.CARGA_HISTORICO`` (7270, 1)."""
+    e = entorno
+    assert CandadoDeAviso.CARGA_HISTORICO.value == (7270, 1)
+    transacciones = TransaccionesDeUsuario(e.pool, e.sesion("admin"))
+    async with transacciones.abrir(candado=CandadoDeAviso.CARGA_HISTORICO) as bd:
+        fila = await bd.fetchrow("select current_user::text as usuario")
+        assert fila is not None
+        assert fila["usuario"] == "authenticated"
+        candados = await e.admin.fetch(
+            "select classid, objid, objsubid, granted from pg_catalog.pg_locks"
+            " where locktype = 'advisory' and classid = 7270 and objid = 1"
+        )
+        assert [tuple(c) for c in candados] == [(7270, 1, 2, True)]
+    # PostgreSQL lo suelta al confirmar
+    assert (
+        await e.admin.fetchval(
+            "select count(*) from pg_catalog.pg_locks where locktype = 'advisory' and classid = 7270 and objid = 1"
+        )
+        == 0
+    )
+
+
+async def test_ad35_con_la_carga_en_curso_en_otra_copia_responde_409_y_no_deja_dos_tandas(entorno: Entorno) -> None:
+    """Copia A: transacción de carga ABIERTA (con su candado, como la ruta). Copia B: carga por su API a la vez → 409
+    inmediato, sin borrar ni insertar nada. Al confirmar A queda UNA sola tanda (antes de AD-35 quedaban dos)."""
+    e = entorno
+    antes = await _foto(e.admin)
+    filas = [_fila(e.nombre_a, f"C-{n}", fila_excel=n) for n in range(5)]
+    parametro = json.dumps(
+        carga_como_json(
+            Carga(
+                vigencias=[VIG],
+                archivos=["control_2019.xlsx"],
+                corte="2019-12-31",
+                filas=[FilaCarga(**rutas_historico.FilaHistoricoEntrada(**f).model_dump()) for f in filas],
+            )
+        ),
+        ensure_ascii=False,
+    )
+    transacciones_a = TransaccionesDeUsuario(e.pool, e.sesion("admin"))
+    async with _otra_copia(e) as copia_b:
+        async with transacciones_a.abrir(candado=CandadoDeAviso.CARGA_HISTORICO) as bd_a:
+            await bd_a.fetchval("select public.cargar_historico($1::jsonb)::text as resultado", parametro)
+            inicio = time.monotonic()
+            r = await copia_b.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+            assert time.monotonic() - inicio < 5  # no se queda esperando: responde en seguida
+            assert r.status_code == 409, r.text
+            assert r.headers["content-type"].startswith("application/problem+json")
+            assert (r.json()["codigo"], r.json()["detail"]) == ("conflicto", MENSAJE_CARGA_EN_CURSO)
+            assert await _foto(e.admin) == antes  # la copia B no tocó nada (A todavía no confirma)
+        # A confirmó: una sola tanda
+        assert await _filas_de_vig(e) == 5
+        assert int(await e.admin.fetchval("select count(*) from public.historico_cargas")) == antes["cargas"] + 1
+        # y ahora la copia B sí puede cargar (el candado se soltó), reemplazando, no sumando
+        r = await copia_b.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+        assert r.status_code == 200, r.text
+    assert await _filas_de_vig(e) == 5
+
+
+async def test_ad35_dos_copias_cargan_a_la_vez_y_queda_una_sola_tanda(entorno: Entorno) -> None:
+    """Dos cargas de la misma vigencia lanzadas a la vez por dos copias (sin preparar el orden). Pase lo que pase con el
+    reparto (una espera su turno en el pool de la base o choca con el candado), al final hay UNA tanda: 1500 filas, no
+    3000 (O1 de §17 lo medía con dos sesiones: borrar+insertar en paralelo dejaba las dos)."""
+    e = entorno
+    filas = [_fila(e.nombre_a if n % 2 else e.nombre_b, f"P-{n}", fila_excel=n) for n in range(1500)]
+    cargas_antes = int(await e.admin.fetchval("select count(*) from public.historico_cargas"))
+    async with _otra_copia(e) as copia_b:
+        respuestas = await asyncio.gather(
+            e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas)),
+            copia_b.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas)),
+        )
+    estados = sorted(r.status_code for r in respuestas)
+    assert estados in ([200, 200], [200, 409]), [r.text[:200] for r in respuestas]
+    assert await _filas_de_vig(e) == 1500
+    cargas = int(await e.admin.fetchval("select count(*) from public.historico_cargas")) - cargas_antes
+    assert cargas == estados.count(200)

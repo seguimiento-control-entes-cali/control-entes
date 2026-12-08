@@ -12,6 +12,12 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   se confirman juntos o no se confirma nada. El resultado ``jsonb`` se pide como texto (asyncpg no tiene conversor de
   JSON configurado) y se lee aquí.
 
+Candado entre copias (AD-35, DISENO_BACKEND §24): la transacción de la carga toma primero, como el usuario, el candado
+de aviso ``CandadoDeAviso.CARGA_HISTORICO`` (``core/contexto_bd.py``). Si otra copia del backend (u otro proceso de
+``--workers``) está cargando, responde 409 en seguida, sin borrar ni insertar nada; el límite de frecuencia de la ruta
+(429) sigue valiendo dentro de cada copia. Antes, dos cargas simultáneas de la misma vigencia en dos copias dejaban
+las DOS tandas (O1 de §17). La 3.0, que llama a la función desde el navegador, no pasa por este candado.
+
 Errores de la carga (por FUERA de la transacción, que ya se deshizo): ``raise exception`` de la función → 422 con su
 texto (p. ej. «Solo el Super administrador puede cargar el Excel de control», ``16:50``); ``check`` de las columnas
 (``03_historico.sql:20-24``) → 422 con texto propio; un dato que PostgreSQL no puede convertir (``DataError``: fecha
@@ -27,7 +33,7 @@ from typing import Final
 import asyncpg
 
 from control_entes.core.errores_bd import MENSAJE_RESTRICCION, errores_de_escritura
-from control_entes.core.transacciones import TransaccionesDeUsuario
+from control_entes.core.transacciones import CandadoDeAviso, CandadoOcupado, TransaccionesDeUsuario
 from control_entes.modules.historico.dominio.modelos import (
     MENSAJES_DE_RESTRICCION,
     Carga,
@@ -37,7 +43,7 @@ from control_entes.modules.historico.dominio.modelos import (
     carga_como_json,
     resultado_desde_json,
 )
-from control_entes.shared.errores import DatosRechazados
+from control_entes.shared.errores import Conflicto, DatosRechazados
 
 _SQL_HISTORICO: Final = (
     "select h.vigencia, h.radicacion_ente, h.ente, h.orfeo_entrada, h.fecha_recibo, h.organismo, h.tipo_organismo,"
@@ -50,6 +56,7 @@ _SQL_CIERRES: Final = (
     " where r.hist_key is not null and r.estado = 'cerrado' order by r.id"
 )
 _SQL_CARGAR: Final = "select public.cargar_historico($1::jsonb)::text as resultado"
+MENSAJE_CARGA_EN_CURSO: Final = "Hay otra carga del Excel de control en curso; intente de nuevo en unos segundos."
 
 
 def _fecha(valor: object) -> str | None:
@@ -112,8 +119,10 @@ class RepositorioHistoricoBd:
         parametro = json.dumps(carga_como_json(carga), ensure_ascii=False)
         try:
             with errores_de_escritura(MENSAJES_DE_RESTRICCION):
-                async with self._transacciones.abrir() as bd:
+                async with self._transacciones.abrir(candado=CandadoDeAviso.CARGA_HISTORICO) as bd:
                     texto = await bd.fetchval(_SQL_CARGAR, parametro)
+        except CandadoOcupado as exc:
+            raise Conflicto(MENSAJE_CARGA_EN_CURSO) from exc
         except asyncpg.DataError as exc:  # fecha imposible, número fuera de rango, texto que no es número...
             raise DatosRechazados(MENSAJE_RESTRICCION) from exc
         datos = json.loads(str(texto)) if texto is not None else {}

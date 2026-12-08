@@ -55,10 +55,10 @@ VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"
 TOPE_CUERPO_POR_DEFECTO: Final = 2 * 1024 * 1024
 TOPE_CUERPO_MINIMO: Final = 64 * 1024
 TOPE_CUERPO_MAXIMO: Final = 64 * 1024 * 1024
-# AD-38 (DISENO_BACKEND §24): tamaño del grupo de conexiones (pool) a la base, por copia del backend. Por defecto 1 y 10,
-# los mismos valores que tenía fijos ``core/bd.crear_pool``. El límite real de conexiones del pooler de Supabase en el
-# plan gratuito está por verificar (P-06): con varias copias, la suma de los máximos no debe pasar de ese límite. Se
-# miden en la prueba de carga (B-44).
+# AD-38 (DISENO_BACKEND §24): tamaño del grupo de conexiones (pool) a la base, por copia del backend. Por defecto
+# 1 y 10, los mismos valores que tenía fijos ``core/bd.crear_pool``. El límite real de conexiones del pooler de
+# Supabase en el plan gratuito está por verificar (P-06): con varias copias, la suma de los máximos no debe pasar de ese
+# límite. Se miden en la prueba de carga (B-44).
 VAR_BD_POOL_MIN: Final = "CE_BD_POOL_MIN"
 VAR_BD_POOL_MAX: Final = "CE_BD_POOL_MAX"
 BD_POOL_MIN_POR_DEFECTO: Final = 1

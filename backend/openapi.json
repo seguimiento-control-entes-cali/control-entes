@@ -1,5 +1,121 @@
 {
   "components": {
+    "responses": {
+      "Conflicto": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Conflicto: un dato que debe ser único ya existe, o la misma operación está en curso"
+      },
+      "DatosInvalidos": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Datos inválidos: no cumplen el esquema, o la regla de negocio o la base los rechazó"
+      },
+      "DemasiadasSolicitudes": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Demasiadas solicitudes: límite de frecuencia de la operación",
+        "headers": {
+          "Retry-After": {
+            "description": "Segundos que conviene esperar antes de reintentar",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DemasiadoGrande": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Contenido demasiado grande (cuerpo o archivo por encima del tope de la ruta)"
+      },
+      "FuncionFallo": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "La función del servidor se ejecutó y falló"
+      },
+      "NoAutenticado": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Sin sesión válida: falta el token (Authorization: Bearer), venció o no es válido",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Siempre «Bearer»",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NoDisponible": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Servicio no disponible: autenticación, base de datos, almacén o funciones del servidor",
+        "headers": {
+          "Retry-After": {
+            "description": "Segundos que conviene esperar antes de reintentar",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NoEncontrado": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "No existe, o el usuario no lo puede ver (no se distingue)"
+      },
+      "SinPermiso": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "Sin permiso: cuenta sin perfil o inactiva, sin verificación en dos pasos, rol no autorizado o la base negó"
+      }
+    },
     "schemas": {
       "AccionCambios": {
         "additionalProperties": false,
@@ -2083,6 +2199,24 @@
         "title": "ErrorAppEntrada",
         "type": "object"
       },
+      "ErrorDeCampo": {
+        "properties": {
+          "campo": {
+            "title": "Ubicación del campo (p. ej. body.filas.0.vigencia)",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo de fallo de validación",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campo",
+          "tipo"
+        ],
+        "title": "ErrorDeCampo",
+        "type": "object"
+      },
       "EscalamientoEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -2454,19 +2588,6 @@
           "id"
         ],
         "title": "Guardado",
-        "type": "object"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
         "type": "object"
       },
       "HallazgoCambios": {
@@ -4604,6 +4725,71 @@
         "title": "PlanRespuesta",
         "type": "object"
       },
+      "Problema": {
+        "description": "Error en formato RFC 9457 (application/problem+json) con un código estable (core/errores.py).",
+        "properties": {
+          "codigo": {
+            "enum": [
+              "credenciales",
+              "codigo",
+              "sin_permiso",
+              "cuenta_inactiva",
+              "red",
+              "otro",
+              "no_encontrado",
+              "conflicto",
+              "datos_invalidos",
+              "error_interno",
+              "demasiadas_solicitudes"
+            ],
+            "title": "Código estable",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detalle para el usuario",
+            "type": "string"
+          },
+          "errores": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDeCampo"
+            },
+            "title": "Campos inválidos (solo en el 422 de validación; nunca trae el valor recibido)",
+            "type": "array"
+          },
+          "id_peticion": {
+            "title": "Id de la petición (cabecera X-Request-ID)",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Ruta pedida",
+            "type": "string"
+          },
+          "status": {
+            "title": "Estado HTTP",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Título",
+            "type": "string"
+          },
+          "type": {
+            "description": "Identificador del tipo de error (no se consulta)",
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance",
+          "codigo",
+          "id_peticion"
+        ],
+        "title": "Problema",
+        "type": "object"
+      },
       "ProrrogaCambios": {
         "additionalProperties": false,
         "description": "Las mismas columnas, opcionales (la 3.0 no edita prórrogas; la guarda del 44 decide qué se puede cambiar).",
@@ -5948,46 +6134,6 @@
         "title": "TrasladoRespuesta",
         "type": "object"
       },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
-      },
       "VerificacionRespuesta": {
         "description": "``ResultadoVerificacion`` de la 3.0 (``frontend/src/dominio/auditoria.ts:18-22``).",
         "properties": {
@@ -6061,6 +6207,14 @@
         "title": "VistaPreviaRespuesta",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "Token de acceso de Supabase Auth del usuario (Authorization: Bearer <token>)",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -6087,8 +6241,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Último ingreso de cada cuenta: { id de la cuenta: fecha y hora } (supervisión)",
         "tags": [
           "actividad"
@@ -6112,8 +6280,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Los 100 informes ejecutivos más recientes que el usuario puede ver",
         "tags": [
           "actividad"
@@ -6135,17 +6317,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra un informe ejecutivo generado, con su huella",
         "tags": [
           "actividad"
@@ -6169,8 +6364,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Las 300 notificaciones más recientes que el usuario puede ver",
         "tags": [
           "actividad"
@@ -6192,17 +6401,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra una notificación enviada en la bitácora (supervisión)",
         "tags": [
           "actividad"
@@ -6226,8 +6448,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Todas las cuentas, ordenadas por correo (supervisión)",
         "tags": [
           "actividad"
@@ -6251,8 +6487,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Los 300 eventos más recientes de la pista de auditoría, del más nuevo al más antiguo",
         "tags": [
           "auditoria"
@@ -6272,8 +6522,25 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Comprueba toda la cadena de huellas SHA-256 (con límite de frecuencia)",
         "tags": [
           "auditoria"
@@ -6293,8 +6560,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Días para el semáforo rojo y correo de Control Disciplinario",
         "tags": [
           "catalogos"
@@ -6318,8 +6599,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Dependencias, ordenadas por nombre",
         "tags": [
           "catalogos"
@@ -6348,17 +6643,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea una dependencia (solo admin)",
         "tags": [
           "catalogos"
@@ -6397,17 +6705,33 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza una dependencia (solo admin; 404 si no existe)",
         "tags": [
           "catalogos"
@@ -6447,17 +6771,24 @@
           "204": {
             "description": "Sin plantilla"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Plantilla Word del oficio de respuesta de la dependencia (204 si no tiene)",
         "tags": [
           "catalogos"
@@ -6495,17 +6826,27 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Sube o reemplaza la plantilla Word de la dependencia (solo admin; .docx de hasta 5 MB)",
         "tags": [
           "catalogos"
@@ -6531,8 +6872,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Entes de control, ordenados por nombre",
         "tags": [
           "catalogos"
@@ -6561,17 +6916,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea un ente de control (solo admin)",
         "tags": [
           "catalogos"
@@ -6610,17 +6978,33 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza un ente de control (solo admin; 404 si no existe)",
         "tags": [
           "catalogos"
@@ -6644,8 +7028,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Ids de las dependencias que ya tienen plantilla",
         "tags": [
           "catalogos"
@@ -6669,8 +7067,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Cruces confirmados o descartados, por clave del cruce",
         "tags": [
           "cruces"
@@ -6692,17 +7104,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Confirma o descarta un cruce; vacío = quita la revisión (supervisión)",
         "tags": [
           "cruces"
@@ -6726,8 +7151,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Temas corregidos a mano, por llave de fila",
         "tags": [
           "cruces"
@@ -6749,17 +7188,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Guarda el tema de un requerimiento; vacío = vuelve al automático (supervisión)",
         "tags": [
           "cruces"
@@ -6783,8 +7235,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Todas las cuentas, por correo (solo admin)",
         "tags": [
           "cuentas"
@@ -6815,17 +7281,36 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Invitar, preparar, activar, desactivar, cambiar el correo o reenviar el enlace (solo admin)",
         "tags": [
           "cuentas"
@@ -6861,17 +7346,33 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Cambia rol, dependencia o estado de una cuenta (solo admin; activar pasa por la acción «activar»)",
         "tags": [
           "cuentas"
@@ -6904,17 +7405,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Pone una clave temporal a una cuenta para entregarla en persona (solo admin)",
         "tags": [
           "cuentas"
@@ -6938,8 +7455,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Dependencias del histórico con su tipo (las que el usuario puede ver)",
         "tags": [
           "directorio"
@@ -6963,8 +7494,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Responsables del directorio del gabinete (las filas que el usuario puede ver)",
         "tags": [
           "directorio"
@@ -6986,17 +7531,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea o actualiza el responsable de una dependencia y cargo (Super administrador y Despacho)",
         "tags": [
           "directorio"
@@ -7027,17 +7585,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Reemplaza las vigencias del histórico con lo leído del Excel de control (Super administrador)",
         "tags": [
           "historico"
@@ -7059,8 +7633,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Radicados del histórico que el usuario puede ver, con los cierres de la app, y la fecha de corte",
         "tags": [
           "historico"
@@ -7073,8 +7661,22 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra el ingreso de quien tiene la sesión en public.accesos",
         "tags": [
           "identidad"
@@ -7102,8 +7704,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Perfil de quien tiene la sesión (null si no tiene perfil o la cuenta está inactiva)",
         "tags": [
           "identidad"
@@ -7127,8 +7743,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Planes que el usuario puede ver",
         "tags": [
           "planes"
@@ -7159,17 +7789,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea una acción (la base solo la deja a la dependencia del hallazgo)",
         "tags": [
           "planes"
@@ -7195,17 +7838,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Elimina una acción (admin, secretario, enlace; la base decide)",
         "tags": [
           "planes"
@@ -7246,17 +7902,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza una acción (admin, control interno, secretario, enlace; la base decide qué columnas)",
         "tags": [
           "planes"
@@ -7344,17 +8016,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Reporta un avance con su soporte: PDF (cuerpo) o radicado ORFEO (secretario, enlace)",
         "tags": [
           "planes"
@@ -7404,17 +8092,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Contenido de un archivo del inventario",
         "tags": [
           "planes"
@@ -7438,8 +8136,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Archivos con su huella registrada: soportes de respuestas y de avances y archivo documental",
         "tags": [
           "planes"
@@ -7475,17 +8187,33 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Valida o devuelve un avance reportado (admin, control interno)",
         "tags": [
           "planes"
@@ -7505,8 +8233,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Todo lo de los planes que el usuario puede ver",
         "tags": [
           "planes"
@@ -7626,17 +8368,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Guarda un archivo en el archivo documental con su huella (admin, control interno, secretario, enlace)",
         "tags": [
           "planes"
@@ -7664,17 +8422,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Borra definitivamente un documento que está en la papelera (solo admin)",
         "tags": [
           "planes"
@@ -7708,17 +8479,33 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Envía un documento a la papelera o lo restaura (admin, control interno)",
         "tags": [
           "planes"
@@ -7752,17 +8539,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Contenido de un documento del archivo documental",
         "tags": [
           "planes"
@@ -7793,17 +8590,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea un hallazgo (admin, control interno)",
         "tags": [
           "planes"
@@ -7829,17 +8639,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Elimina un hallazgo con sus acciones (admin, control interno)",
         "tags": [
           "planes"
@@ -7880,17 +8703,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza un hallazgo (admin, control interno, secretario, enlace; la base decide qué columnas)",
         "tags": [
           "planes"
@@ -7916,17 +8755,27 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "La dependencia envía el análisis de causa y las acciones a Control Interno (pm_enviar_formulacion)",
         "tags": [
           "planes",
@@ -7963,17 +8812,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Control Interno valida o devuelve la formulación (pm_revisar_formulacion; nunca la propia)",
         "tags": [
           "planes",
@@ -8005,17 +8867,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Importa un plan con hallazgos, acciones y avances (pm_importar; la base decide qué entra)",
         "tags": [
           "planes",
@@ -8049,17 +8924,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra un informe semestral de avance (admin, control interno)",
         "tags": [
           "planes",
@@ -8109,17 +8997,24 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "¿Ya se cargó un informe con ese número en esa contraloría? (pm_buscar_informe)",
         "tags": [
           "planes",
@@ -8163,17 +9058,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza un informe semestral de avance (admin, control interno)",
         "tags": [
           "planes",
@@ -8198,8 +9109,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Planes, hallazgos, acciones y traslados eliminados que se pueden restaurar (admin, control interno)",
         "tags": [
           "planes",
@@ -8234,17 +9159,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Restaura un elemento con lo que se eliminó junto con él (admin, control interno)",
         "tags": [
           "planes",
@@ -8276,17 +9211,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea un plan (admin, control interno)",
         "tags": [
           "planes"
@@ -8329,17 +9277,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza un plan (admin, control interno)",
         "tags": [
           "planes"
@@ -8370,17 +9334,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra una solicitud de prórroga (admin, control interno; nace «solicitada»)",
         "tags": [
           "planes",
@@ -8424,17 +9401,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Corrige una prórroga solicitada (admin, control interno; la guarda del script 44 decide qué cambia)",
         "tags": [
           "planes",
@@ -8471,17 +9464,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra la respuesta de la Contraloría a una prórroga (pm_resolver_prorroga; Control Interno)",
         "tags": [
           "planes",
@@ -8513,17 +9519,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea un traslado (admin, control interno)",
         "tags": [
           "planes"
@@ -8549,17 +9568,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Elimina un traslado (admin, control interno)",
         "tags": [
           "planes"
@@ -8600,17 +9632,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Actualiza un traslado (admin, control interno)",
         "tags": [
           "planes"
@@ -8636,17 +9684,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Elimina un plan completo con pm_eliminar_plan (admin, control interno)",
         "tags": [
           "planes"
@@ -8677,17 +9738,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Un plan con lo suyo que el usuario puede ver",
         "tags": [
           "planes"
@@ -8730,17 +9801,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra la fecha del cargue en el SIA de los hallazgos validados (pm_marcar_sia)",
         "tags": [
           "planes",
@@ -8781,17 +9865,24 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Requerimientos de una vigencia",
         "tags": [
           "requerimientos"
@@ -8820,17 +9911,30 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra un requerimiento (admin o enlace)",
         "tags": [
           "requerimientos"
@@ -8864,17 +9968,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Enlace temporal (5 minutos) del PDF de soporte",
         "tags": [
           "requerimientos"
@@ -8940,17 +10054,33 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
         "tags": [
           "requerimientos"
@@ -8988,17 +10118,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra un escalamiento (admin, alcalde, control interno, enlace)",
         "tags": [
           "requerimientos"
@@ -9018,8 +10161,34 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Lo que el aviso diario de planes enviaría hoy, sin enviar nada (solo admin)",
         "tags": [
           "sistema"
@@ -9050,8 +10219,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Las 5 cargas más recientes del Excel de control (null si falta el script 16)",
         "tags": [
           "sistema"
@@ -9071,8 +10254,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Configuración general (solo las columnas instaladas)",
         "tags": [
           "sistema"
@@ -9094,17 +10291,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Guarda cambios de la configuración (solo admin)",
         "tags": [
           "sistema"
@@ -9128,17 +10338,27 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Registra un error del navegador (toda sesión; 20 por hora en la base)",
         "tags": [
           "sistema"
@@ -9162,8 +10382,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Errores y avisos sin revisar (los 20 más recientes; solo admin)",
         "tags": [
           "sistema"
@@ -9200,17 +10434,30 @@
           "204": {
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Marca un evento como revisado (solo admin)",
         "tags": [
           "sistema"
@@ -9234,8 +10481,22 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Copias guardadas (las 20 más recientes; solo admin)",
         "tags": [
           "sistema"
@@ -9253,8 +10514,37 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Crea una copia de seguridad ahora (solo admin)",
         "tags": [
           "sistema"
@@ -9287,17 +10577,27 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Enlace de descarga (2 minutos) de una copia (solo admin)",
         "tags": [
           "sistema"
@@ -9317,8 +10617,37 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
           }
         },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "summary": "Envía el resumen semanal de prueba al correo de quien lo pide (solo admin)",
         "tags": [
           "sistema"
@@ -9349,7 +10678,7 @@
     },
     "/salud/lista": {
       "get": {
-        "description": "«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.\n\n* Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con\n  ``base = \"falla\"`` (el proxy o el monitor sacan esta copia del reparto).\n* Sin ``CE_BD_URL`` → 200 con ``base = \"no_configurada\"``: es una forma de arranque admitida (las rutas que usan la\n  base responden 503, ``main.py`` arriba); se dice explícito para que el monitor de producción lo trate como falla.\n\nLas peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la\nruta pública no puede ocupar el pool de conexiones.",
+        "description": "«Listo» (AD-31): la base responde ``select 1`` con la conexión del backend en menos de 2 s → 200.\n\n* Base configurada (``CE_BD_URL`` o pool inyectado) que no responde, o pool todavía sin abrir → 503 con\n  ``base = \"falla\"`` (el proxy o el monitor sacan esta copia del reparto).\n* Sin ``CE_BD_URL``, en desarrollo o prueba → 200 con ``base = \"no_configurada\"``: es una forma de arranque admitida\n  (las rutas que usan la base responden 503, ``main.py`` arriba).\n* Sin ``CE_BD_URL`` en ``CE_ENTORNO=produccion`` → 503 ``{\"estado\":\"no_lista\",\"base\":\"no_configurada\"}``\n  (decisión del coordinador, DISENO_BACKEND §24): los balanceadores miran el CÓDIGO, no el cuerpo, y una copia de\n  producción sin base no puede atender. Sin ``Retry-After``: es un error de configuración, no se arregla solo.\n\nLas peticiones simultáneas comparten UNA prueba y su resultado vale 1 s (``core/bd.PruebaDeLaBaseCompartida``): la\nruta pública no puede ocupar el pool de conexiones.",
         "operationId": "salud_lista_salud_lista_get",
         "responses": {
           "200": {
@@ -9370,7 +10699,7 @@
                 }
               }
             },
-            "description": "La base está configurada pero no responde"
+            "description": "La base está configurada pero no responde; o, en producción, no hay CE_BD_URL"
           }
         },
         "summary": "El backend está listo para atender (la base responde)",

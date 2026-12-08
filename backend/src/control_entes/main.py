@@ -34,6 +34,7 @@ from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registra
 from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
 from control_entes.core.config import Config, ErrorConfiguracion, version_de_la_app
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
+from control_entes.core.contrato_openapi import instalar_contrato
 from control_entes.core.errores import registrar_manejadores
 from control_entes.core.funciones import FuncionesNoConectadas, FuncionesServidor
 from control_entes.core.funciones_supabase import FuncionesSupabase
@@ -254,6 +255,7 @@ def crear_app(
     app.include_router(router_planes_avances)
 
     topes.cargar(app)
+    instalar_contrato(app)  # AD-32: errores (RFC 9457) y Bearer en el contrato publicado; no cambia respuestas
     sin_regla = rutas_sin_politica(app)
     if sin_regla:  # falla al arrancar, antes de atender a nadie
         raise RuntimeError("Rutas sin regla de acceso declarada: " + ", ".join(sin_regla))

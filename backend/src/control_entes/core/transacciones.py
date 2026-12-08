@@ -16,9 +16,13 @@ from starlette.requests import HTTPConnection
 from control_entes.core.contexto_bd import (
     TIMEOUT_SENTENCIA_MS,
     BdNoDisponible,
+    CandadoDeAviso,
+    CandadoOcupado,
     ConexionUsuario,
     contexto_de_usuario,
 )
+
+__all__ = ["CandadoDeAviso", "CandadoOcupado", "TransaccionesDeUsuario", "pool_de_la_app", "transacciones_de"]
 from control_entes.core.sesion import Sesion
 
 
@@ -32,10 +36,20 @@ class TransaccionesDeUsuario:
         self._sesion = sesion
 
     def abrir(
-        self, *, solo_lectura: bool = False, timeout_sentencia_ms: int = TIMEOUT_SENTENCIA_MS
+        self,
+        *,
+        solo_lectura: bool = False,
+        timeout_sentencia_ms: int = TIMEOUT_SENTENCIA_MS,
+        candado: CandadoDeAviso | None = None,
     ) -> AbstractAsyncContextManager[ConexionUsuario]:
+        """``candado`` (AD-35): candado de aviso de la transacción, entre copias del backend (``CandadoOcupado`` si otra
+        transacción lo tiene)."""
         return contexto_de_usuario(
-            self._pool_de_la_app, self._sesion, solo_lectura=solo_lectura, timeout_sentencia_ms=timeout_sentencia_ms
+            self._pool_de_la_app,
+            self._sesion,
+            solo_lectura=solo_lectura,
+            timeout_sentencia_ms=timeout_sentencia_ms,
+            candado=candado,
         )
 
 
