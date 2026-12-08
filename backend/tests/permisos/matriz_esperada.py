@@ -175,6 +175,8 @@ UUID_INEXISTENTE: Final = "00000000-0000-4000-8000-00000000ffff"
 SUPERVISA_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno")
 FORMULAN_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno", "secretario", "enlace")
 BORRAN_ACCIONES: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
+# B-36, parte 3: reportan avances solo secretario y enlace (pm_reportar_avance, 47:175-177).
+REPORTAN_AVANCES: Final[tuple[Perfil, ...]] = ("secretario", "enlace")
 _PLAN_EN_EJECUCION = {
     "formato": "PM_01_CGSC",
     "contraloria": "Contraloría ficticia de la matriz B-26",
@@ -562,5 +564,77 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
         peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
+    ),
+    # B-36 · planes, parte 3 (avances y documentos; 47:161-221, 40:285-321, 20:154-205, 29:119-133). Ninguna petición
+    # cambia datos: la acción, el avance, el plan y el documento no existen (404) y el archivo no está en el depósito.
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/acciones/{accion_id}/avances",
+        "roles: enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, REPORTAN_AVANCES),
+        peticion=(
+            f"/api/v1/planes/acciones/{UUID_INEXISTENTE}/avances?fecha_corte=2026-10-05&cantidad=1"
+            "&descripcion=Avance+ficticio+de+la+matriz&radicado_orfeo=2026111000000999"
+        ),
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/avances/{avance_id}/revision",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/avances/{UUID_INEXISTENTE}/revision",
+        json={"estado": "validado", "observacion": ""},
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/documentos",
+        "roles: admin, control_interno, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, FORMULAN_PLANES),
+        peticion=f"/api/v1/planes/documentos?nombre=matriz.pdf&tipo=otro&plan_id={UUID_INEXISTENTE}",
+        contenido=PDF_MINIMO,
+        cabeceras={"Content-Type": "application/pdf"},
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/documentos/{documento_id}/contenido",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(404, ROLES_ACTIVOS),
+        peticion=f"/api/v1/planes/documentos/{UUID_INEXISTENTE}/contenido",
+    ),
+    FilaMatriz(
+        "PATCH",
+        "/api/v1/planes/documentos/{documento_id}",
+        "roles: admin, control_interno",
+        usa_base=True,
+        esperado=_con_rol(404, SUPERVISA_PLANES),
+        peticion=f"/api/v1/planes/documentos/{UUID_INEXISTENTE}",
+        json={"papelera": True},
+    ),
+    FilaMatriz(
+        "DELETE",
+        "/api/v1/planes/documentos/{documento_id}",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/planes/documentos/{UUID_INEXISTENTE}",
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/archivos/inventario",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(200, ROLES_ACTIVOS),
+    ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/planes/archivos/contenido",
+        "cualquier_rol",
+        usa_base=True,
+        esperado=_con_rol(404, ROLES_ACTIVOS),
+        peticion="/api/v1/planes/archivos/contenido?deposito=archivo&path=general/2026/x-inexistente-matriz.pdf",
     ),
 )

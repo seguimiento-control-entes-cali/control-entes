@@ -7,7 +7,7 @@ profundidad); la BASE decide (``pm_reportar_avance`` del 47, ``pm_revisar_avance
 1. lectura corta COMO EL USUARIO: la acción (si no la ve, 404 «La acción no existe»), su plan, el estado del plan y
    de la formulación del hallazgo, si hay un avance pendiente y ``hoy_colombia()``;
 2. las revisiones de la pantalla (``validarAvance``, con el «hoy» de la base) y las tres de la base que más se dan
-   (plan en formulación, hallazgo sin validar, avance pendiente; 47:182-195), ANTES de subir nada: así un dato mal
+   (plan en formulación, hallazgo sin validar, avance pendiente; 47:184-195), ANTES de subir nada: así un dato mal
    escrito no deja un PDF suelto en «soportes», que no tiene política de borrado;
 3. si hay PDF, se sube a «soportes» SIN reemplazar en ``pm/<plan>/<acción>_<hora>.pdf`` con el token del usuario
    (dueño = su cuenta, lo que exige el 47) y su huella SHA-256 se calcula aquí;

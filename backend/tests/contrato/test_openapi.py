@@ -68,6 +68,14 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/planes/acc/{accion_id}": {"put", "delete"},
     "/api/v1/planes/tras": {"post"},
     "/api/v1/planes/tras/{traslado_id}": {"put", "delete"},
+    # B-36 · planes, parte 3 (avances y documentos)
+    "/api/v1/planes/acciones/{accion_id}/avances": {"post"},
+    "/api/v1/planes/avances/{avance_id}/revision": {"post"},
+    "/api/v1/planes/documentos": {"post"},
+    "/api/v1/planes/documentos/{documento_id}/contenido": {"get"},
+    "/api/v1/planes/documentos/{documento_id}": {"patch", "delete"},
+    "/api/v1/planes/archivos/inventario": {"get"},
+    "/api/v1/planes/archivos/contenido": {"get"},
 }
 
 

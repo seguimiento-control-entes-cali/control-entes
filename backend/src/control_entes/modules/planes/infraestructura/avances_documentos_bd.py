@@ -10,7 +10,7 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 
 * datos para reportar (solo lectura): la acción (``pm_acc_read``, 13:208-211: la dependencia ve solo las suyas; si no
   la ve, «no existe»), el estado del plan, el de la formulación del hallazgo, si ya hay un avance «reportado» y
-  ``hoy_colombia()``. Sirven para repetir, ANTES de subir el PDF, las revisiones de la base que más se dan (47:182-195);
+  ``hoy_colombia()``. Sirven para repetir, ANTES de subir el PDF, las revisiones de la base que más se dan (47:184-195);
 * reportar: ``public.pm_reportar_avance($1..$7)`` como la 3.0 (``supabase/index.ts:669-677``; ``p_validar`` queda en
   su valor por defecto, ``false``);
 * revisar: ``exists`` (``pm_av_read``) y luego ``public.pm_revisar_avance($1, $2, $3)`` (``index.ts:684-691``), en la

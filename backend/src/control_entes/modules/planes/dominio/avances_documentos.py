@@ -50,7 +50,7 @@ MIME_DOCUMENTO: Final[dict[str, str]] = {  # planes-memoria.ts:15-21
 TipoDocumento = Literal[
     "informe_final", "plan_excel", "formato_exportado", "informe_avance", "oficio", "soporte", "otro"
 ]
-EstadoRevision = Literal["validado", "devuelto"]  # pm_revisar_avance (40:295) y el contrato (contratos:332)
+EstadoRevision = Literal["validado", "devuelto"]  # pm_revisar_avance (40:294) y el contrato (contratos:332)
 Deposito = Literal["soportes", "archivo"]  # ArchivoInventario.deposito (frontend/src/dominio/respaldo-archivos.ts:7)
 
 # --- Textos de la 3.0 ----------------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ MENSAJE_DEVOLUCION: Final = "Indica a la dependencia por qué se devuelve el ava
 # revisarDocumento (planes-memoria.ts:41-42)
 MENSAJE_TIPO_DOCUMENTO: Final = "Tipo de archivo no permitido: use PDF, Excel, Word o CSV"
 MENSAJE_DOCUMENTO_GRANDE: Final = "El archivo supera 50 MB"
-# Textos de la base (pm_reportar_avance, 47:173-196; pm_revisar_avance, 40:296-297), para las revisiones que el backend
+# Textos de la base (pm_reportar_avance, 47:172-195; pm_revisar_avance, 40:296), para las revisiones que el backend
 # hace ANTES de subir el PDF (así no deja archivos sueltos; la base las vuelve a hacer).
 MENSAJE_ACCION_NO_EXISTE: Final = "La acción no existe"
 MENSAJE_PLAN_EN_FORMULACION: Final = "El plan aún no está suscrito: los avances se reportan cuando esté en ejecución"

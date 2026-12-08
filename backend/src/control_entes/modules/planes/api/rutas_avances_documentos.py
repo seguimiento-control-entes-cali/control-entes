@@ -5,10 +5,10 @@ usan: ``GET /{plan_id}`` de la parte 1 las atraparía; por eso el inventario es 
 Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:320-353``) → roles de la ruta (= quien la base deja):
 
 * ``POST /acciones/{id}/avances?fecha_corte=&cantidad=&descripcion=&radicado_orfeo=`` (cuerpo = el PDF, opcional) →
-  ``reportar`` → secretario y enlace (``pm_reportar_avance``, 47:176-178: el Super administrador ya no reporta,
+  ``reportar`` → secretario y enlace (``pm_reportar_avance``, 47:175-177: el Super administrador ya no reporta,
   decisión de Erika del 5-dic-2026; Control Interno revisa);
 * ``POST /avances/{id}/revision`` ``{estado, observacion}`` → ``revisar`` → admin y control interno
-  (``pm_revisar_avance``, 40:291-293; nadie valida lo que él mismo reportó, 40:299-301);
+  (``pm_revisar_avance``, 40:291-293; nadie valida lo que él mismo reportó, 40:298-300);
 * ``POST /documentos?nombre=&tipo=&plan_id=&requerimiento_id=&radicado_orfeo=&observaciones=`` (cuerpo = el archivo)
   → ``subirDocumento`` → admin, control interno, secretario y enlace (``archivo_doc_subir``, 20:196-197;
   ``archivo_doc_subir_dep``, 29:119-122);
