@@ -41,6 +41,7 @@ from control_entes.modules.planes.api.esquemas_escritura import (
     TrasladoNuevo,
     recibidos,
 )
+from control_entes.modules.planes.api.rutas_parte4 import router as router_parte4
 from control_entes.modules.planes.aplicacion import casos, escrituras
 from control_entes.modules.planes.dominio.escrituras import Tipo
 from control_entes.modules.planes.dominio.modelos import Fila, Relacionados
@@ -48,6 +49,8 @@ from control_entes.modules.planes.infraestructura.escrituras_bd import Repositor
 from control_entes.modules.planes.infraestructura.repositorio_bd import RepositorioPlanesBd
 
 router = APIRouter(prefix="/api/v1/planes", tags=["planes"])
+# B-36 parte 4: ANTES de ``GET /{plan_id}`` para que ``GET /papelera`` no se tome como el id de un plan.
+router.include_router(router_parte4)
 
 # Ver el docstring: el esquema que el backend acepta ya tiene los scripts 19, 20, 28 y 31.
 SCRIPTS_19_20_28_31: Final = True
