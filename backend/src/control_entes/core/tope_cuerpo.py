@@ -121,7 +121,8 @@ def _content_length(scope: Scope) -> int | None:
     for nombre, valor in scope.get("headers", []):
         if nombre == b"content-length":
             texto = valor.decode("latin-1").strip()
-            return int(texto) if texto.isdigit() else None
+            # isascii: "²".isdigit() es True pero int("²") falla (validación del PR #138).
+            return int(texto) if texto.isascii() and texto.isdigit() else None
     return None
 
 

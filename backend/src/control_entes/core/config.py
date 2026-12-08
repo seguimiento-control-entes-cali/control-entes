@@ -173,7 +173,7 @@ class Config:
         tope_txt = env.get(VAR_TOPE_CUERPO, "").strip()
         tope_cuerpo = TOPE_CUERPO_POR_DEFECTO
         if tope_txt:
-            if tope_txt.isdigit() and TOPE_CUERPO_MINIMO <= int(tope_txt) <= TOPE_CUERPO_MAXIMO:
+            if tope_txt.isascii() and tope_txt.isdigit() and TOPE_CUERPO_MINIMO <= int(tope_txt) <= TOPE_CUERPO_MAXIMO:
                 tope_cuerpo = int(tope_txt)
             else:
                 problemas.append(
