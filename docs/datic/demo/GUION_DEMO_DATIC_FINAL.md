@@ -424,6 +424,19 @@ Erika vio la demo cortada: su portátil es 1920x1080 al 150 %, es decir, 1280x60
 No se cambió: ninguna cifra, el crédito (7.7-7.8b), los datos de la app. No se usa «tiempo real». Balance de voz: +10 palabras
 (unos 4 s a 370 ms por palabra): la duración estimada pasa de 6:27 a unas 6:31 (**por verificar** con Salome).
 
+**Medición sin voz tras las correcciones (9-dic-2026, armado de prueba 558f0166…, herramienta del revisor `medir_rev3.mjs`, un solo Edge a la vez y cerrado al terminar cada tamaño):**
+
+| Tamaño | Frases | FIN | Faltas | Excepciones | Lámina debajo del subtítulo | Lo último que apareció, tapado | Fuera de pantalla |
+|---|---|---|---|---|---|---|---|
+| 1280x600 | 64 | sí | 0 | 0 | 0 | 0 | 0 |
+| 1280x720 | 64 | sí | 0 | 0 | 0 | 0 | 0 |
+| 1366x657 | 64 | sí | 0 | 0 | 0 | 0 | 0 |
+| 1536x730 | 64 | sí | 0 | 0 | 0 | 0 | 0 |
+| 1920x960 | 64 | sí | 0 | 0 | 0 | 0 | 0 |
+| 390x844 (iPhone) | 64 | sí | 0 | 0 | ver nota | 0 | 0 |
+
+Quedan solo avisos que no tapan nada: la palabra pequeña del rótulo en 13 px (la herramienta marca bajo 14 px; el revisor propuso 13), las barras de desplazamiento propias de la app (menú y ventana «Nuevo requerimiento», que la demo no cambia) y la portada con desplazamiento en 1280x600. En el iPhone, las láminas largas del capítulo 5, 6 y 7.0 se desplazan dentro de su panel (diseño de §8 de CONSTRUCCION): la herramienta del revisor las cuenta como «más altas que la pantalla», pero lo último que aparece siempre queda a la vista. La herramienta del constructor (`dispositivos.mjs`) en el iPhone dio 64 frases, 0 faltas, 0 excepciones y 1 aviso intermitente: en la 1.6 el resaltado de «8 por vencer» se midió bajo el subtítulo durante la animación (en la captura se ve a la vista; la 1.6 no cambió en esta ronda y la otra herramienta, con el mismo armado, no lo marcó). **Por verificar** en el portátil de Erika con F11 y sin F11.
+
 ## 5. Lo que se recortó y por qué (para el PDF)
 
 | Recortado (de la fase 1)                                                                                             | Por qué                                                                                 | Dónde queda                                               |

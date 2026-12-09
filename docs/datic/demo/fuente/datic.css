@@ -376,4 +376,6 @@ body:has(#tg-telon.ver) #tg-sub{z-index:100005}
   #tg-lam .lead{margin:-4px 0 12px}
   #tg-lam .pm01{padding:12px 22px 14px}
   #tg-lam .pm01 .firmas{gap:16px;margin-top:18px}
+  #tg-lam .cifras{margin-bottom:8px!important}
+  #tg-lam .nota{margin-top:6px}
 }

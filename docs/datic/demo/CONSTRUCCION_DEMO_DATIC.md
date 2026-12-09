@@ -318,6 +318,12 @@ Pasada CON voz del armado 7fc721ea (coordinador, 8-dic-2026, noche). Se cortó e
 
 **Otra corrección:** la revelación de la 1.6 dura ahora 1,6 s (antes 2,75 s).
 
+**Revisión de tres miradas (9-dic-2026).** Las 14 correcciones están en `GUION_DEMO_DATIC_FINAL.md` §4d. Cambios de construcción:
+bloque CSS para pantallas de poco alto en `datic.css` (lo probó el revisor), rótulo a 13/16 px en `extra.css:132-133`, piezas
+nuevas en `movil.css` para el celular, la 1.14 marca solo el primer grupo del menú y el motor retira la lámina anterior detrás
+de la cortina al cambiar de perfil. Medición sin voz en 6 tamaños, de uno en uno (un solo Edge, cerrado al terminar cada uno),
+con la herramienta del revisor (`medir_rev3.mjs`): resultados en §4d.
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la

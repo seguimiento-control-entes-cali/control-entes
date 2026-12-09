@@ -207,7 +207,8 @@ window.TG_GUION = [
   // M2: cambio de perfil sin recargar (motor: «Salir» y entrar con la cuenta ficticia); el menú se reduce (dominio/menu.ts:26-81)
   { t: 'Con los ojos del enlace', perfil: 'Enlace de Salud', perfilSub: 'Ejemplo: Secretaría de Salud', rol: ENLACE, ir: '/dependencia', frases: [
     ['Así lo ve el enlace de la Secretaría de Salud.', async function (a) {
-      await a.marca(null, { sel: 'aside nav' });
+      // Solo el primer grupo del menú: el menú entero queda debajo del subtítulo en 1280x600 (revisión de tres miradas)
+      await a.marca(null, { sel: 'aside nav > div:first-child' });
     }, '1.14'],
     ['Solo ve su dependencia. Y no lo decide la pantalla: lo decide la base de datos.', async function (a) {
       await a.marca(/^Secretaría de Salud/, { sel: 'main h2' });
