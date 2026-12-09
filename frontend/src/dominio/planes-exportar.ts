@@ -8,6 +8,7 @@ import {
   avanceAl,
   calificacionAccion,
   calificacionCgsc,
+  descripcionConCausa,
   fechaPlan,
   llave,
   metaTxt,
@@ -95,14 +96,6 @@ const fechaLarga = (iso: string | null | undefined) => {
 };
 /** Valor de IF(COUNT(rango)>0,AVERAGE(rango)*100/2,0) de los formatos PM_01 y PM_02. */
 const promedioCal = (l: number[]) => (l.length ? ((l.reduce((s, x) => s + x, 0) / l.length) * 100) / 2 : 0);
-/** Descripción con la causa, si no está ya dentro del texto. */
-const descripcionConCausa = (h: Hallazgo) =>
-  [
-    txt(h.descripcion),
-    h.causa && !llave(h.descripcion).includes(llave(h.causa).slice(0, 40)) ? 'Causa: ' + h.causa : ''
-  ]
-    .filter(Boolean)
-    .join('\n');
 
 type Valor = string | number | null | undefined | { f: string };
 function escritor(ws: Hoja) {
@@ -118,19 +111,21 @@ function escritor(ws: Hoja) {
 
 /**
  * pmSheetPM01: Formato PM_01 CGSC versión 2020, igual a la plantilla oficial de la Contraloría
- * (FORMATO_202001_PM_CGSC plantilla.xlsx, 17-nov-2026): columna A angosta y vacía, el plan de la B a la S,
- * el cuadro de evaluación de la U a la Y, con las mismas uniones, títulos, fórmulas y anchos.
- * Por defecto sale SOLO LA FORMULACIÓN (B a K): es el archivo que la dependencia sube al SIA Contralorías después
- * de que Control Interno lo valida. El seguimiento (L a S: avance, cumplimiento, efectividad, estado, observación,
- * corte y %) se informa con el formato de avance; la calificación oficial la hace la Contraloría (18-nov-2026).
- * Con { conAvance: true } se llenan también L a S.
+ * (FORMATO_202001_PM_CGSC plantilla.xlsx, 17-nov-2026; versión del formato del 24-feb-2025): columna A angosta y
+ * vacía, el plan de la B a la S, el cuadro de evaluación de la U a la Y, con las mismas uniones, títulos, fórmulas y
+ * anchos. Por defecto sale SOLO LA FORMULACIÓN (B a K): es el archivo que la dependencia sube al SIA Contralorías
+ * después de que Control Interno lo valida. Con { conAvance: true } se llenan también L a S.
+ * Con { semestral: true } es el informe semestral de avance (Res. 24.043, art. 11, parágrafo primero): el mismo
+ * formato con las columnas (16), (17) y (18) llenas (L, R y S); M a Q quedan vacías para la Contraloría.
+ * Las firmas NO se escriben aquí: son las de la plantilla oficial (B43:C43 y B46:C46), que llenarPlantillaPM01
+ * (plantilla-cgsc.ts) baja debajo de la última fila del plan con el nombre de cada firmante.
  */
 export function hojaPM01(
   X: SheetJS,
   p: Plan,
   corte: string,
   ctx: ContextoExport,
-  opts: { conAvance?: boolean } = {}
+  opts: { conAvance?: boolean; semestral?: boolean } = {}
 ): Hoja {
   const datos = datosDelPlan(p, ctx.d);
   const ws: Hoja = {};
@@ -152,7 +147,7 @@ export function hojaPM01(
   put('X4', 'Ponderación');
   put('Y4', 'Puntaje Atribuido');
   put('B5', 'Entidad auditada (1): ');
-  put('D5', (p.entidad || 'DISTRITO DE SANTIAGO DE CALI').toUpperCase());
+  put('D5', entidadPM01(p.entidad).texto);
   M('D5:E5');
   M('H5:J5');
   put('U5', 'Cumplimiento del Plan de Mejoramiento ');
@@ -164,7 +159,7 @@ export function hojaPM01(
   M('B6:E6');
   put('B7', 'Tipo de actuación de control fiscal (3):');
   M('B7:C7');
-  put('D7', p.tipo_ejercicio || '');
+  put('D7', tipoActuacionPM01(p.tipo_ejercicio).texto);
   M('D7:E7');
   M('H7:J7');
   put('U7', 'Efectividad de las acciones');
@@ -231,7 +226,7 @@ export function hojaPM01(
   datos.forEach(({ h, acc }) => {
     const r0 = r;
     (acc.length ? acc : [null]).forEach(a => {
-      const av = a && opts.conAvance ? avanceAl(a, corte, ctx.d.avances) : null;
+      const av = a && (opts.conAvance || opts.semestral) ? avanceAl(a, corte, ctx.d.avances) : null;
       const cal =
         a && opts.conAvance && ctx.v19 !== false ? calificacionAccion(a, corte, ctx.d.avances) : null;
       if (cal && typeof cal.c === 'number') cumpl.push(cal.c);
@@ -255,8 +250,14 @@ export function hojaPM01(
         a && opts.conAvance && a.obs_ci
           ? a.obs_ci + (a.obs_ci_estado === 'atendida' ? ' (atendida)' : '')
           : '',
-        av && fechaPlan(av.fecha_corte) ? serieExcel(av.fecha_corte) : '',
-        av && a ? pct(a, av.cantidad) : ''
+        opts.semestral
+          ? a && fechaPlan(corte)
+            ? serieExcel(corte)
+            : ''
+          : av && fechaPlan(av.fecha_corte)
+            ? serieExcel(av.fecha_corte)
+            : '',
+        opts.semestral ? (a ? (av ? pct(a, av.cantidad) : 0) : '') : av && a ? pct(a, av.cantidad) : ''
       ];
       fila.forEach((v, i) => put(X.utils.encode_cell({ r, c: i + 1 }), v, formato(i + 1)));
       r++;
@@ -281,17 +282,8 @@ export function hojaPM01(
     ] as const
   ).forEach(([ref, v]) => ((ws[ref] as XLSX.CellObject).v = v));
   Object.assign(ws['X9'] as XLSX.CellObject, { t: 's', v: Y8 < 80 && Y8 >= 0 ? 'No Cumple' : 'Cumple' });
-  r = Math.max(r, 14) + 3;
-  put(X.utils.encode_cell({ r, c: 1 }), '______________________________');
-  put(X.utils.encode_cell({ r, c: 7 }), '______________________________');
-  put(X.utils.encode_cell({ r: r + 1, c: 1 }), p.representante_legal || '');
-  put(X.utils.encode_cell({ r: r + 1, c: 7 }), p.ordenador_gasto || '');
-  put(
-    X.utils.encode_cell({ r: r + 2, c: 1 }),
-    'Nombre y firma del Representante Legal del Sujeto de Vigilancia de Control Fiscal'
-  );
-  put(X.utils.encode_cell({ r: r + 2, c: 7 }), 'Nombre y firma del Ordenador del Gasto del Punto de Control');
-  ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r + 2, c: 24 } });
+  // Sin firmas: las pone llenarPlantillaPM01 con el bloque oficial de la plantilla (firmasPM01)
+  ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(r - 1, 13), c: 24 } });
   ws['!merges'] = merges;
   // Anchos de la plantilla (A=1 … Y=17)
   ws['!cols'] = [
@@ -344,6 +336,82 @@ export function hojaListaPM(X: SheetJS): Hoja {
   ws['!cols'] = [40, 24, 52, 62].map(w => ({ wch: w }));
   return ws;
 }
+/** Valores de una columna de la hoja LISTA (sin el título), con el texto exacto de la plantilla. */
+const columnaLista = (c: number) =>
+  LISTA_PM_CGSC.slice(1)
+    .map(f => f[c] ?? '')
+    .filter(Boolean);
+/** Lista oficial de tipos de actuación (LISTA, columna C) y de sujetos de control (LISTA, columna D). */
+export const TIPOS_ACTUACION_LISTA = columnaLista(2);
+export const SUJETOS_CONTROL_LISTA = columnaLista(3);
+
+/** Texto que se escribe en la celda y si es uno de la lista oficial. */
+export interface ValorLista {
+  texto: string;
+  oficial: boolean;
+}
+const deLista = (lista: readonly string[], v: string) => lista.find(x => llave(x) === llave(v));
+const tipoOficial = (sigla: string) =>
+  TIPOS_ACTUACION_LISTA.find(x => llave(x).endsWith(' ' + sigla)) as string;
+/**
+ * Tipo de actuación de control fiscal (3) con el texto EXACTO de la lista oficial (LISTA!C2:C7, GAT 4.0, cambio
+ * del 24-feb-2025). Los planes guardados con un nombre anterior (Res. 24.003: «Auditoría financiera y de gestión»,
+ * «Auditoría de cumplimiento», «Otra», …) se traducen al exportar; la base no cambia. Si no hay equivalente
+ * (p. ej. una auditoría abreviada, AFGRA, que la lista no trae) se escribe el texto guardado y oficial = false.
+ */
+export function tipoActuacionPM01(tipo: string | null | undefined): ValorLista {
+  const t = txt(tipo);
+  if (!t) return { texto: '', oficial: false };
+  const igual = deLista(TIPOS_ACTUACION_LISTA, t);
+  if (igual) return { texto: igual, oficial: true };
+  const k = llave(t);
+  let eq: string | undefined;
+  if (/abreviada|\bafgra\b/.test(k)) eq = undefined;
+  else if (/financiera|\bafgr\b|\baf\b/.test(k)) eq = tipoOficial('afgr');
+  else if (/desempeno|^ad$/.test(k)) eq = tipoOficial('ad');
+  else if (/cumplimiento|^ac$/.test(k)) eq = tipoOficial('ac');
+  else if (/actuacion especial|\baef/.test(k)) eq = tipoOficial('aef');
+  else if (/cierre fiscal/.test(k)) eq = TIPOS_ACTUACION_LISTA.find(x => /cierre fiscal/.test(llave(x)));
+  else if (/^otr[ao]$/.test(k)) eq = TIPOS_ACTUACION_LISTA.find(x => llave(x) === 'otro');
+  return eq ? { texto: eq, oficial: true } : { texto: t, oficial: false };
+}
+/**
+ * Entidad auditada (1) con el texto EXACTO de la lista oficial de sujetos de control (LISTA!D2:D21). El nombre que
+ * guardan los planes del Distrito («Distrito Especial de Santiago de Cali») se escribe como lo trae la lista:
+ * «DISTRITO DE SANTIAGO DE CALI». Si no está en la lista, se escribe en mayúsculas y oficial = false.
+ */
+export function entidadPM01(entidad: string | null | undefined): ValorLista {
+  const e = txt(entidad);
+  const distrito = SUJETOS_CONTROL_LISTA[0] as string; // DISTRITO DE SANTIAGO DE CALI
+  if (!e) return { texto: distrito, oficial: true };
+  const igual = deLista(SUJETOS_CONTROL_LISTA, e);
+  if (igual) return { texto: igual, oficial: true };
+  const k = llave(e);
+  if (/\bdistrito\b/.test(k) && /santiago de cali/.test(k) && !/personeria|emcali|red de salud/.test(k))
+    return { texto: distrito, oficial: true };
+  return { texto: e.toUpperCase(), oficial: false };
+}
+/** Avisos antes de exportar el PM_01: lo que no coincide con las listas oficiales de la plantilla. */
+export function avisosPM01(p: Pick<Plan, 'tipo_ejercicio' | 'entidad'>): string[] {
+  const out: string[] = [];
+  const t = tipoActuacionPM01(p.tipo_ejercicio);
+  if (!t.texto) out.push('El plan no tiene tipo de actuación de control fiscal (3).');
+  else if (!t.oficial)
+    out.push(
+      `El tipo de actuación «${t.texto}» no tiene equivalente en la lista oficial del PM_01; se exporta tal cual. Corríjalo en «Editar plan».`
+    );
+  const e = entidadPM01(p.entidad);
+  if (!e.oficial)
+    out.push(
+      `La entidad «${e.texto}» no está en la lista oficial de sujetos de control del PM_01; se exporta tal cual.`
+    );
+  return out;
+}
+/** Nombres que van encima de las dos firmas oficiales del PM_01 (plantilla, filas 42 y 45). */
+export const firmasPM01 = (p: Pick<Plan, 'representante_legal' | 'ordenador_gasto'>) => ({
+  representante: txt(p.representante_legal),
+  ordenador: txt(p.ordenador_gasto)
+});
 
 /** pmSheetPM02: papel de trabajo PT 03-PF, evaluación del plan, versión 2.1. */
 export function hojaPM02(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport): Hoja {
@@ -474,7 +542,16 @@ export function hojaPM02(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport
   return ws;
 }
 
-/** pmSheetsF14: Formularios 14 (suscripción) y 14.1 (seguimiento) de la CGR, con sus fórmulas. */
+/**
+ * Nota visible de la hoja de trabajo de la CGR (REG-ORG-0073 de 2026, arts. 1, 66 y 68): no hay formato oficial
+ * para imprimir y firmar; el plan se registra en SIRECI (formulario 400 F14.1 de la modalidad M-3; SIMEJORA).
+ */
+export const NOTA_F14 =
+  'HOJA DE TRABAJO PARA SIRECI (F14/F14.1). No es el formato oficial de la CGR: el plan se registra en SIRECI (REG-ORG-0073 de 2026).';
+/**
+ * pmSheetsF14: hoja de trabajo con los Formularios 14 (suscripción) y 14.1 (seguimiento) de la CGR, con sus
+ * fórmulas, para preparar lo que se digita en SIRECI. No lleva firmas (no es un formato oficial).
+ */
 export function hojasF14(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport): [Hoja, Hoja] {
   const datos = datosDelPlan(p, ctx.d);
   const filas: { h: Hallazgo; a: Accion }[] = [];
@@ -534,14 +611,8 @@ export function hojasF14(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport
   filas.forEach((x, i) =>
     a1.push([...base(x, i), semanas(x.a), ctx.dep(x.a.dependencia_id) || x.a.responsable || ''])
   );
-  a1.push(
-    [],
-    [],
-    [],
-    [...vacias(9), 'FIRMA DEL REPRESENTANTE LEGAL'],
-    [...vacias(9), 'Nombre: ' + (p.representante_legal || '')],
-    [...vacias(9), 'Correo electrónico:']
-  );
+  // Hoja de trabajo: la CGR no recibe un Excel firmado (el plan se registra en SIRECI), por eso no lleva firmas
+  a1[0] = [NOTA_F14];
   const ws1 = X.utils.aoa_to_sheet(a1);
   fecha(ws1, 9, 1);
   filas.forEach((x, i) => {
@@ -596,12 +667,9 @@ export function hojasF14(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport
   const rt = a2.length;
   a2.push(['TOTALES', ...vacias(14), tot.plai, tot.plavi, tot.paavi]);
   a2.push(['Elaboró: ' + ctx.usuario], []);
-  a2.push(
-    [...vacias(9), 'FIRMA DEL REPRESENTANTE LEGAL'],
-    [...vacias(9), 'Nombre: ' + (p.representante_legal || '')],
-    [...vacias(9), 'Correo electrónico:'],
-    []
-  );
+  // sin firma (hoja de trabajo); se dejan las filas para no mover las convenciones
+  a2.push([], [], [], []);
+  a2[0] = [NOTA_F14];
   const re = a2.length;
   a2.push(['Convenciones: ', ...vacias(5), 'Evaluación del Plan de Mejoramiento']);
   a2.push([...vacias(6), 'Puntajes base de Evaluación:']);
@@ -699,116 +767,15 @@ export function hojasF14(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport
   return [ws1, ws2];
 }
 
-/** pmSheetAvanceSemestral: informe semestral de avance (art. 11), columnas 1 a 15 del art. 5 y 16, 17 y 18. */
+/**
+ * Informe semestral de avance (Res. 24.043, art. 11, parágrafo primero): «en el Anexo del Formato PM_01 CGSC»,
+ * con las columnas (16), (17) y (18). Es la misma hoja del PM_01 (va sobre la misma plantilla oficial, con sus
+ * firmas): L = descripción del avance validado hasta el corte, R = fecha de corte del informe, S = % de avance.
+ * M a Q (cumplimiento, efectividad, estado, dirección técnica y observación) quedan vacías para la Contraloría.
+ * El art. 11 pide comunicarlo «con copia al Jefe de Control Interno»: no pide su firma.
+ */
 export function hojaAvanceSemestral(X: SheetJS, p: Plan, corte: string, ctx: ContextoExport): Hoja {
-  const datos = datosDelPlan(p, ctx.d);
-  const aoa: unknown[][] = [
-    ['CONTRALORÍA GENERAL DE SANTIAGO DE CALI'],
-    ['FORMATO PM_01 CGSC - PLAN DE MEJORAMIENTO · INFORME SEMESTRAL DE AVANCE'],
-    [],
-    ['Entidad auditada (1): ' + (p.entidad || '')],
-    ['Nombre de la actuación de control fiscal (2): ' + (p.ejercicio || '')],
-    ['Tipo de actuación de control fiscal (3): ' + (p.tipo_ejercicio || '')],
-    [
-      'Fecha de suscripción (4): ' + formatoCorto(p.fecha_suscripcion),
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'Vigencia PVCFT (5)',
-      p.vigencia_pvcft || ''
-    ],
-    [],
-    [
-      'FORMULACIÓN DEL PLAN DE MEJORAMIENTO',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'AVANCE DEL PLAN DE MEJORAMIENTO'
-    ],
-    [
-      'N° hallazgo (6)',
-      'Descripción de la condición y causa del hallazgo (7)',
-      'Connotación del hallazgo (8)',
-      'Macroproceso, criterio u otro (9)',
-      'Acción correctiva (10)',
-      'Meta (11)',
-      'Fuente de verificación (12)',
-      'Lugar de verificación (13)',
-      'Fecha terminación de la actividad (14)',
-      'Responsable (Nombre y Cargo) (15)',
-      'Descripción del avance de ejecución (16)',
-      'Fecha de corte del avance (17)',
-      'Porcentaje de avance (18)'
-    ]
-  ];
-  const merges: Rango[] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 12 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 12 } },
-    { s: { r: 8, c: 0 }, e: { r: 8, c: 9 } },
-    { s: { r: 8, c: 10 }, e: { r: 8, c: 12 } }
-  ];
-  const fechas: [number, number][] = [],
-    pcts: [number, number][] = [];
-  datos.forEach(({ h, acc }) => {
-    const r0 = aoa.length;
-    (acc.length ? acc : [null]).forEach(a => {
-      const av = a
-        ? (avanceAl(a, corte, ctx.d.avances) as { cantidad: number | null; descripcion?: string } | null)
-        : null;
-      if (a) fechas.push([aoa.length, 8]);
-      if (a) fechas.push([aoa.length, 11]);
-      if (a) pcts.push([aoa.length, 12]);
-      aoa.push([
-        h.numero,
-        descripcionConCausa(h),
-        connotacionPM01(h),
-        h.macroproceso || '',
-        a ? a.accion : '',
-        a ? metaTxt(a) : '',
-        a ? a.fuente_verificacion || '' : '',
-        a ? a.lugar_verificacion || '' : '',
-        a && fechaPlan(a.fecha_fin) ? serieExcel(a.fecha_fin) : '',
-        a ? responsableTxt(a, ctx) : '',
-        av ? av.descripcion || '' : '',
-        a ? serieExcel(corte) : '',
-        a ? (av ? pct(a, av.cantidad) : 0) : ''
-      ]);
-    });
-    if (aoa.length - r0 > 1)
-      for (let c = 0; c <= 3; c++) merges.push({ s: { r: r0, c }, e: { r: aoa.length - 1, c } });
-  });
-  aoa.push([], [], ['______________________________', '', '', '', '', '', '______________________________']);
-  aoa.push([p.representante_legal || '', '', '', '', '', '', p.ordenador_gasto || '']);
-  aoa.push([
-    'Nombre y firma del Representante Legal',
-    '',
-    '',
-    '',
-    '',
-    '',
-    'Jefe de Control Interno (copia, art. 11)'
-  ]);
-  const ws = X.utils.aoa_to_sheet(aoa);
-  fechas.forEach(([r, c]) => {
-    const cel = ws[X.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
-    if (cel && cel.v !== '') Object.assign(cel, { t: 'n', z: 'dd/mm/yyyy' });
-  });
-  pcts.forEach(([r, c]) => {
-    const cel = ws[X.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
-    if (cel && cel.v !== '') Object.assign(cel, { t: 'n', z: '0%' });
-  });
-  ws['!merges'] = merges;
-  ws['!cols'] = [10, 60, 22, 18, 45, 28, 28, 22, 14, 32, 50, 14, 12].map(w => ({ wch: w }));
-  return ws;
+  return hojaPM01(X, p, corte, ctx, { semestral: true });
 }
 
 // ---------- nombre del archivo ----------

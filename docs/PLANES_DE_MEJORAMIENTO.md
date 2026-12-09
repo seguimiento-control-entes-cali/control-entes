@@ -2,8 +2,13 @@
 
 Módulo para formular, hacer seguimiento y reportar los planes de mejoramiento suscritos con:
 
-- **Contraloría General de Santiago de Cali (CGSC)**: formato **PM_01 CGSC**, columnas (1) a (18).
-- **Contraloría General de la República (CGR)**: **Formulario 14** (suscripción) y **Formulario 14.1** (seguimiento).
+- **Contraloría General de Santiago de Cali (CGSC)**: formato **PM_01 CGSC**, columnas (1) a (18) (Res. Reglamentaria
+  1000.30.00.24.043 de 2024; plantilla oficial en su versión del 24-feb-2025). Es el único formato que se imprime y se
+  firma: lo firman el representante legal (el Alcalde) y el ordenador del gasto del organismo, secretaría o dependencia.
+- **Contraloría General de la República (CGR)**: la REG-ORG-0073 de 2026 no adopta un formato para imprimir y firmar;
+  el plan se registra en **SIRECI** (formulario 400 F14.1; SIMEJORA desde el segundo semestre de 2026). La app genera
+  una **hoja de trabajo para SIRECI (F14/F14.1)**, sin firmas, para preparar lo que se digita allí. No es un formato
+  oficial vigente.
 
 Código: `src/js/19-planes-de-mejoramiento.js`, `src/css/14-planes-de-mejoramiento.css`.
 Base de datos: `supabase/13_planes_mejoramiento.sql`. Pruebas: `tests/planes.test.cjs`.
@@ -88,12 +93,16 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    acciones en ningún estado (los formula la dependencia; si hay un error, Control Interno devuelve el hallazgo y la
    dependencia corrige y reenvía; decisión de Erika, 5-dic-2026). Las prórrogas las concede la Contraloría y en la app las
    registra Control Interno (el Super administrador, como respaldo).
-4. **Exportar** el formato de la contraloría a una fecha de corte: PM_01 (con firmas) o F14 + F14.1 (con
-   fórmulas, totales y evaluación). Revisarlo y firmarlo antes de cargarlo al aplicativo de la contraloría.
+4. **Exportar** a una fecha de corte. CGSC: el PM_01 sale sobre la plantilla oficial (mismo diseño, listas oficiales
+   de entidad y tipo de actuación, y el bloque oficial de firmas con el nombre de cada firmante); el informe semestral
+   (art. 11) es el mismo PM_01 con las columnas 16, 17 y 18. Sin la plantilla (por ejemplo, sin conexión) no se
+   descarga nada. CGR: hoja de trabajo para SIRECI (F14/F14.1, con fórmulas, totales y evaluación), sin firmas; el plan
+   se registra en SIRECI. Revisar el archivo antes de firmarlo (PM_01) o de digitarlo (SIRECI).
 5. **Notificar** a la dependencia (WhatsApp o correo) las acciones vencidas y por vencer; queda en la bitácora.
 
 La pestaña **Calidad de datos** lista lo que impide medir o exportar bien: acciones sin dependencia, sin meta o sin
-fuente de verificación, plazo de cero días, fechas anteriores a la suscripción, hallazgos sin acciones, NIT faltante.
+fuente de verificación, plazo de cero días, fechas anteriores a la suscripción, hallazgos sin acciones, NIT faltante y,
+en el PM_01, descripciones (columna 7, con la causa) de más de 40 palabras.
 
 ## Seguridad (garantizada por la base de datos)
 

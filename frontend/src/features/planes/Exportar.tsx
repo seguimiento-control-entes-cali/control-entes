@@ -6,9 +6,10 @@ import { useState } from 'react';
 import { fechaColombia, formatoCorto } from '../../dominio/fechas';
 import { fechaPlan, type Accion, type DatosPlanes, type Plan } from '../../dominio/planes';
 import {
+  avisosPM01,
   faltantesExport,
+  firmasPM01,
   hojaAvanceSemestral,
-  hojaListaPM,
   hojaPM01,
   hojasF14,
   nombreF14,
@@ -22,15 +23,14 @@ import { useCopiaDocumento } from './Memoria';
 
 const corto = (t: string) => (t.length > 70 ? t.slice(0, 70) + '…' : t);
 
-/** Plantilla oficial del Formato PM_01 CGSC llena con los datos; null si no se pudo cargar (sin conexión). */
-async function plantillaOficial(
-  X: Awaited<ReturnType<typeof cargarSheetJS>>,
-  ws: ReturnType<typeof hojaPM01>
-): Promise<Uint8Array | null> {
+/** Aviso cuando no se puede cargar la plantilla oficial: sin ella no se descarga nada (corrección 5 del dictamen). */
+export const SIN_PLANTILLA = 'No se pudo cargar el formato oficial; vuelva a intentarlo con conexión';
+/** Plantilla oficial del Formato PM_01 CGSC (bytes); null si no se pudo cargar (sin conexión). */
+async function plantillaOficial(): Promise<Uint8Array | null> {
   try {
     const r = await fetch(plantillaPM01Url);
     if (!r.ok) return null;
-    return llenarPlantillaPM01(X, new Uint8Array(await r.arrayBuffer()), ws);
+    return new Uint8Array(await r.arrayBuffer());
   } catch {
     return null;
   }
@@ -75,24 +75,31 @@ export function VentanaExportar({
   const copia = useCopiaDocumento();
   const cliente = useQueryClient();
   const f = faltantesExport(p, d);
+  const avisosFormato = fmt === 'F14_CGR' ? [] : avisosPM01(p);
   const descargar = async () => {
     if (!fechaPlan(corte)) return avisar('Indica la fecha de corte', 'error');
     setOcupado(true);
     try {
       const X = await cargarSheetJS();
       const ctx = { d, dep, usuario, v19: d.v19 !== false };
-      const wb = X.utils.book_new();
+      let bin: ArrayBuffer;
       if (fmt === 'F14_CGR') {
+        const wb = X.utils.book_new();
         const [w1, w2] = hojasF14(X, p, corte, ctx);
         X.utils.book_append_sheet(wb, w1, 'Informe Plan de mejoramiento ');
         X.utils.book_append_sheet(wb, w2, 'Avance Plan de Mejoramiento');
-      } else if (fmt === 'PM_01_AVANCE') {
-        X.utils.book_append_sheet(wb, hojaAvanceSemestral(X, p, corte, ctx), 'Formato PM_01 CGSC - AVANCE ');
+        bin = X.write(wb, { type: 'array', bookType: 'xlsx', compression: true }) as ArrayBuffer;
       } else {
-        // Como la plantilla oficial: el plan (formulación) y las listas. La PM_02 es el papel de trabajo de
-        // evaluación de los auditores de la Contraloría (PT 03-PF): en la plantilla viene oculta y vacía.
-        X.utils.book_append_sheet(wb, hojaPM01(X, p, corte, ctx), 'Formato PM_01 CGSC - PLAN ');
-        X.utils.book_append_sheet(wb, hojaListaPM(X), 'LISTA');
+        // PM_01 (formulación) e informe semestral: SIEMPRE sobre la plantilla oficial (mismo diseño, listas, hojas
+        // LISTA y PM_02 ocultas y el bloque oficial de firmas). Sin la plantilla no se descarga un libro sin diseño.
+        const base = await plantillaOficial();
+        if (!base) {
+          avisar(SIN_PLANTILLA, 'error');
+          return;
+        }
+        const ws =
+          fmt === 'PM_01_AVANCE' ? hojaAvanceSemestral(X, p, corte, ctx) : hojaPM01(X, p, corte, ctx);
+        bin = llenarPlantillaPM01(X, base, ws, firmasPM01(p)).slice().buffer as ArrayBuffer;
       }
       // CGSC: nombre exigido por el SIA Contralorías (manual «Subida de planes de mejoramiento»)
       const nom =
@@ -102,11 +109,6 @@ export function VentanaExportar({
               avance: fmt === 'PM_01_AVANCE',
               corte: fmt === 'PM_01_AVANCE' ? corte : null
             });
-      // PM_01 CGSC: se llena la plantilla oficial (mismo diseño); si no se puede cargar, el libro de siempre
-      const conDiseno = fmt === 'PM_01_CGSC' ? await plantillaOficial(X, hojaPM01(X, p, corte, ctx)) : null;
-      const bin: ArrayBuffer = conDiseno
-        ? (conDiseno.slice().buffer as ArrayBuffer)
-        : (X.write(wb, { type: 'array', bookType: 'xlsx', compression: true }) as ArrayBuffer);
       bajar(bin, nom);
       if (d.v20 && edita && archivar) {
         await copia(
@@ -153,9 +155,30 @@ export function VentanaExportar({
               PM_01 CGSC · informe semestral de avance (art. 11: columnas 16, 17 y 18)
             </option>
           )}
-          <option value="F14_CGR">Formularios 14 y 14.1 · suscripción y seguimiento (CGR)</option>
+          <option value="F14_CGR">Hoja de trabajo para SIRECI (F14/F14.1)</option>
         </select>
       </div>
+      {fmt === 'F14_CGR' && (
+        <div className="card warn-card" id="pmENotaCgr" style={{ margin: '8px 0', padding: '10px 12px' }}>
+          <b>
+            <Icono nombre="fa-circle-info" /> No es el formato oficial de la CGR.
+          </b>{' '}
+          El plan se registra en SIRECI (REG-ORG-0073 de 2026). Este archivo es una hoja de trabajo para
+          preparar lo que se digita allí; no se firma.
+        </div>
+      )}
+      {avisosFormato.length > 0 && (
+        <div className="card warn-card" id="pmEAvisoLista" style={{ margin: '8px 0', padding: '10px 12px' }}>
+          <b>
+            <Icono nombre="fa-triangle-exclamation" /> Revise el plan antes de firmarlo.
+          </b>
+          <ul style={{ margin: '6px 0 4px 18px' }}>
+            {avisosFormato.map(t => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="pmECorte">Fecha de corte / evaluación</label>
         <input id="pmECorte" type="date" value={corte} onChange={e => setCorte(e.target.value)} />
@@ -209,10 +232,11 @@ export function VentanaExportar({
         </div>
       )}
       <div className="hint">
-        Para la CGSC, el archivo se nombra como lo exige el SIA Contralorías (FORMATO_202001_PM_CGSC_…); para
-        el informe semestral use como corte el 30 de junio o el 31 de diciembre. El archivo de la CGR trae los
-        cálculos del Formulario 14.1 como fórmulas de Excel. Revíselo antes de firmarlo y cargarlo en el
-        aplicativo de la contraloría.
+        Para la CGSC, el archivo sale en el formato oficial PM_01 y se nombra como lo exige el SIA
+        Contralorías (FORMATO_202001_PM_CGSC_…); lo firman el representante legal y el ordenador del gasto de
+        la dependencia. Para el informe semestral use como corte el 30 de junio o el 31 de diciembre. La hoja
+        de trabajo de la CGR trae los cálculos del Formulario 14.1 como fórmulas de Excel. Revise el archivo
+        antes de firmarlo o cargarlo en el aplicativo de la contraloría.
       </div>
     </Modal>
   );

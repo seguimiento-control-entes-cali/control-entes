@@ -3,7 +3,16 @@
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { semillaPlanes } from './planes-semilla';
-import { hojaListaPM, hojaPM01, LISTA_PM_CGSC } from '../../dominio/planes-exportar';
+import {
+  avisosPM01,
+  entidadPM01,
+  hojaListaPM,
+  hojaPM01,
+  LISTA_PM_CGSC,
+  tipoActuacionPM01,
+  TIPOS_ACTUACION_LISTA
+} from '../../dominio/planes-exportar';
+import { calidadPlan, TIPOS_ACTUACION_CGSC, tiposEjercicioDe, type Hallazgo } from '../../dominio/planes';
 
 const d = semillaPlanes('2026-06-30');
 const plan = d.planes.find(p => p.formato === 'PM_01_CGSC') ?? d.planes[0];
@@ -129,5 +138,105 @@ describe('Formato PM_01 igual a la plantilla de la Contraloría', () => {
     expect(l['A1']?.v).toBe('INCIDENCIA');
     expect(l['D2']?.v).toBe('DISTRITO DE SANTIAGO DE CALI');
     expect(LISTA_PM_CGSC).toHaveLength(21);
+  });
+});
+
+describe('Formato PM_01 · listas oficiales y avisos (dictamen de la plantilla, 8-dic-2026)', () => {
+  it('la hoja que arma la app ya no escribe firmas propias (las pone la plantilla oficial)', () => {
+    for (const w of [ws, formulacion]) {
+      const textos = Object.entries(w)
+        .filter(([k]) => !k.startsWith('!'))
+        .map(([, c]) => String((c as XLSX.CellObject).v ?? ''));
+      expect(textos.some(t => /punto de control|nombre y firma|_{5,}/i.test(t))).toBe(false);
+    }
+  });
+
+  it('tipo de actuación: los nombres viejos se traducen a la lista oficial (GAT 4.0); sin equivalente, aviso', () => {
+    const casos: [string, string][] = [
+      ['Auditoría financiera y de gestión', 'Auditoría Financiera de Gestión y Resultados - AFGR'],
+      ['Auditoría de cumplimiento', 'Auditoría de Cumplimiento - AC'],
+      ['Auditoría de desempeño', 'Auditoría de Desempeño - AD'],
+      ['Actuación especial de fiscalización', 'Actuación Especial de Fiscalización - AEF'],
+      ['Actuación Especial de Fiscalización', 'Actuación Especial de Fiscalización - AEF'],
+      ['AEF/TA', 'Actuación Especial de Fiscalización - AEF'],
+      ['Otra', 'Otro '],
+      ['Otro', 'Otro '],
+      ['Informe de Cierre Fiscal', 'Informe de Cierre Fiscal '],
+      ['Auditoría de Desempeño - AD', 'Auditoría de Desempeño - AD']
+    ];
+    for (const [guardado, oficial] of casos) {
+      expect(tipoActuacionPM01(guardado), guardado).toEqual({ texto: oficial, oficial: true });
+      expect(TIPOS_ACTUACION_LISTA).toContain(oficial);
+    }
+    expect(tipoActuacionPM01('Auditoría Financiera de Gestión y Resultados Abreviada - AFGRA')).toEqual({
+      texto: 'Auditoría Financiera de Gestión y Resultados Abreviada - AFGRA',
+      oficial: false
+    });
+    expect(tipoActuacionPM01('Visita fiscal')).toEqual({ texto: 'Visita fiscal', oficial: false });
+    expect(tipoActuacionPM01('')).toEqual({ texto: '', oficial: false });
+    expect(avisosPM01({ tipo_ejercicio: 'Visita fiscal', entidad: '' })[0]).toMatch(
+      /no tiene equivalente en la lista oficial/
+    );
+    expect(
+      avisosPM01({
+        tipo_ejercicio: 'Auditoría de cumplimiento',
+        entidad: 'Distrito Especial de Santiago de Cali'
+      })
+    ).toEqual([]);
+  });
+
+  it('el formulario ofrece la lista oficial para los planes CGSC (sin espacios finales) y la de siempre para la CGR', () => {
+    expect(TIPOS_ACTUACION_CGSC).toEqual(TIPOS_ACTUACION_LISTA.map(t => t.trim()));
+    expect(tiposEjercicioDe('PM_01_CGSC')).toBe(TIPOS_ACTUACION_CGSC);
+    expect(tiposEjercicioDe('F14_CGR')).toContain('Auditoría financiera y de gestión');
+    for (const t of TIPOS_ACTUACION_CGSC) expect(tipoActuacionPM01(t).oficial, t).toBe(true);
+  });
+
+  it('entidad: «Distrito Especial de Santiago de Cali» sale como en la lista oficial; otra entidad, aviso', () => {
+    for (const e of ['Distrito Especial de Santiago de Cali', 'DISTRITO DE SANTIAGO DE CALI', '', null])
+      expect(entidadPM01(e), String(e)).toEqual({ texto: 'DISTRITO DE SANTIAGO DE CALI', oficial: true });
+    expect(entidadPM01('Metrocali')).toEqual({ texto: 'METROCALI ', oficial: true });
+    expect(entidadPM01('Secretaría ficticia')).toEqual({ texto: 'SECRETARÍA FICTICIA', oficial: false });
+    expect(avisosPM01({ tipo_ejercicio: 'Otro', entidad: 'Secretaría ficticia' })).toEqual([
+      'La entidad «SECRETARÍA FICTICIA» no está en la lista oficial de sujetos de control del PM_01; se exporta tal cual.'
+    ]);
+  });
+
+  it('calidad de datos: avisa cuando la descripción con la causa pasa de 40 palabras (comentario C11)', () => {
+    const p = plan;
+    const hall = d.hallazgos.filter(h => h.plan_id === p.id);
+    const acc = d.acciones.filter(a => a.plan_id === p.id);
+    const h0 = hall[0] as Hallazgo;
+    const largo: Hallazgo = {
+      ...h0,
+      descripcion: Array.from({ length: 41 }, (_, i) => 'palabra' + i).join(' '),
+      causa: ''
+    };
+    const corto: Hallazgo = {
+      ...h0,
+      descripcion: Array.from({ length: 40 }, (_, i) => 'palabra' + i).join(' '),
+      causa: ''
+    };
+    const msg = (h: Hallazgo) =>
+      calidadPlan(p, [h], acc, d.acciones, d.avances, null, '2026-06-30').filter(x =>
+        x.txt.includes('no más de 40 (columna 7)')
+      );
+    expect(msg(largo)).toHaveLength(1);
+    expect(msg(largo)[0]?.txt).toMatch(/41 palabras/);
+    expect(msg(corto)).toHaveLength(0);
+    // la causa cuenta: es la misma celda (7)
+    expect(msg({ ...corto, causa: 'otra causa' })).toHaveLength(1);
+    // solo en el PM_01 (la CGR no tiene ese tope)
+    expect(
+      calidadPlan(
+        { ...p, formato: 'F14_CGR' },
+        [largo],
+        acc,
+        d.acciones,
+        d.avances,
+        null,
+        '2026-06-30'
+      ).filter(x => x.txt.includes('no más de 40 (columna 7)'))
+    ).toHaveLength(0);
   });
 });
