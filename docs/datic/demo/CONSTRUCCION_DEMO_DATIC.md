@@ -389,3 +389,19 @@ interruptores: se partió en 5.3b y 5.3c y se acortaron los renglones de la caja
 
 **Falta (todo):** armar de nuevo con los últimos cambios; medir 1280x600, 1366x657 y 390x844; pasada con voz y duración
 total y por bloque (antes: 6:30; capítulos 5 y 6: 92 s, `scratchpad/pasada/registro.txt`); validación por otro agente.
+
+### 10.1 Armado y medición en pantalla (9-dic-2026, tras el regreso de Erika)
+
+Armado con `--solo-inyectar` sobre el build de main e0007f8, guion de 4ada11d: `Demo_DATIC_Control_de_Entes_3.0.html`,
+9.917.219 bytes, **SHA-256 62db3b0e6d880df7de74b5dc2eb166c0fcce98e6242fe31101ea6612cda1913a** (solo en la carpeta temporal).
+Medición sin voz (`medir_rev3.mjs`, Edge sin ventana, un navegador a la vez y cerrado después):
+
+| Pantalla | Frases | Fin | Faltas / excepciones / no encontrados | Subtítulos > 3 líneas | Avisos |
+|---|---|---|---|---|---|
+| 1280x600 | 73 | `[demo] FIN` | 0 / 0 / 0 | 0 | los de siempre: rótulo de 13 px, barra del menú de la app, formulario «Nuevo requerimiento» con barra |
+| 1366x657 | 73 | `[demo] FIN` | 0 / 0 / 0 | 0 | los mismos |
+| 390x844 (iPhone) | 73 | `[demo] FIN` | 0 / 0 / 0 | 0 | láminas altas que se desplazan (14; antes 10, mismo patrón: 5.2-5.4, 6.1, 7.0); se suman 5.3b/5.3c y 6.0a-6.0e; «lámina debajo del subtítulo» en 5.1 y 5.6a, igual que antes |
+
+Revisión de capturas a 1280x600: 0.1b/0.1c, 1.3d, 1.14, 3.6 (la nota del script 51 queda sobre el subtítulo, sin tocarlo),
+3.10 (informe y cumplimiento visibles, cifras sin cortes), 5.3b, 6.0a-6.0f y 6.6 sin solapes. Observación menor: el rótulo
+largo (1.14 y 3.10) cubre el título de la página de la app, como ya pasaba con otros rótulos.
