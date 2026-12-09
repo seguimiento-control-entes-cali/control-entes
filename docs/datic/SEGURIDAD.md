@@ -232,7 +232,7 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 | Auditoría y actividad                   | Ve                                                             | Ve              | Ve                                                                       | Solo su actividad                           | Solo su actividad                     |
 | Cuentas, configuración, copias, eventos | Únicamente él                                                  | No              | No                                                                       | No                                          | No                                    |
 
-### 2.3 Cambios de los scripts 39, 40, 41, 44 y 48 (todos ejecutados en producción)
+### 2.3 Cambios de los scripts 39, 40, 41, 44, 48, 43 y 51 (todos ejecutados en producción)
 
 | Script | Qué cambió en permisos                                                                                                                                                                                                                       | Fuente                                                                         | En producción                                 |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
@@ -241,10 +241,14 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 | 41     | No cambia permisos: la auditoría deja de guardar el celular en claro                                                                                                                                                                         | `supabase/41_auditoria_oculta_celular.sql:1-16`                                | 5-dic-2026, 6/6 (CLAUDE.md, línea 128)        |
 | 44     | **B11 cerrada:** prórrogas solo por sus funciones (disparador `trg_pm_prorrogas_guard`). **B12 cerrada:** el enlace solo escala requerimientos de su dependencia                                                                             | `supabase/44_prorrogas_y_escalar.sql:153-207`, `:134-150`                      | 7-dic-2026, 8/8 (CLAUDE.md, línea 235)        |
 | 48     | Una cuenta inactiva solo se activa por la acción «activar» de `gestion-cuentas` (o el SQL Editor); un cambio directo por la API con sesión de usuario, aunque sea del Super administrador, se rechaza (42501; en la app real, por verificar) | `supabase/48_activar_solo_por_funcion.sql:95-119`; `docs/backend/SCRIPT_48.md` | 7-dic-2026, 6/6 (`SCRIPT_48.md`, «Ejecución») |
+| 43 y 51 | Registrar la suscripción con quién firmó; en PM_01, dos firmas (representante legal y ordenador del gasto) y el PDF firmado que solo carga la dependencia (o el admin de respaldo); Control Interno registra y nadie registra lo que él mismo cargó | `supabase/43_registrar_suscripcion.sql`; `supabase/51_suscripcion_dos_firmas.sql:152`, `:198-202`, `:233`; `docs/backend/SCRIPT_51.md` | 9-dic-2026, 8/8 y 10/10 (CLAUDE.md del proyecto, «DOS FIRMAS = SCRIPT 51») |
 
 La matriz (`MATRIZ_PERMISOS_ROLES.md`) se escribió antes del 44: sus brechas B11 y B12 (`:283-295`) quedaron corregidas por
-este script. Siguen abiertas las brechas normativas B1 a B10 (la principal: «Aprobar y suscribir» lo hace Control Interno;
-script 43 reservado, `MATRIZ_PERMISOS_ROLES.md:46-49`).
+este script. La brecha principal B1 (`MATRIZ_PERMISOS_ROLES.md:46-49`: Control Interno «aprobaba y suscribía» sin dejar
+quién firmó) quedó **cerrada el 9-dic-2026** con los scripts **43** (nombre y cargo del representante legal) y **51** (dos
+firmas del PM_01 y PDF firmado que carga la dependencia; Control Interno solo **registra** y quien cargó el PDF no registra,
+`supabase/51_suscripcion_dos_firmas.sql:198-202`), ejecutados en prueba y producción (CLAUDE.md del proyecto, «DOS FIRMAS =
+SCRIPT 51»: 43 → 8/8 y 51 → 10/10 en producción). Siguen abiertas las demás brechas normativas de B2 a B10.
 
 ---
 

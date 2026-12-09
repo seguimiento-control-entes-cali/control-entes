@@ -143,7 +143,8 @@ hallazgos → acciones → avances** (`CHANGELOG.md:147`).
 | Formular causa y acciones              | Análisis de causa en el formato de Calidad MEDE01.05.02.P019.F002 (4 pestañas) y acciones; «Enviar a Control Interno».                                                                    | Solo la dependencia dueña, en borrador o devuelto                   | `features/planes/Formulacion.tsx:1-7`, `:286`; `frontend/src/dominio/formulacion.ts:40-57`; `MATRIZ_PERMISOS_ROLES.md:143-144`    |
 | Validar o devolver la formulación      | Control Interno valida o devuelve con observación; nadie valida lo que él mismo envió.                                                                                                    | control_interno; admin como respaldo                                | `Formulacion.tsx:638`; `frontend/src/dominio/formulacion.ts:79-87`; `supabase/40_suscribir_y_autovalidacion.sql:259-272`          |
 | Fecha de cargue en el SIA Contralorías | Anota cuándo se cargó el hallazgo validado en el SIA.                                                                                                                                     | admin, control_interno y dependencia (validados)                    | `Formulacion.tsx:680`; `MATRIZ_PERMISOS_ROLES.md:149`                                                                             |
-| Suscribir el plan                      | Pasa el plan a «en ejecución» con fecha y radicado; exige que tenga acciones y que **todos** los hallazgos estén validados (regla H1). Hoy el botón dice «Aprobar y suscribir» (ver §7).  | admin y control_interno                                             | `features/planes/Oficio.tsx:110`, `:159`, `:172`; `PantallaPlanes.tsx:1564`; `supabase/40_suscribir_y_autovalidacion.sql:404-422` |
+| Cargar el plan firmado (PM_01)         | Con todos los hallazgos validados, el plan vuelve a la dependencia: lo imprime en el PM_01 oficial (firmas una bajo otra), lo firman el representante legal y el ordenador del gasto, y la dependencia carga el PDF firmado con el nombre del ordenador del gasto. | La dependencia del plan; admin como respaldo (Control Interno no)  | `Oficio.tsx:406`, `:448-456`; `frontend/src/dominio/plan-firmado.ts:75`; `supabase/51_suscripcion_dos_firmas.sql:233`; `frontend/src/dominio/plantilla-cgsc.ts:120` |
+| Registrar la suscripción               | Pasa el plan a «en ejecución» con fecha, radicado y nombre y cargo del representante legal (script 43); en PM_01 exige además el ordenador del gasto y el PDF firmado (script 51) y que **todos** los hallazgos estén validados (regla H1). Quien cargó el PDF no registra. | control_interno; admin como respaldo                               | `Oficio.tsx:206`, `:219`; `PantallaPlanes.tsx:1630`; `supabase/40_suscribir_y_autovalidacion.sql:404-422`; `supabase/51_suscripcion_dos_firmas.sql:152`, `:198-202` |
 | Reportar avance                        | Avance con soporte (PDF o radicado ORFEO); solo con el plan suscrito y el hallazgo validado.                                                                                              | Solo la dependencia                                                 | `Formularios.tsx:682`; `frontend/src/datos/supabase/index.ts:663-679`; `supabase/40_suscribir_y_autovalidacion.sql:339-345`       |
 | Validar o devolver un avance           | Revisión de Control Interno; nadie valida lo que él mismo reportó.                                                                                                                        | control_interno; admin como respaldo                                | `Formularios.tsx:838`; `frontend/src/datos/supabase/index.ts:685`; `MATRIZ_PERMISOS_ROLES.md:151`                                 |
 | Observación de Control Interno         | Observación en una acción; la dependencia la marca atendida.                                                                                                                              | admin y control_interno                                             | `Formularios.tsx:1037`, `:1098`; `MATRIZ_PERMISOS_ROLES.md:147`                                                                   |
@@ -257,9 +258,21 @@ sequenceDiagram
    (`supabase/40_suscribir_y_autovalidacion.sql:259-272`).
 4. **SIA.** Con el hallazgo validado, la dependencia anota la fecha de cargue en el SIA Contralorías
    (`Formulacion.tsx:680`).
-5. **Suscribir.** Control Interno (o el admin) pasa el plan a «en ejecución» con fecha y radicado; la base exige acciones
-   en todos los hallazgos y la formulación validada (`supabase/40_suscribir_y_autovalidacion.sql:404-422`). Los plazos
-   empiezan a contar desde la suscripción (`PantallaPlanes.tsx:288`).
+5. **Firmar y registrar la suscripción** (scripts 43 y 51, en producción desde el 9-dic-2026; CLAUDE.md del proyecto,
+   «DOS FIRMAS = SCRIPT 51»; `docs/backend/SCRIPT_51.md` §1):
+   - Control Interno valida la formulación de **todos** los hallazgos y el plan **vuelve a la dependencia**.
+   - La dependencia lo imprime en el **PM_01 oficial** de la Contraloría de Cali (bloque de firmas una bajo otra,
+     `frontend/src/dominio/plantilla-cgsc.ts:120`) con **dos firmas**: el **representante legal** (el Alcalde o su
+     delegado) y el **ordenador del gasto** (el secretario de la dependencia).
+   - La dependencia **carga el PDF firmado** (`Oficio.tsx:448-456`; `supabase/51_suscripcion_dos_firmas.sql:233`).
+   - Control Interno **registra** la suscripción (`Oficio.tsx:206`, `:219`): no aprueba ni refrenda (Ley 87 de 1993,
+     art. 12, parágrafo). **Quien cargó el PDF no registra** (`51:198-202`); el admin queda como respaldo.
+   - La base exige acciones en todos los hallazgos y la formulación validada (`supabase/40_suscribir_y_autovalidacion.sql:404-422`);
+     en PM_01, además, el ordenador del gasto y el PDF firmado (`51:152`, `:186`).
+   - Para la **CGR** basta una firma, la del representante legal: la app entrega la «Hoja de trabajo para SIRECI»
+     (`frontend/src/dominio/plan-firmado.ts:6`; `frontend/src/app/PlanesExportar.test.tsx:124`).
+   Los plazos empiezan a contar desde la suscripción (`PantallaPlanes.tsx:288`). Por verificar en la app con un caso
+   real: la dependencia carga el PDF y Control Interno registra (`docs/backend/SCRIPT_51.md:110`).
 6. **Ejecutar y reportar.** La dependencia reporta avances con soporte (`Formularios.tsx:682`); la base solo lo permite a
    la dependencia (`supabase/40_suscribir_y_autovalidacion.sql:339-345`).
 7. **Revisar avances y calificar.** Control Interno valida o devuelve (`Formularios.tsx:838`), observa
@@ -268,6 +281,22 @@ sequenceDiagram
    (`Norma.tsx:278`, `:386`; `supabase/44_prorrogas_y_escalar.sql:93`).
 9. **Evaluación y cierre.** Control Interno registra la evaluación de la Contraloría (`Evaluacion.tsx:1-4`). Pasar el
    plan a «cerrado» **no tiene requisito** en la base hoy (brecha B7, `MATRIZ_PERMISOS_ROLES.md:276-279`).
+
+**Hallazgos, incidencias y lo sancionatorio** (norma verificada por un agente con las fuentes oficiales el 9-dic-2026;
+CLAUDE.md del proyecto, «PEDIDOS DE ERIKA (9-dic-2026)», frases 1 y 2):
+
+- **Todo hallazgo es administrativo** y va al plan de mejoramiento; además puede tener incidencia **fiscal,
+  disciplinaria, penal u otra** (Res. CGSC 1000.30.00.24.043 de 2024, art. 2, parágrafo único).
+- La app guarda esas **connotaciones** en cada hallazgo (`supabase/13_planes_mejoramiento.sql:51-52`; la opción «otra»
+  la agregó `supabase/20_norma_cgsc_y_memoria.sql:33-37`) y los **traslados** a otras autoridades (tabla `pm_traslados`,
+  `supabase/18_planes_pdf_y_traslados.sql:14`). La lista técnica de la base incluye también «sancionatoria», aunque
+  lo sancionatorio no es un tipo de hallazgo sino un proceso aparte (ver el punto siguiente).
+- Si el plan obtiene **menos de 80 puntos**, la Dirección Técnica de la Contraloría de Cali «deberá solicitar» la
+  actuación administrativa **sancionatoria fiscal** (art. 17 de la misma resolución; Ley 42 de 1993, arts. 99-104,
+  que revivieron con la Sentencia C-209 de 2023 de la Corte Constitucional).
+- La app calcula una **calificación estimada** con la fórmula del PM_01 (umbral `UMBRAL_CGSC = 80`,
+  `frontend/src/dominio/planes.ts:399`; cálculo 20 % cumplimiento y 80 % efectividad, `:431-434`) para verlo a tiempo.
+  **La calificación oficial es la de la Contraloría**; la app no la reemplaza.
 
 ### 5.3 Una cuenta nueva
 
@@ -337,7 +366,7 @@ aviso) ya estaba cumplida.
 
 | #   | Debilidad                                                                                                                                                                                                                                                                               | Fuente                                                                                                  |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | «Aprobar y suscribir» sigue con ese texto y no registra **quién firmó**; la decisión D1 («Registrar la suscripción», script 43) **no está implementada** (no existe `supabase/43_*.sql`).                                                                                               | `features/planes/Oficio.tsx:159`, `:172`; `PantallaPlanes.tsx:1564`; `MATRIZ_PERMISOS_ROLES.md:239-245` |
+| 1   | **Resuelto (9-dic-2026):** el botón se llama «Registrar la suscripción» y guarda quién firmó (script 43) y las dos firmas del PM_01 con el PDF firmado (script 51), ambos en producción. Queda por verificar con un caso real en la app.                                                 | `Oficio.tsx:206`, `:219`; `PantallaPlanes.tsx:1630`; `supabase/43_registrar_suscripcion.sql`; `supabase/51_suscripcion_dos_firmas.sql` |
 | 2   | La nota «la revisión de Control Interno no aprueba ni refrenda» (D2) **no está** en la ayuda del estado «Validado».                                                                                                                                                                     | `frontend/src/dominio/formulacion.ts:28-31`                                                             |
 | 3   | El Super administrador puede **enviar** la formulación en nombre de la dependencia (B3, decisión pendiente).                                                                                                                                                                            | `frontend/src/dominio/formulacion.ts:89-97`                                                             |
 | 4   | Cerrar un plan y borrar hallazgos no piden requisito ni motivo (B7).                                                                                                                                                                                                                    | `MATRIZ_PERMISOS_ROLES.md:276-279`                                                                      |
