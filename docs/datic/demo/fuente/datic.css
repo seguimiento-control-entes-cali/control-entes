@@ -347,3 +347,33 @@ body:has(#tg-telon.ver) #tg-sub{z-index:100005}
 /* Cierre ágil (Erika: «lo de mi crédito, que sea rápido»): líneas seguidas y escudo final breve */
 #tg-lam .creditos .cl .it{display:inline;transition-duration:.35s}
 #tg-final .serv{transition:all .5s .3s!important}
+/* Revisión de tres miradas (9-dic-2026) ---------------------------------------------------------------------
+   Lámina 1.12: qué es cada perfil de la secretaría (línea pequeña bajo el nombre; no hereda la posición absoluta
+   del rótulo del grupo) */
+#tg-lam .perfiles5 .pf small.q{position:static;font-size:16px;font-weight:400;letter-spacing:0;color:#cdd9f2;line-height:1.25}
+#tg-lam .perfiles5 .pf:has(small.q){width:clamp(150px,13vw,190px)}
+/* Lámina 3.1: tres tarjetas (dependencia, Control Interno, Super administrador) */
+#tg-lam .roles3 .tj span{line-height:1.35}
+/* Lámina 3.8: hoja del PM_01 con dos firmas, una bajo otra como en la plantilla oficial */
+#tg-lam .pm01{max-width:620px;margin:0 auto;background:#f3eee2;color:#1a2233;border-radius:10px;padding:16px 26px 18px;box-shadow:0 24px 60px rgba(0,0,0,.45);text-align:left}
+#tg-lam .pm01 > b{display:block;font-size:18px;margin-bottom:8px}
+#tg-lam .pm01 > b i{color:#8a6d1c}
+#tg-lam .pm01 .lineas i{display:block;height:7px;border-radius:4px;background:#cfc6b3;margin:6px 0}
+#tg-lam .pm01 .firmas{display:grid;gap:22px;max-width:380px;margin:26px auto 0}
+#tg-lam .pm01 .fi{border-top:2px solid #1a2233;padding-top:5px;font-size:16px;text-align:center}
+/* Letra mínima de 16 px también en el «OFICIO» del papel (0b) y el título de la base (5.6) */
+#tg-lam .papel b{font-size:16px}
+#tg-lam .base-t{font-size:16px}
+/* Portátil con poco alto (1280x600 con el navegador abierto, 1280x720 en F11, 1366x657). Probado por el revisor:
+   en el diagrama 2 (5.2-5.4) las versiones (.tec) empujaban candados e interruptores debajo del subtítulo; se ocultan
+   solo en pantallas bajas (siguen en el diagrama 1, en el 3 y en el expediente). Entrega (7.0) y carga (5.7a) más compactas. */
+@media (min-width:761px) and (max-height:760px){
+  #tg-lam .arq2 .tec{display:none}
+  #tg-lam .arq2 .grupos .tj{padding:4px 12px}
+  #tg-lam .entrega .tj{padding:12px 18px}
+  #tg-lam .entrega .tj i.fa-solid{font-size:20px;margin-bottom:4px}
+  #tg-lam h3{margin:6px 0 12px}
+  #tg-lam .lead{margin:-4px 0 12px}
+  #tg-lam .pm01{padding:12px 22px 14px}
+  #tg-lam .pm01 .firmas{gap:16px;margin-top:18px}
+}

@@ -688,6 +688,8 @@
         ponerTexto('');
         await A.cortina(ct[1], ct[2], ct[0]);
         if (g !== gen) return;
+        // La lámina del capítulo anterior se retira detrás de la cortina (no reaparece al levantarla; p. ej. 3.6 → 3.9)
+        if ($('#tg-lam') && $('#tg-lam').classList.contains('ver')) A.lamina(null);
         await entrar(p.rol); if (g !== gen) return;
         if (p.ir) await A.ir(p.ir);
         await A.cortina(null);

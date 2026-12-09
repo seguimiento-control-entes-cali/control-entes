@@ -217,3 +217,12 @@
   #tg-lam .fechas-lunes span{font-size:17px;padding:9px 12px}
   #tg-lam .creditos .cl .it{display:inline}
 }
+/* Revisión de tres miradas (9-dic-2026) en celular: perfiles con su línea, tres tarjetas de roles y hoja del PM_01 */
+@media (max-width:760px),(max-height:500px){
+  #tg-lam .perfiles5 .pf:has(small.q){width:132px}
+  #tg-lam .perfiles5 .pf small.q{font-size:14px}
+  #tg-lam .pm01{padding:10px 14px 12px}
+  #tg-lam .pm01 > b{font-size:15px}
+  #tg-lam .pm01 .firmas{gap:14px;margin-top:14px}
+  #tg-lam .pm01 .fi{font-size:14px}
+}

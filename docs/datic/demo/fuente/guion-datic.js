@@ -62,7 +62,7 @@ var TRANSFORMACION = [
     a.clase('.papel .medidor', 'llena');
     rotuloPP(a, 'La Contraloría califica la efectividad del plan', 'Resolución REG-ORG-0073 de 2026 de la CGR, art. 75');
   }, '0b.5'],
-  ['Por eso, en la transformación digital de la Alcaldía, este proceso debía pasar del papel a una pantalla que responde en segundos.', async function (a) {
+  ['Por eso, en la transformación digital de la Alcaldía, este proceso pasó del papel a una pantalla.', async function (a) {
     rotuloPP(a, 'Transformación digital', 'Decreto 767 de 2022 · Plan de Desarrollo de Cali 2024-2027 (DATIC)');
     await a.espera(3600); a.ver(1); await a.espera(300); a.ver(2);
   }, '0b.6']
@@ -184,11 +184,11 @@ window.TG_GUION = [
         L.tj('fa-inbox', 'ORFEO', 'Radica y tramita las comunicaciones.') + '<div class="flecha-ce it"><i class="fa-solid fa-arrow-right"></i></div>' +
         L.tj('fa-satellite-dish', 'Control de Entes', 'Vigila plazos, responsables, soportes y planes de mejoramiento.', 'oro') + '</div>' +
         '<div class="g2" style="margin-top:14px">' + L.tj('fa-landmark', 'Contraloría General de Santiago de Cali', 'Planes · Formato PM_01.') +
-        L.tj('fa-landmark-flag', 'Contraloría General de la República', 'Planes · Formularios 14 y 14.1.') + '</div>' +
+        L.tj('fa-landmark-flag', 'Contraloría General de la República', 'Planes · se registran en SIRECI (sin formato en papel).') + '</div>' +
         L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:9-10 · PRESENTACION_DATIC.md:23'), { vidrio: true });
       a.ver(0); await a.espera(1400); a.ver(1); a.ver(2); await a.espera(2200); a.ver(3); await a.espera(900); a.ver(4);
     }, '1.9'],
-    ['Son datos de ejemplo; en la app real, la base aplica cada regla.', async function (a) {
+    ['Son datos de ejemplo; en la app real, la base de datos aplica los permisos.', async function (a) {
       await a.lamina(null); a.rotulo('Datos de ejemplo', 'Demostración');
       await a.marca(/^Versión de demostración con datos de ejemplo\.$/, { sel: 'b', padre: 1 });
     }, '1.11'],
@@ -196,10 +196,10 @@ window.TG_GUION = [
     // Supervisión (admin, alcalde, control_interno) ve toda la Administración; secretario y enlace, su dependencia
     // (dominio/menu.ts:23-24, :84-91; supabase/01_schema.sql:49-50)
     ['Hay cinco perfiles: el Despacho y Control Interno ven toda la Administración; una secretaría, solo lo suyo.', async function (a) {
-      var pf = function (ic, b) { return '<div class="pf it"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b></div>'; };
+      var pf = function (ic, b, q) { return '<div class="pf it"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b>' + (q ? '<small class="q">' + q + '</small>' : '') + '</div>'; };
       await a.lamina(L.cab('Cinco perfiles', 'Cada quien ve <em>lo que le corresponde</em>') + '<div class="perfiles5">' +
         '<div class="grupo todo">' + pf('fa-user-shield', 'Super administrador') + pf('fa-landmark', 'Despacho del Alcalde') + pf('fa-magnifying-glass-chart', 'Control Interno') + '<small class="it">Toda la Administración</small></div>' +
-        '<div class="grupo suyo">' + pf('fa-user-tie', 'Secretario(a)') + pf('fa-user-pen', 'Enlace') + '<small class="it">Solo su dependencia</small></div></div>', { vidrio: true });
+        '<div class="grupo suyo">' + pf('fa-user-tie', 'Secretario(a)', 'jefe de la dependencia') + pf('fa-user-pen', 'Enlace', 'persona designada por la secretaría') + '<small class="it">Solo su dependencia</small></div></div>', { vidrio: true });
       await VER(a, '.pf', 220); await a.espera(900);
       a.clase('.perfiles5', 'separa'); await a.espera(600); a.ver(3); await a.espera(1200); a.ver(6);
     }, '1.12']
@@ -272,11 +272,12 @@ window.TG_GUION = [
   { t: 'Planes de mejoramiento', perfil: 'Enlace de Salud', perfilSub: 'Formula su plan', rol: ENLACE, ir: '/planes',
     cortina: ['Planes de mejoramiento', 'Enlace de Salud', 'Formula la dependencia; Control Interno hace seguimiento'], frases: [
     ['La dependencia formula y cumple su plan; Control Interno hace el seguimiento, sin aprobar ni refrendar.', async function (a) {
-      await a.lamina(L.cab('Planes de mejoramiento', 'El plan es de la <em>dependencia</em>') + '<div class="g2">' +
-        L.tj('fa-pen-to-square', 'Dependencia', 'Formula y cumple su plan.', 'oro') +
-        '<div class="tj it"><i class="fa-solid fa-magnifying-glass-chart"></i><b>Control Interno</b><span>Hace el seguimiento: revisa y valida.</span><span class="tacha"><s>Aprueba</s> <s>Refrenda</s></span></div></div>' +
-        L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208'), { vidrio: true });
-      a.ver(0); await a.espera(1600); a.ver(1); await a.espera(1800); a.clase('.tacha', 'ver');
+      await a.lamina(L.cab('Planes de mejoramiento', 'El plan es de la <em>dependencia</em>') + '<div class="g3 roles3">' +
+        L.tj('fa-pen-to-square', 'Dependencia', 'Formula el plan, lo cumple, reporta los avances, lo imprime y consigue las firmas.', 'oro') +
+        '<div class="tj it"><i class="fa-solid fa-magnifying-glass-chart"></i><b>Control Interno</b><span>Valida o devuelve la formulación, revisa los avances y registra la suscripción y las prórrogas que concede la Contraloría.</span><span class="tacha"><s>Aprueba</s> <s>Refrenda</s></span></div>' +
+        L.tj('fa-user-shield', 'Super administrador', 'Respaldo técnico: no formula, no reporta avances y nunca valida lo que él mismo envió.') + '</div>' +
+        L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208 · 39_alinear_permisos_planes.sql:140 · 44_prorrogas_y_escalar.sql'), { vidrio: true });
+      a.ver(0); await a.espera(1500); a.ver(1); await a.espera(1500); a.clase('.tacha', 'ver'); await a.espera(900); a.ver(2);
     }, '3.1'],
     ['El enlace formula el hallazgo uno.', async function (a) {
       await a.lamina(null); a.rotulo('Enlace de Salud', 'Perfil');
@@ -298,10 +299,11 @@ window.TG_GUION = [
   ] },
   { t: 'La revisión de Control Interno', perfil: 'Control Interno', perfilSub: 'Revisa y valida; no formula', rol: CI, ir: '/planes', frases: [
     // CORRECCIÓN DE ERIKA (8-dic-2026, noche): cuando Control Interno valida, el plan VUELVE A LA DEPENDENCIA, que lo imprime
-    // para la firma del secretario (ordenador del gasto) y del alcalde. Control Interno no registra la firma; el Despacho no
-    // imprime ni firma: solo consulta. Por eso la demo NO abre la ventana «Registrar la suscripción» (Oficio.tsx:184 de la
-    // rama 43, registra un solo firmante y su diseño va a cambiar). La regla H1 (sin todo validado, el plan no queda como
-    // suscrito) se cuenta desde la revisión de cada hallazgo: botones «Validar» y «Devolver» (Formulacion.tsx:172-196).
+    // para la firma del secretario y del alcalde. Con las dos firmas, Control Interno registra la suscripción (nombre y
+    // cargo de quienes firmaron); el Despacho no imprime ni tramita la firma: en la app solo consulta. La demo NO abre la
+    // ventana «Registrar la suscripción» (Oficio.tsx:184 de la rama 43) porque registra un solo firmante y su diseño va a
+    // cambiar. La regla H1 (sin todo validado no se registra la suscripción) va DESPUÉS de la 3.8 (revisión de tres
+    // miradas, 9-dic-2026: primero validar, luego firmas, luego registrar); botones «Validar» y «Devolver» (Formulacion.tsx:172-196).
     // La misma regla en la pantalla (dominio/planes-oficio.ts:82-87, ventana bloqueada) y en la base (40_…sql:421).
     ['Control Interno revisa cada hallazgo: lo valida o lo devuelve para corregirlo.', async function (a) {
       await a.abrirPlan(PLAN);
@@ -309,15 +311,6 @@ window.TG_GUION = [
       await a.marca(/^Validar$/, { sel: 'button' }); await a.espera(900);
       await a.marca(/^Devolver$/, { sel: 'button' });
     }, '3.5'],
-    // 3.6 (RITMO): pantalla partida con el MISMO mensaje en la pantalla (dominio/planes-oficio.ts:85-86) y en la base
-    // (supabase/40_suscribir_y_autovalidacion.sql:421), copiado del código de la rama del 43 (fe1d99c).
-    ['Sin todo validado, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos.', async function (a) {
-      await a.lamina(L.cab('Regla en dos capas', 'Sin todo validado, <em>no se suscribe</em>') + '<div class="g2 dos-capas">' +
-        '<div class="tj it"><i class="fa-solid fa-display"></i><b>En la pantalla</b><code>Faltan ${n} hallazgo(s) por validar por Control Interno: ${lista}.</code></div>' +
-        '<div class="tj it oro"><i class="fa-solid fa-database"></i><b>En la base de datos</b><code>raise exception \'Faltan % hallazgo(s) por validar por Control Interno: %.\'</code></div></div>' +
-        L.fuente('frontend/src/dominio/planes-oficio.ts:85-86 · supabase/40_suscribir_y_autovalidacion.sql:421'), { vidrio: true });
-      a.ver(0); await a.espera(1500); a.ver(1);
-    }, '3.6'],
     ['Lee el análisis, sin cambiarlo, y valida los dos hallazgos.', async function (a) {
       await a.lamina(null); a.rotulo(null);
       await a.clic(/^Ver análisis de causa$/); await a.espera(600);
@@ -325,24 +318,43 @@ window.TG_GUION = [
       await a.clic(/^Validar$/); await a.espera(300);
       await a.clic(/^Validar$/); await a.espera(200);
     }, '3.7'],
-    ['Todo validado: el plan vuelve a la dependencia, que lo imprime para la firma del secretario, ordenador del gasto, y del alcalde.', async function (a) {
+    ['Todo validado: el plan vuelve a la dependencia, que lo imprime en el formato de la Contraloría y consigue dos firmas: la del secretario y la del alcalde.', async function (a) {
       a.rotulo('Vuelve a la dependencia para la firma', 'Plan validado');
       // Etiqueta verde «Validado por Control Interno» de un hallazgo (dominio/formulacion.ts:28-31; Formulacion.tsx:124-126)
-      await a.marca(/^Validado por Control Interno$/, { sel: '.pm-formulacion span.pill', padre: 1 });
-    }, '3.8']
+      await a.marca(/^Validado por Control Interno$/, { sel: '.pm-formulacion span.pill', padre: 1 }); await a.espera(1500);
+      // Hoja del PM_01 con el bloque de firmas (dominio/planes-exportar.ts:291, :293 de la rama 43). Firmas una bajo otra,
+      // como la plantilla oficial; nombres genéricos (no se afirma que todo secretario sea ordenador del gasto).
+      await a.lamina(L.cab('Vuelve a la dependencia', 'Imprime el plan y consigue <em>dos firmas</em>') +
+        '<div class="pm01 it"><b><i class="fa-solid fa-file-lines"></i> Formato PM_01 · Contraloría General de Santiago de Cali</b>' +
+        '<div class="lineas"><i></i><i style="width:80%"></i><i style="width:65%"></i></div><div class="firmas">' +
+        '<div class="fi it">Firma del secretario(a) de la dependencia</div><div class="fi it">Firma del alcalde</div></div></div>' +
+        '<p class="nota it">Contraloría General de la República: se registra en SIRECI, sin formato en papel.</p>' +
+        L.fuente('frontend/src/dominio/planes-exportar.ts:291, :293 (bloque de firmas del PM_01) · Res. CGSC 1000.30.00.24.043 de 2024'), { vidrio: true });
+      a.ver(0); await a.espera(700); a.ver(1); await a.espera(500); a.ver(2); await a.espera(500); a.ver(3);
+    }, '3.8'],
+    // 3.6 (RITMO): pantalla partida con el MISMO mensaje en la pantalla (dominio/planes-oficio.ts:85-86) y en la base
+    // (supabase/40_suscribir_y_autovalidacion.sql:421), copiado del código de la rama del 43 (fe1d99c).
+    ['Con las dos firmas, Control Interno registra la suscripción; sin todo validado, la pantalla y la base de datos lo impiden.', async function (a) {
+      await a.lamina(L.cab('Regla en dos capas', 'Sin todo validado, <em>no se registra la suscripción</em>') + '<div class="g2 dos-capas">' +
+        '<div class="tj it"><i class="fa-solid fa-display"></i><b>En la pantalla</b><code>Faltan ${n} hallazgo(s) por validar por Control Interno: ${lista}.</code></div>' +
+        '<div class="tj it oro"><i class="fa-solid fa-database"></i><b>En la base de datos</b><code>raise exception \'Faltan % hallazgo(s) por validar por Control Interno: %.\'</code></div></div>' +
+        L.fuente('frontend/src/dominio/planes-oficio.ts:85-86 · supabase/40_suscribir_y_autovalidacion.sql:421'), { vidrio: true });
+      a.ver(0); await a.espera(1500); a.ver(1);
+    }, '3.6']
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)
   { t: 'El Despacho consulta', perfil: 'Despacho del Alcalde', perfilSub: 'Consulta: lo ve todo, no cambia nada', rol: DESPACHO, ir: '/planes', frases: [
     ['El Despacho del Alcalde consulta el plan: lo ve todo, sin cambiar nada.', async function (a) {
-      await a.abrirPlan(PLAN);
+      await a.lamina(null); await a.abrirPlan(PLAN);
+      // Se marca la barra sin botones de edición (solo «Exportar formato»), no la cabecera del plan con sus fechas
       await a.marca(null, { sel: '.pm-top' });
-      a.rotulo('El Despacho del Alcalde solo consulta: ve todo, no cambia nada', 'Despacho del Alcalde');
+      a.rotulo('Solo consulta: la firma la trae la dependencia', 'Despacho del Alcalde');
     }, '3.9']
   ] },
 
   // ===== CAPÍTULO 4 · SEGURIDAD E INTEGRIDAD (5:20-7:10) =====
   { t: 'Seguridad e integridad', perfil: 'Super administrador', perfilSub: 'Contraseña y código de 6 dígitos', rol: ADMIN, ir: '/auditoria', frases: [
-    ['Cada cambio queda en una auditoría encadenada: cada registro lleva la huella del anterior.', async function (a) {
+    ['Cada cambio de datos queda en una auditoría encadenada: cada registro lleva la huella del anterior.', async function (a) {
       await a.clic(/^Verificar integridad$/);
       await a.marca(/^Cadena íntegra\.$/, { sel: 'b', caja: true });
     }, '4.1'],
@@ -369,7 +381,7 @@ window.TG_GUION = [
     ['El Super administrador entra con contraseña y un código de seis dígitos de su aplicación autenticadora.', async function (a) {
       // La base exige el código al Super administrador: supabase/27_admin_exige_codigo.sql:9-12 (la 4.6 se recortó el 8-dic)
       // La auditoría queda en rojo tras la 4.3: se sale de ella detrás de la lámina para que el rojo no acompañe esta frase
-      await a.ir('/mando'); await a.lamina(null); a.rotulo('Sin el código, la base no le reconoce el rol (script 27)', 'Ingreso con dos pasos');
+      await a.ir('/mando'); await a.lamina(null); a.rotulo('Sin el código, la base no le da el rol', 'Ingreso con dos pasos');
       await a.ingresoLento(ADMIN);
     }, '4.5'],
     // M8: comprobado en producción el 7-dic-2026 (CLAUDE.md, «REGISTRO PÚBLICO CERRADO»; SEGURIDAD.md:75-78)
@@ -450,23 +462,23 @@ window.TG_GUION = [
         L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (45 scripts 01-49 sin 11, 35, 42 ni 43, más el 00; git ls-tree origin/main ccf4d49) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
-    ['Veintiséis tablas en producción, todas con permisos por fila, auditoría y copia diaria.', async function (a) {
+    ['Veintiséis tablas en producción, todas con permisos por fila, y una copia completa diaria.', async function (a) {
       VER(a, '.base', 0); await a.espera(400); await VER(a, '.dom', 320);
     }, '5.6b'],
     // M12 · Prueba real contra control-entes-prueba (Supabase en la nube), desde GitHub Actions. Datos VERIFICADOS por el
     // coordinador leyendo los registros de las corridas (8-dic-2026, noche): 48163855876 (80 usuarios, p95 ≤ 1,07 s, 0 errores
     // en 6.581), 48168539343 y 48169931808 (150, p95 ≤ 1,0 s, 0 errores), 48166960293 (240, p95 ≤ 0,26 s, 0 errores en 21.286)
     // y 48165457173 (150, atípica: no cumplió). Barras con ancho proporcional al p95 frente a la meta de 2 s.
-    ['Base de prueba en la nube: doscientos cuarenta usuarios simulados a la vez, y respuesta en menos de un segundo.', async function (a) {
+    ['Base de prueba en la nube: doscientos cuarenta usuarios simulados a la vez, muy por debajo de la meta de dos segundos.', async function (a) {
       // Clímax (RITMO): el «240» solo y grande; después, sus tarjetas y barras (cifras fijas, sin contador)
       await a.lamina('<div class="centro"><div class="gran240 it">240</div><p class="lead it" style="text-align:center">usuarios simulados a la vez</p></div>');
       a.ver(0); await a.espera(400); a.ver(1); await a.espera(1700);
       var fila = function (u, p95, txt) { return '<div class="bar it ok" style="--w:' + Math.round(p95 / 2 * 100) + '%"><span>' + u + ' usuarios</span>' +
         '<div class="pista"><i></i></div><span class="v">' + txt + '</span></div>'; };
-      await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 usuarios simulados a la vez, <em>en menos de un segundo</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
+      await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 usuarios a la vez, <em>muy por debajo de la meta de 2 s</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
         '<div class="cifras" style="margin-bottom:16px"><div class="cf oro it"><b>240</b><span>usuarios a la vez</span></div>' +
         '<div class="cf ok it"><b>0</b><span>errores en 21.286 peticiones</span></div>' +
-        '<div class="cf ok it"><b>0,26</b><span>segundos (p95, como máximo)</span></div></div>' +
+        '<div class="cf ok it"><b>0,26</b><span>segundos en 95 de cada 100 respuestas (p95), pantalla más lenta</span></div></div>' +
         '<div class="barras">' + fila(240, 0.26, 'p95 ≤ 0,26 s') + fila(150, 1.0, 'p95 ≤ 1,0 s (2 corridas)') + fila(80, 1.07, 'p95 ≤ 1,07 s') + '</div>' +
         '<p class="nota it">4 de 5 corridas cumplieron; una atípica, de 150 usuarios, en estudio.</p>' +
         L.fuente('GitHub Actions, 8-dic-2026 · corridas 48166960293 (240), 48168539343 y 48169931808 (150), 48163855876 (80), 48165457173 (150, atípica) · ancho = p95 frente a la meta de 2 s'));

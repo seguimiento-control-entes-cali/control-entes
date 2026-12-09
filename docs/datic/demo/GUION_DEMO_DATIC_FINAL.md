@@ -399,6 +399,31 @@ Ninguna frase dice «tiempo real». Quedan 64 frases y 893 palabras.
 - Con 312 ms por palabra la estimación da 5:39; con 400 ms, 6:51.
 - Método: pasada `?silencio=1` a 1366x768. Por frase, máx(voz, acción) + transición + 200 ms, con 300 ms de arranque por frase.
 
+### 4d. Revisión de tres miradas (9-dic-2026: ingeniero de DATIC, espectador de otra secretaría y experto en Control Interno)
+
+Revisión independiente en la rama `docs/revision-demo-tres-miradas` (`REVISION_TRES_MIRADAS.md`, sobre el commit 45904ab).
+Erika vio la demo cortada: su portátil es 1920x1080 al 150 %, es decir, 1280x600 visibles con el navegador abierto.
+
+| # | Corrección | Dónde (`fuente/`) | Voz |
+|---|---|---|---|
+| 1 | Pantallas de poco alto (`min-width:761px` y `max-height:760px`): en el diagrama 2 se ocultan las versiones (`.tec`); la lámina de entrega, los títulos y las entradas son más compactos. Rótulo superior: 11→13 px y 15→16 px | `datic.css` (bloque «Revisión de tres miradas»), `extra.css:132-133` | no |
+| 2 | La 3.6 pasa a ir DESPUÉS de la 3.8: «Con las dos firmas, Control Interno registra la suscripción; sin todo validado, la pantalla y la base de datos lo impiden.» Título: «Sin todo validado, no se registra la suscripción» | `guion-datic.js` | sí (+2 palabras) |
+| 3 | 3.8: «…que lo imprime en el formato de la Contraloría y consigue dos firmas: la del secretario y la del alcalde.» Lámina nueva: hoja del PM_01 con dos firmas, una bajo otra, y la nota de la CGR (SIRECI, sin papel). Se quitó «ordenador del gasto» de la voz: el decreto de delegación de Cali está por verificar | `guion-datic.js`, `datic.css` (`.pm01`) | sí (+6) |
+| 4 | 0b.6: «…este proceso pasó del papel a una pantalla.» (la lámina ya dice «En segundos») | `guion-datic.js` | sí (−5) |
+| 5 | Lámina 3.1 con tres tarjetas: la dependencia formula, cumple, reporta los avances, imprime y consigue las firmas; Control Interno valida o devuelve, revisa los avances y registra la suscripción y las prórrogas que concede la Contraloría; el Super administrador es respaldo técnico (no formula, no reporta avances, nunca valida lo que él mismo envió; `39_alinear_permisos_planes.sql:140`) | `guion-datic.js` | no |
+| 6 | Lámina 1.9: CGR «Planes · se registran en SIRECI (sin formato en papel).» | `guion-datic.js` | no |
+| 7 | Rótulo de la 3.9: «Solo consulta: la firma la trae la dependencia». La marca sigue en la barra sin botones de edición, no en la cabecera con la fecha de suscripción de los datos de ejemplo (esa fecha la corrige el coordinador en otro PR, `planes-semilla.ts:260-261`) | `guion-datic.js` | no |
+| 8 | 1.11: «…la base de datos aplica los permisos.»; 4.1: «Cada cambio de datos…»; 5.6b: «…todas con permisos por fila, y una copia completa diaria.» (en el repositorio hay 21 disparadores de auditoría para 27 tablas; no todas se auditan); 5.7a: «…muy por debajo de la meta de dos segundos.» (la lámina muestra 1,07 s para 80 usuarios) | `guion-datic.js` | sí (+7) |
+| 9 | «Enlace» y «Secretario(a)» explicados en la lámina 1.12; «p95» explicado en la tarjeta de la 5.7a («95 de cada 100 respuestas»); «suscripción» llega pegada a «las dos firmas» | `guion-datic.js`, `datic.css` | no |
+| 10 | Comentario de la revisión de Control Interno corregido (antes decía «Control Interno no registra la firma») | `guion-datic.js` | no |
+| 11 | Rótulo de la 4.5 acortado: «Sin el código, la base no le da el rol» | `guion-datic.js` | no |
+| 12 | «OFICIO» del papel y título de la base a 16 px | `datic.css` | no |
+| 13 | Respuestas listas para DATIC: «identidad verificada» en Render (modo `apagado`) y dónde corrió la prueba de 240 | `PREGUNTAS_PREVISTAS_DATIC.md` (14 y 15) | no |
+| 14 | Motor: al cambiar de perfil, la lámina anterior se retira detrás de la cortina (la 3.6 ya no reaparece al entrar el Despacho) | `motor.js` | no |
+
+No se cambió: ninguna cifra, el crédito (7.7-7.8b), los datos de la app. No se usa «tiempo real». Balance de voz: +10 palabras
+(unos 4 s a 370 ms por palabra): la duración estimada pasa de 6:27 a unas 6:31 (**por verificar** con Salome).
+
 ## 5. Lo que se recortó y por qué (para el PDF)
 
 | Recortado (de la fase 1)                                                                                             | Por qué                                                                                 | Dónde queda                                               |

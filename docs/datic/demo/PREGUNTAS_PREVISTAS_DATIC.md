@@ -129,3 +129,19 @@ datos lo alineamos con la política de la Alcaldía, y lo revisan DATIC y Planea
 > claro); `docs/datic/GOBIERNO_Y_OPERACION.md:55` (R-7, sin aviso de privacidad); `docs/datic/RESUMEN_EJECUTIVO.md:68`
 > (revisión de DATIC y Planeación). Precisión: el celular por rol en el servidor está en el backend (B-38); en la 3.0 que
 > usan hoy, **por verificar** cómo se muestra a cada rol antes de afirmarlo.
+
+**14. La 5.4 dice «identidad verificada»: ¿el backend de Render ya verifica el token?** (revisión de tres miradas, 9-dic-2026, D5)
+
+«Está construido y probado: el backend valida la firma del token con las claves públicas del proyecto (modos `jwks`). En la
+preproducción de Render está en modo `apagado`, que rechaza todo token, hasta confirmar el emisor y la audiencia; por eso en
+la lámina aparece en la columna “Mañana”.»
+
+> Fuente: `backend/src/control_entes/core/auth_config.py:6` (por defecto `apagado`, rechaza todo token) y `:22` (modos
+> `apagado`, `jwks`, `jwks_con_respaldo`); CLAUDE.md, «CE_AUTH_MODO apagado» en el servicio de Render.
+
+**15. ¿La prueba de 240 usuarios corrió contra Render?** (D6)
+
+«No: el backend corrió en el equipo de GitHub Actions contra la base de prueba en la nube (Supabase, mismo plan que
+producción). Por eso la lámina dice “Prueba en la nube · base de prueba”. Repetirla contra Render es un paso pendiente.»
+
+> Fuente: CLAUDE.md, B-44 parte 1 («backend en el runner de GitHub») y «Falta: … repetir B-44 contra este servidor».
