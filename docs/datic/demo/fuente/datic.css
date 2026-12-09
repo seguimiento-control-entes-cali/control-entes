@@ -273,3 +273,8 @@
 #tg-lam .cf.corte small{display:block;margin-top:6px;color:#9db0d6;font-size:16px}
 #tg-lam .b57 .bar > span{align-self:center}
 #tg-lam .cf.corte + .lead{margin:18px auto 0}
+/* Causa del recorte de las etiquetas de las barras: la app trae su propia clase .bar (src/css/03-componentes.css:287-297:
+   height 10px, overflow hidden, fondo, y span con height 100%). Dentro de las láminas se anula para todas las barras. */
+#tg-lam .bar{height:auto;min-height:40px;overflow:visible;background:none;border-radius:0}
+#tg-lam .bar > span{height:auto;align-self:center}
+#tg-lam .nota.chica{font-size:16px;color:#cdd9f2;margin-top:10px}

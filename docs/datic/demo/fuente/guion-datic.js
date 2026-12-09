@@ -89,15 +89,18 @@ var VER = async function (a, sel, ms, hasta) {
 // backend-carga.yml sobre main ccf4d49 (el 00 ya incluye el script 49), parte local, histórico 36.510 filas y 2.040 requerimientos,
 // workers 2, pool 20, meseta 300 s: «Cumple el criterio: SÍ»; 21.258 peticiones (69,3/s); 0 respuestas 5xx; p95 peor = histórico
 // 0,546 s; 366 respuestas 4xx = regla de negocio «Esta acción ya tiene un avance pendiente de validar» (esperadas).
+// ×100 tras el 49 (corrida 48196552958, 240 usuarios, workers 2, pool 20): NO cumple, p95 6,5-10,2 s por pantalla, 1.667 de
+// 14.760 peticiones con 5xx, backend con sus 40 conexiones ocupadas (coordinador, 8-dic-2026, noche).
 // Antes del 49: p95 15,81 s en el histórico (docs/backend/PRUEBA_CARGA_B44.md:232, origin/main). Ancho de barra = p95 / 16 s.
 var LAMINA_57B = function () {
   return L.cab('Prueba de volumen · diez veces más datos', 'Con diez veces más datos, <em>ahora cumple</em>') + '<div class="barras b57">' +
     L.bar('Antes de la corrección · ×10 · 240', 99, 'p95 15,8 s', 'rojo') + L.bar('Después del script 49 · ×10 · 240', 4, 'p95 0,55 s', 'ok') +
-    '</div><div class="g2" style="margin-top:20px">' +
+    '</div><p class="nota chica it">Con cien veces más datos todavía no cumple: siguiente tarea de rendimiento.</p>' +
+    '<div class="g2" style="margin-top:16px">' +
     L.tj('fa-screwdriver-wrench', 'Causa encontrada y corregida', 'Una regla de permisos que se evaluaba fila por fila (script 49, 8-dic-2026).', 'ok') +
     L.tj('fa-circle-check', '0 errores del servidor', '21.258 peticiones en 5 minutos con 240 usuarios a la vez.', 'ok') +
     '</div><p class="nota it">Prueba en GitHub Actions, base desechable, 8-dic-2026.</p>' +
-    L.fuente('PRUEBA_CARGA_B44.md:232 · corrida 48195219361 de backend-carga.yml (main ccf4d49)');
+    L.fuente('PRUEBA_CARGA_B44.md:232 · corridas 48195219361 (×10) y 48196552958 (×100) de backend-carga.yml (main ccf4d49)');
 };
 var fmtFecha = function (iso) {
   var m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
