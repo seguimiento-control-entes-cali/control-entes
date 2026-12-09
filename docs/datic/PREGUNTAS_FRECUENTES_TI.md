@@ -5,7 +5,7 @@ diciembre de 2026.
 
 - **Qué es:** las 30 preguntas que con más probabilidad hará un equipo de TI de una entidad pública al recibir esta
   aplicación, con una respuesta técnica corta y su fuente. El detalle está en los demás documentos de esta carpeta.
-- **Base leída:** `origin/main` **a772665** (7-dic-2026), las evidencias de producción del 7-dic-2026
+- **Base leída:** `origin/main` **a772665** (7-dic-2026; preguntas 16, 20, 22, 23, 27, 28 y 29 puestas al día el 9-dic-2026 con `main` **e0007f8**), las evidencias de producción del 7-dic-2026
   (`docs/datic/evidencias/`) y el CLAUDE.md del proyecto. Lo no comprobado dice **«por verificar»**; lo que debe aportar la
   responsable del proyecto dice **[DATO POR COMPLETAR POR ERIKA]**.
 - Sin datos personales, correos reales ni claves.
@@ -150,7 +150,9 @@ de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención 
 
 En el proyecto de Supabase de producción, región **East US** (Estados Unidos) (CLAUDE.md, «Estado verificado»). Es
 transmisión internacional de datos: el contrato con Supabase y su tratamiento bajo la Ley 1581 están **por verificar** (P6,
-`SEGURIDAD.md` §10.3). La copia externa cifrada se guarda como artefacto de GitHub Actions (`INSTALACION_Y_MIGRACION.md` §6).
+`SEGURIDAD.md` §10.3). El backend en preproducción corre en Render, región Virginia (EE. UU.), y hoy solo maneja la base
+de **prueba** con datos ficticios (`ARQUITECTURA.md` §1); antes de pasarle datos reales va el aviso de Ley 1581
+(CLAUDE.md del proyecto, decisión de Erika del 8-dic-2026). La copia externa cifrada se guarda como artefacto de GitHub Actions (`INSTALACION_Y_MIGRACION.md` §6).
 
 ## C. Operación y continuidad
 
@@ -177,12 +179,22 @@ copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
 de la entrega: **[DATO POR COMPLETAR POR ERIKA: responsable y horario acordados con DATIC]**.
 
-### 20. ¿Soporta 240 usuarios simultáneos (hoy unos 80)?
+### 20. ¿Soporta 240 usuarios a la vez?
 
-Es la meta escrita: hoy unos 80 usuarios simultáneos y, por decisión de Erika del 8-dic-2026, aguantar 240 (3 veces) con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148`). La prueba de carga B-44 mide 80, 150 y 240.
-**No se ha medido**: la prueba de carga (B-44) está bloqueada hasta tener dónde correr el backend (`:296`). Puntos a vigilar:
-el candado global de la auditoría serializa las escrituras auditadas (`MODELO_DE_DATOS.md` §11, punto 6) y los límites del
-plan gratuito de Supabase (**por verificar**). Los datos hoy son pequeños: una copia completa pesa entre 352 y 414 KB
+Es la meta: hoy la usan unas 80 personas y, por decisión de Erika del 8-dic-2026, debe aguantar **240 a la vez** (el
+triple) con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148`).
+**La prueba de carga B-44 se hizo el 8-dic-2026** (`docs/backend/PRUEBA_CARGA_B44.md` §8):
+
+- Con los **datos de hoy**, contra la base de prueba (mismo plan gratuito que producción) y con 2 procesos del backend y
+  20 conexiones por proceso, **80, 150 y 240 usuarios cumplen en 4 de 5 corridas** (p95 de 0,11 a 1,07 s y 0 errores);
+  una corrida de 150 no cumplió y su causa no se determinó (`:207-223`).
+- Con **10 veces** el volumen cumple después del script 49 (p95 peor 0,546 s, 0 errores 5xx; `:301`).
+- Con **100 veces** el volumen **todavía no cumple** (p95 de 6,5 a 10,2 s; 1667 de 14 760 respuestas con error 5xx;
+  `:302`, `:311-314`). Es trabajo en curso.
+
+El backend y el generador de carga corrieron en la misma máquina de GitHub; falta repetirla con el backend en el servidor
+de Render (`:431`). Puntos a vigilar: el candado global de la auditoría serializa las escrituras auditadas
+(`MODELO_DE_DATOS.md` §11, punto 6) y los límites del plan gratuito de Supabase (**por verificar**). Los datos hoy son pequeños: una copia completa pesa entre 352 y 414 KB
 (`INSTALACION_Y_MIGRACION.md` §2).
 
 ### 21. ¿Hay monitoreo y alertas?
@@ -196,7 +208,7 @@ plataforma de monitoreo se define con DATIC (`INSTALACION_Y_MIGRACION.md` §8).
 
 Las apps se publican **solo a mano** (`publicar.yml` o `node scripts/publicar-pages.mjs`), después de correr todas las pruebas
 en dos zonas horarias (`INSTALACION_Y_MIGRACION.md` §3.7). Cada cambio de base es un **script numerado, idempotente y con
-verificación al final** (hoy 01 a 44, sin 35, 42 ni 43); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
+verificación al final** (hoy **47 scripts** numerados del 01 al 51, sin 11, 35, 42 ni 50; contados con `git ls-tree` en e0007f8); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
 esquema coincida (`MODELO_DE_DATOS.md` §1). Se ejecutan primero en el proyecto de prueba y después en producción, con lectura
 previa (CLAUDE.md, regla de Supabase). Hay guiones de vuelta atrás para los scripts 28, 39 y 40
 (`AUDITORIA_COMPLETA_7DIC.md` §2).
@@ -207,7 +219,10 @@ previa (CLAUDE.md, regla de Supabase). Hay guiones de vuelta atrás para los scr
 
 Hoy Supabase está en el **plan gratuito** (`ARQUITECTURA.md` §2.3) y el sitio en GitHub Pages con repositorio público. Costo
 de pasar a un plan de pago de Supabase: **por verificar** (no está en el repositorio; `INSTALACION_Y_MIGRACION.md` §2).
-Costo del plan de GitHub de la organización y de un servidor propio: **[DATO POR COMPLETAR POR ERIKA o por DATIC]**. No hay
+Servidor propio provisional del backend (preproducción): Render, plan Starter, **7 USD al mes** según la página de precios
+de Render leída el 8-dic-2026 (precio por reconfirmar en la factura; lo paga la responsable; CLAUDE.md del proyecto,
+«RENDER (Erika, 8-dic…)»). Costo del plan de GitHub de la organización y del servidor definitivo: **[DATO POR COMPLETAR
+POR ERIKA o por DATIC]**. No hay
 licencias de software de pago en la aplicación: sus componentes de terceros son de código abierto (MIT, Apache 2.0, SIL OFL,
 CC BY; `LICENCIAS-TERCEROS.md`).
 
@@ -238,18 +253,23 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). Al 8-dic-2026 (`main` 156b004)
-tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 70 rutas con 86 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado, PR #138 a #140) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
+tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 72 rutas con 88 operaciones en e0007f8; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado, PR #138 a #140) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
-(`evidencias/produccion_conteos_2026-12-07.md`; sí existe, sin contraseña, solo en el proyecto de prueba). Faltan las pruebas reales contra `control-entes-prueba` (B-43), preproducción y prueba de carga (`LIMITACIONES_Y_PENDIENTES.md`
-L-13).
+(`evidencias/produccion_conteos_2026-12-07.md`; sí existe en el proyecto de prueba). Ya se hicieron las pruebas reales
+contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y desde el 8-dic-2026 corre en
+**preproducción** en un servidor propio provisional de **Render** (`control-entes-backend-prueba`, Virginia, plan
+Starter, despliegue automático desde `main`, base de prueba y datos ficticios; `/salud/lista` responde con la base «ok»;
+`ARQUITECTURA.md` §1). DATIC decide si sigue ahí o pasa a servidores de la Alcaldía (`LIMITACIONES_Y_PENDIENTES.md` L-13).
 
 ## E. Calidad, desarrollo y propiedad
 
 ### 28. ¿Cómo se probó? ¿Hay cobertura?
 
-Tres baterías en GitHub Actions: raíz (25 archivos; reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría,
-copias, instalador), 3.0 (99 archivos, 416 casos en Vitest) y backend (45 archivos, 524 funciones de prueba en pytest en a772665; 50 y 575 tras unir B-32/B-33 en d4ae415, con
-PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cuatro comprobaciones obligatorias para unir a `main`; última
+Tres baterías en GitHub Actions: raíz (reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría, copias,
+instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes con fecha:
+3.0, **104 archivos y 485 pruebas** en Vitest, en verde en UTC y Bogotá (validación del PR #162, 9-dic-2026,
+`VALIDACION_PR_162.md:143-144`); backend, **3851 pruebas** en la corrida de GitHub del PR #161 (una falló por una huella
+desactualizada, se corrigió y la corrida siguiente quedó toda en verde; `VALIDACION_PR_161.md:17-19`, `:102-105`). Cuatro comprobaciones obligatorias para unir a `main`; última
 corrida en verde el 7-dic-2026 (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia permisos trae una prueba que
 falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas automático para la 3.0 (`CALIDAD_Y_PRUEBAS.md`
 §3.4, §4).
@@ -258,11 +278,18 @@ falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas 
 
 La desarrolló **[DATO POR COMPLETAR POR ERIKA: nombre y cargo como quiera que figuren]**, de la Oficina de la Secretaría
 Privada y Despacho del Alcalde, con **inteligencia artificial generativa (Claude, de Anthropic)** usada mediante Claude Code
-en Visual Studio Code (`DOCUMENTO_DATIC.md` §5.7, §6). El trabajo se organizó en agentes con papeles separados: el
+en Visual Studio Code (`DOCUMENTO_DATIC.md` §5.7, §6). **La app se desarrolló con IA, pero al funcionar no usa IA:** no
+llama a ningún servicio de inteligencia artificial (búsqueda de `anthropic|claude|openai|inteligencia artificial` en
+`frontend/src`, `src/js`, `backend/src` y `supabase/` el 9-dic-2026, `main` e0007f8: 8 coincidencias, todas comentarios
+que citan el archivo de instrucciones `CLAUDE.md`, p. ej. `backend/src/control_entes/core/auth_config.py:41`; ninguna
+librería de IA en `package.json`, `frontend/package.json` ni `backend/pyproject.toml`). El trabajo se organizó en agentes con papeles separados: el
 implementador escribe código y pruebas, **otro** agente lo valida repitiendo las pruebas y buscando errores, y un auditor
-revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo. Al 8-dic-2026 se registraron **141 agentes**
-(50 implementadores, 67 validadores, 24 de análisis, diseño, auditoría y documentos); la cifra es un mínimo
-(`REGISTRO_AGENTES.md`, «Cifra»). Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable
+revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo. La cadena de control de cada cambio:
+implementador en una rama → validador distinto (repite pruebas y prueba mutaciones) → pruebas obligatorias de GitHub →
+auditor DATIC → base de prueba antes de producción → todo queda en GitHub. Cifra de agentes: **141 en el cuarto corte**
+(8-dic-2026, 3:25 a. m., validado por otro agente: 50 implementadores, 67 validadores, 24 de análisis, diseño, auditoría
+y documentos); después, el registro anota 25 más hasta el 9-dic-2026 (166 en total), **sin validar todavía como quinto
+corte**; la cifra es un mínimo (`REGISTRO_AGENTES.md`, «Cifra» y «Anotados después del cuarto corte»). Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable
 (CLAUDE.md, reglas de Supabase y de `git push`). Todo el historial está en el repositorio.
 
 **¿Qué datos de producción vio la herramienta?** Desde el 4-dic-2026, con autorización de la responsable, el conector de
@@ -288,6 +315,7 @@ Font Awesome, fuentes SIL OFL), pero **falta agregar** los de la 3.0 y el backen
 1. ~~Número de cuentas en producción y cuántas están activas (pregunta 1).~~ Completado con la evidencia del 7-dic-2026
    (32 perfiles, 4 activos; `evidencias/produccion_conteos_2026-12-07.md`).
 2. Responsable y horario de soporte acordados con DATIC (pregunta 19).
-3. Costo del plan de GitHub de la organización y de un servidor propio (pregunta 23).
+3. Costo del plan de GitHub de la organización y del servidor definitivo (pregunta 23; el provisional de Render ya tiene
+   precio de lista).
 4. Nombre y cargo con que debe figurar quien desarrolló la aplicación (pregunta 29).
 5. Titularidad de los derechos sobre el código, según Jurídica (pregunta 30).

@@ -291,6 +291,17 @@ términos en nombre de la Alcaldía: **por definir**.
 **Qué se usó.** Claude (Anthropic), mediante Claude Code, para escribir código, pruebas y documentos, con agentes separados
 que implementan, validan y auditan (`PREGUNTAS_FRECUENTES_TI.md` n.º 29; `REGISTRO_AGENTES.md`).
 
+**La app se desarrolló con IA, pero al funcionar no usa IA.** Cómo se controló el desarrollo: cada cambio lo hace un
+agente implementador en una rama; lo valida **otro** agente distinto, que repite las pruebas y busca errores; pasa las
+pruebas obligatorias de GitHub; un agente auditor revisa cada bloque como lo haría DATIC; los cambios de base se ejecutan
+primero en la base de prueba y luego en producción; y todo queda en GitHub (CLAUDE.md del proyecto, «Regla para agentes y
+subagentes» y regla de Supabase). En funcionamiento, ni la 3.0, ni la 2.6.2, ni el backend, ni la base llaman a un
+servicio de inteligencia artificial: la búsqueda de `anthropic|claude|openai|inteligencia artificial` en `frontend/src`,
+`src/js`, `backend/src` y `supabase/` (9-dic-2026, `main` e0007f8) da 8 coincidencias, todas comentarios que citan el
+archivo de instrucciones `CLAUDE.md` (p. ej. `backend/src/control_entes/core/auth_config.py:41`,
+`supabase/49_politicas_rls_rapidas.sql:41`), y no hay librerías de IA en `package.json`, `frontend/package.json` ni
+`backend/pyproject.toml`.
+
 **Qué vio de producción** (lo que consta en el CLAUDE.md del proyecto; no hay un inventario fila por fila de cada
 lectura):
 
