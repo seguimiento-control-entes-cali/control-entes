@@ -130,18 +130,15 @@ const FIRMA_2X = /^(FIRMA DEL REPRESENTANTE LEGAL|Nombre: .*|Correo electrónico
 function sinFirmaNiNota(hojas: Hoja[], nota: boolean): unknown {
   return plano(
     hojas.map(h => {
-      const c = { ...h } as Record<string, unknown>;
-      delete c['!ref'];
-      for (const [k, v] of Object.entries(c)) {
-        const val = (v as { v?: unknown } | undefined)?.v;
-        // también las celdas vacías (''): las filas de firma de la 2.x traían 9 celdas vacías a la izquierda
-        if (!k.startsWith('!') && typeof val === 'string' && (val === '' || FIRMA_2X.test(val))) delete c[k];
-      }
-      if (nota) {
-        expect((c['A1'] as { v?: unknown } | undefined)?.v).toBe(NOTA_F14);
-        delete c['A1'];
-      }
-      return c;
+      if (nota) expect(h['A1']?.v).toBe(NOTA_F14);
+      // también las celdas vacías (''): las filas de firma de la 2.x traían 9 celdas vacías a la izquierda
+      return Object.fromEntries(
+        Object.entries(h).filter(([k, v]) => {
+          if (k === '!ref' || (nota && k === 'A1')) return false;
+          const val = (v as { v?: unknown } | undefined)?.v;
+          return k.startsWith('!') || typeof val !== 'string' || !(val === '' || FIRMA_2X.test(val));
+        })
+      );
     })
   );
 }
