@@ -338,6 +338,19 @@ armar**; la semilla y `calidadPlan` quedan como en el repositorio. Cuando el PR 
 No se tocó: exportación PM_01, formulario ni la tarjeta de la lista de planes («Suscrito el …», `PantallaPlanes.tsx:642`),
 que sigue mostrando la fecha también para el plan en formulación (por decidir).
 
+**Se arma desde main e0007f8, sin parches (9-dic-2026).** `main` ya trae el PR #161 (plantilla PM_01), el #162 (script 51,
+dos firmas) y el #163 (sin fecha de suscripción en formulación, también en la tarjeta de la lista y en «Mis acciones»).
+El armado sale de una carpeta limpia de `origin/main` e0007f8 (`git worktree add --detach`, `git status` sin cambios) con
+`node_modules` enlazado a una copia con el mismo `package-lock.json` (huellas iguales). Ya no se usa wt43 ni su parche.
+El único ajuste es el de siempre, en memoria y sin tocar archivos: `AJUSTES_DEMO` de `armar.mjs:24-30` (correo de Control
+Interno de la semilla). Medición sin voz del armado 7b1015bb… (herramienta del revisor, un solo Edge, cerrado al terminar
+cada tamaño): 1280x600, 1366x657 y 390x844 con 64 frases, `[demo] FIN`, 0 faltas, 0 excepciones, 0 elementos no encontrados
+y 0 «lo último tapado». En el iPhone las láminas largas de los capítulos 5, 6 y 7.0 se desplazan dentro de su panel (como
+antes). Con la 3.0 de main, la 3.9 muestra el aviso real de la app «Validado por Control Interno: en firmas (dependencia)»:
+la dependencia imprime el PM_01, recoge la firma del ordenador del gasto (el secretario) y la del Alcalde, carga el PDF
+firmado y después Control Interno registra la suscripción. Coincide con la voz de la 3.8 y la 3.6; el guion no cambió.
+En la 3.7 sigue el aviso de la app «Formulación validada: la dependencia ya puede subirla al SIA Contralorías» (no estorba).
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la
