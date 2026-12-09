@@ -273,6 +273,7 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | B-50 interruptor 3.0 | `feat/frontend-b50-interruptor` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
+| 8-dic-2026 | Implementador | Opus | Script 50 integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2) | `feat/script-50-integridad-planes` (PR por anotar) |
 
 ## Excluido (no es de este proyecto)
 

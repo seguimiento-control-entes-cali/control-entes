@@ -184,6 +184,7 @@ function chk(nombre, real, esp) {
   }
   if (LISTAR && !pasa) {
     FALLAS.push(`[${modoBase} leída como ${modoEsperado}] ${nombre}: se esperaba ${JSON.stringify(e)} y se obtuvo ${JSON.stringify(real)}`);
+    console.log(FALLAS.at(-1)); // en el momento: si después se detiene una verificación, la lista ya salió
     return;
   }
   assert.ok(
@@ -436,7 +437,7 @@ for (const modo of CON_50 ? ['antes', 'con50'] : ['antes']) {
 }
 
 if (LISTAR) {
-  console.log(FALLAS.length ? 'FALLAS:\n' + FALLAS.join('\n') : 'Sin fallas');
+  console.log(FALLAS.length ? `FALLAS: ${FALLAS.length}` : "Sin fallas");
   if (FALLAS.length) process.exit(1);
 }
 console.log(`OK: script 50 (integridad del hallazgo y de la acción): ${n} verificaciones${CON_50 ? '' : ' (solo la base de hoy: el instalador aún no trae el 50)'}`);
