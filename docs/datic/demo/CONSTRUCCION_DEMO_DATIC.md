@@ -153,6 +153,12 @@ el texto `</head>`), escapa `</script` dentro del código y falla si queda algú
 Salidas (fuera del repositorio): `Proyecto-codigo-actual/presentaciones/Demo_DATIC_Control_de_Entes_3.0.html` y
 `Escritorio/Control de Entes - Entrega DATIC/Demo/Demo_DATIC_Control_de_Entes_3.0.html`.
 
+Correcciones de la pasada con voz (8-dic-2026, noche, commits 787b927 y fcad0d3): diagrama 2 compacto (a 1366x768 termina en
+y=631, por encima de los subtítulos en y=659), 5.7b con la carga ×10 tras el 49 (corrida 48195219361) y la línea de ×100
+(48196552958), 141 fijo con su desglose, 45 scripts (01 a 49) y causa raíz del recorte de las barras (la clase .bar de la app,
+src/css/03-componentes.css:287-297). Armado: 9.844.671 bytes, SHA-256 `2342c6d3753fdf9ca55823b7c5eb536dfbe34ddafd886e2190a71a83fdd3ddf1`;
+pasada sin voz: 68 frases, «FIN · duración total 3:16 · elementos no encontrados: 0», 0 excepciones, 5 cambios de perfil bien.
+
 Pasada técnica (8-dic-2026, noche, commit 997da76): cambio de perfil robusto (`entrarYa` busca #correo, #clave y #codigo de
 PantallaIngreso.tsx:133-157 con `hasta()` y registra «[demo] aviso» si falta algo), sin pies «Fuente:» en pantalla y vidrio
 rgba(5,12,30,.92) con la capa oculta del todo al salir. Pasada sin voz (`?silencio=1`) en Edge sin ventana: perfiles admin →
