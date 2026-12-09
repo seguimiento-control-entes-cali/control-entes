@@ -277,6 +277,7 @@ este agente).
 | 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
 | 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
 | 8-dic-2026 | Análisis (experto en planes ante CGR y CGSC) | Opus | Dictamen: ¿la plantilla del plan que exporta la app es el formato oficial vigente? (docs/datic/PLANTILLA_OFICIAL_PLAN_MEJORAMIENTO.md); después, validar el dictamen del flujo de firma | rama docs/plantilla-oficial-plan |
+| 8-dic-2026 | Validador | Opus | Validar el dictamen de la plantilla oficial del plan (CGSC y CGR): fuentes O1-O4, plantilla base, código y Excel generado | rama docs/plantilla-oficial-plan |
 
 ## Excluido (no es de este proyecto)
 

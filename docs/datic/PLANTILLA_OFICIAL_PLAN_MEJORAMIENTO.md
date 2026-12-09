@@ -128,7 +128,10 @@ App: «PM_01 · avance» arma una hoja nueva con su propio diseño (13 columnas 
 «FORMATO PM_01 CGSC - PLAN DE MEJORAMIENTO · INFORME SEMESTRAL DE AVANCE») y no usa la plantilla
 (`planes-exportar.ts:703-800`; `Exportar.tsx:89-90`, `:106`). Su segunda firma dice «Jefe de Control Interno (copia,
 art. 11)» (`planes-exportar.ts:789-799`), pero el art. 11 solo pide comunicar la publicación «con copia al Jefe de
-Control Interno» (O1, pág. 10): no pide su firma. **Distinto al oficial.** La app ya sabe llenar L-S en la plantilla
+Control Interno» (O1, pág. 10): no pide su firma. **Distinto al oficial.** Además (hallazgo del validador): encima de
+ese rótulo la app escribe el nombre del **ordenador del gasto** (`p.ordenador_gasto`, `planes-exportar.ts:790`), es
+decir, el nombre de una persona sobre el cargo de otra (archivo generado con la demo: G18 «Ordenador del gasto
+(ejemplo)», G19 «Jefe de Control Interno (copia, art. 11)»). La app ya sabe llenar L-S en la plantilla
 (`hojaPM01` con `{ conAvance: true }`, `planes-exportar.ts:119-126`): basta usar eso.
 
 ## 6. CGR: qué hay vigente y qué exporta la app
@@ -143,13 +146,16 @@ Control Interno» (O1, pág. 10): no pide su firma. **Distinto al oficial.** La 
    vigencia 2026»; lo de 2025 y antes, y mientras SIMEJORA no opere, en STORM (art. 68, parágrafo transitorio; art. 74).
    La resolución no adopta anexo, formato Excel, código ni versión para el plan (búsqueda de «anexo», «formulario»,
    «formato» en P3: solo arts. 1, 30 y la nota final «Ver norma original en Anexos» del normograma).
-3. **Lo que exporta la app** («F14 + F14.1», `planes-exportar.ts:477-700`) copia `tests/fixtures/plantilla_cgr_f14.xls`
-   (SHA-256 `d4f7d7dc…f4d5`): «INFORME PRESENTADO A LA CONTRALORIA GENERAL DE LA REPUBLICA · SUSCRIPCIÓN PLANES DE
-   MEJORAMIENTO · FORMULARIO No 14» y «… SEGUIMIENTO … FORMULARIO No 14.1», con una sola firma «FIRMA DEL REPRESENTANTE
-   LEGAL / Nombre: / Correo electrónico:» y la línea «Elaboro: Oficina de Planeación» (leído con SheetJS). Ese archivo
-   está en el repositorio desde el estado inicial (commit e5e4f0c, 28-oct-2026) y **su origen y versión no están
-   documentados (por verificar)**; la línea «Elaboro: Oficina de Planeación» sugiere que es la copia de alguna entidad,
-   no un formato publicado por la CGR.
+3. **Lo que exporta la app** («F14 + F14.1», `planes-exportar.ts:477-700`) **reproduce con su propio código** (no copia
+   el archivo: arma las hojas con `aoa_to_sheet`, `planes-exportar.ts:478-548`) el diseño de
+   `tests/fixtures/plantilla_cgr_f14.xls` (SHA-256 `d4f7d7dc…f4d5`): «INFORME PRESENTADO A LA CONTRALORIA GENERAL DE LA
+   REPUBLICA · SUSCRIPCIÓN PLANES DE MEJORAMIENTO · FORMULARIO No 14» y «… SEGUIMIENTO … FORMULARIO No 14.1», con una sola
+   firma «FIRMA DEL REPRESENTANTE LEGAL / Nombre: / Correo electrónico:». El archivo de `tests/fixtures/` solo lo usa la
+   prueba del IMPORTADOR (`tests/planes.test.cjs:140-153`), no la exportación. La línea «Elaboro: Oficina de Planeación»
+   está en ese archivo (A47), no en lo que exporta la app, que escribe «Elaboró: <usuario>». (Corregido por el validador,
+   8-dic-2026.) El archivo está en el repositorio desde el estado inicial (commit e5e4f0c, 28-oct-2026, único commit que
+   lo toca) y **su origen y versión no están documentados (por verificar)**; la línea «Elaboro: Oficina de Planeación»
+   sugiere que es la copia de alguna entidad, no un formato publicado por la CGR.
 4. **Comparación:** no hay un formato oficial imprimible con el cual comparar columna por columna. En SIRECI el plan se
    diligencia en el formulario del aplicativo (otras entidades lo citan como «M-3: PLAN DE MEJORAMIENTO, Formulario
    400 F14.1», p. ej. https://inm.gov.co/wp-content/uploads/2024/07/Plan-de-Mejoramiento-SIRECI.pdf; **no es fuente
@@ -194,14 +200,18 @@ Prioridad alta (lo que la dependencia imprime y firma):
 5. **Sin plantilla, no hay descarga «oficial»:** si la plantilla no carga (`Exportar.tsx:25-36`), no descargar el libro
    sin diseño como si fuera el formato; avisar «No se pudo cargar el formato oficial; vuelva a intentarlo con conexión».
 6. **Informe semestral:** generarlo sobre la misma plantilla (`hojaPM01` con `conAvance`, llenando L, R y S; M-Q quedan
-   para la CGSC) y quitar la firma «Jefe de Control Interno (copia, art. 11)».
+   para la CGSC) y quitar la firma «Jefe de Control Interno (copia, art. 11)» (hoy, además, con el nombre del
+   ordenador del gasto encima: hallazgo V-1 de §10).
+6b. **Uniones repetidas en el PM_01** (hallazgo V-2 de §10): no declarar dos veces U12:V12, U13:V13 y U14:V14; prueba
+   que falle si hay uniones repetidas (por verificar si Excel pide reparar el archivo).
 
 Prioridad media:
 
 7. Aviso en «Calidad de datos» cuando la descripción (7) pase de 40 palabras (comentario C11 de la plantilla).
 8. CGR: renombrar la opción a «Hoja de trabajo para SIRECI (F14/F14.1)» y quitar «FIRMA DEL REPRESENTANTE LEGAL», o
    añadir una nota visible: «No es el formato oficial: el plan se suscribe en SIRECI (REG-ORG-0073 de 2026, arts. 1, 66
-   y 68)». Documentar el origen de `tests/fixtures/plantilla_cgr_f14.xls` o dejar claro que es de referencia.
+   y 68)». Documentar el origen de `tests/fixtures/plantilla_cgr_f14.xls` (hoy solo lo usa la prueba del importador) o
+   dejar claro que es de referencia.
 9. Corregir `docs/PLANES_DE_MEJORAMIENTO.md:5-6` y `:80-81` («PM_01 (con firmas) o F14 + F14.1»): F14 no es formato
    vigente de la CGR.
 10. Anotar en el repositorio el origen de la plantilla base (quién la entregó el 17-nov-2026 y desde dónde) y, cuando
@@ -215,3 +225,75 @@ Prioridad media:
 - Ejecutado: una prueba temporal de vitest (datos de la demo) que llenó la plantilla y volcó las celdas de firma; pasó
   (1/1) y el archivo de prueba se borró (no está en el repositorio).
 - No se cambió código ni se tocó Supabase.
+
+## 10. Validación independiente (8-dic-2026, noche)
+
+Validador distinto del autor, sobre la rama `docs/plantilla-oficial-plan` (99ffbad). Solo lectura de la app; los Excel
+de prueba se generaron en la carpeta temporal con una prueba vitest temporal (borrada; no está en el repositorio).
+
+**Veredicto: el dictamen es CORRECTO en lo esencial** (la plantilla base es la versión del 24-feb-2025; la app borra
+sus firmas oficiales y escribe las de la versión anterior; tipo de actuación y entidad no son los de las listas; el
+informe semestral no usa la plantilla; la CGR no tiene formato imprimible). Se corrigió un error (§6.3) y se agregan
+dos hallazgos.
+
+Comprobado:
+
+- Huellas SHA-256 y tamaños de O1-O4: los cuatro IGUALES a la tabla de §2.
+- O1 (24.043), leída página por página: art. 4 (pág. 7: ya nombra AFGR, AD, AC, AEF/TA o AEF/DF, AFGRA, Informe Macro
+  de Cierre Fiscal); art. 5 (págs. 7-9: «Formato PM_01 CGSC, debidamente diligenciada por el representante legal o el
+  jefe del Sujeto de Control», columnas 1-15; la fecha de terminación «no podrá superar los seis (6) meses»); art. 6
+  (pág. 9: SIA Contralorías, «anexo del Formato PM_01 CGSC», enlace «Guía para la rendición de formatos»); art. 7
+  (pág. 9: 15 días hábiles desde la radicación del informe final); art. 8 (pág. 9: Control Interno responde de que las
+  acciones eliminen las causas); art. 11 (pág. 10: informes semestrales, «con copia al Jefe de Control Interno»,
+  parágrafo primero: el Anexo del Formato PM_01 con las columnas 16, 17 y 18); art. 19 (pág. 14: transición) y art. 21
+  (pág. 15: rige desde su publicación y «deroga las disposiciones que le sean contrarias»). La resolución **no fija el
+  texto de los campos de firma**: esos rótulos salen de la plantilla (y de O3).
+- O4 (24.003 del 16-ene-2024), leídas las págs. 1, 5, 6 y 12: es la resolución ANTERIOR sobre la misma materia
+  («sujetos y/o puntos de control»; art. 4 con «Auditorías Financiera y de Gestión - AF», art. 5 «diligenciada por el
+  Sujeto y/o Punto de Control»; define «Punto de control», pág. 5; su art. 9 deroga las 0100.24.03.21.018 y .21.020).
+  **La 24.043 no la modifica ni la deroga expresamente**: la reemplaza para los planes de ejercicios iniciados desde
+  el 1-ene-2025 (art. 19) y deroga lo contrario (art. 21), conservando la transición de la 24.003 (art. 21, parágrafo
+  único). De la 24.003 vienen los textos que todavía usa la app: «Punto de Control» y «Auditoría financiera y de
+  gestión» (equivalente a AF). Matiz a §4: los nombres de la app no son solo «anteriores a la GAT 4.0»; son los de la
+  24.003, que la propia 24.043 ya había cambiado en jun-2024.
+- O3: entrada del 24-feb-2025 para «PM_CGSC PLANES DE MEJORAMIENTO SUSCRITOS Y AVANCE», con los 3 cambios tal como
+  §3.4; las demás entradas del PM_CGSC son de 2017, 2019 y 2021. O2: los pasos y el nombre `FORMATO_202001_PM_CGSC_
+  Nombre_anexo`, período 202001, tal como §3.3.
+- P1/P2: en las copias locales de las páginas (sia.html; 7 de las 31 páginas del listado) aparecen «Resolución 24.003
+  … enero 16 2024», «Resolución 24.043 … junio 17 2024», la 24.003 «de febrero 16 de 2024» en el listado y la 26.089 del
+  1-dic-2026. Que no haya otra posterior en las 31 páginas: no se pudo repetir con las copias locales (por verificar).
+- P3 (REG-ORG-0073, copia local del normograma): arts. 1, 64 («registro en el módulo SIMEJORA»), 65, 66, 68 (parágrafo
+  transitorio: SIMEJORA desde el 2.º semestre de 2026; 2025 y anteriores en STORM), 74 («exclusivamente a través del
+  módulo SIMEJORA») y 79 (subroga la 0066 de 2024); Diario Oficial 53.383 del 30-ene-2026. Confirmado: no adopta formato
+  imprimible.
+- Plantilla base (XML del .xlsx y SheetJS): B43 «Nombre y firma del representante legal del sujeto de la Vigilancia y
+  Control Fiscal» (con salto de línea final), B46 «Nombre y firma del ordenador del gasto del organismo, secretaría,
+  unidad, departamento, entidad o Anexidad», uniones B43:C43, B45:C45, B46:C46; B11:S11 con los rótulos de §4; comentario
+  C11 «Describa brevemente el hallazgo incluyendo la causa o causas (No más de 40 palabras.»; hoja LISTA (oculta) con 10
+  incidencias, 4 macroprocesos, 5 tipos GAT 4.0 + «Otro » y 20 sujetos (D2:D21); listas desplegables D5:E5 → LISTA!D2:D23,
+  D7:E7 → LISTA!C2:C7, D12:D40 y E12:E40; la hoja PM_02 (oculta) aún dice «Jefe del Punto de Control» en B46 (texto de la
+  Contraloría, no de la app). `LISTA_PM_CGSC` (`planes-exportar.ts:304-341`) es igual a la hoja LISTA.
+- Código: plantilla-cgsc.ts:121-134 (borra las filas desde la 12, salvo T-Y de 12-14), planes-exportar.ts:284-293,
+  :703-800, :790, :798, planes.ts:732-738 (en esta rama: `TIPOS_EJERCICIO` en las líneas 732-738), Exportar.tsx:25-36 y
+  :105-110, Formularios.tsx:119, :169, :409 y docs/PLANES_DE_MEJORAMIENTO.md:5-6 y :80-81: dicen lo que cita el dictamen.
+- Excel generado con la exportación (demo, plan PM_01) comparado celda por celda con la plantilla base: solo cambian
+  las celdas de datos; D5 «DISTRITO ESPECIAL DE SANTIAGO DE CALI», D7 «Auditoría de cumplimiento», B19/H19 rayas, B20/H20
+  nombres, **B21** «Nombre y firma del Representante Legal del Sujeto de Vigilancia de Control Fiscal» y **H21** «Nombre
+  y firma del Ordenador del Gasto del Punto de Control» (firmas lado a lado); B43 y B46 oficiales y sus uniones,
+  desaparecen. Hojas LISTA y PM_02: 0 celdas distintas. Detalle menor: E8 (vigencia) sale como texto «2025» y en la
+  plantilla es número.
+
+Corregido en este documento:
+
+1. §6.3: la app NO copia `tests/fixtures/plantilla_cgr_f14.xls`; reproduce su diseño con código y escribe «Elaboró:
+   <usuario>». El archivo solo lo usa la prueba del importador (`tests/planes.test.cjs:140-153`).
+
+Hallazgos nuevos del validador:
+
+- **V-1 (informe semestral):** el nombre del ordenador del gasto queda encima de «Jefe de Control Interno (copia,
+  art. 11)» (`planes-exportar.ts:790` y `:798`). Se agregó a §5. Se resuelve con la corrección 6.
+- **V-2 (PM_01 con plantilla):** el archivo exportado repite las uniones U12:V12, U13:V13 y U14:V14 (30 uniones, 3
+  duplicadas: la plantilla las conserva en `plantilla-cgsc.ts:178-180` y `hojaPM01` las vuelve a declarar en
+  `planes-exportar.ts:216-223`; leído en el XML del archivo generado). Las uniones repetidas suelen hacer que Excel
+  ofrezca «reparar» el libro al abrirlo: **por verificar abriendo el archivo en Excel**. Corregir quitando las de
+  `propias` que ya estén en la plantilla, con una prueba que falle si hay uniones repetidas.
