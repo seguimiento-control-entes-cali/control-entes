@@ -297,3 +297,58 @@ Hallazgos nuevos del validador:
   `planes-exportar.ts:216-223`; leído en el XML del archivo generado). Las uniones repetidas suelen hacer que Excel
   ofrezca «reparar» el libro al abrirlo: **por verificar abriendo el archivo en Excel**. Corregir quitando las de
   `propias` que ya estén en la plantilla, con una prueba que falle si hay uniones repetidas.
+
+## 11. CGR: los dos documentos de SIRECI (descargados el 8-dic-2026, noche)
+
+Descarga autorizada por Erika («SI AUTORIZO», 8-dic-2026) solo de estos dos archivos de `contraloria.gov.co`, para
+compararlos; guardados fuera del repositorio, cada uno en su carpeta, abiertos solo para leer (texto extraído con
+pdftotext).
+
+| # | Archivo | URL de descarga | Bytes | SHA-256 |
+|---|---|---|---|---|
+| O5 | `Manual de Usuario - Módulo de Diligenciamiento - StormUser 445.pdf` (51 págs.; «Versión 4.4.5», elaboró Macro Proyectos S.A.S., modificó CGR, «2026-Jun») | https://www.contraloria.gov.co/documents/d/sireci/manual-de-usuario-modulo-de-diligenciamiento-stormuser-445?download=true (ficha: …/view_file/11942937) | 2.035.516 | `2a1c09769d9af1e36ecf915bd20e1fe53f02b3f3ecbbbf8000f5567a048e1604` |
+| O6 | `Guía solicitud suscripción Plan de Mejoramiento en SIRECI.pdf` (9 págs.; «Versión 1.0»; elaborada 18-ago-2020, aprobada 20-ago-2020 por la OSEI) | https://www.contraloria.gov.co/documents/342935/383984/Gu%C3%ADa+solicitud+suscripci%C3%B3n+Plan+de+Mejoramiento+en+SIRECI.pdf/68900336-dd7c-c147-385a-86152b0fddb3?t=1710952900086&download=true (ficha: …/view_file/2042037) | 1.132.422 | `846f26f49c3bf74704b0df4bda50d5ea579a1ba0a9abb2368bb7d19227188a58` |
+
+### 11.1 Qué dicen
+
+- **Dónde va el plan (O6, pág. 3):** «La modalidad en el aplicativo SIRECI … está titulada como M-3: PLANES DE
+  MEJORAMIENTO. El formulario parametrizado en esta modalidad identifican con la nomenclatura 400 F14.1, donde se
+  ingresan las diferentes acciones consolidadas.» Esto confirma, con fuente de la CGR, lo que en §6.4 estaba «por
+  verificar».
+- **Campos para SOLICITAR la suscripción (O6, págs. 4-6):** en https://prorrogasireci.contraloria.gov.co/ con «el usuario
+  y la contraseña del Storm Web», menú «Autorizaciones» → «Solicitar Suscripción»: (1) «Fecha de Recibo del Informe de
+  Auditoría» (DD/MM/AAAA); (2) «Código de correspondencia de la CGR» (ejemplo 2020EE0000001); (3) «Justificación de la
+  solicitud»; (4) PDF obligatorio, máximo 1 MB: el oficio de la CGR con los días dados o la carátula del informe con el
+  sello de recibido. El resultado llega al correo configurado en SIRECI (pág. 7). La guía cita aún la Resolución 7350 de
+  2013 (es de 2020): está desactualizada en lo normativo, no en el procedimiento.
+- **Columnas del 400 F14.1: ninguno de los dos documentos las enumera.** O5 explica que StormUser descarga las
+  «estructuras diseñadas y parametrizadas por la Contraloría» (modalidades, formularios, columnas, bloques, celdas) desde
+  la base central (págs. 3-5) y que se pueden exportar a Excel e importar de vuelta (cap. 15). La lista exacta de
+  columnas solo se ve dentro de StormUser, entrando con el código de la entidad: **por verificar** con quien tenga el
+  usuario de la Alcaldía (puede exportar la estructura M-3 / 400 F14.1 a Excel desde StormUser, O5 cap. 15).
+- **Quién «firma»:** ni O5 ni O6 tienen un campo de firma (búsqueda de «firm» en O5: 0 resultados). El ingreso es con
+  las «credenciales asignadas por la CGR, el "CÓDIGO ENTIDAD" reportante y la contraseña» (O5, pág. 19); el envío se hace
+  con StormWeb (manual aparte, no descargado). Quién responde es el representante legal (REG-ORG-0073, arts. 65 y 71,
+  §6.2): el registro con el usuario de la entidad hace las veces de suscripción. Quién opera ese usuario en la Alcaldía:
+  **por verificar** (pregunta 2 del dictamen de flujo).
+- **SIMEJORA:** ninguno de los dos documentos lo menciona (0 resultados). Sus campos siguen **por verificar**.
+
+### 11.2 Comparación con el F14 / F14.1 de la app
+
+| Aspecto | CGR (O5, O6, REG-ORG-0073) | App (`planes-exportar.ts:477-700`) | Resultado |
+|---|---|---|---|
+| Medio | Formulario 400 F14.1 de la modalidad M-3 en StormUser/StormWeb (SIMEJORA desde el 2.º semestre de 2026) | Excel con dos hojas «FORMULARIO No 14» y «FORMULARIO No 14.1» | Distinto: la CGR no recibe un Excel firmado |
+| Nombre del formulario | «400 F14.1» (un solo formulario para las acciones) | Separa F14 (suscripción) y F14.1 (seguimiento) | Distinto (por verificar si STORM aún distingue suscripción y avance en el mismo F14.1) |
+| Columnas | No publicadas; parametrizadas dentro de StormUser | 14 columnas de suscripción y 20 de seguimiento (§6.3) | **Por verificar** (exportar la estructura desde StormUser) |
+| Firma | No hay campo de firma; usuario y contraseña de la entidad | «FIRMA DEL REPRESENTANTE LEGAL / Nombre / Correo» | **Sobra** como formato oficial |
+| Datos de la solicitud de suscripción | Fecha de recibo del informe, código de correspondencia CGR, justificación, PDF ≤ 1 MB | La app guarda la fecha de radicación del informe; no el código de correspondencia de la CGR | **Falta** (si se quiere ayudar a la dependencia a pedir la suscripción) |
+
+### 11.3 Ajustes a las correcciones del §8
+
+- Se confirma la corrección 8: el F14/F14.1 de la app es una hoja de trabajo para digitar en el formulario 400 F14.1 de
+  SIRECI; no lleva firma.
+- Nueva (prioridad baja): en planes CGR, guardar el «Código de correspondencia de la CGR» (formato tipo 2020EE0000001) y
+  recordar que la solicitud de suscripción exige el PDF del oficio o de la carátula con sello de recibido, de máximo 1 MB
+  (O6, págs. 5-6).
+- Pendiente: que alguien con el usuario SIRECI de la Alcaldía exporte desde StormUser la estructura de la modalidad M-3
+  (formulario 400 F14.1) a Excel, para comparar columna por columna con la app.
