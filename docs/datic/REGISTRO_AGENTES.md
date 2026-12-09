@@ -275,6 +275,7 @@ este agente).
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
 | 8-dic-2026 | Implementador | Opus | Script 43, registrar la suscripción (nombre y cargo de quien firmó) | `feat/script-43-registrar-suscripcion` |
 | 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
+| 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
 
 ## Excluido (no es de este proyecto)
 

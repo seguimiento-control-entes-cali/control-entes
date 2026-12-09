@@ -94,3 +94,77 @@ frontend (UTC) y frontend (America/Bogota) de los dos flujos, pruebas (los dos) 
 5. Erika (Super administrador) escribe el nombre del Alcalde en Configuración → «Quién firma los planes de
    mejoramiento». Mientras no lo haga, Control Interno solo puede registrar marcando la excepción.
 6. Por verificar en la app con un caso real: registrar la suscripción de un plan (la base anota quién y cuándo).
+
+## 8. Segundo validador (8-dic-2026, noche): revisión de las correcciones del primer validador
+
+Agente distinto del implementador y del primer validador. Worktree propio `pruebas-ramas/val2-43`, recibido en `fe1d99c`.
+Revisó los commits 3e9c3d6, 94e6682, 18974ca, f97b557 y fe1d99c. No tocó Supabase ni unió el PR.
+
+**Veredicto: APROBADO CON CORRECCIONES** (solo pruebas nuevas; ni el 43 ni el código de la 3.0 o del backend cambian).
+
+### 8.1 Lo comprobado ejecutando (salidas reales)
+
+- Puesta al día con `main` (ccf4d49, con el 49): `origin/main` es ancestro de la rama; `node scripts/generar-instalador.mjs`
+  → «00_instalar_todo.sql: 7652 líneas» y `git status` limpio (el 00 de la rama es idéntico al regenerado). Las únicas líneas
+  quitadas respecto a `main` son reemplazos del propio 43 (topes 601 848 → 602 289, «Aprobar y suscribir», listas de
+  `instaladorSin` que ahora incluyen el 43); nada del 49 se perdió. `npm run tipos:bd:revisar` → «tipos de la base al día
+  (27 tablas, 3 vistas, 34 funciones)»; `npm run bd:huella:revisar` → «Huella del esquema al día con los scripts.»
+- Script 43: 0 apariciones de «drop» en el 43, su lectura previa y su reversa. Huella de la guarda recalculada fuera de la
+  base con el mismo método: `5fb8d024ab3cd656dbecd9e22473ad78` (igual). Orden: `trg_pm_planes_suscribir_guard` <
+  `trg_pm_suscripcion_registro` en orden alfabético (H1 primero). Escritura de `config.firmante_*` solo para el Super
+  administrador (`config_write`), lectura por todos los activos (prueba existente).
+- `node tests/registrar-suscripcion-43.test.mjs` (PGlite): **188 verificaciones OK** al recibir la rama; **200** con las
+  pruebas nuevas (TZ=UTC).
+- Backend (`uv`, Python 3.12.16): `ruff check` «All checks passed!»; `ruff format --check` «267 files already formatted»;
+  `mypy` «Success: no issues found in 266 source files»; `lint-imports` «Contracts: 4 kept, 0 broken»; `openapi --revisar`
+  «openapi.json está al día»; `esquema_conocido --revisar` «al día con supabase/huella_esquema.json»;
+  `pytest tests/unit tests/contrato` **2880 passed, 4 skipped, 9 xfailed**; integración con PostgreSQL 17 portátil
+  (`test_planes_escrituras_api.py -k h1` y `test_esquema_conocido_en_bd.py`): **8 passed** (incluye 422 sin firmante y 200
+  con firmante, nombre recortado y `suscripcion_registrada_uid` = Control Interno). La batería completa del backend no se
+  repitió en el portátil (más de 1 h): la CI de fe1d99c la corrió en verde.
+- Tope 602 289: coherente. 602 289 − 601 848 = 441 bytes = `"suscrito_nombre":` + 200 + comillas y coma (221) +
+  `"suscrito_cargo":` + 200 + comillas y coma (220), con `Corto` = 200. Muy por debajo del tope por defecto (2 MiB).
+- 3.0: `tsc -b --noEmit` salida 0; `eslint .` salida 0; `prettier --check` «All matched files use Prettier code style!»;
+  `vitest run src/app/PlanesOficio.test.tsx` **4 passed** (2 nuevas).
+
+### 8.2 Hallazgos
+
+| Id | Severidad | Hallazgo | Estado |
+|---|---|---|---|
+| V2-1 | Baja (hueco de prueba) | El tope de 200 del **cargo** en `pm_planes` no tenía prueba: la mutación `length(new.suscrito_cargo) > 2000` (43:180) pasaba con 188 verificaciones OK. | **Corregido**: prueba «cargo de más de 200 caracteres: rechazado» (`tests/registrar-suscripcion-43.test.mjs`, bloque 1-bis). |
+| V2-2 | Baja (hueco de prueba) | «Fecha no futura en hora de Colombia» solo se probaba con la zona de la sesión en UTC: si la guarda usara `current_date`, la prueba lo detectaba solo entre 7 p. m. y medianoche de Colombia. | **Corregido**: el bloque 1-bis cambia la zona de la sesión a UTC+14 (mañana en Colombia sigue siendo futura) y a UTC−12 (hoy en Colombia se acepta); juntas cubren las 24 horas. |
+| V2-3 | Baja (hueco de prueba) | V-4 se declaró probado, pero `PlanesOficio.test.tsx` solo miraba que el campo no se VIERA al crear: quitar el `if (!p) { delete … }` de `Formularios.tsx:163-166` no hacía fallar ninguna prueba (la demo acepta cualquier columna). | **Corregido**: prueba «V-4: al crear un plan (con el 43) no se envían nombre ni cargo» con un espía sobre `planes.guardar`. |
+| V2-4 | Baja (hueco de prueba) | No había prueba de pantalla de la 3.0 SIN el 43 (`v43 = false`) en la ventana «Registrar la suscripción». | **Corregido**: prueba «sin el 43 (v43 = false) … no pide quién firmó» (`Oficio.tsx:227`). |
+| V2-5 | Baja (observación de diseño) | La fecha no futura se exige solo al ENTRAR a ejecución (43:185-188); después Control Interno o el Super administrador pueden cambiar `fecha_suscripcion` de un plan suscrito a una fecha futura sin rechazo. | Sin corregir: cambiar la regla es decisión aparte (afecta la edición de planes de antes). |
+| V2-6 | Info | `CambiosConfiguracionEntrada` (backend, `sistema/api/rutas.py:94-95`) mide los 200 caracteres ANTES de quitar espacios; la 3.0 y la base, después. Un texto de 200 con espacios alrededor daría 422 en el backend. | Sin efecto práctico (la 3.0 envía el texto recortado); anotado. |
+| — | — | V-3 del primer validador (Render y B-44 contra `control-entes-prueba` sin el 43 al unir) se confirma: ejecutar el 43 en prueba en seguida de unir. | Igual que §7. |
+
+### 8.3 Mutaciones propias (todas detectadas; árbol restaurado con `git checkout` y `git status` limpio tras cada una)
+
+Arnés: cambia el 43, recalcula su huella en el 43, la lectura previa, la reversa y la prueba, regenera el 00 y corre la prueba.
+
+| # | Mutación | Resultado |
+|---|---|---|
+| A1 | quitar «fecha no futura» | autoprueba del 43: «fecha futura… NO SE RECHAZÓ» |
+| A2 | quitar la protección de quién/cuándo registró | autoprueba «columna protegida… NO SE RECHAZÓ» |
+| A3 | el INSERT no limpia quién registró | «alta con usuario: quién registró queda vacío» |
+| A4 | tope del nombre 2000 | «nombre de más de 200 caracteres: rechazado» |
+| A5 | tope del cargo 2000 | **sobrevivía** (188 OK); con la prueba nueva: «cargo de más de 200 caracteres: rechazado» |
+| A6 | `current_date` en vez de `hoy_colombia()` (con la autoprueba ajustada para no delatarla) | «fecha de suscripción futura: rechazada» (a esta hora); el bloque 1-bis la cubre a cualquier hora |
+| A7 | 3.0: enviar nombre y cargo al crear | prueba nueva V-4: «expected [...] to not include 'suscrito_nombre'» |
+| A8 | 3.0: mostrar el firmante aunque falte el 43 | prueba nueva sin el 43: «expected <input id="pmApNom"…> to be null» |
+| A9 | backend: quitar `suscrito_nombre`/`suscrito_cargo` de `ACTUALIZAR_PLAN` | ver 8.4 |
+
+### 8.4 Mutación del backend (A9)
+
+Quitar `"suscrito_nombre"` y `"suscrito_cargo"` de `ACTUALIZAR_PLAN` (`planes/dominio/escrituras.py`):
+`test_planes_escrituras_api.py::test_suscribir_solo_con_todo_validado_h1` **falla** (`assert 500 == 422`: la consulta
+espera los parámetros $25/$26). Restaurado con `git checkout` (árbol limpio).
+
+### 8.5 Commits de esta validación y CI
+
+- `b403add` (pruebas nuevas V2-1 a V2-4) y el commit de este informe y del registro de agentes, en la misma rama.
+- CI de fe1d99c (API de GitHub): backend-puerta, contenedor, calidad (UTC y America/Bogota), cambios, frontend (UTC y
+  America/Bogota, de los dos flujos) y pruebas: **success**; publicar: skipped. La CI del último commit: ver el informe
+  final del agente (se consultó tras el push).
+- Lo hecho por este validador (solo pruebas) lo debe revisar otro agente antes de unir (regla 4).
