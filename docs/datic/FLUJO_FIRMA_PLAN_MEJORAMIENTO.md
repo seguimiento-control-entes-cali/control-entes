@@ -2,7 +2,7 @@
 
 Fecha: 8-dic-2026. Rama `docs/flujo-firma-planes`, desde `origin/main` 491149f. Autor: agente experto en Control Interno
 y planes de mejoramiento (encargo de la conversación principal). Alcance: SOLO lectura y dictamen; no se tocó código,
-Supabase ni datos. **Sin validar**: por la regla NO ALUCINAR (CLAUDE.md, regla 4) debe revisarlo otro agente.
+Supabase ni datos. **Validado** por otro agente el 8-dic-2026 con correcciones (ver §7, «corregido por el validador»).
 
 Convenciones: `NN:a-b` = `supabase/NN_*.sql`, líneas a-b, leídas en esta tarea sobre 491149f. «Por verificar» = no
 pude comprobarlo en la fuente. Lo que tenga efecto legal se confirma con la Oficina Jurídica y con el Departamento
@@ -16,8 +16,8 @@ Administrativo de Control Interno (DACI).
 > al Despacho del Alcalde.»
 
 **Veredicto corto:** en lo esencial **tiene razón** para los planes de la **Contraloría General de Santiago de Cali
-(CGSC)**: el formato PM_01 lleva dos firmas (representante legal = Alcalde, y ordenador del gasto del punto de control =
-secretario), Control Interno revisa pero no firma ni aprueba, y el plan vuelve a la dependencia. Lo que hay que precisar:
+(CGSC)**: el formato PM_01 lleva dos firmas (representante legal = Alcalde, y ordenador del gasto del organismo, secretaría o
+dependencia = secretario; el rótulo «del punto de control» lo eliminó la CGSC el 24-feb-2025, corregido por el validador), Control Interno revisa pero no firma ni aprueba, y el plan vuelve a la dependencia. Lo que hay que precisar:
 (a) para la **CGR** la norma solo nombra al representante legal (Alcalde); la segunda firma del secretario no aparece en la
 resolución ni en el formato F14 que reproduce la app; (b) que sea **en físico** y que la dependencia recoja la firma del
 Alcalde es **práctica interna** (no lo encontré en norma): por confirmar con el DACI; (c) la presentación ante la
@@ -74,10 +74,14 @@ Lo que sí confirma la **existencia, número y fecha** de la 24.043 y que rige e
 - **Dos firmas en el formato:** la app reproduce el PM_01 «igual a la plantilla oficial de la Contraloría
   (FORMATO_202001_PM_CGSC plantilla.xlsx, 17-nov-2026)» (`planes-exportar.ts:119-121`) y al pie pone dos firmas:
   «Nombre y firma del Representante Legal del Sujeto de Vigilancia de Control Fiscal» y «Nombre y firma del Ordenador del
-  Gasto del Punto de Control» (`planes-exportar.ts:284-293`). Lo mismo el informe semestral de avance
-  (`planes-exportar.ts:789-792`). La base ya tiene las dos casillas en el plan: `representante_legal` y `ordenador_gasto`
-  (`13:26-27`). **Esto respalda a Erika**: firman el Alcalde y el secretario. Por verificar: abrir la plantilla oficial
-  (no está en el repositorio; solo su reproducción) y el artículo de la 24.043 que lo exija.
+  Gasto del Punto de Control» (`planes-exportar.ts:284-293`). (Corregido por el validador: ese segundo rótulo es el
+  ANTERIOR; la plantilla vigente del 24-feb-2025, que sí está en el repositorio, dice «Nombre y firma del ordenador del
+  gasto del organismo, secretaría, unidad, departamento, entidad o Anexidad», B46 de
+  `frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx`. El informe semestral NO es igual: pone el nombre del
+  ordenador del gasto bajo el rótulo «Jefe de Control Interno (copia, art. 11)», `planes-exportar.ts:790`, `:798`.) La base ya tiene las dos casillas en el plan: `representante_legal` y `ordenador_gasto`
+  (`13:26-27`). **Esto respalda a Erika**: firman el Alcalde y el secretario. (Corregido por el validador: la plantilla
+  base sí está en el repositorio y trae las dos firmas, B43 y B46; la 24.043 no lo dice como regla en los arts. leídos,
+  pero su art. 4 hace responsables de suscribir al representante legal y a las secretarías o dependencias; ver §7.3.)
 - Un resultado de búsqueda (no lo pude abrir) de un informe de la CGSC sobre planes de EMCALI dice que el plan lo
   presenta «el representante legal del Sujeto de Control Fiscal y/o el jefe del Punto de Control»: **indicio, por
   verificar** en el texto.
@@ -98,8 +102,8 @@ Lo que sí confirma la **existencia, número y fecha** de la 24.043 y que rige e
 ### 3.3 Ordenador del gasto
 
 - Ley 80, art. 11 num. 3 lit. b: tienen competencia para celebrar contratos a nombre de la entidad «los alcaldes
-  municipales y de los distritos…» (N4). La página del normograma marca el texto original del art. 12 (delegación) como
-  derogado por el art. 32 de la Ley 1150 de 2007 y conserva el inciso que agregó su art. 21: quien delega no queda
+  municipales y de los distritos…» (N4). El art. 12 (delegación para contratar) sigue vigente: el art. 32 de la Ley 1150 de 2007 solo derogó la
+  expresión «concurso» (corregido por el validador), y el art. 21 de esa ley agregó el inciso: quien delega no queda
   exonerado de sus deberes de control y vigilancia (N4). El alcance exacto de la delegación hoy: **por verificar con
   Jurídica**.
 - Decreto 111 de 1996, art. 110 (modificado por la Ley 2294 de 2023): el jefe de cada órgano ordena el gasto y puede
@@ -107,8 +111,9 @@ Lo que sí confirma la **existencia, número y fecha** de la 24.043 y que rige e
   territoriales (N5).
 - **¿Los secretarios de Cali son ordenadores del gasto?** Es lo usual por delegación, pero el **decreto de Cali que lo
   delega no lo encontré: por verificar** (número y fecha). No afirmar «todos los secretarios son ordenadores del gasto».
-- **Por qué firmaría:** porque el PM_01 de la CGSC trae la firma del «Ordenador del Gasto del Punto de Control»
-  (`planes-exportar.ts:293`): quien maneja los recursos de la dependencia auditada se compromete con las acciones. El
+- **Por qué firmaría:** porque el PM_01 vigente de la CGSC trae la firma del «ordenador del gasto del organismo,
+  secretaría, unidad, departamento, entidad o Anexidad» (plantilla base, B46; la app aún escribe el rótulo anterior,
+  `planes-exportar.ts:293`; corregido por el validador) y la 24.043, art. 4, hace responsables a las secretarías: quien maneja los recursos de la dependencia auditada se compromete con las acciones. El
   fundamento normativo exacto de esa firma está en la 24.043 o en la plantilla: por verificar.
 
 ## 4. Flujo rectificado (paso a paso)
@@ -164,3 +169,82 @@ Todo cambio de base va como script nuevo numerado, probado y validado por otro a
    firmado y de la constancia del SIA antes de darlo por suscrito? ¿Quién debe registrarlo en la app?
 5. Si la firma del Alcalde no llega dentro de los 15 días hábiles, ¿se pide la prórroga de presentación (una vez, máximo 5
    días hábiles, art. 15 según `docs/PLANES_DE_MEJORAMIENTO.md:123`)? ¿Quién la firma?
+
+## 7. Validación independiente (8-dic-2026, noche)
+
+Validador: agente experto en formatos de planes ante la CGR y la CGSC (autor de
+`docs/datic/PLANTILLA_OFICIAL_PLAN_MEJORAMIENTO.md`, rama `docs/plantilla-oficial-plan` 99ffbad). Revisó el commit
+cee25c6 cita por cita, leyendo de nuevo cada fuente en esta tarea. Las correcciones de este apartado ya se aplicaron
+arriba, marcadas «(corregido por el validador)».
+
+### 7.1 Fuentes leídas por el validador
+
+- **Res. CGSC 1000.30.00.24.043 del 17-jun-2024** (que el autor no pudo leer): descargada con autorización de Erika
+  (8-dic) desde https://www.contraloriacali.gov.co/index.php/component/phocadownload/category/33-sia?download=1089:resol-24-043-planes-de-mejoramiento-junio-17-2024
+  (`Resol_24_043_Planes_Mejoramiento.pdf`, 1.130.858 bytes, SHA-256 `ae8adc34aee77411fa3c6ecc43239451e2f8831bff2ce7e40f7fd1fbded42eb4`,
+  15 págs. escaneadas; leídas las págs. 3, 5-11, 14 y 15).
+- «Cambios SIA Contralorías septiembre 30-2026» (CGSC, 401.155 bytes, SHA-256 `b5bb8a73…07b2`): cambio del 24-feb-2025
+  al formato PM_CGSC.
+- Plantilla base del repositorio `frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx` (leída con SheetJS).
+- REG-ORG-0073: normograma de la Alcaldía de Bogotá, https://www.alcaldiabogota.gov.co/sisjur/normas/Norma1.jsp?i=192544
+  (la página de la Cancillería que cita el autor respondió 403 al validador).
+- Ley 87 de 1993 (https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=300), Ley 80 de 1993 (`?i=304`),
+  Decreto 111 de 1996 (`?i=5306`), Decreto 648 de 2017 (`?i=80915`), N6 y N7 (páginas de la Alcaldía).
+
+### 7.2 Citas comprobadas
+
+| Cita | Resultado |
+|---|---|
+| REG-ORG-0073 art. 64 (suscripción = registro en SIMEJORA), 65 (suscriben… «gobernadores, alcaldes distritales y municipales»), 68 y parágrafo transitorio (SIMEJORA desde el 2.º semestre de 2026; lo de 2025 y antes en STORM), 71 (reporta el representante legal; parágrafo: seguimiento de Control Interno), 74 («exclusivamente a través del módulo SIMEJORA del SIRECI») | **Correctas** |
+| Ley 87 de 1993, art. 12, parágrafo (no participa mediante autorizaciones ni refrendaciones) | **Correcta** |
+| Decreto 648 de 2017: roles del art. 2.2.21.5.3 (liderazgo estratégico, enfoque hacia la prevención, evaluación de la gestión del riesgo, evaluación y seguimiento, relación con entes externos de control) y art. 2.2.21.4.9 lit. i («De seguimiento al plan de mejoramiento, de las contralorías») | **Correctas** |
+| Ley 80, art. 11 num. 3 lit. b | **Correcta con matiz**: el texto dice «los alcaldes municipales y de los distritos capitales»; el «…» del dictamen no cambia el sentido, pero no es cita literal |
+| Ley 80, art. 12 | **Corregida**: el dictamen decía que el normograma marca «el texto original del art. 12 como derogado por el art. 32 de la Ley 1150». Lo derogado es solo la expresión «concurso»; la delegación sigue vigente, con el inciso del art. 21 de la Ley 1150 (el delegante no queda exonerado de control y vigilancia; C-693 de 2008: responde si hay dolo o culpa grave) |
+| Decreto 111 de 1996, art. 110 (modificado por el art. 337 de la Ley 2294 de 2023; delegación en el nivel directivo; se extiende a las entidades territoriales) | **Correcta** |
+| Res. 24.043 (número y fecha) | **Correcta**; ahora además leída (ver 7.3) |
+| `planes-exportar.ts:119-121` (comentario «igual a la plantilla oficial…, 17-nov-2026») | **Correcta** |
+| `planes-exportar.ts:284-293` (dos firmas al pie del PM_01) | **Correcta como descripción de la app**, pero el rótulo «Ordenador del Gasto del Punto de Control» **no es el oficial vigente**: la CGSC lo reemplazó el 24-feb-2025 por «organismo, secretaría, unidad, departamento, entidad o Anexidad», y así está en la plantilla base del repositorio (B46). Ver 7.3 |
+| `planes-exportar.ts:541-542` (F14 con una firma) | **Correcta** |
+| `planes-exportar.ts:789-792` («lo mismo el informe semestral») | **Corregida**: el semestral pone el nombre del ordenador del gasto (`:790`) encima del rótulo «Jefe de Control Interno (copia, art. 11)» (`:798`); no tiene rótulo de ordenador del gasto. Es además un error de la app (nombre bajo un rótulo que no le corresponde) |
+| `planes-exportar.ts:122-123` | Correcta (el texto está en `:123-124`) |
+| `13:26-27`, `13:37`, `20:176`, `39:107-109`, `43:121-124`, `43:134-136`, `43:30-31`, `Oficio.tsx:134-141`, `Oficio.tsx:224-225`, `planes-norma.ts:34-41`, `40:391-425` | **Correctas** |
+| `28:78-82` («plan nace en formulación») | **Correcta con matiz**: `28:80` lo fuerza solo cuando lo crea la dependencia; para Control Interno y admin lo impone la guarda del 40 (rechaza crear en «en_ejecucion», `40:397-400`) |
+| `29:118-121` (citado para «se crea el plan… cargar el informe») | **Débil**: esas líneas son la política para que la dependencia suba documentos al archivo del plan, no la creación del plan |
+
+### 7.3 Lo que la Res. 24.043 sí dice (cierra varios «por verificar»)
+
+- **Art. 4 (responsabilidad, pág. 7):** «El Representante Legal o Jefe de la Entidad, bien sea descentralizada, asimiladas o
+  especiales, las secretarías, departamentos, unidades o dependencias, … conjuntamente con el Jefe del Área adjunta u
+  organismo adscrito, si lo hubiere, … será(n) responsable(s) de suscribir, presentar y verificar el correspondiente Plan
+  de Mejoramiento». Respalda que la dependencia (secretaría) responde junto con el representante legal.
+- **Art. 5 (contenido, pág. 7):** el plan «debe contener la siguiente información, indicada en el Formato PM_01 CGSC,
+  debidamente diligenciada por el representante legal o el jefe del Sujeto de Control»; columnas 1 a 15.
+- **Art. 6 (forma, pág. 9):** por el «SIA Contralorías», «diligenciando el anexo del Formato PM_01 CGSC». **Art. 7:**
+  15 días hábiles desde la radicación del informe final. **Art. 8:** la Oficina de Control Interno es responsable de
+  «que las acciones de mejoramiento propuestas estén encaminadas a eliminar las causas que originaron los hallazgos y debe
+  contar con el registro de esta verificación con el análisis de causas». **Art. 11:** informes semestrales del
+  «Representante Legal del Sujeto de Control Fiscal y/o el Jefe del organismo, dependencia o área correspondiente», con
+  copia al Jefe de Control Interno; columnas 16-18.
+- **Las dos firmas** no están escritas como regla en los artículos leídos (1-11, 19-21); están en el **formato**: la
+  plantilla base (versión del 24-feb-2025) trae «Nombre y firma del representante legal del sujeto de la Vigilancia y
+  Control Fiscal» (B43) y «Nombre y firma del ordenador del gasto del organismo, secretaría, unidad, departamento, entidad
+  o Anexidad» (B46). Así que **la conclusión del dictamen se mantiene** (CGSC: firman el Alcalde y el ordenador del gasto
+  de la dependencia), pero la fuente correcta es la plantilla vigente y el art. 4, no el rótulo de la app.
+- La resolución no dice que la firma sea física ni quién recoge la del Alcalde: sigue como **[P]** (práctica interna).
+- La plantilla base **sí está en el repositorio** (`frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx`); el dictamen
+  decía que no. La plantilla que entrega hoy el SIA (`PM_CGSC_PLANES_MEJORAMIENTO.XLS`, solo con usuario del SIA) no se ha
+  comparado: por verificar.
+
+### 7.4 Afirmaciones que iban más allá de la fuente
+
+1. «El formato PM_01 lleva dos firmas (… ordenador del gasto del **punto de control** = secretario)» apoyado en
+   `planes-exportar.ts:293`: el respaldo era el rótulo desactualizado de la app. Corregido: rótulo oficial vigente y art. 4.
+2. «Lo mismo el informe semestral»: falso (7.2).
+3. Texto propuesto para la ventana y el formulario («ordenador del gasto del punto de control»): debe usar el término
+   vigente «ordenador del gasto del organismo, secretaría o dependencia».
+4. Ley 80 art. 12 «derogado»: corregido (7.2).
+
+Veredicto del validador: el flujo propuesto (revisión de Control Interno sin firmar, vuelve a la dependencia, firman el
+ordenador del gasto y el Alcalde para la CGSC; para la CGR suscribe el Alcalde en SIRECI) **queda respaldado**; las
+correcciones son de fuentes y de términos, no cambian el flujo. Siguen abiertas las preguntas del §6 al DACI (la 1 ya
+puede citar los arts. 4, 5 y 6 de la 24.043 y la plantilla).
