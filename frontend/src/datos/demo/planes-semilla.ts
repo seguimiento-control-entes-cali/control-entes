@@ -257,7 +257,9 @@ export function semillaFormulacion(hoy: string): Pick<DatosPlanes, 'planes' | 'h
     numero_informe: 'EJEMPLO-003',
     radicado_orfeo: '',
     fecha_informe: dia(-10),
-    fecha_suscripcion: dia(5),
+    // Plan en formulación: todavía no se ha firmado, así que no lleva fecha de suscripción (la fecha se anota al
+    // registrar la suscripción, Oficio.tsx). Antes traía dia(5) y la cabecera mostraba una fecha futura.
+    fecha_suscripcion: '',
     estado: 'formulacion',
     observaciones: 'Plan ficticio en formulación: la dependencia formula, Control Interno valida.'
   };
