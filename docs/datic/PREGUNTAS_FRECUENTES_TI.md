@@ -98,7 +98,7 @@ en `docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción
 nueva nazca inactiva y sin rol; después, por decisión de la responsable, se **cerró el registro público** en prueba y
 producción (`disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`; la invitación desde el panel
 de Supabase sigue funcionando; desde Gestión de cuentas, por verificar en prueba; `GOBIERNO_Y_OPERACION.md` §6.1). Las cuentas se crean solo por invitación y el 45 queda como segunda barrera.
-El caso de «invitar» o «activar» sobre una cuenta que no nació por invitación (L-53) está corregido en el código y falta desplegarlo en Supabase. El mismo script 45 quitó a `anon` las 11 funciones `security definer`
+El caso de «invitar» o «activar» sobre una cuenta que no nació por invitación (L-53) está corregido y desplegado en prueba y en producción; falta comprobarlo con un caso real. El mismo script 45 quitó a `anon` las 11 funciones `security definer`
 que podía ejecutar sin sesión. Lo que sigue abierto: sin CSP, contraseñas filtradas sin revisar, el `p_path` ajeno (script 47). Lista completa y priorizada:
 `LIMITACIONES_Y_PENDIENTES.md` §2-§4 (`SEGURIDAD.md` S-1 y S-2).
 
