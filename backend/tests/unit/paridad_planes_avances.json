@@ -1,6 +1,6 @@
 {
   "fuentes": {
-    "frontend/src/dominio/planes.ts": "2cee53fdd6b0a8ad5bbe99a0a152db3d2f7c38802cfdfa0a812834d80531a1f4",
+    "frontend/src/dominio/planes.ts": "120ef368b96d3826300bd0ea36fd4d8a400f59f0d3ba71cdde9ef33d1781520c",
     "frontend/src/dominio/planes-memoria.ts": "d315e3dbe0aeb31dcac3852a37381c12aeb23beffc1ae9d783ad52aea7af0cfa",
     "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb",
     "frontend/src/dominio/huella-archivo.ts": "59a8cba4700db131b0dbbb33129d5b4ab74b7fe4790c91f78d9f9369ae820465"

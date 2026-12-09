@@ -126,7 +126,10 @@ describe('paridad con la 2.x · Planes de mejoramiento (reglas centrales)', () =
         [{ hallazgo_id: 'h-pm-demo-1-1', tipo: 'disciplinaria' }],
         HOY
       );
-      expect(plano(nuestra), p.ejercicio).toEqual(plano(d2.pmCalidad(p, hall, acc)));
+      // Diferencia intencional (8-dic-2026): la 3.0 avisa cuando la descripción (7) del PM_01 pasa de 40 palabras
+      // (comentario C11 de la plantilla oficial); la 2.x no lo hacía
+      const sin40 = nuestra.filter(x => !/el PM_01 pide no más de 40/.test(x.txt));
+      expect(plano(sin40), p.ejercicio).toEqual(plano(d2.pmCalidad(p, hall, acc)));
     }
   });
 });

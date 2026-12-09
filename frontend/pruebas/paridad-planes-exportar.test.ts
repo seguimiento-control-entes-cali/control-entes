@@ -10,9 +10,9 @@ import { semillaPlanes } from '../src/datos/demo/planes-semilla';
 import type { Accion, DatosPlanes, Hallazgo, Plan } from '../src/dominio/planes';
 import {
   faltantesExport,
-  hojaAvanceSemestral,
   hojaPM02,
   hojasF14,
+  NOTA_F14,
   nombreF14,
   nombreSIA,
   type ContextoExport
@@ -120,6 +120,28 @@ d2.S.deps = deps;
 d2.S.user = { email: 'admin.demo@cali.gov.co' };
 Object.assign(d2.PM, { planes: st.planes, hall: st.hallazgos, acc: st.acciones, av: st.avances, v19: true });
 const plano = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
+/**
+ * Hoja de trabajo de la CGR (8-dic-2026, dictamen PLANTILLA_OFICIAL_PLAN_MEJORAMIENTO.md, corrección 8): la 3.0 ya no
+ * escribe el bloque «FIRMA DEL REPRESENTANTE LEGAL / Nombre / Correo» (la CGR no recibe un Excel firmado) y pone en
+ * A1 la nota de que no es el formato oficial. Lo demás debe seguir igual a la 2.x: se quitan solo esas celdas y la
+ * extensión de la hoja (!ref), que cambia porque ya no están las filas de firma.
+ */
+const FIRMA_2X = /^(FIRMA DEL REPRESENTANTE LEGAL|Nombre: .*|Correo electrónico:)$/;
+function sinFirmaNiNota(hojas: Hoja[], nota: boolean): unknown {
+  return plano(
+    hojas.map(h => {
+      if (nota) expect(h['A1']?.v).toBe(NOTA_F14);
+      // también las celdas vacías (''): las filas de firma de la 2.x traían 9 celdas vacías a la izquierda
+      return Object.fromEntries(
+        Object.entries(h).filter(([k, v]) => {
+          if (k === '!ref' || (nota && k === 'A1')) return false;
+          const val = (v as { v?: unknown } | undefined)?.v;
+          return k.startsWith('!') || typeof val !== 'string' || !(val === '' || FIRMA_2X.test(val));
+        })
+      );
+    })
+  );
+}
 const CORTES = [HOY, '2025-12-31', '2026-06-30', '2027-06-30'];
 
 describe('paridad con la 2.x · exportar planes en el formato de la contraloría', () => {
@@ -135,15 +157,31 @@ describe('paridad con la 2.x · exportar planes en el formato de la contraloría
   it('Formularios 14 y 14.1 de la CGR iguales (fórmulas, totales y convenciones)', () => {
     for (const p of st.planes)
       for (const c of CORTES)
-        expect(plano(hojasF14(X, p, c, ctx)), `F14 ${p.id} ${c}`).toEqual(plano(d2.pmSheetsF14(X, p, c)));
-  });
-  it('informe semestral de avance (art. 11) igual', () => {
-    for (const p of st.planes)
-      for (const c of CORTES)
-        expect(plano(hojaAvanceSemestral(X, p, c, ctx)), `${p.id} ${c}`).toEqual(
-          plano(d2.pmSheetAvanceSemestral(X, p, c))
+        expect(sinFirmaNiNota(hojasF14(X, p, c, ctx), true), `F14 ${p.id} ${c}`).toEqual(
+          sinFirmaNiNota(d2.pmSheetsF14(X, p, c), false)
         );
   });
+  it('la hoja de trabajo de la CGR no lleva firmas y dice que no es el formato oficial', () => {
+    for (const p of st.planes)
+      for (const h of hojasF14(X, p, HOY, ctx)) {
+        const textos = Object.entries(h)
+          .filter(([k]) => !k.startsWith('!'))
+          .map(([, v]) => String((v as { v?: unknown }).v ?? ''));
+        expect(
+          textos.some(t => /FIRMA DEL REPRESENTANTE/i.test(t)),
+          p.id
+        ).toBe(false);
+        expect(
+          textos.some(t => /^Correo electrónico/.test(t)),
+          p.id
+        ).toBe(false);
+        expect(h['A1']?.v).toBe(NOTA_F14);
+      }
+    expect(NOTA_F14).toMatch(/No es el formato oficial de la CGR/);
+    expect(NOTA_F14).toContain('SIRECI (REG-ORG-0073 de 2026)');
+  });
+  // Informe semestral (art. 11): desde el 8-dic-2026 va sobre la plantilla oficial del PM_01 (dictamen, corrección 6),
+  // no en la hoja propia de la 2.x; se prueba en src/datos/demo/plantilla-pm01.test.ts y plantilla-cgsc.test.ts.
   it('mismo nombre de archivo para el SIA Contralorías y mismos datos faltantes', () => {
     const casos: Plan[] = [
       ...st.planes,

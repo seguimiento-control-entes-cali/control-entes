@@ -279,6 +279,8 @@ este agente).
 | 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Actualizar los 5 manuales (Word y PDF) al 8-dic-2026, con el flujo de firma corregido | `docs/manuales-al-dia-8dic` |
 | 8-dic-2026 | Validador | Opus | Validar los 5 manuales (cifras de B-44, flujo de firma según el dictamen, estado del 43, formato) y corregir en la misma rama | PR #160 |
+| 8-dic-2026 | Implementador | Opus | Plantilla oficial PM_01: firmas oficiales (representante legal y ordenador del gasto), listas oficiales, semestral sobre la plantilla, sin uniones repetidas, hoja de trabajo para SIRECI | `fix/plantilla-oficial-pm01` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #161 (PM_01 oficial): diff contra el dictamen, Excel propios comparados celda por celda con la plantilla, 13 mutaciones, pruebas en UTC y Bogotá; corrigió la paridad del backend (huella de planes.ts) y agregó la prueba del formulario | PR #161 |
 
 ## Excluido (no es de este proyecto)
 

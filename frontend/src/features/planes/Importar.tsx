@@ -10,7 +10,7 @@ import { fechaColombia, formatoCorto } from '../../dominio/fechas';
 import {
   CONNOTACIONES,
   FORMATOS,
-  TIPOS_EJERCICIO,
+  tiposEjercicioDe,
   txt,
   type DatosPlanes,
   type Plan
@@ -365,7 +365,7 @@ export function VentanaImportar({
                 }}
               />
               <datalist id="pmTiposImp">
-                {TIPOS_EJERCICIO.map(t => (
+                {tiposEjercicioDe(imp.formato).map(t => (
                   <option key={t}>{t}</option>
                 ))}
               </datalist>
