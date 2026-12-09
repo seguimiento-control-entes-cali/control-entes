@@ -85,6 +85,20 @@ var VER = async function (a, sel, ms, hasta) {
   var els = document.querySelectorAll('#tg-lam ' + sel); if (!els.length) { a.clase(sel, 'ver'); return; }
   for (var k = 0; k < els.length && (!hasta || k < hasta); k++) { if (!els[k].classList.contains('ver')) { els[k].classList.add('ver'); if (ms) await a.espera(ms); } }
 };
+// 5.7b · prueba de volumen ×10 con 240 usuarios. Resultado REAL (coordinador, 8-dic-2026, noche): corrida 48195219361 de
+// backend-carga.yml sobre main ccf4d49 (el 00 ya incluye el script 49), parte local, histórico 36.510 filas y 2.040 requerimientos,
+// workers 2, pool 20, meseta 300 s: «Cumple el criterio: SÍ»; 21.258 peticiones (69,3/s); 0 respuestas 5xx; p95 peor = histórico
+// 0,546 s; 366 respuestas 4xx = regla de negocio «Esta acción ya tiene un avance pendiente de validar» (esperadas).
+// Antes del 49: p95 15,81 s en el histórico (docs/backend/PRUEBA_CARGA_B44.md:232, origin/main). Ancho de barra = p95 / 16 s.
+var LAMINA_57B = function () {
+  return L.cab('Prueba de volumen · diez veces más datos', 'Con diez veces más datos, <em>ahora cumple</em>') + '<div class="barras b57">' +
+    L.bar('Antes de la corrección · ×10 · 240', 99, 'p95 15,8 s', 'rojo') + L.bar('Después del script 49 · ×10 · 240', 4, 'p95 0,55 s', 'ok') +
+    '</div><div class="g2" style="margin-top:20px">' +
+    L.tj('fa-screwdriver-wrench', 'Causa encontrada y corregida', 'Una regla de permisos que se evaluaba fila por fila (script 49, 8-dic-2026).', 'ok') +
+    L.tj('fa-circle-check', '0 errores del servidor', '21.258 peticiones en 5 minutos con 240 usuarios a la vez.', 'ok') +
+    '</div><p class="nota it">Prueba en GitHub Actions, base desechable, 8-dic-2026.</p>' +
+    L.fuente('PRUEBA_CARGA_B44.md:232 · corrida 48195219361 de backend-carga.yml (main ccf4d49)');
+};
 var fmtFecha = function (iso) {
   var m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var p = String(iso || '').split('-'); return p.length === 3 ? +p[2] + ' de ' + m[+p[1] - 1] + ' de ' + p[0] : '';
@@ -378,7 +392,7 @@ window.TG_GUION = [
     // M10 · DIAGRAMA 2 · BACKEND: hoy, mañana, seguridad por capas e interruptor
     ['Hoy, la aplicación habla directo con Supabase: base de datos, autenticación y archivos.', async function (a) {
       var supa = function () { return CAJA('Supabase', 'Servicios de datos', ['Base con permisos por fila (RLS)', 'Auth: contraseña y código', 'Storage privado (PDF)', 'Funciones del servidor'], '', ['PostgreSQL 17.11', 'pgcrypto', 'Vault', 'pg_cron 1.6.4', 'pg_net 0.20.4', 'Edge Functions: Deno y TypeScript']); };
-      await a.lamina(L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
+      await a.lamina('<div class="arq2">' + L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
         '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages'], '', ['supabase-js 2.118.0']) + CABLE('HTTPS') + supa() + '</div>' +
         '<div class="arq-fila manana"><span class="arq-et it">Mañana</span>' + CAJA('Navegador', 'La misma 3.0', ['Sin cambios para el usuario']) + CABLE('HTTPS') +
         CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker', 'Preproducción: Render, Virginia', 'Junto a la base de prueba'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
@@ -386,7 +400,7 @@ window.TG_GUION = [
           ESCUDO('fa-weight-hanging', 'Tope de tamaño del cuerpo (413)') + ESCUDO('fa-link', 'Auditoría encadenada') + '</div>' +
         '<div class="g4 grupos">' + SW('Lectura', '2 días') + SW('Requerimientos', '2 días') + SW('Planes', '3 días') + SW('Sistema y cuentas', '1 día') + '</div>' +
         L.fuente('RESUMEN_EJECUTIVO.md:24-35 · backend/Dockerfile:10, :12, :35, :41 · backend/uv.lock · 01_schema.sql:11 · 21_programar_tareas_boveda.sql:25 · supabase/functions/respaldo/index.ts:60 · core/auth_config.py:22 · DISENO_BACKEND.md:145, :659 · core/tope_cuerpo.py:9-11 · ' +
-          'Render, Virginia: /salud/lista «base ok» el 8-dic-2026 · interruptor.ts:2-9, :28 · CONVIVENCIA_SIN_RIESGO.md §4 (:95-100)'));
+          'Render, Virginia: /salud/lista «base ok» el 8-dic-2026 · interruptor.ts:2-9, :28 · CONVIVENCIA_SIN_RIESGO.md §4 (:95-100)') + '</div>');
       await VER(a, '.hoy .it', 380); a.encender('.hoy .cable');
     }, '5.2'],
     ['Mañana, en el medio, nuestro backend en Python y FastAPI; se conecta por grupos, con un interruptor.', async function (a) {
@@ -400,13 +414,13 @@ window.TG_GUION = [
       var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
       var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
-        carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '44 scripts numerados (01 a 48) e instalador 00 · probados con PGlite 0.5.15') +
+        carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '45 scripts numerados (01 a 49) e instalador 00 · probados con PGlite 0.5.15') +
         carp('tests/', 'Reglas, permisos y base · Node 22') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', 'GitHub Actions: 8 flujos · en UTC y America/Bogota') + '</div>' +
         '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 27 tablas, todas con RLS</div><div class="doms">' +
         dom('Requerimientos', 'requerimientos, entes, dependencias, alertas, notificaciones') + dom('Planes', 'planes, hallazgos, acciones, avances, prórrogas') +
         dom('Histórico, directorio y archivo', 'histórico, cargas, directorio, documentos') + dom('Seguridad', 'perfiles, accesos, auditoría encadenada, eventos') +
         '</div><div class="base-p">Copia completa diaria · se conservan 14</div></div>' +
-        L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (44 scripts 01-48 sin 11, 35, 42 ni 43, más el 00) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
+        L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (45 scripts 01-49 sin 11, 35, 42 ni 43, más el 00; git ls-tree origin/main ccf4d49) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
     ['La base tiene veintisiete tablas, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
@@ -428,14 +442,8 @@ window.TG_GUION = [
         L.fuente('GitHub Actions, 8-dic-2026 · corridas 48166960293 (240), 48168539343 y 48169931808 (150), 48163855876 (80), 48165457173 (150, atípica) · ancho = p95 frente a la meta de 2 s'));
       a.ver(0); a.ver(1); a.ver(2); await a.cifra('[data-n]', 1500); await a.verTodo(300);
     }, '5.7a'],
-    ['Con diez veces más datos no cumple. Encontramos la causa y su corrección está en revisión.', async function (a) {
-      await a.lamina(L.cab('Lo que falta · prueba de volumen en una base desechable', 'Con diez veces más datos, <em>no cumple</em>') + '<div class="barras">' +
-        L.bar('Volumen de hoy · 240 usuarios', 7, 'p95 1,2 s', 'ok') + L.bar('Diez veces más datos · 240', 92, 'p95 15,8 s', 'rojo') +
-        '</div><div class="g2" style="margin-top:20px">' +
-        L.tj('fa-magnifying-glass-chart', 'Causa encontrada', 'Una regla de permisos que se evalúa fila por fila.', 'rojo') +
-        L.tj('fa-screwdriver-wrench', 'Corrección en revisión', 'Script 49, con validación de otro agente antes de ejecutarse.') +
-        '</div>' + L.fuente('docs/backend/PRUEBA_CARGA_B44.md:231-232, :286-310 · script 49, PR #149 en validación'));
-      await a.verTodo(400);
+    ['Con diez veces más datos al principio no cumplía. Encontramos la causa, la corregimos en la base, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.', async function (a) {
+      await a.lamina(LAMINA_57B()); await a.verTodo(400);
     }, '5.7b']
   ] },
 
@@ -449,7 +457,7 @@ window.TG_GUION = [
         ag('Seguridad', 'Halló el registro público abierto y soportes visibles entre dependencias.', '1 día', 'Scripts 45, 46 y 47 en producción el 7-dic; registro cerrado', 'SEGURIDAD.md:56, :64') +
         ag('Rendimiento', 'Contó las idas y vueltas a la base por petición.', '36 → 12', 'Viajes por petición (RS-1, PR #147)', 'DISENO_BACKEND.md:2073 · REVISION_SENIOR_8DIC.md:101') +
         ag('Matriz de permisos', 'Revisó cada permiso por rol contra la base.', '2 huecos', 'Prórrogas editables y escalar lo ajeno → script 44', 'MATRIZ_PERMISOS_ROLES.md:283, :291') +
-        ag('Prueba de carga', 'Con diez veces más datos, buscó la consulta lenta.', '2169 → 18 ms', 'Regla de permisos fila por fila → script 49 (en validación)', 'VALIDACION_B44.md:102') +
+        ag('Prueba de carga', 'Con diez veces más datos, buscó la consulta lenta.', '2169 → 18 ms', 'Regla de permisos fila por fila → script 49, en producción el 8-dic', 'VALIDACION_B44.md:102 · SCRIPT_49.md · CLAUDE.md (script 49 ejecutado en prueba y producción el 8-dic-2026)') +
         ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12.', 'No aprueba', '«Registrar la suscripción»; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
         ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
         '</div>');
@@ -461,11 +469,14 @@ window.TG_GUION = [
     // M12
     ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. Las decisiones fueron siempre de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
-        '<div class="cifras" style="margin-bottom:18px"><div class="cf oro it"><b data-n="141">0</b><span>agentes registrados</span></div></div>' +
-        '<div class="barras">' + L.bar('Validan', 100, '67', 'oro') + L.bar('Construyen', 75, '50') + L.bar('Analizan, diseñan, auditan y documentan', 36, '24') + '</div>' +
+        // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
+        // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).
+        '<div class="cf oro it corte"><b>141</b><div class="desg"><span>agentes registrados</span>' +
+          '<ul><li><em>67</em> validadores independientes</li><li><em>50</em> implementadores</li><li><em>24</em> de análisis, diseño, auditoría, documentos y demo</li></ul>' +
+          '<small>Modelos: 107 con Opus y 34 con Sonnet</small></div></div>' +
         '<p class="lead it" style="text-align:center;margin-top:18px">Dirección y decisiones: <em>Erika Yovanna Torres Valencia</em></p>' +
-        L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :22, :24'));
-      a.ver(0); await a.cifra('[data-n]', 1400); await a.verTodo(350);
+        L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :21-24'));
+      await a.verTodo(350);
     }, '6.6']
   ] },
 
@@ -477,7 +488,7 @@ window.TG_GUION = [
       await a.lamina(L.cab('Cómo se entrega', 'Una <em>versión liberada</em>, lista para instalar', 'Después de la conexión y de las pruebas de aceptación.') + '<div class="g3 entrega">' +
         it('fa-tag', 'Versión liberada con etiqueta', 'Al terminar la conexión y las pruebas de aceptación', false) +
         it('fa-box', 'Contenedor del backend', 'Dockerfile listo; la imagen se publica con la versión liberada', true) +
-        it('fa-database', 'Base versionada', '44 scripts numerados y su instalador 00', true) +
+        it('fa-database', 'Base versionada', '45 scripts numerados (01 a 49) y su instalador 00', true) +
         it('fa-window-maximize', 'Aplicación construida', 'La 3.0 lista para publicar', true) +
         it('fa-book', 'Manuales y expediente', 'Instalación, migración y operación, con su fuente', true) +
         it('fa-people-arrows', 'Transferencia de conocimiento', 'Sesiones con el equipo de DATIC', false) +

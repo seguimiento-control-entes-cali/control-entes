@@ -242,3 +242,34 @@
 /* Revisión del público (8-dic-2026, noche): letra mínima 16 px en láminas y pies (ajustado arriba) y nota de la prueba de carga */
 #tg-lam .nota{margin:12px 0 0;font-size:16px;color:#d4a72c;text-align:center}
 #tg-lam .caja{flex-basis:300px;max-width:340px}
+/* Pasada con voz (8-dic-2026, noche) · Diagrama 2 compacto: a 1366x768 todo debe quedar por encima de la barra de
+   subtítulos (y < 640). Letra mínima 16 px intacta; se reducen márgenes, rellenos y el ancho útil de las cajas crece. */
+#tg-lam .arq2 h3{font-size:clamp(26px,2.4vw,40px);margin:4px 0 8px}
+#tg-lam .arq2 .arq-fila{margin:4px 0}
+#tg-lam .arq2 .caja{flex:1 1 340px;max-width:470px;padding:8px 12px;border-radius:12px}
+#tg-lam .arq2 .arq-fila > div.caja:first-of-type{flex:0 1 230px}
+#tg-lam .arq2 .caja b{margin:2px 0 3px}
+#tg-lam .arq2 .caja ul{line-height:1.25}
+#tg-lam .arq2 .tec{gap:3px;margin-top:5px}
+#tg-lam .arq2 .tec span{padding:0 5px;line-height:1.35}
+#tg-lam .arq2 .escudos{margin:6px 0;gap:8px}
+#tg-lam .arq2 .escudo{padding:4px 10px}
+#tg-lam .arq2 .grupos{margin-top:4px;gap:10px}
+#tg-lam .arq2 .grupos .tj{padding:6px 12px;border-radius:12px}
+#tg-lam .arq2 .sw > div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+#tg-lam .arq2 .sw .apagado{margin:0}
+/* La caja de la derecha de cada fila nunca queda a medias: al terminar la animación, opacidad completa */
+#tg-lam .arq2 .caja.it.ver{opacity:1}
+/* 5.7b · barras con etiquetas largas: más ancho y alto para que no se recorten */
+#tg-lam .b57{gap:22px}
+#tg-lam .b57 .bar{grid-template-columns:minmax(260px,400px) 1fr minmax(110px,160px);min-height:52px;line-height:1.3}
+#tg-lam .b57 .bar span{overflow:visible;white-space:normal}
+/* 6.6 · cifra fija y desglose del cuarto corte en la misma tarjeta */
+#tg-lam .cf.corte{display:flex;align-items:center;gap:28px;max-width:900px;margin:0 auto 6px}
+#tg-lam .cf.corte b{font-size:clamp(64px,7vw,110px)}
+#tg-lam .cf.corte .desg span{margin:0 0 6px;font-size:clamp(17px,1.4vw,21px);color:#fff;font-weight:700}
+#tg-lam .cf.corte ul{margin:0;padding-left:18px;color:#cdd9f2;font-size:clamp(16px,1.2vw,19px);line-height:1.45}
+#tg-lam .cf.corte ul em{font-style:normal;font-weight:800;color:#d4a72c}
+#tg-lam .cf.corte small{display:block;margin-top:6px;color:#9db0d6;font-size:16px}
+#tg-lam .b57 .bar > span{align-self:center}
+#tg-lam .cf.corte + .lead{margin:18px auto 0}
