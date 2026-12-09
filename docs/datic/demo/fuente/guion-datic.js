@@ -45,7 +45,7 @@ var rotuloPP = function (a, txt, norma, cl) {
   r.className = 'pp-cap ' + (cl || ''); r.innerHTML = '<b>' + txt + '</b><small>' + norma + '</small>';
 };
 var TRANSFORMACION = [
-  ['La Alcaldía avanza en su transformación digital, y este proceso es de los que más importan.', async function (a) {
+  ['La Alcaldía avanza en su transformación digital, y este proceso es clave.', async function (a) {
     await a.lamina(PAPEL_A_PANTALLA() + '<div class="pp-cap"></div>', { oscuro: true });
     a.ver(0); rotuloPP(a, 'Transformación digital', 'Decreto 767 de 2022 · Plan de Desarrollo de Cali 2024-2027 (DATIC)');
   }, '0b.1'],
@@ -55,14 +55,14 @@ var TRANSFORMACION = [
   ['Cada hallazgo tiene un responsable: la dependencia que gestiona esos recursos debe corregirlo.', function (a) {
     rotuloPP(a, 'Cada hallazgo tiene un responsable', 'Resolución REG-ORG-0073 de 2026 de la CGR, arts. 64-65 (plan de mejoramiento)');
   }, '0b.3'],
-  ['No responder a tiempo a un organismo de control no es un descuido: puede ser una falta disciplinaria.', function (a) {
+  ['No responder a tiempo a un organismo de control puede ser una falta disciplinaria.', function (a) {
     a.clase('.papel', 'vence'); var e = document.querySelector('#tg-lam .papel em'); if (e) e.textContent = 'Plazo vencido';
     rotuloPP(a, 'Puede ser una falta disciplinaria', 'Ley 1952 de 2019 art. 38 num. 8 y art. 39 num. 8', 'alerta');
   }, '0b.4'],
-  ['Y la Contraloría califica si el plan de mejoramiento corrigió de verdad la causa del hallazgo.', function (a) {
+  ['Y la Contraloría califica si el plan corrigió de verdad la causa del hallazgo.', function (a) {
     rotuloPP(a, 'La Contraloría califica la efectividad del plan', 'Resolución REG-ORG-0073 de 2026 de la CGR, art. 75');
   }, '0b.5'],
-  ['Por eso este proceso debía pasar del oficio en papel a una realidad que se ve en segundos.', async function (a) {
+  ['Por eso este proceso debía pasar del papel a una pantalla que responde en segundos.', async function (a) {
     a.ver(1); await a.espera(500); a.ver(2);
     rotuloPP(a, 'Del oficio en papel a la pantalla', 'Control de Entes 3.0');
   }, '0b.6']
@@ -123,7 +123,7 @@ window.TG_GUION = [
         L.fuente('docs/datic/PRESENTACION_DATIC.md:22-23') + '</div>', { oscuro: true });
       await a.verTodo(700);
     }, '0.2'],
-    ['Esta es la historia de cómo dejamos de perseguir los plazos y empezamos a verlos venir.', async function (a) {
+    ['Así dejamos de perseguir los plazos y empezamos a verlos venir.', async function (a) {
       await a.lamina('<div class="centro"><div class="marca-ce">Control de <span>Entes</span></div>' +
         '<p class="lead" style="margin:22px auto 0;text-align:center">Alcaldía Distrital de Santiago de Cali</p></div>', { oscuro: true });
       await a.espera(500); a.clase('.marca-ce', 'ver');
@@ -138,16 +138,16 @@ window.TG_GUION = [
         '</div>' + L.fuente('Relato de la Oficina de la Secretaría Privada · docs/datic/PRESENTACION_DATIC.md:31-32'), { oscuro: true });
       await a.verTodo(650);
     }, '1.1'],
-    ['Allí, una persona con otras funciones revisaba el Excel por muestreo, cada quince días o cada mes.', async function (a) {
+    ['Allí, una persona con otras funciones revisaba el Excel por muestreo.', async function (a) {
       await a.lamina(L.cab('Antes · el Excel de Control Interno', 'Una persona, con otras funciones, por muestreo') + HOJA('lupa') +
         L.fuente('Ilustración con datos de ejemplo · RESUMEN_EJECUTIVO.md:9-10'), { oscuro: true });
       await a.espera(2600); a.clase('.hoja', 'vence');
     }, '1.2'],
-    ['Y la pregunta de cada lunes: ¿qué vence esta semana, y quién debe responder?', async function (a) {
+    ['Y la pregunta de cada lunes: ¿qué vence esta semana, y quién responde?', async function (a) {
       await a.lamina('<div class="pregunta">¿Qué <em>vence</em> esta semana,<br>y <em>quién</em> debe responder?</div>', { oscuro: true });
     }, '1.4'],
     // Transición: el escudo «abre» la app real en vivo (motor: telon + revelar) y M1: «Reproducir» (PantallaMando.tsx:323-324)
-    ['Por eso nació Control de Entes: un tablero que responde esa pregunta apenas se abre.', async function (a) {
+    ['Por eso nació Control de Entes: un tablero que responde esa pregunta al abrirlo.', async function (a) {
       a.telon(); await a.espera(150); await a.lamina(null);
       await a.revelar(); a.rotulo('Centro de mando', 'La app, en vivo');
       await a.clic(/^Reproducir$/); await a.espera(5000); await a.detener();
@@ -162,30 +162,30 @@ window.TG_GUION = [
       await a.verTodo(450);
     }, '1.7'],
     // «Cargar Excel de control» está en Configuración (PantallaConfiguracion.tsx:305; ventana VentanaExcel.tsx:179)
-    ['Los datos llegan del Excel que se alimenta desde ORFEO; se puede cargar cada semana.', async function (a) {
+    ['Los datos llegan del Excel de ORFEO, y se pueden cargar cada semana.', async function (a) {
       await a.lamina(null);
       await a.navegar(/^Configuración$/, '/config');
       await a.marca(/^Cargar Excel de control$/, { sel: 'button' });
       a.rotulo('Cargar Excel de control', 'Configuración');
     }, '1.8'],
-    ['Control de Entes no reemplaza a ORFEO: lo complementa. ORFEO tramita; aquí se vigilan los plazos.', async function (a) {
+    ['No reemplaza a ORFEO: ORFEO tramita; aquí se vigilan los plazos.', async function (a) {
       await a.lamina(L.cab('Complementa, no reemplaza', 'ORFEO tramita; Control de Entes <em>vigila los plazos</em>') + '<div class="g2">' +
         L.tj('fa-inbox', 'ORFEO', 'Radica y tramita las comunicaciones.') +
         L.tj('fa-satellite-dish', 'Control de Entes', 'Vigila plazos, responsables, soportes y planes de mejoramiento.', 'oro') + '</div>', { vidrio: true });
       await a.verTodo(500);
     }, '1.9'],
-    ['También lleva los planes de mejoramiento con la Contraloría de Cali y la General de la República.', async function (a) {
+    ['También lleva los planes de mejoramiento con las contralorías de Cali y de la República.', async function (a) {
       await a.lamina(L.cab('Planes de mejoramiento', 'Con las dos contralorías') + '<div class="g2">' +
         L.tj('fa-landmark', 'Contraloría General de Santiago de Cali', 'Formato PM_01.') +
         L.tj('fa-landmark-flag', 'Contraloría General de la República', 'Formularios 14 y 14.1.') + '</div>' +
         L.fuente('docs/datic/RESUMEN_EJECUTIVO.md:9-10 · PRESENTACION_DATIC.md:23'), { vidrio: true });
       await a.verTodo(500);
     }, '1.10'],
-    ['Usamos datos de ejemplo, sin conexión a la base; en la app real, la base aplica cada regla.', async function (a) {
+    ['Son datos de ejemplo; en la app real, la base aplica cada regla.', async function (a) {
       await a.lamina(null); a.rotulo('Datos de ejemplo', 'Demostración');
       await a.marca(/^Versión de demostración con datos de ejemplo\.$/, { sel: 'b', padre: 1 });
     }, '1.11'],
-    ['Hay cinco perfiles, y cada uno ve solo lo que le corresponde.', async function (a) {
+    ['Hay cinco perfiles; cada uno ve solo lo suyo.', async function (a) {
       a.rotulo('Super administrador: Oficina de la Secretaría Privada', 'Menú completo');
       await a.marca(null, { sel: 'aside nav' });
     }, '1.12'],
@@ -200,15 +200,15 @@ window.TG_GUION = [
   ] },
   // M2: cambio de perfil sin recargar (motor: «Salir» y entrar con la cuenta ficticia); el menú se reduce (dominio/menu.ts:26-81)
   { t: 'Con los ojos del enlace', perfil: 'Enlace de Salud', perfilSub: 'Ejemplo: Secretaría de Salud', rol: ENLACE, ir: '/dependencia', frases: [
-    ['Miren el mismo sistema con los ojos del enlace de la Secretaría de Salud.', async function (a) {
+    ['Así lo ve el enlace de la Secretaría de Salud.', async function (a) {
       await a.marca(null, { sel: 'aside nav' });
     }, '1.14'],
-    ['Solo ve su dependencia. Y eso no lo decide la pantalla: lo decide la base de datos.', async function (a) {
+    ['Solo ve su dependencia. Y no lo decide la pantalla: lo decide la base de datos.', async function (a) {
       await a.marca(/^Secretaría de Salud/, { sel: 'main h2' });
       a.rotulo('Permisos en la base de datos', 'Seguridad');
     }, '1.15'],
     // Registran: admin y enlace; cierran: admin, secretario y enlace; escalan: admin, alcalde, Control Interno y enlace (comun.tsx:81-83)
-    ['Control Interno no registra ni cierra requerimientos: los vigila. En los planes, hace el seguimiento.', async function (a) {
+    ['Control Interno no registra ni cierra requerimientos: los vigila.', async function (a) {
       await a.lamina(L.cab('Control Interno', 'Vigila y hace <em>seguimiento</em>') + '<div class="g2">' +
         L.tj('fa-bell', 'Requerimientos', 'No registra ni cierra: vigila y escala lo que se atrasa.') +
         L.tj('fa-list-check', 'Planes de mejoramiento', 'Hace el seguimiento: revisa y valida; el plan es de la dependencia.', 'oro') + '</div>' +
@@ -225,18 +225,18 @@ window.TG_GUION = [
       await a.elegir('#nrEnte', /^Contraloría General de Santiago de Cali$/);
       await a.escribir('#nrAsu', 'Solicitud de información sobre contratos de prestación de servicios (EJEMPLO)');
     }, '2.1'],
-    ['Radicado el primero de diciembre, con quince días hábiles para responder.', async function (a) {
+    ['Radicado el primero de diciembre, con quince días hábiles.', async function (a) {
       await a.fijar('#nrFr', '2026-12-01');
       await a.escribir('#nrTe', '15');
     }, '2.2'],
     // M3: la fecha límite la calcula la app (sumarHabiles, dominio/dias-habiles.ts:75-83; 8-dic festivo fijo, :31-38).
     // El rótulo muestra lo que calculó la app, no una cifra escrita a mano (con el código real da 2026-12-23).
-    ['La fecha límite se calcula sola: sin fines de semana y sin el festivo del ocho de diciembre.', async function (a) {
+    ['La fecha límite se calcula sola, sin fines de semana ni el festivo del ocho de diciembre.', async function (a) {
       await a.espera(300);
       await a.marca(/^Fecha límite de respuesta$/, { sel: 'label', padre: 1 });
       var f = fmtFecha(a.valor('#nrFl')); if (f) a.rotulo(f, 'Fecha límite calculada');
     }, '2.3'],
-    ['Cada caso entra al semáforo, por ente de control, con sus próximos vencimientos.', async function (a) {
+    ['Entra al semáforo con sus próximos vencimientos.', async function (a) {
       // El subtítulo había subido por el botón Guardar de la ventana: vuelve abajo para no tapar el aviso de datos de ejemplo
       await a.clic(/^Guardar$/); a.rotulo(null); a.abajo();
       await a.navegar(/^Tablero y métricas$/, '/tablero');
@@ -251,7 +251,7 @@ window.TG_GUION = [
       await a.marca(/^Soporte PDF$/, { sel: 'label', padre: 1 });
     }, '2.5'],
     // M4: PDF ficticio adjuntado por el motor; la app calcula la huella SHA-256 y avisa «… cerrado · huella …» (PantallaCarga.tsx:73)
-    ['Del PDF se guarda su huella digital: con ella se prueba después que el soporte no cambió.', async function (a) {
+    ['Del PDF se guarda su huella digital: prueba que el soporte no cambió.', async function (a) {
       await a.marca(/huella SHA-256/, { sel: '.hint' }); await a.espera(900);
       await a.soltar('#cFile', 'soporte-ejemplo.pdf');
       await a.clic(/^Guardar y marcar en verde$/);
@@ -269,12 +269,12 @@ window.TG_GUION = [
       await a.lamina('<div class="frase">El plan es de la <em>dependencia</em>.<small>Control Interno hace el seguimiento: revisa y valida, no aprueba ni refrenda.</small></div>' +
         L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208'), { vidrio: true });
     }, '3.1'],
-    ['El enlace ve lo que le toca hacer y formula el hallazgo uno.', async function (a) {
+    ['El enlace formula el hallazgo uno.', async function (a) {
       await a.lamina(null); a.rotulo('Enlace de Salud', 'Perfil');
       await a.marca(/^Lo que le toca hacer$/, { sel: 'h3', caja: true }); await a.espera(1400);
       await a.clic(/^Formular hallazgo 1 de Actuación especial/);
     }, '3.2'],
-    ['Analiza la causa con los cinco porqués y escribe la causa raíz.', async function (a) {
+    ['Analiza la causa con los cinco porqués.', async function (a) {
       await a.clic(/^Análisis de causa$/);
       await a.elegir(H1 + 'metodo', /^5 porqués$/);
       await a.escribir(H1 + 'raiz', 'No existe un control del término de publicación de los informes de supervisión');
@@ -294,17 +294,17 @@ window.TG_GUION = [
     // rama 43, registra un solo firmante y su diseño va a cambiar). La regla H1 (sin todo validado, el plan no queda como
     // suscrito) se cuenta desde la revisión de cada hallazgo: botones «Validar» y «Devolver» (Formulacion.tsx:172-196).
     // La misma regla en la pantalla (dominio/planes-oficio.ts:82-87, ventana bloqueada) y en la base (40_…sql:421).
-    ['Control Interno la recibe y revisa cada hallazgo: lo valida, o lo devuelve a la dependencia para que lo corrija.', async function (a) {
+    ['Control Interno revisa cada hallazgo: lo valida o lo devuelve para corregirlo.', async function (a) {
       await a.abrirPlan(PLAN);
       a.rotulo('Control Interno revisa: valida o devuelve', 'Control Interno');
       await a.marca(/^Validar$/, { sel: 'button' }); await a.espera(900);
       await a.marca(/^Devolver$/, { sel: 'button' });
     }, '3.5'],
-    ['Mientras falte un hallazgo por validar, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos.', async function (a) {
+    ['Sin todo validado, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos.', async function (a) {
       a.rotulo('La misma regla en la pantalla y en la base de datos', 'Regla en dos capas');
       await a.marca(/^Validar$/, { sel: 'button' });
     }, '3.6'],
-    ['Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos.', async function (a) {
+    ['Lee el análisis, sin cambiarlo, y valida los dos hallazgos.', async function (a) {
       a.rotulo(null);
       await a.clic(/^Ver análisis de causa$/); await a.espera(1800);
       await a.cerrarVentana();
@@ -319,7 +319,7 @@ window.TG_GUION = [
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)
   { t: 'El Despacho consulta', perfil: 'Despacho del Alcalde', perfilSub: 'Consulta: lo ve todo, no cambia nada', rol: DESPACHO, ir: '/planes', frases: [
-    ['Y el Despacho del Alcalde consulta el mismo plan: lo ve todo, pero no cambia nada.', async function (a) {
+    ['El Despacho del Alcalde consulta el plan: lo ve todo, sin cambiar nada.', async function (a) {
       await a.abrirPlan(PLAN);
       await a.marca(null, { sel: '.pm-top' });
       a.rotulo('El Despacho del Alcalde solo consulta: ve todo, no cambia nada', 'Despacho del Alcalde');
@@ -332,17 +332,17 @@ window.TG_GUION = [
       await a.clic(/^Verificar integridad$/);
       await a.marca(/^Cadena íntegra\.$/, { sel: 'b', caja: true });
     }, '4.1'],
-    ['Ahora alteramos a propósito un registro, como haría un intruso.', async function (a) {
+    ['Ahora alteramos un registro, como haría un intruso.', async function (a) {
       a.rotulo('Solo existe en la demostración', 'Simular manipulación');
       await a.clic(/^Simular manipulación$/);
     }, '4.2'],
     // M7: verificación SHA-256 real de la cadena (dominio/auditoria.ts:41-47; prueba frontend/pruebas/auditoria.test.ts:64, :69)
-    ['Verificamos de nuevo: la cadena se rompe justo en el registro alterado.', async function (a) {
+    ['Verificamos: la cadena se rompe justo ahí.', async function (a) {
       await a.clic(/^Verificar integridad$/);
       await a.marca(/^Integridad comprometida\.$/, { sel: 'b', caja: true });
       a.rotulo('Alteración detectada', 'Cadena SHA-256');
     }, '4.3'],
-    ['En la base real, esta auditoría no se puede editar ni borrar desde la aplicación.', async function (a) {
+    ['En la base real, esta auditoría no se puede editar ni borrar.', async function (a) {
       await a.lamina(L.cab('Auditoría', 'Una bitácora que <em>no se puede reescribir</em>') + '<div class="g3">' +
         L.tj('fa-link', 'Encadenada', 'Cada registro lleva la huella SHA-256 del anterior.') +
         L.tj('fa-lock', 'Sin edición ni borrado', 'Desde la aplicación nadie la modifica ni la elimina.') +
@@ -350,14 +350,14 @@ window.TG_GUION = [
         '</div>' + L.fuente('docs/datic/SEGURIDAD.md:46 · RESUMEN_EJECUTIVO.md:38-39'));
       await a.verTodo(400);
     }, '4.4'],
-    ['El Super administrador entra con contraseña y un código de seis dígitos de su aplicación autenticadora.', async function (a) {
+    ['El Super administrador entra con contraseña y un código de seis dígitos.', async function (a) {
       // La base exige el código al Super administrador: supabase/27_admin_exige_codigo.sql:9-12 (la 4.6 se recortó el 8-dic)
       // La auditoría queda en rojo tras la 4.3: se sale de ella detrás de la lámina para que el rojo no acompañe esta frase
       await a.ir('/mando'); await a.lamina(null); a.rotulo('Sin el código, la base no le reconoce el rol (script 27)', 'Ingreso con dos pasos');
       await a.ingresoLento(ADMIN);
     }, '4.5'],
     // M8: comprobado en producción el 7-dic-2026 (CLAUDE.md, «REGISTRO PÚBLICO CERRADO»; SEGURIDAD.md:75-78)
-    ['Nadie puede registrarse solo: el registro público está cerrado. Las cuentas se crean por invitación.', async function (a) {
+    ['Nadie se registra solo: las cuentas se crean por invitación.', async function (a) {
       await a.lamina(L.cab('Cuentas', 'Registro público <em>cerrado</em>', 'Prueba hecha en producción el 7 de diciembre de 2026, con un correo ficticio:') +
         '<div class="consola it"><div class="p">$ registro de una cuenta nueva (correo ficticio)</div>' +
         '<div>respuesta: <span class="r">HTTP 422 · signup_disabled</span></div>' +
@@ -368,7 +368,7 @@ window.TG_GUION = [
     }, '4.7'],
     // 4.8 (cuenta nueva inactiva) pasó a la lámina de la 4.7; 4.9 (PDF por dependencia, celular) RECORTADA el 8-dic-2026:
     // el hallazgo S-1 de los PDF se cuenta en la galería de agentes del capítulo 6.
-    ['Hay una copia completa todos los días, y se guardan las últimas catorce.', async function (a) {
+    ['Hay una copia completa diaria, y se guardan las últimas catorce.', async function (a) {
       await a.lamina(null);
       await a.navegar(/^Configuración$/, '/config');
       await a.marca(/^Copias de seguridad$/, { sel: 'h3', caja: true });
@@ -381,7 +381,7 @@ window.TG_GUION = [
   // y 5.8 (lo que dicen quedó dentro de los diagramas). Cifras y nombres con su fuente en el pie de cada lámina.
   { t: 'Arquitectura, backend y carga', abajo: true, frases: [
     // M9 · DIAGRAMA 1 · FRONTEND
-    ['Por dentro, la aplicación: React y TypeScript, publicada en GitHub Pages e instalable en el celular.', async function (a) {
+    ['Por dentro: React y TypeScript, publicada en GitHub Pages e instalable en el celular.', async function (a) {
       var mod = function (g, s, roles) { return '<div class="mod it" data-roles="' + roles + '"><b>' + g + '</b><span>' + s + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 1 · Frontend', 'La 3.0, <em>por dentro</em>') + '<div class="arq-fila">' +
         CAJA('Navegador · PWA', 'Control de Entes 3.0', ['Publicada en GitHub Pages', 'Instalable y abre sin conexión'], 'nuevo', ['React 18.3.1', 'TypeScript 5.8.3', 'Vite 6.4.5', 'vite-plugin-pwa 2.0.0', 'React Router 7.18.5', 'TanStack Query 5.80.7', 'supabase-js 2.118.0', 'SheetJS 0.20.3', 'pdf.js 3.11.174']) +
@@ -400,7 +400,7 @@ window.TG_GUION = [
       document.querySelectorAll('#tg-lam .mod').forEach(function (m) { if (m.getAttribute('data-roles') !== 'todos') m.classList.add('fuera'); });
     }, '5.1b'],
     // M10 · DIAGRAMA 2 · BACKEND: hoy, mañana, seguridad por capas e interruptor
-    ['Hoy, la aplicación habla directo con Supabase: base de datos, autenticación y archivos.', async function (a) {
+    ['Hoy, la aplicación habla directo con Supabase.', async function (a) {
       var supa = function () { return CAJA('Supabase', 'Servicios de datos', ['Base con permisos por fila (RLS)', 'Auth: contraseña y código', 'Storage privado (PDF)', 'Funciones del servidor'], '', ['PostgreSQL 17.11', 'pgcrypto', 'Vault', 'pg_cron 1.6.4', 'pg_net 0.20.4', 'Edge Functions: Deno y TypeScript']); };
       await a.lamina('<div class="arq2">' + L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
         '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages'], '', ['supabase-js 2.118.0']) + CABLE('HTTPS') + supa() + '</div>' +
@@ -420,7 +420,7 @@ window.TG_GUION = [
       await VER(a, '.escudo', 520);
     }, '5.4'],
     // M11 · DIAGRAMA 3 · ESTRUCTURA: repositorio y base de datos
-    ['Todo vive en un solo repositorio, y cada cambio se prueba automáticamente antes de aceptarse.', async function (a) {
+    ['Todo vive en un repositorio, y cada cambio se prueba solo antes de aceptarse.', async function (a) {
       var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
       var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
@@ -433,14 +433,14 @@ window.TG_GUION = [
         L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (45 scripts 01-49 sin 11, 35, 42 ni 43, más el 00; git ls-tree origin/main ccf4d49) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
-    ['La base tiene veintiséis tablas en producción, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
+    ['Veintiséis tablas en producción, todas con permisos por fila, auditoría y copia diaria.', async function (a) {
       VER(a, '.base', 0); await a.espera(400); await VER(a, '.dom', 320);
     }, '5.6b'],
     // M12 · Prueba real contra control-entes-prueba (Supabase en la nube), desde GitHub Actions. Datos VERIFICADOS por el
     // coordinador leyendo los registros de las corridas (8-dic-2026, noche): 48163855876 (80 usuarios, p95 ≤ 1,07 s, 0 errores
     // en 6.581), 48168539343 y 48169931808 (150, p95 ≤ 1,0 s, 0 errores), 48166960293 (240, p95 ≤ 0,26 s, 0 errores en 21.286)
     // y 48165457173 (150, atípica: no cumplió). Barras con ancho proporcional al p95 frente a la meta de 2 s.
-    ['En la base de prueba en la nube aguantó doscientas cuarenta personas a la vez, respondiendo en menos de un segundo.', async function (a) {
+    ['En la base de prueba en la nube aguantó doscientas cuarenta personas a la vez, en menos de un segundo.', async function (a) {
       var fila = function (u, p95, txt) { return '<div class="bar it ok" style="--w:' + Math.round(p95 / 2 * 100) + '%"><span>' + u + ' usuarios</span>' +
         '<div class="pista"><i></i></div><span class="v">' + txt + '</span></div>'; };
       await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 personas a la vez, <em>en menos de un segundo</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
@@ -453,7 +453,7 @@ window.TG_GUION = [
       // Cifras FIJAS (pasada con voz, 8-dic: el contador iba en 237 mientras la voz decía 240)
       a.ver(0); a.ver(1); a.ver(2); await a.verTodo(300);
     }, '5.7a'],
-    ['Con diez veces más datos al principio no cumplía. Encontramos las causas: una regla de permisos que se evaluaba fila por fila y un solo proceso del servidor. Las corregimos, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.', async function (a) {
+    ['Con diez veces más datos al principio no cumplía. Corregimos las dos causas, una regla de permisos fila por fila y un solo proceso del servidor, y hoy cumple.', async function (a) {
       await a.lamina(LAMINA_57B()); await a.verTodo(400);
     }, '5.7b']
   ] },
@@ -474,9 +474,9 @@ window.TG_GUION = [
         '</div>');
       await VER(a, '.ag', 0, 1);
     }, '6.1'],
-    ['El de seguridad halló el registro abierto y soportes visibles entre dependencias; se corrigieron el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
+    ['El de seguridad halló el registro abierto y soportes visibles entre dependencias: corregido el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
     ['El de rendimiento bajó de treinta y seis a doce los viajes a la base por petición.', async function (a) { await VER(a, '.ag', 0, 3); }, '6.3'],
-    ['La matriz de permisos, la prueba de carga y el experto en Control Interno también cambiaron el rumbo.', async function (a) { await VER(a, '.ag', 900, 7); }, '6.4'],
+    ['La matriz de permisos y el experto en Control Interno también cambiaron el rumbo.', async function (a) { await VER(a, '.ag', 900, 7); }, '6.4'],
     // M12
     ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. La dirección y las decisiones de fondo fueron de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
@@ -494,7 +494,7 @@ window.TG_GUION = [
   // ===== ENTREGA · CÓMO SE ENTREGA (pedido de Erika, 8-dic-2026, noche, por el coordinador) =====
   // Lo que EXISTE hoy y lo que es PLAN se marcan distinto en la lámina. La 7.6 (expediente) quedó dentro de esta lámina.
   { t: 'Cómo se entrega', abajo: true, frases: [
-    ['Al terminar las pruebas de aceptación, entregamos una versión liberada, con su etiqueta.', async function (a) {
+    ['Al terminar las pruebas de aceptación, entregamos una versión liberada.', async function (a) {
       var it = function (ic, b, s, hoy) { return '<div class="tj it ' + (hoy ? '' : 'plan') + '"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b><span>' + s + '</span><em>' + (hoy ? 'Existe hoy' : 'Plan') + '</em></div>'; };
       await a.lamina(L.cab('Cómo se entrega', 'Una <em>versión liberada</em>, lista para instalar', 'Después de la conexión y de las pruebas de aceptación.') + '<div class="g3 entrega">' +
         it('fa-tag', 'Versión liberada con etiqueta', 'Al terminar la conexión y las pruebas de aceptación', false) +
@@ -507,14 +507,14 @@ window.TG_GUION = [
           'docs/datic/Control de Entes - Documentacion tecnica para DATIC.pdf · etiqueta git existente: v3.0-piloto'));
       await VER(a, '.entrega .it', 300, 1);
     }, '7.0a'],
-    ['Contenedor, base versionada, aplicación y manuales, lista para instalar en la infraestructura de DATIC.', async function (a) {
+    ['Contenedor, base versionada, aplicación y manuales, lista para la infraestructura de DATIC.', async function (a) {
       await VER(a, '.entrega .it', 450);
     }, '7.0b']
   ] },
 
   // ===== CAPÍTULO 7 · QUÉ NECESITAMOS DE DATIC Y CIERRE (9:35-10:30) =====
   { t: 'Qué necesitamos de DATIC', abajo: true, frases: [
-    ['De DATIC necesitamos once decisiones; hoy, las cuatro urgentes. Primera: dónde vive la producción.', async function (a) {
+    ['De DATIC necesitamos once decisiones; cuatro urgentes. Primera: dónde vive la producción.', async function (a) {
       var pd = function (n, b, s) { return '<div class="pd it"><div class="n">' + n + '</div><div><b>' + b + '</b><span>' + s + '</span></div></div>'; };
       await a.lamina(L.cab('Qué necesitamos de DATIC · 11 decisiones', 'Las cuatro <em>urgentes</em>') + '<div class="pedidos">' +
         pd(1, 'Dónde vive la producción', 'Hoy, plan gratuito sin garantía. Opciones: Supabase de pago (funciona hoy), Supabase en un servidor de la Alcaldía, o base y backend propios.') +
@@ -526,7 +526,7 @@ window.TG_GUION = [
     }, '7.1'],
     ['Segunda: dónde se instala el backend y quién lo monitorea.', function (a) { a.ver(1); }, '7.3'],
     ['Tercera: el correo institucional para los avisos automáticos, hoy apagados.', function (a) { a.ver(2); }, '7.4'],
-    ['Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC.', function (a) { a.ver(3); }, '7.5']
+    ['Cuarta: la revisión de seguridad y datos personales, con un responsable de DATIC.', function (a) { a.ver(3); }, '7.5']
   ] },
   // CIERRE (Erika, 8-dic-2026, noche): el último momento es de ella. Texto EXACTO del crédito, dicho en dos frases (corte en la
   // coma) y en pantalla limpia con su nombre en grande. Nada después.

@@ -12,6 +12,10 @@
     var s0 = q.get('silencio');
     window.TG_SILENCIO = s0 === '1' ? true : isNaN(+s0) ? s0 : +s0;
   }
+  // RITMO (Erika, 8-dic-2026, noche: «la demo es muy lenta, Salome se demora mucho y se vuelve aburrido»): voz a 1,2
+  // en todas las voces (?vel=1.15 o ?vel=1.25 para ensayar otra sin reconstruir); 200 ms entre frases; sin pausa entre trozos.
+  var VEL = Math.min(1.5, Math.max(0.8, +q.get('vel') || 1.2));
+  var MS_PALABRA = Math.round(375 / VEL); // 375 ms por palabra a velocidad 1 (CONSTRUCCION_DEMO_DATIC.md §6): ≈ 312 ms a 1,2
   var G = window.TG_GUION, paso = 0, frase = 0, pausado = false, gen = 0, sesion = null, temporizador = null, voz = null;
   var $ = function (s) { return document.querySelector(s); };
   var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -32,6 +36,7 @@
       hora: new Date(ahora).toLocaleTimeString('es-CO'), voz: window.TG_SILENCIO ? 'silencio' : voz ? voz.name : 'ninguna', texto: f[0] };
     tiempos.push(r); guardarRegistro();
     console.log('[demo] ' + mmss(r.seg) + ' · frase ' + r.id + ' · ' + r.texto);
+    return r;
   }
   function falta(que, dato) {
     var r = { paso: paso, frase: (G[paso].frases[frase] || [])[2] || paso + '.' + frase, que: que, dato: String(dato) };
@@ -108,7 +113,7 @@
   function botonTexto(re) { return buscar(re, 'button, a'); }
 
   var A = {
-    espera: espera,
+    espera: function (ms) { return vozHecha ? espera(Math.min(ms, 120)) : Promise.race([espera(ms), vozP.then(function () { return espera(120); })]); },
     marca: async function (re, o) {
       o = o || {};
       if (typeof re === 'string') re = new RegExp('^' + re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
@@ -294,7 +299,8 @@
   }
   function partirSub(texto) {
     var pal = texto.split(/\s+/).filter(Boolean), r = [], cur = [];
-    var cabe = function (l) { return l.length <= 26 && lineasDe(l.join(' ')) <= 3; };
+    if (!MOVIL.matches && lineasDe(texto) <= 3) return [texto];
+    var cabe = function (l) { return (!MOVIL.matches || l.length <= 26) && lineasDe(l.join(' ')) <= 3; };
     pal.forEach(function (w) {
       var prueba = cur.concat(w);
       if (!cur.length || cabe(prueba)) { cur = prueba; return; }
@@ -689,13 +695,17 @@
     decir(g);
   }
 
+  var vozHecha = false, vozP = Promise.resolve(), vozOk = null;
   async function decir(g) {
     var p = G[paso], f = p.frases[frase];
-    registrar(f);
+    vozHecha = false; vozP = new Promise(function (r) { vozOk = r; });
+    var reg = registrar(f), t0a = Date.now();
     $('#tg-prog').style.width = (hechas() / totalFrases() * 100) + '%';
     // La pantalla se mueve MIENTRAS la voz dice la frase (sincronizado); se pasa a la siguiente cuando ambas terminan
-    var accion = Promise.resolve().then(function () { return f[1](A); }).catch(function (e) { console.warn('guion', e); });
+    var accion = Promise.resolve().then(function () { return f[1](A); }).catch(function (e) { console.warn('guion', e); })
+      .then(function () { reg.accion = Math.round((Date.now() - t0a) / 100) / 10; guardarRegistro(); }); // segundos de la acción
     hablar(f[0], async function () {
+      vozHecha = true; vozOk();
       await accion;
       // Gancho SOLO para las pruebas automáticas (no existe en la demo normal): mide la pantalla al final de cada frase
       if (typeof window.TG_MEDIR === 'function') { try { await window.TG_MEDIR(f[2] || paso + '.' + frase); } catch (e) {} }
@@ -713,7 +723,7 @@
           if (console.table) { console.table(tiempos.map(function (r) { return { frase: r.id, inicio: mmss(r.seg), capitulo: r.capitulo }; })); if (faltas.length) console.table(faltas); }
           if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 1200);
         }
-      }, 300);
+      }, 200);
     });
   }
 
@@ -771,7 +781,7 @@
     if (!('speechSynthesis' in window)) return;
     voz = elegirVoz(); try { speechSynthesis.cancel(); } catch (e) {}
     var u = new SpeechSynthesisUtterance('Bienvenidos. Esta es la demostración de Control de Entes.');
-    u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.0; u.pitch = 1.0;
+    u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = VEL; u.pitch = 1.0;
     speechSynthesis.speak(u);
   };
   if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = function () { voz = elegirVoz(); mostrarVoz(); };
@@ -791,9 +801,9 @@
     if (window.TG_SILENCIO || vozMuda || !('speechSynthesis' in window)) {
       var ms = function (t) {
         var w = t.split(/\s+/).filter(Boolean).length || 1;
-        if (window.TG_SILENCIO === 'auto') return w * 420;
+        if (window.TG_SILENCIO === 'auto') return w * MS_PALABRA;
         if (window.TG_SILENCIO) return Math.max(1, Math.round((+window.TG_SILENCIO || 1) / partes.length));
-        return w * 400;
+        return w * MS_PALABRA;
       };
       (function mostrar() {
         if (gid !== habla || pausado) return;
@@ -805,14 +815,14 @@
     }
     var listo = false, vigia = null;
     // Pausa breve y natural (350 ms) al terminar cada frase, antes de la siguiente
-    var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); setTimeout(fin, 350); } };
+    var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); fin(); } };
     function decirTrozo(t, intento) {
       if (gid !== habla || pausado) return;
       voz = voz || elegirVoz();
       var u = new SpeechSynthesisUtterance(t), empezo = false, acabo = false;
-      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.0; u.pitch = 1.0;
+      u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = VEL; u.pitch = 1.0;
       vivos.push(u); if (vivos.length > 30) vivos.shift();
-      var seguir = function () { if (acabo) return; acabo = true; clearTimeout(vigia); if (gid === habla && !pausado) setTimeout(siguiente, 60); };
+      var seguir = function () { if (acabo) return; acabo = true; clearTimeout(vigia); if (gid === habla && !pausado) setTimeout(siguiente, 0); };
       u.onstart = function () { empezo = true; fallasVoz = 0; };
       u.onend = seguir;
       u.onerror = function (e) {
@@ -827,7 +837,7 @@
         acabo = true;
         if (intento < 1) { try { speechSynthesis.cancel(); } catch (x) {} setTimeout(function () { decirTrozo(t, intento + 1); }, 150); }
         else if (++fallasVoz >= 2) { enMudo('no arrancó dos veces'); clearTimeout(vigia); hablar(partes.slice(k - 1).join(' '), fin); }
-        else setTimeout(siguiente, 60);
+        else setTimeout(siguiente, 0);
       }, 6000);
       var limite = t.split(/\s+/).length * 700 + 6000;
       (function vigilar(ms) {
