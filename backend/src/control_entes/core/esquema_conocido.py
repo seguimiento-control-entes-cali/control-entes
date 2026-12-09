@@ -317,6 +317,7 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "observaciones",
         "ordenador_gasto",
         "periodo_auditado",
+        "plan_firmado_doc_id",
         "plan_origen_id",
         "puntaje_cgsc",
         "radicado_orfeo",

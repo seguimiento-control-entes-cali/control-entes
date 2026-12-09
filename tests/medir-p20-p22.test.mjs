@@ -27,7 +27,8 @@ for (const [nombre, sql] of [['medir_p20_nombres.sql', P20], ['medir_p22_indices
 }
 
 // --- 2. La base de producción de hoy (sin 32 a 34) con datos escritos solo como texto
-await db.exec(instaladorSin(['32', '33', '34']));
+// (el 51 tampoco: es posterior a la medición y agrega su propia llave con índice, plan_firmado_doc_id)
+await db.exec(instaladorSin(['32', '33', '34', '51']));
 await db.exec(`
   insert into public.historico_requerimientos (vigencia, organismo, ente, oportunidad) values
     (2026, 'Secretaría de Salud Pública',      'Contraloría General de la República', 'A tiempo'),

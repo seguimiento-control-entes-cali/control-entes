@@ -940,6 +940,7 @@ export interface Database {
           suscrito_cargo: string;
           suscripcion_registrada_uid: string | null;
           suscripcion_registrada_at: string | null;
+          plan_firmado_doc_id: string | null;
         };
         Insert: {
           id?: string;
@@ -975,6 +976,7 @@ export interface Database {
           suscrito_cargo?: string;
           suscripcion_registrada_uid?: string | null;
           suscripcion_registrada_at?: string | null;
+          plan_firmado_doc_id?: string | null;
         };
         Update: {
           id?: string;
@@ -1010,6 +1012,7 @@ export interface Database {
           suscrito_cargo?: string;
           suscripcion_registrada_uid?: string | null;
           suscripcion_registrada_at?: string | null;
+          plan_firmado_doc_id?: string | null;
         };
         Relationships: [];
       };
@@ -1399,6 +1402,16 @@ export interface Database {
           p_numero: string;
         };
         Returns: { plan_id: string; ejercicio: string; creado_por: string; fecha_suscripcion: string }[];
+      };
+      pm_cargar_plan_firmado: {
+        Args: {
+          p_plan: string;
+          p_path: string;
+          p_sha256: string;
+          p_tamano: number;
+          p_ordenador_gasto: string;
+        };
+        Returns: string;
       };
       pm_eliminar_plan: {
         Args: {

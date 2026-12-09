@@ -59,6 +59,9 @@ SCRIPTS_19_20_28_31: Final = True
 # Script 43: el backend LEE quién firmó el plan y su escritura (ACTUALIZAR_PLAN) acepta suscrito_nombre y suscrito_cargo
 # (validación del 8-dic-2026); con true la 3.0 los pide y los manda (docs/backend/SCRIPT_43.md §4 y §8).
 ESCRIBE_FIRMANTE_43: Final = True
+# Script 51: el backend lee plan_firmado_doc_id y carga el plan firmado (POST /{plan_id}/plan-firmado); con true la 3.0
+# muestra «En firmas (dependencia)» y exige las dos firmas (docs/backend/SCRIPT_51.md §4).
+CARGA_PLAN_FIRMADO_51: Final = True
 
 
 class PlanRespuesta(BaseModel):
@@ -86,6 +89,7 @@ class PlanRespuesta(BaseModel):
     observaciones: str
     ordenador_gasto: str
     periodo_auditado: str
+    plan_firmado_doc_id: str | None
     plan_origen_id: str | None
     puntaje_cgsc: float | None
     radicado_orfeo: str
@@ -295,6 +299,7 @@ class DatosPlanesRespuesta(BaseModel):
     v28: bool
     v31: bool
     v43: bool
+    v51: bool
     prorrogas: list[ProrrogaRespuesta]
     informes: list[InformeAvanceRespuesta]
     documentos: list[DocumentoArchivoRespuesta]
@@ -345,6 +350,7 @@ async def datos(request: Request, contexto: Annotated[ContextoAcceso, acceso_cua
         v28=SCRIPTS_19_20_28_31,
         v31=SCRIPTS_19_20_28_31,
         v43=ESCRIBE_FIRMANTE_43,
+        v51=CARGA_PLAN_FIRMADO_51,
         **_relacionados(leidos.relacionados),
     )
 

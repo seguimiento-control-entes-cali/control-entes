@@ -1789,6 +1789,10 @@
           "v43": {
             "title": "V43",
             "type": "boolean"
+          },
+          "v51": {
+            "title": "V51",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1802,6 +1806,7 @@
           "v28",
           "v31",
           "v43",
+          "v51",
           "prorrogas",
           "informes",
           "documentos"
@@ -4737,6 +4742,17 @@
             "title": "Periodo Auditado",
             "type": "string"
           },
+          "plan_firmado_doc_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Firmado Doc Id"
+          },
           "plan_origen_id": {
             "anyOf": [
               {
@@ -4846,6 +4862,7 @@
           "observaciones",
           "ordenador_gasto",
           "periodo_auditado",
+          "plan_firmado_doc_id",
           "plan_origen_id",
           "puntaje_cgsc",
           "radicado_orfeo",
@@ -9923,6 +9940,89 @@
         "tags": [
           "planes"
         ]
+      }
+    },
+    "/api/v1/planes/{plan_id}/plan-firmado": {
+      "post": {
+        "operationId": "cargar_plan_firmado_api_v1_planes__plan_id__plan_firmado_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ordenador_gasto",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 200,
+              "title": "Ordenador Gasto",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentoCreado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Carga el plan firmado (PDF del PM_01 con las dos firmas) y el ordenador del gasto (script 51)",
+        "tags": [
+          "planes"
+        ],
+        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-mensaje": "El PDF supera 10 MB"
       }
     },
     "/api/v1/planes/{plan_id}/sia": {

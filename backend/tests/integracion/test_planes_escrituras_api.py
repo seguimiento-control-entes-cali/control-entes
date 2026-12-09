@@ -359,16 +359,40 @@ async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
     )
     _error(r, 422, "Indique el nombre de quien firmó el plan (representante legal o su delegado)")
     assert (await e.fila("pm_planes", PS) or {})["estado"] == "formulacion"
-    r = await e.cliente.put(
-        f"{API}/plan/{PS}",
-        json={
-            "estado": "en_ejecucion",
-            "fecha_suscripcion": "2026-04-01",
-            "suscrito_nombre": " Nombre Ficticio del Alcalde ",
-            "suscrito_cargo": "Alcalde Distrital de Santiago de Cali",
-        },
-        headers=e.h("ci"),
+    firmante = {
+        "estado": "en_ejecucion",
+        "fecha_suscripcion": "2026-04-01",
+        "suscrito_nombre": " Nombre Ficticio del Alcalde ",
+        "suscrito_cargo": "Alcalde Distrital de Santiago de Cali",
+    }
+    # Script 51: el PM_01 lleva también la firma del ordenador del gasto y el plan firmado que carga la dependencia
+    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
+    _error(r, 422, "Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)")
+    await e.interno("update public.pm_planes set ordenador_gasto = 'Ordenador Ficticio' where id = $1::uuid", PS)
+    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
+    _error(
+        r,
+        422,
+        "Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la "
+        "suscripción",
     )
+    assert (await e.fila("pm_planes", PS) or {})["estado"] == "formulacion"
+    # Lo que hace pm_cargar_plan_firmado (el backend aún no tiene esa ruta): PDF del depósito «archivo» y su documento
+    doc, ruta, sec_a = _id(0x2051), f"{PS}/plan_firmado_1.pdf", e.base.cuentas["secA"].id
+    await e.interno(
+        "insert into storage.objects (bucket_id, name, owner) values ('archivo', $1, $2::uuid)", ruta, sec_a
+    )
+    await e.interno(
+        "insert into public.archivo_documentos (id, plan_id, tipo, nombre, path, mime, tamano, sha256, subido_por)"
+        " values ($1::uuid, $2::uuid, 'soporte', 'Plan de mejoramiento firmado.pdf', $3, 'application/pdf', 10,"
+        " repeat('a', 64), $4::uuid)",
+        doc,
+        PS,
+        ruta,
+        sec_a,
+    )
+    await e.interno("update public.pm_planes set plan_firmado_doc_id = $1::uuid where id = $2::uuid", doc, PS)
+    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
     assert (r.status_code, r.json()) == (200, {"id": PS}), r.text
     fila = await e.fila("pm_planes", PS)
     assert fila is not None

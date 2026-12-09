@@ -69,9 +69,20 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    *Nuevo plan* → hallazgos → acciones. La importación muestra una vista previa: formato detectado, datos del
    plan, dependencia reconocida para cada acción (editable), errores que bloquean y avisos. Es atómica: o entra
    todo o nada. No permite importar dos veces el mismo plan. Un plan creado a mano nace «en formulación» y solo pasa a
-   «en ejecución» (Aprobar y suscribir) cuando todos sus hallazgos tienen acciones, no hay observaciones de Control
-   Interno pendientes y Control Interno validó la formulación de cada hallazgo (scripts 39 y 40, decisión de Erika del
-   5-dic-2026). «Importar Excel» es la única forma de registrar un plan que ya está suscrito.
+   «en ejecución» (Registrar la suscripción, script 43) cuando todos sus hallazgos tienen acciones, no hay observaciones
+   de Control Interno pendientes y Control Interno validó la formulación de cada hallazgo (scripts 39 y 40, decisión de
+   Erika del 5-dic-2026). «Importar Excel» es la única forma de registrar un plan que ya está suscrito.
+   **Firmas del plan (script 51, decisión de Erika del 8-dic-2026).** Cuando Control Interno valida todos los hallazgos,
+   el plan queda **«En firmas (dependencia)»** (estado que se muestra; en la base sigue «en formulación») y vuelve a la
+   dependencia: la dependencia lo imprime (*Exportar formato*), recoge las firmas y, en un PM_01 de la CGSC, carga el
+   **plan firmado** en PDF con el nombre del **ordenador del gasto** que firmó (desde *Mis acciones de mejora* →
+   *Planes para firmar*). El PM_01 lleva dos firmas: la del **representante legal** (el Alcalde, o su delegado) y la del
+   **ordenador del gasto** de la dependencia (el secretario). Después **Control Interno** (o el Super administrador como
+   respaldo) revisa y **registra la suscripción**: ve las dos firmas y el PDF; la base no la deja registrar sin el
+   nombre del ordenador del gasto ni sin el PDF firmado que cargó la dependencia. Control Interno no aprueba ni
+   refrenda el plan (Ley 87 de 1993, art. 12, parágrafo): solo registra. El Despacho del Alcalde solo consulta. En los
+   planes de la CGR (F14, SIRECI) y «OTRO» basta el representante legal; el PDF es opcional. Detalle y pasos de
+   instalación: `docs/backend/SCRIPT_51.md`.
 2. **Reportar avance** (solo la dependencia: secretario o enlace, desde *Mis acciones de mejora*; ni Control Interno ni el
    Super administrador reportan, Control Interno revisa; decisión de Erika, 5-dic-2026): fecha de corte, avance acumulado, descripción y soporte (PDF o radicado ORFEO de 10 a 20
    dígitos; al menos uno, y la base también lo exige). Solo en planes suscritos y en hallazgos validados por Control
