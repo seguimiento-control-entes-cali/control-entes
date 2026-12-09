@@ -285,8 +285,8 @@ sequenceDiagram
 **Hallazgos, incidencias y lo sancionatorio** (norma verificada por un agente con las fuentes oficiales el 9-dic-2026;
 CLAUDE.md del proyecto, «PEDIDOS DE ERIKA (9-dic-2026)», frases 1 y 2):
 
-- **Todo hallazgo es administrativo** y va al plan de mejoramiento; además puede tener incidencia **fiscal,
-  disciplinaria, penal u otra** (Res. CGSC 1000.30.00.24.043 de 2024, art. 2, parágrafo único).
+- **Todo hallazgo es administrativo** y va al plan de mejoramiento; además puede tener incidencia
+  **fiscal, disciplinaria, penal u otra** (Res. CGSC 1000.30.00.24.043 de 2024, art. 2, parágrafo único).
 - La app guarda esas **connotaciones** en cada hallazgo (`supabase/13_planes_mejoramiento.sql:51-52`; la opción «otra»
   la agregó `supabase/20_norma_cgsc_y_memoria.sql:33-37`) y los **traslados** a otras autoridades (tabla `pm_traslados`,
   `supabase/18_planes_pdf_y_traslados.sql:14`). La lista técnica de la base incluye también «sancionatoria», aunque

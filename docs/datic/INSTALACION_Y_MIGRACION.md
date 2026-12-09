@@ -121,8 +121,8 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs:1-15`). No se edita a mano.
-2. **Qué contiene hoy** (`main` e0007f8, 9-dic-2026): de los **47 scripts** numerados del 01 al 51, todos salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`). **No
-   contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas)
+2. **Qué contiene hoy** (`main` e0007f8, 9-dic-2026): de los **47 scripts** numerados del 01 al 51, todos salvo los excluidos (`supabase/00_instalar_todo.sql:4-5`).
+   **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas)
    (`scripts/generar-instalador.mjs:24`). Los números 35, 42 y 50 **no existen** en `main` (42 reservado para el cifrado del celular; 50 en el PR #158, sin unir).
 3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
    `psql "<cadena de conexión del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql` (la cadena está en
