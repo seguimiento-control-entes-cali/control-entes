@@ -75,6 +75,9 @@ export interface Plan {
   /** Script 43: quién registró la suscripción en la app y cuándo (los llena la base). */
   suscripcion_registrada_uid?: string | null;
   suscripcion_registrada_at?: string | null;
+  /** Script 51: documento del archivo con el plan firmado (PDF con las dos firmas del PM_01); lo enlaza la base al
+   *  cargarlo la dependencia (pm_cargar_plan_firmado), nunca el formulario del plan. */
+  plan_firmado_doc_id?: string | null;
 }
 export interface Hallazgo {
   id: string;
@@ -187,6 +190,8 @@ export interface DatosPlanes {
   v31?: boolean;
   /** Script 43 instalado (registrar la suscripción con nombre y cargo de quien firmó). */
   v43?: boolean;
+  /** Script 51 instalado (suscripción de un PM_01 con las dos firmas y el plan firmado que carga la dependencia). */
+  v51?: boolean;
   prorrogas?: Prorroga[];
   informes?: InformeAvance[];
   documentos?: DocumentoArchivo[];
@@ -791,6 +796,8 @@ export function columnasInstaladas(
   o: Record<string, unknown>,
   v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28' | 'v43'>
 ) {
+  // Script 51: el plan firmado solo lo enlaza la base (pm_cargar_plan_firmado); el formulario nunca lo manda
+  delete o.plan_firmado_doc_id;
   // Script 43: sin él, la base no tiene dónde guardar quién firmó (se envía como antes)
   if (!v.v43) {
     delete o.suscrito_nombre;

@@ -476,6 +476,11 @@
     },
     {
       "tabla": "pm_planes",
+      "nombre": "idx_pm_planes_plan_firmado_doc_id",
+      "definicion": "CREATE INDEX idx_pm_planes_plan_firmado_doc_id ON public.pm_planes USING btree (plan_firmado_doc_id)"
+    },
+    {
+      "tabla": "pm_planes",
       "nombre": "idx_pm_planes_plan_origen_id",
       "definicion": "CREATE INDEX idx_pm_planes_plan_origen_id ON public.pm_planes USING btree (plan_origen_id)"
     },
@@ -2420,6 +2425,13 @@
       "nula": true,
       "tipo": "uuid",
       "tabla": "pm_planes",
+      "columna": "plan_firmado_doc_id",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_planes",
       "columna": "plan_origen_id",
       "defecto": null
     },
@@ -3208,6 +3220,16 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "004661e32739dc733a4322d749333af4",
+      "nombre": "pm_cargar_plan_firmado",
+      "devuelve": "uuid",
+      "argumentos": "p_plan uuid, p_path text, p_sha256 text, p_tamano bigint, p_ordenador_gasto text",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "92f78456f0b59b3abc1b29ade0b4918a",
       "nombre": "pm_eliminar_plan",
       "devuelve": "void",
@@ -3278,6 +3300,16 @@
       "argumentos": "",
       "configuracion": [
         "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "6ccc05cc0414523dee15a883b49cc273",
+      "nombre": "pm_planes_firmas_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
       ],
       "seguridad_definidor": true
     },
@@ -4299,6 +4331,11 @@
       "definicion": "CREATE TRIGGER trg_pm_suscripcion_registro BEFORE INSERT OR UPDATE OF estado, fecha_suscripcion, suscrito_nombre, suscrito_cargo, suscripcion_registrada_uid, suscripcion_registrada_at ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_suscripcion_guard()"
     },
     {
+      "tabla": "pm_planes",
+      "nombre": "trg_pm_suscripcion_registro_firmas",
+      "definicion": "CREATE TRIGGER trg_pm_suscripcion_registro_firmas BEFORE INSERT OR UPDATE OF estado, formato, ordenador_gasto, plan_firmado_doc_id ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_firmas_guard()"
+    },
+    {
       "tabla": "pm_prorrogas",
       "nombre": "trg_audit_pm_pror",
       "definicion": "CREATE TRIGGER trg_audit_pm_pror AFTER INSERT OR DELETE OR UPDATE ON public.pm_prorrogas FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -4784,6 +4821,11 @@
       "tabla": "pm_planes",
       "nombre": "pm_planes_pkey",
       "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "pm_planes",
+      "nombre": "pm_planes_plan_firmado_doc_id_fkey",
+      "definicion": "FOREIGN KEY (plan_firmado_doc_id) REFERENCES archivo_documentos(id) ON DELETE SET NULL"
     },
     {
       "tabla": "pm_planes",
@@ -5541,6 +5583,16 @@
     },
     {
       "rol": "authenticated",
+      "funcion": "pm_cargar_plan_firmado",
+      "argumentos": "p_plan uuid, p_path text, p_sha256 text, p_tamano bigint, p_ordenador_gasto text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_cargar_plan_firmado",
+      "argumentos": "p_plan uuid, p_path text, p_sha256 text, p_tamano bigint, p_ordenador_gasto text"
+    },
+    {
+      "rol": "authenticated",
       "funcion": "pm_eliminar_plan",
       "argumentos": "p_id uuid"
     },
@@ -5607,6 +5659,11 @@
     {
       "rol": "authenticated",
       "funcion": "pm_papelera",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_firmas_guard",
       "argumentos": ""
     },
     {

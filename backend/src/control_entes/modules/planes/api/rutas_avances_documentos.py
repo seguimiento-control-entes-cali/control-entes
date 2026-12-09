@@ -18,6 +18,9 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:320-353``) 
   20:199-201);
 * ``DELETE /documentos/{id}`` → ``purgarDocumento`` → solo admin (``archivo_doc_purgar``, 20:204-205, y
   ``archivo_borrar``, 20:169-170);
+* ``POST /{plan_id}/plan-firmado?ordenador_gasto=`` (cuerpo = el PDF firmado) → ``cargarPlanFirmado`` → admin,
+  secretario y enlace (``pm_cargar_plan_firmado``, script 51: la dependencia del plan o el Super administrador como
+  respaldo; Control Interno no lo carga, lo revisa y registra la suscripción);
 * ``GET /archivos/inventario`` → ``inventarioArchivos`` → cualquier rol (la RLS de cada tabla recorta);
 * ``GET /archivos/contenido?deposito=&path=`` → ``descargarArchivo`` → cualquier rol (las políticas del depósito).
 
@@ -46,6 +49,7 @@ from control_entes.core.sesion import Rol
 from control_entes.core.tope_cuerpo import entero_de_content_length, tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.planes.aplicacion import avances_documentos as casos
+from control_entes.modules.planes.aplicacion import plan_firmado as casos_firmado
 from control_entes.modules.planes.dominio.avances_documentos import (
     MENSAJE_DOCUMENTO_GRANDE,
     MENSAJE_PDF_GRANDE,
@@ -184,6 +188,30 @@ async def reportar_avance(
         _repositorio(request, contexto), _archivos(request, contexto), str(accion_id), avance, pdf, _reloj_ms
     )
     return AvanceReportado(id=nuevo, hash=huella)
+
+
+@router.post(
+    "/{plan_id}/plan-firmado",
+    status_code=201,
+    response_model=DocumentoCreado,
+    openapi_extra={
+        "requestBody": {"required": True, "content": _PDF_BINARIO},
+        **tope_de_cuerpo(TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE),
+    },
+    summary="Carga el plan firmado (PDF del PM_01 con las dos firmas) y el ordenador del gasto (script 51)",
+)
+async def cargar_plan_firmado(
+    request: Request,
+    plan_id: UUID,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE)],
+    ordenador_gasto: Annotated[str, Query(max_length=casos_firmado.LARGO_MAXIMO_ORDENADOR)] = "",
+) -> DocumentoCreado:
+    contenido = await _cuerpo_con_limite(request, TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE)
+    pdf = PdfRecibido(contenido, _tipo_del_cuerpo(request)) if contenido else None
+    nuevo = await casos_firmado.cargar_plan_firmado(
+        _repositorio(request, contexto), _archivos(request, contexto), str(plan_id), pdf, ordenador_gasto, _reloj_ms
+    )
+    return DocumentoCreado(id=nuevo)
 
 
 @router.post(

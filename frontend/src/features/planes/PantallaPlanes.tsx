@@ -17,7 +17,6 @@ import {
   ALERTA_DIAS,
   CONNOTACIONES,
   ESTADO_AVANCE,
-  ESTADO_PLAN,
   calidadPlan,
   calificacionAccion,
   calificacionCgsc,
@@ -78,7 +77,19 @@ import { VentanaImportar } from './Importar';
 import { SeguimientoDaci } from './SeguimientoDaci';
 import { TabDocumentos, VentanaDocumento, VentanaPapelera } from './Memoria';
 import { TrasladosHallazgo, VentanaTraslado } from './Traslados';
-import { TarjetaOficio, VentanaAprobar, VentanaNotificarPlanes } from './Oficio';
+import {
+  TarjetaFirmas,
+  TarjetaOficio,
+  VentanaAprobar,
+  VentanaNotificarPlanes,
+  VentanaPlanFirmado
+} from './Oficio';
+import {
+  TEXTO_EN_FIRMAS,
+  enFirmas,
+  etiquetaEstadoPlan,
+  puedeCargarPlanFirmado
+} from '../../dominio/plan-firmado';
 import {
   AvisoBajo100,
   LineaProrroga,
@@ -147,6 +158,7 @@ type VentanaPlanes =
   | VentanaNorma
   | { t: 'tras'; tras: Traslado | null; h: Hallazgo }
   | { t: 'aprobar'; p: Plan }
+  | { t: 'firmado'; p: Plan }
   | { t: 'notificar'; dep: number; nombre: string }
   | { t: 'exportar'; p: Plan; fev: string };
 interface Ctx {
@@ -634,7 +646,7 @@ function Resumen({
                 <div className="pm-plan-h">
                   <Contraloria p={p} />
                   <span className={'pill ' + (p.estado === 'cerrado' ? 'verde' : 'neutral')}>
-                    {ESTADO_PLAN[p.estado] || p.estado}
+                    {etiquetaEstadoPlan(p, d)}
                   </span>
                 </div>
                 <h3>{p.ejercicio}</h3>
@@ -933,6 +945,7 @@ function MisAcciones({
         )}
       </div>
       {ctx.d.v28 && <HallazgosPorFormular ctx={ctx} depId={depId} abrirPlan={abrirPlan} />}
+      <PlanesEnFirmas ctx={ctx} depId={depId} abrirPlan={abrirPlan} />
       {(cn.vencida > 0 || cn.proxima > 0) && (
         <div className="hint err" role="alert" style={{ marginBottom: 14 }}>
           <b>
@@ -1012,6 +1025,54 @@ function MisAcciones({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Script 51: planes «En firmas (dependencia)» en los que participa la dependencia. Control Interno ya validó todos los
+ * hallazgos: la dependencia imprime el PM_01, recoge las dos firmas y carga el plan firmado.
+ */
+function PlanesEnFirmas({
+  ctx,
+  depId,
+  abrirPlan
+}: {
+  ctx: Ctx;
+  depId: number | null;
+  abrirPlan: (id: string) => void;
+}) {
+  const l = ctx.d.planes.filter(p => puedeCargarPlanFirmado(p, ctx.d, ctx.rol, depId, ctx.uid));
+  if (!l.length) return null;
+  return (
+    <section className="card" style={{ marginBottom: 14 }}>
+      <h3 style={{ margin: '0 0 6px' }}>Planes para firmar</h3>
+      <div className="hint" style={{ marginBottom: 8 }}>
+        Control Interno validó todos los hallazgos. Imprima el plan (Exportar formato), recoja las firmas y
+        cargue aquí el plan firmado; después Control Interno registra la suscripción.
+      </div>
+      {l.map(p => (
+        <div
+          key={p.id}
+          style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}
+        >
+          <span className="pill neutral">{TEXTO_EN_FIRMAS}</span>
+          <span className="muted" style={{ fontSize: '.8rem', flex: 1, minWidth: 180 }}>
+            {textoCorto(p.ejercicio, 90)}
+          </span>
+          <span className="muted" style={{ fontSize: '.8rem' }}>
+            {p.plan_firmado_doc_id ? 'Plan firmado cargado' : 'Falta cargar el plan firmado'}
+          </span>
+          <button
+            type="button"
+            className={'btn sm' + (p.plan_firmado_doc_id ? '' : ' primary')}
+            aria-label={'Abrir el plan para firmar ' + p.ejercicio}
+            onClick={() => abrirPlan(p.id)}
+          >
+            <Icono nombre="fa-file-signature" /> Abrir
+          </button>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -1584,7 +1645,7 @@ function DetallePlan({
         <div className="pm-plan-h">
           <Contraloria p={p} />
           <span className={'pill ' + (p.estado === 'cerrado' ? 'verde' : 'neutral')}>
-            {ESTADO_PLAN[p.estado] || p.estado}
+            {etiquetaEstadoPlan(p, d)}
           </span>
         </div>
         <h2>{p.ejercicio}</h2>
@@ -1596,7 +1657,17 @@ function DetallePlan({
             </div>
           ))}
         </div>
-        {p.estado === 'formulacion' && (
+        {p.estado === 'formulacion' && enFirmas(p, d) && (
+          <TarjetaFirmas
+            p={p}
+            d={d}
+            rol={ctx.rol}
+            depPropia={ctx.depPropia}
+            uid={ctx.uid}
+            alCargar={() => ctx.abrir({ t: 'firmado', p })}
+          />
+        )}
+        {p.estado === 'formulacion' && !enFirmas(p, d) && (
           <div className="hint" style={{ marginTop: 14 }}>
             <Icono nombre="fa-circle-info" /> <b>Plan en formulación.</b> Cada dependencia formula el análisis
             de causa y las acciones de sus hallazgos y los envía a Control Interno. La calificación y los
@@ -1954,6 +2025,8 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
       <VentanaDocumento planId={w.planId} alCerrar={cerrarVentana} />
     ) : w?.t === 'aprobar' ? (
       <VentanaAprobar p={w.p} d={datos.data} hoy={ctx.hoy} rol={perfil.rol} alCerrar={cerrarVentana} />
+    ) : w?.t === 'firmado' ? (
+      <VentanaPlanFirmado p={w.p} alCerrar={cerrarVentana} />
     ) : w?.t === 'notificar' ? (
       <VentanaNotificarPlanes
         depId={w.dep}

@@ -53,10 +53,10 @@ async function nuevaBase(modo) {
   // Sin el 39 o el 40 también se quita el 49: su protección exige las políticas que dejan 01 a 48 (el 39 cambia las de planes).
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40', '43', '44', '47', '49'])
+      ? instaladorSin(['39', '40', '43', '44', '47', '49', '51'])
       : modo === 'con39'
-        ? instaladorSin(['40', '43', '44', '47', '49'])
-        : instaladorSin(['43'])
+        ? instaladorSin(['40', '43', '44', '47', '49', '51'])
+        : instaladorSin(['43', '51'])
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0], B: deps[1] };
@@ -1265,7 +1265,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49']));
+  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49', '51']));
   const previa = await foto(d);
   const datos = async () =>
     (

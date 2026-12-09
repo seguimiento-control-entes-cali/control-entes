@@ -187,6 +187,8 @@ FORMULAN_PLANES: Final[tuple[Perfil, ...]] = ("admin", "control_interno", "secre
 BORRAN_ACCIONES: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
 # B-36, parte 3: reportan avances solo secretario y enlace (pm_reportar_avance, 47:175-177).
 REPORTAN_AVANCES: Final[tuple[Perfil, ...]] = ("secretario", "enlace")
+# Script 51: el plan firmado lo carga la dependencia del plan o el Super administrador (respaldo); Control Interno no
+CARGAN_PLAN_FIRMADO: Final[tuple[Perfil, ...]] = ("admin", "secretario", "enlace")
 _PLAN_EN_EJECUCION = {
     "formato": "PM_01_CGSC",
     "contraloria": "Contraloría ficticia de la matriz B-26",
@@ -726,6 +728,16 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
             f"/api/v1/planes/acciones/{UUID_INEXISTENTE}/avances?fecha_corte=2026-10-05&cantidad=1"
             "&descripcion=Avance+ficticio+de+la+matriz&radicado_orfeo=2026111000000999"
         ),
+    ),
+    FilaMatriz(
+        "POST",
+        "/api/v1/planes/{plan_id}/plan-firmado",
+        "roles: admin, enlace, secretario",
+        usa_base=True,
+        esperado=_con_rol(404, CARGAN_PLAN_FIRMADO),
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}/plan-firmado?ordenador_gasto=Ordenador+ficticio",
+        contenido=PDF_MINIMO,
+        cabeceras={"Content-Type": "application/pdf"},
     ),
     FilaMatriz(
         "POST",

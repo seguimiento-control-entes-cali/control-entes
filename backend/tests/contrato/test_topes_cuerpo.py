@@ -45,6 +45,7 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("POST", "/api/v1/planes/acc"): D,
     ("PUT", "/api/v1/planes/acc/{accion_id}"): D,
     ("POST", "/api/v1/planes/acciones/{accion_id}/avances"): TAMANO_MAXIMO_SOPORTE,
+    ("POST", "/api/v1/planes/{plan_id}/plan-firmado"): TAMANO_MAXIMO_SOPORTE,  # script 51
     ("POST", "/api/v1/planes/avances/{avance_id}/revision"): D,
     ("POST", "/api/v1/planes/documentos"): TAMANO_MAXIMO_DOCUMENTO,
     ("PATCH", "/api/v1/planes/documentos/{documento_id}"): D,

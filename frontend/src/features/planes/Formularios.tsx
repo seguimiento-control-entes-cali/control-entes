@@ -42,6 +42,7 @@ import {
   type Plan
 } from '../../dominio/planes';
 import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
+import { bloqueosDosFirmas } from '../../dominio/plan-firmado';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
@@ -148,9 +149,19 @@ export function VentanaPlan({
   });
   const [ocupado, setOcupado] = useState(false);
   // H1: toda ENTRADA a «En ejecución» (al crear, desde formulación o desde cerrado) pide los mismos requisitos que
-  // «Aprobar y suscribir»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
+  // «Registrar la suscripción»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
+  // Script 51: desde formulación, un PM_01 pide además el ordenador del gasto (el del formulario) y el plan firmado que
+  // cargó la dependencia (reabrir un plan cerrado no los pide, igual que la base).
   const entraAEjecucion = !p || p.estado !== 'en_ejecucion';
-  const bloqueosEjecucion = p && entraAEjecucion ? revisionAprobacion(p, d).bloqueos : [];
+  const bloqueosEjecucion =
+    p && entraAEjecucion
+      ? [
+          ...revisionAprobacion(p, d).bloqueos,
+          ...(d.v43 && p.estado === 'formulacion'
+            ? bloqueosDosFirmas({ ...p, formato: f.formato, ordenador_gasto: f.ordenador_gasto }, d)
+            : [])
+        ]
+      : [];
   const ofrecerEjecucion = !entraAEjecucion || (!!p && bloqueosEjecucion.length === 0);
   const cambiar = (k: keyof typeof f) => (ev: { target: { value: string } }) =>
     setF({ ...f, [k]: ev.target.value });

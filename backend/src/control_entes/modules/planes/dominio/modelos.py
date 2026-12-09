@@ -138,6 +138,7 @@ COLUMNAS_PLANES: Final[tuple[Columna, ...]] = (
     Columna("observaciones", "text", False),
     Columna("ordenador_gasto", "text", False),
     Columna("periodo_auditado", "text", False),
+    Columna("plan_firmado_doc_id", "uuid", True),
     Columna("plan_origen_id", "uuid", True),
     Columna("puntaje_cgsc", "numeric(6,2)", True),
     Columna("radicado_orfeo", "text", False),

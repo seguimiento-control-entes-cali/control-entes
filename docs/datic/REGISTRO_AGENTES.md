@@ -281,6 +281,8 @@ este agente).
 | 8-dic-2026 | Validador | Opus | Validar los 5 manuales (cifras de B-44, flujo de firma según el dictamen, estado del 43, formato) y corregir en la misma rama | PR #160 |
 | 8-dic-2026 | Implementador | Opus | Plantilla oficial PM_01: firmas oficiales (representante legal y ordenador del gasto), listas oficiales, semestral sobre la plantilla, sin uniones repetidas, hoja de trabajo para SIRECI | `fix/plantilla-oficial-pm01` |
 | 9-dic-2026 | Validador | Opus | Validar el PR #161 (PM_01 oficial): diff contra el dictamen, Excel propios comparados celda por celda con la plantilla, 13 mutaciones, pruebas en UTC y Bogotá; corrigió la paridad del backend (huella de planes.ts) y agregó la prueba del formulario | PR #161 |
+| 8-dic-2026 | Implementador | Opus | Rediseñar el registro de la suscripción con las dos firmas del PM_01 (ordenador del gasto y Alcalde) y el plan firmado que carga la dependencia: script 51, 3.0, pruebas y documentos | `feat/suscripcion-dos-firmas` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #162 (script 51, dos firmas del PM_01 y plan firmado): puesta al día con main, 26 mutaciones en PGlite, regla H3 agregada al 51, 3.0 sin el 51 y formulario «Editar plan», backend; informe en VALIDACION_PR_162.md | PR #162 |
 
 ## Excluido (no es de este proyecto)
 
