@@ -18,6 +18,7 @@ PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se reg
 PRUEBAS.push('activar-solo-por-funcion-48.test.mjs'); // script 48: una cuenta inactiva solo se activa por la función gestion-cuentas (O1, PGlite)
 PRUEBAS.push('politicas-rls-rapidas-49.test.mjs'); // script 49: políticas RLS con (select …), una llamada por consulta y no por fila (B-44, PGlite)
 PRUEBAS.push('registrar-suscripcion-43.test.mjs'); // script 43: registrar la suscripción con nombre y cargo de quien firmó (PGlite)
+PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 
 let fallas = 0;

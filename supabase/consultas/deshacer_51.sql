@@ -22,11 +22,11 @@ begin
   if not exists (select 1 from pg_proc p
                   where p.oid = to_regprocedure('public.pm_planes_firmas_guard()')
                     and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))
-                        = 'fd59de2584ad5189fda669ab7ee5e27e')
+                        = 'd846eea8cd62e55c02ccd1d723833a1b')
      or not exists (select 1 from pg_proc p
                      where p.oid = to_regprocedure('public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)')
                        and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))
-                           = 'd586ba62d0e8a6f83c1cb975b73638e3') then
+                           = '75100d2bedd0d5f8c3023729b3e80813') then
     raise exception 'Las funciones no son las del script 51. No se cambió nada.';
   end if;
   if not exists (select 1 from pg_trigger t

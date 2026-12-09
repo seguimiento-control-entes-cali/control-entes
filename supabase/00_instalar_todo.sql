@@ -7720,8 +7720,8 @@ do $$
 declare
   -- funciones de este script: huella md5 sin CR ni espacios al final de línea
   v_huellas constant jsonb := jsonb_build_object(
-    'pm_planes_firmas_guard', 'fd59de2584ad5189fda669ab7ee5e27e',
-    'pm_cargar_plan_firmado', 'd586ba62d0e8a6f83c1cb975b73638e3');
+    'pm_planes_firmas_guard', 'd846eea8cd62e55c02ccd1d723833a1b',
+    'pm_cargar_plan_firmado', '75100d2bedd0d5f8c3023729b3e80813');
   r record;
 begin
   if to_regclass('public.pm_planes') is null or to_regclass('public.archivo_documentos') is null then
@@ -7878,7 +7878,7 @@ begin
   if v_uid is null or v_plan.id is null
      or not (v_rol = 'admin'
              or (v_rol in ('secretario', 'enlace')
-                 and (v_plan.created_by = v_uid
+                 and (coalesce(v_plan.created_by = v_uid, false)
                       or exists (select 1 from public.pm_hallazgos h where h.plan_id = p_plan and h.dependencia_id = v_dep)
                       or exists (select 1 from public.pm_acciones a where a.plan_id = p_plan and a.dependencia_id = v_dep)))) then
     raise exception 'Solo la dependencia del plan carga el plan firmado';
@@ -8037,10 +8037,10 @@ select
              and c.conkey = array[(select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
                                      and attname = 'plan_firmado_doc_id')]::int2[])             as llave_al_archivo,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
-    where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'fd59de2584ad5189fda669ab7ee5e27e'              as huella_guarda_firmas,
+    where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'd846eea8cd62e55c02ccd1d723833a1b'              as huella_guarda_firmas,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
     where oid = 'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)'::regprocedure)
-    = 'd586ba62d0e8a6f83c1cb975b73638e3'                                                                           as huella_carga,
+    = '75100d2bedd0d5f8c3023729b3e80813'                                                                           as huella_carga,
   (select bool_and(prosecdef and proconfig = array['search_path=""']) from pg_proc
     where oid in ('public.pm_planes_firmas_guard()'::regprocedure,
                   'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)'::regprocedure)) as security_definer_sin_ruta,
