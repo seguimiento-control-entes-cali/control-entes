@@ -274,6 +274,7 @@ este agente).
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
 | 8-dic-2026 | Implementador | Opus | Script 50 integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2) | PR #158 (`feat/script-50-integridad-planes`) |
+| 8-dic-2026 | Validador | Opus | Validar script 50 integridad del hallazgo y de la acción (mutaciones propias, deshacer, convivencia con el 43) | PR #158 (`docs/backend/VALIDACION_SCRIPT_50.md`) |
 
 ## Excluido (no es de este proyecto)
 

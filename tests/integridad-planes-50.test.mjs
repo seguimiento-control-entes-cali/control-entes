@@ -209,6 +209,9 @@ async function bateria(d) {
   chk('A-1 (sigue) el Super administrador reasigna un hallazgo en borrador', res(r[1]), 1);
   r = await flujo(d, [HALL('secA', H1, `dependencia_id = ${DEP.B}`)]);
   chk('A-1 la dependencia no se quita su hallazgo (antes lo frenaba la política; ahora el 50, primero)', /row-level security/.test(res(r[0])) ? 'RLS' : res(r[0]), E('RLS', M.dep));
+  // Validador del 50: también con el hallazgo ENVIADO (no solo validado); el paso sin usuario lo pone en «enviado»
+  r = await flujo(d, [['sql', `update public.pm_hallazgos set formulacion_estado = 'enviado' where id = '${H3}'`], HALL('ci', H3, `dependencia_id = ${DEP.A}`)]);
+  chk('A-1 (validador) Control Interno cambia la dependencia de un hallazgo ENVIADO', res(r[1]), E(1, M.dep));
 
   // ---------------- A-2 · el texto de la Contraloría y el plan ----------------
   const textos = [
@@ -227,6 +230,9 @@ async function bateria(d) {
   }
   r = await flujo(d, [HALL('enlA', H1, `causa_metodo = 'cinco_porques', causa_raiz = 'Falta de control', causa_documento = 'acta.pdf', causa_detalle = '{"p1":"x"}'`)]);
   chk('A-2 (sigue) la dependencia formula su análisis de causa', res(r[0]), 1);
+  // Validador del 50: la regla vale también para el enlace (no solo para el secretario)
+  r = await flujo(d, [HALL('enlA', H1, `descripcion = 'Texto suavizado por el enlace'`)]);
+  chk('A-2 (validador) el enlace cambia la descripción de su hallazgo en borrador', res(r[0]), E(1, M.texto));
   r = await flujo(d, [HALL('secA', H1, `numero = numero, descripcion = descripcion, cuantia = 1000.5, causa_raiz = 'Igual'`)]);
   chk('A-2 (sigue) mandar las mismas columnas sin cambiarlas no cuenta', res(r[0]), 1);
   r = await flujo(d, [HALL('ci', H3, `plan_id = '${P2}'`), HALL('admin', H1, `plan_id = '${P2}'`)]);
@@ -260,6 +266,15 @@ async function bateria(d) {
     ]
   ]);
   chk('M-1 la dependencia crea una acción con una observación de Control Interno inventada', res(r[0]), E(1, M.obs));
+  // Validador del 50: sin texto de observación, solo con el estado «atendida»
+  r = await flujo(d, [
+    [
+      'enlA',
+      `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin, obs_ci, obs_ci_estado)
+       values ('${P1}', '${H1}', ${DEP.A}, 'PRUEBA · acción con estado de observación', '2026-02-01', '2026-12-31', '', 'atendida') returning 1`
+    ]
+  ]);
+  chk('M-1 (validador) el enlace crea una acción con la observación ya «atendida» (sin texto)', res(r[0]), E(1, M.obs));
   r = await flujo(d, [
     [
       'secA',
@@ -302,6 +317,12 @@ async function bateria(d) {
     LEER(`select coalesce(daci_verificacion, '-') || coalesce(daci_fecha::text, '-') || daci_por as v from public.pm_acciones where id = '${AC1}'`)
   ]);
   chk('M-2 (sigue) quitar la verificación deja todo vacío', res(r[1]), '--');
+  // Validador del 50: quitar la verificación mandando una fecha (el navegador) también deja la fecha vacía
+  r = await flujo(d, [
+    ACC('ci', AC1, `daci_verificacion = null, daci_fecha = '2026-06-01', daci_observacion = ''`),
+    LEER(`select coalesce(daci_fecha::text, '-') as v from public.pm_acciones where id = '${AC1}'`)
+  ]);
+  chk('M-2 (validador) quitar la verificación con una fecha escrita deja la fecha vacía', res(r[1]), E('2026-06-01', '-'));
   r = await flujo(d, [ACC('secA', AC1, `daci_por = 'x'`)]);
   chk('M-2 (sigue, 31) la dependencia no toca la verificación del DACI', res(r[0]), 'La verificación de las metas la registra Control Interno');
 
@@ -318,6 +339,9 @@ async function bateria(d) {
   chk('B-1 (control) la dependencia no ve el archivo huérfano de Control Interno', res(r[0]), 0);
   chk('B-1 la dependencia registra la ruta del archivo de Control Interno', res(r[1]), E(1, M.docRuta));
   chk('B-1 … y desde ahí lo lee', res(r[2]), E(1, 0));
+  // Validador del 50: la regla vale también para el enlace (no solo para el secretario)
+  r = await flujo(d, [DOC('enlA', P1, huerfano)]);
+  chk('B-1 (validador) el enlace registra la ruta del archivo de Control Interno', res(r[0]), E(1, M.docRuta));
   const fuera = `general/2026/propia-2.pdf`;
   r = await flujo(d, [['sql', `insert into storage.objects (bucket_id, name, owner) values ('archivo', $1, $2)`, [fuera, U.secA[0]]], DOC('secA', P1, fuera)]);
   chk('B-1 la dependencia registra un archivo suyo fuera de la carpeta del plan', res(r[1]), E(1, M.docRuta));
