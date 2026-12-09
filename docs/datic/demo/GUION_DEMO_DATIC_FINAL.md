@@ -278,6 +278,72 @@ conectado a la 3.0; `RESUMEN_EJECUTIVO.md:29`).
 
 ---
 
+## 4b. Recorte por ritmo (Erika, 8-dic-2026, noche: «la demo es muy lenta… se vuelve aburrido»)
+
+Qué cambió (rama `feat/demo-datic-construccion`, commit 65359ff y siguiente):
+
+- **Voz más rápida:** velocidad 1,2 en todas las voces (`motor.js`, `VEL`; se puede probar otra con `?vel=1.15` o
+  `?vel=1.25`, entre 0,8 y 1,5). Cómo suena con Salome: **por verificar** en la pasada con voz de Erika.
+- **Sin silencios muertos:** 200 ms entre frases (antes 300 ms más 350 ms al terminar la voz), sin pausa entre trozos, y
+  las esperas de cada paso se cortan cuando la voz ya terminó (`A.espera`). En el escritorio la frase no se parte si cabe
+  en 3 líneas; en el celular se sigue partiendo.
+- **Frases más cortas:** 44 de 68 frases recortadas; de 1055 a 898 palabras. Se conservan sin cambio la apertura (0.1, 0.2),
+  la 3.8 (texto exacto de Erika), el crédito final (7.8a y 7.8b) y los momentos fuertes (bloqueo H1, auditoría que se
+  rompe, 240 usuarios, diagramas, agentes, entrega). Donde una corrección de contenido de la revisión DATIC chocaba con
+  un recorte, ganó la corrección, dicha en corto (5.6b «veintiséis tablas en producción», 5.7b «las dos causas», 5.7a
+  «usuarios simulados», 6.6 «la dirección y las decisiones de fondo fueron de Erika»).
+- **Duración estimada con voz: 5:57** (antes de las correcciones finales). Método: pasada `?silencio=1` en Edge sin ventana a
+  1366x768 que mide lo que tarda la acción de cada frase; por frase, máx(voz, acción) + transición + 200 ms; voz = palabras ×
+  312 ms (375 ms a velocidad 1, `CONSTRUCCION_DEMO_DATIC.md` §3, entre 1,2) + 300 ms de arranque (suposición, **por
+  verificar**). La duración real solo se sabe con la voz de Salome.
+
+| Frase | Antes (palabras) | Después (palabras) |
+| ----- | ---------------- | ------------------ |
+| 0b.1 | La Alcaldía avanza en su transformación digital, y este proceso es de los que más importan. (16) | La Alcaldía avanza en su transformación digital, y este proceso es clave. (12) |
+| 0b.4 | No responder a tiempo a un organismo de control no es un descuido: puede ser una falta disciplinaria. (18) | No responder a tiempo a un organismo de control puede ser una falta disciplinaria. (14) |
+| 0b.5 | Y la Contraloría califica si el plan de mejoramiento corrigió de verdad la causa del hallazgo. (16) | Y la Contraloría califica si el plan corrigió de verdad la causa del hallazgo. (14) |
+| 0b.6 | Por eso este proceso debía pasar del oficio en papel a una realidad que se ve en segundos. (18) | Por eso este proceso debía pasar del papel a una pantalla que responde en segundos. (15) |
+| 0.4 | Esta es la historia de cómo dejamos de perseguir los plazos y empezamos a verlos venir. (16) | Así dejamos de perseguir los plazos y empezamos a verlos venir. (11) |
+| 1.2 | Allí, una persona con otras funciones revisaba el Excel por muestreo, cada quince días o cada mes. (17) | Allí, una persona con otras funciones revisaba el Excel por muestreo. (11) |
+| 1.4 | Y la pregunta de cada lunes: ¿qué vence esta semana, y quién debe responder? (14) | Y la pregunta de cada lunes: ¿qué vence esta semana, y quién responde? (13) |
+| 1.6 | Por eso nació Control de Entes: un tablero que responde esa pregunta apenas se abre. (15) | Por eso nació Control de Entes: un tablero que responde esa pregunta al abrirlo. (14) |
+| 1.8 | Los datos llegan del Excel que se alimenta desde ORFEO; se puede cargar cada semana. (15) | Los datos llegan del Excel de ORFEO, y se pueden cargar cada semana. (13) |
+| 1.9 | Control de Entes no reemplaza a ORFEO: lo complementa. ORFEO tramita; aquí se vigilan los plazos. (16) | No reemplaza a ORFEO: ORFEO tramita; aquí se vigilan los plazos. (11) |
+| 1.10 | También lleva los planes de mejoramiento con la Contraloría de Cali y la General de la República. (17) | También lleva los planes de mejoramiento con las contralorías de Cali y de la República. (15) |
+| 1.11 | Usamos datos de ejemplo, sin conexión a la base; en la app real, la base aplica cada regla. (18) | Son datos de ejemplo; en la app real, la base aplica cada regla. (13) |
+| 1.12 | Hay cinco perfiles, y cada uno ve solo lo que le corresponde. (12) | Hay cinco perfiles; cada uno ve solo lo suyo. (9) |
+| 1.14 | Miren el mismo sistema con los ojos del enlace de la Secretaría de Salud. (14) | Así lo ve el enlace de la Secretaría de Salud. (10) |
+| 1.15 | Solo ve su dependencia. Y eso no lo decide la pantalla: lo decide la base de datos. (17) | Solo ve su dependencia. Y no lo decide la pantalla: lo decide la base de datos. (16) |
+| 1.16 | Control Interno no registra ni cierra requerimientos: los vigila. En los planes, hace el seguimiento. (15) | Control Interno no registra ni cierra requerimientos: los vigila. (9) |
+| 2.2 | Radicado el primero de diciembre, con quince días hábiles para responder. (11) | Radicado el primero de diciembre, con quince días hábiles. (9) |
+| 2.3 | La fecha límite se calcula sola: sin fines de semana y sin el festivo del ocho de diciembre. (18) | La fecha límite se calcula sola, sin fines de semana ni el festivo del ocho de diciembre. (17) |
+| 2.4 | Cada caso entra al semáforo, por ente de control, con sus próximos vencimientos. (13) | Entra al semáforo con sus próximos vencimientos. (7) |
+| 2.6 | Del PDF se guarda su huella digital: con ella se prueba después que el soporte no cambió. (17) | Del PDF se guarda su huella digital: prueba que el soporte no cambió. (13) |
+| 3.2 | El enlace ve lo que le toca hacer y formula el hallazgo uno. (13) | El enlace formula el hallazgo uno. (6) |
+| 3.3 | Analiza la causa con los cinco porqués y escribe la causa raíz. (12) | Analiza la causa con los cinco porqués. (7) |
+| 3.5 | Control Interno la recibe y revisa cada hallazgo: lo valida, o lo devuelve a la dependencia para que lo corrija. (20) | Control Interno revisa cada hallazgo: lo valida o lo devuelve para corregirlo. (12) |
+| 3.6 | Mientras falte un hallazgo por validar, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos. (22) | Sin todo validado, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos. (19) |
+| 3.7 | Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos. (13) | Lee el análisis, sin cambiarlo, y valida los dos hallazgos. (10) |
+| 3.9 | Y el Despacho del Alcalde consulta el mismo plan: lo ve todo, pero no cambia nada. (16) | El Despacho del Alcalde consulta el plan: lo ve todo, sin cambiar nada. (13) |
+| 4.2 | Ahora alteramos a propósito un registro, como haría un intruso. (10) | Ahora alteramos un registro, como haría un intruso. (8) |
+| 4.3 | Verificamos de nuevo: la cadena se rompe justo en el registro alterado. (12) | Verificamos: la cadena se rompe justo ahí. (7) |
+| 4.4 | En la base real, esta auditoría no se puede editar ni borrar desde la aplicación. (15) | En la base real, esta auditoría no se puede editar ni borrar. (12) |
+| 4.5 | El Super administrador entra con contraseña y un código de seis dígitos de su aplicación autenticadora. (16) | El Super administrador entra con contraseña y un código de seis dígitos. (12) |
+| 4.7 | Nadie puede registrarse solo: el registro público está cerrado. Las cuentas se crean por invitación. (15) | Nadie se registra solo: las cuentas se crean por invitación. (10) |
+| 4.10 | Hay una copia completa todos los días, y se guardan las últimas catorce. (13) | Hay una copia completa diaria, y se guardan las últimas catorce. (11) |
+| 5.1 | Por dentro, la aplicación: React y TypeScript, publicada en GitHub Pages e instalable en el celular. (16) | Por dentro: React y TypeScript, publicada en GitHub Pages e instalable en el celular. (14) |
+| 5.2 | Hoy, la aplicación habla directo con Supabase: base de datos, autenticación y archivos. (13) | Hoy, la aplicación habla directo con Supabase. (7) |
+| 5.6a | Todo vive en un solo repositorio, y cada cambio se prueba automáticamente antes de aceptarse. (15) | Todo vive en un repositorio, y cada cambio se prueba solo antes de aceptarse. (14) |
+| 5.6b | La base tiene veintiséis tablas en producción, todas con permisos por fila, auditoría encadenada y copia diaria. (17) | Veintiséis tablas en producción, todas con permisos por fila, auditoría y copia diaria. (13) |
+| 5.7a | En la base de prueba en la nube aguantó doscientas cuarenta personas a la vez, respondiendo en menos de un segundo. (21) | En la base de prueba en la nube aguantó doscientos cuarenta usuarios simulados a la vez, en menos de un segundo. (20) |
+| 5.7b | Con diez veces más datos al principio no cumplía. Encontramos las causas: una regla de permisos que se evaluaba fila por fila y un solo proceso del servidor. Las corregimos, y hoy cumple: doscientas cuarenta personas, en menos de un segundo. (41) | Con diez veces más datos al principio no cumplía. Corregimos las dos causas, una regla de permisos fila por fila y un solo proceso del servidor, y hoy cumple. (29) |
+| 6.2 | El de seguridad halló el registro abierto y soportes visibles entre dependencias; se corrigieron el mismo día. (17) | El de seguridad halló el registro abierto y soportes visibles entre dependencias: corregido el mismo día. (16) |
+| 6.4 | La matriz de permisos, la prueba de carga y el experto en Control Interno también cambiaron el rumbo. (18) | La matriz de permisos y el experto en Control Interno también cambiaron el rumbo. (14) |
+| 7.0a | Al terminar las pruebas de aceptación, entregamos una versión liberada, con su etiqueta. (13) | Al terminar las pruebas de aceptación, entregamos una versión liberada. (10) |
+| 7.0b | Contenedor, base versionada, aplicación y manuales, lista para instalar en la infraestructura de DATIC. (14) | Contenedor, base versionada, aplicación y manuales, lista para la infraestructura de DATIC. (12) |
+| 7.1 | De DATIC necesitamos once decisiones; hoy, las cuatro urgentes. Primera: dónde vive la producción. (14) | De DATIC necesitamos once decisiones; cuatro urgentes. Primera: dónde vive la producción. (12) |
+| 7.5 | Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC. (15) | Cuarta: la revisión de seguridad y datos personales, con un responsable de DATIC. (13) |
+
 ## 5. Lo que se recortó y por qué (para el PDF)
 
 | Recortado (de la fase 1)                                                                                             | Por qué                                                                                 | Dónde queda                                               |

@@ -94,7 +94,7 @@ var VER = async function (a, sel, ms, hasta) {
 // Antes del 49: p95 15,81 s en el histórico (docs/backend/PRUEBA_CARGA_B44.md:232, origin/main). Ancho de barra = p95 / 16 s.
 var LAMINA_57B = function () {
   return L.cab('Prueba de volumen · diez veces más datos', 'Con diez veces más datos, <em>ahora cumple</em>') + '<div class="barras b57">' +
-    L.bar('Antes · 1 proceso · ×10 · 240', 99, 'p95 15,8 s', 'rojo') + L.bar('Después · 2 procesos + script 49 · ×10 · 240', 4, 'p95 0,55 s', 'ok') +
+    L.bar('Antes · ×10 · 240 · 1 proceso, 10 conexiones', 99, 'p95 15,8 s', 'rojo') + L.bar('Después · script 49 + 2 procesos, 20 conexiones', 4, 'p95 0,55 s', 'ok') +
     '</div><p class="nota chica it">Con cien veces más datos todavía no cumple: siguiente tarea de rendimiento.</p>' +
     '<div class="g2" style="margin-top:16px">' +
     L.tj('fa-screwdriver-wrench', 'Dos causas, corregidas', 'Una regla de permisos que se evaluaba fila por fila (script 49) y un solo proceso del servidor (ahora 2, con 20 conexiones).', 'ok') +
@@ -440,10 +440,10 @@ window.TG_GUION = [
     // coordinador leyendo los registros de las corridas (8-dic-2026, noche): 48163855876 (80 usuarios, p95 ≤ 1,07 s, 0 errores
     // en 6.581), 48168539343 y 48169931808 (150, p95 ≤ 1,0 s, 0 errores), 48166960293 (240, p95 ≤ 0,26 s, 0 errores en 21.286)
     // y 48165457173 (150, atípica: no cumplió). Barras con ancho proporcional al p95 frente a la meta de 2 s.
-    ['En la base de prueba en la nube aguantó doscientas cuarenta personas a la vez, en menos de un segundo.', async function (a) {
+    ['En la base de prueba en la nube aguantó doscientos cuarenta usuarios simulados a la vez, en menos de un segundo.', async function (a) {
       var fila = function (u, p95, txt) { return '<div class="bar it ok" style="--w:' + Math.round(p95 / 2 * 100) + '%"><span>' + u + ' usuarios</span>' +
         '<div class="pista"><i></i></div><span class="v">' + txt + '</span></div>'; };
-      await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 personas a la vez, <em>en menos de un segundo</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
+      await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 usuarios simulados a la vez, <em>en menos de un segundo</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
         '<div class="cifras" style="margin-bottom:16px"><div class="cf oro it"><b>240</b><span>usuarios a la vez</span></div>' +
         '<div class="cf ok it"><b>0</b><span>errores en 21.286 peticiones</span></div>' +
         '<div class="cf ok it"><b>0,26</b><span>segundos (p95, como máximo)</span></div></div>' +

@@ -285,6 +285,17 @@ subtítulo tapaba la tarjeta de copias. Los 2 se corrigieron.
 en un iPhone físico**: voces, desbloqueo de la voz, `100dvh` y márgenes seguros. Lo mismo vale para la voz real de un
 Android: las voces de la prueba fueron simuladas.
 
+## 8b. Ritmo (Erika, 8-dic-2026, noche)
+
+Detalle y tabla de recortes en `GUION_DEMO_DATIC_FINAL.md` §4b. En `motor.js`: `VEL` (velocidad 1,2; `?vel=` de 0,8 a 1,5),
+`MS_PALABRA = round(375 / VEL)` para el modo sin voz, 200 ms entre frases, trozos encadenados sin pausa, `A.espera` que se
+corta al terminar la voz, sin troceo en el escritorio si la frase cabe en 3 líneas, y `__tg.tiempos()` con lo que tardó la
+acción de cada frase (`accion`, en segundos).
+
+Pasadas `?silencio=1` (armado de prueba d2a8a26d…, 8-dic-2026, noche): iPhone 390x844 y portátil 1366x768, 68 frases,
+FIN, 0 elementos no encontrados, 0 faltas, 0 excepciones, 0 subtítulos de más de 3 líneas, 0 problemas. Estimado con
+voz: 5:57 (solo voz 5:01); método en §4b del guion.
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la
