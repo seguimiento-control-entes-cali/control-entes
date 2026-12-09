@@ -414,6 +414,5 @@ sequenceDiagram
 
 - Versión de Deno de las Edge Functions en Supabase. (`pgcrypto` en producción: 1.3, verificado el 7-dic-2026.)
 - (Resuelto: `tests/e2e/recorrido.py` usa Playwright para Python, sin versión fijada, `tests/e2e/recorrido.py:5`, `:13`.)
-- La validez de los diagramas Mermaid se revisó a mano; no se renderizaron en esta tarea (el repositorio no trae
-  `mermaid` instalado).
+- La validez de los diagramas Mermaid se revisó a mano; en este PDF se dibujan con Mermaid 11.17.2, instalado solo para armarlo (no queda en el repositorio).
 - (Resuelto: la 2.6.2 se retiró el 20-nov-2026, `src/index.html:5-23`.)

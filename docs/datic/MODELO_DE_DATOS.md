@@ -1589,5 +1589,5 @@ editor SQL del proyecto, guardar el resultado y ejecutar `npm run bd:huella -- -
 - En producción (columnas `avisos_*` y rol `ce_app` ya verificados: ver evidencias): ejecución de los scripts 27 a 31;
   las 3 funciones de P-16 sin resolver; que el **texto** de las 13 políticas de `storage.objects` sea igual al del
   repositorio (el número, 13, ya está verificado: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
-- La validez del Mermaid de §4 se revisó a mano (tipos sin paréntesis ni comas, nombres con guion bajo); no se pudo
-  renderizar en esta tarea porque el repositorio no trae `mermaid` instalado.
+- La validez del Mermaid de §4 se revisó a mano (tipos sin paréntesis ni comas, nombres con guion bajo); en este PDF se dibuja
+  con Mermaid 11.17.2, instalado solo para armarlo (no queda en el repositorio).

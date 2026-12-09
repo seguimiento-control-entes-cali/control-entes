@@ -285,10 +285,7 @@ librería de IA en `package.json`, `frontend/package.json` ni `backend/pyproject
 implementador escribe código y pruebas, **otro** agente lo valida repitiendo las pruebas y buscando errores, y un auditor
 revisa cada bloque como lo haría DATIC; ningún agente valida su propio trabajo. La cadena de control de cada cambio:
 implementador en una rama → validador distinto (repite pruebas y prueba mutaciones) → pruebas obligatorias de GitHub →
-auditor DATIC → base de prueba antes de producción → todo queda en GitHub. Cifra de agentes: **141 en el cuarto corte**
-(8-dic-2026, 3:25 a. m., validado por otro agente: 50 implementadores, 67 validadores, 24 de análisis, diseño, auditoría
-y documentos); después, el registro anota 25 más hasta el 9-dic-2026 (166 en total), **sin validar todavía como quinto
-corte**; la cifra es un mínimo (`REGISTRO_AGENTES.md`, «Cifra» y «Anotados después del cuarto corte»). Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable
+auditor DATIC → base de prueba antes de producción → todo queda en GitHub. Cifra de agentes: **204 agentes al 9-dic-2026, 7:22 a. m.** (conteo validado por otro agente el 9-dic con el método de `REGISTRO_AGENTES.md`: 158 con Opus, 39 con Sonnet y 7 consultas web con Haiku; la misma cifra que dice la demo; el corte escrito anterior fue 141, el 8-dic a las 3:25 a. m.); la cifra es un mínimo. Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable
 (CLAUDE.md, reglas de Supabase y de `git push`). Todo el historial está en el repositorio.
 
 **¿Qué datos de producción vio la herramienta?** Desde el 4-dic-2026, con autorización de la responsable, el conector de
@@ -309,12 +306,12 @@ Font Awesome, fuentes SIL OFL), pero **falta agregar** los de la 3.0 y el backen
 
 ---
 
-## Datos por completar por Erika
+## Datos por definir
 
 1. ~~Número de cuentas en producción y cuántas están activas (pregunta 1).~~ Completado con la evidencia del 7-dic-2026
    (32 perfiles, 4 activos; `evidencias/produccion_conteos_2026-12-07.md`).
 2. Responsable y horario de soporte acordados con DATIC (pregunta 19).
 3. Costo del plan de GitHub de la organización y del servidor definitivo (pregunta 23; el provisional de Render ya tiene
    precio de lista).
-4. Nombre y cargo con que debe figurar quien desarrolló la aplicación (pregunta 29).
+4. ~~Nombre y cargo con que debe figurar quien desarrolló la aplicación (pregunta 29).~~ Completado con el crédito que aprobó Erika el 8-dic-2026.
 5. Titularidad de los derechos sobre el código, según Jurídica (pregunta 30).

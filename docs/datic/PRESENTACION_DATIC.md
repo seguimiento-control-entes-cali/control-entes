@@ -132,12 +132,7 @@
   desarrolló con IA, pero al funcionar no usa IA** (búsqueda en `frontend/src`, `src/js`, `backend/src` y `supabase/`, 9-dic-2026:
   solo comentarios que citan `CLAUDE.md`; `GOBIERNO_Y_OPERACION.md` §11).
 - **Contenido:** cadena de control: implementador en una rama → validador distinto (pruebas y mutaciones) → pruebas
-  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **141 en el cuarto corte**
-  (8-dic-2026, 3:25 a. m., validado): 50 implementadores, 67 validadores
-  independientes y 24 de análisis, diseño, auditoría, documentos y demo; 107 con Opus y 34 con Sonnet; más el coordinador. Cifra mínima: antes
-  de las sesiones con registro pudo haber otros. Después del cuarto corte el registro anota 25 más hasta el 9-dic-2026 (166 en total;
-  14 de ellos hasta el 8-dic, 9:30 a. m.), **por validar como quinto corte** (`REGISTRO_AGENTES.md`): actualizar esta cifra con
-  el quinto corte validado antes de la cita. 140 PR, 138 unidos, 1 abierto (#84) y 1 cerrado sin unir (API de
+  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **204 agentes al 9-dic-2026, 7:22 a. m.** (conteo validado por otro agente el 9-dic con el método de `REGISTRO_AGENTES.md`: 158 con Opus, 39 con Sonnet y 7 consultas web con Haiku; la misma cifra que dice la demo; el corte escrito anterior fue 141, el 8-dic a las 3:25 a. m.); más el coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 140 PR, 138 unidos, 1 abierto (#84) y 1 cerrado sin unir (API de
   GitHub, 8-dic-2026 14:33 UTC = 9:33 a. m. de Colombia; actualizar antes de la cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2 o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los
   validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
@@ -185,4 +180,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio)                                                                                                    | §8.1                      |
 | ¿Qué pasa si Supabase falla?            | Copia externa cifrada semanal y restauración probada; falta acordar tiempos                                                                                                                                   | §7, §9 punto 5            |
 | ¿Se puede instalar en casa?             | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6          |
-| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 141 en el cuarto corte (8-dic-2026). Al funcionar no usa IA                                       | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 204 agentes al 9-dic-2026. Al funcionar no usa IA                                       | §6; `REGISTRO_AGENTES.md` |
