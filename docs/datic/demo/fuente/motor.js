@@ -311,7 +311,8 @@
     var l = [].slice.call(document.querySelectorAll('#tg-lam ' + (sel || '[data-n]')));
     if (!l.length) { falta('cifra', sel || '[data-n]'); return; }
     var fmt = function (v, d) { return v.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }); };
-    var dur = ms || 1600, t0 = performance.now();
+    // Tope de 0,6 s (pasada con voz, 8-dic-2026): la cifra debe estar completa antes de que la voz la diga
+    var dur = Math.min(ms || 600, 600), t0 = performance.now();
     await new Promise(function (ok) {
       (function cuadro(t) {
         var x = Math.min(1, (t - t0) / dur), k = 1 - Math.pow(1 - x, 3);

@@ -437,13 +437,14 @@ window.TG_GUION = [
       var fila = function (u, p95, txt) { return '<div class="bar it ok" style="--w:' + Math.round(p95 / 2 * 100) + '%"><span>' + u + ' usuarios</span>' +
         '<div class="pista"><i></i></div><span class="v">' + txt + '</span></div>'; };
       await a.lamina(L.cab('Prueba en la nube · base de prueba', '240 personas a la vez, <em>en menos de un segundo</em>', 'Meta de Erika: 240 usuarios a la vez y respuesta en menos de 2 segundos.') +
-        '<div class="cifras" style="margin-bottom:16px"><div class="cf oro it"><b data-n="240">0</b><span>usuarios a la vez</span></div>' +
+        '<div class="cifras" style="margin-bottom:16px"><div class="cf oro it"><b>240</b><span>usuarios a la vez</span></div>' +
         '<div class="cf ok it"><b>0</b><span>errores en 21.286 peticiones</span></div>' +
-        '<div class="cf ok it"><b data-n="0.26" data-dec="2">0</b><span>segundos (p95, como máximo)</span></div></div>' +
+        '<div class="cf ok it"><b>0,26</b><span>segundos (p95, como máximo)</span></div></div>' +
         '<div class="barras">' + fila(240, 0.26, 'p95 ≤ 0,26 s') + fila(150, 1.0, 'p95 ≤ 1,0 s (2 corridas)') + fila(80, 1.07, 'p95 ≤ 1,07 s') + '</div>' +
         '<p class="nota it">4 de 5 corridas cumplieron; una atípica, de 150 usuarios, en estudio.</p>' +
         L.fuente('GitHub Actions, 8-dic-2026 · corridas 48166960293 (240), 48168539343 y 48169931808 (150), 48163855876 (80), 48165457173 (150, atípica) · ancho = p95 frente a la meta de 2 s'));
-      a.ver(0); a.ver(1); a.ver(2); await a.cifra('[data-n]', 1500); await a.verTodo(300);
+      // Cifras FIJAS (pasada con voz, 8-dic: el contador iba en 237 mientras la voz decía 240)
+      a.ver(0); a.ver(1); a.ver(2); await a.verTodo(300);
     }, '5.7a'],
     ['Con diez veces más datos al principio no cumplía. Encontramos la causa, la corregimos en la base, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.', async function (a) {
       await a.lamina(LAMINA_57B()); await a.verTodo(400);

@@ -278,3 +278,5 @@
 #tg-lam .bar{height:auto;min-height:40px;overflow:visible;background:none;border-radius:0}
 #tg-lam .bar > span{height:auto;align-self:center}
 #tg-lam .nota.chica{font-size:16px;color:#cdd9f2;margin-top:10px}
+/* Diagrama 2: la etiqueta «rol ce_app» del cable se lee completa (antes la tapaba a medias la caja del backend) */
+#tg-lam .arq2 .cable{flex:0 0 118px;position:relative;z-index:1}
