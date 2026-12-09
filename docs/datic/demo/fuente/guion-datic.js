@@ -604,7 +604,7 @@ window.TG_GUION = [
       await a.lamina(L.cab('Agentes registrados al 9-dic-2026, 7:22 a. m.', 'Ninguno se aprueba <em>a sí mismo</em>') +
         // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
         // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).
-        '<div class="cf oro it corte"><b>204</b><div class="desg"><span>agentes registrados (conteo por validar)</span>' +
+        '<div class="cf oro it corte"><b>204</b><div class="desg"><span>agentes registrados (conteo validado, 9-dic-2026)</span>' +
           '<ul><li>Último corte validado (8-dic-2026): <em>141</em> · <em>67</em> validadores, <em>50</em> implementadores, <em>24</em> de análisis y documentos</li><li>Después: QA de pruebas integrales, expertos en normas y más validadores</li></ul>' +
           '<small>Modelos (204): 158 con Opus, 39 con Sonnet y 7 con Haiku</small></div></div>' +
         '<p class="lead it" style="text-align:center;margin-top:18px">Dirección y decisiones: <em>Erika Yovanna Torres Valencia</em></p>' +
