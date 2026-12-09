@@ -68,7 +68,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 - **PostgreSQL real sin Supabase:** las pruebas de base usan PGlite (PostgreSQL compilado para Node), indicado con la
   variable `CE_PGLITE`; si falta, **se omiten y lo dicen** (`tests/rls.test.mjs`). En GitHub no se omiten:
   el flujo instala PGlite 0.5.15 y fija `CE_PGLITE`. Simulan de Supabase los roles
-  `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid` y `storage`.
+  `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid()` y `storage`.
 - **Los 25 archivos de la batería** (`tests/ejecutar-pruebas.cjs`):
 
 | Grupo                        | Archivos                                                                                                                                                               | Qué cubren                                                                                                                                                                                  |
@@ -116,7 +116,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
   base es un error y no una omisión (`backend/tests/integracion/conftest.py`; `backend/README.md`).
 - `pytest` corre con `--strict-markers --strict-config` (`backend/pyproject.toml`).
 - **Candados del SQL:** una prueba lee el árbol sintáctico de todo `src/control_entes` y falla si alguien arma SQL con texto
-  (f-strings, `+`, `%`, `.format`), si el primer argumento de una consulta no es un texto literal o constante, o si el
+  (f-strings, `+`, `%`, `.format()`), si el primer argumento de una consulta no es un texto literal o constante, o si el
   cambio de identidad (`set role`, `set_config`, `request.jwt`, `pm.interno`) aparece fuera de `core/contexto_bd.py`
   (`backend/tests/unit/test_candados_sql.py`).
 
@@ -162,7 +162,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 - **Permisos mínimos:** `backend.yml` declara `permissions: contents: read` y solo el trabajo `publicar` escribe paquetes
   (`.github/workflows/backend.yml`). `pruebas.yml` y `frontend.yml` **no declaran `permissions`**
   (hallazgo F-4).
-- **Acciones fijadas por huella:** sí en `backend.yml` (por ejemplo `actions/checkout@11d5960…`, `:28`); **no** en
+- **Acciones fijadas por huella:** sí en `backend.yml` (por ejemplo `actions/checkout@11d5960…`); **no** en
   `pruebas.yml`, `frontend.yml`, `publicar.yml` y `copia-externa.yml`, que usan etiquetas como
   `@v4` (hallazgo F-3).
 

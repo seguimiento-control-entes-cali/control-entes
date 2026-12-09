@@ -131,15 +131,15 @@
   (`frontend/src/datos/supabase/index.ts`); el enlace del correo se canjea con `verifyOtp`  y la persona define
   la nueva contraseña.
 - **Invitaciones y cuentas** (función `supabase/functions/gestion-cuentas/index.ts`):
-  - Solo la atiende un Super administrador activo con sesión `aal2` (`:54-62`); si no, 401 o 403.
-  - Solo correos `@cali.gov.co` (`:21`, `:25-28`) y nombre completo (`:29`); roles de una lista cerrada (`:22`).
-  - `invitar`: `inviteUserByEmail` con regreso a `SITIO_URL` (`:102-105`); la persona define su propia contraseña.
+  - Solo la atiende un Super administrador activo con sesión `aal2`; si no, 401 o 403.
+  - Solo correos `@cali.gov.co` y nombre completo; roles de una lista cerrada.
+  - `invitar`: `inviteUserByEmail` con regreso a `SITIO_URL`; la persona define su propia contraseña.
   - `preparar`: crea la cuenta **bloqueada** (`ban_duration: '876000h'`) con una contraseña aleatoria que nadie conoce
-    (`:128-131`; `claveAleatoria`, `:30`).
+    (`claveAleatoria`).
   - Cambio de titular de una dependencia: el correo pasa al nuevo titular y la contraseña anterior se reemplaza por una
-    aleatoria (`:175-176`).
-  - Activar o desactivar: bloquea o desbloquea en Auth (`:239-240`).
-  - Cada acción queda en `cuentas_eventos` (`:70-71`), tabla auditada (`supabase/10_cuentas.sql`).
+    aleatoria.
+  - Activar o desactivar: bloquea o desbloquea en Auth.
+  - Cada acción queda en `cuentas_eventos`, tabla auditada (`supabase/10_cuentas.sql`).
 - `SITIO_URL` de producción apunta a la dirección `/v3/`.
 
 ### 1.6 Creación automática del perfil (hallazgo S-2)
@@ -205,7 +205,7 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 | 48     | Una cuenta inactiva solo se activa por la acción «activar» de `gestion-cuentas` (o el SQL Editor); un cambio directo por la API con sesión de usuario, aunque sea del Super administrador, se rechaza (42501; en la app real, por verificar) | `supabase/48_activar_solo_por_funcion.sql`; `docs/backend/SCRIPT_48.md` | Ejecutado, 6/6 (`SCRIPT_48.md`) |
 | 43 y 51 | Registrar la suscripción con quién firmó; en PM_01, dos firmas (representante legal y ordenador del gasto) y el PDF firmado que solo carga la dependencia (o el admin de respaldo); Control Interno registra y nadie registra lo que él mismo cargó | `supabase/43_registrar_suscripcion.sql`; `supabase/51_suscripcion_dos_firmas.sql`; `docs/backend/SCRIPT_51.md` | Ejecutado, 8/8 y 10/10 |
 
-En la matriz (`MATRIZ_PERMISOS_ROLES.md`) las brechas B11 y B12 (`:283-295`) están corregidas por
+En la matriz (`MATRIZ_PERMISOS_ROLES.md`) las brechas B11 y B12 están corregidas por
 este script. La brecha principal B1 (`MATRIZ_PERMISOS_ROLES.md`: Control Interno «aprobaba y suscribía» sin dejar
 quién firmó) está **cerrada** con los scripts **43** (nombre y cargo del representante legal) y **51** (dos
 firmas del PM_01 y PDF firmado que carga la dependencia; Control Interno solo **registra** y quien cargó el PDF no registra,
@@ -218,7 +218,7 @@ firmas del PM_01 y PDF firmado que carga la dependencia; Control Interno solo **
 **Regla general.** Todas las políticas son para el rol `authenticated`; **ninguna es para `anon`** (consulta de
 `pg_policies`). Una sesión sin rol (`current_rol` nulo: cuenta inactiva o Super administrador sin código) no entra en
 ninguna condición. Lo que no tiene política está negado. «Supervisión» = admin, alcalde y control_interno. «Su
-dependencia» = `dependencia_id = current_dep` (o el nombre, `organismo = current_dep_name`, en tablas con texto).
+dependencia» = `dependencia_id = current_dep()` (o el nombre, `organismo = current_dep_name()`, en tablas con texto).
 Fuente de verdad: `supabase/00_instalar_todo.sql` (se cita el script de origen de cada política).
 
 | Tabla                                 | Leer                                                               | Crear                                                                                                                            | Cambiar                                                                                                      | Borrar                                                      | Fuente                                                             |
@@ -376,7 +376,7 @@ secretos en CI: no implementado** (búsqueda de `gitleaks`/`secret` en `.github/
 - **Cadena SHA-256:** cada huella incluye la huella anterior, la tabla, la acción, el registro, el usuario, la hora y los
   datos (`01_schema.sql`). Un candado (`pg_advisory_xact_lock(727001)`) serializa las escrituras para que
   la cadena no se bifurque.
-- **El usuario lo pone el servidor** (`auth.uid`, o «sistema» si no hay sesión; `01_schema.sql`), no la app.
+- **El usuario lo pone el servidor** (`auth.uid()`, o «sistema» si no hay sesión; `01_schema.sql`), no la app.
 - **Inmutable:** disparadores que impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log` (`01_schema.sql`); nadie
   tiene política de escritura.
 - **Verificable:** `verificar_cadena_auditoria` recorre la cadena y devuelve si está íntegra y el primer eslabón roto
@@ -415,9 +415,9 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 ### 7.1 Inyección SQL
 
-- **Apps (2.6.2 y 3.0): cubierto.** No arman SQL: usan la API de Supabase con parámetros (`.from`, `.rpc`); la capa
+- **Apps (2.6.2 y 3.0): cubierto.** No arman SQL: usan la API de Supabase con parámetros (`.from()`, `.rpc()`); la capa
   de datos de la 3.0 está en `frontend/src/datos/supabase/index.ts`, con tipos generados de la base que no compilan con un
-  nombre mal escrito (`:49-53`).
+  nombre mal escrito.
 - **Funciones SQL:** reciben parámetros tipados; las que arman SQL dinámico se revisaron en scripts anteriores
   (por ejemplo `respaldo_lote` tiene `search_path = ''`, consulta de `pg_proc`); revisión completa de todo SQL dinámico de
   las funciones: **por verificar**.
@@ -638,14 +638,14 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | ------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aviso de privacidad en la app (ingreso y donde se piden datos)                                    | Alta     | P2 pendiente; 0 menciones de «privacidad» en `src/js` y `frontend/src` (`AUDITORIA_COMPLETA_7DIC.md`)                                                                                                                                                                                   |
 | Política de tratamiento de datos de la Alcaldía aplicada a esta app                               | Alta     | P1 por verificar (`docs/LEY_1581_README.md`)                                                                                                                                                                                                                                            |
-| Canal y registro de consultas y reclamos de titulares (10 y 15 días hábiles)                      | Alta     | P5 y P15 pendientes (`:175`, `:190`)                                                                                                                                                                                                                                                        |
-| Contratos con encargados (Supabase, GitHub, correo) y transmisión internacional (base en East US) | Alta     | P6 por verificar (`:176`)                                                                                                                                                                                                                                                                   |
-| Procedimiento de incidentes de seguridad                                                          | Alta     | P7 pendiente (`:177`)                                                                                                                                                                                                                                                                       |
-| Inscripción en el Registro Nacional de Bases de Datos                                             | Media    | P4 por verificar (`:174`)                                                                                                                                                                                                                                                                   |
-| Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes (`:185-186`)                                                                                                                                                                                                                                                           |
+| Canal y registro de consultas y reclamos de titulares (10 y 15 días hábiles)                      | Alta     | P5 y P15 pendientes                                                                                                                                                                                                                                                        |
+| Contratos con encargados (Supabase, GitHub, correo) y transmisión internacional (base en East US) | Alta     | P6 por verificar                                                                                                                                                                                                                                                                   |
+| Procedimiento de incidentes de seguridad                                                          | Alta     | P7 pendiente                                                                                                                                                                                                                                                                       |
+| Inscripción en el Registro Nacional de Bases de Datos                                             | Media    | P4 por verificar                                                                                                                                                                                                                                                                   |
+| Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes                                                                                                                                                                                                                                                           |
 | **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por la responsable; **sin hacer**: no existe `supabase/42_*` (listado de `supabase/`)                                                                                                                                                                                         |
-| Cifrado de las copias de Supabase                                                                 | Media    | P27 pendiente (`:214`)                                                                                                                                                                                                                                                                      |
-| Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`); B-38 en el backend: celular con la regla C0 de la responsable; asunto igual que hoy hasta que la responsable decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md`) |
+| Cifrado de las copias de Supabase                                                                 | Media    | P27 pendiente                                                                                                                                                                                                                                                                      |
+| Enmascarado en el servidor                                                                        | Media    | P13 pendiente; B-38 en el backend: celular con la regla C0 de la responsable; asunto igual que hoy hasta que la responsable decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md`) |
 | 125 filas antiguas de auditoría con celular completo                                              | Media    | Decisión C9-b de Jurídica y DATIC                                                                                                                                                                                                                                                           |
 
 ---

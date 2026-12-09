@@ -175,7 +175,7 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
 - **Defensa en profundidad:**
   1. Script 45 (ejecutado en prueba y producción, 8/8 verificaciones): toda cuenta nueva nace **inactiva** y sin rol
   (`supabase/45_cuentas_nuevas_inactivas.sql`). Una cuenta inactiva solo ve su propio perfil (política `profiles_read`,
-  `supabase/05_actividad_informes.sql`; `current_rol` filtra por `activo`: `supabase/27_admin_exige_codigo.sql`).
+  `supabase/05_actividad_informes.sql`; `current_rol()` filtra por `activo`: `supabase/27_admin_exige_codigo.sql`).
   2. Solo el Super administrador activo, con código de dos pasos, gestiona cuentas (`supabase/functions/gestion-cuentas/index.ts`;
   política `profiles_upd`, `supabase/01_schema.sql`).
   3. Corrección de L-53: al activar o preparar una cuenta que no nació por invitación ni la creó la función,

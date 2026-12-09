@@ -7,13 +7,14 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **Resumen ejecutivo · Control de Entes**
 
-- Quién la usa. Cinco roles fijados en la base : Super administrador, Alcalde / Despacho y Control Interno (ven… → `supabase/01_schema.sql:49-50`; `docs/migracion/README.md:752`; `docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148, 207-223, 301, 302, 311-314`
-- App 2.6.2 (JavaScript) → `src/index.html:5-23`
-- Backend propio (Python + FastAPI) → `docs/backend/SCRIPT_51.md:90-93`
-- Fortalezas que se pueden mostrar. Permisos aplicados por la base (no solo la pantalla) y probados rol por rol… → `frontend/src/features/planes/leer-plan.ts:84-87`
-- Debilidades que se dicen de frente (lista priorizada en). Las dos fallas altas del 7-dic-2026 ya están… → `supabase/45_cuentas_nuevas_inactivas.sql:113-126`
-- 1. Decidir dónde vive la producción: A) Supabase en la nube con plan de pago (precio por verificar), B1)… → `frontend/src/config/entorno.ts:43-44`
-- 4. Revisión de Ley 1581 (DATIC, parte técnica; Planeación, decreto de la política, número por verificar) y… → `docs/backend/PREGUNTAS_ABIERTAS.md:16, 35`
+- Usuarios y roles → `supabase/01_schema.sql:49-50`; `docs/migracion/README.md:752`
+- Meta de 240 usuarios y prueba de carga → `docs/backend/PLAN_CONSTRUCCION.md:23`; `docs/HOJA_DE_RUTA_README.md:148, 207-223, 301, 302, 311-314`
+- App 2.6.2 retirada → `src/index.html:5-23`
+- Backend propio y servidor provisional → `docs/backend/SCRIPT_51.md:90-93`
+- Cuentas solo por invitación; toda cuenta nueva nace inactiva → `supabase/45_cuentas_nuevas_inactivas.sql:113-126`
+- Dónde vive la producción (opciones A, B1 y B2) → `frontend/src/config/entorno.ts:43-44`
+- Revisión de Ley 1581 → `docs/backend/PREGUNTAS_ABIERTAS.md:16, 35`
+- Las demás cifras del Resumen (rutas, pruebas, copias, agentes) tienen sus fuentes en las secciones de este anexo dedicadas a Arquitectura, Seguridad, Calidad y pruebas, Limitaciones y pendientes, Gobierno y operación y Preguntas frecuentes de TI.
 
 ## Arquitectura
 
@@ -65,15 +66,15 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **2.2 Interfaz 2.6.2 (`src/`)**
 
 - JavaScript del navegador, sin módulos: 22 archivos unidos en un único → `docs/ARQUITECTURA.md:7-12`
-- supabase-js (servido desde) → `vendor/web/LEEME.md:7`; `scripts/build.mjs:83`
+- supabase-js → `vendor/web/LEEME.md:7`; `scripts/build.mjs:83`
 - SheetJS · 0.20.3 → `vendor/web/LEEME.md:8, 13`
--  · 3.11.174 → `vendor/web/LEEME.md:10`; `src/js/19-planes-de-mejoramiento.js:2673`
+- pdf.js 3.11.174 → `vendor/web/LEEME.md:10`; `src/js/19-planes-de-mejoramiento.js:2673`
 - Font Awesome (íconos) → `vendor/web/LEEME.md:9`
 - requerido · >=18 (on, engines`); CI con Node 22 → `.github/workflows/pruebas.yml:13`
 
 **2.3 Base de datos y servicios (Supabase)**
 
-- pgcrypto (SHA-256 de la auditoría) → `supabase/01_schema.sql:11`
+- pgcrypto → `supabase/01_schema.sql:11`
 - Por qué Supabase → `docs/migracion/README.md:121`
 
 **2.4 Backend (`backend/`, en construcción)**
@@ -123,7 +124,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - 2 · La ventana propone la fecha de hoy en Colombia y la fecha límite sumando 10 días hábiles. → `PantallaRequerimientos.tsx:227, 235-236`
 - 3 · Al guardar, el radicado se pasa a mayúsculas y se valida en el navegador: formato AAAA + 2 letras + 4-10… → `PantallaRequerimientos.tsx:244-247`; `frontend/src/dominio/requerimientos.ts:143, 151-164`
 - 4 · La pantalla llama al contrato requerimientos.crear con radicado, vigencia, ente, dependencia, asunto y… → `PantallaRequerimientos.tsx:250-258`
-- 5 · La capa de datos (único lugar con supabase-js) hace sb.from('requerimientos').insert(o). → `frontend/src/datos/supabase/index.ts:1034-1037`
+- 5 · La capa de datos (único lugar con supabase-js) hace sb.from('requerimientos').insert. → `frontend/src/datos/supabase/index.ts:1034-1037`
 - 6 · supabase-js envía la petición a la Data API de Supabase (PostgREST) con la clave publicable y el token de… → `scripts/mantener-activo.mjs:19`; `frontend/src/datos/supabase/index.ts:51-53`
 - 7 · La base ejecuta el INSERT con el rol authenticated. La política req_ins solo deja insertar a admin o a… → `supabase/01_schema.sql:358-361`
 - 8 · current_rol devuelve el rol solo si el perfil está activo, y lo anula si el admin no trae el segundo… → `supabase/27_admin_exige_codigo.sql:28-42`
@@ -154,8 +155,8 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **7. Por verificar**
 
-- (Resuelto: usa Playwright para Python, sin versión fijada, :13.) → `tests/e2e/recorrido.py:5, 13`
-- (Resuelto: la 2.6.2 se retiró el 20-nov-2026,.) → `src/index.html:5-23`
+- Playwright para Python, sin versión fijada → `tests/e2e/recorrido.py:5, 13`
+- La 2.6.2 está retirada desde el 20-nov-2026 → `src/index.html:5-23`
 
 ## Modelo de datos
 
@@ -182,22 +183,22 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **accesos**
 
-- Para qué sirve. Registro de ingresos: quién entró y cuándo. Solo se inserta, no se edita (comentario en). La… → `supabase/05_actividad_informes.sql:5`; `frontend/src/datos/supabase/index.ts:289`
-- Creada en. RLS activo: sí. user_id no tiene llave foránea a profiles ni a auth.users (decisión pendiente… → `supabase/05_actividad_informes.sql:6`; `docs/LEY_1581_README.md:210`
+- Para qué sirve. Registro de ingresos: quién entró y cuándo. Solo se inserta, no se edita. La… → `supabase/05_actividad_informes.sql:5`; `frontend/src/datos/supabase/index.ts:289`
+- Tabla con RLS activo. user_id no tiene llave foránea a profiles ni a auth.users (decisión pendiente… → `supabase/05_actividad_informes.sql:6`; `docs/LEY_1581_README.md:210`
 - Índices: accesos_pkey, idx_accesos_user. → `05_actividad_informes.sql:11`
 - Políticas RLS: acc_ins (INSERT), acc_read (SELECT). → `05_actividad_informes.sql:28, 29`
 
 **alertas_log**
 
 - Para qué sirve. Escalamientos de requerimientos (canal WhatsApp, correo, registro o disciplinario). La… → `supabase/44_prorrogas_y_escalar.sql:148`
-- Creada en. RLS activo: sí. enviado_por sin llave foránea (P23). → `supabase/01_schema.sql:140`
+- Tabla con RLS activo. enviado_por sin llave foránea (P23). → `supabase/01_schema.sql:140`
 - Disparadores: trg_audit_alertas (after insert → audit_trigger). → `01_schema.sql:237`
 - Políticas RLS: alertas_read (SELECT). → `01_schema.sql:366`
 
 **archivo_documentos**
 
 - Para qué sirve. Memoria documental: informe final, plan en Excel, formatos exportados, informes de avance,… → `supabase/20_norma_cgsc_y_memoria.sql:17-18, 208`
-- Creada en. RLS activo: sí. subido_por y eliminado_por sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:172`
+- Tabla con RLS activo. subido_por y eliminado_por sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:172`
 - Índices: archivo_doc_plan, archivo_documentos_path_key, archivo_documentos_pkey,… → `20_norma_cgsc_y_memoria.sql:190`
 - Disparadores: trg_archivo_doc_guard (before update → archivo_doc_guard); trg_audit_archivo_doc (after insert… → `20_norma_cgsc_y_memoria.sql:219, 222`
 - Políticas RLS: archivo_doc_leer (SELECT), archivo_doc_leer_dep (SELECT), archivo_doc_papelera (UPDATE),… → `20_norma_cgsc_y_memoria.sql:193, 199, 204, 196`; `29_planes_importa_dependencia.sql:124, 119`
@@ -205,14 +206,14 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **audit_log**
 
 - Para qué sirve. Bitácora de auditoría inmutable en cadena SHA-256: cada fila guarda el hash de la anterior;… → `supabase/01_schema.sql:149-151`; `supabase/41_auditoria_oculta_celular.sql:13-20`
-- Creada en. RLS activo: sí. No tiene políticas de escritura; los disparadores trg_audit_immutable* impiden… → `supabase/01_schema.sql:153`
+- Tabla con RLS activo. No tiene políticas de escritura; los disparadores trg_audit_immutable* impiden… → `supabase/01_schema.sql:153`
 - txid · bigint → `supabase/20_norma_cgsc_y_memoria.sql:255`
 - Disparadores: trg_audit_immutable (before delete or update → audit_block_changes); trg_audit_immutable_trunc… → `01_schema.sql:219, 224`
 - Políticas RLS: audit_read (SELECT). → `01_schema.sql:368`
 
 **config**
 
-- Creada en. RLS activo: sí. Sin disparador de auditoría: los cambios de configuración no quedan en audit_log… → `supabase/01_schema.sql:16`
+- Tabla con RLS activo. Sin disparador de auditoría: los cambios de configuración no quedan en audit_log… → `supabase/01_schema.sql:16`
 - avisos_activo · boolean → `supabase/24_avisos_planes.sql:13`
 - avisos_copia_correo → `supabase/24_avisos_planes.sql:14`
 - avisos_ultimo · timestamp with time zone → `supabase/24_avisos_planes.sql:18`
@@ -227,7 +228,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **cruce_revision**
 
 - Para qué sirve. Confirmación o descarte de un «cruce» (mismo tema pedido por varios entes). Escriben Super… → `supabase/08_cruces_temas.sql:8-11`
-- Creada en. RLS activo: sí. La llave primaria es clave (texto); id es un consecutivo agregado después. → `supabase/08_cruces_temas.sql:21, 40`
+- Tabla con RLS activo. La llave primaria es clave (texto); id es un consecutivo agregado después. → `supabase/08_cruces_temas.sql:21, 40`
 - id · bigint → `supabase/08_cruces_temas.sql:40`
 - Disparadores: trg_audit_cruce (after insert or delete or update → audit_trigger); trg_firma_cruce (before… → `08_cruces_temas.sql:49, 45`
 - Políticas RLS: cruce_read (SELECT), cruce_write (ALL). → `08_cruces_temas.sql:60, 61`
@@ -235,20 +236,20 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **cuentas_eventos**
 
 - Para qué sirve. Bitácora de acciones sobre cuentas: invitar, cambiar correo por cambio de titular, reenviar… → `supabase/10_cuentas.sql:3-6`
-- Creada en. RLS activo: sí. actor es texto, sin llave foránea. → `supabase/10_cuentas.sql:7`
+- Tabla con RLS activo. actor es texto, sin llave foránea. → `supabase/10_cuentas.sql:7`
 - Disparadores: trg_audit_cuentas (after insert → audit_trigger). → `10_cuentas.sql:21`
 - Políticas RLS: cuentas_eventos_read (SELECT). → `10_cuentas.sql:16`
 
 **dependencias**
 
-- Creada en. RLS activo: sí. → `supabase/01_schema.sql:32`
+- Tabla con RLS activo. → `supabase/01_schema.sql:32`
 - cargo_remitente → `supabase/30_proyectar_respuesta.sql:17`
 - Disparadores: trg_audit_deps (after insert or update → audit_trigger). → `01_schema.sql:245`
 - Políticas RLS: deps_ins (INSERT), deps_read (SELECT), deps_upd (UPDATE). → `01_schema.sql:344, 343, 345`
 
 **directorio**
 
-- Creada en. RLS activo: sí. updated_by sin llave foránea (P23). dependencia_id lo llena el disparador… → `supabase/04_directorio_notificaciones.sql:7`
+- Tabla con RLS activo. updated_by sin llave foránea (P23). dependencia_id lo llena el disparador… → `supabase/04_directorio_notificaciones.sql:7`
 - correo · text → `supabase/07_correo_institucional.sql:8`
 - dependencia_id → `supabase/32_ids_dependencia_ente.sql:38`
 - Índices: directorio_organismo_cargo_key, directorio_pkey, idx_directorio_dependencia_id, ux_directorio_correo… → `07_correo_institucional.sql:49`; `06_directorio_validaciones.sql:62`
@@ -257,7 +258,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **entes**
 
-- Creada en. RLS activo: sí. → `supabase/01_schema.sql:23`
+- Tabla con RLS activo. → `supabase/01_schema.sql:23`
 - titular_cargo · text → `supabase/30_proyectar_respuesta.sql:16`
 - titular_nombre → `supabase/30_proyectar_respuesta.sql:15`
 - Disparadores: trg_audit_entes (after insert or update → audit_trigger). → `01_schema.sql:241`
@@ -266,21 +267,21 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **eventos_sistema**
 
 - Para qué sirve. Monitoreo: eventos del sistema (copias de seguridad, errores del navegador registrados con… → `supabase/17_respaldos_y_monitoreo.sql:26-27, 47-49`
-- Creada en. RLS activo: sí. Sin disparador de auditoría. → `supabase/17_respaldos_y_monitoreo.sql:27`
+- Tabla con RLS activo. Sin disparador de auditoría. → `supabase/17_respaldos_y_monitoreo.sql:27`
 - Índices: eventos_sistema_fecha, eventos_sistema_pkey. → `17_respaldos_y_monitoreo.sql:37`
 - Políticas RLS: eventos_leer (SELECT), eventos_revisar (UPDATE). → `17_respaldos_y_monitoreo.sql:40, 43`
 
 **historico_cargas**
 
 - Para qué sirve. Registro de cada carga del Excel de control al histórico (archivos, vigencias, registros y… → `supabase/16_carga_excel.sql:10`
-- Creada en. RLS activo: sí. usuario es texto, sin llave foránea. → `supabase/16_carga_excel.sql:14`
+- Tabla con RLS activo. usuario es texto, sin llave foránea. → `supabase/16_carga_excel.sql:14`
 - Disparadores: trg_audit_hcargas (after insert → audit_trigger). → `16_carga_excel.sql:31`
 - Políticas RLS: hcargas_read (SELECT). → `16_carga_excel.sql:26`
 
 **historico_requerimientos**
 
 - Para qué sirve. Histórico de requerimientos 2024-2026 tomado de los Excel de control (hoja CONTROL y hoja NO… → `supabase/03_historico.sql:3-4`; `supabase/16_carga_excel.sql:63`
-- Creada en. RLS activo: sí. Columnas de texto tal como vienen del Excel; dependencia_id y ente_id se… → `supabase/03_historico.sql:7`
+- Tabla con RLS activo. Columnas de texto tal como vienen del Excel; dependencia_id y ente_id se… → `supabase/03_historico.sql:7`
 - dependencia_id → `supabase/32_ids_dependencia_ente.sql:36`
 - ente_id · bigint → `supabase/32_ids_dependencia_ente.sql:37`
 - hoja_excel · text → `supabase/09_hoja_excel.sql:9`
@@ -291,7 +292,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **informes**
 
 - Para qué sirve. Informes ejecutivos generados desde la app, con la huella SHA-256 de los datos usados. → `supabase/05_actividad_informes.sql:13`
-- Creada en. RLS activo: sí. generado_por sin llave foránea (P23). → `supabase/05_actividad_informes.sql:14`
+- Tabla con RLS activo. generado_por sin llave foránea (P23). → `supabase/05_actividad_informes.sql:14`
 - dependencia_id → `supabase/32_ids_dependencia_ente.sql:40`
 - Disparadores: trg_audit_informes (after insert → audit_trigger); trg_informes_ids (before insert or update →… → `05_actividad_informes.sql:42`; `32_ids_dependencia_ente.sql:142`
 - Políticas RLS: inf_ins (INSERT), inf_read (SELECT). → `05_actividad_informes.sql:30, 31`
@@ -299,7 +300,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **notificaciones**
 
 - Para qué sirve. Bitácora de mensajes enviados a los responsables (WhatsApp o correo), con plantilla,… → `supabase/functions/resumen-semanal/index.ts:5-6`
-- Creada en. RLS activo: sí. enviado_por sin llave foránea (P23). → `supabase/04_directorio_notificaciones.sql:18`
+- Tabla con RLS activo. enviado_por sin llave foránea (P23). → `supabase/04_directorio_notificaciones.sql:18`
 - correo · text → `supabase/07_correo_institucional.sql:13`
 - dependencia_id → `supabase/32_ids_dependencia_ente.sql:39`
 - Índices: idx_notif_org, idx_notificaciones_dependencia_id, notificaciones_pkey. → `04_directorio_notificaciones.sql:30`
@@ -308,7 +309,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **pm_acciones**
 
-- Creada en. RLS activo: sí. El avance solo lo cambian las funciones del módulo. → `supabase/13_planes_mejoramiento.sql:61, 125`
+- Tabla con RLS activo. El avance solo lo cambian las funciones del módulo. → `supabase/13_planes_mejoramiento.sql:61, 125`
 - cal_cumplimiento → `supabase/19_planes_calificacion_cgsc.sql:18`
 - cal_efectividad → `supabase/19_planes_calificacion_cgsc.sql:19`
 - daci_fecha · date → `supabase/31_seguimiento_daci_metas.sql:14`
@@ -325,7 +326,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **pm_avances**
 
-- Creada en. RLS activo: sí. reportado_por y revisado_por sin llave foránea (P23). → `supabase/13_planes_mejoramiento.sql:85`
+- Tabla con RLS activo. reportado_por y revisado_por sin llave foránea (P23). → `supabase/13_planes_mejoramiento.sql:85`
 - Índices: idx_pm_av_accion, idx_pm_av_estado, idx_pm_avances_dependencia_id, idx_pm_avances_plan_id,… → `13_planes_mejoramiento.sql:109, 110`
 - Disparadores: trg_audit_pm_av (after insert or delete or update → audit_trigger). → `13_planes_mejoramiento.sql:177`
 - Políticas RLS: pm_av_read (SELECT). → `13_planes_mejoramiento.sql:218`
@@ -333,14 +334,14 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **pm_avisos**
 
 - Para qué sirve. Avisos diarios de planes ya enviados (previo o atraso) para no repetir un aviso con la misma… → `supabase/24_avisos_planes.sql:21-31`
-- Creada en. RLS activo: sí. No existe en producción: el script 24 no se instaló allí a propósito («Qué es la… → `supabase/24_avisos_planes.sql:22`
+- Tabla con RLS activo. No existe en producción: el script 24 no se instaló allí a propósito («Qué es la… → `supabase/24_avisos_planes.sql:22`
 - Índices: idx_pm_avisos_dependencia_id, idx_pm_avisos_fecha, pm_avisos_pkey, pm_avisos_unico. → `24_avisos_planes.sql:33`
 - Disparadores: trg_audit_pm_avisos (after insert or delete → audit_trigger). → `24_avisos_planes.sql:43`
 - Políticas RLS: pm_avisos_leer (SELECT). → `24_avisos_planes.sql:36`
 
 **pm_hallazgos**
 
-- Creada en. RLS activo: sí. formulacion_enviado_uid (script 40) sin llave foránea; sirve para que nadie… → `supabase/13_planes_mejoramiento.sql:44`
+- Tabla con RLS activo. formulacion_enviado_uid (script 40) sin llave foránea; sirve para que nadie… → `supabase/13_planes_mejoramiento.sql:44`
 - causa_detalle · jsonb → `supabase/28_planes_quien_hace_que.sql:31`
 - causa_documento → `supabase/28_planes_quien_hace_que.sql:27`
 - causa_metodo · text → `supabase/28_planes_quien_hace_que.sql:25`
@@ -365,13 +366,13 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **pm_informes_avance**
 
 - Para qué sirve. Informes semestrales de avance de un plan, con corte 30 de junio o 31 de diciembre. → `supabase/20_norma_cgsc_y_memoria.sql:12, 225`
-- Creada en. RLS activo: sí. created_by sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:226`
+- Tabla con RLS activo. created_by sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:226`
 - Disparadores: trg_audit_pm_inf (after insert or delete or update → audit_trigger). → `20_norma_cgsc_y_memoria.sql:249`
 - Políticas RLS: pm_inf_read (SELECT), pm_inf_write (ALL). → `20_norma_cgsc_y_memoria.sql:240, 243`
 
 **pm_planes**
 
-- Creada en. RLS activo: sí. created_by sin llave foránea (P23). ente_id admite nulo (P21). → `supabase/13_planes_mejoramiento.sql:19`; `docs/LEY_1581_README.md:208`
+- Tabla con RLS activo. created_by sin llave foránea (P23). ente_id admite nulo (P21). → `supabase/13_planes_mejoramiento.sql:19`; `docs/LEY_1581_README.md:208`
 - direccion_tecnica → `supabase/19_planes_calificacion_cgsc.sql:16`
 - eval_cgsc_fecha → `supabase/28_planes_quien_hace_que.sql:46`
 - fecha_radicacion_informe → `supabase/20_norma_cgsc_y_memoria.sql:27`
@@ -386,7 +387,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **pm_prorrogas**
 
 - Para qué sirve. Prórrogas de presentación del plan, de un informe semestral o del plazo de una acción, una… → `supabase/20_norma_cgsc_y_memoria.sql:9-11`; `supabase/44_prorrogas_y_escalar.sql:5-29`
-- Creada en. RLS activo: sí. created_by sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:76`
+- Tabla con RLS activo. created_by sin llave foránea (P23). → `supabase/20_norma_cgsc_y_memoria.sql:76`
 - Índices: idx_pm_prorrogas_accion_id, idx_pm_prorrogas_plan_id, pm_prorrogas_pkey, pm_prorrogas_una_accion,… → `20_norma_cgsc_y_memoria.sql:98, 100, 99`
 - Disparadores: trg_audit_pm_pror (after insert or delete or update → audit_trigger); trg_pm_prorrogas_guard… → `20_norma_cgsc_y_memoria.sql:112`; `44_prorrogas_y_escalar.sql:202`
 - Políticas RLS: pm_pror_read (SELECT), pm_pror_write (ALL). → `20_norma_cgsc_y_memoria.sql:103, 106`
@@ -394,13 +395,13 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **pm_restauraciones**
 
 - Para qué sirve. Marca qué registro de la auditoría ya se restauró desde la papelera de planes, para no… → `supabase/20_norma_cgsc_y_memoria.sql:257-261`
-- Creada en. RLS activo: sí. Llave primaria = llave foránea a audit_log(id) (relación uno a uno). → `supabase/20_norma_cgsc_y_memoria.sql:257`
+- Tabla con RLS activo. Llave primaria = llave foránea a audit_log(id) (relación uno a uno). → `supabase/20_norma_cgsc_y_memoria.sql:257`
 - Políticas RLS: pm_rest_read (SELECT). → `20_norma_cgsc_y_memoria.sql:264`
 
 **pm_traslados**
 
 - Para qué sirve. Traslados de hallazgos con incidencia disciplinaria, fiscal, penal, sancionatoria u otra: a… → `supabase/18_planes_pdf_y_traslados.sql:5-6`
-- Creada en. RLS activo: sí. created_by sin llave foránea (P23). → `supabase/18_planes_pdf_y_traslados.sql:14`
+- Tabla con RLS activo. created_by sin llave foránea (P23). → `supabase/18_planes_pdf_y_traslados.sql:14`
 - Índices: idx_pm_traslados_plan_id, pm_traslados_hallazgo, pm_traslados_pkey. → `18_planes_pdf_y_traslados.sql:29`
 - Disparadores: trg_audit_pm_tras (after insert or delete or update → audit_trigger). → `18_planes_pdf_y_traslados.sql:41`
 - Políticas RLS: pm_tras_read (SELECT), pm_tras_write (ALL). → `18_planes_pdf_y_traslados.sql:32, 35`
@@ -408,14 +409,14 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **profiles**
 
 - Para qué sirve. Cuenta de cada usuario: rol (admin, alcalde, secretario, enlace, control_interno),… → `supabase/01_schema.sql:56-57, 58-74`
-- Creada en. RLS activo: sí. Guarda datos personales (nombre y correo). id es a la vez llave primaria y llave… → `supabase/01_schema.sql:45`
+- Tabla con RLS activo. Guarda datos personales (nombre y correo). id es a la vez llave primaria y llave… → `supabase/01_schema.sql:45`
 - Disparadores: trg_audit_profiles (after delete or update → audit_trigger). → `01_schema.sql:233`
 - Políticas RLS: profiles_read (SELECT), profiles_upd (UPDATE). → `05_actividad_informes.sql:35`; `01_schema.sql:350`
 
 **requerimientos**
 
 - Para qué sirve. Módulo operativo: requerimientos vivos de los entes de control (radicado de entrada, ente,… → `supabase/39_alinear_permisos_planes.sql:497-525`
-- Creada en. RLS activo: sí. created_by sin llave foránea (P23). hist_key (script 12) enlaza los casos… → `supabase/01_schema.sql:89`
+- Tabla con RLS activo. created_by sin llave foránea (P23). hist_key (script 12) enlaza los casos… → `supabase/01_schema.sql:89`
 - hist_key · text → `supabase/12_operativo_desde_historico.sql:17`
 - Índices: idx_req_dep, idx_req_vigencia, idx_requerimientos_ente_id, requerimientos_hist_key_unq,… → `01_schema.sql:119, 118`; `12_operativo_desde_historico.sql:18, 27`
 - Disparadores: trg_audit_req (after insert or delete or update → audit_trigger); trg_req_cierre_guard (before… → `01_schema.sql:229`; `39_alinear_permisos_planes.sql:522`
@@ -424,7 +425,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **tema_manual**
 
 - Para qué sirve. Corrección manual del tema de un requerimiento del histórico (contractual, fiscal,… → `supabase/08_cruces_temas.sql:8-11`
-- Creada en. RLS activo: sí. La llave primaria es row_key (texto que identifica la fila del histórico); no hay… → `supabase/08_cruces_temas.sql:14`
+- Tabla con RLS activo. La llave primaria es row_key (texto que identifica la fila del histórico); no hay… → `supabase/08_cruces_temas.sql:14`
 - id · bigint → `supabase/08_cruces_temas.sql:39`
 - Disparadores: trg_audit_tema (after insert or delete or update → audit_trigger); trg_firma_tema (before… → `08_cruces_temas.sql:47, 43`
 - Políticas RLS: tema_read (SELECT), tema_write (ALL). → `08_cruces_temas.sql:58, 59`
@@ -498,10 +499,10 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **9. Archivos (Supabase Storage)**
 
-- soportes ·  → `supabase/01_schema.sql:389-390`
-- respaldos ·  → `supabase/17_respaldos_y_monitoreo.sql:18-19`
-- archivo ·  → `supabase/20_norma_cgsc_y_memoria.sql:154-155`
-- plantillas ·  → `supabase/30_proyectar_respuesta.sql:19-20`
+- Depósito soportes → `supabase/01_schema.sql:389-390`
+- Depósito respaldos → `supabase/17_respaldos_y_monitoreo.sql:18-19`
+- Depósito archivo → `supabase/20_norma_cgsc_y_memoria.sql:154-155`
+- Depósito plantillas → `supabase/30_proyectar_respuesta.sql:19-20`
 - Políticas sobre storage.objects (13, en el 00): soportes_read, soportes_ins, soportes_ins_pm (ajustada… → `supabase/01_*.sql:393, 395`; `supabase/13_*.sql:391`; `00_instalar_todo.sql:4299`; `supabase/17_*.sql:22`; `supabase/20_*.sql:163, 166, 169`; `supabase/29_*.sql:127, 131`; `supabase/30_*.sql:25, 28, 31, 35`; `supabase/17_respaldos_y_monitoreo.sql:26`
 
 **10. Diferencias conocidas entre el repositorio y producción**
@@ -528,7 +529,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **0. Resumen en una página**
 
 - S-1 · Alta (corregido). La política soportes_read dejaba leer todo el depósito soportes a… → `supabase/01_schema.sql:393-394`
-- S-2 · Alta (confirmado en producción el 7-dic-2026; cerrado de raíz ese mismo día). El registro público de… → `supabase/01_schema.sql:56-69`; `supabase/45_*.sql:113-126`
+- S-2 · Alta. El registro público de… → `supabase/01_schema.sql:56-69`; `supabase/45_*.sql:113-126`
 - S-4 · Baja. ignora .env pero no frontend/.env.local, que es justamente el archivo que pide crear (comprobado… → `.gitignore:14`; `frontend/.env.example:1`
 - S-5 · Baja. (2.6.2) rechaza service_role pero no el prefijo sb_secret_ de las claves secretas nuevas; la 3.0… → `scripts/build.mjs:52-53`; `frontend/src/config/entorno.ts:37`; `backend/src/control_entes/core/config.py:167`
 
@@ -539,7 +540,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **1.2 Sesiones**
 
-- El cliente se crea con persistSession: true y autoRefreshToken: true (3.0:; 2.6.2:). Sin un almacenamiento… → `frontend/src/datos/supabase/index.ts:52`; `src/js/21-arranque.js:140`; `dist/main/GoTrueClient.js:254-255`; `dist/main/lib/constants.js:23`
+- El cliente se crea con persistSession: true y autoRefreshToken: true. Sin un almacenamiento… → `frontend/src/datos/supabase/index.ts:52`; `src/js/21-arranque.js:140`; `dist/main/GoTrueClient.js:254-255`; `dist/main/lib/constants.js:23`
 - Cada petición a la base y a las funciones va con el token en la cabecera Authorization: Bearer (lo leen las… → `supabase/functions/gestion-cuentas/index.ts:55`; `backend/src/control_entes/core/permisos.py:64`
 
 **1.3 Código de verificación en dos pasos (MFA)**
@@ -550,7 +551,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **1.4 Contraseñas**
 
-- Regla de la app: mínimo 10 caracteres, con letras y números (3.0:; 2.6.2:). ASVS pide 12; la responsable decidió… → `frontend/src/dominio/seguridad.ts:6-8`; `src/js/08-vistas-catalogos-y-seguridad.js:412`
+- Regla de la app: mínimo 10 caracteres, con letras y números. ASVS pide 12; la responsable decidió… → `frontend/src/dominio/seguridad.ts:6-8`; `src/js/08-vistas-catalogos-y-seguridad.js:412`
 - Límite: esa regla la aplica la pantalla. El mínimo configurado en Supabase Auth está por verificar : quien… → `docs/datic/DOCUMENTO_DATIC.md:685-689`
 - Cambio de contraseña: desde «Mi cuenta» (sb.auth.updateUser). → `frontend/src/datos/supabase/index.ts:223`
 
@@ -634,7 +635,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **4.4 URL firmadas y descargas**
 
-- PDF de soporte: URL firmada de 300 s (3.0:; 2.6.2:). Copias de seguridad: 120 s. Archivo documental:… → `frontend/src/datos/supabase/index.ts:1064`; `src/js/04-capa-de-datos.js:624`; `index.ts:922-924, 758, 850`
+- PDF de soporte: URL firmada de 300 s. Copias de seguridad: 120 s. Archivo documental:… → `frontend/src/datos/supabase/index.ts:1064`; `src/js/04-capa-de-datos.js:624`; `index.ts:922-924, 758, 850`
 
 **4.5 PDF obligatorio con huella al cerrar un requerimiento**
 
@@ -697,7 +698,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **7.6 Cabeceras de seguridad y CSP**
 
-- No implementado. Búsqueda de Content-Security-Policy en src/, frontend/src, public/, scripts/ y.github/:… → `docs/datic/DOCUMENTO_DATIC.md:656`
+- No implementado. Búsqueda de Content-Security-Policy en src/, frontend/src, public/, scripts/ y .github/:… → `docs/datic/DOCUMENTO_DATIC.md:656`
 
 **7.7 Fuerza bruta y límites de peticiones**
 
@@ -748,11 +749,11 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **12. Lo que quedó «por verificar»**
 
-- 10. (Resuelto: la 2.6.2 está retirada y no se puede abrir desde el 5-dic-2026,.) → `src/index.html:5-23`
+- La 2.6.2 está retirada y no se puede abrir → `src/index.html:5-23`
 
 **13. Cómo repetir la lectura de la base (para DATIC)**
 
-- 1. Instalar PGlite aparte (como hace) y crear la simulación de Supabase de. → `.github/workflows/pruebas.yml:17-21`; `tests/rls.test.mjs:28-40`
+- 1. Instalar PGlite aparte y crear la simulación de Supabase → `.github/workflows/pruebas.yml:17-21`; `tests/rls.test.mjs:28-40`
 
 ## Funcionalidades
 
@@ -766,7 +767,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - admin · Super administrador → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:9`
 - alcalde · Alcalde / Despacho → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:10`
 - control_interno → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:13`
-- secretario · Secretario(a) / Director(a) → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:11`
+- secretario · Secretario / Director → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:11`
 - enlace · Enlace operativo → `supabase/01_schema.sql:50`; `frontend/src/dominio/roles.ts:12`
 - La columna profiles.rol solo admite esos cinco valores. Los tres primeros son «supervisión» y ven todo;… → `supabase/01_schema.sql:49-50`; `frontend/src/dominio/roles.ts:16-17, 23-26`
 - En este documento «dependencia» agrupa a secretario y enlace cuando tienen los mismos permisos (en Planes son… → `docs/datic/MATRIZ_PERMISOS_ROLES.md:133-134`
@@ -865,7 +866,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **4. Qué ve y qué hace cada rol (resumen)**
 
-- Fuente: §3 (líneas 91-180), con el menú de. → `frontend/src/dominio/menu.ts:26-81`
+- Fuente: §3 (líneas 91-180), con el menú → `frontend/src/dominio/menu.ts:26-81`
 - Super administrador → `supabase/40_*.sql:149-156, 192-210, 268-272`
 
 **5.1 Un requerimiento, de la llegada al cierre**
@@ -875,7 +876,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - 3. Escalar (si está en rojo). Supervisión o el enlace registran el escalamiento y abren WhatsApp o el correo… → `PantallaAlertas.tsx:42-48`; `frontend/src/dominio/requerimientos.ts:238-250`
 - 4. Proyectar respuesta. La dependencia descarga el borrador en su plantilla, completa lo resaltado y lo… → `PantallaRequerimientos.tsx:95-104`
 - 5. Cerrar. En «Cargar respuesta ORFEO» escribe el radicado de salida, la fecha y adjunta el PDF; la base… → `supabase/39_alinear_permisos_planes.sql:190-205`; `PantallaCarga.tsx:72-73`
-- 6. Medición. El cierre alimenta Cumplimiento, Tablero, Expediente e Informe (reglas en). → `docs/REGLAS_DE_NEGOCIO.md:3-25`
+- 6. Medición. El cierre alimenta Cumplimiento, Tablero, Expediente e Informe. → `docs/REGLAS_DE_NEGOCIO.md:3-25`
 
 **5.2 Un plan de mejoramiento**
 
@@ -935,7 +936,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - 3 · El Super administrador puede enviar la formulación en nombre de la dependencia (B3, decisión pendiente). → `frontend/src/dominio/formulacion.ts:89-97`
 - 4 · Cerrar un plan y borrar hallazgos no piden requisito ni motivo (B7). → `MATRIZ_PERMISOS_ROLES.md:276-279`
 - 5 · La dependencia no puede proponer una prórroga en la app (B9). → `MATRIZ_PERMISOS_ROLES.md:254-255`
-- 6 · WhatsApp y correo de escalamiento se envían a mano (enlaces wa.me y mailto:); los correos automáticos… → `frontend/src/dominio/requerimientos.ts:238-250`
+- 6 · WhatsApp y correo de escalamiento se envían a mano; los correos automáticos… → `frontend/src/dominio/requerimientos.ts:238-250`
 - 7 · El comentario de encabezado de x:6-7 dice que traslados, aprobación, prórrogas, informes y archivo… → `PantallaPlanes.tsx:6-7, 79-93`; `frontend/src/features/planes/PantallaPlanes.tsx:1-7, 79-93`
 - 8 · B11 (prórrogas editables por la API) y B12 (el enlace escalaba requerimientos ajenos) se corrigieron con… → `supabase/44_prorrogas_y_escalar.sql:1-35`
 
@@ -987,7 +988,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **3.1 Antes de empezar**
 
-- 3. Repositorio clonado y Node 22 (lo que usan las tareas de GitHub:); el mínimo declarado es Node 18 para la… → `.github/workflows/publicar.yml:43`; `package.json:7-9`; `frontend/package.json:7-9`
+- 3. Repositorio clonado y Node 22; el mínimo declarado es Node 18 para la… → `.github/workflows/publicar.yml:43`; `package.json:7-9`; `frontend/package.json:7-9`
 
 **3.2 Base de datos**
 
@@ -1200,11 +1201,11 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **7.1 Raíz (2.6.2 y base de datos)**
 
-- (Comandos: on, sección scripts`; PGlite:.) → `.github/workflows/pruebas.yml:17-21`
+- Comandos de las pruebas y de PGlite → `.github/workflows/pruebas.yml:17-21`
 
 **7.3 Backend**
 
-- (los mismos pasos en.) → `backend/README.md:10-23`; `.github/workflows/backend.yml:80-93`
+- Mismos pasos del backend en GitHub Actions → `backend/README.md:10-23`; `.github/workflows/backend.yml:80-93`
 
 **7.4 Recorrido de pantallas (2.6.2, a mano)**
 
@@ -1265,7 +1266,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **4. Gestión de incidentes de seguridad (I-5, D-6) [Propuesta]**
 
-- 3. Contener · Según el caso: desactivar la cuenta comprometida (bloquea el ingreso:); quitar el factor MFA y… → `supabase/functions/gestion-cuentas/index.ts:297-307`
+- 3. Contener · Según el caso: desactivar la cuenta comprometida; quitar el factor MFA y… → `supabase/functions/gestion-cuentas/index.ts:297-307`
 
 **5. Gestión de cambios (I-5, D-7)**
 
@@ -1291,7 +1292,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **7. Operación diaria (I-6)**
 
 - Cada día · Que exista la copia de la noche anterior y no haya errores nuevos → `frontend/src/features/configuracion/PantallaConfiguracion.tsx:490`
-- Cada día · Que la consulta para mantener activo el proyecto haya corrido (dos veces al día) → `.github/workflows/mantener-activo.yml:20-21`
+- Cada día · Que la consulta para mantener activo el proyecto haya corrido → `.github/workflows/mantener-activo.yml:20-21`
 - Cada lunes · Que la «Copia externa cifrada» haya terminado en verde (GitHub envía correo si falla) → `.github/workflows/copia-externa.yml:17`; `scripts/copia-externa.mjs:33`
 - Cada semana · Integridad de la auditoría → `frontend/src/features/auditoria/PantallaAuditoria.tsx:26-29, 93`
 

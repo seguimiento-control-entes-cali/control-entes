@@ -59,7 +59,7 @@ de Supabase permite pocos envíos por hora (`INSTALACION_Y_MIGRACION.md` §3.4).
 
 ### 6. ¿Cómo ingresan los usuarios? ¿Hay doble factor (MFA)?
 
-Supabase Auth con correo y contraseña (`frontend/src/datos/supabase/index.ts`). Código TOTP de app autenticadora. El MFA lo **exige la base**, no solo la pantalla: sin sesión `aal2`, `current_rol` no reconoce al Super
+Supabase Auth con correo y contraseña (`frontend/src/datos/supabase/index.ts`). Código TOTP de app autenticadora. El MFA lo **exige la base**, no solo la pantalla: sin sesión `aal2`, `current_rol()` no reconoce al Super
 administrador, y tampoco al Alcalde ni a Control Interno si ya lo activaron. Para
 secretario y enlace es opcional. El Super administrador invita o crea las cuentas solo con
 correo `@cali.gov.co` (`supabase/functions/gestion-cuentas/index.ts`). **Las cuentas se crean solo por invitación:** el registro público de Supabase Auth está cerrado en prueba y producción (`disable_signup: true`; un intento de registro responde HTTP 422 `signup_disabled`; pregunta 10). Como segunda barrera, desde el script 45 toda cuenta nueva nace inactiva y sin rol hasta que el Super administrador la active.
@@ -129,7 +129,7 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 ### 14. ¿Hay auditoría? ¿Se puede alterar?
 
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
-SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria` comprueba la cadena
+SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
 (`supabase/01_schema.sql`). En producción: 513 filas y 0 eslabones rotos tras el script 44. Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); no se
 auditan `config` ni las descargas de PDF (`SEGURIDAD.md` §6).
 
@@ -182,13 +182,12 @@ triple) con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md
 
 - Con los **datos de hoy**, contra la base de prueba (mismo plan gratuito que producción) y con 2 procesos del backend y
   20 conexiones por proceso, **80, 150 y 240 usuarios cumplen en 4 de 5 corridas** (p95 de 0,11 a 1,07 s y 0 errores);
-  una corrida de 150 no cumplió y su causa no se determinó (`:207-223`).
-- Con **10 veces** el volumen cumple después del script 49 (p95 peor 0,546 s, 0 errores 5xx; `:301`).
-- Con **100 veces** el volumen **todavía no cumple** (p95 de 6,5 a 10,2 s; 1667 de 14 760 respuestas con error 5xx;
-  `:302`, `:311-314`). Es trabajo en curso.
+  una corrida de 150 no cumplió y su causa no se determinó.
+- Con **10 veces** el volumen cumple después del script 49 (p95 peor 0,546 s, 0 errores 5xx).
+- Con **100 veces** el volumen **todavía no cumple** (p95 de 6,5 a 10,2 s; 1667 de 14 760 respuestas con error 5xx). Es trabajo en curso.
 
 El backend y el generador de carga corrieron en la misma máquina de GitHub; falta repetirla con el backend en el servidor
-de Render (`:431`). Puntos a vigilar: el candado global de la auditoría serializa las escrituras auditadas
+de Render. Puntos a vigilar: el candado global de la auditoría serializa las escrituras auditadas
 (`MODELO_DE_DATOS.md` §11, punto 6) y los límites del plan gratuito de Supabase (**por verificar**). Los datos hoy son pequeños: una copia completa pesa entre 352 y 414 KB
 (`INSTALACION_Y_MIGRACION.md` §2).
 
