@@ -12,15 +12,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function entrarAdmin() {
+async function entrarAdmin(datos = arrancar({})) {
   window.location.hash = '';
   sessionStorage.setItem('ce_mfa_aviso', '1');
   render(
-    <App
-      demo
-      datos={arrancar({})}
-      cliente={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    />
+    <App demo datos={datos} cliente={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />
   );
   fireEvent.change(await screen.findByLabelText(/correo institucional/i), {
     target: { value: 'admin.demo@cali.gov.co' }
@@ -87,4 +83,38 @@ it('Notificar: mensaje de la 2.x a la dependencia y registro al abrir WhatsApp',
   fireEvent.click(within(v).getByRole('button', { name: /WhatsApp/ }));
   expect(await screen.findByText('Notificación preparada y registrada en la bitácora')).toBeTruthy();
   expect(String(abrir.mock.calls[0]?.[0])).toMatch(/^https:\/\/wa\.me\/573001234567\?text=Respetado/);
+});
+
+// 2.º validador del 43 (8-dic-2026): V-4 comprobado en lo que se ENVÍA (no solo en lo que se ve) y la 3.0 sin el 43.
+async function crearPlanEnFormulacion(nombre: string) {
+  fireEvent.click(await screen.findByRole('button', { name: /Nuevo plan/ }, { timeout: 8000 }));
+  const v = await screen.findByRole('dialog');
+  fireEvent.change(within(v).getByLabelText(/Nombre del ejercicio/), { target: { value: nombre } });
+  fireEvent.change(within(v).getByLabelText(/Fecha de suscripción/), { target: { value: '2026-11-01' } });
+  fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
+}
+
+it('V-4: al crear un plan (con el 43) no se envían nombre ni cargo de quien firmó', async () => {
+  const datos = arrancar({});
+  const guardar = vi.spyOn(datos.planes, 'guardar');
+  await entrarAdmin(datos);
+  await crearPlanEnFormulacion('Auditoría ficticia V-4');
+  await screen.findByRole('button', { name: /Registrar la suscripción/ });
+  const alta = guardar.mock.calls.find(c => c[0] === 'plan' && c[2] == null);
+  expect(alta).toBeTruthy();
+  expect(Object.keys(alta?.[1] ?? {})).not.toContain('suscrito_nombre');
+  expect(Object.keys(alta?.[1] ?? {})).not.toContain('suscrito_cargo');
+});
+
+it('sin el 43 (v43 = false) la ventana registra la suscripción como antes: no pide quién firmó', async () => {
+  const datos = arrancar({});
+  const original = datos.planes.datos.bind(datos.planes);
+  vi.spyOn(datos.planes, 'datos').mockImplementation(async () => ({ ...(await original()), v43: false }));
+  await entrarAdmin(datos);
+  await crearPlanEnFormulacion('Auditoría ficticia sin el 43');
+  fireEvent.click(await screen.findByRole('button', { name: /Registrar la suscripción/ }));
+  const a = await screen.findByRole('dialog', { name: /Registrar la suscripción del plan/ });
+  expect(within(a).getByLabelText(/Fecha de suscripción/)).toBeTruthy();
+  expect(within(a).queryByLabelText(/Nombre de quien firmó/)).toBeNull();
+  expect(within(a).queryByLabelText(/Lo firmó otra persona/)).toBeNull();
 });

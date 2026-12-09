@@ -156,6 +156,21 @@ async function bateria(d, activo = true) {
     chk('cuándo se registró no se escribe directo', r[7], activo ? /lo anota la base/ : cambio(1));
     chk('el plan sigue en formulación tras los rechazos', r[8], valor(activo ? 'formulacion' : 'en_ejecucion'));
   }
+  // 1-bis (2.º validador, 8-dic-2026). Tope del CARGO y «fecha no futura» en la hora de COLOMBIA, no la de la sesión:
+  // con la zona de la sesión en UTC+14 «mañana en Colombia» sigue siendo futura, y con UTC-12 «hoy en Colombia» se
+  // acepta. Si la guarda usara current_date (zona de la sesión), una de las dos falla a cualquier hora del día.
+  {
+    const r = await flujo(d, [
+      ['ci', suscribir(PLAN, conFirmante(NOMBRE, 'C'.repeat(201)))],
+      ['sql', `select set_config('timezone', 'Etc/GMT-14', true) as v`],
+      ['ci', suscribir(PLAN, conFirmante() + ', fecha_suscripcion = public.hoy_colombia() + 1')],
+      ['sql', `select set_config('timezone', 'Etc/GMT+12', true) as v`],
+      ['ci', suscribir(PLAN, conFirmante() + ', fecha_suscripcion = public.hoy_colombia()')]
+    ]);
+    chk('cargo de más de 200 caracteres: rechazado', r[0], activo ? /hasta 200 caracteres/ : cambio(1));
+    chk('zona UTC+14: mañana en Colombia sigue siendo futura', r[2], activo ? /La fecha de suscripción no puede ser futura/ : cambio(1));
+    chk('zona UTC-12: hoy en Colombia se acepta', r[4], cambio(1));
+  }
   // 2. Registrar la suscripción con todo: Control Interno (y el Super administrador como respaldo); la base anota quién y cuándo
   {
     const r = await flujo(d, [
