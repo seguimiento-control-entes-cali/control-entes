@@ -8,13 +8,13 @@ import { textoCorto } from '../../dominio/actividad';
 import { formatoFechaHora } from '../../dominio/auditoria';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
+import { SUJETOS_CONTROL_LISTA } from '../../dominio/planes-exportar';
 import {
   CONNOTACIONES,
   ESTADO_PLAN,
   FORMATOS,
   RESOLUCIONES,
   TEXTO_CALIFICACION,
-  TIPOS_EJERCICIO,
   calificacionAccion,
   columnasInstaladas,
   fechaPlan,
@@ -27,6 +27,7 @@ import {
   pctTxt,
   problemasAccion,
   resolucionInfo,
+  tiposEjercicioDe,
   txt,
   ultimo,
   validarAccion,
@@ -205,10 +206,9 @@ export function VentanaPlan({
       setOcupado(false);
     }
   };
-  const tipos =
-    f.tipo_ejercicio && !TIPOS_EJERCICIO.includes(f.tipo_ejercicio)
-      ? [...TIPOS_EJERCICIO, f.tipo_ejercicio]
-      : TIPOS_EJERCICIO;
+  // PM_01 CGSC: la lista oficial de la plantilla (GAT 4.0); un nombre guardado antes se conserva y se traduce al exportar
+  const lista = tiposEjercicioDe(f.formato);
+  const tipos = f.tipo_ejercicio && !lista.includes(f.tipo_ejercicio) ? [...lista, f.tipo_ejercicio] : lista;
   return (
     <Modal
       abierto
@@ -400,13 +400,18 @@ export function VentanaPlan({
         </div>
       )}
       <Campo id="pmPEnt" label="Entidad auditada">
-        <input id="pmPEnt" value={f.entidad} onChange={cambiar('entidad')} />
+        <input id="pmPEnt" list="pmPEntLista" value={f.entidad} onChange={cambiar('entidad')} />
+        <datalist id="pmPEntLista">
+          {SUJETOS_CONTROL_LISTA.map(t => (
+            <option key={t} value={t.trim()} />
+          ))}
+        </datalist>
       </Campo>
       <div className="row2">
         <Campo id="pmPRep" label="Representante legal (firma)">
           <input id="pmPRep" value={f.representante_legal} onChange={cambiar('representante_legal')} />
         </Campo>
-        <Campo id="pmPOrd" label="Ordenador del gasto del punto de control (firma PM_01)">
+        <Campo id="pmPOrd" label="Ordenador del gasto del organismo, secretaría o dependencia (firma PM_01)">
           <input id="pmPOrd" value={f.ordenador_gasto} onChange={cambiar('ordenador_gasto')} />
         </Campo>
       </div>
