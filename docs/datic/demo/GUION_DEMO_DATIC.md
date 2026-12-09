@@ -262,7 +262,7 @@ diapositivas 6.x deben coincidir con él, palabra por palabra en las cifras.
 | # | Pantalla | Voz | Acción | Fuente |
 |---|---|---|---|---|
 | 7.1 | Pantalla final | «Control de Entes: cumplir a tiempo, con evidencia, y preservar la memoria de la Administración Distrital.» | Mostrar el cierre | Demo aprobada 3.3 (`…3.0.html:728`) |
-| 7.2 | Crédito | «Desarrollada por Erika Yovanna Torres Valencia, funcionaria de la Secretaría de Gobierno que presta sus servicios en la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.» | Crédito en pantalla y en voz | Texto pedido por Erika (memoria `demo-guiada`) |
+| 7.2 | Crédito | «Desarrollada por Erika Yovanna Torres Valencia, funcionaria de la Secretaría de Gobierno que presta sus servicios en la Oficina de la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.» | Crédito en pantalla y en voz | Texto pedido por Erika (memoria `demo-guiada`) |
 
 ## Lo que la demo NO debe decir ni mostrar
 
