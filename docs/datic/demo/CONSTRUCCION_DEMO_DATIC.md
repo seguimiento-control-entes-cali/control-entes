@@ -298,6 +298,26 @@ voz: 5:57 (solo voz 5:01); método en §4b del guion.
 
 Ritmo visual (8-dic-2026, noche; detalle en `GUION_DEMO_DATIC_FINAL.md` §4c). En `motor.js`: `A.pausa(ms)` (espera fija que no se corta con la voz), `A.respiro(ms)` (silencio a propósito después de la frase), `A.sinSub()` (frase sin caja de subtítulos), pausas de 180 ms entre frases y 650 ms entre capítulos, cortinas con mínimo de 900 ms, cursor de 280-500 ms y escritura de 11 ms por letra en textos largos. Armado final desde la rama del 43 (fe1d99c) en la carpeta temporal `final_ritmo/`, SHA-256 7fc721ea5bf86d6d70bbf3f49ea8fb1ae8f60608d5b25cb4b2a49767980e2148 (no copiado al escritorio ni a presentaciones hasta la pasada con voz). Pasadas `?silencio=1` sobre ese archivo: iPhone 390x844 y portátil 1366x768, 64 frases, FIN, 0 elementos no encontrados, 0 faltas, 0 excepciones, 0 subtítulos de más de 3 líneas, 0 problemas. Estimado con voz: 6:27 (método en §4c del guion).
 
+Pasada CON voz del armado 7fc721ea (coordinador, 8-dic-2026, noche). Se cortó en la 3.7 por falta de memoria del equipo (0,34 GB libres). Llegó a la 3.7 en 5:36, contra 4:46 de la versión anterior. Hubo tramos de 11 a 30 s por frase (1.1 de 17 s, 1.2 de 22 s, 1.6 de 30 s, 1.8 de 27 s). En silencio, esas frases tardan entre 1 y 8 s de acción (tabla de `tiempo4`, en la carpeta temporal).
+
+**Causa en el código: el vigía de la voz.** Si la voz no arrancaba en 6 s, el motor no reintentaba mientras el navegador dijera «hablando» o «en cola». Además esperaba palabras × 700 ms + 6 s, y el doble si seguía «hablando». En la 1.2, de 11 palabras, eso son 13,7 s, y hasta 27 s si la voz Online queda colgada sin eventos. Esos números coinciden con los tramos medidos.
+
+**Corrección en `motor.js`, en `decirTrozo`:**
+- Si la voz no empezó en 3 s, se cancela y se reintenta una vez.
+- Si tampoco empieza, la frase sigue con su subtítulo el tiempo de su texto.
+- Con la voz ya sonando, se revisa cada 300 ms si el navegador dejó de hablar, por si no llega el evento de fin.
+- Tope duro de palabras × (700 / velocidad) ms + 3 s.
+
+**Simulación en Edge sin ventana** (`voz.mjs`, en la carpeta temporal), 0 errores:
+- Caso «colgada» (una de cada tres frases «hablando» sin arrancar ni terminar): cada frase colgada cuesta 3,2 s y se reintenta bien. Antes podían ser 14-27 s.
+- Caso «sinfin» (sin evento de fin): avanza apenas el navegador deja de hablar.
+
+**Diagnóstico para la próxima pasada con voz.** Cada frase anota en la consola y en el registro esta línea: `[demo] tiempos <id> · voz N s (arranque N s, fin: evento|sin-evento-fin|tope|sin-arranque, reintentos N) · acción N s · espera tras la voz N s`. Con ella se separa lo que es del código de lo que es la máquina o la red.
+
+**Si la máquina está lenta (por verificar):** con poca memoria, la voz Online puede tardar en arrancar. El reintento la limita a unos 3 s por frase.
+
+**Otra corrección:** la revelación de la 1.6 dura ahora 1,6 s (antes 2,75 s).
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la
