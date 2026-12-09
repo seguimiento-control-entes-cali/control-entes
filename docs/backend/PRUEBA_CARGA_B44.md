@@ -192,18 +192,31 @@ propio medidor. En la parte 1, si el pooler no deja leer esa vista, el resumen l
 
 ## 8. Resultados
 
-### 8.1 Parte 1 · `control-entes-prueba` (Nano, pooler, solo lectura)
+### 8.1 Parte 1 · `control-entes-prueba` (Nano, pooler, solo lectura) · MEDIDO el 8-dic-2026
 
-**Por medir.** Requiere el secreto `CE_PRUEBA_BD_URL` (lo crea Erika) y las cuentas de §5 (requiere su «sí»).
+Condiciones: 7 cuentas ficticias `carga.b44.*@ficticio.test` (creadas por Erika en el panel de prueba el 8-dic) y el
+secreto `CE_PRUEBA_BD_URL` (rol `ce_app`, pooler `aws-0-us-east-1`, puerto 6543). El backend y el generador de carga
+corren en el MISMO runner de GitHub; la base es la de prueba en la nube (mismo plan Nano que producción). Rampa de
+60 s y meseta de 300 s. Fuente: las corridas de Actions indicadas (resultados anotados el mismo día en el CLAUDE.md
+del proyecto).
 
-| Usuarios | Workers × pool | p50 pantalla | p95 pantalla (peor) | p99 | máx. | 5xx/red | Peticiones/s | Conexiones `ce_app` máx. | ¿Cumple? |
-|---|---|---|---|---|---|---|---|---|---|
-| 80 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 150 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 240 | 1 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
-| 240 | 2 × 10 | por medir | por medir | por medir | por medir | por medir | por medir | por medir | por medir |
+| Corrida | Commit | Usuarios | Workers × pool | p95 pantalla | 5xx (de cuántas) | Peticiones/s | ¿Cumple? |
+|---|---|---|---|---|---|---|---|
+| 48134639784 | 9a55415 (sin RS-1) | 80 | 1 × 10 | 9,7-10,4 s (p50 ~8,5 s) | 21 de 2630 | 8,56 | NO |
+| 48160066007 | 2505b7b (con RS-1) | 80 | 1 × 10 | 8,1-9,4 s (p50 ~7 s) | 5 de 2984 | 9,75 | NO |
+| 48163855876 | 2505b7b | 80 | 2 × 20 | 0,51-1,07 s | 0 de 6581 | 21,4 | **SÍ** |
+| 48165457173 | 2505b7b | 150 | 2 × 20 | p50 ~10 s | 99 de 4519 | — | NO (atípica) |
+| 48168539343 | 2505b7b | 150 | 2 × 20 | peor 1,0 s | 0 | 40-44 | **SÍ** |
+| 48169931808 | 2505b7b | 150 | 2 × 20 | peor 1,0 s | 0 | 40-44 | **SÍ** |
+| 48166960293 | 2505b7b | 240 | 2 × 20 | 0,13-0,26 s | 0 de 21 286 | 69,4 | **SÍ** |
 
-JWKS público de prueba (5 descargas): por medir.
+Lectura:
+
+* Con **1 copia del backend** no cumple ni con 80 usuarios: la fila se forma en el proceso único (uvicorn
+  `--workers 1`), no en la base (la base de prueba llegó a 26 conexiones; el backend usó 11).
+* Con **2 copias y 20 conexiones por copia** cumplen 4 de las 5 corridas (80, 150, 150 y 240). La corrida 48165457173
+  (150) no cumplió; su causa no está determinada (el backend y el generador comparten la CPU del runner: por verificar).
+* **Recomendación para el servidor:** 2 procesos (`--workers 2`) y `CE_BD_POOL_MAX=20`.
 
 ### 8.2 Parte 2 · base desechable (con escrituras) · MEDIDO el 8-dic-2026
 
@@ -273,6 +286,24 @@ En los 9 trabajos la base se borró al terminar.
     volumen ×1.
   * Es la regla de negocio, no un error. Por eso, con ×1, el p95 de «reportar avance» mide sobre todo el rechazo y
     no la escritura completa.
+
+### 8.2b Parte 2 repetida tras RS-1 y el script 49 · MEDIDO el 8-dic-2026 (noche)
+
+Commit `ccf4d49` (main con RS-1, B-50 y el script 49 incluido en el 00). Misma máquina de Actions; **2 copias del
+backend y 20 conexiones por copia**; 240 usuarios; rampa 60 s y meseta 300 s.
+
+| Corrida | Volumen | p95 pantalla (peor) | 5xx (de cuántas) | Peticiones/s | Conexiones del backend máx. (activas) | ¿Cumple? |
+|---|---|---|---|---|---|---|
+| 48195219361 | ×10 (36 510 histórico, 2040 requerimientos) | 0,546 s (histórico) | 0 de 21 258 | 69,31 | 40 (5) | **SÍ** |
+| 48196552958 | ×100 (365 100 histórico, 20 400 requerimientos) | 10,23 s (crear y cerrar); lecturas 6,5-9,8 s | 1667 de 14 760 | 48,18 | 40 (38), hasta 6 esperando candado | NO |
+
+* Las 366 respuestas 4xx de la corrida ×10 y 60 de la ×100 son la regla «Esta acción ya tiene un avance pendiente de
+  validar» (esperadas, ver arriba).
+* Comparación honesta con §8.2: el antes (×10, p95 15,81 s) se midió con 1 copia y 10 conexiones y sin RS-1; el
+  después (0,546 s) con 2 copias, 20 conexiones, RS-1 y el 49. La mejora se debe a las dos cosas: el número de
+  procesos del servidor y las políticas RLS que se evaluaban fila por fila (docs/backend/SCRIPT_49.md).
+* **Con ×100 todavía no cumple:** las 40 conexiones del backend quedan ocupadas. Siguiente tarea de rendimiento
+  (por investigar: consultas sin paginar o sin índice a ese volumen, y la CPU compartida del runner).
 
 ### 8.3 Hallazgos de la parte 2
 
