@@ -390,7 +390,7 @@
       setTimeout(function () { if (!l.classList.contains('ver')) c.innerHTML = ''; }, 700);
       return espera(350);
     }
-    A.ocultarCursor(); foco(null); A.rotulo(null); caja.classList.add('abajo');
+    A.ocultarCursor(); foco(null); clearTimeout(despT); caja.classList.remove('arriba'); A.rotulo(null); caja.classList.add('abajo');
     var poner2 = function () {
       c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio); l.classList.toggle('oscuro', !!o.oscuro); l.scrollTop = 0;
       void l.offsetWidth; l.classList.add('ver'); requestAnimationFrame(function () { c.classList.add('entra'); });

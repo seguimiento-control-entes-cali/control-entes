@@ -277,7 +277,7 @@ window.TG_GUION = [
         L.tj('fa-pen-to-square', 'Dependencia', 'Formula el plan, lo cumple, reporta los avances, lo imprime y consigue las firmas.', 'oro') +
         '<div class="tj it"><i class="fa-solid fa-magnifying-glass-chart"></i><b>Control Interno</b><span>Valida o devuelve la formulación, revisa los avances y registra la suscripción y las prórrogas que concede la Contraloría.</span><span class="tacha"><s>Aprueba</s> <s>Refrenda</s></span></div>' +
         L.tj('fa-user-shield', 'Super administrador', 'Respaldo técnico: no formula, no reporta avances y nunca valida lo que él mismo envió.') + '</div>' +
-        L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208 · 39_alinear_permisos_planes.sql:140 · 44_prorrogas_y_escalar.sql'), { vidrio: true });
+        L.fuente('Ley 87 de 1993 art. 12 parágrafo · supabase/40_suscribir_y_autovalidacion.sql:153, :208, :338-341 · 44_prorrogas_y_escalar.sql'), { vidrio: true });
       a.ver(0); await a.espera(1500); a.ver(1); await a.espera(1500); a.clase('.tacha', 'ver'); await a.espera(900); a.ver(2);
     }, '3.1'],
     ['El enlace formula el hallazgo uno.', async function (a) {

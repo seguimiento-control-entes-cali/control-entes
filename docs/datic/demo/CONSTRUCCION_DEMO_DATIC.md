@@ -324,6 +324,20 @@ nuevas en `movil.css` para el celular, la 1.14 marca solo el primer grupo del me
 de la cortina al cambiar de perfil. Medición sin voz en 6 tamaños, de uno en uno (un solo Edge, cerrado al terminar cada uno),
 con la herramienta del revisor (`medir_rev3.mjs`): resultados en §4d.
 
+**Validación con correcciones (9-dic-2026, `VALIDACION_DEMO_FINAL.md` de la rama `docs/revision-demo-tres-miradas`, 8ea98f3).**
+C-1: `motor.js:393` (`A.lamina`) cancela el desplazamiento pendiente del subtítulo y le quita `arriba`, para que no tape
+«Ahora» en la 1.7 a 1280x600. C-2: la fuente de «no reporta avances» es `40_suscribir_y_autovalidacion.sql:338-341`.
+C-3: el plan de ejemplo en formulación (`frontend/src/datos/demo/planes-semilla.ts`, `semillaFormulacion`, pm-demo-3)
+traía `fecha_suscripcion: dia(5)` y la 3.9 mostraba «Fecha de suscripción» futura en un plan «En formulación». Arreglo en
+la app: rama `fix/semilla-plan-en-formulacion` (fecha vacía en la semilla, la alerta roja «El plan no tiene fecha de
+suscripción» ya no sale para planes en formulación en `dominio/planes.ts` `calidadPlan`, y prueba
+`src/datos/demo/planes-semilla.test.ts` que falla sin el arreglo). **El armado de la demo aplica ese mismo cambio en la
+carpeta desde la que se arma (wt43, rama del 43 fe1d99c) solo para armar**; cuando el PR se una, el armado puede salir de
+`origin/main` sin parche. Nota: en la base, `pm_planes.fecha_suscripcion` es `not null` (`13_planes_mejoramiento.sql:36`) y
+el formulario exige la fecha (`dominio/planes.ts:680`): en la app real un plan en formulación también lleva una fecha, que
+se reemplaza al registrar la suscripción (`Oficio.tsx:160`). Queda para decidir aparte si la cabecera debe ocultarla mientras
+el plan esté en formulación.
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la
