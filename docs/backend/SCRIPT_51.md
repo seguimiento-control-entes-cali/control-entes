@@ -38,7 +38,8 @@ El 43 (ya ejecutado en `control-entes-prueba`, detenido en producción) registra
 1. **Protecciones** (bloque `do` antes de `begin`): exige tablas y columnas, `storage.objects.owner` uuid, las funciones
    `pm_interno`, `current_rol`, `current_dep`, el 43 aplicado (función y disparador), y que lo que ya exista del 51 sea
    reconocible por su huella. Si algo no cuadra, se detiene sin cambiar nada.
-2. **Columna** `pm_planes.plan_firmado_doc_id` (`51:141`), nula, `on delete set null`.
+2. **Columna** `pm_planes.plan_firmado_doc_id` (`51:141`), nula, `on delete set null`, con su índice
+   `idx_pm_planes_plan_firmado_doc_id` (regla del 34: toda llave foránea con índice; mismo nombre que le daría el 34).
 3. **Disparador** `trg_pm_suscripcion_registro_firmas` (BEFORE INSERT OR UPDATE OF estado, formato, ordenador_gasto,
    plan_firmado_doc_id; corre después de H1 del 40 y del 43 por orden alfabético) con `pm_planes_firmas_guard()`:
    - nadie pone ni cambia `plan_firmado_doc_id` directo («El plan firmado lo carga la dependencia desde la aplicación»);
@@ -48,14 +49,14 @@ El 43 (ya ejecutado en `control-entes-prueba`, detenido en producción) registra
    - en un plan suscrito PM_01 no se puede vaciar el ordenador del gasto;
    - F14 y «OTRO»: no exige nada nuevo (basta el representante legal del 43);
    - con `pm.interno` (funciones del módulo, importación) o sin sesión (SQL Editor, `service_role`) no interviene.
-4. **Función** `pm_cargar_plan_firmado(plan, ruta, sha256, tamaño, ordenador)` (`51:222`, security definer): la llama la
+4. **Función** `pm_cargar_plan_firmado(plan, ruta, sha256, tamaño, ordenador)` (`51:225-285`, security definer): la llama la
    3.0 después de subir el PDF al depósito `archivo`. Solo la dependencia que participa en el plan (secretario o enlace con
    un hallazgo o una acción de su dependencia, o que creó el plan) o el Super administrador; Control Interno no la carga.
    Exige el plan en formulación con todos los hallazgos validados; ruta `<plan>/plan_firmado_<número>.pdf`, objeto subido
    por la misma cuenta y no usado por otro documento (las mismas reglas del 47); crea el documento y enlaza el plan.
 5. Permisos: la guarda solo para `service_role`; la carga para `authenticated` y `service_role` (no `anon`).
-6. Autopruebas dentro de la transacción y **verificación final de 9 columnas** que deben salir todas `true`:
-   `columna_plan_firmado`, `llave_al_archivo`, `huella_guarda_firmas`, `huella_carga`, `security_definer_sin_ruta`,
+6. Autopruebas dentro de la transacción y **verificación final de 10 columnas** que deben salir todas `true`:
+   `columna_plan_firmado`, `llave_al_archivo`, `indice_de_la_llave`, `huella_guarda_firmas`, `huella_carga`, `security_definer_sin_ruta`,
    `disparador_activo`, `permisos_de_ejecucion`, `h1_y_43_siguen`, `orden_del_40_intacto`.
 
 Huellas (md5 normalizado, como los demás scripts): `pm_planes_firmas_guard` `d846eea8cd62e55c02ccd1d723833a1b`,
@@ -100,8 +101,8 @@ une, el 50 en su orden); el mismo día, después, el 51. Publicar la 3.0 con est
    (4) los disparadores BEFORE de `pm_planes` del 40 y del 43, activos; (5) 0 filas; (6) las 5 columnas; (7) dueño con
    `bypassrls` true; (8) informativo; (9) 0 documentos.
 2. **Ejecutar** `supabase/51_suscripcion_dos_firmas.sql` completo (no tiene «drop»). Resultado esperado: la verificación
-   final con las **9 columnas en `true`**.
-3. **Repetir** el 51 (es idempotente): de nuevo 9/9 `true`.
+   final con las **10 columnas en `true`**.
+3. **Repetir** el 51 (es idempotente): de nuevo 10/10 `true`.
 4. **Lectura previa otra vez**: (3) «dejada por el 51»; (4) además `trg_pm_suscripcion_registro_firmas` activo; (5) uuid
    y nula; conteos de planes iguales a los de antes; 0 restos de las autopruebas (uid `…f051`).
 5. Auditoría: mismas filas que antes (el 51 no cambia datos) y 0 eslabones rotos.

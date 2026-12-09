@@ -52,7 +52,7 @@ _SQL_PARA_REPORTAR: Final = (
 _SQL_REPORTAR: Final = (
     "select public.pm_reportar_avance($1::uuid, $2::date, $3::numeric, $4::text, $5::text, $6::text, $7::text)"
 )
-# Script 51: la dependencia carga el plan firmado (51:222-281); la base decide quién, cuándo y qué PDF
+# Script 51: la dependencia carga el plan firmado (51:225-285); la base decide quién, cuándo y qué PDF
 _SQL_CARGAR_PLAN_FIRMADO: Final = (
     "select public.pm_cargar_plan_firmado($1::uuid, $2::text, $3::text, $4::bigint, $5::text)"
 )

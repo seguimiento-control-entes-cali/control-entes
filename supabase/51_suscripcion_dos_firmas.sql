@@ -142,6 +142,9 @@ alter table public.pm_planes add column if not exists plan_firmado_doc_id uuid
   references public.archivo_documentos(id) on delete set null;
 comment on column public.pm_planes.plan_firmado_doc_id is
   'Documento del archivo con el plan firmado (PDF con las dos firmas del PM_01). Lo enlaza pm_cargar_plan_firmado (script 51).';
+-- Toda llave foránea con su índice (regla del 34; mismo nombre que le daría el 34): purgar un documento no recorre
+-- pm_planes entera.
+create index if not exists idx_pm_planes_plan_firmado_doc_id on public.pm_planes (plan_firmado_doc_id);
 
 -- 3. Guarda del registro (NO la llama nadie a mano) ---------------------------------------------------------------
 create or replace function public.pm_planes_firmas_guard()
@@ -394,6 +397,10 @@ select
              and c.confrelid = 'public.archivo_documentos'::regclass and c.confdeltype = 'n'
              and c.conkey = array[(select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
                                      and attname = 'plan_firmado_doc_id')]::int2[])             as llave_al_archivo,
+  exists (select 1 from pg_index i
+           where i.indrelid = 'public.pm_planes'::regclass and i.indisvalid and i.indpred is null and i.indexprs is null
+             and i.indkey[0] = (select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
+                                  and attname = 'plan_firmado_doc_id'))                          as indice_de_la_llave,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
     where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'd846eea8cd62e55c02ccd1d723833a1b'              as huella_guarda_firmas,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc

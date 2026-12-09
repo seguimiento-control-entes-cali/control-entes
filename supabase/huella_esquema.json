@@ -476,6 +476,11 @@
     },
     {
       "tabla": "pm_planes",
+      "nombre": "idx_pm_planes_plan_firmado_doc_id",
+      "definicion": "CREATE INDEX idx_pm_planes_plan_firmado_doc_id ON public.pm_planes USING btree (plan_firmado_doc_id)"
+    },
+    {
+      "tabla": "pm_planes",
       "nombre": "idx_pm_planes_plan_origen_id",
       "definicion": "CREATE INDEX idx_pm_planes_plan_origen_id ON public.pm_planes USING btree (plan_origen_id)"
     },

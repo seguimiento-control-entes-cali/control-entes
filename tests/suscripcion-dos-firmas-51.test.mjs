@@ -352,7 +352,7 @@ async function bateria(d) {
   const [p0, a0, doc0] = [await cuenta('pm_planes'), await cuenta('audit_log'), await cuenta('archivo_documentos')];
   const v1 = await ejecutarYVerificar(d, SCRIPT_51);
   eq(Object.values(v1).every(x => x === true), true, `51: todas las columnas de la verificación en true (${JSON.stringify(v1)})`);
-  eq(Object.keys(v1).length, 9, '51: la verificación trae 9 columnas');
+  eq(Object.keys(v1).length, 10, '51: la verificación trae 10 columnas');
   for (const [f, h] of Object.entries(HUELLAS_51))
     eq((await d.query(`select ${HUELLA} as m from pg_proc where proname = '${f}'`)).rows[0].m, h, `51: huella de ${f}`);
   const v2 = await ejecutarYVerificar(d, SCRIPT_51);
