@@ -6,6 +6,10 @@
 // Diagramas Mermaid: si se da un tercer argumento con la ruta de mermaid.min.js (paquete npm «mermaid», instalado
 // FUERA del repositorio), se dibujan; si no, se muestran como texto con una nota (el dibujo se ve en GitHub).
 // Ej.: node scripts/expediente-pdf.mjs docs/datic "docs/datic/....pdf" C:/ruta/node_modules/mermaid/dist/mermaid.min.js
+// Dos versiones: con la carpeta docs/datic/pdf se arma la versión EJECUTIVA (capítulos resumidos, sin anexo); con
+// docs/datic, la versión DETALLADA (documentos completos y anexo de evidencias). Un capítulo que no está en la carpeta se omite.
+// Cada diagrama ocupa su propia hoja, horizontal o vertical según su forma, y se ajusta al tamaño de la hoja. Un comentario
+// «<!-- pdf-mosaico: 2x4 -->» justo antes de un bloque mermaid lo reparte en 2 columnas x 4 filas de hojas (diagramas enormes).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -28,6 +32,43 @@ const DOCS = [
   ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI'],
   ['ANEXO_EVIDENCIAS.md', 'Anexo: evidencias']
 ];
+const resumida = path.basename(path.resolve(carpeta)) === 'pdf';
+const CAPS = DOCS.filter(([a]) => fs.existsSync(path.join(carpeta, a)));
+
+// Se ejecuta en el navegador después de dibujar: ajusta cada diagrama a una hoja (horizontal o vertical, la que lo deje más
+// grande) y, si tiene mosaico, lo reparte en varias hojas recortando el viewBox.
+const AJUSTE = `function ajustarDiagramas() {
+  const PX = 96 / 2.54;
+  const H = { w: 25.6 * PX, h: 17.6 * PX }, V = { w: 19.2 * PX, h: 24.0 * PX };
+  document.querySelectorAll('.mermaid-fig').forEach(fig => {
+    const svg = fig.querySelector('svg');
+    const pie = fig.querySelector('.pie');
+    if (!svg) return;
+    const vb = svg.viewBox.baseVal;
+    const [cols, filas] = (fig.dataset.mosaico || '1x1').split('x').map(Number);
+    const tw = vb.width / cols, th = vb.height / filas;
+    const sH = Math.min(H.w / tw, H.h / th), sV = Math.min(V.w / tw, V.h / th);
+    const hor = sH >= sV;
+    const s = Math.min(hor ? sH : sV, 1.4);
+    const n = cols * filas;
+    const hojas = [];
+    for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) {
+      const k = n > 1 ? svg.cloneNode(true) : svg;
+      k.setAttribute('viewBox', (vb.x + c * tw) + ' ' + (vb.y + f * th) + ' ' + tw + ' ' + th);
+      k.removeAttribute('style');
+      k.setAttribute('width', tw * s);
+      k.setAttribute('height', th * s);
+      const d = document.createElement('div');
+      d.className = 'hoja-diagrama ' + (hor ? 'h' : 'v');
+      d.appendChild(k);
+      const p = pie.cloneNode(true);
+      if (n > 1) p.textContent = 'Hoja ' + (hojas.length + 1) + ' de ' + n + ' del diagrama (columnas de izquierda a derecha, filas de arriba abajo). ' + p.textContent;
+      d.appendChild(p);
+      hojas.push(d);
+    }
+    fig.replaceWith(...hojas);
+  });
+}`;
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function enLinea(t) {
@@ -55,8 +96,16 @@ function convertir(md, n, ids) {
   let h = '';
   let i = 0;
   let sub = 0;
+  let mosaico = '';
   while (i < L.length) {
     const l = L[i];
+    // Comentario HTML de una línea: se omite; «<!-- pdf-mosaico: CxR -->» reparte el siguiente diagrama en C x R hojas.
+    const com = l.match(/^<!--\s*pdf-mosaico:\s*(\d+x\d+)\s*-->\s*$/);
+    if (com || /^<!--.*-->\s*$/.test(l)) {
+      if (com) mosaico = com[1];
+      i++;
+      continue;
+    }
     const f = l.match(/^```\s*(\w*)/);
     if (f) {
       const lang = f[1];
@@ -64,12 +113,14 @@ function convertir(md, n, ids) {
       i++;
       while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]);
       i++;
+      const mos = mosaico ? ` data-mosaico="${mosaico}"` : '';
       h +=
         lang === 'mermaid' && dibujar
-          ? `<div class="mermaid-fig"><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para leer el detalle. Fuente: docs/datic/${DOCS[n - 1][0]}</div></div>`
+          ? `<div class="mermaid-fig"${mos}><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para ver el detalle. Fuente: docs/datic/${CAPS[n - 1][0]}</div></div>`
           : lang === 'mermaid'
             ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
             : `<pre>${esc(b.join('\n'))}</pre>`;
+      if (lang === 'mermaid') mosaico = '';
       continue;
     }
     const t = l.match(/^(#{1,6})\s+(.*)$/);
@@ -149,12 +200,12 @@ function convertir(md, n, ids) {
 
 let cuerpo = '';
 const indice = [];
-DOCS.forEach(([archivo, titulo], k) => {
+CAPS.forEach(([archivo, titulo], k) => {
   const md = fs.readFileSync(path.join(carpeta, archivo), 'utf8');
   const ids = [];
   const html = convertir(md, k + 1, ids);
   indice.push([k + 1, titulo, ids]);
-  cuerpo += `<section class="capitulo"><h1 id="cap${k + 1}">${k + 1}. ${esc(titulo)}</h1><div class="fuente">Archivo: docs/datic/${archivo}</div>${html}</section>`;
+  cuerpo += `<section class="capitulo"><h1 id="cap${k + 1}">${k + 1}. ${esc(titulo)}</h1><div class="fuente">${resumida ? 'Versión detallada en el repositorio' : 'Archivo'}: docs/datic/${archivo}</div>${html}</section>`;
 });
 const toc = indice
   .map(
@@ -184,15 +235,18 @@ tr { page-break-inside: avoid; }
 code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: break-all; }
 pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
 blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
-@page apaisada { size: Letter landscape; margin: 1.2cm 1.5cm 1.6cm; }
-.mermaid-fig { page: apaisada; break-before: page; break-after: page; text-align: center; } .mermaid-fig .pie { font-size: 8.5pt; color: #555; font-style: italic; margin-top: .4em; } .mermaid-fig pre.mermaid { background: none; border: 0; } .mermaid-fig svg { max-width: 100%; max-height: 16.5cm; height: auto; }
+@page apaisada { size: Letter landscape; margin: 1.1cm 1.1cm 1.5cm; }
+@page vertical { size: Letter; margin: 1.1cm 1.1cm 1.5cm; }
+.mermaid-fig { break-before: page; break-after: page; text-align: center; } .mermaid-fig pre.mermaid { background: none; border: 0; }
+.hoja-diagrama { break-before: page; break-after: page; text-align: center; margin: 0; } .hoja-diagrama.h { page: apaisada; } .hoja-diagrama.v { page: vertical; }
+.hoja-diagrama svg { display: block; margin: 0 auto; max-width: none !important; } .pie { font-size: 8pt; color: #555; font-style: italic; margin-top: .25em; }
 .mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
 .ruta { color: #666; font-size: 8.5pt; }
 </style></head><body>
-<div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC</div>
+<div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC${resumida ? '' : '<br><span style="font-size:12pt">Versión detallada (uso interno)</span>'}</div>
 <div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
 <div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
-${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: true }, er: { useMaxWidth: true } }); mermaid.run().then(() => { document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
+${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
 
 const html = salida.replace(/\.pdf$/i, '.html');
 fs.writeFileSync(html, doc);
