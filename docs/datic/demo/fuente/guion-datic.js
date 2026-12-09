@@ -140,6 +140,26 @@ window.TG_GUION = [
       await a.espera(2700); a.ver(0); await a.espera(650); a.ver(1); await a.espera(650); a.ver(2);
       await a.espera(900); a.ver(3); a.clase('.plazo', 'late');
     }, '0.1'],
+    // PUNTO C (Erika, 9-dic-2026, texto verificado por el experto y enviado por el coordinador): tipos de hallazgos y el umbral
+    // de 80 puntos. Res. CGSC 1000.30.00.24.043 de 2024, art. 2 parágrafo único (págs. 5-6) y art. 3; art. 17 (pág. 13: menos de
+    // 80 puntos → solicitar la Actuación Administrativa Sancionatoria Fiscal); Ley 42 de 1993 arts. 99-104 (revividos por la
+    // C-209 de 2023). En la app: pm_hallazgos.connotaciones (13_planes_mejoramiento.sql:51-52; «otra» en 20_norma_cgsc_y_memoria.sql:33-37),
+    // traslados pm_traslados (18_planes_pdf_y_traslados.sql:14-24; Traslados.tsx:18-30), etiquetas (dominio/planes.ts:26-33);
+    // UMBRAL_CGSC = 80 (dominio/planes.ts:399), cálculo (:431-443) y pantalla (PantallaPlanes.tsx:1245-1257). «Sancionatorio» NO
+    // es un tipo de hallazgo: es un proceso aparte (art. 17). La calificación de la app es ESTIMADA; la oficial es de la Contraloría.
+    ['Todo hallazgo de la Contraloría es administrativo y va al plan de mejoramiento. Además, puede tener incidencia fiscal, disciplinaria, penal u otra. La aplicación registra esa incidencia y sus traslados.', async function (a) {
+      var chip = function (t, cl) { return '<span class="rolc ' + (cl || '') + '">' + t + '</span>'; };
+      await a.lamina('<div class="centro tipos-h">' + L.cab('Hallazgos de la Contraloría', 'Todo hallazgo es <em>administrativo</em>') +
+        '<div class="roles it">' + chip('Administrativo (todos)', 'sel') + '</div>' +
+        '<div class="roles it">' + chip('incidencia fiscal') + chip('disciplinaria') + chip('penal') + chip('otra') + '</div>' +
+        '<p class="lead it" style="text-align:center;margin:14px auto 0">La aplicación registra la incidencia y sus traslados</p>' +
+        '<div class="plazo it umbral"><i class="fa-solid fa-gauge-high"></i> Menos de 80 puntos: la Contraloría de Cali pide abrir un proceso sancionatorio · la app calcula una calificación estimada</div>' +
+        L.fuente('Res. CGSC 1000.30.00.24.043 de 2024 arts. 2 par. único, 3 y 17 · 13_planes_mejoramiento.sql:51-52 · 20_norma_cgsc_y_memoria.sql:33-37 · 18_planes_pdf_y_traslados.sql:14-24'), { oscuro: true });
+      a.ver(0); await a.espera(2600); a.ver(1); await a.espera(3200); a.ver(2);
+    }, '0.1b'],
+    ['Si el plan obtiene menos de 80 puntos, la Contraloría de Cali pide abrir un proceso sancionatorio. La aplicación calcula una calificación estimada para verlo a tiempo.', async function (a) {
+      a.ver(3); await a.espera(2600); a.clase('.umbral', 'rojo');
+    }, '0.1c'],
     ['Antes, cada solicitud llegaba por ORFEO y la Secretaría Privada la pasaba a Control Interno.', async function (a) {
       var nodo = function (t, b, s, cl) { return '<div class="nodo it ' + (cl || '') + '"><div class="t">' + t + '</div><b>' + b + '</b><ul><li>' + s + '</li></ul></div>'; };
       var une = '<div class="une it"><i class="fa-solid fa-arrow-right"></i></div>';
@@ -205,8 +225,11 @@ window.TG_GUION = [
     }, '1.12']
   ] },
   // M2: cambio de perfil sin recargar (motor: «Salir» y entrar con la cuenta ficticia); el menú se reduce (dominio/menu.ts:26-81)
-  { t: 'Con los ojos del enlace', perfil: 'Enlace de Salud', perfilSub: 'Ejemplo: Secretaría de Salud', rol: ENLACE, ir: '/dependencia', frases: [
-    ['Así lo ve el enlace de la Secretaría de Salud.', async function (a) {
+  { t: 'Con los ojos del enlace', perfil: 'Enlace', perfilSub: 'Ejemplo: Secretaría de Salud Pública', rotulo: ['Enlace', 'Ejemplo: Secretaría de Salud Pública'], rol: ENLACE, ir: '/dependencia', frases: [
+    // EJEMPLO EXPLÍCITO (Erika, 9-dic-2026): la pantalla dice «Secretaría de Salud Pública» (catalogos-semilla.ts:179-180,
+    // dependencia 21 de la cuenta enlace.demo, datos/demo/index.ts:47-56; captura de la 1.15 en la pasada del 9-dic).
+    ['Para ver cómo trabaja una secretaría, tomamos como ejemplo la Secretaría de Salud Pública. Así la ve su enlace.', async function (a) {
+      a.rotulo('Ejemplo: Secretaría de Salud Pública', 'Enlace');
       // Solo el primer grupo del menú: el menú entero queda debajo del subtítulo en 1280x600 (revisión de tres miradas)
       await a.marca(null, { sel: 'aside nav > div:first-child' });
     }, '1.14'],
@@ -270,8 +293,8 @@ window.TG_GUION = [
   // orden de recorte del guion y ahorra dos cambios de perfil. Selector que usaba: PantallaAlertas.tsx:104.
 
   // ===== CAPÍTULO 3 · PLANES DE MEJORAMIENTO, PERFIL POR PERFIL (3:20-5:20) =====
-  { t: 'Planes de mejoramiento', perfil: 'Enlace de Salud', perfilSub: 'Formula su plan', rol: ENLACE, ir: '/planes',
-    cortina: ['Planes de mejoramiento', 'Enlace de Salud', 'Formula la dependencia; Control Interno hace seguimiento'], frases: [
+  { t: 'Planes de mejoramiento', perfil: 'Enlace', perfilSub: 'Ejemplo: Secretaría de Salud Pública', rotulo: ['Enlace', 'Ejemplo: Secretaría de Salud Pública'], rol: ENLACE, ir: '/planes',
+    cortina: ['Planes de mejoramiento', 'Enlace · Ejemplo: Secretaría de Salud Pública', 'Formula la dependencia; Control Interno hace seguimiento'], frases: [
     ['La dependencia formula y cumple su plan; Control Interno hace el seguimiento, sin aprobar ni refrendar.', async function (a) {
       await a.lamina(L.cab('Planes de mejoramiento', 'El plan es de la <em>dependencia</em>') + '<div class="g3 roles3">' +
         L.tj('fa-pen-to-square', 'Dependencia', 'Formula el plan, lo cumple, reporta los avances, lo imprime y consigue las firmas.', 'oro') +
@@ -281,7 +304,7 @@ window.TG_GUION = [
       a.ver(0); await a.espera(1500); a.ver(1); await a.espera(1500); a.clase('.tacha', 'ver'); await a.espera(900); a.ver(2);
     }, '3.1'],
     ['El enlace formula el hallazgo uno.', async function (a) {
-      await a.lamina(null); a.rotulo('Enlace de Salud', 'Perfil');
+      await a.lamina(null); a.rotulo('Ejemplo: Secretaría de Salud Pública', 'Enlace');
       await a.marca(/^Lo que le toca hacer$/, { sel: 'h3', caja: true }); await a.espera(700);
       await a.clic(/^Formular hallazgo 1 de Actuación especial/);
     }, '3.2'],
@@ -435,7 +458,7 @@ window.TG_GUION = [
       await a.lamina('<div class="arq2">' + L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
         '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages'], '', ['supabase-js 2.118.0']) + CABLE('HTTPS') + supa() + '</div>' +
         '<div class="arq-fila manana"><span class="arq-et it">Mañana</span>' + CAJA('Navegador', 'La misma 3.0', ['Sin cambios para el usuario']) + CABLE('HTTPS') +
-        CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker', 'Preproducción: Render, Virginia', 'Junto a la base de prueba'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
+        CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker', '<span class="srv">Render: control-entes-backend-prueba</span>', '<span class="srv">Preproducción, base de prueba · Virginia</span>'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
         '<div class="escudos">' + ESCUDO('fa-key', 'Token verificado con claves públicas (JWKS)') + ESCUDO('fa-user-lock', 'Rol limitado ce_app, con RLS') +
           ESCUDO('fa-weight-hanging', 'Tope de tamaño del cuerpo (413)') + ESCUDO('fa-link', 'Auditoría encadenada') + '</div>' +
         '<div class="g4 grupos">' + SW('Lectura', '2 días') + SW('Requerimientos', '2 días') + SW('Planes', '3 días') + SW('Sistema y cuentas', '1 día') + '</div>' +
@@ -446,11 +469,20 @@ window.TG_GUION = [
     ['Mañana, en el medio, nuestro backend en Python y FastAPI; se conecta por grupos, con un interruptor.', async function (a) {
       await VER(a, '.manana .it', 380); a.encender('.manana .cable'); await a.espera(600); await VER(a, '.grupos .it', 250);
     }, '5.3'],
+    // 5.3b · SERVIDOR PROPIO (Erika, 9-dic-2026, por el coordinador). Datos de CLAUDE.md del proyecto: servicio web
+    // control-entes-backend-prueba en Render, región Virginia, Starter, despliegue automático desde main (CLAUDE.md:458-459);
+    // https://control-entes-backend-prueba.onrender.com con /salud 200 (:462-463) y /salud/lista «base ok» (:470); Supabase en
+    // us-east-1 (:387); la 3.0 NO apunta a él (:463-464); variables de control-entes-prueba (:460-461). En el repositorio:
+    // docs/backend/SCRIPT_51.md:90 (origin/main e0007f8). La voz dice PREPRODUCCIÓN: hoy usa la base de prueba con datos ficticios.
+    ['Ya corre, provisional, en nuestro servidor en la nube: control-entes-backend-prueba, en Render, en Virginia, la región de la base. Hoy, en preproducción con la base de prueba; DATIC decide si sigue ahí o pasa a la Alcaldía.', function (a) {
+      document.querySelectorAll('#tg-lam .srv').forEach(function (e) { e.classList.add('luz'); });
+      a.clase('.manana .caja.nuevo', 'srv-luz');
+    }, '5.3b'],
     ['Cuatro candados: identidad verificada, permisos mínimos, límite de tamaño y auditoría encadenada.', async function (a) {
       await a.espera(700); await VER(a, '.escudo', 800); a.encender('.escudo');
     }, '5.4'],
     // M11 · DIAGRAMA 3 · ESTRUCTURA: repositorio y base de datos
-    ['Todo vive en un repositorio, y cada cambio se prueba solo antes de aceptarse.', async function (a) {
+    ['Todo vive en un repositorio, con sus pruebas.', async function (a) {
       var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
       var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
@@ -498,7 +530,46 @@ window.TG_GUION = [
   // ===== CAPÍTULO 6 · CÓMO SE CONSTRUYÓ: LOS AGENTES QUE MÁS PESARON (pedido de Erika, 8-dic-2026, noche) =====
   // Galería de tarjetas: rol → lo que encontró o construyó → impacto con una cifra real (cada una con su fuente).
   { t: 'Cómo se construyó', abajo: true, frases: [
-    ['Los agentes que más pesaron. El auditor de DATIC: cuarenta y dos hallazgos, convertidos en tareas.', async function (a) {
+    // CADENA DE CONTROL Y USO DE IA (Erika, 9-dic-2026, por el coordinador: «explicar muy bien, con calma y orden»; tope +40 s).
+    // Fuentes (CLAUDE.md del proyecto y origin/main e0007f8): rama aparte (CLAUDE.md:40-41 commit y push de SU rama; :549-551
+    // nunca directo a main); validador distinto que repite las pruebas (CLAUDE.md:22; :551 unir solo con otro agente y GitHub
+    // en verde); mutaciones: VALIDACION_PR_161.md:25, :62-80 (13 mutaciones; 3 sobrevivían y el validador agregó la prueba) y
+    // VALIDACION_PR_162.md:61 (26/26); comprobaciones obligatorias de main: pruebas, frontend (UTC), frontend (America/Bogota)
+    // y backend-puerta (CLAUDE.md:105-107); auditor DATIC (CLAUDE.md:27-29; AUDITORIA_DATIC_BLOQUE_C.md:61, AD-42); base:
+    // primero control-entes-prueba y luego producción con lectura previa y resultado anotado (CLAUDE.md:528, :533, :541);
+    // todo en GitHub (CLAUDE.md:40-44; docs/datic/REGISTRO_AGENTES.md). IA: desarrollo con Claude Code (GOBIERNO_Y_OPERACION.md:
+    // 290-292; PREGUNTAS_FRECUENTES_TI.md:257-263; DOCUMENTO_DATIC.md:568-569); en ejecución, 0 usos: git grep -i -E
+    // "anthropic|claude|openai|inteligencia artificial" en frontend/src, src/js, backend/src y supabase (origin/main e0007f8,
+    // 9-dic-2026) da 9 líneas, todas comentarios que citan el archivo CLAUDE.md; ninguna librería de IA en frontend/package.json,
+    // package.json ni backend/pyproject.toml. NO decir «blindado», «infalible» ni «100 % seguro».
+    ['¿Por qué agentes? Para trabajar como un equipo completo, donde nadie se revisa a sí mismo.', async function (a) {
+      var pz = function (n, ic, b, s) { return '<div class="tj it"><i class="fa-solid ' + ic + '"></i><b>' + n + ' · ' + b + '</b><span>' + s + '</span></div>'; };
+      await a.lamina(L.cab('Cómo se construyó', 'Cada cambio pasa por <em>una cadena de controles</em>') + '<div class="g3 cadena">' +
+        pz(1, 'fa-code-branch', 'Un agente construye', 'En una rama aparte, nunca en la versión principal') +
+        pz(2, 'fa-user-check', 'Otro agente valida', 'Repite las pruebas y daña el código a propósito para ver si lo detectan') +
+        pz(3, 'fa-circle-check', 'Pruebas obligatorias', 'GitHub: frontend en dos zonas horarias y backend. Sin verde, no se une') +
+        pz(4, 'fa-magnifying-glass', 'Auditor tipo DATIC', 'Revisa cada bloque; sus hallazgos (AD-1 a AD-42) se vuelven tareas') +
+        pz(5, 'fa-database', 'Prueba, luego producción', 'Cada script de base: primero la base de prueba, con lectura previa y verificación') +
+        pz(6, 'fa-book', 'Todo en GitHub', 'Historial, informes de validación y registro de agentes') +
+        '</div><p class="nota it">Regla: ningún cambio se une sin dos agentes distintos y las pruebas obligatorias en verde.</p>' +
+        L.fuente('CLAUDE.md:22, :27-29, :40-44, :105-107, :528-541, :549-551 · VALIDACION_PR_161.md:25 · VALIDACION_PR_162.md:61 · AUDITORIA_DATIC_BLOQUE_C.md:61'));
+      a.clase('.cadena', 'atenuada'); await VER(a, '.cadena .it', 60);
+    }, '6.0a'],
+    ['Primero, un agente construye cada cambio en una rama aparte.', function (a) { LUZ(a, '.cadena .tj', [0]); }, '6.0b'],
+    ['Otro agente, distinto, lo valida: repite las pruebas y daña el código a propósito, para ver si lo detectan.', function (a) { LUZ(a, '.cadena .tj', [1]); }, '6.0c'],
+    ['GitHub corre las pruebas obligatorias: sin verde, no se une. Y un auditor tipo DATIC revisa cada bloque.', async function (a) { LUZ(a, '.cadena .tj', [2]); await a.espera(2900); LUZ(a, '.cadena .tj', [3]); }, '6.0d'],
+    ['La base cambia primero en prueba y luego en producción. Y todo queda en GitHub.', async function (a) {
+      LUZ(a, '.cadena .tj', [4]); await a.espera(3000); LUZ(a, '.cadena .tj', [5]); await a.espera(1200); a.ver(6);
+    }, '6.0e'],
+    ['Se desarrolló con inteligencia artificial, con Claude Code; pero al funcionar no la usa: no envía datos a ningún servicio de IA, y sus reglas son código y base de datos revisables.', async function (a) {
+      await a.lamina(L.cab('Inteligencia artificial', 'Para <em>construir</em>, no para funcionar') + '<div class="g2 ia">' +
+        L.tj('fa-screwdriver-wrench', 'Desarrollo · con IA', 'Claude Code, con agentes que construyen y otros que validan, bajo la dirección de Erika.', 'oro') +
+        L.tj('fa-power-off', 'Funcionamiento · sin IA', 'No envía datos a ningún servicio de IA. Reglas en código y base de datos, revisables.', 'ok') +
+        '</div><p class="nota it">Búsqueda en el código que corre (frontend, backend y base): ningún uso de servicios de IA.</p>' +
+        L.fuente('GOBIERNO_Y_OPERACION.md:290-292 · PREGUNTAS_FRECUENTES_TI.md:257-263 · git grep en origin/main e0007f8 (9-dic-2026)'));
+      a.ver(0); await a.espera(2400); a.ver(1); await a.espera(1500); a.ver(2);
+    }, '6.0f'],
+    ['Algunos aportes: el auditor halló cuarenta y dos puntos; seguridad se corrigió el mismo día; y los expertos en normas y en Control Interno cambiaron el rumbo.', async function (a) {
       var ag = function (rol, hizo, c, imp, f) { return '<div class="ag it"><div class="t">' + rol + '</div><p>' + hizo + '</p><div class="c">' + c + '</div><span>' + imp + '</span></div>'; }; // f = fuente de la tarjeta (solo en el código; no se muestra)
       await a.lamina(L.cab('Cómo se construyó', 'Los agentes que <em>más pesaron</em>') + '<div class="galeria">' +
         ag('Auditor DATIC', 'Revisa como el ingeniero que recibe aplicaciones.', 'AD-1 a AD-42', 'Ej.: 35 rutas sin tope de tamaño → cerrado (PR #138)', 'AUDITORIA_DATIC.md:71 · AUDITORIA_DATIC_BLOQUE_C.md:46, :61') +
@@ -509,21 +580,18 @@ window.TG_GUION = [
         ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12, parágrafo.', 'No aprueba', 'Control Interno revisa y valida; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
         ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
         '</div>');
-      a.clase('.galeria', 'atenuada'); await VER(a, '.ag', 60); await a.espera(900); LUZ(a, '.ag', [0]);
+      a.clase('.galeria', 'atenuada'); await VER(a, '.ag', 60); await a.espera(500); LUZ(a, '.ag', [0]); await a.espera(2300); LUZ(a, '.ag', [1]); await a.espera(2100); LUZ(a, '.ag', [3, 5]); await a.espera(2600); LUZ(a, '.ag', [0, 1, 2, 3, 4, 5, 6]);
     }, '6.1'],
-    ['Seguridad: halló el registro abierto y soportes visibles entre dependencias. Corregido el mismo día.', function (a) { LUZ(a, '.ag', [1]); }, '6.2'],
-    ['Rendimiento: de treinta y seis a doce viajes a la base por petición.', function (a) { LUZ(a, '.ag', [2]); }, '6.3'],
-    ['La matriz de permisos y el experto en Control Interno también cambiaron el rumbo.', async function (a) { LUZ(a, '.ag', [3, 5]); await a.espera(2600); LUZ(a, '.ag', [3, 4, 5, 6]); }, '6.4'],
     // M12
-    ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. La dirección y las decisiones de fondo fueron de Erika.', async function (a) {
+    ['Al corte del 8 de diciembre, ciento cuarenta y uno; luego, más, como el de pruebas integrales. La dirección y las decisiones fueron de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
         // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
         // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).
         '<div class="cf oro it corte"><b>141</b><div class="desg"><span>agentes registrados</span>' +
           '<ul><li><em>67</em> validadores independientes</li><li><em>50</em> implementadores</li><li><em>24</em> de análisis, diseño, auditoría, documentos y demo</li></ul>' +
-          '<small>Modelos: 107 con Opus y 34 con Sonnet</small></div></div>' +
+          '<small>Modelos: 107 con Opus y 34 con Sonnet · después del corte se sumaron más (quinto corte por validar)</small></div></div>' +
         '<p class="lead it" style="text-align:center;margin-top:18px">Dirección y decisiones: <em>Erika Yovanna Torres Valencia</em></p>' +
-        L.fuente('docs/datic/REGISTRO_AGENTES.md:12, :21-24'));
+        L.fuente('docs/datic/REGISTRO_AGENTES.md:12-17, :21-24 · agente «Pruebas integrales sin sorpresas» (8-dic-2026, noche; CLAUDE.md:399)'));
       await a.verTodo(350);
     }, '6.6']
   ] },
@@ -591,5 +659,5 @@ window.TG_GUION = [
     }, '7.8b']
   ] }
 ];
-// Inserta el capítulo 0b después de la frase 0.2 (posición 2 del primer paso; la 0.3 se quitó)
-window.TG_GUION[0].frases.splice.apply(window.TG_GUION[0].frases, [2, 0].concat(TRANSFORMACION));
+// Inserta el capítulo 0b después de la 0.1c (posición 4 del primer paso: 1.4, 0.1, 0.1b, 0.1c; la 0.3 se quitó)
+window.TG_GUION[0].frases.splice.apply(window.TG_GUION[0].frases, [4, 0].concat(TRANSFORMACION));

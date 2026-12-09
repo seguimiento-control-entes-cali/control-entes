@@ -379,3 +379,19 @@ body:has(#tg-telon.ver) #tg-sub{z-index:100005}
   #tg-lam .cifras{margin-bottom:8px!important}
   #tg-lam .nota{margin-top:6px}
 }
+/* 9-dic-2026 (pedidos de Erika): servidor propio en el diagrama 2, cadena de controles y uso de IA (cap. 6), tipos de hallazgos */
+#tg-lam .srv{transition:color .4s}
+#tg-lam .srv.luz{color:#ffd76a;font-weight:700}
+#tg-lam .caja.srv-luz{box-shadow:0 0 46px rgba(212,167,44,.5)}
+#tg-lam .cadena .tj{padding:12px 16px}
+#tg-lam .cadena .tj i.fa-solid{font-size:20px;margin-bottom:6px}
+#tg-lam .cadena .tj b{font-size:clamp(16px,1.3vw,20px);margin-bottom:4px}
+#tg-lam .cadena + .nota{margin-top:12px;text-align:center}
+#tg-lam .tipos-h .roles{margin-top:12px}
+#tg-lam .tipos-h .rolc{font-size:clamp(16px,1.3vw,20px)}
+#tg-lam .tipos-h .umbral{margin-top:16px}
+@media (min-width:761px) and (max-height:760px){
+  #tg-lam .cadena{gap:10px}
+  #tg-lam .cadena .tj{padding:8px 12px}
+  #tg-lam .cadena .tj i.fa-solid{display:none}
+}
