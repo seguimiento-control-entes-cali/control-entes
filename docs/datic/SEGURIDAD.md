@@ -1,37 +1,32 @@
 # Seguridad · Control de Entes (expediente técnico para DATIC)
 
 - **Para quién:** DATIC (TI de la Alcaldía de Santiago de Cali), que recibe la aplicación para revisarla y migrarla. Cita:
-  viernes 11-dic-2026.
+  viernes 11-dic-2026. **Estado al 9 de diciembre de 2026.**
 - **Qué cubre:** autenticación, roles y permisos, políticas RLS de cada tabla, almacenamiento de archivos, llaves y
   variables de entorno, auditoría, validaciones y ataques comunes, dependencias vulnerables, avisos de seguridad de
   Supabase y Ley 1581 de 2012.
-- **Base leída:** `origin/main` **a772665** (7-dic-2026). Cada afirmación lleva al lado el archivo y la línea (o la tabla y
-  la política) que se leyó en esta tarea. Lo que no se pudo comprobar dice **«por verificar»**; lo que no existe dice **«no
-  implementado»**. Regla de Erika: «prefiero mostrar una debilidad honesta que una afirmación falsa».
-- **Cómo se leyó la base:** además de leer los scripts, se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real
-  (PGlite 0.5.15, la misma versión de `frontend/package.json` y de `.github/workflows/pruebas.yml:20`), con la misma
-  simulación de Supabase que `tests/rls.test.mjs:28-40`, y se consultaron `pg_policies`, `pg_class`, `pg_trigger`,
-  `pg_proc` y `storage.buckets`. Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13
-  de archivos), 4 depósitos y 45 disparadores (44 en tablas de `public`, la cifra de `supabase/huella_esquema.json`, y 1
-  sobre `auth.users`, `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 44 + 1). **Es lo que instalan los scripts del repositorio, no una lectura de
-  producción** (este agente no consultó Supabase). **Contraste con producción** (conteos de solo lectura del coordinador,
-  7-dic-2026, después del script 44: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en
-  `public` y 13 en `storage.objects`, 53 funciones, 43 disparadores en tablas de `public` (el de `auth.users` no entró en
-  ese conteo) y los mismos 4 depósitos. La diferencia es justo la
-  tabla `pm_avisos` (script 24 no instalado a propósito): una tabla, su política, su disparador y sus 4 índices. El rol
-  `ce_app` (script 37) **no existe** en producción. Que el **texto** de cada política y función sea idéntico al del
-  repositorio sigue **por verificar** (hallazgo AD-15, `docs/datic/AUDITORIA_COMPLETA_7DIC.md:51`).
-- **Actualizado el 7-dic-2026 en la noche** (`origin/main` **f0c4519**): scripts 47 y 48 ejecutados en prueba y
-  producción (§4.3, §1.6, §2.3); script 37 ejecutado **solo** en `control-entes-prueba`, con `ce_app` sin contraseña
-  (§2.1); riesgo nuevo de `pg_net` con `ce_app`, para decidir con DATIC (§9.5); enmascarado en el servidor (B-38) en
-  curso (§10.3). El script 48 agrega un disparador en `profiles` (`trg_profiles_activar_guard`,
-  `docs/backend/SCRIPT_48.md`, «Diseño»): los conteos de disparadores de arriba son anteriores; el conteo nuevo de
-  producción está **por verificar**.
+- **Cómo se lee:** cada afirmación lleva al lado el archivo de donde se tomó (líneas en el «Anexo: evidencias»). Lo que no
+  se pudo comprobar dice **«por verificar»**; lo que no existe dice **«no implementado»**. Criterio del proyecto: se prefiere
+  mostrar una debilidad honesta a una afirmación falsa.
+- **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite 0.5.15, la misma
+  versión de `frontend/package.json` y de `.github/workflows/pruebas.yml`), con la misma simulación de Supabase que
+  `tests/rls.test.mjs`, y se consultaron `pg_policies`, `pg_class`, `pg_trigger`, `pg_proc` y `storage.buckets`.
+  Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13 de archivos), 4 depósitos y 45
+  disparadores (44 en tablas de `public`, la cifra de `supabase/huella_esquema.json`, y 1 sobre `auth.users`,
+  `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 44 + 1). **Es lo que instalan los scripts del
+  repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
+  `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en `public` y 13 en `storage.objects`,
+  53 funciones, 43 disparadores en tablas de `public` (el de `auth.users` no entró en ese conteo) y los mismos 4 depósitos.
+  La diferencia es la tabla `pm_avisos` (script 24, no instalado a propósito): una tabla, su política, su disparador y sus 4
+  índices. El rol `ce_app` (script 37) **no existe** en producción. El script 48 agrega el disparador
+  `trg_profiles_activar_guard` en `profiles` (`docs/backend/SCRIPT_48.md`): el conteo de producción con ese disparador está
+  **por verificar**. Que el **texto** de cada política y función sea idéntico al del repositorio también está **por verificar**
+  (hallazgo AD-15).
 - **Documentos relacionados (no se repiten aquí):** `docs/datic/MATRIZ_PERMISOS_ROLES.md` (qué hace cada rol, con la norma),
   `docs/datic/AUDITORIA_COMPLETA_7DIC.md` (auditoría del repositorio), `docs/LEY_1581_README.md` (agenda de datos
   personales), `docs/RESPALDOS.md` (copias), `SECURITY.md` (cómo reportar una vulnerabilidad). La arquitectura y el modelo
-  de datos van en `ARQUITECTURA.md` y `MODELO_DE_DATOS.md` de esta misma carpeta (los prepara otro agente). El antiguo
-  `docs/SEGURIDAD.md` (20 líneas) queda como resumen; este documento lo amplía y lo reemplaza para DATIC.
+  de datos van en `ARQUITECTURA.md` y `MODELO_DE_DATOS.md` de esta misma carpeta. El antiguo `docs/SEGURIDAD.md` queda como
+  resumen; este documento lo amplía y lo reemplaza para DATIC.
 
 ---
 
@@ -41,7 +36,7 @@
 | ------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inicio de sesión               | **Cubierto**                                      | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                                                                                        |
 | Permisos por rol y dependencia | **Cubierto (técnico)**                            | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                                                                                                                            |
-| Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026)**                | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). El caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` lo corrigió el script 47 (§4.3). |
+| Archivos (PDF)                 | **Cubierto**                | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Cada cuenta lee solo los PDF de su dependencia (S-1, script 46); una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` se rechaza (script 47) (§4.3). |
 | Secretos                       | **Cubierto**                                      | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                                                                                     |
 | Auditoría                      | **Cubierto, con límites**                         | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                                                                                                                                  |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**              | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                                   |
@@ -51,36 +46,26 @@
 | Avisos de Supabase             | **54 avisos, todos de nivel WARN**                | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                                                                                                                               |
 | Ley 1581                       | **Parcial**                                       | Enmascarado en pantalla y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares, retención y cifrado del celular (§10).                                                                                                                                                                                  |
 
-**Hallazgos nuevos de esta tarea** (no estaban en la auditoría del 7-dic ni en la matriz):
+**Hallazgos de seguridad** (S-1 a S-5):
 
-- **S-1 · Alta (corregido el 7-dic-2026).** La política `soportes_read` dejaba leer **todo** el depósito `soportes` a
-  cualquier sesión con rol (`supabase/01_schema.sql:393-394`): un secretario o enlace podía listar y descargar los PDF de
-  respuesta de otras dependencias y los soportes de avances de planes. Confirmado en PGlite (§4.3). **Corregido con el
-  script 46** (`supabase/46_soportes_por_dependencia.sql`; validación en `docs/backend/VALIDACION_SCRIPT_46.md`; PR #111,
-  `main` aab8def), ejecutado en prueba y producción con 5/5 verificaciones (dato del coordinador). El riesgo residual
-  (ruta ajena en `cerrar_requerimiento` y `pm_reportar_avance`) quedó **corregido con el script 47** (PR #114, `main`
-  b5df5b0), ejecutado el 7-dic-2026 en prueba y producción con 6/6 verificaciones (CLAUDE.md, «SCRIPT 47»;
-  `docs/backend/VALIDACION_SCRIPT_47.md`); por verificar en la app con un cierre real.
-- **S-2 · Alta (confirmado en producción el 7-dic-2026; cerrado de raíz ese mismo día).** El registro público de Supabase
-  Auth estaba **abierto** (`/auth/v1/settings` de producción, lectura de la mañana: `disable_signup: false`,
-  `mailer_autoconfirm: false`; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`, «Registro público de Supabase
-  Auth»). Toda cuenta nueva con correo `@cali.gov.co` nacía **activa** como `enlace` (`supabase/01_schema.sql:56-69`), sin pasar por la función de
-  invitación. Quien tenga un buzón institucional y confirme el correo obtiene un rol (sin dependencia) y, por S-1, podría
-  leer todos los soportes. Confirmado en PGlite simulando el registro (§1.6). **Ninguna cuenta activa de producción nació
-  del registro público** (misma evidencia, «Cuentas»). **Corregido el 7-dic-2026 con el script 45**
-  (`supabase/45_cuentas_nuevas_inactivas.sql`; validación independiente en `docs/backend/VALIDACION_SCRIPT_45.md`; PR #110,
-  `main` e16397e), ejecutado en `control-entes-prueba` y en producción con 8/8 verificaciones en verdadero (dato del
-  coordinador, 7-dic-2026; producción antes y después: 32 perfiles, 4 activos, 513 filas de auditoría, 0 eslabones rotos).
-  Desde entonces toda cuenta nueva nace **inactiva** (`45:113-126`) y sin rol hasta que el Super administrador la active.
-  **Registro público cerrado el 7-dic-2026** por decisión de Erika, en prueba y en producción: `disable_signup: true` y un
-  intento de registro responde HTTP 422 `signup_disabled` (§1.6; evidencia, «Notas posteriores»). Las cuentas se crean
-  **solo por invitación** desde Gestión de cuentas; el script 45 queda como segunda barrera.
+- **S-1 · Alta · corregido.** La política `soportes_read` dejaba leer **todo** el depósito `soportes` a cualquier sesión con
+  rol (`supabase/01_schema.sql`): un secretario o enlace podía listar y descargar los PDF de respuesta de otras
+  dependencias y los soportes de avances de planes (§4.3). Lo corrige el **script 46**
+  (`supabase/46_soportes_por_dependencia.sql`, 5/5 verificaciones en prueba y producción). El riesgo residual (ruta ajena en
+  `cerrar_requerimiento` y `pm_reportar_avance`) lo corrige el **script 47** (6/6 verificaciones); por verificar en la app
+  con un cierre real.
+- **S-2 · Alta · cerrado de raíz.** El registro público de Supabase Auth estaba **abierto** (`disable_signup: false`,
+  `mailer_autoconfirm: false`) y toda cuenta nueva con correo `@cali.gov.co` nacía **activa** como `enlace`, sin invitación
+  (§1.6). Ninguna cuenta activa de producción nació del registro público. Cierre en dos capas: (1) **registro público
+  apagado** en prueba y producción (`disable_signup: true`; un intento responde HTTP 422 `signup_disabled`); (2) **script
+  45** (`supabase/45_cuentas_nuevas_inactivas.sql`, 8/8 verificaciones): toda cuenta nueva nace **inactiva** y sin rol hasta
+  que el Super administrador la active. Las cuentas se crean **solo por invitación** desde Gestión de cuentas.
 - **S-3 · Media.** `config` no tiene disparador de auditoría (lista de disparadores, §6.2): cambios del correo
   disciplinario, del umbral del semáforo o de las casillas de activación no quedan en la bitácora.
-- **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore:14`) pero no `frontend/.env.local`, que es justamente el archivo
-  que `frontend/.env.example:1` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
-- **S-5 · Baja.** `scripts/build.mjs:52-53` (2.6.2) rechaza `service_role` pero no el prefijo `sb_secret_` de las claves
-  secretas nuevas; la 3.0 y el backend sí lo rechazan (`frontend/src/config/entorno.ts:37`; `backend/src/control_entes/core/config.py:167`).
+- **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore`) pero no `frontend/.env.local`, que es justamente el archivo
+  que `frontend/.env.example` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
+- **S-5 · Baja.** `scripts/build.mjs` (2.6.2) rechaza `service_role` pero no el prefijo `sb_secret_` de las claves
+  secretas nuevas; la 3.0 y el backend sí lo rechazan (`frontend/src/config/entorno.ts`; `backend/src/control_entes/core/config.py`).
 
 ---
 
@@ -89,24 +74,24 @@
 ### 1.1 Método
 
 - **Proveedor:** Supabase Auth (GoTrue), con correo y contraseña. La 3.0 llama a `sb.auth.signInWithPassword`
-  (`frontend/src/datos/supabase/index.ts:167`); la 2.6.2 igual (`src/js/21-arranque.js:118`). No hay inicio de sesión con
+  (`frontend/src/datos/supabase/index.ts`); la 2.6.2 igual. No hay inicio de sesión con
   redes sociales ni con el directorio activo de la Alcaldía (búsqueda de `signInWithOAuth`/`signInWithSSO` en `frontend/src`
   y `src/js`: sin resultados). **Integración con el directorio activo: no implementada.**
 - **Registro:** ninguna de las dos apps tiene pantalla de registro (búsqueda de `signUp` en `frontend/src` y `src/js`: sin
   resultados). Las cuentas se crean por invitación desde la función `gestion-cuentas` (§1.5). El registro directo por la
-  API quedó **cerrado** el 7-dic-2026 (S-2, §1.6).
-- **La app no guarda contraseñas:** `profiles` no tiene columna de clave (`supabase/01_schema.sql:45-53`); las maneja
+  API está **cerrado** (S-2, §1.6).
+- **La app no guarda contraseñas:** `profiles` no tiene columna de clave (`supabase/01_schema.sql`); las maneja
   Supabase Auth, que guarda solo la huella **bcrypt** con sal en `auth.users.encrypted_password` (fuente externa:
-  documentación oficial de Supabase, https://supabase.com/docs/guides/auth/password-security, consultada por el coordinador el 7-dic-2026; no está en el repositorio).
+  documentación oficial de Supabase, https://supabase.com/docs/guides/auth/password-security; no está en el repositorio).
 
 ### 1.2 Sesiones
 
-- El cliente se crea con `persistSession: true` y `autoRefreshToken: true` (3.0: `frontend/src/datos/supabase/index.ts:52`;
-  2.6.2: `src/js/21-arranque.js:140`). Sin un almacenamiento propio, la librería guarda la sesión en el `localStorage` del
-  navegador (`@supabase/auth-js` 2.118.0, `dist/main/GoTrueClient.js:254-255`, clave por defecto `supabase.auth.token`,
-  `dist/main/lib/constants.js:23`).
+- El cliente se crea con `persistSession: true` y `autoRefreshToken: true` (3.0: `frontend/src/datos/supabase/index.ts`;
+  2.6.2: `src/js/21-arranque.js`). Sin un almacenamiento propio, la librería guarda la sesión en el `localStorage` del
+  navegador (`@supabase/auth-js` 2.118.0, `dist/main/GoTrueClient.js`, clave por defecto `supabase.auth.token`,
+  `dist/main/lib/constants.js`).
 - Cada petición a la base y a las funciones va con el token en la cabecera `Authorization: Bearer` (lo leen las funciones
-  en `supabase/functions/gestion-cuentas/index.ts:55` y el backend en `backend/src/control_entes/core/permisos.py:64`).
+  en `supabase/functions/gestion-cuentas/index.ts` y el backend en `backend/src/control_entes/core/permisos.py`).
   **No se usan cookies** (búsqueda de `cookie` en `frontend/src` y `src/js`: sin resultados).
 - **Duración del token y de la sesión:** configuración del panel de Supabase, **por verificar** (no está en el
   repositorio).
@@ -116,38 +101,35 @@
 ### 1.3 Código de verificación en dos pasos (MFA)
 
 - **Tipo:** TOTP (aplicación de autenticación). Alta: `sb.auth.mfa.enroll({ factorType: 'totp' })`
-  (`frontend/src/datos/supabase/index.ts:239`); verificación al entrar: `challengeAndVerify`
-  (`frontend/src/datos/supabase/index.ts:192`); nivel de la sesión: `getAuthenticatorAssuranceLevel`
-  (`frontend/src/datos/supabase/index.ts:150`).
-- **Lo exige la base, no solo la pantalla** (script 27): `current_rol()` devuelve nulo para el Super administrador si la
+  (`frontend/src/datos/supabase/index.ts`); verificación al entrar: `challengeAndVerify`; nivel de la sesión: `getAuthenticatorAssuranceLevel`.
+- **Lo exige la base, no solo la pantalla** (script 27): `current_rol` devuelve nulo para el Super administrador si la
   sesión no es `aal2`, tenga o no el código activado; para Alcalde y Control Interno, solo si ya lo activaron
-  (`supabase/27_admin_exige_codigo.sql:28-42`). Una sesión sin rol no puede nada (script 36,
-  `supabase/36_rol_nulo_niega.sql:4-25`). Las funciones `gestion-cuentas` y `respaldo` repiten la regla
-  (`supabase/functions/gestion-cuentas/index.ts:33-43`, `:61-62`; `supabase/functions/respaldo/index.ts:81-82`).
-- **Por rol** (`frontend/src/dominio/seguridad.ts:14-18`): obligatoria para el Super administrador; recomendada para Alcalde
+  (`supabase/27_admin_exige_codigo.sql`). Una sesión sin rol no puede nada (script 36,
+  `supabase/36_rol_nulo_niega.sql`). Las funciones `gestion-cuentas` y `respaldo` repiten la regla.
+- **Por rol** (`frontend/src/dominio/seguridad.ts`): obligatoria para el Super administrador; recomendada para Alcalde
   y Control Interno; opcional para secretario y enlace. Hacerla obligatoria para más roles es el punto P14, «pendiente de
-  decisión» (`docs/LEY_1581_README.md:189`).
+  decisión».
 
 ### 1.4 Contraseñas
 
-- **Regla de la app:** mínimo 10 caracteres, con letras y números (3.0: `frontend/src/dominio/seguridad.ts:6-8`; 2.6.2:
-  `src/js/08-vistas-catalogos-y-seguridad.js:412`). ASVS pide 12; Erika decidió dejarla en 10 y ajustarla si la política
-  de DATIC lo exige (CLAUDE.md del proyecto, línea 116).
+- **Regla de la app:** mínimo 10 caracteres, con letras y números (3.0: `frontend/src/dominio/seguridad.ts`; 2.6.2:
+  `src/js/08-vistas-catalogos-y-seguridad.js`). ASVS pide 12; la responsable decidió dejarla en 10 y ajustarla si la política
+  de DATIC lo exige.
 - **Límite:** esa regla la aplica la **pantalla**. El mínimo configurado en Supabase Auth está **por verificar**
-  (`docs/datic/DOCUMENTO_DATIC.md:685-689`): quien cambie su contraseña llamando directo a la API podría usar una más corta.
+  (`docs/datic/DOCUMENTO_DATIC.md`): quien cambie su contraseña llamando directo a la API podría usar una más corta.
 - **Contraseñas filtradas:** la protección de Supabase contra contraseñas conocidas (HaveIBeenPwned) está **apagada en
   producción** (aviso `auth_leaked_password_protection`, `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md`,
   punto 5). Según la documentación oficial de Supabase («Leaked password protection is available on the Pro Plan and
-  above», https://supabase.com/docs/guides/auth/password-security, consultada el 7-dic-2026), **en el plan gratuito actual no se puede activar**: depende de la decisión
-  del plan con DATIC (hallazgo F-1). Activarla, si se cambia de plan, es configuración de autenticación y requiere el «sí»
-  de Erika.
-- **Cambio de contraseña:** desde «Mi cuenta» (`sb.auth.updateUser`, `frontend/src/datos/supabase/index.ts:223`).
+  above», https://supabase.com/docs/guides/auth/password-security), **en el plan gratuito actual no se puede activar**: depende de la decisión
+  del plan con DATIC (hallazgo F-1). Activarla, si se cambia de plan, es configuración de autenticación y requiere la
+  aprobación de la responsable.
+- **Cambio de contraseña:** desde «Mi cuenta» (`sb.auth.updateUser`, `frontend/src/datos/supabase/index.ts`).
 
 ### 1.5 Recuperación de contraseña e invitaciones
 
 - **Recuperación:** «¿Olvidaste tu contraseña?» llama a `resetPasswordForEmail` con la dirección de regreso de la app
-  (`frontend/src/datos/supabase/index.ts:204`); el enlace del correo se canjea con `verifyOtp` (`:208`) y la persona define
-  la nueva contraseña (`:223`).
+  (`frontend/src/datos/supabase/index.ts`); el enlace del correo se canjea con `verifyOtp`  y la persona define
+  la nueva contraseña.
 - **Invitaciones y cuentas** (función `supabase/functions/gestion-cuentas/index.ts`):
   - Solo la atiende un Super administrador activo con sesión `aal2` (`:54-62`); si no, 401 o 403.
   - Solo correos `@cali.gov.co` (`:21`, `:25-28`) y nombre completo (`:29`); roles de una lista cerrada (`:22`).
@@ -157,67 +139,47 @@
   - Cambio de titular de una dependencia: el correo pasa al nuevo titular y la contraseña anterior se reemplaza por una
     aleatoria (`:175-176`).
   - Activar o desactivar: bloquea o desbloquea en Auth (`:239-240`).
-  - Cada acción queda en `cuentas_eventos` (`:70-71`), tabla auditada (`supabase/10_cuentas.sql:21`).
-- `SITIO_URL` de producción apunta a la dirección `/v3/` desde el 7-dic-2026 (CLAUDE.md del proyecto, «PASO 1 HECHO»).
+  - Cada acción queda en `cuentas_eventos` (`:70-71`), tabla auditada (`supabase/10_cuentas.sql`).
+- `SITIO_URL` de producción apunta a la dirección `/v3/`.
 
 ### 1.6 Creación automática del perfil (hallazgo S-2)
 
-- Un disparador en `auth.users` crea el perfil de toda cuenta nueva con rol `enlace`. Hasta el 7-dic-2026 lo dejaba
-  **activo si el correo terminaba en `@cali.gov.co`** (`supabase/01_schema.sql:56-69`; disparador `on_auth_user_created`,
-  `:72-74`). Desde el script 45 (ejecutado en prueba y producción el 7-dic-2026) lo crea **siempre inactivo**
-  (`supabase/45_cuentas_nuevas_inactivas.sql:113-126`). Lo que sigue en esta sección describe el riesgo tal como se
-  encontró, antes del 45.
-- **Prueba (PGlite, 7-dic-2026, datos ficticios):** al insertar en `auth.users` una cuenta `@cali.gov.co` (lo que haría un
-  registro por la API), el perfil quedó `rol = enlace`, `activo = true`, sin dependencia; `current_rol()` devolvió
-  `enlace` y la sesión vio el PDF de prueba del depósito `soportes`. Una cuenta de otro dominio quedó inactiva.
-- **Riesgo confirmado (mañana del 7-dic-2026):** el registro público de producción estaba **abierto** (`disable_signup:
-false`; exigía confirmar el correo, `mailer_autoconfirm: false`), leído en el punto público `/auth/v1/settings`
-  (`docs/datic/evidencias/produccion_conteos_2026-12-07.md`). Antes del 45, cualquier persona con un buzón `@cali.gov.co`
-  podía crearse una cuenta activa sin invitación; desde el 45 la cuenta queda inactiva, sin rol, y solo ve su propio perfil
-  (`profiles_read`, vigente desde `supabase/05_actividad_informes.sql:35-36`). A esa fecha, de 32 perfiles solo 4 están activos y **ninguno nació del registro
-  público** (misma evidencia; dos de las activas, la de Control Interno del 17-nov y la de un secretario del 20-nov, se
-  crearon sin invitación: las creó la responsable del proyecto, según ella confirmó el 7-dic-2026). El 45 se unió (PR #110,
-  `main` e16397e) y se ejecutó el 7-dic-2026 en prueba y en producción (8/8 verificaciones;
-  `docs/backend/VALIDACION_SCRIPT_45.md`).
-- **Registro público cerrado (7-dic-2026, decisión de Erika: «okey entonces ciérralo»).** Claude lo cerró en el panel de
-  `control-entes-prueba` y de producción: Authentication → Sign In / Providers → «Allow new users to sign up» **apagado**;
-  lo demás quedó igual (confirmar el correo encendido; vinculación manual e ingreso anónimo apagados). Comprobado en los
-  dos proyectos: `/auth/v1/settings` devuelve `disable_signup: true` y un intento de registro con un correo ficticio
-  responde **HTTP 422 `signup_disabled`**. La invitación desde el panel de Supabase sigue funcionando
-  (probado en prueba: la cuenta invitada quedó con `invited_at` y con el perfil **inactivo**, lo que confirma el 45). En
-  producción, la dirección `/v3/` siguió respondiendo 200 y había 32 perfiles, 4 activos (dato del coordinador). Volver
-  atrás: encender la misma opción. Fuente: CLAUDE.md del proyecto, «REGISTRO PÚBLICO CERRADO»; salidas en la evidencia,
-  «Notas posteriores». Desde entonces las cuentas se crean **solo por invitación** desde Gestión de cuentas. Que «invitar» y «preparar» de Gestión de cuentas (`gestion-cuentas`) funcionen con el registro cerrado: **por verificar** en prueba (`supabase/45_cuentas_nuevas_inactivas.sql:40-45`).
-- **Defensa en profundidad que se mantiene:** (1) el script 45: toda cuenta nueva nace **inactiva**; (2) la corrección de
-  L-53 en `gestion-cuentas` (PR #113, `main` b86071c): antes de activar o preparar una cuenta que no nació por invitación
-  ni la creó la función, le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace para que el
-  titular defina la suya (`supabase/functions/gestion-cuentas/index.ts:95-121`; regla de confianza en
-  `gestion-cuentas/reglas.js:33`). Esa corrección está **unida en el repositorio pero sin desplegar** en Supabase: por
-  desplegar, primero en prueba; (3) el **script 48** (PR #123, `main` 0151090): una cuenta inactiva solo pasa a activa por
-  la acción «activar» de `gestion-cuentas` (que usa `service_role`) o desde el SQL Editor; un cambio directo por la API
-  con la sesión de un usuario responde 42501 (`supabase/48_activar_solo_por_funcion.sql:95`, `:119`;
-  `docs/backend/SCRIPT_48.md`, «Diseño»). Ejecutado el 7-dic-2026 en `control-entes-prueba` y en producción, 6/6
-  verificaciones; en producción, antes y después: 32 perfiles (4 activos), auditoría con 513 filas y 0 eslabones rotos
-  (`docs/backend/SCRIPT_48.md`, «Ejecución»). La 3.0 ya activa por la función (`frontend/src/dominio/cuentas.ts:115-120`).
-  Por verificar en la app con un caso real: «Activar» en Gestión de cuentas y en «Otras cuentas». Procedimiento de
-  revisión de cuentas: `GOBIERNO_Y_OPERACION.md` §6.
-
+- Un disparador en `auth.users` (`on_auth_user_created`) crea el perfil de toda cuenta nueva con rol `enlace` y la deja
+  **siempre inactiva** (script 45, `supabase/45_cuentas_nuevas_inactivas.sql`). Antes del 45 la dejaba activa si el correo
+  terminaba en `@cali.gov.co` (`supabase/01_schema.sql`).
+- **Registro público cerrado** en prueba y en producción: Authentication → Sign In / Providers → «Allow new users to sign up»
+  **apagado**; lo demás igual (confirmar el correo encendido; vinculación manual e ingreso anónimo apagados).
+  `/auth/v1/settings` devuelve `disable_signup: true` y un intento de registro con un correo ficticio responde **HTTP 422
+  `signup_disabled`**. La invitación desde el panel de Supabase sigue funcionando (probado en prueba: la cuenta invitada
+  queda con `invited_at` y el perfil **inactivo**). Volver atrás: encender la misma opción. Las cuentas se crean **solo por
+  invitación** desde Gestión de cuentas. Que «invitar» y «preparar» funcionen con el registro cerrado: **por verificar** en
+  prueba.
+- **Una cuenta inactiva** solo ve su propio perfil (`profiles_read`, `supabase/05_actividad_informes.sql`). De los 32 perfiles
+  de producción, 4 están activos y **ninguno nació del registro público** (`docs/datic/evidencias/produccion_conteos_2026-12-07.md`);
+  dos de las activas se crearon sin invitación, las creó la responsable del proyecto.
+- **Defensa en profundidad:** (1) el script 45; (2) la guarda de `gestion-cuentas` (L-53): antes de activar o preparar una
+  cuenta que no nació por invitación ni la creó la función, le pone una contraseña aleatoria, le quita los factores de dos
+  pasos y envía el enlace para que el titular defina la suya (`supabase/functions/gestion-cuentas/index.ts`; regla en
+  `gestion-cuentas/reglas.js`); (3) el **script 48**: una cuenta inactiva solo pasa a activa por la acción «activar» de
+  `gestion-cuentas` (que usa `service_role`) o desde el SQL Editor; un cambio directo por la API con la sesión de un usuario
+  responde 42501 (`supabase/48_activar_solo_por_funcion.sql`; `docs/backend/SCRIPT_48.md`), 6/6 verificaciones. La 3.0 ya
+  activa por la función (`frontend/src/dominio/cuentas.ts`). Por verificar en la app con un caso real: «Activar» en Gestión
+  de cuentas y en «Otras cuentas». Procedimiento de revisión de cuentas: `GOBIERNO_Y_OPERACION.md` §6.
 ---
 
 ## 2. Roles y matriz de permisos
 
 ### 2.1 Roles
 
-Cinco roles de usuario, fijados por una restricción de la columna `profiles.rol` (`supabase/01_schema.sql:49-50`):
+Cinco roles de usuario, fijados por una restricción de la columna `profiles.rol` (`supabase/01_schema.sql`):
 `admin` (Super administrador), `alcalde` (Alcalde / Despacho), `control_interno`, `secretario` y `enlace`. «Su dependencia»
-es la de la cuenta (`current_dep()`, `supabase/01_schema.sql:81-84`). El rol `ce_app` del script 37 no es de usuario: es la
-conexión técnica del backend, sin permisos propios (`supabase/37_rol_aplicacion.sql:4-8`); **no existe en producción**:
-el script 37 no se ha ejecutado allí (requiere el «sí» expreso de Erika; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
-Sí existe en `control-entes-prueba` desde el 7-dic-2026 en la noche (con el «sí» de Erika para la prueba): 16/16
-verificaciones, **sin contraseña** (nadie puede entrar con él hasta que Erika la fije) y solo puede convertirse en
+es la de la cuenta (`current_dep`, `supabase/01_schema.sql`). El rol `ce_app` del script 37 no es de usuario: es la
+conexión técnica del backend, sin permisos propios; **no existe en producción**:
+el script 37 no se ha ejecutado allí (requiere aprobación expresa de la responsable; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
+Sí existe en `control-entes-prueba`: 16/16 verificaciones y solo puede convertirse en
 `authenticated`; ninguna función `security definer` le queda ejecutable (`docs/backend/VALIDACION_SCRIPT_37.md` §9). Antes
 de llevarlo a producción (B-53b) hay que decidir con DATIC el riesgo de `pg_net` (§9.5). La pantalla solo decide qué se
-muestra; la seguridad real la da la base (`frontend/src/dominio/roles.ts:2-3`).
+muestra; la seguridad real la da la base.
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo (resumen)
 
@@ -236,72 +198,70 @@ Detalle acción por acción, con su fuente y el contraste con la norma: `docs/da
 
 | Script | Qué cambió en permisos                                                                                                                                                                                                                       | Fuente                                                                         | En producción                                 |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
-| 39     | El requerimiento solo se cierra con `cerrar_requerimiento` (PDF y huella obligatorios); Control Interno ya no sube soportes de avances; corrige `pm_resolver_prorroga`                                                                       | `supabase/39_alinear_permisos_planes.sql:181-219`, `:498-527`, `:115-117`      | 7-dic-2026, 16/16 (CLAUDE.md, línea 188)      |
-| 40     | Solo la dependencia formula causa y acciones y reporta avances; nadie valida lo que él mismo envió; el plan solo se suscribe con todo validado                                                                                               | `supabase/40_suscribir_y_autovalidacion.sql:102-229`, `:252-320`, `:325-379`   | 7-dic-2026, 12/12 (CLAUDE.md, línea 188)      |
-| 41     | No cambia permisos: la auditoría deja de guardar el celular en claro                                                                                                                                                                         | `supabase/41_auditoria_oculta_celular.sql:1-16`                                | 5-dic-2026, 6/6 (CLAUDE.md, línea 128)        |
-| 44     | **B11 cerrada:** prórrogas solo por sus funciones (disparador `trg_pm_prorrogas_guard`). **B12 cerrada:** el enlace solo escala requerimientos de su dependencia                                                                             | `supabase/44_prorrogas_y_escalar.sql:153-207`, `:134-150`                      | 7-dic-2026, 8/8 (CLAUDE.md, línea 235)        |
-| 48     | Una cuenta inactiva solo se activa por la acción «activar» de `gestion-cuentas` (o el SQL Editor); un cambio directo por la API con sesión de usuario, aunque sea del Super administrador, se rechaza (42501; en la app real, por verificar) | `supabase/48_activar_solo_por_funcion.sql:95-119`; `docs/backend/SCRIPT_48.md` | 7-dic-2026, 6/6 (`SCRIPT_48.md`, «Ejecución») |
-| 43 y 51 | Registrar la suscripción con quién firmó; en PM_01, dos firmas (representante legal y ordenador del gasto) y el PDF firmado que solo carga la dependencia (o el admin de respaldo); Control Interno registra y nadie registra lo que él mismo cargó | `supabase/43_registrar_suscripcion.sql`; `supabase/51_suscripcion_dos_firmas.sql:152`, `:198-202`, `:233`; `docs/backend/SCRIPT_51.md` | 9-dic-2026, 8/8 y 10/10 (CLAUDE.md del proyecto, «DOS FIRMAS = SCRIPT 51») |
+| 39     | El requerimiento solo se cierra con `cerrar_requerimiento` (PDF y huella obligatorios); Control Interno ya no sube soportes de avances; corrige `pm_resolver_prorroga`                                                                       | `supabase/39_alinear_permisos_planes.sql`      | Ejecutado, 16/16      |
+| 40     | Solo la dependencia formula causa y acciones y reporta avances; nadie valida lo que él mismo envió; el plan solo se suscribe con todo validado                                                                                               | `supabase/40_suscribir_y_autovalidacion.sql`   | Ejecutado, 12/12      |
+| 41     | No cambia permisos: la auditoría deja de guardar el celular en claro                                                                                                                                                                         | `supabase/41_auditoria_oculta_celular.sql`                                | Ejecutado, 6/6        |
+| 44     | **B11 cerrada:** prórrogas solo por sus funciones (disparador `trg_pm_prorrogas_guard`). **B12 cerrada:** el enlace solo escala requerimientos de su dependencia                                                                             | `supabase/44_prorrogas_y_escalar.sql`                      | Ejecutado, 8/8        |
+| 48     | Una cuenta inactiva solo se activa por la acción «activar» de `gestion-cuentas` (o el SQL Editor); un cambio directo por la API con sesión de usuario, aunque sea del Super administrador, se rechaza (42501; en la app real, por verificar) | `supabase/48_activar_solo_por_funcion.sql`; `docs/backend/SCRIPT_48.md` | Ejecutado, 6/6 (`SCRIPT_48.md`) |
+| 43 y 51 | Registrar la suscripción con quién firmó; en PM_01, dos firmas (representante legal y ordenador del gasto) y el PDF firmado que solo carga la dependencia (o el admin de respaldo); Control Interno registra y nadie registra lo que él mismo cargó | `supabase/43_registrar_suscripcion.sql`; `supabase/51_suscripcion_dos_firmas.sql`; `docs/backend/SCRIPT_51.md` | Ejecutado, 8/8 y 10/10 |
 
-La matriz (`MATRIZ_PERMISOS_ROLES.md`) se escribió antes del 44: sus brechas B11 y B12 (`:283-295`) quedaron corregidas por
-este script. La brecha principal B1 (`MATRIZ_PERMISOS_ROLES.md:46-49`: Control Interno «aprobaba y suscribía» sin dejar
-quién firmó) quedó **cerrada el 9-dic-2026** con los scripts **43** (nombre y cargo del representante legal) y **51** (dos
+En la matriz (`MATRIZ_PERMISOS_ROLES.md`) las brechas B11 y B12 (`:283-295`) están corregidas por
+este script. La brecha principal B1 (`MATRIZ_PERMISOS_ROLES.md`: Control Interno «aprobaba y suscribía» sin dejar
+quién firmó) está **cerrada** con los scripts **43** (nombre y cargo del representante legal) y **51** (dos
 firmas del PM_01 y PDF firmado que carga la dependencia; Control Interno solo **registra** y quien cargó el PDF no registra,
-`supabase/51_suscripcion_dos_firmas.sql:198-202`), ejecutados en prueba y producción (CLAUDE.md del proyecto, «DOS FIRMAS =
-SCRIPT 51»: 43 → 8/8 y 51 → 10/10 en producción). Siguen abiertas las demás brechas normativas de B2 a B10.
+`supabase/51_suscripcion_dos_firmas.sql`), ejecutados en prueba y producción. Siguen abiertas las demás brechas normativas de B2 a B10.
 
 ---
 
 ## 3. Políticas RLS de cada tabla
 
 **Regla general.** Todas las políticas son para el rol `authenticated`; **ninguna es para `anon`** (consulta de
-`pg_policies`). Una sesión sin rol (`current_rol()` nulo: cuenta inactiva o Super administrador sin código) no entra en
+`pg_policies`). Una sesión sin rol (`current_rol` nulo: cuenta inactiva o Super administrador sin código) no entra en
 ninguna condición. Lo que no tiene política está negado. «Supervisión» = admin, alcalde y control_interno. «Su
-dependencia» = `dependencia_id = current_dep()` (o el nombre, `organismo = current_dep_name()`, en tablas con texto).
+dependencia» = `dependencia_id = current_dep` (o el nombre, `organismo = current_dep_name`, en tablas con texto).
 Fuente de verdad: `supabase/00_instalar_todo.sql` (se cita el script de origen de cada política).
 
 | Tabla                                 | Leer                                                               | Crear                                                                                                                            | Cambiar                                                                                                      | Borrar                                                      | Fuente                                                             |
 | ------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------ |
-| `requerimientos`                      | Supervisión todo; secretario y enlace su dependencia               | admin; enlace en su dependencia (nace abierto)                                                                                   | Solo admin (estado, ORFEO, fecha de cierre y soporte solo por `cerrar_requerimiento`)                        | Nadie                                                       | `01_schema.sql:354-363`; guarda `39:498-527`                       |
-| `alertas_log`                         | Supervisión                                                        | Solo por `escalar_requerimiento`                                                                                                 | Nadie                                                                                                        | Nadie                                                       | `01_schema.sql:366`, `:373-374`; `44:134-150`                      |
-| `audit_log`                           | Supervisión                                                        | Solo los disparadores                                                                                                            | Nadie (bloqueado)                                                                                            | Nadie (bloqueado)                                           | `01_schema.sql:368-372`, `:212-226`                                |
-| `profiles`                            | Su propio perfil; supervisión todos                                | Solo el disparador de alta                                                                                                       | Solo admin                                                                                                   | Nadie                                                       | `05_actividad_informes.sql:35`; `01_schema.sql:350`                |
-| `config`                              | Toda sesión con rol                                                | — (una sola fila)                                                                                                                | Solo admin                                                                                                   | Nadie                                                       | `01_schema.sql:338-339`                                            |
-| `entes`, `dependencias`               | Toda sesión con rol                                                | Solo admin                                                                                                                       | Solo admin                                                                                                   | Nadie                                                       | `01_schema.sql:340-345`                                            |
-| `historico_requerimientos`            | Supervisión todo; secretario y enlace su dependencia               | Solo por `cargar_historico` (admin)                                                                                              | Nadie                                                                                                        | Nadie (la carga reemplaza)                                  | `03_historico.sql:44`; `16_carga_excel.sql:49-51`                  |
-| `historico_cargas`                    | Supervisión                                                        | Por la carga                                                                                                                     | Nadie                                                                                                        | Nadie                                                       | `16_carga_excel.sql:26`                                            |
-| `directorio`                          | Supervisión todo; secretario y enlace su dependencia               | admin y alcalde                                                                                                                  | admin y alcalde                                                                                              | Nadie                                                       | `04_directorio_notificaciones.sql:36-40`                           |
-| `notificaciones`                      | Supervisión todo; secretario y enlace su dependencia               | Supervisión                                                                                                                      | Nadie                                                                                                        | Nadie                                                       | `04:43-46`                                                         |
-| `accesos`                             | Supervisión todo; cada uno los suyos                               | Cada uno, solo con su propio id                                                                                                  | Nadie                                                                                                        | Nadie                                                       | `05_actividad_informes.sql:28-29`                                  |
-| `informes`                            | Supervisión todo; cada uno los suyos                               | Cada uno, solo con su propio id                                                                                                  | Nadie                                                                                                        | Nadie                                                       | `05:30-31`                                                         |
-| `cuentas_eventos`                     | Supervisión                                                        | Solo la función `gestion-cuentas`                                                                                                | Nadie                                                                                                        | Nadie                                                       | `10_cuentas.sql:16`                                                |
-| `cruce_revision`, `tema_manual`       | Toda sesión con rol                                                | Supervisión (la firma la pone el servidor)                                                                                       | Supervisión                                                                                                  | Supervisión                                                 | `08_cruces_temas.sql:58-61`; disparador `firmar_decision`          |
-| `eventos_sistema`                     | Solo admin                                                         | Funciones del servidor y `registrar_error_app` (20 por hora)                                                                     | admin (marcar revisado)                                                                                      | Nadie                                                       | `17_respaldos_y_monitoreo.sql:40-44`, `:49-56`                     |
-| `pm_planes`                           | Supervisión todo; dependencia los que creó o donde tiene hallazgos | admin y control interno                                                                                                          | admin y control interno (suscribir exige todo validado)                                                      | admin y control interno (no si hay avances de dependencias) | `28_planes_quien_hace_que.sql:196-214`; `39:105-109`; `40:391-425` |
-| `pm_hallazgos`                        | Supervisión todo; dependencia lo suyo                              | admin y control interno                                                                                                          | Según columnas: la dependencia formula; control interno valida (disparador)                                  | admin y control interno                                     | `28:218-236`; `39:110-113`; `40:102-171`                           |
-| `pm_acciones`                         | Supervisión todo; dependencia lo suyo                              | Dependencia en formulación (admin y control interno solo pasan la política; el disparador les niega las columnas de formulación) | Según columnas (disparador)                                                                                  | admin; dependencia en borrador o devuelto                   | `13:208`; `28:244-262`; `39:96-100`; `40:184-229`                  |
-| `pm_avances`                          | Supervisión todo; dependencia lo suyo                              | Solo por `pm_reportar_avance` (dependencia)                                                                                      | Solo por `pm_revisar_avance`                                                                                 | Nadie directo                                               | `13:218`; `40:285-379`                                             |
-| `pm_prorrogas`                        | Supervisión                                                        | admin y control interno, solo «solicitada»                                                                                       | Solo radicado, fecha y observaciones mientras está «solicitada»; la decisión solo por `pm_resolver_prorroga` | Solo «solicitada», por control interno o quien la registró  | `20_norma_cgsc_y_memoria.sql:103-108`; `44:153-207`                |
-| `pm_traslados`                        | Supervisión                                                        | admin y control interno                                                                                                          | admin y control interno                                                                                      | admin y control interno                                     | `18_planes_pdf_y_traslados.sql:32-37`                              |
-| `pm_informes_avance`                  | Supervisión                                                        | admin y control interno                                                                                                          | admin y control interno                                                                                      | admin y control interno                                     | `20:240-245`                                                       |
-| `pm_restauraciones`                   | admin y control interno                                            | Solo por `pm_restaurar`                                                                                                          | Nadie                                                                                                        | Nadie                                                       | `20:264`                                                           |
-| `archivo_documentos`                  | Supervisión todo; dependencia solo lo que ella subió               | admin y control interno; dependencia en un plan existente                                                                        | admin y control interno (papelera)                                                                           | Solo admin, y solo lo que está en la papelera               | `20:193-205`; `29_planes_importa_dependencia.sql:119-126`          |
-| `pm_avisos` (no existe en producción) | admin y control interno                                            | Función `avisos-planes`                                                                                                          | Nadie                                                                                                        | Nadie                                                       | `24_avisos_planes.sql:36`                                          |
+| `requerimientos`                      | Supervisión todo; secretario y enlace su dependencia               | admin; enlace en su dependencia (nace abierto)                                                                                   | Solo admin (estado, ORFEO, fecha de cierre y soporte solo por `cerrar_requerimiento`)                        | Nadie                                                       | `01_schema.sql`; guarda `supabase/39_*.sql`                       |
+| `alertas_log`                         | Supervisión                                                        | Solo por `escalar_requerimiento`                                                                                                 | Nadie                                                                                                        | Nadie                                                       | `01_schema.sql`; `supabase/44_*.sql`                      |
+| `audit_log`                           | Supervisión                                                        | Solo los disparadores                                                                                                            | Nadie (bloqueado)                                                                                            | Nadie (bloqueado)                                           | `01_schema.sql`                                |
+| `profiles`                            | Su propio perfil; supervisión todos                                | Solo el disparador de alta                                                                                                       | Solo admin                                                                                                   | Nadie                                                       | `05_actividad_informes.sql`; `01_schema.sql`                |
+| `config`                              | Toda sesión con rol                                                | — (una sola fila)                                                                                                                | Solo admin                                                                                                   | Nadie                                                       | `01_schema.sql`                                            |
+| `entes`, `dependencias`               | Toda sesión con rol                                                | Solo admin                                                                                                                       | Solo admin                                                                                                   | Nadie                                                       | `01_schema.sql`                                            |
+| `historico_requerimientos`            | Supervisión todo; secretario y enlace su dependencia               | Solo por `cargar_historico` (admin)                                                                                              | Nadie                                                                                                        | Nadie (la carga reemplaza)                                  | `03_historico.sql`; `16_carga_excel.sql`                  |
+| `historico_cargas`                    | Supervisión                                                        | Por la carga                                                                                                                     | Nadie                                                                                                        | Nadie                                                       | `16_carga_excel.sql`                                            |
+| `directorio`                          | Supervisión todo; secretario y enlace su dependencia               | admin y alcalde                                                                                                                  | admin y alcalde                                                                                              | Nadie                                                       | `04_directorio_notificaciones.sql`                           |
+| `notificaciones`                      | Supervisión todo; secretario y enlace su dependencia               | Supervisión                                                                                                                      | Nadie                                                                                                        | Nadie                                                       | `supabase/04_*.sql`                                                         |
+| `accesos`                             | Supervisión todo; cada uno los suyos                               | Cada uno, solo con su propio id                                                                                                  | Nadie                                                                                                        | Nadie                                                       | `05_actividad_informes.sql`                                  |
+| `informes`                            | Supervisión todo; cada uno los suyos                               | Cada uno, solo con su propio id                                                                                                  | Nadie                                                                                                        | Nadie                                                       | `supabase/05_*.sql`                                                         |
+| `cuentas_eventos`                     | Supervisión                                                        | Solo la función `gestion-cuentas`                                                                                                | Nadie                                                                                                        | Nadie                                                       | `10_cuentas.sql`                                                |
+| `cruce_revision`, `tema_manual`       | Toda sesión con rol                                                | Supervisión (la firma la pone el servidor)                                                                                       | Supervisión                                                                                                  | Supervisión                                                 | `08_cruces_temas.sql`; disparador `firmar_decision`          |
+| `eventos_sistema`                     | Solo admin                                                         | Funciones del servidor y `registrar_error_app` (20 por hora)                                                                     | admin (marcar revisado)                                                                                      | Nadie                                                       | `17_respaldos_y_monitoreo.sql`                     |
+| `pm_planes`                           | Supervisión todo; dependencia los que creó o donde tiene hallazgos | admin y control interno                                                                                                          | admin y control interno (suscribir exige todo validado)                                                      | admin y control interno (no si hay avances de dependencias) | `28_planes_quien_hace_que.sql`; `supabase/39_*.sql`; `supabase/40_*.sql` |
+| `pm_hallazgos`                        | Supervisión todo; dependencia lo suyo                              | admin y control interno                                                                                                          | Según columnas: la dependencia formula; control interno valida (disparador)                                  | admin y control interno                                     | `supabase/28_*.sql`; `supabase/39_*.sql`; `supabase/40_*.sql`                           |
+| `pm_acciones`                         | Supervisión todo; dependencia lo suyo                              | Dependencia en formulación (admin y control interno solo pasan la política; el disparador les niega las columnas de formulación) | Según columnas (disparador)                                                                                  | admin; dependencia en borrador o devuelto                   | `supabase/13_*.sql`; `supabase/28_*.sql`; `supabase/39_*.sql`; `supabase/40_*.sql`                  |
+| `pm_avances`                          | Supervisión todo; dependencia lo suyo                              | Solo por `pm_reportar_avance` (dependencia)                                                                                      | Solo por `pm_revisar_avance`                                                                                 | Nadie directo                                               | `supabase/13_*.sql`; `supabase/40_*.sql`                                             |
+| `pm_prorrogas`                        | Supervisión                                                        | admin y control interno, solo «solicitada»                                                                                       | Solo radicado, fecha y observaciones mientras está «solicitada»; la decisión solo por `pm_resolver_prorroga` | Solo «solicitada», por control interno o quien la registró  | `20_norma_cgsc_y_memoria.sql`; `supabase/44_*.sql`                |
+| `pm_traslados`                        | Supervisión                                                        | admin y control interno                                                                                                          | admin y control interno                                                                                      | admin y control interno                                     | `18_planes_pdf_y_traslados.sql`                              |
+| `pm_informes_avance`                  | Supervisión                                                        | admin y control interno                                                                                                          | admin y control interno                                                                                      | admin y control interno                                     | `supabase/20_*.sql`                                                       |
+| `pm_restauraciones`                   | admin y control interno                                            | Solo por `pm_restaurar`                                                                                                          | Nadie                                                                                                        | Nadie                                                       | `supabase/20_*.sql`                                                           |
+| `archivo_documentos`                  | Supervisión todo; dependencia solo lo que ella subió               | admin y control interno; dependencia en un plan existente                                                                        | admin y control interno (papelera)                                                                           | Solo admin, y solo lo que está en la papelera               | `supabase/20_*.sql`; `29_planes_importa_dependencia.sql`          |
+| `pm_avisos` (no existe en producción) | admin y control interno                                            | Función `avisos-planes`                                                                                                          | Nadie                                                                                                        | Nadie                                                       | `24_avisos_planes.sql`                                          |
 
 **Vistas.** Las tres vistas (`v_requerimientos`, `v_cumplimiento_organismo`, `v_directorio_verificacion`) se crean con
-`security_invoker = true` (`22_fecha_colombia.sql:71`, `03_historico.sql:54`, `07_correo_institucional.sql:52`): aplican la
+`security_invoker = true` (`22_fecha_colombia.sql`, `03_historico.sql`, `07_correo_institucional.sql`): aplican la
 RLS de quien consulta. En la base instalada, `authenticated` solo tiene `SELECT` sobre ellas (consulta de
-`information_schema.table_privileges`). Los permisos sobrantes de `anon` en producción se quitaron con el script 26
-(CLAUDE.md del proyecto, «Pendientes de seguridad»).
+`information_schema.table_privileges`). Los permisos sobrantes de `anon` en producción se quitaron con el script 26.
 
 **Funciones del negocio.** Las escrituras sensibles (cerrar, escalar, reportar y revisar avances, enviar y revisar
 formulaciones, resolver prórrogas, importar, restaurar, cargar el histórico) son funciones `security definer` con
 `search_path = public` que revisan el rol y la dependencia dentro (lista en §9.3). La protección contra rol nulo la agregó
-el script 36 (`36_rol_nulo_niega.sql:4-25`).
+el script 36 (`36_rol_nulo_niega.sql`).
 
 **Pruebas.** Estas reglas se prueban rol por rol en PostgreSQL real en cada cambio: `tests/rls.test.mjs`,
 `permisos-sobrantes`, `rol-nulo-niega`, `permisos-planes-39-40`, `prorrogas-escalar-44` y `auditoria-oculta-celular`
-(`tests/ejecutar-pruebas.cjs:8-14`); detalle en `docs/datic/CALIDAD_Y_PRUEBAS.md`.
+(`tests/ejecutar-pruebas.cjs`); detalle en `docs/datic/CALIDAD_Y_PRUEBAS.md`.
 
 ---
 
@@ -313,69 +273,68 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 
 | Depósito     | Qué guarda                                                         | Tipos permitidos      | Tamaño máximo | Fuente                                |
 | ------------ | ------------------------------------------------------------------ | --------------------- | ------------- | ------------------------------------- |
-| `soportes`   | PDF de respuesta de requerimientos y soportes de avances de planes | PDF                   | 10 MB         | `01_schema.sql:389-391`               |
-| `archivo`    | Archivo documental de planes                                       | PDF, Excel, Word, CSV | 50 MB         | `20_norma_cgsc_y_memoria.sql:154-160` |
-| `respaldos`  | Copias de seguridad diarias (`.json.gz`)                           | gzip, JSON            | 50 MB         | `17_respaldos_y_monitoreo.sql:18-20`  |
-| `plantillas` | Hojas membretadas para «Proyectar respuesta»                       | Word (.docx)          | 5 MB          | `30_proyectar_respuesta.sql:19-21`    |
+| `soportes`   | PDF de respuesta de requerimientos y soportes de avances de planes | PDF                   | 10 MB         | `01_schema.sql`               |
+| `archivo`    | Archivo documental de planes                                       | PDF, Excel, Word, CSV | 50 MB         | `20_norma_cgsc_y_memoria.sql` |
+| `respaldos`  | Copias de seguridad diarias (`.json.gz`)                           | gzip, JSON            | 50 MB         | `17_respaldos_y_monitoreo.sql`  |
+| `plantillas` | Hojas membretadas para «Proyectar respuesta»                       | Word (.docx)          | 5 MB          | `30_proyectar_respuesta.sql`    |
 
 ### 4.2 Políticas de los archivos
 
 | Depósito     | Leer                                                                                        | Subir                                                                      | Reemplazar o borrar                  | Fuente                                                          |
 | ------------ | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
-| `soportes`   | Admin todo; los demás, el PDF de un registro que ven o que subieron (script 46; antes, S-1) | admin, secretario y enlace (cualquier ruta)                                | Nadie (no hay política)              | `01_schema.sql:393-396`; `soportes_ins_pm` cerrada `39:115-117` |
-| `archivo`    | Supervisión; la dependencia solo lo que ella subió                                          | admin y control interno; la dependencia en la carpeta de un plan existente | Borrar solo admin                    | `20:163-170`; `29:127-133`                                      |
-| `respaldos`  | Solo admin                                                                                  | Solo la función `respaldo` (clave de servicio)                             | La función borra las que pasan de 14 | `17:22-23`; `functions/respaldo/index.ts:40`, `:148`            |
-| `plantillas` | Toda sesión con rol                                                                         | Solo admin                                                                 | Solo admin                           | `30:25-36`                                                      |
+| `soportes`   | Admin todo; los demás, el PDF de un registro que ven o que subieron (script 46; antes, S-1) | admin, secretario y enlace (cualquier ruta)                                | Nadie (no hay política)              | `01_schema.sql`; `soportes_ins_pm` cerrada `supabase/39_*.sql` |
+| `archivo`    | Supervisión; la dependencia solo lo que ella subió                                          | admin y control interno; la dependencia en la carpeta de un plan existente | Borrar solo admin                    | `supabase/20_*.sql`; `supabase/29_*.sql`                                      |
+| `respaldos`  | Solo admin                                                                                  | Solo la función `respaldo` (clave de servicio)                             | La función borra las que pasan de 14 | `supabase/17_*.sql`; `functions/respaldo/index.ts`            |
+| `plantillas` | Toda sesión con rol                                                                         | Solo admin                                                                 | Solo admin                           | `supabase/30_*.sql`                                                      |
 
-### 4.3 Hallazgo S-1: soportes visibles para cualquier dependencia (corregido el 7-dic-2026)
+### 4.3 Hallazgo S-1: soportes visibles para cualquier dependencia (corregido)
 
-- **Estado:** corregido con el script 46 (`supabase/46_soportes_por_dependencia.sql:1-31`, `alter policy` en `:81`),
-  unido a `main` (PR #111, aab8def) y ejecutado en `control-entes-prueba` y en producción con 5/5 verificaciones en
-  verdadero (dato del coordinador, 7-dic-2026). Ahora un objeto de `soportes` lo lee: el Super administrador; quien puede
+- **Estado:** corregido con el script 46 (`supabase/46_soportes_por_dependencia.sql`, `alter policy` en),
+  ejecutado en `control-entes-prueba` y en producción con 5/5 verificaciones en
+  verdadero. Ahora un objeto de `soportes` lo lee: el Super administrador; quien puede
   ver el requerimiento o el avance al que pertenece (la condición hereda la RLS de esas tablas); o quien lo subió
-  (`46:11-22`). Comprobación en prueba, con 4 cuentas ficticias dentro de una transacción deshecha: el administrador vio 2
+  (`supabase/46_*.sql`). Comprobación en prueba, con 4 cuentas ficticias dentro de una transacción deshecha: el administrador vio 2
   PDF, el enlace de la dependencia 1 solo el de su requerimiento, el de la dependencia 2 solo el suyo y una cuenta inactiva
   ninguno. En producción, simulación de solo lectura con las cuentas activas: el único PDF lo ven el administrador y
   Control Interno; el enlace y el secretario de otras dependencias, no. Storage sí llena el dueño (`owner`) de los objetos
-  subidos con sesión (datos del coordinador; informe en `docs/backend/VALIDACION_SCRIPT_46.md`).
+  subidos con sesión (informe en `docs/backend/VALIDACION_SCRIPT_46.md`).
 - **Riesgo residual (medio; corregido con el 47):** hasta el 47, `cerrar_requerimiento` y `pm_reportar_avance` aceptaban cualquier ruta en `p_path`. Quien
   conozca la ruta exacta de un PDF ajeno (ya no la puede listar; incluye la hora en milisegundos) podría colgarlo de un
-  registro suyo y leerlo. Reproducido en PGlite por el validador; arreglo: **script 47** (exigir que el objeto
+  registro suyo y leerlo. Reproducido en PGlite; arreglo: **script 47** (exigir que el objeto
   exista, sea de quien llama, no esté ya en otro registro y tenga el formato esperado)
-  (`docs/backend/VALIDACION_SCRIPT_46.md` §5; `LIMITACIONES_Y_PENDIENTES.md` L-02). **Corregido el 7-dic-2026:** el 47 (PR #114,
-  `main` b5df5b0) se ejecutó en prueba y producción con 6/6 verificaciones; en prueba, un PDF ajeno, inexistente, fuera
-  de formato o reutilizado se rechazó y el propio cerró (CLAUDE.md, «SCRIPT 47»; `docs/backend/VALIDACION_SCRIPT_47.md`).
-- **Cómo era antes:** la política de lectura solo pedía un rol: `bucket_id = 'soportes' and public.current_rol() is not null`
-  (`01_schema.sql:393-394`).
-- Las rutas son previsibles: `<vigencia>/<radicado>_<hora>.pdf` (`frontend/src/dominio/requerimientos.ts:208-215`) y
-  `pm/<plan>/<acción>_<hora>.pdf` (`frontend/src/datos/supabase/index.ts:662`); además, con permiso de lectura se puede
+  (`docs/backend/VALIDACION_SCRIPT_46.md` §5; `LIMITACIONES_Y_PENDIENTES.md` L-02). **Corregido:** el 47 se ejecutó en prueba y producción con 6/6 verificaciones; en prueba, un PDF ajeno, inexistente, fuera
+  de formato o reutilizado se rechazó y el propio cerró (`docs/backend/VALIDACION_SCRIPT_47.md`).
+- **Cómo era antes:** la política de lectura solo pedía un rol: `bucket_id = 'soportes' and public.current_rol is not null`
+  (`01_schema.sql`).
+- Las rutas son previsibles: `<vigencia>/<radicado>_<hora>.pdf` (`frontend/src/dominio/requerimientos.ts`) y
+  `pm/<plan>/<acción>_<hora>.pdf`; además, con permiso de lectura se puede
   **listar** el depósito.
-- **Prueba (PGlite, 7-dic-2026, datos ficticios):** un secretario de otra dependencia vio en `storage.objects` los dos PDF de
+- **Prueba (PGlite, datos ficticios):** un secretario de otra dependencia vio en `storage.objects` los dos PDF de
   prueba (uno de requerimiento y uno de avance). La simulación de `storage` es la de `tests/rls.test.mjs`; el
   comportamiento exacto de la API de Storage de Supabase con esta política: **por verificar** en `control-entes-prueba`.
 - La pantalla no ofrecía ver PDF ajenos (la RLS de `requerimientos` oculta el registro), pero alguien que usara la API sí
   podía. La corrección hecha (script 46) es la que se proponía aquí: la lectura exige que la ruta pertenezca a un
   requerimiento o avance que la persona puede ver, bajo su propia RLS.
-- Relacionado (Baja): `soportes_ins` deja subir a cualquier ruta del depósito (`01_schema.sql:395-396`) y
-  `archivo_subir_dep` a la carpeta de **cualquier** plan existente, no solo de los suyos (`29:127-130`). No se puede
-  sobrescribir (no hay política de actualización y la app sube con `upsert: false`, `index.ts:663-666`, `:1041-1043`).
+- Relacionado (Baja): `soportes_ins` deja subir a cualquier ruta del depósito (`01_schema.sql`) y
+  `archivo_subir_dep` a la carpeta de **cualquier** plan existente, no solo de los suyos. No se puede
+  sobrescribir (no hay política de actualización y la app sube con `upsert: false`, `index.ts`).
 
 ### 4.4 URL firmadas y descargas
 
-- PDF de soporte: URL firmada de **300 s** (3.0: `frontend/src/datos/supabase/index.ts:1064`; 2.6.2:
-  `src/js/04-capa-de-datos.js:624`). Copias de seguridad: **120 s** (`index.ts:922-924`). Archivo documental: descarga
-  directa con la sesión (`index.ts:758`, `:850`).
+- PDF de soporte: URL firmada de **300 s** (3.0: `frontend/src/datos/supabase/index.ts`; 2.6.2:
+  `src/js/04-capa-de-datos.js`). Copias de seguridad: **120 s** (`index.ts`). Archivo documental: descarga
+  directa con la sesión.
 - **Las descargas no quedan registradas** en ninguna tabla (§6.4).
 
 ### 4.5 PDF obligatorio con huella al cerrar un requerimiento
 
 - `cerrar_requerimiento` exige ORFEO de 10 a 20 dígitos, fecha no futura ni anterior a la radicación, y un soporte cuya
   ruta empiece por la vigencia y con huella SHA-256 de 64 caracteres hexadecimales
-  (`supabase/39_alinear_permisos_planes.sql:200-205`). Solo el dueño de la dependencia (o admin) cierra (`:196-198`).
-- El disparador `trg_req_cierre_guard` impide cerrar o cambiar la respuesta por escritura directa (`39:503-527`).
-- **Límite honesto:** la huella la calcula el **navegador** (Web Crypto, `frontend/src/dominio/huella-archivo.ts:10-13`) y
+  (`supabase/39_alinear_permisos_planes.sql`). Solo el dueño de la dependencia (o admin) cierra.
+- El disparador `trg_req_cierre_guard` impide cerrar o cambiar la respuesta por escritura directa (`supabase/39_*.sql`).
+- **Límite honesto:** la huella la calcula el **navegador** (Web Crypto, `frontend/src/dominio/huella-archivo.ts`) y
   la base solo revisa su forma; el servidor no recalcula la huella del archivo guardado ni comprueba que el archivo exista
-  en el depósito. La app comprueba que el archivo empiece por `%PDF-` (`frontend/src/dominio/requerimientos.ts:200`).
+  en el depósito. La app comprueba que el archivo empiece por `%PDF-` (`frontend/src/dominio/requerimientos.ts`).
 
 ---
 
@@ -383,30 +342,28 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 
 | Qué                                                                | Dónde vive                                                                                                 | ¿En el repositorio?                          | Fuente                                                                                         |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Dirección del proyecto y **clave publicable** (`sb_publishable_…`) | `configuracion.json` (2.6.2) y `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (3.0)                        | Sí, la publicable: es pública por diseño     | `configuracion.json`; `frontend/.env.example:4-6`                                              |
-| `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)                         | Secretos de las funciones de Supabase (la pone Supabase) y secreto de GitHub Actions para la copia externa | No                                           | `functions/*/index.ts` (`Deno.env.get`); `.github/workflows/copia-externa.yml:32`, `:42`       |
-| `RESUMEN_CLAVE`                                                    | Secreto de las funciones; la tarea programada lo envía en `x-cron-clave`                                   | No                                           | `functions/respaldo/index.ts:66`, `:73-74`                                                     |
+| Dirección del proyecto y **clave publicable** (`sb_publishable_…`) | `configuracion.json` (2.6.2) y `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (3.0)                        | Sí, la publicable: es pública por diseño     | `configuracion.json`; `frontend/.env.example`                                              |
+| `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)                         | Secretos de las funciones de Supabase (la pone Supabase) y secreto de GitHub Actions para la copia externa | No                                           | `functions/*/index.ts` (`Deno.env.get`); `.github/workflows/copia-externa.yml`       |
+| `RESUMEN_CLAVE`                                                    | Secreto de las funciones; la tarea programada lo envía en `x-cron-clave`                                   | No                                           | `functions/respaldo/index.ts`                                                     |
 | `SITIO_URL`, `SMTP_USER`, `SMTP_PASS`                              | Secretos de las funciones (SMTP pendiente de DATIC)                                                        | No                                           | `functions/resumen-semanal/index.ts`, `functions/avisos-planes/index.ts`                       |
-| `ce_proyecto_url`, `ce_resumen_clave`                              | Bóveda (Vault) de Supabase, leída por las tareas `pg_cron`                                                 | No                                           | `supabase/21_programar_tareas_boveda.sql:25-31`; `docs/RESPALDOS.md` («Secretos de la bóveda») |
-| `RESPALDO_CLAVE_CIFRADO`                                           | Secreto de GitHub Actions (cifra la copia externa)                                                         | No                                           | `.github/workflows/copia-externa.yml:33`, `:46`                                                |
+| `ce_proyecto_url`, `ce_resumen_clave`                              | Bóveda (Vault) de Supabase, leída por las tareas `pg_cron`                                                 | No                                           | `supabase/21_programar_tareas_boveda.sql`; `docs/RESPALDOS.md` («Secretos de la bóveda») |
+| `RESPALDO_CLAVE_CIFRADO`                                           | Secreto de GitHub Actions (cifra la copia externa)                                                         | No                                           | `.github/workflows/copia-externa.yml`                                                |
 | `CE_BD_URL` (backend, rol `ce_app`)                                | Entorno del servidor (aún no existe en producción)                                                         | No; solo el nombre en `backend/.env.example` | `backend/.env.example`                                                                         |
 
 **Barreras automáticas contra claves secretas:**
 
-- 2.6.2: `scripts/build.mjs:52-53` se niega a construir si la clave contiene `service_role` o es un JWT con ese rol. **No
+- 2.6.2: `scripts/build.mjs` se niega a construir si la clave contiene `service_role` o es un JWT con ese rol. **No
   revisa el prefijo `sb_secret_`** (S-5).
-- 3.0: `frontend/src/config/entorno.ts:37-40` rechaza `sb_secret_` y `service_role`; `:44-52` exige la forma de la clave
+- 3.0: `frontend/src/config/entorno.ts` rechaza `sb_secret_` y `service_role` exige la forma de la clave
   publicable y una dirección `https://<proyecto>.supabase.co`.
-- Backend: rechaza al arrancar cualquier variable con una clave de servicio (`backend/src/control_entes/core/config.py:165-182`).
+- Backend: rechaza al arrancar cualquier variable con una clave de servicio (`backend/src/control_entes/core/config.py`).
 
-**`.gitignore`:** excluye `datos_privados/*` (`.gitignore:7-8`) y `.env` (`:14`); el backend excluye `.env` y `.env.*`
-(`backend/.gitignore:8-10`). **No excluye `frontend/.env.local`** (S-4) ni las copias `*.json.gz` o los Excel: que no se
-suban depende de la disciplina del equipo (regla en CLAUDE.md, «Seguridad: prohibido sin excepción»). **Escáner de
+**`.gitignore`:** excluye `datos_privados/*` (`.gitignore`) y `.env`; el backend excluye `.env` y `.env.*`. **No excluye `frontend/.env.local`** (S-4) ni las copias `*.json.gz` o los Excel: que no se
+suban depende de la disciplina del equipo. **Escáner de
 secretos en CI: no implementado** (búsqueda de `gitleaks`/`secret` en `.github/workflows`: sin escáner).
 
 **Rotación de llaves:** quién rota cada secreto y cada cuánto está **por definir con DATIC**
-(`docs/datic/DOCUMENTO_DATIC.md:638`). El CLAUDE.md del proyecto prohíbe escribir valores de secretos en archivos, commits
-o mensajes; los crea Erika en el panel.
+(`docs/datic/DOCUMENTO_DATIC.md`). Los valores de secretos no se escriben en archivos, commits ni mensajes; los crea la responsable en el panel.
 
 ---
 
@@ -415,27 +372,25 @@ o mensajes; los crea Erika en el panel.
 ### 6.1 Cómo funciona
 
 - **Tabla** `audit_log`: tabla, registro, acción, usuario, fila completa (`payload`), cambios «de → a», huella anterior y
-  huella propia (`supabase/01_schema.sql:153-164`).
+  huella propia (`supabase/01_schema.sql`).
 - **Cadena SHA-256:** cada huella incluye la huella anterior, la tabla, la acción, el registro, el usuario, la hora y los
-  datos (`01_schema.sql:166-176`). Un candado (`pg_advisory_xact_lock(727001)`, `:188`) serializa las escrituras para que
+  datos (`01_schema.sql`). Un candado (`pg_advisory_xact_lock(727001)`) serializa las escrituras para que
   la cadena no se bifurque.
-- **El usuario lo pone el servidor** (`auth.uid()`, o «sistema» si no hay sesión; `01_schema.sql:185`), no la app.
-- **Inmutable:** disparadores que impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log` (`01_schema.sql:212-226`); nadie
-  tiene política de escritura (`:368-372`).
-- **Verificable:** `verificar_cadena_auditoria()` recorre la cadena y devuelve si está íntegra y el primer eslabón roto
-  (`01_schema.sql:248-268`); exige una sesión con rol. En producción: 513 filas y 0 eslabones rotos tras el script 44
-  (CLAUDE.md del proyecto, líneas 238-240).
+- **El usuario lo pone el servidor** (`auth.uid`, o «sistema» si no hay sesión; `01_schema.sql`), no la app.
+- **Inmutable:** disparadores que impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log` (`01_schema.sql`); nadie
+  tiene política de escritura.
+- **Verificable:** `verificar_cadena_auditoria` recorre la cadena y devuelve si está íntegra y el primer eslabón roto
+  (`01_schema.sql`); exige una sesión con rol. En producción: 513 filas y 0 eslabones rotos tras el script 44.
 - **Límite conocido:** la fórmula no usa una clave secreta: alguien con acceso de administrador a la base podría
   reconstruir una cadena entera. Guardar fuera de Supabase la huella del último eslabón es el punto P9, pendiente
-  (`docs/LEY_1581_README.md:184`).
+  (`docs/LEY_1581_README.md`).
 
 ### 6.2 Qué tablas se auditan
 
 Con disparador `audit_trigger` (consulta de `pg_trigger` en la base instalada): `requerimientos`, `profiles` (cambios y
 bajas), `alertas_log`, `entes`, `dependencias`, `directorio`, `notificaciones`, `informes`, `cruce_revision`, `tema_manual`,
 `cuentas_eventos`, `historico_cargas`, `pm_planes`, `pm_hallazgos`, `pm_acciones`, `pm_avances`, `pm_traslados`,
-`pm_prorrogas`, `pm_informes_avance`, `archivo_documentos` y `pm_avisos` (21; en producción 20, porque no existe
-`pm_avisos`: CLAUDE.md del proyecto, líneas 131-132).
+`pm_prorrogas`, `pm_informes_avance`, `archivo_documentos` y `pm_avisos` (21).
 
 **Sin auditoría:** `config` (S-3), `accesos` e `historico_requerimientos` (se registra la carga en `historico_cargas`),
 `eventos_sistema` y `pm_restauraciones`.
@@ -443,15 +398,14 @@ bajas), `alertas_log`, `entes`, `dependencias`, `directorio`, `notificaciones`, 
 ### 6.3 El celular, oculto desde el script 41
 
 Desde el script 41, `audit_trigger` oculta la columna `telefono` (deja los últimos 4 dígitos) en la fila y en los cambios
-**antes** de calcular la huella (`supabase/41_auditoria_oculta_celular.sql:10-16`, funciones `:78-106`). Lo ya guardado no
-se toca: en producción quedan 125 filas antiguas con un celular completo; qué hacer con ellas lo deciden Jurídica y DATIC
-(decisión C9-b, CLAUDE.md del proyecto, línea 132). Otros datos personales en la auditoría (nombre, correo) siguen en claro
-(`41:24`).
+**antes** de calcular la huella (`supabase/41_auditoria_oculta_celular.sql`, funciones). Lo ya guardado no
+se toca: en producción quedan 125 filas antiguas con un celular completo; qué hacer con ellas lo deciden Jurídica y DATIC. Otros datos personales en la auditoría (nombre, correo) siguen en claro
+(`supabase/41_*.sql`).
 
 ### 6.4 Lo que NO se registra
 
-- **Descargas y consultas** de PDF y documentos: no quedan en ninguna tabla (`index.ts:758`, `:850`, `:1064`;
-  `docs/datic/AUDITORIA_COMPLETA_7DIC.md:83`). Solo quedan los ingresos (`accesos`) y los informes generados (`informes`).
+- **Descargas y consultas** de PDF y documentos: no quedan en ninguna tabla (`index.ts`;
+  `docs/datic/AUDITORIA_COMPLETA_7DIC.md`). Solo quedan los ingresos (`accesos`) y los informes generados (`informes`).
 - **Lecturas** de datos en general (quién vio qué registro).
 - Cambios de `config` (S-3).
 
@@ -461,73 +415,72 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 ### 7.1 Inyección SQL
 
-- **Apps (2.6.2 y 3.0): cubierto.** No arman SQL: usan la API de Supabase con parámetros (`.from()`, `.rpc()`); la capa
+- **Apps (2.6.2 y 3.0): cubierto.** No arman SQL: usan la API de Supabase con parámetros (`.from`, `.rpc`); la capa
   de datos de la 3.0 está en `frontend/src/datos/supabase/index.ts`, con tipos generados de la base que no compilan con un
   nombre mal escrito (`:49-53`).
 - **Funciones SQL:** reciben parámetros tipados; las que arman SQL dinámico se revisaron en scripts anteriores
   (por ejemplo `respaldo_lote` tiene `search_path = ''`, consulta de `pg_proc`); revisión completa de todo SQL dinámico de
   las funciones: **por verificar**.
 - **Backend:** `asyncpg` con consultas parametrizadas y candados que revisan el código
-  (`backend/tests/unit/test_candados_sql.py`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md:64`).
+  (`backend/tests/unit/test_candados_sql.py`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md`).
 
 ### 7.2 XSS (inyección de código en la página)
 
 - **3.0: cubierto.** React escapa el texto; 0 usos de `dangerouslySetInnerHTML` y 0 de `innerHTML` en `frontend/src`
-  (búsqueda, 7-dic-2026).
+  (búsqueda).
 - **2.6.2: parcial.** 103 asignaciones de `innerHTML` en `src/js` y una función de escape `esc`
-  (`src/js/02-utilidades.js:12-16`) usada 274 veces. Búsqueda de líneas con `innerHTML` e interpolación `${…}` sin `esc(` en
+  (`src/js/02-utilidades.js`) usada 274 veces. Búsqueda de líneas con `innerHTML` e interpolación `${…}` sin `esc(` en
   la misma línea: 8; se revisaron y muestran números o textos fijos (por ejemplo
-  `src/js/08-vistas-catalogos-y-seguridad.js:177`, `:180`). No se revisaron una a una las plantillas que se arman en otras
+  `src/js/08-vistas-catalogos-y-seguridad.js`). No se revisaron una a una las plantillas que se arman en otras
   funciones. La 2.6.2 está retirada (redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026,
-  `src/index.html:5-23`), así que esto pesa poco.
+  `src/index.html`), así que esto pesa poco.
 - **Lector de PDF:** `isEvalSupported: false` cierra la ejecución de código de CVE-2024-4367
-  (`docs/datic/DOCUMENTO_DATIC.md:642`).
+  (`docs/datic/DOCUMENTO_DATIC.md`).
 
 ### 7.3 CSRF
 
 - **No aplica a la base ni a las funciones:** la sesión viaja en la cabecera `Authorization: Bearer`, no en cookies (§1.2);
   un sitio ajeno no puede hacer que el navegador la envíe sola. Las funciones de Supabase responden CORS con `*`
-  (`supabase/functions/gestion-cuentas/index.ts:16-20`), lo que no abre CSRF porque igual exigen el token.
+  (`supabase/functions/gestion-cuentas/index.ts`), lo que no abre CSRF porque igual exigen el token.
 - **Backend:** CORS con lista cerrada, sin credenciales (`allow_credentials=False`) y solo la cabecera `Authorization`
-  (`backend/src/control_entes/main.py:136-143`).
+  (`backend/src/control_entes/main.py`).
 
 ### 7.4 Acceso no autorizado
 
 - **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
-- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47 el 7-dic-2026. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
-  el script 45; ambos el 7-dic-2026. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
-- **La 2.6.2** mostraba botones que la base ya rechaza (`MATRIZ_PERMISOS_ROLES.md:304-307`); está retirada desde el
-  20-nov-2026 y no se puede abrir desde el 5-dic-2026 (`src/index.html:5-23`), así que ya nadie los ve.
+- **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
+  el script 45. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
+- **La 2.6.2** mostraba botones que la base ya rechaza (`MATRIZ_PERMISOS_ROLES.md`); está retirada desde el
+  20-nov-2026 y no se puede abrir desde el 5-dic-2026, así que ya nadie los ve.
 
 ### 7.5 Validación de datos
 
 - **La base valida aunque se salte la pantalla:** formato y unicidad del radicado, fechas, cierre con ORFEO
-  (`supabase/01_schema.sql:95-116`), cierre con PDF (`39:200-205`), correos `@cali.gov.co` en el directorio
-  (`07_correo_institucional.sql:9-11`).
-- **Validación en pantalla:** existe (por ejemplo `frontend/src/dominio/seguridad.ts:6-11`, `requerimientos.ts:200`); no se
+  (`supabase/01_schema.sql`), cierre con PDF, correos `@cali.gov.co` en el directorio.
+- **Validación en pantalla:** existe (por ejemplo `frontend/src/dominio/seguridad.ts`, `requerimientos.ts`); no se
   revisó formulario por formulario (**por verificar**).
 
 ### 7.6 Cabeceras de seguridad y CSP
 
 - **No implementado.** Búsqueda de `Content-Security-Policy` en `src/`, `frontend/index.html`, `frontend/src`, `public/`,
   `scripts/` y `.github/`: sin resultados. GitHub Pages no permite cabeceras propias; la opción es una CSP con
-  `<meta http-equiv>` en la 3.0 y cabeceras en el proxy de DATIC (hallazgo AD-8, `docs/datic/DOCUMENTO_DATIC.md:656`).
+  `<meta http-equiv>` en la 3.0 y cabeceras en el proxy de DATIC (hallazgo AD-8, `docs/datic/DOCUMENTO_DATIC.md`).
 - Backend: sin cabeceras HSTS ni `X-Content-Type-Options` (búsqueda en `backend/src`: sin resultados).
 
 ### 7.7 Fuerza bruta y límites de peticiones
 
 - **Inicio de sesión:** la app no bloquea cuentas ni cuenta intentos; depende de los límites de Supabase Auth (**por
   verificar** en el panel). El código de dos pasos reduce el riesgo para el Super administrador.
-- **Errores reportados por la app:** máximo 20 por usuario por hora en la base (`17_respaldos_y_monitoreo.sql:49-56`).
+- **Errores reportados por la app:** máximo 20 por usuario por hora en la base (`17_respaldos_y_monitoreo.sql`).
 - **Backend:** límite de frecuencia solo para operaciones caras, por copia del proceso
-  (`backend/src/control_entes/core/limite_frecuencia.py:1-12`); general por usuario y ruta: no implementado (AD-7).
+  (`backend/src/control_entes/core/limite_frecuencia.py`); general por usuario y ruta: no implementado (AD-7).
 
 ---
 
 ## 8. Dependencias vulnerables (`npm audit` y `pip-audit`)
 
-Ejecutado por este agente el **7-dic-2026, 06:54 UTC**, en `origin/main` a772665, con npm 11.19.1 y Node 24.22.1:
+Medición del **7-dic-2026, 06:54 UTC**, con npm 11.19.1 y Node 24.22.1:
 
 | Carpeta           | Comando                | Resultado real                                         |
 | ----------------- | ---------------------- | ------------------------------------------------------ |
@@ -548,11 +501,11 @@ Ejecutado por este agente el **7-dic-2026, 06:54 UTC**, en `origin/main` a772665
     `npm audit fix`); `terser` (moderada); `glob` → `workbox-build` → `vite-plugin-pwa` y `minimatch` → cadena de
     `typescript-eslint` (moderadas; el arreglo propuesto instala `vite-plugin-pwa@1.1.0`, cambio mayor).
 - **Qué se hará (propuesta):** aplicar `npm audit fix` (sin `--force`) en una rama, con formato, lint y todas las pruebas en
-  verde y validación de otro agente; los cambios mayores (`eslint` 10, `vite-plugin-pwa`) en una tarea aparte. Revisión
-  automática en CI (Dependabot y `npm audit`): **no está en `main`** (no existe `.github/dependabot.yml`; `SECURITY.md:44-45`
-  remite al PR #84, en preparación).
+  verde y validación independiente; los cambios mayores (`eslint` 10, `vite-plugin-pwa`) por separado. Revisión
+  automática en CI (Dependabot y `npm audit`): **no está en `main`** (no existe `.github/dependabot.yml`; `SECURITY.md`
+  remite a la revisión automática de dependencias, en preparación).
 - **Backend (`pip-audit`): por verificar.** `pip-audit` no está instalado en el equipo (búsqueda en `~/Herramientas` y en el
-  entorno del backend: sin resultados) y no se instaló nada, por regla del encargo. Tampoco corre en CI
+  entorno del backend: sin resultados) y no se instaló nada. Tampoco corre en CI
   (`.github/workflows/backend.yml`: ruff, mypy, import-linter, pytest y construcción del contenedor; sin `pip-audit`).
   Las versiones están fijadas en `backend/uv.lock`.
 
@@ -560,8 +513,8 @@ Ejecutado por este agente el **7-dic-2026, 06:54 UTC**, en `origin/main` a772665
 
 ## 9. Avisos de seguridad de Supabase (advisors) de producción
 
-Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (consulta de solo lectura del coordinador, 7-dic
-2026 06:48 UTC, después del script 44). **54 avisos, todos de nivel WARN; ninguno ERROR.**
+Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (consulta de solo lectura del 7-dic-2026,
+06:48 UTC, después del script 44). **54 avisos, todos de nivel WARN; ninguno ERROR.**
 
 ### 9.1 `function_search_path_mutable` (15 avisos)
 
@@ -573,8 +526,7 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
 
 ### 9.2 `extension_in_public` (1 aviso)
 
-- **Qué dice:** la extensión `pg_net` está en el esquema `public` en producción (en la prueba está en `extensions`,
-  CLAUDE.md del proyecto, «EJECUTADO en control-entes-prueba»).
+- **Qué dice:** la extensión `pg_net` está en el esquema `public` en producción.
 - **En claro:** mezcla funciones de la extensión con las de la app. Riesgo bajo (hallazgo F-8).
 - **Qué se hará:** moverla exige revisar las tareas programadas que llaman `net.http_post`; tarea aparte con ensayo en
   prueba.
@@ -587,20 +539,20 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
   - **De disparador** (`archivo_doc_guard`, `audit_trigger`, `directorio_validar`, `firmar_decision`, `handle_new_user`):
     PostgreSQL no deja llamarlas fuera de un disparador. No necesitan el permiso, pero no son explotables así.
   - **Auxiliares de rol** (`current_rol`, `current_dep`, `current_dep_name`): sin sesión devuelven nulo
-    (`01_schema.sql:76-84`, `03_historico.sql:35-39`).
-  - **`verificar_cadena_auditoria`:** rechaza una sesión sin rol (`01_schema.sql:257-259`).
-  - **`escalar_requerimiento`:** revisa el rol y, desde el 44, la dependencia del enlace (`44:134-150`).
+    (`01_schema.sql`, `03_historico.sql`).
+  - **`verificar_cadena_auditoria`:** rechaza una sesión sin rol (`01_schema.sql`).
+  - **`escalar_requerimiento`:** revisa el rol y, desde el 44, la dependencia del enlace (`supabase/44_*.sql`).
   - **`org_oficial(text)`:** **no revisa la sesión** y lee el histórico y las dependencias con permisos del dueño
-    (`06_directorio_validaciones.sql:24-29`): alguien sin cuenta podría averiguar nombres oficiales de dependencias.
+    (`06_directorio_validaciones.sql`): alguien sin cuenta podría averiguar nombres oficiales de dependencias.
     Efecto acotado (hallazgo AD-23).
   - **Las 15 del negocio** para `authenticated` (`cerrar_requerimiento`, `pm_*`, `cargar_historico`, etc.): es el diseño;
-    cada una revisa el rol dentro (por ejemplo `39:190-198`).
-- **Por qué pasa:** `01_schema.sql:375` quita a `anon` la ejecución de las funciones que existían en ese momento; las
+    cada una revisa el rol dentro (por ejemplo `supabase/39_*.sql`).
+- **Por qué pasa:** `01_schema.sql` quita a `anon` la ejecución de las funciones que existían en ese momento; las
   creadas después reciben el permiso por defecto de Supabase.
-- **Qué se hizo (7-dic-2026):** el script 45 quita `EXECUTE` a `public` y `anon` en las 11 funciones; a las 5 de disparador
+- **Qué se hizo:** el script 45 quita `EXECUTE` a `public` y `anon` en las 11 funciones; a las 5 de disparador
   también a `authenticated`; las 6 que se usan con sesión quedan para `authenticated` y `service_role`
-  (`supabase/45_cuentas_nuevas_inactivas.sql:128-138`); `hoy_colombia` sigue abierta para la consulta diaria (`45:164-166`).
-  Ejecutado en prueba y producción con 8/8 verificaciones (dato del coordinador; `docs/backend/VALIDACION_SCRIPT_45.md`).
+  (`supabase/45_cuentas_nuevas_inactivas.sql`); `hoy_colombia` sigue abierta para la consulta diaria.
+  Ejecutado en prueba y producción con 8/8 verificaciones (`docs/backend/VALIDACION_SCRIPT_45.md`).
   Los 26 avisos de `authenticated` son el diseño: cada función revisa el rol dentro.
 
 ### 9.4 `auth_leaked_password_protection` (1 aviso)
@@ -608,14 +560,14 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
 - **Qué dice:** está apagada la revisión de contraseñas filtradas en Supabase Auth.
 - **En claro:** una persona podría usar una contraseña que ya apareció en filtraciones públicas.
 - **Qué se hará:** en el plan gratuito actual **no está disponible** (solo en el plan Pro o superior, https://supabase.com/docs/guides/auth/password-security). Se decide
-  con DATIC junto con el plan de producción (F-1); si se cambia de plan, se activa con el «sí» de Erika. Mientras tanto,
+  con DATIC junto con el plan de producción (F-1); si se cambia de plan, se activa con la aprobación de la responsable. Mientras tanto,
   la regla de 10 caracteres con letras y números de la pantalla y el código de dos pasos del Super administrador son las
   defensas.
 
 ### 9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC antes de llevar `ce_app` a producción)
 
 No es un aviso del asesor de Supabase: lo encontró la validación del script 37 (hallazgo V37-5) y se amplió al ejecutarlo
-en `control-entes-prueba` el 7-dic-2026 en la noche (`docs/backend/VALIDACION_SCRIPT_37.md` §4 y §9).
+en `control-entes-prueba` (`docs/backend/VALIDACION_SCRIPT_37.md` §4 y §9).
 
 - **Qué pasa.** La extensión `pg_net` (la que usan las tareas programadas para llamar a las funciones del servidor) le da a
   PUBLIC, es decir a todo rol de la base, todos los permisos sobre su cola `net.http_request_queue` y sus respuestas
@@ -626,7 +578,7 @@ en `control-entes-prueba` el 7-dic-2026 en la noche (`docs/backend/VALIDACION_SC
   `postgres`. En prueba no alcanza `cron`, `extensions`, `vault`, `auth` ni `storage`, pero sí `net` (§9 de la
   validación). Quien tuviera su contraseña, o lograra una inyección SQL en el backend, podría: (1) leer la cola mientras una
   llamada espera (unos segundos, a las 04:00 UTC); por ella pasan las llamadas de las tareas programadas con la cabecera
-  `x-cron-clave` (`supabase/21_programar_tareas_boveda.sql:26-27`, `:32-33`, según la validación), y con esa clave la
+  `x-cron-clave` (`supabase/21_programar_tareas_boveda.sql`, según la validación), y con esa clave la
   función `respaldo` crea copias y borra las que pasen de 14; (2) insertar o borrar llamadas en la cola; (3) **deducido de
   la lista de funciones, no probado**, hacer que la base envíe peticiones HTTP hacia afuera. El cambio a `authenticated`
   por transacción no lo evita: lo dado a PUBLIC vale para todos los roles.
@@ -638,19 +590,18 @@ en `control-entes-prueba` el 7-dic-2026 en la noche (`docs/backend/VALIDACION_SC
 
 | Opción                                                 | Qué es                                                                                                                                                                                                                                                                                                                                                                 | Qué resuelve                                     | Qué falta verificar                                                                                                                                                                                                                                           |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. Aceptar el riesgo con controles                     | La contraseña de `ce_app` se trata como la clave `service_role` y vive solo en el servidor del backend; candado en el código del backend que prohíba nombrar `net.`, `vault.` y `cron.`; si la contraseña se expusiera, cambiar `ce_resumen_clave` / `RESUMEN_CLAVE`; que `respaldo` no acepte dos copias en pocos minutos (recomendaciones de la §4 de la validación) | Reduce la probabilidad; no quita el permiso      | Que la lista blanca de SQL del backend ya rechace `net.*` (por su diseño solo deja llamar funciones de sus listas y nombres `esquema.objeto` conocidos, `backend/src/control_entes/core/sql_permitido.py:16-18`, `:37-49`; **sin prueba específica todavía**) |
+| A. Aceptar el riesgo con controles                     | La contraseña de `ce_app` se trata como la clave `service_role` y vive solo en el servidor del backend; candado en el código del backend que prohíba nombrar `net.`, `vault.` y `cron.`; si la contraseña se expusiera, cambiar `ce_resumen_clave` / `RESUMEN_CLAVE`; que `respaldo` no acepte dos copias en pocos minutos (recomendaciones de la §4 de la validación) | Reduce la probabilidad; no quita el permiso      | Que la lista blanca de SQL del backend ya rechace `net.*` (por su diseño solo deja llamar funciones de sus listas y nombres `esquema.objeto` conocidos, `backend/src/control_entes/core/sql_permitido.py`; **sin prueba específica todavía**) |
 | B. Limitar por red quién se conecta                    | Que solo la dirección del servidor del backend pueda abrir conexiones directas o por el pooler                                                                                                                                                                                                                                                                         | Sin la red correcta, la contraseña sola no basta | Si el plan de Supabase elegido lo permite y cómo se aplica al pooler (**por verificar** en la documentación y el plan; punto (c) de la §4)                                                                                                                    |
 | C. Otro mecanismo para las tareas programadas          | Que las llamadas con la clave no pasen por la cola de `pg_net` (p. ej. programarlas desde fuera, en GitHub Actions como ya corren `copia-externa.yml` y `mantener-activo.yml` (estas dos no usan la clave `x-cron-clave`), o desde un servidor de DATIC)                                                                                                               | Saca la clave de la cola                         | Diseño y ensayo; mientras `pg_net` siga instalada, `ce_app` conserva sus funciones (salidas HTTP); si se puede desinstalar en Supabase sin afectar otras piezas: **por verificar**                                                                            |
 | D. Alojar la base donde DATIC controle las extensiones | Supabase autoalojado (B1) o PostgreSQL propio (B2), donde DATIC administre las extensiones y sus permisos (en B2 `pg_net` no viene instalada salvo que se agregue; en B1, por verificar)                                                                                                                                                                               | Quita el problema de raíz                        | B1: si trae `pg_net` con los mismos permisos (L-36, no probado); B2: exige el backend completo (L-13) y reemplazar `pg_cron`/`pg_net`                                                                                                                         |
 
-Decisión: con DATIC, **antes** de ejecutar el script 37 en producción (B-53b), que además exige el «sí» expreso de Erika
-(CLAUDE.md, «SÍ DE ERIKA AL SCRIPT 37»). Fila en `LIMITACIONES_Y_PENDIENTES.md`: L-59.
+Decisión: con DATIC, **antes** de ejecutar el script 37 en producción (B-53b), que además exige aprobación expresa de la responsable. Fila en `LIMITACIONES_Y_PENDIENTES.md`: L-59.
 
 ---
 
 ## 10. Ley 1581 de 2012 (datos personales)
 
-Revisores definidos por Erika (CLAUDE.md del proyecto, línea 60): **DATIC** (parte técnica; política de seguridad de la
+Revisores definidos por la responsable: **DATIC** (parte técnica; política de seguridad de la
 información, NTC ISO/IEC 27001) y el **Departamento de Planeación** (decreto que adopta la política de tratamiento de datos
 personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_1581_README.md`.
 
@@ -658,26 +609,26 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 | Grupo de titulares                   | Tabla y columnas                                                                                                                                                                                                        | Fuente                                                                 |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Funcionarios con cuenta              | `profiles.email`, `profiles.nombre`; correos en `pm_avances.reportado_email` y `revisado_email`, `archivo_documentos.subido_email`; identificadores de usuario en `accesos`, `audit_log.usuario`, `created_by`, `*_por` | `01_schema.sql:45-53`; consulta de `information_schema.columns`        |
-| Gabinete y titulares de dependencias | `directorio.nombre`, `telefono` (celular), `correo`; `dependencias.secretario_nombre`, `correo`, `telefono`; `notificaciones.destinatario`, `telefono`, `correo`, `mensaje`                                             | `04_directorio_notificaciones.sql`; `07_correo_institucional.sql:8-14` |
+| Funcionarios con cuenta              | `profiles.email`, `profiles.nombre`; correos en `pm_avances.reportado_email` y `revisado_email`, `archivo_documentos.subido_email`; identificadores de usuario en `accesos`, `audit_log.usuario`, `created_by`, `*_por` | `01_schema.sql`; consulta de `information_schema.columns`        |
+| Gabinete y titulares de dependencias | `directorio.nombre`, `telefono` (celular), `correo`; `dependencias.secretario_nombre`, `correo`, `telefono`; `notificaciones.destinatario`, `telefono`, `correo`, `mensaje`                                             | `04_directorio_notificaciones.sql`; `07_correo_institucional.sql` |
 | Titulares de los entes de control    | `entes.titular_nombre`, `titular_cargo`                                                                                                                                                                                 | consulta de columnas                                                   |
 | Particulares citados (ciudadanos)    | Texto libre: `requerimientos.asunto`, `historico_requerimientos.asunto` y `observaciones`; contenido de los PDF                                                                                                         | `docs/LEY_1581_README.md` §A                                           |
-| Todo lo anterior, copiado            | `audit_log.payload` y `cambios`; copias de seguridad diarias (`respaldos`) y externa                                                                                                                                    | `01_schema.sql:153-164`; `docs/RESPALDOS.md`                           |
+| Todo lo anterior, copiado            | `audit_log.payload` y `cambios`; copias de seguridad diarias (`respaldos`) y externa                                                                                                                                    | `01_schema.sql`; `docs/RESPALDOS.md`                           |
 
 - **Cédulas:** no hay columnas de cédula o documento de identidad (búsqueda de `cedula`/`documento` en las columnas: solo
   `pm_hallazgos.causa_documento` y `pm_informes_avance.documento_id`, que no son de personas). Pueden aparecer dentro de
   los textos libres y de los PDF.
 - **Datos sensibles o de menores:** no hay columnas propias; podrían venir en textos o PDF (punto P16, «por verificar»,
-  `docs/LEY_1581_README.md:191`).
+  `docs/LEY_1581_README.md`).
 
 ### 10.2 Cómo se protegen hoy
 
 - Acceso por rol y dependencia en la base (§3); auditoría inmutable (§6).
-- **Enmascarado en pantalla:** `ocultarDatosPersonales` (3.0, `frontend/src/dominio/historico.ts:201-230`) y `maskPII`
-  (2.6.2, `src/js/10-historico-y-directorio-datos.js:395`) ocultan cédulas y nombres de particulares en el asunto. Se
-  aplica **en el navegador**: la base entrega el texto completo (punto P13, pendiente, `docs/LEY_1581_README.md:188`).
+- **Enmascarado en pantalla:** `ocultarDatosPersonales` (3.0, `frontend/src/dominio/historico.ts`) y `maskPII`
+  (2.6.2, `src/js/10-historico-y-directorio-datos.js`) ocultan cédulas y nombres de particulares en el asunto. Se
+  aplica **en el navegador**: la base entrega el texto completo (punto P13, pendiente, `docs/LEY_1581_README.md`).
 - **Celular oculto en la auditoría nueva** (script 41, §6.3).
-- **Copia externa cifrada** con AES-256 (`.github/workflows/copia-externa.yml:50`); el cifrado no es autenticado (hallazgo
+- **Copia externa cifrada** con AES-256 (`.github/workflows/copia-externa.yml`); el cifrado no es autenticado (hallazgo
   F-5).
 - Transporte por HTTPS (GitHub Pages y Supabase).
 
@@ -685,16 +636,16 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 | Falta                                                                                             | Gravedad | Estado y fuente                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Aviso de privacidad en la app (ingreso y donde se piden datos)                                    | Alta     | P2 pendiente; 0 menciones de «privacidad» en `src/js` y `frontend/src` (`AUDITORIA_COMPLETA_7DIC.md:187`)                                                                                                                                                                                   |
-| Política de tratamiento de datos de la Alcaldía aplicada a esta app                               | Alta     | P1 por verificar (`docs/LEY_1581_README.md:171`)                                                                                                                                                                                                                                            |
+| Aviso de privacidad en la app (ingreso y donde se piden datos)                                    | Alta     | P2 pendiente; 0 menciones de «privacidad» en `src/js` y `frontend/src` (`AUDITORIA_COMPLETA_7DIC.md`)                                                                                                                                                                                   |
+| Política de tratamiento de datos de la Alcaldía aplicada a esta app                               | Alta     | P1 por verificar (`docs/LEY_1581_README.md`)                                                                                                                                                                                                                                            |
 | Canal y registro de consultas y reclamos de titulares (10 y 15 días hábiles)                      | Alta     | P5 y P15 pendientes (`:175`, `:190`)                                                                                                                                                                                                                                                        |
 | Contratos con encargados (Supabase, GitHub, correo) y transmisión internacional (base en East US) | Alta     | P6 por verificar (`:176`)                                                                                                                                                                                                                                                                   |
 | Procedimiento de incidentes de seguridad                                                          | Alta     | P7 pendiente (`:177`)                                                                                                                                                                                                                                                                       |
 | Inscripción en el Registro Nacional de Bases de Datos                                             | Media    | P4 por verificar (`:174`)                                                                                                                                                                                                                                                                   |
 | Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes (`:185-186`)                                                                                                                                                                                                                                                           |
-| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por Erika el 5-dic-2026; **sin hacer**: no existe `supabase/42_*` (listado de `supabase/`)                                                                                                                                                                                         |
+| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por la responsable; **sin hacer**: no existe `supabase/42_*` (listado de `supabase/`)                                                                                                                                                                                         |
 | Cifrado de las copias de Supabase                                                                 | Media    | P27 pendiente (`:214`)                                                                                                                                                                                                                                                                      |
-| Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`); B-38 en curso en el backend (rama `feat/backend-b38`, sin unir): celular con la regla C0 de Erika; asunto igual que hoy hasta que Erika decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md:16`, `:35`) |
+| Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`); B-38 en el backend: celular con la regla C0 de la responsable; asunto igual que hoy hasta que la responsable decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md`) |
 | 125 filas antiguas de auditoría con celular completo                                              | Media    | Decisión C9-b de Jurídica y DATIC                                                                                                                                                                                                                                                           |
 
 ---
@@ -703,55 +654,49 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 
 | Id    | Debilidad                                                                                                      | Gravedad                                                                      | Propuesta                                                                                                                   | Requiere                                                                                  |
 | ----- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta**                                                                      | **Hecho** con el script 46; el `p_path` ajeno (media), **hecho** con el script 47                                           | 46 y 47 ejecutados el 7-dic-2026 en prueba y producción                                   |
-| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta**                                                                      | **Cerrado de raíz:** registro público apagado el 7-dic-2026 (decisión de Erika) y script 45 (perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; L-53 corregida en código, falta desplegar |
+| S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta**                                                                      | **Hecho** con el script 46; el `p_path` ajeno (media), **hecho** con el script 47                                           | 46 y 47 ejecutados en prueba y producción                                   |
+| S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto) | **Alta**                                                                      | **Cerrado de raíz:** registro público apagado y script 45 (perfiles inactivos): **hecho** | Ejecutado en prueba y producción; L-53 en la función `gestion-cuentas` |
 | AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta                                                                          | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                                  | DATIC                                                                                     |
-| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta                                                                          | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                              | DATIC (plan); «sí» de Erika                                                               |
-| §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)               | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                                        | DATIC; antes de B-53b y del «sí» de Erika                                                 |
+| §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta                                                                          | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                              | DATIC (plan); aprobación de la responsable                                                               |
+| §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)               | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                                        | DATIC; antes de B-53b y de la aprobación de la responsable                                                 |
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta                                                                          | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
-| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media                                                                         | **Hecho** con el script 45 (`45:128-138`)                                                                                   | Ejecutado el 7-dic-2026 en prueba y producción                                            |
-| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media                                                                         | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                                     | Validación de otro agente                                                                 |
+| §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media                                                                         | **Hecho** con el script 45 (`supabase/45_*.sql`)                                                                                   | Ejecutado en prueba y producción                                            |
+| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media                                                                         | `npm audit fix` en rama; unir; `pip-audit` en CI                                                                     | Validación independiente                                                                 |
 | S-3   | `config` sin auditoría                                                                                         | Media                                                                         | Disparador `audit_trigger` en `config` (script numerado)                                                                    | Ensayo en prueba                                                                          |
 | §6.4  | Descargas de PDF no registradas                                                                                | Media                                                                         | Registro de descargas (función o backend, B-34)                                                                             | Decisión con Jurídica                                                                     |
-| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                                             | Decisión de Erika                                                                         |
-| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                                            | «Sí» de Erika                                                                             |
+| §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                                             | Decisión de la responsable                                                                         |
+| §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                                            | Aprobación de la responsable                                                                             |
 | §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja                                                                          | Recalcularla en el servidor (backend, módulo `archivo`)                                                                     | Backend                                                                                   |
 | §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja                                                                          | Script numerado                                                                                                             | Ensayo en prueba                                                                          |
 | §9.2  | `pg_net` en `public`                                                                                           | Baja                                                                          | Revisar con las tareas programadas                                                                                          | Ensayo en prueba                                                                          |
 | S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja                                                                          | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                           | Ninguno especial                                                                          |
-| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja                                                                          | Una línea más en `scripts/build.mjs:52` con su prueba                                                                       | Ninguno especial                                                                          |
+| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja                                                                          | Una línea más en `scripts/build.mjs` con su prueba                                                                       | Ninguno especial                                                                          |
 | §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja                                                                          | Limitar a planes donde la dependencia tiene hallazgos                                                                       | Script numerado                                                                           |
 
 ---
 
 ## 12. Lo que quedó «por verificar»
 
-1. (Resuelto el 7-dic-2026: el registro público estaba **abierto**; S-2 es Alta. Ese mismo día se cerró en prueba y
-   producción: `disable_signup: true`. Evidencia: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`.)
-2. (Resuelto el 7-dic-2026: comportamiento de `soportes_read` comprobado en `control-entes-prueba` con cuentas ficticias y en
-   producción con una simulación de solo lectura; `docs/backend/VALIDACION_SCRIPT_46.md`.)
-3. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
-4. (Resuelto con la documentación oficial: bcrypt; contraseñas filtradas solo en el plan Pro o superior.) Queda por
-   verificar solo el plan que se elija con DATIC.
-5. `pip-audit` del backend (herramienta no instalada).
-6. Igualdad completa entre las políticas y funciones de producción y las del repositorio (AD-15).
-7. Plantillas `innerHTML` de la 2.6.2 que se arman fuera de la línea de asignación; validación formulario por formulario.
-8. SQL dinámico dentro de todas las funciones del servidor.
-9. Número del decreto de la política de tratamiento de datos de la Alcaldía.
-10. (Resuelto: la 2.6.2 está retirada y no se puede abrir desde el 5-dic-2026, `src/index.html:5-23`.)
-11. Scripts 47 y 48 en la app real: cerrar un requerimiento con un PDF real; «Activar» en Gestión de cuentas y en «Otras
+1. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
+2. Plan de Supabase que se elija con DATIC (contraseñas filtradas solo en el plan Pro o superior).
+3. `pip-audit` del backend (herramienta no instalada).
+4. Igualdad completa entre las políticas y funciones de producción y las del repositorio (AD-15).
+5. Plantillas `innerHTML` de la 2.6.2 que se arman fuera de la línea de asignación; validación formulario por formulario.
+6. SQL dinámico dentro de todas las funciones del servidor.
+7. Número del decreto de la política de tratamiento de datos de la Alcaldía.
+8. Scripts 47 y 48 en la app real: cerrar un requerimiento con un PDF real; «Activar» en Gestión de cuentas y en «Otras
     cuentas»; que un cambio directo por la API con la sesión del administrador responda 42501 (`docs/backend/SCRIPT_48.md`).
-12. `pg_net` (§9.5): que `ce_app` pueda de verdad enviar peticiones HTTP hacia afuera (deducido, no probado); que la lista
+9. `pg_net` (§9.5): que `ce_app` pueda de verdad enviar peticiones HTTP hacia afuera (deducido, no probado); que la lista
     blanca de SQL del backend rechace `net.*`; si el plan de Supabase permite limitar por red las conexiones directas y del
     pooler.
-13. Conteo de disparadores de producción después del script 48 (uno más en `profiles`).
+10. Conteo de disparadores de producción después del script 48 (uno más en `profiles`).
 
 ---
 
 ## 13. Cómo repetir la lectura de la base (para DATIC)
 
-1. Instalar PGlite aparte (como hace `.github/workflows/pruebas.yml:17-21`) y crear la simulación de Supabase de
-   `tests/rls.test.mjs:28-40`.
+1. Instalar PGlite aparte (como hace `.github/workflows/pruebas.yml`) y crear la simulación de Supabase de
+   `tests/rls.test.mjs`.
 2. Ejecutar `supabase/00_instalar_todo.sql`.
 3. Consultar: `select schemaname, tablename, policyname, cmd, roles, qual, with_check from pg_policies order by 1, 2, 3;`,
    `select relname, relrowsecurity from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace;`,

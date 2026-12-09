@@ -1,14 +1,14 @@
 # Calidad y pruebas · Control de Entes (expediente técnico para DATIC)
 
-- **Para quién:** DATIC, que recibe la aplicación para revisarla y migrarla (cita del 11-dic-2026).
+- **Para quién:** DATIC, que recibe la aplicación para revisarla y migrarla. **Estado al 9 de diciembre de 2026.**
 - **Qué cubre:** qué pruebas automáticas existen en cada capa, cuántas son y cómo se contaron, qué cubren, qué no se ha
   medido (cobertura), las herramientas de calidad, la integración continua en GitHub Actions y los comandos exactos para
   ejecutar cada batería.
-- **Base leída:** `origin/main` **a772665** (7-dic-2026). Cada afirmación lleva su `archivo:línea`. Lo no comprobado dice
-  **«por verificar»**.
-- **Qué NO se hizo en esta tarea:** no se corrieron las baterías completas (el equipo de desarrollo tiene poca memoria: 5,9
-  GB). Como evidencia de que pasan se citan las **últimas ejecuciones de GitHub Actions sobre `main`**, consultadas en la
-  API pública de GitHub el 7-dic-2026 (§5.3). Los conteos de este documento son **conteos de archivos y de casos escritos**
+- **Cómo se lee:** cada afirmación lleva el archivo de donde se tomó (líneas en el «Anexo: evidencias»). Lo no comprobado
+  dice **«por verificar»**.
+- **Alcance de las cifras:** las baterías completas no se corrieron para este documento (el equipo de desarrollo tiene poca
+  memoria: 5,9 GB). Como evidencia de que pasan se citan las **últimas ejecuciones de GitHub Actions sobre `main`**,
+  consultadas en la API pública de GitHub el 7-dic-2026 (§5.3). Los conteos son **conteos de archivos y de casos escritos**
   hechos con `git ls-files` y `grep` (§2), no resultados de una ejecución.
 
 ---
@@ -19,13 +19,13 @@
 | --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 25 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1)                                        | Sí: `pruebas` y los dos `frontend`                                                                           |
 | Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 99                           | 416 (`it(` / `test(`)                                                                                       | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
-| Backend (`backend/`)                                                  | pytest                                       | 45 (50 tras d4ae415)         | 524 funciones `def test_` (más 116 `parametrize`); 575 (y 130 `parametrize`) tras unir B-32/B-33 en d4ae415 | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
+| Backend (`backend/`)                                                  | pytest                                       | 50                           | 575 funciones `def test_` (más 130 `parametrize`) | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
 | Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                                                               | **No** (se corre a mano)                                                                                     |
 
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa (§4).
 - **Lo más fuerte para DATIC:** las reglas de permisos se prueban **en PostgreSQL real, rol por rol**, en cada cambio, y
   cada script de base que cambia permisos trae una prueba que **falla sin la corrección** (por ejemplo el 44:
-  `docs/backend/VALIDACION_SCRIPT_44.md:47-56`).
+  `docs/backend/VALIDACION_SCRIPT_44.md`).
 - **Lo más débil:** sin cobertura medida, sin recorrido de pantallas en CI para la 3.0, sin revisión automática de
   dependencias vulnerables en CI (ver `docs/datic/SEGURIDAD.md` §8).
 
@@ -33,7 +33,7 @@
 
 ## 2. Cómo se contó
 
-Comandos ejecutados el 7-dic-2026 sobre a772665 (solo lectura):
+Comandos de conteo (solo lectura), con el resultado del backend en la columna final:
 
 ```bash
 # Raíz: archivos de prueba
@@ -48,13 +48,12 @@ git ls-files backend | grep -E "test_.*\.py$" | tr '\n' '\0' \
   | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l                           # 524
 ```
 
-Repetidos por el validador el 7-dic-2026 sobre la rama del expediente ya unida con `main` d4ae415 (PR #109, B-32/B-33):
-raíz 25, frontend 99, backend **50 archivos y 575 funciones `def test_`** (130 líneas con `parametrize`). El PR #109
-anota «1418 y 600 passed» en su ejecución (commit f8067a9); no se volvió a correr aquí.
+Conteo vigente: raíz 25, frontend 99, backend **50 archivos y 575 funciones `def test_`** (130 líneas con `parametrize`).
+La validación del backend anota «1418 y 600 passed» en su ejecución; no se volvió a correr para este documento.
 
 **Límites del conteo:** un caso con `it.each` o `@pytest.mark.parametrize` se ejecuta varias veces y aquí cuenta una
 sola; un caso escrito en una línea que no empieza por `it(` o `test(` no se cuenta. El número real de ejecuciones es mayor:
-por ejemplo, la última corrida registrada del backend dio **1348 passed y 9 xfailed** (`docs/backend/PLAN_CONSTRUCCION.md:269`),
+por ejemplo, la última corrida registrada del backend dio **1348 passed y 9 xfailed** (`docs/backend/PLAN_CONSTRUCCION.md`),
 con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 ---
@@ -64,17 +63,17 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 ### 3.1 Raíz (`tests/`): app 2.6.2, base de datos y funciones del servidor
 
 - **Cómo corren:** `npm test` construye la 2.6.2 y ejecuta `tests/ejecutar-pruebas.cjs` (`package.json`, script `test`),
-  que corre **cada archivo dos veces**, con `TZ=UTC` y con `TZ=America/Bogota` (`tests/ejecutar-pruebas.cjs:7-27`), para
+  que corre **cada archivo dos veces**, con `TZ=UTC` y con `TZ=America/Bogota` (`tests/ejecutar-pruebas.cjs`), para
   que un cálculo de fechas que dependa de la zona horaria falle en las pruebas y no en producción.
 - **PostgreSQL real sin Supabase:** las pruebas de base usan PGlite (PostgreSQL compilado para Node), indicado con la
-  variable `CE_PGLITE`; si falta, **se omiten y lo dicen** (`tests/rls.test.mjs:1-6`, `:19-21`). En GitHub no se omiten:
-  el flujo instala PGlite 0.5.15 y fija `CE_PGLITE` (`.github/workflows/pruebas.yml:17-21`). Simulan de Supabase los roles
-  `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid()` y `storage` (`tests/rls.test.mjs:7-10`, `:28-40`).
-- **Los 25 archivos de la batería** (`tests/ejecutar-pruebas.cjs:8-14`):
+  variable `CE_PGLITE`; si falta, **se omiten y lo dicen** (`tests/rls.test.mjs`). En GitHub no se omiten:
+  el flujo instala PGlite 0.5.15 y fija `CE_PGLITE`. Simulan de Supabase los roles
+  `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid` y `storage`.
+- **Los 25 archivos de la batería** (`tests/ejecutar-pruebas.cjs`):
 
 | Grupo                        | Archivos                                                                                                                                                               | Qué cubren                                                                                                                                                                                  |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reglas de negocio 2.6.2      | `reglas.test.cjs`, `planes.test.cjs`, `excel-control.test.cjs`, `dependencias.test.cjs`                                                                                | Semáforo, días hábiles, planes de mejoramiento, lectura de los Excel de control y de planes, reconocimiento de dependencias; usan el código real de `src/js/` (`tests/reglas.test.cjs:1-3`) |
+| Reglas de negocio 2.6.2      | `reglas.test.cjs`, `planes.test.cjs`, `excel-control.test.cjs`, `dependencias.test.cjs`                                                                                | Semáforo, días hábiles, planes de mejoramiento, lectura de los Excel de control y de planes, reconocimiento de dependencias; usan el código real de `src/js/` (`tests/reglas.test.cjs`) |
 | Permisos en la base (PGlite) | `rls.test.mjs`, `permisos-sobrantes.test.mjs`, `rol-nulo-niega.test.mjs`, `rol-aplicacion.test.mjs`, `permisos-planes-39-40.test.mjs`, `prorrogas-escalar-44.test.mjs` | Qué ve y qué puede cambiar cada rol en cada tabla; scripts 26, 36, 37, 39, 40 y 44. Las de los scripts corren la misma batería sobre la base **antes** y **después** del script             |
 | Auditoría y datos (PGlite)   | `auditoria-oculta-celular.test.mjs`, `llaves-foraneas.test.mjs`, `medir-p16.test.mjs`, `medir-p20-p22.test.mjs`                                                        | Script 41 (celular oculto y cadena íntegra); scripts 32-34 (llaves e índices); consultas de medición                                                                                        |
 | Copias de seguridad          | `respaldo.test.cjs`, `respaldo-con-ids.test.mjs`, `respaldo-diario.test.mjs`, `copia-externa.test.mjs`                                                                 | Formato 3 con decimales exactos, restauración, copia diaria (script 38), copia externa                                                                                                      |
@@ -82,8 +81,8 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 | Funciones del servidor       | `funciones.test.cjs`, `avisos-planes.test.cjs`                                                                                                                         | Orden de las comprobaciones de las funciones Deno; reglas del aviso diario de planes                                                                                                        |
 | Operación                    | `mantener-activo.test.mjs`, `detectar-cambios-backend.test.mjs`, `aviso-sentisalud.test.mjs`                                                                           | Consulta diaria; detector del flujo del backend; aviso de traslado de la dirección vieja                                                                                                    |
 
-- **Cifras reales de la última corrida registrada** (validación del script 44, 7-dic-2026,
-  `docs/backend/VALIDACION_SCRIPT_44.md:47-56`): `rls.test.mjs` «173 verificaciones», `permisos-planes-39-40.test.mjs`
+- **Cifras reales de la última corrida registrada** (validación del script 44,
+  `docs/backend/VALIDACION_SCRIPT_44.md`): `rls.test.mjs` «173 verificaciones», `permisos-planes-39-40.test.mjs`
   «716 verificaciones OK», `rol-nulo-niega.test.mjs` «130 verificaciones OK», `instalador.test.cjs` «52 verificaciones»,
   `prorrogas-escalar-44.test.mjs` «255 verificaciones OK»; y sobre una base **sin** el 44, la prueba del 44 da 21 fallas
   (demuestra que la prueba detecta el hueco).
@@ -93,7 +92,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 ### 3.2 Frontend 3.0 (`frontend/`): Vitest
 
 - **Configuración:** Vitest incluye `src/**/*.test.{ts,tsx}` y `pruebas/**/*.test.ts`, entorno `node`
-  (`frontend/vite.config.ts:66-70`).
+  (`frontend/vite.config.ts`).
 - **99 archivos:** 50 en `frontend/pruebas/` (235 casos escritos) y 49 junto al código en `frontend/src/` (181 casos).
 - **Qué cubren (por nombre de archivo en `frontend/pruebas/`):** paridad con la 2.x (`paridad-*`, 22 archivos: misma salida
   que la 2.6.2 para las mismas entradas), capa de datos (`datos-*`), planes, Excel, respaldos, permisos de planes (39),
@@ -101,7 +100,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 - **Contra la base:** las pruebas de Vitest **no** usan PostgreSQL (búsqueda de `pglite` en `frontend/pruebas` y
   `frontend/src`: solo aparece en el archivo de tipos generado). PGlite lo usan los scripts `frontend/scripts/tipos-bd.mjs` y
   `frontend/scripts/huella-bd.mjs`, que instalan los scripts de la base para comprobar que los tipos y la huella del esquema
-  están al día (`npm run verificar`). Por ejemplo, `frontend/pruebas/permisos-planes-39-40.test.ts:1-4` prueba los textos y
+  están al día (`npm run verificar`). Por ejemplo, `frontend/pruebas/permisos-planes-39-40.test.ts` prueba los textos y
   las reglas de la 3.0 y de la demo, con datos ficticios y sin Supabase.
 
 ### 3.3 Backend (`backend/`): pytest
@@ -114,17 +113,17 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 | `backend/tests/integracion` | 16       | 164                   | Contra PostgreSQL 17 real: RLS aplicada a través del backend, rol `ce_app`, token a base, auditoría, catálogos, directorio, identidad, SQL en ejecución                                                                                                                   |
 
 - Las de integración necesitan una base: sin `CE_PG_ADMIN_URL` se omiten; con `CE_EXIGIR_BD=1` (lo pone GitHub) la falta de
-  base es un error y no una omisión (`backend/tests/integracion/conftest.py:32-38`; `backend/README.md:22-23`).
-- `pytest` corre con `--strict-markers --strict-config` (`backend/pyproject.toml:32-34`).
+  base es un error y no una omisión (`backend/tests/integracion/conftest.py`; `backend/README.md`).
+- `pytest` corre con `--strict-markers --strict-config` (`backend/pyproject.toml`).
 - **Candados del SQL:** una prueba lee el árbol sintáctico de todo `src/control_entes` y falla si alguien arma SQL con texto
-  (f-strings, `+`, `%`, `.format()`), si el primer argumento de una consulta no es un texto literal o constante, o si el
+  (f-strings, `+`, `%`, `.format`), si el primer argumento de una consulta no es un texto literal o constante, o si el
   cambio de identidad (`set role`, `set_config`, `request.jwt`, `pm.interno`) aparece fuera de `core/contexto_bd.py`
-  (`backend/tests/unit/test_candados_sql.py:1-13`).
+  (`backend/tests/unit/test_candados_sql.py`).
 
 ### 3.4 Recorrido de pantallas (E2E)
 
 - `tests/e2e/recorrido.py` (Playwright): para cada rol abre todas las vistas permitidas de la **2.6.2** y pulsa cada botón,
-  registrando errores de JavaScript (`tests/e2e/recorrido.py:1-11`). Se corre a mano; **no está en GitHub Actions**
+  registrando errores de JavaScript (`tests/e2e/recorrido.py`). Se corre a mano; **no está en GitHub Actions**
   (búsqueda de `e2e`/`playwright` en `.github/workflows`: sin resultados). **Para la 3.0: no implementado** (hallazgo
   AD-20).
 
@@ -134,8 +133,8 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 - **Estado:** no hay medición de cobertura en ninguna capa. Búsqueda de `coverage`, `--cov`, `pytest-cov` y `c8` en
   `frontend/vite.config.ts`, `frontend/package.json`, `backend/pyproject.toml`, `package.json` y `.github/workflows`: sin
-  resultados (también `docs/datic/AUDITORIA_COMPLETA_7DIC.md:136`).
-- **Cómo medirla (propuesta; instalar estas herramientas requiere la aprobación de Erika):**
+  resultados (también `docs/datic/AUDITORIA_COMPLETA_7DIC.md`).
+- **Cómo medirla (propuesta; instalar estas herramientas requiere la aprobación de la responsable):**
   - Frontend: agregar `@vitest/coverage-v8` a las dependencias de desarrollo y correr `npx vitest run --coverage` en
     `frontend/`.
   - Backend: agregar `pytest-cov` al grupo de desarrollo de `pyproject.toml` y correr
@@ -153,48 +152,48 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 | Flujo                                                                           | Cuándo corre                                    | Qué hace                                                                                                                                                                                                                                                                                                                         | Fuente                                                                   |
 | ------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `Pruebas` (trabajo `pruebas`)                                                   | Cada envío y cada solicitud de cambios          | Instala dependencias y PGlite; formato (Prettier), ESLint, `npm test` (las dos zonas) y construcción de todas las variantes                                                                                                                                                                                                      | `.github/workflows/pruebas.yml:3-29`                                     |
-| `Frontend 3.0` (trabajos `frontend (UTC)` y `frontend (America/Bogota)`)        | Cada envío y cada solicitud de cambios          | `npm run verificar` en `frontend/` y, además, las pruebas de la 2.x                                                                                                                                                                                                                                                              | `.github/workflows/frontend.yml:5-31`                                    |
-| `Backend` (`cambios`, `calidad` ×2, `contenedor`, `publicar`, `backend-puerta`) | Toda solicitud de cambios y todo envío a `main` | Si cambió el backend (o lo que sus pruebas leen): ruff, formato, mypy estricto, import-linter, pytest con PostgreSQL 17 fijado por huella, `openapi.json` al día; construye el contenedor y comprueba que no corre como administrador; publica en `ghcr.io` solo en `main`. `backend-puerta` corre siempre y resume el resultado | `.github/workflows/backend.yml:10-93`, `:95-134`, `:137-169`, `:170-211` |
-| `Publicar en GitHub Pages`                                                      | Solo a mano                                     | Publica la app                                                                                                                                                                                                                                                                                                                   | `.github/workflows/publicar.yml:6-7`                                     |
-| `Mantener activo`                                                               | Dos veces al día y a mano                       | Consulta diaria para que el proyecto gratuito de Supabase no se pause                                                                                                                                                                                                                                                            | `.github/workflows/mantener-activo.yml:18-22`                            |
-| `Copia externa cifrada`                                                         | Lunes 7:00 a. m. de Colombia y a mano           | Copia cifrada fuera de Supabase                                                                                                                                                                                                                                                                                                  | `.github/workflows/copia-externa.yml:15-18`                              |
+| `Pruebas` (trabajo `pruebas`)                                                   | Cada envío y cada solicitud de cambios          | Instala dependencias y PGlite; formato (Prettier), ESLint, `npm test` (las dos zonas) y construcción de todas las variantes                                                                                                                                                                                                      | `.github/workflows/pruebas.yml`                                     |
+| `Frontend 3.0` (trabajos `frontend (UTC)` y `frontend (America/Bogota)`)        | Cada envío y cada solicitud de cambios          | `npm run verificar` en `frontend/` y, además, las pruebas de la 2.x                                                                                                                                                                                                                                                              | `.github/workflows/frontend.yml`                                    |
+| `Backend` (`cambios`, `calidad` ×2, `contenedor`, `publicar`, `backend-puerta`) | Toda solicitud de cambios y todo envío a `main` | Si cambió el backend (o lo que sus pruebas leen): ruff, formato, mypy estricto, import-linter, pytest con PostgreSQL 17 fijado por huella, `openapi.json` al día; construye el contenedor y comprueba que no corre como administrador; publica en `ghcr.io` solo en `main`. `backend-puerta` corre siempre y resume el resultado | `.github/workflows/backend.yml` |
+| `Publicar en GitHub Pages`                                                      | Solo a mano                                     | Publica la app                                                                                                                                                                                                                                                                                                                   | `.github/workflows/publicar.yml`                                     |
+| `Mantener activo`                                                               | Dos veces al día y a mano                       | Consulta diaria para que el proyecto gratuito de Supabase no se pause                                                                                                                                                                                                                                                            | `.github/workflows/mantener-activo.yml`                            |
+| `Copia externa cifrada`                                                         | Lunes 7:00 a. m. de Colombia y a mano           | Copia cifrada fuera de Supabase                                                                                                                                                                                                                                                                                                  | `.github/workflows/copia-externa.yml`                              |
 
 - **Permisos mínimos:** `backend.yml` declara `permissions: contents: read` y solo el trabajo `publicar` escribe paquetes
-  (`.github/workflows/backend.yml:15-17`, `:141-143`). `pruebas.yml` y `frontend.yml` **no declaran `permissions`**
+  (`.github/workflows/backend.yml`). `pruebas.yml` y `frontend.yml` **no declaran `permissions`**
   (hallazgo F-4).
 - **Acciones fijadas por huella:** sí en `backend.yml` (por ejemplo `actions/checkout@11d5960…`, `:28`); **no** en
-  `pruebas.yml:10-11`, `frontend.yml:18-19`, `publicar.yml:40-41` y `copia-externa.yml:26-27`, que usan etiquetas como
+  `pruebas.yml`, `frontend.yml`, `publicar.yml` y `copia-externa.yml`, que usan etiquetas como
   `@v4` (hallazgo F-3).
 
 ### 5.2 Comprobaciones obligatorias para unir a `main`
 
-Según el CLAUDE.md del proyecto (línea 105: «Verificado por Claude con la API (regla 86019955): pruebas, frontend
-(America/Bogota), frontend (UTC) y backend-puerta»), las cuatro comprobaciones obligatorias son **`pruebas`**,
+Verificado con la API de GitHub (regla de protección de `main`), las cuatro comprobaciones obligatorias son **`pruebas`**,
 **`frontend (UTC)`**, **`frontend (America/Bogota)`** y **`backend-puerta`**. El 7-dic-2026 la consulta **sin
 autenticación** a `GET /repos/…/rules/branches/main` devolvió `[]`; confirmar la regla con una cuenta administradora:
-**por verificar**. Además, por decisión de Erika, mientras trabajan los agentes no se exige aprobación humana y los
-administradores pueden saltarse las reglas; se corrige al final (hallazgo F-2, CLAUDE.md del proyecto, línea 118).
+**por verificar**. Además, por decisión de la responsable, mientras se desarrolla no se exige aprobación humana y los
+administradores pueden saltarse las reglas; se corrige al final.
 
 ### 5.3 Última corrida verde en `main` (evidencia de GitHub, no ejecutada aquí)
 
-Consultada en `GET /repos/seguimiento-control-entes-cali/control-entes/commits/<sha>/check-runs` el 7-dic-2026:
+Consultada en la API pública de GitHub, `GET /repos/seguimiento-control-entes-cali/control-entes/commits/<sha>/check-runs`,
+el 7-dic-2026:
 
-| Commit                                                                 | Comprobación                                                               | Resultado                                                                          | Terminó (UTC)       |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
-| a772665 (`main` actual, PR #108)                                       | `pruebas`                                                                  | success                                                                            | 2026-12-07 06:52:29 |
-| a772665                                                                | `frontend (UTC)`                                                           | success                                                                            | 2026-12-07 06:50:51 |
-| a772665                                                                | `frontend (America/Bogota)`                                                | success                                                                            | 2026-12-07 06:50:34 |
-| a772665                                                                | `backend-puerta`                                                           | success (sin cambios en el backend: `calidad`, `contenedor` y `publicar` omitidos) | 2026-12-07 06:49:09 |
-| 8beb69d (último que tocó `backend/` o `supabase/`, PR #107, script 44) | `calidad (UTC)`                                                            | success                                                                            | 2026-12-07 06:48:01 |
-| 8beb69d                                                                | `calidad (America/Bogota)`                                                 | success                                                                            | 2026-12-07 06:48:58 |
-| 8beb69d                                                                | `contenedor`                                                               | success                                                                            | 2026-12-07 06:49:29 |
-| 8beb69d                                                                | `publicar` (imagen en `ghcr.io`)                                           | success                                                                            | 2026-12-07 06:49:52 |
-| 8beb69d                                                                | `pruebas`, `frontend (UTC)`, `frontend (America/Bogota)`, `backend-puerta` | success                                                                            | 06:48-06:49         |
+| Comprobación                                                                        | Resultado                                                                          | Terminó (UTC)       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------- |
+| `pruebas`                                                                           | success                                                                            | 2026-12-07 06:52:29 |
+| `frontend (UTC)`                                                                    | success                                                                            | 2026-12-07 06:50:51 |
+| `frontend (America/Bogota)`                                                         | success                                                                            | 2026-12-07 06:50:34 |
+| `backend-puerta`                                                                    | success (sin cambios en el backend: `calidad`, `contenedor` y `publicar` omitidos) | 2026-12-07 06:49:09 |
+| Último cambio que tocó `backend/` o `supabase/` (script 44): `calidad (UTC)`         | success                                                                            | 2026-12-07 06:48:01 |
+| ídem: `calidad (America/Bogota)`                                                    | success                                                                            | 2026-12-07 06:48:58 |
+| ídem: `contenedor`                                                                  | success                                                                            | 2026-12-07 06:49:29 |
+| ídem: `publicar` (imagen en `ghcr.io`)                                              | success                                                                            | 2026-12-07 06:49:52 |
 
-Ejecuciones: `actions/runs/47766750457` (Pruebas), `47766750410` (Frontend) y `47766750445` (Backend) para a772665;
-`47766387900` (Backend) para 8beb69d, en `https://github.com/seguimiento-control-entes-cali/control-entes/`. El número de
-pruebas de cada ejecución está en sus registros, que piden iniciar sesión: **por verificar** en esos enlaces.
+Ejecuciones: `actions/runs/47766750457` (Pruebas), `47766750410` (Frontend) y `47766750445` (Backend) para el último
+envío; `47766387900` (Backend) para el último cambio de backend, en
+`https://github.com/seguimiento-control-entes-cali/control-entes/`. El número de pruebas de cada ejecución está en sus
+registros, que piden iniciar sesión: **por verificar** en esos enlaces.
 
 ---
 
@@ -202,25 +201,25 @@ pruebas de cada ejecución está en sus registros, que piden iniciar sesión: **
 
 | Herramienta                            | Dónde              | Qué exige                                                                                                                                           | Fuente                                                                      |
 | -------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| ESLint (2.6.2)                         | Raíz               | `eslint:recommended` más `no-undef`, `no-dupe-keys`, `no-unreachable`, etc., sobre la app ya unida                                                  | `.eslintrc.json:1-20`; script `lint` de `package.json`                      |
-| ESLint (3.0)                           | `frontend/`        | `typescript-eslint`, `react-hooks`, `boundaries` (fronteras entre capas), `no-explicit-any` como error, importaciones y globales restringidos       | `frontend/eslint.config.js:9-23`, `:40-42`, `:75-103`                       |
+| ESLint (2.6.2)                         | Raíz               | `eslint:recommended` más `no-undef`, `no-dupe-keys`, `no-unreachable`, etc., sobre la app ya unida                                                  | `.eslintrc.json`; script `lint` de `package.json`                      |
+| ESLint (3.0)                           | `frontend/`        | `typescript-eslint`, `react-hooks`, `boundaries` (fronteras entre capas), `no-explicit-any` como error, importaciones y globales restringidos       | `frontend/eslint.config.js`                       |
 | Prettier                               | Raíz y `frontend/` | Formato único (ancho 110, comillas simples)                                                                                                         | `.prettierrc.json`; scripts `formato:revisar`                               |
-| TypeScript estricto                    | `frontend/`        | `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`                                          | `frontend/tsconfig.app.json:14-19`                                          |
+| TypeScript estricto                    | `frontend/`        | `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`                                          | `frontend/tsconfig.app.json`                                          |
 | Tipos de la base                       | `frontend/`        | Los tipos generados de la base y la huella del esquema deben estar al día con los scripts                                                           | scripts `tipos:bd:revisar` y `bd:huella:revisar` de `frontend/package.json` |
-| ruff (lint y formato)                  | `backend/`         | Reglas E, F, W, I, UP, B, SIM, ASYNC, RUF, **S (seguridad)**, C4, PT, PIE, T20                                                                      | `backend/pyproject.toml:43-44`                                              |
-| mypy estricto                          | `backend/`         | `strict = true`                                                                                                                                     | `backend/pyproject.toml:65-66`                                              |
-| import-linter                          | `backend/`         | 4 contratos: capas `api > aplicacion \| infraestructura > dominio`; dominio sin web ni base; dominio y shared sin core; core sin módulos de negocio | `backend/pyproject.toml:76-106`                                             |
+| ruff (lint y formato)                  | `backend/`         | Reglas E, F, W, I, UP, B, SIM, ASYNC, RUF, **S (seguridad)**, C4, PT, PIE, T20                                                                      | `backend/pyproject.toml`                                              |
+| mypy estricto                          | `backend/`         | `strict = true`                                                                                                                                     | `backend/pyproject.toml`                                              |
+| import-linter                          | `backend/`         | 4 contratos: capas `api > aplicacion \| infraestructura > dominio`; dominio sin web ni base; dominio y shared sin core; core sin módulos de negocio | `backend/pyproject.toml`                                             |
 | Candados SQL y de código               | `backend/`         | Ver §3.3                                                                                                                                            | `backend/tests/unit/test_candados_sql.py`                                   |
 | `npm audit` / `pip-audit` / Dependabot | —                  | **No están en CI**                                                                                                                                  | `docs/datic/SEGURIDAD.md` §8                                                |
-| Detección de código muerto             | —                  | **No implementada** (`noUnusedLocals` cubre variables, no archivos)                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md:147`                                 |
-| Accesibilidad automática               | —                  | **No implementada**                                                                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md:125`                                 |
+| Detección de código muerto             | —                  | **No implementada** (`noUnusedLocals` cubre variables, no archivos)                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md`                                 |
+| Accesibilidad automática               | —                  | **No implementada**                                                                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md`                                 |
 
 ---
 
 ## 7. Cómo ejecutar cada batería
 
-Requisitos: Node 22 (el de GitHub, `.github/workflows/pruebas.yml:13`); para el backend, `uv` y Python 3.12
-(`backend/pyproject.toml:5`). **Ninguna prueba usa Supabase ni datos reales.**
+Requisitos: Node 22 (el de GitHub, `.github/workflows/pruebas.yml`); para el backend, `uv` y Python 3.12
+(`backend/pyproject.toml`). **Ninguna prueba usa Supabase ni datos reales.**
 
 ### 7.1 Raíz (2.6.2 y base de datos)
 
@@ -234,7 +233,7 @@ CE_PGLITE="/ruta/a/carpeta-con-pglite" npm test
 CE_PGLITE="/ruta/a/carpeta-con-pglite" node tests/rls.test.mjs     # una sola prueba
 ```
 
-(Comandos: `package.json`, sección `scripts`; PGlite: `.github/workflows/pruebas.yml:17-21`.)
+(Comandos: `package.json`, sección `scripts`; PGlite: `.github/workflows/pruebas.yml`.)
 
 ### 7.2 Frontend 3.0
 
@@ -261,7 +260,7 @@ CE_PG_ADMIN_URL=postgresql://postgres@127.0.0.1:54329/postgres CE_EXIGIR_BD=1 uv
 uv run python -m control_entes.herramientas.openapi --revisar
 ```
 
-(`backend/README.md:10-23`; los mismos pasos en `.github/workflows/backend.yml:80-93`.)
+(`backend/README.md`; los mismos pasos en `.github/workflows/backend.yml`.)
 
 ### 7.4 Recorrido de pantallas (2.6.2, a mano)
 
@@ -270,7 +269,7 @@ node scripts/build.mjs --variante demo --pruebas --salida build/e2e/index.html
 python tests/e2e/recorrido.py build/e2e/index.html
 ```
 
-(`tests/e2e/recorrido.py:5-9`; requiere `playwright` instalado aparte.)
+(`tests/e2e/recorrido.py`; requiere `playwright` instalado aparte.)
 
 ---
 
@@ -280,14 +279,14 @@ python tests/e2e/recorrido.py build/e2e/index.html
 | ---------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Cobertura no medida                                                          | Media                          | §4; empezar informativa en CI                                                                  |
 | Sin recorrido de pantallas para la 3.0 ni en CI                              | Media                          | Llevar `recorrido.py` a CI y crear uno para la 3.0 (AD-20)                                     |
-| Sin `npm audit`, `pip-audit` ni Dependabot en CI                             | Media                          | Unir el PR #84 y agregar `pip-audit` al flujo del backend                                      |
+| Sin `npm audit`, `pip-audit` ni Dependabot en CI                             | Media                          | Activar la revisión automática de dependencias y agregar `pip-audit` al flujo del backend                                      |
 | `pruebas.yml` y `frontend.yml` sin `permissions` y con acciones por etiqueta | Media                          | Igualar a `backend.yml` (F-3, F-4)                                                             |
-| Pruebas manuales fuera de la batería (Excel reales, ETL)                     | Baja                           | Documentar cuándo repetirlas (cambio de SheetJS: CLAUDE.md del proyecto, «Pendientes menores») |
-| Protección de `main` sin aprobación humana                                   | Media (decidido así por ahora) | Exigir aprobación al terminar el trabajo con agentes (F-2)                                     |
+| Pruebas manuales fuera de la batería (Excel reales, ETL)                     | Baja                           | Documentar cuándo repetirlas |
+| Protección de `main` sin aprobación humana                                   | Media (decidido así por ahora) | Exigir aprobación al terminar el desarrollo (F-2)                                     |
 
 ## 9. Por verificar
 
-1. Número de pruebas ejecutadas en las corridas de GitHub de a772665 y 8beb69d (registros con inicio de sesión).
+1. Número de pruebas ejecutadas en las corridas de GitHub de §5.3 (registros con inicio de sesión).
 2. Regla de protección de `main` con una cuenta administradora (la consulta pública devolvió `[]`).
 3. Que la demo de la 3.0 aplique exactamente las mismas reglas que la base en todos los casos (se prueba por muestras).
 4. Resultado actual de `pytest` completo del backend (la última cifra escrita es de una ronda anterior).

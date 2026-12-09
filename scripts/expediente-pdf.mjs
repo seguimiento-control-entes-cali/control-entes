@@ -25,7 +25,8 @@ const DOCS = [
   ['CALIDAD_Y_PRUEBAS.md', 'Calidad y pruebas'],
   ['LIMITACIONES_Y_PENDIENTES.md', 'Limitaciones y pendientes'],
   ['GOBIERNO_Y_OPERACION.md', 'Gobierno y operación'],
-  ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI']
+  ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI'],
+  ['ANEXO_EVIDENCIAS.md', 'Anexo: evidencias']
 ];
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
