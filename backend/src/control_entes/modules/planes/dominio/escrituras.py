@@ -102,7 +102,15 @@ CREAR_PLAN: Final[tuple[str, ...]] = (
     "ordenador_gasto",
     "observaciones",
 )
-ACTUALIZAR_PLAN: Final[tuple[str, ...]] = (*CREAR_PLAN, "puntaje_cgsc", "eval_cgsc_fecha")
+# Script 43: nombre y cargo de quien firmó el plan (al registrar la suscripción). Solo al actualizar: un plan nuevo
+# nace en formulación (regla H1 del 40) y la 3.0 no los manda al crearlo (``Formularios.tsx``).
+ACTUALIZAR_PLAN: Final[tuple[str, ...]] = (
+    *CREAR_PLAN,
+    "puntaje_cgsc",
+    "eval_cgsc_fecha",
+    "suscrito_nombre",
+    "suscrito_cargo",
+)
 CREAR_HALLAZGO: Final[tuple[str, ...]] = (
     "plan_id",
     "numero",

@@ -1289,6 +1289,30 @@
             ],
             "title": "Dias Rojo"
           },
+          "firmante_planes_cargo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Cargo"
+          },
+          "firmante_planes_nombre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Nombre"
+          },
           "resumen_activo": {
             "anyOf": [
               {
@@ -1522,6 +1546,28 @@
             "title": "Dias Rojo",
             "type": "integer"
           },
+          "firmante_planes_cargo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Cargo"
+          },
+          "firmante_planes_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Nombre"
+          },
           "respaldo_ultimo": {
             "anyOf": [
               {
@@ -1739,6 +1785,10 @@
           "v31": {
             "title": "V31",
             "type": "boolean"
+          },
+          "v43": {
+            "title": "V43",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1751,6 +1801,7 @@
           "v20",
           "v28",
           "v31",
+          "v43",
           "prorrogas",
           "informes",
           "documentos"
@@ -4107,6 +4158,30 @@
             ],
             "title": "Resolucion"
           },
+          "suscrito_cargo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscrito Cargo"
+          },
+          "suscrito_nombre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscrito Nombre"
+          },
           "tipo_ejercicio": {
             "anyOf": [
               {
@@ -4707,6 +4782,36 @@
             "title": "Resolucion",
             "type": "string"
           },
+          "suscripcion_registrada_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscripcion Registrada At"
+          },
+          "suscripcion_registrada_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscripcion Registrada Uid"
+          },
+          "suscrito_cargo": {
+            "title": "Suscrito Cargo",
+            "type": "string"
+          },
+          "suscrito_nombre": {
+            "title": "Suscrito Nombre",
+            "type": "string"
+          },
           "tipo_ejercicio": {
             "title": "Tipo Ejercicio",
             "type": "string"
@@ -4747,6 +4852,10 @@
           "representante_legal",
           "requerimiento_id",
           "resolucion",
+          "suscripcion_registrada_at",
+          "suscripcion_registrada_uid",
+          "suscrito_cargo",
+          "suscrito_nombre",
           "tipo_ejercicio",
           "updated_at",
           "vigencia_pvcft"

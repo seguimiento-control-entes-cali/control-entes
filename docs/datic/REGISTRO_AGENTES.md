@@ -273,6 +273,9 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | B-50 interruptor 3.0 | `feat/frontend-b50-interruptor` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
+| 8-dic-2026 | Implementador | Opus | Script 43, registrar la suscripción (nombre y cargo de quien firmó) | `feat/script-43-registrar-suscripcion` |
+| 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
+| 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
 
 ## Excluido (no es de este proyecto)
 

@@ -95,6 +95,9 @@ class PlanCambios(BaseModel):
     observaciones: Texto | None = None
     puntaje_cgsc: Numero6 | None = None
     eval_cgsc_fecha: Fecha | None = None
+    # Script 43: quién firmó el plan (la base exige 5 a 200 y 3 a 200 caracteres al registrar la suscripción)
+    suscrito_nombre: Corto | None = None
+    suscrito_cargo: Corto | None = None
 
 
 # --- hallazgo (pm_hallazgos) -------------------------------------------------------------------------------------

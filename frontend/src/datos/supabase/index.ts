@@ -622,6 +622,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const v28 = !(await sb.from('pm_hallazgos').select('formulacion_estado').limit(1)).error;
         // Script 31 (seguimiento del DACI): si falta, no se muestra el bloque
         const v31 = !(await sb.from('pm_acciones').select('daci_verificacion').limit(1)).error;
+        // Script 43 (registrar la suscripción con nombre y cargo de quien firmó): si falta, se suscribe como antes
+        const v43 = !(await sb.from('pm_planes').select('suscrito_nombre').limit(1)).error;
         return {
           planes,
           hallazgos,
@@ -632,6 +634,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           v20,
           v28,
           v31,
+          v43,
           prorrogas,
           informes,
           documentos

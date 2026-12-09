@@ -885,6 +885,20 @@
     },
     {
       "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "firmante_planes_cargo",
+      "defecto": "'Alcalde Distrital de Santiago de Cali'::text"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "firmante_planes_nombre",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
       "tipo": "integer",
       "tabla": "config",
       "columna": "id",
@@ -2445,6 +2459,34 @@
       "defecto": "''::text"
     },
     {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "pm_planes",
+      "columna": "suscripcion_registrada_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_planes",
+      "columna": "suscripcion_registrada_uid",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "suscrito_cargo",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "suscrito_nombre",
+      "defecto": "''::text"
+    },
+    {
       "nula": false,
       "tipo": "text",
       "tabla": "pm_planes",
@@ -3253,6 +3295,16 @@
       "devuelve": "trigger",
       "argumentos": "",
       "configuracion": [],
+      "seguridad_definidor": false
+    },
+    {
+      "md5": "3a8b6ce9c1e14bf8e7835fc73abb7167",
+      "nombre": "pm_planes_suscripcion_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
       "seguridad_definidor": false
     },
     {
@@ -4242,6 +4294,11 @@
       "definicion": "CREATE TRIGGER trg_pm_planes_touch BEFORE UPDATE ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_touch()"
     },
     {
+      "tabla": "pm_planes",
+      "nombre": "trg_pm_suscripcion_registro",
+      "definicion": "CREATE TRIGGER trg_pm_suscripcion_registro BEFORE INSERT OR UPDATE OF estado, fecha_suscripcion, suscrito_nombre, suscrito_cargo, suscripcion_registrada_uid, suscripcion_registrada_at ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_suscripcion_guard()"
+    },
+    {
       "tabla": "pm_prorrogas",
       "nombre": "trg_audit_pm_pror",
       "definicion": "CREATE TRIGGER trg_audit_pm_pror AFTER INSERT OR DELETE OR UPDATE ON public.pm_prorrogas FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -4352,6 +4409,11 @@
       "tabla": "config",
       "nombre": "config_dias_rojo_check",
       "definicion": "CHECK (((dias_rojo >= 1) AND (dias_rojo <= 30)))"
+    },
+    {
+      "tabla": "config",
+      "nombre": "config_firmante_planes_largo",
+      "definicion": "CHECK (((char_length(firmante_planes_nombre) <= 200) AND (char_length(firmante_planes_cargo) <= 200)))"
     },
     {
       "tabla": "config",
@@ -5575,6 +5637,11 @@
     {
       "rol": "service_role",
       "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_suscripcion_guard",
       "argumentos": ""
     },
     {
