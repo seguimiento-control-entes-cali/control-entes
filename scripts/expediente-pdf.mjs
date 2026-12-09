@@ -50,9 +50,18 @@ const AJUSTE = `function ajustarDiagramas() {
     const sH = Math.min(H.w / tw, H.h / th), sV = Math.min(V.w / tw, V.h / th);
     const hor = sH >= sV;
     const s = Math.min(hor ? sH : sV, 1.4);
-    const n = cols * filas;
+    // Cajas de las entidades/nodos en coordenadas del viewBox: una hoja del mosaico sin ninguna se omite.
+    const r0 = svg.getBoundingClientRect(), k0 = vb.width / r0.width;
+    const cajas = [...svg.querySelectorAll('g[id*="entity"], g.node, g.actor, rect.actor')].map(g => {
+      const r = g.getBoundingClientRect();
+      return { x: vb.x + (r.left - r0.left) * k0, y: vb.y + (r.top - r0.top) * k0, w: r.width * k0, h: r.height * k0 };
+    });
+    const conContenido = (x, y) => cajas.length === 0 || cajas.some(q => q.x < x + tw && q.x + q.w > x && q.y < y + th && q.y + q.h > y);
+    const celdas = [];
+    for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) if (conContenido(vb.x + c * tw, vb.y + f * th)) celdas.push([c, f]);
+    const n = celdas.length;
     const hojas = [];
-    for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) {
+    for (const [c, f] of celdas) {
       const k = n > 1 ? svg.cloneNode(true) : svg;
       k.setAttribute('viewBox', (vb.x + c * tw) + ' ' + (vb.y + f * th) + ' ' + tw + ' ' + th);
       k.removeAttribute('style');
@@ -62,7 +71,7 @@ const AJUSTE = `function ajustarDiagramas() {
       d.className = 'hoja-diagrama ' + (hor ? 'h' : 'v');
       d.appendChild(k);
       const p = pie.cloneNode(true);
-      if (n > 1) p.textContent = 'Hoja ' + (hojas.length + 1) + ' de ' + n + ' del diagrama (columnas de izquierda a derecha, filas de arriba abajo). ' + p.textContent;
+      if (n > 1) p.textContent = 'Hoja ' + (hojas.length + 1) + ' de ' + n + ' del diagrama (parte ' + (c + 1) + '-' + (f + 1) + ' de una cuadrícula de ' + cols + ' columnas y ' + filas + ' filas; se omiten las partes sin tablas). ' + p.textContent;
       d.appendChild(p);
       hojas.push(d);
     }
@@ -222,7 +231,7 @@ body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; }
 .portada h1 { font-size: 26pt; color: #0b3d6b; margin: 0 0 .4em; border: 0; }
 .portada .sub { font-size: 15pt; margin-bottom: 2.5em; }
 .portada .ent { font-size: 13pt; line-height: 1.8; }
-.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol li { font-weight: normal; font-size: 9.5pt; }
+.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; }
 .indice a { color: #0b3d6b; text-decoration: none; }
 .capitulo { page-break-before: always; }
 h1 { font-size: 19pt; color: #0b3d6b; border-bottom: 2px solid #0b3d6b; padding-bottom: 4px; }

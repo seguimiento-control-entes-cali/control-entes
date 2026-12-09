@@ -2,17 +2,15 @@
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 9 de diciembre de 2026**.
 
-Este PDF es la versión ejecutiva. Los documentos completos y las evidencias archivo por archivo están en el repositorio
-público de GitHub `seguimiento-control-entes-cali/control-entes`, carpeta `docs/datic/` (versión detallada de cada capítulo
-y `ANEXO_EVIDENCIAS.md`).
+Versión ejecutiva. La versión detallada y las evidencias están en el repositorio público
+`seguimiento-control-entes-cali/control-entes` (GitHub), carpeta `docs/datic/` (incluye `ANEXO_EVIDENCIAS.md`).
 
 ## 1. Qué es
 
 Aplicación web instalable (PWA) para el seguimiento de los **requerimientos** que los entes de control (Contraloría,
 Procuraduría, Personería y otros) dirigen a las dependencias de la Alcaldía, y de los **planes de mejoramiento** suscritos con
-la Contraloría General de Santiago de Cali y la Contraloría General de la República. Antes se llevaba en un Excel de Control
-Interno con seguimiento por muestreo. Hoy cada requerimiento tiene responsable, plazo, semáforo, cierre con radicado ORFEO y
-PDF, y auditoría encadenada.
+la Contraloría General de Santiago de Cali y la Contraloría General de la República. Reemplaza el Excel con seguimiento
+por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con radicado ORFEO y PDF, y auditoría.
 
 - **Usuarios:** cinco roles. Super administrador, Alcalde / Despacho y Control Interno ven todas las dependencias;
   Secretario(a) / Director(a) y Enlace operativo, solo la suya. Producción (conteo del 7-dic-2026): 32 perfiles, 4 activos.
@@ -42,8 +40,8 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; 
 | Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada cuenta lee solo los PDF de su dependencia                          |
 | Pruebas automáticas  | 3.851 pruebas del backend y 485 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub. Cobertura: **no medida** |
 
-**Abiertas:** sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado decidido, pendiente); restauración en otro
-servidor y traslado de cuentas nunca probados; riesgo de `pg_net` al llevar el rol del backend a producción.
+**Abiertas:** sin CSP; Ley 1581 parcial; celular en claro (cifrado decidido, pendiente); restauración en otro servidor
+no probada; riesgo de `pg_net` con el rol del backend en producción.
 
 ## 4. Rendimiento
 
@@ -67,6 +65,5 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repe
 4. Revisión de Ley 1581 (DATIC, parte técnica; Planeación, decreto de la política, número **por verificar**), directorio
    activo (hoy **no integrado**) y, con Jurídica, quién ve el asunto completo de un requerimiento.
 
-**Siguientes pasos:** definir con DATIC, en la reunión del 11-dic-2026, dónde vive la producción y el backend y las fechas del
-piloto con Control Interno; después, conectar la 3.0 al backend por grupos, con interruptor y vuelta atrás (8 días
-hábiles). En curso: cerrar la prueba de carga con 100 veces el volumen y repetirla con el backend en Render.
+**Siguientes pasos:** definir con DATIC (reunión del 11-dic-2026) dónde viven la producción y el backend; luego conectar
+la 3.0 al backend por grupos, con interruptor y vuelta atrás (8 días hábiles).
