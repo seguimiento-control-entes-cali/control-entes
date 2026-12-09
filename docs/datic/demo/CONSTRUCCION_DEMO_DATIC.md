@@ -153,6 +153,10 @@ el texto `</head>`), escapa `</script` dentro del código y falla si queda algú
 Salidas (fuera del repositorio): `Proyecto-codigo-actual/presentaciones/Demo_DATIC_Control_de_Entes_3.0.html` y
 `Escritorio/Control de Entes - Entrega DATIC/Demo/Demo_DATIC_Control_de_Entes_3.0.html`.
 
+Último ajuste (8-dic-2026, noche): 5.7a con cifras fijas (ningún contador animado en el guion; A.cifra con tope de 0,6 s) y
+la etiqueta «rol ce_app» del diagrama 2 legible. Armado: 9.845.053 bytes, SHA-256 `7168344dc7896957eb27698e8e63a1f50f22c762276652b57e2c290d75ecb724`;
+pasada sin voz: 68 frases, «FIN · duración total 3:15 · elementos no encontrados: 0», 0 excepciones.
+
 Correcciones de la pasada con voz (8-dic-2026, noche, commits 787b927 y fcad0d3): diagrama 2 compacto (a 1366x768 termina en
 y=631, por encima de los subtítulos en y=659), 5.7b con la carga ×10 tras el 49 (corrida 48195219361) y la línea de ×100
 (48196552958), 141 fijo con su desglose, 45 scripts (01 a 49) y causa raíz del recorte de las barras (la clase .bar de la app,
