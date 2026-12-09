@@ -281,3 +281,11 @@
 /* Diagrama 2: la etiqueta «rol ce_app» del cable se lee completa (antes la tapaba a medias la caja del backend) */
 #tg-lam .arq2 .cable{flex:0 0 100px;position:relative;z-index:1}
 #tg-lam .arq2 .arq-et{flex:0 0 72px;width:72px}
+/* Revisión DATIC (8-dic-2026, noche) · Láminas de vidrio: fondo y tarjetas casi opacos, para que no se lea la app detrás */
+#tg-lam.vidrio{background:rgba(5,12,30,.98)}
+#tg-lam.vidrio .tj,#tg-lam.vidrio .cf,#tg-lam.vidrio .caja{background:rgba(13,27,61,.97)}
+/* Diagrama 2 · «MAÑANA» ya no se monta sobre la caja del navegador */
+#tg-lam .arq2 .arq-et{flex:0 0 92px;width:92px;letter-spacing:.06em}
+#tg-lam .arq2 .cable{flex:0 0 94px}
+/* 1.6 · el telón no tapa el subtítulo mientras está a la vista */
+body:has(#tg-telon.ver) #tg-sub{z-index:100005}

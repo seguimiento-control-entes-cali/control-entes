@@ -32,7 +32,7 @@ páginas. Si una cita cambia, se cambia aquí y en `GUION_DEMO_DATIC_FINAL.md` �
 - **No citar los arts. 78 a 82 del Decreto Ley 403 de 2020**: la Sentencia C-209 de 2023 (7-jun-2023) declaró
   inexequibles sus arts. 78, 79, 80, 81, 82, 85, 86, 87 y 88 (leída por otro agente del coordinador en https://www.corteconstitucional.gov.co/relatoria/2023/C-209-23.htm; este
   constructor no la abrió). Por eso cambiaron 0b.4 (falta disciplinaria, Ley 1952 de 2019) y 0b.5 (calificación de
-  efectividad, REG-ORG-0073 art. 75), y la 0b.3 quedó solo con la Ley 610 de 2000.
+  efectividad, REG-ORG-0073 art. 75), y la 0b.3 quedó con la REG-ORG-0073 de 2026, arts. 64-65 (antes, solo la Ley 610 de 2000).
 
 Comprobación hecha por el constructor (8-dic-2026): ninguna voz de `fuente/guion-datic.js` contiene «aprueba» referido a
 Control Interno, «tiempo real», «150 salarios», «0066», «42 de 1993» ni «obliga» (búsqueda con grep; la única «aprueba» de

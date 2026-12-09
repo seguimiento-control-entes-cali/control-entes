@@ -94,10 +94,10 @@ var VER = async function (a, sel, ms, hasta) {
 // Antes del 49: p95 15,81 s en el histórico (docs/backend/PRUEBA_CARGA_B44.md:232, origin/main). Ancho de barra = p95 / 16 s.
 var LAMINA_57B = function () {
   return L.cab('Prueba de volumen · diez veces más datos', 'Con diez veces más datos, <em>ahora cumple</em>') + '<div class="barras b57">' +
-    L.bar('Antes de la corrección · ×10 · 240', 99, 'p95 15,8 s', 'rojo') + L.bar('Después del script 49 · ×10 · 240', 4, 'p95 0,55 s', 'ok') +
+    L.bar('Antes · 1 proceso · ×10 · 240', 99, 'p95 15,8 s', 'rojo') + L.bar('Después · 2 procesos + script 49 · ×10 · 240', 4, 'p95 0,55 s', 'ok') +
     '</div><p class="nota chica it">Con cien veces más datos todavía no cumple: siguiente tarea de rendimiento.</p>' +
     '<div class="g2" style="margin-top:16px">' +
-    L.tj('fa-screwdriver-wrench', 'Causa encontrada y corregida', 'Una regla de permisos que se evaluaba fila por fila (script 49, 8-dic-2026).', 'ok') +
+    L.tj('fa-screwdriver-wrench', 'Dos causas, corregidas', 'Una regla de permisos que se evaluaba fila por fila (script 49) y un solo proceso del servidor (ahora 2, con 20 conexiones).', 'ok') +
     L.tj('fa-circle-check', '0 errores del servidor', '21.258 peticiones en 5 minutos con 240 usuarios a la vez.', 'ok') +
     '</div><p class="nota it">Prueba en GitHub Actions, base desechable, 8-dic-2026.</p>' +
     L.fuente('PRUEBA_CARGA_B44.md:232 · corridas 48195219361 (×10) y 48196552958 (×100) de backend-carga.yml (main ccf4d49)');
@@ -237,12 +237,13 @@ window.TG_GUION = [
       var f = fmtFecha(a.valor('#nrFl')); if (f) a.rotulo(f, 'Fecha límite calculada');
     }, '2.3'],
     ['Cada caso entra al semáforo, por ente de control, con sus próximos vencimientos.', async function (a) {
-      await a.clic(/^Guardar$/); a.rotulo(null);
+      // El subtítulo había subido por el botón Guardar de la ventana: vuelve abajo para no tapar el aviso de datos de ejemplo
+      await a.clic(/^Guardar$/); a.rotulo(null); a.abajo();
       await a.navegar(/^Tablero y métricas$/, '/tablero');
       await a.marca(/^Semáforo por ente de control$/, { sel: 'h3', caja: true }); await a.espera(1800);
       await a.marca(/^Próximos vencimientos$/, { sel: 'h3', caja: true });
     }, '2.4'],
-    ['Para cerrarlo se exige el radicado de salida de Orfeo y el PDF de soporte.', async function (a) {
+    ['Para cerrarlo se exige el radicado de salida de ORFEO y el PDF de soporte.', async function (a) {
       a.rotulo('Cerrar con evidencia', 'Paso 2');
       await a.navegar(/^Cargar respuesta ORFEO$/, '/carga');
       await a.elegir('#cSel', new RegExp('^' + RAD + ' '));
@@ -287,15 +288,17 @@ window.TG_GUION = [
     }, '3.4']
   ] },
   { t: 'La revisión de Control Interno', perfil: 'Control Interno', perfilSub: 'Revisa y valida; no formula', rol: CI, ir: '/planes', frases: [
-    ['Control Interno la recibe. ¿Y si quisiera suscribir el plan sin revisar todo?', async function (a) {
+    // Construida con la 3.0 del script 43 (rama feat/script-43-registrar-suscripcion, fe1d99c): el botón y la ventana dicen
+    // «Registrar la suscripción»; el plan lo firma el Alcalde y Control Interno solo registra (Ley 87 de 1993, art. 12, parágrafo)
+    ['Control Interno la recibe. ¿Y si se intentara registrar la suscripción sin revisar todo?', async function (a) {
       await a.abrirPlan(PLAN);
-      a.rotulo('Este botón pasa a llamarse «Registrar la suscripción»', 'Aprobar y suscribir');
-      await a.marca(/^Aprobar y suscribir$/, { sel: 'button' }); await a.espera(900);
-      await a.clic(/^Aprobar y suscribir$/);
+      a.rotulo('Control Interno no aprueba: solo registra la suscripción', 'Registrar la suscripción');
+      await a.marca(/^Registrar la suscripción$/, { sel: 'button' }); await a.espera(900);
+      await a.clic(/^Registrar la suscripción$/);
     }, '3.5'],
     // M5: la misma regla en la pantalla (dominio/planes-oficio.ts:82-87) y en la base, texto idéntico (40_…sql:421)
     ['No se puede: faltan hallazgos por validar. La base de datos da exactamente el mismo mensaje.', async function (a) {
-      await a.marca(/^Antes de aprobar:$/, { sel: '[role=dialog] b', padre: 1 });
+      await a.marca(/^Antes de registrar la suscripción:$/, { sel: '[role=dialog] b', padre: 1 });
       a.rotulo('El mismo mensaje que da la base de datos', 'Regla en dos capas');
     }, '3.6'],
     ['Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos.', async function (a) {
@@ -306,9 +309,12 @@ window.TG_GUION = [
       await a.clic(/^Validar$/); await a.espera(900);
       await a.clic(/^Validar$/); await a.espera(600);
     }, '3.7'],
-    ['Ahora sí: todo validado; el plan queda listo para que el alcalde lo firme.', async function (a) {
-      await a.clic(/^Aprobar y suscribir$/);
-      await a.marca(/^Todos los hallazgos están validados/, { sel: '[role=dialog] div' });
+    // El firmante por defecto es el Alcalde (Configuración; en la demo «Nombre Ficticio del Alcalde», datos/demo/index.ts de la rama 43)
+    ['Todo validado: el alcalde firma el plan y Control Interno solo registra esa suscripción.', async function (a) {
+      await a.clic(/^Registrar la suscripción$/);
+      await a.marca(/^Todos los hallazgos están validados/, { sel: '[role=dialog] div' }); await a.espera(700);
+      a.rotulo('Firma el Alcalde Distrital · Control Interno solo lo registra', 'Quién firmó');
+      await a.marca(null, { sel: '[role=dialog] #pmApCar', padre: 1 });
     }, '3.8']
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)
@@ -316,7 +322,7 @@ window.TG_GUION = [
     ['Y el Despacho del Alcalde abre el mismo plan: lo ve todo, pero no cambia nada.', async function (a) {
       await a.abrirPlan(PLAN);
       await a.marca(null, { sel: '.pm-top' });
-      a.rotulo('Control Interno veía: Aprobar y suscribir · Editar plan · Eliminar. El Despacho: solo Exportar formato', 'Despacho del Alcalde');
+      a.rotulo('El Despacho solo ve «Exportar formato»: no edita ni registra nada', 'Despacho del Alcalde');
     }, '3.9']
   ] },
 
@@ -346,7 +352,8 @@ window.TG_GUION = [
     }, '4.4'],
     ['El Super administrador entra con contraseña y un código de seis dígitos de su aplicación autenticadora.', async function (a) {
       // La base exige el código al Super administrador: supabase/27_admin_exige_codigo.sql:9-12 (la 4.6 se recortó el 8-dic)
-      await a.lamina(null); a.rotulo('Sin el código, la base no le reconoce el rol (script 27)', 'Ingreso con dos pasos');
+      // La auditoría queda en rojo tras la 4.3: se sale de ella detrás de la lámina para que el rojo no acompañe esta frase
+      await a.ir('/mando'); await a.lamina(null); a.rotulo('Sin el código, la base no le reconoce el rol (script 27)', 'Ingreso con dos pasos');
       await a.ingresoLento(ADMIN);
     }, '4.5'],
     // M8: comprobado en producción el 7-dic-2026 (CLAUDE.md, «REGISTRO PÚBLICO CERRADO»; SEGURIDAD.md:75-78)
@@ -419,14 +426,14 @@ window.TG_GUION = [
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
         carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '45 scripts numerados (01 a 49) e instalador 00 · probados con PGlite 0.5.15') +
         carp('tests/', 'Reglas, permisos y base · Node 22') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', 'GitHub Actions: 8 flujos · en UTC y America/Bogota') + '</div>' +
-        '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 27 tablas, todas con RLS</div><div class="doms">' +
+        '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 26 tablas en producción (27 en el repositorio), todas con RLS</div><div class="doms">' +
         dom('Requerimientos', 'requerimientos, entes, dependencias, alertas, notificaciones') + dom('Planes', 'planes, hallazgos, acciones, avances, prórrogas') +
         dom('Histórico, directorio y archivo', 'histórico, cargas, directorio, documentos') + dom('Seguridad', 'perfiles, accesos, auditoría encadenada, eventos') +
         '</div><div class="base-p">Copia completa diaria · se conservan 14</div></div>' +
         L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (45 scripts 01-49 sin 11, 35, 42 ni 43, más el 00; git ls-tree origin/main ccf4d49) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
-    ['La base tiene veintisiete tablas, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
+    ['La base tiene veintiséis tablas en producción, todas con permisos por fila, auditoría encadenada y copia diaria.', async function (a) {
       VER(a, '.base', 0); await a.espera(400); await VER(a, '.dom', 320);
     }, '5.6b'],
     // M12 · Prueba real contra control-entes-prueba (Supabase en la nube), desde GitHub Actions. Datos VERIFICADOS por el
@@ -446,7 +453,7 @@ window.TG_GUION = [
       // Cifras FIJAS (pasada con voz, 8-dic: el contador iba en 237 mientras la voz decía 240)
       a.ver(0); a.ver(1); a.ver(2); await a.verTodo(300);
     }, '5.7a'],
-    ['Con diez veces más datos al principio no cumplía. Encontramos la causa, la corregimos en la base, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.', async function (a) {
+    ['Con diez veces más datos al principio no cumplía. Encontramos las causas: una regla de permisos que se evaluaba fila por fila y un solo proceso del servidor. Las corregimos, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.', async function (a) {
       await a.lamina(LAMINA_57B()); await a.verTodo(400);
     }, '5.7b']
   ] },
@@ -462,16 +469,16 @@ window.TG_GUION = [
         ag('Rendimiento', 'Contó las idas y vueltas a la base por petición.', '36 → 12', 'Viajes por petición (RS-1, PR #147)', 'DISENO_BACKEND.md:2073 · REVISION_SENIOR_8DIC.md:101') +
         ag('Matriz de permisos', 'Revisó cada permiso por rol contra la base.', '2 huecos', 'Prórrogas editables y escalar lo ajeno → script 44', 'MATRIZ_PERMISOS_ROLES.md:283, :291') +
         ag('Prueba de carga', 'Con diez veces más datos, buscó la consulta lenta.', '2169 → 18 ms', 'Regla de permisos fila por fila → script 49, en producción el 8-dic', 'VALIDACION_B44.md:102 · SCRIPT_49.md · CLAUDE.md (script 49 ejecutado en prueba y producción el 8-dic-2026)') +
-        ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12.', 'No aprueba', '«Registrar la suscripción»; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
+        ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12, parágrafo.', 'No aprueba', '«Registrar la suscripción»; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
         ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
         '</div>');
       await VER(a, '.ag', 0, 1);
     }, '6.1'],
-    ['La de seguridad halló el registro abierto y soportes visibles entre dependencias; se corrigieron el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
-    ['La de rendimiento bajó de treinta y seis a doce los viajes a la base por petición.', async function (a) { await VER(a, '.ag', 0, 3); }, '6.3'],
+    ['El de seguridad halló el registro abierto y soportes visibles entre dependencias; se corrigieron el mismo día.', async function (a) { await VER(a, '.ag', 0, 2); }, '6.2'],
+    ['El de rendimiento bajó de treinta y seis a doce los viajes a la base por petición.', async function (a) { await VER(a, '.ag', 0, 3); }, '6.3'],
     ['La matriz de permisos, la prueba de carga y el experto en Control Interno también cambiaron el rumbo.', async function (a) { await VER(a, '.ag', 900, 7); }, '6.4'],
     // M12
-    ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. Las decisiones fueron siempre de Erika.', async function (a) {
+    ['Ciento cuarenta y un agentes; ninguno se aprueba a sí mismo. La dirección y las decisiones de fondo fueron de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
         // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
         // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).

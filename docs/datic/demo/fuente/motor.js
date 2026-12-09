@@ -388,6 +388,8 @@
     }
     return e;
   };
+  // Devuelve el subtítulo a su lugar de abajo (p. ej. tras cerrar una ventana que lo había hecho subir)
+  A.abajo = function () { clearTimeout(despT); caja.classList.remove('arriba'); };
   A.ocultarCursor = function () { var c = $('#tg-cursor'); if (c) c.classList.remove('ver'); };
 
   // --- Efectos retirados: quedan sin efecto para que ninguna llamada del guion falle

@@ -17,7 +17,35 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(AQUI, '../../../..');
-const FRONT = join(REPO, 'frontend');
+// CE_DEMO_FRONT: carpeta frontend/ de otro worktree (p. ej. la rama del script 43). Sin ella, la de este repositorio.
+const FRONT = process.env.CE_DEMO_FRONT ? resolve(process.env.CE_DEMO_FRONT) : join(REPO, 'frontend');
+// Ajustes SOLO del armado de la demo (revisión DATIC, 8-dic-2026): no se toca ningún archivo de la app; Vite los aplica en
+// memoria al construir. Cada ajuste debe aplicarse al menos una vez o el armado falla.
+const AJUSTES_DEMO = [
+  // Celulares de la semilla del directorio (serie 57300100NNNN): no se sabe si están asignados → uno evidentemente ficticio
+  { archivo: 'src/datos/demo/directorio-semilla.ts', buscar: /'57300100\d{4}'/g, poner: "'573000000000'" },
+  // Buzones de ejemplo que podrían existir → cuentas de la demo (*.demo@cali.gov.co, decisión H12 de Erika)
+  { archivo: 'src/features/configuracion/PantallaConfiguracion.tsx', buscar: 'placeholder="disciplinario@cali.gov.co"', poner: 'placeholder="disciplinario.demo@cali.gov.co"' },
+  { archivo: 'src/features/configuracion/PantallaConfiguracion.tsx', buscar: 'placeholder="control.interno@cali.gov.co"', poner: 'placeholder="control.interno.demo@cali.gov.co"' },
+  { archivo: 'src/datos/demo/planes-semilla.ts', buscar: "'control.interno@cali.gov.co'", poner: "'control.interno.demo@cali.gov.co'" }
+];
+const aplicados = AJUSTES_DEMO.map(() => 0);
+const ajustesDemo = {
+  name: 'ajustes-demo-datic',
+  enforce: 'pre',
+  transform(codigo, id) {
+    const ruta = id.split('?')[0].split(String.fromCharCode(92)).join('/');
+    let salida = codigo, cambio = false;
+    AJUSTES_DEMO.forEach((a, k) => {
+      if (!ruta.endsWith(a.archivo)) return;
+      const n = typeof a.buscar === 'string' ? salida.split(a.buscar).length - 1 : (salida.match(a.buscar) || []).length;
+      if (!n) return;
+      salida = typeof a.buscar === 'string' ? salida.split(a.buscar).join(a.poner) : salida.replace(a.buscar, a.poner);
+      aplicados[k] += n; cambio = true;
+    });
+    return cambio ? { code: salida, map: null } : null;
+  }
+};
 const SALIDA_TMP = join(tmpdir(), 'ce-demo-datic-build');
 const NOMBRE = 'Demo_DATIC_Control_de_Entes_3.0.html';
 // Salidas fuera del repositorio (el HTML construido NO se sube: pesa ~10 MB y es derivado).
@@ -59,7 +87,7 @@ async function construir() {
       __CE_CONSTRUIDO__: JSON.stringify(construido)
     },
     assetsInclude: ['**/*.xlsx', '**/*.docx'],
-    plugins: [react()],
+    plugins: [ajustesDemo, react()],
     build: {
       outDir: SALIDA_TMP,
       emptyOutDir: true,
@@ -70,6 +98,10 @@ async function construir() {
       chunkSizeWarningLimit: 100000,
       rollupOptions: { output: { inlineDynamicImports: true } }
     }
+  });
+  AJUSTES_DEMO.forEach((x, k) => {
+    if (!aplicados[k]) throw new Error('Ajuste de la demo sin aplicar: ' + x.archivo + ' · ' + x.buscar);
+    console.log('Ajuste de la demo: ' + x.archivo + ' · ' + aplicados[k] + ' reemplazo(s)');
   });
 }
 
@@ -114,7 +146,7 @@ function inyectar() {
 const soloInyectar = process.argv.includes('--solo-inyectar');
 const t0 = Date.now();
 if (!soloInyectar) {
-  console.log('Construyendo la 3.0 (variante demo) en ' + SALIDA_TMP + ' …');
+  console.log('Construyendo la 3.0 (variante demo) desde ' + FRONT + ' en ' + SALIDA_TMP + ' …');
   await construir();
 }
 const html = inyectar();
