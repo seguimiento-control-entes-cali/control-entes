@@ -62,9 +62,32 @@
     });
     return mejor;
   }
+  // --- CELULAR (Erika, 8-dic-2026, noche): en pantallas angostas el menú de la 3.0 se recoge fuera de la pantalla
+  // (src/css/10-celular.css:7-21, .sidebar con translateX(-102%)). Si lo que hay que mostrar está en ese menú, se abre con
+  // el botón «Abrir menú» (Marco.tsx:205-208) o «Menú administrativo» de la barra inferior (Marco.tsx:312-316); la 3.0 lo
+  // cierra sola al cambiar de ruta (Marco.tsx:119) y, si no, se cierra tocando el fondo .mobile-ov (Marco.tsx:199).
+  var MOVIL = window.matchMedia ? matchMedia('(max-width: 760px), (max-height: 500px)') : { matches: false };
+  function enMenuOculto(e) {
+    var s = e && e.closest && e.closest('.sidebar'); if (!s) return false;
+    var r = s.getBoundingClientRect(); return r.right <= 2 || r.left >= innerWidth - 2;
+  }
+  async function abrirMenu() {
+    var b = document.querySelector('button[aria-label="Abrir menú"]');
+    if (!b || !b.getBoundingClientRect().width) b = document.querySelector('nav.tabbar button[aria-label="Menú administrativo"]');
+    if (!b) return false;
+    b.click(); await espera(450); return true;
+  }
+  function cerrarMenu() { var o = document.querySelector('.app.open > .mobile-ov, .app.open .mobile-ov'); if (o) o.click(); }
+  async function alAlcance(e) {
+    if (!e) return e;
+    if (enMenuOculto(e)) { if (!(await abrirMenu()) || enMenuOculto(e)) console.warn('[demo] aviso · no se pudo abrir el menú del celular'); }
+    else if (!(e.closest && e.closest('.sidebar'))) cerrarMenu();
+    return e;
+  }
   function foco(e, o) {
     document.querySelectorAll('.tg-foco').forEach(function (x) { x.classList.remove('tg-foco'); });
     if (!e) { halo(null); return; }
+    if (!(e.closest && e.closest('.sidebar'))) cerrarMenu();
     e.classList.add('tg-foco');
     e.scrollIntoView({ block: 'center', behavior: 'smooth' });
     halo(e, o); despejar(e);
@@ -239,8 +262,60 @@
   function ponerTexto(t) {
     var el = $('#tg-txt'); if (!el || el.textContent === t) return;
     el.classList.add('cambia');
-    setTimeout(function () { el.textContent = t; el.classList.remove('cambia'); }, 180);
+    setTimeout(function () {
+      el.textContent = t; el.classList.remove('cambia');
+      if (t && lineasDe(t) > 3) console.warn('[demo] SUBTÍTULO CON MÁS DE 3 LÍNEAS · ' + t.slice(0, 60));
+    }, 180);
   }
+  // --- SUBTÍTULOS DE MÁXIMO 3 LÍNEAS en cualquier pantalla: la frase se parte en trozos que caben (medidos con el ancho y la
+  // letra reales del recuadro), de preferencia después de un punto, coma, punto y coma o dos puntos. Cada trozo es también
+  // lo que se le pasa a la voz, así el texto y la voz van juntos. Máximo 26 palabras por trozo (voz robusta, ver hablar).
+  var medidor = null;
+  function lineasDe(t) {
+    var tx = $('#tg-txt'); if (!tx) return 1;
+    if (!medidor) { medidor = document.createElement('div'); medidor.className = 'txt'; medidor.setAttribute('aria-hidden', 'true');
+      medidor.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;transition:none'; caja.appendChild(medidor); }
+    medidor.style.width = (tx.clientWidth || caja.clientWidth - 30) + 'px';
+    medidor.textContent = t;
+    var lh = parseFloat(getComputedStyle(medidor).lineHeight) || 24;
+    return Math.round(medidor.offsetHeight / lh);
+  }
+  function partirSub(texto) {
+    var pal = texto.split(/\s+/).filter(Boolean), r = [], cur = [];
+    var cabe = function (l) { return l.length <= 26 && lineasDe(l.join(' ')) <= 3; };
+    pal.forEach(function (w) {
+      var prueba = cur.concat(w);
+      if (!cur.length || cabe(prueba)) { cur = prueba; return; }
+      var corte = -1;
+      for (var i = cur.length - 1; i >= Math.floor(cur.length * 0.45); i--) if (/[.,;:?!»]$/.test(cur[i])) { corte = i; break; }
+      if (corte >= 0 && corte < cur.length - 1) { r.push(cur.slice(0, corte + 1).join(' ')); cur = cur.slice(corte + 1).concat(w); }
+      else { r.push(cur.join(' ')); cur = [w]; }
+    });
+    if (cur.length) r.push(cur.join(' '));
+    return r;
+  }
+  // Alto del subtítulo con 3 líneas (para que las láminas del celular dejen libre ese espacio: movil.css, --tg-subh)
+  function medirSub() {
+    var tx = $('#tg-txt'); if (!tx) return;
+    var lh = parseFloat(getComputedStyle(tx).lineHeight) || 24;
+    var h = caja.offsetHeight - tx.offsetHeight + 3 * lh;
+    document.documentElement.style.setProperty('--tg-subh', Math.ceil(h) + 'px');
+  }
+  window.addEventListener('resize', function () { setTimeout(medirSub, 100); });
+  // Celular: al aparecer un elemento nuevo de la lámina, el panel se desplaza solo para que se vea (nunca queda abajo)
+  var segT = 0;
+  new MutationObserver(function (ms) {
+    if (!MOVIL.matches) return;
+    var ult = null;
+    ms.forEach(function (m) {
+      var t = m.target; if (!t.classList || t.id === 'tg-lam') return;
+      var antes = ' ' + (m.oldValue || '') + ' ';
+      if ((t.classList.contains('ver') && antes.indexOf(' ver ') < 0) || (t.classList.contains('on') && antes.indexOf(' on ') < 0)) if (t.closest('#tg-lam')) ult = t;
+    });
+    if (ult) { clearTimeout(segT); segT = setTimeout(function () { if (ult.isConnected) ult.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 80); }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  // Celular: un toque sobre el subtítulo muestra u oculta Pausa y los pasos (no hay «hover»)
+  caja.addEventListener('click', function (e) { if (e.target.tagName !== 'BUTTON') caja.classList.toggle('toca'); });
 
   // soltar() sin datos suelta el halo (como en la 3.3). soltar(sel, nombre) adjunta un PDF FICTICIO al campo de archivo:
   // se arma en memoria con la cabecera %PDF- que exige validarCarga (frontend/src/dominio/requerimientos.ts:200) y se
@@ -274,7 +349,8 @@
     if (typeof re === 'string') re = new RegExp('^' + re.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
     var e = await hasta(function () { return buscar(re, o.sel || 'h1,h2,h3,h4,button,a,label,b,strong'); }, o.ms || 4000);
     if (!e) { foco(null); falta('marca', (re || '') + ' en ' + (o.sel || 'títulos y botones')); return; }
-    foco(subir(e, o), o);
+    e = subir(e, o); await alAlcance(e);
+    foco(e, o);
   };
 
   // --- LÁMINAS (demo DATIC): panel con la identidad de la 3.0 para arquitectura, seguridad, cifras y agentes.
@@ -291,7 +367,7 @@
     }
     A.ocultarCursor(); foco(null); A.rotulo(null); caja.classList.add('abajo');
     var poner2 = function () {
-      c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio); l.classList.toggle('oscuro', !!o.oscuro);
+      c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio); l.classList.toggle('oscuro', !!o.oscuro); l.scrollTop = 0;
       void l.offsetWidth; l.classList.add('ver'); requestAnimationFrame(function () { c.classList.add('entra'); });
     };
     if (l.classList.contains('ver')) { c.classList.remove('entra'); c.classList.add('sale'); return espera(330).then(function () { c.classList.remove('sale'); poner2(); return espera(450); }); }
@@ -446,7 +522,10 @@
     if (!titulo) { r.classList.remove('ver'); return; }
     ante = ante || 'Perfil';
     if (r.classList.contains('ver') && b.textContent === titulo && s.textContent === ante) return;
-    var poner = function () { if (n !== r._n) return; s.textContent = ante; b.textContent = titulo; r.classList.add('ver'); };
+    var poner = function () {
+      if (n !== r._n) return; s.textContent = ante; b.textContent = titulo; r.classList.add('ver');
+      document.documentElement.style.setProperty('--tg-roth', (r.offsetHeight + 6) + 'px');
+    };
     if (r.classList.contains('ver')) { r.classList.remove('ver'); setTimeout(poner, 320); } else requestAnimationFrame(poner);
   };
 
@@ -477,7 +556,7 @@
   // --- Navegación y clics con el puntero; al abrir una ventana el halo se suelta
   A.navegar = async function (re, ruta) {
     var e = await objetivo(re, 'a.nav-item', 1500);
-    if (e) { foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(900); }
+    if (e) { await alAlcance(e); foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(900); cerrarMenu(); }
     else { falta('navegar: opción del menú', re); if (ruta) await A.ir(ruta); }
     var m = document.querySelector('.main'); if (m) m.scrollTo(0, 0);
   };
@@ -601,12 +680,13 @@
   async function decir(g) {
     var p = G[paso], f = p.frases[frase];
     registrar(f);
-    ponerTexto(f[0]);
     $('#tg-prog').style.width = (hechas() / totalFrases() * 100) + '%';
     // La pantalla se mueve MIENTRAS la voz dice la frase (sincronizado); se pasa a la siguiente cuando ambas terminan
     var accion = Promise.resolve().then(function () { return f[1](A); }).catch(function (e) { console.warn('guion', e); });
     hablar(f[0], async function () {
       await accion;
+      // Gancho SOLO para las pruebas automáticas (no existe en la demo normal): mide la pantalla al final de cada frase
+      if (typeof window.TG_MEDIR === 'function') { try { await window.TG_MEDIR(f[2] || paso + '.' + frase); } catch (e) {} }
       if (g !== gen || pausado) return;
       temporizador = setTimeout(function () {
         if (g !== gen || pausado) return;
@@ -644,16 +724,21 @@
     };
     return v.filter(function (x) { return esEs(x) && esNatural(x); }).sort(function (p, q2) { return pr(p) - pr(q2); });
   }
+  // iPhone (Safari) y Android (Chrome) no tienen Salome ni Gonzalo: se elige por país, es-CO > es-US > es-MX > es-ES > otra es-*
+  // (pedido de Erika, 8-dic-2026, noche); a igual país, la voz predeterminada del equipo primero.
+  var PAIS = ['CO', 'US', 'MX', 'ES'];
+  var rangoPais = function (x) { var m = /^es[-_]([a-z]{2})/i.exec(x.lang || ''); var k = m ? PAIS.indexOf(m[1].toUpperCase()) : -1; return k < 0 ? PAIS.length : k; };
   function elegirVoz() {
-    var v = speechSynthesis.getVoices();
+    var v = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
     if (vozElegida) { var s = v.find(function (x) { return x.name === vozElegida; }); if (s) return s; }
     var n = vocesNaturales(); if (n.length) return n[0];
-    return v.find(function (x) { return /^es[-_]CO/i.test(x.lang); }) || v.find(esEs) || null;
+    var es = v.filter(esEs).sort(function (p, q2) { return (rangoPais(p) - rangoPais(q2)) || ((q2.default ? 1 : 0) - (p.default ? 1 : 0)); });
+    return es[0] || null;
   }
   // Llena el selector de la portada: las voces naturales en español; si no hay ninguna, las demás voces en español y el aviso
   function llenarVoces() {
     var sel = $('#tg-vozsel'), av = $('#tg-voznat'); if (!sel || !('speechSynthesis' in window)) return;
-    var n = vocesNaturales(), lista = n.length ? n : speechSynthesis.getVoices().filter(esEs);
+    var n = vocesNaturales(), lista = n.length ? n : speechSynthesis.getVoices().filter(esEs).sort(function (p, q2) { return rangoPais(p) - rangoPais(q2); });
     if (av) av.hidden = n.length > 0 || !!window.TG_SILENCIO;
     var actual = (voz && voz.name) || vozElegida;
     sel.innerHTML = lista.map(function (x) { return '<option value="' + x.name.replace(/"/g, '&quot;') + '">' + x.name + ' (' + x.lang + ')</option>'; }).join('') ||
@@ -666,7 +751,7 @@
     var v = voz || ('speechSynthesis' in window ? elegirVoz() : null);
     llenarVoces();
     var nat = v && esNatural(v);
-    i.textContent = v ? 'Voz: ' + v.name + (nat ? ' ✓ natural' : ' · no es una voz natural') : 'Sin voz en este navegador';
+    i.textContent = v ? 'Voz: ' + v.name + (nat ? ' ✓ natural' : ' · no es una voz natural') : 'Sin voz en español en este navegador: la demostración sigue con subtítulos';
     i.classList.toggle('mal', !nat);
   }
   if ($('#tg-vozsel')) $('#tg-vozsel').onchange = function () { vozElegida = this.value; voz = elegirVoz(); mostrarVoz(); };
@@ -682,21 +767,31 @@
   // si el navegador descarta la frase antes de terminarla, o si la frase es larga. Por eso: se habla por trozos
   // cortos, se conservan las frases vivas, no se cancela sin necesidad y se reintenta si una frase no arranca.
   var habla = 0, vivos = [];
-  function trozos(texto) {
-    var partes = texto.split(/(?<=[.;:?!])\s+/), r = [], buf = '';
-    partes.forEach(function (s) {
-      if (buf && (buf + ' ' + s).split(/\s+/).length > 26) { r.push(buf); buf = s; } else buf = buf ? buf + ' ' + s : s;
-    });
-    if (buf) r.push(buf);
-    return r;
-  }
+  // VOZ QUE FALLA (iPhone, Android o sin voces en español): tras 2 trozos que no arrancan, o un error «not-allowed» /
+  // «synthesis-failed» / «voice-unavailable» / «language-unavailable», la demo sigue SIN VOZ: subtítulos con el tiempo
+  // calculado por la longitud del texto (400 ms por palabra). Nunca se detiene.
+  var vozMuda = false, fallasVoz = 0;
+  function enMudo(por) { if (vozMuda) return; vozMuda = true; console.warn('[demo] voz no disponible (' + por + '): sigue con subtítulos y tiempos por longitud del texto'); }
   function hablar(texto, fin) {
     clearTimeout(temporizador);
-    if (window.TG_SILENCIO || !('speechSynthesis' in window)) {
-      temporizador = setTimeout(fin, window.TG_SILENCIO === 'auto' ? texto.split(' ').length * 420 : window.TG_SILENCIO ? window.TG_SILENCIO : texto.split(' ').length * 400);
+    var partes = partirSub(texto), gid = ++habla, k = 0;
+    if (!partes.length) partes = [''];
+    if (window.TG_SILENCIO || vozMuda || !('speechSynthesis' in window)) {
+      var ms = function (t) {
+        var w = t.split(/\s+/).filter(Boolean).length || 1;
+        if (window.TG_SILENCIO === 'auto') return w * 420;
+        if (window.TG_SILENCIO) return Math.max(1, Math.round((+window.TG_SILENCIO || 1) / partes.length));
+        return w * 400;
+      };
+      (function mostrar() {
+        if (gid !== habla || pausado) return;
+        if (k >= partes.length) { fin(); return; }
+        var t = partes[k++]; ponerTexto(t);
+        temporizador = setTimeout(mostrar, ms(t) + (window.TG_SILENCIO ? 200 : 0));
+      })();
       return;
     }
-    var gid = ++habla, partes = trozos(texto), k = 0, listo = false, vigia = null;
+    var listo = false, vigia = null;
     // Pausa breve y natural (350 ms) al terminar cada frase, antes de la siguiente
     var terminar = function () { if (!listo) { listo = true; clearTimeout(vigia); setTimeout(fin, 350); } };
     function decirTrozo(t, intento) {
@@ -706,15 +801,20 @@
       u.lang = voz ? voz.lang : 'es-CO'; if (voz) u.voice = voz; u.rate = 1.0; u.pitch = 1.0;
       vivos.push(u); if (vivos.length > 30) vivos.shift();
       var seguir = function () { if (acabo) return; acabo = true; clearTimeout(vigia); if (gid === habla && !pausado) setTimeout(siguiente, 60); };
-      u.onstart = function () { empezo = true; };
+      u.onstart = function () { empezo = true; fallasVoz = 0; };
       u.onend = seguir;
-      u.onerror = function (e) { if (e && e.error === 'interrupted' && gid !== habla) return; seguir(); };
+      u.onerror = function (e) {
+        if (e && e.error === 'interrupted' && gid !== habla) return;
+        if (e && /not-allowed|synthesis-failed|voice-unavailable|language-unavailable|synthesis-unavailable/.test(e.error || '')) { enMudo(e.error); acabo = true; clearTimeout(vigia); hablar(partes.slice(k - 1).join(' '), fin); return; }
+        seguir();
+      };
       // Si no arranca en 6 s (la voz Online llega por internet y a veces tarda en empezar), se reintenta una vez; nunca se
       // corta una frase que ya está sonando o en cola. Si nunca llega el evento de fin, se sigue por tiempo de seguridad.
       setTimeout(function () {
         if (gid !== habla || pausado || empezo || acabo || speechSynthesis.speaking || speechSynthesis.pending) return;
         acabo = true;
         if (intento < 1) { try { speechSynthesis.cancel(); } catch (x) {} setTimeout(function () { decirTrozo(t, intento + 1); }, 150); }
+        else if (++fallasVoz >= 2) { enMudo('no arrancó dos veces'); clearTimeout(vigia); hablar(partes.slice(k - 1).join(' '), fin); }
         else setTimeout(siguiente, 60);
       }, 6000);
       var limite = t.split(/\s+/).length * 700 + 6000;
@@ -729,7 +829,9 @@
     function siguiente() {
       if (gid !== habla || pausado) return;
       if (k >= partes.length) return terminar();
-      decirTrozo(partes[k++], 0);
+      var t = partes[k++]; ponerTexto(t);
+      if (!t) return siguiente();
+      decirTrozo(t, 0);
     }
     if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(siguiente, 150); }
     else siguiente();
@@ -739,16 +841,30 @@
   async function esperarVoz() {
     if (!('speechSynthesis' in window)) return;
     var t0 = Date.now();
-    while (Date.now() - t0 < 5000) {
+    var edge = /Edg\//.test(navigator.userAgent);
+    while (Date.now() - t0 < (edge ? 5000 : 2000)) {
       var v = speechSynthesis.getVoices();
       if (v.some(function (x) { return /^es/i.test(x.lang) && esNatural(x) && /Salome|Gonzalo/i.test(x.name); })) break;
+      if (!edge && v.some(esEs) && Date.now() - t0 > 600) break;
       await espera(200);
     }
     voz = elegirVoz(); mostrarVoz();
+    // Hay voces, pero ninguna en español: mejor sin voz que una voz en inglés leyendo español
+    if (!voz && speechSynthesis.getVoices().length) enMudo('no hay voces en español');
     console.log('[demo] voz elegida: ' + (voz ? voz.name + ' (' + voz.lang + ')' : 'ninguna'));
   }
+  function desbloquearVoz() {
+    if (window.TG_SILENCIO || !('speechSynthesis' in window)) return;
+    try {
+      voz = voz || elegirVoz();
+      var u0 = new SpeechSynthesisUtterance(' '); u0.volume = 0; u0.lang = voz ? voz.lang : 'es-CO'; if (voz) u0.voice = voz;
+      vivos.push(u0); speechSynthesis.speak(u0);
+    } catch (e) { enMudo('el navegador no permitió hablar'); }
+  }
   $('#tg-iniciar').onclick = async function () {
+    desbloquearVoz(); // antes de cualquier «await»: sigue dentro del toque del usuario
     if (!window.TG_SILENCIO) { this.textContent = 'Preparando la voz…'; await esperarVoz(); }
+    medirSub();
     // Apertura oscura (guion de DATIC): la lámina cubre la app ANTES de que la portada se desvanezca
     if (G[0].oscuro) A.lamina('<div></div>', { oscuro: true });
     var pt = $('#tg-portada'); pt.style.opacity = 0; setTimeout(function () { pt.remove(); }, 1000);

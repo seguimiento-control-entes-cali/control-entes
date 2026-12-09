@@ -151,14 +151,14 @@ secretario (`frontend/src/datos/demo/planes-semilla.ts:252`, `:261`, `:270-280`,
 | 3.2 | «El enlace ve lo que le toca hacer y formula el hallazgo uno.»                                                                  | `entrar` como Enlace · `/planes`; halo en «Lo que le toca hacer»; `clic` en «Formular»                               | `frontend/src/features/planes/PantallaPlanes.tsx:1038`, `:1087`                                                                                                 |
 | 3.3 | «Analiza la causa con los cinco porqués y escribe la causa raíz.»                                                               | «Análisis de causa»; `elegir` «5 porqués»; `escribir` causa raíz ficticia; guardar                                   | `frontend/src/features/planes/Formulacion.tsx:136-139`, `:282`, `:381`, `:392`                                                                                  |
 | 3.4 | «Agrega su acción de mejora y la envía a Control Interno.»                                                                      | `clic` en «Acción»; llenar; guardar; `clic` en «Enviar a Control Interno»                                            | `Formulacion.tsx:150-153`, `:155-171`                                                                                                                           |
-| 3.5 | «Control Interno la recibe. ¿Y si se intentara registrar la suscripción sin revisar todo?»                                                 | `entrar` como Control Interno; abrir el plan; `clic` en «Aprobar y suscribir»                                        | `PantallaPlanes.tsx:1562-1566`; ventana `frontend/src/features/planes/Oficio.tsx:159-172`                                                                       |
-| 3.6 | «No se puede: faltan hallazgos por validar. La base de datos da exactamente el mismo mensaje.»                                  | **M5 (4:20)** halo en «Antes de aprobar: Faltan 2 hallazgo(s) por validar por Control Interno…»; botón deshabilitado | Pantalla `Oficio.tsx:169`, `:177-182`; regla `frontend/src/dominio/planes-oficio.ts:83-87`; base `supabase/40_…sql:421` (texto idéntico; autoprueba `:485-486`) |
-| 3.7 | «Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos.»                                                | Cerrar ventana; «Ver análisis de causa»; `clic` en «Validar» en cada hallazgo                                        | `Formulacion.tsx:138`, `:175-187`; CI no cambia la causa: base `40:153`, demo `datos/demo/index.ts:349-356`                                                     |
-| 3.8 | «Todo validado: el alcalde firma el plan y Control Interno solo registra esa suscripción.»                                                    | Abrir de nuevo la ventana; halo en la nota verde «Todos los hallazgos están validados…» (no pulsar)                  | `Oficio.tsx:184-188`                                                                                                                                            |
-| 3.9 | «Y el Despacho del Alcalde abre el mismo plan: lo ve todo, pero no cambia nada.»                                                | **M6 (5:05)** `entrar` como Despacho · `/planes`; abrir el mismo plan; halo donde estaban los botones                | `planes.ts:712` (solo admin y Control Interno editan); `PantallaPlanes.tsx:1562-1572`                                                                           |
+| 3.5 | **CAMBIADA (Erika, 8-dic noche)**: «Control Interno la recibe y revisa cada hallazgo: lo valida, o lo devuelve a la dependencia para que lo corrija.» | `entrar` como Control Interno; abrir el plan; halo en «Validar» y en «Devolver» (no se abre la ventana de suscripción) | `frontend/src/features/planes/Formulacion.tsx:172-196` (rama 43) |
+| 3.6 | **CAMBIADA**: «Mientras falte un hallazgo por validar, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos.» | **M5** rótulo «La misma regla en la pantalla y en la base de datos»; halo en «Validar» | Regla `frontend/src/dominio/planes-oficio.ts:82-87`; base `supabase/40_…sql:421` |
+| 3.7 | «Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos.» | «Ver análisis de causa»; cerrar; `clic` en «Validar» en cada hallazgo | `Formulacion.tsx:138`, `:172-186`; CI no cambia la causa: base `40:153`, demo `datos/demo/index.ts:349-356` |
+| 3.8 | **CAMBIADA (Erika)**: «Todo validado: el plan vuelve a la dependencia, que lo imprime para la firma del secretario, ordenador del gasto, y del alcalde.» | Rótulo «Vuelve a la dependencia para la firma»; halo en la cabecera del plan (`.pm-head`) | Decisión de Erika del 8-dic-2026 (noche), recibida por el coordinador; el detalle lo rectifica el experto en Control Interno |
+| 3.9 | «Y el Despacho del Alcalde consulta el mismo plan: lo ve todo, pero no cambia nada.» | **M6** `entrar` como Despacho · `/planes`; abrir el plan; halo en la barra (`.pm-top`); rótulo «El Despacho del Alcalde solo consulta: ve todo, no cambia nada» | `planes.ts:712` (solo admin y Control Interno editan); `PantallaPlanes.tsx:1554-1575` (rama 43) |
 
-En 3.8 se abre «Registrar la suscripción» (3.0 de la rama del script 43, fe1d99c) y se resalta el cargo del firmante, el Alcalde
-Distrital; no se pulsa el registro final. Control Interno no aprueba ni refrenda (Ley 87 de 1993, art. 12, parágrafo).
+CORRECCIÓN DE ERIKA (8-dic-2026, noche): al validar Control Interno, el plan vuelve a la dependencia, que lo imprime y lo firman
+el secretario (ordenador del gasto) y el alcalde. La demo ya NO abre la ventana «Registrar la suscripción» (registra un solo firmante y su diseño va a cambiar); no dice que Control Interno registre la firma ni que el Despacho firme o imprima. Control Interno no aprueba ni refrenda (Ley 87 de 1993, art. 12, parágrafo).
 
 ### Capítulo 4 · Seguridad e integridad (5:20-7:10)
 
@@ -339,7 +339,7 @@ conectado a la 3.0; `RESUMEN_EJECUTIVO.md:29`).
 2. Que `soltar` del motor adjunte un PDF a `input type=file` (M4 y la idea opcional del Excel). Si no, solo halo.
 3. Que el enlace pueda dejar el hallazgo 1 listo para enviar con una sola acción (requisitos de `puedeEnviar` y la lista
    `falta`, `Formulacion.tsx:155-171`; reglas en `frontend/src/dominio/formulacion.ts`).
-4. Que, tras validar los dos hallazgos, la ventana muestre la nota verde (3.8): el hallazgo 1 debe tener acción.
+4. (Ya no aplica desde la corrección de Erika del 8-dic, noche: la 3.8 no abre la ventana de suscripción.)
 5. Que el Despacho llegue a `/planes` y vea el plan en formulación (3.9) y que no aparezca ningún botón de edición.
 6. Que «Simular manipulación» encuentre al menos 2 eventos (`datos/demo/index.ts:703-704`): en ese punto ya hubo
    registro, cierre y validaciones, así que sí debería; comprobar en la pasada.
@@ -348,7 +348,8 @@ conectado a la 3.0; `RESUMEN_EJECUTIVO.md:29`).
 9. Resuelto (8-dic-2026, noche): la carga ×10 con 240 usuarios tras el script 49 cumple (corrida 48195219361); 5.7b y
    su capa actualizadas con ese resultado.
 10. Resuelto (8-dic-2026, noche): la demo se arma con la 3.0 de la rama feat/script-43-registrar-suscripcion (fe1d99c, PR #154):
-    botón y ventana «Registrar la suscripción», firmante por defecto el Alcalde Distrital (nombre ficticio en la demo).
+    sin palabra «aprobar» en pantalla. Desde la corrección de Erika (8-dic, noche) la demo no abre la ventana «Registrar la
+    suscripción» (un solo firmante; su diseño va a cambiar): 3.5-3.9 muestran la revisión de Control Interno y la consulta del Despacho.
 11. Duración real en dos pasadas (`PLAN_CONSTRUCCION_DEMO.md:49-51`).
 12. Que las 4 comprobaciones sigan siendo obligatorias (confirmar con cuenta administradora, `CALIDAD_Y_PRUEBAS.md:175-176`).
 

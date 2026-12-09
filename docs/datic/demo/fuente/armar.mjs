@@ -1,6 +1,6 @@
 // Arma la demostración para DATIC en un solo archivo HTML:
 //   1) construye la 3.0 en variante DEMO (datos ficticios, sin red ni Supabase) con Vite, todo en línea y sin PWA;
-//   2) inyecta estilos (extra.css + datic.css), capas (capas.html), guion (guion-datic.js) y motor (motor.js);
+//   2) inyecta estilos (extra.css + datic.css + movil.css), capas (capas.html), guion (guion-datic.js) y motor (motor.js);
 //   3) escribe Demo_DATIC_Control_de_Entes_3.0.html FUERA del repositorio (presentaciones/ y Escritorio).
 // No cambia ningún archivo de la aplicación: la configuración de Vite va aquí, aparte de frontend/vite.config.ts.
 //
@@ -133,7 +133,7 @@ function inyectar() {
 
   // Título y estilos de la demo: DESPUÉS de </title> (el JS de SheetJS contiene el texto «</head>»)
   html = reemplazarUno(html, '<title>Control de Entes 3.0</title>',
-    '<title>Control de Entes 3.0 · Demostración para DATIC</title><style>' + leer('extra.css') + '\n' + leer('datic.css') + '</style>', 'el <title>');
+    '<title>Control de Entes 3.0 · Demostración para DATIC</title><style>' + leer('extra.css') + '\n' + leer('datic.css') + '\n' + leer('movil.css') + '</style>', 'el <title>');
   // Capas, guion y motor al final del cuerpo (último </body>, después de la app)
   const fin = html.lastIndexOf('</body>');
   if (fin < 0) throw new Error('No se encontró </body>');

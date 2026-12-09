@@ -288,41 +288,40 @@ window.TG_GUION = [
     }, '3.4']
   ] },
   { t: 'La revisión de Control Interno', perfil: 'Control Interno', perfilSub: 'Revisa y valida; no formula', rol: CI, ir: '/planes', frases: [
-    // Construida con la 3.0 del script 43 (rama feat/script-43-registrar-suscripcion, fe1d99c): el botón y la ventana dicen
-    // «Registrar la suscripción»; el plan lo firma el Alcalde y Control Interno solo registra (Ley 87 de 1993, art. 12, parágrafo)
-    ['Control Interno la recibe. ¿Y si se intentara registrar la suscripción sin revisar todo?', async function (a) {
+    // CORRECCIÓN DE ERIKA (8-dic-2026, noche): cuando Control Interno valida, el plan VUELVE A LA DEPENDENCIA, que lo imprime
+    // para la firma del secretario (ordenador del gasto) y del alcalde. Control Interno no registra la firma; el Despacho no
+    // imprime ni firma: solo consulta. Por eso la demo NO abre la ventana «Registrar la suscripción» (Oficio.tsx:184 de la
+    // rama 43, registra un solo firmante y su diseño va a cambiar). La regla H1 (sin todo validado, el plan no queda como
+    // suscrito) se cuenta desde la revisión de cada hallazgo: botones «Validar» y «Devolver» (Formulacion.tsx:172-196).
+    // La misma regla en la pantalla (dominio/planes-oficio.ts:82-87, ventana bloqueada) y en la base (40_…sql:421).
+    ['Control Interno la recibe y revisa cada hallazgo: lo valida, o lo devuelve a la dependencia para que lo corrija.', async function (a) {
       await a.abrirPlan(PLAN);
-      a.rotulo('Control Interno no aprueba: solo registra la suscripción', 'Registrar la suscripción');
-      await a.marca(/^Registrar la suscripción$/, { sel: 'button' }); await a.espera(900);
-      await a.clic(/^Registrar la suscripción$/);
+      a.rotulo('Control Interno revisa: valida o devuelve', 'Control Interno');
+      await a.marca(/^Validar$/, { sel: 'button' }); await a.espera(900);
+      await a.marca(/^Devolver$/, { sel: 'button' });
     }, '3.5'],
-    // M5: la misma regla en la pantalla (dominio/planes-oficio.ts:82-87) y en la base, texto idéntico (40_…sql:421)
-    ['No se puede: faltan hallazgos por validar. La base de datos da exactamente el mismo mensaje.', async function (a) {
-      await a.marca(/^Antes de registrar la suscripción:$/, { sel: '[role=dialog] b', padre: 1 });
-      a.rotulo('El mismo mensaje que da la base de datos', 'Regla en dos capas');
+    ['Mientras falte un hallazgo por validar, el plan no puede darse por suscrito: lo impiden la pantalla y la base de datos.', async function (a) {
+      a.rotulo('La misma regla en la pantalla y en la base de datos', 'Regla en dos capas');
+      await a.marca(/^Validar$/, { sel: 'button' });
     }, '3.6'],
     ['Control Interno lee el análisis, solo para leerlo, y valida los dos hallazgos.', async function (a) {
       a.rotulo(null);
-      await a.cerrarVentana();
       await a.clic(/^Ver análisis de causa$/); await a.espera(1800);
       await a.cerrarVentana();
       await a.clic(/^Validar$/); await a.espera(900);
       await a.clic(/^Validar$/); await a.espera(600);
     }, '3.7'],
-    // El firmante por defecto es el Alcalde (Configuración; en la demo «Nombre Ficticio del Alcalde», datos/demo/index.ts de la rama 43)
-    ['Todo validado: el alcalde firma el plan y Control Interno solo registra esa suscripción.', async function (a) {
-      await a.clic(/^Registrar la suscripción$/);
-      await a.marca(/^Todos los hallazgos están validados/, { sel: '[role=dialog] div' }); await a.espera(700);
-      a.rotulo('Firma el Alcalde Distrital · Control Interno solo lo registra', 'Quién firmó');
-      await a.marca(null, { sel: '[role=dialog] #pmApCar', padre: 1 });
+    ['Todo validado: el plan vuelve a la dependencia, que lo imprime para la firma del secretario, ordenador del gasto, y del alcalde.', async function (a) {
+      a.rotulo('Vuelve a la dependencia para la firma', 'Plan validado');
+      await a.marca(null, { sel: '.pm-head' });
     }, '3.8']
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)
-  { t: 'El Despacho consulta', perfil: 'Despacho del Alcalde', perfilSub: 'Lo ve todo; no cambia nada', rol: DESPACHO, ir: '/planes', frases: [
-    ['Y el Despacho del Alcalde abre el mismo plan: lo ve todo, pero no cambia nada.', async function (a) {
+  { t: 'El Despacho consulta', perfil: 'Despacho del Alcalde', perfilSub: 'Consulta: lo ve todo, no cambia nada', rol: DESPACHO, ir: '/planes', frases: [
+    ['Y el Despacho del Alcalde consulta el mismo plan: lo ve todo, pero no cambia nada.', async function (a) {
       await a.abrirPlan(PLAN);
       await a.marca(null, { sel: '.pm-top' });
-      a.rotulo('El Despacho solo ve «Exportar formato»: no edita ni registra nada', 'Despacho del Alcalde');
+      a.rotulo('El Despacho del Alcalde solo consulta: ve todo, no cambia nada', 'Despacho del Alcalde');
     }, '3.9']
   ] },
 
@@ -469,7 +468,7 @@ window.TG_GUION = [
         ag('Rendimiento', 'Contó las idas y vueltas a la base por petición.', '36 → 12', 'Viajes por petición (RS-1, PR #147)', 'DISENO_BACKEND.md:2073 · REVISION_SENIOR_8DIC.md:101') +
         ag('Matriz de permisos', 'Revisó cada permiso por rol contra la base.', '2 huecos', 'Prórrogas editables y escalar lo ajeno → script 44', 'MATRIZ_PERMISOS_ROLES.md:283, :291') +
         ag('Prueba de carga', 'Con diez veces más datos, buscó la consulta lenta.', '2169 → 18 ms', 'Regla de permisos fila por fila → script 49, en producción el 8-dic', 'VALIDACION_B44.md:102 · SCRIPT_49.md · CLAUDE.md (script 49 ejecutado en prueba y producción el 8-dic-2026)') +
-        ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12, parágrafo.', 'No aprueba', '«Registrar la suscripción»; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
+        ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12, parágrafo.', 'No aprueba', 'Control Interno revisa y valida; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
         ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
         '</div>');
       await VER(a, '.ag', 0, 1);
