@@ -276,6 +276,7 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | Script 43, registrar la suscripción (nombre y cargo de quien firmó) | `feat/script-43-registrar-suscripcion` |
 | 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
 | 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Experto en Control Interno: rectificar el flujo de firma del plan de mejoramiento (CGR y CGSC) y cambios para la app | `docs/flujo-firma-planes` |
 
 ## Excluido (no es de este proyecto)
 
