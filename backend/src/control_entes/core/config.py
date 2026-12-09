@@ -48,7 +48,7 @@ VAR_FUNCIONES_MODO: Final = "CE_FUNCIONES_MODO"
 ModoFunciones = Literal["apagado", "supabase"]
 MODOS_FUNCIONES: Final[tuple[ModoFunciones, ...]] = ("apagado", "supabase")
 # O2 (DISENO_BACKEND §22): tope de bytes del cuerpo de las rutas que no declaran uno propio (core/tope_cuerpo.py). El
-# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/plan/{plan_id}, 601 848
+# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/plan/{plan_id}, 602 289
 # bytes: 2 MiB lo cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8). Las rutas que necesitan más
 # (importación de planes, carga del histórico, archivos) declaran su propio tope y esta variable no las cambia.
 VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"

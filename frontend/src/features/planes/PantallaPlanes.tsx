@@ -1561,7 +1561,7 @@ function DetallePlan({
         </button>
         {ctx.edita && p.estado === 'formulacion' && d.v19 && (
           <button type="button" className="btn sm primary" onClick={() => ctx.abrir({ t: 'aprobar', p })}>
-            <Icono nombre="fa-file-signature" /> Aprobar y suscribir
+            <Icono nombre="fa-file-signature" /> Registrar la suscripción
           </button>
         )}
         {ctx.edita && (

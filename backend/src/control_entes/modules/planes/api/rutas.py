@@ -13,8 +13,10 @@ Ruta → contrato de la 3.0 → roles (fuente):
 Las respuestas llevan TODAS las columnas de cada tabla (como ``select *`` de la 3.0) con los tipos de
 ``supabase/huella_esquema.json``; ``extra="forbid"`` hace que una columna nueva sin revisar falle en vez de colarse.
 ``v19``, ``v20``, ``v28`` y ``v31`` (la 3.0 los averigua preguntando por una columna, ``index.ts:596-615``) son
-siempre ``true``: el backend trabaja sobre el esquema conocido de los scripts 01 a 47 (``core/esquema_conocido.py``;
-``tests/integracion/test_esquema_conocido_en_bd.py`` comprueba que la base lo tiene), que ya incluye 19, 20, 28 y 31.
+siempre ``true``, y ``v43`` también: la escritura del plan acepta el firmante del script 43. El backend trabaja
+sobre el esquema conocido de los scripts 01 a 48 (``core/esquema_conocido.py``;
+``tests/integracion/test_esquema_conocido_en_bd.py`` comprueba que la base lo tiene), que ya incluye 19, 20, 28 y 31, y
+lee las columnas del 43 (quién firmó): la base a la que se conecte debe tener el 43.
 ``traslados`` nunca es ``null``: la tabla existe (script 18) y a la dependencia la RLS le da una lista vacía.
 """
 
@@ -54,6 +56,9 @@ router.include_router(router_parte4)
 
 # Ver el docstring: el esquema que el backend acepta ya tiene los scripts 19, 20, 28 y 31.
 SCRIPTS_19_20_28_31: Final = True
+# Script 43: el backend LEE quién firmó el plan y su escritura (ACTUALIZAR_PLAN) acepta suscrito_nombre y suscrito_cargo
+# (validación del 8-dic-2026); con true la 3.0 los pide y los manda (docs/backend/SCRIPT_43.md §4 y §8).
+ESCRIBE_FIRMANTE_43: Final = True
 
 
 class PlanRespuesta(BaseModel):
@@ -87,6 +92,10 @@ class PlanRespuesta(BaseModel):
     representante_legal: str
     requerimiento_id: str | None
     resolucion: str
+    suscripcion_registrada_at: str | None
+    suscripcion_registrada_uid: str | None
+    suscrito_cargo: str
+    suscrito_nombre: str
     tipo_ejercicio: str
     updated_at: str
     vigencia_pvcft: str
@@ -285,6 +294,7 @@ class DatosPlanesRespuesta(BaseModel):
     v20: bool
     v28: bool
     v31: bool
+    v43: bool
     prorrogas: list[ProrrogaRespuesta]
     informes: list[InformeAvanceRespuesta]
     documentos: list[DocumentoArchivoRespuesta]
@@ -334,6 +344,7 @@ async def datos(request: Request, contexto: Annotated[ContextoAcceso, acceso_cua
         v20=SCRIPTS_19_20_28_31,
         v28=SCRIPTS_19_20_28_31,
         v31=SCRIPTS_19_20_28_31,
+        v43=ESCRIBE_FIRMANTE_43,
         **_relacionados(leidos.relacionados),
     )
 

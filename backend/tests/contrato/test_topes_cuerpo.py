@@ -159,7 +159,7 @@ def test_los_cuerpos_json_con_el_tope_por_defecto_caben_en_el() -> None:
 
 
 def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
-    """DISENO_BACKEND §22.2 y core/config.py citan 601 848 bytes (PUT /planes/plan/{plan_id}): si cambia, actualizar."""
+    """DISENO_BACKEND §22.2 y core/config.py citan 602 289 bytes (PUT /planes/plan/{plan_id}): si cambia, actualizar."""
     doc = _openapi()
     componentes = doc["components"]["schemas"]
     maximos = {
@@ -170,4 +170,4 @@ def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
         and clave not in SIN_TOPE_EN_EL_ESQUEMA
     }
     mayor = max(maximos, key=lambda c: maximos[c])
-    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/plan/{plan_id}"), 601_848)
+    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/plan/{plan_id}"), 602_289)

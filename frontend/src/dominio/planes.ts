@@ -69,6 +69,12 @@ export interface Plan {
   /** Script 28: evaluación oficial de la Contraloría (la registra Control Interno). */
   puntaje_cgsc?: number | null;
   eval_cgsc_fecha?: string | null;
+  /** Script 43: nombre y cargo de quien FIRMÓ el plan (representante legal o su delegado). */
+  suscrito_nombre?: string;
+  suscrito_cargo?: string;
+  /** Script 43: quién registró la suscripción en la app y cuándo (los llena la base). */
+  suscripcion_registrada_uid?: string | null;
+  suscripcion_registrada_at?: string | null;
 }
 export interface Hallazgo {
   id: string;
@@ -179,6 +185,8 @@ export interface DatosPlanes {
   v28?: boolean;
   /** Script 31 instalado (seguimiento del DACI a las metas cumplidas). */
   v31?: boolean;
+  /** Script 43 instalado (registrar la suscripción con nombre y cargo de quien firmó). */
+  v43?: boolean;
   prorrogas?: Prorroga[];
   informes?: InformeAvance[];
   documentos?: DocumentoArchivo[];
@@ -741,7 +749,15 @@ export const COLUMNAS_V28 = [
   'eval_cgsc_fecha',
   'puntaje_cgsc'
 ] as const;
-export function columnasInstaladas(o: Record<string, unknown>, v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28'>) {
+export function columnasInstaladas(
+  o: Record<string, unknown>,
+  v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28' | 'v43'>
+) {
+  // Script 43: sin él, la base no tiene dónde guardar quién firmó (se envía como antes)
+  if (!v.v43) {
+    delete o.suscrito_nombre;
+    delete o.suscrito_cargo;
+  }
   if (!v.v28) {
     delete o.causa_metodo;
     delete o.causa_raiz;

@@ -160,6 +160,8 @@ export interface Database {
           avisos_copia_correo: string;
           avisos_ultimo: string | null;
           avisos_ultimo_detalle: string;
+          firmante_planes_nombre: string;
+          firmante_planes_cargo: string;
         };
         Insert: {
           id?: number;
@@ -174,6 +176,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Update: {
           id?: number;
@@ -188,6 +192,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Relationships: [];
       };
@@ -930,6 +936,10 @@ export interface Database {
           plan_origen_id: string | null;
           puntaje_cgsc: number | null;
           eval_cgsc_fecha: string | null;
+          suscrito_nombre: string;
+          suscrito_cargo: string;
+          suscripcion_registrada_uid: string | null;
+          suscripcion_registrada_at: string | null;
         };
         Insert: {
           id?: string;
@@ -961,6 +971,10 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
         };
         Update: {
           id?: string;
@@ -992,6 +1006,10 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
         };
         Relationships: [];
       };
