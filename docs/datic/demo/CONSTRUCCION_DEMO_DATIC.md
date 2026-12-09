@@ -296,6 +296,8 @@ Pasadas `?silencio=1` (armado de prueba d2a8a26d…, 8-dic-2026, noche): iPhone 
 FIN, 0 elementos no encontrados, 0 faltas, 0 excepciones, 0 subtítulos de más de 3 líneas, 0 problemas. Estimado con
 voz: 5:57 (solo voz 5:01); método en §4b del guion.
 
+Ritmo visual (8-dic-2026, noche; detalle en `GUION_DEMO_DATIC_FINAL.md` §4c). En `motor.js`: `A.pausa(ms)` (espera fija que no se corta con la voz), `A.respiro(ms)` (silencio a propósito después de la frase), `A.sinSub()` (frase sin caja de subtítulos), pausas de 180 ms entre frases y 650 ms entre capítulos, cortinas con mínimo de 900 ms, cursor de 280-500 ms y escritura de 11 ms por letra en textos largos. Armado final desde la rama del 43 (fe1d99c) en la carpeta temporal `final_ritmo/`, SHA-256 7fc721ea5bf86d6d70bbf3f49ea8fb1ae8f60608d5b25cb4b2a49767980e2148 (no copiado al escritorio ni a presentaciones hasta la pasada con voz). Pasadas `?silencio=1` sobre ese archivo: iPhone 390x844 y portátil 1366x768, 64 frases, FIN, 0 elementos no encontrados, 0 faltas, 0 excepciones, 0 subtítulos de más de 3 líneas, 0 problemas. Estimado con voz: 6:27 (método en §4c del guion).
+
 ## 9. Pendientes
 
 - **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la

@@ -344,6 +344,61 @@ Qué cambió (rama `feat/demo-datic-construccion`, commit 65359ff y siguiente):
 | 7.1 | De DATIC necesitamos once decisiones; hoy, las cuatro urgentes. Primera: dónde vive la producción. (14) | De DATIC necesitamos once decisiones; cuatro urgentes. Primera: dónde vive la producción. (12) |
 | 7.5 | Cuarta: la revisión de seguridad y de datos personales, con un responsable técnico de DATIC. (15) | Cuarta: la revisión de seguridad y datos personales, con un responsable de DATIC. (13) |
 
+### 4c. Ritmo visual (Erika, 8-dic-2026, noche: «me gusta el contenido, no cómo se presenta: muy monótona»)
+
+Se aplicaron el informe del espectador (`REVISION_RITMO_ESPECTADOR.md`) y la revisión DATIC de la pasada con voz
+(`REVISION_DATIC_PASADA_CON_VOZ.md`). Ninguna cifra cambió; el crédito (7.8a y 7.8b) y la 3.8 conservan su texto exacto.
+Ninguna frase dice «tiempo real». Quedan 64 frases y 893 palabras.
+
+**Orden y frases**
+- La demo abre con la pregunta del lunes (1.4), en grande y sin caja de subtítulos. Tres fechas de ejemplo se ponen rojas.
+- Frases fundidas en una:
+  - 0.1 + 0.2: los organismos aparecen al nombrarlos y el plazo late.
+  - 0b.1 se dice dentro de la 0b.6.
+  - 1.9 + 1.10: ORFEO → Control de Entes, y debajo las dos contralorías.
+  - 1.12 + 1.13: cinco perfiles que se separan en dos grupos.
+  - 7.0a + 7.0b.
+- La 5.7b se partió en dos: 5.7b muestra solo la barra roja y 5.7c la verde, con las dos causas.
+- La 0.4 pasó al cierre: muestra el Centro de mando y luego la marca.
+- Textos nuevos:
+  - 2.4 recupera «por ente de control».
+  - 3.3 recupera «y escribe la causa raíz».
+  - 4.5 agrega «de su aplicación autenticadora». Fuente: `frontend/src/datos/contratos/index.ts:46` y `features/sesion/MiCuenta.tsx:171` (rama del 43).
+  - 5.7a: «Base de prueba en la nube: doscientos cuarenta usuarios simulados a la vez…».
+  - 6.1 a 6.3 quedan más cortas, sin cambiar las cifras.
+  - 7.1: «Cuatro son urgentes».
+
+**En pantalla**
+- Bloque 0b: algo nuevo en cada frase. Cae un sello de ordenación del gasto, aparece la etiqueta del responsable, el oficio vencido se sacude y se llena el medidor de efectividad (ilustrativo, sin cifra).
+- 3.1: dos columnas, con «Aprueba» y «Refrenda» tachadas.
+- 3.6: pantalla partida con el mismo mensaje en la pantalla y en la base. Fuente: `dominio/planes-oficio.ts:85-86` y `supabase/40_suscribir_y_autovalidacion.sql:421`, copiado de la rama del 43, fe1d99c.
+- 4.7: la consola se teclea línea por línea.
+- 5.4: cada candado aparece con su palabra y al final brillan los cuatro.
+- 5.7a: el «240» solo y grande como clímax; después vienen las tarjetas.
+- 6.1 a 6.4, 7.0 y 7.1 a 7.5: las tarjetas aparecen todas desde el principio, atenuadas, y se encienden al nombrarlas. En la 7.1, de once puntos se encienden cuatro en dorado.
+
+**Tiempos** (en `motor.js`)
+- Escritura: los textos de más de 30 letras van a 11 ms por letra; los radicados y códigos siguen a 32 ms.
+- Cursor: 280-500 ms (antes 450-900 ms).
+- Esperas: menos tiempo fijo en clics, navegación e ingreso.
+- Cortinas: mínimo de 900 ms y salida de 300 ms.
+- Pausas:
+  - 180 ms entre frases y 650 ms al cambiar de capítulo.
+  - Tres respiros a propósito: 1.6 (1 s), 4.3 (0,8 s, con la cadena rota que late) y 5.7c (0,6 s).
+  - En la 1.6, «Reproducir» queda a la vista 2,3 s fijos.
+
+**Crédito ágil** (Erika: «que sea rápido, no tan pausado»)
+- Sin caja de subtítulos.
+- Las tres partes de la 7.8b aparecen seguidas, con 0,45 s entre una y otra.
+- La pantalla final («Al servicio…») aparece en 0,3 s (antes 1,6 s).
+- Si la página tiene una dirección de salida al terminar la demo, el salto ocurre a los 0,8 s.
+- El texto no cambió.
+
+**Duración estimada con voz: 6:27** (dentro de la meta de 6:00-6:45). Está **por verificar** con Salome.
+- Calibración: en la pasada real con voz a 1,0 (`pasada_final`) las frases sin acción (0b.3, 0b.4, 6.2, 6.3, 7.3 y 7.4) dieron unos 444 ms por palabra. A 1,2 serían unos 370 ms, suponiendo que la velocidad escala en proporción (por verificar).
+- Con 312 ms por palabra la estimación da 5:39; con 400 ms, 6:51.
+- Método: pasada `?silencio=1` a 1366x768. Por frase, máx(voz, acción) + transición + 200 ms, con 300 ms de arranque por frase.
+
 ## 5. Lo que se recortó y por qué (para el PDF)
 
 | Recortado (de la fase 1)                                                                                             | Por qué                                                                                 | Dónde queda                                               |
