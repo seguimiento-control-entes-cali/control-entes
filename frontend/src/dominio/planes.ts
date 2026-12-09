@@ -541,9 +541,7 @@ export function calidadPlan(
 ): ProblemaCalidad[] {
   const out: ProblemaCalidad[] = [];
   const add = (nivel: 'r' | 'y', t: string, act: string, id: string) => out.push({ nivel, txt: t, act, id });
-  // Un plan en formulación aún no se ha firmado: la falta de fecha de suscripción solo es problema después
-  if (!p.fecha_suscripcion && p.estado !== 'formulacion')
-    add('r', 'El plan no tiene fecha de suscripción', 'pmEditPlan', p.id);
+  if (!p.fecha_suscripcion) add('r', 'El plan no tiene fecha de suscripción', 'pmEditPlan', p.id);
   if (p.formato === 'F14_CGR' && !p.nit)
     add('y', 'Falta el NIT de la entidad (lo exige el Formulario 14)', 'pmEditPlan', p.id);
   if (!p.representante_legal)

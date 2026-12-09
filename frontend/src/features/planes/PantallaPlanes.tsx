@@ -1264,7 +1264,8 @@ function DetallePlan({
       ['Formato', formatoDe(p).nombre],
       ['Tipo de ejercicio', p.tipo_ejercicio],
       [p.formato === 'F14_CGR' ? 'Modalidad de auditoría' : '', p.formato === 'F14_CGR' ? p.modalidad : ''],
-      ['Fecha de suscripción', formatoCorto(p.fecha_suscripcion)],
+      // Sin la suscripción registrada (plan en formulación, mismo criterio que «Registrar la suscripción») la fecha no se muestra
+      ['Fecha de suscripción', p.estado === 'formulacion' ? '' : formatoCorto(p.fecha_suscripcion)],
       [
         p.formato === 'F14_CGR' ? 'Periodo fiscal' : 'Vigencia auditada',
         p.formato === 'F14_CGR' ? p.periodo_auditado : p.vigencia_pvcft
