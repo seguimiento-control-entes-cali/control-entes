@@ -100,8 +100,9 @@ Pruebas usadas: `plantilla-cgsc.test.ts`, `plantilla-pm01.test.ts`, `paridad-pla
   «All matched files use Prettier code style!», `npm run lint` sin errores y `npm test` «Todas las pruebas pasaron en UTC y
   America/Bogota.» (salida 0; ninguna batería de PGlite omitida; p. ej. 173 verificaciones RLS, 716 del 39-40, 1476 del 49).
 - GitHub antes de esta validación (cde09a7): frontend UTC y Bogotá en verde (102 archivos, 464 pruebas), `pruebas` en
-  verde, `backend · calidad` UTC y Bogotá y `backend-puerta` en ROJO por la huella de planes.ts (corregido aquí). El
-  resultado tras el envío de esta validación se anota en el informe al coordinador.
+  verde, `backend · calidad` UTC y Bogotá y `backend-puerta` en ROJO por la huella de planes.ts (corregido aquí). Tras el envío
+  de esta validación (1e99f5a): TODO en verde: frontend UTC y Bogotá, `pruebas`, `backend · calidad` UTC y Bogotá,
+  `backend-puerta` y `contenedor` (success); `publicar` omitido como siempre; GitHub marca el PR «clean».
 
 ## Lo que queda por verificar
 
