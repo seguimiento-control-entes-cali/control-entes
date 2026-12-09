@@ -313,7 +313,8 @@ window.TG_GUION = [
     }, '3.7'],
     ['Todo validado: el plan vuelve a la dependencia, que lo imprime para la firma del secretario, ordenador del gasto, y del alcalde.', async function (a) {
       a.rotulo('Vuelve a la dependencia para la firma', 'Plan validado');
-      await a.marca(null, { sel: '.pm-head' });
+      // Etiqueta verde «Validado por Control Interno» de un hallazgo (dominio/formulacion.ts:28-31; Formulacion.tsx:124-126)
+      await a.marca(/^Validado por Control Interno$/, { sel: '.pm-formulacion span.pill', padre: 1 });
     }, '3.8']
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)

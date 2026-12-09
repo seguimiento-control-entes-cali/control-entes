@@ -80,7 +80,15 @@
   function cerrarMenu() { var o = document.querySelector('.app.open > .mobile-ov, .app.open .mobile-ov'); if (o) o.click(); }
   async function alAlcance(e) {
     if (!e) return e;
-    if (enMenuOculto(e)) { if (!(await abrirMenu()) || enMenuOculto(e)) console.warn('[demo] aviso · no se pudo abrir el menú del celular'); }
+    if (enMenuOculto(e)) {
+      if (!(await abrirMenu()) || enMenuOculto(e)) { await espera(500); if (enMenuOculto(e)) await abrirMenu(); }
+      if (enMenuOculto(e)) {
+        var sb = e.closest('.sidebar').getBoundingClientRect(), ap = document.querySelector('.app');
+        console.warn('[demo] aviso · no se pudo abrir el menú del celular · frase ' + ((G[paso].frases[frase] || [])[2] || paso + '.' + frase) +
+          ' · menú [' + Math.round(sb.left) + ',' + Math.round(sb.right) + '] · app ' + (ap ? ap.className : 'sin .app') +
+          ' · botón ' + !!document.querySelector('button[aria-label="Abrir menú"]'));
+      }
+    }
     else if (!(e.closest && e.closest('.sidebar'))) cerrarMenu();
     return e;
   }
@@ -236,6 +244,8 @@
       h.style.opacity = '';
       var x = Math.max(4, r.left - p), y = Math.max(4, r.top - p);
       var w = Math.min(innerWidth - 4, r.right + p) - x, hh = Math.min(innerHeight - 4, r.bottom + p) - y;
+      // Celular: el marco termina antes del subtítulo (lo que siga debajo queda fuera del resaltado, no tapado)
+      if (MOVIL.matches && caja.classList.contains('ver') && !caja.classList.contains('arriba')) { var ct = caja.getBoundingClientRect().top - 6; if (y < ct - 24) hh = Math.min(hh, ct - y); }
       if (H.nuevo) { H.x = x; H.y = y; H.w = w; H.h = hh; H.nuevo = false; }
       else { var k = 0.12; H.x += (x - H.x) * k; H.y += (y - H.y) * k; H.w += (w - H.w) * k; H.h += (hh - H.h) * k; }
       h.style.transform = 'translate(' + H.x + 'px,' + H.y + 'px)';

@@ -25,7 +25,6 @@
   #tg-iniciar{padding:16px 26px;font-size:20px;max-width:100%}
   #tg-voznat{font-size:18px}
   .tg-credito{font-size:15px}
-  .tg-credito br{display:none}
 
   /* ---------- Subtítulo: ancho completo abajo, letra 16 px, máximo 3 líneas (el motor parte las frases largas) ---------- */
   #tg-sub{left:calc(var(--tg-sa-l) + 8px)!important;right:calc(var(--tg-sa-r) + 8px);width:auto;transform:none;
@@ -71,6 +70,7 @@
   #tg-lam .vs .flecha{display:none}
   /* Frases grandes */
   #tg-lam .frase,#tg-lam .pregunta{font-size:clamp(26px,8vw,40px)}
+  #tg-lam .frase small,#tg-lam .pregunta small,#tg-lam .cf b small{font-size:max(15px,.42em)}
   #tg-lam .cine{font-size:clamp(24px,7.4vw,38px);max-width:none}
   #tg-lam .marca-ce{font-size:clamp(40px,13vw,66px)}
   #tg-lam .creditos .nombre{font-size:clamp(28px,8.5vw,44px)}
@@ -158,7 +158,6 @@
   #tg-final > div{margin:auto 0}
   #tg-final img{width:90px!important}
   #tg-final .autora{font-size:16px}
-  #tg-final .autora br{display:none}
   #tg-correo{left:calc(var(--tg-sa-l) + 10px);right:calc(var(--tg-sa-r) + 10px);width:auto;top:calc(var(--tg-sa-t) + 12px);transform:translateY(20px);max-height:calc(100dvh - var(--tg-subh,110px) - 40px);overflow-y:auto}
   #tg-correo.ver{transform:none}
   #tg-correo .cab{font-size:14px;overflow-wrap:anywhere}
