@@ -118,8 +118,11 @@ function convertir(md, n, ids) {
           h += `<${tipo}>`;
           pila.push([sang, tipo]);
         } else h += '</li>';
-        h += `<li>${enLinea(m[3])}`;
+        let txt = m[3];
         i++;
+        // une las líneas de continuación para que el énfasis (**…**) no se corte entre líneas
+        while (i < L.length && /^\s{2,}\S/.test(L[i]) && !/^\s*([-*]|\d+\.)\s+/.test(L[i]) && !/^\s*```/.test(L[i])) txt += ' ' + L[i++].trim();
+        h += `<li>${enLinea(txt)}`;
       }
       while (pila.length) h += `</li></${pila.pop()[1]}>`;
       continue;
