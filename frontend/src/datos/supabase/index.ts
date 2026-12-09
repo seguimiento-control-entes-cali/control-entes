@@ -20,6 +20,7 @@ import {
 } from '../../dominio/planes-memoria';
 import type { ArchivoInventario } from '../../dominio/respaldo-archivos';
 import { rutaSoporte } from '../../dominio/requerimientos';
+import { rutaPlanFirmado } from '../../dominio/plan-firmado';
 import { rutaPlantilla } from '../../dominio/oficio-respuesta';
 import type {
   Accion,
@@ -624,6 +625,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const v31 = !(await sb.from('pm_acciones').select('daci_verificacion').limit(1)).error;
         // Script 43 (registrar la suscripción con nombre y cargo de quien firmó): si falta, se suscribe como antes
         const v43 = !(await sb.from('pm_planes').select('suscrito_nombre').limit(1)).error;
+        // Script 51 (suscripción de un PM_01 con las dos firmas y el plan firmado): si falta, se registra como con el 43
+        const v51 = v43 && !(await sb.from('pm_planes').select('plan_firmado_doc_id').limit(1)).error;
         return {
           planes,
           hallazgos,
@@ -635,6 +638,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           v28,
           v31,
           v43,
+          v51,
           prorrogas,
           informes,
           documentos
@@ -717,6 +721,29 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const { data, error } = await sb.rpc('pm_marcar_sia', { p_plan: planId, p_fecha: fecha });
         if (error) throw errorPlanes(error);
         return Number(data ?? 0);
+      },
+      // Script 51: el PDF va al depósito «archivo» en <plan>/plan_firmado_<hora>.pdf con la sesión de quien carga
+      // (la base exige que sea suyo y sin usar, como el 47); si el registro falla, se borra
+      async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
+        const buf = await archivo.arrayBuffer();
+        const sha = await huellaArchivo({ arrayBuffer: () => Promise.resolve(buf) });
+        const path = rutaPlanFirmado(planId, Date.now());
+        const up = await sb.storage
+          .from('archivo')
+          .upload(path, buf, { contentType: 'application/pdf', upsert: false });
+        if (up.error) throw new ErrorDatos('otro', 'No se pudo subir el PDF: ' + up.error.message);
+        const { data, error } = await sb.rpc('pm_cargar_plan_firmado', {
+          p_plan: planId,
+          p_path: path,
+          p_sha256: sha,
+          p_tamano: buf.byteLength,
+          p_ordenador_gasto: ordenadorGasto
+        });
+        if (error) {
+          await sb.storage.from('archivo').remove([path]);
+          throw errorPlanes(error);
+        }
+        return String(data);
       },
       async buscarInforme(contraloria, numero) {
         const { data, error } = await sb.rpc('pm_buscar_informe', {

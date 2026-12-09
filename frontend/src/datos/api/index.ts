@@ -53,6 +53,7 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
     'enviarFormulacion',
     'revisarFormulacion',
     'marcarSia',
+    'cargarPlanFirmado',
     'restaurar'
   ],
   sistema: ['registrarError', 'guardar', 'probarResumen', 'crearRespaldo', 'marcarRevisado'],
@@ -384,6 +385,14 @@ export function datosApi(c: ClienteApi): DatosApi {
           json: { fecha }
         });
         return Number(r.hallazgos ?? 0);
+      },
+      // Script 51: el backend aún no tiene la ruta para cargar el plan firmado (pendiente, como la escritura del 43);
+      // con el backend, /planes/datos no trae v51 y la 3.0 no ofrece la carga.
+      async cargarPlanFirmado() {
+        throw new ErrorDatos(
+          'otro',
+          'Cargar el plan firmado aún no está disponible por el servidor de la aplicación'
+        );
       },
       async buscarInforme(contraloria, numero) {
         const filas = await oVacio(

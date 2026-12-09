@@ -358,6 +358,12 @@ export interface RepositorioPlanes {
   revisarFormulacion(hallazgoId: string, estado: 'validado' | 'devuelto', observacion: string): Promise<void>;
   /** Registra la fecha en que se cargaron en el SIA los hallazgos validados del plan; devuelve cuántos. */
   marcarSia(planId: string, fecha: string): Promise<number>;
+  /**
+   * Script 51: la dependencia carga el plan firmado (PDF con las dos firmas del PM_01) y el nombre del ordenador del
+   * gasto que firmó. Sube el PDF al depósito «archivo» y lo registra con pm_cargar_plan_firmado; devuelve el id del
+   * documento. Control Interno registra después la suscripción.
+   */
+  cargarPlanFirmado(planId: string, archivo: ArchivoSoporte, ordenadorGasto: string): Promise<string>;
   /** ¿Ya se cargó un informe con ese número en esa contraloría? (aunque el plan sea de otra dependencia) */
   buscarInforme(
     contraloria: string,

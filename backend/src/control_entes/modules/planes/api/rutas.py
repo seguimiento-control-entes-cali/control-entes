@@ -86,6 +86,7 @@ class PlanRespuesta(BaseModel):
     observaciones: str
     ordenador_gasto: str
     periodo_auditado: str
+    plan_firmado_doc_id: str | None
     plan_origen_id: str | None
     puntaje_cgsc: float | None
     radicado_orfeo: str
