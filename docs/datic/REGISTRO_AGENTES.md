@@ -279,6 +279,7 @@ este agente).
 | 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Actualizar los 5 manuales (Word y PDF) al 8-dic-2026, con el flujo de firma corregido | `docs/manuales-al-dia-8dic` |
 | 8-dic-2026 | Validador | Opus | Validar los 5 manuales (cifras de B-44, flujo de firma según el dictamen, estado del 43, formato) y corregir en la misma rama | PR #160 |
+| 9-dic-2026 | Validador | Opus | Revisión independiente de la demo DATIC con voz: pantalla cortada en 5 tamaños de portátil y proyector, y claridad de roles con tres miradas (ingeniero DATIC, espectador, experto en Control Interno) | `docs/revision-demo-tres-miradas` |
 
 ## Excluido (no es de este proyecto)
 
