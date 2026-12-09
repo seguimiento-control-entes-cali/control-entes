@@ -84,6 +84,8 @@ Rutas: cada pantalla es `/#/<id>` (`Marco.tsx:238-298`). Cambio de perfil: funci
 
 ### Capítulos 0 y 1 · El por qué, el problema, la idea y cómo funciona (0:00-2:20)
 
+> **Cambiado el 9-dic-2026** (pedidos de Erika): la voz vigente de este capítulo está en §4e y en `fuente/guion-datic.js`; la tabla de abajo es la del 8-dic.
+
 **CAMBIO DE ERIKA (8-dic-2026, noche, por el coordinador)**: reemplaza los capítulos 0 y 1 anteriores. Apertura cinemática y
 sobria: fondo oscuro, palabras al ritmo de la voz, íconos que entran uno a uno, diagrama «Antes» (ORFEO → Secretaría
 Privada → Control Interno → Excel con filas que se desplazan y fechas que se ponen rojas) y una transición en la que el
@@ -182,6 +184,8 @@ fila «Cabeceras y CSP»), los 54 avisos de Supabase (`SEGURIDAD.md:51`). Si DAT
 
 ### Capítulo 5 · Arquitectura en tres diagramas, y carga (CAMBIO de Erika, 8-dic-2026, noche)
 
+> **Cambiado el 9-dic-2026** (pedidos de Erika): la voz vigente de este capítulo está en §4e y en `fuente/guion-datic.js`; la tabla de abajo es la del 8-dic.
+
 Tres diagramas que se arman pieza por pieza al ritmo de la voz, con cables que se encienden. **Cada pieza lleva la
 etiqueta de su tecnología con la versión leída del repositorio** (tabla del §8); la voz nombra solo las principales.
 Reemplazan las frases 5.1, 5.2, 5.4 (81 ataques: queda en el expediente) y 5.8 (el interruptor entra en el diagrama 2).
@@ -199,6 +203,8 @@ Reemplazan las frases 5.1, 5.2, 5.4 (81 ataques: queda en el expediente) y 5.8 (
 | 5.7b | «Con diez veces más datos al principio no cumplía. Encontramos las causas: una regla de permisos que se evaluaba fila por fila y un solo proceso del servidor. Las corregimos, y hoy cumple: doscientas cuarenta personas, en menos de un segundo.» | Barras ×10 · 240: «Antes · 1 proceso» p95 15,8 s (roja; 1 copia y 10 conexiones, PRUEBA_CARGA_B44.md:207-216) y «Después · 2 procesos + script 49» p95 0,55 s (verde; 2 procesos y 20 conexiones, con RS-1); dos causas corregidas; 0 errores del servidor en 21.258 peticiones; línea pequeña: «Con cien veces más datos todavía no cumple: siguiente tarea de rendimiento.» (corrida 48196552958: p95 6,5-10,2 s, 1.667 de 14.760 con 5xx) | `PRUEBA_CARGA_B44.md:232`; corrida 48195219361 de backend-carga.yml (main ccf4d49), leída por el coordinador el 8-dic-2026 |
 
 ### Capítulo 6 · Cómo se construyó: los agentes que más pesaron (CAMBIO de Erika, 8-dic-2026, noche)
+
+> **Cambiado el 9-dic-2026** (pedidos de Erika): la voz vigente de este capítulo está en §4e y en `fuente/guion-datic.js`; la tabla de abajo es la del 8-dic.
 
 Galería de 7 tarjetas (rol → lo que encontró o construyó → impacto con una cifra real, con su fuente en la tarjeta).
 Se descartó la tarjeta del abogado de control fiscal: su hallazgo inicial (Ley 42 de 1993, art. 101 derogado) resultó incorrecto: la C-209 de 2023 lo revivió; además no está en el
@@ -436,6 +442,53 @@ No se cambió: ninguna cifra, el crédito (7.7-7.8b), los datos de la app. No se
 | 390x844 (iPhone) | 64 | sí | 0 | 0 | ver nota | 0 | 0 |
 
 Quedan solo avisos que no tapan nada: la palabra pequeña del rótulo en 13 px (la herramienta marca bajo 14 px; el revisor propuso 13), las barras de desplazamiento propias de la app (menú y ventana «Nuevo requerimiento», que la demo no cambia) y la portada con desplazamiento en 1280x600. En el iPhone, las láminas largas del capítulo 5, 6 y 7.0 se desplazan dentro de su panel (diseño de §8 de CONSTRUCCION): la herramienta del revisor las cuenta como «más altas que la pantalla», pero lo último que aparece siempre queda a la vista. La herramienta del constructor (`dispositivos.mjs`) en el iPhone dio 64 frases, 0 faltas, 0 excepciones y 1 aviso intermitente: en la 1.6 el resaltado de «8 por vencer» se midió bajo el subtítulo durante la animación (en la captura se ve a la vista; la 1.6 no cambió en esta ronda y la otra herramienta, con el mismo armado, no lo marcó). **Por verificar** en el portátil de Erika con F11 y sin F11.
+
+### 4e. Pedidos de Erika del 9-dic-2026 (servidor propio, cadena de controles, IA, hallazgos y ejemplo de secretaría)
+
+Pedidos recibidos por el coordinador. Topes: el bloque «cómo está construida por dentro» (capítulos 5 y 6) crece como
+máximo unos 40 s; la apertura (hallazgos y umbral) unos 10-20 s; el ejemplo de secretaría unos 3-4 s, aparte. Las fuentes
+de la voz están en los comentarios de `fuente/guion-datic.js` junto a cada frase.
+
+| #    | Voz (texto exacto)                                                                                                                                                                                       | Dónde                                    | Fuente principal                                                                                                                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1b | «Todo hallazgo de la Contraloría es administrativo y va al plan de mejoramiento. Además, puede tener incidencia fiscal, disciplinaria, penal u otra. La aplicación registra esa incidencia y sus traslados.» | Apertura, después de la 0.1 (organismos) | `FUENTES_NORMATIVAS_DEMO.md` (Res. CGSC 24.043 de 2024 art. 2 par. único y art. 3; `13_planes_mejoramiento.sql:51-52`, `20_…sql:33-37`, `18_…sql:14-24`, `planes.ts:26-33`)        |
+| 0.1c | «Si el plan obtiene menos de 80 puntos, la Contraloría de Cali debe solicitar un proceso sancionatorio. La aplicación calcula una calificación estimada para verlo a tiempo.»                                   | Apertura, después de la 0.1b             | `FUENTES_NORMATIVAS_DEMO.md` (Res. 24.043 art. 17; Ley 42 de 1993 arts. 99-104 y C-209 de 2023; `planes.ts:399`, `:431-443`; `PantallaPlanes.tsx:1245-1257`)                        |
+| 1.14 | «Para ver cómo trabaja una secretaría, tomamos como ejemplo la Secretaría de Salud Pública. Así la ve su enlace.» (antes: «Así lo ve el enlace de la Secretaría de Salud.»)                                  | Inicio de «Con los ojos del enlace»      | Nombre en pantalla: `frontend/src/datos/demo/catalogos-semilla.ts:179-180` (dependencia 21 de la cuenta enlace.demo) y captura de la 1.15; rótulo «Enlace · Ejemplo: Secretaría de Salud Pública» también en el capítulo de planes |
+| 5.3b | «Ya corre, provisional, en nuestro servidor en la nube: control-entes-backend-prueba, en Render, en Virginia, la región de la base.»                                                                     | Diagrama 2, después de la 5.3            | CLAUDE.md del proyecto:387, :458-464, :470; `docs/backend/SCRIPT_51.md:90`                                                                                                        |
+| 5.3c | «Hoy está en preproducción, con la base de prueba; DATIC decide si sigue ahí o pasa a los servidores de la Alcaldía.»                                                                                    | Diagrama 2                               | CLAUDE.md:460-464 (variables de control-entes-prueba; la 3.0 no apunta al backend); decisión P-15 (CLAUDE.md, «DECISIÓN de Erika (8-dic-2026)»)                                     |
+| 6.0a | «¿Por qué agentes? Para trabajar como un equipo completo, donde nadie se revisa a sí mismo.»                                                                                                              | Lámina nueva «cadena de controles»       | CLAUDE.md:22; `DOCUMENTO_DATIC.md:568-569`                                                                                                                                         |
+| 6.0b | «Primero, un agente construye cada cambio en una rama aparte.»                                                                                                                                            | Tarjeta 1                                | CLAUDE.md:40-41, :549-551                                                                                                                                                          |
+| 6.0c | «Otro agente, distinto, lo valida: repite las pruebas y daña el código a propósito, para ver si lo detectan.»                                                                                              | Tarjeta 2                                | CLAUDE.md:22; `VALIDACION_PR_161.md:25`, `:62-80` (13 mutaciones; 3 sobrevivían y el validador agregó la prueba); `VALIDACION_PR_162.md:61` (26/26)                                  |
+| 6.0d | «GitHub corre las pruebas obligatorias: sin verde, no se une. Y un auditor tipo DATIC revisa cada bloque.»                                                                                                 | Tarjetas 3 y 4                           | CLAUDE.md:105-107 (pruebas, frontend UTC, frontend America/Bogota y backend-puerta), :551; CLAUDE.md:27-29; `AUDITORIA_DATIC_BLOQUE_C.md:61` (AD-42)                                  |
+| 6.0e | «La base cambia primero en prueba y luego en producción. Y todo queda en GitHub.»                                                                                                                         | Tarjetas 5 y 6 y la regla                | CLAUDE.md:528, :533, :541; CLAUDE.md:40-44; `REGISTRO_AGENTES.md`                                                                                                                  |
+| 6.0f | «Se desarrolló con inteligencia artificial, con Claude Code; pero al funcionar no la usa: no envía datos a ningún servicio de IA, y sus reglas son código y base de datos revisables.»                   | Lámina nueva «Para construir, no para funcionar» | `GOBIERNO_Y_OPERACION.md:290-292`; `PREGUNTAS_FRECUENTES_TI.md:257-263`; búsqueda en el código (abajo)                                                                   |
+| 6.1  | «Algunos aportes: el auditor halló cuarenta y dos puntos; seguridad se corrigió el mismo día; y los expertos en normas y en Control Interno cambiaron el rumbo.» (reúne las antiguas 6.1 a 6.4)             | Galería (sin cambios en las tarjetas)    | Las mismas de la galería (§3, capítulo 6)                                                                                                                                         |
+| 6.6  | «Al nueve de diciembre, doscientos cuatro agentes, entre ellos uno de pruebas integrales. La dirección y las decisiones fueron de Erika.» | Lámina: 204 (conteo por validar) y el último corte validado (141: 67 validadores, 50 implementadores, 24 de análisis) | Conteo del constructor (abajo); `REGISTRO_AGENTES.md:12-17`, `:21-24`; CLAUDE.md:399 |
+| 1.3d | «La Política de Gobierno Digital del Gobierno nacional pide a las entidades procesos digitales y automatizados. Así, el seguimiento dejó el Excel por muestreo y pasó a este tablero.» | Entre la 1.2 y la 1.6 | `FUENTES_NORMATIVAS_DEMO.md` (Decreto 767 de 2022); la 0b.6 pasa a «Por eso, este proceso pasó del papel a una pantalla.» |
+| 3.6  | «Con las dos firmas, la dependencia carga el PDF firmado y Control Interno registra la suscripción; quien cargó el PDF no la registra. Sin todo validado, la pantalla y la base de datos lo impiden.» | Lámina «Regla en dos capas» con la nota del script 51 | `51_suscripcion_dos_firmas.sql:196-203`; `SCRIPT_51.md:9-10` |
+| 3.10 | «El informe ejecutivo, el histórico y el cumplimiento por secretaría muestran cómo responde la Administración y qué sigue abierto, por dependencia. Así, al terminar el periodo, el empalme y el acta de informe de gestión parten de datos, y los pendientes pueden cerrarse antes.» | Despacho: /informe y /cumplimiento | `FUENTES_NORMATIVAS_DEMO.md` (Ley 951 de 2005) |
+| 5.7c | «Dos causas: una regla de permisos fila por fila y un solo proceso del servidor. Corregidas, con diez veces los datos de hoy cumple; con cien veces todavía no, y ya trabajamos en ello.» | Diagrama de carga | CLAUDE.md, «B-44 VOLUMEN TRAS EL 49» (corridas 48195219361 y 48196552958) |
+
+Además: 5.6a pasa a «Todo vive en un repositorio, con sus pruebas.» (la cadena del capítulo 6 ya explica cómo se prueba cada
+cambio); salen las antiguas 6.2 a 6.4 (su contenido quedó en la 6.1). La caja «Backend propio» del diagrama 2 dice ahora
+«Contenedor Docker en Render · control-entes-backend-prueba · Preproducción · Virginia» y se ilumina en la 5.3b.
+
+**Búsqueda de IA en el código que corre** (constructor, 9-dic-2026, `origin/main` e0007f8):
+`git grep -n -i -E "anthropic|claude|openai|inteligencia artificial" origin/main -- frontend/src src/js backend/src supabase`
+da 9 líneas, todas comentarios que citan el archivo `CLAUDE.md` (p. ej. `backend/src/control_entes/core/auth_config.py:41`,
+`supabase/37_rol_aplicacion.sql:19`); ninguna llamada a un servicio de IA. `frontend/package.json`, `package.json` y
+`backend/pyproject.toml` no tienen librerías de IA (búsqueda de anthropic, openai, claude, langchain, gemini).
+
+**Cifra de agentes (cambiada por indicación del coordinador: «si cuentas tú una cifra más reciente, usa esa»):** la demo dice
+**204 al 9-dic-2026, 7:22 a. m.** Conteo del constructor con el método de `REGISTRO_AGENTES.md`: 205 archivos
+`subagents/agent-*.meta.json` en la carpeta del proyecto en `~/.claude/projects/`; menos el excluido («Leer consolidado CNE
+declaraciones», web-fetch, Haiku) = **204** (incluye a este agente; 197 general-purpose y 7 web-fetch del proyecto; 158 Opus,
+39 Sonnet y 7 Haiku). **Por validar** (otro agente debe repetirlo) y **no coincide** con `PRESENTACION_DATIC.md:108`,
+`DOCUMENTO_DATIC.md:571` y `PREGUNTAS_FRECUENTES_TI.md:263` (141, cuarto corte) ni con `REGISTRO_AGENTES.md:12-17` (155, sin
+validar): hay que llevar el quinto corte a esos documentos. La lámina conserva el último corte validado (141 y su desglose).
+Scripts: 47 numerados (01 a 51, sin 11, 35, 42 ni 50; `git ls-tree origin/main` e0007f8) en las láminas 5.6a y 7.0 (antes 45).
+Tablas: 27 en el repositorio (`create table` en los scripts; `MODELO_DE_DATOS.md:36`) y 26 en producción, que no tiene
+`pm_avisos` (script 24 no instalado a propósito, CLAUDE.md «Qué es la aplicación»).
 
 ## 5. Lo que se recortó y por qué (para el PDF)
 

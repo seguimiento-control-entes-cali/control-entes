@@ -366,3 +366,26 @@ En la 3.7 sigue el aviso de la app «Formulación validada: la dependencia ya pu
 - Si se valida el quinto corte de agentes (155) o cambian las cifras de carga o el script 49 antes del 11-dic, actualizar
   las láminas 5.7 y 6.2 con su fuente.
 - La portada de la lámina 7.6 es una representación del expediente (no la página real del PDF); lleva el nombre del archivo.
+
+## 10. Pedidos de Erika del 9-dic-2026: estado (constructor; SIN VALIDAR)
+
+Detalle de voces y fuentes: `GUION_DEMO_DATIC_FINAL.md` §4e y `FUENTES_NORMATIVAS_DEMO.md`. Armado de prueba en la carpeta
+temporal (`scratchpad/demo9dic/`), nunca copiado al escritorio ni a presentaciones hasta validarlo.
+
+| Pedido | Estado en `fuente/guion-datic.js` | Falta |
+|---|---|---|
+| A · Servidor propio (Render) | HECHO: 5.3b y 5.3c; caja «Backend propio» con control-entes-backend-prueba, Render, preproducción, Virginia, iluminada | Medir el segundo exacto con voz |
+| B · IA y agentes | HECHO: 6.0a-6.0f (por qué agentes, cadena de 6 controles, desarrollada con Claude Code y funciona sin IA; búsqueda en el código: 0 usos); 6.1 fundida; 6.6 con 204 agentes (conteo del 9-dic 7:22 a. m., por validar) | Validar el conteo y llevarlo a presentación y expediente (dicen 141) |
+| C · Hallazgos y sancionatorio | HECHO: 0.1b y 0.1c («debe solicitar»), lámina de tipos y umbral | — |
+| Ejemplo de secretaría | HECHO: 1.14 «…tomamos como ejemplo la Secretaría de Salud Pública…», rótulo «Enlace · Ejemplo: Secretaría de Salud Pública» también en planes (3.x) | — |
+| Digitalización | HECHO: 1.3d (Decreto 767 de 2022) y 0b.6 sin repetir; FUENTES:12 corregido | Medir en pantalla |
+| Informes y empalme | HECHO: 3.10 con el Despacho (/informe y /cumplimiento) | Comprobar en pantalla que el informe se vea bien y no se corte a 1280x600 |
+| Correcciones del revisor | HECHO: 3.6 con el PDF firmado y quien cargó no registra (51:196-203); 5.7c ×10 sí, ×100 todavía no; 26 tablas verificadas (27 en el repositorio menos pm_avisos); 47 scripts (01 a 51) en 5.6a y 7.0 | — |
+
+Medición sin voz (antes de digitalización, informes y correcciones del revisor), armado 9ff5f808…: 1280x600 con 71 frases,
+`[demo] FIN`, 0 faltas, 0 excepciones, 0 elementos no encontrados y solo los avisos de siempre (letra del rótulo a 13 px y
+barra del menú de la app). Antes, con la frase del servidor en una sola frase de 3 líneas, la 5.3b tapaba la fila de los
+interruptores: se partió en 5.3b y 5.3c y se acortaron los renglones de la caja.
+
+**Falta (todo):** armar de nuevo con los últimos cambios; medir 1280x600, 1366x657 y 390x844; pasada con voz y duración
+total y por bloque (antes: 6:30; capítulos 5 y 6: 92 s, `scratchpad/pasada/registro.txt`); validación por otro agente.

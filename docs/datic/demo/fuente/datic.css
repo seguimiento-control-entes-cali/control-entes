@@ -395,3 +395,4 @@ body:has(#tg-telon.ver) #tg-sub{z-index:100005}
   #tg-lam .cadena .tj{padding:8px 12px}
   #tg-lam .cadena .tj i.fa-solid{display:none}
 }
+#tg-lam .tipos-h .umbral{font-family:inherit;font-size:clamp(16px,1.3vw,20px)}

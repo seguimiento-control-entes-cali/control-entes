@@ -62,7 +62,7 @@ var TRANSFORMACION = [
     a.clase('.papel .medidor', 'llena');
     rotuloPP(a, 'La Contraloría califica la efectividad del plan', 'Resolución REG-ORG-0073 de 2026 de la CGR, art. 75');
   }, '0b.5'],
-  ['Por eso, en la transformación digital de la Alcaldía, este proceso pasó del papel a una pantalla.', async function (a) {
+  ['Por eso, este proceso pasó del papel a una pantalla.', async function (a) {
     rotuloPP(a, 'Transformación digital', 'Decreto 767 de 2022 · Plan de Desarrollo de Cali 2024-2027 (DATIC)');
     await a.espera(3600); a.ver(1); await a.espera(300); a.ver(2);
   }, '0b.6']
@@ -153,11 +153,11 @@ window.TG_GUION = [
         '<div class="roles it">' + chip('Administrativo (todos)', 'sel') + '</div>' +
         '<div class="roles it">' + chip('incidencia fiscal') + chip('disciplinaria') + chip('penal') + chip('otra') + '</div>' +
         '<p class="lead it" style="text-align:center;margin:14px auto 0">La aplicación registra la incidencia y sus traslados</p>' +
-        '<div class="plazo it umbral"><i class="fa-solid fa-gauge-high"></i> Menos de 80 puntos: la Contraloría de Cali pide abrir un proceso sancionatorio · la app calcula una calificación estimada</div>' +
+        '<div class="plazo it umbral"><i class="fa-solid fa-gauge-high"></i> Menos de 80 puntos: la Contraloría debe solicitar un proceso sancionatorio · la app estima la calificación</div>' +
         L.fuente('Res. CGSC 1000.30.00.24.043 de 2024 arts. 2 par. único, 3 y 17 · 13_planes_mejoramiento.sql:51-52 · 20_norma_cgsc_y_memoria.sql:33-37 · 18_planes_pdf_y_traslados.sql:14-24'), { oscuro: true });
       a.ver(0); await a.espera(2600); a.ver(1); await a.espera(3200); a.ver(2);
     }, '0.1b'],
-    ['Si el plan obtiene menos de 80 puntos, la Contraloría de Cali pide abrir un proceso sancionatorio. La aplicación calcula una calificación estimada para verlo a tiempo.', async function (a) {
+    ['Si el plan obtiene menos de 80 puntos, la Contraloría de Cali debe solicitar un proceso sancionatorio. La aplicación calcula una calificación estimada para verlo a tiempo.', async function (a) {
       a.ver(3); await a.espera(2600); a.clase('.umbral', 'rojo');
     }, '0.1c'],
     ['Antes, cada solicitud llegaba por ORFEO y la Secretaría Privada la pasaba a Control Interno.', async function (a) {
@@ -175,6 +175,14 @@ window.TG_GUION = [
         L.fuente('Ilustración con datos de ejemplo · RESUMEN_EJECUTIVO.md:9-10'), { oscuro: true });
       await a.espera(1500); a.clase('.hoja', 'vence');
     }, '1.2'],
+    // DIGITALIZACIÓN (Erika, 9-dic-2026; texto verificado por el experto): Decreto 767 de 2022, art. 2.2.9.1.2.1, línea 4.1
+    // («servicios y procesos digitales, automatizados, accesibles, adaptativos») y art. 2.2.9.1.1.2 (sujetos obligados).
+    ['La Política de Gobierno Digital del Gobierno nacional pide a las entidades procesos digitales y automatizados. Así, el seguimiento dejó el Excel por muestreo y pasó a este tablero.', async function (a) {
+      await a.lamina('<div class="centro">' + L.cab('Decreto 767 de 2022 · Política de Gobierno Digital', 'Procesos <em>digitales y automatizados</em>') +
+        '<p class="lead it" style="text-align:center;margin:18px auto 0">Del Excel por muestreo a un tablero</p>' +
+        L.fuente('Decreto 767 de 2022, art. 2.2.9.1.2.1 línea 4.1 y art. 2.2.9.1.1.2') + '</div>', { oscuro: true });
+      await a.espera(2600); a.ver(0);
+    }, '1.3d'],
     // Transición: el escudo «abre» la app real en vivo (motor: telon + revelar) y M1: «Reproducir» (PantallaMando.tsx:323-324)
     ['Por eso nació Control de Entes: un tablero que responde esa pregunta al abrirlo.', async function (a) {
       a.telon(); await a.espera(150); await a.lamina(null);
@@ -358,12 +366,13 @@ window.TG_GUION = [
     }, '3.8'],
     // 3.6 (RITMO): pantalla partida con el MISMO mensaje en la pantalla (dominio/planes-oficio.ts:85-86) y en la base
     // (supabase/40_suscribir_y_autovalidacion.sql:421), copiado del código de la rama del 43 (fe1d99c).
-    ['Con las dos firmas, Control Interno registra la suscripción; sin todo validado, la pantalla y la base de datos lo impiden.', async function (a) {
+    ['Con las dos firmas, la dependencia carga el PDF firmado y Control Interno registra la suscripción; quien cargó el PDF no la registra. Sin todo validado, la pantalla y la base de datos lo impiden.', async function (a) {
       await a.lamina(L.cab('Regla en dos capas', 'Sin todo validado, <em>no se registra la suscripción</em>') + '<div class="g2 dos-capas">' +
         '<div class="tj it"><i class="fa-solid fa-display"></i><b>En la pantalla</b><code>Faltan ${n} hallazgo(s) por validar por Control Interno: ${lista}.</code></div>' +
         '<div class="tj it oro"><i class="fa-solid fa-database"></i><b>En la base de datos</b><code>raise exception \'Faltan % hallazgo(s) por validar por Control Interno: %.\'</code></div></div>' +
-        L.fuente('frontend/src/dominio/planes-oficio.ts:85-86 · supabase/40_suscribir_y_autovalidacion.sql:421'), { vidrio: true });
-      a.ver(0); await a.espera(1500); a.ver(1);
+        '<p class="nota it">Script 51: la dependencia carga el PDF firmado; Control Interno registra la suscripción; quien cargó el PDF no la registra.</p>' +
+        L.fuente('frontend/src/dominio/planes-oficio.ts:85-86 · supabase/40_suscribir_y_autovalidacion.sql:421 · supabase/51_suscripcion_dos_firmas.sql:196-203 · docs/backend/SCRIPT_51.md:9-10, :43-48'), { vidrio: true });
+      a.ver(2); await a.espera(2800); a.ver(0); await a.espera(1500); a.ver(1);
     }, '3.6']
   ] },
   // M6: el Despacho (rol alcalde) no edita planes: solo admin y Control Interno (dominio/planes.ts:712; PantallaPlanes.tsx:97, :1561-1575)
@@ -373,7 +382,14 @@ window.TG_GUION = [
       // Se marca la barra sin botones de edición (solo «Exportar formato»), no la cabecera del plan con sus fechas
       await a.marca(null, { sel: '.pm-top' });
       a.rotulo('Solo consulta: la firma la trae la dependencia', 'Despacho del Alcalde');
-    }, '3.9']
+    }, '3.9'],
+    // INFORMES Y EMPALME (Erika, 9-dic-2026; texto verificado por el experto): Ley 951 de 2005, arts. 1, 4 y 10 par. 1;
+    // Directiva 015 de 2023 de la Procuraduría. En la app: menú «Informe ejecutivo», «Histórico de radicados» y «Cumplimiento por
+    // secretaría» (dominio/menu.ts:23-82; supervisión: admin, alcalde y Control Interno) y el texto del informe (dominio/informe.ts:166-198).
+    ['El informe ejecutivo, el histórico y el cumplimiento por secretaría muestran cómo responde la Administración y qué sigue abierto, por dependencia. Así, al terminar el periodo, el empalme y el acta de informe de gestión parten de datos, y los pendientes pueden cerrarse antes.', async function (a) {
+      await a.lamina(null); await a.ir('/informe'); a.rotulo('Informes · seguimiento y empalme (Ley 951 de 2005)', 'Informe ejecutivo');
+      await a.espera(6500); await a.ir('/cumplimiento'); a.rotulo('Informes · seguimiento y empalme (Ley 951 de 2005)', 'Cumplimiento por secretaría');
+    }, '3.10']
   ] },
 
   // ===== CAPÍTULO 4 · SEGURIDAD E INTEGRIDAD (5:20-7:10) =====
@@ -458,7 +474,7 @@ window.TG_GUION = [
       await a.lamina('<div class="arq2">' + L.cab('Diagrama 2 · Backend', 'Hoy y <em>mañana</em>') +
         '<div class="arq-fila hoy"><span class="arq-et it">Hoy</span>' + CAJA('Navegador', 'La 3.0', ['GitHub Pages'], '', ['supabase-js 2.118.0']) + CABLE('HTTPS') + supa() + '</div>' +
         '<div class="arq-fila manana"><span class="arq-et it">Mañana</span>' + CAJA('Navegador', 'La misma 3.0', ['Sin cambios para el usuario']) + CABLE('HTTPS') +
-        CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker', '<span class="srv">Render: control-entes-backend-prueba</span>', '<span class="srv">Preproducción, base de prueba · Virginia</span>'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
+        CAJA('Backend propio', 'Python y FastAPI', ['Contenedor Docker en Render', '<span class="srv">control-entes-backend-prueba</span>', '<span class="srv">Preproducción · Virginia</span>'], 'nuevo', ['Python 3.12.16', 'FastAPI 0.165.0', 'Starlette 1.10.0', 'Uvicorn 0.55.0', 'asyncpg 0.32.0', 'Pydantic 2.14.4', 'PyJWT 2.15.1 (ES256)', 'uv 0.13.12']) + CABLE('rol ce_app') + supa() + '</div>' +
         '<div class="escudos">' + ESCUDO('fa-key', 'Token verificado con claves públicas (JWKS)') + ESCUDO('fa-user-lock', 'Rol limitado ce_app, con RLS') +
           ESCUDO('fa-weight-hanging', 'Tope de tamaño del cuerpo (413)') + ESCUDO('fa-link', 'Auditoría encadenada') + '</div>' +
         '<div class="g4 grupos">' + SW('Lectura', '2 días') + SW('Requerimientos', '2 días') + SW('Planes', '3 días') + SW('Sistema y cuentas', '1 día') + '</div>' +
@@ -474,10 +490,11 @@ window.TG_GUION = [
     // https://control-entes-backend-prueba.onrender.com con /salud 200 (:462-463) y /salud/lista «base ok» (:470); Supabase en
     // us-east-1 (:387); la 3.0 NO apunta a él (:463-464); variables de control-entes-prueba (:460-461). En el repositorio:
     // docs/backend/SCRIPT_51.md:90 (origin/main e0007f8). La voz dice PREPRODUCCIÓN: hoy usa la base de prueba con datos ficticios.
-    ['Ya corre, provisional, en nuestro servidor en la nube: control-entes-backend-prueba, en Render, en Virginia, la región de la base. Hoy, en preproducción con la base de prueba; DATIC decide si sigue ahí o pasa a la Alcaldía.', function (a) {
+    ['Ya corre, provisional, en nuestro servidor en la nube: control-entes-backend-prueba, en Render, en Virginia, la región de la base.', function (a) {
       document.querySelectorAll('#tg-lam .srv').forEach(function (e) { e.classList.add('luz'); });
       a.clase('.manana .caja.nuevo', 'srv-luz');
     }, '5.3b'],
+    ['Hoy está en preproducción, con la base de prueba; DATIC decide si sigue ahí o pasa a los servidores de la Alcaldía.', function () {}, '5.3c'],
     ['Cuatro candados: identidad verificada, permisos mínimos, límite de tamaño y auditoría encadenada.', async function (a) {
       await a.espera(700); await VER(a, '.escudo', 800); a.encender('.escudo');
     }, '5.4'],
@@ -486,13 +503,13 @@ window.TG_GUION = [
       var carp = function (n, s) { return '<div class="carp it"><i class="fa-solid fa-folder"></i><b>' + n + '</b><span>' + s + '</span></div>'; };
       var dom = function (n, t) { return '<div class="dom it"><b>' + n + '</b><span>' + t + '</span></div>'; };
       await a.lamina(L.cab('Diagrama 3 · Estructura', 'Un repositorio, <em>una base</em>') + '<div class="arbol">' +
-        carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '45 scripts numerados (01 a 49) e instalador 00 · probados con PGlite 0.5.15') +
+        carp('frontend/', 'La 3.0 · Vitest 4.1.12, ESLint 9.29.0, Prettier 3.3.3') + carp('backend/', 'FastAPI en Docker · pytest 9.2.0, ruff 0.17.6, mypy 2.4.1') + carp('supabase/', '47 scripts numerados (01 a 51) e instalador 00 · probados con PGlite 0.5.15') +
         carp('tests/', 'Reglas, permisos y base · Node 22') + carp('docs/', 'Expediente, diseño y validaciones') + carp('.github/workflows/', 'GitHub Actions: 8 flujos · en UTC y America/Bogota') + '</div>' +
         '<div class="base it"><div class="base-t"><i class="fa-solid fa-database"></i> PostgreSQL · 26 tablas en producción (27 en el repositorio), todas con RLS</div><div class="doms">' +
         dom('Requerimientos', 'requerimientos, entes, dependencias, alertas, notificaciones') + dom('Planes', 'planes, hallazgos, acciones, avances, prórrogas') +
         dom('Histórico, directorio y archivo', 'histórico, cargas, directorio, documentos') + dom('Seguridad', 'perfiles, accesos, auditoría encadenada, eventos') +
         '</div><div class="base-p">Copia completa diaria · se conservan 14</div></div>' +
-        L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (45 scripts 01-49 sin 11, 35, 42 ni 43, más el 00; git ls-tree origin/main ccf4d49) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
+        L.fuente('frontend/package.json:34, :41, :46, :51 · backend/uv.lock (pytest, ruff, mypy) · .github/workflows/frontend.yml:14, :21 · backend.yml:48 · supabase/ (47 scripts 01-51 sin 11, 35, 42 ni 50, más el 00; git ls-tree origin/main e0007f8, 9-dic-2026) · .github/workflows/ (8 .yml) · MODELO_DE_DATOS.md:36 · supabase/huella_esquema.json · respaldo/index.ts:40'));
       await VER(a, '.carp', 260);
     }, '5.6a'],
     ['Veintiséis tablas en producción, todas con permisos por fila, y una copia completa diaria.', async function (a) {
@@ -521,7 +538,7 @@ window.TG_GUION = [
     ['Con diez veces más datos, al principio no cumplía.', async function (a) {
       await a.lamina(LAMINA_57B()); a.ver(0);
     }, '5.7b'],
-    ['Dos causas: una regla de permisos fila por fila y un solo proceso del servidor. Corregidas, hoy cumple.', async function (a) {
+    ['Dos causas: una regla de permisos fila por fila y un solo proceso del servidor. Corregidas, con diez veces los datos de hoy cumple; con cien veces todavía no, y ya trabajamos en ello.', async function (a) {
       a.clase('.b57 .bar.rojo', 'apaga'); await a.espera(500); a.ver(1); await a.espera(1500); await a.verTodo(350);
       a.respiro(600);
     }, '5.7c']
@@ -583,15 +600,15 @@ window.TG_GUION = [
       a.clase('.galeria', 'atenuada'); await VER(a, '.ag', 60); await a.espera(500); LUZ(a, '.ag', [0]); await a.espera(2300); LUZ(a, '.ag', [1]); await a.espera(2100); LUZ(a, '.ag', [3, 5]); await a.espera(2600); LUZ(a, '.ag', [0, 1, 2, 3, 4, 5, 6]);
     }, '6.1'],
     // M12
-    ['Al corte del 8 de diciembre, ciento cuarenta y uno; luego, más, como el de pruebas integrales. La dirección y las decisiones fueron de Erika.', async function (a) {
-      await a.lamina(L.cab('Agentes al cuarto corte (8-dic-2026)', 'Ninguno se aprueba <em>a sí mismo</em>') +
+    ['Al nueve de diciembre, doscientos cuatro agentes, entre ellos uno de pruebas integrales. La dirección y las decisiones fueron de Erika.', async function (a) {
+      await a.lamina(L.cab('Agentes registrados al 9-dic-2026, 7:22 a. m.', 'Ninguno se aprueba <em>a sí mismo</em>') +
         // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
         // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).
-        '<div class="cf oro it corte"><b>141</b><div class="desg"><span>agentes registrados</span>' +
-          '<ul><li><em>67</em> validadores independientes</li><li><em>50</em> implementadores</li><li><em>24</em> de análisis, diseño, auditoría, documentos y demo</li></ul>' +
-          '<small>Modelos: 107 con Opus y 34 con Sonnet · después del corte se sumaron más (quinto corte por validar)</small></div></div>' +
+        '<div class="cf oro it corte"><b>204</b><div class="desg"><span>agentes registrados (conteo por validar)</span>' +
+          '<ul><li>Último corte validado (8-dic-2026): <em>141</em> · <em>67</em> validadores, <em>50</em> implementadores, <em>24</em> de análisis y documentos</li><li>Después: QA de pruebas integrales, expertos en normas y más validadores</li></ul>' +
+          '<small>Modelos (204): 158 con Opus, 39 con Sonnet y 7 con Haiku</small></div></div>' +
         '<p class="lead it" style="text-align:center;margin-top:18px">Dirección y decisiones: <em>Erika Yovanna Torres Valencia</em></p>' +
-        L.fuente('docs/datic/REGISTRO_AGENTES.md:12-17, :21-24 · agente «Pruebas integrales sin sorpresas» (8-dic-2026, noche; CLAUDE.md:399)'));
+        L.fuente('205 archivos subagents/agent-*.meta.json de la carpeta del proyecto en ~/.claude/projects/ (9-dic-2026, 7:22 a. m.) menos «Leer consolidado CNE declaraciones» = 204; método y corte validado: docs/datic/REGISTRO_AGENTES.md:12-17, :21-24; agente «Pruebas integrales sin sorpresas» (CLAUDE.md:399)'));
       await a.verTodo(350);
     }, '6.6']
   ] },
@@ -604,7 +621,7 @@ window.TG_GUION = [
       await a.lamina(L.cab('Cómo se entrega', 'Una <em>versión liberada</em>, lista para instalar', 'Después de la conexión y de las pruebas de aceptación.') + '<div class="g3 entrega">' +
         it('fa-tag', 'Versión liberada con etiqueta', 'Al terminar la conexión y las pruebas de aceptación', false) +
         it('fa-box', 'Contenedor del backend', 'Dockerfile listo; la imagen se publica con la versión liberada', true) +
-        it('fa-database', 'Base versionada', '45 scripts numerados (01 a 49) y su instalador 00', true) +
+        it('fa-database', 'Base versionada', '47 scripts numerados (01 a 51) y su instalador 00', true) +
         it('fa-window-maximize', 'Aplicación construida', 'La 3.0 lista para publicar', true) +
         it('fa-book', 'Manuales y expediente', 'Instalación, migración y operación, con su fuente', true) +
         it('fa-people-arrows', 'Transferencia de conocimiento', 'Sesiones con el equipo de DATIC', false) +
