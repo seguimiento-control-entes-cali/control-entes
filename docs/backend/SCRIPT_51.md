@@ -75,14 +75,21 @@ API sino dentro de su función, con la ruta `<plan>/…` y `subido_por = auth.ui
 - Control Interno, en **«Registrar la suscripción»**, ve «Firma 1 · Representante legal» (la del 43), «Firma 2 · Ordenador
   del gasto» y el PDF (con botón *Ver*); el botón queda deshabilitado con los mismos mensajes de la base si falta algo.
 - La 3.0 detecta el 51 por la columna (`v51`); sin el 51 instalado funciona como antes.
-- El servidor de la aplicación (backend) **todavía no** tiene la ruta para cargar el PDF: con el backend la 3.0 avisa
-  «Cargar el plan firmado aún no está disponible por el servidor de la aplicación» (`frontend/src/datos/api/index.ts`);
-  el backend sí lee la columna nueva (`modelos.py`, `repositorio_bd.py`, `rutas.py`). Pendiente antes de conectar el
-  grupo de planes (B-50).
+- Backend: lee la columna nueva (`modelos.py`, `repositorio_bd.py`, `rutas.py`), anuncia `v51` en `/planes/datos` y
+  tiene la ruta `POST /api/v1/planes/{plan_id}/plan-firmado?ordenador_gasto=` (cuerpo = el PDF; admin, secretario y
+  enlace; `aplicacion/plan_firmado.py`): revisa el PDF, 404 si el usuario no ve el plan, sube a «archivo» con el token
+  del usuario y llama a `pm_cargar_plan_firmado`; si la base lo rechaza, intenta borrar el PDF. La 3.0 la usa cuando el
+  grupo de planes está encendido (`frontend/src/datos/api/index.ts`). Por eso el backend exige el 51 en la base a la que
+  se conecte (como ya exigía el 43).
 - No se tocaron `planes-exportar.ts`, `plantilla-cgsc.ts` ni el rótulo «Ordenador del gasto…» de `Formularios.tsx`
   (los trabaja otro agente en `fix/plantilla-oficial-pm01`).
 
 ## 5. Cómo se ejecuta en Supabase (lo hace el coordinador, después de la validación)
+
+**IMPORTANTE (backend en Render):** el servicio `control-entes-backend-prueba` se despliega solo desde `main` y apunta a
+`control-entes-prueba`. Con esta rama el backend lee `pm_planes.plan_firmado_doc_id`: si el PR se une ANTES de ejecutar el
+51 en `control-entes-prueba`, `/api/v1/planes/datos` del backend fallaría (columna inexistente). Ejecutar el 51 en prueba
+antes de unir el PR (o en la misma sesión, antes de que Render termine el despliegue). La 3.0 publicada no usa el backend.
 
 Orden: **primero `control-entes-prueba`, después producción**. En producción, el 43 debe estar ejecutado antes (y, si se
 une, el 50 en su orden); el mismo día, después, el 51. Publicar la 3.0 con este cambio **después** del 51 (sin el 51 la
@@ -113,13 +120,15 @@ conserva la columna y los documentos; verificación de 4 columnas en `true`). Se
   del dueño) y la variante con fin de línea CRLF. Las pruebas del 43, del 39-40 y de «rol nulo» instalan sin el 51.
 - 3.0: `frontend/src/dominio/plan-firmado.test.ts` y `frontend/src/app/PlanesFirmas.test.tsx` (fallan sin el cambio:
   comprobado quitando los bloqueos de las dos firmas y la etiqueta «En firmas»).
-- Backend: `backend/tests/integracion/test_planes_escrituras_api.py::test_suscribir_solo_con_todo_validado_h1` ahora
-  recorre las dos firmas (ordenador y PDF) antes de registrar.
+- Backend: `tests/integracion/test_planes_escrituras_api.py::test_suscribir_solo_con_todo_validado_h1` ahora recorre
+  las dos firmas (ordenador y PDF) antes de registrar; `tests/integracion/test_planes_avances_api.py` (pruebas `test_51_*`:
+  roles, otra dependencia 404, plan suscrito, ordenador, PDF falso, carga con la cuenta como dueña y `v51`);
+  `tests/unit/test_plan_firmado.py`; matriz de permisos, contrato OpenAPI y topes de cuerpo con la ruta nueva.
 
 ## 7. Pendiente
 
 - Validación por otro agente; ejecución en Supabase por el coordinador.
-- Ruta del backend para `pm_cargar_plan_firmado` (antes de conectar planes al backend).
+- Al desplegar el backend con esta rama, la base a la que apunte (hoy control-entes-prueba en Render) debe tener el 51.
 - Restaurar desde la papelera un plan cuyo PDF firmado ya se purgó: la llave queda nula (`on delete set null`) y el plan
   suscrito conserva su registro; no se probó en la 3.0 (por verificar).
 - Práctica interna por confirmar con Control Interno: quién recoge la firma del Alcalde (dictamen §5).

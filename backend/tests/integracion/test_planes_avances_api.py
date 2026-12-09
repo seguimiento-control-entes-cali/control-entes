@@ -640,3 +640,68 @@ async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno)
     _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin")), 422, MENSAJE_SOLO_EN_PAPELERA)
     assert e.storage.contiene("archivo", fila["path"])
     assert await _documento(e, doc) is not None
+
+
+# --- script 51: la dependencia carga el plan firmado (PF está «en firmas»: en formulación con HF validado) -----------
+
+
+async def _cargar_firmado(
+    e: Entorno, quien: str, plan: str, ordenador: str = "Ordenador Ficticio de A", pdf: bytes = PDF
+) -> httpx2.Response:
+    cabeceras = e.h(quien)
+    cabeceras["Content-Type"] = "application/pdf"
+    return await e.cliente.post(
+        f"{API}/{plan}/plan-firmado", params={"ordenador_gasto": ordenador}, content=pdf, headers=cabeceras
+    )
+
+
+@pytest.mark.parametrize("quien", ["ci", "alcalde"])
+async def test_51_control_interno_y_el_despacho_no_cargan_el_plan_firmado(e: Entorno, quien: str) -> None:
+    antes = await e.objetos("archivo")
+    _error(await _cargar_firmado(e, quien, PF), 403)
+    assert await e.objetos("archivo") == antes
+
+
+async def test_51_otra_dependencia_no_ve_el_plan_y_no_sube_nada(e: Entorno) -> None:
+    antes = await e.objetos("archivo")
+    _error(await _cargar_firmado(e, "secB", PF), 404, "El plan no existe")
+    assert await e.objetos("archivo") == antes
+
+
+async def test_51_reglas_de_la_base_plan_suscrito_y_ordenador_del_gasto(e: Entorno) -> None:
+    _error(
+        await _cargar_firmado(e, "secA", PE),
+        422,
+        "El plan ya no está en formulación: el plan firmado se carga antes de registrar la suscripción",
+    )
+    _error(
+        await _cargar_firmado(e, "secA", PF, ordenador=" Ana "),
+        422,
+        "Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)",
+    )
+    _error(await _cargar_firmado(e, "secA", PF, pdf=b"PK no es pdf"), 422, "El archivo no parece ser un PDF válido")
+    (plan,) = await e.consulta("select plan_firmado_doc_id from public.pm_planes where id = $1::uuid", PF)
+    assert plan["plan_firmado_doc_id"] is None
+
+
+async def test_51_la_dependencia_carga_el_plan_firmado_con_su_cuenta_como_duena(e: Entorno) -> None:
+    r = await _cargar_firmado(e, "secA", PF, ordenador="  Ordenador Ficticio de A  ")
+    assert r.status_code == 201, r.text
+    doc = r.json()["id"]
+    (fila,) = await e.consulta(
+        "select p.plan_firmado_doc_id::text as doc, p.ordenador_gasto, d.path, d.tipo, d.sha256, d.subido_por::text"
+        " as subido_por from public.pm_planes p join public.archivo_documentos d on d.id = p.plan_firmado_doc_id"
+        " where p.id = $1::uuid",
+        PF,
+    )
+    assert (fila["doc"], fila["ordenador_gasto"], fila["tipo"]) == (doc, "Ordenador Ficticio de A", "soporte")
+    assert fila["sha256"] == hashlib.sha256(PDF).hexdigest()
+    assert fila["path"].startswith(f"{PF}/plan_firmado_")
+    assert fila["path"].endswith(".pdf")
+    assert fila["subido_por"] == e.base.cuentas["secA"].id
+    assert (await e.objetos("archivo"))[fila["path"]] == e.base.cuentas["secA"].id  # dueño = quien carga (51)
+    # /planes/datos anuncia el 51 a la 3.0
+    r = await e.cliente.get(f"{API}/datos", headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    assert r.json()["v51"] is True
+    assert {p["id"]: p["plan_firmado_doc_id"] for p in r.json()["planes"]}[PF] == doc

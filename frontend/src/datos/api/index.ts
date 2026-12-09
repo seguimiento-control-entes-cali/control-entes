@@ -386,13 +386,14 @@ export function datosApi(c: ClienteApi): DatosApi {
         });
         return Number(r.hallazgos ?? 0);
       },
-      // Script 51: el backend aún no tiene la ruta para cargar el plan firmado (pendiente, como la escritura del 43);
-      // con el backend, /planes/datos no trae v51 y la 3.0 no ofrece la carga.
-      async cargarPlanFirmado() {
-        throw new ErrorDatos(
-          'otro',
-          'Cargar el plan firmado aún no está disponible por el servidor de la aplicación'
-        );
+      // Script 51: el PDF firmado viaja como cuerpo y el ordenador del gasto en la dirección; la ruta y la huella las
+      // pone el backend (aplicacion/plan_firmado.py), que llama a pm_cargar_plan_firmado
+      async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
+        const r = await c.pedir<{ id: string }>('POST', `/planes/${id(planId)}/plan-firmado`, {
+          consulta: { ordenador_gasto: ordenadorGasto },
+          binario: { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' }
+        });
+        return String(r.id);
       },
       async buscarInforme(contraloria, numero) {
         const filas = await oVacio(

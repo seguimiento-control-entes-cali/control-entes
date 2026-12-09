@@ -373,7 +373,8 @@ async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
     _error(
         r,
         422,
-        "Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la suscripción",
+        "Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la "
+        "suscripción",
     )
     assert (await e.fila("pm_planes", PS) or {})["estado"] == "formulacion"
     # Lo que hace pm_cargar_plan_firmado (el backend aún no tiene esa ruta): PDF del depósito «archivo» y su documento
