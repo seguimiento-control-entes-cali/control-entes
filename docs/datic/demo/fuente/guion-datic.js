@@ -17,7 +17,9 @@ var H1 = '#ac-h-pm-demo-3-1-'; // campos de la ventana «Análisis de causa» de
 var L = {
   cab: function (k, h, lead) { return '<div class="k">' + k + '</div><h3>' + h + '</h3>' + (lead ? '<p class="lead">' + lead + '</p>' : ''); },
   tj: function (ic, b, s, cl) { return '<div class="tj it ' + (cl || '') + '"><i class="fa-solid ' + ic + '"></i><b>' + b + '</b><span>' + s + '</span></div>'; },
-  fuente: function (t) { return '<div class="fuente">Fuente: ' + t + '</div>'; },
+  // Las fuentes NO se muestran en pantalla (pasada técnica, 8-dic-2026): quedan escritas aquí, en cada llamada,
+  // y en GUION_DEMO_DATIC_FINAL.md, FUENTES_NORMATIVAS_DEMO.md y PREGUNTAS_PREVISTAS_DATIC.md.
+  fuente: function () { return ''; },
   bar: function (et, w, v, cl) { return '<div class="bar it ' + (cl || '') + '" style="--w:' + w + '%"><span>' + et + '</span><div class="pista"><i></i></div><span class="v">' + v + '</span></div>'; }
 };
 // Palabras que aparecen una tras otra (apertura cinemática)
@@ -441,7 +443,7 @@ window.TG_GUION = [
   // Galería de tarjetas: rol → lo que encontró o construyó → impacto con una cifra real (cada una con su fuente).
   { t: 'Cómo se construyó', abajo: true, frases: [
     ['Los agentes que más pesaron: el auditor de DATIC, con cuarenta y dos hallazgos convertidos en tareas.', async function (a) {
-      var ag = function (rol, hizo, c, imp, f) { return '<div class="ag it"><div class="t">' + rol + '</div><p>' + hizo + '</p><div class="c">' + c + '</div><span>' + imp + '</span><small>' + f + '</small></div>'; };
+      var ag = function (rol, hizo, c, imp, f) { return '<div class="ag it"><div class="t">' + rol + '</div><p>' + hizo + '</p><div class="c">' + c + '</div><span>' + imp + '</span></div>'; }; // f = fuente de la tarjeta (solo en el código; no se muestra)
       await a.lamina(L.cab('Cómo se construyó', 'Los agentes que <em>más pesaron</em>') + '<div class="galeria">' +
         ag('Auditor DATIC', 'Revisa como el ingeniero que recibe aplicaciones.', 'AD-1 a AD-42', 'Ej.: 35 rutas sin tope de tamaño → cerrado (PR #138)', 'AUDITORIA_DATIC.md:71 · AUDITORIA_DATIC_BLOQUE_C.md:46, :61') +
         ag('Seguridad', 'Halló el registro público abierto y soportes visibles entre dependencias.', '1 día', 'Scripts 45, 46 y 47 en producción el 7-dic; registro cerrado', 'SEGURIDAD.md:56, :64') +

@@ -10,10 +10,12 @@
 #tg-voznat{font-size:clamp(20px,2.2vw,28px);font-weight:800;color:#ffb4a8;background:rgba(200,16,46,.18);border:1.5px solid #ff7a66;border-radius:14px;padding:12px 18px;margin:10px auto;max-width:760px}
 
 #tg-lam{position:fixed;inset:0;z-index:100002;display:grid;place-items:center;padding:4vh 4vw 170px;opacity:0;pointer-events:none;
-  transition:opacity .6s;color:#fff;font-family:Archivo,Arial,Helvetica,sans-serif;
+  visibility:hidden;transition:opacity .6s,visibility 0s linear .6s;color:#fff;font-family:Archivo,Arial,Helvetica,sans-serif;
   background:radial-gradient(1100px 650px at 62% 22%,#0f4fb8 0%,#041a40 55%,#020b1c 100%)}
-#tg-lam.ver{opacity:1}
-#tg-lam.vidrio{background:rgba(4,20,52,.72);backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1)}
+/* Al salir, la capa se desvanece y luego queda oculta del todo (visibility hidden): no deja restos sobre la app */
+#tg-lam.ver{opacity:1;visibility:visible;transition:opacity .6s,visibility 0s}
+/* Vidrio casi opaco (pasada técnica, 8-dic-2026): el texto no se mezcla con la pantalla de la app que queda detrás */
+#tg-lam.vidrio{background:rgba(5,12,30,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 #tg-lam .lam-in{width:min(1180px,92vw);opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
 #tg-lam .lam-in.entra{opacity:1;transform:none}
 #tg-lam .lam-in.sale{opacity:0;transform:translateY(-10px)}

@@ -283,7 +283,12 @@
   A.lamina = function (html, o) {
     o = o || {};
     var l = capa('tg-lam', '<div class="lam-in"></div>'), c = l.querySelector('.lam-in');
-    if (!html) { l.classList.remove('ver'); c.classList.remove('entra'); return espera(350); }
+    // Al salir: se desvanece (datic.css, #tg-lam con visibility hidden) y, terminado el desvanecido, se vacía el contenido
+    if (!html) {
+      l.classList.remove('ver'); c.classList.remove('entra');
+      setTimeout(function () { if (!l.classList.contains('ver')) c.innerHTML = ''; }, 700);
+      return espera(350);
+    }
     A.ocultarCursor(); foco(null); A.rotulo(null); caja.classList.add('abajo');
     var poner2 = function () {
       c.innerHTML = html; l.classList.toggle('vidrio', !!o.vidrio); l.classList.toggle('oscuro', !!o.oscuro);
@@ -506,20 +511,37 @@
   // Una sola entrada a la vez (la diapositiva puede adelantar la del paso siguiente)
   var entrando = Promise.resolve();
   function entrar(correo) { entrando = entrando.then(function () { return entrarYa(correo); }); return entrando; }
+  // Pantalla de ingreso de la 3.0 (frontend/src/features/sesion/PantallaIngreso.tsx:133-157): campos #correo y #clave
+  // (CampoClave, shared/ui/componentes.tsx:88, cambia type password/text con el ojo) y, en el segundo paso, #codigo.
+  // Se buscan por id y solo dentro de un formulario, para no confundirlos con otros correos de la app (Cuentas, Configuración).
+  function campoIngreso(id) { var e = $('form #' + id); return visible(e) ? e : null; }
+  function aviso(que) { console.warn('[demo] aviso · cambio de perfil · ' + que); falta('cambio de perfil: ' + que, sesion + ' → ' + correoPedido); }
+  var correoPedido = '';
   async function entrarYa(correo) {
-    if (sesion === correo && $('a.nav-item')) return;
-    var salir = $('[aria-label="Salir"]');
-    if (salir) { salir.click(); await hasta(function () { return $('input[type=email]'); }, 8000); }
-    var em = await hasta(function () { return $('input[type=email]'); }, 8000);
-    if (!em) return;
-    poner(em, correo); poner($('input[type=password]'), 'demo');
-    await espera(250);
-    var b = botonTexto(/^Ingresar$/); if (b) b.click();
-    await espera(900);
-    var c = $('input[autocomplete="one-time-code"], input[inputmode="numeric"]');
-    if (c) { poner(c, '123456'); await espera(250); b = botonTexto(/^Ingresar$/); if (b) b.click(); }
-    await hasta(function () { return $('a.nav-item'); }, 10000);
-    sesion = correo;
+    correoPedido = correo;
+    try {
+      if (sesion === correo && $('a.nav-item')) return;
+      var salir = $('[aria-label="Salir"]');
+      if (salir) {
+        salir.click();
+        if (!(await hasta(function () { return !$('a.nav-item'); }, 8000))) aviso('el menú no se cerró tras «Salir»');
+      }
+      var em = await hasta(function () { return campoIngreso('correo'); }, 8000);
+      var cl = await hasta(function () { return campoIngreso('clave'); }, 4000);
+      if (!em || !cl) { aviso('no apareció ' + (!em ? 'el campo de correo' : 'el campo de contraseña')); return; }
+      poner(em, correo); poner(cl, 'demo');
+      await espera(250);
+      var b = botonTexto(/^Ingresar$/); if (b) b.click(); else aviso('no apareció el botón Ingresar');
+      // El administrador pide además el código de 6 dígitos; los demás perfiles entran directo
+      var listo = await hasta(function () { return $('a.nav-item') || campoIngreso('codigo'); }, 8000);
+      var c = campoIngreso('codigo');
+      if (c && !$('a.nav-item')) { poner(c, '123456'); await espera(250); b = botonTexto(/^Ingresar$/); if (b) b.click(); }
+      else if (!listo) aviso('no apareció el menú ni el código tras «Ingresar»');
+      if (await hasta(function () { return $('a.nav-item'); }, 10000)) sesion = correo;
+      else aviso('no apareció el menú de la app');
+    } catch (e) {
+      aviso('error ' + (e && e.message ? e.message : e));
+    }
   }
 
   function limpiar() {
