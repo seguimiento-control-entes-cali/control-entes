@@ -198,3 +198,22 @@
   .tg-orbita{height:118px;margin-bottom:14px}
   .tg-credito{margin-top:14px}
 }
+/* RITMO (8-dic-2026, noche): láminas nuevas en el celular */
+@media (max-width:760px),(max-height:500px){
+  #tg-lam .orfeo-ce{grid-template-columns:1fr}
+  #tg-lam .flecha-ce{transform:rotate(90deg);font-size:26px}
+  #tg-lam .perfiles5,#tg-lam .perfiles5.separa{gap:14px 12px}
+  #tg-lam .perfiles5 .grupo{flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 8px 36px}
+  #tg-lam .perfiles5 .grupo small{bottom:8px}
+  #tg-lam .pf{width:96px;padding:10px 6px}
+  #tg-lam .pf i{font-size:22px}
+  #tg-lam .gran240{font-size:clamp(96px,34vw,170px)}
+  #tg-lam .once{gap:7px;flex-wrap:wrap}
+  #tg-lam .once i{width:14px;height:14px}
+  #tg-lam .papel .resp{left:-4px;right:-4px;top:-14px;white-space:normal;text-align:center;font-size:14px;padding:4px 7px}
+  #tg-lam .papel .sello{font-size:14px}
+  #tg-lam .papel .medidor{bottom:36px;padding:4px 6px}
+  #tg-lam .papel .medidor span{font-size:14px}
+  #tg-lam .fechas-lunes span{font-size:17px;padding:9px 12px}
+  #tg-lam .creditos .cl .it{display:inline}
+}

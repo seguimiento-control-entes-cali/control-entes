@@ -112,7 +112,13 @@
   }
   function botonTexto(re) { return buscar(re, 'button, a'); }
 
+  var pausaExtra = 0;
   var A = {
+    // RITMO (8-dic-2026, noche): pausa = espera fija que NO se corta al terminar la voz (p. ej. «Reproducir» de la 1.6);
+    // respiro(ms) = silencio a propósito después de la frase; sinSub() = sin caja de subtítulos (el texto ya está en pantalla)
+    pausa: function (ms) { return espera(ms); },
+    respiro: function (ms) { pausaExtra = ms; },
+    sinSub: function () { caja.style.visibility = 'hidden'; },
     espera: function (ms) { return vozHecha ? espera(Math.min(ms, 120)) : Promise.race([espera(ms), vozP.then(function () { return espera(120); })]); },
     marca: async function (re, o) {
       o = o || {};
@@ -159,7 +165,8 @@
       foco(e); e.focus();
       var proto = e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       var set = Object.getOwnPropertyDescriptor(proto, 'value').set;
-      for (var k = 1; k <= texto.length; k++) { set.call(e, texto.slice(0, k)); e.dispatchEvent(new Event('input', { bubbles: true })); await espera(32); }
+      var msLetra = texto.length > 30 ? 11 : 32; // RITMO (8-dic-2026, noche): textos largos rápido; radicados y códigos letra por letra
+      for (var k = 1; k <= texto.length; k++) { set.call(e, texto.slice(0, k)); e.dispatchEvent(new Event('input', { bubbles: true })); await espera(msLetra); }
       e.dispatchEvent(new Event('change', { bubbles: true }));
     },
     // Elige una opción de una lista por su texto (o por su valor)
@@ -423,13 +430,13 @@
     if (salir) { await A.cursor(salir, { clic: 'simula' }); salir.click(); }
     var em = await hasta(function () { return $('input[type=email]'); }, 8000);
     if (!em) { falta('ingreso visible', 'campo de correo'); return; }
-    A.ocultarCursor(); poner(em, correo); foco(em, { pad: 6 }); await espera(700);
-    await A.escribir('input[type=password]', 'demo'); await espera(300);
+    A.ocultarCursor(); poner(em, correo); foco(em, { pad: 6 }); await espera(300);
+    await A.escribir('input[type=password]', 'demo'); await espera(150);
     var b = botonTexto(/^Ingresar$/); if (b) { await A.cursor(b, { clic: 'simula' }); b.click(); }
     var c = await hasta(function () { return $('input[autocomplete="one-time-code"]'); }, 6000);
     if (!c) { falta('ingreso visible', 'pantalla del código'); return; }
-    await A.marca(/^Código de 6 dígitos/, { sel: 'label', padre: 1 }); await espera(1200);
-    await A.escribir('input[autocomplete="one-time-code"]', '123456'); await espera(500);
+    await A.marca(/^Código de 6 dígitos/, { sel: 'label', padre: 1 }); await espera(500);
+    await A.escribir('input[autocomplete="one-time-code"]', '123456'); await espera(200);
     b = botonTexto(/^Ingresar$/); if (b) { await A.cursor(b, { clic: 'simula' }); b.click(); }
     await hasta(function () { return $('a.nav-item'); }, 10000);
     A.ocultarCursor(); foco(null);
@@ -463,12 +470,12 @@
     o = o || {};
     var e = await objetivo(t, o.sel || 'button,a,input,select,textarea,[role=button],h2,h3');
     if (!e) return null;
-    if (o.scroll !== false) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); await espera(450); }
+    if (o.scroll !== false) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); await espera(300); }
     var c = capa('tg-cursor', '<svg viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.4L20 11z" fill="#fff" stroke="#041a40" stroke-width="1.6" stroke-linejoin="round"/></svg>');
     var r = e.getBoundingClientRect(); if (!r.width) return e;
     var x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2;
     if (!c.classList.contains('ver')) { c.style.transition = 'none'; c.style.transform = 'translate(' + cur.x + 'px,' + cur.y + 'px)'; void c.offsetWidth; c.style.transition = ''; c.classList.add('ver'); }
-    var ms = Math.max(450, Math.min(900, Math.hypot(x - cur.x, y - cur.y) * 0.9));
+    var ms = Math.max(280, Math.min(500, Math.hypot(x - cur.x, y - cur.y) * 0.6)); // RITMO: antes 450-900 ms
     c.style.transitionDuration = ms + 'ms, .4s';
     c.style.transform = 'translate(' + (x - 4) + 'px,' + (y - 2.5) + 'px)';
     cur = { x: x, y: y };
@@ -559,8 +566,8 @@
   A.cortina = async function (titulo, sub, ante) {
     var c = capa('tg-cortina', '<div><small></small><b></b><span></span><em></em></div>');
     if (!titulo) {
-      var falta = 1300 - (Date.now() - (c._t || 0)); if (falta > 0) await espera(falta);
-      c.classList.add('sale'); await espera(500);
+      var falta = 900 - (Date.now() - (c._t || 0)); if (falta > 0) await espera(falta); // RITMO: mínimo 900 ms (antes 1300)
+      c.classList.add('sale'); await espera(300);
       c.style.transition = 'none'; c.classList.remove('ver', 'sale'); void c.offsetWidth; c.style.transition = '';
       return;
     }
@@ -568,22 +575,22 @@
     c.querySelector('b').textContent = titulo;
     c.querySelector('span').textContent = sub || '';
     c.classList.remove('sale'); void c.offsetWidth; c.classList.add('ver'); c._t = Date.now();
-    await espera(500);
+    await espera(350);
   };
 
   // --- Navegación y clics con el puntero; al abrir una ventana el halo se suelta
   A.navegar = async function (re, ruta) {
     var e = await objetivo(re, 'a.nav-item', 1500);
-    if (e) { await alAlcance(e); foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(900); cerrarMenu(); }
+    if (e) { await alAlcance(e); foco(e, { pad: 4 }); await A.cursor(e, { clic: 'simula' }); e.click(); await espera(600); cerrarMenu(); }
     else { falta('navegar: opción del menú', re); if (ruta) await A.ir(ruta); }
     var m = document.querySelector('.main'); if (m) m.scrollTo(0, 0);
   };
   A.clic = async function (re) {
     var b = await hasta(function () { var x = botonTexto(re); return x && !x.disabled ? x : null; }, 5000);
     if (!b) { falta('clic', re); return; }
-    foco(b, { pad: 6 }); await A.cursor(b, { clic: 'simula' }); b.click(); await espera(250);
+    foco(b, { pad: 6 }); await A.cursor(b, { clic: 'simula' }); b.click(); await espera(150);
     if (document.querySelector('[role=dialog]')) foco(null);
-    await espera(400);
+    await espera(250);
   };
   // --- Detiene «Reproducir» y deja el tablero en el último mes (las cifras vuelven a 12 y 8)
   A.detener = async function () {
@@ -698,7 +705,7 @@
   var vozHecha = false, vozP = Promise.resolve(), vozOk = null;
   async function decir(g) {
     var p = G[paso], f = p.frases[frase];
-    vozHecha = false; vozP = new Promise(function (r) { vozOk = r; });
+    vozHecha = false; vozP = new Promise(function (r) { vozOk = r; }); pausaExtra = 0; caja.style.visibility = '';
     var reg = registrar(f), t0a = Date.now();
     $('#tg-prog').style.width = (hechas() / totalFrases() * 100) + '%';
     // La pantalla se mueve MIENTRAS la voz dice la frase (sincronizado); se pasa a la siguiente cuando ambas terminan
@@ -710,6 +717,7 @@
       // Gancho SOLO para las pruebas automáticas (no existe en la demo normal): mide la pantalla al final de cada frase
       if (typeof window.TG_MEDIR === 'function') { try { await window.TG_MEDIR(f[2] || paso + '.' + frase); } catch (e) {} }
       if (g !== gen || pausado) return;
+      var pausaSig = pausaExtra || (frase < p.frases.length - 1 ? 180 : 650);
       temporizador = setTimeout(function () {
         if (g !== gen || pausado) return;
         if (frase < p.frases.length - 1) { frase++; decir(g); }
@@ -721,9 +729,9 @@
           guardarRegistro();
           console.log('[demo] FIN · duración total ' + mmss(tot) + ' · elementos no encontrados: ' + faltas.length);
           if (console.table) { console.table(tiempos.map(function (r) { return { frase: r.id, inicio: mmss(r.seg), capitulo: r.capitulo }; })); if (faltas.length) console.table(faltas); }
-          if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 1200);
+          if (window.TG_FIN_URL && !window.TG_SILENCIO) setTimeout(function () { location.href = window.TG_FIN_URL; }, 800);
         }
-      }, 200);
+      }, pausaSig);
     });
   }
 
