@@ -154,6 +154,6 @@ Lo que no cambia en ningún tamaño:
 - En la 3.9, a 1280x600, 1366x657 y 390x844, la cabecera del plan «En formulación» ya no muestra «Fecha de suscripción».
 - Capturas en `scratchpad\revision3\capturas_val2\`.
 
-**Aviso para el armado.** La validación del PR #163 extendió el mismo criterio a dos lugares más: la tarjeta de la lista de planes y «Mis acciones de mejora» (commit 1966431, `docs/datic/VALIDACION_PR_163.md`). El armado 6b26b7d9 solo lleva la línea de la cabecera. Si la demo enseña la lista de planes con el plan en formulación, conviene rearmarla con 1966431 para que tampoco muestre ahí «Suscrito el …». Por verificar en qué frase aparece la lista.
+**Aviso para el armado.** La validación del PR #163 extendió el mismo criterio a dos lugares más: la tarjeta de la lista de planes y «Mis acciones de mejora» (commit 1966431, `docs/datic/VALIDACION_PR_163.md`). El armado 6b26b7d9 solo lleva la línea de la cabecera. Si la demo enseña la lista de planes con el plan en formulación, conviene rearmarla con 1966431 para que tampoco muestre ahí «Suscrito el …». Visto en las capturas: en la 3.1, «Mis acciones de mejora» del enlace queda detrás de la lámina, oscurecida y casi ilegible. Desde la 3.2 la demo va directo al detalle del plan, donde la cabecera ya está corregida. Riesgo bajo; rearmar con 1966431 lo elimina.
 
 **Observación baja.** El recuadro de la norma dice «aplicada según la fecha de suscripción» (`frontend/src/features/planes/Norma.tsx:176`). No muestra ninguna fecha, así que se deja igual.
