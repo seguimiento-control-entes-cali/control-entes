@@ -25,8 +25,8 @@ RLS_JS = RAIZ_REPOSITORIO / "tests" / "rls.test.mjs"
 # correo, en el aviso de «ya fue cargado». test_rls_por_el_backend.py se revisó caso por caso contra ese diff
 # (7-dic-2026). 5c5def00… = rama del script 47 (PR #114): la sección 3 deja el PDF «subido» por el secretario de A
 # (storage.objects con owner) y lo cierra con la ruta 2026/soporte_1765000000000.pdf; mismo número de verificaciones
-# (173). test_rls_por_el_backend.py:299-317 hace lo mismo (revisado por el validador del 47, 7-dic-2026). 94632b5f… = rama del
-# script 50 (PR #158): el paso 8 de la sección 4 sube antes el archivo al depósito «archivo» con owner = secretario de A
+# (173). test_rls_por_el_backend.py:299-317 hace lo mismo (revisado por el validador del 47, 7-dic-2026).
+# 94632b5f… = rama del script 50 (PR #158): el paso 8 de la sección 4 sube antes el archivo al depósito «archivo» con owner = secretario de A
 # (el 50 exige que el documento sea un objeto propio); mismo número de verificaciones (173). test_rls_por_el_backend.py
 # hace lo mismo (flujo partido en pasos[:8] y pasos[8:], con la subida en medio).
 HUELLA_JS_REPETIDO = "94632b5ff06690bc1121533e15b729c0d73efc990a660a08e07042a1af4c56b0"
