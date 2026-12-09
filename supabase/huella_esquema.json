@@ -3304,7 +3304,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "31bc4fef057c4d9ba13d856ea334985b",
+      "md5": "6ccc05cc0414523dee15a883b49cc273",
       "nombre": "pm_planes_firmas_guard",
       "devuelve": "trigger",
       "argumentos": "",

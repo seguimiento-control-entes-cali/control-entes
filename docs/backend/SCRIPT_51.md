@@ -59,7 +59,7 @@ El 43 (ya ejecutado en `control-entes-prueba`, detenido en producción) registra
    `columna_plan_firmado`, `llave_al_archivo`, `indice_de_la_llave`, `huella_guarda_firmas`, `huella_carga`, `security_definer_sin_ruta`,
    `disparador_activo`, `permisos_de_ejecucion`, `h1_y_43_siguen`, `orden_del_40_intacto`.
 
-Huellas (md5 normalizado, como los demás scripts): `pm_planes_firmas_guard` `d846eea8cd62e55c02ccd1d723833a1b`,
+Huellas (md5 normalizado, como los demás scripts): `pm_planes_firmas_guard` `bdb42f8902d91eae3d6222ae3ac4a3c7`,
 `pm_cargar_plan_firmado` `75100d2bedd0d5f8c3023729b3e80813`. El archivo no contiene la palabra «drop».
 
 Compatibilidad: planes antiguos y suscritos no cambian; un plan cerrado que se reabre no pide el PDF; la importación

@@ -22,7 +22,7 @@ begin
   if not exists (select 1 from pg_proc p
                   where p.oid = to_regprocedure('public.pm_planes_firmas_guard()')
                     and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))
-                        = 'd846eea8cd62e55c02ccd1d723833a1b')
+                        = 'bdb42f8902d91eae3d6222ae3ac4a3c7')
      or not exists (select 1 from pg_proc p
                      where p.oid = to_regprocedure('public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)')
                        and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))

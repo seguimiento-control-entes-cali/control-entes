@@ -45,7 +45,7 @@ const LECTURA_51 = leerConsulta('lectura_previa_51.sql');
 const VERIF_40 = leerScript('40_suscribir_y_autovalidacion.sql').split(/\ncommit;\n/).pop();
 const VERIF_43 = leerScript('43_registrar_suscripcion.sql').split(/\ncommit;\n/).pop();
 const HUELLA = String.raw`md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))`;
-const HUELLAS_51 = { pm_planes_firmas_guard: 'd846eea8cd62e55c02ccd1d723833a1b', pm_cargar_plan_firmado: '75100d2bedd0d5f8c3023729b3e80813' };
+const HUELLAS_51 = { pm_planes_firmas_guard: 'bdb42f8902d91eae3d6222ae3ac4a3c7', pm_cargar_plan_firmado: '75100d2bedd0d5f8c3023729b3e80813' };
 const NOMBRE = 'Nombre Ficticio del Alcalde';
 const CARGO = 'Alcalde Distrital (ficticio)';
 const ORDENADOR = 'Nombre Ficticio del Secretario';
@@ -328,6 +328,46 @@ async function bateria(d) {
     chk('alta con usuario: el plan nace sin plan firmado', r[9], valor(true));
     chk('SQL Editor (sin usuario) pasa sin PDF', r[10], cambio(1));
     chk('función del módulo (pm.interno) pasa sin PDF', r[12], cambio(1));
+  }
+  // 6. (Validador del PR #162) Regla H3 del 40: quien cargó el plan firmado no registra su suscripción; y el PDF
+  //    enlazado tiene que ser DE ESE plan (aunque una función del módulo lo hubiera enlazado a otro).
+  {
+    const r = await flujo(d, [
+      subir('admin', ruta(PLAN, 1)),
+      ['admin', cargar(PLAN, ruta(PLAN, 1))],
+      ['admin', registrar(PLAN)],
+      ['sql', campo(PLAN, 'estado')],
+      ['ci', registrar(PLAN)],
+      ['sql', campo(PLAN, 'suscripcion_registrada_uid')]
+    ]);
+    chk('H3: el Super administrador no registra la suscripción del plan firmado que él cargó', r[2], /^Quien cargó el plan firmado no registra su suscripción: la registra Control Interno$/);
+    chk('H3: el plan sigue en formulación', r[3], valor('formulacion'));
+    chk('H3: Control Interno sí la registra', r[4], cambio(1));
+    chk('H3: la base anota a Control Interno', r[5], valor(U.ci[0]));
+  }
+  {
+    const r = await flujo(d, [
+      subir('secA', ruta(F14, 1)),
+      ['secA', cargar(F14, ruta(F14, 1), ORDENADOR)],
+      ['sql', `select set_config('pm.interno', '1', true) as v`],
+      ['sql', `update public.pm_planes set plan_firmado_doc_id = (select plan_firmado_doc_id from public.pm_planes where id = '${F14}'),
+               ordenador_gasto = '${ORDENADOR}' where id = '${PLAN}'`],
+      ['sql', `select set_config('pm.interno', '', true) as v`],
+      ['ci', registrar(PLAN)],
+      ['sql', campo(PLAN, 'estado')]
+    ]);
+    chk('PDF de otro plan enlazado por una función del módulo: se enlaza', r[3], cambio(1));
+    chk('PDF de otro plan: no sirve para registrar la suscripción', r[5], SIN_PDF);
+    chk('PDF de otro plan: el plan sigue en formulación', r[6], valor('formulacion'));
+  }
+  {
+    // Control Interno con una dependencia en su perfil (la de los hallazgos del plan): igual no carga el plan firmado
+    const r = await flujo(d, [
+      ['sql', `update public.profiles set dependencia_id = ${d.DEP.A} where id = '${U.ci[0]}'`],
+      subir('ci', ruta(PLAN, 1)),
+      ['ci', cargar(PLAN, ruta(PLAN, 1))]
+    ]);
+    chk('Control Interno con dependencia en su perfil tampoco carga el plan firmado', r[2], NO_DEP);
   }
 }
 

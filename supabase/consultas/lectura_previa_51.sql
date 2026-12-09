@@ -33,7 +33,7 @@ select f.nombre,
                           when f.huella then 'dejada por el 51' else 'DESCONOCIDA' end
                    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.nombre),
                 'no existe') as estado
-  from (values ('pm_planes_firmas_guard', 'd846eea8cd62e55c02ccd1d723833a1b'),
+  from (values ('pm_planes_firmas_guard', 'bdb42f8902d91eae3d6222ae3ac4a3c7'),
                ('pm_cargar_plan_firmado', '75100d2bedd0d5f8c3023729b3e80813')) as f(nombre, huella)
  order by f.nombre;
 

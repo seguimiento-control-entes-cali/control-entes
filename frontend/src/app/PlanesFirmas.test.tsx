@@ -27,7 +27,7 @@ if (!('arrayBuffer' in Blob.prototype))
 const PLAN = 'Actuación especial de fiscalización a la contratación en salud (DATOS DE EJEMPLO)';
 
 /** Demo con el plan en formulación (pm-demo-3) y sus hallazgos ya validados por Control Interno. */
-function datosEnFirmas(extra: { ordenador?: string; conPdf?: boolean } = {}) {
+function datosEnFirmas(extra: { ordenador?: string; conPdf?: boolean; v51?: boolean } = {}) {
   const datos = arrancar({});
   const original = datos.planes.datos.bind(datos.planes);
   vi.spyOn(datos.planes, 'datos').mockImplementation(async () => {
@@ -46,7 +46,7 @@ function datosEnFirmas(extra: { ordenador?: string; conPdf?: boolean } = {}) {
     };
     return {
       ...d,
-      v51: true,
+      v51: extra.v51 ?? true,
       planes: d.planes.map(p =>
         p.id === 'pm-demo-3'
           ? {
@@ -161,4 +161,35 @@ it('con el ordenador y el PDF cargados, Control Interno puede registrar la suscr
   expect(
     (within(a).getByRole('button', { name: /Registrar la suscripción/ }) as HTMLButtonElement).disabled
   ).toBe(false);
+});
+
+// Validador del PR #162: la 3.0 publicada conecta a una base que puede no tener el 51 (producción hoy). Sin él no se pide
+// cargar el PDF ni se exige la segunda firma; Control Interno registra como con el 43.
+it('sin el script 51: «En firmas» sin pedir el PDF y Control Interno registra como con el 43', async () => {
+  const datos = datosEnFirmas({ v51: false });
+  const cargar = vi.spyOn(datos.planes, 'cargarPlanFirmado');
+  await entrar(datos, 'control.interno.demo@cali.gov.co');
+  expect((await screen.findAllByText('En firmas (dependencia)')).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/carga aquí el PDF firmado/)).toBeNull();
+  expect(screen.queryByText(/Plan firmado:/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Cargar el plan firmado/ })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: /Registrar la suscripción/ }));
+  const a = await screen.findByRole('dialog', { name: /Registrar la suscripción del plan/ });
+  expect(within(a).queryByText(/Firma 2 · Ordenador del gasto/)).toBeNull();
+  expect(within(a).queryByText(/Falta el plan firmado/)).toBeNull();
+  expect(
+    (within(a).getByRole('button', { name: /Registrar la suscripción/ }) as HTMLButtonElement).disabled
+  ).toBe(false);
+  expect(cargar).not.toHaveBeenCalled();
+});
+
+it('«Editar plan» no ofrece «En ejecución» a un PM_01 sin el plan firmado (script 51)', async () => {
+  const datos = datosEnFirmas();
+  await entrar(datos, 'control.interno.demo@cali.gov.co');
+  fireEvent.click(await screen.findByRole('button', { name: /Editar plan/ }, { timeout: 8000 }));
+  const v = await screen.findByRole('dialog', { name: /Editar plan de mejoramiento/ });
+  expect(within(v).getByText(/Para pasar a «En ejecución» antes:/)).toBeTruthy();
+  expect(within(v).getByText(/^Falta el plan firmado \(PDF con las dos firmas\)/)).toBeTruthy();
+  const estado = within(v).getByLabelText('Estado') as HTMLSelectElement;
+  expect([...estado.options].map(o => o.value)).not.toContain('en_ejecucion');
 });

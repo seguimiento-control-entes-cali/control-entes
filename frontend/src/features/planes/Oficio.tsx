@@ -371,7 +371,10 @@ export function TarjetaFirmas({
     <div className="pm-note b" style={{ marginTop: 14 }}>
       <Icono nombre="fa-file-signature" /> <b>Validado por Control Interno: en firmas (dependencia).</b>{' '}
       {pm01
-        ? 'La dependencia imprime el PM_01 (Exportar formato), recoge la firma del ordenador del gasto (el secretario de la dependencia) y la del Alcalde (representante legal) y carga aquí el PDF firmado. Después Control Interno registra la suscripción.'
+        ? 'La dependencia imprime el PM_01 (Exportar formato) y recoge la firma del ordenador del gasto (el secretario de la dependencia) y la del Alcalde (representante legal)' +
+          // Sin el script 51 la base no tiene dónde guardar el PDF: no se pide cargarlo aquí
+          (d.v51 ? ' y carga aquí el PDF firmado.' : '.') +
+          ' Después Control Interno registra la suscripción.'
         : 'El plan lo suscribe el Alcalde (representante legal) en SIRECI. Después Control Interno registra la suscripción.'}
       {d.v51 && pm01 && (
         <div style={{ marginTop: 8 }}>

@@ -7682,6 +7682,8 @@ select politica, ok from filas order by n, politica;
 --       trg_pm_suscripcion_registro_firmas (función public.pm_planes_firmas_guard), exige al pasar un plan PM_01 de
 --       «formulación» a «en ejecución»: el nombre del ordenador del gasto (5 a 200 caracteres) y el plan firmado vigente
 --       (el documento enlazado es de ese plan, no está en la papelera y su archivo existe, subido por quien lo registró).
+--       Regla H3 del 40 (nadie valida lo que él mismo envió): quien cargó el plan firmado no registra su suscripción; si
+--       el Super administrador lo cargó como respaldo, la registra Control Interno (validador del PR #162, 9-dic-2026).
 --       Nadie (con usuario, fuera de las funciones del módulo) cambia plan_firmado_doc_id directamente; en un plan PM_01
 --       ya suscrito el ordenador del gasto se puede corregir pero no dejar vacío; y el PDF firmado de un plan suscrito no
 --       se puede borrar (la llave lo dejaría vacío).
@@ -7720,7 +7722,7 @@ do $$
 declare
   -- funciones de este script: huella md5 sin CR ni espacios al final de línea
   v_huellas constant jsonb := jsonb_build_object(
-    'pm_planes_firmas_guard', 'd846eea8cd62e55c02ccd1d723833a1b',
+    'pm_planes_firmas_guard', 'bdb42f8902d91eae3d6222ae3ac4a3c7',
     'pm_cargar_plan_firmado', '75100d2bedd0d5f8c3023729b3e80813');
   r record;
 begin
@@ -7835,6 +7837,12 @@ begin
                         join storage.objects o on o.bucket_id = 'archivo' and o.name = d.path and o.owner = d.subido_por
                        where d.id = new.plan_firmado_doc_id and d.plan_id = new.id and d.eliminado_at is null) then
       raise exception 'Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la suscripción';
+    end if;
+    -- Regla H3 (40): nadie registra lo que él mismo cargó. Si el Super administrador cargó el plan firmado (respaldo),
+    -- la suscripción la registra Control Interno.
+    if exists (select 1 from public.archivo_documentos d
+                where d.id = new.plan_firmado_doc_id and d.subido_por = auth.uid()) then
+      raise exception 'Quien cargó el plan firmado no registra su suscripción: la registra Control Interno';
     end if;
   -- PM_01 ya suscrito o cerrado: el ordenador del gasto se corrige, pero no se deja vacío
   elsif new.estado <> 'formulacion' and new.ordenador_gasto is distinct from trim(coalesce(old.ordenador_gasto, '')) then
@@ -8044,7 +8052,7 @@ select
              and i.indkey[0] = (select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
                                   and attname = 'plan_firmado_doc_id'))                          as indice_de_la_llave,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
-    where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'd846eea8cd62e55c02ccd1d723833a1b'              as huella_guarda_firmas,
+    where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'bdb42f8902d91eae3d6222ae3ac4a3c7'              as huella_guarda_firmas,
   (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
     where oid = 'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)'::regprocedure)
     = '75100d2bedd0d5f8c3023729b3e80813'                                                                           as huella_carga,
