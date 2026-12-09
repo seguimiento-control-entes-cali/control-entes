@@ -153,7 +153,14 @@ el texto `</head>`), escapa `</script` dentro del código y falla si queda algú
 Salidas (fuera del repositorio): `Proyecto-codigo-actual/presentaciones/Demo_DATIC_Control_de_Entes_3.0.html` y
 `Escritorio/Control de Entes - Entrega DATIC/Demo/Demo_DATIC_Control_de_Entes_3.0.html`.
 
-Último armado (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.838.384 bytes (tras el cambio de voz del 8-dic noche),
+Pasada técnica (8-dic-2026, noche, commit 997da76): cambio de perfil robusto (`entrarYa` busca #correo, #clave y #codigo de
+PantallaIngreso.tsx:133-157 con `hasta()` y registra «[demo] aviso» si falta algo), sin pies «Fuente:» en pantalla y vidrio
+rgba(5,12,30,.92) con la capa oculta del todo al salir. Pasada sin voz (`?silencio=1`) en Edge sin ventana: perfiles admin →
+enlace → Control Interno → Despacho → admin (con código), «FIN · duración total 3:18 · elementos no encontrados: 0»,
+0 excepciones, 0 pies de fuente, capa al salir con visibility hidden y opacidad 0. El guion no usa el perfil de secretaría.
+Armado de la pasada técnica: 9.840.471 bytes, SHA-256 `c91bc63d1e302bcb20146ac757935a9c308bdcc1f3f3c212fbfe18ef62ab4816`.
+
+Armado anterior (8-dic-2026, noche, `--solo-inyectar` sobre el build de Vite de la tarde; 2 s): 9.838.384 bytes (tras el cambio de voz del 8-dic noche),
 SHA-256 `c8b42b19c4666842cb0da4863c4cc33b581c566da28c70b18b023fbed0e66c86`; en el HTML: 4 veces «servicios en la Oficina de la
 Secretaría Privada» y 0 del texto viejo, las frases 0b.1-0b.6, 5.6a y 7.0a, y `A.encender`. Comprobaciones estáticas del primer armado: 1 script de la app en línea,
 0 referencias a `assets/`, sin service worker ni manifiesto, sin direcciones de los proyectos de Supabase, título
