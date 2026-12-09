@@ -3,7 +3,7 @@
 //   node docs/datic/demo/app-prueba/archivos-de-prueba.mjs <carpeta-de-salida> [plan-cgsc.xlsx]
 // - Soporte de ejemplo.pdf y Plan firmado de ejemplo.pdf: PDF de una página escritos aquí, con el aviso «DATOS FICTICIOS».
 // - Excel de control de ejemplo - Vigencia 2026.xlsx: hoja CONTROL con los encabezados del formato 2026 que lee la app
-//   (frontend/src/dominio/excel-control/lectura.ts, ENCABEZADOS_2026 e inicio()) y 6 filas inventadas.
+//   (frontend/src/dominio/excel-control/lectura.ts, ENCABEZADOS_2026 e inicio(); estado «Cerrado» o «Abierto», :469) y 6 filas inventadas.
 // - Plantilla de oficio de ejemplo.docx: copia de frontend/plantillas/oficio_respuesta_ejemplo.docx (plantilla vacía).
 // - Plan de ejemplo CGSC.xlsx: si se indica, copia del PM_01 que la propia app de prueba exportó de su plan ficticio.
 import { createRequire } from 'node:module';
@@ -63,12 +63,12 @@ const encabezados = ['No. Orden', 'Radicado ente', 'Ente externo', 'Radicación 
   'Asunto', 'Días hábiles', 'Fecha máxima', 'ORFEO', 'Fecha de respuesta', 'Estado', 'Observaciones'];
 const f = (a, m, d) => new Date(Date.UTC(a, m - 1, d, 12));
 const filas = [
-  [1, 'EJ-2026-9001', 'Contraloría General de Santiago de Cali', '202699900000001', f(2026, 10, 1), 'Solicitud de información', 'Secretaría de Salud Pública', 'Solicitud de información de ejemplo (DATOS FICTICIOS)', 10, f(2026, 10, 16), '202699900000101', f(2026, 10, 14), 'Respondido', 'Ejemplo'],
-  [2, 'EJ-2026-9002', 'Personería Distrital de Santiago de Cali', '202699900000002', f(2026, 10, 6), 'Derecho de petición', 'Secretaría de Educación', 'Petición de ejemplo (DATOS FICTICIOS)', 15, f(2026, 10, 28), '202699900000102', f(2026, 11, 4), 'Respondido', 'Ejemplo: respondido tarde'],
-  [3, 'EJ-2026-9003', 'Procuraduría Provincial de Cali', '202699900000003', f(2026, 10, 20), 'Requerimiento', 'Secretaría de Gobierno', 'Requerimiento de ejemplo (DATOS FICTICIOS)', 5, f(2026, 10, 27), '', '', 'Pendiente', 'Ejemplo: sin respuesta'],
-  [4, 'EJ-2026-9004', 'Contraloría General de la República', '202699900000004', f(2026, 11, 3), 'Solicitud de información', 'Secretaría de Infraestructura', 'Solicitud de ejemplo (DATOS FICTICIOS)', 10, f(2026, 11, 18), '202699900000104', f(2026, 11, 13), 'Respondido', 'Ejemplo'],
-  [5, 'EJ-2026-9005', 'Defensoría del Pueblo', '202699900000005', f(2026, 11, 10), 'Solicitud de información', 'Secretaría de Bienestar Social', 'Solicitud de ejemplo (DATOS FICTICIOS)', 10, f(2026, 11, 25), '', '', 'Pendiente', 'Ejemplo'],
-  [6, 'EJ-2026-9006', 'Contraloría General de Santiago de Cali', '202699900000006', f(2026, 11, 24), 'Requerimiento', 'Secretaría de Movilidad', 'Requerimiento de ejemplo (DATOS FICTICIOS)', 15, f(2026, 12, 16), '', '', 'En trámite', 'Ejemplo: en término']
+  [1, 'EJ-2026-9001', 'Contraloría General de Santiago de Cali', '202699900000001', f(2026, 10, 1), 'Solicitud de información', 'Secretaría de Salud Pública', 'Solicitud de información de ejemplo (DATOS FICTICIOS)', 10, f(2026, 10, 16), '202699900000101', f(2026, 10, 14), 'Cerrado', 'Ejemplo'],
+  [2, 'EJ-2026-9002', 'Personería Distrital de Santiago de Cali', '202699900000002', f(2026, 10, 6), 'Derecho de petición', 'Secretaría de Educación', 'Petición de ejemplo (DATOS FICTICIOS)', 15, f(2026, 10, 28), '202699900000102', f(2026, 11, 4), 'Cerrado', 'Ejemplo: respondido tarde'],
+  [3, 'EJ-2026-9003', 'Procuraduría Provincial de Cali', '202699900000003', f(2026, 10, 20), 'Requerimiento', 'Secretaría de Gobierno', 'Requerimiento de ejemplo (DATOS FICTICIOS)', 5, f(2026, 10, 27), '', '', 'Abierto', 'Ejemplo: sin respuesta'],
+  [4, 'EJ-2026-9004', 'Contraloría General de la República', '202699900000004', f(2026, 11, 3), 'Solicitud de información', 'Secretaría de Infraestructura', 'Solicitud de ejemplo (DATOS FICTICIOS)', 10, f(2026, 11, 18), '202699900000104', f(2026, 11, 13), 'Cerrado', 'Ejemplo'],
+  [5, 'EJ-2026-9005', 'Defensoría del Pueblo', '202699900000005', f(2026, 11, 10), 'Solicitud de información', 'Secretaría de Bienestar Social', 'Solicitud de ejemplo (DATOS FICTICIOS)', 10, f(2026, 11, 25), '', '', 'Abierto', 'Ejemplo'],
+  [6, 'EJ-2026-9006', 'Contraloría General de Santiago de Cali', '202699900000006', f(2026, 11, 24), 'Requerimiento', 'Secretaría de Movilidad', 'Requerimiento de ejemplo (DATOS FICTICIOS)', 15, f(2026, 12, 16), '', '', 'Abierto', 'Ejemplo: en término']
 ];
 const hoja = XLSX.utils.aoa_to_sheet([encabezados, ...filas], { cellDates: true });
 const libro = XLSX.utils.book_new();

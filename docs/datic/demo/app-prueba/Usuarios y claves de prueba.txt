@@ -1,0 +1,52 @@
+USUARIOS Y CLAVES DE PRUEBA · App de prueba de Control de Entes (todos los roles)
+===============================================================================
+IMPORTANTE: estas cuentas son FICTICIAS y existen SOLO dentro del archivo
+«App de prueba - todos los roles.html». No existen en la aplicación real, no
+sirven para entrar a ella y no tocan ningún dato real. Todo lo que se ve son
+datos de ejemplo guardados en la memoria del navegador.
+
+Cómo abrir: doble clic en «App de prueba - todos los roles.html» (Microsoft
+Edge). No necesita internet ni servidor.
+Clave de TODOS los usuarios: demo
+El Super administrador pide además un código: 123456
+Para cambiar de usuario: botón con la flecha de salida, abajo a la izquierda,
+junto al correo («Cerrar sesión»). NO recargue la página: lo que hace un usuario
+lo ve el siguiente; si recarga, todo vuelve al inicio.
+
+-------------------------------------------------------------------------------
+ROL                 USUARIO                            CLAVE  CÓDIGO
+-------------------------------------------------------------------------------
+Enlace operativo    enlace.demo@cali.gov.co            demo   no
+(Salud Pública)
+  Ve: su dependencia (Secretaría de Salud Pública): «Mi dependencia», informe
+      de su dependencia, requerimientos, alertas, «Mis acciones de mejora».
+  Hace: carga la respuesta ORFEO con su PDF; formula el análisis de causa y las
+      acciones de sus hallazgos y los envía a Control Interno; carga el plan
+      firmado (PDF con las dos firmas); anota la subida al SIA; reporta avances.
+
+Secretario(a)       secretaria.demo@cali.gov.co        demo   no
+(Salud Pública)
+  Ve: lo mismo de su dependencia (expediente, informe, requerimientos, «Mis
+      acciones de mejora»).
+  Hace: lo de su dependencia, igual que el enlace (formular, cargar el plan
+      firmado, reportar avances).
+
+Control Interno     control.interno.demo@cali.gov.co   demo   no
+  Ve: toda la Alcaldía (Centro de mando, informes, requerimientos, planes de
+      mejoramiento, directorio, analítica, auditoría).
+  Hace: valida o devuelve la formulación de los hallazgos; registra traslados;
+      registra la suscripción del plan cuando la dependencia ya cargó el plan
+      firmado; valida o devuelve los avances. No crea ni cierra requerimientos.
+
+Alcalde y Despacho  despacho.demo@cali.gov.co          demo   no
+  Ve: toda la Alcaldía, con el mismo menú de supervisión que Control Interno.
+  Hace: consulta y seguimiento.
+
+Super administrador admin.demo@cali.gov.co             demo   123456
+  Ve: todo, más «Cuentas y roles» y «Configuración».
+  Hace: administra cuentas, dependencias (plantilla de oficio), entes de
+      control y configuración (por ejemplo, cargar el Excel de control).
+-------------------------------------------------------------------------------
+Archivos para practicar: carpeta «Archivos de prueba» (todos ficticios).
+Guía paso a paso: «Guia de practica por roles.txt».
+También en formato para imprimir: «Usuarios y claves de prueba.html».

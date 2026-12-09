@@ -1,0 +1,77 @@
+GUÍA DE PRÁCTICA POR ROLES · Control de Entes (app de prueba, datos ficticios)
+Actualizada el 9-dic-2026 (flujo de dos firmas y «Registrar la suscripción»)
+===============================================================================
+Abrir: carpeta «Demo» → «App de prueba - todos los roles.html» (doble clic, Microsoft Edge).
+No necesita internet ni servidor. Usuarios y claves: «Usuarios y claves de prueba.txt».
+Clave de todos: demo. El Super administrador pide además el código 123456.
+Cambiar de rol: botón con la flecha de salida, abajo a la izquierda junto al correo
+(«Cerrar sesión»), y entrar con otro correo.
+OJO: al entrar con otro usuario, la app abre en la última pantalla que se estaba viendo.
+Para ir al inicio de ese rol use el menú («Centro de mando» o «Mi dependencia»).
+IMPORTANTE: NO cierre ni recargue la pestaña mientras practica: lo que haga un rol lo ve el
+siguiente. Si recarga, todo vuelve a empezar desde cero.
+Archivos para subir: carpeta «Archivos de prueba» (todos ficticios).
+
+-------------------------------------------------------------------------------
+EJERCICIO 1 · UN PLAN DE MEJORAMIENTO COMPLETO (con las dos firmas)
+-------------------------------------------------------------------------------
+Plan de ejemplo: «Actuación especial de fiscalización a la contratación en salud».
+1. ENLACE (enlace.demo@cali.gov.co)
+   · «Mis acciones de mejora» → en «Lo que le toca hacer», Hallazgo 1 → «Formular».
+   · «Análisis de causa»: elija la herramienta (por ejemplo 5 porqués), escriba la causa raíz
+     → Guardar.
+   · «Acción»: use una sugerencia («Usar») o escríbala; revise fechas y responsable → Guardar.
+   · «Enviar a Control Interno».
+   · Note que el hallazgo tiene connotación disciplinaria y aparece «Traslados: sin registrar».
+2. CONTROL INTERNO (control.interno.demo@cali.gov.co)
+   · «Planes de mejoramiento» → «Pendientes de su revisión» → «Revisar» en el plan de salud.
+   · En el Hallazgo 1: «Registrar traslado» (por ejemplo a Control Disciplinario Interno) → Guardar.
+   · «Validar» el Hallazgo 1 y el Hallazgo 2 (o «Devolver» con observación para practicar la
+     corrección).
+   · El plan queda «En firmas (dependencia)». Si intenta «Registrar la suscripción» ahora, la app
+     explica que falta el ordenador del gasto y el plan firmado.
+3. ENLACE
+   · «Mis acciones de mejora» → «Planes para firmar» → «Abrir».
+   · «Exportar formato» → «Descargar Excel»: sale el formato oficial PM_01 de la Contraloría de
+     Cali con el bloque de las dos firmas (representante legal y ordenador del gasto).
+   · «Cargar el plan firmado»: escriba el nombre del ordenador del gasto y adjunte
+     «Plan firmado de ejemplo.pdf» → «Cargar el plan firmado».
+   · «Anotar que ya se subió al SIA» → Registrar.
+4. CONTROL INTERNO
+   · Abra el plan («En firmas (dependencia)») → «Registrar la suscripción»: ve el ordenador del
+     gasto y el PDF cargado; completa la fecha y, si quiere, el radicado ORFEO → «Registrar la
+     suscripción». El plan pasa a «En ejecución». (Control Interno registra; no aprueba ni
+     refrenda: Ley 87 de 1993, art. 12, parágrafo.)
+5. ENLACE
+   · «Mis acciones de mejora» → en la acción del plan de salud, «Reportar avance»: avance
+     acumulado (por ejemplo 40), descripción y «Soporte de ejemplo.pdf» → «Enviar avance».
+6. CONTROL INTERNO
+   · «Planes de mejoramiento» → «Pendientes de su revisión» → «Revisar» en el plan de salud →
+     pestaña «Por validar» → «Revisar» → «Validar» (o «Devolver» con observación).
+
+-------------------------------------------------------------------------------
+EJERCICIO 2 · UN REQUERIMIENTO
+-------------------------------------------------------------------------------
+1. ENLACE
+   · «Cargar respuesta ORFEO»: elija el requerimiento pendiente, escriba un radicado de salida
+     (solo dígitos, por ejemplo 202641430100000999), adjunte «Soporte de ejemplo.pdf» →
+     «Guardar y marcar en verde». Queda cerrado.
+2. SECRETARIO(A) (secretaria.demo@cali.gov.co)
+   · «Mi dependencia»: ve solo lo de Salud Pública, el semáforo y los pendientes.
+3. CONTROL INTERNO y DESPACHO (despacho.demo@cali.gov.co)
+   · «Centro de mando»: ven toda la Alcaldía.
+
+-------------------------------------------------------------------------------
+EJERCICIO 3 · OTROS ARCHIVOS DE PRUEBA
+-------------------------------------------------------------------------------
+1. ENLACE · «Mis acciones de mejora» → «Cargar informe de la Contraloría» → elija
+   «Plan de ejemplo CGSC.xlsx», escriba un N.º de informe (por ejemplo INF-PRUEBA-01) → Importar.
+   Queda un plan nuevo en formulación.
+2. SUPER ADMINISTRADOR (admin.demo@cali.gov.co · código 123456)
+   · «Dependencias» → en Secretaría de Salud Pública, «Reemplazar» la plantilla de oficio con
+     «Plantilla de oficio de ejemplo.docx».
+   · «Configuración» → «Cargar Excel de control» → «Excel de control de ejemplo - Vigencia 2026.xlsx»:
+     la app muestra qué cambiaría. Pulse «Cancelar»: si pulsa «Cargar vigencia 2026», la app de
+     prueba reemplaza los datos de ejemplo de 2026 por las 6 filas del archivo y los tableros se
+     verán casi vacíos hasta recargar.
+   · «Cuentas y roles» y «Auditoría»: vea las cuentas y quién hizo cada cosa.
