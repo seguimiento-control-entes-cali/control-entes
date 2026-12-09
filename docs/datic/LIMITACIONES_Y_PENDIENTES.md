@@ -147,5 +147,4 @@ decisiones que se llevan a esa reunión; el resto no tiene fecha fijada.
 | Corrección de `gestion-cuentas` (L-53) desplegada en prueba y producción: comprobar con un caso real que «invitar» y «preparar» funcionan con el registro cerrado | Equipo de desarrollo | Por verificar con un caso real |
 | Casos reales en la app: cerrar un requerimiento con PDF (47), «Activar» en Gestión de cuentas (48), cargar el PDF firmado y registrar la suscripción (43 y 51) | Equipo de desarrollo | Por verificar |
 | `pip-audit` del backend y revisión automática de dependencias en CI (L-10) | Equipo de desarrollo | Sin fecha fijada |
-| Incorporar a `MODELO_DE_DATOS.md` el detalle de los scripts 43 y 45 a 51 (la huella vigente ya los cuenta; el detalle llega hasta el 44) | Equipo de desarrollo | Sin fecha fijada |
 | Prueba de carga con 100 veces el volumen y repetición contra el backend en Render (L-14) | Equipo de desarrollo | En curso |

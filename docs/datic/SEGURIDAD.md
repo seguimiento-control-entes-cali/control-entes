@@ -11,9 +11,10 @@
 - **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite 0.5.15, la misma
   versión de `frontend/package.json` y de `.github/workflows/pruebas.yml`), con la misma simulación de Supabase que
   `tests/rls.test.mjs`, y se consultaron `pg_policies`, `pg_class`, `pg_trigger`, `pg_proc` y `storage.buckets`.
-  Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13 de archivos), 4 depósitos y 45
-  disparadores (44 en tablas de `public`, la cifra de `supabase/huella_esquema.json`, y 1 sobre `auth.users`,
-  `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 44 + 1). **Es lo que instalan los scripts del
+  Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13 de archivos), 4 depósitos y 48
+  disparadores (47 en tablas de `public`, la cifra de `supabase/huella_esquema.json` para los scripts 01 a 51, y 1 sobre
+  `auth.users`, `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 47 + 1). Las 60 políticas de tablas
+  y las 13 de archivos (73) siguen siendo las de la huella y de `00_instalar_todo.sql`. **Es lo que instalan los scripts del
   repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en `public` y 13 en `storage.objects`,
   53 funciones, 43 disparadores en tablas de `public` (el de `auth.users` no entró en ese conteo) y los mismos 4 depósitos.

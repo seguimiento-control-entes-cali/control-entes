@@ -6,12 +6,11 @@ diciembre de 2026.
 Este documento describe la base de datos tal como la dejan los scripts del repositorio. Reemplaza, para DATIC, a
 `docs/MODELO_DE_DATOS.md` (más antiguo y sin diagrama). **Estado al 9 de diciembre de 2026.**
 
-**Alcance del detalle.** Las tablas, columnas, funciones y diagramas de las secciones 2 a 9 están detallados hasta el
-script 44. La huella vigente del esquema (scripts 01 a 51) cuenta 27 tablas, 3 vistas, 80 índices, 334 columnas,
+**Alcance.** La huella vigente del esquema (scripts 01 a 51) cuenta 27 tablas, 3 vistas, 80 índices, 334 columnas,
 57 funciones, 47 disparadores, 60 políticas, 124 restricciones, 70 permisos sobre tablas y 92 de ejecución de
-funciones (`supabase/huella_esquema.json`). Los cambios de los scripts 43 y 45 a 51 (firmas, cuentas inactivas,
-soportes por dependencia, políticas rápidas) están descritos en `SEGURIDAD.md` y en cada script; su incorporación
-línea por línea a este documento queda por completar (ver `LIMITACIONES_Y_PENDIENTES.md`).
+funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
+tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 51 está
+resumido en la sección 2.1.
 
 ## 1. De dónde sale cada dato de este documento
 
@@ -38,30 +37,49 @@ línea por línea a este documento queda por completar (ver `LIMITACIONES_Y_PEND
 | Objeto                                                          | Cantidad | Nota                                                                                               |
 | --------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
 | Tablas                                                          | **27**   | Todas con RLS activo (`rls: true` en las 27 entradas de `tablas` de la huella).                    |
-| Columnas                                                        | 327      |                                                                                                    |
-| Restricciones (PK, FK, únicas, `check`)                         | 122      | 27 llaves primarias y 32 llaves foráneas.                                                          |
-| Índices                                                         | 77       | Incluye los que crean las llaves primarias y las restricciones únicas.                             |
+| Columnas                                                        | 334      |                                                                                                    |
+| Restricciones (PK, FK, únicas, `check`)                         | 124      | 27 llaves primarias y 33 llaves foráneas.                                                          |
+| Índices                                                         | 80       | Incluye los que crean las llaves primarias y las restricciones únicas.                             |
 | Vistas                                                          | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta).                           |
-| Funciones                                                       | 53       | 33 con `security definer` (todas con `search_path` fijo).                                          |
-| Disparadores (`triggers`)                                       | 44       | Más 1 sobre `auth.users` (`on_auth_user_created`, `supabase/01_schema.sql`), fuera de `public`. |
+| Funciones                                                       | 57       | 35 con `security definer` (todas con `search_path` fijo).                                          |
+| Disparadores (`triggers`)                                       | 47       | Más 1 sobre `auth.users` (`on_auth_user_created`, `supabase/01_schema.sql`), fuera de `public`. |
 | Políticas RLS                                                   | 60       | Más 13 políticas sobre `storage.objects` (archivos), ver §7.                                       |
 | Permisos sobre tablas (`anon`, `authenticated`, `service_role`) | 70       | Detalle en la huella (`permisos_tablas`).                                                          |
-| Permisos de ejecución de funciones                              | 103      | Detalle en la huella (`permisos_funciones`).                                                       |
+| Permisos de ejecución de funciones                              | 92       | Detalle en la huella (`permisos_funciones`).                                                       |
 
 Comando con el que se contaron (desde la raíz del repositorio):
 
 ```bash
 node -e "const h=require('./supabase/huella_esquema.json');for(const k of Object.keys(h))console.log(k,h[k].length)"
-# tablas 27 · vistas 3 · indices 77 · columnas 327 · funciones 53 · politicas 60 · disparadores 44
-# restricciones 122 · permisos_tablas 70 · permisos_funciones 103
+# tablas 27 · vistas 3 · indices 80 · columnas 334 · funciones 57 · politicas 60 · disparadores 47
+# restricciones 124 · permisos_tablas 70 · permisos_funciones 92
 node -e "const h=require('./supabase/huella_esquema.json');console.log(h.funciones.filter(f=>f.seguridad_definidor).length, h.restricciones.filter(r=>r.definicion.startsWith('FOREIGN KEY')).length)"
-# 33 32
+# 35 33
 grep -c "policy [a-z_]* on storage.objects" supabase/00_instalar_todo.sql   # 14 líneas: 13 create + 1 alter
 ```
 
 Cifra de `tipos.generados.ts`: el archivo de tipos de la 3.0 (`frontend/src/datos/supabase/tipos.generados.ts`) se
 genera de los mismos scripts con PGlite y la integración continua revisa que esté
 al día (`tipos:bd:revisar`); por eso coincide con la huella. No se contó por separado.
+
+### 2.1 Qué agregan los scripts 43 y 45 a 51
+
+Cambios respecto del estado del script 44, tomados de la comparación de `supabase/huella_esquema.json` con la huella de ese
+estado (indices 77→80, columnas 327→334, funciones 53→57, disparadores 44→47, restricciones 122→124, políticas 60→60) y de la
+lectura de cada script. No hay scripts 42 ni 50.
+
+| Script | Qué agrega | Columnas | Funciones | Disparadores | Políticas e índices |
+| ------ | ---------- | -------- | --------- | ------------ | ------------------- |
+| 43 · registrar la suscripción (`43_registrar_suscripcion.sql`) | Quién firmó el plan y quién lo registró; firmante por defecto en Configuración. | `pm_planes`: `suscrito_nombre`, `suscrito_cargo`, `suscripcion_registrada_uid`, `suscripcion_registrada_at`; `config`: `firmante_planes_nombre`, `firmante_planes_cargo` (restricción `config_firmante_planes_largo`). | `pm_planes_suscripcion_guard()` (sin EXECUTE para PUBLIC, anon ni authenticated). | `trg_pm_suscripcion_registro` en `pm_planes` (antes de insertar o cambiar estado, fecha, firmante o registro; corre después de la regla H1). | Ninguno. |
+| 45 · cuentas nuevas inactivas (`45_cuentas_nuevas_inactivas.sql`) | Toda cuenta nueva nace con `activo = false`; se quita EXECUTE a `anon` de 11 funciones `security definer`. | Ninguna. | Reemplaza `handle_new_user()`; cambian solo los permisos de ejecución de 11 funciones. | Ninguno. | Ninguno. |
+| 46 · soportes por dependencia (`46_soportes_por_dependencia.sql`) | El PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien lo subió. | Ninguna. | Ninguna. | Ninguno. | Reescribe `soportes_read` (en `storage.objects`, fuera de la huella); índices parciales `idx_req_soporte_path` e `idx_pm_av_soporte_path`. |
+| 47 · soporte propio (`47_soporte_path_propio.sql`) | La ruta del PDF al cerrar un requerimiento o reportar un avance debe existir en `soportes`, ser de quien registra, no estar usada y tener el formato esperado. | Ninguna. | Reemplaza `cerrar_requerimiento` y `pm_reportar_avance`. | Ninguno. | Ninguno. |
+| 48 · activar solo por función (`48_activar_solo_por_funcion.sql`) | Una cuenta solo pasa a activa por `gestion-cuentas` (`service_role`) o por el dueño de la base. | Ninguna. | `profiles_activar_guard()` (sin EXECUTE para PUBLIC, anon ni authenticated). | `trg_profiles_activar_guard` en `profiles` (antes de insertar o actualizar). | Ninguno. |
+| 49 · políticas RLS rápidas (`49_politicas_rls_rapidas.sql`) | Cada política evalúa `current_rol()`, `current_dep()`, `current_dep_name()` y `auth.uid()` una vez por consulta (`(select …)`), no por fila; quién ve qué no cambia. | Ninguna. | Ninguna. | Ninguno. | Cambia la expresión de 59 de las 60 políticas de `public` (según la comparación de huellas) y de las de `storage.objects` que llaman esas funciones; mismos nombres, órdenes y roles. Sin índices. |
+| 51 · suscripción con dos firmas (`51_suscripcion_dos_firmas.sql`) | El PM_01 de la CGSC exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción. | `pm_planes.plan_firmado_doc_id` (llave foránea `pm_planes_plan_firmado_doc_id_fkey` a `archivo_documentos`, `on delete set null`). | `pm_planes_firmas_guard()` y `pm_cargar_plan_firmado(p_plan, p_path, p_sha256, p_tamano, p_ordenador_gasto)` (EXECUTE solo para `authenticated`). | `trg_pm_suscripcion_registro_firmas` en `pm_planes` (corre después de H1 y del 43). | Índice `idx_pm_planes_plan_firmado_doc_id`. |
+
+Las tablas, columnas, funciones y disparadores nuevos están en `supabase/huella_esquema.json`; los textos completos, en el
+script indicado de cada fila.
 
 ## 3. Convenciones del modelo (decisiones de diseño visibles en los scripts)
 
@@ -75,7 +93,7 @@ al día (`tipos:bd:revisar`); por eso coincide con la huella. No se contó por s
   `cruce_revision` las firma un disparador (`firmar_decision`).
 - **Fechas de Colombia.** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usaba la zona UTC del
   servidor) en la vista de requerimientos y en las validaciones (`supabase/22_fecha_colombia.sql`).
-- **Auditoría.** 21 de los 44 disparadores escriben en `audit_log` con `audit_trigger` (cadena SHA-256). Tablas **sin**
+- **Auditoría.** 21 de los 47 disparadores escriben en `audit_log` con `audit_trigger` (cadena SHA-256). Tablas **sin**
   disparador de auditoría: `accesos`, `config`, `eventos_sistema`, `historico_requerimientos`, `pm_restauraciones` (y
   `audit_log` misma, que es la bitácora). Ver §6.
 - **Reglas del negocio dentro de la base.** Además de `check` y llaves, hay «guardas» (disparadores `*_guard`) que
@@ -1426,7 +1444,7 @@ Políticas RLS: `tema_read` (SELECT; `08_cruces_temas.sql`), `tema_write` (ALL; 
 
 ## 6. Disparadores (triggers), por tipo
 
-Los 44 disparadores del esquema `public` (lista completa, con su script, en cada tabla de §5):
+Los 47 disparadores del esquema `public` (los 44 anteriores al script 43 con su script en cada tabla de §5; los 3 nuevos, en §2.1):
 
 | Tipo                          | Cantidad | Qué hacen                                                                                                                                | Funciones                                                                                                                                                   |
 | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
