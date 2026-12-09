@@ -75,7 +75,7 @@ de verificación de 12 columnas que deben salir todas en `true`.
   base «antes» (debe fallar), aplicar el 50, repetirlo (idempotente), deshacer, comprobar que vuelve al estado anterior,
   deshacer otra vez, reaplicar, y la protección ante un `pm_importar` o una guarda del 40 desconocidos.
 - Otras (UTC): permisos-planes-39-40 716 OK; rls 173 OK; rol-nulo-niega 130 OK; instalador 58 OK; 46 117 OK; 47 231 OK;
-  44 255 OK. 45, rol-aplicacion y 49: ver el informe del PR (corrían al escribir esto).
+  44 255 OK; 45 251 OK; rol-aplicacion (37) 198 OK; 49 1476 OK.
 - Mutaciones: ver §7.
 - La batería completa (frontend, backend con PostgreSQL real) la corre GitHub Actions.
 
@@ -99,7 +99,15 @@ de verificación de 12 columnas que deben salir todas en `true`.
 
 ## 7. Mutaciones
 
-Ver el resultado en el informe del PR (se agregan aquí al terminar).
+12 mutaciones sobre la sección del 50 en el 00 (base «con50» de la prueba), una a la vez, UTC; el 00 quedó con su
+huella original al terminar. **12 de 12 detectadas**:
+
+- Por la batería de la prueba: M2 dependencia en cualquier estado (3 fallas), M3 la dependencia cambia la descripción
+  (1), M5 la dependencia cierra la observación (2), M6 fecha de la observación del navegador (1), M8 sin revisar el
+  dueño del archivo (2), M9 requerimiento de otra dependencia (1), M10 importar asigna a otra dependencia (1), M11
+  importar enlaza requerimiento ajeno (1).
+- Por las autopruebas del propio script (la instalación se deshace): M1 hallazgo a otro plan, M4 acción a otro
+  hallazgo, M7 daci_por del navegador, M12 fecha futura del DACI («Autoprueba 50 (…) fallida… Se deshace todo»).
 
 ## 8. Por verificar
 
