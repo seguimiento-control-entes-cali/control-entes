@@ -157,3 +157,55 @@ Lo que no cambia en ningún tamaño:
 **Aviso para el armado.** La validación del PR #163 extendió el mismo criterio a dos lugares más: la tarjeta de la lista de planes y «Mis acciones de mejora» (commit 1966431, `docs/datic/VALIDACION_PR_163.md`). El armado 6b26b7d9 solo lleva la línea de la cabecera. Si la demo enseña la lista de planes con el plan en formulación, conviene rearmarla con 1966431 para que tampoco muestre ahí «Suscrito el …». Visto en las capturas: en la 3.1, «Mis acciones de mejora» del enlace queda detrás de la lámina, oscurecida y casi ilegible. Desde la 3.2 la demo va directo al detalle del plan, donde la cabecera ya está corregida. Riesgo bajo; rearmar con 1966431 lo elimina.
 
 **Observación baja.** El recuadro de la norma dice «aplicada según la fecha de suscripción» (`frontend/src/features/planes/Norma.tsx:176`). No muestra ninguna fecha, así que se deja igual.
+
+## 6. Tercera validación (9-dic-2026): armado 7b1015bb… desde main e0007f8, sin parches
+
+**Veredicto: VALIDADO.**
+
+### 1. El armado corresponde a main e0007f8 sin parches
+
+- `scratchpad\wtmain` está en e0007f8, igual que `origin/main`, y `git status` sale sin cambios.
+- Hice mi propio armado en una carpeta aparte:
+  - un `git worktree add --detach` de e0007f8;
+  - la fuente de la demo sacada de b6a24ea con `git archive`;
+  - el mismo `package-lock.json` (huella 8035ae16…);
+  - `CE_DEMO_FRONT` y `CE_DEMO_SALIDAS` apuntando a ese worktree y a mi propia salida.
+- `armar.mjs` solo aplica los ajustes en memoria de siempre: directorio 30, Configuración 1+1 y semilla de planes 1.
+- Resultado: SHA-256 `7b1015bb1d160a5c265cb5ba5846bb76176e6bfc6f91e49a26187fc354f0d72f`, **idéntico** al armado entregado.
+- e0007f8 trae mi corrección del PR #163, unida aplastada (squash):
+  - en el código: `PantallaPlanes.tsx:654-655` (tarjeta de la lista) y `:1008` («Mis acciones»);
+  - en el armado: el código compilado lleva las dos condiciones `estado==="formulacion"`.
+
+### 2. Medición
+
+Un tamaño a la vez, con un solo Edge, cerrado al terminar. Al final quedan 0 msedge en los puertos 9411 y 9412.
+
+| Tamaño | Frases | Problemas | Comparación |
+|---|---|---|---|
+| 1280x600 | 64 | 95 (letra < 14 px 25, barra 70) | Iguales a la §5. 0 «tapado», 0 «lámina debajo del subtítulo» |
+| 390x844 | 64 | 80 (barra 68, «lámina debajo del subtítulo» 2 en 5.1 y 5.6a, lámina alta 10) | Iguales a la §5, ya conocidos |
+
+En los dos tamaños: `[demo] FIN`, 0 faltas, 0 excepciones y 0 elementos no encontrados.
+
+### 3. Capturas
+
+Guardadas en `scratchpad\revision3\capturas_val3\`.
+
+- **3.1:** la lámina «El plan es de la dependencia» tapa el fondo. «Suscrito el 14/12/2026» no puede salir, porque el código del armado ya no lo escribe en formulación (punto 1).
+- **3.8:** la lámina del PM_01 con dos firmas («Firma del secretario(a) de la dependencia», «Firma del alcalde») coincide con la voz.
+- **3.9:** coincide con la voz («consulta el plan: lo ve todo, sin cambiar nada»), con la 3.8 (dos firmas) y con la 3.6 («Con las dos firmas, Control Interno registra la suscripción»). Contenido:
+  - la píldora «En firmas (dependencia)»;
+  - el aviso de la app (`frontend/src/features/planes/Oficio.tsx:372-378`): «Validado por Control Interno: en firmas (dependencia). La dependencia imprime el PM_01 (Exportar formato) y recoge la firma del ordenador del gasto (el secretario de la dependencia) y la del Alcalde (representante legal) y carga aquí el PDF firmado. Después Control Interno registra la suscripción.»;
+  - el rótulo «Solo consulta: la firma la trae la dependencia».
+- **Tapado en la 3.9:**
+  - A 1280x600 no hay nada tapado: el aviso termina en y≈748 y el subtítulo empieza en y≈778.
+  - En el iPhone el subtítulo tapa las últimas líneas del aviso. Lo resaltado (la barra con «Exportar formato») se ve completo.
+- **3.7:** dos avisos emergentes de la app, «Formulación validada: la dependencia ya puede subirla al SIA Contralorías», arriba a la derecha. No tapan lo que se pulsa.
+- **1.7:** la lámina se ve entera y el subtítulo está abajo.
+- **5.3 y 5.4** (1280x600): el diagrama, los cuatro interruptores y los cuatro candados se ven completos, sin choque con el subtítulo.
+
+### Observaciones bajas (no bloquean)
+
+- **O-1, el aviso de la 3.9 dice «Ordenador del gasto: sin indicar».** La semilla trae `ordenador_gasto: ''` (`frontend/src/datos/demo/planes-semilla.ts:251`). Es fiel a la app, pero ante DATIC se lee como un dato pendiente. Si se quiere, se corrige en la semilla o en `AJUSTES_DEMO`, con un nombre genérico de ejemplo.
+- **O-2, en la 3.7 la app dice «ya puede subirla al SIA Contralorías»** mientras la voz de la 3.8 habla de imprimir y firmar. No se contradicen (son pasos distintos del mismo flujo), pero el orden puede hacer dudar al público. Ya lo anotó el constructor.
+- **O-3, en el iPhone el subtítulo tapa el final del aviso de la 3.9** (ver «Tapado en la 3.9»). La demo se presenta en portátil.
