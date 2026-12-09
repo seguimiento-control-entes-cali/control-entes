@@ -614,3 +614,9 @@ herramientas en `.github/` de main (PR #84 sin unir).
 | Servicios            | Supabase Auth, Storage, Edge Functions (Deno y TypeScript)    | —                       | `supabase/functions/*/index.ts` (`respaldo/index.ts:60`)            |
 | Integración continua | GitHub Actions, en UTC y America/Bogota; Node 22; Python 3.12 | —                       | `.github/workflows/frontend.yml:14`, `:21`; `backend.yml:48`, `:79` |
 | Publicación          | GitHub Pages                                                  | —                       | `RESUMEN_EJECUTIVO.md:24-35`                                        |
+
+### §4e.1 Duración medida con voz (9-dic-2026)
+
+Segunda pasada en Edge, armado e948ee83… (guion 5af8b09): 73 frases, 0 errores, total 7:53 (antes 6:30). Capítulos 5 y 6:
+128 s (antes 92 s, +36 s, dentro del tope de +40 s). Servidor propio (5.3b): 5:18. Ejemplo de secretaría (1.14): 2:10.
+Detalle por bloque: `CONSTRUCCION_DEMO_DATIC.md` §10.2.

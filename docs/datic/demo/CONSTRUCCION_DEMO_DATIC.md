@@ -405,3 +405,31 @@ Medición sin voz (`medir_rev3.mjs`, Edge sin ventana, un navegador a la vez y c
 Revisión de capturas a 1280x600: 0.1b/0.1c, 1.3d, 1.14, 3.6 (la nota del script 51 queda sobre el subtítulo, sin tocarlo),
 3.10 (informe y cumplimiento visibles, cifras sin cortes), 5.3b, 6.0a-6.0f y 6.6 sin solapes. Observación menor: el rótulo
 largo (1.14 y 3.10) cubre el título de la página de la app, como ya pasaba con otros rótulos.
+
+### 10.2 Pasada con voz y duración (9-dic-2026)
+
+`pasada_edge.mjs` en Edge real (ventana 1366x768, audio silenciado, un solo navegador, cerrado al terminar). Tiempos = inicio
+de cada frase según el registro `[demo] m:ss`; «total» = inicio de la última frase (7.8b), igual que la base.
+
+- Primera pasada (armado 62db3b0e…): 73 frases, 0 errores, FIN, total 8:06; capítulos 5 y 6 = 139 s (+47 s): por encima
+  del tope de +40 s. Se recortaron 6.0c, 6.0f, 6.1 y 6.6 (commit 5af8b09; sin cambiar lo que muestran las láminas).
+- Segunda pasada (armado **e948ee839ec26c29923d89b58b6b3d7302b0d5a068a1798393589f89f34d99ca**, guion de 5af8b09): 73
+  frases, 0 errores, `fin_detectado=true`, **total 7:53**.
+
+| Bloque (de → hasta) | Antes (3f23a3ea) | Después (e948ee83) | Diferencia |
+|---|---|---|---|
+| Apertura, contexto y cap. 1 (1.4 → 2.1) | 118 s | 149 s | +31 s (0.1b, 0.1c, 1.3d, 1.14 con la secretaría; sale 0b.1) |
+| Cap. 2 requerimientos (2.1 → 3.1) | 33 s | 33 s | 0 |
+| Cap. 3 planes y Despacho (3.1 → 4.1) | 60 s | 80 s | +20 s (3.10 informes y empalme; 3.6 con el PDF firmado) |
+| Cap. 4 seguridad (4.1 → 5.1) | 37 s | 35 s | −2 s |
+| Cap. 5 por dentro (5.1 → 6.x) | 59 s | 75 s | +16 s (5.3b y 5.3c Render; 5.7c) |
+| Cap. 6 cómo se construyó (6.x → 7.0) | 33 s | 53 s | +20 s (cadena de controles e IA) |
+| **Caps. 5 + 6 (tope +40 s)** | **92 s** | **128 s** | **+36 s** |
+| Cierre (7.0 → 7.8b) | 50 s | 48 s | −2 s |
+| **Total** | **6:30** | **7:53** | **+83 s** |
+
+Segundos clave (segunda pasada): servidor propio 5.3b a las **5:18** y 5.3c a las 5:27; ejemplo de secretaría 1.14 a las
+**2:10**; tipos de hallazgo 0.1b a las 0:18; Decreto 767 1.3d a las 1:17; informes 3.10 a las 4:02; IA 6.0f a las 6:43.
+Las medidas de pantalla de §10.1 son del armado 62db3b0e; el recorte solo acortó voces (subtítulos más cortos) y un
+tiempo de espera de 6.1, sin cambiar láminas. **Falta:** validación por otro agente (que vuelva a armar y obtenga la misma
+huella), prueba en un celular real y copiar al escritorio solo después de validar.
