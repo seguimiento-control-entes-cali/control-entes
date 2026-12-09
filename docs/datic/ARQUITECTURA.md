@@ -4,7 +4,7 @@ Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la
 diciembre de 2026.
 
 Describe la aplicación tal como está en el repositorio (`main`, commit `a772665`, 7-dic-2026; **la parte del backend se
-actualizó el 7-dic-2026 en la noche con `main` f0c4519**: módulos de B-34 a B-37, §1, §3, §5 y §6; **y el 8-dic-2026 con `main` 156b004**: cifra de rutas (§1) y estado del backend (§6), con los hallazgos de la auditoría del bloque C cerrados; las demás citas de línea del backend siguen siendo de f0c4519). Cada afirmación lleva al
+actualizó el 7-dic-2026 en la noche con `main` f0c4519**: módulos de B-34 a B-37, §1, §3, §5 y §6; **y el 8-dic-2026 con `main` 156b004**: cifra de rutas (§1) y estado del backend (§6), con los hallazgos de la auditoría del bloque C cerrados; las demás citas de línea del backend siguen siendo de f0c4519; **y el 9-dic-2026 con `main` e0007f8**: servidor de preproducción en Render, 72 rutas y 88 operaciones, 47 scripts, B-43 y B-44). Cada afirmación lleva al
 lado el archivo y la línea de donde se tomó. Lo que no se pudo comprobar dice «por verificar». Reemplaza, para DATIC, a
 `docs/ARQUITECTURA.md`, que describe solo la 2.x (28-oct-2026) y no menciona la 3.0 ni el backend (auditoría del
 7-dic-2026, `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §12). El detalle de tablas está en `docs/datic/MODELO_DE_DATOS.md`.
@@ -26,6 +26,17 @@ la 2.6.2 está retirada y su dirección solo redirige a la 3.0:
 El **backend propio** (Python + FastAPI, carpeta `backend/`) está **en construcción y NO conectado**: ninguna pantalla lo
 llama (búsqueda de `api/v1` y `VITE_API` en `frontend/src`: 0 resultados en esta tarea). La conexión se hará al final,
 por módulos, reversible y con aprobación de Erika (CLAUDE.md, «Backend (decisión de Erika, 1-dic-2026)»).
+
+**Servidor propio del backend (preproducción, provisional).** Por decisión de Erika del 8-dic-2026 («lo instalamos
+nosotros mientras ellos deciden dónde»; P-15, `docs/backend/PREGUNTAS_ABIERTAS.md:22`), el backend ya corre en un
+servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
+región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
+**despliegue automático desde `main`** (CLAUDE.md del proyecto, sección «Backend», «RENDER (Erika, 8-dic…)»;
+`docs/backend/SCRIPT_51.md:90-93`, `docs/backend/VALIDACION_SCRIPT_43.md:42`). Está en **preproducción**: apunta a la base
+de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
+dirección del backend; CLAUDE.md, misma sección). Comprobado en esta tarea (9-dic-2026, 14:27 UTC, solo lectura):
+`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
+servidores de la Alcaldía.
 
 **Hosting:** la aplicación se publica en **GitHub Pages** (`.github/workflows/publicar.yml:5`, «Publicar en GitHub Pages»;
 `scripts/publicar-pages.mjs:1-9`). **No se usa Vercel** ni otro hosting: no hay configuración de Vercel en el repositorio.
@@ -58,9 +69,14 @@ flowchart TB
 
     SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
 
-    subgraph BK["Backend propio · EN CONSTRUCCIÓN · NO CONECTADO"]
+    subgraph BK["Backend propio · PREPRODUCCIÓN en Render (Virginia) · la 3.0 NO lo usa aún"]
         FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes"]
     end
+
+    PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]
+    FAPI -- "hoy: rol ce_app (preproducción)" --> PRB
+    RENDER["Render · construye el contenedor<br/>desde backend/ en cada envío a main"]
+    RENDER -- "despliega" --> FAPI
 
     U --> NAV
     PAGES -- "HTML, JS, CSS" --> NAV
@@ -108,7 +124,7 @@ Fuentes del diagrama:
 | Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml:20-21`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs:2`, `:19`)                                                                                                                                                                                                                                                                                     |
 | Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml:1-4`, `:17`                                                                                                                                                                                                                                                                                                                                                                |
 | Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml:2`, `:149`, `:157`                                                                                                                                                                                                                                                                                                                                                               |
-| Backend: rutas existentes                                                            | `backend/openapi.json` en 156b004 (8-dic-2026, contadas con node): 70 rutas con 86 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4) y `/api/v1/planes/*` (35 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py:243-255` |
+| Backend: rutas existentes                                                            | `backend/openapi.json` en e0007f8 (9-dic-2026, contadas con node en esta tarea): 72 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4) y `/api/v1/planes/*` (35 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py:243-255` |
 | Backend: archivos y funciones del servidor con el token del usuario                  | B-34: `backend/src/control_entes/core/almacen_supabase.py`, `CE_ALMACEN_MODO`; B-37: `core/funciones_supabase.py`, `CE_FUNCIONES_MODO`; ambos apagados por defecto (`backend/.env.example:28`, `:35`; `docs/backend/DISENO_BACKEND.md` §18 y §20). Nunca `service_role` ni `x-cron-clave` (`docs/backend/VALIDACION_B37.md` §2)                                                                                 |
 | Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql:2-7`; `backend/src/control_entes/core/contexto_bd.py:80-84`                                                                                                                                                                                                                                                                                                                     |
 | Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                                                                                                                                                                              |
@@ -211,7 +227,7 @@ control-entes/
 ├── public/              service worker, manifiesto e íconos de la 2.6.2
 ├── frontend/            interfaz 3.0 (React + TypeScript)
 ├── backend/             backend FastAPI (en construcción, no conectado)
-├── supabase/            base de datos: scripts 01-44, instalador 00, consultas, Edge Functions, huella
+├── supabase/            base de datos: 47 scripts 01-51, instalador 00, consultas, Edge Functions, huella
 ├── scripts/             construcción, servidor local, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la 2.6.2 y de la base (PGlite); e2e
 ├── vendor/              librerías, íconos y fuentes servidos sin internet
@@ -238,7 +254,7 @@ control-entes/
 | `backend/src/control_entes/`                 | `main.py` (aplicación FastAPI), `core/` (configuración, conexión a la base, contexto del usuario por transacción, validación del token, permisos, errores, registro), `shared/`, `herramientas/`, `modules/`                                                                                                                                                                     | `ls backend/src/control_entes/core`                       |
 | `backend/src/control_entes/modules/`         | 11 módulos en `main` (dc792c6, 8-dic-2026): `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad`, `cruces`, `requerimientos`, `sistema`, `cuentas` y `planes` (completo: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA; PR #126, #128, #133 y #134); cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Los archivos (B-34) van en `core/almacen_supabase.py`, no como módulo | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
 | `backend/tests/`                             | `unit/`, `integracion/`, `contrato/`, `permisos/`, pruebas de mutación                                                                                                                                                                                                                                                                                                           | `ls backend/tests`                                        |
-| `supabase/`                                  | Scripts `01`-`44` (sin 11 en el instalador; sin 35, 42 ni 43), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                                                                                                                                         | `ls supabase`; `supabase/00_instalar_todo.sql:4-5`        |
+| `supabase/`                                  | **47 scripts** numerados del `01` al `51`, sin 11, 35, 42 ni 50 (contados con `git ls-tree` en e0007f8, 9-dic-2026; el instalador tampoco trae 15, 21, 25 ni 38, `supabase/00_instalar_todo.sql:4-5`), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                                                                                                                                         | `ls supabase`; `supabase/00_instalar_todo.sql:4-5`        |
 | `scripts/`                                   | `build.mjs` (une la 2.6.2), `servidor.mjs`, `publicar-pages.mjs`, `generar-instalador.mjs`, `copia-externa.mjs`, `restaurar-respaldo.mjs`, `restaurar-archivos.mjs`, `mantener-activo.mjs`, otros                                                                                                                                                                                | `ls scripts`                                              |
 | `tests/`                                     | Pruebas de reglas, planes, Excel, RLS rol por rol en PGlite, instalador, respaldos y cada script reciente; `e2e/`; `fixtures/` (plantilla vacía)                                                                                                                                                                                                                                 | `ls tests`                                                |
 | `vendor/`                                    | `web/` (supabase-js, SheetJS, pdf.js, Font Awesome, fuentes) y `npm/` (SheetJS para las pruebas)                                                                                                                                                                                                                                                                                 | `vendor/web/LEEME.md:5-10`                                |
@@ -385,9 +401,14 @@ sequenceDiagram
 - **Backend incompleto** (al 8-dic-2026, `main` 156b004): hechos B-24 a B-33 (PR #100, #103 y #109) y,
   validados por otro agente y unidos, B-34 y B-35 (archivos y requerimientos, PR #119), B-36 en sus 4 partes (planes, PR #126, #128, #133 y #134), B-37 (sistema y
   cuentas como reenvío a las Edge Functions con el token del usuario, apagado por defecto, PR #124) y B-38 (celular oculto según el rol en el servidor, PR #132; P-09 sigue abierta). Después de la auditoría DATIC del bloque C (`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md`), validados por otro agente y unidos el 8-dic-2026: tope de tamaño de los cuerpos antes de leerlos (AD-27, PR #138), `/salud/lista`, cabeceras de seguridad y 404/405 en español (AD-31, AD-37 con AD-8 y AD-41, PR #139), contrato de errores y `Bearer` en el OpenAPI, candado de la carga del histórico y tamaño del pool por variable (AD-32, AD-35 y AD-38, PR #140), y la documentación de operación al día (AD-28, PR #136). Quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40 (`docs/backend/DISENO_BACKEND.md:1848`).
-  **Sin hacer:** las pruebas reales contra `control-entes-prueba` (B-43), la prueba de carga (B-44) y la conexión de la 3.0 (bloque E). Sin despliegue en un servidor (dónde se aloja se
-  define con DATIC, D-19, `docs/migracion/README.md:135`). El rol `ce_app` existe solo en `control-entes-prueba`, sin
-  contraseña; llevarlo a producción exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
+  **Hecho después (8-dic-2026):** pruebas reales contra `control-entes-prueba` (B-43: corrida «Backend · prueba real»
+  48131672278, 6 pruebas superadas; CLAUDE.md del proyecto, «B-40/B-41/B-43 HECHO»); prueba de carga B-44
+  (`docs/backend/PRUEBA_CARGA_B44.md` §8: con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y 20
+  conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100 **todavía no cumple**, trabajo en
+  curso); y servidor de **preproducción** en Render con la base de prueba (§1). **Sin hacer:** la conexión de la 3.0
+  (bloque E) y el alojamiento definitivo, que se define con DATIC (D-19, `docs/migracion/README.md:135`). El rol `ce_app`
+  existe solo en `control-entes-prueba` (con contraseña fijada por la responsable el 8-dic-2026); llevarlo a producción
+  exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
 
 ## 7. Por verificar
 
