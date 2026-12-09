@@ -117,6 +117,7 @@ otro firmante (un delegado) solo por excepción.
   (delegado): excepción» los habilita. Si el nombre del Alcalde no está configurado, la ventana lo dice y la base no deja
   registrar sin nombre (hay que configurarlo o marcar la excepción). «Editar plan» sigue con los campos libres (camino
   excepcional para corregir).
-- **Backend**: `core/esquema_conocido.py` regenerado. La ruta de configuración (`sistema`) todavía NO devuelve ni guarda
-  `firmante_planes_*` (`CAMPOS_CONFIGURACION`, `modules/sistema/dominio/modelos.py:24`): mismo pendiente que la escritura
-  del firmante (§7), antes de conectar los grupos de planes y de sistema (B-50).
+- **Backend** (validación, 8-dic-2026): `core/esquema_conocido.py` regenerado; la configuración (`sistema`) lee y guarda
+  `firmante_planes_*` con las reglas de la 3.0; la escritura del plan acepta `suscrito_nombre`/`suscrito_cargo` y `v43`
+  es `true` (hallazgo V-1 de `VALIDACION_SCRIPT_43.md`: sin esto, con el 43 instalado el backend no podía registrar una
+  suscripción). Esto reemplaza lo dicho en §4 y §7 sobre la escritura pendiente del backend.
