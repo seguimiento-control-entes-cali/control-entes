@@ -1289,6 +1289,30 @@
             ],
             "title": "Dias Rojo"
           },
+          "firmante_planes_cargo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Cargo"
+          },
+          "firmante_planes_nombre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Nombre"
+          },
           "resumen_activo": {
             "anyOf": [
               {
@@ -1521,6 +1545,28 @@
           "dias_rojo": {
             "title": "Dias Rojo",
             "type": "integer"
+          },
+          "firmante_planes_cargo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Cargo"
+          },
+          "firmante_planes_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmante Planes Nombre"
           },
           "respaldo_ultimo": {
             "anyOf": [
@@ -4111,6 +4157,30 @@
               }
             ],
             "title": "Resolucion"
+          },
+          "suscrito_cargo": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscrito Cargo"
+          },
+          "suscrito_nombre": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suscrito Nombre"
           },
           "tipo_ejercicio": {
             "anyOf": [

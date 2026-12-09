@@ -13,7 +13,7 @@ Ruta → contrato de la 3.0 → roles (fuente):
 Las respuestas llevan TODAS las columnas de cada tabla (como ``select *`` de la 3.0) con los tipos de
 ``supabase/huella_esquema.json``; ``extra="forbid"`` hace que una columna nueva sin revisar falle en vez de colarse.
 ``v19``, ``v20``, ``v28`` y ``v31`` (la 3.0 los averigua preguntando por una columna, ``index.ts:596-615``) son
-siempre ``true``; ``v43`` es ``false`` mientras la escritura no acepte el firmante (script 43). El backend trabaja
+siempre ``true``, y ``v43`` también: la escritura del plan acepta el firmante del script 43. El backend trabaja
 sobre el esquema conocido de los scripts 01 a 48 (``core/esquema_conocido.py``;
 ``tests/integracion/test_esquema_conocido_en_bd.py`` comprueba que la base lo tiene), que ya incluye 19, 20, 28 y 31, y
 lee las columnas del 43 (quién firmó): la base a la que se conecte debe tener el 43.
@@ -56,9 +56,9 @@ router.include_router(router_parte4)
 
 # Ver el docstring: el esquema que el backend acepta ya tiene los scripts 19, 20, 28 y 31.
 SCRIPTS_19_20_28_31: Final = True
-# Script 43: el backend ya LEE quién firmó el plan, pero su escritura del plan (ACTUALIZAR_PLAN) todavía no acepta
-# suscrito_nombre ni suscrito_cargo; con false la 3.0 no los pide ni los manda (docs/backend/SCRIPT_43.md §4 y §7).
-ESCRIBE_FIRMANTE_43: Final = False
+# Script 43: el backend LEE quién firmó el plan y su escritura (ACTUALIZAR_PLAN) acepta suscrito_nombre y suscrito_cargo
+# (validación del 8-dic-2026); con true la 3.0 los pide y los manda (docs/backend/SCRIPT_43.md §4 y §8).
+ESCRIBE_FIRMANTE_43: Final = True
 
 
 class PlanRespuesta(BaseModel):

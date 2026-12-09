@@ -159,6 +159,11 @@ export function VentanaPlan({
     // pmSavePlan: las columnas de los scripts 19 y 20 solo se envían si están instalados
     o.requerimiento_id = o.requerimiento_id || null;
     columnasInstaladas(o, d);
+    // Script 43: un plan nuevo nace en formulación (regla H1); quién firmó se registra al entrar a ejecución, no al crearlo
+    if (!p) {
+      delete o.suscrito_nombre;
+      delete o.suscrito_cargo;
+    }
     if (o.fecha_radicacion_informe && !fechaPlan(o.fecha_radicacion_informe))
       return avisar('La fecha de radicación del informe no es válida', 'error');
     o.entidad = o.entidad || 'Distrito Especial de Santiago de Cali';
@@ -168,7 +173,7 @@ export function VentanaPlan({
     if (err) return avisar(err, 'error');
     // Script 43: al entrar a «En ejecución», o al corregir quién firmó un plan suscrito o cerrado, se exigen nombre y
     // cargo (mismas reglas que la base); los planes de antes sin firmante se siguen editando si no se toca ese dato
-    if (d.v43 && o.estado !== 'formulacion') {
+    if (d.v43 && p && o.estado !== 'formulacion') {
       const entra = o.estado === 'en_ejecucion' && entraAEjecucion;
       const cambiaFirmante =
         String(o.suscrito_nombre) !== (p?.suscrito_nombre ?? '') ||
@@ -308,7 +313,7 @@ export function VentanaPlan({
           ))}
         </div>
       )}
-      {d.v43 && f.estado !== 'formulacion' && (
+      {d.v43 && p && f.estado !== 'formulacion' && (
         <div className="row2">
           <Campo
             id="pmPSNom"

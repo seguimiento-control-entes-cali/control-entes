@@ -87,7 +87,9 @@ _SQL_ACTUALIZAR_PLAN: Final = (
     "$21::text else p.ordenador_gasto end, observaciones = case when 'observaciones' = any($1::text[]) then "
     "$22::text else p.observaciones end, puntaje_cgsc = case when 'puntaje_cgsc' = any($1::text[]) then "
     "$23::numeric else p.puntaje_cgsc end, eval_cgsc_fecha = case when 'eval_cgsc_fecha' = any($1::text[]) then "
-    "$24::date else p.eval_cgsc_fecha end where p.id = $25 returning p.id"
+    "$24::date else p.eval_cgsc_fecha end, suscrito_nombre = case when 'suscrito_nombre' = any($1::text[]) then "
+    "$25::text else p.suscrito_nombre end, suscrito_cargo = case when 'suscrito_cargo' = any($1::text[]) then "
+    "$26::text else p.suscrito_cargo end where p.id = $27 returning p.id"
 )
 _SQL_VISIBLE_PLAN: Final = "select exists (select 1 from public.pm_planes p where p.id = $1) as visible"
 _SQL_CREAR_HALLAZGO: Final = (

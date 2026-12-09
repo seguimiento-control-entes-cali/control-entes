@@ -35,6 +35,9 @@ from control_entes.modules.cuentas.dominio.modelos import (
 from control_entes.modules.sistema.dominio.modelos import (
     MENSAJE_COPIA,
     MENSAJE_DIAS,
+    MENSAJE_FIRMANTE_CARGO,
+    MENSAJE_FIRMANTE_LARGO,
+    MENSAJE_FIRMANTE_NOMBRE,
     MENSAJE_SIN_CAMBIOS,
     PREFIJO_ERROR_CORREO,
     CambiosConfiguracion,
@@ -88,6 +91,30 @@ def test_correo_disciplinario_sin_espacios_y_lo_demas_igual() -> None:
     )
     assert error is None
     assert cambios == CambiosConfiguracion(correo_disciplinario="x@cali.gov.co", resumen_activo=False)
+
+
+@pytest.mark.parametrize(
+    ("nombre", "cargo", "error"),
+    [
+        ("", "Alcalde Distrital de Santiago de Cali", None),  # nombre sin configurar: se permite
+        ("  Nombre Ficticio ", " Alcalde ", None),
+        ("Ana", "Alcalde", MENSAJE_FIRMANTE_NOMBRE),
+        ("Nombre Ficticio", " a ", MENSAJE_FIRMANTE_CARGO),
+        ("N" * 201, "Alcalde", MENSAJE_FIRMANTE_LARGO),
+        ("Nombre Ficticio", "C" * 201, MENSAJE_FIRMANTE_LARGO),
+        (None, "Alcalde", None),
+        ("Nombre Ficticio", None, None),
+    ],
+)
+def test_firmante_de_los_planes_como_la_3_0(nombre: str | None, cargo: str | None, error: str | None) -> None:
+    """Script 43 (validador, 8-dic-2026): mismas reglas que ``validarFirmantePlanes`` (configuracion.ts)."""
+    cambios, encontrado = limpiar_cambios(
+        CambiosConfiguracion(firmante_planes_nombre=nombre, firmante_planes_cargo=cargo)
+    )
+    assert encontrado == error
+    if error is None:
+        assert cambios.firmante_planes_nombre == (nombre.strip() if nombre is not None else None)
+        assert cambios.firmante_planes_cargo == (cargo.strip() if cargo is not None else None)
 
 
 @pytest.mark.parametrize(

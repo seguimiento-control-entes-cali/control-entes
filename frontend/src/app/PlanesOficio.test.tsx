@@ -41,6 +41,9 @@ it('Registrar la suscripción: un plan en formulación sin acciones no se puede 
     target: { value: 'Auditoría ficticia en formulación' }
   });
   fireEvent.change(within(v).getByLabelText(/Fecha de suscripción/), { target: { value: '2026-11-01' } });
+  // Script 43 (validador): al CREAR un plan no se pide quién firmó, en ningún estado (nace en formulación, H1)
+  fireEvent.change(within(v).getByLabelText('Estado'), { target: { value: 'en_ejecucion' } });
+  expect(within(v).queryByLabelText(/Nombre de quien firmó/)).toBeNull();
   fireEvent.change(within(v).getByLabelText('Estado'), { target: { value: 'formulacion' } });
   // En formulación el formulario no pide quién firmó (script 43)
   expect(within(v).queryByLabelText(/Nombre de quien firmó/)).toBeNull();
