@@ -111,6 +111,9 @@ une, el 50 en su orden); el mismo día, después, el 51. Publicar la 3.0 con est
 
 **Volver atrás**: `supabase/consultas/deshacer_51.sql` (desactiva el disparador, quita a `authenticated` la carga del PDF,
 conserva la columna y los documentos; verificación de 4 columnas en `true`). Se ejecuta solo con aprobación.
+Ojo (validación del PR #162, H-4): la columna queda, así que la 3.0 sigue detectando el 51 (`v51`) y pide el PDF para
+registrar un PM_01; tras la reversa, publicar ese mismo día una 3.0 con `v51` en false (o Control Interno no podrá
+registrar un PM_01 desde la 3.0).
 
 ## 6. Pruebas (en la rama)
 
