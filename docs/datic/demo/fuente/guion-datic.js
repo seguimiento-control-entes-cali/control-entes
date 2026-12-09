@@ -573,12 +573,12 @@ window.TG_GUION = [
       a.clase('.cadena', 'atenuada'); await VER(a, '.cadena .it', 60);
     }, '6.0a'],
     ['Primero, un agente construye cada cambio en una rama aparte.', function (a) { LUZ(a, '.cadena .tj', [0]); }, '6.0b'],
-    ['Otro agente, distinto, lo valida: repite las pruebas y daña el código a propósito, para ver si lo detectan.', function (a) { LUZ(a, '.cadena .tj', [1]); }, '6.0c'],
+    ['Otro agente, distinto, lo valida: repite las pruebas y daña el código a propósito.', function (a) { LUZ(a, '.cadena .tj', [1]); }, '6.0c'],
     ['GitHub corre las pruebas obligatorias: sin verde, no se une. Y un auditor tipo DATIC revisa cada bloque.', async function (a) { LUZ(a, '.cadena .tj', [2]); await a.espera(2900); LUZ(a, '.cadena .tj', [3]); }, '6.0d'],
     ['La base cambia primero en prueba y luego en producción. Y todo queda en GitHub.', async function (a) {
       LUZ(a, '.cadena .tj', [4]); await a.espera(3000); LUZ(a, '.cadena .tj', [5]); await a.espera(1200); a.ver(6);
     }, '6.0e'],
-    ['Se desarrolló con inteligencia artificial, con Claude Code; pero al funcionar no la usa: no envía datos a ningún servicio de IA, y sus reglas son código y base de datos revisables.', async function (a) {
+    ['Se desarrolló con inteligencia artificial, con Claude Code; pero al funcionar no la usa ni envía datos a servicios de IA.', async function (a) {
       await a.lamina(L.cab('Inteligencia artificial', 'Para <em>construir</em>, no para funcionar') + '<div class="g2 ia">' +
         L.tj('fa-screwdriver-wrench', 'Desarrollo · con IA', 'Claude Code, con agentes que construyen y otros que validan, bajo la dirección de Erika.', 'oro') +
         L.tj('fa-power-off', 'Funcionamiento · sin IA', 'No envía datos a ningún servicio de IA. Reglas en código y base de datos, revisables.', 'ok') +
@@ -586,7 +586,7 @@ window.TG_GUION = [
         L.fuente('GOBIERNO_Y_OPERACION.md:290-292 · PREGUNTAS_FRECUENTES_TI.md:257-263 · git grep en origin/main e0007f8 (9-dic-2026)'));
       a.ver(0); await a.espera(2400); a.ver(1); await a.espera(1500); a.ver(2);
     }, '6.0f'],
-    ['Algunos aportes: el auditor halló cuarenta y dos puntos; seguridad se corrigió el mismo día; y los expertos en normas y en Control Interno cambiaron el rumbo.', async function (a) {
+    ['Algunos aportes: el auditor halló cuarenta y dos puntos, y los expertos en normas y en Control Interno cambiaron el rumbo.', async function (a) {
       var ag = function (rol, hizo, c, imp, f) { return '<div class="ag it"><div class="t">' + rol + '</div><p>' + hizo + '</p><div class="c">' + c + '</div><span>' + imp + '</span></div>'; }; // f = fuente de la tarjeta (solo en el código; no se muestra)
       await a.lamina(L.cab('Cómo se construyó', 'Los agentes que <em>más pesaron</em>') + '<div class="galeria">' +
         ag('Auditor DATIC', 'Revisa como el ingeniero que recibe aplicaciones.', 'AD-1 a AD-42', 'Ej.: 35 rutas sin tope de tamaño → cerrado (PR #138)', 'AUDITORIA_DATIC.md:71 · AUDITORIA_DATIC_BLOQUE_C.md:46, :61') +
@@ -597,10 +597,10 @@ window.TG_GUION = [
         ag('Experto en Control Interno', 'Leyó la Ley 87 de 1993, art. 12, parágrafo.', 'No aprueba', 'Control Interno revisa y valida; el administrador ya no reporta avances', 'CONTROL_INTERNO_QUE_HACE.md:32-34, :65-66') +
         ag('Validador independiente', 'Repitió las pruebas de /salud/lista con 1000 peticiones.', '261 → 0', 'Falsos errores 503, corregido antes de unir', 'VALIDACION_PR_139.md:54, :136-139') +
         '</div>');
-      a.clase('.galeria', 'atenuada'); await VER(a, '.ag', 60); await a.espera(500); LUZ(a, '.ag', [0]); await a.espera(2300); LUZ(a, '.ag', [1]); await a.espera(2100); LUZ(a, '.ag', [3, 5]); await a.espera(2600); LUZ(a, '.ag', [0, 1, 2, 3, 4, 5, 6]);
+      a.clase('.galeria', 'atenuada'); await VER(a, '.ag', 60); await a.espera(500); LUZ(a, '.ag', [0]); await a.espera(2600); LUZ(a, '.ag', [3, 5]); await a.espera(2600); LUZ(a, '.ag', [0, 1, 2, 3, 4, 5, 6]);
     }, '6.1'],
     // M12
-    ['Al nueve de diciembre, doscientos cuatro agentes, entre ellos uno de pruebas integrales. La dirección y las decisiones fueron de Erika.', async function (a) {
+    ['Al nueve de diciembre, doscientos cuatro agentes. La dirección y las decisiones fueron de Erika.', async function (a) {
       await a.lamina(L.cab('Agentes registrados al 9-dic-2026, 7:22 a. m.', 'Ninguno se aprueba <em>a sí mismo</em>') +
         // Cifra FIJA (pasada con voz, 8-dic: el contador iba en 139 mientras la voz decía «ciento cuarenta y uno»).
         // Desglose del cuarto corte verificado en docs/datic/REGISTRO_AGENTES.md:12, :21-24 (origin/main ccf4d49).
