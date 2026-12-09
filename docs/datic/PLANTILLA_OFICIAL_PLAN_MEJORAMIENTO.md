@@ -339,7 +339,7 @@ pdftotext).
 |---|---|---|---|
 | Medio | Formulario 400 F14.1 de la modalidad M-3 en StormUser/StormWeb (SIMEJORA desde el 2.º semestre de 2026) | Excel con dos hojas «FORMULARIO No 14» y «FORMULARIO No 14.1» | Distinto: la CGR no recibe un Excel firmado |
 | Nombre del formulario | «400 F14.1» (un solo formulario para las acciones) | Separa F14 (suscripción) y F14.1 (seguimiento) | Distinto (por verificar si STORM aún distingue suscripción y avance en el mismo F14.1) |
-| Columnas | No publicadas; parametrizadas dentro de StormUser | 14 columnas de suscripción y 20 de seguimiento (§6.3) | **Por verificar** (exportar la estructura desde StormUser) |
+| Columnas | No publicadas; parametrizadas dentro de StormUser | 14 columnas de suscripción (A-N) y 19 de seguimiento (A-S), según la plantilla `tests/fixtures/plantilla_cgr_f14.xls` (§6.3) | **Por verificar** (exportar la estructura desde StormUser) |
 | Firma | No hay campo de firma; usuario y contraseña de la entidad | «FIRMA DEL REPRESENTANTE LEGAL / Nombre / Correo» | **Sobra** como formato oficial |
 | Datos de la solicitud de suscripción | Fecha de recibo del informe, código de correspondencia CGR, justificación, PDF ≤ 1 MB | La app guarda la fecha de radicación del informe; no el código de correspondencia de la CGR | **Falta** (si se quiere ayudar a la dependencia a pedir la suscripción) |
 
