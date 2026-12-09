@@ -639,8 +639,9 @@ function Resumen({
                 </div>
                 <h3>{p.ejercicio}</h3>
                 <div className="sub">
-                  Suscrito el {formatoCorto(p.fecha_suscripcion)} · {nf(nh)} hallazgo{nh === 1 ? '' : 's'} ·{' '}
-                  {nf(l.length)} acci{l.length === 1 ? 'ón' : 'ones'}
+                  {/* En formulación no hay suscripción registrada: sin «Suscrito el» (mismo criterio que la cabecera) */}
+                  {p.estado === 'formulacion' ? '' : `Suscrito el ${formatoCorto(p.fecha_suscripcion)} · `}
+                  {nf(nh)} hallazgo{nh === 1 ? '' : 's'} · {nf(l.length)} acci{l.length === 1 ? 'ón' : 'ones'}
                 </div>
                 {p.estado === 'formulacion' ? (
                   <div className="hint" style={{ margin: '8px 0' }}>
@@ -988,7 +989,10 @@ function MisAcciones({
               <div className="pm-plan-h">
                 {p && <Contraloria p={p} />}
                 <span className="muted" style={{ fontSize: '.78rem' }}>
-                  Suscrito el {formatoCorto(p?.fecha_suscripcion)}
+                  {/* Mismo criterio que la cabecera: sin suscripción registrada no se muestra fecha */}
+                  {p?.estado === 'formulacion'
+                    ? 'En formulación'
+                    : `Suscrito el ${formatoCorto(p?.fecha_suscripcion)}`}
                 </span>
               </div>
               <h3 style={{ margin: '6px 0 10px' }}>{p?.ejercicio || 'Plan de mejoramiento'}</h3>
