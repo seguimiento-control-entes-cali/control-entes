@@ -77,7 +77,9 @@ Tras cada mutación: `git checkout` (árbol limpio, comprobado con `git status`)
 
 ## 6. Estado de la CI en el último commit
 
-Ver el informe final del validador (se consulta con la API de GitHub después del último push).
+Commit f97b557 (consultado con la API de GitHub): backend-puerta, calidad (UTC), calidad (America/Bogota), contenedor,
+frontend (UTC) y frontend (America/Bogota) de los dos flujos, pruebas (los dos) y cambios: **success**; publicar: skipped
+(manual). Este commit solo agrega esta línea al informe.
 
 ## 7. Pasos para ejecutarlo (prueba → publicar 3.0 → producción)
 
