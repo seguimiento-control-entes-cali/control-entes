@@ -87,6 +87,7 @@ erDiagram
     pm_planes ||--o{ pm_informes_avance : "plan_id"
     entes |o--o{ pm_planes : "ente_id"
     pm_planes |o--o{ pm_planes : "plan_origen_id"
+    archivo_documentos |o--o{ pm_planes : "plan_firmado_doc_id"
     requerimientos |o--o{ pm_planes : "requerimiento_id"
     pm_acciones |o--o{ pm_prorrogas : "accion_id"
     pm_planes ||--o{ pm_prorrogas : "plan_id"
@@ -99,434 +100,70 @@ erDiagram
     entes ||--o{ requerimientos : "ente_id"
 ```
 
-### 4.2 Completo (todas las columnas)
+Los diagramas siguientes muestran las mismas 33 llaves foráneas por área, para leerlas en una sola página cada una. Las
+tablas que aparecen solas no tienen llaves foráneas. El detalle columna por columna está en la versión detallada (repositorio).
 
-Tipos abreviados: `timestamptz` = `timestamp with time zone`; `numeric` sin precisión; `text_array` = `text[]`. `PK` llave
-primaria, `FK` llave foránea, `UK` parte de una restricción única. Por su tamaño, el diagrama ocupa varias hojas que se leen
-de izquierda a derecha y de arriba abajo. Refleja el estado del script 44; las columnas de los scripts 43 y 51 están en la
-tabla 2.1.
-
-<!-- pdf-mosaico: 2x4 -->
+### 4.2 Requerimientos y catálogos
 
 ```mermaid
 erDiagram
     direction LR
-    auth_users {
-        uuid id PK "tabla de Supabase Auth (esquema auth), fuera de public"
-    }
-    accesos {
-        timestamptz created_at
-        bigint id PK
-        uuid user_id
-    }
-    alertas_log {
-        text canal
-        timestamptz created_at
-        uuid enviado_por
-        bigint id PK
-        uuid requerimiento_id FK
-    }
-    archivo_documentos {
-        timestamptz created_at
-        timestamptz eliminado_at
-        uuid eliminado_por
-        uuid id PK
-        text mime
-        text nombre
-        text observaciones
-        text path UK
-        uuid plan_id FK
-        text radicado_orfeo
-        uuid requerimiento_id FK
-        text sha256
-        text subido_email
-        uuid subido_por
-        bigint tamano
-        text tipo
-    }
-    audit_log {
-        text accion
-        jsonb cambios
-        timestamptz created_at
-        text hash
-        bigint id PK
-        jsonb payload
-        text prev_hash
-        text registro_id
-        text tabla
-        bigint txid
-        text usuario
-    }
-    config {
-        boolean avisos_activo
-        text avisos_copia_correo
-        timestamptz avisos_ultimo
-        text avisos_ultimo_detalle
-        text correo_disciplinario
-        integer dias_rojo
-        integer id PK
-        timestamptz respaldo_ultimo
-        text respaldo_ultimo_detalle
-        boolean resumen_activo
-        timestamptz resumen_ultimo
-        text resumen_ultimo_detalle
-    }
-    cruce_revision {
-        text clave PK
-        text estado
-        bigint id
-        text nota
-        timestamptz updated_at
-        text usuario
-    }
-    cuentas_eventos {
-        text accion
-        text actor
-        timestamptz created_at
-        jsonb detalle
-        bigint id PK
-    }
-    dependencias {
-        boolean activo
-        text cargo_remitente
-        text correo
-        timestamptz created_at
-        bigint id PK
-        text nombre UK
-        text secretario_nombre
-        text telefono
-    }
-    directorio {
-        text cargo UK
-        text correo
-        bigint dependencia_id FK
-        bigint id PK
-        text nombre
-        text organismo UK
-        text telefono
-        timestamptz updated_at
-        uuid updated_by
-    }
-    entes {
-        boolean activo
-        timestamptz created_at
-        bigint id PK
-        text nombre UK
-        text sigla
-        text tipo
-        text titular_cargo
-        text titular_nombre
-    }
-    eventos_sistema {
-        timestamptz created_at
-        jsonb detalle
-        bigint id PK
-        text mensaje
-        text nivel
-        text origen
-        boolean revisado
-        text usuario
-    }
-    historico_cargas {
-        text_array archivos
-        date corte
-        timestamptz created_at
-        bigint id PK
-        integer registros
-        jsonb resultado
-        text usuario
-        integer_array vigencias
-    }
-    historico_requerimientos {
-        text asunto
-        bigint dependencia_id FK
-        integer dias_habiles_responder
-        text ente
-        bigint ente_id FK
-        text estado_excel
-        date fecha_maxima
-        date fecha_recibo
-        date fecha_respuesta
-        integer fila_excel
-        text hoja_excel
-        bigint id PK
-        text observaciones
-        text oportunidad
-        text orfeo_entrada
-        text orfeo_respuesta
-        text organismo
-        text radicacion_ente
-        text respondio
-        integer retraso_dias_habiles
-        text tardia
-        integer termino_dias_habiles
-        text tipo_organismo
-        integer vigencia
-    }
-    informes {
-        text alcance
-        date corte
-        timestamptz created_at
-        bigint dependencia_id FK
-        uuid generado_por
-        text huella
-        bigint id PK
-        integer n_registros
-        text vigencias
-    }
-    notificaciones {
-        text canal
-        text correo
-        timestamptz created_at
-        bigint dependencia_id FK
-        text destinatario
-        uuid enviado_por
-        bigint id PK
-        text mensaje
-        integer n_items
-        text organismo
-        text plantilla
-        text telefono
-    }
-    pm_acciones {
-        text accion
-        text actividad
-        numeric avance
-        smallint cal_cumplimiento
-        smallint cal_efectividad
-        numeric cantidad
-        timestamptz created_at
-        date daci_fecha
-        text daci_observacion
-        text daci_por
-        text daci_verificacion
-        bigint dependencia_id FK
-        date fecha_corte
-        date fecha_fin
-        date fecha_fin_original
-        date fecha_inicio
-        text fuente_verificacion
-        uuid hallazgo_id FK
-        uuid id PK
-        text lugar_verificacion
-        text meta
-        text obs_ci
-        timestamptz obs_ci_at
-        text obs_ci_estado
-        integer orden
-        uuid plan_id FK
-        text proposito
-        text responsable
-        text unidad_medida
-        timestamptz updated_at
-    }
-    pm_avances {
-        uuid accion_id FK
-        numeric cantidad
-        timestamptz created_at
-        bigint dependencia_id FK
-        text descripcion
-        text estado
-        date fecha_corte
-        uuid id PK
-        text observacion
-        uuid plan_id FK
-        text radicado_orfeo
-        text reportado_email
-        uuid reportado_por
-        timestamptz revisado_at
-        text revisado_email
-        uuid revisado_por
-        text soporte_hash
-        text soporte_path
-    }
-    pm_avisos {
-        uuid accion_id FK, UK
-        text copia
-        text correo
-        timestamptz created_at
-        bigint dependencia_id FK
-        date fecha_fin UK
-        bigint id PK
-        text tipo UK
-    }
-    pm_hallazgos {
-        text causa
-        jsonb causa_detalle
-        text causa_documento
-        text causa_metodo
-        text causa_raiz
-        text_array connotaciones
-        timestamptz created_at
-        numeric cuantia
-        bigint dependencia_id FK
-        text dependencia_texto
-        text descripcion
-        text efecto
-        text eval_cgsc
-        date eval_cgsc_fecha
-        text eval_cgsc_obs
-        timestamptz formulacion_enviado_at
-        text formulacion_enviado_por
-        uuid formulacion_enviado_uid
-        text formulacion_estado
-        text formulacion_obs
-        timestamptz formulacion_revisado_at
-        text formulacion_revisado_por
-        uuid id PK
-        text macroproceso
-        text numero UK
-        integer orden
-        uuid plan_id FK, UK
-        date sia_cargado_at
-        timestamptz updated_at
-    }
-    pm_informes_avance {
-        date corte UK
-        timestamptz created_at
-        uuid created_by
-        uuid documento_id FK
-        date fecha_envio
-        uuid id PK
-        text observaciones
-        uuid plan_id FK, UK
-        text radicado_orfeo
-    }
-    pm_planes {
-        text contraloria
-        timestamptz created_at
-        uuid created_by
-        text direccion_tecnica
-        text ejercicio
-        bigint ente_id FK
-        text entidad
-        text estado
-        date eval_cgsc_fecha
-        date fecha_informe
-        date fecha_radicacion_informe
-        date fecha_suscripcion
-        text formato
-        uuid id PK
-        text modalidad
-        text nit
-        text numero_informe
-        text observaciones
-        text ordenador_gasto
-        text periodo_auditado
-        uuid plan_origen_id FK
-        numeric puntaje_cgsc
-        text radicado_orfeo
-        text representante_legal
-        uuid requerimiento_id FK
-        text resolucion
-        text tipo_ejercicio
-        timestamptz updated_at
-        text vigencia_pvcft
-    }
-    pm_prorrogas {
-        uuid accion_id FK
-        date corte
-        timestamptz created_at
-        uuid created_by
-        text estado
-        date fecha_nueva
-        date fecha_respuesta
-        date fecha_solicitud
-        date fecha_vencimiento_anterior
-        uuid id PK
-        text observaciones
-        uuid plan_id FK
-        text radicado_respuesta
-        text radicado_solicitud
-        text tipo
-        timestamptz updated_at
-    }
-    pm_restauraciones {
-        bigint audit_id PK, FK
-        timestamptz restaurado_at
-        uuid restaurado_por
-    }
-    pm_traslados {
-        timestamptz created_at
-        uuid created_by
-        text destino
-        text estado
-        date fecha
-        uuid hallazgo_id FK
-        uuid id PK
-        text observaciones
-        uuid plan_id FK
-        text radicado
-        text tipo
-        timestamptz updated_at
-    }
-    profiles {
-        boolean activo
-        timestamptz created_at
-        bigint dependencia_id FK
-        text email
-        uuid id PK, FK
-        text nombre
-        text rol
-    }
-    requerimientos {
-        text asunto
-        timestamptz created_at
-        uuid created_by
-        bigint dependencia_id FK
-        bigint ente_id FK
-        timestamptz escalado_at
-        text estado
-        date fecha_cierre
-        date fecha_limite
-        date fecha_radicacion
-        text hist_key
-        uuid id PK
-        text orfeo_salida UK
-        text radicado
-        text soporte_hash
-        text soporte_path
-        integer vigencia
-    }
-    tema_manual {
-        bigint id
-        text row_key PK
-        text tema
-        timestamptz updated_at
-        text usuario
-    }
-    requerimientos ||--o{ alertas_log : "requerimiento_id"
-    pm_planes |o--o{ archivo_documentos : "plan_id"
-    requerimientos |o--o{ archivo_documentos : "requerimiento_id"
-    dependencias |o--o{ directorio : "dependencia_id"
-    dependencias |o--o{ historico_requerimientos : "dependencia_id"
+    entes ||--o{ requerimientos : "ente_id"
+    dependencias ||--o{ requerimientos : "dependencia_id"
     entes |o--o{ historico_requerimientos : "ente_id"
+    dependencias |o--o{ historico_requerimientos : "dependencia_id"
+    dependencias |o--o{ directorio : "dependencia_id"
     dependencias |o--o{ informes : "dependencia_id"
     dependencias |o--o{ notificaciones : "dependencia_id"
-    dependencias |o--o{ pm_acciones : "dependencia_id"
+    requerimientos ||--o{ alertas_log : "requerimiento_id"
+    requerimientos |o--o{ archivo_documentos : "requerimiento_id"
+    historico_cargas
+    cruce_revision
+```
+
+### 4.3 Planes de mejoramiento
+
+`pm_avisos` existe en el repositorio (script 24); producción no la tiene.
+
+```mermaid
+erDiagram
+    direction LR
+    entes |o--o{ pm_planes : "ente_id"
+    requerimientos |o--o{ pm_planes : "requerimiento_id"
+    pm_planes |o--o{ pm_planes : "plan_origen_id"
+    pm_planes ||--o{ pm_hallazgos : "plan_id"
     pm_hallazgos ||--o{ pm_acciones : "hallazgo_id"
     pm_planes ||--o{ pm_acciones : "plan_id"
-    pm_acciones ||--o{ pm_avances : "accion_id"
-    dependencias |o--o{ pm_avances : "dependencia_id"
-    pm_planes ||--o{ pm_avances : "plan_id"
-    pm_acciones ||--o{ pm_avisos : "accion_id"
-    dependencias |o--o{ pm_avisos : "dependencia_id"
-    dependencias |o--o{ pm_hallazgos : "dependencia_id"
-    pm_planes ||--o{ pm_hallazgos : "plan_id"
-    archivo_documentos |o--o{ pm_informes_avance : "documento_id"
-    pm_planes ||--o{ pm_informes_avance : "plan_id"
-    entes |o--o{ pm_planes : "ente_id"
-    pm_planes |o--o{ pm_planes : "plan_origen_id"
-    requerimientos |o--o{ pm_planes : "requerimiento_id"
-    pm_acciones |o--o{ pm_prorrogas : "accion_id"
-    pm_planes ||--o{ pm_prorrogas : "plan_id"
-    audit_log ||--o| pm_restauraciones : "audit_id"
     pm_hallazgos ||--o{ pm_traslados : "hallazgo_id"
     pm_planes ||--o{ pm_traslados : "plan_id"
-    dependencias |o--o{ profiles : "dependencia_id"
+    pm_acciones ||--o{ pm_avances : "accion_id"
+    pm_planes ||--o{ pm_avances : "plan_id"
+    pm_acciones |o--o{ pm_prorrogas : "accion_id"
+    pm_planes ||--o{ pm_prorrogas : "plan_id"
+    pm_acciones ||--o{ pm_avisos : "accion_id"
+    pm_planes ||--o{ pm_informes_avance : "plan_id"
+    pm_planes |o--o{ archivo_documentos : "plan_id"
+    archivo_documentos |o--o{ pm_planes : "plan_firmado_doc_id"
+    archivo_documentos |o--o{ pm_informes_avance : "documento_id"
+    dependencias |o--o{ pm_hallazgos : "dependencia_id"
+    dependencias |o--o{ pm_acciones : "dependencia_id"
+    dependencias |o--o{ pm_avances : "dependencia_id"
+    dependencias |o--o{ pm_avisos : "dependencia_id"
+```
+
+### 4.4 Cuentas, configuración y auditoría
+
+```mermaid
+erDiagram
+    direction LR
     auth_users ||--o| profiles : "id"
-    dependencias ||--o{ requerimientos : "dependencia_id"
-    entes ||--o{ requerimientos : "ente_id"
+    dependencias |o--o{ profiles : "dependencia_id"
+    audit_log ||--o| pm_restauraciones : "audit_id"
+    cuentas_eventos
+    accesos
+    config
+    eventos_sistema
+    tema_manual
 ```
 
 ## 5. Las 27 tablas

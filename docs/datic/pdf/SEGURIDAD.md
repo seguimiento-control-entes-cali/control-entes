@@ -101,7 +101,7 @@ pantalla solo decide qué se muestra; **la seguridad real la da la base**.
 - El plan solo se suscribe cuando Control Interno validó la formulación de **todos** los hallazgos.
 - **Dos firmas** en el PM_01 (representante legal y ordenador del gasto): la dependencia carga el PDF firmado; Control
   Interno **registra** la suscripción y quien cargó el PDF no la registra (scripts 43 y 51).
-- Las prórrogas solo se deciden por su función; el enlace solo escala requerimientos de su dependencia (script 44).
+- Las prórrogas solo se deciden por su función; el enlace solo escala requerimientos de su dependencia.
 - El requerimiento solo se cierra con `cerrar_requerimiento`, con PDF y huella obligatorios.
 
 ## 3. Políticas RLS de cada tabla
