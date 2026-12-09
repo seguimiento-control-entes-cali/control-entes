@@ -327,16 +327,16 @@ con la herramienta del revisor (`medir_rev3.mjs`): resultados en §4d.
 **Validación con correcciones (9-dic-2026, `VALIDACION_DEMO_FINAL.md` de la rama `docs/revision-demo-tres-miradas`, 8ea98f3).**
 C-1: `motor.js:393` (`A.lamina`) cancela el desplazamiento pendiente del subtítulo y le quita `arriba`, para que no tape
 «Ahora» en la 1.7 a 1280x600. C-2: la fuente de «no reporta avances» es `40_suscribir_y_autovalidacion.sql:338-341`.
-C-3: el plan de ejemplo en formulación (`frontend/src/datos/demo/planes-semilla.ts`, `semillaFormulacion`, pm-demo-3)
-traía `fecha_suscripcion: dia(5)` y la 3.9 mostraba «Fecha de suscripción» futura en un plan «En formulación». Arreglo en
-la app: rama `fix/semilla-plan-en-formulacion` (fecha vacía en la semilla, la alerta roja «El plan no tiene fecha de
-suscripción» ya no sale para planes en formulación en `dominio/planes.ts` `calidadPlan`, y prueba
-`src/datos/demo/planes-semilla.test.ts` que falla sin el arreglo). **El armado de la demo aplica ese mismo cambio en la
-carpeta desde la que se arma (wt43, rama del 43 fe1d99c) solo para armar**; cuando el PR se una, el armado puede salir de
-`origin/main` sin parche. Nota: en la base, `pm_planes.fecha_suscripcion` es `not null` (`13_planes_mejoramiento.sql:36`) y
-el formulario exige la fecha (`dominio/planes.ts:680`): en la app real un plan en formulación también lleva una fecha, que
-se reemplaza al registrar la suscripción (`Oficio.tsx:160`). Queda para decidir aparte si la cabecera debe ocultarla mientras
-el plan esté en formulación.
+C-3: el plan de ejemplo en formulación (pm-demo-3) mostraba «Fecha de suscripción» futura en la 3.9. DECISIÓN del
+coordinador (9-dic-2026): no se cambian los datos (en la base `pm_planes.fecha_suscripcion` es `not null`,
+`13_planes_mejoramiento.sql:36`, y el formulario la exige, `dominio/planes.ts:680`); el arreglo es de PANTALLA: la cabecera
+del plan (`features/planes/PantallaPlanes.tsx`, lista `info` de `DetallePlan`) no muestra la fecha mientras
+`p.estado === 'formulacion'` (el mismo criterio del botón «Registrar la suscripción»). PR #163, rama
+`fix/semilla-plan-en-formulacion`, con la prueba `src/app/PlanesCabecera.test.tsx` (falla sin el cambio). **El armado de
+la demo aplica ese mismo cambio de una línea en la carpeta desde la que se arma (wt43, rama del 43 fe1d99c) solo para
+armar**; la semilla y `calidadPlan` quedan como en el repositorio. Cuando el PR se una, el armado puede salir sin parche.
+No se tocó: exportación PM_01, formulario ni la tarjeta de la lista de planes («Suscrito el …», `PantallaPlanes.tsx:642`),
+que sigue mostrando la fecha también para el plan en formulación (por decidir).
 
 ## 9. Pendientes
 
