@@ -6,8 +6,8 @@ diciembre de 2026.
 - **Qué es:** las 30 preguntas que con más probabilidad hará un equipo de TI de una entidad pública al recibir esta
   aplicación, con una respuesta técnica corta y su fuente. El detalle está en los demás documentos de esta carpeta.
 - **Base leída:** `origin/main` **a772665** (7-dic-2026; preguntas 16, 20, 22, 23, 27, 28 y 29 puestas al día el 9-dic-2026 con `main` **e0007f8**), las evidencias de producción del 7-dic-2026
-  (`docs/datic/evidencias/`) y el CLAUDE.md del proyecto. Lo no comprobado dice **«por verificar»**; lo que debe aportar la
-  responsable del proyecto dice **[DATO POR COMPLETAR POR ERIKA]**.
+  (`docs/datic/evidencias/`) y el CLAUDE.md del proyecto. Lo no comprobado dice **«por verificar»**; lo que aún debe acordarse dice
+  **«Por definir con DATIC en la reunión del 11-dic-2026»**.
 - Sin datos personales, correos reales ni claves.
 
 ---
@@ -177,7 +177,7 @@ No hay acuerdo de nivel de servicio. Hoy depende de GitHub Pages y del **plan gr
 copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo consulta dos veces al día para evitarlo
 (`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml:20-21`). No existe documento de operación y soporte
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
-de la entrega: **[DATO POR COMPLETAR POR ERIKA: responsable y horario acordados con DATIC]**.
+de la entrega: **Por definir con DATIC en la reunión del 11-dic-2026** (responsable y horario).
 
 ### 20. ¿Soporta 240 usuarios a la vez?
 
@@ -221,8 +221,7 @@ Hoy Supabase está en el **plan gratuito** (`ARQUITECTURA.md` §2.3) y el sitio 
 de pasar a un plan de pago de Supabase: **por verificar** (no está en el repositorio; `INSTALACION_Y_MIGRACION.md` §2).
 Servidor propio provisional del backend (preproducción): Render, plan Starter, **7 USD al mes** según la página de precios
 de Render leída el 8-dic-2026 (precio por reconfirmar en la factura; lo paga la responsable; CLAUDE.md del proyecto,
-«RENDER (Erika, 8-dic…)»). Costo del plan de GitHub de la organización y del servidor definitivo: **[DATO POR COMPLETAR
-POR ERIKA o por DATIC]**. No hay
+«RENDER (Erika, 8-dic…)»). Costo del plan de GitHub de la organización y del servidor definitivo: **Por definir con DATIC en la reunión del 11-dic-2026**. No hay
 licencias de software de pago en la aplicación: sus componentes de terceros son de código abierto (MIT, Apache 2.0, SIL OFL,
 CC BY; `LICENCIAS-TERCEROS.md`).
 
@@ -276,8 +275,8 @@ falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas 
 
 ### 29. ¿Quién la desarrolló y con qué herramientas? ¿Se usó inteligencia artificial?
 
-La desarrolló **[DATO POR COMPLETAR POR ERIKA: nombre y cargo como quiera que figuren]**, de la Oficina de la Secretaría
-Privada y Despacho del Alcalde, con **inteligencia artificial generativa (Claude, de Anthropic)** usada mediante Claude Code
+La desarrolló **Erika Yovanna Torres Valencia**, funcionaria de la Secretaría de Gobierno que presta sus servicios en la Oficina de la
+Secretaría Privada, con **inteligencia artificial generativa (Claude, de Anthropic)** usada mediante Claude Code
 en Visual Studio Code (`DOCUMENTO_DATIC.md` §5.7, §6). **La app se desarrolló con IA, pero al funcionar no usa IA:** no
 llama a ningún servicio de inteligencia artificial (búsqueda de `anthropic|claude|openai|inteligencia artificial` en
 `frontend/src`, `src/js`, `backend/src` y `supabase/` el 9-dic-2026, `main` e0007f8: 8 coincidencias, todas comentarios
@@ -303,7 +302,7 @@ una regla propuesta a futuro: `GOBIERNO_Y_OPERACION.md` §11.
 
 El repositorio es **público** en la organización de GitHub `seguimiento-control-entes-cali` (CLAUDE.md, «Plan de traslado de
 GitHub»). **No tiene archivo `LICENSE`** (listado de la raíz, 7-dic-2026): la licencia del código propio está por definir con
-Jurídica (AD-21). Titularidad de los derechos sobre el código: **[DATO POR COMPLETAR POR ERIKA: concepto de Jurídica]**.
+Jurídica (AD-21). Titularidad de los derechos sobre el código: **por definir con Jurídica** (concepto pendiente).
 Componentes de terceros: `LICENCIAS-TERCEROS.md` lista los de la 2.6.2 (supabase-js MIT, SheetJS Apache 2.0, pdf.js Apache 2.0,
 Font Awesome, fuentes SIL OFL), pero **falta agregar** los de la 3.0 y el backend (React, FastAPI, asyncpg y otros)
 (`AUDITORIA_COMPLETA_7DIC.md` §12).

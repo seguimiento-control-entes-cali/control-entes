@@ -204,8 +204,7 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
 
 **Revisión periódica [Propuesta]:**
 
-- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (con el registro público cerrado deberían ser solo invitaciones pendientes). Responsable: **[DATO POR
-  COMPLETAR POR ERIKA, n.º 16]**.
+- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (con el registro público cerrado deberían ser solo invitaciones pendientes). Responsable: **Por definir con DATIC en la reunión del 11-dic-2026**.
 - **Trimestral:** lista de cuentas activas contra la planta de personal y los secretarios vigentes; desactivar las que
   sobren; anotar la revisión en `docs/`.
 - Cada acción de cuentas queda en `cuentas_eventos` (`gestion-cuentas/index.ts:76-77`), tabla auditada
@@ -251,8 +250,7 @@ La retención de los registros propios se decide con la TRD y Jurídica (L-47).
 
 **Situación:** la organización de GitHub `seguimiento-control-entes-cali` se creó con la cuenta de GitHub de la
 responsable, y el conector de Supabase ve la organización de Supabase con los proyectos de producción y prueba a través
-de su cuenta (CLAUDE.md, «Plan de traslado de GitHub» y «Antes de instalar», punto 5). Otros administradores: **[DATO POR
-COMPLETAR POR ERIKA, n.º 17]**.
+de su cuenta (CLAUDE.md, «Plan de traslado de GitHub» y «Antes de instalar», punto 5). Otros administradores: **Por definir con DATIC en la reunión del 11-dic-2026**.
 
 **Pasos [Propuesta, no ejecutados]** (los nombres exactos de las pantallas: **por verificar**):
 
