@@ -121,3 +121,39 @@ Con C-1 aplicada y la medición de 1280x600 repetida sin hallazgos, la demo qued
 - La pantalla real del portátil de Erika (escala del 150 % y barra del navegador). Esto es emulación de Chromium en Edge sin ventana.
 - La duración exacta con voz: no hice una pasada propia con voz.
 - La causa exacta del aviso intermitente del iPhone: no lo pude reproducir.
+
+## 5. Segunda validación (9-dic-2026): C-1, C-2 y C-3 en el armado 6b26b7d9…
+
+**Veredicto de la demo: VALIDADO.**
+
+Qué se revisó:
+- Rama de la demo en el commit 9cf1761. Diff leído contra a332a31.
+- Armado `final_ritmo\Demo_DATIC_Control_de_Entes_3.0.html`, copiado y comprobado: su SHA-256 empieza por 6b26b7d9.
+
+Cómo se midió:
+- Un tamaño a la vez, con un solo Edge sin ventana, cerrado con todo su árbol de procesos al terminar cada tamaño.
+- Al final no quedó ningún msedge en los puertos 9401 a 9403 (comprobado con Win32_Process).
+
+**C-1, el subtítulo se quedaba arriba en la 1.7.** Corregida en `docs/datic/demo/fuente/motor.js:393`: `A.lamina` ahora hace `clearTimeout(despT); caja.classList.remove('arriba')`.
+
+| Tamaño | Antes (3f23a3ea) | Ahora (6b26b7d9) |
+|---|---|---|
+| 1280x600 | Avisos de C-1: «debajo del subtítulo», «lo último que apareció no está a la vista» y «lámina debajo del subtítulo» | Desaparecen los tres |
+| 1366x657 | Igual que ahora | Sin cambios |
+| 390x844 | Igual que ahora | Sin cambios: barra 68, «lámina debajo del subtítulo» 2 (5.1 y 5.6a), «lámina más alta que la pantalla» 10. Son los mismos de la §2, conocidos |
+
+Lo que no cambia en ningún tamaño:
+- 64 frases medidas, 0 elementos no encontrados, 0 faltas y 0 excepciones.
+- Se mantienen las categorías informativas «letra < 14 px» y «barra de desplazamiento», con los mismos conteos de antes.
+- En la captura de la 1.7, la lámina «Cada caso, completo y en un solo lugar» se ve entera, con el subtítulo abajo.
+
+**C-2, la fuente de la lámina de planes.** Corregida en `docs/datic/demo/fuente/guion-datic.js:280`: ahora cita `40_suscribir_y_autovalidacion.sql:153, :208, :338-341` y ya no cita la línea 39:140.
+
+**C-3, la fecha de suscripción en un plan en formulación.**
+- Se resolvió en la pantalla, no en los datos (PR #163).
+- En la 3.9, a 1280x600, 1366x657 y 390x844, la cabecera del plan «En formulación» ya no muestra «Fecha de suscripción».
+- Capturas en `scratchpad\revision3\capturas_val2\`.
+
+**Aviso para el armado.** La validación del PR #163 extendió el mismo criterio a dos lugares más: la tarjeta de la lista de planes y «Mis acciones de mejora» (commit 1966431, `docs/datic/VALIDACION_PR_163.md`). El armado 6b26b7d9 solo lleva la línea de la cabecera. Si la demo enseña la lista de planes con el plan en formulación, conviene rearmarla con 1966431 para que tampoco muestre ahí «Suscrito el …». Por verificar en qué frase aparece la lista.
+
+**Observación baja.** El recuadro de la norma dice «aplicada según la fecha de suscripción» (`frontend/src/features/planes/Norma.tsx:176`). No muestra ninguna fecha, así que se deja igual.
