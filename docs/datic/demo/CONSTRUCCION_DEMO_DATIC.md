@@ -200,7 +200,99 @@ que cada `<script>` termina donde debe pese a los 5 `<!--` que trae el código.
    si pasa, recortar en el orden del guion (2.6, 1.2, 5.3, 6.3).
 5. Revisar que nunca se haga clic en WhatsApp ni «Probar chat» (el guion no pasa por Directorio ni Expediente).
 
-## 8. Pendientes
+## 8. Demo en celular: iPhone, Android y portátil (pedido de Erika, 8-dic-2026, noche)
+
+**Qué se hizo** (la app no se tocó; todo es de la capa de la demo):
+
+- `fuente/movil.css` (nuevo; `armar.mjs:136` lo inyecta después de `extra.css` y `datic.css`). Actúa solo en teléfonos
+  (`movil.css:11`, hasta 760 px de ancho o 500 px de alto) y en portátiles de poco alto (`movil.css:195`, portada).
+  Contenido:
+  - El subtítulo va de lado a lado, con letra de 16 px y márgenes `env(safe-area-inset-*)`.
+  - El rótulo va arriba, con letra mínima de 14 px.
+  - Las láminas se convierten en un panel con desplazamiento propio y `100dvh`.
+  - Rejillas, diagramas 1-3, barras, galería de agentes, cifras, hoja y línea de tiempo pasan a una sola columna.
+  - La portada se puede desplazar y sus píldoras se reacomodan en filas.
+  - Una franja opaca bajo el subtítulo impide que algo pase visible por detrás de él.
+  - El subtítulo que sube usa `100dvh` en todos los tamaños.
+- `motor.js`:
+  - **Subtítulos de máximo 3 líneas** (`:295` `partirSub`). La frase se parte en trozos medidos con el ancho y la letra
+    reales, de preferencia tras un signo de puntuación. Cada trozo es también la unidad de la voz, así texto y voz van
+    juntos. Un trozo de más de 3 líneas deja el aviso «SUBTÍTULO CON MÁS DE 3 LÍNEAS» (`:279`).
+  - **Panel de láminas**: `--tg-subh` (`:310`) reserva el alto del subtítulo. El observador (`:319`) desplaza el panel
+    hasta lo último que aparece.
+  - **Toque en el subtítulo**: muestra Pausa y los pasos (`:330`).
+  - **Menú del celular** (`:69`, `:81` `alAlcance`). Si el elemento está en el menú recogido, se abre con «Abrir menú» o
+    con «Menú administrativo» (`Marco.tsx:205-208`, `:312-316`), con un segundo intento. La 3.0 lo cierra al cambiar de
+    ruta (`Marco.tsx:119`) o se cierra tocando el fondo. Se usa en `marca` (`:364`) y en `navegar` (`:571`). Si la opción
+    no aparece, `navegar` sigue por la ruta (hash), como antes.
+  - **Halo**: en el celular termina antes del subtítulo (`:247`).
+  - **`despejar`** (`:269`): solo desplaza la pantalla si le queda recorrido. Si no, sube el subtítulo; esto corrige 4.10
+    en 1366x768.
+  - **Voz en iPhone y Android**:
+    - Preferencia es-CO > es-US > es-MX > es-ES > otra es-* cuando no hay Salome ni Gonzalo (`:741-743`).
+    - El primer `speak()` ocurre dentro del toque del botón, antes de cualquier espera (`:868`, `:877`).
+    - Fuera de Edge se esperan las voces hasta 2 s, porque iOS las carga tarde (`:853`).
+    - Si la voz falla (2 trozos que no arrancan, o un error `not-allowed`, `synthesis-failed`, etc.) o no hay voz en
+      español, la demo sigue **sin voz**: subtítulos y 400 ms por palabra, sin detenerse (`:785-787`).
+  - El gancho `TG_MEDIR` (solo pruebas automáticas; no hace nada si no existe) queda en `decir`.
+- `guion-datic.js`: corrección de Erika en 3.5-3.9 (`:291-326`). Ver el §4 y el guion final.
+
+**Cómo se probó.** Edge sin ventana con emulación de dispositivo por CDP:
+- `Emulation.setDeviceMetricsOverride` con `mobile:true` y escala 3 / 2 / 2,625.
+- `setTouchEmulationEnabled`.
+- `setUserAgentOverride` con el UA de Safari de iPhone y el de Chrome de Android.
+- Modo `?silencio=1`, una captura y una medición al final de cada frase.
+
+El programa quedó en la carpeta temporal (`scratchpad/cdp/dispositivos.mjs`, no en el repositorio). Mide:
+- excepciones y elementos no encontrados;
+- desplazamiento horizontal (`scrollWidth > innerWidth`);
+- elementos de la demo fuera de pantalla o debajo del subtítulo;
+- subtítulos de más de 3 líneas;
+- letra < 14 px en teléfono;
+- resaltado de la app fuera de pantalla o debajo del subtítulo.
+
+En un panel con desplazamiento, lo que queda arriba o abajo de la zona visible se cuenta aparte («en panel desplazable»).
+En cambio, **lo último que apareció** debe estar a la vista; si no, cuenta como problema.
+
+**Resultado con el HTML final** (SHA-256 abajo):
+
+| Dispositivo | Pantalla | Frases | Fin | No encontrados | Excepciones | Subtítulos > 3 líneas | Problemas | En panel desplazable |
+| ----------- | -------- | ------ | --- | -------------- | ----------- | --------------------- | --------- | -------------------- |
+| iPhone (UA Safari) | 390x844 vertical, escala 3 | 68 | sí (5:24) | 0 | 0 | 0 | 0 | 104 |
+| iPhone (UA Safari) | 375x667 vertical, escala 2 | 68 | sí (5:06) | 0 | 0 | 0 | 0 | 176 |
+| iPhone (UA Safari) | 844x390 horizontal, escala 3 | 68 | sí (6:11) | 0 | 0 | 0 | 0 | 260 |
+| Android (UA Chrome) | 412x915 vertical, escala 2,625 | 68 | sí (5:27) | 0 | 0 | 0 | 0 | 82 |
+| Android (UA Chrome) | 360x800 vertical, escala 3 | 68 | sí (5:35) | 0 | 0 | 0 | 0 | 134 |
+| Portátil | 1366x768 | 68 | sí (5:05) | 0 | 0 | 0 | 0 | 0 |
+| Portátil | 1920x1080 | 68 | sí (5:08) | 0 | 0 | 0 | 0 | 0 |
+
+HTML final: SHA-256 `88dbacd281ce6494c0d2136c5ddc0baeaa0c58ef2be35a14974d967190ec8426` (9.873.931 bytes), armado completo
+con la 3.0 de la rama del script 43 (fe1d99c) y escrito en `presentaciones/` y en la carpeta «Control de Entes - Entrega DATIC/Demo».
+La duración es la del modo `?silencio=1` con 1 s de medición por frase, no la de la voz. Antes de los cambios, el iPhone
+390x844 tenía 559 problemas (subtítulo de unos 30 px de ancho, diagramas fuera de pantalla, rótulo con letra de 11 px) y el
+844x390 tenía 435. En el portátil, 1366x768 tenía 2: el crédito de la portada salía 48 px por debajo del borde, y en la 4.10 el
+subtítulo tapaba la tarjeta de copias. Los 2 se corrigieron.
+
+**Voz** (`scratchpad/cdp/voz.mjs`, con un `speechSynthesis` simulado, porque Edge sin ventana no trae voces):
+
+| Caso | Resultado |
+| ---- | --------- |
+| Voces de iPhone (es-ES, es-MX, es-US, en-US) | Elige «Sofía (EE. UU.)», es-US. Hay 1 `speak()` dentro del clic. Avanza 11 frases en 25 s sin excepciones. |
+| La voz nunca arranca | Pasa a sin voz después de 2 trozos fallidos y sigue avanzando (4 frases en 45 s). |
+| Error `not-allowed` | Pasa a sin voz de inmediato y sigue avanzando (3 frases en 20 s). |
+
+**Límite honesto.** Es emulación de **Chromium**, no WebKit real. El comportamiento real de Safari queda **por verificar
+en un iPhone físico**: voces, desbloqueo de la voz, `100dvh` y márgenes seguros. Lo mismo vale para la voz real de un
+Android: las voces de la prueba fueron simuladas.
+
+## 9. Pendientes
+
+- **Celular real (por verificar):** abrir el HTML en un iPhone físico con Safari y en un Android con Chrome. Revisar la
+  voz real, el desbloqueo con el botón, el modo sin voz si falla, los márgenes del iPhone y el giro a horizontal.
+- La 3.0 que se ve detrás es la de la rama del script 43 (aún sin unir a main). La demo ya no muestra su ventana «Registrar
+  la suscripción» (corrección de Erika del 8-dic, noche): el experto en Control Interno está rectificando el flujo de firma.
+- En teléfono la voz parte las frases en trozos de 3 líneas. Con voz natural de Edge puede cambiar un poco la duración:
+  medir de nuevo con voz.
 
 - Pasada técnica en el navegador y duración real (§7): **no hechas** (este agente no abrió el navegador).
 - Validación por otro agente: repetir el armado, la comparación del §2, revisar la tabla del §4 y las fuentes de las láminas.

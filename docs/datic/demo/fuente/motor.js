@@ -264,7 +264,9 @@
       var choca = r.bottom > st && r.right > sl && r.left < sl + w;
       if (!choca) { caja.classList.remove('arriba'); return; }
       var m = e.closest('.main');
-      if (m && !e.closest('[role=dialog]') && r.height < st - 120) { m.scrollBy({ top: r.bottom - st + 24, behavior: 'smooth' }); caja.classList.remove('arriba'); return; }
+      // Solo se desplaza si a la pantalla le queda recorrido suficiente (al final de la página no puede: entonces sube el subtítulo)
+      var falta = r.bottom - st + 24, queda = m ? m.scrollHeight - m.clientHeight - m.scrollTop : 0;
+      if (m && !e.closest('[role=dialog]') && r.height < st - 120 && queda >= falta - 4) { m.scrollBy({ top: falta, behavior: 'smooth' }); caja.classList.remove('arriba'); return; }
       if (r.top > 140 + h) caja.classList.add('arriba');
     }, 650);
   }
