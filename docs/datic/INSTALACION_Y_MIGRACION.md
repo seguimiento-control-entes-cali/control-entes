@@ -598,7 +598,7 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md`; aquí, solo lo de instalación.
 
 ## 9. Por verificar
 
-1. Instalación completa desde cero con los scripts 25 a 51 en un Supabase vacío (solo se ha hecho en PGlite).
+1. Instalación completa desde cero con los scripts 25 a 53 en un Supabase vacío (solo se ha hecho en PGlite).
 2. Supabase autoalojado: versión, cómo se configuran las claves de firma y el formato de la clave pública, y si
    `pg_cron`, `pg_net` y Vault vienen incluidos.
 3. Traslado de cuentas (§5.2) contra un proyecto real: columnas de `auth` de esa versión, permiso para insertar en `auth`

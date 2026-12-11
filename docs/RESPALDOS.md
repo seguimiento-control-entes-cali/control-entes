@@ -58,7 +58,7 @@ El nombre «respaldo-semanal» se conserva a propósito: así la tarea mantiene 
 21 (que también quedó con el horario diario), no se crea una segunda tarea de copias. Renombrarla es una mejora opcional aparte.
 
 **Por qué las 11:00 p. m.:** es la hora de hoy, fuera del horario de trabajo, y el archivo lleva la hora de Colombia
-(`respaldo_AAAA-MM-DD_2300.json.gz`, `supabase/functions/respaldo/index.ts:53`), así que el nombre coincide con el día trabajado.
+(`respaldo_AAAA-MM-DD_2300.json.gz`, `supabase/functions/respaldo/index.ts:59`), así que el nombre coincide con el día trabajado.
 
 **Cuánto dato se puede perder (RPO).** Antes, hasta 7 días de trabajo; con la copia diaria, hasta **1 día** (lo hecho
 desde las 11:00 p. m. anteriores). Esto es solo la frecuencia de la copia: el tiempo de recuperación (RTO) y el simulacro
@@ -66,7 +66,7 @@ periódico siguen pendientes con DATIC (AD-6). La copia sigue viviendo en el mis
 protege de errores y borrados, no de la pérdida del proyecto; para eso está la copia externa.
 
 **Cuántas copias se conservan (decisión de Erika, 5-dic-2026): 14, dos semanas.** La función `respaldo` borra todo lo que
-pase de `CONSERVAR` copias (`supabase/functions/respaldo/index.ts:40`; borrado en `:146-149`): lista el depósito, lo ordena por
+pase de `CONSERVAR` copias (`supabase/functions/respaldo/index.ts:46`; borrado en `:161-164`): lista el depósito, lo ordena por
 nombre (que lleva la fecha, de la más nueva a la más vieja) y borra lo que pase del límite. Cuenta **todas** las copias, también las
 manuales. Con el valor de antes (12) y una copia por día, el borrado empezaba en cuanto hubiera más de 12 copias: si hoy hay N, desde
 la ejecución diaria 13 − N (con 12 copias, desde la primera), y tras 12 ejecuciones no quedaba ninguna copia semanal. Por eso Erika
@@ -236,7 +236,7 @@ mensajes.
 5. **Si la copia es anterior al script 32** (hecha antes de que existieran las columnas `dependencia_id` y `ente_id`),
    después de restaurar hay que **volver a ejecutar `supabase/32_ids_dependencia_ente.sql`** en el SQL Editor. Motivo:
    el SQL de restauración se ejecuta con `set local session_replication_role = replica`
-   (`scripts/restaurar-respaldo.mjs:94`), que apaga los disparadores mientras se restaura. Los disparadores del 32
+   (`scripts/restaurar-respaldo.mjs:109`), que apaga los disparadores mientras se restaura. Los disparadores del 32
    (`trg_hist_ids`, `trg_dir_ids`, `trg_notif_ids`, `trg_informes_ids`, `supabase/32_ids_dependencia_ente.sql:132-143`)
    son los que rellenan los ids al insertar, así que con la restauración esas columnas quedan vacías (`null`). El
    script 32 es idempotente («se puede ejecutar más de una vez», `supabase/32_ids_dependencia_ente.sql:32`) y su paso de llenado

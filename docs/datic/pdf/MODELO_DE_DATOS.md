@@ -7,7 +7,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **47 scripts**, del `01` al `51`, sin el `11` (datos reales), el `35`
+  idempotente y con verificación al final. Existen **49 scripts**, del `01` al `53`, sin el `11` (datos reales), el `35`
   (reservado), el `42` ni el `50`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
   contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`).

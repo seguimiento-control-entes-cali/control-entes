@@ -121,7 +121,7 @@ Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bo
 control-entes/
 ├── frontend/            interfaz 3.0 (React + TypeScript)
 ├── backend/             backend FastAPI (construido, no conectado)
-├── supabase/            47 scripts 01-51, instalador 00, consultas, Edge Functions, huella del esquema
+├── supabase/            49 scripts 01-53, instalador 00, consultas, Edge Functions, huella del esquema
 ├── scripts/             construcción, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la base (PGlite) y de las reglas
 ├── vendor/              librerías, íconos y fuentes servidos sin internet

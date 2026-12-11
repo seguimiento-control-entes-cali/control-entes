@@ -128,12 +128,12 @@ siete abiertos; cinco de esos siete son para la etapa de conexión. El estado de
 
 «Decidimos que el celular completo solo lo vean quienes envían las notificaciones, y los demás, los últimos dígitos. La
 auditoría nueva ya no guarda el celular completo, y el cifrado del celular está en validación. El aviso de tratamiento de
-datos lo alineamos con la política de la Alcaldía, y lo revisan DATIC y Planeación.»
+datos lo alineamos con la política de la Alcaldía, y lo revisan DATIC y Jurídica.»
 
 > Fuente: CLAUDE.md:120-124 (regla del celular por rol y cifrado con el script 42); rama `feat/script-42-cifrado-celular`
 > (último commit 34271bd: «validación 42…»); CLAUDE.md:128 (script 41 ejecutado: la auditoría deja de guardar el celular en
 > claro); `docs/datic/GOBIERNO_Y_OPERACION.md:55` (R-7, sin aviso de privacidad); `docs/datic/RESUMEN_EJECUTIVO.md:68`
-> (revisión de DATIC y Planeación). Precisión: el celular por rol en el servidor está en el backend (B-38); en la 3.0 que
+> (revisión de DATIC y Jurídica). Precisión: el celular por rol en el servidor está en el backend (B-38); en la 3.0 que
 > usan hoy, **por verificar** cómo se muestra a cada rol antes de afirmarlo.
 
 **14. La 5.4 dice «identidad verificada»: ¿el backend de Render ya verifica el token?** (revisión de tres miradas, 9-dic-2026, D5)

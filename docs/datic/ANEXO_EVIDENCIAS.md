@@ -33,7 +33,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Ingreso con contraseña y segundo factor TOTP → `frontend/src/datos/supabase/index.ts:167, 192`; `supabase/27_admin_exige_codigo.sql:28-42`
 - 4 depósitos privados → `supabase/01_schema.sql:389-390`; `17_respaldos_y_monitoreo.sql:18-19`; `20_norma_cgsc_y_memoria.sql:154-155`; `30_proyectar_respuesta.sql:19-20`
 - 4 Edge Functions → `supabase/functions/*/index.ts:1-6`
-- Edge Functions usan la llave de servicio (variable de entorno, no en el código) → `supabase/functions/respaldo/index.ts:64-66`; `gestion-cuentas/index.ts:49-51`
+- Edge Functions usan la llave de servicio (variable de entorno, no en el código) → `supabase/functions/respaldo/index.ts:70-72`; `gestion-cuentas/index.ts:49-51`
 - Tareas pg_cron y su estado en producción → `supabase/21_programar_tareas_boveda.sql:17-18, 57`; `supabase/38_respaldo_diario.sql:107-108`
 - Correo SMTP no configurado → `supabase/functions/avisos-planes/index.ts:109-112`; `resumen-semanal/index.ts:15-16`
 - Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia) → `.github/workflows/mantener-activo.yml:20-21`; `scripts/mantener-activo.mjs:2, 19`
@@ -80,10 +80,10 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **2.4 Backend (`backend/`, en construcción)**
 
 - Python · 3.12 (requires-python = ">=3.12,<3.13"); imagen python:3.12.16-slim fijada por huella → `backend/pyproject.toml:5`; `backend/Dockerfile:12, 26`; `docs/migracion/README.md:117`
-- uvicorn (servidor ASGI) → `backend/Dockerfile:40`
+- uvicorn (servidor ASGI) → `backend/Dockerfile:47`
 - asyncpg (conexión a PostgreSQL) → `docs/backend/DISENO_BACKEND.md:159-160`; `docs/migracion/README.md:169`
 - uv (gestor de paquetes) → `backend/Dockerfile:10`; `docs/migracion/README.md:169`
-- Contenedor · Docker multi-etapa, usuario sin privilegios ce, puerto 8000, chequeo /salud → `backend/Dockerfile:12-40`
+- Contenedor · Docker multi-etapa, usuario sin privilegios ce, puerto 8000, chequeo /salud → `backend/Dockerfile:12-47`
 
 **2.5 Integración continua y tareas (GitHub Actions)**
 
@@ -107,7 +107,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - frontend/src/dominio/ → `docs/migracion/README.md:230`
 - frontend/src/datos/ → `frontend/src/datos/index.ts:1-11`
 - frontend/src/shared/, config/, styles/ → `frontend/src/config/entorno.ts:1`
-- supabase/ · 47 scripts numerados del 01 al 51, sin 11, 35, 42 ni 50 (contados con git ls-tree en e0007f8,… → `supabase/00_instalar_todo.sql:4-5`
+- supabase/ · 49 scripts numerados del 01 al 53, sin 11, 35, 42 ni 50 (contados con git ls-tree en f023549,… → `supabase/00_instalar_todo.sql:4-5`
 - vendor/ · web/ (supabase-js, SheetJS, Font Awesome, fuentes) y npm/ (SheetJS para las pruebas) → `vendor/web/LEEME.md:5-10`
 
 **3.1 Capas de la 3.0**
@@ -623,7 +623,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 - soportes · Admin todo; los demás, el PDF de un registro que ven o que subieron (script 46; antes, S-1) → `01_schema.sql:393-396`; `supabase/39_*.sql:115-117`
 - archivo · Supervisión; la dependencia solo lo que ella subió → `supabase/20_*.sql:163-170`; `supabase/29_*.sql:127-133`
-- respaldos · Solo admin → `supabase/17_*.sql:22-23`; `functions/respaldo/index.ts:40, 148`
+- respaldos · Solo admin → `supabase/17_*.sql:22-23`; `functions/respaldo/index.ts:46, 163`
 - plantillas · Toda sesión con rol → `supabase/30_*.sql:25-36`
 
 **4.3 Hallazgo S-1: soportes visibles para cualquier dependencia (corregido)**
@@ -647,7 +647,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 - Dirección del proyecto y clave publicable (sb_publishable_…) → `frontend/.env.example:4-6`
 - SUPABASE_SERVICE_ROLE_KEY (salta la RLS) → `.github/workflows/copia-externa.yml:32, 42`
-- RESUMEN_CLAVE · Secreto de las funciones; la tarea programada lo envía en x-cron-clave → `functions/respaldo/index.ts:66, 73-74`
+- RESUMEN_CLAVE · Secreto de las funciones; la tarea programada lo envía en x-cron-clave → `functions/respaldo/index.ts:72, 80-81`
 - ce_proyecto_url, ce_resumen_clave → `supabase/21_programar_tareas_boveda.sql:25-31`
 - RESPALDO_CLAVE_CIFRADO → `.github/workflows/copia-externa.yml:33, 46`
 - 2.6.2: se niega a construir si la clave contiene service_role o es un JWT con ese rol. No revisa el prefijo… → `scripts/build.mjs:52-53`
@@ -863,7 +863,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Oficio de remisión y notificar → `features/planes/Oficio.tsx:1-2, 35, 219`
 - Exportar · El plan en el formato de cada contraloría; copia en el archivo documental. → `features/planes/Exportar.tsx:1-3, 51`
 - Archivo documental → `features/planes/Memoria.tsx:1-2, 70, 199`; `MATRIZ_PERMISOS_ROLES.md:158`
-- Papelera · Lo que se elimina (planes, hallazgos, acciones, traslados) se restaura con todo lo que se eliminó… → `PantallaPlanes.tsx:543-544`; `Memoria.tsx:277`; `docs/RESPALDOS.md:254-260`; `MATRIZ_PERMISOS_ROLES.md:159, 162`
+- Papelera · Lo que se elimina (planes, hallazgos, acciones, traslados) se restaura con todo lo que se eliminó… → `PantallaPlanes.tsx:543-544`; `Memoria.tsx:277`; `docs/RESPALDOS.md:279-285`; `MATRIZ_PERMISOS_ROLES.md:159, 162`
 - Alerta e informe de incumplimiento → `PantallaPlanes.tsx:794, 830`
 - Indicadores (Formulario 14.1 de la CGR): CPM = Σ PLAVI / Σ PAAVI y AP = Σ PLAI / Σ plazo, solo con avances… → `docs/REGLAS_DE_NEGOCIO.md:57-61`
 
@@ -916,7 +916,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **6.1 Funciones del servidor (Edge Functions de Supabase, Deno)**
 
-- respaldo · Copia de todas las tablas en.json.gz (formato 3) en el depósito privado respaldos; conserva las… → `supabase/functions/respaldo/index.ts:1-16, 40`; `docs/RESPALDOS.md:23-27, 38-44`
+- respaldo · Copia de todas las tablas en.json.gz (formato 3) en el depósito privado respaldos; conserva las… → `supabase/functions/respaldo/index.ts:1-21, 46`; `docs/RESPALDOS.md:23-27, 38-44`
 - gestion-cuentas → `supabase/functions/gestion-cuentas/index.ts:1-13, 93-239`
 - resumen-semanal → `supabase/functions/resumen-semanal/index.ts:1-17`; `supabase/14_seguridad_y_resumen.sql:28`; `supabase/21_programar_tareas_boveda.sql:66-68`; `docs/RESPALDOS.md:55`
 - avisos-planes · Aviso diario por dependencia con acciones que vencen el siguiente día hábil y las vencidas en… → `supabase/functions/avisos-planes/index.ts:1-17`; `supabase/25_programar_avisos.sql:41-44`
@@ -968,7 +968,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Archivos · Supabase Storage: depósitos privados soportes, respaldos, archivo y plantillas → `supabase/01_schema.sql:389-390`; `supabase/17_respaldos_y_monitoreo.sql:18-19`; `supabase/20_norma_cgsc_y_memoria.sql:154-155`; `supabase/30_proyectar_respuesta.sql:19-20`
 - Funciones del servidor → `supabase/functions/*/index.ts:1-17`
 - Tareas programadas → `supabase/21_programar_tareas_boveda.sql:17-18`; `.github/workflows/mantener-activo.yml:18-21`; `.github/workflows/copia-externa.yml:15-17`
-- Backend (en construcción) → `docs/backend/INSTALACION_SERVIDOR.md:3-6, 11-43, 47-56`; `backend/Dockerfile:1-40`
+- Backend (en construcción) → `docs/backend/INSTALACION_SERVIDOR.md:3-6, 11-43, 47-56`; `backend/Dockerfile:1-47`
 - La 3.0 y la 2.6.2 no dependen del backend. Hoy la aplicación habla directamente con Supabase desde el… → `docs/backend/INSTALACION_SERVIDOR.md:42-43`
 
 **2. Opciones de alojamiento y requisitos**
@@ -984,7 +984,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Esquema auth (GoTrue) → `frontend/src/datos/supabase/index.ts:150-273`; `supabase/27_admin_exige_codigo.sql:32-35`; `supabase/01_schema.sql:45-46, 71-74`
 - API de datos (PostgREST) → `frontend/src/datos/supabase/index.ts:510-1060`
 - Storage · Los 4 depósitos privados, con URL firmadas de 5 minutos para ver soportes → `frontend/src/datos/supabase/index.ts:353, 663, 731, 1064`
-- Edge Functions (Deno) → `supabase/functions/respaldo/index.ts:64-66`; `supabase/functions/gestion-cuentas/index.ts:49-51`
+- Edge Functions (Deno) → `supabase/functions/respaldo/index.ts:70-72`; `supabase/functions/gestion-cuentas/index.ts:49-51`
 - pg_cron y pg_net → `supabase/21_programar_tareas_boveda.sql:17-18, 30-33`
 - Vault (vault.decrypted_secrets) → `supabase/21_programar_tareas_boveda.sql:25-47`
 - Las funciones de correo usan además la librería denomailer 1.6.0 descargada de deno.land en el arranque : un… → `supabase/functions/resumen-semanal/index.ts:21`
@@ -1004,8 +1004,8 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **3.2 Base de datos**
 
 - 1. Generar o revisar el instalador. node une en orden los scripts numerados en, en una sola transacción (si… → `scripts/generar-instalador.mjs:1-15`
-- 2. Qué contiene hoy (9-dic-2026): de los 47 scripts numerados del 01 al 51, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
-- 3. Ejecutarlo una vez en el SQL Editor o con psql, deteniéndose en el primer error: psql "<cadena de conexión… → `docs/RESPALDOS.md:200-203`; `scripts/generar-instalador.mjs:46, 51-59`
+- 2. Qué contiene hoy (9-dic-2026): de los 49 scripts numerados del 01 al 53, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
+- 3. Ejecutarlo una vez en el SQL Editor o con psql, deteniéndose en el primer error: psql "<cadena de conexión… → `docs/RESPALDOS.md:225-228`; `scripts/generar-instalador.mjs:46, 51-59`
 - 4. Ojo: el 00 instala más que producción. Trae el 24 (tabla pm_avisos y columnas avisos_*) y el 37 (rol… → `supabase/24_avisos_planes.sql:13`; `supabase/37_rol_aplicacion.sql:24-27`; `scripts/generar-instalador.mjs:24`; `supabase/00_instalar_todo.sql:4`; `supabase/39_alinear_permisos_planes.sql:41`; `supabase/40_suscribir_y_autovalidacion.sql:39`
 - 5. Datos iniciales: el 02 carga solo los catálogos de entes y dependencias. Los datos reales vienen de la… → `supabase/00_instalar_todo.sql:7`; `docs/DESPLIEGUE.md:14`
 - Antecedente probado: en control-entes-prueba se instaló el 00 (versión de entonces, 01 a 24) con 0 tablas… → `docs/datic/DOCUMENTO_DATIC.md:622`
@@ -1029,7 +1029,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **3.5 Funciones del servidor (Edge Functions)**
 
-- respaldo · Apagada (valida por su cuenta) → `docs/RESPALDOS.md:157-158`; `supabase/functions/respaldo/index.ts:64-66`
+- respaldo · Apagada (valida por su cuenta) → `docs/RESPALDOS.md:157-158`; `supabase/functions/respaldo/index.ts:70-72`
 - gestion-cuentas → `supabase/functions/gestion-cuentas/index.ts:49-57`
 - resumen-semanal → `docs/DESPLIEGUE.md:116-119`; `supabase/functions/resumen-semanal/index.ts:113-118`
 - avisos-planes · Apagada → `docs/DESPLIEGUE.md:48-52`; `supabase/functions/avisos-planes/index.ts:47-50, 109-110`
@@ -1037,7 +1037,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **3.6 Tareas programadas**
 
-- 1. Crear en Vault (desde el panel, no con SQL, para que el valor no quede en el historial) ce_proyecto_url y… → `docs/RESPALDOS.md:164-191`
+- 1. Crear en Vault (desde el panel, no con SQL, para que el valor no quede en el historial) ce_proyecto_url y… → `docs/RESPALDOS.md:184-211`
 - 2. Ejecutar : instala pg_cron y pg_net, programa la copia diaria (0 4 * * * UTC, activa) y el resumen semanal… → `supabase/21_programar_tareas_boveda.sql:1-16, 57, 66-68`; `docs/RESPALDOS.md:160-161`
 - 3. Opcional y apagado: 24 + 25 para el aviso diario de planes. Activarlo exige la autorización del piloto y… → `docs/DESPLIEGUE.md:46-57`
 - 4. En la app (admin): Configuración → «Crear copia ahora» y comprobar que aparece. → `docs/RESPALDOS.md:162`
@@ -1052,7 +1052,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **3.8 Backend (opcional; hoy no da servicio)**
 
-- Docker: docker pull ghcr.io/seguimiento-control-entes-cali/control-entes/backend:sha-XXXXXXX y docker run con… → `docs/backend/INSTALACION_SERVIDOR.md:146-165, 139-144`; `backend/Dockerfile:10, 12, 26, 28-34, 35-37`; `.github/workflows/backend.yml:2, 149-157`
+- Docker: docker pull ghcr.io/seguimiento-control-entes-cali/control-entes/backend:sha-XXXXXXX y docker run con… → `docs/backend/INSTALACION_SERVIDOR.md:146-165, 139-144`; `backend/Dockerfile:10, 12, 26, 31-40, 41-43`; `.github/workflows/backend.yml:2, 149-157`
 
 **3.9 Primer ingreso: el primer Super administrador, las cuentas y los datos iniciales**
 
@@ -1077,10 +1077,10 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - VITE_VARIANTE, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY → `frontend/.env.example:1-6`; `frontend/src/main.tsx:27-31`
 - VITE_REMITENTE → `frontend/src/main.tsx:31`; `.github/workflows/publicar.yml:72`
 - SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY → `supabase/functions/resumen-semanal/index.ts:16-17`
-- RESUMEN_CLAVE · Secretos de las Edge Functions → `supabase/functions/respaldo/index.ts:7-8, 66`
+- RESUMEN_CLAVE · Secretos de las Edge Functions → `supabase/functions/respaldo/index.ts:7-8, 72`
 - SITIO_URL · Secretos de las Edge Functions → `supabase/functions/gestion-cuentas/index.ts:51`
 - SMTP_USER, SMTP_PASS → `supabase/functions/resumen-semanal/index.ts:14-16`; `docs/datic/DOCUMENTO_DATIC.md:714`
-- ce_proyecto_url, ce_resumen_clave → `docs/RESPALDOS.md:164-171`
+- ce_proyecto_url, ce_resumen_clave → `docs/RESPALDOS.md:184-191`
 - SUPABASE_SERVICE_ROLE_KEY, RESPALDO_CLAVE_CIFRADO → `.github/workflows/copia-externa.yml:7-10, 30-39`
 - CE_PRUEBA_URL, CE_PRUEBA_CLAVE_PUBLICABLE → `.github/workflows/mantener-activo.yml:12-15, 44-47`
 - CE_URL, CE_CLAVE → `scripts/mantener-activo.mjs:5-6, 43-44`
@@ -1090,16 +1090,16 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - CE_NIVEL_REGISTRO, CE_BD_VERIFICAR_IDENTIDAD_POR_SENTENCIA → `backend/.env.example:37-42`
 - CE_ALMACEN_MODO, CE_FUNCIONES_MODO → `backend/.env.example:28, 35`
 - CE_AUTH_MODO, CE_AUTH_EMISOR, CE_AUTH_AUDIENCIA, CE_AUTH_JWKS_URL, CE_AUTH_ALGORITMOS,… → `backend/.env.example:44-64`
-- RESPALDO_CLAVE_CIFRADO (al descifrar), contraseña del rol postgres → `docs/RESPALDOS.md:200-202, 272-276`
+- RESPALDO_CLAVE_CIFRADO (al descifrar), contraseña del rol postgres → `docs/RESPALDOS.md:225-227, 297-301`
 
 **5. Migración segura de los datos del piloto**
 
-- Estado: la restauración de datos se probó dentro del mismo proyecto; el traslado a otro servidor (cuentas y datos) está probado en PGlite… → `docs/RESPALDOS.md:226-227`; `scripts/restaurar-respaldo.mjs:11`; `tests/trasladar-cuentas.test.mjs`
+- Estado: la restauración de datos se probó dentro del mismo proyecto; el traslado a otro servidor (cuentas y datos) está probado en PGlite… → `docs/RESPALDOS.md:251-252`; `scripts/restaurar-respaldo.mjs:11`; `tests/trasladar-cuentas.test.mjs`
 
 **5.1 Qué hay que trasladar y con qué**
 
-- Datos de las 27 tablas (26 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-17, 89-112`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:193-210`
-- Archivos de soportes y archivo → `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:235-252`
+- Datos de las 27 tablas (26 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-23, 104-127`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:213-234`
+- Archivos de soportes y archivo → `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:260-277`
 - Plantillas de oficio (plantillas) → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
 - Cuentas de acceso (auth.users, identidades, factores MFA): scripts/trasladar-cuentas/; la copia de datos no las incluye → `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`
 - Copias antiguas del depósito respaldos → `scripts/copia-externa.mjs:102-105`
@@ -1107,7 +1107,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **5.2 Las cuentas: se trasladan con sus mismos identificadores**
 
 - El problema: profiles.id es la llave de auth.users con borrado en cascada; el perfil lo crea on_auth_user_created; la auditoría guarda el uuid dentro de la huella… → `supabase/01_schema.sql:45-46, 58-74, 168-176, 185`; `supabase/41_auditoria_oculta_celular.sql:116`; `frontend/src/dominio/formulacion.ts:69-77`; `supabase/functions/gestion-cuentas/index.ts:101-106`
-- restaurar.sql apaga los disparadores y las comprobaciones de llaves con session_replication_role = replica → `scripts/restaurar-respaldo.mjs:94`
+- restaurar.sql apaga los disparadores y las comprobaciones de llaves con session_replication_role = replica → `scripts/restaurar-respaldo.mjs:109`
 - Inventario · llave → `01_schema.sql:46`
 - Inventario · uuid de autoría (17) → `05:8`; `01:144`; `20:184, 188`; `04:13`; `05:16`; `04:27`; `13:98, 100`; `40:88`; `20:234`; `13:39`; `43:123`; `20:90`; `20:259`; `18:25`; `01:104`
 - Inventario · uuid fuera de public → `46_soportes_por_dependencia.sql:89`; `47_soporte_path_propio.sql:136`; `27_admin_exige_codigo.sql:28-42`
@@ -1120,22 +1120,22 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **5.3 Procedimiento propuesto (ensayar primero en un servidor de prueba)**
 
 - 1. Congelar: anunciar la ventana y pedir que nadie use la app (o poner un aviso); la copia diaria puede… → `docs/RESPALDOS.md:63-66, 162`
-- 2. Medir «antes» en el origen con (solo lectura: conteos y huellas, incluidos huellas_distintas y… → `docs/RESPALDOS.md:207-209`; `frontend/src/datos/supabase/index.ts:520`; `scripts/trasladar-cuentas/verificar.sql`
-- 3. Descargar la copia de datos y el ZIP de archivos con su MANIFIESTO.csv, y copiar a mano las plantillas de… → `docs/RESPALDOS.md:240-241`
-- 6. Datos: node <copia> y ejecutar con psql en una sola transacción. Si la copia es anterior al script 32,… → `docs/RESPALDOS.md:200-205, 211-221`
-- 7. Archivos: primero <carpeta> --prueba (solo verifica huellas) y luego la subida real. [Recomendación]… → `docs/RESPALDOS.md:244-252`; `scripts/restaurar-archivos.mjs:26-27`; `supabase/46_soportes_por_dependencia.sql:81-91`
-- 8. Medir «después» con las mismas consultas: las dos filas de deben ser idénticas, con 0 huellas distintas y… → `docs/RESPALDOS.md:207-209, 240`
+- 2. Medir «antes» en el origen con (solo lectura: conteos y huellas, incluidos huellas_distintas y… → `docs/RESPALDOS.md:232-234`; `frontend/src/datos/supabase/index.ts:520`; `scripts/trasladar-cuentas/verificar.sql`
+- 3. Descargar la copia de datos y el ZIP de archivos con su MANIFIESTO.csv, y copiar a mano las plantillas de… → `docs/RESPALDOS.md:265-266`
+- 6. Datos: node <copia> y ejecutar con psql en una sola transacción. Si la copia es anterior al script 32,… → `docs/RESPALDOS.md:225-230, 236-246`
+- 7. Archivos: primero <carpeta> --prueba (solo verifica huellas) y luego la subida real. [Recomendación]… → `docs/RESPALDOS.md:269-277`; `scripts/restaurar-archivos.mjs:26-27`; `supabase/46_soportes_por_dependencia.sql:81-91`
+- 8. Medir «después» con las mismas consultas: las dos filas de deben ser idénticas, con 0 huellas distintas y… → `docs/RESPALDOS.md:232-234, 265`
 
 **6. Respaldos**
 
-- Copia de datos (formato 3) → `supabase/functions/respaldo/index.ts:1-16, 40`; `docs/RESPALDOS.md:23-27, 68-77`
+- Copia de datos (formato 3) → `supabase/functions/respaldo/index.ts:1-21, 46`; `docs/RESPALDOS.md:23-27, 68-77`
 - Copia externa · Semanal, lunes 7:00 a. m. → `.github/workflows/copia-externa.yml:1-17, 44-60`
-- Archivos (ZIP con manifiesto) → `docs/RESPALDOS.md:240-241`
-- La copia diaria vive en el mismo proyecto: protege de errores y borrados, no de la pérdida del proyecto; para… → `docs/RESPALDOS.md:63-66, 266-267`
+- Archivos (ZIP con manifiesto) → `docs/RESPALDOS.md:265-266`
+- La copia diaria vive en el mismo proyecto: protege de errores y borrados, no de la pérdida del proyecto; para… → `docs/RESPALDOS.md:63-66, 291-292`
 - La copia externa falla y avisa por correo si la copia de datos más reciente tiene más de 3 días. → `scripts/copia-externa.mjs:8, 33, 134`
 - RPO (cuánto se puede perder): hasta 1 día con la copia diaria. RTO (en cuánto se recupera) y simulacro… → `docs/RESPALDOS.md:63-64, 64-65`; `docs/datic/DOCUMENTO_DATIC.md:716`
 - Huecos conocidos: el depósito plantillas no tiene respaldo (§5.1); la frase RESPALDO_CLAVE_CIFRADO debe… → `.github/workflows/copia-externa.yml:9-10, 4, 59`
-- Restaurar desde la copia externa: descargar el artefacto, descifrar con openssl y seguir. → `docs/RESPALDOS.md:272-278`
+- Restaurar desde la copia externa: descargar el artefacto, descifrar con openssl y seguir. → `docs/RESPALDOS.md:297-303`
 
 **7. Rotación de llaves después de la migración**
 
@@ -1266,7 +1266,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **1. Inventario de activos de información y clasificación (I-3, D-2)**
 
-- Copias diarias → `supabase/functions/respaldo/index.ts:40`
+- Copias diarias → `supabase/functions/respaldo/index.ts:46`
 - Copia externa cifrada → `.github/workflows/copia-externa.yml:59`
 - Carpeta datos_privados/ y portátil de la responsable → `.gitignore:7`
 
@@ -1279,7 +1279,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **3.1 Lo que hay de verdad**
 
-- Copia diaria · 11:00 p. m. de Colombia; formato 3; se conservan 14 en el depósito respaldos del mismo proyecto → `supabase/functions/respaldo/index.ts:40`; `docs/RESPALDOS.md:60-70`
+- Copia diaria · 11:00 p. m. de Colombia; formato 3; se conservan 14 en el depósito respaldos del mismo proyecto → `supabase/functions/respaldo/index.ts:46`; `docs/RESPALDOS.md:60-70`
 - Copia externa · Semanal (lunes 7:00 a. m.): la copia de datos más reciente y los archivos de soportes y… → `.github/workflows/copia-externa.yml:17`
 - Si el proyecto sigue vivo (error humano, borrado): hasta 1 día. → `docs/RESPALDOS.md:63-64`
 - Si se pierde el proyecto de Supabase: la copia diaria se pierde con él y queda solo la copia externa semanal:… → `docs/RESPALDOS.md:65-66`; `copia-externa.yml:17`

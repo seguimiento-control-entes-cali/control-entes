@@ -15,7 +15,7 @@ resumido en la sección 2.1.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen 47 scripts, del `01` al `51`, sin el
+  idempotente y con verificación al final. Existen 49 scripts, del `01` al `53`, sin el
   `11` (datos reales), el `35` (reservado), el `42` ni el `50`. Listado: `ls supabase/`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts (`scripts/generar-instalador.mjs`; no se edita
   a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41, 43-49 y 51; no contiene el 11 (datos reales), el 15

@@ -202,9 +202,9 @@ plataforma de monitoreo se define con DATIC (`INSTALACION_Y_MIGRACION.md` §8).
 
 Las apps se publican **solo a mano** (`publicar.yml` o `node scripts/publicar-pages.mjs`), después de correr todas las pruebas
 en dos zonas horarias (`INSTALACION_Y_MIGRACION.md` §3.7). Cada cambio de base es un **script numerado, idempotente y con
-verificación al final** (hoy **47 scripts** numerados del 01 al 51, sin 11, 35, 42 ni 50); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
+verificación al final** (hoy **49 scripts** numerados del 01 al 53, sin 11, 35, 42 ni 50); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
 esquema coincida (`MODELO_DE_DATOS.md` §1). Se ejecutan primero en el proyecto de prueba y después en producción, con lectura
-previa. Hay guiones de vuelta atrás para los scripts 28, 39 y 40
+previa. Hay guiones de vuelta atrás para los scripts 28, 37, 39, 40, 43 a 49, 51, 52 y 53
 (`AUDITORIA_COMPLETA_7DIC.md` §2).
 
 ## D. Proveedores, costos y migración
