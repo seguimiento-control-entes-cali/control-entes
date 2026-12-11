@@ -65,7 +65,7 @@ cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 - **Asociación con flecha**: referencia sin cascada; la multiplicidad «1» y «*» indica uno a muchos.
 - `auth_users` es la tabla `auth.users` de Supabase Auth. Las tablas sin líneas no tienen llaves foráneas.
 
-**Versión interactiva** (ampliar, desplazar y ver cada diagrama de este documento): https://claude.ai/artifact/Umdq7hKk2wPddtVoTQDfFn
+El detalle de cada tabla y columna está en la versión detallada, `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 ```mermaid
 classDiagram

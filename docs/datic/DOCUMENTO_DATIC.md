@@ -499,7 +499,7 @@ proyecto), cada una con su huella.
 | PostgreSQL | 17.11 en producción y en prueba | Base de datos | Supabase | incluido | `docs/backend/PREGUNTAS_ABIERTAS.md:21` |
 | Supabase Auth | por verificar | Ingreso con contraseña y código de dos pasos | Supabase | incluido | `supabase/27_admin_exige_codigo.sql:1-12` |
 | Supabase Storage | — | 4 depósitos privados: `soportes` (PDF, 10 MB), `respaldos` (50 MB), `archivo` (50 MB), `plantillas` (Word, 5 MB) | Supabase | incluido | `supabase/01_schema.sql:389-390`; `17_…:18-19`; `20_…:154-155`; `30_…:19-21` |
-| Edge Functions (Deno) | — | `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` (esta última en el repositorio; desplegada en producción: por verificar); usan supabase-js 2.45.4 (JSR) | Supabase | incluido | `supabase/functions/*/index.ts` (líneas 14-20) |
+| Edge Functions (Deno) | — | `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` (esta última solo en el repositorio, no desplegada en producción); usan supabase-js 2.45.4 (JSR) | Supabase | incluido | `supabase/functions/*/index.ts` (líneas 14-20) |
 | denomailer | 1.6.0 | Envío de correo por SMTP desde las funciones | Supabase | por verificar | `supabase/functions/resumen-semanal/index.ts:21`; `avisos-planes/index.ts:20` |
 | pg_cron | 1.6.4 | Tareas programadas | Supabase | incluido | `docs/backend/PREGUNTAS_ABIERTAS.md:27` |
 | pg_net | 0.20.4 (en el esquema `public`, F-8) | Llamar a las funciones desde las tareas | Supabase | incluido | mismo |

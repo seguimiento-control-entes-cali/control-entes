@@ -210,10 +210,13 @@ sequenceDiagram
 
 | Función           | Qué hace                                                                                   | Estado en producción                                  |
 | ----------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes                 | Activa; copia diaria verificada                       |
-| `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas               | En uso                                                |
-| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                                 | **Apagado**: faltan los secretos SMTP (DATIC)         |
-| `avisos-planes`   | Aviso diario por dependencia con acciones que vencen o vencieron                           | **No instalado** (a propósito, hasta autorizar el piloto) |
+| `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes                 | Desplegada (versión 7); copia diaria verificada       |
+| `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas               | Desplegada (versión 8); en uso                        |
+| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                                 | Desplegada (versión 6); **apagada** (sin correo SMTP) |
+| `avisos-planes`   | Aviso diario por dependencia con acciones que vencen o vencieron                           | **No desplegada**: solo en el repositorio, hasta autorizar el piloto |
+
+El repositorio tiene 4 funciones y producción tiene 3 desplegadas, las tres con la verificación JWT del panel apagada:
+cada una valida la llamada por su cuenta.
 
 ### 6.2 Tareas programadas
 
@@ -227,5 +230,4 @@ sequenceDiagram
 ## 7. Por verificar
 
 1. Con casos reales en la app: cargar el PDF firmado y registrar la suscripción; cerrar un requerimiento con PDF.
-2. Versión desplegada de cada función del servidor.
-3. Texto oficial de la Res. 1000.30.00.24.043 de 2024 (calificación y prórrogas) y quién suscribe por delegación.
+2. Texto oficial de la Res. 1000.30.00.24.043 de 2024 (calificación y prórrogas) y quién suscribe por delegación.

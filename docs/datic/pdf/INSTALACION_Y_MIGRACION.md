@@ -13,7 +13,7 @@ verificar»**; las recomendaciones propias se marcan **[Recomendación]**.
 | Base de datos           | PostgreSQL con RLS, funciones, disparadores y auditoría encadenada                      | Supabase (plan gratuito)          |
 | Autenticación           | Contraseña, código de dos pasos (TOTP), invitaciones y recuperación por correo          | Supabase Auth                     |
 | Archivos                | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                  |
-| Funciones del servidor  | 4 Edge Functions (Deno): `respaldo`, `gestion-cuentas`, `resumen-semanal`, `avisos-planes` | Supabase                      |
+| Funciones del servidor  | Edge Functions (Deno): 4 en el repositorio; 3 desplegadas en producción (`respaldo`, `gestion-cuentas`, `resumen-semanal`); `avisos-planes` sin desplegar | Supabase |
 | Tareas programadas      | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                 |
 | Backend                 | FastAPI en contenedor; **no da servicio a los usuarios** todavía                        | Preproducción en Render; imagen en `ghcr.io` |
 
@@ -87,7 +87,7 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 | Función           | Verificación JWT del panel | Secretos que lee                                   |
 | ----------------- | -------------------------- | -------------------------------------------------- |
 | `respaldo`        | Apagada (valida por su cuenta) | `RESUMEN_CLAVE`                                |
-| `gestion-cuentas` | **Por verificar** (valida la sesión por su cuenta) | `SITIO_URL`                    |
+| `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`                    |
 | `resumen-semanal` | Apagada                    | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
 | `avisos-planes`   | Apagada                    | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
 
