@@ -570,9 +570,13 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
   `default-src`/`script-src 'self'`, `object-src 'none'`, `base-uri` y `form-action 'self'`, sin `unsafe-*` ni
   comodines, sin guiones ni manejadores en línea, y con la política de referencia. `publicar.yml` construye con
   `npm run build`, así que una 3.0 sin CSP no se publica. Pruebas: `frontend/pruebas/csp.test.ts`.
-- **Comprobado en el navegador** (Chrome sin ventana, sobre la construcción servida en local): la app de prueba abre, se
-  ingresa como Super administrador con su código, recorre sus pantallas y lee un PDF con pdf.js sin ninguna violación
-  de CSP; un `fetch` a un dominio ajeno queda bloqueado, y en la construcción institucional el de Supabase pasa.
+- **Comprobado en el navegador** (Chrome sin ventana, sobre las construcciones servidas en local): la app de prueba
+  abre, se ingresa como Super administrador con su código, recorre nueve pantallas (Centro de mando, Requerimientos,
+  Planes, Directorio, Histórico, Informe, Auditoría y otras) y lee un PDF con pdf.js y su worker sin ninguna violación de
+  CSP ni error en la consola; la pantalla de ingreso de la construcción institucional abre igual, con la dirección de
+  producción en `connect-src`. En ambas, un `fetch` a un dominio ajeno queda bloqueado por la CSP. El ingreso real contra
+  Supabase con la CSP puesta (contraseña y código) queda **por verificar** en `/v3/` al publicar (la prueba no se
+  conectó a Supabase).
 - **Lo que una `<meta>` no puede poner** (el navegador lo ignora en `<meta>`) y se pone como **cabecera HTTP cuando DATIC
   aloje la app** detrás de su servidor o proxy: `frame-ancestors 'none'` (evita que otra página meta la app en un marco),
   `Strict-Transport-Security` (HSTS), `X-Content-Type-Options: nosniff`, `Permissions-Policy` y `report-to` para recibir
