@@ -367,9 +367,10 @@ No hay archivo `.env.example` en la raíz del repositorio (la 2.6.2 se configura
 
 ## 5. Migración segura de los datos del piloto
 
-**Estado honesto:** existe la herramienta y se probó **dentro del mismo proyecto**; el traslado **a otro servidor no se
-ha probado nunca**. La propia documentación dice que la restauración está pensada para el mismo proyecto
-(`docs/RESPALDOS.md:226-227`; `scripts/restaurar-respaldo.mjs:11`).
+**Estado:** la restauración de datos se probó **dentro del mismo proyecto** (`docs/RESPALDOS.md:226-227`;
+`scripts/restaurar-respaldo.mjs:11`). El traslado **a otro servidor** (cuentas con sus mismos identificadores y luego los
+datos) está probado de punta a punta en PostgreSQL (PGlite) con datos ficticios, hacia un destino Supabase y hacia un
+servidor propio sin Supabase (§5.2); el ensayo contra un proyecto real se hace en el traslado con DATIC.
 
 ### 5.1 Qué hay que trasladar y con qué
 
@@ -378,24 +379,124 @@ ha probado nunca**. La propia documentación dice que la restauración está pen
 | Datos de las 27 tablas (26 en producción, sin `pm_avisos`) | Copia formato 3 de la función `respaldo` → `node scripts/restaurar-respaldo.mjs <copia>` → `restaurar.sql` (una transacción; borra y vuelve a insertar; reajusta los contadores; compara conteos al final) | Sí, en el **mismo** proyecto de prueba (7-nov-2026): huellas de datos y de auditoría idénticas antes y después | `scripts/restaurar-respaldo.mjs:1-17`, `:89-112`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:193-210` |
 | Archivos de `soportes` y `archivo`                         | ZIP de Configuración («Descargar archivos») o la copia externa → `node scripts/restaurar-archivos.mjs <carpeta> --url … ` (comprueba la huella SHA-256 de cada archivo antes de subirlo)                   | Por verificar (no hay registro de una restauración real de archivos)                                           | `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:235-252`                                                 |
 | Plantillas de oficio (`plantillas`)                        | **Ninguna**: no están en la copia de datos, ni en el ZIP, ni en la copia externa (solo `soportes` y `archivo`)                                                                                             | —                                                                                                              | `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`                                      |
-| Cuentas de acceso (`auth.users`, factores MFA)             | **Ninguna**: la copia no incluye contraseñas ni usuarios de Auth                                                                                                                                           | —                                                                                                              | `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`                                                     |
+| Cuentas de acceso (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: `exportar.sql` (origen) → `armar-importar.mjs` → `importar.sql` (destino, **antes** de los datos) → `verificar.sql` (origen y destino). Conserva `uuid`, huella bcrypt de la contraseña y segundo factor (§5.2) | Sí, en PostgreSQL (PGlite) con cuentas ficticias, hacia Supabase y hacia un servidor propio; contra un proyecto real: en el ensayo con DATIC | `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql` |
 | Copias antiguas del depósito `respaldos`                   | Ninguna específica (la copia externa solo toma la más reciente)                                                                                                                                            | —                                                                                                              | `scripts/copia-externa.mjs:102-105`                                                                                |
 
-### 5.2 El problema de las cuentas (debe resolverse antes de migrar)
+### 5.2 Las cuentas: se trasladan con sus mismos identificadores
 
-- `profiles.id` es la llave de `auth.users` (`supabase/01_schema.sql:45-46`) y el perfil se crea con un disparador al
-  crear el usuario (`supabase/01_schema.sql:58-74`). Varias tablas guardan además el identificador de quien actuó (por
-  ejemplo `formulacion_enviado_uid`, `frontend/src/dominio/formulacion.ts:69-77`).
-- `restaurar.sql` apaga los disparadores y las comprobaciones de llaves con `session_replication_role = replica`
-  (`scripts/restaurar-respaldo.mjs:94`). En un servidor nuevo, los perfiles restaurados **quedarían sin su usuario de
-  Auth**, y si las cuentas se recrean por invitación (`gestion-cuentas`, `inviteUserByEmail`,
-  `supabase/functions/gestion-cuentas/index.ts:101-106`) tendrían **identificadores nuevos** que no coinciden.
-- **[Recomendación]**, **no probado**: trasladar el esquema `auth` conservando los identificadores (por ejemplo con
-  `pg_dump`/`pg_restore` de PostgreSQL entre las dos bases, si la instalación de destino lo permite) **antes** de
-  ejecutar `restaurar.sql`; así se conservan identificadores, contraseñas cifradas y factores MFA. Alternativa: recrear
-  las cuentas y escribir un script de equivalencias de identificadores (no existe). Cuál aplica: **por verificar** con
-  DATIC y en un ensayo.
-- Las sesiones abiertas no sobreviven al traslado si cambian las claves de firma (§7): todos vuelven a ingresar.
+**El problema.** `profiles.id` es la llave de `auth.users` con borrado en cascada (`supabase/01_schema.sql:45-46`) y el
+perfil lo crea el disparador `on_auth_user_created` al dar de alta la cuenta (`supabase/01_schema.sql:58-74`; versión
+vigente en `supabase/45_cuentas_nuevas_inactivas.sql`, que la deja inactiva). Además, 17 columnas guardan el `uuid` de quien
+actuó y la auditoría guarda ese `uuid` como texto dentro de la huella SHA-256 de cada fila
+(`supabase/01_schema.sql:168-176`, `:185`; `supabase/41_auditoria_oculta_celular.sql:116`). Si las cuentas se recrean por
+invitación (`supabase/functions/gestion-cuentas/index.ts`), nacen con `uuid` nuevos: los perfiles restaurados quedan sin
+cuenta, las cuentas nuevas sin perfil y todas las autorías huérfanas; y reescribir los `uuid` en `audit_log` rompería la
+cadena. Por eso las cuentas **no se recrean: se trasladan**.
+
+**Inventario de lo que apunta a una persona** (fuente: `supabase/huella_esquema.json` y los scripts):
+
+| Tipo                          | Columnas                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Llave                         | `profiles.id` → `auth.users(id)` (`01_schema.sql:46`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `uuid` de autoría (17)        | `accesos.user_id` (`05:8`), `alertas_log.enviado_por` (`01:144`), `archivo_documentos.subido_por` y `eliminado_por` (`20:184`, `:188`), `directorio.updated_by` (`04:13`), `informes.generado_por` (`05:16`), `notificaciones.enviado_por` (`04:27`), `pm_avances.reportado_por` y `revisado_por` (`13:98`, `:100`), `pm_hallazgos.formulacion_enviado_uid` (`40:88`), `pm_informes_avance.created_by` (`20:234`), `pm_planes.created_by` (`13:39`) y `suscripcion_registrada_uid` (`43:123`), `pm_prorrogas.created_by` (`20:90`), `pm_restauraciones.restaurado_por` (`20:259`), `pm_traslados.created_by` (`18:25`), `requerimientos.created_by` (`01:104`) |
+| `uuid` como texto             | `audit_log.usuario` (`auth.uid()::text` o `'sistema'`; entra en la huella de la fila)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `uuid` fuera de `public`      | `storage.objects.owner` (lo usan las políticas y funciones de archivos: `46_soportes_por_dependencia.sql:89`, `47_soporte_path_propio.sql:136`); `auth.mfa_factors.user_id` (lo lee `current_rol()`, `27_admin_exige_codigo.sql:28-42`)                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Correo (no `uuid`)            | `cuentas_eventos.actor` (`10:10`), `eventos_sistema.usuario` (`17:34`, `:52`), `tema_manual.usuario` y `cruce_revision.usuario` (`08:17`, `:25`, `:33`), `pm_hallazgos.formulacion_enviado_por` y `formulacion_revisado_por` (`28:36`, `:38`, `:271`, `:300`): siguen valiendo mientras el correo no cambie. `historico_cargas.usuario` (`16:17`) y `pm_acciones.daci_por` (`31:16`) son texto libre                                                                                                                                                                                                                                                                       |
+
+**El método.** Es el que Supabase documenta: el esquema `auth` se puede migrar entre proyectos «incluidos los usuarios y
+sus contraseñas cifradas», sin que nadie tenga que restablecerla
+([guía oficial](https://supabase.com/docs/guides/troubleshooting/migrating-auth-users-between-projects)); las contraseñas
+están en `auth.users.encrypted_password` y Supabase Auth usa bcrypt para toda contraseña nueva y lee bcrypt y Argon2
+([guía de migración desde Auth0](https://supabase.com/docs/guides/platform/migrating-to-supabase/auth0)); y la restauración
+oficial corre con `session_replication_role = replica` para no disparar los disparadores
+([respaldo y restauración](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)). El
+repositorio lo reduce a las tres tablas que la aplicación necesita, en `scripts/trasladar-cuentas/`:
+
+| Archivo                           | Dónde                       | Qué hace                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exportar.sql`                    | Origen, solo lectura        | Devuelve un JSON con `auth.users`, `auth.identities` y los factores **verificados** de `auth.mfa_factors`: mismo `uuid`, correo, huella bcrypt, confirmaciones, metadatos y semilla TOTP. No lleva sesiones, tokens de renovación, desafíos MFA ni códigos pendientes (se exportan vacíos).                                                                                                                       |
+| `armar-importar.mjs`              | Computador de quien traslada | Valida el JSON (formato, conteos, cada factor con su cuenta) y lo pone en la plantilla `importar.sql`. No se conecta a ninguna base.                                                                                                                                                                                                                                                                          |
+| `importar.sql` (plantilla)        | Destino                     | En **una** transacción con `session_replication_role = replica`: inserta conservando `uuid` solo las columnas que existen en el destino y no son generadas; es idempotente; se detiene sin cambiar nada si hay una cuenta con el mismo correo y otro `uuid` (por ejemplo, creada por invitación), si el destino tiene cuentas que no vienen del origen o si se creó o cambió algún perfil. |
+| `verificar.sql`                   | Origen y destino            | Una fila de conteos y huellas: cuentas, perfiles, perfiles sin cuenta, cuentas sin perfil, autorías (las 18 columnas) y autorías sin cuenta, factores, huellas de cuentas, factores y perfiles, y la cadena de auditoría.                                                                                                                                                                                        |
+| `esquema_minimo_sin_supabase.sql` | Servidor propio             | Las piezas de Supabase que la base necesita (roles, `auth.users`, `auth.mfa_factors`, `auth.uid()`, `auth.jwt()`, `storage`) para instalar el 00 e importar las cuentas sin Supabase.                                                                                                                                                                                                                       |
+
+**El orden** (definido y probado): (1) base instalada y vacía en el destino, sin ninguna cuenta creada a mano ni por
+invitación; (2) `importar.sql`: cuentas primero; (3) `restaurar.sql`: perfiles y datos; (4) `verificar.sql` en ambos
+lados. Las cuentas van antes porque así nunca hay perfiles sin cuenta, y entre (2) y (3) las cuentas aún no tienen perfil,
+de modo que `current_rol()` es nulo y nadie puede actuar (`supabase/36_rol_nulo_niega.sql`). El disparador
+`on_auth_user_created` no corre durante la importación (modo `replica`); si corriera, crearía perfiles inactivos con rol
+`enlace` que `importar.sql` detecta y deshace. El disparador `trg_profiles_activar_guard` del script 48 tampoco corre
+durante la restauración, por la misma razón.
+
+**Aceptación:** en el destino, 0 perfiles sin cuenta, 0 cuentas sin perfil, 0 huellas distintas y 0 eslabones rotos, y la
+fila de `verificar.sql` **idéntica** a la del origen (mismas huellas de cuentas, factores y perfiles, mismas autorías y la
+misma cantidad de autorías sin cuenta, que en el origen es 0 salvo que se haya borrado alguna cuenta).
+
+**Prueba.** `tests/trasladar-cuentas.test.mjs` (PostgreSQL real en PGlite, sin red, cuentas `@ficticio.test` con
+contraseñas de ejemplo en bcrypt; se ejecuta con las demás pruebas de PGlite, `tests/ejecutar-pruebas.cjs`) arma un origen
+con un esquema `auth` que simula el de Supabase (columnas generadas, códigos pendientes, sesiones, factores TOTP),
+perfiles con rol, actividad con autoría y auditoría; exporta; y traslada a tres destinos instalados desde cero con el 00:
+
+- **A, Supabase** (con una columna de Auth que el origen no tiene): `uuid` idénticos, importar dos veces no cambia nada,
+  la fila de `verificar.sql` es idéntica a la del origen, `verificar_cadena_auditoria()` íntegra con la sesión del
+  administrador trasladado, cada contraseña de ejemplo valida contra su huella y una equivocada no, el vector de prueba
+  público de bcrypt también valida, el administrador sigue necesitando su segundo factor y el de Control Interno viajó.
+- **B, servidor propio sin Supabase** (`esquema_minimo_sin_supabase.sql`): lo mismo, sin `auth.identities`.
+- **C, caso negativo:** las cuentas se recrean con `uuid` nuevos. `importar.sql` se niega a mezclarlas; y si se restauran
+  los datos sobre ellas, la verificación lo detecta (5 perfiles sin cuenta, 5 cuentas sin perfil, todas las autorías
+  huérfanas) y la prueba demuestra que reescribir el `uuid` en `audit_log` cambiaría la huella de la fila.
+
+Resultado en UTC y en America/Bogota: 79 verificaciones correctas. La prueba falla si se quita el modo `replica` de
+`importar.sql`, si `verificar.sql` deja de incluir una columna con valor por defecto `auth.uid()` o si la exportación
+cambia los `uuid`.
+
+**Lo que solo se puede comprobar con un proyecto real** (en el ensayo del traslado con DATIC): las columnas exactas de
+`auth.users`, `auth.identities` y `auth.mfa_factors` de la versión de Auth del destino (la importación se adapta a las que
+existan); que el usuario del SQL Editor o de `psql` pueda insertar en `auth` con `session_replication_role = replica` en
+la versión de Supabase de ese momento; si Auth tiene disparadores propios en esas tablas que el modo `replica` omitiría;
+y si la semilla TOTP se guarda cifrada con una llave del proyecto de origen (si los códigos no sirven en el destino, la
+persona registra su segundo factor de nuevo; «Activar» en Gestión de cuentas quita los factores,
+`supabase/functions/gestion-cuentas/index.ts:114-120`).
+
+**Manejo del archivo exportado.** El JSON y el `importar-listo.sql` son **secretos**: traen la huella de cada contraseña y
+la semilla TOTP de cada segundo factor (con la semilla se generan los códigos de esa persona). Viven solo en el computador
+de quien traslada (`datos_privados/` o una carpeta cifrada), no se envían por correo ni por chat y se borran al terminar;
+`.gitignore` excluye `cuentas_*.json` e `importar-listo*.sql`.
+
+**Sesiones.** No se trasladan: todos vuelven a ingresar en el destino. Si el destino tiene otras claves de firma, los
+tokens del origen dejan de valer (guía oficial citada arriba; §7).
+
+#### Servidor propio sin Supabase (PostgreSQL + `backend/`)
+
+La base sigue necesitando `auth.users` (llave de los perfiles), `auth.mfa_factors` (segundo factor en `current_rol()`),
+`auth.uid()` y `auth.jwt()` (políticas y funciones) y `storage.objects` (políticas de archivos). `esquema_minimo_sin_supabase.sql`
+las crea con los mismos nombres; `auth.uid()` lee las mismas variables que el backend fija en cada transacción
+(`backend/src/control_entes/core/contexto_bd.py:105-106`). Con eso el 00 instala, `importar.sql` deja las cuentas con sus
+mismos `uuid` y huellas bcrypt (caso B de la prueba) y la verificación es idéntica al origen.
+
+Lo que falta es **quién valida la contraseña y emite el token**. Hoy el backend **no** emite tokens: solo verifica los de
+Supabase con sus claves públicas (JWKS) (`backend/src/control_entes/core/supabase_auth.py:1-8`; modos en
+`core/auth_config.py:22-23`; dirección de las claves en `:99`) y del token solo toma `sub`, `aal` y `exp`
+(`core/sesion.py:7-9`). La 3.0 ingresa con el cliente de Supabase (`frontend/src/datos/supabase/index.ts:177`, `:202`,
+`:214`). **Diseño** (no implementado; requiere aprobación y su propia prueba):
+
+1. **Ingreso** en el backend (correo y contraseña): compara con `encrypted_password` usando una librería bcrypt que acepte
+   los prefijos `$2a$`/`$2b$`; rechaza cuentas con `banned_until` futuro o `deleted_at`; limita intentos por correo y por
+   dirección (ya existe un limitador en `core/limite_frecuencia.py`). Solo un rol propio del servicio de ingreso lee
+   `auth.users` y `auth.mfa_factors`; `ce_app` sigue sin acceso a `auth`.
+2. **Segundo factor:** si la cuenta tiene factor verificado, pide el código TOTP (RFC 6238) y lo valida con
+   `mfa_factors.secret`; solo entonces emite `aal2`, que es lo que exige `current_rol()` al administrador.
+3. **Token:** firmado con una clave propia ES256 (el verificador solo admite ES256 y RS256, `core/auth_config.py:25`),
+   con `sub` = `uuid` de la cuenta, `aal`, `exp`, `role = authenticated` y emisor y audiencia propios; la clave pública se
+   publica como JWKS y el backend la usa con `CE_AUTH_MODO=jwks` y `CE_AUTH_JWKS_URL`: la verificación de hoy no cambia.
+4. **Renovación y cierre de sesión:** tabla propia de sesiones y tokens de renovación (las de Supabase no se trasladan).
+5. **Invitación, recuperación y bloqueo** por correo (SMTP de DATIC), en reemplazo de Supabase Auth y de la parte de Auth
+   de `gestion-cuentas`; cada evento en `cuentas_eventos`.
+6. **La 3.0:** cambiar el ingreso, el segundo factor y la recuperación del cliente de Supabase por llamadas al backend
+   (las tres líneas citadas); el resto ya puede pasar por el backend en la conexión por grupos.
+
+Alternativa sin código nuevo: Supabase autoalojado (opción B1, §2.2), donde Auth sigue siendo Supabase y aplica el
+procedimiento de Supabase tal cual.
 
 ### 5.3 Procedimiento propuesto (ensayar primero en un servidor de prueba)
 
@@ -404,21 +505,30 @@ ha probado nunca**. La propia documentación dice que la restauración está pen
    ventana: Configuración → «Crear copia ahora» (`docs/RESPALDOS.md:162`).
 2. **Medir «antes»** en el origen con `tests/sql/verificar_respaldo.sql` (solo lectura: conteos y huellas, incluidos
    `huellas_distintas` y `eslabones_rotos`) (`docs/RESPALDOS.md:207-209`), la verificación de la cadena
-   (`verificar_cadena_auditoria`, `frontend/src/datos/supabase/index.ts:510`) y los conteos por tabla.
+   (`verificar_cadena_auditoria`, `frontend/src/datos/supabase/index.ts:510`), los conteos por tabla y
+   `scripts/trasladar-cuentas/verificar.sql` (cuentas, perfiles, autorías y sus huellas; §5.2).
 3. **Descargar** la copia de datos y el ZIP de archivos con su `MANIFIESTO.csv` (`docs/RESPALDOS.md:240-241`), y copiar
    a mano las plantillas de oficio del depósito `plantillas`.
-4. **Instalar** la base vacía en el destino (sección 3.2) y verificar `tablas_faltantes = 0`.
-5. **Cuentas** (§5.2), con el método que se haya ensayado.
+4. **Instalar** la base vacía en el destino (sección 3.2) y verificar `tablas_faltantes = 0`. **No** crear ninguna cuenta en el
+   destino (ni el primer Super administrador de §3.9): las cuentas llegan con el paso 5.
+5. **Cuentas** (§5.2), **antes** de los datos: en el origen, `psql "<origen>" -At -f scripts/trasladar-cuentas/exportar.sql >
+   datos_privados/cuentas_AAAA-MM-DD.json` (archivo **secreto**); luego `node scripts/trasladar-cuentas/armar-importar.mjs
+   datos_privados/cuentas_AAAA-MM-DD.json --salida datos_privados/importar-listo.sql` y ejecutarlo en el destino con
+   `psql --variable ON_ERROR_STOP=1`. Debe terminar con las mismas cuentas y `perfiles = 0` (los perfiles llegan en el paso 6).
 6. **Datos:** `node scripts/restaurar-respaldo.mjs <copia>` y ejecutar `restaurar.sql` con `psql` en una sola
    transacción (`docs/RESPALDOS.md:200-205`). Si la copia es anterior al script 32, volver a ejecutar el 32 **después**
    de comparar las huellas (`docs/RESPALDOS.md:211-221`).
 7. **Archivos:** primero `restaurar-archivos.mjs <carpeta> --prueba` (solo verifica huellas) y luego la subida real
    (`docs/RESPALDOS.md:244-252`). **[Recomendación]** pasar la llave de servicio por la variable de entorno
    `SUPABASE_SERVICE_ROLE_KEY` (que el script acepta, `scripts/restaurar-archivos.mjs:26-27`) en lugar de `--clave`,
-   para que no quede en el historial de la terminal.
+   para que no quede en el historial de la terminal. Los archivos subidos con la llave de servicio quedan con el dueño
+   (`storage.objects.owner`) que Storage asigne a esa llave, no el de quien los subió (por verificar en el ensayo): los PDF
+   ya ligados a un requerimiento o a un avance se siguen viendo, porque la política de lectura también los permite por el
+   registro (`supabase/46_soportes_por_dependencia.sql:81-91`).
 8. **Medir «después»** con las mismas consultas: las dos filas de `verificar_respaldo.sql` deben ser **idénticas**, con
    0 huellas distintas y 0 eslabones rotos (`docs/RESPALDOS.md:207-209`), y «Verificar archivos» en Configuración debe
-   dar todas las huellas iguales (`docs/RESPALDOS.md:240`).
+   dar todas las huellas iguales (`docs/RESPALDOS.md:240`). `scripts/trasladar-cuentas/verificar.sql` debe dar la misma fila
+   que en el origen, con 0 perfiles sin cuenta y 0 cuentas sin perfil (criterio de §5.2).
 9. **Funciones, secretos y tareas** en el destino (secciones 3.5 y 3.6), y una copia de prueba con HTTP 200.
 10. **Interfaces** reconstruidas apuntando al destino (sección 3.7) y Site URL / Redirect URLs del destino (3.4).
 11. **Prueba con usuarios reales** de cada rol (ingreso, MFA, recuperación, un requerimiento y un plan) antes de abrir.
@@ -468,7 +578,7 @@ reemplaza en el destino; el origen se revoca al final.
 | 6     | `SMTP_USER`, `SMTP_PASS`                                           | Los que entregue DATIC (hoy no existen).                                                                                                                                       | Secretos de funciones; SMTP de Auth    |
 | 7     | Contraseña del rol `ce_app` (si se usa el backend) y de `postgres` | Nuevas, largas y aleatorias, solo en el entorno del servidor (`supabase/37_rol_aplicacion.sql:24-27`).                                                                         | Servidor                               |
 | 8     | `RESPALDO_CLAVE_CIFRADO`                                           | Nueva para las copias siguientes; **conservar la vieja** hasta que venzan los artefactos cifrados con ella (90 días).                                                          | GitHub Actions y custodio              |
-| 9     | Contraseñas de usuarios y MFA                                      | Si se trasladó `auth` con sus contraseñas cifradas: opcional pedir cambio. Si se recrearon las cuentas: cada usuario define la suya (invitación o clave temporal).             | Auth                                   |
+| 9     | Contraseñas de usuarios y MFA                                      | Se trasladan con su huella bcrypt y su segundo factor (§5.2): nadie tiene que cambiarlas. Opcional pedir cambio si la política de DATIC lo exige. Si algún código TOTP no sirve en el destino, la persona registra de nuevo su segundo factor. | Auth                                   |
 | 10    | Origen                                                             | Quitar del origen las Redirect URLs, revocar sus claves de servicio y de firma, y pausarlo o borrarlo cuando DATIC lo autorice (borrar datos exige autorización expresa).      | Panel del origen                       |
 | 11    | Variables de GitHub `CE_PRUEBA_*`                                  | Actualizar si cambia el proyecto de prueba.                                                                                                                                    | GitHub Actions                         |
 
@@ -499,7 +609,8 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md:708-724`; aquí, solo lo de instala
 1. Instalación completa desde cero con los scripts 25 a 44 en un Supabase vacío (solo se ha hecho en PGlite).
 2. Supabase autoalojado: versión, cómo se configuran las claves de firma y el formato de la clave pública, y si
    `pg_cron`, `pg_net` y Vault vienen incluidos.
-3. Método para trasladar `auth.users` y los factores MFA conservando identificadores (§5.2).
+3. Traslado de cuentas (§5.2) contra un proyecto real: columnas de `auth` de esa versión, permiso para insertar en `auth`
+   con `session_replication_role = replica`, disparadores propios de Auth y si la semilla TOTP viaja cifrada (probado en PGlite).
 4. Una restauración real de archivos con `restaurar-archivos.mjs`.
 5. Configuración «Verify JWT» de `gestion-cuentas` en producción y versión desplegada de cada función.
 6. Recursos del servidor para 240 usuarios simultáneos (meta; hoy unos 80) (prueba de carga pendiente, paso B-44).
