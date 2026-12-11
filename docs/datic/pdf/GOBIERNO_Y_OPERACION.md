@@ -24,10 +24,8 @@ Clasificación **[Propuesta]** según la Ley 1712 de 2014; la decide Jurídica c
 
 ### 2.1 Lo que hay hoy
 
-Copia **diaria** (14 en el mismo proyecto), copia **externa semanal** cifrada (90 días en GitHub), ZIP de archivos a mano y
-restauración probada en el mismo proyecto de prueba con huellas idénticas. **RPO:** hasta 1 día si el proyecto sigue vivo;
-hasta unos 7 días si se pierde el proyecto (queda solo la copia externa semanal). Las cuentas y las plantillas no están en
-ninguna copia. **RTO: no medido ni acordado.**
+Copias, RPO y huecos: capítulo 6, §6. La restauración se probó en el mismo proyecto de prueba con huellas idénticas.
+**RTO: no medido ni acordado.**
 
 ### 2.2 Plan de recuperación ante la pérdida del proyecto [Propuesta, no ensayado]
 
@@ -70,11 +68,8 @@ lo funcional y DATIC para lo técnico); cambios de emergencia con aviso a DATIC 
 
 ### 5.1 Registro público cerrado
 
-El registro público de Supabase Auth está **apagado** en prueba y producción (un intento responde HTTP 422
-`signup_disabled`). Las cuentas se crean **solo por invitación**. Defensa en profundidad: toda cuenta nueva nace inactiva y
-sin rol; solo el Super administrador con código de dos pasos gestiona cuentas; una cuenta solo se activa por la función
-`gestion-cuentas`, que reinicia la contraseña de una cuenta que no nació por invitación; revisión semanal de cuentas
-inactivas.
+Las cuentas se crean **solo por invitación**: el registro público está apagado en prueba y producción (barreras en el
+capítulo 4, §1.6). A eso se suma la revisión semanal de cuentas inactivas (§5.2).
 
 ### 5.2 Procedimiento [Propuesta]
 

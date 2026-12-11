@@ -13,7 +13,7 @@ verificar»**; las recomendaciones propias se marcan **[Recomendación]**.
 | Base de datos           | PostgreSQL con RLS, funciones, disparadores y auditoría encadenada                      | Supabase (plan gratuito)          |
 | Autenticación           | Contraseña, código de dos pasos (TOTP), invitaciones y recuperación por correo          | Supabase Auth                     |
 | Archivos                | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                  |
-| Funciones del servidor  | 4 Edge Functions (Deno): `respaldo`, `gestion-cuentas`, `resumen-semanal`, `avisos-planes` | Supabase                      |
+| Funciones del servidor  | Edge Functions (Deno): 4 en el repositorio; 3 desplegadas en producción (`respaldo`, `gestion-cuentas`, `resumen-semanal`); `avisos-planes` sin desplegar | Supabase |
 | Tareas programadas      | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                 |
 | Backend                 | FastAPI en contenedor; **no da servicio a los usuarios** todavía                        | Preproducción en Render; imagen en `ghcr.io` |
 
@@ -69,8 +69,7 @@ clonado y Node 22.
 
 ### 3.3 Depósitos de archivos
 
-Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 MB), `respaldos` (50 MB), `archivo` (50 MB) y
-`plantillas` (Word, 5 MB).
+Los crea el propio `00`, privados y con sus 13 políticas (tipos y tamaños en el capítulo 3, §9).
 
 ### 3.4 Autenticación (panel de Supabase)
 
@@ -78,8 +77,8 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 2. **MFA:** TOTP habilitado; el Super administrador está obligado a activarlo.
 3. **SMTP:** correo institucional (el de Supabase solo permite unos pocos envíos por hora); plantillas en español.
 4. **Registro público: apagado** («Allow new users to sign up» apagado). Verificación: `/auth/v1/settings` debe devolver
-   `"disable_signup": true` y un registro de prueba debe responder HTTP 422 `signup_disabled`. Las cuentas se crean solo
-   por invitación, y toda cuenta nueva nace inactiva.
+   `"disable_signup": true` y un registro de prueba debe responder HTTP 422 `signup_disabled` (las demás barreras, en el
+   capítulo 4, §1.6).
 5. Duración del token, mínimo de contraseña del servidor y límites de intentos: **por verificar** en el panel de producción.
 
 ### 3.5 Funciones del servidor (Edge Functions)
@@ -87,7 +86,7 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 | Función           | Verificación JWT del panel | Secretos que lee                                   |
 | ----------------- | -------------------------- | -------------------------------------------------- |
 | `respaldo`        | Apagada (valida por su cuenta) | `RESUMEN_CLAVE`                                |
-| `gestion-cuentas` | **Por verificar** (valida la sesión por su cuenta) | `SITIO_URL`                    |
+| `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`                    |
 | `resumen-semanal` | Apagada                    | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
 | `avisos-planes`   | Apagada                    | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
 
@@ -187,8 +186,9 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 | Archivos (ZIP con manifiesto) | A mano desde Configuración        | Donde lo guarde quien lo descarga        | —        | No        |
 
 - La copia diaria protege de errores y borrados, **no de la pérdida del proyecto**; para eso está la copia externa.
-- **RPO:** hasta 1 día con la copia diaria. **RTO y simulacro: no acordados**; pendientes con DATIC.
-- Huecos: el depósito `plantillas` no tiene respaldo; la frase de cifrado debe guardarse fuera de GitHub.
+- **RPO:** hasta 1 día con la copia diaria si el proyecto sigue vivo; hasta unos 7 días si se pierde el proyecto (queda
+  solo la copia externa semanal). **RTO y simulacro: no acordados**; pendientes con DATIC.
+- Huecos: las cuentas (`auth.users` y sus factores MFA) y el depósito `plantillas` no tienen respaldo; la frase de cifrado debe guardarse fuera de GitHub.
 
 ## 7. Rotación de llaves después de la migración
 

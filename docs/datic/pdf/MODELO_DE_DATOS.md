@@ -11,10 +11,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   (reservado), el `42` ni el `50`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
   contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`).
-- **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria
-  (PGlite) y lista cada tabla, columna, índice, función, disparador y política del esquema `public`. La integración continua
-  falla si la huella no coincide con los scripts. La misma consulta, de solo lectura, se puede correr en producción para
-  comparar.
+- **Huella del esquema** (`supabase/huella_esquema.json`): inventario de cada objeto del esquema `public`, comparado con
+  los scripts en cada cambio (capítulo 7).
 
 ## 2. Resumen en cifras (esquema `public`, scripts del repositorio)
 
@@ -30,17 +28,18 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | Políticas RLS                            | 60       | Más 13 políticas sobre `storage.objects` (archivos)                        |
 | Permisos sobre tablas / sobre funciones  | 70 / 92  | Detalle en la huella                                                       |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 51
+### 2.1 Reglas de cuentas, archivos y planes en la base
 
-| Script                              | Qué agrega                                                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 43 · registrar la suscripción       | Nombre y cargo de quien firmó el plan y quién registró la suscripción; firmante por defecto en Configuración.                                   |
-| 45 · cuentas nuevas inactivas       | Toda cuenta nueva nace con `activo = false`; se quita a `anon` la ejecución de 11 funciones `security definer`.                                 |
-| 46 · soportes por dependencia       | El PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien lo subió.                                |
-| 47 · soporte propio                 | La ruta del PDF al cerrar un requerimiento o reportar un avance debe existir, ser de quien registra, no estar usada y tener el formato esperado. |
-| 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                       |
-| 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                         |
-| 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
+- **Cuentas:** toda cuenta nueva nace inactiva (`activo = false`) y solo pasa a activa por la función `gestion-cuentas` o
+  por el dueño de la base. `anon` (sin sesión) no puede ejecutar las 11 funciones `security definer` que señalaba el
+  aviso de Supabase (capítulo 4, §9.3).
+- **Soportes (PDF):** un PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien
+  lo subió. Al cerrar un requerimiento o reportar un avance, la ruta del PDF debe existir, ser de quien registra, no estar
+  usada y tener el formato esperado.
+- **Suscripción del plan:** se guardan el nombre y el cargo de quien firmó y quién registró la suscripción (firmante por
+  defecto en Configuración). El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en
+  ejecución», y quien cargó el PDF no registra la suscripción (flujo completo en el capítulo 5, §5.2).
+- **Rendimiento de los permisos:** cada política evalúa el rol y la dependencia una vez por consulta, no por fila.
 
 ## 3. Convenciones del modelo
 
@@ -58,15 +57,195 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 4. Modelo relacional (diagrama de clases UML)
 
 Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): las **27 tablas** y
-las **33 llaves foráneas**, en una sola página. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
+las **33 llaves foráneas**, en una hoja; las cuatro hojas siguientes repiten el mismo diagrama ampliado por cuadrantes, para leerlo impreso. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
 cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
 - **Composición** (rombo lleno): borrado en cascada; si se borra el padre, se borran sus hijos (por ejemplo, plan → hallazgos).
 - **Asociación con flecha**: referencia sin cascada; la multiplicidad «1» y «*» indica uno a muchos.
 - `auth_users` es la tabla `auth.users` de Supabase Auth. Las tablas sin líneas no tienen llaves foráneas.
 
-**Versión interactiva** (ampliar, desplazar y ver cada diagrama de este documento): https://claude.ai/artifact/Umdq7hKk2wPddtVoTQDfFn
+```mermaid
+classDiagram
+  direction LR
+  class entes {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class dependencias {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class requerimientos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...14 columnas más
+  }
+  class alertas_log {
+    +bigint id PK
+    +uuid requerimiento_id FK
+    ...3 columnas más
+  }
+  class historico_requerimientos {
+    +bigint id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...21 columnas más
+  }
+  class historico_cargas {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class cruce_revision {
+    +text clave PK
+    ...5 columnas más
+  }
+  class directorio {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class notificaciones {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...10 columnas más
+  }
+  class informes {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class pm_planes {
+    +uuid id PK
+    +bigint ente_id FK
+    +uuid plan_firmado_doc_id FK
+    +uuid plan_origen_id FK
+    +uuid requerimiento_id FK
+    ...29 columnas más
+  }
+  class pm_hallazgos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_acciones {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_avances {
+    +uuid id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...14 columnas más
+  }
+  class pm_prorrogas {
+    +uuid id PK
+    +uuid accion_id FK
+    +uuid plan_id FK
+    ...13 columnas más
+  }
+  class pm_traslados {
+    +uuid id PK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...9 columnas más
+  }
+  class pm_informes_avance {
+    +uuid id PK
+    +uuid documento_id FK
+    +uuid plan_id FK
+    ...6 columnas más
+  }
+  class pm_avisos {
+    +bigint id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class pm_restauraciones {
+    +bigint audit_id PK
+    ...2 columnas más
+  }
+  class archivo_documentos {
+    +uuid id PK
+    +uuid plan_id FK
+    +uuid requerimiento_id FK
+    ...13 columnas más
+  }
+  class auth_users {
+    <<Supabase Auth>>
+    +uuid id PK
+  }
+  class profiles {
+    +uuid id PK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class accesos {
+    +bigint id PK
+    ...2 columnas más
+  }
+  class cuentas_eventos {
+    +bigint id PK
+    ...4 columnas más
+  }
+  class audit_log {
+    +bigint id PK
+    ...10 columnas más
+  }
+  class eventos_sistema {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class config {
+    +integer id PK
+    ...13 columnas más
+  }
+  class tema_manual {
+    +text row_key PK
+    ...4 columnas más
+  }
+  requerimientos "1" <-- "*" alertas_log : requerimiento_id
+  pm_planes "1" <-- "*" archivo_documentos : plan_id
+  requerimientos "1" <-- "*" archivo_documentos : requerimiento_id
+  dependencias "1" <-- "*" directorio : dependencia_id
+  dependencias "1" <-- "*" historico_requerimientos : dependencia_id
+  entes "1" <-- "*" historico_requerimientos : ente_id
+  dependencias "1" <-- "*" informes : dependencia_id
+  dependencias "1" <-- "*" notificaciones : dependencia_id
+  dependencias "1" <-- "*" pm_acciones : dependencia_id
+  pm_hallazgos "1" *-- "*" pm_acciones : hallazgo_id
+  pm_planes "1" *-- "*" pm_acciones : plan_id
+  pm_acciones "1" *-- "*" pm_avances : accion_id
+  dependencias "1" <-- "*" pm_avances : dependencia_id
+  pm_planes "1" *-- "*" pm_avances : plan_id
+  pm_acciones "1" *-- "*" pm_avisos : accion_id
+  dependencias "1" <-- "*" pm_avisos : dependencia_id
+  dependencias "1" <-- "*" pm_hallazgos : dependencia_id
+  pm_planes "1" *-- "*" pm_hallazgos : plan_id
+  archivo_documentos "1" <-- "*" pm_informes_avance : documento_id
+  pm_planes "1" *-- "*" pm_informes_avance : plan_id
+  entes "1" <-- "*" pm_planes : ente_id
+  archivo_documentos "1" <-- "*" pm_planes : plan_firmado_doc_id
+  pm_planes "0..1" --> "*" pm_planes : plan_origen_id
+  requerimientos "1" <-- "*" pm_planes : requerimiento_id
+  pm_acciones "1" *-- "*" pm_prorrogas : accion_id
+  pm_planes "1" *-- "*" pm_prorrogas : plan_id
+  audit_log "1" <-- "*" pm_restauraciones : audit_id
+  pm_hallazgos "1" *-- "*" pm_traslados : hallazgo_id
+  pm_planes "1" *-- "*" pm_traslados : plan_id
+  dependencias "1" <-- "*" profiles : dependencia_id
+  auth_users "1" *-- "*" profiles : id
+  dependencias "1" <-- "*" requerimientos : dependencia_id
+  entes "1" <-- "*" requerimientos : ente_id
+```
 
+<!-- pdf-mosaico: 2x2 -->
 ```mermaid
 classDiagram
   direction LR
@@ -286,10 +465,9 @@ classDiagram
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
 | Auditoría                       | 21       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
 | Inmutabilidad de la auditoría   | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
-| Guardas de reglas por rol       | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
+| Guardas de reglas por rol       | 12       | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre, suscripción con sus dos firmas y activación de cuentas). |
 | Borrado protegido               | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
 | Llenado automático              | 9        | Ponen ids desde textos, firman decisiones o actualizan `updated_at`; validan el directorio.      |
-| Scripts 43, 48 y 51             | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
 
 ## 7. Vistas
 
@@ -326,4 +504,4 @@ Los cuatro son privados; la base guarda la ruta y la huella SHA-256 de cada arch
 | Script 37 (rol `ce_app`) | Incluido                       | **No ejecutado**; requiere autorización expresa de la responsable            |
 | Scripts 39 a 51         | Incluidos                       | Ejecutados con todas sus verificaciones en verdadero                         |
 | Tareas programadas      | Fuera del `00`                  | Copia diaria activa; resumen semanal desactivado                             |
-| Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (lo deciden Jurídica y DATIC) |
+| Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (capítulo 4, §10)           |

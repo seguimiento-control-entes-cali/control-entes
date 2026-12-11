@@ -31,7 +31,7 @@ rol `ce_app` del backend.
   **script 46** (cada quien lee solo el PDF de un registro que ve o que subió) y el **script 47** (una ruta ajena se rechaza).
 - **S-2 · Alta · cerrado de raíz.** El registro público de Supabase Auth estaba abierto y toda cuenta `@cali.gov.co` nacía
   activa. Hoy: **registro público apagado** (un intento responde HTTP 422 `signup_disabled`) y **script 45** (toda cuenta
-  nueva nace inactiva y sin rol). Ninguna cuenta activa de producción nació del registro público.
+  nueva nace inactiva, sin permisos hasta que un administrador la active). Ninguna cuenta activa de producción nació del registro público.
 - **S-3 · Media.** `config` no tiene disparador de auditoría.
 - **S-4 y S-5 · Bajas.** `frontend/.env.local` no está en `.gitignore`; una barrera de construcción no reconoce el prefijo
   `sb_secret_`.
@@ -52,7 +52,8 @@ importa.
 
 ### 1.3 Código de verificación en dos pasos (MFA)
 
-TOTP con app autenticadora. **Lo exige la base** (script 27): sin sesión `aal2`, `current_rol()` no reconoce al Super
+MFA (autenticación de varios factores) con TOTP: un código temporal que genera una app autenticadora en el celular. **Lo exige la base** (script 27): sin sesión `aal2` (el nivel de sesión que confirma que se ingresó el
+código), `current_rol()` no reconoce al Super
 administrador, y tampoco a Alcalde y Control Interno si ya lo activaron. Una sesión sin rol no puede nada (script 36).
 Obligatorio para el Super administrador; recomendado para Alcalde y Control Interno; opcional para secretario y enlace.
 
@@ -86,21 +87,14 @@ pantalla solo decide qué se muestra; **la seguridad real la da la base**.
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo
 
-| Módulo                                 | Super administrador                                            | Alcalde                 | Control Interno                                                     | Secretario                             | Enlace                                     |
-| -------------------------------------- | -------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| Requerimientos                         | Ve todo; registra, corrige y cierra (cualquier dependencia)    | Ve todo; escala         | Ve todo; escala                                                     | Ve y cierra lo suyo                    | Ve, registra, cierra y escala lo suyo      |
-| Histórico, cumplimiento, tableros      | Todo                                                           | Todo                    | Todo                                                                | Su dependencia                         | Su dependencia                             |
-| Directorio y notificaciones            | Edita; notifica                                                | Edita; notifica         | Ve; notifica                                                        | Ve lo suyo                             | Ve lo suyo                                 |
-| Planes de mejoramiento                 | Administra; respaldo de Control Interno; no formula ni reporta | Solo ve                 | Valida, califica, registra la suscripción, prórrogas y evaluación   | Formula, envía, carga el plan firmado y reporta avances | Igual que secretario      |
-| Auditoría y actividad                  | Ve                                                             | Ve                      | Ve                                                                  | Solo su actividad                      | Solo su actividad                          |
-| Cuentas, configuración, copias, eventos | Únicamente él                                                 | No                      | No                                                                  | No                                     | No                                         |
+La matriz completa por rol está en el capítulo 5 (Funcionalidades, §4). En resumen: supervisión ve todo; cada dependencia
+ve solo lo suyo; cuentas, configuración, copias y eventos del sistema son únicamente del Super administrador.
 
 ### 2.3 Reglas de planes que la base hace cumplir
 
 - Solo la dependencia formula causa y acciones y reporta avances; nadie valida lo que él mismo envió o reportó.
 - El plan solo se suscribe cuando Control Interno validó la formulación de **todos** los hallazgos.
-- **Dos firmas** en el PM_01 (representante legal y ordenador del gasto): la dependencia carga el PDF firmado; Control
-  Interno **registra** la suscripción y quien cargó el PDF no la registra (scripts 43 y 51).
+- Quien cargó el PDF del plan firmado no registra la suscripción (flujo de las dos firmas en el capítulo 5, §5.2).
 - Las prórrogas solo se deciden por su función; el enlace solo escala requerimientos de su dependencia.
 - El requerimiento solo se cierra con `cerrar_requerimiento`, con PDF y huella obligatorios.
 
@@ -131,8 +125,7 @@ PostgreSQL real en cada cambio.
 
 ### 4.1 Depósitos
 
-Los cuatro son **privados** y limitan tipo y tamaño: `soportes` (PDF, 10 MB), `archivo` (PDF, Excel, Word, CSV, 50 MB),
-`respaldos` (gzip y JSON, 50 MB) y `plantillas` (Word, 5 MB).
+Los cuatro son **privados** y limitan tipo y tamaño (tabla en el capítulo 3, §9).
 
 ### 4.2 Políticas de los archivos
 
@@ -148,14 +141,11 @@ huella SHA-256 (la calcula el navegador; recalcularla en el servidor queda para 
 
 ## 5. Llaves, secretos y variables de entorno
 
-| Qué                                           | Dónde vive                                             | ¿En el repositorio?            |
-| --------------------------------------------- | ------------------------------------------------------ | ------------------------------ |
-| Dirección y **clave publicable** (`sb_publishable_…`) | Construcción de la 3.0                          | Sí: es pública por diseño      |
-| `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)    | Secretos de las funciones y de GitHub Actions          | No                             |
-| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones (SMTP pendiente de DATIC) | No                          |
-| `ce_proyecto_url`, `ce_resumen_clave`         | Bóveda (Vault) de Supabase, para las tareas programadas | No                            |
-| `RESPALDO_CLAVE_CIFRADO`                      | Secreto de GitHub Actions (cifra la copia externa)     | No                             |
-| `CE_BD_URL` (backend, rol `ce_app`)           | Entorno del servidor del backend                       | No; solo el nombre             |
+Los secretos (la clave de servicio, que salta la RLS; la clave de las tareas programadas; el correo SMTP; la frase de
+cifrado de la copia externa; la conexión del backend) viven en los secretos de las funciones de Supabase, en su bóveda
+(Vault), en los secretos de GitHub Actions y en el entorno del servidor del backend; **ninguno está en el repositorio**. La
+única clave que va en el código es la **clave publicable** (`sb_publishable_…`), pública por diseño. La lista completa de
+nombres está en el capítulo 6, §4.
 
 La 3.0 y el backend se niegan a arrancar con una clave de servicio. **Escáner de secretos en CI: no implementado.** Quién
 rota cada secreto y cada cuánto: **por definir con DATIC**.
@@ -177,8 +167,7 @@ reconstruir la cadena; por eso se propone guardar fuera la huella del último es
 
 ### 6.3 El celular, oculto
 
-Desde el script 41 la auditoría guarda solo los últimos 4 dígitos del celular. 125 filas antiguas conservan el número
-completo: no se pueden borrar sin romper la cadena; lo deciden Jurídica y DATIC.
+La auditoría guarda solo los últimos 4 dígitos del celular (detalle en §10.2).
 
 ### 6.4 Lo que NO se registra
 
@@ -270,7 +259,11 @@ texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay 
 
 ### 10.2 Cómo se protegen hoy
 
-Acceso por rol en la base, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva, copia externa cifrada.
+Acceso por rol en la base, auditoría, enmascarado en pantalla y copia externa cifrada.
+
+**El celular.** Hoy se guarda en claro en el directorio; su cifrado está decidido (pgcrypto con la clave en Vault) y sin
+hacer. La auditoría guarda solo los últimos 4 dígitos desde el script 41; 125 filas antiguas de producción conservan el
+número completo y no se pueden borrar sin romper la cadena: lo deciden Jurídica y DATIC.
 
 ### 10.3 Qué falta
 
