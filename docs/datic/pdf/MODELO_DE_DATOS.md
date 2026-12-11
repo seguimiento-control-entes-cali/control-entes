@@ -1,6 +1,6 @@
 # Modelo de datos · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
 del repositorio (`supabase/`). La versión detallada (tabla por tabla, columna por columna, con el script de origen de cada
 objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 

@@ -1,16 +1,16 @@
 # Calidad y pruebas · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
 controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDAD_Y_PRUEBAS.md` del repositorio.
 
 ## 1. Resumen
 
 | Capa                                    | Herramienta                          | Cantidad y resultado                                                   | Corre en GitHub                         |
 | --------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------- |
-| Base de datos, reglas y scripts         | Node y **PostgreSQL real** (PGlite)  | 25 archivos de prueba, cada uno con sus verificaciones; en verde       | Sí, en cada cambio                      |
-| App 3.0 (`frontend/`)                   | Vitest                               | **485 pruebas** en 104 archivos; en verde en UTC y America/Bogota      | Sí, en cada cambio                      |
+| Base de datos, reglas y scripts         | Node y **PostgreSQL real** (PGlite)  | 33 archivos de prueba, cada uno con sus verificaciones; en verde       | Sí, en cada cambio                      |
+| App 3.0 (`frontend/`)                   | Vitest                               | **485 pruebas** en 105 archivos; en verde en UTC y America/Bogota      | Sí, en cada cambio                      |
 | Backend (`backend/`)                    | pytest con PostgreSQL 17 real        | **3.851 pruebas**; en verde                                            | Sí, cuando cambia el backend            |
-| Prueba de carga                         | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy y con 10 veces más datos | A pedido |
+| Prueba de carga                         | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy; 240 cumplen con 10 veces más datos | A pedido |
 
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de
   base que cambia permisos trae una prueba que **falla sin la corrección**.
@@ -29,9 +29,9 @@ controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDA
 Además, el backend tiene candados automáticos: una prueba falla si alguien arma SQL con texto, si el cambio de identidad en
 la base aparece fuera de su único lugar permitido, o si una ruta queda sin regla de permisos (se niega por defecto).
 
-## 4. Integración continua (GitHub Actions)
+## 3. Integración continua (GitHub Actions)
 
-### 4.1 Flujos
+### 3.1 Flujos
 
 | Flujo                    | Cuándo corre                   | Qué hace                                                                                      |
 | ------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -42,12 +42,11 @@ la base aparece fuera de su único lugar permitido, o si una ruta queda sin regl
 | Mantener activo          | Dos veces al día               | Evita que el proyecto gratuito de Supabase se pause                                           |
 | Copia externa cifrada    | Lunes 7:00 a. m.               | Copia cifrada fuera de Supabase                                                               |
 
-### 4.2 Comprobaciones obligatorias para unir a `main`
+### 3.2 Comprobaciones obligatorias para unir a `main`
 
-**`pruebas`**, **`frontend (UTC)`**, **`frontend (America/Bogota)`** y **`backend-puerta`**. Mientras dura el desarrollo no
-se exige aprobación humana y los administradores pueden saltarse las reglas; se corrige al terminar.
+**`pruebas`**, **`frontend (UTC)`**, **`frontend (America/Bogota)`** y **`backend-puerta`**.
 
-## 5. Herramientas de calidad
+## 4. Herramientas de calidad
 
 Prettier y ESLint (con fronteras entre capas) en la 3.0; ruff, mypy estricto e import-linter en el backend; TypeScript en
 modo estricto; huella del esquema de la base comparada en cada cambio.

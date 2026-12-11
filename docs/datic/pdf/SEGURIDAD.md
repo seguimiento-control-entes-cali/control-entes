@@ -1,6 +1,6 @@
 # Seguridad · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
 archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 2012.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
@@ -19,7 +19,7 @@ rol `ce_app` del backend.
 | Auditoría                       | **Cubierto**                    | Bitácora encadenada SHA-256 que no se puede editar ni borrar.                                                  |
 | Inyección SQL, XSS, CSRF        | **Cubierto**                    | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies.                                       |
 | Dependencias                    | **0 vulnerabilidades** en lo que llega al usuario | Revisión automática en cada cambio (gitleaks, npm audit, pip-audit, Trivy).                  |
-| Ley 1581                        | **Protegido**                   | Acceso por rol, enmascarado y celular oculto en la auditoría; borradores del aviso y la política listos.          |
+| Ley 1581                        | **En preparación con Jurídica y DATIC** | Acceso por rol, enmascarado y celular oculto en la auditoría nueva; borradores del aviso y la política listos. |
 
 ## 1. Autenticación
 
@@ -37,7 +37,7 @@ cookies.
 
 TOTP con app autenticadora. **Lo exige la base** (script 27): sin sesión `aal2`, `current_rol()` no reconoce al Super
 administrador, y tampoco a Alcalde y Control Interno si ya lo activaron. Una sesión sin rol no puede nada (script 36).
-Obligatorio para el Super administrador; recomendado para Alcalde y Control Interno; opcional para secretario y enlace.
+Obligatorio para el Super administrador; disponible para todos los demás roles.
 
 ### 1.4 Contraseñas
 
@@ -125,7 +125,7 @@ Los cuatro son **privados** y limitan tipo y tamaño: `soportes` (PDF, 10 MB), `
 | `plantillas` | Toda sesión con rol                                           | Solo admin                                         | Solo admin                     |
 
 Los PDF se descargan con URL firmadas de corta duración. Al cerrar un requerimiento el PDF es obligatorio y se guarda su
-huella SHA-256 (la calcula el navegador; recalcularla en el servidor queda para el backend).
+huella SHA-256.
 
 ## 5. Llaves, secretos y variables de entorno
 
@@ -183,7 +183,7 @@ Restricciones `check`, llaves y guardas en la base; las fechas «no futuras» us
 
 ### 7.6 Límites de peticiones
 
-Supabase Auth limita los intentos de ingreso. Errores reportados por la app: máximo 20 por usuario por hora. El backend limita las operaciones caras.
+Supabase Auth limita los intentos de ingreso. Errores reportados por la app: máximo 20 por usuario por hora.
 
 ## 8. Dependencias
 
@@ -191,13 +191,13 @@ Supabase Auth limita los intentos de ingreso. Errores reportados por la app: má
 repositorio), `npm audit`, `pip-audit` (backend), Trivy (contenedor del backend) y Dependabot. Un hallazgo alto o crítico
 en lo que se publica marca el cambio en rojo.
 
-## 10. Ley 1581 de 2012 (datos personales)
+## 9. Ley 1581 de 2012 (datos personales)
 
-### 10.1 Qué datos personales se guardan
+### 9.1 Qué datos personales se guardan
 
 Nombre y correo de funcionarios; nombre, celular y correo de titulares de dependencias (directorio); titulares de entes; y
 texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay columnas de cédula.
 
-### 10.2 Cómo se protegen hoy
+### 9.2 Cómo se protegen hoy
 
 Acceso por rol en la base, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva, copia externa cifrada.

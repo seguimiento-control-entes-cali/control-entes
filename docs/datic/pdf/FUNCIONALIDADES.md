@@ -1,6 +1,6 @@
 # Funcionalidades · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Describe cada módulo de la aplicación 3.0: para qué sirve,
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Describe cada módulo de la aplicación 3.0: para qué sirve,
 qué hace cada rol en él y su flujo de uso, más lo que hace el servidor sin intervención de nadie.
 
 **Regla de lectura.** La pantalla **solo decide qué se muestra**; quien permite o niega de verdad es la base de datos

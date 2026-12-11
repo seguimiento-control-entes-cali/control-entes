@@ -270,7 +270,7 @@ body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; }
 .portada { height: 23cm; display: flex; flex-direction: column; justify-content: center; text-align: center; page-break-after: always; }
 .portada h1 { font-size: 26pt; color: #0b3d6b; margin: 0 0 .4em; border: 0; }
 .portada .sub { font-size: 15pt; margin-bottom: 2.5em; }
-.portada .ent { font-size: 13pt; line-height: 1.8; }
+.portada .ent { font-size: 13pt; line-height: 1.8; } .autoria-final { margin-top: 3em; padding-top: 1em; border-top: 1px solid #0b3d6b; text-align: center; font-size: 11pt; line-height: 1.6; color: #333; page-break-inside: avoid; }
 .indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; } .indice ol ol li { line-height: 1.3; }
 .indice a { color: #0b3d6b; text-decoration: none; }
 .capitulo { page-break-before: always; }
@@ -298,7 +298,7 @@ table.estrecha code { overflow-wrap: anywhere; }
 <div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC${resumida ? '' : '<br><span style="font-size:12pt">Versión detallada (uso interno)</span>'}</div>
 <div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
 <div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
-${cuerpo}<script>${TABLAS}</script>${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
+${cuerpo}<div class="autoria-final">Desarrollada por <strong>Erika Yovanna Torres Valencia</strong>, funcionaria de la Secretaría de Gobierno<br>que presta sus servicios en la Secretaría Privada, al servicio de la Administración Distrital de Santiago de Cali.<br>Todas las decisiones del desarrollo se tomaron bajo su supervisión.</div><script>${TABLAS}</script>${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
 
 const html = salida.replace(/\.pdf$/i, '.html');
 fs.writeFileSync(html, doc);

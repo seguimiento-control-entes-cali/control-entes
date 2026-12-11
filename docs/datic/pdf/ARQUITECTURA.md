@@ -1,7 +1,7 @@
 # Arquitectura · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Describe la aplicación tal como está en la rama `main`
-del repositorio.
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Describe la aplicación tal como está en el repositorio
+(rama del expediente).
 
 ## 1. Vista general
 
@@ -80,7 +80,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | ESLint + `eslint-plugin-boundaries`      | 9.29.0 · 5.0.1                    | Hace cumplir las capas                                    |
 | Node.js                                  | ≥ 20 (integración continua: 22)   | —                                                         |
 
-### 2.3 Base de datos y servicios (Supabase)
+### 2.2 Base de datos y servicios (Supabase)
 
 | Pieza                        | Versión                                                     |
 | ---------------------------- | ----------------------------------------------------------- |
@@ -88,9 +88,9 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `pgcrypto` (SHA-256)         | 1.3 en producción                                           |
 | `pg_cron` / `pg_net`         | 1.6.4 / 0.20.4                                              |
 | Edge Functions               | Deno (entorno de Supabase)                                 |
-| Plan contratado              | Gratuito (sin garantía de servicio ni copias del proveedor) |
+| Plan contratado              | Gratuito                                                    |
 
-### 2.4 Backend (`backend/`)
+### 2.3 Backend (`backend/`)
 
 | Pieza                                   | Versión                                                    | Uso                                                      |
 | --------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
@@ -102,7 +102,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                       | Calidad y capas                                          |
 | Contenedor                              | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                     |
 
-### 2.5 Integración continua y tareas (GitHub Actions)
+### 2.4 Integración continua y tareas (GitHub Actions)
 
 | Flujo                 | Cuándo corre                          | Qué hace                                                                    |
 | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
@@ -150,7 +150,7 @@ pantallas.
 FastAPI, Starlette ni asyncpg. 11 módulos: identidad, auditoría, catálogos, directorio, histórico, actividad, cruces,
 requerimientos, sistema, cuentas y planes.
 
-## 4. Flujo de una petición: registrar un requerimiento en la 3.0 (hoy)
+## 4. Flujo de una petición: registrar un requerimiento en la 3.0
 
 Caso: un usuario con rol `enlace` (o `admin`) registra un requerimiento nuevo de un ente de control.
 

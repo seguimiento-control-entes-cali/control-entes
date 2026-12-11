@@ -1,6 +1,6 @@
 # Instalación y migración · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
+Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
 variables y secretos necesita (solo nombres), las opciones de alojamiento, cómo trasladar los datos sin perder nada, y los
 respaldos.
 
@@ -127,8 +127,8 @@ Nunca se escriben valores en el repositorio; la única clave permitida en el có
 ## 5. Migración segura de los datos
 
 **Estado:** la restauración de datos se probó **en el mismo proyecto de prueba** (huellas de datos y de auditoría idénticas
-antes y después). El traslado **a otro servidor**, cuentas incluidas, está probado de punta a punta en PostgreSQL con datos
-ficticios, hacia Supabase y hacia un servidor propio.
+antes y después). El traslado **a otro servidor**, cuentas incluidas, está probado en PostgreSQL con datos ficticios y una base
+que simula el esquema de autenticación, hacia Supabase y hacia un servidor propio.
 
 ### 5.1 Qué hay que trasladar y con qué
 
@@ -176,11 +176,11 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 
 ## 6. Respaldos
 
-| Respaldo                    | Frecuencia                          | Dónde                                    | Conserva | Cifrado   |
-| --------------------------- | ----------------------------------- | ---------------------------------------- | -------- | --------- |
-| Copia de datos              | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto  | 14       | No        |
-| Copia externa               | **Semanal**, lunes 7:00 a. m.       | Artefacto de GitHub Actions              | 90 días  | **AES-256** |
-| Archivos (ZIP con manifiesto) | Desde Configuración               | Donde lo guarde quien lo descarga        | —        | No        |
+| Respaldo                    | Frecuencia                          | Dónde                                    | Conserva |
+| --------------------------- | ----------------------------------- | ---------------------------------------- | -------- |
+| Copia de datos              | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto  | 14       |
+| Copia externa               | **Semanal**, lunes 7:00 a. m.       | Artefacto de GitHub Actions              | 90 días (cifrada con AES-256) |
+| Archivos (ZIP con manifiesto) | Desde Configuración               | Donde lo guarde quien lo descarga        | —        |
 
-- La copia diaria protege de errores y borrados, **no de la pérdida del proyecto**; para eso está la copia externa.
+- La copia diaria protege de errores y borrados; la copia externa, guardada fuera de Supabase, protege el proyecto completo.
 - **RPO:** hasta 1 día con la copia diaria.
