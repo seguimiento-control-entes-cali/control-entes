@@ -27,7 +27,7 @@ Regenerado sin cambios en esta rama: 55 páginas y texto extraído (pdftotext -l
 - [x] Fase 0 · Preparación: rama y worktree, PDF regenerado sin cambios, este plan.
 - [x] Fase 1 · Exactitud: enlace claude.ai, Edge Functions 4 en repositorio / 3 en producción, JWT de gestion-cuentas,
       versiones desplegadas.
-- [ ] Fase 2 · Arquitectura: §1, diagrama general, §2 tecnologías, §2.5, §4, §5, §6, §7 y términos.
+- [x] Fase 2 · Arquitectura: §1, diagrama general, §2 tecnologías, §2.5, §4, §5, §6, §7 y términos.
 - [ ] Fase 3 · Pendientes en un solo lugar (cap. 8) y remisiones en los demás capítulos.
 - [ ] Fase 4 · Duplicados: roles, depósitos, secretos, MODELO §2.1 y §6, RESUMEN.
 - [ ] Fase 5 · Regenerar el PDF, revisar las páginas como imagen, comprobaciones con grep, formato, commit, push y PR.
