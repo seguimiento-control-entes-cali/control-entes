@@ -11,10 +11,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   (reservado), el `42` ni el `50`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
   contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`).
-- **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria
-  (PGlite) y lista cada tabla, columna, índice, función, disparador y política del esquema `public`. La integración continua
-  falla si la huella no coincide con los scripts. La misma consulta, de solo lectura, se puede correr en producción para
-  comparar.
+- **Huella del esquema** (`supabase/huella_esquema.json`): inventario de cada objeto del esquema `public`, comparado con
+  los scripts en cada cambio (capítulo 7).
 
 ## 2. Resumen en cifras (esquema `public`, scripts del repositorio)
 
@@ -30,17 +28,18 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | Políticas RLS                            | 60       | Más 13 políticas sobre `storage.objects` (archivos)                        |
 | Permisos sobre tablas / sobre funciones  | 70 / 92  | Detalle en la huella                                                       |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 51
+### 2.1 Reglas de cuentas, archivos y planes en la base
 
-| Script                              | Qué agrega                                                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 43 · registrar la suscripción       | Nombre y cargo de quien firmó el plan y quién registró la suscripción; firmante por defecto en Configuración.                                   |
-| 45 · cuentas nuevas inactivas       | Toda cuenta nueva nace con `activo = false`; se quita a `anon` la ejecución de 11 funciones `security definer`.                                 |
-| 46 · soportes por dependencia       | El PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien lo subió.                                |
-| 47 · soporte propio                 | La ruta del PDF al cerrar un requerimiento o reportar un avance debe existir, ser de quien registra, no estar usada y tener el formato esperado. |
-| 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                       |
-| 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                         |
-| 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
+- **Cuentas:** toda cuenta nueva nace inactiva (`activo = false`) y solo pasa a activa por la función `gestion-cuentas` o
+  por el dueño de la base. `anon` (sin sesión) no puede ejecutar las 11 funciones `security definer` que señalaba el
+  aviso de Supabase (capítulo 4, §9.3).
+- **Soportes (PDF):** un PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien
+  lo subió. Al cerrar un requerimiento o reportar un avance, la ruta del PDF debe existir, ser de quien registra, no estar
+  usada y tener el formato esperado.
+- **Suscripción del plan:** se guardan el nombre y el cargo de quien firmó y quién registró la suscripción (firmante por
+  defecto en Configuración). El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en
+  ejecución», y quien cargó el PDF no registra la suscripción (flujo completo en el capítulo 5, §5.2).
+- **Rendimiento de los permisos:** cada política evalúa el rol y la dependencia una vez por consulta, no por fila.
 
 ## 3. Convenciones del modelo
 
@@ -286,10 +285,9 @@ classDiagram
 | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
 | Auditoría                       | 21       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
 | Inmutabilidad de la auditoría   | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
-| Guardas de reglas por rol       | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
+| Guardas de reglas por rol       | 12       | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre, suscripción con sus dos firmas y activación de cuentas). |
 | Borrado protegido               | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
 | Llenado automático              | 9        | Ponen ids desde textos, firman decisiones o actualizan `updated_at`; validan el directorio.      |
-| Scripts 43, 48 y 51             | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
 
 ## 7. Vistas
 
@@ -326,4 +324,4 @@ Los cuatro son privados; la base guarda la ruta y la huella SHA-256 de cada arch
 | Script 37 (rol `ce_app`) | Incluido                       | **No ejecutado**; requiere autorización expresa de la responsable            |
 | Scripts 39 a 51         | Incluidos                       | Ejecutados con todas sus verificaciones en verdadero                         |
 | Tareas programadas      | Fuera del `00`                  | Copia diaria activa; resumen semanal desactivado                             |
-| Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (lo deciden Jurídica y DATIC) |
+| Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (capítulo 4, §10)           |

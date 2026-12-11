@@ -74,8 +74,8 @@ Nadie borra un requerimiento: no existe esa operación.
 
 **Para qué sirve:** mantener los datos de entes, dependencias y responsables que usan los oficios y las notificaciones.
 Entes y dependencias los edita solo el admin, que además sube la **plantilla de oficio** de cada dependencia. El directorio
-del gabinete (nombre, celular y correo institucional) lo editan admin y alcalde. El celular hoy se guarda en claro; su
-cifrado está decidido y pendiente; la auditoría ya lo guarda oculto.
+del gabinete (nombre, celular y correo institucional) lo editan admin y alcalde. Protección del celular: capítulo 4,
+§10.
 
 ### 3.4 Analítica
 
@@ -124,10 +124,10 @@ eliminado con todo lo que se eliminó junto, e indicadores de cumplimiento calcu
 
 | Rol                     | Ve                                                              | Hace                                                                                                                       | No hace                                                         |
 | ----------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **Super administrador** | Todo, las 20 pantallas                                          | Cuentas, catálogos, plantillas, configuración, copias, carga del Excel; registra y cierra requerimientos de cualquier dependencia; en Planes, respaldo de Control Interno | Escribir causa o acciones; reportar avances; validar lo propio |
+| **Super administrador** | Todo, las 20 pantallas                                          | Cuentas, catálogos, plantillas, configuración, copias, eventos del sistema, carga del Excel; registra, corrige y cierra requerimientos de cualquier dependencia; edita el directorio y notifica; en Planes, respaldo de Control Interno | Escribir causa o acciones; reportar avances; validar lo propio |
 | **Alcalde / Despacho**  | Todo, menos Cargar ORFEO, Cuentas y Configuración               | Escalar alertas, registrar notificaciones, editar el directorio, clasificar cruces                                         | Nada en Planes (solo lectura); no registra ni cierra requerimientos |
 | **Control Interno**     | Todo, menos Cargar ORFEO, Cuentas y Configuración               | Escalar y notificar; en Planes: crear, importar, validar o devolver, calificar, registrar suscripción, prórrogas y evaluación | Formular; reportar avances; registrar o cerrar requerimientos |
-| **Secretario(a)**       | Solo su dependencia                                             | Cerrar sus requerimientos con PDF; Proyectar respuesta; en Planes: formular, enviar, cargar el plan firmado y reportar avances | Registrar requerimientos; escalar; validar o calificar         |
+| **Secretario(a)**       | Solo su dependencia (en Actividad, solo la suya)                | Cerrar sus requerimientos con PDF; Proyectar respuesta; en Planes: formular, enviar, cargar el plan firmado y reportar avances | Registrar requerimientos; escalar; validar o calificar         |
 | **Enlace operativo**    | Lo mismo que el secretario, más Alertas                         | Lo mismo que el secretario, más registrar requerimientos y escalar los de su dependencia                                   | Validar, calificar o registrar la suscripción                   |
 
 ## 5. Flujos de uso paso a paso
