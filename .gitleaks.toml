@@ -1,0 +1,18 @@
+# Configuración del escáner de secretos gitleaks (flujo .github/workflows/secretos.yml).
+# Usa TODAS las reglas por defecto de gitleaks y agrega UNA sola excepción:
+#   la clave publicable de Supabase (prefijo sb_publishable_). Es pública por diseño: viaja al navegador en
+#   configuracion.json / config.js y solo da el acceso que permiten las políticas RLS de la base. Es la única clave
+#   que el proyecto admite en el código (CLAUDE.md, «Seguridad: prohibido sin excepción»).
+# La excepción compara el texto detectado (regexTarget = "match"): si el hallazgo contiene sb_publishable_, se omite.
+# Las claves secretas de Supabase (sb_secret_…, service_role) y cualquier otro secreto SIGUEN detectándose.
+# No se agregan otras excepciones sin revisión: un hallazgo real se corrige rotando la clave, no ocultándolo aquí.
+
+title = "Control de Entes: gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Clave publicable de Supabase (sb_publishable_): pública por diseño, protegida por RLS"
+regexTarget = "match"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']

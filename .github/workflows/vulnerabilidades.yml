@@ -1,7 +1,14 @@
-# Revisión de vulnerabilidades (hallazgo AD-9 del auditor DATIC, 5-dic-2026). EN CURSO: borrador sin probar en Actions.
-# Corre en cada PR, en cada envío a main, cada lunes y a mano. NO es una comprobación obligatoria (lo decide Erika).
-# Política provisional: npm audit y Trivy fallan con vulnerabilidades ALTAS o CRÍTICAS; pip-audit falla con cualquiera
-# (no informa gravedad). POR VERIFICAR: filtrar por «con arreglo disponible» (npm audit --audit-level no lo hace).
+# Revisión de vulnerabilidades de las dependencias y del contenedor (hallazgo AD-9 del auditor DATIC).
+# Corre en cada PR, en cada envío a main, cada lunes y a mano. Todo dentro de GitHub Actions: nada se instala en los equipos.
+# Política (la aplica scripts/revisar-vulnerabilidades.mjs, con pruebas en tests/revisar-vulnerabilidades.test.mjs):
+#   - npm audit (raíz 2.x y frontend 3.0, CON dependencias de desarrollo): falla con vulnerabilidades ALTAS o CRÍTICAS que
+#     tengan arreglo; las demás se listan como aviso.
+#   - pip-audit (backend, dependencias exactas de uv.lock sin las de desarrollo): no informa gravedad; falla con CUALQUIER
+#     vulnerabilidad que tenga versión de arreglo.
+#   - Trivy (binario oficial con SHA-256 fijado): sistema de archivos del repositorio (vulnerabilidades y configuración
+#     insegura, p. ej. del Dockerfile) e imagen del backend construida aquí; falla con ALTAS o CRÍTICAS con arreglo
+#     (--ignore-unfixed). Su escáner de secretos va apagado: de eso se encarga secretos.yml (gitleaks).
+# Sin acciones de terceros fuera de las oficiales de GitHub y de astral-sh/setup-uv (las mismas, fijadas por SHA, de backend.yml).
 name: Vulnerabilidades
 on:
   pull_request:
@@ -12,8 +19,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  TRIVY_VERSION: '0.77.0'
+  # SHA-256 de trivy_0.77.0_Linux-64bit.tar.gz según trivy_0.77.0_checksums.txt de la versión v0.77.0
+  TRIVY_SHA256: 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6'
 jobs:
   npm:
+    name: npm audit (${{ matrix.carpeta }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -24,10 +36,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: npm audit (todas las dependencias, falla con alta o crítica)
+      - name: npm audit (todas las dependencias, también las de desarrollo)
         working-directory: ${{ matrix.carpeta }}
-        run: npm audit --package-lock-only --audit-level=high
+        run: |
+          # npm audit sale con código distinto de 0 si encuentra algo; la decisión la toma el paso siguiente.
+          npm audit --package-lock-only --json > "$RUNNER_TEMP/npm-audit.json" || true
+      - name: Política (bloquea altas y críticas con arreglo)
+        run: node scripts/revisar-vulnerabilidades.mjs npm "$RUNNER_TEMP/npm-audit.json"
   python:
+    name: pip-audit (backend)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -35,27 +52,37 @@ jobs:
         with:
           version: '0.13.12'
           python-version: '3.12'
-      - name: Dependencias exactas de uv.lock (sin desarrollo)
+      - name: Dependencias exactas de uv.lock (sin las de desarrollo, que no van en la imagen)
         working-directory: backend
         run: uv export --locked --no-dev --no-emit-project --format requirements-txt --no-header -o "$RUNNER_TEMP/req-backend.txt"
       - name: pip-audit sobre esas dependencias
-        run: uv tool run --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/req-backend.txt" --no-deps --disable-pip --progress-spinner off
-  contenedor:
+        run: |
+          uv tool run --from pip-audit==2.10.1 pip-audit -r "$RUNNER_TEMP/req-backend.txt" --no-deps --disable-pip \
+            --progress-spinner off -f json -o "$RUNNER_TEMP/pip-audit.json" || true
+      - name: Política (bloquea toda vulnerabilidad con arreglo)
+        run: node scripts/revisar-vulnerabilidades.mjs pip "$RUNNER_TEMP/pip-audit.json"
+  trivy:
+    name: Trivy (repositorio e imagen del backend)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Construir la imagen (sin publicar)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: backend
-          push: false
-          load: true
-          tags: control-entes-backend:vulnerabilidades
-      - name: Trivy sobre la imagen (falla con alta o crítica que ya tenga arreglo)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: control-entes-backend:vulnerabilidades
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '1'
+      - name: Descargar Trivy y comprobar su huella SHA-256
+        run: |
+          set -euo pipefail
+          archivo="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archivo" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$archivo"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/$archivo" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archivo" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" --version
+      - name: Trivy sobre el repositorio (dependencias y configuración, altas y críticas con arreglo)
+        run: |
+          "$RUNNER_TEMP/trivy" fs --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --no-progress .
+      - name: Construir la imagen del backend (sin publicar)
+        if: always()
+        run: docker build -t control-entes-backend:vulnerabilidades backend
+      - name: Trivy sobre la imagen del backend (altas y críticas con arreglo)
+        if: always()
+        run: |
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --no-progress control-entes-backend:vulnerabilidades
