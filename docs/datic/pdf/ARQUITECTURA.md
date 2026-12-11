@@ -1,8 +1,7 @@
 # Arquitectura · Control de Entes
 
 Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Describe la aplicación tal como está en la rama `main`
-del repositorio. Lo que no se pudo comprobar dice «por verificar». La versión detallada (versiones exactas, diagramas paso a
-paso y fuentes) está en `docs/datic/ARQUITECTURA.md` del repositorio.
+del repositorio. Lo que no se pudo comprobar dice «por verificar».
 
 ## 1. Vista general
 

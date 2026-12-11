@@ -30,5 +30,5 @@ Regenerado sin cambios en esta rama: 55 páginas y texto extraído (pdftotext -l
 - [x] Fase 2 · Arquitectura: §1, diagrama general, §2 tecnologías, §2.5, §4, §5, §6, §7 y términos.
 - [x] Fase 3 · Pendientes en un solo lugar (cap. 8) y remisiones en los demás capítulos.
 - [x] Fase 4 · Duplicados: roles, depósitos, secretos, MODELO §2.1 y §6, RESUMEN.
-- [ ] Fase 5 · Regenerar el PDF, revisar las páginas como imagen, comprobaciones con grep, formato, commit, push y PR.
+- [x] Fase 5 · Regenerar el PDF, revisar las páginas como imagen, comprobaciones con grep, formato, commit, push y PR.
 - [ ] Fase 6 · Informe (`docs/datic/INFORME_REVISION_EDITORIAL_10DIC.md`).
