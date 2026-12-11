@@ -1,0 +1,27 @@
+# Configuración del escáner de secretos gitleaks (flujo .github/workflows/secretos.yml).
+# Usa TODAS las reglas por defecto de gitleaks y agrega dos excepciones por patrón:
+# 1) La clave publicable de Supabase (prefijo sb_publishable_). Es pública por diseño: viaja al navegador en
+#   configuracion.json / config.js y solo da el acceso que permiten las políticas RLS de la base. Es la única clave
+#   que el proyecto admite en el código (CLAUDE.md, «Seguridad: prohibido sin excepción»).
+# La excepción compara el texto detectado (regexTarget = "match"): si el hallazgo contiene sb_publishable_, se omite.
+# Las claves secretas de Supabase (sb_secret_…, service_role) y cualquier otro secreto SIGUEN detectándose.
+# 2) Los JWT FICTICIOS de las pruebas del backend, cuya firma es el texto literal «firma-ficticia» o «firma-falsa»
+#    (backend/tests/unit/generar_paridad_funciones.mjs, paridad_funciones.json, tests/permisos/test_matriz_endpoint_rol.py):
+#    una firma real es una cadena base64url de decenas de caracteres (43 en HS256, 86 en ES256), nunca esas palabras. Un JWT con otra firma sigue detectándose.
+# Otros falsos positivos ya revisados están, uno por uno y con su commit, en .gitleaksignore.
+# No se agregan otras excepciones sin revisión: un hallazgo real se corrige rotando la clave, no ocultándolo aquí.
+
+title = "Control de Entes: gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Clave publicable de Supabase (sb_publishable_): pública por diseño, protegida por RLS"
+regexTarget = "match"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']
+
+[[allowlists]]
+description = "JWT ficticios de las pruebas del backend: firma literal firma-ficticia o firma-falsa"
+regexTarget = "match"
+regexes = ['''eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.firma-(ficticia|falsa)''']

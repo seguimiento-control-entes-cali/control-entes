@@ -41,5 +41,6 @@ planes de mejoramiento. Responsable: Oficina de la Secretaría Privada y Despach
 - Bitácora de auditoría encadenada que no se puede editar ni borrar (`supabase/01_schema.sql`).
 - Ninguna clave secreta en el código: la única clave en el repositorio es la publicable de Supabase (pública por
   diseño). Ver `.gitignore` y `docs/`.
-- Revisión automática de dependencias con Dependabot y revisión de vulnerabilidades en GitHub Actions: en preparación
-  (PR #84, rama `ci/revision-vulnerabilidades`); por verificar cuando se una.
+- Revisión automática en GitHub Actions: Dependabot (`.github/dependabot.yml`), `npm audit`, `pip-audit` y Trivy
+  (`.github/workflows/vulnerabilidades.yml`) y escáner de secretos gitleaks (`.github/workflows/secretos.yml`); detalle en
+  `docs/datic/SEGURIDAD.md` §8.
