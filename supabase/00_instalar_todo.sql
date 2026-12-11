@@ -1,7 +1,7 @@
 -- =====================================================================
 -- INSTALADOR COMPLETO · Control de Entes · Alcaldía de Santiago de Cali
 -- GENERADO por scripts/generar-instalador.mjs: no editar a mano; editar los scripts y volver a generarlo.
--- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49, 51.
+-- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53.
 -- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas), 38 (programa tareas).
 -- Ejecutar UNA sola vez en el SQL Editor de un proyecto de Supabase VACÍO. Va en una sola transacción: si algo
 -- falla, no queda nada instalado. No trae datos reales: solo los catálogos de entes y dependencias (02).
@@ -8077,6 +8077,274 @@ select
     where tgrelid = 'public.pm_planes'::regclass and not tgisinternal and tgname like 'trg\_pm\_planes\_%'
       and (tgtype & 2) = 2)
     = 'trg_pm_planes_rol_guard,trg_pm_planes_suscribir_guard,trg_pm_planes_touch'                 as orden_del_40_intacto;
+
+-- >>>>>>>>>>>>>>>>>>>> 52_auditoria_configuracion.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 52 · Los cambios de Configuración quedan en la pista de auditoría encadenada (hallazgo S-3, docs/datic/SEGURIDAD.md)
+--
+-- Qué pasaba: public.config (01_schema.sql:16-21, una sola fila con id = 1) guarda los ajustes que cambia el Super
+-- administrador desde Configuración: días del semáforo rojo, correo disciplinario, casillas del resumen semanal y del
+-- aviso diario, correo de copia de los avisos y firmante de los planes (columnas de 01, 14, 24 y 43). Ningún script le
+-- puso el disparador de auditoría (los demás catálogos sí lo tienen: entes y dependencias en 01_schema.sql:240-246,
+-- directorio en 04:53-54), así que un cambio de configuración no dejaba rastro de quién, cuándo ni qué valor tenía antes.
+--
+-- Qué cambia (solo hacia adelante):
+--   · trg_audit_config_upd: AFTER UPDATE en public.config con la función de siempre, public.audit_trigger() (01 y 41):
+--     la fila y el «de → a» de cada columna cambiada entran a audit_log con el hash SHA-256 encadenado.
+--     Solo se dispara si cambia algún AJUSTE: las marcas de ejecución que escriben las funciones del servidor en cada
+--     corrida (respaldo_ultimo y su detalle, functions/respaldo/index.ts:153; resumen_ultimo y su detalle,
+--     functions/resumen-semanal/index.ts:271-272; avisos_ultimo y su detalle, functions/avisos-planes/index.ts:168-169)
+--     se excluyen de la comparación, porque cada corrida ya queda en public.eventos_sistema (respaldo/index.ts:11) y
+--     llenarían la cadena con una fila diaria sin valor de auditoría. Si en la misma orden cambia un ajuste y una marca,
+--     la fila entra completa (con la marca incluida en «cambios»).
+--   · trg_audit_config: AFTER INSERT OR DELETE en public.config (la fila única se crea al instalar; borrarla o crearla
+--     de nuevo desde el SQL Editor también queda registrado).
+--
+-- Qué NO cambia: audit_trigger(), audit_hash(), verificar_cadena_auditoria(), las filas ya guardadas en audit_log, la
+-- RLS de config (config_read, config_write: solo el Super administrador con código escribe) ni los datos. La cadena no
+-- se rompe: el disparador agrega filas nuevas por la misma función que usan las demás tablas.
+--
+-- Protección: antes de cambiar algo revisa que exista public.config con su columna id, que public.audit_trigger() exista
+-- (una sola) y sea security definer con search_path=public, extensions, y que, si ya hay disparadores con estos nombres,
+-- llamen a audit_trigger (si llaman a otra función se detiene sin cambiar nada). Todo va en una sola transacción.
+-- Se puede ejecutar más de una vez (create or replace trigger, PostgreSQL 14 o superior). No cambia datos.
+-- Requiere: 01 (y 14, 17, 24 y 43 para que existan las columnas de marcas; si alguna falta, la comparación la ignora).
+-- NO ejecutar en producción sin pasar antes por control-entes-prueba. Lectura previa: supabase/consultas/lectura_previa_52.sql.
+-- Reversa: supabase/consultas/deshacer_52.sql (desactiva los dos disparadores; no borra nada).
+-- =====================================================================
+
+-- 1. Protección
+do $$
+declare
+  v_n int;
+begin
+  if to_regclass('public.config') is null then
+    raise exception 'No existe public.config. No se cambió nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'config' and column_name = 'id') then
+    raise exception 'public.config no tiene la columna id que usa audit_trigger(). No se cambió nada.';
+  end if;
+  select count(*) into v_n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'audit_trigger';
+  if v_n <> 1 then
+    raise exception 'Se esperaba una sola función public.audit_trigger y hay %. No se cambió nada.', v_n;
+  end if;
+  if not exists (select 1 from pg_proc p
+                  where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+                    and p.prosecdef and p.proconfig = array['search_path=public, extensions']) then
+    raise exception 'public.audit_trigger no es security definer con search_path=public, extensions. No se cambió nada.';
+  end if;
+  if exists (select 1 from pg_trigger t
+              where t.tgrelid = 'public.config'::regclass and not t.tgisinternal
+                and t.tgname in ('trg_audit_config', 'trg_audit_config_upd')
+                and t.tgfoid <> 'public.audit_trigger()'::regprocedure) then
+    raise exception 'Ya hay un disparador trg_audit_config(_upd) en public.config que no llama a audit_trigger. No se cambió nada.';
+  end if;
+end $$;
+
+-- 2. Disparadores
+create or replace trigger trg_audit_config
+  after insert or delete on public.config
+  for each row execute function public.audit_trigger();
+
+create or replace trigger trg_audit_config_upd
+  after update on public.config
+  for each row
+  when ((to_jsonb(old.*) - array['respaldo_ultimo', 'respaldo_ultimo_detalle', 'resumen_ultimo', 'resumen_ultimo_detalle',
+                                 'avisos_ultimo', 'avisos_ultimo_detalle'])
+        is distinct from
+        (to_jsonb(new.*) - array['respaldo_ultimo', 'respaldo_ultimo_detalle', 'resumen_ultimo', 'resumen_ultimo_detalle',
+                                 'avisos_ultimo', 'avisos_ultimo_detalle']))
+  execute function public.audit_trigger();
+
+
+-- 3. Verificación (todas deben salir en true)
+select
+  (select count(*) from pg_trigger t
+    where t.tgrelid = 'public.config'::regclass and t.tgname = 'trg_audit_config' and t.tgenabled = 'O'
+      and t.tgfoid = 'public.audit_trigger()'::regprocedure) = 1                                   as disparador_alta_baja,
+  (select count(*) from pg_trigger t
+    where t.tgrelid = 'public.config'::regclass and t.tgname = 'trg_audit_config_upd' and t.tgenabled = 'O'
+      and t.tgfoid = 'public.audit_trigger()'::regprocedure
+      and pg_get_triggerdef(t.oid) like '%respaldo_ultimo%avisos_ultimo_detalle%') = 1              as disparador_cambios_con_filtro,
+  (select count(*) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+      and p.prosecdef and p.proconfig = array['search_path=public, extensions']) = 1               as audit_trigger_igual,
+  (select count(*) from public.config) = 1                                                       as config_sin_cambios;
+
+-- >>>>>>>>>>>>>>>>>>>> 53_registro_descargas.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 53 · Registro de descargas de archivos (hallazgo S-3, segunda parte: «la auditoría no registra descargas»,
+-- docs/datic/SEGURIDAD.md)
+--
+-- Qué pasaba: la 3.0 y la 2.6.2 descargan los PDF y documentos DIRECTO de Supabase Storage con la sesión de la persona:
+-- URL firmadas de los soportes (frontend/src/datos/supabase/index.ts:1103; src/js/04-capa-de-datos.js:624), descarga
+-- de documentos del archivo (index.ts:797 y :889) y de copias de seguridad (index.ts:963). Storage no escribe nada en
+-- public.audit_log, así que no quedaba rastro de quién descargó qué.
+--
+-- Qué cambia (solo hacia adelante; nada se activa solo: la app debe llamar a la función, ver «Cómo se usa»):
+--   · Tabla nueva public.descargas (id, deposito, ruta, usuario, creado). Cada fila entra a la pista de auditoría
+--     encadenada SHA-256 por el disparador de siempre (trg_audit_descargas → public.audit_trigger(), 01 y 41).
+--   · Función nueva public.registrar_descarga(p_deposito text, p_ruta text) → bigint (id de la fila).
+--     Es SECURITY INVOKER con search_path fijo A PROPÓSITO: comprueba que el objeto exista en storage.objects leyendo
+--     con los permisos de quien llama, así que se aplican EXACTAMENTE las mismas políticas de lectura vigentes de cada
+--     depósito (soportes_read del 46 con el ajuste del 49, archivo_leer y archivo_leer_dep de 20 y 29, plantillas_leer
+--     del 30, respaldos_leer del 17). Una función SECURITY DEFINER no puede tomar el rol de quien llama (PostgreSQL
+--     prohíbe SET ROLE dentro de ella) y tendría que COPIAR esas condiciones, que se desactualizarían con el próximo
+--     cambio de política; por eso no se usa. Si la persona no puede ver el objeto (o no existe), la función responde
+--     42501 «No tiene acceso a ese archivo» y no escribe nada.
+--   · La tabla solo acepta inserciones de cuentas activas (current_rol() no nulo) y SOLO de objetos que esa misma
+--     sesión puede ver (política descargas_registrar, misma comprobación); usuario y fecha los pone la base (disparador
+--     BEFORE descargas_sellar: usuario = auth.uid(), creado = now()), así que nadie registra a nombre de otro ni con
+--     otra fecha. No hay permisos de UPDATE ni DELETE para nadie de la app. La leen Super administrador, Alcalde y
+--     Control Interno (como audit_log, 01_schema.sql:368-369).
+--
+-- Cómo se usa (lo conecta la 3.0, tarea aparte; este script no cambia la app):
+--   antes de pedir la URL firmada o descargar, `await sb.rpc('registrar_descarga', { p_deposito: 'soportes',
+--   p_ruta: path })`; si devuelve error, no descargar y mostrar el mensaje. Ver docs/datic/SEGURIDAD.md §S-3.
+--   Límite conocido: el registro lo hace la app; quien use la API de Storage a mano con su sesión puede descargar sin
+--   registrar (Storage no avisa a la base en cada lectura). Lo que sí queda siempre: la política decide QUÉ puede leer.
+--
+-- Copia de seguridad: la tabla nueva NO está en la lista de la copia (27 tablas, functions/respaldo/index.ts); cada
+-- descarga queda igual en audit_log, que sí se copia. Agregarla a la copia es una tarea aparte.
+-- Protección: revisa audit_trigger (una sola, security definer con search_path=public, extensions), que existan
+-- storage.objects y public.current_rol(), y que, si public.descargas ya existe, tenga exactamente las columnas de este
+-- script; si algo no coincide se detiene sin cambiar nada. Todo va en una sola transacción. Se puede ejecutar más de
+-- una vez (create … if not exists, create or replace y políticas creadas o ajustadas con alter policy). No cambia datos.
+-- Requiere: 01, 27 y 41. NO ejecutar en producción sin pasar antes por control-entes-prueba.
+-- Lectura previa: supabase/consultas/lectura_previa_53.sql. Reversa: supabase/consultas/deshacer_53.sql.
+-- =====================================================================
+
+-- 1. Protección
+do $$
+declare
+  v_cols text;
+begin
+  if (select count(*) from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+         and p.prosecdef and p.proconfig = array['search_path=public, extensions']) <> 1 then
+    raise exception 'public.audit_trigger no existe una sola vez como security definer con search_path=public, extensions. No se cambió nada.';
+  end if;
+  if to_regclass('storage.objects') is null then
+    raise exception 'No existe storage.objects. No se cambió nada.';
+  end if;
+  if to_regprocedure('public.current_rol()') is null then
+    raise exception 'No existe public.current_rol(). No se cambió nada.';
+  end if;
+  if to_regclass('public.descargas') is not null then
+    select string_agg(column_name || ':' || data_type, ',' order by ordinal_position) into v_cols
+      from information_schema.columns where table_schema = 'public' and table_name = 'descargas';
+    if v_cols <> 'id:bigint,deposito:text,ruta:text,usuario:uuid,creado:timestamp with time zone' then
+      raise exception 'public.descargas ya existe con otras columnas (%). No se cambió nada.', v_cols;
+    end if;
+  end if;
+end $$;
+
+-- 2. Tabla
+create table if not exists public.descargas (
+  id       bigint generated always as identity primary key,
+  deposito text not null check (deposito in ('soportes', 'archivo', 'plantillas', 'respaldos')),
+  ruta     text not null check (length(ruta) between 1 and 1024),
+  usuario  uuid not null,
+  creado   timestamptz not null default now()
+);
+create index if not exists idx_descargas_usuario_creado on public.descargas (usuario, creado desc);
+create index if not exists idx_descargas_objeto on public.descargas (deposito, ruta);
+alter table public.descargas enable row level security;
+
+-- 3. Usuario y fecha los pone la base
+create or replace function public.descargas_sellar()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Solo una sesión de usuario registra descargas.' using errcode = '42501';
+  end if;
+  new.usuario := auth.uid();
+  new.creado  := now();
+  return new;
+end $$;
+
+create or replace trigger trg_descargas_sellar
+  before insert on public.descargas
+  for each row execute function public.descargas_sellar();
+
+create or replace trigger trg_audit_descargas
+  after insert on public.descargas
+  for each row execute function public.audit_trigger();
+
+-- 4. Políticas (crear o ajustar, sin borrar)
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'descargas' and policyname = 'descargas_registrar') then
+    create policy descargas_registrar on public.descargas for insert to authenticated
+      with check (
+        usuario = (select auth.uid())
+        and (select public.current_rol()) is not null
+        and exists (select 1 from storage.objects o where o.bucket_id = descargas.deposito and o.name = descargas.ruta)
+      );
+  else
+    alter policy descargas_registrar on public.descargas to authenticated
+      with check (
+        usuario = (select auth.uid())
+        and (select public.current_rol()) is not null
+        and exists (select 1 from storage.objects o where o.bucket_id = descargas.deposito and o.name = descargas.ruta)
+      );
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'descargas' and policyname = 'descargas_leer') then
+    create policy descargas_leer on public.descargas for select to authenticated
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno'));
+  else
+    alter policy descargas_leer on public.descargas to authenticated
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno'));
+  end if;
+end $$;
+
+revoke all on public.descargas from public, anon, authenticated;
+grant select on public.descargas to authenticated;
+grant insert (deposito, ruta) on public.descargas to authenticated;
+
+-- 5. Función que llama la app
+create or replace function public.registrar_descarga(p_deposito text, p_ruta text)
+returns bigint language plpgsql security invoker set search_path = public as $$
+declare
+  v_id bigint;
+begin
+  if auth.uid() is null or (select public.current_rol()) is null then
+    raise exception 'Sesión no válida o cuenta inactiva.' using errcode = '42501';
+  end if;
+  if p_deposito is null or p_ruta is null
+     or p_deposito not in ('soportes', 'archivo', 'plantillas', 'respaldos')
+     or length(p_ruta) not between 1 and 1024 then
+    raise exception 'Depósito o ruta no válidos.' using errcode = '22023';
+  end if;
+  -- Se lee storage.objects con los permisos de quien llama: deciden las políticas de lectura vigentes del depósito.
+  if not exists (select 1 from storage.objects o where o.bucket_id = p_deposito and o.name = p_ruta) then
+    raise exception 'No tiene acceso a ese archivo.' using errcode = '42501';
+  end if;
+  insert into public.descargas (deposito, ruta) values (p_deposito, p_ruta) returning id into v_id;
+  return v_id;
+end $$;
+
+revoke execute on function public.registrar_descarga(text, text) from public, anon;
+grant execute on function public.registrar_descarga(text, text) to authenticated;
+revoke execute on function public.descargas_sellar() from public, anon, authenticated;
+
+
+-- 6. Verificación (todas deben salir en true)
+select
+  (select relrowsecurity from pg_class where oid = 'public.descargas'::regclass)                    as rls_activa,
+  (select count(*) from pg_policies where schemaname = 'public' and tablename = 'descargas') = 2   as dos_politicas,
+  exists (select 1 from pg_trigger t where t.tgrelid = 'public.descargas'::regclass and t.tgname = 'trg_audit_descargas'
+           and t.tgenabled = 'O' and t.tgfoid = 'public.audit_trigger()'::regprocedure)          as auditada,
+  exists (select 1 from pg_trigger t where t.tgrelid = 'public.descargas'::regclass and t.tgname = 'trg_descargas_sellar'
+           and t.tgenabled = 'O')                                                                as sella_usuario_y_fecha,
+  (select not p.prosecdef and p.proconfig = array['search_path=public']
+     from pg_proc p where p.oid = 'public.registrar_descarga(text,text)'::regprocedure)          as funcion_invoker_con_search_path,
+  not has_function_privilege('anon', 'public.registrar_descarga(text,text)', 'execute')          as anon_sin_funcion,
+  has_function_privilege('authenticated', 'public.registrar_descarga(text,text)', 'execute')     as authenticated_con_funcion,
+  not has_table_privilege('authenticated', 'public.descargas', 'update')
+    and not has_table_privilege('authenticated', 'public.descargas', 'delete')
+    and not has_table_privilege('anon', 'public.descargas', 'select')                            as sin_cambiar_ni_borrar;
 
 commit;
 
