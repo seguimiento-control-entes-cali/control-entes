@@ -39,7 +39,7 @@ flowchart TB
         API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
         PG[("PostgreSQL 17.11 · RLS en todas las tablas<br/>auditoría SHA-256<br/>repositorio: 27 tablas, 57 funciones, 47 disparadores<br/>(producción: 26 tablas, sin el script 24)")]
         ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
-        EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal · avisos-planes"]
+        EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal<br/>(avisos-planes: sin desplegar)"]
         CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
     end
 

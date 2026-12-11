@@ -248,6 +248,190 @@ classDiagram
   entes "1" <-- "*" requerimientos : ente_id
 ```
 
+El mismo diagrama, ampliado en cuatro cuadrantes para leerlo impreso:
+
+<!-- pdf-mosaico: 2x2 -->
+```mermaid
+classDiagram
+  direction LR
+  class entes {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class dependencias {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class requerimientos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...14 columnas más
+  }
+  class alertas_log {
+    +bigint id PK
+    +uuid requerimiento_id FK
+    ...3 columnas más
+  }
+  class historico_requerimientos {
+    +bigint id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...21 columnas más
+  }
+  class historico_cargas {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class cruce_revision {
+    +text clave PK
+    ...5 columnas más
+  }
+  class directorio {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class notificaciones {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...10 columnas más
+  }
+  class informes {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class pm_planes {
+    +uuid id PK
+    +bigint ente_id FK
+    +uuid plan_firmado_doc_id FK
+    +uuid plan_origen_id FK
+    +uuid requerimiento_id FK
+    ...29 columnas más
+  }
+  class pm_hallazgos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_acciones {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_avances {
+    +uuid id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...14 columnas más
+  }
+  class pm_prorrogas {
+    +uuid id PK
+    +uuid accion_id FK
+    +uuid plan_id FK
+    ...13 columnas más
+  }
+  class pm_traslados {
+    +uuid id PK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...9 columnas más
+  }
+  class pm_informes_avance {
+    +uuid id PK
+    +uuid documento_id FK
+    +uuid plan_id FK
+    ...6 columnas más
+  }
+  class pm_avisos {
+    +bigint id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class pm_restauraciones {
+    +bigint audit_id PK
+    ...2 columnas más
+  }
+  class archivo_documentos {
+    +uuid id PK
+    +uuid plan_id FK
+    +uuid requerimiento_id FK
+    ...13 columnas más
+  }
+  class auth_users {
+    <<Supabase Auth>>
+    +uuid id PK
+  }
+  class profiles {
+    +uuid id PK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class accesos {
+    +bigint id PK
+    ...2 columnas más
+  }
+  class cuentas_eventos {
+    +bigint id PK
+    ...4 columnas más
+  }
+  class audit_log {
+    +bigint id PK
+    ...10 columnas más
+  }
+  class eventos_sistema {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class config {
+    +integer id PK
+    ...13 columnas más
+  }
+  class tema_manual {
+    +text row_key PK
+    ...4 columnas más
+  }
+  requerimientos "1" <-- "*" alertas_log : requerimiento_id
+  pm_planes "1" <-- "*" archivo_documentos : plan_id
+  requerimientos "1" <-- "*" archivo_documentos : requerimiento_id
+  dependencias "1" <-- "*" directorio : dependencia_id
+  dependencias "1" <-- "*" historico_requerimientos : dependencia_id
+  entes "1" <-- "*" historico_requerimientos : ente_id
+  dependencias "1" <-- "*" informes : dependencia_id
+  dependencias "1" <-- "*" notificaciones : dependencia_id
+  dependencias "1" <-- "*" pm_acciones : dependencia_id
+  pm_hallazgos "1" *-- "*" pm_acciones : hallazgo_id
+  pm_planes "1" *-- "*" pm_acciones : plan_id
+  pm_acciones "1" *-- "*" pm_avances : accion_id
+  dependencias "1" <-- "*" pm_avances : dependencia_id
+  pm_planes "1" *-- "*" pm_avances : plan_id
+  pm_acciones "1" *-- "*" pm_avisos : accion_id
+  dependencias "1" <-- "*" pm_avisos : dependencia_id
+  dependencias "1" <-- "*" pm_hallazgos : dependencia_id
+  pm_planes "1" *-- "*" pm_hallazgos : plan_id
+  archivo_documentos "1" <-- "*" pm_informes_avance : documento_id
+  pm_planes "1" *-- "*" pm_informes_avance : plan_id
+  entes "1" <-- "*" pm_planes : ente_id
+  archivo_documentos "1" <-- "*" pm_planes : plan_firmado_doc_id
+  pm_planes "0..1" --> "*" pm_planes : plan_origen_id
+  requerimientos "1" <-- "*" pm_planes : requerimiento_id
+  pm_acciones "1" *-- "*" pm_prorrogas : accion_id
+  pm_planes "1" *-- "*" pm_prorrogas : plan_id
+  audit_log "1" <-- "*" pm_restauraciones : audit_id
+  pm_hallazgos "1" *-- "*" pm_traslados : hallazgo_id
+  pm_planes "1" *-- "*" pm_traslados : plan_id
+  dependencias "1" <-- "*" profiles : dependencia_id
+  auth_users "1" *-- "*" profiles : id
+  dependencias "1" <-- "*" requerimientos : dependencia_id
+  entes "1" <-- "*" requerimientos : ente_id
+```
+
 ## 5. Las 27 tablas
 
 | Tabla                      | Para qué sirve                                                                                                       |

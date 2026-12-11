@@ -35,6 +35,13 @@ const DOCS = [
 const resumida = path.basename(path.resolve(carpeta)) === 'pdf';
 const CAPS = DOCS.filter(([a]) => fs.existsSync(path.join(carpeta, a)));
 
+// Se ejecuta en el navegador (en pantalla el cuerpo mide lo mismo que en papel): los nombres técnicos de las tablas no se
+// parten, salvo en una tabla que no cabría en el ancho de la hoja; en esa se permite partirlos, porque una tabla más ancha
+// que la hoja hace que el navegador reduzca TODO el documento al imprimir.
+const TABLAS = `document.querySelectorAll('table').forEach(t => {
+  if (t.getBoundingClientRect().width > t.parentElement.clientWidth + 0.5) t.classList.add('estrecha');
+});`;
+
 // Se ejecuta en el navegador después de dibujar: ajusta cada diagrama a una hoja (horizontal o vertical, la que lo deje más
 // grande) y, si tiene mosaico, lo reparte en varias hojas recortando el viewBox.
 const AJUSTE = `function ajustarDiagramas() {
@@ -44,31 +51,58 @@ const AJUSTE = `function ajustarDiagramas() {
     const svg = fig.querySelector('svg');
     const pie = fig.querySelector('.pie');
     if (!svg) return;
+    // Títulos inmediatamente anteriores al diagrama: pasan a la hoja del diagrama para que no queden solos en una
+    // hoja casi vacía (el diagrama siempre empieza hoja nueva). Su alto se descuenta del espacio del diagrama.
+    const titulos = [];
+    for (let e = fig.previousElementSibling; e && /^H[1-6]$/.test(e.tagName); e = e.previousElementSibling) titulos.unshift(e);
+    const altoTitulos = titulos.reduce((a, e) => a + e.getBoundingClientRect().height, 0) + (titulos.length ? 12 * titulos.length + 8 : 0);
     const vb = svg.viewBox.baseVal;
     const [cols, filas] = (fig.dataset.mosaico || '1x1').split('x').map(Number);
-    const tw = vb.width / cols, th = vb.height / filas;
-    const sH = Math.min(H.w / tw, H.h / th), sV = Math.min(V.w / tw, V.h / th);
+    const r0 = svg.getBoundingClientRect(), k0 = vb.width / r0.width;
+    const enVb = g => {
+      const r = g.getBoundingClientRect();
+      return { x: vb.x + (r.left - r0.left) * k0, y: vb.y + (r.top - r0.top) * k0, w: r.width * k0, h: r.height * k0 };
+    };
+    // Etiquetas de las líneas (nombres de relación y marcas «1»/«*»): en un mosaico las hojas se superponen lo que mide la
+    // etiqueta más grande, así cada etiqueta cabe entera en alguna hoja; en las demás se oculta en vez de salir cortada.
+    // Marcas «1» y «*»: mermaid las dibuja a 11 px (unos 5,5 pt impresos); se amplían 1,7 veces sobre su centro.
+    svg.querySelectorAll('.edgeTerminals').forEach(g => g.setAttribute('transform', (g.getAttribute('transform') || '') + ' scale(1.7)'));
+    const etiquetas = [...svg.querySelectorAll('.edgeLabel, .edgeTerminals')].map(enVb);
+    const ov = cols * filas > 1 ? Math.min(Math.max(0, ...etiquetas.map(q => Math.max(q.w, q.h))) + 8, 0.3 * Math.min(vb.width / cols, vb.height / filas)) : 0;
+    const tw = Math.min(vb.width, vb.width / cols + (cols > 1 ? 2 * ov : 0)), th = Math.min(vb.height, vb.height / filas + (filas > 1 ? 2 * ov : 0));
+    const x0 = c => Math.min(Math.max(vb.x + c * vb.width / cols - ov, vb.x), vb.x + vb.width - tw);
+    const y0 = f => Math.min(Math.max(vb.y + f * vb.height / filas - ov, vb.y), vb.y + vb.height - th);
+    const sH = Math.min(H.w / tw, (H.h - altoTitulos) / th), sV = Math.min(V.w / tw, (V.h - altoTitulos) / th);
     const hor = sH >= sV;
     const s = Math.min(hor ? sH : sV, 1.4);
     // Cajas de las entidades/nodos en coordenadas del viewBox: una hoja del mosaico sin ninguna se omite.
-    const r0 = svg.getBoundingClientRect(), k0 = vb.width / r0.width;
-    const cajas = [...svg.querySelectorAll('g[id*="entity"], g.node, g.actor, rect.actor')].map(g => {
-      const r = g.getBoundingClientRect();
-      return { x: vb.x + (r.left - r0.left) * k0, y: vb.y + (r.top - r0.top) * k0, w: r.width * k0, h: r.height * k0 };
-    });
+    const cajas = [...svg.querySelectorAll('g[id*="entity"], g.node, g.actor, rect.actor')].map(enVb);
     const conContenido = (x, y) => cajas.length === 0 || cajas.some(q => q.x < x + tw && q.x + q.w > x && q.y < y + th && q.y + q.h > y);
     const celdas = [];
-    for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) if (conContenido(vb.x + c * tw, vb.y + f * th)) celdas.push([c, f]);
+    for (let f = 0; f < filas; f++) for (let c = 0; c < cols; c++) if (conContenido(x0(c), y0(f))) celdas.push([c, f]);
     const n = celdas.length;
     const hojas = [];
     for (const [c, f] of celdas) {
       const k = n > 1 ? svg.cloneNode(true) : svg;
-      k.setAttribute('viewBox', (vb.x + c * tw) + ' ' + (vb.y + f * th) + ' ' + tw + ' ' + th);
+      k.setAttribute('viewBox', x0(c) + ' ' + y0(f) + ' ' + tw + ' ' + th);
+      if (n > 1) {
+        const X = x0(c), Y = y0(f);
+        k.querySelectorAll('.edgeLabel, .edgeTerminals').forEach((e, i) => {
+          const q = etiquetas[i];
+          if (q && q.w > 0 && !(q.x >= X - 0.5 && q.y >= Y - 0.5 && q.x + q.w <= X + tw + 0.5 && q.y + q.h <= Y + th + 0.5)) e.style.display = 'none';
+        });
+      }
       k.removeAttribute('style');
       k.setAttribute('width', tw * s);
       k.setAttribute('height', th * s);
       const d = document.createElement('div');
       d.className = 'hoja-diagrama ' + (hor ? 'h' : 'v');
+      if (hojas.length === 0 && titulos.length) {
+        const t = document.createElement('div');
+        t.className = 'titulos-diagrama';
+        titulos.forEach(e => t.appendChild(e));
+        d.appendChild(t);
+      }
       d.appendChild(k);
       const p = pie.cloneNode(true);
       if (n > 1) p.textContent = 'Hoja ' + (hojas.length + 1) + ' de ' + n + ' del diagrama (parte ' + (c + 1) + '-' + (f + 1) + ' de una cuadrícula de ' + cols + ' columnas y ' + filas + ' filas; se omiten las partes sin tablas). ' + p.textContent;
@@ -125,7 +159,7 @@ function convertir(md, n, ids) {
       const mos = mosaico ? ` data-mosaico="${mosaico}"` : '';
       h +=
         lang === 'mermaid' && dibujar
-          ? `<div class="mermaid-fig"${mos}><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para ver el detalle. Fuente: docs/datic/${CAPS[n - 1][0]}</div></div>`
+          ? `<div class="mermaid-fig"${mos}><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Fuente: docs/datic/${CAPS[n - 1][0]}</div></div>`
           : lang === 'mermaid'
             ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
             : `<pre>${esc(b.join('\n'))}</pre>`;
@@ -181,7 +215,13 @@ function convertir(md, n, ids) {
         let txt = m[3];
         i++;
         // une las líneas de continuación para que el énfasis (**…**) no se corte entre líneas
-        while (i < L.length && /^\s{2,}\S/.test(L[i]) && !/^\s*([-*]|\d+\.)\s+/.test(L[i]) && !/^\s*```/.test(L[i])) txt += ' ' + L[i++].trim();
+        while (
+          i < L.length &&
+          /^\s{2,}\S/.test(L[i]) &&
+          !/^\s*([-*]|\d+\.)\s+/.test(L[i]) &&
+          !/^\s*```/.test(L[i])
+        )
+          txt += ' ' + L[i++].trim();
         h += `<li>${enLinea(txt)}`;
       }
       while (pila.length) h += `</li></${pila.pop()[1]}>`;
@@ -231,7 +271,7 @@ body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; }
 .portada h1 { font-size: 26pt; color: #0b3d6b; margin: 0 0 .4em; border: 0; }
 .portada .sub { font-size: 15pt; margin-bottom: 2.5em; }
 .portada .ent { font-size: 13pt; line-height: 1.8; }
-.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; }
+.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; } .indice ol ol li { line-height: 1.3; }
 .indice a { color: #0b3d6b; text-decoration: none; }
 .capitulo { page-break-before: always; }
 h1 { font-size: 19pt; color: #0b3d6b; border-bottom: 2px solid #0b3d6b; padding-bottom: 4px; }
@@ -239,23 +279,26 @@ h3 { font-size: 13.5pt; color: #0b3d6b; margin-top: 1.4em; } h4 { font-size: 11.
 h3, h4, h5 { page-break-after: avoid; }
 .fuente { font-size: 8.5pt; color: #777; margin-bottom: 1em; }
 table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: 8.5pt; page-break-inside: auto; }
-th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: break-word; } th { background: #e8eef5; }
+th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: normal; overflow-wrap: break-word; } th { background: #e8eef5; }
 tr { page-break-inside: avoid; }
-code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: break-all; }
+code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: normal; overflow-wrap: break-word; }
 pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
 blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
 @page apaisada { size: Letter landscape; margin: 1.1cm 1.1cm 1.5cm; }
 @page vertical { size: Letter; margin: 1.1cm 1.1cm 1.5cm; }
 .mermaid-fig { break-before: page; break-after: page; text-align: center; } .mermaid-fig pre.mermaid { background: none; border: 0; }
 .hoja-diagrama { break-before: page; break-after: page; text-align: center; margin: 0; } .hoja-diagrama.h { page: apaisada; } .hoja-diagrama.v { page: vertical; }
+.titulos-diagrama { text-align: left; } .titulos-diagrama > :first-child { margin-top: 0; }
 .hoja-diagrama svg { display: block; margin: 0 auto; max-width: none !important; } .pie { font-size: 8pt; color: #555; font-style: italic; margin-top: .25em; }
 .mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
 .ruta { color: #666; font-size: 8.5pt; }
+table.estrecha code { overflow-wrap: anywhere; }
+@media screen { body { width: 17.99cm; margin: 0; } }
 </style></head><body>
 <div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC${resumida ? '' : '<br><span style="font-size:12pt">Versión detallada (uso interno)</span>'}</div>
 <div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
 <div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
-${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
+${cuerpo}<script>${TABLAS}</script>${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
 
 const html = salida.replace(/\.pdf$/i, '.html');
 fs.writeFileSync(html, doc);

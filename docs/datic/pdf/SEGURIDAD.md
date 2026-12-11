@@ -32,9 +32,11 @@ rol `ce_app` del backend.
 - **S-2 · Alta · cerrado de raíz.** El registro público de Supabase Auth estaba abierto y toda cuenta `@cali.gov.co` nacía
   activa. Hoy: **registro público apagado** (un intento responde HTTP 422 `signup_disabled`) y **script 45** (toda cuenta
   nueva nace inactiva y sin rol). Ninguna cuenta activa de producción nació del registro público.
-- **S-3 · Media.** `config` no tiene disparador de auditoría.
-- **S-4 y S-5 · Bajas.** `frontend/.env.local` no está en `.gitignore`; una barrera de construcción no reconoce el prefijo
-  `sb_secret_`.
+- **S-3 · Media · corregido en el repositorio.** Los cambios en `config` no quedaban en la auditoría: el **script 52**
+  les agrega el disparador; se instala primero en la base de prueba y luego en producción.
+- **S-4 y S-5 · Bajas · corrección lista.** `frontend/.env.local` fuera de `.gitignore` y una barrera de construcción que no
+  reconocía el prefijo `sb_secret_`: corregidos junto con la política de seguridad de contenido (CSP) de la 3.0, que se
+  publica después de su ensayo.
 
 ## 1. Autenticación
 
@@ -221,8 +223,9 @@ usuario por hora. El backend limita las operaciones caras.
 ## 8. Dependencias vulnerables
 
 `npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades**. Con herramientas de desarrollo: 1 crítica y 1
-alta, en herramientas que no se publican. `pip-audit` del backend: **por verificar**. Revisión automática de dependencias en
-CI: en preparación.
+alta, en herramientas que no se publican. En GitHub Actions corren en cada cambio y cada semana: `gitleaks` (secretos en el
+repositorio), `npm audit`, `pip-audit` (backend), Trivy (contenedor del backend) y Dependabot. Un hallazgo alto o crítico
+en lo que se publica marca el cambio en rojo.
 
 ## 9. Avisos de seguridad de Supabase (advisors) de producción
 
@@ -272,27 +275,29 @@ texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay 
 
 Acceso por rol en la base, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva, copia externa cifrada.
 
-### 10.3 Qué falta
+### 10.3 Lo preparado para la revisión de Jurídica y DATIC
 
-| Falta                                                                     | Gravedad |
-| ------------------------------------------------------------------------- | -------- |
-| Aviso de privacidad en la app                                             | Alta     |
-| Política de tratamiento de la Alcaldía aplicada a esta app (decreto por verificar) | Alta |
-| Canal y registro de consultas y reclamos de titulares                     | Alta     |
-| Contratos con encargados (Supabase, GitHub, correo) y transmisión internacional (base en East US) | Alta |
-| Procedimiento de incidentes de seguridad                                  | Alta     |
-| Inscripción en el Registro Nacional de Bases de Datos                     | Media    |
-| Retención y borrado según la TRD                                          | Media    |
-| Cifrado del celular (pgcrypto con la clave en Vault; decidido, sin hacer) | Media    |
-| Cifrado de las copias dentro de Supabase                                  | Media    |
+| Tema | Estado |
+| --- | --- |
+| Aviso de privacidad para la pantalla de ingreso | Borrador listo; se implementa en la app al aprobarlo Jurídica |
+| Política de tratamiento de la Alcaldía aplicada a esta app | Borrador listo, alineado con la política publicada por la Alcaldía |
+| Canal de consultas (10 días hábiles) y reclamos (15) | Procedimiento en borrador; el canal oficial lo designa la Alcaldía |
+| Encargados (Supabase, GitHub, Render, correo) y transmisión a Estados Unidos | Análisis en borrador para la decisión de Jurídica |
+| Procedimiento de incidentes y reporte a la SIC | Borrador listo; se integra con el procedimiento de DATIC |
+| Registro Nacional de Bases de Datos | Ficha con los datos para la inscripción |
+| Retención y borrado según la TRD | Propuesta por tipo de dato (Ley 594 de 2000) |
+| Registro de descargas de soportes y auditoría de Configuración | En el repositorio (scripts 52 y 53), listos para instalar |
+| Cifrado de las copias dentro de Supabase | En el código; se activa al crear su clave en la bóveda |
+| Cifrado del celular | Diseñado (pgcrypto con la clave en Vault) |
+
+Los borradores están en `docs/datic/ley1581/` del repositorio.
 
 ## 11. Lo que quedó «por verificar»
 
 1. Duración del token, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
 2. Plan de Supabase que se elija con DATIC.
-3. `pip-audit` del backend.
-4. Igualdad completa entre las políticas y funciones de producción y las del repositorio.
-5. Número del decreto de la política de tratamiento de datos de la Alcaldía.
-6. Casos reales en la app: cerrar un requerimiento con PDF, «Activar» una cuenta, cargar el plan firmado y registrar la
+3. Igualdad completa entre las políticas y funciones de producción y las del repositorio.
+4. Número del decreto de la política de tratamiento de datos de la Alcaldía.
+5. Casos reales en la app: cerrar un requerimiento con PDF, «Activar» una cuenta, cargar el plan firmado y registrar la
    suscripción.
-7. `pg_net`: que `ce_app` pueda de verdad enviar peticiones hacia afuera (deducido, no probado).
+6. `pg_net`: que `ce_app` pueda de verdad enviar peticiones hacia afuera (deducido, no probado).
