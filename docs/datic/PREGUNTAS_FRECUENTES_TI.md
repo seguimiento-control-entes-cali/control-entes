@@ -140,7 +140,7 @@ texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay 
 Protección hoy: acceso por rol, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva (script 41), copia
 externa cifrada. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
 de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención (`SEGURIDAD.md` §10.3). Revisores: DATIC
-(técnico) y Planeación (decreto; número **por verificar**).
+(técnico) y Jurídica (legal).
 
 ### 16. ¿Dónde están físicamente los datos?
 

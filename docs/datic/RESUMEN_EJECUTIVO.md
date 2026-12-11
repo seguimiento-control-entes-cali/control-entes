@@ -59,7 +59,7 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repe
 2. **Decidir dónde queda el backend:** hoy corre en el servidor provisional de Render, que paga la responsable del proyecto.
 3. Servidor (si B1 o B2), dominio con TLS, cuenta **SMTP** institucional (hoy los correos automáticos están apagados),
    custodio de secretos, RTO/RPO, monitoreo y soporte.
-4. Revisión de Ley 1581 (DATIC, parte técnica; Planeación, decreto de la política, número **por verificar**), directorio
+4. Revisión de Ley 1581 (DATIC, parte técnica; Jurídica, parte legal), directorio
    activo (hoy **no integrado**) y, con Jurídica, quién ve el asunto completo de un requerimiento (P-09).
 
 **Siguientes pasos:** definir con DATIC, en la reunión del 11-dic-2026, dónde vive la producción y el backend y las fechas del

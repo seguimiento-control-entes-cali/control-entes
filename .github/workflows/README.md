@@ -9,6 +9,11 @@
 | `copia-externa.yml` | Lunes 7:00 a. m. de Colombia y a mano | Copia de datos y archivos, cifrada, como artefacto |
 | `mantener-activo.yml` | 8:00 a. m. y 8:00 p. m. de Colombia y a mano | Consulta de solo lectura para que Supabase no se pause |
 | `backend-prueba-real.yml` | Solo a mano | Pruebas reales de solo lectura del backend contra `control-entes-prueba` (B-43); secreto `CE_PRUEBA_BD_URL` (guía en `docs/backend/GUIA_PRUEBA_REAL_B41.md`) |
+| `secretos.yml` | Cada PR, envío a `main`, lunes 7:00 a. m. de Colombia y a mano | Escáner de secretos gitleaks (binario con SHA-256 fijado) sobre todo el historial; única excepción: la clave publicable `sb_publishable_` (`.gitleaks.toml`) |
+| `vulnerabilidades.yml` | Cada PR, envío a `main`, lunes 7:00 a. m. de Colombia y a mano | `npm audit` (raíz y `frontend/`, con dependencias de desarrollo), `pip-audit` del backend (`uv.lock`) y Trivy (repositorio e imagen del backend); fallan con altas o críticas que tengan arreglo (`scripts/revisar-vulnerabilidades.mjs`) |
 
-Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (UTC)` y `frontend (America/Bogota)`
-(consulta del 5-dic-2026 citada en `docs/backend/AUDITORIA_DATIC.md`, hallazgo F-2).
+Comprobaciones obligatorias para unir a `main` (protección de la rama, consultada con la API de GitHub): `pruebas`,
+`frontend (UTC)`, `frontend (America/Bogota)` y `backend-puerta`. `backend-puerta` corre siempre y solo exige las pruebas
+pesadas del backend cuando el PR toca lo que ellas leen, así un PR sin cambios en el backend no queda bloqueado.
+`secretos.yml` y `vulnerabilidades.yml` no son obligatorias por ahora: corren en todos los PR sin filtro de rutas, de
+modo que pueden volverse obligatorias más adelante sin dejar PR «pendientes».

@@ -664,7 +664,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-2 | Backend no valida todavía el token real (B-23, PR #85 en pausa) | Bloqueante | Terminar B-23 y validarlo |
 | AD-3 | Backend no se conecta a ninguna base fuera de pruebas | Bloqueante | Bloques B y D |
 | AD-4 | Sin prueba de carga (meta < 2 s con 240 usuarios; hoy unos 80) | Bloqueante | B-44 |
-| AD-5 | Ley 1581: política, aviso de privacidad, reclamos, contratos con encargados, incidentes | Bloqueante | DATIC y Planeación (§9) |
+| AD-5 | Ley 1581: política, aviso de privacidad, reclamos, contratos con encargados, incidentes | Bloqueante | DATIC y Jurídica (§9) |
 | AD-6 | Copia solo semanal; sin tiempos de recuperación acordados | Alta | Copia diaria HECHA (5-dic-2026, prueba y producción); falta acordar con DATIC los tiempos de recuperación (RPO/RTO) y el simulacro |
 | AD-7 | Sin límite de peticiones en el backend | Alta | Bloque C |
 | AD-8 | Sin cabeceras de seguridad ni CSP | Alta | Backend o proxy de DATIC; CSP en la 3.0 |
@@ -726,7 +726,7 @@ proveedor.
 | 1 | **Dónde vive la producción** | Plan gratuito: sin copias del proveedor, sin acuerdo de servicio, pausa por inactividad | A · Supabase en la nube con plan de pago (costo por verificar) · B1 · Supabase instalado en un servidor de la Alcaldía (cambio mínimo en la app; el backend hoy solo acepta Supabase en la nube, AD-14, y habría que adaptarlo) · B2 · PostgreSQL propio y backend en servidor de la Alcaldía | F-1; P-06 (`PREGUNTAS_ABIERTAS.md:13`); `docs/ENTREGA_DATIC.md:133-177` |
 | 2 | **Alojamiento del backend** (definitivo) | El contenedor ya se construye en GitHub; mientras DATIC decide el definitivo, se enciende en un alojamiento propio, primero sin datos reales (decisión de Erika del 8-dic-2026, P-15) | Servidor con Docker y proxy HTTPS, o servicio de contenedores; requisitos de memoria por verificar con la prueba de carga | P-15 (`:22`); `docs/backend/INSTALACION_SERVIDOR.md`; AD-19 |
 | 3 | **Correo SMTP institucional** | Avisos diarios de planes y resumen semanal están apagados | Cuenta de envío y secretos `SMTP_USER` y `SMTP_PASS` | `CLAUDE.md` («Estado verificado») |
-| 4 | **Ley 1581 y seguridad de la información** | Requisito previo para operar con datos personales | DATIC: revisión técnica y alineación con la política de seguridad (NTC ISO/IEC 27001). Planeación: decreto de la política de tratamiento (número por verificar). Los agentes preparan borradores | AD-5; `CLAUDE.md` (decisiones del 5-dic) |
+| 4 | **Ley 1581 y seguridad de la información** | Requisito previo para operar con datos personales | DATIC: revisión técnica y alineación con la política de seguridad (NTC ISO/IEC 27001). Jurídica: parte legal (decreto de la política de tratamiento y aviso de privacidad). Los agentes preparan borradores | AD-5; `CLAUDE.md` (decisiones del 5-dic) |
 | 5 | **Continuidad** | Copia diaria desde el 5-dic-2026 (14 copias en Supabase) y copia externa cifrada semanal en GitHub | Acordar cuánto dato se puede perder y en cuánto se recupera; almacenamiento institucional para la copia externa; simulacro periódico | AD-6; F-5 |
 | 6 | **Secretos con privilegio** | Hoy en GitHub Actions, en las funciones de Supabase y en Vault (§8.1) | Definir custodio, rotación y si pasan a una bóveda institucional | §8.1 |
 | 7 | **Monitoreo y registros** | El backend escribe registros sin datos personales, sin plataforma definida | Plataforma de monitoreo, alertas, conservación de registros | AD-10 |
@@ -746,7 +746,7 @@ proveedor.
 | 3 | Bloque D: script 37 en prueba, alojamiento, ingreso real, prueba de carga | Erika y DATIC |
 | 4 | Modo sombra (si Erika lo confirma ese día) o comparación larga en prueba | Erika |
 | 5 | Bloque E: 8 días hábiles de conexión | Erika por grupo |
-| Paralelo | Copia diaria; Ley 1581; corrección de documentos; pdf.js | Agentes, DATIC, Planeación |
+| Paralelo | Copia diaria; Ley 1581; corrección de documentos; pdf.js | Agentes, DATIC, Jurídica |
 
 **Ya no hay ventana sin cambios de fin de año** (Erika, 7-dic-2026; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:17`). Fechas del bloque
 D en adelante: **por definir** con DATIC tras la cita.

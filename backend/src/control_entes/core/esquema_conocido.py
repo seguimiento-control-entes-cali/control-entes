@@ -100,6 +100,13 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "secretario_nombre",
         "telefono",
     ),
+    "descargas": (
+        "creado",
+        "deposito",
+        "id",
+        "ruta",
+        "usuario",
+    ),
     "directorio": (
         "cargo",
         "correo",

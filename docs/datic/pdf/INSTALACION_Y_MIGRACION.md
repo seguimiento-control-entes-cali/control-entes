@@ -6,24 +6,24 @@ respaldos.
 
 ## 1. Qué se instala
 
-| Pieza                   | Qué es                                                                                  | Dónde vive hoy                    |
-| ----------------------- | --------------------------------------------------------------------------------------- | --------------------------------- |
-| Interfaz 3.0            | React + TypeScript; archivos estáticos (PWA)                                            | GitHub Pages, ruta `/v3/`         |
-| Base de datos           | PostgreSQL con RLS, funciones, disparadores y auditoría encadenada                      | Supabase                          |
-| Autenticación           | Contraseña, código de dos pasos (TOTP), invitaciones y recuperación por correo          | Supabase Auth                     |
-| Archivos                | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                  |
-| Funciones del servidor  | 3 Edge Functions (Deno) en producción: `respaldo`, `gestion-cuentas`, `resumen-semanal` | Supabase                      |
-| Tareas programadas      | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                 |
-| Backend                 | FastAPI en contenedor                                                                   | Preproducción en Render; imagen en `ghcr.io` |
+| Pieza                  | Qué es                                                                                  | Dónde vive hoy                               |
+| ---------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Interfaz 3.0           | React + TypeScript; archivos estáticos (PWA)                                            | GitHub Pages, ruta `/v3/`                    |
+| Base de datos          | PostgreSQL con RLS, funciones, disparadores y auditoría encadenada                      | Supabase                                     |
+| Autenticación          | Contraseña, código de dos pasos (TOTP), invitaciones y recuperación por correo          | Supabase Auth                                |
+| Archivos               | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                             |
+| Funciones del servidor | 3 Edge Functions (Deno) en producción: `respaldo`, `gestion-cuentas`, `resumen-semanal` | Supabase                                     |
+| Tareas programadas     | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                            |
+| Backend                | FastAPI en contenedor                                                                   | Preproducción en Render; imagen en `ghcr.io` |
 
 La 3.0 no depende del backend: hoy habla directamente con Supabase desde el navegador.
 
 ## 2. Opciones de alojamiento y requisitos
 
-| Opción                                    | Requisitos                                                                                                                       | Estado                                       |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **A · Supabase en la nube** (como hoy)    | Ninguno propio; plan de pago de Supabase (copias del proveedor) | **En uso**                                   |
-| **B1 · Supabase autoalojado**             | Servidor con Docker, dominio y TLS, PostgreSQL 17, los componentes de §2.1, correo SMTP. Los datos son pequeños: una copia completa pesa 352 a 414 KB | Opción |
+| Opción                                      | Requisitos                                                                                                                                                                                        | Estado                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **A · Supabase en la nube** (como hoy)      | Ninguno propio; plan de pago de Supabase (copias del proveedor)                                                                                                                                   | **En uso**                 |
+| **B1 · Supabase autoalojado**               | Servidor con Docker, dominio y TLS, PostgreSQL 17, los componentes de §2.1, correo SMTP. Los datos son pequeños: una copia completa pesa 352 a 414 KB                                             | Opción                     |
 | **B2 · PostgreSQL propio + backend propio** | Servidor Linux con Docker, proxy HTTPS y PostgreSQL. Para **240 usuarios a la vez** (meta): 2 procesos del backend y 20 conexiones por proceso cumplieron con los datos de hoy y con 10 veces más | Opción; backend construido |
 
 ### 2.1 Componentes de Supabase que la aplicación usa
@@ -70,11 +70,11 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 
 ### 3.5 Funciones del servidor (Edge Functions)
 
-| Función           | Verificación JWT del panel | Secretos que lee                                   |
-| ----------------- | -------------------------- | -------------------------------------------------- |
-| `respaldo`        | Apagada (valida por su cuenta) | `RESUMEN_CLAVE`                                |
-| `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`             |
-| `resumen-semanal` | Apagada                    | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL` |
+| Función           | Verificación JWT del panel               | Secretos que lee                                             |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------ |
+| `respaldo`        | Apagada (valida por su cuenta)           | `RESUMEN_CLAVE`, `RESPALDO_CLAVE` (opcional: cifra la copia) |
+| `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`                                                  |
+| `resumen-semanal` | Apagada                                  | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL`       |
 
 Se despliegan con la CLI de Supabase o pegando el código en el panel.
 
@@ -111,16 +111,16 @@ En una base recién instalada nadie puede administrar (toda cuenta nace como `en
 
 ## 4. Variables de entorno y secretos (solo nombres)
 
-| Nombre                                                     | Dónde                                 | ¿Secreto? |
-| ---------------------------------------------------------- | ------------------------------------- | --------- |
-| `VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_REMITENTE` | Construcción de la 3.0 | No (pública) |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`                | Entorno de las funciones (los pone Supabase) | **Sí** |
-| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS`     | Secretos de las funciones             | **Sí** (salvo `SITIO_URL`) |
-| `ce_proyecto_url`, `ce_resumen_clave`                      | Vault de la base                      | **Sí** (`ce_resumen_clave`) |
-| `SUPABASE_SERVICE_ROLE_KEY`, `RESPALDO_CLAVE_CIFRADO`      | Secretos de GitHub Actions            | **Sí**    |
-| `CE_ENTORNO`, `CE_ORIGENES_PERMITIDOS`, `CE_SUPABASE_URL`, `CE_SUPABASE_CLAVE_PUBLICABLE` | Entorno del backend | No |
-| `CE_BD_URL` (rol `ce_app`)                                 | Entorno del backend                   | **Sí**    |
-| `CE_AUTH_*`, `CE_ALMACEN_MODO`, `CE_FUNCIONES_MODO`        | Entorno del backend (apagados por defecto) | No   |
+| Nombre                                                                                    | Dónde                                        | ¿Secreto?                   |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------- |
+| `VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_REMITENTE`          | Construcción de la 3.0                       | No (pública)                |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`                                               | Entorno de las funciones (los pone Supabase) | **Sí**                      |
+| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS`                                    | Secretos de las funciones                    | **Sí** (salvo `SITIO_URL`)  |
+| `ce_proyecto_url`, `ce_resumen_clave`                                                     | Vault de la base                             | **Sí** (`ce_resumen_clave`) |
+| `SUPABASE_SERVICE_ROLE_KEY`, `RESPALDO_CLAVE_CIFRADO`                                     | Secretos de GitHub Actions                   | **Sí**                      |
+| `CE_ENTORNO`, `CE_ORIGENES_PERMITIDOS`, `CE_SUPABASE_URL`, `CE_SUPABASE_CLAVE_PUBLICABLE` | Entorno del backend                          | No                          |
+| `CE_BD_URL` (rol `ce_app`)                                                                | Entorno del backend                          | **Sí**                      |
+| `CE_AUTH_*`, `CE_ALMACEN_MODO`, `CE_FUNCIONES_MODO`                                       | Entorno del backend (apagados por defecto)   | No                          |
 
 Nunca se escriben valores en el repositorio; la única clave permitida en el código es la publicable.
 
@@ -132,11 +132,11 @@ que simula el esquema de autenticación, hacia Supabase y hacia un servidor prop
 
 ### 5.1 Qué hay que trasladar y con qué
 
-| Qué                                  | Herramienta                                                                 | Probado            |
-| ------------------------------------ | --------------------------------------------------------------------------- | ------------------ |
-| Datos de las tablas                  | Copia de la función `respaldo` → `scripts/restaurar-respaldo.mjs` → `restaurar.sql` (una transacción) | Sí, en el mismo proyecto |
-| Archivos de `soportes` y `archivo`   | ZIP con manifiesto o copia externa → `scripts/restaurar-archivos.mjs` (comprueba cada huella) | Sí, por huella |
-| Cuentas (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: exportar → importar (antes de los datos) → verificar | Sí, en PostgreSQL con cuentas ficticias |
+| Qué                                               | Herramienta                                                                                           | Probado                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Datos de las tablas                               | Copia de la función `respaldo` → `scripts/restaurar-respaldo.mjs` → `restaurar.sql` (una transacción) | Sí, en el mismo proyecto                |
+| Archivos de `soportes` y `archivo`                | ZIP con manifiesto o copia externa → `scripts/restaurar-archivos.mjs` (comprueba cada huella)         | Sí, por huella                          |
+| Cuentas (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: exportar → importar (antes de los datos) → verificar                    | Sí, en PostgreSQL con cuentas ficticias |
 
 ### 5.2 Las cuentas: se trasladan con sus mismos identificadores
 
@@ -145,12 +145,12 @@ en la huella SHA-256 de cada fila. Si las cuentas se recrearan por invitación t
 quedarían huérfanos y la cadena de auditoría no se podría corregir. Por eso las cuentas **se trasladan, no se recrean**, con
 el método que documenta Supabase (el esquema `auth` viaja con la huella (hash) de las contraseñas y nadie tiene que cambiarlas):
 
-| Paso | Herramienta (`scripts/trasladar-cuentas/`) | Qué hace |
-| ---- | ------------------------------------------- | -------- |
-| 1 | `exportar.sql` (origen, solo lectura) | Cuentas, identidades y segundos factores verificados, con su `uuid`, la huella bcrypt de la contraseña y la semilla TOTP. Sin sesiones ni tokens. |
-| 2 | `armar-importar.mjs` + `importar.sql` (destino) | Inserta en una transacción conservando los `uuid`, sin disparar la creación automática de perfiles; idempotente; se detiene si encuentra cuentas creadas con otro `uuid`. |
-| 3 | `restaurar.sql` (destino) | Perfiles y datos, con los mismos `uuid` de autoría. |
-| 4 | `verificar.sql` (origen y destino) | Misma fila en los dos lados: 0 perfiles sin cuenta, 0 cuentas sin perfil, 0 autorías huérfanas y cadena íntegra. |
+| Paso | Herramienta (`scripts/trasladar-cuentas/`)      | Qué hace                                                                                                                                                                  |
+| ---- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `exportar.sql` (origen, solo lectura)           | Cuentas, identidades y segundos factores verificados, con su `uuid`, la huella bcrypt de la contraseña y la semilla TOTP. Sin sesiones ni tokens.                         |
+| 2    | `armar-importar.mjs` + `importar.sql` (destino) | Inserta en una transacción conservando los `uuid`, sin disparar la creación automática de perfiles; idempotente; se detiene si encuentra cuentas creadas con otro `uuid`. |
+| 3    | `restaurar.sql` (destino)                       | Perfiles y datos, con los mismos `uuid` de autoría.                                                                                                                       |
+| 4    | `verificar.sql` (origen y destino)              | Misma fila en los dos lados: 0 perfiles sin cuenta, 0 cuentas sin perfil, 0 autorías huérfanas y cadena íntegra.                                                          |
 
 **Prueba:** en PostgreSQL (PGlite) con cuentas ficticias, hacia un destino Supabase y hacia un servidor propio sin Supabase
 (con un esquema mínimo que el repositorio incluye): mismos identificadores, contraseñas y segundo factor válidos, cadena de
@@ -176,11 +176,11 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 
 ## 6. Respaldos
 
-| Respaldo                    | Frecuencia                          | Dónde                                    | Conserva |
-| --------------------------- | ----------------------------------- | ---------------------------------------- | -------- |
-| Copia de datos              | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto  | 14       |
-| Copia externa               | **Semanal**, lunes 7:00 a. m.       | Artefacto de GitHub Actions              | 90 días (cifrada con AES-256) |
-| Archivos (ZIP con manifiesto) | Desde Configuración               | Donde lo guarde quien lo descarga        | —        |
+| Respaldo                      | Frecuencia                          | Dónde                                   | Conserva                      |
+| ----------------------------- | ----------------------------------- | --------------------------------------- | ----------------------------- |
+| Copia de datos                | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto | 14                            |
+| Copia externa                 | **Semanal**, lunes 7:00 a. m.       | Artefacto de GitHub Actions             | 90 días (cifrada con AES-256) |
+| Archivos (ZIP con manifiesto) | Desde Configuración                 | Donde lo guarde quien lo descarga       | —                             |
 
 - La copia diaria protege de errores y borrados; la copia externa, guardada fuera de Supabase, protege el proyecto completo.
 - **RPO:** hasta 1 día con la copia diaria.

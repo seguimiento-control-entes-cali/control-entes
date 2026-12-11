@@ -635,7 +635,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **4.4 URL firmadas y descargas**
 
-- PDF de soporte: URL firmada de 300 s. Copias de seguridad: 120 s. Archivo documental:… → `frontend/src/datos/supabase/index.ts:1064`; `src/js/04-capa-de-datos.js:624`; `index.ts:922-924, 758, 850`
+- PDF de soporte: URL firmada de 300 s. Copias de seguridad: 120 s. Archivo documental:… → `frontend/src/datos/supabase/index.ts:1103, 963, 797, 889`; `src/js/04-capa-de-datos.js:624`
 
 **4.5 PDF obligatorio con huella al cerrar un requerimiento**
 
@@ -665,13 +665,18 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Verificable: verificar_cadena_auditoria recorre la cadena y devuelve si está íntegra y el primer eslabón roto… → `01_schema.sql:248-268`
 - Límite conocido: la fórmula no usa una clave secreta: alguien con acceso de administrador a la base podría… → `docs/LEY_1581_README.md:184`
 
+**6.2 Qué tablas se auditan**
+
+- Con el script 52: config con trg_audit_config y trg_audit_config_upd; excluye las marcas de cada corrida… → `supabase/52_auditoria_configuracion.sql:11-19`; `supabase/functions/respaldo/index.ts:168`; `supabase/functions/resumen-semanal/index.ts:271-272`; `supabase/functions/avisos-planes/index.ts:168-169`
+
 **6.3 El celular, oculto desde el script 41**
 
 - Desde el script 41, audit_trigger oculta la columna telefono (deja los últimos 4 dígitos) en la fila y en los… → `supabase/41_auditoria_oculta_celular.sql:10-16, 78-106`; `supabase/41_*.sql:24`
 
-**6.4 Lo que NO se registra**
+**6.4 Registro de descargas (script 53) y lo que no se registra**
 
-- Descargas y consultas de PDF y documentos: no quedan en ninguna tabla. Solo quedan los ingresos… → `index.ts:758, 850, 1064`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md:83`
+- La 3.0 y la 2.6.2 descargan directo de Supabase Storage (soportes, archivo documental y copias); hoy solo quedan los ingresos… → `frontend/src/datos/supabase/index.ts:1103, 797, 889, 963`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md:83`
+- Tabla descargas, disparador trg_descargas_sellar, auditoría trg_audit_descargas y función registrar_descarga (security invoker; 42501 si no puede leer)… → `supabase/53_registro_descargas.sql:12-20, 71, 84-94`
 
 **7.1 Inyección SQL**
 
@@ -702,12 +707,17 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **7.7 Fuerza bruta y límites de peticiones**
 
+- El inicio de sesión y el código de dos pasos van directo de la app a Supabase Auth (signInWithPassword; mfa.challengeAndVerify). → `frontend/src/datos/supabase/index.ts:177, 202`
 - Errores reportados por la app: máximo 20 por usuario por hora en la base. → `17_respaldos_y_monitoreo.sql:49-56`
-- Backend: límite de frecuencia solo para operaciones caras, por copia del proceso; general por usuario y… → `backend/src/control_entes/core/limite_frecuencia.py:1-12`
+- Backend: límite de frecuencia por copia del proceso para operaciones caras, usado en auditoría, histórico y sistema… → `backend/src/control_entes/core/limite_frecuencia.py:1-12, 35`; `modules/auditoria/api/rutas.py:66-67`; `modules/historico/api/rutas.py:168-169`; `modules/sistema/api/rutas.py:202`
 
-**8. Dependencias vulnerables (`npm audit` y `pip-audit`)**
+**8. Dependencias vulnerables y secretos (revisión automática en GitHub Actions)**
 
-- Qué se hará (propuesta): aplicar npm audit fix (sin --force) en una rama, con formato, lint y todas las… → `SECURITY.md:44-45`
+- 8.1 · pip-audit sobre las dependencias exactas de backend/uv.lock sin las de desarrollo… → `.github/workflows/vulnerabilidades.yml:57`
+- 8.1 · Librerías copiadas en vendor/: pdf.js con isEvalSupported: false, que cierra la CVE-2024-4367… → `src/js/19-planes-de-mejoramiento.js:2700-2703`; `frontend/src/features/planes/leer-plan.ts:84-87`
+- 8.2 · Trivy 0.77.0 con SHA-256 fijado; repositorio e imagen con --severity HIGH,CRITICAL --ignore-unfixed… → `.github/workflows/vulnerabilidades.yml:23-25, 79, 87`
+- 8.3 · gitleaks 8.30.1 con SHA-256 fijado, historial de todas las ramas, --redact, lunes 7:00 a. m.… → `.github/workflows/secretos.yml:9-11, 18, 23-24`; `.gitleaks.toml:19-27`
+- 8.4 · Dependabot cada lunes 7:00 a. m. de Colombia, máximo 2 PR abiertos por carpeta… → `.github/dependabot.yml:12-13`
 
 **9.3 `anon_security_definer_function_executable` (11) y `authenticated_security_definer_function_executable` (26)**
 
@@ -741,6 +751,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Aviso de privacidad en la app (ingreso y donde se piden datos) → `AUDITORIA_COMPLETA_7DIC.md:187`
 - Política de tratamiento de datos de la Alcaldía aplicada a esta app → `docs/LEY_1581_README.md:171`
 - Enmascarado en el servidor → `docs/backend/PREGUNTAS_ABIERTAS.md:16, 35`
+- Cifrado de las copias de Supabase (AES-256-GCM con RESPALDO_CLAVE) → `tests/respaldo.test.cjs:132-146`
 
 **11. Debilidades que deben volverse tareas**
 
@@ -1083,28 +1094,36 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **5. Migración segura de los datos del piloto**
 
-- Estado honesto: existe la herramienta y se probó dentro del mismo proyecto; el traslado a otro servidor no se… → `docs/RESPALDOS.md:226-227`; `scripts/restaurar-respaldo.mjs:11`
+- Estado: la restauración de datos se probó dentro del mismo proyecto; el traslado a otro servidor (cuentas y datos) está probado en PGlite… → `docs/RESPALDOS.md:226-227`; `scripts/restaurar-respaldo.mjs:11`; `tests/trasladar-cuentas.test.mjs`
 
 **5.1 Qué hay que trasladar y con qué**
 
 - Datos de las 27 tablas (26 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-17, 89-112`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:193-210`
 - Archivos de soportes y archivo → `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:235-252`
 - Plantillas de oficio (plantillas) → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
-- Cuentas de acceso (auth.users, factores MFA) → `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`
+- Cuentas de acceso (auth.users, identidades, factores MFA): scripts/trasladar-cuentas/; la copia de datos no las incluye → `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`
 - Copias antiguas del depósito respaldos → `scripts/copia-externa.mjs:102-105`
 
-**5.2 El problema de las cuentas (debe resolverse antes de migrar)**
+**5.2 Las cuentas: se trasladan con sus mismos identificadores**
 
-- profiles.id es la llave de auth.users y el perfil se crea con un disparador al crear el usuario. Varias… → `supabase/01_schema.sql:45-46, 58-74`; `frontend/src/dominio/formulacion.ts:69-77`
-- apaga los disparadores y las comprobaciones de llaves con session_replication_role = replica. En un servidor… → `scripts/restaurar-respaldo.mjs:94`; `supabase/functions/gestion-cuentas/index.ts:101-106`
+- El problema: profiles.id es la llave de auth.users con borrado en cascada; el perfil lo crea on_auth_user_created; la auditoría guarda el uuid dentro de la huella… → `supabase/01_schema.sql:45-46, 58-74, 168-176, 185`; `supabase/41_auditoria_oculta_celular.sql:116`; `frontend/src/dominio/formulacion.ts:69-77`; `supabase/functions/gestion-cuentas/index.ts:101-106`
+- restaurar.sql apaga los disparadores y las comprobaciones de llaves con session_replication_role = replica → `scripts/restaurar-respaldo.mjs:94`
+- Inventario · llave → `01_schema.sql:46`
+- Inventario · uuid de autoría (17) → `05:8`; `01:144`; `20:184, 188`; `04:13`; `05:16`; `04:27`; `13:98, 100`; `40:88`; `20:234`; `13:39`; `43:123`; `20:90`; `20:259`; `18:25`; `01:104`
+- Inventario · uuid fuera de public → `46_soportes_por_dependencia.sql:89`; `47_soporte_path_propio.sql:136`; `27_admin_exige_codigo.sql:28-42`
+- Inventario · correo (no uuid) → `10:10`; `17:34, 52`; `08:17, 25, 33`; `28:36, 38, 271, 300`; `16:17`; `31:16`
+- «Activar» en Gestión de cuentas quita los factores → `supabase/functions/gestion-cuentas/index.ts:114-120`
+- Servidor propio: auth.uid() lee las variables que fija el backend en cada transacción → `backend/src/control_entes/core/contexto_bd.py:105-106`
+- El backend solo verifica tokens de Supabase (JWKS), modos, dirección de las claves, algoritmos ES256 y RS256, y toma sub, aal y exp → `backend/src/control_entes/core/supabase_auth.py:1-8`; `core/auth_config.py:22-23, 25, 99`; `core/sesion.py:7-9`
+- La 3.0 ingresa, verifica el segundo factor y recupera la contraseña con el cliente de Supabase → `frontend/src/datos/supabase/index.ts:177, 202, 214`
 
 **5.3 Procedimiento propuesto (ensayar primero en un servidor de prueba)**
 
 - 1. Congelar: anunciar la ventana y pedir que nadie use la app (o poner un aviso); la copia diaria puede… → `docs/RESPALDOS.md:63-66, 162`
-- 2. Medir «antes» en el origen con (solo lectura: conteos y huellas, incluidos huellas_distintas y… → `docs/RESPALDOS.md:207-209`; `frontend/src/datos/supabase/index.ts:510`
+- 2. Medir «antes» en el origen con (solo lectura: conteos y huellas, incluidos huellas_distintas y… → `docs/RESPALDOS.md:207-209`; `frontend/src/datos/supabase/index.ts:520`; `scripts/trasladar-cuentas/verificar.sql`
 - 3. Descargar la copia de datos y el ZIP de archivos con su MANIFIESTO.csv, y copiar a mano las plantillas de… → `docs/RESPALDOS.md:240-241`
 - 6. Datos: node <copia> y ejecutar con psql en una sola transacción. Si la copia es anterior al script 32,… → `docs/RESPALDOS.md:200-205, 211-221`
-- 7. Archivos: primero <carpeta> --prueba (solo verifica huellas) y luego la subida real. [Recomendación]… → `docs/RESPALDOS.md:244-252`; `scripts/restaurar-archivos.mjs:26-27`
+- 7. Archivos: primero <carpeta> --prueba (solo verifica huellas) y luego la subida real. [Recomendación]… → `docs/RESPALDOS.md:244-252`; `scripts/restaurar-archivos.mjs:26-27`; `supabase/46_soportes_por_dependencia.sql:81-91`
 - 8. Medir «después» con las mismas consultas: las dos filas de deben ser idénticas, con 0 huellas distintas y… → `docs/RESPALDOS.md:207-209, 240`
 
 **6. Respaldos**
@@ -1181,6 +1200,8 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Publicar en GitHub Pages → `.github/workflows/publicar.yml:6-7`
 - Mantener activo → `.github/workflows/mantener-activo.yml:18-22`
 - Copia externa cifrada → `.github/workflows/copia-externa.yml:15-18`
+- Secretos (gitleaks) → `.github/workflows/secretos.yml:18, 23-24`
+- Vulnerabilidades (npm audit, pip-audit, Trivy) → `.github/workflows/vulnerabilidades.yml:23-25, 57, 79, 87`
 - Permisos mínimos: declara permissions: contents: read y solo el trabajo publicar escribe paquetes.… → `.github/workflows/backend.yml:15-17, 141-143`
 - Acciones fijadas por huella: sí en (por ejemplo actions/checkout@11d5960…, :28); no en, y, que usan… → `pruebas.yml:10-11`; `frontend.yml:18-19`; `publicar.yml:40-41`; `copia-externa.yml:26-27`
 
