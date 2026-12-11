@@ -31,4 +31,4 @@ Regenerado sin cambios en esta rama: 55 páginas y texto extraído (pdftotext -l
 - [x] Fase 3 · Pendientes en un solo lugar (cap. 8) y remisiones en los demás capítulos.
 - [x] Fase 4 · Duplicados: roles, depósitos, secretos, MODELO §2.1 y §6, RESUMEN.
 - [x] Fase 5 · Regenerar el PDF, revisar las páginas como imagen, comprobaciones con grep, formato, commit, push y PR.
-- [ ] Fase 6 · Informe (`docs/datic/INFORME_REVISION_EDITORIAL_10DIC.md`).
+- [x] Fase 6 · Informe (`docs/datic/INFORME_REVISION_EDITORIAL_10DIC.md`).
