@@ -16,7 +16,7 @@ Clasificación **[Propuesta]** según la Ley 1712 de 2014; la decide Jurídica c
 | Copias diarias (14)                     | Depósito `respaldos` del mismo proyecto        | Igual que la base        | Oficina; DATIC al migrar      |
 | Copia externa cifrada (90 días)         | GitHub Actions                                 | Igual que la base (cifrada) | Oficina; custodio de la frase |
 | Cuentas y factores MFA                  | Supabase Auth                                  | Pública clasificada      | Super administrador           |
-| Repositorio de código                   | GitHub, **público**, sin datos reales ni secretos | Pública               | Oficina; DATIC al recibir     |
+| Repositorio de código                   | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Por definir con DATIC y Jurídica | Oficina; DATIC al recibir     |
 | Secretos                                | Vault, funciones y GitHub                      | Reservada                | Custodio por definir con DATIC |
 | Backend en preproducción                | Render (`control-entes-backend-prueba`), base de prueba | Pública (datos ficticios) | Oficina                |
 
@@ -133,7 +133,7 @@ externa); se baja la cuenta personal a un rol sin administración.
 | Proveedor            | Qué hace                                         | Qué datos recibe                                 | Región                         |
 | -------------------- | ------------------------------------------------ | ------------------------------------------------ | ------------------------------ |
 | Supabase             | Base, autenticación, archivos, funciones         | **Todos** los datos de la app                    | Estados Unidos (East US)       |
-| GitHub (Microsoft)   | Código, publicación, tareas y copia externa      | Código público; copia externa **cifrada**        | Por verificar                  |
+| GitHub (Microsoft)   | Código, publicación, tareas y copia externa      | Código; copia externa **cifrada**                | Por verificar                  |
 | Render               | Backend en preproducción                         | Solo datos ficticios de la base de prueba        | Virginia (EE. UU.)             |
 | Anthropic (Claude)   | Herramienta de IA usada para **desarrollar** la app | Lo tratado en las conversaciones de desarrollo | Por verificar                  |
 | Correo SMTP          | **No configurado** hoy                           | —                                                | Lo define DATIC                |
@@ -172,13 +172,7 @@ conteos y huellas, sin columnas con datos personales; toda ejecución en producc
 Soporte (hoy sin acuerdo escrito): primer nivel (uso) en la Oficina de la Secretaría Privada; segundo nivel (técnico,
 caídas, cuentas) en DATIC; tiempos de respuesta por acordar.
 
-## 13. Repositorio público
-
-El repositorio es público por decisión de la responsable. Quien lo lea conoce la arquitectura y las políticas, pero no hay
-secretos ni datos reales en él: la seguridad depende de RLS y de las funciones que revisan el rol, no de esconder el código.
-DATIC decide si sigue público o pasa a privado.
-
-## 14. Glosario
+## 13. Glosario
 
 | Término                      | Qué es                                                                                   |
 | ---------------------------- | ---------------------------------------------------------------------------------------- |

@@ -1,7 +1,7 @@
 # Calidad y pruebas · Control de Entes
 
 Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
-controla cada cambio y qué falta. El detalle archivo por archivo está en `docs/datic/CALIDAD_Y_PRUEBAS.md` del repositorio.
+controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDAD_Y_PRUEBAS.md` del repositorio.
 
 ## 1. Resumen
 
@@ -15,9 +15,8 @@ controla cada cambio y qué falta. El detalle archivo por archivo está en `docs
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa.
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de
   base que cambia permisos trae una prueba que **falla sin la corrección**.
-- **Lo más débil:** sin cobertura medida y sin recorrido automático de pantallas para la 3.0.
 
-## 3. Cómo se controla cada cambio
+## 2. Cómo se controla cada cambio
 
 1. Un agente implementador hace el cambio en una **rama**, con sus pruebas.
 2. Un **validador distinto** repite las pruebas, busca errores y hace pruebas de mutación (cambia el código a propósito para
@@ -31,15 +30,15 @@ controla cada cambio y qué falta. El detalle archivo por archivo está en `docs
 Además, el backend tiene candados automáticos: una prueba falla si alguien arma SQL con texto, si el cambio de identidad en
 la base aparece fuera de su único lugar permitido, o si una ruta queda sin regla de permisos (se niega por defecto).
 
-## 4. Cobertura: no medida
+## 3. Cobertura: no medida
 
 No hay medición de cobertura. Propuesta: `@vitest/coverage-v8` en la 3.0 y `pytest-cov` en el backend, primero como dato
 informativo en la integración continua y luego con un umbral (instalar estas herramientas requiere la aprobación de la
 responsable). El SQL se cubre con la prueba antes y después de cada script y con la matriz de permisos.
 
-## 5. Integración continua (GitHub Actions)
+## 4. Integración continua (GitHub Actions)
 
-### 5.1 Flujos
+### 4.1 Flujos
 
 | Flujo                    | Cuándo corre                   | Qué hace                                                                                      |
 | ------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------- |
@@ -50,27 +49,17 @@ responsable). El SQL se cubre con la prueba antes y después de cada script y co
 | Mantener activo          | Dos veces al día               | Evita que el proyecto gratuito de Supabase se pause                                           |
 | Copia externa cifrada    | Lunes 7:00 a. m.               | Copia cifrada fuera de Supabase                                                               |
 
-### 5.2 Comprobaciones obligatorias para unir a `main`
+### 4.2 Comprobaciones obligatorias para unir a `main`
 
 **`pruebas`**, **`frontend (UTC)`**, **`frontend (America/Bogota)`** y **`backend-puerta`**. Mientras dura el desarrollo no
 se exige aprobación humana y los administradores pueden saltarse las reglas; se corrige al terminar.
 
-## 6. Herramientas de calidad
+## 5. Herramientas de calidad
 
 Prettier y ESLint (con fronteras entre capas) en la 3.0; ruff, mypy estricto e import-linter en el backend; TypeScript en
 modo estricto; huella del esquema de la base comparada en cada cambio.
 
-## 8. Debilidades que deben volverse tareas
-
-| Debilidad                                              | Gravedad                         | Propuesta                                         |
-| ------------------------------------------------------ | -------------------------------- | ------------------------------------------------- |
-| Cobertura no medida                                    | Media                            | Empezar informativa en CI                         |
-| Sin recorrido automático de pantallas para la 3.0      | Media                            | Crear uno y llevarlo a CI                         |
-| Revisión automática de dependencias en CI              | Media                            | Activarla y agregar `pip-audit` al backend        |
-| Algunos flujos sin permisos mínimos ni acciones fijadas por huella | Media                | Igualarlos al flujo del backend                   |
-| Protección de `main` sin aprobación humana             | Media (decidido así por ahora)   | Exigir aprobación al terminar el desarrollo       |
-
-## 9. Por verificar
+## 6. Por verificar
 
 1. Regla de protección de `main` leída con una cuenta administradora.
 2. Que la demo de la 3.0 aplique exactamente las mismas reglas que la base en todos los casos (se prueba por muestras).

@@ -55,115 +55,197 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 - **Borrado:** nadie borra un requerimiento por la API. Planes, hallazgos y acciones sí se borran, pero quedan en la
   auditoría y se restauran desde la papelera. Los documentos van a una papelera.
 
-## 4. Diagrama entidad-relación
+## 4. Modelo relacional (diagrama de clases UML)
 
-### 4.1 Resumido (solo relaciones)
+Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): las **27 tablas** y
+las **33 llaves foráneas**, en una sola página. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
+cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
-Cada línea es una llave foránea; la etiqueta es la columna. `||` = obligatorio, `|o` = admite nulo; `o{` = cero o muchos,
-`o|` = cero o uno. `auth_users` es la tabla `auth.users` de Supabase Auth.
+- **Composición** (rombo lleno): borrado en cascada; si se borra el padre, se borran sus hijos (por ejemplo, plan → hallazgos).
+- **Asociación con flecha**: referencia sin cascada; la multiplicidad «1» y «*» indica uno a muchos.
+- `auth_users` es la tabla `auth.users` de Supabase Auth. Las tablas sin líneas no tienen llaves foráneas.
 
-```mermaid
-erDiagram
-    direction LR
-    requerimientos ||--o{ alertas_log : "requerimiento_id"
-    pm_planes |o--o{ archivo_documentos : "plan_id"
-    requerimientos |o--o{ archivo_documentos : "requerimiento_id"
-    dependencias |o--o{ directorio : "dependencia_id"
-    dependencias |o--o{ historico_requerimientos : "dependencia_id"
-    entes |o--o{ historico_requerimientos : "ente_id"
-    dependencias |o--o{ informes : "dependencia_id"
-    dependencias |o--o{ notificaciones : "dependencia_id"
-    dependencias |o--o{ pm_acciones : "dependencia_id"
-    pm_hallazgos ||--o{ pm_acciones : "hallazgo_id"
-    pm_planes ||--o{ pm_acciones : "plan_id"
-    pm_acciones ||--o{ pm_avances : "accion_id"
-    dependencias |o--o{ pm_avances : "dependencia_id"
-    pm_planes ||--o{ pm_avances : "plan_id"
-    pm_acciones ||--o{ pm_avisos : "accion_id"
-    dependencias |o--o{ pm_avisos : "dependencia_id"
-    dependencias |o--o{ pm_hallazgos : "dependencia_id"
-    pm_planes ||--o{ pm_hallazgos : "plan_id"
-    archivo_documentos |o--o{ pm_informes_avance : "documento_id"
-    pm_planes ||--o{ pm_informes_avance : "plan_id"
-    entes |o--o{ pm_planes : "ente_id"
-    pm_planes |o--o{ pm_planes : "plan_origen_id"
-    archivo_documentos |o--o{ pm_planes : "plan_firmado_doc_id"
-    requerimientos |o--o{ pm_planes : "requerimiento_id"
-    pm_acciones |o--o{ pm_prorrogas : "accion_id"
-    pm_planes ||--o{ pm_prorrogas : "plan_id"
-    audit_log ||--o| pm_restauraciones : "audit_id"
-    pm_hallazgos ||--o{ pm_traslados : "hallazgo_id"
-    pm_planes ||--o{ pm_traslados : "plan_id"
-    dependencias |o--o{ profiles : "dependencia_id"
-    auth_users ||--o| profiles : "id"
-    dependencias ||--o{ requerimientos : "dependencia_id"
-    entes ||--o{ requerimientos : "ente_id"
-```
-
-Los diagramas siguientes muestran las mismas 33 llaves foráneas por área, para leerlas en una sola página cada una. Las
-tablas que aparecen solas no tienen llaves foráneas. El detalle columna por columna está en la versión detallada (repositorio).
-
-### 4.2 Requerimientos y catálogos
+**Versión interactiva** (ampliar, desplazar y ver cada diagrama de este documento): https://claude.ai/artifact/Umdq7hKk2wPddtVoTQDfFn
 
 ```mermaid
-erDiagram
-    direction LR
-    entes ||--o{ requerimientos : "ente_id"
-    dependencias ||--o{ requerimientos : "dependencia_id"
-    entes |o--o{ historico_requerimientos : "ente_id"
-    dependencias |o--o{ historico_requerimientos : "dependencia_id"
-    dependencias |o--o{ directorio : "dependencia_id"
-    dependencias |o--o{ informes : "dependencia_id"
-    dependencias |o--o{ notificaciones : "dependencia_id"
-    requerimientos ||--o{ alertas_log : "requerimiento_id"
-    requerimientos |o--o{ archivo_documentos : "requerimiento_id"
-    historico_cargas
-    cruce_revision
-```
-
-### 4.3 Planes de mejoramiento
-
-`pm_avisos` existe en el repositorio (script 24); producción no la tiene.
-
-```mermaid
-erDiagram
-    direction LR
-    entes |o--o{ pm_planes : "ente_id"
-    requerimientos |o--o{ pm_planes : "requerimiento_id"
-    pm_planes |o--o{ pm_planes : "plan_origen_id"
-    pm_planes ||--o{ pm_hallazgos : "plan_id"
-    pm_hallazgos ||--o{ pm_acciones : "hallazgo_id"
-    pm_planes ||--o{ pm_acciones : "plan_id"
-    pm_hallazgos ||--o{ pm_traslados : "hallazgo_id"
-    pm_planes ||--o{ pm_traslados : "plan_id"
-    pm_acciones ||--o{ pm_avances : "accion_id"
-    pm_planes ||--o{ pm_avances : "plan_id"
-    pm_acciones |o--o{ pm_prorrogas : "accion_id"
-    pm_planes ||--o{ pm_prorrogas : "plan_id"
-    pm_acciones ||--o{ pm_avisos : "accion_id"
-    pm_planes ||--o{ pm_informes_avance : "plan_id"
-    pm_planes |o--o{ archivo_documentos : "plan_id"
-    archivo_documentos |o--o{ pm_planes : "plan_firmado_doc_id"
-    archivo_documentos |o--o{ pm_informes_avance : "documento_id"
-    dependencias |o--o{ pm_hallazgos : "dependencia_id"
-    dependencias |o--o{ pm_acciones : "dependencia_id"
-    dependencias |o--o{ pm_avances : "dependencia_id"
-    dependencias |o--o{ pm_avisos : "dependencia_id"
-```
-
-### 4.4 Cuentas, configuración y auditoría
-
-```mermaid
-erDiagram
-    direction LR
-    auth_users ||--o| profiles : "id"
-    dependencias |o--o{ profiles : "dependencia_id"
-    audit_log ||--o| pm_restauraciones : "audit_id"
-    cuentas_eventos
-    accesos
-    config
-    eventos_sistema
-    tema_manual
+classDiagram
+  direction LR
+  class entes {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class dependencias {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class requerimientos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...14 columnas más
+  }
+  class alertas_log {
+    +bigint id PK
+    +uuid requerimiento_id FK
+    ...3 columnas más
+  }
+  class historico_requerimientos {
+    +bigint id PK
+    +bigint dependencia_id FK
+    +bigint ente_id FK
+    ...21 columnas más
+  }
+  class historico_cargas {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class cruce_revision {
+    +text clave PK
+    ...5 columnas más
+  }
+  class directorio {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class notificaciones {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...10 columnas más
+  }
+  class informes {
+    +bigint id PK
+    +bigint dependencia_id FK
+    ...7 columnas más
+  }
+  class pm_planes {
+    +uuid id PK
+    +bigint ente_id FK
+    +uuid plan_firmado_doc_id FK
+    +uuid plan_origen_id FK
+    +uuid requerimiento_id FK
+    ...29 columnas más
+  }
+  class pm_hallazgos {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_acciones {
+    +uuid id PK
+    +bigint dependencia_id FK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...26 columnas más
+  }
+  class pm_avances {
+    +uuid id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    +uuid plan_id FK
+    ...14 columnas más
+  }
+  class pm_prorrogas {
+    +uuid id PK
+    +uuid accion_id FK
+    +uuid plan_id FK
+    ...13 columnas más
+  }
+  class pm_traslados {
+    +uuid id PK
+    +uuid hallazgo_id FK
+    +uuid plan_id FK
+    ...9 columnas más
+  }
+  class pm_informes_avance {
+    +uuid id PK
+    +uuid documento_id FK
+    +uuid plan_id FK
+    ...6 columnas más
+  }
+  class pm_avisos {
+    +bigint id PK
+    +uuid accion_id FK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class pm_restauraciones {
+    +bigint audit_id PK
+    ...2 columnas más
+  }
+  class archivo_documentos {
+    +uuid id PK
+    +uuid plan_id FK
+    +uuid requerimiento_id FK
+    ...13 columnas más
+  }
+  class auth_users {
+    <<Supabase Auth>>
+    +uuid id PK
+  }
+  class profiles {
+    +uuid id PK
+    +bigint dependencia_id FK
+    ...5 columnas más
+  }
+  class accesos {
+    +bigint id PK
+    ...2 columnas más
+  }
+  class cuentas_eventos {
+    +bigint id PK
+    ...4 columnas más
+  }
+  class audit_log {
+    +bigint id PK
+    ...10 columnas más
+  }
+  class eventos_sistema {
+    +bigint id PK
+    ...7 columnas más
+  }
+  class config {
+    +integer id PK
+    ...13 columnas más
+  }
+  class tema_manual {
+    +text row_key PK
+    ...4 columnas más
+  }
+  requerimientos "1" <-- "*" alertas_log : requerimiento_id
+  pm_planes "1" <-- "*" archivo_documentos : plan_id
+  requerimientos "1" <-- "*" archivo_documentos : requerimiento_id
+  dependencias "1" <-- "*" directorio : dependencia_id
+  dependencias "1" <-- "*" historico_requerimientos : dependencia_id
+  entes "1" <-- "*" historico_requerimientos : ente_id
+  dependencias "1" <-- "*" informes : dependencia_id
+  dependencias "1" <-- "*" notificaciones : dependencia_id
+  dependencias "1" <-- "*" pm_acciones : dependencia_id
+  pm_hallazgos "1" *-- "*" pm_acciones : hallazgo_id
+  pm_planes "1" *-- "*" pm_acciones : plan_id
+  pm_acciones "1" *-- "*" pm_avances : accion_id
+  dependencias "1" <-- "*" pm_avances : dependencia_id
+  pm_planes "1" *-- "*" pm_avances : plan_id
+  pm_acciones "1" *-- "*" pm_avisos : accion_id
+  dependencias "1" <-- "*" pm_avisos : dependencia_id
+  dependencias "1" <-- "*" pm_hallazgos : dependencia_id
+  pm_planes "1" *-- "*" pm_hallazgos : plan_id
+  archivo_documentos "1" <-- "*" pm_informes_avance : documento_id
+  pm_planes "1" *-- "*" pm_informes_avance : plan_id
+  entes "1" <-- "*" pm_planes : ente_id
+  archivo_documentos "1" <-- "*" pm_planes : plan_firmado_doc_id
+  pm_planes "0..1" --> "*" pm_planes : plan_origen_id
+  requerimientos "1" <-- "*" pm_planes : requerimiento_id
+  pm_acciones "1" *-- "*" pm_prorrogas : accion_id
+  pm_planes "1" *-- "*" pm_prorrogas : plan_id
+  audit_log "1" <-- "*" pm_restauraciones : audit_id
+  pm_hallazgos "1" *-- "*" pm_traslados : hallazgo_id
+  pm_planes "1" *-- "*" pm_traslados : plan_id
+  dependencias "1" <-- "*" profiles : dependencia_id
+  auth_users "1" *-- "*" profiles : id
+  dependencias "1" <-- "*" requerimientos : dependencia_id
+  entes "1" <-- "*" requerimientos : ente_id
 ```
 
 ## 5. Las 27 tablas
@@ -245,17 +327,3 @@ Los cuatro son privados; la base guarda la ruta y la huella SHA-256 de cada arch
 | Scripts 39 a 51         | Incluidos                       | Ejecutados con todas sus verificaciones en verdadero                         |
 | Tareas programadas      | Fuera del `00`                  | Copia diaria activa; resumen semanal desactivado                             |
 | Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (lo deciden Jurídica y DATIC) |
-
-## 11. Debilidades del modelo
-
-1. Columnas de autor sin llave foránea a `profiles`.
-2. `config` y `historico_requerimientos` no se auditan por fila.
-3. La carga del histórico borra y reinserta por vigencia (los `id` cambian).
-4. Textos que duplican catálogos en histórico, directorio y notificaciones.
-5. Candado global de la auditoría: cada escritura auditada espera su turno (efecto con carga alta: por medir).
-6. Los depósitos de archivos y sus políticas no están en la huella del esquema.
-
-## 12. Por verificar
-
-- En producción: ejecución de los scripts 27 a 31 y 3 funciones con texto distinto en la última comparación; que el texto
-  de las 13 políticas de `storage.objects` sea igual al del repositorio.

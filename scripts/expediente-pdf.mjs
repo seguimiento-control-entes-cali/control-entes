@@ -27,7 +27,7 @@ const DOCS = [
   ['FUNCIONALIDADES.md', 'Funcionalidades'],
   ['INSTALACION_Y_MIGRACION.md', 'Instalación y migración'],
   ['CALIDAD_Y_PRUEBAS.md', 'Calidad y pruebas'],
-  ['LIMITACIONES_Y_PENDIENTES.md', 'Limitaciones y pendientes'],
+  ['LIMITACIONES_Y_PENDIENTES.md', 'Siguientes pasos y decisiones de DATIC'],
   ['GOBIERNO_Y_OPERACION.md', 'Gobierno y operación'],
   ['PREGUNTAS_FRECUENTES_TI.md', 'Preguntas frecuentes de TI'],
   ['ANEXO_EVIDENCIAS.md', 'Anexo: evidencias']

@@ -224,15 +224,7 @@ sequenceDiagram
 | Mantener activo        | GitHub Actions   | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura para que el plan gratuito no se pause |
 | Copia externa cifrada  | GitHub Actions   | Lunes 7:00 a. m.            | Copia de datos y archivos cifrada con AES-256, 90 días         |
 
-## 8. Debilidades conocidas de las funciones
-
-1. La nota «la revisión de Control Interno no aprueba ni refrenda» aún no aparece en la ayuda del estado «Validado».
-2. El Super administrador puede **enviar** la formulación en nombre de la dependencia (decisión pendiente).
-3. Cerrar un plan y borrar hallazgos no piden requisito ni motivo.
-4. La dependencia no puede **proponer** una prórroga en la app.
-5. WhatsApp y correo de escalamiento se envían **a mano**; los correos automáticos están apagados.
-
-## 9. Por verificar
+## 7. Por verificar
 
 1. Con casos reales en la app: cargar el PDF firmado y registrar la suscripción; cerrar un requerimiento con PDF.
 2. Versión desplegada de cada función del servidor.

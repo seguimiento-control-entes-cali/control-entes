@@ -1,8 +1,8 @@
 # Seguridad · Control de Entes
 
 Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
-archivos, secretos, auditoría, ataques comunes, dependencias, avisos de Supabase y Ley 1581 de 2012. Criterio del proyecto:
-se prefiere mostrar una debilidad honesta a una afirmación falsa. Lo no comprobado dice **«por verificar»**.
+archivos, secretos, auditoría, ataques comunes, dependencias, avisos de Supabase y Ley 1581 de 2012. Lo no
+comprobado dice **«por verificar»**.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
 sus catálogos: 27 tablas en `public` con RLS activo, 73 políticas (60 de tablas y 13 de archivos), 4 depósitos y 47
@@ -286,22 +286,7 @@ Acceso por rol en la base, auditoría, enmascarado en pantalla, celular oculto e
 | Cifrado del celular (pgcrypto con la clave en Vault; decidido, sin hacer) | Media    |
 | Cifrado de las copias dentro de Supabase                                  | Media    |
 
-## 11. Debilidades que deben volverse tareas
-
-| Debilidad                                          | Gravedad | Propuesta                                         |
-| -------------------------------------------------- | -------- | ------------------------------------------------- |
-| Sin CSP ni cabeceras de seguridad                  | Alta     | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC |
-| Contraseñas filtradas sin revisar                  | Alta     | Plan de pago y activarla                          |
-| `pg_net` al alcance de `ce_app`                    | Alta antes de producción | Elegir con DATIC una opción de §9.5 |
-| Ley 1581 (aviso, política, titulares, contratos)   | Alta     | Jurídica, DATIC y Planeación                      |
-| `config` sin auditoría                             | Media    | Disparador de auditoría en `config`               |
-| Descargas de PDF no registradas                    | Media    | Registro de descargas (backend)                   |
-| MFA obligatorio solo para el Super administrador   | Media    | Obligatorio para Control Interno y Alcalde        |
-| Mínimo de contraseña solo en pantalla              | Media    | Fijarlo en Supabase Auth                          |
-| 15 funciones sin `search_path` fijo                | Baja     | Script numerado                                   |
-| `.env.local` fuera de `.gitignore`; sin escáner de secretos | Baja | Agregar la regla y un escáner en CI          |
-
-## 12. Lo que quedó «por verificar»
+## 11. Lo que quedó «por verificar»
 
 1. Duración del token, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
 2. Plan de Supabase que se elija con DATIC.
