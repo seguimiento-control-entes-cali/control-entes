@@ -10,7 +10,7 @@
 | Punto | Lo verificado | Fuente |
 | --- | --- | --- |
 | Existe una política de tratamiento de datos personales de la Alcaldía | Sí. La página de la Alcaldía publica «Política de Tratamiento de Datos Personales» y «Política de Seguridad de la Información» | https://www.cali.gov.co/tic/publicaciones/1344/polticas-seguridad-de-la-informacin/ |
-| Acto que la adopta | Un **decreto** «sobre la adopción de la política de tratamiento de datos personales de la Alcaldía de Santiago de Cali», con fecha de expedición 23/08/2021 según la ficha del portal | https://www.cali.gov.co/planeacion/documentos/4552/tratamiento-de-datos-personales/ |
+| Acto que la adopta | Un **decreto** «sobre la adopción de la política de tratamiento de datos personales de la Alcaldía de Santiago de Cali», con fecha de expedición 23/08/2021 según la ficha del portal | https://www.cali.gov.co/publicaciones/169402/participacion-y-consulta-ciudadana-de-proyectos-normas-politicas-o-programa/ |
 | Número del decreto | **Por verificar.** La ficha no muestra el número y el PDF responde «403 Forbidden» a la descarga automática; se debe abrir en un navegador y anotar el número | misma página |
 | La Administración aplica NTC ISO/IEC 27001 | La página de políticas dice que la Administración Central implementa la NTC ISO/IEC 27001 dentro de su sistema de gestión | página de políticas (arriba) |
 | Canales de atención a la ciudadanía | Virtual, telefónico (195; +57 602 885 6173, 885 6174, 885 6178; 01 8000 222 195), presencial (CAM, Avenida 2 Norte # 10-70) y chat. El correo `contactenos@cali.gov.co` figura como «temporalmente fuera de servicio» | https://www.cali.gov.co/participacion/publicaciones/136949/ |
