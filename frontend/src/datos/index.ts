@@ -4,6 +4,7 @@
 // dirección, el resultado es EXACTAMENTE el de antes: el mismo objeto de datos/supabase, sin ninguna llamada nueva.
 import type { Datos } from './contratos';
 import type { Entorno } from '../config/entorno';
+import { ALMACEN_SESION } from '../config/sesion';
 import { datosDemo } from './demo';
 import { crearClienteSupabase, datosSupabase, tokenDeAcceso, type ClienteSupabase } from './supabase';
 import { crearClienteApi, type Pedidor } from './api/cliente';
@@ -15,7 +16,26 @@ export function crearDatos(entorno: Entorno): Datos {
   const remitente = entorno.remitente ?? '';
   if (entorno.variante === 'demo') return { ...datosDemo(), remitente };
   // institucional y privada: la base real. leerEntorno ya validó la dirección y que la clave sea la publicable.
-  return armarDatos(crearClienteSupabase(entorno.supabaseUrl, entorno.supabaseAnonKey), entorno);
+  return armarDatos(
+    crearClienteSupabase(entorno.supabaseUrl, entorno.supabaseAnonKey, almacenSesion(ALMACEN_SESION)),
+    entorno
+  );
+}
+
+/**
+ * sessionStorage si se eligió guardar la sesión solo en la pestaña; si no, o si el navegador lo bloquea, undefined
+ * (supabase-js usa entonces su almacén de siempre). Con 'local' ni siquiera se toca sessionStorage.
+ */
+export function almacenSesion(
+  eleccion: 'local' | 'pestana',
+  pestana: () => Storage | undefined = () => globalThis.sessionStorage
+): Storage | undefined {
+  if (eleccion !== 'pestana') return undefined;
+  try {
+    return pestana() ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Separado para probarlo con un cliente simulado: con o sin backend, según la dirección. */

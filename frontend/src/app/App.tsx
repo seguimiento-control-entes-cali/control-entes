@@ -11,6 +11,7 @@ import { PantallaIngreso } from '../features/sesion/PantallaIngreso';
 import { ActivarVerificacion, ConfirmarEnlace, DefinirClave } from '../features/sesion/PantallasCuenta';
 import { Marco } from '../features/navegacion/Marco';
 import { LimiteErrores, ProveedorAvisos, useAvisos } from '../shared/ui';
+import { AvisoInactividad, useCierrePorInactividad } from './inactividad';
 
 const AVISO_RECOMENDADA = 'ce_mfa_aviso';
 
@@ -64,12 +65,28 @@ function Inicio({
     avisar('Recomendado: active la verificación en dos pasos en Mi cuenta.');
   }, [exigencia, verificacion.data, avisar]);
 
-  const salir = async () => {
-    await datos.auth.salir();
+  // alcance: 'local' solo para el cierre por inactividad; el botón «Salir» llama sin alcance (como siempre)
+  const cerrarSesion = async (alcance?: 'local') => {
+    await datos.auth.salir(alcance);
     // Se borra todo lo consultado por la cuenta que sale (en un equipo compartido no debe verlo quien entre después)
     cliente.removeQueries({ predicate: q => q.queryKey[0] !== 'perfil' });
     await recargar();
   };
+  const salir = () => cerrarSesion();
+  // Cierre por inactividad (config/sesion.ts): solo esta sesión ('local'), no las de otros equipos de la persona
+  const inactividad = useCierrePorInactividad({
+    activo: !!perfil.data,
+    alCerrar: async () => {
+      try {
+        await cerrarSesion('local');
+      } finally {
+        avisar('Su sesión se cerró por inactividad. Ingrese de nuevo para continuar.');
+      }
+    }
+  });
+  const aviso = (
+    <AvisoInactividad faltan={inactividad.faltan} seguir={inactividad.seguir} salir={() => void salir()} />
+  );
 
   // Enlace protegido del correo: se usa solo cuando la persona oprime «Continuar»
   if (porConfirmar)
@@ -94,27 +111,38 @@ function Inicio({
   if (!perfil.data) return <PantallaIngreso alIngresar={recargar} demo={demo} appPrueba={appPrueba} />;
   if (pedirClave)
     return (
-      <DefinirClave
-        alGuardar={() => {
-          setPedirClave(false);
-          cliente.setQueryData(['clave-temporal', perfil.data?.id], false);
-          avisar('Contraseña actualizada', 'ok');
-        }}
-      />
+      <>
+        {aviso}
+        <DefinirClave
+          alGuardar={() => {
+            setPedirClave(false);
+            cliente.setQueryData(['clave-temporal', perfil.data?.id], false);
+            avisar('Contraseña actualizada', 'ok');
+          }}
+        />
+      </>
     );
   // Si no se puede consultar, se deja entrar (la 2.x tampoco bloquea ante un error de esta consulta)
   if (exigencia === 'obligatoria' && verificacion.isPending) return <p className="cargando">Cargando…</p>;
   if (exigencia === 'obligatoria' && verificacion.data === false)
     return (
-      <ActivarVerificacion
-        alActivar={() => {
-          avisar('Verificación en dos pasos activada. Desde ahora se pedirá el código al ingresar.', 'ok');
-          void cliente.invalidateQueries({ queryKey: ['verificacion'] });
-        }}
-        alSalir={salir}
-      />
+      <>
+        {aviso}
+        <ActivarVerificacion
+          alActivar={() => {
+            avisar('Verificación en dos pasos activada. Desde ahora se pedirá el código al ingresar.', 'ok');
+            void cliente.invalidateQueries({ queryKey: ['verificacion'] });
+          }}
+          alSalir={salir}
+        />
+      </>
     );
-  return <Marco perfil={perfil.data} alSalir={salir} demo={demo} />;
+  return (
+    <>
+      {aviso}
+      <Marco perfil={perfil.data} alSalir={salir} demo={demo} />
+    </>
+  );
 }
 
 export function App({
