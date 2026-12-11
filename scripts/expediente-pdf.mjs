@@ -44,10 +44,15 @@ const AJUSTE = `function ajustarDiagramas() {
     const svg = fig.querySelector('svg');
     const pie = fig.querySelector('.pie');
     if (!svg) return;
+    // Títulos inmediatamente anteriores al diagrama: pasan a la hoja del diagrama para que no queden solos en una
+    // hoja casi vacía (el diagrama siempre empieza hoja nueva). Su alto se descuenta del espacio del diagrama.
+    const titulos = [];
+    for (let e = fig.previousElementSibling; e && /^H[1-6]$/.test(e.tagName); e = e.previousElementSibling) titulos.unshift(e);
+    const altoTitulos = titulos.reduce((a, e) => a + e.getBoundingClientRect().height, 0) + (titulos.length ? 12 * titulos.length + 8 : 0);
     const vb = svg.viewBox.baseVal;
     const [cols, filas] = (fig.dataset.mosaico || '1x1').split('x').map(Number);
     const tw = vb.width / cols, th = vb.height / filas;
-    const sH = Math.min(H.w / tw, H.h / th), sV = Math.min(V.w / tw, V.h / th);
+    const sH = Math.min(H.w / tw, (H.h - altoTitulos) / th), sV = Math.min(V.w / tw, (V.h - altoTitulos) / th);
     const hor = sH >= sV;
     const s = Math.min(hor ? sH : sV, 1.4);
     // Cajas de las entidades/nodos en coordenadas del viewBox: una hoja del mosaico sin ninguna se omite.
@@ -69,6 +74,12 @@ const AJUSTE = `function ajustarDiagramas() {
       k.setAttribute('height', th * s);
       const d = document.createElement('div');
       d.className = 'hoja-diagrama ' + (hor ? 'h' : 'v');
+      if (hojas.length === 0 && titulos.length) {
+        const t = document.createElement('div');
+        t.className = 'titulos-diagrama';
+        titulos.forEach(e => t.appendChild(e));
+        d.appendChild(t);
+      }
       d.appendChild(k);
       const p = pie.cloneNode(true);
       if (n > 1) p.textContent = 'Hoja ' + (hojas.length + 1) + ' de ' + n + ' del diagrama (parte ' + (c + 1) + '-' + (f + 1) + ' de una cuadrícula de ' + cols + ' columnas y ' + filas + ' filas; se omiten las partes sin tablas). ' + p.textContent;
@@ -125,7 +136,7 @@ function convertir(md, n, ids) {
       const mos = mosaico ? ` data-mosaico="${mosaico}"` : '';
       h +=
         lang === 'mermaid' && dibujar
-          ? `<div class="mermaid-fig"${mos}><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Diagrama vectorial: amplíe el PDF para ver el detalle. Fuente: docs/datic/${CAPS[n - 1][0]}</div></div>`
+          ? `<div class="mermaid-fig"${mos}><pre class="mermaid">${esc(b.join('\n'))}</pre><div class="pie">Fuente: docs/datic/${CAPS[n - 1][0]}</div></div>`
           : lang === 'mermaid'
             ? `<div class="mermaid"><div class="nota">Diagrama (Mermaid). El dibujo se ve en el archivo del repositorio en GitHub; aquí, su texto:</div><pre>${esc(b.join('\n'))}</pre></div>`
             : `<pre>${esc(b.join('\n'))}</pre>`;
@@ -181,7 +192,13 @@ function convertir(md, n, ids) {
         let txt = m[3];
         i++;
         // une las líneas de continuación para que el énfasis (**…**) no se corte entre líneas
-        while (i < L.length && /^\s{2,}\S/.test(L[i]) && !/^\s*([-*]|\d+\.)\s+/.test(L[i]) && !/^\s*```/.test(L[i])) txt += ' ' + L[i++].trim();
+        while (
+          i < L.length &&
+          /^\s{2,}\S/.test(L[i]) &&
+          !/^\s*([-*]|\d+\.)\s+/.test(L[i]) &&
+          !/^\s*```/.test(L[i])
+        )
+          txt += ' ' + L[i++].trim();
         h += `<li>${enLinea(txt)}`;
       }
       while (pila.length) h += `</li></${pila.pop()[1]}>`;
@@ -239,15 +256,16 @@ h3 { font-size: 13.5pt; color: #0b3d6b; margin-top: 1.4em; } h4 { font-size: 11.
 h3, h4, h5 { page-break-after: avoid; }
 .fuente { font-size: 8.5pt; color: #777; margin-bottom: 1em; }
 table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: 8.5pt; page-break-inside: auto; }
-th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: break-word; } th { background: #e8eef5; }
+th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: normal; overflow-wrap: break-word; } th { background: #e8eef5; }
 tr { page-break-inside: avoid; }
-code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: break-all; }
+code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: normal; overflow-wrap: anywhere; }
 pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
 blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
 @page apaisada { size: Letter landscape; margin: 1.1cm 1.1cm 1.5cm; }
 @page vertical { size: Letter; margin: 1.1cm 1.1cm 1.5cm; }
 .mermaid-fig { break-before: page; break-after: page; text-align: center; } .mermaid-fig pre.mermaid { background: none; border: 0; }
 .hoja-diagrama { break-before: page; break-after: page; text-align: center; margin: 0; } .hoja-diagrama.h { page: apaisada; } .hoja-diagrama.v { page: vertical; }
+.titulos-diagrama { text-align: left; } .titulos-diagrama > :first-child { margin-top: 0; }
 .hoja-diagrama svg { display: block; margin: 0 auto; max-width: none !important; } .pie { font-size: 8pt; color: #555; font-style: italic; margin-top: .25em; }
 .mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
 .ruta { color: #666; font-size: 8.5pt; }
