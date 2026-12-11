@@ -32,14 +32,24 @@ export function revisarIndice(html) {
   if (!dir['connect-src']) p.push('la CSP debe limitar connect-src');
   if (/'unsafe-inline'|'unsafe-eval'|'unsafe-hashes'|(^|\s)\*(\s|;|$)/.test(csp))
     p.push("la CSP no debe permitir 'unsafe-inline', 'unsafe-eval' ni el comodín *");
+  // Comodines dentro de una dirección (https://*.dominio, servidor:*) abren dominios enteros
+  for (const [d, v] of Object.entries(dir))
+    for (const x of v)
+      if (x !== '*' && x.includes('*')) p.push(`${d} no debe usar comodines en direcciones (${x})`);
+  // Los guiones solo pueden venir del propio sitio: ningún dominio externo, nonce ni hash
+  if (dir['script-src'] && (dir['script-src'].length !== 1 || dir['script-src'][0] !== "'self'"))
+    p.push(`script-src debe ser solo 'self' (llegó: ${dir['script-src'].join(' ')})`);
   for (const d of ['script-src', 'connect-src', 'default-src'])
-    for (const v of dir[d] || []) if (/^(https?:|wss?:|data:|blob:)$/i.test(v)) p.push(`${d} no debe abrir el esquema completo ${v}`);
+    for (const v of dir[d] || [])
+      if (/^(https?:|wss?:|data:|blob:)$/i.test(v)) p.push(`${d} no debe abrir el esquema completo ${v}`);
   // Debe ir antes de cualquier guion o estilo, o no los cubre desde el principio
   const primerRecurso = html.search(/<script|<link rel="stylesheet"|<style/i);
-  if (primerRecurso >= 0 && meta.index > primerRecurso) p.push('la CSP debe ir antes del primer <script>, <style> o <link>');
+  if (primerRecurso >= 0 && meta.index > primerRecurso)
+    p.push('la CSP debe ir antes del primer <script>, <style> o <link>');
   // Sin guiones en línea (la CSP los bloquearía y la app no arrancaría)
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi))
-    if (!/\bsrc=/i.test(m[1]) || m[2].trim()) p.push('hay un <script> en línea: la CSP sin unsafe-inline lo bloquea');
+    if (!/\bsrc=/i.test(m[1]) || m[2].trim())
+      p.push('hay un <script> en línea: la CSP sin unsafe-inline lo bloquea');
   if (/<style\b/i.test(html)) p.push('hay un <style> en línea: la CSP sin unsafe-inline lo bloquea');
   if (/\son[a-z]+=/i.test(html)) p.push('hay un manejador en línea (onclick=…): la CSP lo bloquea');
   if (!/<meta name="referrer" content="strict-origin-when-cross-origin"\s*\/?>/i.test(html))
@@ -58,5 +68,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const x of problemas) console.error('  · ' + x);
     process.exit(1);
   }
-  console.log(`revisar-csp: CSP y política de referencia presentes y estrictas en ${path.relative(raiz, ruta)}`);
+  console.log(
+    `revisar-csp: CSP y política de referencia presentes y estrictas en ${path.relative(raiz, ruta)}`
+  );
 }

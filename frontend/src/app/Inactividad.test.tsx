@@ -80,6 +80,20 @@ describe('cierre por inactividad', () => {
     expect(alCerrar).not.toHaveBeenCalled();
   });
 
+  it('al salir (o desmontar) se apagan los temporizadores: no cierra ni avisa después', () => {
+    const alCerrar = vi.fn();
+    const { rerender, unmount } = render(<Prueba alCerrar={alCerrar} />);
+    avanzar(10 * MIN);
+    rerender(<Prueba activo={false} alCerrar={alCerrar} />);
+    avanzar(60 * MIN);
+    expect(alCerrar).not.toHaveBeenCalled();
+    expect(screen.queryByText('¿Sigue ahí?')).toBeNull();
+    rerender(<Prueba alCerrar={alCerrar} />);
+    unmount();
+    avanzar(60 * MIN);
+    expect(alCerrar).not.toHaveBeenCalled();
+  });
+
   it('App: tras 30 minutos sin actividad cierra SOLO esta sesión, vuelve al ingreso y lo avisa', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ shouldAdvanceTime: true });

@@ -82,6 +82,18 @@ describe('CSP · revisión del index.html construido (falla si se quita o se deb
         /unsafe|comodín/
       );
   });
+  it('un guion de otro dominio o una dirección con comodín: falla', () => {
+    expect(
+      revisarIndice(
+        indice(buena.replace("script-src 'self'", "script-src 'self' https://cdn.ajeno.example"))
+      ).join(' ')
+    ).toMatch(/script-src debe ser solo 'self'/);
+    expect(
+      revisarIndice(
+        indice(buena.replace("connect-src 'self'", "connect-src 'self' https://*.ajeno.example"))
+      ).join(' ')
+    ).toMatch(/comodines/);
+  });
   it('sin object-src none o sin referrer: falla', () => {
     expect(revisarIndice(indice(buena.replace("object-src 'none'", "object-src 'self'"))).join(' ')).toMatch(
       /object-src/

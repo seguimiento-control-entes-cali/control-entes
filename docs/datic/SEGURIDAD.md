@@ -567,9 +567,10 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
   propio sitio (`connect-src 'self'`). Se agrega `<meta name="referrer" content="strict-origin-when-cross-origin">`.
 - **La construcción falla sin CSP.** `npm run build` termina con `node scripts/revisar-csp.mjs`
   (`frontend/package.json:12`), que revisa el `index.html` construido: CSP presente y antes de cualquier recurso,
-  `default-src`/`script-src 'self'`, `object-src 'none'`, `base-uri` y `form-action 'self'`, sin `unsafe-*` ni
-  comodines, sin guiones ni manejadores en línea, y con la política de referencia. `publicar.yml` construye con
-  `npm run build`, así que una 3.0 sin CSP no se publica. Pruebas: `frontend/pruebas/csp.test.ts`.
+  `default-src 'self'`, `script-src` solo `'self'` (ningún dominio externo), `object-src 'none'`, `base-uri` y
+  `form-action 'self'`, sin `unsafe-*` ni comodines (tampoco dentro de una dirección, como `https://*.dominio`), sin
+  guiones ni manejadores en línea, y con la política de referencia. `publicar.yml` construye con `npm run build`, así
+  que una 3.0 sin CSP no se publica. Pruebas: `frontend/pruebas/csp.test.ts`.
 - **Comprobado en el navegador** (Chrome sin ventana, sobre las construcciones servidas en local): la app de prueba
   abre, se ingresa como Super administrador con su código, recorre nueve pantallas (Centro de mando, Requerimientos,
   Planes, Directorio, Histórico, Informe, Auditoría y otras) y lee un PDF con pdf.js y su worker sin ninguna violación de
