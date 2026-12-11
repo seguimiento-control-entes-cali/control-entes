@@ -146,8 +146,9 @@ Nunca se escriben valores en el repositorio; la única clave permitida en el có
 
 ## 5. Migración segura de los datos del piloto
 
-**Estado:** la restauración se probó **en el mismo proyecto de prueba** (huellas de datos y de auditoría idénticas antes y
-después); el traslado **a otro servidor nunca se ha probado**.
+**Estado:** la restauración de datos se probó **en el mismo proyecto de prueba** (huellas de datos y de auditoría idénticas
+antes y después). El traslado **a otro servidor**, cuentas incluidas, está probado de punta a punta en PostgreSQL con datos
+ficticios, hacia Supabase y hacia un servidor propio; el ensayo contra un proyecto real se hace en el traslado con DATIC.
 
 ### 5.1 Qué hay que trasladar y con qué
 
@@ -156,23 +157,47 @@ después); el traslado **a otro servidor nunca se ha probado**.
 | Datos de las tablas                  | Copia de la función `respaldo` → `scripts/restaurar-respaldo.mjs` → `restaurar.sql` (una transacción) | Sí, en el mismo proyecto |
 | Archivos de `soportes` y `archivo`   | ZIP con manifiesto o copia externa → `scripts/restaurar-archivos.mjs` (comprueba cada huella) | Por verificar |
 | Plantillas de oficio                 | **Ninguna**: no están en ninguna copia                                      | —                  |
-| Cuentas (`auth.users`, factores MFA) | **Ninguna**: la copia no incluye usuarios de Auth                           | —                  |
+| Cuentas (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: exportar → importar (antes de los datos) → verificar | Sí, en PostgreSQL con cuentas ficticias |
 
-### 5.2 El problema de las cuentas
+### 5.2 Las cuentas: se trasladan con sus mismos identificadores
 
-Los perfiles usan el identificador de `auth.users`. Si las cuentas se recrean por invitación, tendrían identificadores
-nuevos que no coinciden. **[Recomendación]**, no probado: trasladar el esquema `auth` conservando identificadores (por ejemplo
-con `pg_dump`/`pg_restore`) antes de restaurar los datos. Cuál método aplica: **por verificar** con DATIC en un ensayo.
+Cada perfil usa el identificador (`uuid`) de su cuenta, 17 columnas guardan el `uuid` de quien actuó y la auditoría lo incluye
+en la huella SHA-256 de cada fila. Si las cuentas se recrearan por invitación tendrían identificadores nuevos: los datos
+quedarían huérfanos y la cadena de auditoría no se podría corregir. Por eso las cuentas **se trasladan, no se recrean**, con
+el método que documenta Supabase (el esquema `auth` viaja con la huella (hash) de las contraseñas y nadie tiene que cambiarlas):
+
+| Paso | Herramienta (`scripts/trasladar-cuentas/`) | Qué hace |
+| ---- | ------------------------------------------- | -------- |
+| 1 | `exportar.sql` (origen, solo lectura) | Cuentas, identidades y segundos factores verificados, con su `uuid`, la huella bcrypt de la contraseña y la semilla TOTP. Sin sesiones ni tokens. |
+| 2 | `armar-importar.mjs` + `importar.sql` (destino) | Inserta en una transacción conservando los `uuid`, sin disparar la creación automática de perfiles; idempotente; se detiene si encuentra cuentas creadas con otro `uuid`. |
+| 3 | `restaurar.sql` (destino) | Perfiles y datos, con los mismos `uuid` de autoría. |
+| 4 | `verificar.sql` (origen y destino) | Misma fila en los dos lados: 0 perfiles sin cuenta, 0 cuentas sin perfil, 0 autorías huérfanas y cadena íntegra. |
+
+**Prueba:** en PostgreSQL (PGlite) con cuentas ficticias, hacia un destino Supabase y hacia un servidor propio sin Supabase
+(con un esquema mínimo que el repositorio incluye): mismos identificadores, contraseñas y segundo factor válidos, cadena de
+auditoría íntegra y verificación idéntica al origen; el caso de cuentas recreadas con identificadores nuevos se detecta; cada guarda de la importación
+se prueba por separado. 93 verificaciones correctas en las dos zonas horarias.
+
+**Seguridad:** el archivo exportado es **secreto** (huellas de contraseñas y semillas TOTP): solo en el computador de quien
+traslada, nunca en el repositorio ni por correo, y se borra al terminar.
+
+**Servidor propio sin Supabase:** la base y las cuentas se trasladan igual; falta un servicio de ingreso propio en el
+backend (contraseña bcrypt, código TOTP y token firmado con clave propia publicada como JWKS), que hoy no existe porque el
+backend solo verifica los tokens de Supabase. Está diseñado en el documento técnico; la alternativa sin código nuevo es
+Supabase autoalojado.
+
+**Por verificar en el ensayo con DATIC:** las columnas de Auth de la versión de destino, el permiso para escribir en el
+esquema `auth` y si la semilla TOTP viaja cifrada (si no sirve, la persona registra su segundo factor de nuevo).
 
 ### 5.3 Procedimiento propuesto (ensayar primero en un servidor de prueba)
 
 1. Congelar el uso y hacer una copia a mano al cerrar la ventana.
-2. Medir «antes»: conteos, huellas y verificación de la cadena de auditoría.
+2. Medir «antes»: conteos, huellas, verificación de la cadena de auditoría y `verificar.sql` de cuentas.
 3. Descargar la copia de datos, el ZIP de archivos con su manifiesto y las plantillas.
 4. Instalar la base vacía en el destino (§3.2).
-5. Trasladar las cuentas con el método ensayado (§5.2).
+5. Trasladar las cuentas **antes** de los datos (§5.2); no crear ninguna cuenta en el destino antes de este paso.
 6. Restaurar datos y archivos.
-7. Medir «después»: mismos conteos, 0 huellas distintas y 0 eslabones rotos.
+7. Medir «después»: mismos conteos, 0 huellas distintas, 0 eslabones rotos y la misma fila de `verificar.sql` que en el origen.
 8. Configurar funciones, secretos, tareas y Auth; reconstruir la 3.0 apuntando al destino.
 9. Probar con usuarios reales de cada rol antes de abrir; dejar el origen en solo lectura y rotar sus llaves (§7).
 
@@ -220,7 +245,7 @@ final, revocar las claves del origen y retirarlo cuando DATIC lo autorice.
 
 1. Instalación completa desde cero con todos los scripts en un Supabase vacío.
 2. Supabase autoalojado: claves de firma, formato de la clave pública, `pg_cron`, `pg_net` y Vault.
-3. Método para trasladar `auth.users` y los factores MFA conservando identificadores.
+3. Traslado de cuentas contra un proyecto real (probado en PostgreSQL; §5.2).
 4. Una restauración real de archivos.
 5. Recursos del servidor para 240 usuarios a la vez con 100 veces el volumen de hoy, y repetir la prueba de carga con el
    backend en Render.
