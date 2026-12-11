@@ -6,7 +6,13 @@ import type { Datos } from './contratos';
 import type { Entorno } from '../config/entorno';
 import { ALMACEN_SESION } from '../config/sesion';
 import { datosDemo } from './demo';
-import { crearClienteSupabase, datosSupabase, tokenDeAcceso, type ClienteSupabase } from './supabase';
+import {
+  crearClienteSupabase,
+  datosSupabase,
+  tokenDeAcceso,
+  type AlmacenSesion,
+  type ClienteSupabase
+} from './supabase';
 import { crearClienteApi, type Pedidor } from './api/cliente';
 import { datosApi } from './api';
 import { conInterruptor, crearAvisador } from './api/combinar';
@@ -28,8 +34,9 @@ export function crearDatos(entorno: Entorno): Datos {
  */
 export function almacenSesion(
   eleccion: 'local' | 'pestana',
-  pestana: () => Storage | undefined = () => globalThis.sessionStorage
-): Storage | undefined {
+  pestana: () => AlmacenSesion | undefined = () =>
+    (globalThis as { sessionStorage?: AlmacenSesion }).sessionStorage
+): AlmacenSesion | undefined {
   if (eleccion !== 'pestana') return undefined;
   try {
     return pestana() ?? undefined;

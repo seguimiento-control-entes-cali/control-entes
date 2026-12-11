@@ -50,7 +50,11 @@ import {
 export type ClienteSupabase = SupabaseClient<Database>;
 
 /** Almacén de la sesión (getItem/setItem/removeItem, como localStorage o sessionStorage). */
-export type AlmacenSesion = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export interface AlmacenSesion {
+  getItem(clave: string): string | null;
+  setItem(clave: string, valor: string): void;
+  removeItem(clave: string): void;
+}
 
 /**
  * Sin `almacen`, supabase-js guarda la sesión en localStorage (clave sb-<proyecto>-auth-token), como siempre. Con
