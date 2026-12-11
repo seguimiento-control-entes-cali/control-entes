@@ -284,6 +284,7 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | Rediseñar el registro de la suscripción con las dos firmas del PM_01 (ordenador del gasto y Alcalde) y el plan firmado que carga la dependencia: script 51, 3.0, pruebas y documentos | `feat/suscripcion-dos-firmas` |
 | 9-dic-2026 | Validador | Opus | Validar el PR #162 (script 51, dos firmas del PM_01 y plan firmado): puesta al día con main, 26 mutaciones en PGlite, regla H3 agregada al 51, 3.0 sin el 51 y formulario «Editar plan», backend; informe en VALIDACION_PR_162.md | PR #162 |
 | 10-dic-2026 | Implementador | Opus | Revisión editorial del expediente ejecutivo para DATIC (exactitud de Edge Functions, arquitectura más clara, pendientes en el capítulo 8, sin duplicados ni historial; PDF de 55 a 52 páginas); informe en INFORME_REVISION_EDITORIAL_10DIC.md | `docs/expediente-editorial-10dic`, PR #179 |
+| 10-dic-2026 | Validador | Opus | Validar la revisión editorial del expediente ejecutivo (PR #179): diff contra 34c3c01, «por verificar» y matriz de roles sin pérdida, exactitud contra scripts y código, cifras y términos en el texto del PDF, 52 páginas revisadas como imagen; corrigió el capítulo 8 (puntos técnicos por verificar) y Respaldos (cuentas sin copia); informe en VALIDACION_REVISION_EDITORIAL_10DIC.md | `docs/expediente-editorial-10dic`, PR #179 |
 
 ## Excluido (no es de este proyecto)
 
