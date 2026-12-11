@@ -113,19 +113,7 @@ define dos cuentas institucionales y un custodio de secretos; se invitan como du
 dos pasos; se entregan y rotan los secretos que solo están en un lugar (en especial la frase de cifrado de la copia
 externa); se baja la cuenta personal a un rol sin administración.
 
-## 9. Terceros y transferencia internacional
-
-| Proveedor            | Qué hace                                         | Qué datos recibe                                 | Región                         |
-| -------------------- | ------------------------------------------------ | ------------------------------------------------ | ------------------------------ |
-| Supabase             | Base, autenticación, archivos, funciones         | **Todos** los datos de la app                    | Estados Unidos (East US)       |
-| GitHub (Microsoft)   | Código, publicación, tareas y copia externa      | Código; copia externa **cifrada**                | Por verificar                  |
-| Render               | Backend en preproducción                         | Solo datos ficticios de la base de prueba        | Virginia (EE. UU.)             |
-| Anthropic (Claude)   | Herramienta de IA usada para **desarrollar** la app | Lo tratado en las conversaciones de desarrollo | Por verificar                  |
-| Correo SMTP          | **No configurado** hoy                           | —                                                | Lo define DATIC                |
-
-Si aplica la transferencia internacional de la Ley 1581 y qué documento la ampara lo decide Jurídica.
-
-## 10. Uso de inteligencia artificial y datos de producción
+## 9. Uso de inteligencia artificial y datos de producción
 
 **La app se desarrolló con inteligencia artificial (Claude, de Anthropic, mediante Claude Code) y al funcionar no usa IA:**
 ni la 3.0, ni el backend, ni la base llaman a un servicio de IA, y no hay librerías de IA en sus dependencias.
@@ -144,7 +132,7 @@ la responsable y ensayadas antes en la base de prueba.
 **Regla propuesta a futuro [Propuesta]:** la IA trabaja solo con la base de prueba y datos ficticios; en producción, solo
 conteos y huellas, sin columnas con datos personales; toda ejecución en producción con un ticket de cambio.
 
-## 11. Transferencia de conocimiento y soporte [Propuesta]
+## 10. Transferencia de conocimiento y soporte [Propuesta]
 
 | Sesión | Tema                                             | Práctica                                                      |
 | ------ | ------------------------------------------------ | ------------------------------------------------------------- |
@@ -156,19 +144,3 @@ conteos y huellas, sin columnas con datos personales; toda ejecución en producc
 
 Soporte (hoy sin acuerdo escrito): primer nivel (uso) en la Oficina de la Secretaría Privada; segundo nivel (técnico,
 caídas, cuentas) en DATIC; tiempos de respuesta por acordar.
-
-## 12. Glosario
-
-| Término                      | Qué es                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| RLS                          | Seguridad por fila de PostgreSQL: la base decide qué ve y cambia cada usuario.           |
-| `anon` / `authenticated`     | Quien no ha iniciado sesión / quien ya inició sesión.                                    |
-| `security definer`           | Función que corre con los permisos de su dueño; por eso revisa el rol por dentro.        |
-| `aal2` / MFA / TOTP          | Sesión con contraseña **y** código de dos pasos de una app autenticadora.               |
-| Edge Function                | Función del servidor de Supabase escrita en Deno.                                        |
-| Vault                        | Bóveda de secretos dentro de la base de Supabase.                                        |
-| `service_role`               | Clave que salta la RLS; solo en el servidor, nunca en el navegador.                      |
-| Clave publicable             | Clave pública (`sb_publishable_…`); puede ir en la app porque la RLS protege los datos. |
-| PWA                          | Aplicación web que se instala en el celular y abre sin conexión.                         |
-| RPO / RTO                    | Cuánto dato se puede perder / en cuánto tiempo se recupera el servicio.                  |
-| Script numerado              | Archivo `supabase/NN_*.sql` que cambia la base, se puede repetir y se verifica al final. |
