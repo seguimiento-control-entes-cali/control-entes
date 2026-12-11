@@ -38,7 +38,8 @@ vigencia de las bases de datos.
 | Ley 1712 de 2014, arts. 9 lit. c, 6 lit. c y 18 lit. a | Publicar directorio con cargo, correo y teléfono del despacho; información clasificada; intimidad «bajo las limitaciones propias que impone la condición de servidor público» | https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=56882 |
 
 Nota: el portal de Función Pública advierte que no garantiza la vigencia de los textos; Jurídica confirma la vigencia
-con el Diario Oficial o SUIN-Juriscol.
+con el Diario Oficial o SUIN-Juriscol. En particular, la misma página indica que la Ley 1712 de 2014 fue modificada por la
+Ley 2195 de 2022: Jurídica confirma que los literales citados (arts. 6 lit. c, 9 lit. c y 18 lit. a) siguen vigentes.
 
 ## 3. Identificación de la base de datos
 

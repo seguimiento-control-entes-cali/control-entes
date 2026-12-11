@@ -26,7 +26,7 @@ una copia de seguridad) se suprimen cuando dejan de ser necesarios.
 | Requerimientos y su respuesta | `requerimientos`, PDF en el depósito `soportes` | Sin borrado por antigüedad | `supabase/01_schema.sql:89` |
 | Histórico de requerimientos | `historico_requerimientos` | Se recarga por vigencia desde Excel (borra y reinserta la vigencia) | `supabase/16_carga_excel.sql:63` |
 | Planes de mejoramiento | `pm_*` | Sin borrado por antigüedad; lo eliminado va a una papelera restaurable | `docs/RESPALDOS.md` («Papelera») |
-| Archivo documental | `archivo_documentos` y depósito `archivo` | Papelera; solo el Super administrador elimina definitivamente | `supabase/20_norma_cgsc_y_memoria.sql:172`; `docs/RESPALDOS.md` |
+| Archivo documental | `archivo_documentos` y depósito `archivo` | Papelera; solo el Super administrador elimina definitivamente | `supabase/20_norma_cgsc_y_memoria.sql:172` (tabla), `:204-205` (borrado definitivo solo admin), `:169-170` (archivo en Storage); `docs/RESPALDOS.md` |
 | Cuentas de usuario | `profiles` y Auth | No se borran: se desactivan | `supabase/functions/gestion-cuentas/index.ts:298-307` |
 | Ingresos | `accesos` | Sin borrado | `supabase/05_actividad_informes.sql:6-10` |
 | Auditoría | `audit_log` | **Inmutable**: la base rechaza modificar o borrar filas | `supabase/01_schema.sql:153-164`, `:215` |
