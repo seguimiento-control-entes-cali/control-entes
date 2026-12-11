@@ -281,6 +281,30 @@ export interface Database {
         };
         Relationships: [];
       };
+      descargas: {
+        Row: {
+          id: number;
+          deposito: string;
+          ruta: string;
+          usuario: string;
+          creado: string;
+        };
+        Insert: {
+          id?: never;
+          deposito: string;
+          ruta: string;
+          usuario: string;
+          creado?: string;
+        };
+        Update: {
+          id?: never;
+          deposito?: string;
+          ruta?: string;
+          usuario?: string;
+          creado?: string;
+        };
+        Relationships: [];
+      };
       directorio: {
         Row: {
           id: number;
@@ -1520,6 +1544,13 @@ export interface Database {
           p_observacion: string;
         };
         Returns: undefined;
+      };
+      registrar_descarga: {
+        Args: {
+          p_deposito: string;
+          p_ruta: string;
+        };
+        Returns: number;
       };
       registrar_error_app: {
         Args: {

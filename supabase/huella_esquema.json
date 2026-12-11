@@ -42,6 +42,11 @@
     },
     {
       "rls": true,
+      "tabla": "descargas",
+      "rls_forzado": false
+    },
+    {
+      "rls": true,
       "tabla": "directorio",
       "rls_forzado": false
     },
@@ -268,6 +273,21 @@
       "tabla": "dependencias",
       "nombre": "dependencias_pkey",
       "definicion": "CREATE UNIQUE INDEX dependencias_pkey ON public.dependencias USING btree (id)"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "descargas_pkey",
+      "definicion": "CREATE UNIQUE INDEX descargas_pkey ON public.descargas USING btree (id)"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "idx_descargas_objeto",
+      "definicion": "CREATE INDEX idx_descargas_objeto ON public.descargas USING btree (deposito, ruta)"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "idx_descargas_usuario_creado",
+      "definicion": "CREATE INDEX idx_descargas_usuario_creado ON public.descargas USING btree (usuario, creado DESC)"
     },
     {
       "tabla": "directorio",
@@ -1076,6 +1096,41 @@
       "tabla": "dependencias",
       "columna": "telefono",
       "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "timestamp with time zone",
+      "tabla": "descargas",
+      "columna": "creado",
+      "defecto": "now()"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "descargas",
+      "columna": "deposito",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "bigint",
+      "tabla": "descargas",
+      "columna": "id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "descargas",
+      "columna": "ruta",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "uuid",
+      "tabla": "descargas",
+      "columna": "usuario",
+      "defecto": null
     },
     {
       "nula": false,
@@ -3060,6 +3115,16 @@
       "seguridad_definidor": true
     },
     {
+      "md5": "13fed81238319040c5a0d4ccbfe8462e",
+      "nombre": "descargas_sellar",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "1551911ea14aca204fef48080f7b6bf6",
       "nombre": "directorio_validar",
       "devuelve": "trigger",
@@ -3434,6 +3499,16 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "b53742f04e68db54a3845788bc06b1fe",
+      "nombre": "registrar_descarga",
+      "devuelve": "bigint",
+      "argumentos": "p_deposito text, p_ruta text",
+      "configuracion": [
+        "search_path=public"
+      ],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "094160aedfbdbe1c9cabebd1c88d3ccc",
       "nombre": "registrar_error_app",
       "devuelve": "void",
@@ -3680,6 +3755,28 @@
       "usando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)",
       "permisiva": "PERMISSIVE",
       "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
+    },
+    {
+      "orden": "SELECT",
+      "roles": [
+        "authenticated"
+      ],
+      "tabla": "descargas",
+      "nombre": "descargas_leer",
+      "usando": "((( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text])) OR ((( SELECT current_rol() AS current_rol) IS NOT NULL) AND (usuario = ( SELECT auth.uid() AS uid))))",
+      "permisiva": "PERMISSIVE",
+      "verificando": null
+    },
+    {
+      "orden": "INSERT",
+      "roles": [
+        "authenticated"
+      ],
+      "tabla": "descargas",
+      "nombre": "descargas_registrar",
+      "usando": null,
+      "permisiva": "PERMISSIVE",
+      "verificando": "((usuario = ( SELECT auth.uid() AS uid)) AND (( SELECT current_rol() AS current_rol) IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM storage.objects o\n  WHERE ((o.bucket_id = descargas.deposito) AND (o.name = descargas.ruta)))))"
     },
     {
       "orden": "INSERT",
@@ -4171,6 +4268,16 @@
       "definicion": "CREATE TRIGGER trg_audit_immutable_trunc BEFORE TRUNCATE ON public.audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_block_changes()"
     },
     {
+      "tabla": "config",
+      "nombre": "trg_audit_config",
+      "definicion": "CREATE TRIGGER trg_audit_config AFTER INSERT OR DELETE ON public.config FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "config",
+      "nombre": "trg_audit_config_upd",
+      "definicion": "CREATE TRIGGER trg_audit_config_upd AFTER UPDATE ON public.config FOR EACH ROW WHEN (((to_jsonb(old.*) - ARRAY['respaldo_ultimo'::text, 'respaldo_ultimo_detalle'::text, 'resumen_ultimo'::text, 'resumen_ultimo_detalle'::text, 'avisos_ultimo'::text, 'avisos_ultimo_detalle'::text]) IS DISTINCT FROM (to_jsonb(new.*) - ARRAY['respaldo_ultimo'::text, 'respaldo_ultimo_detalle'::text, 'resumen_ultimo'::text, 'resumen_ultimo_detalle'::text, 'avisos_ultimo'::text, 'avisos_ultimo_detalle'::text]))) EXECUTE FUNCTION audit_trigger()"
+    },
+    {
       "tabla": "cruce_revision",
       "nombre": "trg_audit_cruce",
       "definicion": "CREATE TRIGGER trg_audit_cruce AFTER INSERT OR DELETE OR UPDATE ON public.cruce_revision FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -4189,6 +4296,16 @@
       "tabla": "dependencias",
       "nombre": "trg_audit_deps",
       "definicion": "CREATE TRIGGER trg_audit_deps AFTER INSERT OR UPDATE ON public.dependencias FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "trg_audit_descargas",
+      "definicion": "CREATE TRIGGER trg_audit_descargas AFTER INSERT ON public.descargas FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "trg_descargas_sellar",
+      "definicion": "CREATE TRIGGER trg_descargas_sellar BEFORE INSERT ON public.descargas FOR EACH ROW EXECUTE FUNCTION descargas_sellar()"
     },
     {
       "tabla": "directorio",
@@ -4491,6 +4608,21 @@
       "tabla": "dependencias",
       "nombre": "dependencias_pkey",
       "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "descargas_deposito_check",
+      "definicion": "CHECK ((deposito = ANY (ARRAY['soportes'::text, 'archivo'::text, 'plantillas'::text, 'respaldos'::text])))"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "descargas_pkey",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "descargas",
+      "nombre": "descargas_ruta_check",
+      "definicion": "CHECK (((length(ruta) >= 1) AND (length(ruta) <= 1024)))"
     },
     {
       "tabla": "directorio",
@@ -5093,6 +5225,11 @@
       "rol": "authenticated",
       "tabla": "dependencias",
       "permiso": "UPDATE"
+    },
+    {
+      "rol": "authenticated",
+      "tabla": "descargas",
+      "permiso": "SELECT"
     },
     {
       "rol": "authenticated",
@@ -5775,6 +5912,11 @@
       "rol": "service_role",
       "funcion": "profiles_activar_guard",
       "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "registrar_descarga",
+      "argumentos": "p_deposito text, p_ruta text"
     },
     {
       "rol": "authenticated",

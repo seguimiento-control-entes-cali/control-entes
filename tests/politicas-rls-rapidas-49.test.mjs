@@ -64,7 +64,8 @@ async function fallar(d, sql) {
   }
 }
 const POLITICAS = `select schemaname || '.' || tablename || ' · ' || policyname as k, schemaname, tablename, policyname, cmd,
-  roles::text as roles, permissive, qual, with_check from pg_policies where schemaname in ('public', 'storage') order by 1`;
+  roles::text as roles, permissive, qual, with_check from pg_policies where schemaname in ('public', 'storage')
+  and not (schemaname = 'public' and tablename = 'descargas') order by 1`; // descargas: tabla del 53, posterior al 49 (nace con (select …))
 async function politicas(d) {
   const m = new Map();
   for (const p of (await d.query(POLITICAS)).rows) m.set(p.k, p);

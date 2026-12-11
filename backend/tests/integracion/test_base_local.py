@@ -14,7 +14,7 @@ async def test_la_instalacion_termino_sin_tablas_faltantes(conexion_admin: async
     tablas = await conexion_admin.fetchval(
         "select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'"
     )
-    assert tablas == 27
+    assert tablas == 28  # 27 de los scripts 01 a 51 y descargas del 53
     sin_rls = await conexion_admin.fetchval(
         "select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'"
         " and not relrowsecurity"

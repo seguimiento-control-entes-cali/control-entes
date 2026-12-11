@@ -14,8 +14,14 @@
 // Formato 3 (supabase/23): cada tabla se guarda como el texto JSON que genera PostgreSQL (respaldo_lote), sin
 // pasar por números de JavaScript, para conservar exactos los decimales (100.00 no se vuelve 100) y, con ellos,
 // las huellas de la auditoría. Si el script 23 no se ha ejecutado, la copia se hace en el formato 2 y queda un aviso.
+//
+// Cifrado (cifrado.js): si existe el secreto RESPALDO_CLAVE (frase de 20 caracteres o más), el .json.gz se guarda
+// cifrado con AES-256-GCM (clave derivada por PBKDF2-SHA-256, 200.000 iteraciones). El nombre del archivo no cambia;
+// el contenido empieza por la marca CEAES1. Sin el secreto (o con una frase corta) la copia se guarda como antes, sin
+// cifrar, y queda un aviso en eventos_sistema. Descifrar: RESPALDO_CLAVE=<frase> node scripts/restaurar-respaldo.mjs ….
 // =====================================================================
 import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
+import { cifrar, problemaFrase } from './cifrado.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -64,6 +70,7 @@ Deno.serve(async req => {
   const URL = Deno.env.get('SUPABASE_URL')!;
   const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const CLAVE = Deno.env.get('RESUMEN_CLAVE') ?? '';
+  const FRASE = Deno.env.get('RESPALDO_CLAVE') ?? '';
   const db = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
   const evento = (nivel: string, mensaje: string, detalle: Record<string, unknown>, usuario: string) =>
     db.from('eventos_sistema').insert({ origen: 'respaldo', nivel, mensaje, detalle, usuario });
@@ -138,8 +145,16 @@ Deno.serve(async req => {
     };
     if (version === 2)
       await evento('aviso', 'Copia en formato 2: falta ejecutar supabase/23_respaldo_texto.sql', { motivo: prueba.error?.message ?? '' }, usuario);
-    const bytes = await gzip(JSON.stringify(copia));
+    const comprimido = await gzip(JSON.stringify(copia));
+    const sinCifrar = problemaFrase(FRASE);
+    const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);
+    // Sin el secreto, la copia sale exactamente como antes (sin aviso diario en Configuración). Con un secreto que no
+    // sirve (frase corta) se guarda sin cifrar y queda un aviso: es un error de configuración que hay que ver.
+    if (sinCifrar && FRASE !== '')
+      await evento('aviso', 'Copia guardada SIN cifrar: ' + sinCifrar, { secreto: 'RESPALDO_CLAVE' }, usuario);
     const nombre = `respaldo_${sello()}.json.gz`;
+    // Cifrada o no, se sube como application/gzip: el depósito solo admite application/gzip y application/json
+    // (supabase/17_respaldos_y_monitoreo.sql:18); la copia cifrada se reconoce por su marca CEAES1, no por el tipo.
     const { error: eSubir } = await db.storage.from('respaldos').upload(nombre, bytes, { contentType: 'application/gzip', upsert: true });
     if (eSubir) throw new Error('No se pudo guardar el archivo: ' + eSubir.message);
 
@@ -149,10 +164,10 @@ Deno.serve(async req => {
     if (viejos.length) await db.storage.from('respaldos').remove(viejos);
 
     const total = Object.values(conteo).reduce((a, b) => a + b, 0);
-    const detalle = `${nombre}: ${total} registros en ${Object.keys(conteo).length} tablas, ${(bytes.length / 1024).toFixed(0)} KB`;
+    const detalle = `${nombre}: ${total} registros en ${Object.keys(conteo).length} tablas, ${(bytes.length / 1024).toFixed(0)} KB${sinCifrar ? '' : ', cifrada'}`;
     await db.from('config').update({ respaldo_ultimo: new Date().toISOString(), respaldo_ultimo_detalle: detalle }).eq('id', 1);
-    await evento('info', 'Copia de seguridad creada', { archivo: nombre, formato: version, conteo, kb: Math.round(bytes.length / 1024) }, usuario);
-    return responder({ ok: true, archivo: nombre, formato: version, registros: total, conteo, kb: Math.round(bytes.length / 1024), borrados: viejos.length });
+    await evento('info', 'Copia de seguridad creada', { archivo: nombre, formato: version, cifrada: !sinCifrar, conteo, kb: Math.round(bytes.length / 1024) }, usuario);
+    return responder({ ok: true, archivo: nombre, formato: version, cifrada: !sinCifrar, registros: total, conteo, kb: Math.round(bytes.length / 1024), borrados: viejos.length });
   } catch (e) {
     const msg = (e as Error).message;
     console.error('Error en la copia de seguridad:', msg);
