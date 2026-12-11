@@ -151,8 +151,9 @@ Deno.serve(async req => {
     if (sinCifrar)
       await evento('aviso', 'Copia guardada SIN cifrar: ' + sinCifrar, { secreto: 'RESPALDO_CLAVE' }, usuario);
     const nombre = `respaldo_${sello()}.json.gz`;
-    const tipo = sinCifrar ? 'application/gzip' : 'application/octet-stream';
-    const { error: eSubir } = await db.storage.from('respaldos').upload(nombre, bytes, { contentType: tipo, upsert: true });
+    // Cifrada o no, se sube como application/gzip: el depósito solo admite application/gzip y application/json
+    // (supabase/17_respaldos_y_monitoreo.sql:18); la copia cifrada se reconoce por su marca CEAES1, no por el tipo.
+    const { error: eSubir } = await db.storage.from('respaldos').upload(nombre, bytes, { contentType: 'application/gzip', upsert: true });
     if (eSubir) throw new Error('No se pudo guardar el archivo: ' + eSubir.message);
 
     // 4. Conservar solo las más recientes

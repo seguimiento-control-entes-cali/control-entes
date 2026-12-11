@@ -191,6 +191,9 @@ const V3 = {
   assert.ok(funcion.includes('const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);')); ok();
   assert.ok(funcion.includes("evento('aviso', 'Copia guardada SIN cifrar: '")); ok();
   assert.ok(funcion.includes('const nombre = `respaldo_${sello()}.json.gz`;')); ok();
+  // El depósito respaldos solo admite application/gzip y application/json (17:18): la copia cifrada se sube como gzip
+  assert.ok(funcion.includes("upload(nombre, bytes, { contentType: 'application/gzip', upsert: true })")); ok();
+  assert.ok(/allowed_mime_types\)\s*\nvalues \('respaldos', 'respaldos', false, 52428800, array\['application\/gzip', 'application\/json'\]\)/.test(fs.readFileSync(path.join(RAIZ, 'supabase', '17_respaldos_y_monitoreo.sql'), 'utf8'))); ok();
   // Para pegar en el panel: el archivo unido trae el cifrado sin «export» ni el import local
   const { unir } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'funcion-para-pegar.mjs')).href);
   const unido = unir('respaldo');

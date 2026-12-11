@@ -161,6 +161,25 @@ y la nota de instalación dice «para la copia diaria, ejecute 21_programar_tare
    secreto, se detiene sin cambiar nada. En un proyecto donde la tarea ya existe como semanal se usa el script 38.
 4. En la app: *Crear copia ahora* y comprobar que aparece en la lista.
 
+## Cifrado de la copia dentro de Supabase (secreto RESPALDO_CLAVE)
+La función `respaldo` cifra el archivo si existe el secreto de la función **`RESPALDO_CLAVE`** (Edge Functions →
+Secrets), una frase de **20 caracteres o más** que solo conocen la responsable y DATIC, guardada fuera del equipo (si se
+pierde, las copias cifradas con ella no se pueden abrir).
+
+- **Esquema:** AES-256-GCM (cifra y comprueba que nadie cambió el archivo) con clave derivada de la frase por
+  PBKDF2-SHA-256 y 200.000 iteraciones, sal aleatoria de 16 bytes e iv de 12 bytes por copia
+  (`supabase/functions/respaldo/cifrado.js`). El archivo empieza por la marca `CEAES1`.
+- **El nombre no cambia** (`respaldo_AAAA-MM-DD_HHMM.json.gz`): la lista de copias de la 3.0 y la 2.6.2, el backend y la
+  conservación de 14 copias reconocen las copias por ese nombre. El evento «Copia de seguridad creada» dice `cifrada: true`.
+- **Sin el secreto (o con una frase de menos de 20 caracteres)** la copia se guarda como siempre, sin cifrar, y queda un
+  evento `aviso` «Copia guardada SIN cifrar: …» en `eventos_sistema`: nunca se pierde una copia por falta de la frase.
+- **Para encenderlo:** crear el secreto (lo hace la responsable en el panel; nadie lo escribe en archivos ni mensajes) y
+  volver a desplegar la función (con la CLI sube `index.ts` y `cifrado.js`; para pegar en el editor del panel:
+  `node scripts/funcion-para-pegar.mjs respaldo`). Hacerlo primero en `control-entes-prueba`.
+- **Copia externa de GitHub:** sigue igual; copia el archivo tal como está (cifrado o no) y lo vuelve a cifrar con
+  `RESPALDO_CLAVE_CIFRADO` (openssl). Pueden ser la misma frase o dos distintas; para restaurar se necesitan las dos.
+- **Descargar desde Configuración:** el archivo descargado viene cifrado; se abre solo con el script de restauración.
+
 ## Secretos de la bóveda (Vault) para las tareas programadas
 Las tareas programadas no tienen escrita la dirección del proyecto ni la clave: las leen de la bóveda cada vez
 que corren. Se necesitan dos secretos:
@@ -192,7 +211,12 @@ mensajes.
 
 ## Restaurar
 1. Descargar la copia (`respaldo_….json.gz`).
-2. Generar el SQL de restauración:
+2. Generar el SQL de restauración. Si la copia está cifrada (empieza por `CEAES1`), poner antes la frase en la variable
+   de entorno `RESPALDO_CLAVE` (nunca en la línea de órdenes ni en archivos: quedaría en el historial). En PowerShell (5.1 o 7),
+   sin que la frase se vea ni quede en el historial:
+   `$s = Read-Host "Frase" -AsSecureString; $env:RESPALDO_CLAVE = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))`
+   y, al terminar, `Remove-Item Env:RESPALDO_CLAVE`. Sin la frase, o con otra, el script se detiene con un
+   mensaje claro y no escribe SQL. Una copia sin cifrar no la necesita:
    ```
    node scripts/restaurar-respaldo.mjs respaldo_2026-10-25_2300.json.gz
    node scripts/restaurar-respaldo.mjs respaldo_2026-10-25_2300.json.gz --tablas requerimientos,pm_acciones

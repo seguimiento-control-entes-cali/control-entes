@@ -43,10 +43,10 @@
 | Permisos por rol y dependencia | **Cubierto (técnico)**                            | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                                                                                                                            |
 | Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026)**                | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). El caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` lo corrigió el script 47 (§4.3). |
 | Secretos                       | **Cubierto**                                      | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                                                                                     |
-| Auditoría                      | **Cubierto, con límites**                         | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                                                                                                                                  |
+| Auditoría                      | **Cubierto, con límites**                         | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) listos y probados en el repositorio; se aplican al ejecutarlos en Supabase y la 3.0 debe llamar a la función (§6). |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**              | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                                   |
 | Cabeceras y CSP                | **No implementado**                               | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                                                                                                                                   |
-| Fuerza bruta                   | **Por verificar**                                 | Depende de los límites de Supabase Auth (panel); la app no bloquea cuentas (§7.7).                                                                                                                                                                                                                                                                |
+| Fuerza bruta                   | **Cubierto por Supabase Auth, sin bloqueo de cuenta** | Supabase limita por dirección IP el inicio de sesión (150 cada 5 min), la verificación del código de dos pasos (15 por minuto) y los correos; no documenta bloqueo de cuentas. El backend no recibe contraseñas (§7.7). |
 | Dependencias                   | **0 vulnerabilidades en lo que llega al usuario** | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 6 en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta) (§8).                                                                                                          |
 | Avisos de Supabase             | **54 avisos, todos de nivel WARN**                | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                                                                                                                               |
 | Ley 1581                       | **Parcial**                                       | Enmascarado en pantalla y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares, retención y cifrado del celular (§10).                                                                                                                                                                                  |
@@ -75,8 +75,10 @@
   **Registro público cerrado el 7-dic-2026** por decisión de Erika, en prueba y en producción: `disable_signup: true` y un
   intento de registro responde HTTP 422 `signup_disabled` (§1.6; evidencia, «Notas posteriores»). Las cuentas se crean
   **solo por invitación** desde Gestión de cuentas; el script 45 queda como segunda barrera.
-- **S-3 · Media.** `config` no tiene disparador de auditoría (lista de disparadores, §6.2): cambios del correo
-  disciplinario, del umbral del semáforo o de las casillas de activación no quedan en la bitácora.
+- **S-3 · Media.** `config` no tenía disparador de auditoría ni había registro de descargas. **Corrección en el repositorio:**
+  el script 52 (`supabase/52_auditoria_configuracion.sql`) audita cada cambio de ajuste de `config` y el 53
+  (`supabase/53_registro_descargas.sql`) crea el registro auditado de descargas (§6.2, §6.4). Quedan por ejecutar en
+  `control-entes-prueba` y producción, y la 3.0 debe llamar a `registrar_descarga` antes de cada descarga.
 - **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore:14`) pero no `frontend/.env.local`, que es justamente el archivo
   que `frontend/.env.example:1` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
 - **S-5 · Baja.** `scripts/build.mjs:52-53` (2.6.2) rechaza `service_role` pero no el prefijo `sb_secret_` de las claves
@@ -361,7 +363,8 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 - PDF de soporte: URL firmada de **300 s** (3.0: `frontend/src/datos/supabase/index.ts:1064`; 2.6.2:
   `src/js/04-capa-de-datos.js:624`). Copias de seguridad: **120 s** (`index.ts:922-924`). Archivo documental: descarga
   directa con la sesión (`index.ts:758`, `:850`).
-- **Las descargas no quedan registradas** en ninguna tabla (§6.4).
+- **Registro de descargas:** función `registrar_descarga(deposito, ruta)` del script 53 (§6.4). Hasta que se ejecute el
+  script y la 3.0 la llame, las descargas no quedan registradas.
 
 ### 4.5 PDF obligatorio con huella al cerrar un requerimiento
 
@@ -433,8 +436,17 @@ bajas), `alertas_log`, `entes`, `dependencias`, `directorio`, `notificaciones`, 
 `pm_prorrogas`, `pm_informes_avance`, `archivo_documentos` y `pm_avisos` (21; en producción 20, porque no existe
 `pm_avisos`: CLAUDE.md del proyecto, líneas 131-132).
 
-**Sin auditoría:** `config` (S-3), `accesos` e `historico_requerimientos` (se registra la carga en `historico_cargas`),
-`eventos_sistema` y `pm_restauraciones`.
+**Con el script 52:** `config`, con dos disparadores (`supabase/52_auditoria_configuracion.sql`, paso 2):
+`trg_audit_config` (alta y baja de la fila) y `trg_audit_config_upd` (cambios). El de cambios se dispara solo si cambia un
+ajuste (días del semáforo, correos, casillas de activación, firmante de los planes): excluye de la comparación las marcas
+que escriben las funciones en cada corrida (`respaldo_ultimo`, `resumen_ultimo`, `avisos_ultimo` y sus detalles;
+`functions/respaldo/index.ts`, `functions/resumen-semanal/index.ts:271-272`, `functions/avisos-planes/index.ts:168-169`),
+que ya quedan en `eventos_sistema`. Usa la misma `audit_trigger()`: la cadena sigue íntegra (prueba
+`tests/auditoria-configuracion-52.test.mjs`: quién, «de → a», 0 eslabones rotos; falla sobre la base sin el 52).
+**Con el script 53:** `descargas` (`trg_audit_descargas`).
+
+**Sin auditoría:** `accesos` e `historico_requerimientos` (se registra la carga en `historico_cargas`), `eventos_sistema`
+y `pm_restauraciones`.
 
 ### 6.3 El celular, oculto desde el script 41
 
@@ -444,12 +456,35 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 (decisión C9-b, CLAUDE.md del proyecto, línea 132). Otros datos personales en la auditoría (nombre, correo) siguen en claro
 (`41:24`).
 
-### 6.4 Lo que NO se registra
+### 6.4 Registro de descargas (script 53) y lo que no se registra
 
-- **Descargas y consultas** de PDF y documentos: no quedan en ninguna tabla (`index.ts:758`, `:850`, `:1064`;
-  `docs/datic/AUDITORIA_COMPLETA_7DIC.md:83`). Solo quedan los ingresos (`accesos`) y los informes generados (`informes`).
-- **Lecturas** de datos en general (quién vio qué registro).
-- Cambios de `config` (S-3).
+La 3.0 y la 2.6.2 descargan directo de Supabase Storage con la sesión de la persona (URL firmadas de soportes,
+`frontend/src/datos/supabase/index.ts:1103`; archivo documental, `:797` y `:889`; copias, `:963`). Storage no escribe en
+`audit_log`. El script 53 agrega:
+
+- **Tabla `descargas`** (depósito, ruta, usuario, fecha) con RLS y con el disparador de auditoría: cada registro entra
+  a la cadena SHA-256. Usuario y fecha los pone la base (disparador `trg_descargas_sellar`: `auth.uid()` y `now()`); no
+  hay permisos de cambiar ni borrar. La leen completa Super administrador, Alcalde y Control Interno; cada cuenta activa
+  ve solo sus registros.
+- **Función `registrar_descarga(p_deposito, p_ruta)`**, `security invoker` con `search_path` fijo: comprueba que el
+  objeto exista en `storage.objects` **leyendo con los permisos de quien llama**, así que aplica exactamente las políticas
+  de lectura vigentes de cada depósito (`soportes_read` de los scripts 46 y 49, `archivo_leer`, `archivo_leer_dep`,
+  `plantillas_leer`, `respaldos_leer`). No es `security definer` a propósito: PostgreSQL no permite `SET ROLE` dentro de
+  una función `security definer`, de modo que tendría que copiar las condiciones de esas políticas y se desactualizaría
+  con cada cambio. Si la persona no puede leer el objeto responde 42501 y no escribe nada. La política de inserción repite
+  la misma comprobación: insertar directo por la API da el mismo resultado.
+- **Pruebas** (`tests/registro-descargas-53.test.mjs`, PostgreSQL real): por rol y dependencia, usuario y fecha
+  imposibles de falsificar, sin cambiar ni borrar, auditoría íntegra, repetición, reversa y protección; falla sobre la
+  base sin el 53.
+- **Cómo la conecta la 3.0** (tarea aparte; no está hecha): antes de pedir la URL firmada o descargar,
+  `const { error } = await sb.rpc('registrar_descarga', { p_deposito: 'soportes', p_ruta: path });` y, si hay error, no
+  descargar y mostrar el mensaje. Lo mismo para `archivo` y `respaldos`.
+- **Límite:** el registro lo pide la app. Quien use la API de Storage a mano con su propia sesión puede descargar lo que
+  sus políticas le permiten sin registrarlo: Storage no avisa a la base en cada lectura. Registrar en el servidor cada
+  lectura exige que las descargas pasen por el backend (`backend/src/control_entes/core/almacen.py`), lo que llega con la
+  conexión de la 3.0 al backend.
+
+Siguen sin registrarse las **lecturas** de datos en general (quién vio qué registro).
 
 ---
 
@@ -513,11 +548,33 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 ### 7.7 Fuerza bruta y límites de peticiones
 
-- **Inicio de sesión:** la app no bloquea cuentas ni cuenta intentos; depende de los límites de Supabase Auth (**por
-  verificar** en el panel). El código de dos pasos reduce el riesgo para el Super administrador.
+El inicio de sesión y el código de dos pasos van directo de la app a Supabase Auth (`signInWithPassword`,
+`frontend/src/datos/supabase/index.ts:177`; `mfa.challengeAndVerify`, `:202`). Límites que publica Supabase
+(https://supabase.com/docs/guides/auth/rate-limits y https://supabase.com/docs/guides/deployment/going-into-prod, sección
+«Auth rate limits»; consultadas con la búsqueda oficial de documentación de Supabase):
+
+| Operación | Ruta | Se limita por | Límite por defecto |
+| --- | --- | --- | --- |
+| Inicio de sesión con contraseña y renovación del token | `/auth/v1/token` | Dirección IP | 1.800 por hora (150 cada 5 minutos), ráfagas de hasta 30; la página de límites dice que incluye el ingreso con contraseña |
+| Verificar o pedir el código de dos pasos (TOTP) | `/auth/v1/factors/:id/challenge` y `/verify` | Dirección IP | 15 por minuto, ráfagas de hasta 30; no se puede cambiar |
+| Verificación de enlaces y códigos de correo | `/auth/v1/verify` | Dirección IP | 360 por hora (30 cada 5 minutos), ráfagas de hasta 30 |
+| Correos (registro, recuperación, cambio de correo) | `/auth/v1/signup`, `/recover`, `/user` | Todo el proyecto | Con el correo incorporado de Supabase, un número fijo por hora que solo cambia con SMTP propio (la documentación lo muestra como variable; la página de límites indicó 2 por hora: **por verificar en el panel**, Authentication → Rate Limits) |
+| Pedir recuperación de contraseña | `/auth/v1/recover` | Último pedido del usuario | 60 segundos entre pedidos (configurable) |
+
+- Al pasar el límite, Supabase responde **429 Too Many Requests** (algoritmo de cubeta de fichas con 30 de capacidad).
+- **Bloqueo de cuenta:** la documentación de Supabase no describe bloqueo de cuentas tras intentos fallidos; los límites
+  son por IP. Un atacante con muchas IP no queda frenado por cuenta. Lo que reduce el riesgo: registro público cerrado,
+  contraseña de 10 caracteres con letras y números, y el código de dos pasos obligatorio para el Super administrador
+  (script 27). Supabase ofrece CAPTCHA en registro, ingreso y recuperación (guía de producción, «Abuse prevention»): no
+  está activado; activarlo exige cambiar la configuración de Auth y la pantalla de ingreso (decisión con DATIC).
+- **Valores reales del proyecto:** los configurables se leen en el panel (Authentication → Rate Limits) o con la API de
+  administración (`GET /v1/projects/{ref}/config/auth`, claves `rate_limit_*`): **por verificar** en producción.
 - **Errores reportados por la app:** máximo 20 por usuario por hora en la base (`17_respaldos_y_monitoreo.sql:49-56`).
-- **Backend:** límite de frecuencia solo para operaciones caras, por copia del proceso
-  (`backend/src/control_entes/core/limite_frecuencia.py:1-12`); general por usuario y ruta: no implementado (AD-7).
+- **Backend:** no tiene ruta de inicio de sesión ni recibe contraseñas (valida el token de Supabase). Tiene límite de
+  frecuencia POR COPIA del proceso para operaciones caras (`backend/src/control_entes/core/limite_frecuencia.py:1-12`,
+  clase en `:35`), usado en auditoría (`modules/auditoria/api/rutas.py:66-67`), histórico
+  (`modules/historico/api/rutas.py:168-169`) y sistema (`modules/sistema/api/rutas.py:202`). Límite general por usuario
+  y ruta: no implementado (AD-36, bloque E; o en el proxy de DATIC).
 
 ---
 
@@ -675,6 +732,10 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 - **Celular oculto en la auditoría nueva** (script 41, §6.3).
 - **Copia externa cifrada** con AES-256 (`.github/workflows/copia-externa.yml:50`); el cifrado no es autenticado (hallazgo
   F-5).
+- **Copia dentro de Supabase cifrada** con AES-256-GCM (autenticado) cuando existe el secreto `RESPALDO_CLAVE` de la
+  función `respaldo` (`supabase/functions/respaldo/cifrado.js`; `docs/RESPALDOS.md`, «Cifrado de la copia»). Sin el
+  secreto guarda la copia como antes y deja un aviso en `eventos_sistema`. Se enciende al crear el secreto y desplegar la
+  función, primero en `control-entes-prueba`.
 - Transporte por HTTPS (GitHub Pages y Supabase).
 
 ### 10.3 Qué falta (con su gravedad)
@@ -688,8 +749,8 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | Procedimiento de incidentes de seguridad                                                          | Alta     | P7 pendiente (`:177`)                                                                                                                                                                                                                                                                       |
 | Inscripción en el Registro Nacional de Bases de Datos                                             | Media    | P4 por verificar (`:174`)                                                                                                                                                                                                                                                                   |
 | Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes (`:185-186`)                                                                                                                                                                                                                                                           |
-| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por Erika el 5-dic-2026; **sin hacer**: no existe `supabase/42_*` (listado de `supabase/`)                                                                                                                                                                                         |
-| Cifrado de las copias de Supabase                                                                 | Media    | P27 pendiente (`:214`)                                                                                                                                                                                                                                                                      |
+| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por Erika; script 42 hecho y validado por otro agente en la rama `feat/script-42-cifrado-celular` (sin unir a `main`); la clave en Vault la crea Erika |
+| Cifrado de las copias de Supabase                                                                 | Media    | Hecho en el repositorio (`functions/respaldo/cifrado.js`, pruebas en `tests/respaldo.test.cjs`); falta crear el secreto `RESPALDO_CLAVE` y desplegar la función |
 | Enmascarado en el servidor                                                                        | Media    | P13 pendiente (`:188`); B-38 en curso en el backend (rama `feat/backend-b38`, sin unir): celular con la regla C0 de Erika; asunto igual que hoy hasta que Erika decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md:16`, `:35`) |
 | 125 filas antiguas de auditoría con celular completo                                              | Media    | Decisión C9-b de Jurídica y DATIC                                                                                                                                                                                                                                                           |
 
@@ -707,8 +768,8 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta                                                                          | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media                                                                         | **Hecho** con el script 45 (`45:128-138`)                                                                                   | Ejecutado el 7-dic-2026 en prueba y producción                                            |
 | §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media                                                                         | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                                     | Validación de otro agente                                                                 |
-| S-3   | `config` sin auditoría                                                                                         | Media                                                                         | Disparador `audit_trigger` en `config` (script numerado)                                                                    | Ensayo en prueba                                                                          |
-| §6.4  | Descargas de PDF no registradas                                                                                | Media                                                                         | Registro de descargas (función o backend, B-34)                                                                             | Decisión con Jurídica                                                                     |
+| S-3   | `config` sin auditoría                                                                                         | Media                                                                         | Script 52 (hecho y probado en el repositorio)                                                                               | Ejecutarlo en prueba y producción                                                         |
+| §6.4  | Descargas de PDF no registradas                                                                                | Media                                                                         | Script 53 y función `registrar_descarga` (hechos y probados en el repositorio)                                              | Ejecutarlo en prueba y producción; conectar la 3.0                                        |
 | §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                                             | Decisión de Erika                                                                         |
 | §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                       | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                                            | «Sí» de Erika                                                                             |
 | §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja                                                                          | Recalcularla en el servidor (backend, módulo `archivo`)                                                                     | Backend                                                                                   |
