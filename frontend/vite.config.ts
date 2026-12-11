@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
 // Configuración de Vite, del modo sin conexión (PWA) y de las pruebas (Vitest). Plan: docs/migracion/README.md, §5, §6 y §8.
 // base './': rutas relativas, para publicar la 3.0 en una subcarpeta (/v3/, decisión D-26) sin reconstruir.
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import paquete from './package.json';
+import { leerEntorno } from './src/config/entorno';
+import { etiquetasSeguridad, politicaSeguridad } from './src/config/csp';
 
 // Fecha de construcción en Colombia (AAAA-MM-DD), como CE_BUILD.construido de la 2.x
 const construido = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
@@ -12,6 +14,32 @@ const construido = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10
 // Vite lee este archivo con Node; se declara solo lo que se usa de process (el proyecto no instala @types/node).
 declare const process: { env: Record<string, string | undefined> };
 const esDemo = (process.env.VITE_VARIANTE || 'demo').trim() === 'demo';
+
+/**
+ * CSP y política de referencia en el index.html construido (GitHub Pages no admite cabeceras; src/config/csp.ts).
+ * Solo al construir: el servidor de desarrollo de Vite necesita guiones en línea y su propio WebSocket. Las
+ * direcciones salen de las mismas variables VITE_* que lee la app; si no son válidas, la construcción se detiene
+ * (la app tampoco arrancaría con ellas).
+ */
+function cspEnIndice(): Plugin {
+  let politica = '';
+  return {
+    name: 'ce-csp-en-indice',
+    apply: 'build',
+    configResolved(c) {
+      politica = politicaSeguridad(leerEntorno(c.env));
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler: html => {
+        // La CSP va justo después del charset, antes de cualquier guion; si no se encuentra, no se construye
+        if (!/<meta charset="UTF-8" \/>/i.test(html))
+          throw new Error('index.html sin <meta charset>: no se puede poner la CSP');
+        return html.replace(/(<meta charset="UTF-8" \/>)/i, `$1\n    ${etiquetasSeguridad(politica)}`);
+      }
+    }
+  };
+}
 
 export default defineConfig({
   base: './',
@@ -27,6 +55,7 @@ export default defineConfig({
   assetsInclude: ['**/*.xlsx', '**/*.docx'],
   plugins: [
     react(),
+    cspEnIndice(),
     VitePWA({
       // La versión nueva se instala sola al recargar; no hay datos sin guardar que perder (todo vive en Supabase)
       registerType: 'autoUpdate',

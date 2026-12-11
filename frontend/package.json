@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/revisar-csp.mjs",
     "preview": "vite preview",
     "tipos": "tsc -b --noEmit",
     "tipos:bd": "node scripts/tipos-bd.mjs",

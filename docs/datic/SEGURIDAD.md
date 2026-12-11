@@ -40,12 +40,13 @@
 | Tema                           | Estado                                            | En una frase                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inicio de sesión               | **Cubierto**                                      | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                                                                                        |
+| Sesión en el navegador         | **Cubierto, con decisión pendiente**              | Cierre automático tras 30 minutos sin actividad, con aviso 2 minutos antes; la sesión de supabase-js sigue en `localStorage` y pasarla a `sessionStorage` es una constante que decide Erika con DATIC (§1.2). |
 | Permisos por rol y dependencia | **Cubierto (técnico)**                            | RLS en las 27 tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                                                                                                                                            |
 | Archivos (PDF)                 | **Cubierto (desde el 7-dic-2026)**                | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Hasta el 7-dic-2026 cualquier cuenta activa podía leer todos los PDF de soportes (S-1); el script 46 lo corrigió en prueba y producción (§4.3). El caso de una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` lo corrigió el script 47 (§4.3). |
 | Secretos                       | **Cubierto**                                      | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                                                                                     |
 | Auditoría                      | **Cubierto, con límites**                         | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config` (§6).                                                                                                                                                                                                                                  |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**              | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                                   |
-| Cabeceras y CSP                | **No implementado**                               | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                                                                                                                                   |
+| Cabeceras y CSP                | **Cubierto (3.0) · Parcial (cabeceras HTTP)**     | CSP estricta en el `index.html` de la 3.0 (sin `unsafe-inline` ni `unsafe-eval`; conexiones solo a su sitio, Supabase y el backend) y política de referencia; la construcción falla sin ellas. `frame-ancestors`, HSTS y `nosniff` del sitio van como cabeceras HTTP en el servidor de DATIC (§7.6). |
 | Fuerza bruta                   | **Por verificar**                                 | Depende de los límites de Supabase Auth (panel); la app no bloquea cuentas (§7.7).                                                                                                                                                                                                                                                                |
 | Dependencias                   | **0 vulnerabilidades en lo que llega al usuario** | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 0 altas y 0 críticas; solo moderadas en herramientas de desarrollo (§8).                                                                                                          |
 | Avisos de Supabase             | **54 avisos, todos de nivel WARN**                | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                                                                                                                               |
@@ -77,10 +78,14 @@
   **solo por invitación** desde Gestión de cuentas; el script 45 queda como segunda barrera.
 - **S-3 · Media.** `config` no tiene disparador de auditoría (lista de disparadores, §6.2): cambios del correo
   disciplinario, del umbral del semáforo o de las casillas de activación no quedan en la bitácora.
-- **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore:14`) pero no `frontend/.env.local`, que es justamente el archivo
-  que `frontend/.env.example:1` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
-- **S-5 · Baja.** `scripts/build.mjs:52-53` (2.6.2) rechaza `service_role` pero no el prefijo `sb_secret_` de las claves
-  secretas nuevas; la 3.0 y el backend sí lo rechazan (`frontend/src/config/entorno.ts:37`; `backend/src/control_entes/core/config.py:167`).
+- **S-4 · Baja · corregido.** `.gitignore` excluye `.env` y todas sus variantes (`.env.*`, entre ellas
+  `frontend/.env.local`, el archivo que pide crear `frontend/.env.example:1`), salvo los ejemplos `.env.example`
+  (`.gitignore:17-19`). Lo comprueba `tests/build-claves.test.mjs` con `git check-ignore`. Escáner de secretos en CI:
+  no implementado (§5).
+- **S-5 · Baja · corregido.** `scripts/build.mjs:57-58` (2.6.2) se niega a construir con una clave `sb_secret_…`, además de
+  la `service_role` (`:59-60`); la 3.0 y el backend también la rechazan (`frontend/src/config/entorno.ts:37`;
+  `backend/src/control_entes/core/config.py:167`). `tests/build-claves.test.mjs` construye con claves inventadas y falla si
+  se quita la barrera.
 
 ---
 
@@ -101,17 +106,55 @@
 
 ### 1.2 Sesiones
 
-- El cliente se crea con `persistSession: true` y `autoRefreshToken: true` (3.0: `frontend/src/datos/supabase/index.ts:52`;
-  2.6.2: `src/js/21-arranque.js:140`). Sin un almacenamiento propio, la librería guarda la sesión en el `localStorage` del
-  navegador (`@supabase/auth-js` 2.118.0, `dist/main/GoTrueClient.js:254-255`, clave por defecto `supabase.auth.token`,
-  `dist/main/lib/constants.js:23`).
-- Cada petición a la base y a las funciones va con el token en la cabecera `Authorization: Bearer` (lo leen las funciones
-  en `supabase/functions/gestion-cuentas/index.ts:55` y el backend en `backend/src/control_entes/core/permisos.py:64`).
-  **No se usan cookies** (búsqueda de `cookie` en `frontend/src` y `src/js`: sin resultados).
-- **Duración del token y de la sesión:** configuración del panel de Supabase, **por verificar** (no está en el
-  repositorio).
-- **Consecuencia:** como la sesión vive en `localStorage`, un fallo de XSS permitiría leer el token. Por eso importan §7.2
-  (XSS) y §7.6 (CSP, no implementada).
+- **Dónde vive la sesión.** El cliente se crea con `persistSession: true` y `autoRefreshToken: true`
+  (`frontend/src/datos/supabase/index.ts:65`). Sin un almacén propio, supabase-js 2.118.0 la guarda en el `localStorage`
+  del navegador (`@supabase/auth-js/dist/module/GoTrueClient.js:251-252`), con la clave `sb-<proyecto>-auth-token`
+  (`@supabase/supabase-js/dist/index.mjs:651`). El flujo es `implicit` (`index.mjs:40`), así que no hay
+  `-code-verifier`. Esa entrada contiene el **token de acceso** (JWT), el **refresh token** y el objeto del usuario (id,
+  correo, metadatos): es el único dato sensible que la 3.0 deja en el navegador (inventario abajo).
+- **Cómo viaja.** Cada petición a la base y a las funciones lleva el token en `Authorization: Bearer` (lo leen
+  `supabase/functions/gestion-cuentas/index.ts:55` y `backend/src/control_entes/core/permisos.py:64`). **No se usan
+  cookies** (búsqueda de `cookie` en `frontend/src`: sin resultados).
+- **Vencimiento en el servidor.** Lectura de producción (`auth.sessions`): las 7 sesiones abiertas tienen `not_after`
+  nulo, es decir, **las sesiones no vencen por tiempo**: el refresh token renueva el acceso mientras el navegador lo
+  conserve. La duración del token de acceso (JWT) es configuración del panel de Supabase: **por verificar**.
+- **Cierre por inactividad (implementado).** Tras **30 minutos** sin actividad (teclado, ratón, toque o desplazamiento en
+  cualquier pestaña de la app) la 3.0 cierra la sesión; **2 minutos antes** muestra «¿Sigue ahí?» con la cuenta
+  regresiva y los botones «Seguir conectado» y «Cerrar sesión» (`frontend/src/config/sesion.ts:7-8`;
+  `frontend/src/app/inactividad.tsx:35`; `frontend/src/app/App.tsx:77`). El cierre usa
+  `signOut({ scope: 'local' })` (`frontend/src/datos/supabase/index.ts:226`): revoca en Supabase el refresh token de
+  **esta** sesión y la borra del navegador, sin sacar a la persona de otro equipo donde esté trabajando. El botón «Salir»
+  sigue igual (`signOut()` sin opciones, alcance global por defecto de supabase-js). Si el equipo estuvo suspendido más
+  de 30 minutos, la sesión se cierra al despertar. Las pestañas comparten la hora de la última actividad
+  (`ce_ultima_actividad`), de modo que trabajar en una mantiene abiertas las demás. Pruebas:
+  `frontend/src/dominio/inactividad.test.ts`, `frontend/src/app/Inactividad.test.tsx` (incluye el recorrido completo en la
+  app: aviso a los 28 minutos, regreso a la pantalla de ingreso a los 30 y `salir('local')`) y
+  `frontend/pruebas/sesion-almacen.test.ts`.
+- **`localStorage` o `sessionStorage` (decisión de Erika con DATIC).** `frontend/src/config/sesion.ts:20`
+  (`ALMACEN_SESION`) elige el almacén; hoy vale `'local'` (comportamiento de siempre). Con `'pestana'` la sesión va a
+  `sessionStorage` (`frontend/src/datos/index.ts:26`): se borra al cerrar la pestaña o el navegador, pero cada pestaña
+  nueva pide ingresar otra vez (correo, contraseña y, si aplica, el código de dos pasos). Los enlaces de invitación y de
+  recuperación siguen sirviendo porque se usan en la misma pestaña que los abre (`frontend/src/app/App.tsx`,
+  `ConfirmarEnlace` y `DefinirClave`). **Recomendación técnica:** `'pestana'` si la app se usa en equipos compartidos;
+  con el cierre por inactividad activo, `'local'` es aceptable en equipos personales. **Ninguna de las dos protege el
+  token de un XSS** (el código de la página puede leer ambos almacenes): esa protección la dan React, que escapa el texto
+  (§7.2), y la CSP (§7.6). Una cookie `HttpOnly` solo es posible con el backend propio (sesión en el servidor, B-59b).
+- **Inventario de lo que la 3.0 guarda en el navegador** (búsqueda de `localStorage`, `sessionStorage`, `indexedDB`,
+  `caches.` y `document.cookie` en `frontend/src`):
+
+  | Almacén          | Clave                       | Contenido                                     | ¿Sensible?                                   | Fuente                                                        |
+  | ---------------- | --------------------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------- |
+  | `localStorage`   | `sb-<proyecto>-auth-token`  | Token de acceso, refresh token, usuario       | **Sí** (credencial): cierre por inactividad y CSP | supabase-js (`index.mjs:651`)                                 |
+  | `localStorage`   | `ce3_tema`                  | `claro` u `oscuro`                            | No                                           | `frontend/src/shared/lib/tema.ts:4`                           |
+  | `localStorage`   | `ce_ventana`                | Número de días de la ventana del Centro de mando | No                                         | `frontend/src/features/mando/PantallaMando.tsx:52`, `:218`    |
+  | `localStorage`   | `ce_collapsed`              | `1` o `0` (menú lateral recogido)             | No                                           | `frontend/src/features/navegacion/Marco.tsx:93`, `:125`       |
+  | `localStorage`   | `ce_ultima_actividad`       | Hora de la última actividad (milisegundos)    | No                                           | `frontend/src/app/inactividad.tsx:10`                         |
+  | `sessionStorage` | `ce_mfa_aviso`              | `1` (ya se recomendó activar el segundo factor) | No                                         | `frontend/src/app/App.tsx:16`, `:59-60`                       |
+  | Cache Storage    | precache de Workbox         | Solo archivos de la app (pantallas, estilos, íconos) | No: `runtimeCaching: []`, nunca respuestas de Supabase | `frontend/vite.config.ts` (`workbox`)                  |
+
+  **No se guardan** en el navegador datos del negocio: ni listados, ni requerimientos, ni celulares, ni el directorio.
+  Lo consultado vive en la memoria de la pestaña (React Query) y se borra al salir (`frontend/src/app/App.tsx`,
+  `removeQueries`). IndexedDB y cookies: sin uso.
 
 ### 1.3 Código de verificación en dos pasos (MFA)
 
@@ -389,14 +432,14 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 
 **Barreras automáticas contra claves secretas:**
 
-- 2.6.2: `scripts/build.mjs:52-53` se niega a construir si la clave contiene `service_role` o es un JWT con ese rol. **No
-  revisa el prefijo `sb_secret_`** (S-5).
+- 2.6.2: `scripts/build.mjs:57-60` se niega a construir si la clave es secreta (`sb_secret_…`), contiene `service_role` o
+  es un JWT con ese rol (S-5, prueba en `tests/build-claves.test.mjs`).
 - 3.0: `frontend/src/config/entorno.ts:37-40` rechaza `sb_secret_` y `service_role`; `:44-52` exige la forma de la clave
   publicable y una dirección `https://<proyecto>.supabase.co`.
 - Backend: rechaza al arrancar cualquier variable con una clave de servicio (`backend/src/control_entes/core/config.py:165-182`).
 
-**`.gitignore`:** excluye `datos_privados/*` (`.gitignore:7-8`) y `.env` (`:14`); el backend excluye `.env` y `.env.*`
-(`backend/.gitignore:8-10`). **No excluye `frontend/.env.local`** (S-4) ni las copias `*.json.gz` o los Excel: que no se
+**`.gitignore`:** excluye `datos_privados/*` (`.gitignore:7-8`) y `.env` con todas sus variantes salvo `.env.example`
+(`:17-19`, S-4); el backend excluye `.env` y `.env.*` (`backend/.gitignore:8-10`). **No excluye** las copias `*.json.gz` o los Excel: que no se
 suban depende de la disciplina del equipo (regla en CLAUDE.md, «Seguridad: prohibido sin excepción»). **Escáner de
 secretos en CI: gitleaks** en cada PR, en cada envío a `main`, cada lunes y a mano, sobre el historial completo de todas
 las ramas (`.github/workflows/secretos.yml`; reglas por defecto más las excepciones documentadas de `.gitleaks.toml` y
@@ -508,10 +551,43 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 ### 7.6 Cabeceras de seguridad y CSP
 
-- **No implementado.** Búsqueda de `Content-Security-Policy` en `src/`, `frontend/index.html`, `frontend/src`, `public/`,
-  `scripts/` y `.github/`: sin resultados. GitHub Pages no permite cabeceras propias; la opción es una CSP con
-  `<meta http-equiv>` en la 3.0 y cabeceras en el proxy de DATIC (hallazgo AD-8, `docs/datic/DOCUMENTO_DATIC.md:656`).
-- Backend: sin cabeceras HSTS ni `X-Content-Type-Options` (búsqueda en `backend/src`: sin resultados).
+- **3.0: CSP con `<meta http-equiv="Content-Security-Policy">`.** GitHub Pages no admite cabeceras propias, así que la
+  política va dentro del `index.html` construido, justo después de `<meta charset>` y antes de cualquier guion. La arma
+  `frontend/src/config/csp.ts:24` con las mismas variables que usa la app (`VITE_SUPABASE_URL`, `VITE_BACKEND_URL`) y la
+  inserta el complemento `cspEnIndice` de `frontend/vite.config.ts:24` solo al construir (`apply: 'build'`, `:28`; el
+  servidor de desarrollo de Vite necesita guiones en línea). Política de la 3.0 institucional publicada:
+
+  ```
+  default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:;
+  connect-src 'self' https://<proyecto>.supabase.co wss://<proyecto>.supabase.co [backend, si está configurado];
+  worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'
+  ```
+
+  Sin `'unsafe-inline'` ni `'unsafe-eval'`: la construcción no tiene guiones ni estilos en línea, y pdf.js corre con
+  `isEvalSupported: false` (`frontend/src/features/planes/leer-plan.ts:84-87`). `img-src data:` es para el código QR del
+  segundo factor (llega como `data:image/svg+xml`). La app de prueba (`/prueba/`, datos ficticios) solo se conecta a su
+  propio sitio (`connect-src 'self'`). Se agrega `<meta name="referrer" content="strict-origin-when-cross-origin">`.
+- **La construcción falla sin CSP.** `npm run build` termina con `node scripts/revisar-csp.mjs`
+  (`frontend/package.json:12`), que revisa el `index.html` construido: CSP presente y antes de cualquier recurso,
+  `default-src 'self'`, `script-src` solo `'self'` (ningún dominio externo), `object-src 'none'`, `base-uri` y
+  `form-action 'self'`, sin `unsafe-*` ni comodines (tampoco dentro de una dirección, como `https://*.dominio`), sin
+  guiones ni manejadores en línea, y con la política de referencia. `publicar.yml` construye con `npm run build`, así
+  que una 3.0 sin CSP no se publica. Pruebas: `frontend/pruebas/csp.test.ts`.
+- **Comprobado en el navegador** (Chrome sin ventana, sobre las construcciones servidas en local): la app de prueba
+  abre, se ingresa como Super administrador con su código, recorre nueve pantallas (Centro de mando, Requerimientos,
+  Planes, Directorio, Histórico, Informe, Auditoría y otras) y lee un PDF con pdf.js y su worker sin ninguna violación de
+  CSP ni error en la consola; la pantalla de ingreso de la construcción institucional abre igual, con la dirección de
+  producción en `connect-src`. En ambas, un `fetch` a un dominio ajeno queda bloqueado por la CSP. El ingreso real contra
+  Supabase con la CSP puesta (contraseña y código) queda **por verificar** en `/v3/` al publicar (la prueba no se
+  conectó a Supabase).
+- **Lo que una `<meta>` no puede poner** (el navegador lo ignora en `<meta>`) y se pone como **cabecera HTTP cuando DATIC
+  aloje la app** detrás de su servidor o proxy: `frame-ancestors 'none'` (evita que otra página meta la app en un marco),
+  `Strict-Transport-Security` (HSTS), `X-Content-Type-Options: nosniff`, `Permissions-Policy` y `report-to` para recibir
+  los avisos de violación. Mientras la app siga en GitHub Pages, esas cuatro quedan **no implementadas**.
+- **2.6.2:** sin CSP; está retirada (redirige a `/v3/`, `src/index.html:5-23`).
+- **Backend:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y `Cache-Control: no-store` en todas las
+  respuestas (`backend/src/control_entes/core/cabeceras_seguridad.py:31-35`); HSTS va en el proxy de DATIC, porque el TLS
+  termina allí (`cabeceras_seguridad.py:16-18`).
 
 ### 7.7 Fuerza bruta y límites de peticiones
 
@@ -748,7 +824,7 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | ----- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | S-1   | Cualquier cuenta activa lee todos los PDF de `soportes`                                                        | **Alta**                                                                      | **Hecho** con el script 46; el `p_path` ajeno (media), **hecho** con el script 47                                           | 46 y 47 ejecutados el 7-dic-2026 en prueba y producción                                   |
 | S-2   | Alta automática de cuentas `@cali.gov.co` como `enlace` activo (registro público abierto, confirmado el 7-dic) | **Alta**                                                                      | **Cerrado de raíz:** registro público apagado el 7-dic-2026 (decisión de Erika) y script 45 (perfiles inactivos): **hecho** | Ejecutado el 7-dic-2026 en prueba y producción; L-53 corregida en código, falta desplegar |
-| AD-8  | Sin CSP ni cabeceras de seguridad                                                                              | Alta                                                                          | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                                  | DATIC                                                                                     |
+| AD-8  | Sin CSP ni cabeceras de seguridad | Alta | **Hecho en la 3.0:** CSP y política de referencia con `<meta>`, revisadas en cada construcción (§7.6). Falta `frame-ancestors`, HSTS y `nosniff` como cabeceras HTTP | DATIC (servidor o proxy) |
 | §9.4  | Contraseñas filtradas sin revisar                                                                              | Alta                                                                          | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar                              | DATIC (plan); «sí» de Erika                                                               |
 | §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)               | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                                        | DATIC; antes de B-53b y del «sí» de Erika                                                 |
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta                                                                          | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
@@ -761,8 +837,9 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | §4.5  | La huella del PDF la calcula el navegador                                                                      | Baja                                                                          | Recalcularla en el servidor (backend, módulo `archivo`)                                                                     | Backend                                                                                   |
 | §9.1  | 15 funciones sin `search_path` fijo                                                                            | Baja                                                                          | Script numerado                                                                                                             | Ensayo en prueba                                                                          |
 | §9.2  | `pg_net` en `public`                                                                                           | Baja                                                                          | Revisar con las tareas programadas                                                                                          | Ensayo en prueba                                                                          |
-| S-4   | `frontend/.env.local` no está en `.gitignore`; sin escáner de secretos en CI                                   | Baja                                                                          | Agregar `.env.*` (con excepción de `.env.example`); escáner en CI                                                           | Ninguno especial                                                                          |
-| S-5   | `build.mjs` no rechaza `sb_secret_`                                                                            | Baja                                                                          | Una línea más en `scripts/build.mjs:52` con su prueba                                                                       | Ninguno especial                                                                          |
+| S-4   | `frontend/.env.local` no estaba en `.gitignore`; sin escáner de secretos en CI | Baja | **Hecho:** `.env.*` excluido salvo `.env.example`, con prueba. Falta el escáner en CI | Escáner: ninguno especial |
+| S-5   | `build.mjs` no rechazaba `sb_secret_` | Baja | **Hecho:** `scripts/build.mjs:57-58` con `tests/build-claves.test.mjs` | — |
+| §1.2 | Sesiones sin vencimiento por tiempo en Supabase (`not_after` nulo) y sesión en `localStorage` | Media | **Hecho:** cierre por inactividad de 30 minutos con aviso. Por decidir: `sessionStorage` (`ALMACEN_SESION`) y vencimiento de sesiones en el panel de Supabase | Decisión de Erika con DATIC |
 | §4.3  | `archivo_subir_dep` permite subir a planes de otras dependencias                                               | Baja                                                                          | Limitar a planes donde la dependencia tiene hallazgos                                                                       | Script numerado                                                                           |
 
 ---

@@ -11,7 +11,12 @@ datos_privados/*
 .DS_Store
 Thumbs.db
 *.log
+
+# Variables de entorno (S-4): .env y sus variantes locales (frontend/.env.local, .env.production.local…) nunca se
+# suben; solo los ejemplos sin valores (.env.example) quedan en el repositorio.
 .env
+.env.*
+!.env.example
 
 # Traslado de cuentas (scripts/trasladar-cuentas): el archivo exportado y el SQL armado traen huellas de contraseñas
 # y semillas TOTP. SECRETOS: nunca se suben.

@@ -49,8 +49,21 @@ import {
 /** Cliente con los tipos de la base (tipos.generados.ts): un nombre de tabla o columna mal escrito no compila. */
 export type ClienteSupabase = SupabaseClient<Database>;
 
-export function crearClienteSupabase(url: string, clave: string): ClienteSupabase {
-  return createClient<Database>(url, clave, { auth: { persistSession: true, autoRefreshToken: true } });
+/** Almacén de la sesión (getItem/setItem/removeItem, como localStorage o sessionStorage). */
+export interface AlmacenSesion {
+  getItem(clave: string): string | null;
+  setItem(clave: string, valor: string): void;
+  removeItem(clave: string): void;
+}
+
+/**
+ * Sin `almacen`, supabase-js guarda la sesión en localStorage (clave sb-<proyecto>-auth-token), como siempre. Con
+ * sessionStorage la sesión se borra al cerrar la pestaña (config/sesion.ts, ALMACEN_SESION).
+ */
+export function crearClienteSupabase(url: string, clave: string, almacen?: AlmacenSesion): ClienteSupabase {
+  return createClient<Database>(url, clave, {
+    auth: { persistSession: true, autoRefreshToken: true, ...(almacen ? { storage: almacen } : {}) }
+  });
 }
 
 /**
@@ -207,8 +220,10 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return s;
       },
       sesionActual: sesion,
-      async salir() {
-        await sb.auth.signOut();
+      async salir(alcance) {
+        // Sin alcance: el de siempre de supabase-js (global, todas las sesiones de la cuenta). 'local': solo esta
+        // sesión (cierre por inactividad: no saca a la persona de su otro equipo); igual revoca su refresh token.
+        await (alcance ? sb.auth.signOut({ scope: alcance }) : sb.auth.signOut());
       },
       async recuperarClave(correo, volverA) {
         const { error } = await sb.auth.resetPasswordForEmail(correo.trim(), { redirectTo: volverA });

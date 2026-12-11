@@ -37,7 +37,9 @@ const leer = p => { if (!fs.existsSync(p)) fallar('No existe el archivo ' + path
 const ordenados = dir => fs.readdirSync(dir).filter(f => /^\d{2}-.+\.(js|css)$/.test(f)).sort();
 
 /* ---------- configuración ---------- */
-const conf = JSON.parse(leer(r('configuracion.json')));
+// --config X: otra configuración (solo para las pruebas de la barrera de claves, tests/build-claves.test.mjs)
+const RUTA_CONFIG = typeof opt('config', '') === 'string' && opt('config', '') ? path.resolve(opt('config', '')) : r('configuracion.json');
+const conf = JSON.parse(leer(RUTA_CONFIG));
 const pkg = JSON.parse(leer(r('package.json')));
 const CE_BUILD = {
   variante: VARIANTE,
@@ -49,6 +51,11 @@ const CE_BUILD = {
   remitente: conf.remitente || '',
   pruebas: PRUEBAS
 };
+/* Barrera contra claves secretas (S-5): la clave termina publicada en el navegador. Se rechazan la service_role
+   (texto o JWT con ese rol) y las claves secretas nuevas de Supabase (sb_secret_…), igual que la 3.0
+   (frontend/src/config/entorno.ts). */
+if (/^\s*sb_secret_/i.test(CE_BUILD.supabaseAnonKey))
+  fallar('configuracion.json contiene una clave secreta (sb_secret_…). Usa la clave publicable (sb_publishable_…).');
 if (/service_role/i.test(CE_BUILD.supabaseAnonKey) || /"role"\s*:\s*"service_role"/.test(Buffer.from((CE_BUILD.supabaseAnonKey.split('.')[1] || ''), 'base64').toString()))
   fallar('configuracion.json contiene una service_role key. Usa la anon (publishable) key.');
 /* Supabase en la nube (https://xxxx.supabase.co) o instalado en un servidor de la Alcaldía (https://servidor/…) */
