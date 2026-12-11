@@ -48,7 +48,7 @@
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**              | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                                                                                   |
 | Cabeceras y CSP                | **Cubierto (3.0) · Parcial (cabeceras HTTP)**     | CSP estricta en el `index.html` de la 3.0 (sin `unsafe-inline` ni `unsafe-eval`; conexiones solo a su sitio, Supabase y el backend) y política de referencia; la construcción falla sin ellas. `frame-ancestors`, HSTS y `nosniff` del sitio van como cabeceras HTTP en el servidor de DATIC (§7.6). |
 | Fuerza bruta                   | **Por verificar**                                 | Depende de los límites de Supabase Auth (panel); la app no bloquea cuentas (§7.7).                                                                                                                                                                                                                                                                |
-| Dependencias                   | **0 vulnerabilidades en lo que llega al usuario** | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 6 en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta) (§8).                                                                                                          |
+| Dependencias                   | **0 vulnerabilidades en lo que llega al usuario** | `npm audit --omit=dev`: 0 y 0 (pdf.js 3.11.174 de `vendor/`, fuera de npm, tiene la CVE-2024-4367 mitigada, §7.2). Completo (incluye herramientas de desarrollo): 0 altas y 0 críticas; solo moderadas en herramientas de desarrollo (§8).                                                                                                          |
 | Avisos de Supabase             | **54 avisos, todos de nivel WARN**                | Ninguno ERROR; el más importante: protección de contraseñas filtradas apagada (§9).                                                                                                                                                                                                                                                               |
 | Ley 1581                       | **Parcial**                                       | Enmascarado en pantalla y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares, retención y cifrado del celular (§10).                                                                                                                                                                                  |
 
@@ -441,7 +441,9 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 **`.gitignore`:** excluye `datos_privados/*` (`.gitignore:7-8`) y `.env` con todas sus variantes salvo `.env.example`
 (`:17-19`, S-4); el backend excluye `.env` y `.env.*` (`backend/.gitignore:8-10`). **No excluye** las copias `*.json.gz` o los Excel: que no se
 suban depende de la disciplina del equipo (regla en CLAUDE.md, «Seguridad: prohibido sin excepción»). **Escáner de
-secretos en CI: no implementado** (búsqueda de `gitleaks`/`secret` en `.github/workflows`: sin escáner).
+secretos en CI: gitleaks** en cada PR, en cada envío a `main`, cada lunes y a mano, sobre el historial completo de todas
+las ramas (`.github/workflows/secretos.yml`; reglas por defecto más las excepciones documentadas de `.gitleaks.toml` y
+`.gitleaksignore`; detalle en §8.3).
 
 **Rotación de llaves:** quién rota cada secreto y cada cuánto está **por definir con DATIC**
 (`docs/datic/DOCUMENTO_DATIC.md:638`). El CLAUDE.md del proyecto prohíbe escribir valores de secretos en archivos, commits
@@ -597,36 +599,81 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 
 ---
 
-## 8. Dependencias vulnerables (`npm audit` y `pip-audit`)
+## 8. Dependencias vulnerables y secretos (revisión automática en GitHub Actions)
 
-Ejecutado por este agente el **7-dic-2026, 06:54 UTC**, en `origin/main` a772665, con npm 11.19.1 y Node 24.22.1:
+Todo corre dentro de GitHub Actions; nada se instala en los equipos del equipo de trabajo. Los flujos corren en cada PR, en
+cada envío a `main`, cada lunes a las 7:00 a. m. de Colombia y a mano. No llevan filtro de rutas, así que pueden volverse
+comprobaciones obligatorias de `main` sin dejar PR «pendientes»; hoy no lo son (las obligatorias son `pruebas`,
+`frontend (UTC)`, `frontend (America/Bogota)` y `backend-puerta`).
 
-| Carpeta           | Comando                | Resultado real                                         |
-| ----------------- | ---------------------- | ------------------------------------------------------ |
-| Raíz (2.6.2)      | `npm audit --omit=dev` | `found 0 vulnerabilities`                              |
-| Raíz (2.6.2)      | `npm audit`            | `6 vulnerabilities (5 moderate, 1 critical)`           |
-| `frontend/` (3.0) | `npm audit --omit=dev` | `found 0 vulnerabilities`                              |
-| `frontend/` (3.0) | `npm audit`            | `13 vulnerabilities (11 moderate, 1 high, 1 critical)` |
+### 8.1 Dependencias de JavaScript y Python (`.github/workflows/vulnerabilidades.yml`)
 
-- **Qué significa:** lo que llega al navegador del usuario (dependencias de ejecución) tiene **0 vulnerabilidades
-  conocidas** en las dos apps. Las 6 y 13 están en **herramientas de desarrollo** que solo corren en el equipo del
-  programador o en GitHub Actions. La raíz no tiene dependencias de ejecución: `package.json` solo declara `eslint`,
-  `prettier` y `xlsx` en `devDependencies`; la 2.6.2 publicada usa sus librerías desde `vendor/`.
-- **Detalle (salida real):**
-  - Raíz: `cross-spawn` 7.0.0-7.1.0 (**crítica**, inyección de órdenes en Windows; arreglo con `npm audit fix`); `glob`
-    ≤14.0.5 (moderada) y su cadena `rimraf` → `flat-cache` → `file-entry-cache` → `eslint` (el arreglo instala eslint
-    10.16.0, cambio mayor).
-  - `frontend/`: `cross-spawn` (**crítica**, igual); `ws` 8.0.0-8.22.2 (**alta**, agotamiento de memoria; arreglo con
-    `npm audit fix`); `terser` (moderada); `glob` → `workbox-build` → `vite-plugin-pwa` y `minimatch` → cadena de
-    `typescript-eslint` (moderadas; el arreglo propuesto instala `vite-plugin-pwa@1.1.0`, cambio mayor).
-- **Qué se hará (propuesta):** aplicar `npm audit fix` (sin `--force`) en una rama, con formato, lint y todas las pruebas en
-  verde y validación de otro agente; los cambios mayores (`eslint` 10, `vite-plugin-pwa`) en una tarea aparte. Revisión
-  automática en CI (Dependabot y `npm audit`): **no está en `main`** (no existe `.github/dependabot.yml`; `SECURITY.md:44-45`
-  remite al PR #84, en preparación).
-- **Backend (`pip-audit`): por verificar.** `pip-audit` no está instalado en el equipo (búsqueda en `~/Herramientas` y en el
-  entorno del backend: sin resultados) y no se instaló nada, por regla del encargo. Tampoco corre en CI
-  (`.github/workflows/backend.yml`: ruff, mypy, import-linter, pytest y construcción del contenedor; sin `pip-audit`).
-  Las versiones están fijadas en `backend/uv.lock`.
+| Revisión                     | Qué revisa                                                                                              | Cuándo falla                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `npm audit (.)`              | `package-lock.json` de la raíz (2.6.2), **con** dependencias de desarrollo                             | Alguna vulnerabilidad **alta o crítica con arreglo disponible** |
+| `npm audit (frontend)`       | `frontend/package-lock.json` (3.0), **con** dependencias de desarrollo                                 | Igual                                                           |
+| `pip-audit (backend)`        | Dependencias exactas de `backend/uv.lock` sin las de desarrollo (las que van en la imagen), con huellas | **Cualquier** vulnerabilidad con versión de arreglo             |
+
+- La política la aplica `scripts/revisar-vulnerabilidades.mjs` (pruebas en `tests/revisar-vulnerabilidades.test.mjs`,
+  dentro de `npm test`): lee el informe JSON de cada herramienta, falla solo con lo corregible y lista lo demás como
+  aviso. Un informe ilegible (por ejemplo, sin red) también falla: nunca se da por bueno sin revisar.
+- `pip-audit` no informa la gravedad; por eso en Python se bloquea toda vulnerabilidad que tenga arreglo.
+- **Estado actual:** 0 altas y 0 críticas en las dos carpetas de JavaScript. `cross-spawn` está en 7.1.2 (raíz y
+  `frontend/`) y `ws` en 8.23.1 (`frontend/`), las versiones con arreglo. Quedan avisos **moderados** solo en
+  herramientas de desarrollo: en la raíz, `glob` → `rimraf` → `flat-cache` → `file-entry-cache` → `eslint` (su arreglo
+  es `eslint` 10, cambio mayor); en `frontend/`, `terser`, `glob` → `workbox-build` → `vite-plugin-pwa` y `minimatch` →
+  `typescript-eslint` (arreglos con cambio mayor). Lo que llega al navegador no tiene vulnerabilidades conocidas: la raíz
+  no tiene dependencias de ejecución (`package.json` solo declara `eslint`, `prettier` y `xlsx` en
+  `devDependencies`; la 2.6.2 publicada usa sus librerías desde `vendor/`). Backend: `pip-audit` sin vulnerabilidades
+  conocidas.
+- **Librerías copiadas en `vendor/`:** no las revisa `npm audit` (no tienen `package.json`). La conocida es `pdf.js` 3.x
+  (CVE-2024-4367, ejecución de código con un PDF preparado): las dos apps la usan con `isEvalSupported: false`, que la
+  cierra (`src/js/19-planes-de-mejoramiento.js:2700-2703`, `frontend/src/features/planes/leer-plan.ts:84-87`).
+
+### 8.2 Contenedor y repositorio con Trivy (mismo flujo, trabajo `Trivy (repositorio e imagen del backend)`)
+
+- Binario oficial de Trivy 0.77.0, descargado de su página de versiones y comprobado con su SHA-256 fijado en el flujo; no
+  se usa la acción de terceros.
+- **Repositorio** (`trivy fs --scanners vuln,misconfig`): dependencias de `backend/uv.lock` y `frontend/package-lock.json`
+  y configuración insegura del `backend/Dockerfile`. **Imagen del backend**: se construye en el mismo trabajo (sin
+  publicarla) y se revisan los paquetes de Debian y de Python que trae.
+- Falla con vulnerabilidades **altas o críticas que tengan arreglo** (`--severity HIGH,CRITICAL --ignore-unfixed`). El
+  escáner de secretos de Trivy va apagado: de eso se encarga gitleaks (§8.3).
+- La imagen oficial de Python se reconstruye con retraso frente a los avisos de seguridad de Debian. Por eso la etapa
+  final del `backend/Dockerfile` aplica `apt-get upgrade` sobre los paquetes ya instalados (sin instalar nada nuevo) y
+  borra la lista de paquetes. La imagen base sigue fijada por huella SHA-256; Dependabot propone el cambio de huella
+  cuando sale una nueva.
+
+### 8.3 Secretos con gitleaks (`.github/workflows/secretos.yml`)
+
+- Binario oficial de gitleaks 8.30.1 con SHA-256 fijado. No se usa la acción `gitleaks/gitleaks-action` porque exige una
+  licencia de pago para repositorios de organizaciones.
+- Revisa el **historial completo de todas las ramas** (`git log --all`), no solo los cambios del PR: en un repositorio
+  público, un secreto en cualquier rama ya está expuesto. Con `--redact` el registro nunca muestra el valor, solo el
+  archivo, la línea y el commit.
+- Reglas: todas las de gitleaks por defecto y dos excepciones por patrón en `.gitleaks.toml`:
+  1. la clave publicable de Supabase (`sb_publishable_…`), pública por diseño y limitada por RLS (§5);
+  2. los JWT ficticios de las pruebas del backend cuya firma es el texto literal `firma-ficticia` o `firma-falsa`.
+- Ocho hallazgos históricos más, revisados uno a uno en su commit, están en `.gitleaksignore` por su huella exacta
+  (commit, archivo, regla y línea): valores ficticios de pruebas (`tokenHash` de enlaces, claves falsas que la prueba
+  debe rechazar) y una constante de la librería `supabase-js` en `vendor/web/`. Cada línea omite solo ese hallazgo;
+  cualquier otro, aunque sea en el mismo archivo, se sigue detectando.
+- Las claves secretas de Supabase (`sb_secret_…`, `service_role`) y cualquier otro secreto siguen detectándose. Un
+  hallazgo real se corrige **rotando la clave**; no se oculta agregando excepciones.
+
+### 8.4 Dependabot (`.github/dependabot.yml`)
+
+Cada lunes a las 7:00 a. m. de Colombia propone PR con versiones nuevas y arreglos de seguridad para npm (raíz y
+`frontend/`), uv (`backend/`), las imágenes base del `backend/Dockerfile` y las acciones de GitHub. Máximo 2 PR abiertos
+por carpeta. Nunca une nada solo: cada PR pasa por las mismas comprobaciones y se revisa a mano.
+
+### 8.5 Pendiente
+
+- Decidir con DATIC si `Secretos` y `Vulnerabilidades` pasan a ser comprobaciones obligatorias de `main`.
+- Moderadas de herramientas de desarrollo con arreglo de cambio mayor (`eslint` 10, `vite-plugin-pwa`,
+  `typescript-eslint`): tarea aparte, con todas las pruebas.
+- `uv` en Dependabot: la documentación de GitHub lo lista como ecosistema soportado; que lea el `uv.lock` de este
+  proyecto se confirma con su primer PR (por verificar).
 
 ---
 
@@ -782,7 +829,7 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 | §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)               | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                                        | DATIC; antes de B-53b y del «sí» de Erika                                                 |
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                    | Alta                                                                          | Jurídica, DATIC y Planeación                                                                                                | Fuera del código                                                                          |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                   | Media                                                                         | **Hecho** con el script 45 (`45:128-138`)                                                                                   | Ejecutado el 7-dic-2026 en prueba y producción                                            |
-| §8    | 1 crítica y 1 alta en herramientas de desarrollo; sin Dependabot ni `pip-audit` en CI                          | Media                                                                         | `npm audit fix` en rama; unir PR #84; `pip-audit` en CI                                                                     | Validación de otro agente                                                                 |
+| §8    | Moderadas en herramientas de desarrollo cuyo arreglo exige un cambio mayor (`eslint` 10, `vite-plugin-pwa`, `typescript-eslint`) | Baja | Actualización en una tarea aparte; Dependabot, `npm audit`, `pip-audit`, Trivy y gitleaks corren en CI | Validación de otro agente |
 | S-3   | `config` sin auditoría                                                                                         | Media                                                                         | Disparador `audit_trigger` en `config` (script numerado)                                                                    | Ensayo en prueba                                                                          |
 | §6.4  | Descargas de PDF no registradas                                                                                | Media                                                                         | Registro de descargas (función o backend, B-34)                                                                             | Decisión con Jurídica                                                                     |
 | §1.3  | MFA solo obligatorio para el Super administrador                                                               | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                                             | Decisión de Erika                                                                         |
@@ -806,7 +853,7 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
 3. Duración del token y de la sesión, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
 4. (Resuelto con la documentación oficial: bcrypt; contraseñas filtradas solo en el plan Pro o superior.) Queda por
    verificar solo el plan que se elija con DATIC.
-5. `pip-audit` del backend (herramienta no instalada).
+5. (Resuelto: `pip-audit` del backend corre en GitHub Actions, §8.)
 6. Igualdad completa entre las políticas y funciones de producción y las del repositorio (AD-15).
 7. Plantillas `innerHTML` de la 2.6.2 que se arman fuera de la línea de asignación; validación formulario por formulario.
 8. SQL dinámico dentro de todas las funciones del servidor.

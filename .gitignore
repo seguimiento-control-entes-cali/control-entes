@@ -17,3 +17,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Traslado de cuentas (scripts/trasladar-cuentas): el archivo exportado y el SQL armado traen huellas de contraseñas
+# y semillas TOTP. SECRETOS: nunca se suben.
+cuentas_*.json
+importar-listo*.sql

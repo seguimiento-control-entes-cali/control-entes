@@ -1,0 +1,39 @@
+# Dependabot (hallazgo AD-9 del auditor DATIC, 5-dic-2026): propone cada semana PR con las versiones nuevas y los arreglos de
+# seguridad de las librerías. Nunca une nada solo: cada PR pasa por las mismas comprobaciones y se revisa a mano.
+# Valores de `package-ecosystem` y claves (`schedule.interval/day/time/timezone`, `open-pull-requests-limit`) tomados de
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference y de
+# https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories
+# (la segunda lista `uv` con versión «v0.11»; el proyecto usa uv 0.13.12: POR VERIFICAR que Dependabot lea ese uv.lock).
+# Límite de PR abiertos bajo (2 por carpeta) para no saturar la revisión.
+version: 2
+updates:
+  - package-ecosystem: 'npm' # app 2.x (raíz)
+    directory: '/'
+    schedule: { interval: 'weekly', day: 'monday', time: '07:00', timezone: 'America/Bogota' }
+    open-pull-requests-limit: 2
+    labels: ['dependencias']
+    commit-message: { prefix: 'deps' }
+  - package-ecosystem: 'npm' # frontend 3.0
+    directory: '/frontend'
+    schedule: { interval: 'weekly', day: 'monday', time: '07:00', timezone: 'America/Bogota' }
+    open-pull-requests-limit: 2
+    labels: ['dependencias']
+    commit-message: { prefix: 'deps' }
+  - package-ecosystem: 'uv' # backend (pyproject.toml + uv.lock)
+    directory: '/backend'
+    schedule: { interval: 'weekly', day: 'monday', time: '07:00', timezone: 'America/Bogota' }
+    open-pull-requests-limit: 2
+    labels: ['dependencias']
+    commit-message: { prefix: 'deps' }
+  - package-ecosystem: 'docker' # imágenes base de backend/Dockerfile (fijadas por digest)
+    directory: '/backend'
+    schedule: { interval: 'weekly', day: 'monday', time: '07:00', timezone: 'America/Bogota' }
+    open-pull-requests-limit: 2
+    labels: ['dependencias']
+    commit-message: { prefix: 'deps' }
+  - package-ecosystem: 'github-actions' # acciones de .github/workflows (fijadas por SHA)
+    directory: '/'
+    schedule: { interval: 'weekly', day: 'monday', time: '07:00', timezone: 'America/Bogota' }
+    open-pull-requests-limit: 2
+    labels: ['dependencias']
+    commit-message: { prefix: 'deps' }

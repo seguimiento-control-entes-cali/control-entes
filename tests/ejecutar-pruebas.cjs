@@ -21,6 +21,8 @@ PRUEBAS.push('registrar-suscripcion-43.test.mjs'); // script 43: registrar la su
 PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('build-claves.test.mjs'); // barrera de construcción: rechaza sb_secret_ y service_role (S-5) y .env.local fuera de git (S-4)
+PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
+PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
 
 let fallas = 0;
 for (const TZ of ZONAS) {
