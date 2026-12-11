@@ -22,34 +22,33 @@ por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con
 
 ## 2. Arquitectura
 
-| Pieza                                  | Estado                                                                                                                                                                                                                                                                      |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada directo a Supabase de producción                                                                                                                                                                                     |
-| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 49 scripts numerados (01 a 53, sin 11, 35, 42 ni 50). Copia diaria (14) y copia externa semanal cifrada |
-| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 72 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios                                |
+| Pieza                                  | Estado                                                                                                                                                                                                                                        |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada directo a Supabase de producción                                                                                                                                                       |
+| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 49 scripts numerados (01 a 53, sin 11, 35, 42 ni 50). Copia diaria cifrada (14) y copia externa semanal cifrada   |
+| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 72 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **204 agentes al 9-dic-2026**
 (implementadores, validadores y de análisis), con cada cambio validado por un agente distinto del que lo hizo.
 
 ## 3. Seguridad, calidad y pruebas
 
-| Control              | Estado                                                                                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Permisos por rol     | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                                             |
-| Auditoría encadenada | Encadenada con SHA-256, inalterable desde la aplicación y verificable                                                                                    |
-| Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada dependencia lee solo sus propios PDF                          |
+| Control              | Estado                                                                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Permisos por rol     | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                             |
+| Auditoría encadenada | Encadenada con SHA-256, inalterable desde la aplicación y verificable                                                                    |
+| Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada dependencia lee solo sus propios PDF               |
 | Pruebas automáticas  | 3.851 pruebas del backend y 485 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
-
 
 ## 4. Rendimiento
 
 Meta: **240 usuarios a la vez** (el triple de los unos 80 usuarios previstos), respuesta menor de 2 s. Prueba de carga del 8-dic-2026
 contra la base de prueba, con 2 procesos y 20 conexiones por proceso:
 
-| Volumen de datos | Usuarios      | Resultado                                                                    |
-| ---------------- | ------------- | ---------------------------------------------------------------------------- |
-| Los de hoy       | 80, 150 y 240 | **Cumple** en 4 de 5 corridas (p95 de 1,07 s o menos)                        |
-| 10 veces         | 240           | **Cumple** (p95 peor 0,546 s; base desechable en GitHub Actions)             |
+| Volumen de datos | Usuarios      | Resultado                                                        |
+| ---------------- | ------------- | ---------------------------------------------------------------- |
+| Los de hoy       | 80, 150 y 240 | **Cumple** en 4 de 5 corridas (p95 de 1,07 s o menos)            |
+| 10 veces         | 240           | **Cumple** (p95 peor 0,546 s; base desechable en GitHub Actions) |
 
 ## 5. Lo que se pide a DATIC
 

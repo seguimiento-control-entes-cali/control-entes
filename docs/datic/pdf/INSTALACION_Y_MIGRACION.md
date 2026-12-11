@@ -178,7 +178,7 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 
 | Respaldo                      | Frecuencia                          | Dónde                                   | Conserva                      |
 | ----------------------------- | ----------------------------------- | --------------------------------------- | ----------------------------- |
-| Copia de datos                | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto | 14                            |
+| Copia de datos                | **Diaria**, 11:00 p. m. de Colombia | Depósito privado del **mismo** proyecto | 14 (cifrada con AES-256)      |
 | Copia externa                 | **Semanal**, lunes 7:00 a. m.       | Artefacto de GitHub Actions             | 90 días (cifrada con AES-256) |
 | Archivos (ZIP con manifiesto) | Desde Configuración                 | Donde lo guarde quien lo descarga       | —                             |
 

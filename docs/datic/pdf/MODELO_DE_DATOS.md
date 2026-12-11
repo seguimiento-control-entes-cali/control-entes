@@ -18,28 +18,28 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 ## 2. Resumen en cifras (esquema `public`, scripts del repositorio)
 
-| Objeto                                   | Cantidad | Nota                                                                       |
-| ---------------------------------------- | -------- | -------------------------------------------------------------------------- |
-| Tablas                                   | **27**   | Todas con RLS activo (producción: 26, sin `pm_avisos`, a propósito)        |
-| Columnas                                 | 334      |                                                                            |
-| Restricciones (PK, FK, únicas, `check`)  | 124      | 27 llaves primarias y 33 llaves foráneas                                   |
-| Índices                                  | 80       | Incluye los de llaves primarias y restricciones únicas                     |
-| Vistas                                   | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta)    |
-| Funciones                                | 57       | 35 con `security definer`, todas con `search_path` fijo                    |
-| Disparadores (`triggers`)                | 47       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`       |
-| Políticas RLS                            | 60       | Más 13 políticas sobre `storage.objects` (archivos)                        |
-| Permisos sobre tablas / sobre funciones  | 70 / 92  | Detalle en la huella                                                       |
+| Objeto                                  | Cantidad | Nota                                                                    |
+| --------------------------------------- | -------- | ----------------------------------------------------------------------- |
+| Tablas                                  | **27**   | Todas con RLS activo (producción: 26, sin `pm_avisos`, a propósito)     |
+| Columnas                                | 334      |                                                                         |
+| Restricciones (PK, FK, únicas, `check`) | 124      | 27 llaves primarias y 33 llaves foráneas                                |
+| Índices                                 | 80       | Incluye los de llaves primarias y restricciones únicas                  |
+| Vistas                                  | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta) |
+| Funciones                               | 57       | 35 con `security definer`, todas con `search_path` fijo                 |
+| Disparadores (`triggers`)               | 47       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
+| Políticas RLS                           | 60       | Más 13 políticas sobre `storage.objects` (archivos)                     |
+| Permisos sobre tablas / sobre funciones | 70 / 92  | Detalle en la huella                                                    |
 
 ### 2.1 Qué agregan los scripts 43 y 45 a 51
 
-| Script                              | Qué agrega                                                                                                                                      |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 43 · registrar la suscripción       | Nombre y cargo de quien firmó el plan y quién registró la suscripción; firmante por defecto en Configuración.                                   |
-| 45 · cuentas nuevas inactivas       | Toda cuenta nueva nace con `activo = false`; se quita a `anon` la ejecución de 11 funciones `security definer`.                                 |
-| 46 · soportes por dependencia       | El PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien lo subió.                                |
+| Script                              | Qué agrega                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 43 · registrar la suscripción       | Nombre y cargo de quien firmó el plan y quién registró la suscripción; firmante por defecto en Configuración.                                    |
+| 45 · cuentas nuevas inactivas       | Toda cuenta nueva nace con `activo = false`; se quita a `anon` la ejecución de 11 funciones `security definer`.                                  |
+| 46 · soportes por dependencia       | El PDF de «soportes» solo lo lee quien ve el registro al que pertenece, el Super administrador o quien lo subió.                                 |
 | 47 · soporte propio                 | La ruta del PDF al cerrar un requerimiento o reportar un avance debe existir, ser de quien registra, no estar usada y tener el formato esperado. |
-| 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                       |
-| 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                         |
+| 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                        |
+| 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                          |
 | 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
 
 ## 3. Convenciones del modelo
@@ -58,13 +58,12 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 4. Modelo relacional (diagrama de clases UML)
 
 Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): las **27 tablas** y
-las **33 llaves foráneas**, en una sola página. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
+las **33 llaves foráneas**, en una sola página (el script 53 agrega la tabla 28, `descargas`, que registra cada descarga). Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
 cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
 - **Composición** (rombo lleno): borrado en cascada; si se borra el padre, se borran sus hijos (por ejemplo, plan → hallazgos).
 - **Asociación con flecha**: referencia sin cascada; la multiplicidad «1» y «*» indica uno a muchos.
 - `auth_users` es la tabla `auth.users` de Supabase Auth. Las tablas sin líneas no tienen llaves foráneas.
-
 
 ```mermaid
 classDiagram
@@ -250,6 +249,7 @@ classDiagram
 #### El mismo diagrama, ampliado en cuatro hojas
 
 <!-- pdf-mosaico: 2x2 -->
+
 ```mermaid
 classDiagram
   direction LR
@@ -433,54 +433,54 @@ classDiagram
 
 ## 5. Las 27 tablas
 
-| Tabla                      | Para qué sirve                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `requerimientos`           | Requerimientos vivos de los entes de control y su cierre con radicado ORFEO de salida y PDF. Nadie los borra.       |
-| `historico_requerimientos` | Histórico 2024-2026 tomado de los Excel de control, con su oportunidad calculada.                                    |
-| `historico_cargas`         | Registro de cada carga del Excel de control.                                                                         |
-| `alertas_log`              | Escalamientos de requerimientos (WhatsApp, correo, registro o disciplinario).                                       |
-| `entes`                    | Catálogo de entes de control, con el titular para los oficios de respuesta.                                          |
-| `dependencias`             | Catálogo de secretarías y departamentos, con datos del titular.                                                      |
-| `directorio`               | Responsables por dependencia (cargo, nombre, celular y correo) para notificar. **Datos personales.**                 |
-| `notificaciones`           | Bitácora de mensajes enviados a los responsables (WhatsApp o correo). **Datos personales.**                         |
-| `profiles`                 | Cuenta de cada usuario: rol, dependencia y si está activa. Toda cuenta nueva nace inactiva.                          |
-| `cuentas_eventos`          | Acciones sobre cuentas (invitar, activar, desactivar, cambiar titular); la escribe solo `gestion-cuentas`.           |
-| `accesos`                  | Registro de ingresos (quién entró y cuándo).                                                                         |
-| `informes`                 | Informes ejecutivos generados, con la huella SHA-256 de los datos usados.                                            |
-| `audit_log`                | Bitácora inmutable encadenada con SHA-256; la llenan solo los disparadores.                                          |
-| `eventos_sistema`          | Monitoreo: copias de seguridad, errores del navegador y avisos.                                                      |
-| `config`                   | Configuración general (una fila): umbral del semáforo, correos, tareas, firmante por defecto de los planes.          |
-| `cruce_revision`           | Confirmación o descarte de un «cruce» (mismo tema pedido por varios entes).                                          |
-| `tema_manual`              | Corrección manual del tema de un requerimiento del histórico.                                                        |
+| Tabla                      | Para qué sirve                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `requerimientos`           | Requerimientos vivos de los entes de control y su cierre con radicado ORFEO de salida y PDF. Nadie los borra.              |
+| `historico_requerimientos` | Histórico 2024-2026 tomado de los Excel de control, con su oportunidad calculada.                                          |
+| `historico_cargas`         | Registro de cada carga del Excel de control.                                                                               |
+| `alertas_log`              | Escalamientos de requerimientos (WhatsApp, correo, registro o disciplinario).                                              |
+| `entes`                    | Catálogo de entes de control, con el titular para los oficios de respuesta.                                                |
+| `dependencias`             | Catálogo de secretarías y departamentos, con datos del titular.                                                            |
+| `directorio`               | Responsables por dependencia (cargo, nombre, celular y correo) para notificar. **Datos personales.**                       |
+| `notificaciones`           | Bitácora de mensajes enviados a los responsables (WhatsApp o correo). **Datos personales.**                                |
+| `profiles`                 | Cuenta de cada usuario: rol, dependencia y si está activa. Toda cuenta nueva nace inactiva.                                |
+| `cuentas_eventos`          | Acciones sobre cuentas (invitar, activar, desactivar, cambiar titular); la escribe solo `gestion-cuentas`.                 |
+| `accesos`                  | Registro de ingresos (quién entró y cuándo).                                                                               |
+| `informes`                 | Informes ejecutivos generados, con la huella SHA-256 de los datos usados.                                                  |
+| `audit_log`                | Bitácora inmutable encadenada con SHA-256; la llenan solo los disparadores.                                                |
+| `eventos_sistema`          | Monitoreo: copias de seguridad, errores del navegador y avisos.                                                            |
+| `config`                   | Configuración general (una fila): umbral del semáforo, correos, tareas, firmante por defecto de los planes.                |
+| `cruce_revision`           | Confirmación o descarte de un «cruce» (mismo tema pedido por varios entes).                                                |
+| `tema_manual`              | Corrección manual del tema de un requerimiento del histórico.                                                              |
 | `pm_planes`                | Planes de mejoramiento (PM_01 de la Contraloría de Cali, F14 de la CGR u otro): informe, fechas, estado, firmas y puntaje. |
-| `pm_hallazgos`             | Hallazgos de cada plan: descripción, incidencias, análisis de causa, estado de la formulación, SIA y evaluación.     |
-| `pm_acciones`              | Acciones de mejora: meta, plazo, responsable, avance validado, calificación, observación de Control Interno y DACI.  |
-| `pm_avances`               | Reportes de avance con soporte y su revisión; solo se escriben por funciones.                                        |
-| `pm_prorrogas`             | Prórrogas del plan, de un informe semestral o de una acción; la decisión solo por `pm_resolver_prorroga`.            |
-| `pm_informes_avance`       | Informes semestrales de avance (corte 30 de junio o 31 de diciembre).                                                |
-| `pm_traslados`             | Traslados de hallazgos con incidencia disciplinaria, fiscal, penal u otra.                                           |
-| `pm_restauraciones`        | Marca qué registro de la papelera ya se restauró.                                                                    |
-| `pm_avisos`                | Avisos diarios de planes ya enviados (script 24).                       |
-| `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.     |
+| `pm_hallazgos`             | Hallazgos de cada plan: descripción, incidencias, análisis de causa, estado de la formulación, SIA y evaluación.           |
+| `pm_acciones`              | Acciones de mejora: meta, plazo, responsable, avance validado, calificación, observación de Control Interno y DACI.        |
+| `pm_avances`               | Reportes de avance con soporte y su revisión; solo se escriben por funciones.                                              |
+| `pm_prorrogas`             | Prórrogas del plan, de un informe semestral o de una acción; la decisión solo por `pm_resolver_prorroga`.                  |
+| `pm_informes_avance`       | Informes semestrales de avance (corte 30 de junio o 31 de diciembre).                                                      |
+| `pm_traslados`             | Traslados de hallazgos con incidencia disciplinaria, fiscal, penal u otra.                                                 |
+| `pm_restauraciones`        | Marca qué registro de la papelera ya se restauró.                                                                          |
+| `pm_avisos`                | Avisos diarios de planes ya enviados (script 24).                                                                          |
+| `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.           |
 
 ## 6. Disparadores (triggers), por tipo
 
-| Tipo                            | Cantidad | Qué hacen                                                                                       |
-| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| Auditoría                       | 21       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
-| Inmutabilidad de la auditoría   | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
-| Guardas de reglas por rol       | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
-| Borrado protegido               | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
-| Llenado automático              | 9        | Ponen ids desde textos, firman decisiones o actualizan `updated_at`; validan el directorio.      |
-| Scripts 43, 48 y 51             | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
+| Tipo                          | Cantidad | Qué hacen                                                                                       |
+| ----------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| Auditoría                     | 21       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
+| Inmutabilidad de la auditoría | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
+| Guardas de reglas por rol     | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
+| Borrado protegido             | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
+| Llenado automático            | 9        | Ponen ids desde textos, firman decisiones o actualizan `updated_at`; validan el directorio.     |
+| Scripts 43, 48 y 51           | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
 
 ## 7. Vistas
 
-| Vista                       | Qué entrega                                                                                                        |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Vista                       | Qué entrega                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `v_requerimientos`          | Requerimientos con ente, dependencia, días restantes y semáforo (verde cerrado; rojo con `dias_rojo` días o menos). |
-| `v_cumplimiento_organismo`  | Por organismo y vigencia: a tiempo, tardías, sin respuesta y semáforo de incumplimiento.                           |
-| `v_directorio_verificacion` | Inconsistencias entre dependencias, histórico, directorio y cuentas.                                               |
+| `v_cumplimiento_organismo`  | Por organismo y vigencia: a tiempo, tardías, sin respuesta y semáforo de incumplimiento.                            |
+| `v_directorio_verificacion` | Inconsistencias entre dependencias, histórico, directorio y cuentas.                                                |
 
 ## 8. Funciones
 
@@ -492,11 +492,11 @@ o si un administrador no trae el segundo factor) y `current_dep()`.
 
 ## 9. Archivos (Supabase Storage)
 
-| Depósito     | Tamaño máximo | Tipos          | Contenido                                     |
-| ------------ | ------------- | -------------- | --------------------------------------------- |
-| `soportes`   | 10 MB         | PDF            | Respuestas de requerimientos y soportes de avances |
-| `archivo`    | 50 MB         | PDF, Excel, Word, CSV | Archivo documental de los planes      |
-| `respaldos`  | 50 MB         | gzip y JSON    | Copias de seguridad diarias                   |
-| `plantillas` | 5 MB          | Word (.docx)   | Hojas membretadas para «Proyectar respuesta»  |
+| Depósito     | Tamaño máximo | Tipos                 | Contenido                                          |
+| ------------ | ------------- | --------------------- | -------------------------------------------------- |
+| `soportes`   | 10 MB         | PDF                   | Respuestas de requerimientos y soportes de avances |
+| `archivo`    | 50 MB         | PDF, Excel, Word, CSV | Archivo documental de los planes                   |
+| `respaldos`  | 50 MB         | gzip y JSON           | Copias de seguridad diarias                        |
+| `plantillas` | 5 MB          | Word (.docx)          | Hojas membretadas para «Proyectar respuesta»       |
 
 Los cuatro son privados; la base guarda la ruta y la huella SHA-256 de cada archivo. 13 políticas sobre `storage.objects`.

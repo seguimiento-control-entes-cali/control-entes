@@ -8,13 +8,13 @@ qué hace cada rol en él y su flujo de uso, más lo que hace el servidor sin in
 
 ## 1. Roles
 
-| Rol en la base     | Nombre en pantalla          | Alcance                | Papel en una frase                                                                                  |
-| ------------------ | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `admin`            | Super administrador         | Todas las dependencias | Administra cuentas, catálogos y configuración; es respaldo de Control Interno en planes.            |
-| `alcalde`          | Alcalde / Despacho          | Todas las dependencias | Supervisa el cumplimiento, escala alertas y mantiene el directorio del gabinete.                    |
-| `control_interno`  | Control Interno             | Todas las dependencias | Revisa y valida planes de mejoramiento, califica, registra suscripciones, prórrogas y evaluaciones. |
-| `secretario`       | Secretario(a) / Director(a) | Solo su dependencia    | Responde los requerimientos de su dependencia y formula y ejecuta sus planes.                       |
-| `enlace`           | Enlace operativo            | Solo su dependencia    | Igual que el secretario, y además registra requerimientos nuevos y escala los suyos.                |
+| Rol en la base    | Nombre en pantalla          | Alcance                | Papel en una frase                                                                                  |
+| ----------------- | --------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `admin`           | Super administrador         | Todas las dependencias | Administra cuentas, catálogos y configuración; es respaldo de Control Interno en planes.            |
+| `alcalde`         | Alcalde / Despacho          | Todas las dependencias | Supervisa el cumplimiento, escala alertas y mantiene el directorio del gabinete.                    |
+| `control_interno` | Control Interno             | Todas las dependencias | Revisa y valida planes de mejoramiento, califica, registra suscripciones, prórrogas y evaluaciones. |
+| `secretario`      | Secretario(a) / Director(a) | Solo su dependencia    | Responde los requerimientos de su dependencia y formula y ejecuta sus planes.                       |
+| `enlace`          | Enlace operativo            | Solo su dependencia    | Igual que el secretario, y además registra requerimientos nuevos y escala los suyos.                |
 
 - Los tres primeros son **supervisión** y ven todo; secretario y enlace forman la **dependencia** y en Planes tienen los
   mismos permisos.
@@ -25,15 +25,15 @@ qué hace cada rol en él y su flujo de uso, más lo que hace el servidor sin in
 
 La 3.0 tiene **20 pantallas** en el menú, en 7 grupos. «S» = supervisión; «Todos» = los cinco roles.
 
-| Grupo           | Pantallas                                                                                  | Quién las tiene                         |
-| --------------- | ------------------------------------------------------------------------------------------ | --------------------------------------- |
-| Centro de mando | Centro de mando (S) · Mi dependencia (Todos) · Notificaciones WhatsApp (S) · Informe ejecutivo (Todos) | Según la pantalla           |
+| Grupo           | Pantallas                                                                                                         | Quién las tiene                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Centro de mando | Centro de mando (S) · Mi dependencia (Todos) · Notificaciones WhatsApp (S) · Informe ejecutivo (Todos)            | Según la pantalla                                                         |
 | Operación       | Tablero y métricas · Requerimientos (con «Proyectar respuesta») · Cargar respuesta ORFEO · Alertas y escalamiento | Todos; Cargar ORFEO: admin y dependencia; Alertas: todos menos secretario |
-| Mejoramiento    | Planes de mejoramiento / «Mis acciones de mejora»                                          | Todos                                   |
-| Directorio      | Entes de control · Dependencias · Directorio del gabinete                                  | S                                       |
-| Analítica       | Cumplimiento por secretaría (S) · Cruces y temas · Histórico de radicados · Reportes y exportación (S) | Según la pantalla           |
-| Seguridad       | Actividad y cambios (S) · Auditoría (S) · Cuentas y roles (admin)                          | Según la pantalla                       |
-| Sistema         | Configuración                                                                              | Solo admin                              |
+| Mejoramiento    | Planes de mejoramiento / «Mis acciones de mejora»                                                                 | Todos                                                                     |
+| Directorio      | Entes de control · Dependencias · Directorio del gabinete                                                         | S                                                                         |
+| Analítica       | Cumplimiento por secretaría (S) · Cruces y temas · Histórico de radicados · Reportes y exportación (S)            | Según la pantalla                                                         |
+| Seguridad       | Actividad y cambios (S) · Auditoría (S) · Cuentas y roles (admin)                                                 | Según la pantalla                                                         |
+| Sistema         | Configuración                                                                                                     | Solo admin                                                                |
 
 Supervisión abre el Centro de mando; secretario y enlace abren «Mi dependencia». En el celular hay una barra inferior con
 hasta 4 accesos por rol.
@@ -45,15 +45,15 @@ hasta 4 accesos por rol.
 **Para qué sirve:** un requerimiento es una solicitud de un ente de control a una dependencia, con fecha límite. El módulo
 controla que se responda a tiempo y deja la respuesta (radicado ORFEO y PDF) guardada y auditada.
 
-| Función               | Qué hace                                                                                                   | Quién                                        |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Consultar             | Lista con filtros, semáforo y ficha de detalle                                                             | Todos (dependencia: lo suyo)                 |
-| Registrar             | Ventana «Nuevo requerimiento»; propone la fecha límite a 10 días hábiles                                  | admin y enlace (de su dependencia)           |
-| Proyectar respuesta   | Descarga el borrador del oficio en la **plantilla Word de la dependencia**, con lo pendiente resaltado     | admin, secretario y enlace                   |
-| Cerrar con ORFEO      | Radicado de salida (10 a 20 dígitos), fecha y **PDF obligatorio** con huella SHA-256                       | admin (cualquiera); dependencia (los suyos)  |
-| Semáforo              | Verde si está cerrado; rojo con 5 días o menos (umbral configurable) o vencido; amarillo en otro caso      | Automático                                   |
-| Alertas y escalamiento | Lista de críticos y vencidos; registra el escalamiento y abre WhatsApp o el correo con el mensaje armado  | Supervisión y enlace (lo suyo)               |
-| Tablero y reportes    | Cumplimiento por vigencia; consolidado para imprimir o exportar                                            | Tablero: todos · Reportes: supervisión       |
+| Función                | Qué hace                                                                                                 | Quién                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Consultar              | Lista con filtros, semáforo y ficha de detalle                                                           | Todos (dependencia: lo suyo)                |
+| Registrar              | Ventana «Nuevo requerimiento»; propone la fecha límite a 10 días hábiles                                 | admin y enlace (de su dependencia)          |
+| Proyectar respuesta    | Descarga el borrador del oficio en la **plantilla Word de la dependencia**, con lo pendiente resaltado   | admin, secretario y enlace                  |
+| Cerrar con ORFEO       | Radicado de salida (10 a 20 dígitos), fecha y **PDF obligatorio** con huella SHA-256                     | admin (cualquiera); dependencia (los suyos) |
+| Semáforo               | Verde si está cerrado; rojo con 5 días o menos (umbral configurable) o vencido; amarillo en otro caso    | Automático                                  |
+| Alertas y escalamiento | Lista de críticos y vencidos; registra el escalamiento y abre WhatsApp o el correo con el mensaje armado | Supervisión y enlace (lo suyo)              |
+| Tablero y reportes     | Cumplimiento por vigencia; consolidado para imprimir o exportar                                          | Tablero: todos · Reportes: supervisión      |
 
 Nadie borra un requerimiento: no existe esa operación.
 
@@ -99,12 +99,12 @@ plan obtiene **menos de 80 puntos**, la Contraloría de Cali «deberá solicitar
 calcula una **calificación estimada** (20 % cumplimiento y 80 % efectividad) para verlo a tiempo. La calificación oficial es
 la de la Contraloría.
 
-| Quién                         | Qué hace en Planes                                                                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Dependencia** (secretario y enlace) | Ve sus hallazgos; formula el análisis de causa y las acciones y los envía; anota la fecha de cargue en el SIA; imprime el PM_01, lo firma y **carga el PDF firmado**; reporta avances con soporte. |
-| **Control Interno**           | Crea o importa el plan (Excel o PDF del informe final); valida o devuelve formulaciones y avances; observa y califica; verifica metas (DACI); **registra la suscripción**, las prórrogas, los informes semestrales, los traslados y la evaluación de la Contraloría; papelera. |
-| **Super administrador**       | Lo mismo que Control Interno, como **respaldo**; nunca formula, nunca reporta avances y nunca valida lo que él mismo envió.                                            |
-| **Alcalde / Despacho**        | Solo consulta.                                                                                                                                                           |
+| Quién                                 | Qué hace en Planes                                                                                                                                                                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Dependencia** (secretario y enlace) | Ve sus hallazgos; formula el análisis de causa y las acciones y los envía; anota la fecha de cargue en el SIA; imprime el PM_01, lo firma y **carga el PDF firmado**; reporta avances con soporte.                                                                             |
+| **Control Interno**                   | Crea o importa el plan (Excel o PDF del informe final); valida o devuelve formulaciones y avances; observa y califica; verifica metas (DACI); **registra la suscripción**, las prórrogas, los informes semestrales, los traslados y la evaluación de la Contraloría; papelera. |
+| **Super administrador**               | Lo mismo que Control Interno, como **respaldo**; nunca formula, nunca reporta avances y nunca valida lo que él mismo envió.                                                                                                                                                    |
+| **Alcalde / Despacho**                | Solo consulta.                                                                                                                                                                                                                                                                 |
 
 Además: exportación del plan en el formato de cada contraloría, archivo documental con huella, papelera que restaura lo
 eliminado con todo lo que se eliminó junto, e indicadores de cumplimiento calculados **solo con avances validados**.
@@ -122,13 +122,13 @@ eliminado con todo lo que se eliminó junto, e indicadores de cumplimiento calcu
 
 ## 4. Qué ve y qué hace cada rol
 
-| Rol                     | Ve                                                              | Hace                                                                                                                       | No hace                                                         |
-| ----------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **Super administrador** | Todo, las 20 pantallas                                          | Cuentas, catálogos, plantillas, configuración, copias, carga del Excel; registra y cierra requerimientos de cualquier dependencia; en Planes, respaldo de Control Interno | Escribir causa o acciones; reportar avances; validar lo propio |
-| **Alcalde / Despacho**  | Todo, menos Cargar ORFEO, Cuentas y Configuración               | Escalar alertas, registrar notificaciones, editar el directorio, clasificar cruces                                         | Nada en Planes (solo lectura); no registra ni cierra requerimientos |
-| **Control Interno**     | Todo, menos Cargar ORFEO, Cuentas y Configuración               | Escalar y notificar; en Planes: crear, importar, validar o devolver, calificar, registrar suscripción, prórrogas y evaluación | Formular; reportar avances; registrar o cerrar requerimientos |
-| **Secretario(a)**       | Solo su dependencia                                             | Cerrar sus requerimientos con PDF; Proyectar respuesta; en Planes: formular, enviar, cargar el plan firmado y reportar avances | Registrar requerimientos; escalar; validar o calificar         |
-| **Enlace operativo**    | Lo mismo que el secretario, más Alertas                         | Lo mismo que el secretario, más registrar requerimientos y escalar los de su dependencia                                   | Validar, calificar o registrar la suscripción                   |
+| Rol                     | Ve                                                | Hace                                                                                                                                                                      | No hace                                                             |
+| ----------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| **Super administrador** | Todo, las 20 pantallas                            | Cuentas, catálogos, plantillas, configuración, copias, carga del Excel; registra y cierra requerimientos de cualquier dependencia; en Planes, respaldo de Control Interno | Escribir causa o acciones; reportar avances; validar lo propio      |
+| **Alcalde / Despacho**  | Todo, menos Cargar ORFEO, Cuentas y Configuración | Escalar alertas, registrar notificaciones, editar el directorio, clasificar cruces                                                                                        | Nada en Planes (solo lectura); no registra ni cierra requerimientos |
+| **Control Interno**     | Todo, menos Cargar ORFEO, Cuentas y Configuración | Escalar y notificar; en Planes: crear, importar, validar o devolver, calificar, registrar suscripción, prórrogas y evaluación                                             | Formular; reportar avances; registrar o cerrar requerimientos       |
+| **Secretario(a)**       | Solo su dependencia                               | Cerrar sus requerimientos con PDF; Proyectar respuesta; en Planes: formular, enviar, cargar el plan firmado y reportar avances                                            | Registrar requerimientos; escalar; validar o calificar              |
+| **Enlace operativo**    | Lo mismo que el secretario, más Alertas           | Lo mismo que el secretario, más registrar requerimientos y escalar los de su dependencia                                                                                  | Validar, calificar o registrar la suscripción                       |
 
 ## 5. Flujos de uso paso a paso
 
@@ -208,17 +208,17 @@ sequenceDiagram
 
 ### 6.1 Funciones del servidor (Edge Functions)
 
-| Función           | Qué hace                                                                                   | Estado en producción                                  |
-| ----------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes                 | Activa; copia diaria verificada                       |
-| `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas               | En uso                                                |
-| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                                 | Desactivado                                           |
+| Función           | Qué hace                                                                     | Estado en producción            |
+| ----------------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes   | Activa; copia diaria verificada |
+| `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas | En uso                          |
+| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                   | Desactivado                     |
 
 ### 6.2 Tareas programadas
 
-| Tarea                  | Dónde corre      | Horario (Colombia)          | Qué hace                                                       |
-| ---------------------- | ---------------- | --------------------------- | -------------------------------------------------------------- |
-| Copia diaria           | `pg_cron` en la base | Todos los días, 11:00 p. m. | Llama a la función `respaldo` con la clave de la bóveda      |
-| Resumen semanal        | `pg_cron`        | Lunes 7:00 a. m.            | Desactivada                                                    |
-| Mantener activo        | GitHub Actions   | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura que mantiene el proyecto activo       |
-| Copia externa cifrada  | GitHub Actions   | Lunes 7:00 a. m.            | Copia de datos y archivos cifrada con AES-256, 90 días         |
+| Tarea                 | Dónde corre          | Horario (Colombia)          | Qué hace                                                 |
+| --------------------- | -------------------- | --------------------------- | -------------------------------------------------------- |
+| Copia diaria          | `pg_cron` en la base | Todos los días, 11:00 p. m. | Llama a la función `respaldo` con la clave de la bóveda  |
+| Resumen semanal       | `pg_cron`            | Lunes 7:00 a. m.            | Desactivada                                              |
+| Mantener activo       | GitHub Actions       | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura que mantiene el proyecto activo |
+| Copia externa cifrada | GitHub Actions       | Lunes 7:00 a. m.            | Copia de datos y archivos cifrada con AES-256, 90 días   |

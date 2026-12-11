@@ -7,20 +7,20 @@ cambios, cuentas, registros y uso de inteligencia artificial.
 
 Clasificación según la Ley 1712 de 2014.
 
-| Activo                                  | Dónde vive                                     | Clasificación            | Responsable                   |
-| --------------------------------------- | ---------------------------------------------- | ------------------------ | ----------------------------- |
-| Base de datos de producción             | Supabase (26 tablas)                           | Pública clasificada      | Oficina de la Secretaría Privada |
-| Archivos (PDF, documentos, plantillas)  | Supabase Storage, depósitos privados           | Pública clasificada      | Cada dependencia; custodia: Oficina |
-| Copias diarias (14)                     | Depósito `respaldos` del mismo proyecto        | Igual que la base        | Oficina                       |
-| Copia externa cifrada (90 días)         | GitHub Actions                                 | Igual que la base (cifrada) | Oficina; custodio de la frase |
-| Cuentas y factores MFA                  | Supabase Auth                                  | Pública clasificada      | Super administrador           |
-| Repositorio de código                   | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Interna                  | Oficina                       |
-| Secretos                                | Vault, funciones y GitHub                      | Reservada                | Oficina                       |
-| Backend en preproducción                | Render (`control-entes-backend-prueba`), base de prueba | Pública (datos ficticios) | Oficina                |
+| Activo                                 | Dónde vive                                                                           | Clasificación               | Responsable                         |
+| -------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------- | ----------------------------------- |
+| Base de datos de producción            | Supabase (26 tablas)                                                                 | Pública clasificada         | Oficina de la Secretaría Privada    |
+| Archivos (PDF, documentos, plantillas) | Supabase Storage, depósitos privados                                                 | Pública clasificada         | Cada dependencia; custodia: Oficina |
+| Copias diarias (14)                    | Depósito `respaldos` del mismo proyecto                                              | Igual que la base           | Oficina                             |
+| Copia externa cifrada (90 días)        | GitHub Actions                                                                       | Igual que la base (cifrada) | Oficina; custodio de la frase       |
+| Cuentas y factores MFA                 | Supabase Auth                                                                        | Pública clasificada         | Super administrador                 |
+| Repositorio de código                  | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Interna                     | Oficina                             |
+| Secretos                               | Vault, funciones y GitHub                                                            | Reservada                   | Oficina                             |
+| Backend en preproducción               | Render (`control-entes-backend-prueba`), base de prueba                              | Pública (datos ficticios)   | Oficina                             |
 
 ## 2. Continuidad y recuperación
 
-Copia **diaria** (14 en el mismo proyecto), copia **externa semanal** cifrada (90 días en GitHub) y
+Copia **diaria** cifrada (14 en el mismo proyecto), copia **externa semanal** cifrada (90 días en GitHub) y
 restauración probada en el mismo proyecto de prueba con huellas idénticas. **RPO:** hasta 1 día.
 
 ## 3. Gestión de cambios

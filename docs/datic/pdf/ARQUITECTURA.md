@@ -68,50 +68,50 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 
 ### 2.1 Interfaz 3.0 (`frontend/`)
 
-| Pieza                                    | Versión                           | Uso                                                       |
-| ---------------------------------------- | --------------------------------- | --------------------------------------------------------- |
-| TypeScript (modo estricto) · React       | 5.8.3 · 18.3.1                    | Lenguaje y biblioteca de interfaz                         |
-| Vite · React Router (`HashRouter`)       | 6.4.5 · 7.18.5                    | Construcción; rutas con `#` que funcionan en sitio estático |
-| TanStack Query                           | 5.80.7                            | Caché de consultas                                        |
-| `@supabase/supabase-js`                  | 2.118.0                           | Único cliente de Supabase, solo en `frontend/src/datos/supabase/` |
-| `vite-plugin-pwa`                        | 2.0.0                             | App instalable que abre sin conexión                      |
-| SheetJS (`xlsx`) · pdf.js                | 0.20.3 · 3.11.174 (en `vendor/`)  | Excel; lectura del informe final en PDF                   |
-| Vitest · PGlite                          | 4.1.12 · 0.5.15                   | Pruebas; PostgreSQL en memoria para tipos y huella        |
-| ESLint + `eslint-plugin-boundaries`      | 9.29.0 · 5.0.1                    | Hace cumplir las capas                                    |
-| Node.js                                  | ≥ 20 (integración continua: 22)   | —                                                         |
+| Pieza                               | Versión                          | Uso                                                               |
+| ----------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
+| TypeScript (modo estricto) · React  | 5.8.3 · 18.3.1                   | Lenguaje y biblioteca de interfaz                                 |
+| Vite · React Router (`HashRouter`)  | 6.4.5 · 7.18.5                   | Construcción; rutas con `#` que funcionan en sitio estático       |
+| TanStack Query                      | 5.80.7                           | Caché de consultas                                                |
+| `@supabase/supabase-js`             | 2.118.0                          | Único cliente de Supabase, solo en `frontend/src/datos/supabase/` |
+| `vite-plugin-pwa`                   | 2.0.0                            | App instalable que abre sin conexión                              |
+| SheetJS (`xlsx`) · pdf.js           | 0.20.3 · 3.11.174 (en `vendor/`) | Excel; lectura del informe final en PDF                           |
+| Vitest · PGlite                     | 4.1.12 · 0.5.15                  | Pruebas; PostgreSQL en memoria para tipos y huella                |
+| ESLint + `eslint-plugin-boundaries` | 9.29.0 · 5.0.1                   | Hace cumplir las capas                                            |
+| Node.js                             | ≥ 20 (integración continua: 22)  | —                                                                 |
 
 ### 2.2 Base de datos y servicios (Supabase)
 
-| Pieza                        | Versión                                                     |
-| ---------------------------- | ----------------------------------------------------------- |
-| PostgreSQL                   | 17.11 en producción y en `control-entes-prueba`             |
-| `pgcrypto` (SHA-256)         | 1.3 en producción                                           |
-| `pg_cron` / `pg_net`         | 1.6.4 / 0.20.4                                              |
-| Edge Functions               | Deno (entorno de Supabase)                                 |
-| Plan contratado              | Gratuito                                                    |
+| Pieza                | Versión                                         |
+| -------------------- | ----------------------------------------------- |
+| PostgreSQL           | 17.11 en producción y en `control-entes-prueba` |
+| `pgcrypto` (SHA-256) | 1.3 en producción                               |
+| `pg_cron` / `pg_net` | 1.6.4 / 0.20.4                                  |
+| Edge Functions       | Deno (entorno de Supabase)                      |
+| Plan contratado      | Gratuito                                        |
 
 ### 2.3 Backend (`backend/`)
 
-| Pieza                                   | Versión                                                    | Uso                                                      |
-| --------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
-| Python                                  | 3.12 (imagen `python:3.12.16-slim` fijada por huella)      | Lenguaje                                                 |
-| FastAPI · Starlette · Pydantic · uvicorn | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                         | API y servidor ASGI                                      |
-| asyncpg                                 | 0.32.0                                                     | SQL explícito y parametrizado, sin ORM                   |
-| PyJWT con `cryptography`                | 2.15.1 · 51.0.1                                            | Verifica la firma del token con las claves públicas JWKS |
-| uv                                      | 0.13.12                                                    | Gestor de paquetes                                       |
-| ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                       | Calidad y capas                                          |
-| Contenedor                              | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                     |
+| Pieza                                           | Versión                                                                        | Uso                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Python                                          | 3.12 (imagen `python:3.12.16-slim` fijada por huella)                          | Lenguaje                                                 |
+| FastAPI · Starlette · Pydantic · uvicorn        | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
+| asyncpg                                         | 0.32.0                                                                         | SQL explícito y parametrizado, sin ORM                   |
+| PyJWT con `cryptography`                        | 2.15.1 · 51.0.1                                                                | Verifica la firma del token con las claves públicas JWKS |
+| uv                                              | 0.13.12                                                                        | Gestor de paquetes                                       |
+| ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
+| Contenedor                                      | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                                        |
 
 ### 2.4 Integración continua y tareas (GitHub Actions)
 
-| Flujo                 | Cuándo corre                          | Qué hace                                                                    |
-| --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
-| `pruebas.yml`         | Cada envío y solicitud de cambios     | Pruebas de reglas y de la base (PostgreSQL real con PGlite)                 |
-| `frontend.yml`        | Cada envío y solicitud de cambios     | Pruebas y construcción de la 3.0 en UTC y America/Bogota                    |
-| `backend.yml`         | Siempre (trabajo `backend-puerta`)    | Calidad, PostgreSQL 17, contenedor y, solo en `main`, imagen en `ghcr.io`   |
-| `publicar.yml`        | A pedido, con verificación del sitio  | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)    |
-| `mantener-activo.yml` | 2 veces al día                        | Consulta `hoy_colombia()` para que el proyecto gratuito no se pause         |
-| `copia-externa.yml`   | Lunes 7:00 a. m.                      | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días             |
+| Flujo                 | Cuándo corre                         | Qué hace                                                                  |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
+| `pruebas.yml`         | Cada envío y solicitud de cambios    | Pruebas de reglas y de la base (PostgreSQL real con PGlite)               |
+| `frontend.yml`        | Cada envío y solicitud de cambios    | Pruebas y construcción de la 3.0 en UTC y America/Bogota                  |
+| `backend.yml`         | Siempre (trabajo `backend-puerta`)   | Calidad, PostgreSQL 17, contenedor y, solo en `main`, imagen en `ghcr.io` |
+| `publicar.yml`        | A pedido, con verificación del sitio | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)  |
+| `mantener-activo.yml` | 2 veces al día                       | Consulta `hoy_colombia()` para que el proyecto gratuito no se pause       |
+| `copia-externa.yml`   | Lunes 7:00 a. m.                     | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días           |
 
 Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bogota)`, `frontend (UTC)` y `backend-puerta`.
 
