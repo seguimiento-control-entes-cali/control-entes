@@ -734,7 +734,8 @@ personales; **número del decreto: por verificar**). Agenda completa: `docs/LEY_
   F-5).
 - **Copia dentro de Supabase cifrada** con AES-256-GCM (autenticado) cuando existe el secreto `RESPALDO_CLAVE` de la
   función `respaldo` (`supabase/functions/respaldo/cifrado.js`; `docs/RESPALDOS.md`, «Cifrado de la copia»). Sin el
-  secreto guarda la copia como antes y deja un aviso en `eventos_sistema`. Se enciende al crear el secreto y desplegar la
+  secreto guarda la copia exactamente como antes; con un secreto de menos de 20 caracteres la guarda sin cifrar y deja un
+  aviso en `eventos_sistema`. Se enciende al crear el secreto y desplegar la
   función, primero en `control-entes-prueba`.
 - Transporte por HTTPS (GitHub Pages y Supabase).
 

@@ -146,6 +146,17 @@ const MODO = process.env.CE_PROBAR_COMO === 'antes' ? 'antes' : 'con53';
   const ajeno = await como(d, 'secA', `insert into public.descargas (deposito, ruta) values ('soportes', $1)`, [P.reqB]);
   eq(ajeno.codigo, '42501', `insertar directo un objeto que no ve se niega por la política (${ajeno.error})`);
   eq(await total(d), 9, 'solo entró la inserción directa permitida');
+  // El sello no depende solo de los permisos de columna: aun con un rol que puede escribir todas las columnas (el dueño,
+  // con sesión simulada), usuario y fecha los reemplaza la base. Se deshace al final.
+  {
+    await d.exec('begin');
+    await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U.secA[0]]);
+    const s = (await d.query(`insert into public.descargas (deposito, ruta, usuario, creado)
+                                values ('soportes', $1, $2, '2020-01-01') returning usuario, creado`, [P.reqA, U.admin[0]])).rows[0];
+    await d.exec('rollback');
+    eq(s.usuario, U.secA[0], 'el disparador reemplaza el usuario escrito a mano por el de la sesión');
+    eq(new Date(s.creado).getUTCFullYear() > 2020, true, 'el disparador reemplaza la fecha escrita a mano por now()');
+  }
 
   // Nadie de la app cambia ni borra
   for (const quien of ['admin', 'secA']) {

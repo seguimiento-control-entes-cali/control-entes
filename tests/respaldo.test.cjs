@@ -159,6 +159,20 @@ const V3 = {
   const cif2 = await C.cifrar(new Uint8Array(gz), FRASE);
   assert.ok(!Buffer.from(cif).equals(Buffer.from(cif2)), 'sal e iv aleatorios: dos cifrados distintos'); ok();
   assert.deepStrictEqual(Buffer.from(await C.descifrar(cif, FRASE)), gz); ok();
+  // Sal (bytes 6-21) e iv (bytes 22-33) distintos en cada copia, por separado
+  assert.ok(!Buffer.from(cif.slice(6, 22)).equals(Buffer.from(cif2.slice(6, 22))), 'sal distinta por copia'); ok();
+  assert.ok(!Buffer.from(cif.slice(22, 34)).equals(Buffer.from(cif2.slice(22, 34))), 'iv distinto por copia'); ok();
+  // Descifrado INDEPENDIENTE con node:crypto (PBKDF2-SHA-256 200.000 iteraciones, AES-256-GCM, marca como AAD): confirma
+  // el formato publicado en cifrado.js y docs/RESPALDOS.md sin usar el propio módulo
+  {
+    const nc = require('crypto');
+    const b = Buffer.from(cif);
+    const clave = nc.pbkdf2Sync(FRASE, b.subarray(6, 22), 200000, 32, 'sha256');
+    const d = nc.createDecipheriv('aes-256-gcm', clave, b.subarray(22, 34));
+    d.setAAD(Buffer.from('CEAES1'));
+    d.setAuthTag(b.subarray(b.length - 16));
+    assert.deepStrictEqual(Buffer.concat([d.update(b.subarray(34, b.length - 16)), d.final()]), gz); ok();
+  }
 
   // Restaurar la copia cifrada con la frase (variable de entorno): mismo SQL que sin cifrar
   const bien = restaurarArchivo(Buffer.from(cif), NOMBRE, { RESPALDO_CLAVE: FRASE });
@@ -190,6 +204,9 @@ const V3 = {
   assert.ok(funcion.includes("Deno.env.get('RESPALDO_CLAVE')")); ok();
   assert.ok(funcion.includes('const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);')); ok();
   assert.ok(funcion.includes("evento('aviso', 'Copia guardada SIN cifrar: '")); ok();
+  // Sin el secreto, igual que antes: el aviso solo sale con una frase presente que no sirve, y el detalle no cambia
+  assert.ok(funcion.includes("if (sinCifrar && FRASE !== '')")); ok();
+  assert.ok(funcion.includes("KB${sinCifrar ? '' : ', cifrada'}`")); ok();
   assert.ok(funcion.includes('const nombre = `respaldo_${sello()}.json.gz`;')); ok();
   // El depósito respaldos solo admite application/gzip y application/json (17:18): la copia cifrada se sube como gzip
   assert.ok(funcion.includes("upload(nombre, bytes, { contentType: 'application/gzip', upsert: true })")); ok();

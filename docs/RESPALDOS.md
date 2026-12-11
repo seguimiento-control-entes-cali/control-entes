@@ -171,8 +171,9 @@ pierde, las copias cifradas con ella no se pueden abrir).
   (`supabase/functions/respaldo/cifrado.js`). El archivo empieza por la marca `CEAES1`.
 - **El nombre no cambia** (`respaldo_AAAA-MM-DD_HHMM.json.gz`): la lista de copias de la 3.0 y la 2.6.2, el backend y la
   conservación de 14 copias reconocen las copias por ese nombre. El evento «Copia de seguridad creada» dice `cifrada: true`.
-- **Sin el secreto (o con una frase de menos de 20 caracteres)** la copia se guarda como siempre, sin cifrar, y queda un
-  evento `aviso` «Copia guardada SIN cifrar: …» en `eventos_sistema`: nunca se pierde una copia por falta de la frase.
+- **Sin el secreto** la copia se guarda exactamente como siempre, sin cifrar y sin avisos nuevos. **Con una frase de menos
+  de 20 caracteres** también se guarda sin cifrar y queda un evento `aviso` «Copia guardada SIN cifrar: …» en
+  `eventos_sistema` (error de configuración). Nunca se pierde una copia por falta de la frase.
 - **Para encenderlo:** crear el secreto (lo hace la responsable en el panel; nadie lo escribe en archivos ni mensajes) y
   volver a desplegar la función (con la CLI sube `index.ts` y `cifrado.js`; para pegar en el editor del panel:
   `node scripts/funcion-para-pegar.mjs respaldo`). Hacerlo primero en `control-entes-prueba`.

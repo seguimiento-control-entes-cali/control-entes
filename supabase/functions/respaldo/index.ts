@@ -148,7 +148,9 @@ Deno.serve(async req => {
     const comprimido = await gzip(JSON.stringify(copia));
     const sinCifrar = problemaFrase(FRASE);
     const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);
-    if (sinCifrar)
+    // Sin el secreto, la copia sale exactamente como antes (sin aviso diario en Configuración). Con un secreto que no
+    // sirve (frase corta) se guarda sin cifrar y queda un aviso: es un error de configuración que hay que ver.
+    if (sinCifrar && FRASE !== '')
       await evento('aviso', 'Copia guardada SIN cifrar: ' + sinCifrar, { secreto: 'RESPALDO_CLAVE' }, usuario);
     const nombre = `respaldo_${sello()}.json.gz`;
     // Cifrada o no, se sube como application/gzip: el depósito solo admite application/gzip y application/json
@@ -162,7 +164,7 @@ Deno.serve(async req => {
     if (viejos.length) await db.storage.from('respaldos').remove(viejos);
 
     const total = Object.values(conteo).reduce((a, b) => a + b, 0);
-    const detalle = `${nombre}: ${total} registros en ${Object.keys(conteo).length} tablas, ${(bytes.length / 1024).toFixed(0)} KB${sinCifrar ? ', sin cifrar' : ', cifrada'}`;
+    const detalle = `${nombre}: ${total} registros en ${Object.keys(conteo).length} tablas, ${(bytes.length / 1024).toFixed(0)} KB${sinCifrar ? '' : ', cifrada'}`;
     await db.from('config').update({ respaldo_ultimo: new Date().toISOString(), respaldo_ultimo_detalle: detalle }).eq('id', 1);
     await evento('info', 'Copia de seguridad creada', { archivo: nombre, formato: version, cifrada: !sinCifrar, conteo, kb: Math.round(bytes.length / 1024) }, usuario);
     return responder({ ok: true, archivo: nombre, formato: version, cifrada: !sinCifrar, registros: total, conteo, kb: Math.round(bytes.length / 1024), borrados: viejos.length });

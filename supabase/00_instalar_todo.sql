@@ -8092,7 +8092,7 @@ select
 --   · trg_audit_config_upd: AFTER UPDATE en public.config con la función de siempre, public.audit_trigger() (01 y 41):
 --     la fila y el «de → a» de cada columna cambiada entran a audit_log con el hash SHA-256 encadenado.
 --     Solo se dispara si cambia algún AJUSTE: las marcas de ejecución que escriben las funciones del servidor en cada
---     corrida (respaldo_ultimo y su detalle, functions/respaldo/index.ts:153; resumen_ultimo y su detalle,
+--     corrida (respaldo_ultimo y su detalle, functions/respaldo/index.ts:168; resumen_ultimo y su detalle,
 --     functions/resumen-semanal/index.ts:271-272; avisos_ultimo y su detalle, functions/avisos-planes/index.ts:168-169)
 --     se excluyen de la comparación, porque cada corrida ya queda en public.eventos_sistema (respaldo/index.ts:11) y
 --     llenarían la cadena con una fila diaria sin valor de auditoría. Si en la misma orden cambia un ajuste y una marca,

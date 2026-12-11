@@ -145,6 +145,12 @@ if (MODO === 'con52') {
   eq((await filasConfig(d)).length - antes, 3, 'aplicado de nuevo, el cambio deja fila');
   eq((await d.query(CADENA)).rows[0].rotos, 0, 'cadena íntegra tras reversa y nueva aplicación');
 
+  // Borrar y volver a crear la fila desde el SQL Editor también queda (trg_audit_config: INSERT y DELETE)
+  await como(d, 'sql', 'delete from public.config where id = 1');
+  await como(d, 'sql', 'insert into public.config (id) values (1)');
+  eq((await filasConfig(d)).slice(-2).map(x => x.accion), ['DELETE', 'INSERT'], 'borrar y crear la fila de config deja DELETE e INSERT');
+  eq((await d.query(CADENA)).rows[0].rotos, 0, 'cadena íntegra tras borrar y crear la fila');
+
   // Lectura previa: corre sin error
   await d.exec(LECTURA_52);
   n++;
