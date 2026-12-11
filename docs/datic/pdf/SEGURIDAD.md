@@ -10,16 +10,16 @@ rol `ce_app` del backend.
 
 ## 0. Resumen en una página
 
-| Tema                            | Estado                          | En una frase                                                                                                     |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Inicio de sesión                | **Cubierto**                    | Correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador, exigido por la base.    |
-| Permisos por rol y dependencia  | **Cubierto**                    | RLS en todas las tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en cada cambio.   |
-| Archivos (PDF)                  | **Cubierto**                    | Depósitos privados, tipo y tamaño limitados, URL firmadas de 2 a 5 minutos; cada cuenta lee solo lo de su dependencia. |
-| Secretos                        | **Cubierto**                    | Solo la clave publicable en el código; la construcción y el backend rechazan claves de servicio.                 |
-| Auditoría                       | **Cubierto**                    | Bitácora encadenada SHA-256 que no se puede editar ni borrar.                                                  |
-| Inyección SQL, XSS, CSRF        | **Cubierto**                    | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies.                                       |
-| Dependencias                    | **0 vulnerabilidades** en lo que llega al usuario | Revisión automática en cada cambio (gitleaks, npm audit, pip-audit, Trivy).                  |
-| Ley 1581                        | **En preparación con Jurídica y DATIC** | Acceso por rol, enmascarado y celular oculto en la auditoría nueva; borradores del aviso y la política listos. |
+| Tema                           | Estado                                            | En una frase                                                                                                           |
+| ------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Inicio de sesión               | **Cubierto**                                      | Correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador, exigido por la base.          |
+| Permisos por rol y dependencia | **Cubierto**                                      | RLS en todas las tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en cada cambio.          |
+| Archivos (PDF)                 | **Cubierto**                                      | Depósitos privados, tipo y tamaño limitados, URL firmadas de 2 a 5 minutos; cada cuenta lee solo lo de su dependencia. |
+| Secretos                       | **Cubierto**                                      | Solo la clave publicable en el código; la construcción y el backend rechazan claves de servicio.                       |
+| Auditoría                      | **Cubierto**                                      | Bitácora encadenada SHA-256 que no se puede editar ni borrar.                                                          |
+| Inyección SQL, XSS, CSRF       | **Cubierto**                                      | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies.                                             |
+| Dependencias                   | **0 vulnerabilidades** en lo que llega al usuario | Revisión automática en cada cambio (gitleaks, npm audit, pip-audit, Trivy).                                            |
+| Ley 1581                       | **En preparación con DATIC**                      | Acceso por rol, enmascarado y celular oculto en la auditoría nueva; borradores del aviso y la política listos.         |
 
 ## 1. Autenticación
 
@@ -67,14 +67,14 @@ pantalla solo decide qué se muestra; **la seguridad real la da la base**.
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo
 
-| Módulo                                 | Super administrador                                            | Alcalde                 | Control Interno                                                     | Secretario                             | Enlace                                     |
-| -------------------------------------- | -------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------ |
-| Requerimientos                         | Ve todo; registra, corrige y cierra (cualquier dependencia)    | Ve todo; escala         | Ve todo; escala                                                     | Ve y cierra lo suyo                    | Ve, registra, cierra y escala lo suyo      |
-| Histórico, cumplimiento, tableros      | Todo                                                           | Todo                    | Todo                                                                | Su dependencia                         | Su dependencia                             |
-| Directorio y notificaciones            | Edita; notifica                                                | Edita; notifica         | Ve; notifica                                                        | Ve lo suyo                             | Ve lo suyo                                 |
-| Planes de mejoramiento                 | Administra; respaldo de Control Interno; no formula ni reporta | Solo ve                 | Valida, califica, registra la suscripción, prórrogas y evaluación   | Formula, envía, carga el plan firmado y reporta avances | Igual que secretario      |
-| Auditoría y actividad                  | Ve                                                             | Ve                      | Ve                                                                  | Solo su actividad                      | Solo su actividad                          |
-| Cuentas, configuración, copias, eventos | Únicamente él                                                 | No                      | No                                                                  | No                                     | No                                         |
+| Módulo                                  | Super administrador                                            | Alcalde         | Control Interno                                                   | Secretario                                              | Enlace                                |
+| --------------------------------------- | -------------------------------------------------------------- | --------------- | ----------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |
+| Requerimientos                          | Ve todo; registra, corrige y cierra (cualquier dependencia)    | Ve todo; escala | Ve todo; escala                                                   | Ve y cierra lo suyo                                     | Ve, registra, cierra y escala lo suyo |
+| Histórico, cumplimiento, tableros       | Todo                                                           | Todo            | Todo                                                              | Su dependencia                                          | Su dependencia                        |
+| Directorio y notificaciones             | Edita; notifica                                                | Edita; notifica | Ve; notifica                                                      | Ve lo suyo                                              | Ve lo suyo                            |
+| Planes de mejoramiento                  | Administra; respaldo de Control Interno; no formula ni reporta | Solo ve         | Valida, califica, registra la suscripción, prórrogas y evaluación | Formula, envía, carga el plan firmado y reporta avances | Igual que secretario                  |
+| Auditoría y actividad                   | Ve                                                             | Ve              | Ve                                                                | Solo su actividad                                       | Solo su actividad                     |
+| Cuentas, configuración, copias, eventos | Únicamente él                                                  | No              | No                                                                | No                                                      | No                                    |
 
 ### 2.3 Reglas de planes que la base hace cumplir
 
@@ -90,19 +90,19 @@ pantalla solo decide qué se muestra; **la seguridad real la da la base**.
 **Regla general:** todas las políticas son para `authenticated`; **ninguna para `anon`**. Lo que no tiene política está
 negado. «Supervisión» = admin, alcalde y control interno; «su dependencia» = la de la cuenta.
 
-| Tabla                         | Leer                                         | Crear                                           | Cambiar                                          | Borrar          |
-| ----------------------------- | -------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ | --------------- |
-| `requerimientos`              | Supervisión todo; dependencia lo suyo        | admin; enlace en su dependencia                 | Solo admin; el cierre solo por su función        | Nadie           |
-| `audit_log`                   | Supervisión                                  | Solo los disparadores                           | Nadie (bloqueado)                                | Nadie           |
-| `profiles`                    | Su perfil; supervisión todos                 | Solo el disparador de alta                      | Solo admin (activar, solo por la función)        | Nadie           |
-| `historico_requerimientos`    | Supervisión todo; dependencia lo suyo        | Solo por la carga del Excel (admin)             | Nadie                                            | Nadie           |
-| `directorio`, `notificaciones` | Supervisión todo; dependencia lo suyo       | admin y alcalde (directorio); supervisión (notificaciones) | admin y alcalde (directorio)          | Nadie           |
-| `pm_planes`, `pm_hallazgos`, `pm_acciones` | Supervisión todo; dependencia lo suyo | admin y control interno; la dependencia formula | Según columnas, por guardas por rol             | admin y control interno, sin avances |
-| `pm_avances`                  | Supervisión todo; dependencia lo suyo        | Solo por `pm_reportar_avance` (dependencia)     | Solo por `pm_revisar_avance`                     | Nadie directo   |
-| `pm_prorrogas`                | Supervisión                                  | admin y control interno («solicitada»)          | La decisión solo por `pm_resolver_prorroga`      | Solo «solicitada» |
-| `archivo_documentos`          | Supervisión todo; dependencia lo que subió   | admin, control interno y dependencia            | admin y control interno (papelera)               | Solo admin, desde la papelera |
-| `config`, `entes`, `dependencias` | Toda sesión con rol                      | Solo admin                                      | Solo admin                                       | Nadie           |
-| `eventos_sistema`             | Solo admin                                   | Funciones del servidor (20 por hora por usuario) | admin (marcar revisado)                         | Nadie           |
+| Tabla                                      | Leer                                       | Crear                                                      | Cambiar                                     | Borrar                               |
+| ------------------------------------------ | ------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------- | ------------------------------------ |
+| `requerimientos`                           | Supervisión todo; dependencia lo suyo      | admin; enlace en su dependencia                            | Solo admin; el cierre solo por su función   | Nadie                                |
+| `audit_log`                                | Supervisión                                | Solo los disparadores                                      | Nadie (bloqueado)                           | Nadie                                |
+| `profiles`                                 | Su perfil; supervisión todos               | Solo el disparador de alta                                 | Solo admin (activar, solo por la función)   | Nadie                                |
+| `historico_requerimientos`                 | Supervisión todo; dependencia lo suyo      | Solo por la carga del Excel (admin)                        | Nadie                                       | Nadie                                |
+| `directorio`, `notificaciones`             | Supervisión todo; dependencia lo suyo      | admin y alcalde (directorio); supervisión (notificaciones) | admin y alcalde (directorio)                | Nadie                                |
+| `pm_planes`, `pm_hallazgos`, `pm_acciones` | Supervisión todo; dependencia lo suyo      | admin y control interno; la dependencia formula            | Según columnas, por guardas por rol         | admin y control interno, sin avances |
+| `pm_avances`                               | Supervisión todo; dependencia lo suyo      | Solo por `pm_reportar_avance` (dependencia)                | Solo por `pm_revisar_avance`                | Nadie directo                        |
+| `pm_prorrogas`                             | Supervisión                                | admin y control interno («solicitada»)                     | La decisión solo por `pm_resolver_prorroga` | Solo «solicitada»                    |
+| `archivo_documentos`                       | Supervisión todo; dependencia lo que subió | admin, control interno y dependencia                       | admin y control interno (papelera)          | Solo admin, desde la papelera        |
+| `config`, `entes`, `dependencias`          | Toda sesión con rol                        | Solo admin                                                 | Solo admin                                  | Nadie                                |
+| `eventos_sistema`                          | Solo admin                                 | Funciones del servidor (20 por hora por usuario)           | admin (marcar revisado)                     | Nadie                                |
 
 Las tres vistas usan `security_invoker = true` (aplican la RLS de quien consulta). Las escrituras sensibles son funciones
 `security definer` con `search_path` fijo que revisan rol y dependencia por dentro. Estas reglas se prueban rol por rol en
@@ -117,26 +117,26 @@ Los cuatro son **privados** y limitan tipo y tamaño: `soportes` (PDF, 10 MB), `
 
 ### 4.2 Políticas de los archivos
 
-| Depósito     | Leer                                                          | Subir                                              | Borrar                         |
-| ------------ | ------------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `soportes`   | Admin todo; los demás, el PDF de un registro que ven o subieron | admin, secretario y enlace                       | Nadie                          |
-| `archivo`    | Supervisión; la dependencia lo que ella subió                 | admin, control interno; la dependencia en un plan existente | Solo admin          |
-| `respaldos`  | Solo admin                                                    | Solo la función `respaldo`                         | La función borra las que pasan de 14 |
-| `plantillas` | Toda sesión con rol                                           | Solo admin                                         | Solo admin                     |
+| Depósito     | Leer                                                            | Subir                                                       | Borrar                               |
+| ------------ | --------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| `soportes`   | Admin todo; los demás, el PDF de un registro que ven o subieron | admin, secretario y enlace                                  | Nadie                                |
+| `archivo`    | Supervisión; la dependencia lo que ella subió                   | admin, control interno; la dependencia en un plan existente | Solo admin                           |
+| `respaldos`  | Solo admin                                                      | Solo la función `respaldo`                                  | La función borra las que pasan de 14 |
+| `plantillas` | Toda sesión con rol                                             | Solo admin                                                  | Solo admin                           |
 
 Los PDF se descargan con URL firmadas de corta duración. Al cerrar un requerimiento el PDF es obligatorio y se guarda su
 huella SHA-256.
 
 ## 5. Llaves, secretos y variables de entorno
 
-| Qué                                           | Dónde vive                                             | ¿En el repositorio?            |
-| --------------------------------------------- | ------------------------------------------------------ | ------------------------------ |
-| Dirección y **clave publicable** (`sb_publishable_…`) | Construcción de la 3.0                          | Sí: es pública por diseño      |
-| `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)    | Secretos de las funciones y de GitHub Actions          | No                             |
-| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones                           | No                          |
-| `ce_proyecto_url`, `ce_resumen_clave`         | Bóveda (Vault) de Supabase, para las tareas programadas | No                            |
-| `RESPALDO_CLAVE_CIFRADO`                      | Secreto de GitHub Actions (cifra la copia externa)     | No                             |
-| `CE_BD_URL` (backend, rol `ce_app`)           | Entorno del servidor del backend                       | No; solo el nombre             |
+| Qué                                                    | Dónde vive                                              | ¿En el repositorio?       |
+| ------------------------------------------------------ | ------------------------------------------------------- | ------------------------- |
+| Dirección y **clave publicable** (`sb_publishable_…`)  | Construcción de la 3.0                                  | Sí: es pública por diseño |
+| `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)             | Secretos de las funciones y de GitHub Actions           | No                        |
+| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones                               | No                        |
+| `ce_proyecto_url`, `ce_resumen_clave`                  | Bóveda (Vault) de Supabase, para las tareas programadas | No                        |
+| `RESPALDO_CLAVE_CIFRADO`                               | Secreto de GitHub Actions (cifra la copia externa)      | No                        |
+| `CE_BD_URL` (backend, rol `ce_app`)                    | Entorno del servidor del backend                        | No; solo el nombre        |
 
 La 3.0 y el backend se niegan a arrancar con una clave de servicio. En cada cambio, `gitleaks` revisa que ningún secreto
 entre al repositorio.
