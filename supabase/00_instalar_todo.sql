@@ -8196,8 +8196,9 @@ select
 --   · La tabla solo acepta inserciones de cuentas activas (current_rol() no nulo) y SOLO de objetos que esa misma
 --     sesión puede ver (política descargas_registrar, misma comprobación); usuario y fecha los pone la base (disparador
 --     BEFORE descargas_sellar: usuario = auth.uid(), creado = now()), así que nadie registra a nombre de otro ni con
---     otra fecha. No hay permisos de UPDATE ni DELETE para nadie de la app. La leen Super administrador, Alcalde y
---     Control Interno (como audit_log, 01_schema.sql:368-369).
+--     otra fecha. No hay permisos de UPDATE ni DELETE para nadie de la app. La leen completa Super administrador,
+--     Alcalde y Control Interno (como audit_log, 01_schema.sql:368-369); cada cuenta activa ve solo SUS registros (lo
+--     necesita el INSERT … RETURNING de la función: PostgreSQL exige que la fila devuelta pase la política de lectura).
 --
 -- Cómo se usa (lo conecta la 3.0, tarea aparte; este script no cambia la app):
 --   antes de pedir la URL firmada o descargar, `await sb.rpc('registrar_descarga', { p_deposito: 'soportes',
@@ -8292,10 +8293,12 @@ begin
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'descargas' and policyname = 'descargas_leer') then
     create policy descargas_leer on public.descargas for select to authenticated
-      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno'));
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno')
+             or ((select public.current_rol()) is not null and usuario = (select auth.uid())));
   else
     alter policy descargas_leer on public.descargas to authenticated
-      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno'));
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno')
+             or ((select public.current_rol()) is not null and usuario = (select auth.uid())));
   end if;
 end $$;
 
