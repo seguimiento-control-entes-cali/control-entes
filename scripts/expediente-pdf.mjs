@@ -35,6 +35,13 @@ const DOCS = [
 const resumida = path.basename(path.resolve(carpeta)) === 'pdf';
 const CAPS = DOCS.filter(([a]) => fs.existsSync(path.join(carpeta, a)));
 
+// Se ejecuta en el navegador (en pantalla el cuerpo mide lo mismo que en papel): los nombres técnicos de las tablas no se
+// parten, salvo en una tabla que no cabría en el ancho de la hoja; en esa se permite partirlos, porque una tabla más ancha
+// que la hoja hace que el navegador reduzca TODO el documento al imprimir.
+const TABLAS = `document.querySelectorAll('table').forEach(t => {
+  if (t.getBoundingClientRect().width > t.parentElement.clientWidth + 0.5) t.classList.add('estrecha');
+});`;
+
 // Se ejecuta en el navegador después de dibujar: ajusta cada diagrama a una hoja (horizontal o vertical, la que lo deje más
 // grande) y, si tiene mosaico, lo reparte en varias hojas recortando el viewBox.
 const AJUSTE = `function ajustarDiagramas() {
@@ -248,7 +255,7 @@ body { font: 10.5pt/1.45 Arial, Helvetica, sans-serif; color: #1a1a1a; }
 .portada h1 { font-size: 26pt; color: #0b3d6b; margin: 0 0 .4em; border: 0; }
 .portada .sub { font-size: 15pt; margin-bottom: 2.5em; }
 .portada .ent { font-size: 13pt; line-height: 1.8; }
-.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; }
+.indice { page-break-after: always; } .indice ol { padding-left: 1.4em; list-style: none; } .indice > ol > li { margin-top: .5em; font-weight: bold; } .indice ol ol { columns: 2; column-gap: 1.2em; } .indice ol ol li { font-weight: normal; font-size: 8.5pt; break-inside: avoid; } .indice > ol > li { margin-top: .35em; font-size: 10pt; } .indice ol ol li { line-height: 1.3; }
 .indice a { color: #0b3d6b; text-decoration: none; }
 .capitulo { page-break-before: always; }
 h1 { font-size: 19pt; color: #0b3d6b; border-bottom: 2px solid #0b3d6b; padding-bottom: 4px; }
@@ -258,7 +265,7 @@ h3, h4, h5 { page-break-after: avoid; }
 table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: 8.5pt; page-break-inside: auto; }
 th, td { border: 1px solid #bbb; padding: 3px 5px; vertical-align: top; word-break: normal; overflow-wrap: break-word; } th { background: #e8eef5; }
 tr { page-break-inside: avoid; }
-code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: normal; overflow-wrap: anywhere; }
+code { font: 8.5pt Consolas, monospace; background: #f2f2f2; padding: 0 2px; word-break: normal; overflow-wrap: break-word; }
 pre { font: 8pt Consolas, monospace; background: #f6f6f6; border: 1px solid #ddd; padding: 6px; white-space: pre-wrap; word-break: break-all; }
 blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em; color: #333; background: #f5f8fb; }
 @page apaisada { size: Letter landscape; margin: 1.1cm 1.1cm 1.5cm; }
@@ -269,11 +276,13 @@ blockquote { border-left: 3px solid #0b3d6b; margin: .6em 0; padding: .2em .8em;
 .hoja-diagrama svg { display: block; margin: 0 auto; max-width: none !important; } .pie { font-size: 8pt; color: #555; font-style: italic; margin-top: .25em; }
 .mermaid .nota { font-size: 8.5pt; color: #555; font-style: italic; }
 .ruta { color: #666; font-size: 8.5pt; }
+table.estrecha code { overflow-wrap: anywhere; }
+@media screen { body { width: 17.99cm; margin: 0; } }
 </style></head><body>
 <div class="portada"><h1>Control de Entes</h1><div class="sub">Documentación técnica para DATIC${resumida ? '' : '<br><span style="font-size:12pt">Versión detallada (uso interno)</span>'}</div>
 <div class="ent">Alcaldía de Santiago de Cali<br>Oficina de la Secretaría Privada<br>Diciembre de 2026</div></div>
 <div class="indice"><h1>Índice</h1><ol>${toc}</ol></div>
-${cuerpo}${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
+${cuerpo}<script>${TABLAS}</script>${dibujar ? `<script src="${mermaidUrl}"></script><script>${AJUSTE}</script><script>mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false, nodeSpacing: 25, rankSpacing: 35 }, er: { useMaxWidth: false, nodeSpacing: 30, rankSpacing: 40 }, sequence: { useMaxWidth: false, actorMargin: 20, boxMargin: 5 } }); mermaid.run().then(() => { ajustarDiagramas(); document.title += ' '; }, (e) => { document.body.insertAdjacentHTML('afterbegin', '<p style="color:red">Error Mermaid: ' + e + '</p>'); });</script>` : ''}</body></html>`;
 
 const html = salida.replace(/\.pdf$/i, '.html');
 fs.writeFileSync(html, doc);
