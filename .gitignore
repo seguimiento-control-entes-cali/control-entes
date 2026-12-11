@@ -11,4 +11,9 @@ datos_privados/*
 .DS_Store
 Thumbs.db
 *.log
+
+# Variables de entorno (S-4): .env y sus variantes locales (frontend/.env.local, .env.production.local…) nunca se
+# suben; solo los ejemplos sin valores (.env.example) quedan en el repositorio.
 .env
+.env.*
+!.env.example

@@ -20,6 +20,7 @@ PRUEBAS.push('politicas-rls-rapidas-49.test.mjs'); // script 49: políticas RLS 
 PRUEBAS.push('registrar-suscripcion-43.test.mjs'); // script 43: registrar la suscripción con nombre y cargo de quien firmó (PGlite)
 PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
+PRUEBAS.push('build-claves.test.mjs'); // barrera de construcción: rechaza sb_secret_ y service_role (S-5) y .env.local fuera de git (S-4)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
