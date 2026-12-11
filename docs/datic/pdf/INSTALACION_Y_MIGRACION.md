@@ -164,7 +164,7 @@ ficticios, hacia Supabase y hacia un servidor propio; el ensayo contra un proyec
 Cada perfil usa el identificador (`uuid`) de su cuenta, 17 columnas guardan el `uuid` de quien actuó y la auditoría lo incluye
 en la huella SHA-256 de cada fila. Si las cuentas se recrearan por invitación tendrían identificadores nuevos: los datos
 quedarían huérfanos y la cadena de auditoría no se podría corregir. Por eso las cuentas **se trasladan, no se recrean**, con
-el método que documenta Supabase (el esquema `auth` viaja con las contraseñas cifradas y nadie tiene que cambiarlas):
+el método que documenta Supabase (el esquema `auth` viaja con la huella (hash) de las contraseñas y nadie tiene que cambiarlas):
 
 | Paso | Herramienta (`scripts/trasladar-cuentas/`) | Qué hace |
 | ---- | ------------------------------------------- | -------- |
@@ -175,8 +175,8 @@ el método que documenta Supabase (el esquema `auth` viaja con las contraseñas 
 
 **Prueba:** en PostgreSQL (PGlite) con cuentas ficticias, hacia un destino Supabase y hacia un servidor propio sin Supabase
 (con un esquema mínimo que el repositorio incluye): mismos identificadores, contraseñas y segundo factor válidos, cadena de
-auditoría íntegra y verificación idéntica al origen; el caso de cuentas recreadas con identificadores nuevos se detecta. 79
-verificaciones correctas en las dos zonas horarias.
+auditoría íntegra y verificación idéntica al origen; el caso de cuentas recreadas con identificadores nuevos se detecta; cada guarda de la importación
+se prueba por separado. 93 verificaciones correctas en las dos zonas horarias.
 
 **Seguridad:** el archivo exportado es **secreto** (huellas de contraseñas y semillas TOTP): solo en el computador de quien
 traslada, nunca en el repositorio ni por correo, y se borra al terminar.

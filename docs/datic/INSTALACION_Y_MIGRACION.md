@@ -404,7 +404,7 @@ cadena. Por eso las cuentas **no se recrean: se trasladan**.
 | Correo (no `uuid`)            | `cuentas_eventos.actor` (`10:10`), `eventos_sistema.usuario` (`17:34`, `:52`), `tema_manual.usuario` y `cruce_revision.usuario` (`08:17`, `:25`, `:33`), `pm_hallazgos.formulacion_enviado_por` y `formulacion_revisado_por` (`28:36`, `:38`, `:271`, `:300`): siguen valiendo mientras el correo no cambie. `historico_cargas.usuario` (`16:17`) y `pm_acciones.daci_por` (`31:16`) son texto libre                                                                                                                                                                                                                                                                       |
 
 **El método.** Es el que Supabase documenta: el esquema `auth` se puede migrar entre proyectos «incluidos los usuarios y
-sus contraseñas cifradas», sin que nadie tenga que restablecerla
+la huella (hash) de sus contraseñas», sin que nadie tenga que restablecer su contraseña
 ([guía oficial](https://supabase.com/docs/guides/troubleshooting/migrating-auth-users-between-projects)); las contraseñas
 están en `auth.users.encrypted_password` y Supabase Auth usa bcrypt para toda contraseña nueva y lee bcrypt y Argon2
 ([guía de migración desde Auth0](https://supabase.com/docs/guides/platform/migrating-to-supabase/auth0)); y la restauración
@@ -445,10 +445,15 @@ perfiles con rol, actividad con autoría y auditoría; exporta; y traslada a tre
 - **C, caso negativo:** las cuentas se recrean con `uuid` nuevos. `importar.sql` se niega a mezclarlas; y si se restauran
   los datos sobre ellas, la verificación lo detecta (5 perfiles sin cuenta, 5 cuentas sin perfil, todas las autorías
   huérfanas) y la prueba demuestra que reescribir el `uuid` en `audit_log` cambiaría la huella de la fila.
+- **D, cada guarda por separado:** `importar.sql` se detiene sin cambiar nada si el destino tiene el mismo `uuid` con otro
+  correo, una cuenta que no viene del origen, una cuenta con otra huella de contraseña o un factor del mismo identificador
+  sin verificar; si un disparador crea perfiles aun en modo `replica`; y si el archivo trae conteos que no cuadran. Tras
+  importar, `session_replication_role` vuelve a `origin`. `armar-importar.mjs` rechaza un factor de una cuenta que no viene
+  en el archivo, y los metadatos con `$cuentas$`, comillas o `$$` llegan iguales.
 
-Resultado en UTC y en America/Bogota: 79 verificaciones correctas. La prueba falla si se quita el modo `replica` de
-`importar.sql`, si `verificar.sql` deja de incluir una columna con valor por defecto `auth.uid()` o si la exportación
-cambia los `uuid`.
+Resultado en UTC y en America/Bogota: 93 verificaciones correctas. La prueba falla si se quita el modo `replica` de
+`importar.sql` o se deja fuera de la transacción, si se quita cualquiera de sus guardas, si `verificar.sql` deja de
+incluir una columna de autoría o si la exportación cambia los `uuid`, lleva factores sin verificar o códigos pendientes.
 
 **Lo que solo se puede comprobar con un proyecto real** (en el ensayo del traslado con DATIC): las columnas exactas de
 `auth.users`, `auth.identities` y `auth.mfa_factors` de la versión de Auth del destino (la importación se adapta a las que

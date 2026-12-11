@@ -18,6 +18,9 @@
      B       : destino SIN Supabase (esquema mínimo propio): lo mismo, sin auth.identities.
      C (neg.): las cuentas se recrean por invitación (uuid nuevos): la verificación lo detecta (perfiles y autorías
                huérfanos) e importar.sql se niega a mezclar.
+     D       : cada guarda de importar.sql y de armar-importar.mjs por separado, en destinos livianos (mismo uuid con otro
+               correo, cuenta sobrante, otra huella, factor sin verificar, perfiles creados, conteos editados, replica
+               solo en la transacción, factor de otra cuenta, metadatos con el separador).
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite), como las demás pruebas de PGlite. */
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -342,6 +345,98 @@ for (const [nombre, tipo] of [['A (Supabase)', 'supabase+'], ['B (servidor propi
       public.audit_hash(prev_hash, tabla, accion, registro_id, $2, created_at, payload, cambios) = hash as igual_con_nuevo
       from public.audit_log where id = $1`, [fila.id, nuevo])).rows[0];
   eq([h.igual, h.igual_con_nuevo], [true, false], 'C: reescribir el uuid en audit_log cambiaría la huella de la fila (la cadena se rompería): no hay arreglo posterior');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// D (validación independiente): cada guarda de importar.sql y de armar-importar.mjs se prueba por separado, en destinos
+// livianos (esquema auth simulado + public.profiles; importar.sql solo necesita eso) para no reinstalar el 00 cada vez.
+// ---------------------------------------------------------------------------------------------------------------------
+{
+  const liviana = async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    await db.exec(COMUN + AUTH_SUPABASE + `
+      create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, email text, rol text, activo boolean);`);
+    return db;
+  };
+  const intentar = async (db, sql) => {
+    try { await db.exec(sql); return ''; } catch (e) { await db.exec('rollback'); return e.message; }
+  };
+  const cuantas = async db => num((await db.query(`select count(*) as c from auth.users`)).rows[0].c);
+  const u0 = cuentas.usuarios.find(u => u.id === C.admin.id);
+
+  // D1: mismo uuid con OTRO correo en el destino
+  {
+    const db = await liviana();
+    await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, 'otra.persona@ficticio.test', '')`, [C.admin.id]);
+    const e = await intentar(db, importarSql);
+    ok(/identificadores con OTRO correo/.test(e), 'D1: importar.sql se niega si el destino tiene el mismo uuid con otro correo: ' + e);
+    eq(await cuantas(db), 1, 'D1: y no cambió nada');
+  }
+  // D2: el destino tiene una cuenta que no viene del origen (otro correo y otro uuid)
+  {
+    const db = await liviana();
+    await db.query(`insert into auth.users (id, email, encrypted_password) values (gen_random_uuid(), 'sobrante@ficticio.test', '')`);
+    const e = await intentar(db, importarSql);
+    ok(/huella de cuentas del destino no es la del origen/.test(e), 'D2: importar.sql se niega si el destino tiene cuentas que no vienen del origen: ' + e);
+    eq(await cuantas(db), 1, 'D2: y no cambió nada');
+  }
+  // D3: una cuenta del destino con el mismo uuid y correo pero otra huella de contraseña
+  {
+    const db = await liviana();
+    await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, $2, '$2a$10$otraHuellaFicticiaParaLaPruebaDelValidador0000000000000')`, [u0.id, u0.email]);
+    const e = await intentar(db, importarSql);
+    ok(/misma huella de contraseña/.test(e), 'D3: importar.sql se niega si una cuenta existente tiene otra huella de contraseña: ' + e);
+  }
+  // D4: un factor del destino con el mismo id quedó sin verificar (registro a medias): no se da por trasladado
+  {
+    const db = await liviana();
+    await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, $2, $3)`, [u0.id, u0.email, u0.encrypted_password]);
+    await db.exec(`insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+      ('0000bbbb-0000-4000-8000-0000000000f1', '${C.admin.id}', 'totp', 'unverified', now(), now())`);
+    const e = await intentar(db, importarSql);
+    ok(/factores de segundo paso quedaron iguales/.test(e), 'D4: importar.sql se niega si un factor no quedó verificado igual al origen: ' + e);
+    eq(await cuantas(db), 1, 'D4: y no cambió nada');
+  }
+  // D5: un disparador que corre aun en modo replica (ENABLE ALWAYS) crea perfiles: se detecta y se deshace
+  {
+    const db = await liviana();
+    await db.exec(`create function public.perfil_siempre() returns trigger language plpgsql as $$
+        begin insert into public.profiles (id, email, rol, activo) values (new.id, new.email, 'enlace', false); return new; end $$;
+      create trigger trg_perfil_siempre after insert on auth.users for each row execute function public.perfil_siempre();
+      alter table auth.users enable always trigger trg_perfil_siempre;`);
+    const e = await intentar(db, importarSql);
+    ok(/Se creó o cambió algún perfil/.test(e), 'D5: importar.sql deshace todo si se crean perfiles al importar: ' + e);
+    eq([await cuantas(db), num((await db.query(`select count(*) as c from public.profiles`)).rows[0].c)], [0, 0], 'D5: y no cambió nada');
+  }
+  // D6: SQL armado a mano con un JSON editado (sin pasar por armar-importar.mjs): importar.sql revisa los conteos
+  {
+    const db = await liviana();
+    const editado = JSON.stringify({ ...cuentas, usuarios: cuentas.usuarios.slice(1) });
+    const partes = fs.readFileSync(path.join(DIR, 'importar.sql'), 'utf8').split('$CUENTAS$__CUENTAS_JSON__$CUENTAS$');
+    const e = await intentar(db, partes[0] + '$cuentas$' + editado + '$cuentas$' + partes[1]);
+    ok(/conteos del archivo no cuadran/.test(e), 'D6: importar.sql rechaza un archivo con conteos que no cuadran: ' + e);
+    eq(await cuantas(db), 0, 'D6: y no cambió nada');
+  }
+  // D7: el modo replica no queda puesto después de importar (set local: solo dura la transacción)
+  {
+    const db = await liviana();
+    await db.exec(importarSql);
+    eq((await db.query(`select current_setting('session_replication_role') as r`)).rows[0].r, 'origin',
+      'D7: después de importar, session_replication_role vuelve a origin');
+  }
+  // D8: armar-importar.mjs rechaza un factor de una cuenta que no viene en el archivo
+  assert.throws(() => armarImportacion(JSON.stringify({ ...cuentas,
+    factores: cuentas.factores.map((f, i) => (i ? f : { ...f, user_id: '0000aaaa-0000-4000-8000-0000000000ff' })) })), /cuenta que no viene/); n++;
+  // D9: datos que contienen el separador $cuentas$ (por ejemplo en los metadatos) no rompen el SQL armado
+  {
+    const db = await liviana();
+    const raro = { ...cuentas, usuarios: cuentas.usuarios.map(u => (u.id === C.admin.id
+      ? { ...u, raw_user_meta_data: { nombre: 'Persona $cuentas$ ficticia', otra: "comilla ' y $$" } } : u)) };
+    const sql = armarImportacion(JSON.stringify(raro));
+    await db.exec(sql);
+    eq((await db.query(`select raw_user_meta_data ->> 'nombre' as n, raw_user_meta_data ->> 'otra' as o from auth.users where id = $1`, [C.admin.id])).rows[0],
+      { n: 'Persona $cuentas$ ficticia', o: "comilla ' y $$" }, 'D9: metadatos con $cuentas$, comillas y $$ llegan iguales');
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

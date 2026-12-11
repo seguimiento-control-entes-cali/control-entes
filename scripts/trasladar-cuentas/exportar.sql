@@ -23,7 +23,7 @@
 -- En el SQL Editor de Supabase: ejecutar, copiar el valor de la celda `cuentas` y guardarlo en un archivo .json.
 -- Después: node scripts/trasladar-cuentas/armar-importar.mjs datos_privados/cuentas_AAAA-MM-DD.json  (paso 2).
 --
--- Método: el de Supabase para migrar las cuentas entre proyectos (el esquema auth viaja con sus contraseñas cifradas;
+-- Método: el de Supabase para migrar las cuentas entre proyectos (el esquema auth viaja con la huella (hash) de las contraseñas;
 -- https://supabase.com/docs/guides/troubleshooting/migrating-auth-users-between-projects), reducido a las tres tablas que
 -- la aplicación necesita. La prueba es tests/trasladar-cuentas.test.mjs (PGlite, cuentas ficticias).
 -- =====================================================================
