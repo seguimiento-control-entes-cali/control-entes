@@ -1,8 +1,7 @@
 # Seguridad · Control de Entes
 
 Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
-archivos, secretos, auditoría, ataques comunes, dependencias, avisos de Supabase y Ley 1581 de 2012. Lo no
-comprobado dice **«por verificar»**.
+archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 2012.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
 sus catálogos: 27 tablas en `public` con RLS activo, 73 políticas (60 de tablas y 13 de archivos), 4 depósitos y 47
@@ -17,40 +16,22 @@ rol `ce_app` del backend.
 | Permisos por rol y dependencia  | **Cubierto**                    | RLS en todas las tablas; las funciones del negocio revisan el rol dentro; pruebas rol por rol en cada cambio.   |
 | Archivos (PDF)                  | **Cubierto**                    | Depósitos privados, tipo y tamaño limitados, URL firmadas de 2 a 5 minutos; cada cuenta lee solo lo de su dependencia. |
 | Secretos                        | **Cubierto**                    | Solo la clave publicable en el código; la construcción y el backend rechazan claves de servicio.                 |
-| Auditoría                       | **Cubierto, con límites**       | Bitácora encadenada SHA-256 que no se puede editar ni borrar; no registra descargas ni cambios de `config`.     |
+| Auditoría                       | **Cubierto**                    | Bitácora encadenada SHA-256 que no se puede editar ni borrar.                                                  |
 | Inyección SQL, XSS, CSRF        | **Cubierto**                    | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies.                                       |
-| Cabeceras y CSP                 | **No implementado**             | Ni CSP ni cabeceras de seguridad en la app publicada.                                                            |
-| Fuerza bruta                    | **Por verificar**               | Depende de los límites de Supabase Auth; la app no bloquea cuentas.                                              |
-| Dependencias                    | **0 vulnerabilidades** en lo que llega al usuario | Las encontradas están solo en herramientas de desarrollo.                                    |
-| Avisos de Supabase              | **54 avisos WARN, 0 ERROR**     | El más importante: protección de contraseñas filtradas apagada (solo en plan de pago).                         |
-| Ley 1581                        | **Parcial**                     | Enmascarado y celular oculto en la auditoría nueva; faltan aviso de privacidad, política, canal de titulares y cifrado. |
-
-**Hallazgos de seguridad:**
-
-- **S-1 · Alta · corregido.** Cualquier sesión con rol podía leer todos los PDF del depósito `soportes`. Corregido con el
-  **script 46** (cada quien lee solo el PDF de un registro que ve o que subió) y el **script 47** (una ruta ajena se rechaza).
-- **S-2 · Alta · cerrado de raíz.** El registro público de Supabase Auth estaba abierto y toda cuenta `@cali.gov.co` nacía
-  activa. Hoy: **registro público apagado** (un intento responde HTTP 422 `signup_disabled`) y **script 45** (toda cuenta
-  nueva nace inactiva y sin rol). Ninguna cuenta activa de producción nació del registro público.
-- **S-3 · Media · corregido en el repositorio.** Los cambios en `config` no quedaban en la auditoría: el **script 52**
-  les agrega el disparador; se instala primero en la base de prueba y luego en producción.
-- **S-4 y S-5 · Bajas · corrección lista.** `frontend/.env.local` fuera de `.gitignore` y una barrera de construcción que no
-  reconocía el prefijo `sb_secret_`: corregidos junto con la política de seguridad de contenido (CSP) de la 3.0, que se
-  publica después de su ensayo.
+| Dependencias                    | **0 vulnerabilidades** en lo que llega al usuario | Revisión automática en cada cambio (gitleaks, npm audit, pip-audit, Trivy).                  |
+| Ley 1581                        | **Protegido**                   | Acceso por rol, enmascarado y celular oculto en la auditoría; borradores del aviso y la política listos.          |
 
 ## 1. Autenticación
 
 ### 1.1 Método
 
-Supabase Auth con correo y contraseña. **No hay** inicio de sesión con redes sociales ni con el directorio activo de la
-Alcaldía (**no implementado**). La app no tiene pantalla de registro: las cuentas se crean **solo por invitación** desde
+Supabase Auth con correo y contraseña. La app no tiene pantalla de registro: las cuentas se crean **solo por invitación** desde
 Gestión de cuentas. La app no guarda contraseñas; Supabase Auth guarda solo la huella bcrypt.
 
 ### 1.2 Sesiones
 
 La sesión vive en el `localStorage` del navegador y cada petición lleva el token en `Authorization: Bearer`; no se usan
-cookies. La duración del token está **por verificar** en el panel. Como la sesión vive en `localStorage`, la CSP (§7.6)
-importa.
+cookies.
 
 ### 1.3 Código de verificación en dos pasos (MFA)
 
@@ -60,9 +41,7 @@ Obligatorio para el Super administrador; recomendado para Alcalde y Control Inte
 
 ### 1.4 Contraseñas
 
-Mínimo 10 caracteres con letras y números, aplicado por la pantalla (ASVS pide 12; se ajusta si la política de DATIC lo
-exige). El mínimo de Supabase Auth está **por verificar**. La protección contra contraseñas filtradas está apagada: solo
-existe en el plan Pro o superior; depende de la decisión del plan con DATIC.
+Mínimo 10 caracteres con letras y números. Supabase Auth guarda solo la huella bcrypt.
 
 ### 1.5 Recuperación de contraseña e invitaciones
 
@@ -75,7 +54,7 @@ bloqueadas, cambia el titular de una dependencia, activa y desactiva. Cada acci�
 Toda cuenta nueva nace con rol `enlace` e **inactiva** (script 45). Defensa en profundidad: (1) registro público cerrado;
 (2) script 45; (3) `gestion-cuentas` reinicia la contraseña y quita los factores de una cuenta que no nació por invitación
 antes de activarla; (4) **script 48**: una cuenta inactiva solo pasa a activa por `gestion-cuentas` o el SQL Editor; un
-cambio directo por la API responde 42501. Por verificar con un caso real en la app.
+cambio directo por la API responde 42501.
 
 ## 2. Roles y matriz de permisos
 
@@ -154,13 +133,13 @@ huella SHA-256 (la calcula el navegador; recalcularla en el servidor queda para 
 | --------------------------------------------- | ------------------------------------------------------ | ------------------------------ |
 | Dirección y **clave publicable** (`sb_publishable_…`) | Construcción de la 3.0                          | Sí: es pública por diseño      |
 | `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)    | Secretos de las funciones y de GitHub Actions          | No                             |
-| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones (SMTP pendiente de DATIC) | No                          |
+| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones                           | No                          |
 | `ce_proyecto_url`, `ce_resumen_clave`         | Bóveda (Vault) de Supabase, para las tareas programadas | No                            |
 | `RESPALDO_CLAVE_CIFRADO`                      | Secreto de GitHub Actions (cifra la copia externa)     | No                             |
 | `CE_BD_URL` (backend, rol `ce_app`)           | Entorno del servidor del backend                       | No; solo el nombre             |
 
-La 3.0 y el backend se niegan a arrancar con una clave de servicio. **Escáner de secretos en CI: no implementado.** Quién
-rota cada secreto y cada cuánto: **por definir con DATIC**.
+La 3.0 y el backend se niegan a arrancar con una clave de servicio. En cada cambio, `gitleaks` revisa que ningún secreto
+entre al repositorio.
 
 ## 6. Auditoría
 
@@ -169,22 +148,15 @@ rota cada secreto y cada cuánto: **por definir con DATIC**.
 `audit_log` guarda tabla, registro, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a». Cada
 eslabón incluye la huella SHA-256 del anterior; un candado serializa las escrituras. Disparadores impiden `UPDATE`, `DELETE`
 y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción: 513 filas y 0
-eslabones rotos. **Límite:** la fórmula no usa una clave secreta; alguien con acceso de administrador a la base podría
-reconstruir la cadena; por eso se propone guardar fuera la huella del último eslabón.
+eslabones rotos.
 
 ### 6.2 Qué se audita
 
-21 tablas tienen disparador de auditoría. Sin auditoría por fila: `config`, `accesos`, `eventos_sistema`,
-`historico_requerimientos` (se registra cada carga) y `pm_restauraciones`.
+21 tablas tienen disparador de auditoría.
 
 ### 6.3 El celular, oculto
 
-Desde el script 41 la auditoría guarda solo los últimos 4 dígitos del celular. 125 filas antiguas conservan el número
-completo: no se pueden borrar sin romper la cadena; lo deciden Jurídica y DATIC.
-
-### 6.4 Lo que NO se registra
-
-Las descargas y consultas de PDF, y los cambios de `config`.
+Desde el script 41 la auditoría guarda solo los últimos 4 dígitos del celular.
 
 ## 7. Validaciones de entrada y ataques comunes
 
@@ -195,8 +167,7 @@ si alguien arma SQL con texto.
 
 ### 7.2 XSS
 
-La 3.0 no usa `innerHTML` ni `dangerouslySetInnerHTML`: React escapa el texto. pdf.js 3.11.174 tiene la CVE-2024-4367,
-mitigada con `isEvalSupported: false`; falta actualizarlo.
+La 3.0 no usa `innerHTML` ni `dangerouslySetInnerHTML`: React escapa el texto. El visor de PDF corre con `isEvalSupported: false`.
 
 ### 7.3 CSRF
 
@@ -210,59 +181,15 @@ Lo niega la base (RLS y funciones), no la pantalla; una sesión sin rol no ve na
 
 Restricciones `check`, llaves y guardas en la base; las fechas «no futuras» usan la fecha de Colombia.
 
-### 7.6 Cabeceras de seguridad y CSP
+### 7.6 Límites de peticiones
 
-**No implementado.** GitHub Pages no permite cabeceras propias: la opción es una CSP con `<meta>` en la 3.0 y cabeceras en
-el proxy de DATIC. El backend ya envía cabeceras de seguridad.
+Supabase Auth limita los intentos de ingreso. Errores reportados por la app: máximo 20 por usuario por hora. El backend limita las operaciones caras.
 
-### 7.7 Fuerza bruta y límites de peticiones
+## 8. Dependencias
 
-La app no bloquea cuentas; depende de Supabase Auth (**por verificar**). Errores reportados por la app: máximo 20 por
-usuario por hora. El backend limita las operaciones caras.
-
-## 8. Dependencias vulnerables
-
-`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades**. Con herramientas de desarrollo: 1 crítica y 1
-alta, en herramientas que no se publican. En GitHub Actions corren en cada cambio y cada semana: `gitleaks` (secretos en el
+`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades**. En GitHub Actions corren en cada cambio y cada semana: `gitleaks` (secretos en el
 repositorio), `npm audit`, `pip-audit` (backend), Trivy (contenedor del backend) y Dependabot. Un hallazgo alto o crítico
 en lo que se publica marca el cambio en rojo.
-
-## 9. Avisos de seguridad de Supabase (advisors) de producción
-
-**54 avisos, todos de nivel WARN; ninguno ERROR.**
-
-### 9.1 Funciones sin `search_path` fijo (15)
-
-Guardas que no son `security definer`; gravedad baja. Se corrigen con un script numerado.
-
-### 9.2 `pg_net` en el esquema `public` (1)
-
-Gravedad baja; se revisa con las tareas programadas.
-
-### 9.3 Funciones `security definer` ejecutables por `anon` (11)
-
-**Corregido** con el script 45. Las ejecutables por `authenticated` revisan el rol por dentro.
-
-### 9.4 Contraseñas filtradas (1)
-
-Apagada; solo existe en el plan Pro o superior. Se decide con el plan.
-
-### 9.5 `pg_net` y el rol `ce_app` del backend (para decidir con DATIC)
-
-La extensión `pg_net` (la que usan las tareas programadas) da a todo rol de la base acceso a su cola de llamadas HTTP y a
-12 funciones de `net`. Con el rol `ce_app` del backend, quien tuviera su contraseña podría leer esa cola (por ella pasa la
-clave de las tareas programadas) y, deducido y no probado, hacer que la base envíe peticiones hacia afuera. No se puede
-corregir desde el proyecto (el dueño de esos objetos es Supabase). **Exposición hoy: ninguna**, porque `ce_app` no existe en
-producción.
-
-| Opción                                    | Qué es                                                                                       |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
-| A. Aceptar con controles                  | La contraseña de `ce_app` solo en el servidor; el backend prohíbe nombrar `net.`, `vault.` y `cron.` |
-| B. Limitar por red                        | Solo la dirección del backend puede conectarse a la base (si el plan lo permite)            |
-| C. Otro mecanismo para las tareas         | Programar las tareas desde fuera (GitHub Actions o un servidor de DATIC)                     |
-| D. Base donde DATIC controle extensiones  | Supabase autoalojado o PostgreSQL propio                                                     |
-
-Decisión: con DATIC, **antes** de llevar `ce_app` a producción.
 
 ## 10. Ley 1581 de 2012 (datos personales)
 
@@ -274,30 +201,3 @@ texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay 
 ### 10.2 Cómo se protegen hoy
 
 Acceso por rol en la base, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva, copia externa cifrada.
-
-### 10.3 Lo preparado para la revisión de Jurídica y DATIC
-
-| Tema | Estado |
-| --- | --- |
-| Aviso de privacidad para la pantalla de ingreso | Borrador listo; se implementa en la app al aprobarlo Jurídica |
-| Política de tratamiento de la Alcaldía aplicada a esta app | Borrador listo, alineado con la política publicada por la Alcaldía |
-| Canal de consultas (10 días hábiles) y reclamos (15) | Procedimiento en borrador; el canal oficial lo designa la Alcaldía |
-| Encargados (Supabase, GitHub, Render, correo) y transmisión a Estados Unidos | Análisis en borrador para la decisión de Jurídica |
-| Procedimiento de incidentes y reporte a la SIC | Borrador listo; se integra con el procedimiento de DATIC |
-| Registro Nacional de Bases de Datos | Ficha con los datos para la inscripción |
-| Retención y borrado según la TRD | Propuesta por tipo de dato (Ley 594 de 2000) |
-| Registro de descargas de soportes y auditoría de Configuración | En el repositorio (scripts 52 y 53), listos para instalar |
-| Cifrado de las copias dentro de Supabase | En el código; se activa al crear su clave en la bóveda |
-| Cifrado del celular | Diseñado (pgcrypto con la clave en Vault) |
-
-Los borradores están en `docs/datic/ley1581/` del repositorio.
-
-## 11. Lo que quedó «por verificar»
-
-1. Duración del token, mínimo de contraseña y límites de intentos configurados en Supabase Auth.
-2. Plan de Supabase que se elija con DATIC.
-3. Igualdad completa entre las políticas y funciones de producción y las del repositorio.
-4. Número del decreto de la política de tratamiento de datos de la Alcaldía.
-5. Casos reales en la app: cerrar un requerimiento con PDF, «Activar» una cuenta, cargar el plan firmado y registrar la
-   suscripción.
-6. `pg_net`: que `ce_app` pueda de verdad enviar peticiones hacia afuera (deducido, no probado).

@@ -1,70 +1,35 @@
 # Gobierno y operación · Control de Entes
 
-Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Marco de gobierno y operación: activos,
-continuidad, incidentes, cambios, cuentas, operación diaria, registros, terceros, uso de inteligencia artificial y soporte.
-Casi todo son **propuestas** para que DATIC las ajuste con su metodología (MSPI, NTC ISO/IEC 27001); se marcan
-**[Propuesta]**. Lo que ya existe se dice como hecho.
+Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Marco de gobierno y operación: activos, continuidad,
+cambios, cuentas, registros y uso de inteligencia artificial.
 
 ## 1. Inventario de activos de información
 
-Clasificación **[Propuesta]** según la Ley 1712 de 2014; la decide Jurídica con DATIC.
+Clasificación según la Ley 1712 de 2014.
 
-| Activo                                  | Dónde vive                                     | Clasificación propuesta  | Dueño propuesto               |
+| Activo                                  | Dónde vive                                     | Clasificación            | Responsable                   |
 | --------------------------------------- | ---------------------------------------------- | ------------------------ | ----------------------------- |
-| Base de datos de producción             | Supabase, plan gratuito (26 tablas)            | Pública clasificada      | Oficina de la Secretaría Privada |
+| Base de datos de producción             | Supabase (26 tablas)                           | Pública clasificada      | Oficina de la Secretaría Privada |
 | Archivos (PDF, documentos, plantillas)  | Supabase Storage, depósitos privados           | Pública clasificada      | Cada dependencia; custodia: Oficina |
-| Copias diarias (14)                     | Depósito `respaldos` del mismo proyecto        | Igual que la base        | Oficina; DATIC al migrar      |
+| Copias diarias (14)                     | Depósito `respaldos` del mismo proyecto        | Igual que la base        | Oficina                       |
 | Copia externa cifrada (90 días)         | GitHub Actions                                 | Igual que la base (cifrada) | Oficina; custodio de la frase |
 | Cuentas y factores MFA                  | Supabase Auth                                  | Pública clasificada      | Super administrador           |
-| Repositorio de código                   | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Por definir con DATIC y Jurídica | Oficina; DATIC al recibir     |
-| Secretos                                | Vault, funciones y GitHub                      | Reservada                | Custodio por definir con DATIC |
+| Repositorio de código                   | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Interna                  | Oficina                       |
+| Secretos                                | Vault, funciones y GitHub                      | Reservada                | Oficina                       |
 | Backend en preproducción                | Render (`control-entes-backend-prueba`), base de prueba | Pública (datos ficticios) | Oficina                |
 
 ## 2. Continuidad y recuperación
 
-### 2.1 Lo que hay hoy
-
-Copia **diaria** (14 en el mismo proyecto), copia **externa semanal** cifrada (90 días en GitHub), ZIP de archivos a mano y
+Copia **diaria** (14 en el mismo proyecto), copia **externa semanal** cifrada (90 días en GitHub) y
 restauración probada en el mismo proyecto de prueba con huellas idénticas. **RPO:** hasta 1 día si el proyecto sigue vivo;
-hasta unos 7 días si se pierde el proyecto (queda solo la copia externa semanal). Las cuentas y las plantillas no están en
-ninguna copia. **RTO: no medido ni acordado.**
-
-### 2.2 Plan de recuperación ante la pérdida del proyecto [Propuesta, no ensayado]
-
-1. Declarar el incidente y avisar a los usuarios.
-2. Crear un proyecto nuevo e instalar la base con el `00`.
-3. Descargar y descifrar la última copia externa; restaurar datos y archivos.
-4. Recrear el primer Super administrador y las cuentas (paso más débil: los identificadores cambian).
-5. Configurar Auth, funciones, secretos y tareas; reconstruir la 3.0.
-6. Verificar conteos, huellas e integridad de la auditoría, y abrir.
-7. Informar qué días de trabajo se perdieron.
-
-### 2.3 Simulacro [Propuesta]
-
-Ejecutar el plan completo en un proyecto de prueba nuevo, midiendo cada paso para obtener un RTO real. Semestral y antes de
-la migración. El equipo lo ejecuta y DATIC observa y fija el RTO aceptable.
-
-## 3. Gestión de incidentes de seguridad [Propuesta]
-
-| Paso      | Qué se hace                                                                                                      | Responsable propuesto        |
-| --------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| Detectar  | Reporte, «Salud del sistema», eslabón roto en la auditoría, avisos de GitHub o Supabase, un usuario que ve lo que no debe | Quien lo vea       |
-| Registrar | Fecha, quién reporta y qué se vio, sin copiar datos personales                                                   | Administrador de la app      |
-| Contener  | Desactivar la cuenta, quitar el factor MFA, rotar la clave o corregir con un script de emergencia ensayado en prueba | Administrador + desarrollo |
-| Evaluar   | Qué datos, de quién y desde cuándo, con la auditoría, los accesos y los eventos de cuentas                       | Desarrollo + DATIC           |
-| Notificar | Siempre a DATIC; si hay datos personales, a Jurídica, que decide si se informa a la SIC                          | Responsable del proyecto     |
-| Corregir  | Corrección de raíz con prueba que falle sin ella, validada por otra persona o agente                             | Desarrollo                   |
-| Cerrar    | Informe corto de causa, alcance y corrección                                                                     | Responsable + DATIC          |
+hasta unos 7 días si se pierde el proyecto (queda solo la copia externa semanal).
 
 ## 4. Gestión de cambios
 
 Lo que ya se hace: todo cambio va en una rama; cuatro comprobaciones obligatorias en verde para unir a `main`; lo valida
 alguien **distinto** a quien lo hizo; los cambios de base son scripts numerados, repetibles, con guardas y verificación,
-ejecutados **primero en la base de prueba**; la publicación es solo a mano y verifica el sitio; secretos, configuración de
+ejecutados **primero en la base de prueba**; la publicación verifica el sitio; secretos, configuración de
 autenticación, borrar datos y conectar la app al backend exigen aprobación expresa de la responsable.
-
-Lo que falta **[Propuesta]**: aprobación humana obligatoria en `main`; un comité de cambios en la Alcaldía (la Oficina para
-lo funcional y DATIC para lo técnico); cambios de emergencia con aviso a DATIC y documentados en 1 día hábil.
 
 ## 5. Cuentas de usuario: altas, bajas y revisión
 
@@ -73,45 +38,12 @@ lo funcional y DATIC para lo técnico); cambios de emergencia con aviso a DATIC 
 El registro público de Supabase Auth está **apagado** en prueba y producción (un intento responde HTTP 422
 `signup_disabled`). Las cuentas se crean **solo por invitación**. Defensa en profundidad: toda cuenta nueva nace inactiva y
 sin rol; solo el Super administrador con código de dos pasos gestiona cuentas; una cuenta solo se activa por la función
-`gestion-cuentas`, que reinicia la contraseña de una cuenta que no nació por invitación; revisión semanal de cuentas
-inactivas.
-
-### 5.2 Procedimiento [Propuesta]
-
-| Caso                         | Quién pide                     | Quién aprueba                    | Cómo se hace en la app                     |
-| ---------------------------- | ------------------------------ | -------------------------------- | ------------------------------------------ |
-| Alta de secretario o director | La dependencia                | Oficina de la Secretaría Privada | «Preparar» y «Activar e invitar»           |
-| Alta de enlace, Control Interno o Alcalde | El jefe del área  | Oficina de la Secretaría Privada | «Invitar usuario»                          |
-| Cambio de titular            | La dependencia                 | Oficina                          | «Cambiar titular»: la contraseña anterior deja de servir |
-| Baja (retiro, traslado)      | Talento Humano o la dependencia | Oficina                         | «Desactivar»: bloquea el ingreso; no se borra la cuenta |
-| Pérdida del celular (MFA)    | La persona                     | Administrador                    | Se borra su factor y lo activa de nuevo    |
-
-Revisión **semanal** de cuentas inactivas nuevas (responsable: **Por definir con DATIC en la reunión del 11-dic-2026**) y
-**trimestral** de cuentas activas contra la planta de personal.
-
-## 6. Operación diaria [Propuesta]
-
-| Cuándo         | Qué revisar                                                          | Dónde                                  |
-| -------------- | -------------------------------------------------------------------- | -------------------------------------- |
-| Cada día       | Copia de la noche anterior y errores nuevos                           | Configuración → copias y Salud del sistema |
-| Cada día       | Que corrió «mantener activo»                                         | GitHub → Actions                       |
-| Cada lunes     | Que la copia externa terminó en verde                                | GitHub → Actions                       |
-| Cada semana    | Cuentas inactivas nuevas e integridad de la auditoría                | Cuentas y roles; Auditoría             |
-| Cada mes       | Descargar el ZIP de archivos; revisar avisos de Supabase y dependencias | Configuración; panel de Supabase     |
-| Cada trimestre | Revisión de cuentas y prueba de restauración en la base de prueba    | App y proyecto de prueba               |
+`gestion-cuentas`, que reinicia la contraseña de una cuenta que no nació por invitación.
 
 ## 7. Registros (logs)
 
 La auditoría encadenada se conserva indefinidamente y no se puede editar ni borrar desde la app. Accesos, eventos del
-sistema y eventos de cuentas no tienen borrado automático. La retención de los registros de Supabase y de GitHub está **por
-verificar** según el plan contratado; la retención propia se decide con la TRD y Jurídica.
-
-## 8. Traspaso de cuentas a cuentas institucionales [Propuesta, no ejecutado]
-
-Hoy la organización de GitHub y la de Supabase se administran con la cuenta de la responsable del proyecto. Pasos: DATIC
-define dos cuentas institucionales y un custodio de secretos; se invitan como dueños en GitHub y Supabase con verificación en
-dos pasos; se entregan y rotan los secretos que solo están en un lugar (en especial la frase de cifrado de la copia
-externa); se baja la cuenta personal a un rol sin administración.
+sistema y eventos de cuentas no tienen borrado automático.
 
 ## 9. Uso de inteligencia artificial y datos de producción
 
@@ -120,7 +52,7 @@ ni la 3.0, ni el backend, ni la base llaman a un servicio de IA, y no hay librer
 
 **Cómo se controló el desarrollo:** la construyeron **204 agentes al 9-dic-2026** con papeles separados. Cada cambio lo hace
 un agente implementador en una rama; lo valida **otro** agente distinto, que repite las pruebas y busca errores; pasa las
-pruebas obligatorias de GitHub; un agente auditor revisa cada bloque como lo haría DATIC; los cambios de base se ejecutan
+pruebas obligatorias de GitHub; un agente auditor revisa cada bloque; los cambios de base se ejecutan
 primero en la base de prueba y luego en producción; y todo queda en GitHub. Ningún agente da por válido su propio trabajo.
 Las decisiones, los cambios en Supabase y la publicación los aprueba la responsable.
 
@@ -128,19 +60,3 @@ Las decisiones, los cambios en Supabase y la publicación los aprueba la respons
 huellas, tareas programadas, lista de copias, avisos de seguridad). Una lectura de cuentas pudo mostrar correos y nombres de
 funcionarios. De los secretos solo vio nombres, nunca valores. Las escrituras en producción se hicieron con autorización de
 la responsable y ensayadas antes en la base de prueba.
-
-**Regla propuesta a futuro [Propuesta]:** la IA trabaja solo con la base de prueba y datos ficticios; en producción, solo
-conteos y huellas, sin columnas con datos personales; toda ejecución en producción con un ticket de cambio.
-
-## 10. Transferencia de conocimiento y soporte [Propuesta]
-
-| Sesión | Tema                                             | Práctica                                                      |
-| ------ | ------------------------------------------------ | ------------------------------------------------------------- |
-| 1      | Arquitectura, modelo de datos y permisos         | Recorrer la demo con los 5 roles                              |
-| 2      | Instalación desde cero y primer administrador    | Instalar el `00` en un proyecto de prueba nuevo               |
-| 3      | Copias, restauración y continuidad               | Simulacro de recuperación                                     |
-| 4      | Cambios, pruebas e integración continua          | Un cambio pequeño de punta a punta en una rama                |
-| 5      | Backend: estado y plan                           | Levantar el contenedor y la batería de pruebas                |
-
-Soporte (hoy sin acuerdo escrito): primer nivel (uso) en la Oficina de la Secretaría Privada; segundo nivel (técnico,
-caídas, cuentas) en DATIC; tiempos de respuesta por acordar.

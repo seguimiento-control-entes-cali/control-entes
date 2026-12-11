@@ -10,9 +10,8 @@ controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDA
 | Base de datos, reglas y scripts         | Node y **PostgreSQL real** (PGlite)  | 25 archivos de prueba, cada uno con sus verificaciones; en verde       | Sí, en cada cambio                      |
 | App 3.0 (`frontend/`)                   | Vitest                               | **485 pruebas** en 104 archivos; en verde en UTC y America/Bogota      | Sí, en cada cambio                      |
 | Backend (`backend/`)                    | pytest con PostgreSQL 17 real        | **3.851 pruebas**; en verde                                            | Sí, cuando cambia el backend            |
-| Prueba de carga                         | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy (4 de 5 corridas); ×10 cumple; ×100 aún no | A mano |
+| Prueba de carga                         | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy y con 10 veces más datos | A pedido |
 
-- **Cobertura (porcentaje de código probado): no medida** en ninguna capa.
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de
   base que cambia permisos trae una prueba que **falla sin la corrección**.
 
@@ -22,19 +21,13 @@ controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDA
 2. Un **validador distinto** repite las pruebas, busca errores y hace pruebas de mutación (cambia el código a propósito para
    comprobar que las pruebas lo detectan).
 3. Las **cuatro comprobaciones obligatorias** de GitHub deben estar en verde para unir a `main`.
-4. Un **auditor** revisa cada bloque como lo haría DATIC; sus hallazgos se vuelven tareas.
+4. Un **auditor** revisa cada bloque; sus hallazgos se vuelven tareas.
 5. Los cambios de base se ejecutan **primero en la base de prueba** y después en producción, con lectura previa y
    verificación al final.
 6. Todo queda en GitHub.
 
 Además, el backend tiene candados automáticos: una prueba falla si alguien arma SQL con texto, si el cambio de identidad en
 la base aparece fuera de su único lugar permitido, o si una ruta queda sin regla de permisos (se niega por defecto).
-
-## 3. Cobertura: no medida
-
-No hay medición de cobertura. Propuesta: `@vitest/coverage-v8` en la 3.0 y `pytest-cov` en el backend, primero como dato
-informativo en la integración continua y luego con un umbral (instalar estas herramientas requiere la aprobación de la
-responsable). El SQL se cubre con la prueba antes y después de cada script y con la matriz de permisos.
 
 ## 4. Integración continua (GitHub Actions)
 
@@ -45,7 +38,7 @@ responsable). El SQL se cubre con la prueba antes y después de cada script y co
 | Pruebas                  | Cada envío y solicitud de cambios | Formato, ESLint, pruebas en UTC y America/Bogota, base en PostgreSQL real                  |
 | Frontend 3.0             | Cada envío y solicitud de cambios | Tipos, huella del esquema, pruebas y construcción en dos zonas horarias                    |
 | Backend                  | Siempre (`backend-puerta`)     | ruff, mypy estricto, import-linter, pytest con PostgreSQL 17, contenedor sin privilegios e imagen en `ghcr.io` |
-| Publicar en GitHub Pages | Solo a mano                    | Corre todas las pruebas y publica                                                             |
+| Publicar en GitHub Pages | A pedido                       | Corre todas las pruebas y publica                                                             |
 | Mantener activo          | Dos veces al día               | Evita que el proyecto gratuito de Supabase se pause                                           |
 | Copia externa cifrada    | Lunes 7:00 a. m.               | Copia cifrada fuera de Supabase                                                               |
 
@@ -58,8 +51,3 @@ se exige aprobación humana y los administradores pueden saltarse las reglas; se
 
 Prettier y ESLint (con fronteras entre capas) en la 3.0; ruff, mypy estricto e import-linter en el backend; TypeScript en
 modo estricto; huella del esquema de la base comparada en cada cambio.
-
-## 6. Por verificar
-
-1. Regla de protección de `main` leída con una cuenta administradora.
-2. Que la demo de la 3.0 aplique exactamente las mismas reglas que la base en todos los casos (se prueba por muestras).

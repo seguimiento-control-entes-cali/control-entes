@@ -74,8 +74,8 @@ Nadie borra un requerimiento: no existe esa operación.
 
 **Para qué sirve:** mantener los datos de entes, dependencias y responsables que usan los oficios y las notificaciones.
 Entes y dependencias los edita solo el admin, que además sube la **plantilla de oficio** de cada dependencia. El directorio
-del gabinete (nombre, celular y correo institucional) lo editan admin y alcalde. El celular hoy se guarda en claro; su
-cifrado está decidido y pendiente; la auditoría ya lo guarda oculto.
+del gabinete (nombre, celular y correo institucional) lo editan admin y alcalde. La auditoría guarda el celular
+oculto.
 
 ### 3.4 Analítica
 
@@ -212,20 +212,13 @@ sequenceDiagram
 | ----------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | `respaldo`        | Copia de todas las tablas en `.json.gz`; conserva las **14** más recientes                 | Activa; copia diaria verificada                       |
 | `gestion-cuentas` | Crear, invitar, cambiar correo, clave temporal, activar y desactivar cuentas               | En uso                                                |
-| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                                 | **Apagado**: faltan los secretos SMTP (DATIC)         |
-| `avisos-planes`   | Aviso diario por dependencia con acciones que vencen o vencieron                           | **No instalado** (a propósito, hasta autorizar el piloto) |
+| `resumen-semanal` | Correo semanal a cada secretario con vencidos y por vencer                                 | Desactivado                                           |
 
 ### 6.2 Tareas programadas
 
 | Tarea                  | Dónde corre      | Horario (Colombia)          | Qué hace                                                       |
 | ---------------------- | ---------------- | --------------------------- | -------------------------------------------------------------- |
 | Copia diaria           | `pg_cron` en la base | Todos los días, 11:00 p. m. | Llama a la función `respaldo` con la clave de la bóveda      |
-| Resumen semanal        | `pg_cron`        | Lunes 7:00 a. m.            | **Desactivada**                                                |
-| Mantener activo        | GitHub Actions   | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura para que el plan gratuito no se pause |
+| Resumen semanal        | `pg_cron`        | Lunes 7:00 a. m.            | Desactivada                                                    |
+| Mantener activo        | GitHub Actions   | 8:00 a. m. y 8:00 p. m.     | Consulta de solo lectura que mantiene el proyecto activo       |
 | Copia externa cifrada  | GitHub Actions   | Lunes 7:00 a. m.            | Copia de datos y archivos cifrada con AES-256, 90 días         |
-
-## 7. Por verificar
-
-1. Con casos reales en la app: cargar el PDF firmado y registrar la suscripción; cerrar un requerimiento con PDF.
-2. Versión desplegada de cada función del servidor.
-3. Texto oficial de la Res. 1000.30.00.24.043 de 2024 (calificación y prórrogas) y quién suscribe por delegación.

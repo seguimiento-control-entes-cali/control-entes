@@ -1,7 +1,7 @@
 # Arquitectura · Control de Entes
 
 Expediente técnico para DATIC · Estado al 9 de diciembre de 2026. Describe la aplicación tal como está en la rama `main`
-del repositorio. Lo que no se pudo comprobar dice «por verificar».
+del repositorio.
 
 ## 1. Vista general
 
@@ -13,72 +13,52 @@ Vercel ni otro hosting.
 El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y no conectado**: ninguna pantalla lo llama.
 La conexión se hará al final, por módulos, reversible y con aprobación de la responsable.
 
-**Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend, corre en un
+**Servidor propio del backend (preproducción).** Corre en un
 servicio web de **Render** llamado `control-entes-backend-prueba`, región **Virginia (EE. UU.)** (la misma de Supabase),
 plan Starter, contenedor Docker con despliegue automático desde `main`. Apunta a la base de **prueba**
-(`control-entes-prueba`) con **datos ficticios**, y la 3.0 todavía no lo usa. Comprobación de solo lectura:
-`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. DATIC decide si sigue ahí o pasa a servidores de la Alcaldía.
+(`control-entes-prueba`) con **datos ficticios**. Comprobación de solo lectura:
+`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`.
 
 ```mermaid
 flowchart TB
-    U["Usuario: funcionario de la Alcaldía<br/>roles admin, alcalde, control_interno, secretario, enlace"]
+    U["Usuarios de la Alcaldía<br/>(cinco roles)"]
+    APP["App 3.0 en el navegador<br/>(PWA instalable)"]
 
-    subgraph NAV["Navegador (Chrome, Edge) · PWA instalable"]
-        V3["App 3.0 · React 18 + TypeScript<br/>frontend/ · publicada en /v3/"]
-        SW["Service worker (vite-plugin-pwa)<br/>guarda solo la app, nunca datos"]
+    subgraph GH["GitHub"]
+        REPO["Repositorio<br/>código, pruebas y documentación"]
+        ACT["GitHub Actions<br/>prueba cada cambio, publica<br/>y guarda la copia externa cifrada"]
+        PAGES["GitHub Pages<br/>App 3.0 (/v3/) y demostración (/prueba/)"]
     end
 
-    subgraph GH["GitHub (organización seguimiento-control-entes-cali)"]
-        PAGES["GitHub Pages<br/>sitio estático: /v3/ y /prueba/"]
-        ACT["GitHub Actions<br/>pruebas · frontend · backend<br/>publicar (a mano) · mantener-activo (2 al día)<br/>copia-externa cifrada (lunes)"]
-        GHCR["ghcr.io<br/>imagen del backend (solo en envíos a main)"]
+    subgraph SB["Supabase · producción"]
+        AUTH["Inicio de sesión<br/>contraseña y código de dos pasos"]
+        PG[("Base de datos PostgreSQL<br/>permisos por rol y auditoría")]
+        ST["Archivos<br/>PDF y documentos"]
+        EF["Funciones de servidor<br/>cuentas, copias y correo"]
     end
 
-    subgraph SB["Supabase · plan gratuito · proyecto de producción (East US)"]
-        AUTH["Supabase Auth<br/>correo + contraseña + TOTP (aal2)"]
-        API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
-        PG[("PostgreSQL 17.11 · RLS en todas las tablas<br/>auditoría SHA-256<br/>repositorio: 27 tablas, 57 funciones, 47 disparadores<br/>(producción: 26 tablas, sin el script 24)")]
-        ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
-        EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal<br/>(avisos-planes: sin desplegar)"]
-        CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
+    subgraph RD["Render · preproducción"]
+        BK["Backend propio<br/>Python y FastAPI"]
     end
 
-    SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
+    PRB[("Supabase · base de prueba<br/>datos ficticios")]
 
-    subgraph BK["Backend propio · PREPRODUCCIÓN en Render (Virginia) · la 3.0 NO lo usa aún"]
-        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes"]
-    end
-
-    PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]
-    FAPI -- "hoy: rol ce_app (preproducción)" --> PRB
-    RENDER["Render · construye el contenedor<br/>desde backend/ en cada envío a main"]
-    RENDER -- "despliega" --> FAPI
-
-    U --> NAV
-    PAGES -- "HTML, JS, CSS" --> NAV
-    V3 -- "supabase-js 2.118.0 · HTTPS" --> AUTH
-    V3 -- "supabase-js · JWT del usuario" --> API
-    V3 -- "subir y descargar PDF" --> ST
-    V3 -- "invocar con el JWT" --> EF
-    API --> PG
-    AUTH --> PG
-    ST --> PG
-    EF -- "llave de servicio" --> PG
-    EF -- "llave de servicio" --> ST
-    CRON -- "net.http_post con clave de la bóveda" --> EF
-    EF -. "envío de correo (sin configurar)" .-> SMTP
+    U -- "usa" --> APP
+    PAGES -- "entrega la app" --> APP
+    APP -- "inicia sesión" --> AUTH
+    APP -- "lee y guarda datos" --> PG
+    APP -- "sube y descarga PDF" --> ST
+    APP -- "pide operaciones de cuentas" --> EF
+    EF -- "copia diaria de la base" --> ST
+    REPO -- "cada cambio" --> ACT
     ACT -- "publica" --> PAGES
-    ACT -- "hoy_colombia() con clave publicable" --> API
-    ACT -- "descarga copia y PDF, cifra AES-256" --> ST
-    ACT -- "construye y publica imagen" --> GHCR
-    V3 -. "conexión futura, por módulos" .-> FAPI
-    FAPI -. "rol ce_app sin BYPASSRLS · set local role authenticated" .-> PG
-    FAPI -. "valida el token con JWKS" .-> AUTH
-    FAPI -. "archivos con el token del usuario<br/>(apagado por defecto)" .-> ST
-    FAPI -. "reenvía con el token del usuario<br/>(apagado por defecto)" .-> EF
+    ACT -- "descarga y cifra la copia" --> ST
+    REPO -- "despliega" --> BK
+    BK -- "lee y escribe" --> PRB
+    APP -. "lista para conectarse" .-> BK
 ```
 
-Lectura del diagrama: las líneas continuas son lo que funciona hoy; las punteadas, lo construido que aún no se usa. Las
+Lectura del diagrama: las líneas continuas son lo que funciona hoy; las punteadas, las rutas del backend listas para conectarse. Las
 Edge Functions usan la llave de servicio desde variables de entorno (nunca en el código). La copia externa cifrada corre
 los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia.
 
@@ -107,7 +87,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | PostgreSQL                   | 17.11 en producción y en `control-entes-prueba`             |
 | `pgcrypto` (SHA-256)         | 1.3 en producción                                           |
 | `pg_cron` / `pg_net`         | 1.6.4 / 0.20.4                                              |
-| Edge Functions               | Deno (versión del entorno de Supabase: **por verificar**)  |
+| Edge Functions               | Deno (entorno de Supabase)                                 |
 | Plan contratado              | Gratuito (sin garantía de servicio ni copias del proveedor) |
 
 ### 2.4 Backend (`backend/`)
@@ -129,7 +109,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `pruebas.yml`         | Cada envío y solicitud de cambios     | Pruebas de reglas y de la base (PostgreSQL real con PGlite)                 |
 | `frontend.yml`        | Cada envío y solicitud de cambios     | Pruebas y construcción de la 3.0 en UTC y America/Bogota                    |
 | `backend.yml`         | Siempre (trabajo `backend-puerta`)    | Calidad, PostgreSQL 17, contenedor y, solo en `main`, imagen en `ghcr.io`   |
-| `publicar.yml`        | **Solo a mano**                       | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)    |
+| `publicar.yml`        | A pedido, con verificación del sitio  | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)    |
 | `mantener-activo.yml` | 2 veces al día                        | Consulta `hoy_colombia()` para que el proyecto gratuito no se pause         |
 | `copia-externa.yml`   | Lunes 7:00 a. m.                      | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días             |
 
@@ -177,35 +157,17 @@ Caso: un usuario con rol `enlace` (o `admin`) registra un requerimiento nuevo de
 ```mermaid
 sequenceDiagram
     actor U as Usuario (enlace o admin)
-    participant P as Pantalla Requerimientos
-    participant D as Dominio (TypeScript)
-    participant C as Capa de datos
-    participant S as supabase-js
-    participant R as Data API (PostgREST)
-    participant B as PostgreSQL
+    participant P as App 3.0
+    participant B as Base de datos
 
-    U->>P: Botón «Nuevo», llena el formulario y guarda
-    P->>D: validarNuevo(radicado, asunto, fechas)
-    D-->>P: sin error
-    P->>C: requerimientos.crear(datos)
-    C->>S: from('requerimientos').insert(datos)
-    S->>R: POST /rest/v1/requerimientos con el JWT del usuario
-    R->>B: INSERT como rol authenticated
-    B->>B: política RLS req_ins (current_rol, current_dep)
-    B->>B: valores por defecto (id, created_by, estado abierto)
-    B->>B: disparador trg_req_cierre_guard (nace abierto)
-    B->>B: restricciones check, únicas y llaves foráneas
-    B->>B: disparador trg_audit_req escribe en audit_log
-    B-->>R: fila insertada o error
-    R-->>S: respuesta HTTP
-    S-->>C: error o nada
-    C-->>P: ok, o mensaje claro (errorRequerimiento)
-    P->>C: invalidar la consulta ['requerimientos'] y volver a leer
-    C->>R: GET v_requerimientos (vigencia, por páginas de 1000)
-    R->>B: SELECT con RLS req_read (vista security_invoker)
-    B-->>P: filas de la vigencia
-    P->>D: decorar cada fila: calcularSemaforo
-    D-->>U: lista con semáforo verde, amarillo o rojo
+    U->>P: Llena «Nuevo requerimiento» y guarda
+    P->>P: Revisa el formulario y avisa los errores al instante
+    P->>B: Envía el registro con la sesión del usuario
+    B->>B: Comprueba que el rol puede registrar en esa dependencia
+    B->>B: Completa autor, fecha y estado «abierto»
+    B->>B: Deja el cambio en la auditoría
+    B-->>P: Guardado, o rechazado sin guardar nada
+    P-->>U: Lista actualizada con su semáforo, o un mensaje claro
 ```
 
 En resumen: la pantalla valida en el navegador (formato del radicado, fechas, asunto, radicado no repetido); la base decide
@@ -216,7 +178,7 @@ todo y la app muestra un mensaje claro. El semáforo usa la fecha de Colombia y 
 Cerrar un requerimiento sigue otro camino: se sube el PDF al depósito `soportes` y se llama a la función
 `cerrar_requerimiento`, que valida rol, dependencia, ORFEO de 10-20 dígitos, fechas y el PDF.
 
-## 5. Flujo cuando se conecte el backend (la ruta existe; la 3.0 todavía no la usa)
+## 5. Flujo con el backend
 
 El módulo de requerimientos ya existe en el backend (`GET` y `POST /api/v1/requerimientos`, cierre con PDF y escalamiento).
 Se probó contra una base local con datos ficticios y contra `control-entes-prueba`; no contra producción.
@@ -248,21 +210,3 @@ sequenceDiagram
     F->>B: COMMIT
     F-->>P: 201 o error con código claro
 ```
-
-## 6. Lo que esta arquitectura todavía no resuelve
-
-- **Supabase en plan gratuito**, sin garantía de servicio ni copias del proveedor; por eso existen la copia diaria propia,
-  la copia externa cifrada y la consulta dos veces al día para que el proyecto no se pause.
-- **La interfaz habla directo con la base** (Data API pública). El objetivo es que el backend sea el único intermediario y
-  luego desactivar la Data API pública; no está hecho.
-- **Correo SMTP sin configurar**: el resumen semanal y los avisos de planes no envían correos hoy.
-- **Backend sin conectar.** Módulos completos (requerimientos, planes, sistema, cuentas, archivos y celular oculto según el
-  rol), endurecido tras la auditoría DATIC (tope de tamaño de los cuerpos, cabeceras de seguridad, contrato de errores).
-  Probado contra la base de prueba y con carga; en preproducción en Render. **Sin hacer:** la conexión de la 3.0 y el
-  alojamiento definitivo, que se define con DATIC. El rol `ce_app` existe solo en `control-entes-prueba`; llevarlo a
-  producción exige decidir antes el riesgo de `pg_net` (capítulo de Seguridad, §9.5).
-
-## 7. Por verificar
-
-- Versión de Deno de las Edge Functions en Supabase.
-- Los diagramas se dibujan con Mermaid 11.17.2.

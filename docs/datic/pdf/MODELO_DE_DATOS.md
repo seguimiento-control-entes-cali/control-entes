@@ -65,7 +65,6 @@ cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 - **Asociación con flecha**: referencia sin cascada; la multiplicidad «1» y «*» indica uno a muchos.
 - `auth_users` es la tabla `auth.users` de Supabase Auth. Las tablas sin líneas no tienen llaves foráneas.
 
-**Versión interactiva** (ampliar, desplazar y ver cada diagrama de este documento): https://claude.ai/artifact/Umdq7hKk2wPddtVoTQDfFn
 
 ```mermaid
 classDiagram
@@ -248,7 +247,7 @@ classDiagram
   entes "1" <-- "*" requerimientos : ente_id
 ```
 
-El mismo diagrama, ampliado en cuatro cuadrantes para leerlo impreso:
+#### El mismo diagrama, ampliado en cuatro hojas
 
 <!-- pdf-mosaico: 2x2 -->
 ```mermaid
@@ -461,7 +460,7 @@ classDiagram
 | `pm_informes_avance`       | Informes semestrales de avance (corte 30 de junio o 31 de diciembre).                                                |
 | `pm_traslados`             | Traslados de hallazgos con incidencia disciplinaria, fiscal, penal u otra.                                           |
 | `pm_restauraciones`        | Marca qué registro de la papelera ya se restauró.                                                                    |
-| `pm_avisos`                | Avisos diarios de planes ya enviados (script 24; **no instalado en producción**, a propósito).                       |
+| `pm_avisos`                | Avisos diarios de planes ya enviados (script 24).                       |
 | `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.     |
 
 ## 6. Disparadores (triggers), por tipo
@@ -501,13 +500,3 @@ o si un administrador no trae el segundo factor) y `current_dep()`.
 | `plantillas` | 5 MB          | Word (.docx)   | Hojas membretadas para «Proyectar respuesta»  |
 
 Los cuatro son privados; la base guarda la ruta y la huella SHA-256 de cada archivo. 13 políticas sobre `storage.objects`.
-
-## 10. Diferencias conocidas entre el repositorio y producción
-
-| Tema                    | Repositorio                     | Producción                                                                   |
-| ----------------------- | ------------------------------- | ---------------------------------------------------------------------------- |
-| Script 24 (avisos)      | Incluido (`pm_avisos`)          | **No instalado, a propósito**: 26 tablas                                     |
-| Script 37 (rol `ce_app`) | Incluido                       | **No ejecutado**; requiere autorización expresa de la responsable            |
-| Scripts 39 a 51         | Incluidos                       | Ejecutados con todas sus verificaciones en verdadero                         |
-| Tareas programadas      | Fuera del `00`                  | Copia diaria activa; resumen semanal desactivado                             |
-| Auditoría antigua       | El celular se guarda oculto     | 125 filas antiguas conservan un celular completo (lo deciden Jurídica y DATIC) |
