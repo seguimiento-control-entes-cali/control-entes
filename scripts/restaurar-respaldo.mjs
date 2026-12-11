@@ -14,10 +14,17 @@
  * números a JavaScript, para que los decimales (100.00) y las huellas de la auditoría queden idénticos.
  * Formato 2 (copias anteriores): se restaura igual, pero los decimales terminados en cero ya vienen sin sus ceros y
  * la verificación de la cadena de auditoría puede fallar después de restaurar.
+ *
+ * Copias CIFRADAS (empiezan por la marca CEAES1; supabase/functions/respaldo/cifrado.js): la frase va en la variable de
+ * entorno RESPALDO_CLAVE, nunca en la línea de órdenes ni en archivos:
+ *   PowerShell:  $env:RESPALDO_CLAVE = '<frase>'; node scripts/restaurar-respaldo.mjs respaldo_….json.gz
+ *   bash:        RESPALDO_CLAVE='<frase>' node scripts/restaurar-respaldo.mjs respaldo_….json.gz
+ * Una copia sin cifrar se restaura igual que siempre (la variable no hace falta).
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
+import { estaCifrado, descifrar } from '../supabase/functions/respaldo/cifrado.js';
 
 const args = process.argv.slice(2);
 const archivo = args.find(a => !a.startsWith('--'));
@@ -30,6 +37,14 @@ const opt = n => {
   return i >= 0 ? args[i + 1] : null;
 };
 let datos = fs.readFileSync(archivo);
+if (estaCifrado(datos)) {
+  try {
+    datos = Buffer.from(await descifrar(new Uint8Array(datos), process.env.RESPALDO_CLAVE || ''));
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}
 if (datos[0] === 0x1f && datos[1] === 0x8b) datos = zlib.gunzipSync(datos);
 const copia = JSON.parse(datos.toString('utf8'));
 if (copia.formato !== 'control-entes-respaldo') {

@@ -129,5 +129,76 @@ const V3 = {
   assert.strictEqual([...semanales, dia(1)].sort().reverse().slice(12).length, 1); ok();
 }
 
-fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`OK: ${n} verificaciones de la copia de seguridad y su restauración`);
+// --- 7. Copias CIFRADAS (supabase/functions/respaldo/cifrado.js): AES-256-GCM con la frase del secreto RESPALDO_CLAVE.
+//        cifrar → restaurar con la frase da EXACTAMENTE el mismo SQL que la copia sin cifrar; sin frase, con otra frase o
+//        con un byte cambiado, falla con un mensaje claro y sin escribir SQL. Sin el secreto la función guarda como antes.
+(async () => {
+  const zlib = require('zlib');
+  const { pathToFileURL } = require('url');
+  const C = await import(pathToFileURL(path.join(RAIZ, 'supabase', 'functions', 'respaldo', 'cifrado.js')).href);
+  const FRASE = 'frase de prueba ficticia, larga y sin valor real';
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(V3)));
+  const restaurarArchivo = (bytes, nombre, env = {}) => {
+    const dir = fs.mkdtempSync(path.join(tmp, 'c-'));
+    const archivo = path.join(dir, nombre), salida = path.join(dir, 'restaurar.sql');
+    fs.writeFileSync(archivo, bytes);
+    const r = spawnSync(process.execPath, [RESTAURAR, archivo, '--salida', salida], {
+      encoding: 'utf8', env: { ...process.env, RESPALDO_CLAVE: '', ...env }
+    });
+    return { status: r.status, stderr: r.stderr, sql: fs.existsSync(salida) ? fs.readFileSync(salida, 'utf8') : '' };
+  };
+  const NOMBRE = 'respaldo_2026-12-10_2300.json.gz';
+  const plano = restaurarArchivo(gz, NOMBRE);
+  assert.strictEqual(plano.status, 0, plano.stderr); ok();
+
+  const cif = await C.cifrar(new Uint8Array(gz), FRASE);
+  assert.ok(C.estaCifrado(cif) && Buffer.from(cif.slice(0, 6)).toString() === 'CEAES1'); ok();
+  assert.ok(!C.estaCifrado(new Uint8Array(gz))); ok(); // un .json.gz normal empieza por 1f 8b
+  assert.strictEqual(cif.length, gz.length + 6 + 16 + 12 + 16); ok(); // marca + sal + iv + etiqueta GCM
+  assert.ok(!Buffer.from(cif).includes(Buffer.from('control-entes-respaldo'))); ok();
+  const cif2 = await C.cifrar(new Uint8Array(gz), FRASE);
+  assert.ok(!Buffer.from(cif).equals(Buffer.from(cif2)), 'sal e iv aleatorios: dos cifrados distintos'); ok();
+  assert.deepStrictEqual(Buffer.from(await C.descifrar(cif, FRASE)), gz); ok();
+
+  // Restaurar la copia cifrada con la frase (variable de entorno): mismo SQL que sin cifrar
+  const bien = restaurarArchivo(Buffer.from(cif), NOMBRE, { RESPALDO_CLAVE: FRASE });
+  assert.strictEqual(bien.status, 0, bien.stderr); ok();
+  assert.strictEqual(bien.sql, plano.sql); ok();
+  assert.ok(bien.sql.includes('"cuantia":9876543210987654.32')); ok();
+  // Sin frase, con otra frase, con un byte cambiado o con la marca cambiada: error claro y sin SQL
+  const sin = restaurarArchivo(Buffer.from(cif), NOMBRE);
+  assert.ok(sin.status !== 0 && /falta la frase/.test(sin.stderr) && sin.sql === ''); ok();
+  const otra = restaurarArchivo(Buffer.from(cif), NOMBRE, { RESPALDO_CLAVE: FRASE + 'x' });
+  assert.ok(otra.status !== 0 && /No se pudo descifrar/.test(otra.stderr) && otra.sql === ''); ok();
+  const danado = Buffer.from(cif); danado[danado.length - 40] ^= 1;
+  const r3 = restaurarArchivo(danado, NOMBRE, { RESPALDO_CLAVE: FRASE });
+  assert.ok(r3.status !== 0 && /No se pudo descifrar/.test(r3.stderr)); ok();
+  await assert.rejects(C.descifrar(Uint8Array.from([...Buffer.from('CEAES2'), ...cif.slice(6)]), FRASE), /no es una copia cifrada/); ok();
+  // Una copia sin cifrar se sigue restaurando aunque haya frase
+  assert.strictEqual(restaurarArchivo(gz, NOMBRE, { RESPALDO_CLAVE: FRASE }).sql, plano.sql); ok();
+  // Frases que no sirven
+  assert.strictEqual(C.problemaFrase(''), 'falta el secreto RESPALDO_CLAVE'); ok();
+  assert.ok(/menos de 20/.test(C.problemaFrase('corta'))); ok();
+  assert.strictEqual(C.problemaFrase(FRASE), ''); ok();
+  await assert.rejects(C.cifrar(new Uint8Array(gz), 'corta'), /No se puede cifrar/); ok();
+  assert.strictEqual(C.ITERACIONES, 200000); ok(); // igual que la copia externa (copia-externa.yml:12)
+
+  // La función: cifra solo con frase válida, avisa si guarda sin cifrar y NO cambia el nombre del archivo (lo usan la
+  // 3.0, la 2.6.2, el backend y la conservación de 14 copias para reconocer las copias)
+  const funcion = fs.readFileSync(path.join(RAIZ, 'supabase', 'functions', 'respaldo', 'index.ts'), 'utf8');
+  assert.ok(funcion.includes("import { cifrar, problemaFrase } from './cifrado.js';")); ok();
+  assert.ok(funcion.includes("Deno.env.get('RESPALDO_CLAVE')")); ok();
+  assert.ok(funcion.includes('const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);')); ok();
+  assert.ok(funcion.includes("evento('aviso', 'Copia guardada SIN cifrar: '")); ok();
+  assert.ok(funcion.includes('const nombre = `respaldo_${sello()}.json.gz`;')); ok();
+  // Para pegar en el panel: el archivo unido trae el cifrado sin «export» ni el import local
+  const { unir } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'funcion-para-pegar.mjs')).href);
+  const unido = unir('respaldo');
+  assert.ok(unido.includes('inicio de ./cifrado.js') && !/^export /m.test(unido) && !unido.includes("from './cifrado.js'")); ok();
+
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(`OK: ${n} verificaciones de la copia de seguridad, su cifrado y su restauración`);
+})().catch(e => {
+  console.error(e);
+  process.exit(1);
+});
