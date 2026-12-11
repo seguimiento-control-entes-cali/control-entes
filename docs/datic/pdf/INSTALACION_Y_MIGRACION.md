@@ -188,7 +188,7 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 - La copia diaria protege de errores y borrados, **no de la pérdida del proyecto**; para eso está la copia externa.
 - **RPO:** hasta 1 día con la copia diaria si el proyecto sigue vivo; hasta unos 7 días si se pierde el proyecto (queda
   solo la copia externa semanal). **RTO y simulacro: no acordados**; pendientes con DATIC.
-- Huecos: el depósito `plantillas` no tiene respaldo; la frase de cifrado debe guardarse fuera de GitHub.
+- Huecos: las cuentas (`auth.users` y sus factores MFA) y el depósito `plantillas` no tienen respaldo; la frase de cifrado debe guardarse fuera de GitHub.
 
 ## 7. Rotación de llaves después de la migración
 

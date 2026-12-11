@@ -82,8 +82,12 @@ parte y la lista única de brechas y puntos por verificar del expediente. Los de
 - **Cobertura no medida** en ninguna capa.
 - La rama `main` no exige aprobación humana y los administradores pueden saltarse las reglas; se corrige al terminar.
 
-### 3.8 Por verificar con casos reales y normas
+### 3.8 Por verificar con casos reales, normas y lecturas técnicas
 
 - En la app: cerrar un requerimiento con PDF, «Activar» una cuenta, cargar el plan firmado y registrar la suscripción.
 - Texto oficial de la Res. 1000.30.00.24.043 de 2024 (calificación y prórrogas) y quién suscribe por delegación; número del
   decreto de la política de tratamiento de datos de la Alcaldía.
+- Técnicos: versión de Deno de las Edge Functions; igualdad completa entre las políticas y funciones de producción y las
+  del repositorio; regla de protección de `main` leída con una cuenta administradora; que la demo de la 3.0 aplique
+  exactamente las mismas reglas que la base en todos los casos (hoy se prueba por muestras); que `ce_app` pueda de verdad
+  enviar peticiones hacia afuera por `pg_net` (deducido, no probado).
