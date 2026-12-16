@@ -43,9 +43,9 @@ podía escribir su causa ni sus acciones.
 El backend acepta `dependencia_id` en `POST /planes/hallazgos` (obligatorio en el cuerpo; admite nulo, como la base) y en
 `PUT /planes/hallazgos/{id}`. Quién puede y cuándo lo decide la base; el backend devuelve su mensaje.
 
-## 3. Hallazgos validados sin dependencia: lo que la base impide
+## 3. Hallazgos validados sin dependencia
 
-Un hallazgo **validado** y sin dependencia no se puede asignar desde la aplicación: la base responde «La dependencia del
+Sin el script 55, un hallazgo **validado** y sin dependencia no se puede asignar desde la aplicación: la base responde «La dependencia del
 hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o devuelto». Es el caso de lo
 importado en un plan ya suscrito. Además, en ese estado la dependencia tampoco puede formular causa ni acciones.
 
@@ -71,11 +71,24 @@ select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, h.dependen
 
 ### El script 55
 
-`supabase/55_dependencia_validado_y_funciones.sql` (`docs/backend/SCRIPT_55.md`; falta ejecutarlo) permite que Control Interno o el
+`supabase/55_dependencia_validado_y_funciones.sql` (`docs/backend/SCRIPT_55.md`) permite que Control Interno o el
 Super administrador **completen** la dependencia de un hallazgo validado que no la tiene. Cambiar una ya asignada sigue
 prohibido. La dependencia debe ser una de las que tienen acciones en el hallazgo (o cualquiera, si no tiene acciones) y en ese
-guardado no puede cambiar otro dato. Con él puesto, en la 3.0 cambia `puedeAsignarDependencia`
-(`frontend/src/dominio/formulacion.ts:70-73`), la lista de dependencias que se ofrece y el envío de esa sola columna.
+guardado no puede cambiar otro dato.
+
+### En la pantalla
+
+Solo en un hallazgo validado sin dependencia, y solo para Control Interno y el Super administrador, junto a «Sin dependencia
+asignada» está el botón **Asignar dependencia**. La ventana:
+
+- ofrece solo las dependencias que tienen acciones en el hallazgo (si hay una, la propone); si no tiene acciones, todas las
+  activas. Si las acciones existen pero ninguna tiene dependencia, lo explica y no deja asignar;
+- avisa que es definitivo y pide confirmación;
+- envía solo la dependencia, igual por Supabase directo que por el backend;
+- vuelve a leer los planes y solo dice «asignado» si el dato quedó en la base. Si la base lo rechaza, muestra su mensaje; si no
+  se pudo leer, dice que no se pudo comprobar; si otra persona la puso mientras tanto, lo muestra y quita el botón.
+
+La lectura posterior repite todos los planes, como después de cualquier guardado.
 
 Completar los 5 hallazgos de producción es aparte: `SCRIPT_55.md` §A trae la consulta y la propuesta.
 
@@ -84,7 +97,8 @@ permite, `40:222-226`): el botón de editar la acción solo lo tiene la dependen
 
 ## 4. Pruebas
 
-- `frontend/pruebas/dependencia-hallazgo.test.ts`: reglas por rol y estado, texto igual al de la base, importación y demostración.
+- `frontend/pruebas/dependencia-hallazgo.test.ts`: reglas por rol y estado, las que se ofrecen al completar, texto igual al de la
+  base, importación y demostración.
 - `frontend/src/app/PlanesDependencia.test.tsx`: la pantalla por rol, los avisos, la confirmación y el paso de las acciones.
 - `backend/tests/integracion/test_planes_escrituras_api.py`: contra PostgreSQL con los scripts instalados: crear, asignar,
   cambiar con acciones, rechazos por rol y estado, y que la dependencia formule y envíe después de asignada.

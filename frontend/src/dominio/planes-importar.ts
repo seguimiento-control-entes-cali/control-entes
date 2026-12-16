@@ -1105,7 +1105,7 @@ export function cargaImportacion(
 /**
  * El Excel trae la dependencia en cada acción, no en el hallazgo. Si todas las acciones de un hallazgo son de la misma
  * dependencia, el hallazgo también es suyo. Importa porque lo importado en un plan ya suscrito entra validado y ahí la base
- * ya no deja asignarla (scripts 40 y 50). Con acciones de varias dependencias queda sin asignar.
+ * ya no deja cambiarla (scripts 40 y 50); si queda vacía, se completa una sola vez (script 55). Con acciones de varias dependencias queda sin asignar.
  */
 export const conDependenciaDeSusAcciones = (carga: CargaPlan): CargaPlan => ({
   ...carga,

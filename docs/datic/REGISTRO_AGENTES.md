@@ -311,6 +311,7 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar el script 55 (PR #192): caminos de la API, upsert y `ce_app`, lo que gana la dependencia, permisos por defecto en PostgreSQL 17.12 con extensiones; corrigió siete pruebas que el 55 dejaba ciegas y agregó casos | `feat/script-55`, PR #192 |
 | 16-dic-2026 | Implementador | Opus | AD-33, AD-34, AD-36, AD-39 y AD-40: un solo formato de fecha, datos de las subidas en el cuerpo, tope general de peticiones por persona, manual de archivos sin registro y nombres de rutas de planes | `fix/backend-ad33-40` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #194 (AD-33, AD-34, AD-36 y AD-40): evasión y bloqueo del tope, subidas en el cuerpo, formas anteriores de la 3.0 y mutaciones propias | `fix/backend-ad33-40` (PR #194) |
+| 16-dic-2026 | Implementador | Opus | Pantalla para completar la dependencia de un hallazgo validado que no la tiene (script 55) | `feat/completar-dependencia-validado` |
 
 ## Excluido (no es de este proyecto)
 

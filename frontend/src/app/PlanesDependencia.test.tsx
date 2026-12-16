@@ -16,10 +16,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function entrar(correo: string, plan?: RegExp) {
+async function entrar(
+  correo: string,
+  plan?: RegExp,
+  preparar?: (d: ReturnType<typeof arrancar>) => Promise<unknown>
+) {
   window.location.hash = '';
   sessionStorage.setItem('ce_mfa_aviso', '1');
   const datos = arrancar({});
+  await preparar?.(datos);
   render(
     <App demo datos={datos} cliente={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />
   );
@@ -199,4 +204,150 @@ it('la dependencia ve a quién le corresponde, sin poder cambiarlo', async () =>
   expect((await seccion('1')).getAllByText(/Salud/).length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Editar hallazgo' })).toBeNull();
   expect((await seccion('1')).queryByText('Sin dependencia asignada')).toBeNull();
+});
+
+// Script 55: lo importado en un plan ya suscrito entra validado; si quedó sin dependencia, se completa una sola vez
+describe('completar la dependencia de un hallazgo validado', () => {
+  const PLAN = /Abrir Auditoría ficticia sin dependencias/;
+  const accion = (dependencia_id: number) => ({
+    accion: 'Acción ficticia',
+    meta: 'Meta ficticia',
+    unidad_medida: 'Porcentaje',
+    cantidad: 100,
+    avance: 0,
+    fecha_inicio: '2026-01-15',
+    fecha_fin: '2026-12-31',
+    dependencia_id
+  });
+  /** Texto con espacios de más, como puede venir del Excel: reenviarlo recortado sería otro cambio y la base lo rechaza. */
+  const TEXTO = ' Hallazgo ficticio importado. ';
+  const CARGA = {
+    plan: {
+      formato: 'PM_01_CGSC',
+      contraloria: 'Contraloría General de Santiago de Cali',
+      ejercicio: 'Auditoría ficticia sin dependencias',
+      estado: 'en_ejecucion',
+      fecha_suscripcion: '2026-01-15'
+    },
+    hallazgos: [
+      { numero: '1', acciones: [accion(21), accion(21)] },
+      { numero: '2', acciones: [accion(21), accion(7)] },
+      { numero: '3', acciones: [] }
+    ].map(h => ({ ...h, descripcion: TEXTO, connotaciones: ['administrativa'], dependencia_id: null }))
+  };
+  const CI = 'control.interno.demo@cali.gov.co';
+  const importar = async (datos: ReturnType<typeof arrancar>) => {
+    await datos.auth.ingresar(CI, 'demo');
+    await datos.planes.importar(CARGA as never);
+    await datos.auth.salir();
+  };
+  async function abrir(numero: string) {
+    fireEvent.click(
+      (await seccion(numero)).getByRole('button', { name: 'Asignar dependencia al hallazgo ' + numero })
+    );
+    const v = within(await screen.findByRole('dialog'));
+    const campo = v.queryByLabelText(/^Dependencia responsable/) as HTMLSelectElement;
+    return { v, campo, opciones: [...campo.options].map(o => o.value) };
+  }
+  const asignar = (v: ReturnType<typeof within>) =>
+    fireEvent.click(v.getByRole('button', { name: /^\s*Asignar$/ }));
+  const guardada = async (datos: Awaited<ReturnType<typeof entrar>>, numero: string) =>
+    (await datos.planes.datos()).hallazgos.find(h => h.descripcion === TEXTO && h.numero === numero)
+      ?.dependencia_id;
+
+  it.each([CI, 'admin.demo@cali.gov.co'])(
+    '%s: propone la única posible, pide confirmación y envía solo la dependencia',
+    async correo => {
+      const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const datos = await entrar(correo, PLAN, importar);
+      const espia = vi.spyOn(datos.planes, 'guardar');
+      const { v, campo, opciones } = await abrir('1');
+      expect([campo.value, opciones]).toEqual([SALUD, [SALUD]]);
+      expect(v.getByText('Es definitivo.')).toBeTruthy();
+      asignar(v);
+      expect(confirmar.mock.calls[0]?.[0]).toMatch(/Es definitivo: después nadie podrá cambiar/);
+      expect(espia).not.toHaveBeenCalled();
+      confirmar.mockReturnValue(true);
+      asignar(v);
+      expect(await screen.findByText(/^Hallazgo 1 asignado a /)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(espia.mock.calls.map(c => c.slice(0, 2))).toEqual([['hall', { dependencia_id: 21 }]]);
+      expect(String(await guardada(datos, '1'))).toBe(SALUD);
+      // Ya no se ofrece, y el formulario del hallazgo tampoco la deja cambiar
+      expect((await seccion('1')).queryByRole('button', { name: /Asignar dependencia/ })).toBeNull();
+      expect((await editar('1')).dep.disabled).toBe(true);
+    }
+  );
+  it('con varias, solo las que tienen acciones en él y sin elegir por la persona; sin acciones, todas', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const espia = vi.spyOn(datos.planes, 'guardar');
+    const { v, campo, opciones } = await abrir('2');
+    expect(campo.value).toBe('');
+    expect([...opciones].sort()).toEqual(['', '21', '7']);
+    asignar(v);
+    expect(await screen.findByText(/^Elija la dependencia/)).toBeTruthy();
+    expect(espia).not.toHaveBeenCalled();
+    poner(campo, OTRA);
+    asignar(v);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(String(await guardada(datos, '2'))).toBe(OTRA);
+    expect((await abrir('3')).opciones.length).toBeGreaterThan(5);
+  });
+  it('muestra el rechazo de la base y no da por guardado lo que no quedó', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const real = datos.planes.guardar.bind(datos.planes);
+    const espia = vi.spyOn(datos.planes, 'guardar').mockRejectedValue(new Error('RECHAZO DE PRUEBA'));
+    const { v } = await abrir('1');
+    const listo = () =>
+      waitFor(() =>
+        expect((v.getByRole('button', { name: /^\s*Asignar$/ }) as HTMLButtonElement).disabled).toBe(false)
+      );
+    asignar(v);
+    expect(await screen.findByText('RECHAZO DE PRUEBA')).toBeTruthy();
+    await listo();
+    // La base respondió bien, pero el dato no está
+    espia.mockResolvedValue('x');
+    asignar(v);
+    expect(await screen.findByText('La dependencia no quedó guardada. Intente de nuevo.')).toBeTruthy();
+    expect(screen.queryByText(/^Hallazgo 1 asignado/)).toBeNull();
+    await listo();
+    // Se guardó y se perdió la respuesta: se mira la base y se da por hecho
+    espia.mockImplementation(async (tipo, o, id) => {
+      await real(tipo, o, id);
+      throw new Error('RESPUESTA PERDIDA');
+    });
+    asignar(v);
+    expect(await screen.findByText(/^Hallazgo 1 asignado a /)).toBeTruthy();
+    expect(screen.queryByText('RESPUESTA PERDIDA')).toBeNull();
+  });
+  it('si después no se puede leer la base, dice que no se pudo comprobar', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const { v } = await abrir('1');
+    vi.spyOn(datos.planes, 'datos').mockRejectedValue(new Error('SIN RED'));
+    asignar(v);
+    expect(await screen.findByText(/^No se pudo comprobar si la dependencia quedó guardada/)).toBeTruthy();
+  });
+  it('si otra persona la completó mientras tanto, lo dice y no deja asignar', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const real = datos.planes.guardar.bind(datos.planes);
+    const { v, campo } = await abrir('2');
+    vi.spyOn(datos.planes, 'guardar').mockImplementation(async (tipo, _o, id) => {
+      await real(tipo, { dependencia_id: 7 }, id);
+      throw new Error('RECHAZO DE PRUEBA');
+    });
+    poner(campo, SALUD);
+    asignar(v);
+    expect(await screen.findByText('RECHAZO DE PRUEBA')).toBeTruthy();
+    expect(await v.findByText(/ya tiene dependencia responsable/)).toBeTruthy();
+    expect(v.queryByRole('button', { name: /^\s*Asignar$/ })).toBeNull();
+  });
+  it('el alcalde ve el hallazgo, pero no el botón (a la dependencia tampoco: puedeCompletarDependencia)', async () => {
+    await entrar('despacho.demo@cali.gov.co', PLAN, importar);
+    expect(await screen.findByText('Hallazgo 1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Asignar dependencia/ })).toBeNull();
+  });
 });

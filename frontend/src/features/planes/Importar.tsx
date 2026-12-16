@@ -466,7 +466,8 @@ export function VentanaImportar({
             {depPropia == null && !imp.desdePdf && (
               <div className="hint">
                 Si todas las acciones de un hallazgo son de la misma dependencia, el hallazgo también queda a
-                su nombre. Revíselo antes de importar: en un plan ya suscrito no se puede cambiar después.
+                su nombre. Revíselo antes de importar: en un plan ya suscrito no se puede cambiar después. Si
+                queda vacía, se asigna una sola vez en el plan.
               </div>
             )}
             <div className="pm-imp-all">
