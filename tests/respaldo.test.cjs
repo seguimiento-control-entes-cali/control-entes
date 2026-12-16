@@ -81,16 +81,43 @@ const V3 = {
   assert.notStrictEqual(r3.status, 0); ok();
 }
 
-// --- 5. Las tablas de la copia son las mismas en la función, en respaldo_lote (23) y en el instalador
+// --- 5. Las tablas de la copia son las mismas en la función, en respaldo_lote (56) y en el instalador, y son TODAS las de la base
 {
   const funcion = fs.readFileSync(path.join(RAIZ, 'supabase', 'functions', 'respaldo', 'index.ts'), 'utf8');
   const bloque = funcion.slice(funcion.indexOf('const TABLAS'), funcion.indexOf('];', funcion.indexOf('const TABLAS')));
   const enFuncion = [...bloque.matchAll(/\['(\w+)', '\w+'\]/g)].map(m => m[1]);
-  const s23 = fs.readFileSync(path.join(RAIZ, 'supabase', '23_respaldo_texto.sql'), 'utf8');
-  const en23 = [...s23.slice(s23.indexOf('array['), s23.indexOf(']) then')).matchAll(/'(\w+)'/g)].map(m => m[1]);
+  // respaldo_lote vigente: la del último script numerado que la define (hoy el 56; antes, el 23)
+  const DIR = path.join(RAIZ, 'supabase');
+  const ultimo = fs.readdirSync(DIR).filter(f => /^\d{2}_.+\.sql$/.test(f) && !f.startsWith('00_')).sort()
+    .filter(f => /create or replace function public\.respaldo_lote/.test(fs.readFileSync(path.join(DIR, f), 'utf8'))).pop();
+  const s23 = fs.readFileSync(path.join(DIR, ultimo), 'utf8').replace(/\r\n/g, '\n').replace(/^[\s\S]*?(?=create or replace function public\.respaldo_lote)/, '');
+  const en23 = [...s23.slice(s23.indexOf('p_tabla <> all (array['), s23.indexOf(']) then')).matchAll(/'(\w+)'/g)].map(m => m[1]);
   const gen = fs.readFileSync(path.join(RAIZ, 'scripts', 'generar-instalador.mjs'), 'utf8');
   const enGen = [...gen.slice(gen.indexOf('const TABLAS'), gen.indexOf('];', gen.indexOf('const TABLAS'))).matchAll(/'(\w+)'/g)].map(m => m[1]);
-  assert.strictEqual(enFuncion.length, 27); ok(); // 26 de la app + pm_avisos (script 24)
+  // AD-43: TODA tabla de la base (huella_esquema.json, calculada de los scripts) está en la copia o en esta lista de
+  // exclusiones con su razón. Una tabla nueva sin ninguna de las dos hace fallar esta prueba.
+  const EXCLUIDAS = {}; // tabla: 'razón'. Hoy ninguna: la copia lleva todas las tablas de public.
+  const huella = JSON.parse(fs.readFileSync(path.join(DIR, 'huella_esquema.json'), 'utf8'));
+  const deLaBase = huella.tablas.map(t => t.tabla);
+  const sinCopia = (tablas, copia, excluidas) => tablas.filter(t => !copia.includes(t) && !(t in excluidas));
+  assert.deepStrictEqual(sinCopia(deLaBase, enFuncion, EXCLUIDAS), [],
+    'tablas de la base fuera de la copia: agréguelas a TABLAS (functions/respaldo/index.ts), a respaldo_lote (script nuevo) y al instalador, o a EXCLUIDAS con su razón'); ok();
+  assert.deepStrictEqual(sinCopia([...deLaBase, 'tabla_nueva'], enFuncion, EXCLUIDAS), ['tabla_nueva']); ok(); // la regla sí detecta una tabla nueva
+  assert.ok(Object.entries(EXCLUIDAS).every(([t, r]) => deLaBase.includes(t) && !enFuncion.includes(t) && r.length >= 20)); ok();
+  assert.deepStrictEqual(enFuncion.filter(t => !deLaBase.includes(t)), [], 'la copia no nombra tablas que no existen'); ok();
+  assert.strictEqual(new Set(enFuncion).size, enFuncion.length); ok();
+  // Orden de restauración: cada tabla va después de las que referencia con una llave foránea (salvo a sí misma y
+  // los ciclos, como pm_planes ↔ archivo_documentos del 51: ahí no hay orden posible; al restaurar las llaves no se revisan)
+  const antesDe = huella.restricciones.filter(r => /^FOREIGN KEY/.test(r.definicion))
+    .map(r => [r.tabla, r.definicion.match(/REFERENCES (?:public\.)?(\w+[.\w]*)\(/)[1]]).filter(([a, b]) => a !== b && !b.includes('.'));
+  assert.ok(antesDe.length >= 20); ok();
+  const ciclo = ([a, b]) => antesDe.some(([c, d]) => c === b && d === a);
+  assert.deepStrictEqual(antesDe.filter(([hija, madre]) => !ciclo([hija, madre]) && enFuncion.indexOf(madre) > enFuncion.indexOf(hija)), []); ok();
+  // La columna con la que se pagina existe en cada tabla y es única (llave o índice único): si no, un lote podría repetir u omitir filas
+  for (const [, t, c] of bloque.matchAll(/\['(\w+)', '(\w+)'\]/g)) {
+    assert.ok(huella.columnas.some(x => x.tabla === t && x.columna === c), `${t}.${c} existe`); ok();
+    assert.ok(huella.indices.some(i => i.tabla === t && /UNIQUE/.test(i.definicion) && i.definicion.endsWith(`(${c})`)), `${t}.${c} es única`); ok();
+  }
   assert.ok(enFuncion.indexOf('pm_avisos') > enFuncion.indexOf('pm_acciones')); ok(); // se restaura después de su acción
   assert.deepStrictEqual(en23, enFuncion); ok();
   assert.deepStrictEqual(enGen, enFuncion); ok();
@@ -98,6 +125,10 @@ const V3 = {
   assert.ok(/stable security definer set search_path = ''/.test(s23)); ok();
   assert.ok(/revoke all on function public\.respaldo_lote\(text, text, integer, integer\) from public, anon, authenticated;/.test(s23)); ok();
   assert.ok(/grant execute on function public\.respaldo_lote\(text, text, integer, integer\) to service_role;/.test(s23)); ok();
+  // Función desplegada antes que el script: la copia se hace sin esa tabla y deja aviso (no se pierde la copia diaria)
+  assert.ok(funcion.includes("if (error && /no hace parte de la copia/.test(error.message)) { existe = false; omitidas.push(t); break; }")); ok();
+  assert.ok(/raise exception 'La tabla % no hace parte de la copia de seguridad'/.test(s23)); ok();
+  assert.ok(/if \(omitidas\.length\)\s+await evento\('aviso'/.test(funcion)); ok();
   assert.ok(!/^\s*(insert|update|delete|truncate|drop|alter)\b/im.test(s23.slice(s23.indexOf('as $$'), s23.indexOf('end $$')))); ok();
   assert.ok(funcion.includes("const version = prueba.error ? 2 : 3;") && funcion.includes('tablas_texto: tablasTexto')); ok();
 }

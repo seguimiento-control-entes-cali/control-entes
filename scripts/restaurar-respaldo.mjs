@@ -108,6 +108,25 @@ let sql = `-- Restauración de la copia ${path.basename(archivo)} (formato ${cop
 begin;
 set local session_replication_role = replica;  -- sin disparadores mientras se restaura (la auditoría se restaura tal cual)
 `;
+// Antes de borrar nada: (1) si a esta base le falta una tabla que sí viene en la copia (un script sin ejecutar), se detiene
+// con un mensaje claro; (2) si la base tiene tablas que la copia no trae (copia hecha antes de que existieran), lo avisa:
+// esas tablas quedan como estaban. La lista (2) sale de la base, no de una lista escrita a mano.
+const lista = orden.map(t => `'${t}'`).join(', ');
+sql += `do $$
+declare
+  v text;
+begin
+  select string_agg(t, ', ') into v from unnest(array[${lista}]::text[]) as t where to_regclass('public.' || t) is null;
+  if v is not null then
+    raise exception 'A esta base le faltan tablas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean. No se cambió nada.', v;
+  end if;
+${pedidas ? '' : `  select string_agg(relname, ', ' order by relname) into v from pg_class
+   where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and relname <> all (array[${lista}]::text[]);
+  if v is not null then
+    raise warning 'La copia no trae estas tablas y quedan como estaban: %', v;
+  end if;
+`}end $$;
+`;
 for (const t of [...orden].reverse()) sql += `delete from public.${t};\n`;
 const enLaCopia = {};
 for (const t of orden) {

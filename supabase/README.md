@@ -58,6 +58,12 @@ ya no ejecuta funciones security definer. Recomendaciones que el 45 NO hace:
 - Las 21 funciones security definer que authenticated puede ejecutar son las RPC del negocio (revisan el rol por dentro)
   y las 6 que usan las políticas y la app: se dejan; el asesor las marca como aviso.
 
+El 56 (AD-43): `respaldo_lote()` admite la tabla `descargas` (53) y así entra en la copia de seguridad. Va **antes** de desplegar la
+función `respaldo`; detalle en [docs/RESPALDOS.md](../docs/RESPALDOS.md). Toda tabla nueva debe entrar en la copia o en la lista de
+exclusiones con su razón: lo exige `tests/respaldo.test.cjs`.
+
+Instalar como está producción, sin el 24 ni el 37: `node scripts/generar-instalador.mjs --como-produccion`.
+
 Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en
 producción, con lectura previa y verificación. Instalación y orden: [docs/DESPLIEGUE.md](../docs/DESPLIEGUE.md);
 copias: [docs/RESPALDOS.md](../docs/RESPALDOS.md); tablas: [docs/MODELO_DE_DATOS.md](../docs/MODELO_DE_DATOS.md).
