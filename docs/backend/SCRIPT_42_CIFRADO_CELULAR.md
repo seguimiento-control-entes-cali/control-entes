@@ -270,3 +270,23 @@ número, el cifrado ni la huella y la cadena queda íntegra; la copia cifrada se
 
 **Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` desde una función, y que la huella
 de `audit_ocultar_celular` sea la del 41 en los dos proyectos (lectura previa, bloques 4 y 8).
+
+## Lectura previa en las dos bases (16-dic-2026, 2:40 a. m., solo lectura)
+
+Claude ejecutó lo mismo que pide `supabase/consultas/lectura_previa_42.sql`. El script **no** se ha ejecutado.
+
+| Qué se miró | control-entes-prueba | Producción |
+|---|---|---|
+| PostgreSQL | 17.11 | 17.11 |
+| Existe el secreto `ce_clave_celular` | **No** (falta crearlo) | **No** (falta crearlo) |
+| `postgres` descifra Vault y puede usar `vault.create_secret` | Sí | Sí |
+| pgcrypto cifra y descifra un texto de ejemplo | Sí | Sí |
+| `audit_ocultar_celular` | Versión del 41 | Versión del 41 |
+| Columnas nuevas | 0 | 0 |
+| Celulares en directorio, dependencias y notificaciones | 0, 0 y 0 | 30, 0 y 8 |
+| Celulares repetidos en el directorio | 0 | 0 |
+| Disparadores apagados en las tres tablas | Ninguno | Ninguno |
+| `anon` o `authenticated` entran al esquema `vault` | No | No |
+
+La API de producción no expone el esquema `vault`: responde 406 (`PGRST106`, solo `public` y `graphql_public`). En prueba, la
+API por verificar.
