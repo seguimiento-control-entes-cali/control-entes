@@ -15,6 +15,7 @@ from starlette.types import Message
 
 from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO, TOPE_LINEA_DE_DATOS, leer_datos_y_archivo
 from control_entes.core.errores import ErrorApi
+from control_entes.core.monitor import _NO_ESCRIBEN
 from control_entes.core.sesion import Rol
 from control_entes.main import crear_app
 from control_entes.modules.planes.aplicacion import avances_documentos, plan_firmado
@@ -52,7 +53,7 @@ async def _leer(*trozos: bytes, tipo: str = TIPO_DATOS_Y_ARCHIVO) -> tuple[str, 
 
 
 async def test_llega_igual_sin_importar_como_se_parta_en_trozos() -> None:
-    archivo = b"%PDF-\n\x00\xff\r\n\n fin"
+    archivo = b"\n%PDF-\n\x00\xff\r\n\n fin"
     cuerpo = json.dumps({"texto": "línea 1\nlínea 2 ñ"}, ensure_ascii=False).encode() + b"\n" + archivo
     for corte in range(len(cuerpo) + 1):
         assert await _leer(cuerpo[:corte], cuerpo[corte:]) == ("línea 1\nlínea 2 ñ", archivo)
@@ -80,6 +81,13 @@ async def test_lo_mal_formado_es_422_de_validacion(cuerpo: bytes, tipo: str) -> 
     with pytest.raises(RequestValidationError) as error:
         await _leer(cuerpo, tipo=tipo)
     assert all(set(e) == {"loc", "type"} for e in error.value.errors())  # sin lo que escribió la persona
+
+
+async def test_una_linea_sin_fin_se_corta_al_pasar_su_tope() -> None:
+    """Sin leer el resto: el último trozo, que no cabe en la prueba, nunca se pide."""
+    with pytest.raises(RequestValidationError) as error:
+        await _leer(b"a" * TOPE_LINEA_DE_DATOS, b"a", b"\n")
+    assert error.value.errors() == [{"loc": ("body", "datos"), "type": "demasiado_largos"}]
 
 
 async def test_el_archivo_tiene_su_tope_exacto() -> None:
@@ -175,6 +183,19 @@ TIPO_PDF = "application/pdf"
             [PDF, "n.pdf", "informe_final", UUID_X, UUID_Y, "123", "obs\nlínea 2"],
         ),
         (
+            f"{PLANES}/acciones/{UUID_X}/avances",
+            avances_documentos,
+            "reportar",
+            {
+                "fecha_corte": "2026-06-30",
+                "cantidad": "2",
+                "descripcion": "d\nlínea 2",
+                "radicado_orfeo": "12 3",
+                "tipo_archivo": TIPO_PDF,
+            },
+            [UUID_X, "2026-06-30", "d\nlínea 2", "123"],
+        ),
+        (
             f"{PLANES}/{UUID_X}/plan-firmado",
             plan_firmado,
             "cargar_plan_firmado",
@@ -195,16 +216,17 @@ def test_cada_dato_llega_a_su_campo(
 ) -> None:
     recibidos: list[Any] = []
 
-    async def anotar(*args: Any) -> str:
-        recibidos.extend(args)
-        return UUID_X
+    async def anotar(*args: Any) -> Any:
+        for a in args:
+            recibidos.extend([a.fecha_corte, a.descripcion, a.radicado_orfeo] if hasattr(a, "fecha_corte") else [a])
+        return (UUID_X, None) if funcion == "reportar" else UUID_X
 
     monkeypatch.setattr(modulo, funcion, anotar)
     perfiles = PerfilesSimulados()
-    admin = cabecera(token_de(perfiles.agregar(Rol.ADMIN)))
+    quien = cabecera(token_de(perfiles.agregar(Rol.ENLACE if funcion == "reportar" else Rol.ADMIN)))
     sin_usar: Any = object()  # la ruta exige que haya base; esta prueba no llega a ella
     app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=perfiles, pool=sin_usar)
-    r = TestClient(app).post(ruta, **subida(datos, PDF, admin))
+    r = TestClient(app).post(ruta, **subida(datos, PDF, quien))
     assert r.is_success, r.text
     assert [a for a in recibidos if isinstance(a, str | bytes)] == esperados
     archivos = [(a.contenido, a.tipo) for a in recibidos if hasattr(a, "contenido")]
@@ -248,3 +270,29 @@ def test_la_3_0_anterior_sabe_que_nada_se_guardo_en_todas_las_formas_viejas() ->
             sin_ruta = r.status_code == 404 and problema["detail"] == "La dirección solicitada no existe."
             validacion = r.status_code == 422 and isinstance(problema.get("errores"), list)
             assert sin_ruta or r.status_code == 405 or validacion, (metodo, ruta, r.status_code, problema)
+
+
+def test_el_archivo_pedido_en_el_cuerpo_conserva_sus_dos_candados() -> None:
+    """Sin base: 503 es haber pasado los candados. La integración prueba lo mismo con la base y el almacén."""
+    perfiles = PerfilesSimulados()
+    roles = {r: cabecera(token_de(perfiles.agregar(r))) for r in Rol}
+    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=perfiles)
+    with TestClient(app) as c:
+
+        def pedir(rol: Rol, **cambios: str) -> int:
+            cuerpo = {"deposito": "soportes", "path": "2026/a.pdf", **cambios}
+            return c.post(f"{PLANES}/archivos/contenido", json=cuerpo, headers=roles[rol]).status_code
+
+        assert pedir(Rol.ADMIN, path="../a.pdf") == 422
+        assert {r: pedir(r, uso="verificacion") for r in Rol} == {r: 503 if r is Rol.ADMIN else 403 for r in Rol}
+        assert {pedir(r) for r in Rol} == {503}
+
+
+def test_el_monitor_cuenta_como_lectura_los_post_que_solo_leen() -> None:
+    """Contarlos como escritura les daría 120 s en vez de 15 y mandaría a revisar la cadena sin motivo."""
+    assert {
+        f"{PLANES}/informes/buscar",
+        f"{PLANES}/archivos/contenido",
+        "/api/v1/requerimientos/soportes/enlace",
+        "/api/v1/auditoria/verificar",
+    } == _NO_ESCRIBEN

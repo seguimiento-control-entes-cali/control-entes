@@ -332,9 +332,10 @@ def test_una_persona_no_pierde_su_cuenta_por_las_que_lleguen_despues() -> None:
     """Llenar la tabla no sirve para recuperar la propia reserva mientras se siga pidiendo."""
     reloj = Reloj()
     r = Reservas(60, 3, max_claves=10, reloj=reloj)
+    r.gastar("a")
     for n in range(8):
         r.gastar(f"vieja-{n}")
-    for _ in range(3):
+    for _ in range(2):
         r.gastar("a")
     for n in range(9):
         r.gastar(f"nueva-{n}")
@@ -351,3 +352,14 @@ def test_los_rodeos_de_la_direccion_no_esquivan_el_tope() -> None:
         c.delete("/api/v1/no-existe", headers={"authorization": f"bEARER {token}"})
         c.head("/api/v1/planes", headers=ana)
         assert c.get(YO, headers=ana).status_code == 429
+
+
+def test_un_grupo_apagado_responde_su_503_aunque_la_persona_haya_agotado_su_reserva(tmp_path: Path) -> None:
+    """Con un 429 la persona vería un error; con el 503 del grupo apagado, la 3.0 sigue por Supabase."""
+    app, ana, _ = _app(
+        POCOS, monitor=ConfigMonitor(directorio=tmp_path), grupos_api=(("lectura", "completo"),)
+    )  # nadie encendió el grupo
+    with TestClient(app) as c:
+        assert [c.get(YO, headers=ana).status_code for _ in range(4)][-1] == 429
+        r = c.get("/api/v1/catalogos/entes", headers=ana)
+        assert (r.status_code, r.json()["codigo"]) == (503, "red")
