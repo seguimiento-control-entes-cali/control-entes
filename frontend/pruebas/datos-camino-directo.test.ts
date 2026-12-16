@@ -137,6 +137,19 @@ describe('D-01 · lo que la base no dejó tocar no se da por guardado', () => {
     await expect(hacer(base({ [tabla]: [] }).d)).rejects.toThrow(SIN_EFECTO);
   });
 
+  it('crear un ente o una dependencia no exige la fila de vuelta (si la base lo rechaza, sí da error)', async () => {
+    const { id: _e, ...nuevoEnte } = ente,
+      { id: _d, ...nuevaDep } = dep;
+    void [_e, _d];
+    const b = base({});
+    await b.d.catalogos.guardarEnte(nuevoEnte);
+    await b.d.catalogos.guardarDependencia(nuevaDep);
+    expect(b.log.map(l => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'insert entes',
+      'insert dependencias'
+    ]);
+  });
+
   it('quitar un tema o una revisión que no estaba guardada NO es un error; si sigue ahí, sí', async () => {
     const vacia = base({});
     await vacia.d.cruces.guardarTema('k', '');
@@ -217,6 +230,10 @@ describe('D-02 · se revisa antes de subir el PDF, para no dejarlo suelto', () =
     );
     await bien.d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, pdf);
     expect(bien.log).toEqual(['subir soportes', 'rpc pm_reportar_avance']);
+    // La base solo frena el plan en formulación: en cualquier otro estado decide ella
+    const otro = base(tablasAvance('cerrado', 'validado'));
+    await otro.d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, pdf);
+    expect(otro.archivos.size).toBe(1);
   });
 
   it('plan firmado: plan suscrito, hallazgo sin validar u ordenador muy corto → no sube nada', async () => {

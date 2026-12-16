@@ -434,6 +434,33 @@ async function flujo(pasos) {
   const deja = await como('admin', `update public.zz_visible set ve = false where id = 1`);
   assert.ok(deja.error && /row-level security/.test(deja.error), 'la fila nueva también debe ser visible: ' + JSON.stringify(deja)); ok();
   await db.exec('drop table public.zz_visible');
+  // La dependencia que formula recibe su fila en cada paso permitido; después de enviar, su acción no se toca y son 0 filas
+  // sin error (antes la 3.0 decía «guardado»)
+  {
+    const P = uuid('91'), H = uuid('92'), A = uuid('93');
+    const meta = ['secA', `update public.pm_acciones set meta = 'Meta' where id = $1 returning id`, [A]];
+    const f = await flujo([
+      ['ci', `insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, estado)
+        values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · D-01', '2026-11-01', 'formulacion') returning id`, [P]],
+      ['ci', `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id)
+        values ($1, $2, '1', 'PRUEBA · hallazgo de A', $3) returning id`, [H, P, DEP.A.id]],
+      ['secA', `update public.pm_hallazgos set causa_metodo = 'cinco_porques', causa_raiz = 'Falta de lista de chequeo',
+        causa_detalle = '{"cinco_porques":[{"problema":"Tardanza","porques":["a","b","c","d","e"],"resultado":"Falta lista"}]}'
+        where id = $1 returning id`, [H]],
+      ['secA', `insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+        values ($1, $2, $3, $4, 'PRUEBA · acción', '2026-12-01', '2027-06-30') returning id`, [A, P, H, DEP.A.id]],
+      meta,
+      ['secA', 'select public.pm_enviar_formulacion($1)', [H]],
+      meta
+    ]);
+    assert.deepStrictEqual(f.map(x => x.error ?? x.filas.length), [1, 1, 1, 1, 1, 1, 0], JSON.stringify(f)); ok();
+  }
+  // Celular oculto: la 3.0 guarda el directorio sin el campo «telefono»; la base conserva el que había
+  const org = (await db.query(`update public.directorio set telefono = '573001115566' where organismo = $1 returning organismo`, [DEP.A.nombre])).rows;
+  assert.strictEqual(org.length, 1); ok();
+  const sinCel = await como('admin', `insert into public.directorio (organismo, cargo, nombre, correo) values ($1, 'Secretario(a)', 'Otra Persona', '')
+    on conflict (organismo, cargo) do update set nombre = excluded.nombre, correo = excluded.correo returning nombre, telefono`, [DEP.A.nombre]);
+  assert.deepStrictEqual(sinCel.filas, [{ nombre: 'Otra Persona', telefono: '573001115566' }], JSON.stringify(sinCel)); ok();
   // D-02: en «soportes» nadie borra (ni quien subió el archivo); en «archivo», solo el Super administrador
   for (const q of ['admin', 'ci', 'alcalde', 'secA', 'enlA']) {
     await uno(q, `delete from storage.objects where bucket_id = 'soportes' and name = '2026/suelto_1.pdf' returning name`, 0);
