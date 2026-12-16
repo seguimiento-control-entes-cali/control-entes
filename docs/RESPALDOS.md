@@ -246,13 +246,16 @@ mensajes.
    ```
 3. Ejecutar `restaurar.sql` con psql (la cadena de conexión está en Supabase → Connect):
    ```
-   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -f restaurar.sql
+   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -v ON_ERROR_STOP=1 -f restaurar.sql
    ```
    Todo ocurre en una sola transacción: si algo falla, la base queda exactamente como estaba.
    Al final muestra, por tabla, los registros restaurados frente a los de la copia.
    Con pocos datos (por ejemplo, en un proyecto de prueba) también se puede pegar `restaurar.sql` en el SQL Editor.
    Antes de borrar nada, el propio `restaurar.sql` revisa la base: si le falta una tabla que sí viene en la copia, se detiene sin
-   cambiar nada y la nombra (hay que instalar antes los scripts que la crean). Si la base tiene una tabla que la copia **no** trae
+   cambiar nada y la nombra (hay que instalar antes los scripts que la crean); lo mismo con una columna. Si hay que restaurar sin
+   ella, se genera de nuevo con `--sin-columnas tabla.columna` y ese dato se descarta a propósito. Al revés no hay problema: una
+   columna más nueva que la copia queda con su valor por defecto (así entran las copias de producción, que no tienen las del
+   script 24, en una instalación completa). Si la base tiene una tabla que la copia **no** trae
    (por ejemplo `descargas` en una copia anterior al 56), esa tabla queda como estaba y sale el aviso «La copia no trae estas
    tablas…» (psql lo muestra; en el SQL Editor: por verificar). En ese caso la auditoría vuelve a la fecha de la copia, pero las
    descargas posteriores siguen en su tabla.

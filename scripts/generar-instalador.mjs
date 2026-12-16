@@ -9,7 +9,9 @@
      node scripts/generar-instalador.mjs --como-produccion [--salida <archivo.sql>]
                                                      → la misma instalación SIN el 24 ni el 37, como está producción (L-56,
                                                        AD-50). Escribe build/instalar_como_produccion.sql (build/ no se
-                                                       sube al repositorio) y nunca toca el 00.
+                                                       sube al repositorio) y nunca toca el 00. Trae todos los demás
+                                                       scripts del repositorio, también los que aún no se hayan ejecutado
+                                                       en producción: para igualarla en una fecha dada, compare antes.
 
    No incluye:
      11  correos del directorio: tiene datos reales y vive en datos_privados/, nunca en el repositorio.
@@ -75,7 +77,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const comoProduccion = process.argv.includes('--como-produccion');
   const iSalida = process.argv.indexOf('--salida');
   const salida = iSalida >= 0 ? process.argv[iSalida + 1] && path.resolve(process.argv[iSalida + 1]) : SALIDA_PRODUCCION;
-  if ((iSalida >= 0 && !comoProduccion) || !salida || (comoProduccion && process.argv.includes('--revisar'))
+  // Una opción mal escrita no debe terminar en el instalador completo, que trae lo que producción no tiene
+  const sobran = process.argv.slice(2).filter((a, i) => !['--como-produccion', '--revisar', '--salida'].includes(a) && (iSalida < 0 || i + 2 !== iSalida + 1));
+  if (sobran.length || process.argv[iSalida + 1]?.startsWith('--') && iSalida >= 0 || (iSalida >= 0 && !comoProduccion) || !salida || (comoProduccion && process.argv.includes('--revisar'))
       || (comoProduccion && path.relative(SALIDA, salida) === '')) {
     console.error('Uso: node scripts/generar-instalador.mjs [--revisar] | --como-produccion [--salida <archivo.sql>] (nunca sobre el 00)');
     process.exit(2);

@@ -11,7 +11,7 @@
  * vieja y le faltan tablas o columnas de la copia, el SQL se detiene antes de borrar nada y las nombra.
  *
  * El SQL se ejecuta como una sola transacción: si algo falla, no cambia nada.
- *   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -f restaurar.sql
+ *   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -v ON_ERROR_STOP=1 -f restaurar.sql
  * Ver docs/RESPALDOS.md. Los usuarios de acceso (auth.users) no se tocan: la restauración es para el mismo proyecto.
  *
  * Formato 3 (supabase/23): cada tabla viene como el texto JSON de PostgreSQL y se pasa tal cual, sin convertir los

@@ -30,7 +30,8 @@ eq(secciones(s00).filter(x => !secciones(sql).includes(x)), ['24', '37'], 'solo 
 eq(secciones(sql), secciones(s00).filter(x => !['24', '37'].includes(x)), 'el resto va igual y en el mismo orden');
 eq(Object.keys(EXCLUIDOS).some(x => secciones(sql).includes(x)), false, 'tampoco trae los que el 00 excluye');
 eq([(sql.match(/^begin;$/gm) || []).length, (sql.match(/^commit;$/gm) || []).length], [1, 1], 'una sola transacción');
-for (const mal of [['--como-produccion', '--salida', RUTA_00], ['--como-produccion', '--salida'], ['--salida', salida], ['--como-produccion', '--revisar']])
+for (const mal of [['--como-produccion', '--salida', RUTA_00], ['--como-produccion', '--salida'], ['--salida', salida], ['--como-produccion', '--revisar'],
+  ['--como-producion'], ['--como-produccion', 'x.sql'], ['--como-produccion', '--salida', '--revisar']])
   eq(correr(...mal).status, 2, 'se rechaza: ' + mal[0] + ' ' + (mal[1] ?? ''));
 eq(fs.readFileSync(RUTA_00, 'utf8'), s00, 'el 00 no se tocó');
 

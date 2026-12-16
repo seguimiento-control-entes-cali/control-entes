@@ -153,7 +153,8 @@ jobs:
             docker exec -i ce python - servidor < backend/tests/memoria_contenedor.py
             docker stats --no-stream --format '  según Docker: {{.MemUsage}}' ce
             test "$(docker inspect -f '{{.State.OOMKilled}} {{.State.Running}} {{.RestartCount}}' ce)" = "false true 0"
-            antes=$(date +%s); docker stop -t 20 ce > /dev/null; echo "  se detuvo en $(( $(date +%s) - antes )) s"
+            antes=$(date +%s); docker stop -t 20 ce > /dev/null; echo "  se detuvo en $(( $(date +%s) - antes )) s, código $(docker inspect -f '{{.State.ExitCode}}' ce)"
+            test "$(docker inspect -f '{{.State.ExitCode}}' ce)" != 137 # 137: no atendió la señal y hubo que matarlo
             docker rm -f ce > /dev/null
           done
           for carga in '3650 200' '50000 350'; do

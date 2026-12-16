@@ -201,7 +201,9 @@ Lo que cambia con más de un proceso:
 - **Monitor (B-53):** funciona si los procesos comparten `CE_MONITOR_DIRECTORIO`, como pasa en un mismo servidor; cada
   uno cuenta sus errores ([B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md)).
 - **Errores al arrancar:** una variable mal escrita detiene el servidor con código 2 y una base que no acepta la conexión,
-  con código 3, sea cual sea el número de procesos. Si un proceso cae después, se repone solo.
+  con código 3, sea cual sea el número de procesos. Si un proceso cae después, se repone solo; si al reponerse la base no
+  acepta la conexión, termina el servidor entero con código 3 y lo vuelve a levantar el contenedor (`--restart unless-stopped`)
+  o el servicio que lo aloja.
 
 ## 5. Camino B · sin Docker (Python 3.12 + uv)
 

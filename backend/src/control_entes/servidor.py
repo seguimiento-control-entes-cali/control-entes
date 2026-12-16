@@ -9,8 +9,10 @@ a 2, con cuánta memoria y cuántas conexiones, en ``docs/backend/INSTALACION_SE
 Por qué no basta ``uvicorn --workers``: con varios procesos, uvicorn repone al que muere. Un error de configuración
 termina el proceso con código 2 y lo repondría sin fin, con el contenedor «vivo» y sin atender a nadie. Por eso la
 configuración se revisa aquí, antes de crear ningún proceso, y si alguno no logra arrancar (por ejemplo, la base no
-acepta la conexión) el servidor entero termina con código 3, igual que con un solo proceso. Aquí no se importa ``main``:
-el proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la aplicación en memoria.
+acepta la conexión) el servidor entero termina con código 3, igual que con un solo proceso. Lo mismo si la aplicación
+no se puede ni construir (``app_de_un_proceso``): uvicorn solo se detiene con el código 3 y repondría sin fin cualquier
+otro. Quien reinicia el servidor es el contenedor (``--restart``) o el servicio que lo aloja. Aquí no se importa
+``main``: el proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la aplicación en memoria.
 """
 
 from __future__ import annotations
@@ -18,8 +20,9 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import traceback
 from collections.abc import Mapping, Sequence
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import uvicorn
 from uvicorn.config import STARTUP_FAILURE
@@ -28,10 +31,14 @@ from uvicorn.supervisors import Multiprocess
 from control_entes.core.auth_config import ConfigAuth
 from control_entes.core.config import Config, ErrorConfiguracion
 
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
 VAR_PROCESOS: Final = "CE_PROCESOS"
 PROCESOS_POR_DEFECTO: Final = 1
 PROCESOS_MAXIMO: Final = 8
 APLICACION: Final = "control_entes.main:app_desde_entorno"
+APLICACION_VARIOS: Final = "control_entes.servidor:app_de_un_proceso"
 PUERTO: Final = 8000
 # Con varios procesos, uvicorn mata al que no responda un latido en 5 s. El latido va en un hilo aparte, pero convertir
 # un cuerpo grande (la carga del histórico admite 48,8 MB) puede ocupar el proceso más que eso con media CPU.
@@ -65,6 +72,19 @@ def validar(env: Mapping[str, str]) -> int:
     return procesos
 
 
+def app_de_un_proceso() -> FastAPI:
+    """La misma aplicación, para cada proceso de ``CE_PROCESOS`` > 1: si no se puede construir, sale con código 3."""
+    try:
+        from control_entes.main import app_desde_entorno
+
+        return app_desde_entorno()
+    except SystemExit:  # ya explicó el problema
+        raise SystemExit(STARTUP_FAILURE) from None
+    except Exception:
+        traceback.print_exc()
+        raise SystemExit(STARTUP_FAILURE) from None
+
+
 def servir(procesos: int, *, host: str, puerto: int) -> int:
     """Atiende hasta que lo detengan. Devuelve el código de salida: 0, o 3 si un proceso no logró arrancar."""
     # server_header=False (AD-37): uvicorn no envía «server: uvicorn»
@@ -72,7 +92,7 @@ def servir(procesos: int, *, host: str, puerto: int) -> int:
         uvicorn.run(APLICACION, factory=True, host=host, port=puerto, server_header=False, workers=1)
         return 0
     config = uvicorn.Config(
-        APLICACION,
+        APLICACION_VARIOS,
         factory=True,
         host=host,
         port=puerto,
