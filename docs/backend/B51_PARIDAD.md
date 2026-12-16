@@ -19,7 +19,7 @@ Corrida de referencia: [Actions 49744489426](https://github.com/seguimiento-cont
 | Planes | 534 | 105 | 206 | 182 | 146 | 0 |
 | Sistema y cuentas | 241 | 21 | 69 | 139 | 33 | 0 |
 
-En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, misma auditoría y mismos archivos. Las
+En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, auditoría y archivos (salvo D-03). Las
 diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (§5).
 
 ## 2. Cómo funciona
