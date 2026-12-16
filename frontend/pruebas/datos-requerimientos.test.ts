@@ -135,7 +135,14 @@ describe('cerrar y escalar · demostración (mismas reglas que la base)', () => 
 describe('cerrar · Supabase simulado', () => {
   function cliente(errorRpc?: string) {
     const llamadas: string[] = [];
+    // Lectura del estado antes de subir el PDF: abierto, y el ORFEO sin usar
+    const lectura = (campo: string) => ({
+      eq: () => ({
+        limit: () => Promise.resolve({ data: campo === 'estado' ? [{ estado: 'abierto' }] : [], error: null })
+      })
+    });
     const sb = {
+      from: () => ({ select: lectura }),
       storage: {
         from: (b: string) => ({
           upload: (p: string) => (llamadas.push(`upload ${b} ${p}`), Promise.resolve({ error: null })),
@@ -146,7 +153,7 @@ describe('cerrar · Supabase simulado', () => {
       },
       rpc: (f: string, a: Record<string, unknown>) => {
         llamadas.push(`rpc ${f} ${String(a.p_orfeo)} ${String(a.p_path)} ${String(a.p_hash).length}`);
-        return Promise.resolve({ error: errorRpc ? { message: errorRpc } : null });
+        return Promise.resolve({ error: errorRpc ? { message: errorRpc, code: 'P0001' } : null });
       }
     };
     return {

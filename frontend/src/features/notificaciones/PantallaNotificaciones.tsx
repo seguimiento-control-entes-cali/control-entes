@@ -3,7 +3,7 @@
 // Mismo HTML y clases de la 2.x (toolbar, tbl-wrap, tbl, empty).
 import { useQuery } from '@tanstack/react-query';
 import { formatoFechaHora } from '../../dominio/auditoria';
-import { claveOrganismo, formatoCelular, nombreCorto, normalizarCelular } from '../../dominio/directorio';
+import { claveOrganismo, formatoCelular, nombreCorto, textoCelular } from '../../dominio/directorio';
 import { dependenciasDelHistorico } from '../../dominio/expediente';
 import { filasCsvNotificaciones, nombrePlantilla } from '../../dominio/notificaciones';
 import { descargarCsv } from '../../shared/lib';
@@ -31,9 +31,7 @@ export function PantallaNotificaciones() {
   const lista = notifs.data ?? [];
   const orgs = dependenciasDelHistorico(datos.data.filas);
   const conCelular = orgs.filter(o =>
-    (resp.data ?? []).some(
-      x => claveOrganismo(x.organismo) === claveOrganismo(o) && normalizarCelular(x.telefono)
-    )
+    (resp.data ?? []).some(x => claveOrganismo(x.organismo) === claveOrganismo(o) && textoCelular(x.telefono))
   ).length;
 
   return (

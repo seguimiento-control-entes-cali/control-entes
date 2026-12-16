@@ -9,7 +9,9 @@ import {
   claveOrganismo,
   formatoCelular,
   nombreCorto,
+  celularOculto,
   normalizarCelular,
+  textoCelular,
   normalizarCorreo,
   type Responsable
 } from '../../dominio/directorio';
@@ -257,7 +259,11 @@ function VentanaNotificar({
             onChange={e => setTel(e.target.value)}
           />
           <div className={'hint' + (telOk ? '' : ' err')}>
-            {telOk ? 'Se enviará a ' + formatoCelular(telOk) : 'Ingresa un celular colombiano de 10 dígitos'}
+            {telOk
+              ? 'Se enviará a ' + formatoCelular(telOk)
+              : c0 && celularOculto(c0.telefono)
+                ? `El celular registrado (${c0.telefono}) está oculto para su rol. Escriba el número completo para usar WhatsApp`
+                : 'Ingresa un celular colombiano de 10 dígitos'}
           </div>
         </div>
         <div className="field">
@@ -334,7 +340,7 @@ function VentanaDespacho({
       {cola.length ? (
         cola.map(o => {
           const ct = contactosDe(responsables, o.org)[0],
-            ok = ct && normalizarCelular(ct.telefono),
+            ok = ct && textoCelular(ct.telefono),
             hecha = notificadaHoy(notificaciones, o.org, hoy);
           return (
             <div key={o.org} className="list-row">

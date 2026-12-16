@@ -11,9 +11,8 @@ import { porcentaje1, UMBRALES } from '../../dominio/cumplimiento';
 import {
   claveOrganismo,
   estadoContacto,
-  formatoCelular,
   nombreCorto,
-  normalizarCelular,
+  textoCelular,
   type Responsable
 } from '../../dominio/directorio';
 import { formatoCorto } from '../../dominio/historico';
@@ -524,7 +523,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
                   {cola.map(o => {
                     const ct = contactosDe(o.org)[0],
                       ln = ultima(o.org),
-                      cel = ct ? normalizarCelular(ct.telefono) : '';
+                      cel = textoCelular(ct?.telefono);
                     return (
                       <tr key={o.org}>
                         <td>
@@ -542,7 +541,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
                             <>
                               {ct.nombre}
                               <div className="muted" style={{ fontSize: '.72rem' }}>
-                                {cel ? formatoCelular(cel) : 'sin celular'}
+                                {cel || 'sin celular'}
                               </div>
                             </>
                           ) : (

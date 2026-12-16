@@ -64,7 +64,7 @@ function VentanaTitular({ org, alCerrar }: { org: string; alCerrar: () => void }
   const [err, setErr] = useState('');
   const [guardando, setGuardando] = useState(false);
   const guardar = async () => {
-    const e = validarTitular({ nombre, correo, telefono }, p?.id ?? null, lista.data ?? []);
+    const e = validarTitular({ nombre, correo, telefono }, p?.id ?? null, lista.data ?? [], t?.telefono);
     if (e) return setErr(e);
     setGuardando(true);
     try {

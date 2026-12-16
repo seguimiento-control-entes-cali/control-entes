@@ -29,7 +29,13 @@ RLS_JS = RAIZ_REPOSITORIO / "tests" / "rls.test.mjs"
 # 94632b5f… = rama del script 50 (PR #158): el paso 8 de la sección 4 sube antes el archivo al depósito «archivo»
 # con owner = secretario de A (el 50 exige que el documento sea un objeto propio); mismo número de verificaciones
 # (173). test_rls_por_el_backend.py hace lo mismo (flujo partido en pasos[:8] y pasos[8:], con la subida en medio).
-HUELLA_JS_REPETIDO = "94632b5ff06690bc1121533e15b729c0d73efc990a660a08e07042a1af4c56b0"
+# 9298ed48… = rama fix/camino-directo-16dic (PR #189): solo agrega la sección 8; las secciones 1 a 7 (173) no cambian.
+# La 8 NO se repite aquí a propósito: comprueba lo que supone el camino DIRECTO de la 3.0 (que la API devuelva las filas
+# tocadas, el borrado en storage.objects con la cuenta y un mensaje que traduce el navegador). El backend ya lee
+# «returning id» y lo prueba con PostgreSQL por sus propias rutas: test_catalogos_api.py (404 y 403 de entes y
+# dependencias), test_sistema_cuentas_api.py (configuración, eventos y cuentas), test_planes_escrituras_api.py (404 en
+# plan, hallazgo, acción y traslado ajenos o inexistentes) y test_planes_avances_api.py (papelera y borrado definitivo).
+HUELLA_JS_REPETIDO = "9298ed48970dba491bec75f53bdcef6d612a17f4be70ceddb27184a53b0c8be3"
 
 
 def _huella(texto: str) -> str:
