@@ -131,7 +131,7 @@ describe('registro de descargas · Supabase simulado', () => {
 
 describe('registro de descargas · demostración', () => {
   it('la demo descarga sin llamar a ningún servidor', async () => {
-    const red = vi.spyOn(globalThis, 'fetch');
+    const red = vi.spyOn(globalThis as unknown as { fetch: () => Promise<unknown> }, 'fetch');
     const d = crearDatos({ variante: 'demo', supabaseUrl: '', supabaseAnonKey: '' });
     await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
     await d.auth.verificarCodigo(CODIGO_DEMO);
