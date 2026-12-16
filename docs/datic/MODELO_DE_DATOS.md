@@ -11,15 +11,15 @@ Este documento describe la base de datos tal como la dejan los scripts del repos
 funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
 tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 51 está
 resumido en la sección 2.1. Los scripts 52 y 53 suman la tabla `descargas`, dos políticas y cuatro disparadores: 28 tablas,
-62 políticas y 51 disparadores.
+62 políticas y 51 disparadores. El script 50 agrega tres funciones y tres disparadores: 62 funciones y 54 disparadores.
 
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen 49 scripts, del `01` al `53`, sin el
-  `11` (datos reales), el `35` (reservado), el `42` ni el `50`. Listado: `ls supabase/`.
+  idempotente y con verificación al final. Existen 50 scripts, del `01` al `53`, sin el
+  `11` (datos reales), el `35` (reservado) ni el `42`. Listado: `ls supabase/`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts (`scripts/generar-instalador.mjs`; no se edita
-  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41, 43-49 y 51; no contiene el 11 (datos reales), el 15
+  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41, 43-53; no contiene el 11 (datos reales), el 15
   (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`) (`supabase/00_instalar_todo.sql`).
 - **Los nombres, tipos, llaves, índices, disparadores, funciones y políticas de las tablas de abajo se tomaron de
   `supabase/huella_esquema.json`**, la «huella» del esquema `public`: `npm run bd:huella` instala el `00` en un
@@ -67,7 +67,7 @@ al día (`tipos:bd:revisar`); por eso coincide con la huella. No se contó por s
 
 Cambios respecto del estado del script 44, tomados de la comparación de `supabase/huella_esquema.json` con la huella de ese
 estado (indices 77→80, columnas 327→334, funciones 53→57, disparadores 44→47, restricciones 122→124, políticas 60→60) y de la
-lectura de cada script. No hay scripts 42 ni 50.
+lectura de cada script. No hay script 42.
 
 | Script | Qué agrega | Columnas | Funciones | Disparadores | Políticas e índices |
 | ------ | ---------- | -------- | --------- | ------------ | ------------------- |
