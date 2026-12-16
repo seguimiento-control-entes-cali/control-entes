@@ -1,6 +1,6 @@
 # Procedimiento de incidentes de seguridad con datos personales · Control de Entes
 
-> **Borrador para revisión de Jurídica.** DATIC revisa la parte técnica (detección, contención y recuperación) y su
+> **Borrador para revisión de DATIC.** Incluye la parte técnica (detección, contención y recuperación) y su
 > encaje con la política de seguridad de la información de la Alcaldía (NTC ISO/IEC 27001). Complementa, no reemplaza,
 > el procedimiento de incidentes que DATIC tenga para toda la Alcaldía.
 
@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | Responsable de la aplicación | Oficina de la Secretaría Privada y Despacho del Alcalde (administradora de Control de Entes) | Recibe el aviso, activa este procedimiento, toma las medidas de contención de la app, lleva el registro |
 | Seguridad de la información | DATIC | Analiza, contiene a nivel de infraestructura, conserva evidencia, decide con el Responsable el cierre |
-| Concepto legal | Oficina Jurídica | Decide si hay que reportar a la SIC y comunicar a los titulares; revisa los textos |
+| Decisión del reporte | DATIC con el Responsable de la aplicación; piden concepto jurídico si lo consideran necesario | Define si hay que reportar a la SIC y comunicar a los titulares; revisa los textos |
 | Quien reporta el incidente en el RNBD | Usuario de la Alcaldía con acceso al RNBD (**por verificar** quién es) | Hace el reporte dentro del plazo |
 | Encargados | Supabase, GitHub, Render, proveedor de correo | Avisan según su DPA (ver `ENCARGADOS_Y_TRANSFERENCIA.md` §3) |
 
@@ -47,7 +47,7 @@
 
 1. Anotar en el registro de incidentes (§6): fecha y hora de detección, quién lo detectó, qué se vio, sistemas y datos
    posiblemente afectados.
-2. Avisar a DATIC y a Jurídica. **Desde ese momento corre el plazo de 15 días hábiles** del reporte a la SIC.
+2. Avisar a DATIC. **Desde ese momento corre el plazo de 15 días hábiles** del reporte a la SIC.
 
 ### 4.2 Contener (en horas)
 
@@ -71,14 +71,15 @@ los registros del panel de Supabase del periodo. Guardarlas fuera del repositori
   `docs/RESPALDOS.md` («Restaurar»). Primero en `control-entes-prueba`.
 - Verificar después: `verificar_cadena_auditoria()` sin eslabones rotos y conteos de tablas iguales a los esperados.
 
-### 4.5 Evaluar y decidir (Jurídica, con DATIC)
+### 4.5 Evaluar y decidir (DATIC, con el Responsable de la aplicación)
 
 - ¿Hubo violación de códigos de seguridad, pérdida, robo o acceso no autorizado a datos personales? Si sí, se reporta a
   la SIC aunque no se conozca aún todo el alcance; se completa después.
 - ¿Qué titulares y qué datos? (ver inventario en `POLITICA_APLICADA_A_LA_APP.md` §4).
-- ¿Se comunica a los titulares? La ley no fija en los textos leídos un plazo de comunicación al titular: **lo decide
-  Jurídica**. Se recomienda comunicar cuando el incidente pueda afectarlos (por ejemplo, celulares o correos expuestos),
-  con lo que pasó, qué datos, qué se hizo y qué pueden hacer.
+- ¿Se comunica a los titulares? La ley no fija en los textos leídos un plazo de comunicación al titular: **por
+  verificar**; lo define DATIC, que pide concepto jurídico si lo considera necesario. Se recomienda comunicar cuando el
+  incidente pueda afectarlos (por ejemplo, celulares o correos expuestos), con lo que pasó, qué datos, qué se hizo y
+  qué pueden hacer.
 
 ### 4.6 Reportar a la SIC (dentro de 15 días hábiles desde la detección)
 
@@ -108,7 +109,7 @@ verificar** que esos correos sean institucionales y que alguien los lea.
 | Datos y titulares afectados (tipo y cantidad aproximada) |  |
 | Medidas de contención (con hora) |  |
 | Evidencia conservada (dónde) |  |
-| Decisión de Jurídica (reportar sí/no; comunicar a titulares sí/no) |  |
+| Decisión del §4.5 (reportar sí/no; comunicar a titulares sí/no) |  |
 | Fecha límite del reporte a la SIC (15 días hábiles) |  |
 | Fecha y número del reporte en el RNBD |  |
 | Comunicación a titulares (fecha y medio) |  |

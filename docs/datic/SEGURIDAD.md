@@ -715,9 +715,9 @@ Decisión: con DATIC, **antes** de ejecutar el script 37 en producción (B-53b),
 
 ## 10. Ley 1581 de 2012 (datos personales)
 
-Revisores definidos por la responsable: **DATIC** (parte técnica; política de seguridad de la
-información, NTC ISO/IEC 27001) y **Jurídica** (parte legal: decreto que adopta la política de tratamiento
-de datos personales y aviso de privacidad). Agenda completa: `docs/LEY_1581_README.md`.
+Revisor definido por la responsable: **DATIC** (política de seguridad de la información, NTC ISO/IEC 27001). El aviso de
+privacidad se apoya en el decreto con que la Alcaldía ya adopta su política de tratamiento de datos personales; DATIC
+pide concepto jurídico si lo considera necesario. Agenda completa: `docs/LEY_1581_README.md`.
 
 ### 10.1 Qué datos personales se guardan (columnas de la base instalada)
 
@@ -777,7 +777,7 @@ de datos personales y aviso de privacidad). Agenda completa: `docs/LEY_1581_READ
 | AD-8  | Sin CSP ni cabeceras de seguridad                                                                                                | Alta                                                                          | CSP con `<meta>` en la 3.0; cabeceras en el proxy de DATIC                                                  | DATIC                                                                  |
 | §9.4  | Contraseñas filtradas sin revisar                                                                                                | Alta                                                                          | Requiere plan Pro o superior (no disponible en el gratuito); decidir con DATIC (F-1) y activar              | DATIC (plan); aprobación de la responsable                             |
 | §9.5  | `pg_net` al alcance del rol `ce_app` (leer la cola con `x-cron-clave`; salidas HTTP, no probado)                                 | Alta antes de producción (fuente: media en prueba, por decidir en producción) | Elegir con DATIC entre las opciones A a D de la §9.5                                                        | DATIC; antes de B-53b y de la aprobación de la responsable             |
-| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                                      | Alta                                                                          | Jurídica y DATIC                                                                                            | Fuera del código                                                       |
+| §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                                      | Alta                                                                          | DATIC                                                                                                       | Fuera del código                                                       |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                                     | Media                                                                         | **Hecho** con el script 45 (`supabase/45_*.sql`)                                                            | Ejecutado en prueba y producción                                       |
 | §8    | Moderadas en herramientas de desarrollo cuyo arreglo exige un cambio mayor (`eslint` 10, `vite-plugin-pwa`, `typescript-eslint`) | Baja                                                                          | Actualización en una tarea aparte; Dependabot, `npm audit`, `pip-audit`, Trivy y gitleaks corren en CI      | Validación independiente                                               |
 | S-3   | `config` sin auditoría                                                                                                           | Media                                                                         | Script 52, aplicado en producción | Ninguno para `config`; la 3.0 debe llamar a `registrar_descarga` |

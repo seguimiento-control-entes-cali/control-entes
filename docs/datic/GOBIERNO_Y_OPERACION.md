@@ -17,12 +17,12 @@ Estado al 9 de diciembre de 2026.
 ## 1. Inventario de activos de información y clasificación (I-3, D-2)
 
 Clasificación **[Propuesta]** según las categorías de la Ley 1712 de 2014 (pública, pública clasificada, pública
-reservada); la decide Jurídica con DATIC. Los datos personales por tabla están en `SEGURIDAD.md` §10.1.
+reservada); la define DATIC, que pide concepto jurídico si lo considera necesario. Los datos personales por tabla están en `SEGURIDAD.md` §10.1.
 
 | Activo                                                 | Dónde vive                                                                                     | Contenido                                                                                     | Clasificación propuesta                                                                         | Dueño propuesto                     |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------- |
 | Base de datos de producción                            | Supabase, proyecto `xnerfqmjgunqddpwpoep`, plan gratuito (`RESUMEN_EJECUTIVO.md`)              | Requerimientos, histórico, planes, directorio, cuentas, auditoría (27 tablas con `descargas`, script 53)                 | Pública clasificada (datos personales de funcionarios; asuntos de entes de control)             | Oficina de la Secretaría Privada    |
-| Archivos (`soportes`, `archivo`, `plantillas`)         | Supabase Storage, depósitos privados (`INSTALACION_Y_MIGRACION.md` §3.3)                       | PDF de respuestas y soportes, documentos de planes, hojas membretadas                         | Pública clasificada; algunos documentos podrían ser reservados (**por verificar** con Jurídica) | Cada dependencia; custodia: Oficina |
+| Archivos (`soportes`, `archivo`, `plantillas`)         | Supabase Storage, depósitos privados (`INSTALACION_Y_MIGRACION.md` §3.3)                       | PDF de respuestas y soportes, documentos de planes, hojas membretadas                         | Pública clasificada; algunos documentos podrían ser reservados (**por verificar** con DATIC)    | Cada dependencia; custodia: Oficina |
 | Copias diarias                                         | Depósito `respaldos` del mismo proyecto, 14 copias (`supabase/functions/respaldo/index.ts`) | Todas las tablas                                                                              | Igual que la base                                                                               | Oficina; DATIC al migrar            |
 | Copia externa cifrada                                  | Artefacto de GitHub Actions, 90 días (`.github/workflows/copia-externa.yml`)                | Copia de datos más reciente y archivos de `soportes` y `archivo`, cifrados AES-256            | Igual que la base (cifrada)                                                                     | Oficina; custodio de la frase       |
 | Cuentas y factores MFA (`auth.users`)                  | Supabase Auth                                                                                  | Correos, contraseñas cifradas por Supabase, factores TOTP                                     | Pública clasificada                                                                             | Super administrador                 |
@@ -121,7 +121,7 @@ hábiles). Borrador de procedimiento:
 | 2. Registrar | Anotar fecha y hora, quién lo reporta, qué se vio. Sin copiar datos personales en el registro.                                                                                                                                                                                                                                                         | Administrador de la app          |
 | 3. Contener  | Según el caso: desactivar la cuenta comprometida (bloquea el ingreso: `supabase/functions/gestion-cuentas/index.ts`); quitar el factor MFA y forzar cambio de contraseña; rotar la clave afectada (`INSTALACION_Y_MIGRACION.md` §7); si es una falla de permisos, corregirla con un script numerado de emergencia, ensayado primero en prueba. | Administrador + desarrollo       |
 | 4. Evaluar   | Qué datos y de qué personas; desde cuándo; con `audit_log`, `accesos` y `cuentas_eventos` (§8).                                                                                                                                                                                                                                                        | Desarrollo + DATIC               |
-| 5. Notificar | A DATIC siempre. Si hay datos personales, a la Oficina responsable del tratamiento y a Jurídica, que decide si se informa a la Superintendencia de Industria y Comercio (Ley 1581 de 2012, deberes del responsable; artículo y plazo exactos: **por verificar** con Jurídica).                                                                         | Responsable del proyecto         |
+| 5. Notificar | A DATIC siempre. Si hay datos personales, a la Oficina responsable del tratamiento, que define con DATIC si se informa a la Superintendencia de Industria y Comercio (Ley 1581 de 2012, deberes del responsable; artículo y plazo exactos: **por verificar**); DATIC pide concepto jurídico si lo considera necesario.                                                                         | Responsable del proyecto         |
 | 6. Corregir  | Corrección de raíz con prueba que falle sin ella, validada por otra persona o agente (§5).                                                                                                                                                                                                                                                             | Desarrollo                       |
 | 7. Cerrar    | Informe corto: causa, alcance, corrección, qué se cambia para que no se repita. Se guarda en `docs/`.                                                                                                                                                                                                                                                  | Responsable del proyecto + DATIC |
 
@@ -234,7 +234,7 @@ A quién llamar: **por acordar en la cita** (§12).
 | Registros de la plataforma Supabase (API, Auth, funciones) | Peticiones y errores                                                | **Por verificar** en la documentación del plan contratado             | —                                                           |
 | Registros de GitHub Actions                                | Ejecuciones de los flujos                                           | **Por verificar** (configuración de la organización)                  | —                                                           |
 
-La retención de los registros propios se decide con la TRD y Jurídica (L-47).
+La retención de los registros propios se decide con la TRD y DATIC (L-47).
 
 ---
 
@@ -260,7 +260,7 @@ de su cuenta. Otros administradores: **Por definir con DATIC en la reunión del 
 
 ## 10. Terceros y transferencia internacional (I-11, D-4)
 
-| Proveedor                            | Qué hace                                                                                    | Qué datos recibe                                                              | Dónde (región)                                                                                         | Documento a revisar (Jurídica/DATIC)                          |
+| Proveedor                            | Qué hace                                                                                    | Qué datos recibe                                                              | Dónde (región)                                                                                         | Documento a revisar (DATIC)                                   |
 | ------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | Supabase                             | Base, autenticación, archivos, funciones (plan gratuito)                                    | **Todos** los datos de la app, cuentas y archivos                             | Estados Unidos (East US), según el registro del proyecto; evidencia del panel: **por verificar** | Términos del servicio y acuerdo de tratamiento de datos (DPA) |
 | GitHub (Microsoft)                   | Repositorio, publicación (Pages), tareas (Actions), copia externa                           | Código (público); en la copia externa, todos los datos **cifrados** (90 días) | **Por verificar**                                                                                      | Términos y acuerdo de tratamiento de datos                    |
@@ -271,8 +271,8 @@ de su cuenta. Otros administradores: **Por definir con DATIC en la reunión del 
 | Correo SMTP institucional            | **No configurado** hoy (L-11)                                                               | —                                                                             | —                                                                                                      | Lo define DATIC                                               |
 
 La Ley 1581 de 2012 regula la transferencia y transmisión internacional de datos personales; si con estos proveedores
-aplica y qué documento la ampara es **decisión de Jurídica** (pendiente P6, `SEGURIDAD.md` §10.3). Quién acepta esos
-términos en nombre de la Alcaldía: **por definir**.
+aplica y qué documento la ampara está **por verificar**: lo define DATIC, que pide concepto jurídico si lo considera necesario
+(pendiente P6, `SEGURIDAD.md` §10.3). Quién acepta esos términos en nombre de la Alcaldía: **por definir**.
 
 ---
 

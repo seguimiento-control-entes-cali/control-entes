@@ -32,7 +32,7 @@ export function ArchivosRespaldo() {
       for (let i = 0; i < inv.length; i++) {
         const it = inv[i] as ArchivoInventario;
         setEstado(`Verificando ${i + 1} de ${inv.length}…`);
-        const b = await planes.descargarArchivo(it);
+        const b = await planes.descargarArchivo(it, 'verificacion');
         if (!b) {
           faltan.push(it.nombre);
           continue;

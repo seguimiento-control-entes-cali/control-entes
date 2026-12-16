@@ -18,6 +18,7 @@ PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se reg
 PRUEBAS.push('activar-solo-por-funcion-48.test.mjs'); // script 48: una cuenta inactiva solo se activa por la función gestion-cuentas (O1, PGlite)
 PRUEBAS.push('politicas-rls-rapidas-49.test.mjs'); // script 49: políticas RLS con (select …), una llamada por consulta y no por fila (B-44, PGlite)
 PRUEBAS.push('registrar-suscripcion-43.test.mjs'); // script 43: registrar la suscripción con nombre y cargo de quien firmó (PGlite)
+PRUEBAS.push('integridad-planes-50.test.mjs'); // script 50: integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2; PGlite)
 PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
 PRUEBAS.push('auditoria-configuracion-52.test.mjs'); // script 52: los cambios de Configuración quedan en la auditoría encadenada (S-3, PGlite)
 PRUEBAS.push('registro-descargas-53.test.mjs'); // script 53: registro auditado de descargas con las reglas de lectura de cada depósito (S-3, PGlite)
