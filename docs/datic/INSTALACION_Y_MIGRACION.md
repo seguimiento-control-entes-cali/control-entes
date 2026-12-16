@@ -116,8 +116,10 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs`). No se edita a mano.
-2. **Qué contiene hoy:** de los **49 scripts** numerados del 01 al 53, todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
-   **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas). Los números 35, 42 y 50 **no existen** en `main` (42 reservado para el cifrado del celular; 50, integridad de planes, en preparación y sin unir).
+2. **Qué contiene hoy:** de los **52 scripts** numerados del 01 al 54, todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
+   **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas) y 42 (cifrado del celular: necesita
+   el secreto `ce_clave_celular` de Vault, que se crea aparte, y se ejecuta después del `00`; `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
+   El número 35 **no existe** (reservado).
 3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
    `psql "<cadena de conexión del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql` (la cadena está en
    Supabase → Connect; la forma general la muestra `docs/RESPALDOS.md`; la contraseña nunca se escribe en un
@@ -131,7 +133,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    producción no estorban (el aviso queda apagado: `supabase/24_avisos_planes.sql`; `ce_app` no puede iniciar sesión
    sin contraseña: `supabase/37_rol_aplicacion.sql`), pero **[Recomendación]** decidir antes si se quieren.
    **Instalar sin el 24 y el 37 (hallazgo I-8):** el generador no tiene una opción para eso (`scripts/generar-instalador.mjs`
-   solo excluye 11, 15, 21, 25 y 38). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
+   solo excluye 11, 15, 21, 25, 38 y 42). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
    `supabase/00_instalar_todo.sql`, saltando el 24 y el 37, con la verificación final de cada uno. Así está producción
    (sin 24 ni 37; evidencia de producción), pero ojo: los encabezados del 39 y del 40 dicen «Requiere: scripts 01 a 37»
    (`supabase/39_alinear_permisos_planes.sql`; `supabase/40_suscribir_y_autovalidacion.sql`) aunque en producción se
