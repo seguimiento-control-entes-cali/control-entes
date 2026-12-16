@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { abrirPglite, instaladorSin, leerScript, leerConsulta, ejecutarYVerificar, RAIZ } from './ayuda-pglite.mjs';
+import { generar } from '../scripts/generar-instalador.mjs';
 
 let db = await abrirPglite('script 56: descargas en la copia de seguridad');
 if (!db) process.exit(0);
@@ -227,6 +228,50 @@ await assert.rejects(db.exec(aSql(zlib.gzipSync(JSON.stringify(copiaSinCifrar)))
 await db.exec('rollback;');
 eq(await huellas(db), antes, 'restaurar una copia con descargas en una base sin la tabla se detiene sin cambiar nada');
 await db.close();
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 7. Copias de una base con OTRAS columnas: la copia trae las que había ese día
+// ---------------------------------------------------------------------------------------------------------------------
+// 7a. Producción antes del 43 y sin el 24: sus copias no traen columnas que hoy son obligatorias (pm_planes.suscrito_nombre, config.avisos_activo…)
+const vieja = await abrirPglite('producción antes del 43');
+await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '56']));
+await vieja.exec(fs.readFileSync(path.join(RAIZ, 'tests', 'sql', 'datos_ficticios_respaldo.sql'), 'utf8'));
+await vieja.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
+const CV = await cadena(vieja);
+ok(Number((await uno(vieja, 'select count(*)::int as c from public.pm_planes')).c) > 0 && CV.filas > 0, 'copia de antes del 43: hay planes y auditoría');
+const { bytes: bytesVieja } = await copiar(vieja, FRASE);
+for (const [donde, texto] of [['completa', leerScript('00_instalar_todo.sql')], ['como producción', generar({ comoProduccion: true })]]) {
+  db = await abrirPglite('base de hoy ' + donde);
+  await db.exec(texto);
+  // ADMIN no existe en auth.users de esta base: el perfil y las descargas conservan el uuid
+  await db.exec('set session_replication_role = replica');
+  await db.query("insert into public.descargas (deposito, ruta, usuario) values ('soportes', 'prueba/x.pdf', $1)", [ADMIN]);
+  await db.exec('reset session_replication_role');
+  eq((await restaurar(db, aSql(bytesVieja, FRASE))).map(a => a.replace(/pm_avisos, |, pm_avisos/, '')), ['WARNING: La copia no trae estas tablas y quedan como estaban: descargas'], donde + ': se restaura la copia de antes del 43');
+  eq(await cadena(db), CV, donde + ': la cadena de auditoría queda igual e íntegra');
+  eq(await uno(db, 'select (select count(*)::int from public.pm_planes where suscrito_nombre is null) as nulos, (select count(*)::int from public.profiles where id = $1) as perfil, (select count(*)::int from public.descargas) as descargas', [ADMIN]), { nulos: 0, perfil: 1, descargas: 1 }, donde + ': las columnas nuevas toman su valor por defecto');
+  eq((await uno(db, "select current_setting('session_replication_role') as r, (select count(*)::int from pg_trigger where not tgisinternal and tgenabled <> 'O') as apagados")), { r: 'origin', apagados: 0 }, donde + ': los disparadores quedan encendidos');
+  await db.close();
+}
+// 7b. Al revés: la copia trae columnas que la base no tiene. Antes se perdían sin avisar; ahora se detiene y las nombra
+{
+  const hoy = await uno(vieja, 'select count(*)::int as c from public.audit_log');
+  const sinTabla = structuredClone(copiaSinCifrar);
+  delete sinTabla.tablas_texto.descargas; delete sinTabla.tablas_texto.pm_avisos;
+  const gz = zlib.gzipSync(JSON.stringify(sinTabla));
+  await assert.rejects(vieja.exec(aSql(gz)), /le faltan columnas que vienen en la copia: .*pm_planes\.suscrito_nombre.*No se cambió nada/); n++;
+  await vieja.exec('rollback;');
+  eq(await uno(vieja, 'select count(*)::int as c from public.audit_log'), hoy, 'no se cambió nada');
+  eq(await cadena(vieja), CV, 'y la cadena sigue igual');
+  // Si de verdad hay que restaurar ahí, se descartan por su nombre
+  const faltan = (await uno(vieja, `select string_agg(c, ',') as l from unnest($1::text[]) as c where not exists
+    (select 1 from information_schema.columns where table_schema = 'public' and table_name || '.' || column_name = c)`,
+    [Object.entries(sinTabla.tablas_texto).flatMap(([t, x]) => Object.keys(JSON.parse(x)[0] ?? {}).map(c => `${t}.${c}`))])).l;
+  ok(faltan.includes('config.avisos_activo'), 'la lista nombra las del 24');
+  await restaurar(vieja, aSql(gz, '', '--sin-columnas', faltan));
+  eq(await cadena(vieja), C0, '--sin-columnas: se restaura y la cadena es la de la copia');
+}
+await vieja.close();
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`copia-descargas-56.test.mjs: ${n} verificaciones OK`);

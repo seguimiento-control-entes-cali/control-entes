@@ -5,6 +5,10 @@
  *
  *   node scripts/restaurar-respaldo.mjs respaldo_2026-10-25_2300.json.gz            → restaurar.sql (todas las tablas)
  *   node scripts/restaurar-respaldo.mjs respaldo.json.gz --tablas requerimientos,pm_acciones
+ *   node scripts/restaurar-respaldo.mjs respaldo.json.gz --sin-columnas config.avisos_activo   → descarta esas columnas de la copia
+ *
+ * La base puede ser más nueva que la copia (las columnas que la copia no trae quedan con su valor por defecto). Si es más
+ * vieja y le faltan tablas o columnas de la copia, el SQL se detiene antes de borrar nada y las nombra.
  *
  * El SQL se ejecuta como una sola transacción: si algo falla, no cambia nada.
  *   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -f restaurar.sql
@@ -29,7 +33,7 @@ import { estaCifrado, descifrar } from '../supabase/functions/respaldo/cifrado.j
 const args = process.argv.slice(2);
 const archivo = args.find(a => !a.startsWith('--'));
 if (!archivo) {
-  console.error('Uso: node scripts/restaurar-respaldo.mjs <respaldo.json.gz> [--tablas t1,t2] [--salida restaurar.sql]');
+  console.error('Uso: node scripts/restaurar-respaldo.mjs <respaldo.json.gz> [--tablas t1,t2] [--sin-columnas t.c,t.c] [--salida restaurar.sql]');
   process.exit(2);
 }
 const opt = n => {
@@ -102,6 +106,26 @@ const marca = texto => {
   return '$' + m + '$';
 };
 const LOTE = 500;
+const textos = Object.fromEntries(orden.map(t => [t, filasTexto(t)]));
+// Columnas que trae la copia en cada tabla. Solo esas se escriben: si la base tiene columnas más nuevas (un script ejecutado
+// después de la copia), quedan con su valor por defecto, igual que las dejó ese script en las filas que ya existían. Con
+// «select *» quedarían en NULL y una columna obligatoria impediría restaurar cualquier copia anterior a ella.
+const ident = c => '"' + c.replace(/"/g, '""') + '"';
+const columnas = {};
+for (const t of orden) {
+  const cs = new Set();
+  for (const f of textos[t]) for (const c of Object.keys(JSON.parse(f))) cs.add(c);
+  columnas[t] = [...cs];
+}
+// Columnas de la copia que se descartan a propósito (la base ya no las tiene): --sin-columnas tabla.columna,tabla.columna
+const descartar = opt('sin-columnas') ? opt('sin-columnas').split(',').map(x => x.trim()) : [];
+const ajenas = descartar.filter(x => !orden.some(t => columnas[t].some(c => `${t}.${c}` === x)));
+if (ajenas.length) {
+  console.error('Columnas que no están en la copia: ' + ajenas.join(', '));
+  process.exit(1);
+}
+for (const t of orden) columnas[t] = columnas[t].filter(c => !descartar.includes(`${t}.${c}`));
+const literal = x => `'${x.replace(/'/g, "''")}'`;
 let sql = `-- Restauración de la copia ${path.basename(archivo)} (formato ${copia.version}, creada ${copia.creado} por ${copia.creado_por})
 -- Tablas: ${orden.join(', ')}
 -- Todo ocurre en una sola transacción: si algo falla, la base queda como estaba.
@@ -109,7 +133,7 @@ begin;
 set local session_replication_role = replica;  -- sin disparadores mientras se restaura (la auditoría se restaura tal cual)
 `;
 // Antes de borrar nada: (1) si a esta base le falta una tabla que sí viene en la copia (un script sin ejecutar), se detiene
-// con un mensaje claro; (2) si la base tiene tablas que la copia no trae (copia hecha antes de que existieran), lo avisa:
+// con un mensaje claro, y lo mismo si le falta una columna (json_populate_recordset la descartaría sin avisar); (2) si la base tiene tablas que la copia no trae (copia hecha antes de que existieran), lo avisa:
 // esas tablas quedan como estaban. La lista (2) sale de la base, no de una lista escrita a mano.
 const lista = orden.map(t => `'${t}'`).join(', ');
 sql += `do $$
@@ -119,6 +143,11 @@ begin
   select string_agg(t, ', ') into v from unnest(array[${lista}]::text[]) as t where to_regclass('public.' || t) is null;
   if v is not null then
     raise exception 'A esta base le faltan tablas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean. No se cambió nada.', v;
+  end if;
+  select string_agg(c, ', ') into v from unnest(array[${orden.flatMap(t => columnas[t].map(c => literal(`${t}.${c}`))).join(', ')}]::text[]) as c
+   where not exists (select 1 from information_schema.columns i where i.table_schema = 'public' and i.table_name || '.' || i.column_name = c);
+  if v is not null then
+    raise exception 'A esta base le faltan columnas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean (o genere de nuevo este archivo con --sin-columnas para descartarlas). No se cambió nada.', v;
   end if;
 ${pedidas ? '' : `  select string_agg(relname, ', ' order by relname) into v from pg_class
    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and relname <> all (array[${lista}]::text[]);
@@ -130,13 +159,13 @@ ${pedidas ? '' : `  select string_agg(relname, ', ' order by relname) into v fro
 for (const t of [...orden].reverse()) sql += `delete from public.${t};\n`;
 const enLaCopia = {};
 for (const t of orden) {
-  const filas = filasTexto(t);
+  const filas = textos[t], cols = columnas[t].map(ident).join(', ');
   enLaCopia[t] = filas.length;
   sql += `\n-- ${t}: ${filas.length} registros\n`;
   for (let i = 0; i < filas.length; i += LOTE) {
     const j = '[' + filas.slice(i, i + LOTE).join(',') + ']',
       q = marca(j);
-    sql += `insert into public.${t} overriding system value select * from json_populate_recordset(null::public.${t}, ${q}${j}${q});\n`;
+    sql += `insert into public.${t} (${cols}) overriding system value select ${cols} from json_populate_recordset(null::public.${t}, ${q}${j}${q});\n`;
   }
   // Los contadores de las llaves numéricas continúan desde el último valor restaurado
   if (filas.length && typeof JSON.parse(filas[0]).id === 'number') sql += `select setval(s, greatest(coalesce((select max(id) from public.${t}), 0), 1)) from (select pg_get_serial_sequence('public.${t}', 'id') as s) x where s is not null;\n`;
