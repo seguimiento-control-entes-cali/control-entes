@@ -15,8 +15,9 @@ import binascii
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from importlib import metadata
+from pathlib import Path
 from typing import Final, Literal
 
 Entorno = Literal["desarrollo", "prueba", "produccion"]
@@ -75,6 +76,12 @@ GRUPOS_API: Final[tuple[GrupoApi, ...]] = ("lectura", "requerimientos", "planes"
 # completo = lecturas y escrituras del grupo por el backend (opción A de P-24); solo_lectura = solo las lecturas (B)
 ModoGrupo = Literal["completo", "solo_lectura"]
 MODOS_GRUPO: Final[tuple[ModoGrupo, ...]] = ("completo", "solo_lectura")
+# B-53 (docs/backend/B53_MONITOR_Y_APAGADO.md): monitor con apagado por grupo. Ausente o «apagado» (por defecto) = no se
+# instala nada. Los umbrales son PROPUESTOS: los aprueba Erika (P-23).
+VAR_MONITOR_MODO: Final = "CE_MONITOR_MODO"
+MODOS_MONITOR: Final[tuple[str, ...]] = ("apagado", "encendido")
+# Directorio que comparten los procesos del servidor; si se conserva entre reinicios, el estado también
+VAR_MONITOR_DIRECTORIO: Final = "CE_MONITOR_DIRECTORIO"
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -104,6 +111,32 @@ def version_de_la_app() -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class ConfigMonitor:
+    """Umbrales del monitor, por proceso y por grupo (PROPUESTOS, P-23; razones en B53_MONITOR_Y_APAGADO.md)."""
+
+    directorio: Path
+    ventana_s: int = 300
+    errores: int = 5
+    lenta_lectura_ms: int = 2_000
+    lenta_escritura_ms: int = 10_000
+    lentas_porcentaje: int = 20
+    muestra_minima: int = 20
+    cadena_s: int = 60
+
+
+# Campo de ConfigMonitor → (variable, mínimo, máximo)
+VARIABLES_DEL_MONITOR: Final[Mapping[str, tuple[str, int, int]]] = {
+    "ventana_s": ("CE_MONITOR_VENTANA_S", 30, 3_600),
+    "errores": ("CE_MONITOR_ERRORES", 1, 1_000),
+    "lenta_lectura_ms": ("CE_MONITOR_LENTA_LECTURA_MS", 100, 15_000),
+    "lenta_escritura_ms": ("CE_MONITOR_LENTA_ESCRITURA_MS", 100, 120_000),
+    "lentas_porcentaje": ("CE_MONITOR_LENTAS_PORCENTAJE", 1, 100),
+    "muestra_minima": ("CE_MONITOR_MUESTRA_MINIMA", 1, 10_000),
+    "cadena_s": ("CE_MONITOR_CADENA_S", 5, 3_600),
+}
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     """Configuración ya validada del backend."""
 
@@ -120,6 +153,7 @@ class Config:
     bd_pool_min: int = BD_POOL_MIN_POR_DEFECTO
     bd_pool_max: int = BD_POOL_MAX_POR_DEFECTO
     grupos_api: tuple[tuple[GrupoApi, ModoGrupo], ...] = ()
+    monitor: ConfigMonitor | None = None  # B-53; None = apagado
 
     @property
     def documentacion_visible(self) -> bool:
@@ -212,6 +246,9 @@ class Config:
         grupos_api, errores_grupos = _validar_grupos(env.get(VAR_GRUPOS_API, ""))
         problemas.extend(errores_grupos)
 
+        monitor, errores_monitor = _leer_monitor(env)
+        problemas.extend(errores_monitor)
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -228,6 +265,7 @@ class Config:
             bd_pool_min=pool_min,
             bd_pool_max=pool_max,
             grupos_api=grupos_api,
+            monitor=monitor,
         )
 
 
@@ -242,6 +280,26 @@ def _entero_en_rango(
     if texto.isascii() and texto.isdigit() and minimo <= int(texto) <= maximo:
         return int(texto), None
     return por_defecto, f"{variable} debe ser un número entero entre {minimo} y {maximo}"
+
+
+def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[str]]:
+    problemas: list[str] = []
+    modo = env.get(VAR_MONITOR_MODO, "").strip() or "apagado"
+    if modo not in MODOS_MONITOR:
+        problemas.append(f"{VAR_MONITOR_MODO} debe ser uno de: {', '.join(MODOS_MONITOR)}")
+    directorio = Path(env.get(VAR_MONITOR_DIRECTORIO, "").strip())
+    if modo == "encendido" and not directorio.is_absolute():
+        problemas.append(f"Con {VAR_MONITOR_MODO}=encendido hace falta {VAR_MONITOR_DIRECTORIO} (una ruta absoluta)")
+    por_defecto = asdict(ConfigMonitor(directorio=directorio))
+    valores: dict[str, int] = {}
+    for campo, (variable, minimo, maximo) in VARIABLES_DEL_MONITOR.items():
+        valor, problema = _entero_en_rango(env, variable, por_defecto[campo], (minimo, maximo))
+        valores[campo] = valor
+        if problema:
+            problemas.append(problema)
+    if problemas or modo != "encendido":
+        return None, problemas
+    return ConfigMonitor(directorio=directorio, **valores), []
 
 
 def _validar_grupos(texto: str) -> tuple[tuple[tuple[GrupoApi, ModoGrupo], ...], list[str]]:

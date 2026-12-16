@@ -131,6 +131,28 @@ async def _manejar_permiso_de_la_base(request: Request, exc: Exception) -> JSONR
     return respuesta_problema(request, 403, "La base de datos no permite esta operación.", Codigo.SIN_PERMISO)
 
 
+# Datos que escribió el usuario y PostgreSQL no puede guardar. El resto de la clase 22 (p. ej. dividir por cero) es un
+# error del código: sigue siendo 500.
+_DATOS_IMPOSIBLES: Final = (
+    asyncpg.CharacterNotInRepertoireError,  # el carácter nulo (\0) en un texto
+    asyncpg.UntranslatableCharacterError,  # el mismo, dentro de un jsonb
+    asyncpg.InvalidTextRepresentationError,
+    asyncpg.NumericValueOutOfRangeError,
+    asyncpg.StringDataRightTruncationError,
+    asyncpg.DatetimeFieldOverflowError,
+    asyncpg.InvalidDatetimeFormatError,
+)
+
+
+async def _manejar_dato_imposible(request: Request, exc: Exception) -> JSONResponse:
+    """Es un error de los datos, no del servidor: 422. Con 500, cinco peticiones de cualquier cuenta con un carácter
+    nulo hacían que el monitor (B-53) apagara el grupo para todos."""
+    registrar(logging.WARNING, "dato_que_la_base_no_admite", tipo=type(exc).__name__)
+    return respuesta_problema(
+        request, 422, "Un dato tiene caracteres o valores que no se pueden guardar; revíselo.", Codigo.DATOS_INVALIDOS
+    )
+
+
 async def _manejar_candado_ocupado(request: Request, exc: Exception) -> JSONResponse:
     """AD-35: la misma operación corre en otra transacción (otra copia del backend). Los módulos lo traducen a su propio
     mensaje; esto es la red por si alguno no lo hace: 409, nunca un 500."""
@@ -140,11 +162,13 @@ async def _manejar_candado_ocupado(request: Request, exc: Exception) -> JSONResp
 
 
 def registrar_manejadores_bd(app: FastAPI) -> None:
-    """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503), permiso negado (403) y
-    candado de una operación ocupado (409)."""
+    """Traduce los errores de la base que no son culpa del código: pool sin conexiones (503), permiso negado (403),
+    candado de una operación ocupado (409) y datos que PostgreSQL no puede guardar (422)."""
     app.add_exception_handler(BdNoDisponible, _manejar_bd_no_disponible)
     app.add_exception_handler(CandadoOcupado, _manejar_candado_ocupado)
     app.add_exception_handler(asyncpg.InsufficientPrivilegeError, _manejar_permiso_de_la_base)
+    for tipo in _DATOS_IMPOSIBLES:
+        app.add_exception_handler(tipo, _manejar_dato_imposible)
 
 
 # --- «Listo» (AD-31; DISENO_BACKEND §23) --------------------------------------------------------------------------

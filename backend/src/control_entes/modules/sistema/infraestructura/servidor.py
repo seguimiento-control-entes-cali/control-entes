@@ -59,7 +59,7 @@ class FuncionesSistemaServidor:
         vista = vista_previa_de(datos)
         if vista is None:
             registrar(logging.WARNING, "funcion_respuesta_inesperada", funcion=FUNCION_AVISOS, motivo="forma")
-            raise ErrorApi(503, MENSAJE_SIN_RESPUESTA, Codigo.RED, {"Retry-After": "5"})
+            raise ErrorApi(504, MENSAJE_SIN_RESPUESTA, Codigo.RED)
         return vista
 
     async def crear_respaldo(self) -> RespaldoCreado:

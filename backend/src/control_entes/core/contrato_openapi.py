@@ -21,7 +21,7 @@ Qué declara cada operación:
   ``NoEncontrado``/``ArchivoNoEncontrado`` → 404; ``Conflicto``/``ArchivoYaExiste``/``errores_de_escritura``
   (restricción única) → 409; ``DatosRechazados``/``errores_de_escritura`` (``raise exception``, ``check``) → 422;
   límite de frecuencia → 429; ``ErrorApi(n, ...)`` → n; subir un archivo SIN reemplazar → 409, 413 y 422
-  (``core/almacen.py``, ``_ESTADOS``); enlace temporal → 404; las Edge Functions → 404, 409, 422 y 502
+  (``core/almacen.py``, ``_ESTADOS``); enlace temporal → 404; las Edge Functions → 404, 409, 422, 502 y 504
   (``core/funciones_supabase.traducir_respuesta``). Es una COTA SUPERIOR: un estado se declara si el camino de la ruta
   lo puede producir, aunque en la práctica sea raro (p. ej. un 409 por restricción única en un ``DELETE`` de planes,
   porque esas escrituras van envueltas en ``errores_de_planes``). Una ruta con sesión que falte en la tabla recibe solo
@@ -52,9 +52,9 @@ _REF_PROBLEMA: Final = f"#/components/schemas/{NOMBRE_PROBLEMA}"
 # Los esquemas propios de FastAPI para su 422, que la API NO devuelve: se quitan si nadie más los usa.
 _ESQUEMAS_DE_FASTAPI: Final = ("HTTPValidationError", "ValidationError")
 
-ESTADOS_DE_LA_TABLA: Final = frozenset({404, 409, 413, 422, 429, 502})
+ESTADOS_DE_LA_TABLA: Final = frozenset({404, 409, 413, 422, 429, 502, 504})
 _SUBIR_SIN_REEMPLAZAR: Final = frozenset({409, 413, 422})
-_FUNCIONES: Final = frozenset({404, 409, 422, 502})
+_FUNCIONES: Final = frozenset({404, 409, 422, 502, 504})
 
 # «MÉTODO ruta» → estados propios del código de la ruta (además de los generales de arriba). Vacío = solo los
 # generales. Fuente de cada fila: la función de la ruta y lo que llama dentro de su módulo (ver el inicio).
@@ -171,7 +171,8 @@ _DESCRIPCIONES: Final[Mapping[int, str]] = {
     422: "Datos inválidos: no cumplen el esquema, o la regla de negocio o la base los rechazó",
     429: "Demasiadas solicitudes: límite de frecuencia de la operación",
     502: "La función del servidor se ejecutó y falló",
-    503: "Servicio no disponible: autenticación, base de datos, almacén o funciones del servidor",
+    503: "Servicio no disponible: autenticación, base de datos, almacén o funciones; la operación NO se ejecutó",
+    504: "La función del servidor no respondió como se espera; no se sabe si alcanzó a ejecutarse",
 }
 # Cada error se describe UNA vez en ``components.responses`` y las operaciones lo citan con ``$ref``.
 NOMBRES_DE_RESPUESTA: Final[Mapping[int, str]] = {
@@ -184,6 +185,7 @@ NOMBRES_DE_RESPUESTA: Final[Mapping[int, str]] = {
     429: "DemasiadasSolicitudes",
     502: "FuncionFallo",
     503: "NoDisponible",
+    504: "FuncionSinRespuesta",
 }
 _CABECERAS: Final[Mapping[int, Mapping[str, Any]]] = {
     401: {"WWW-Authenticate": {"description": "Siempre «Bearer»", "schema": {"type": "string"}}},

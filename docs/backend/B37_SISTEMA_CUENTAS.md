@@ -89,7 +89,7 @@ llamando al repositorio sin la ruta) recibe «La cuenta no existe.» (404) y nad
 |---|---|
 | 2xx con un objeto JSON | ese objeto |
 | 2xx con `{error}` | 422 `datos_invalidos` con el texto |
-| 2xx que no es un objeto JSON | 503 `red` |
+| 2xx que no es un objeto JSON | 504 `red` (antes 503; B-55: la función pudo ejecutarse) |
 | 400 | 422 `datos_invalidos` con el texto de la función |
 | 401 | 401 `credenciales` (con `WWW-Authenticate`) |
 | 403 | 403 `sin_permiso` con el texto de la función (o «No tiene permiso para esta operación.») |
@@ -97,8 +97,8 @@ llamando al repositorio sin la ruta) recibe «La cuenta no existe.» (404) y nad
 | 404 con `{error}` | 404 `no_encontrado` |
 | 409 | 409 `conflicto` |
 | 500 con `{error}` (error de la función) | 502 `otro` con el texto |
-| cualquier otra (3xx, 405, 500 sin JSON, 502, 504…) | 503 `red` con `Retry-After: 5` y una línea de registro con la función y el estado |
-| sin respuesta, tiempo agotado, respuesta de más de 1 MiB | 503 `red` |
+| cualquier otra (3xx, 405, 500 sin JSON, 502, 504…) | 504 `red` y una línea de registro con la función y el estado |
+| sin respuesta, tiempo agotado, respuesta de más de 1 MiB | 504 `red` |
 
 Topes: tiempo por función (`gestion-cuentas` 30 s, `avisos-planes` 30 s, `resumen-semanal` 60 s, `respaldo` 120 s),
 respuesta máxima 1 MiB, textos de error cortados a 500 caracteres, sin seguir redirecciones (el token no viaja a otro
@@ -119,7 +119,7 @@ generado por `generar_paridad_funciones.mjs`, 14 casos):
    lo dice cuando la pasarela responde 404 sin `{error}`.
 3. **`PATCH` de una cuenta inactiva a activa**: la 3.0 por su cuenta guarda con `activo: false` y luego llama a
    `activar`; el backend además lo exige (barrera 1 de la sección 3).
-4. **Vista previa con otra forma**: la 3.0 usa la respuesta sin revisarla; el backend responde 503 si no tiene la forma
+4. **Vista previa con otra forma**: la 3.0 usa la respuesta sin revisarla; el backend responde 504 si no tiene la forma
    de `VistaPreviaAvisos` (`frontend/src/dominio/configuracion.ts:80-87`).
 
 ## 6. Pruebas (salida real en el informe del implementador y en el PR)
