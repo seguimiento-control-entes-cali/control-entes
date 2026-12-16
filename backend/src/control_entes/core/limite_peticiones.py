@@ -1,4 +1,4 @@
-"""Tope GENERAL de peticiones por persona, y por dirección IP si no hay sesión (AD-36; DISENO_BACKEND §27).
+"""Tope GENERAL de peticiones por persona, y por dirección IP si no hay sesión (AD-36; DISENO_BACKEND §26).
 
 Frena a quien pida cientos de veces por minuto (un programa, un error en un ciclo) antes de que ponga lento el servidor
 para los demás. No es para el uso normal: los valores se calcularon para que ninguna pantalla de la 3.0 los alcance.

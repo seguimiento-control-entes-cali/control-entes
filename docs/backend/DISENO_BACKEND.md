@@ -311,24 +311,24 @@ Convención: `/api/v1/<grupo>/…`. «Roles» = quién pasa el filtro del backen
 | `POST /requerimientos` | `contratos:239` | insert `index.ts:1036` | admin, enlace (`01:358`) |
 | `POST /requerimientos/{id}/cierre` (PDF + ORFEO + fecha) | `contratos:252` | Storage + RPC `cerrar_requerimiento` `index.ts:1042-1055` | admin, secretario, enlace (`22:99`, `01:395`) |
 | `POST /requerimientos/{id}/escalamientos` | `contratos:259` | RPC `escalar_requerimiento` `index.ts:1061` | admin, alcalde, control_interno, enlace (`19:106`) |
-| `GET /requerimientos/soportes/enlace?path=` | `contratos:261` | `createSignedUrl` 300 s `index.ts:1065` | Act (`01:393`) |
+| `POST /requerimientos/soportes/enlace` `{path}` (solo lee) | `contratos:261` | `createSignedUrl` 300 s `index.ts:1065` | Act (`01:393`) |
 
 ### planes
 | Método y ruta | Contrato | Hoy | Roles |
 |---|---|---|---|
 | `GET /planes/datos` | `contratos:309` | `index.ts:564-628` | Act; filas por las políticas `pm_*` |
-| `PUT /planes/{tipo}[/{id}]` (plan, hall, acc, pror, inf, tras) | `contratos:311` | `index.ts:631-647` | según tipo: plan `28:205-208`; hall `28:226-230`; acc `28:244-250`; pror/inf/tras admin, control_interno (`20:106`, `20:243`, `18:35`) |
-| `DELETE /planes/{tipo}/{id}` | `contratos:317` | `index.ts:650` | hall `28:236`; acc `28:258`; tras `18:35` |
+| `POST` y `PUT /planes[/{id}]`, `/planes/hallazgos[/{id}]`, `/acciones`, `/prorrogas`, `/informes`, `/traslados` (AD-40) | `contratos:311` | `index.ts:631-647` | según tipo: plan `28:205-208`; hall `28:226-230`; acc `28:244-250`; pror/inf/tras admin, control_interno (`20:106`, `20:243`, `18:35`) |
+| `DELETE /planes/hallazgos/{id}`, `/acciones/{id}`, `/traslados/{id}` | `contratos:317` | `index.ts:650` | hall `28:236`; acc `28:258`; tras `18:35` |
 | `DELETE /planes/{id}` | `contratos:319` | RPC `pm_eliminar_plan` `index.ts:654` | admin, control_interno (`19:155`) |
 | `POST /planes/acciones/{id}/avances` | `contratos:321` | Storage + RPC `pm_reportar_avance` `index.ts:663-680` | Act menos alcalde (`22:182-185`) |
 | `POST /planes/avances/{id}/revision` | `contratos:333` | RPC `pm_revisar_avance` `index.ts:686` | admin, control_interno (`19:123`) |
 | `POST /planes/importaciones` | `contratos:335` | RPC `pm_importar` `index.ts:872` | admin, control_interno, secretario, enlace (`29:27`) |
 | `POST /planes/documentos`, `GET /planes/documentos/{id}/contenido`, `PATCH /planes/documentos/{id}` (papelera), `DELETE /planes/documentos/{id}` | `contratos:337-343` | `index.ts:723-773` | subir: admin, control_interno, Dep con plan (`20:196`, `29:119`); papelera: admin, control_interno (`20:199`); borrar: admin (`20:204`) |
 | `POST /planes/prorrogas/{id}/resolucion` | `contratos:345` | RPC `pm_resolver_prorroga` `index.ts:776` | admin, control_interno (`22:214`) |
-| `GET /planes/archivos`, `GET /planes/archivos/contenido` | `contratos:352-354` | `index.ts:788-852` | Sup (Configuración); filas por políticas |
+| `GET /planes/archivos/inventario`, `POST /planes/archivos/contenido` (solo lee) | `contratos:352-354` | `index.ts:788-852` | Sup (Configuración); filas por políticas |
 | `POST /planes/hallazgos/{id}/envio`, `POST /planes/hallazgos/{id}/revision` | `contratos:357-359` | RPC `pm_enviar_formulacion`, `pm_revisar_formulacion` `index.ts:694-698` | admin o Dep del hallazgo (`28:275`); admin o Control Interno (`28:302`) |
 | `POST /planes/{id}/sia` | `contratos:361` | RPC `pm_marcar_sia` `index.ts:706` | admin, control_interno, secretario, enlace (`28:329`); Dep solo sus hallazgos (`28:336-337`) |
-| `GET /planes/informes/buscar` | `contratos:363` | RPC `pm_buscar_informe` `index.ts:711` | Act (`28:351`) |
+| `POST /planes/informes/buscar` (solo lee) | `contratos:363` | RPC `pm_buscar_informe` `index.ts:711` | Act (`28:351`) |
 | `GET /planes/papelera`, `POST /planes/papelera/{auditId}/restauracion` | `contratos:368-370` | RPC `pm_papelera`, `pm_restaurar` `index.ts:855`, `:863` | admin, control_interno (`20:317`, `20:342`) |
 
 ### sistema (respaldos y configuración)
@@ -879,8 +879,7 @@ Python con `current_rol()` falla `test_si_python_y_la_base_discrepan_en_el_rol_s
 **Paridad:** respuestas con los nombres de `EventoAuditoria` y `ResultadoVerificacion` (`frontend/src/dominio/auditoria.ts:6-22`);
 `payload` y `cambios` son JSON (no texto); si la función no devuelve fila, el mismo texto de la 3.0 («La verificación no
 devolvió resultado.», `supabase/index.ts:513`). Diferencias a propósito: una dependencia recibe hoy 0 filas de la base y
-en el backend recibe 403 antes de tocarla; `created_at` sale con `datetime.isoformat()` (el mismo instante; el texto puede
-diferir del de la Data API en los ceros finales de los microsegundos: por verificar al conectar la 3.0). El backend
+en el backend recibe 403 antes de tocarla; `created_at` sale con el mismo texto que entrega la Data API (AD-33, §26.1). El backend
 nunca escribe en `audit_log` (§6).
 
 **Límite de frecuencia** (`core/limite_frecuencia.py`, `LimitadorFrecuencia` y `RegistroDeLimitadores` en
@@ -1500,9 +1499,9 @@ Rutas en `modules/requerimientos/api/rutas.py`, prefijo `/api/v1/requerimientos`
 |---|---|---|---|
 | `GET ?vigencia=` | `lista` | cualquier rol activo | `req_read` (01:354-357); orden `fecha_limite, id` como `supabase/index.ts:1015-1031` |
 | `POST` → 201 `{id}` | `crear` | admin, enlace | `req_ins` (01:358-361): enlace solo en su dependencia (si no, 403 «Tu rol no tiene permiso para esta operación») |
-| `POST /{id}/cierre?orfeo=&fecha=` (cuerpo = PDF) → `{hash}` | `cerrar` | admin, secretario, enlace | `cerrar_requerimiento` (39:181-219; con el 47, además el PDF) |
+| `POST /{id}/cierre` (datos y PDF en el cuerpo, §26.2) → `{hash}` | `cerrar` | admin, secretario, enlace | `cerrar_requerimiento` (39:181-219; con el 47, además el PDF) |
 | `POST /{id}/escalamientos` `{canal}` → 204 | `escalar` | admin, alcalde, control interno, enlace | `escalar_requerimiento` (44:134-150) |
-| `GET /soportes/enlace?path=` → `{url}` | `urlSoporte` (300 s) | cualquier rol activo | lectura de «soportes» del 46 (46:81-91); antes deja el registro de descargas (script 53) |
+| `POST /soportes/enlace` `{path}` → `{url}` | `urlSoporte` (300 s) | cualquier rol activo | lectura de «soportes» del 46 (46:81-91); antes deja el registro de descargas (script 53) |
 
 **Cierre en dos pasos** (como `supabase/index.ts:1038-1057`), sin red dentro de una transacción: (1) lectura corta como
 el usuario (si no lo ve, 404; si está cerrado, 422; ORFEO repetido entre los que ve; `hoy_colombia()`), y se repiten
@@ -1536,7 +1535,8 @@ base aparte con el 47 instalado (archivo del repositorio cuando se una, o `CE_SC
 «soportes» (las únicas de borrado en `storage.objects` son `archivo_borrar`, 20:169, y `plantillas_borrar`, 30:35).
 Por eso el borrado compensatorio de la 3.0 (`supabase/index.ts:1052-1054`) hoy no borra nada: el PDF de un cierre
 rechazado queda suelto en el depósito. El backend hace lo mismo que la 3.0 pero lo anota en el registro técnico
-(`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Arreglo de raíz
+(`soporte_sin_borrar`, con depósito y ruta). Con el 46, ese PDF solo lo ven el admin y quien lo subió. Cómo hallarlos y qué
+hacer: `INSTALACION_SERVIDOR.md` §8.1 (AD-39). Arreglo de raíz
 sugerido (script nuevo, decisión aparte): política de borrado para el dueño de un PDF que ningún registro usa.
 
 ## 19. Módulo `planes`, parte 1 de 4: lectura (B-36; 7-dic-2026; validado por otro agente: `docs/backend/VALIDACION_B36_PARTE1.md`, PR #126)
@@ -1555,10 +1555,8 @@ decisiones y el plan exacto de las partes 2 a 4 en `docs/backend/B36_PLANES.md`.
   modelos de respuesta `extra="forbid"` y `strict=True`.
 - Valores como PostgREST: cada fila es igual a `to_jsonb(fila)` de PostgreSQL con zona UTC (prueba de integración).
   HALLAZGO de esa prueba: `datetime.isoformat()` escribe siempre 6 cifras de microsegundos y PostgreSQL quita los
-  ceros de la derecha (`.16004`, no `.160040`); `planes` usa `marca_como_postgresql`. Los módulos `auditoria`,
-  `actividad`, `cruces` y `requerimientos` (`escalado_at`) usan `isoformat()` (p. ej.
-  `modules/auditoria/infraestructura/repositorio_bd.py:29`): misma hora, texto distinto al de la 3.0 cuando los
-  microsegundos terminan en cero. No se cambió aquí (fuera de B-36); se reporta para decidir.
+  ceros de la derecha (`.16004`, no `.160040`); `marca_como_postgresql`
+  escribe igual que PostgreSQL, y la usan todos los módulos (AD-33, §26.1).
 - `v19`, `v20`, `v28`, `v31` siempre `true` (el esquema conocido ya tiene 19, 20, 28 y 31); `traslados` nunca `null`.
 - Salidas reales (7-dic-2026, PostgreSQL 17.12 local en 54329, `CE_EXIGIR_BD=1`, lista blanca de SQL encendida en las
   pruebas de la API): sin base `1652 passed, 9 xfailed` (tras agregar las 3 rutas a `tests/contrato/test_openapi.py`;
@@ -1680,7 +1678,7 @@ Pydantic (FastAPI lee el cuerpo entero, sin tope de bytes); 4 son binarias y ya 
   del enrutador; una dirección que no coincide con ninguna ruta usa el de defecto. Sin tabla cargada, el middleware no
   atiende (negar por defecto).
 - **Por qué 2 MiB por defecto:** el mayor cuerpo JSON «normal» que admiten los esquemas (texto solo ASCII) es el de
-  `PUT /api/v1/planes/plan/{plan_id}`: 602 289 bytes (cálculo de `tests/contrato/test_topes_cuerpo.py`). 2 MiB lo
+  `PUT /api/v1/planes/{plan_id}`: 602 289 bytes (cálculo de `tests/contrato/test_topes_cuerpo.py`). 2 MiB lo
   cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8).
 - Se descartó el `max_body_size` que trae FastAPI 0.165.0 (`fastapi/_body_limit.py`): su respuesta cuando la ruta no
   lee el cuerpo es texto plano «Content Too Large» desde fuera del registro y del CORS (sin `X-Request-ID` ni formato
@@ -1690,13 +1688,13 @@ Pydantic (FastAPI lee el cuerpo entero, sin tope de bytes); 4 son binarias y ya 
 
 | Ruta | Tope | Por qué |
 |---|---|---|
-| 33 rutas JSON | 2 MiB (defecto, `CE_TOPE_CUERPO_BYTES`) | §22.2 |
+| Las demás rutas JSON | 2 MiB (defecto, `CE_TOPE_CUERPO_BYTES`) | §22.2 |
 | `POST /api/v1/planes/importaciones` | 24 641 536 bytes (23,5 MB) = 5000 × 4 KiB + 500 × 8 KiB + 64 KiB | `TOPE_BYTES_IMPORTACION` (`planes/dominio/parte4.py`). El máximo de los esquemas (más de 2 GB) no sirve de tope. Medido en la carga de paridad de la 3.0 (`tests/unit/paridad_importar.json`, ficticia): acción de 336-473 bytes, hallazgo sin acciones 193-308, plan 542-923 (medición del validador del PR #138, JSON compacto y con espacios; el implementador había anotado 420-472, 226 y 537: la conclusión no cambia). Con 4 KiB por acción (unas 9 veces la medida), 8 KiB por hallazgo y 64 KiB del plan cabe un plan con los topes máximos (500 hallazgos, 5000 acciones). Mensaje: «El archivo es demasiado grande para importarlo de una vez: divídalo». Por verificar: el tamaño de un plan F14 real |
 | `POST /api/v1/historico/cargas` | 51 200 000 bytes (48,8 MB) = 50 000 filas × 1 KiB | `TOPE_BYTES_CARGA` (`historico/api/rutas.py`). Medido: las 2568 filas ficticias de `datos/demo/historico.json`, con la forma de `FilaHistoricoEntrada`, miden 658 bytes por fila; los 3 Excel reales suman 3568 registros (unos 2,3 MB, más que el tope por defecto). Mensaje: «La carga es demasiado grande para enviarla de una vez: cárguela por vigencias» |
 | `PUT /api/v1/catalogos/dependencias/{dependencia_id}/plantilla` | 5 MiB | el tope que ya tenía (`TAMANO_MAXIMO_PLANTILLA`), con su mismo mensaje de la 3.0 |
-| `POST /api/v1/planes/acciones/{accion_id}/avances` | 10 MiB | ídem (`TAMANO_MAXIMO_SOPORTE`, «El PDF supera 10 MB») |
-| `POST /api/v1/planes/documentos` | 50 MiB | ídem (`TAMANO_MAXIMO_DOCUMENTO`, «El archivo supera 50 MB») |
-| `POST /api/v1/requerimientos/{requerimiento_id}/cierre` | 10 MiB | ídem (`TAMANO_MAXIMO_SOPORTE` de requerimientos, «El PDF supera los 10 MB») |
+| `POST /api/v1/planes/acciones/{accion_id}/avances` | 10 MiB + 64 KiB de datos (§26.2) | ídem (`TAMANO_MAXIMO_SOPORTE`, «El PDF supera 10 MB») |
+| `POST /api/v1/planes/documentos` | 50 MiB + 64 KiB de datos | ídem (`TAMANO_MAXIMO_DOCUMENTO`, «El archivo supera 50 MB») |
+| `POST /api/v1/requerimientos/{requerimiento_id}/cierre` | 10 MiB + 64 KiB de datos | ídem (`TAMANO_MAXIMO_SOPORTE` de requerimientos, «El PDF supera los 10 MB») |
 
 Las 4 rutas binarias conservan además su lectura por partes con tope (defensa en profundidad); ahora el 413 llega
 también antes de la sesión. Cambio visible: un cuerpo mayor que el tope en una de esas rutas, enviado sin sesión o sin
@@ -2177,3 +2175,86 @@ la recomendación de la revisión sigue en pie: `CE_BD_POOL_MIN` mayor que 1 (se
   verificar en B-43, igual que si el pooler acepta `DISCARD ALL` y `application_name`). Lo que protege de verdad sigue
   siendo que todo lo del usuario es local a la transacción. Ahora esa limpieza ya no hace esperar al usuario; quitarla o
   cambiarla según el modo del pooler se decide con la prueba real (B-43), con una prueba en `backend/tests/prueba_real/`.
+
+## 26. Fechas, datos en la dirección, tope general de peticiones y nombres de rutas (AD-33, AD-34, AD-36, AD-39 y AD-40; 16-dic-2026; implementador; **sin validar**)
+
+### 26.1 AD-33 · una sola forma de escribir fecha y hora
+
+Toda marca de tiempo sale con el texto que entrega PostgREST (`2026-07-01T15:00:00.16004+00:00`, sin ceros a la derecha):
+`shared/fechas.py`, usada por `actividad`, `auditoria`, `cruces`, `planes`, `requerimientos` y `sistema`. El comparador de
+paridad ya no perdona los ceros de más: una diferencia de forma lo hace fallar.
+
+### 26.2 AD-34 · nada de texto en la dirección
+
+La dirección completa suele quedar escrita en los registros de los servidores intermedios. En ella solo van
+identificadores, números y el nombre de una copia de seguridad, que es una fecha; una prueba recorre el contrato y falla
+si aparece otro texto (`tests/unit/test_datos_y_archivo.py`).
+
+* **Subidas** (cierre, avance, plan firmado, documento): los datos y el archivo van juntos en el cuerpo.
+  `Content-Type: application/vnd.control-entes.datos-y-archivo`; la primera línea es el JSON con los datos (hasta 64 KiB) y,
+  tras el salto de línea, los bytes del archivo (nada = sin archivo). `core/datos_y_archivo.py` y, en la 3.0,
+  `datosYArchivo` (`frontend/src/datos/api/http.ts`). Se descartaron `multipart` (otra biblioteca), base64 (un tercio más de
+  tamaño) y subir en dos pasos (deja archivos sueltos si falla el segundo).
+* **Lecturas que llevan un texto** (`planes/informes/buscar`, `planes/archivos/contenido`, `requerimientos/soportes/enlace`):
+  `POST` con JSON. Solo leen: la 3.0 las repite en Supabase si el backend falla y el monitor no las cuenta como escritura.
+* **Compatibilidad:** una 3.0 anterior que use la forma vieja recibe 422 con `errores`, 404 o 405. Las tres le dicen que
+  nada se guardó, así que lo hace por Supabase: ni error para el usuario ni doble registro. Hoy ningún grupo está encendido.
+* **Límite:** los enlaces temporales de Storage llevan la ruta del archivo en la dirección porque así los firma Supabase.
+
+### 26.3 AD-36 · tope general de peticiones (`core/limite_peticiones.py`)
+
+Cada persona tiene una reserva que se gasta con cada petición y se recarga sola. Se reconoce por el usuario del token **ya
+verificado**; sin sesión válida cuenta la dirección IP. Pasado el tope: 429 `demasiadas_solicitudes`, `Retry-After` y
+«Se hicieron demasiadas solicitudes en muy poco tiempo. Esta no se realizó: espere N segundos y vuelva a intentarlo.», sin
+leer el cuerpo ni ejecutar nada.
+
+| Quién | Por minuto | Seguidas | Variable |
+|---|---|---|---|
+| Persona con sesión | 600 | 300 | `CE_LIMITE_USUARIO_MINUTO`, `CE_LIMITE_USUARIO_RAFAGA` |
+| Dirección IP sin sesión válida | 600 | 1500 | `CE_LIMITE_IP_MINUTO`, `CE_LIMITE_IP_RAFAGA` |
+
+Importar un plan y cargar el histórico gastan 20; subir un archivo, 5; lo demás, 1.
+
+**Cálculo** (peticiones contadas leyendo las pantallas de `frontend/src/features`; lo repite
+`tests/unit/test_limite_peticiones.py`):
+
+| Uso | Peticiones | Frente al tope |
+|---|---|---|
+| Abrir el Centro de mando | 7 u 8 | la reserva alcanza para abrirlo unas 37 veces seguidas |
+| Importar un plan con su copia | unas 6, que gastan 30 | 10 % de la reserva |
+| Cargar el histórico y volver a verlo | unas 5, que gastan 25 | 8 % |
+| Recorrer las 15 pantallas sin nada en memoria | unas 100 | 33 % |
+| Escalar los 204 requerimientos de hoy, uno tras otro | 204 | caben en la reserva aunque fueran instantáneas |
+| Evaluar un plan de 500 hallazgos o verificar cientos de archivos, uno tras otro | 1 por registro | a más de 0,1 s cada una, la recarga las cubre; si fueran más rápidas, caben las primeras 300 y luego 10 por segundo |
+| 240 personas a las que se les vence la sesión a la vez, desde una sola IP | 240 × 6 = 1440 | caben en las 1500 |
+
+La prueba de carga con 240 usuarios hizo 69,4 peticiones por segundo entre todos: 0,3 por persona, frente a 10 permitidas. Esa
+prueba sube estas variables al máximo porque sus usuarios virtuales comparten siete cuentas.
+
+* **Orden:** dentro del CORS (la 3.0 puede leer el 429) y del monitor (un grupo apagado responde su 503 y todos vuelven a
+  Supabase), y fuera del tope de tamaño. El token se verifica una sola vez por petición.
+* **No cuentan** `/salud`, `/salud/lista`, el permiso previo del navegador (CORS) ni el interruptor, que responde de memoria.
+* **Memoria:** un número por persona, como máximo 10 000 personas y 10 000 direcciones; al llenarse sale quien lleva más tiempo
+  sin pedir. Menos de 5 MB por tabla, medido en la prueba.
+* **Dos procesos:** cada uno cuenta lo suyo, sin base ni archivos compartidos. El tope real queda entre una y dos veces el
+  configurado: nunca es más estricto. Sirve para frenar abusos, no para contar con exactitud.
+* **Detrás de un proxy:** `X-Forwarded-For` la escribe cualquiera, así que por defecto se ignora. `CE_PROXIES_CONFIABLES=N` dice
+  cuántos intermediarios propios hay y toma la dirección N-ésima desde el final, que es la que escribió el primero de ellos; lo
+  que invente el cliente queda antes y no cuenta. Sin configurarla, quienes no tienen sesión comparten la dirección del proxy;
+  a quien tiene sesión no le afecta. IPv6 se agrupa por red /64.
+* **En la 3.0:** el 429 es un error que se muestra (`ErrorDemasiadas`, `datos/api/cliente.ts`). No se repite en Supabase, no
+  apaga el módulo y ninguna lectura lo convierte en una lista vacía ni en un archivo que «falta».
+* **Los cuatro límites por operación** (verificar la cadena, cargar el histórico, resumen y respaldos) siguen igual y son más
+  estrictos.
+* **Lo que no resuelve:** una avalancha desde muchas direcciones la frena el servidor de entrada de DATIC, no la aplicación.
+  Por debajo del tope, FastAPI lee el cuerpo antes de revisar la sesión (§22).
+
+### 26.4 AD-39 · archivos sin registro
+
+Procedimiento en `INSTALACION_SERVIDOR.md` §8.1, con una consulta de solo lectura que prueba la integración. **Pendiente de
+decisión (Erika y DATIC):** si se borran. Recomendación: no borrar por ahora y revisar cada mes.
+
+### 26.5 AD-40 · nombres de las rutas de planes
+
+`/planes/plan`, `/hall`, `/acc` y `/tras` pasan a `/planes`, `/planes/hallazgos`, `/planes/acciones` y `/planes/traslados`, como
+las demás. Se cambia ahora porque ningún grupo está encendido; después costaría mantener dos nombres.

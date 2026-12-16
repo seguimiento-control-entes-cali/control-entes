@@ -234,7 +234,7 @@ def _entorno_backend(args: argparse.Namespace, url_bd: str, jwks_url: str, base:
             "CE_BD_POOL_MAX": str(args.pool_max),
             "CE_NIVEL_REGISTRO": "WARNING",
             # AD-36: todos los usuarios virtuales comparten pocas cuentas y una dirección; aquí se mide el servidor, no
-            # el tope por persona (ese cálculo está en DISENO_BACKEND §27.2).
+            # el tope por persona (ese cálculo está en DISENO_BACKEND §26.3).
             "CE_LIMITE_USUARIO_MINUTO": "1000000",
             "CE_LIMITE_USUARIO_RAFAGA": "1000000",
             "CE_LIMITE_IP_MINUTO": "1000000",

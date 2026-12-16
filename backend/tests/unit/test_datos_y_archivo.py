@@ -1,4 +1,4 @@
-"""AD-34 (DISENO_BACKEND §27): los datos de una subida viajan con el archivo en el cuerpo, nunca en la dirección."""
+"""AD-34 (DISENO_BACKEND §26): los datos de una subida viajan con el archivo en el cuerpo, nunca en la dirección."""
 
 from __future__ import annotations
 

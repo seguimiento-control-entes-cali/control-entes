@@ -1,4 +1,4 @@
-"""Subir un archivo con sus datos SIN ponerlos en la dirección (AD-34; DISENO_BACKEND §27).
+"""Subir un archivo con sus datos SIN ponerlos en la dirección (AD-34; DISENO_BACKEND §26).
 
 La dirección completa queda en el registro de los servidores intermedios (proxy, balanceador) y en el historial de
 herramientas de red; la descripción de un avance o el nombre de un archivo pueden traer datos personales. Por eso los

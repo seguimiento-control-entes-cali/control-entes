@@ -307,6 +307,7 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar el PR #189 (D-01 a D-04, celular oculto, Actividad y QA-4) contra las políticas 28 a 54: 35 mutaciones; corrigió el borrado del PDF cuando no es seguro que la base lo rechazó, el borrado definitivo sin permiso que decía «eliminado» y el inventario de archivos sin orden; huellas del backend al día | `fix/camino-directo-16dic`, PR #189 |
 | 16-dic-2026 | Implementador | Opus | B-53 y B-55: monitor con apagado por grupo, vuelta atrás ensayada (dos procesos, reinicio, pestaña abierta) y corrección de dos casos de doble ejecución (funciones sin respuesta y 503 de un intermediario) | `feat/b53-monitor` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #191 (B-53 y B-55): caminos de doble escritura, carreras, disco lleno, abuso y costo de la cadena; corrigió que cualquier cuenta pudiera apagar un grupo con un carácter nulo, el reencendido con el disco lleno y el conteo que crecía sin fin | `feat/b53-monitor`, PR #191 |
+| 16-dic-2026 | Implementador | Opus | AD-33, AD-34, AD-36, AD-39 y AD-40: un solo formato de fecha, datos de las subidas en el cuerpo, tope general de peticiones por persona, manual de archivos sin registro y nombres de rutas de planes | `fix/backend-ad33-40` |
 
 ## Excluido (no es de este proyecto)
 

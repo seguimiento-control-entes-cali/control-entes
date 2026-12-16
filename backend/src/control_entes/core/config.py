@@ -82,7 +82,7 @@ VAR_MONITOR_MODO: Final = "CE_MONITOR_MODO"
 MODOS_MONITOR: Final[tuple[str, ...]] = ("apagado", "encendido")
 # Directorio que comparten los procesos del servidor; si se conserva entre reinicios, el estado también
 VAR_MONITOR_DIRECTORIO: Final = "CE_MONITOR_DIRECTORIO"
-# AD-36 (DISENO_BACKEND §27): tope general de peticiones, por proceso (core/limite_peticiones.py).
+# AD-36 (DISENO_BACKEND §26): tope general de peticiones, por proceso (core/limite_peticiones.py).
 # Intermediarios PROPIOS que agregan X-Forwarded-For delante del backend. 0 (por defecto) = no se le cree a nadie.
 VAR_PROXIES: Final = "CE_PROXIES_CONFIABLES"
 _VERDADEROS: Final = ("1", "true", "si", "sí")
@@ -141,7 +141,7 @@ VARIABLES_DEL_MONITOR: Final[Mapping[str, tuple[str, int, int]]] = {
 
 @dataclass(frozen=True, slots=True)
 class ConfigLimites:
-    """Tope general de peticiones (cómo se calculó: DISENO_BACKEND §27.2)."""
+    """Tope general de peticiones (cómo se calculó: DISENO_BACKEND §26.3)."""
 
     usuario_minuto: int = 600
     usuario_rafaga: int = 300

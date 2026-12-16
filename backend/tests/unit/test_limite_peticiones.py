@@ -1,4 +1,4 @@
-"""AD-36 (DISENO_BACKEND §27): tope general de peticiones por persona y, sin sesión, por dirección IP."""
+"""AD-36 (DISENO_BACKEND §26): tope general de peticiones por persona y, sin sesión, por dirección IP."""
 
 from __future__ import annotations
 
@@ -253,7 +253,7 @@ def test_los_pesos_son_de_rutas_que_existen() -> None:
 
 
 def test_el_uso_normal_no_llega_al_tope() -> None:
-    """Las cuentas de DISENO_BACKEND §27.2, en el peor caso: todo en el mismo instante y con un solo proceso."""
+    """Las cuentas de DISENO_BACKEND §26.3, en el peor caso: todo en el mismo instante y con un solo proceso."""
     persona = ConfigLimites()
     sin_reloj = Reservas(persona.usuario_minuto, persona.usuario_rafaga, reloj=lambda: 0.0)
     recorrer_todo = 100  # las 15 pantallas, una tras otra, sin nada en memoria

@@ -40,8 +40,8 @@ podía escribir su causa ni sus acciones.
   plan ya suscrito no se puede corregir después. En el PDF se elige por hallazgo, como siempre.
 - **Dependencia y alcalde:** ven el nombre de la dependencia; no tienen la ventana para cambiarlo.
 
-El backend acepta `dependencia_id` en `POST /planes/hall` (obligatorio en el cuerpo; admite nulo, como la base) y en
-`PUT /planes/hall/{id}`. Quién puede y cuándo lo decide la base; el backend devuelve su mensaje.
+El backend acepta `dependencia_id` en `POST /planes/hallazgos` (obligatorio en el cuerpo; admite nulo, como la base) y en
+`PUT /planes/hallazgos/{id}`. Quién puede y cuándo lo decide la base; el backend devuelve su mensaje.
 
 ## 3. Hallazgos validados sin dependencia: lo que la base impide
 

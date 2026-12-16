@@ -1,4 +1,4 @@
-"""Un solo formato de fecha y hora en toda la API, igual al de PostgREST (AD-33; DISENO_BACKEND §27)."""
+"""Un solo formato de fecha y hora en toda la API, igual al de PostgREST (AD-33; DISENO_BACKEND §26)."""
 
 from __future__ import annotations
 

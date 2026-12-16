@@ -1,4 +1,4 @@
-"""AD-33 (DISENO_BACKEND §27): toda fecha y hora sale con el texto de PostgREST, en TODOS los módulos.
+"""AD-33 (DISENO_BACKEND §26): toda fecha y hora sale con el texto de PostgREST, en TODOS los módulos.
 
 Que ``marca_como_postgresql`` escribe lo mismo que ``to_jsonb`` lo prueba la base real en
 ``tests/integracion/test_planes_api.py``; aquí, que cada módulo la usa (``isoformat`` escribiría ``.160040``)."""
