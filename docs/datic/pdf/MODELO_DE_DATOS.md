@@ -7,7 +7,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **52 scripts**, del `01` al `54`, sin el `11` (datos reales) ni el `35`
+  idempotente y con verificación al final. Existen **53 scripts**, del `01` al `55`, sin el `11` (datos reales) ni el `35`
   (reservado). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
   contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave).
@@ -30,7 +30,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | Políticas RLS                           | 62       | Más 13 políticas sobre `storage.objects` (archivos)                     |
 | Permisos sobre tablas / sobre funciones | 71 / 74  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 54
+### 2.1 Qué agregan los scripts 43 y 45 a 55
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -45,6 +45,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 52 · auditoría de la configuración  | Cada cambio de un ajuste de Configuración queda en la auditoría; las marcas de las tareas automáticas no.                                        |
 | 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo. La app la llama antes de entregar cada archivo.                           |
 | 54 · permisos mínimos               | La sesión anónima no tiene permisos sobre tablas, vistas ni secuencias; las cuentas solo conservan los de datos, gobernados por las políticas.    |
+| 55 · dependencia del hallazgo validado y funciones nuevas (`55_dependencia_validado_y_funciones.sql`) | Control Interno o el Super administrador completan la dependencia que le falta a un hallazgo validado; una función nueva no queda ejecutable por todos. | Ninguna. | Reemplaza `pm_hallazgos_integridad_guard()`. | Ninguno. | Permisos por defecto de las funciones que cree `postgres`: solo el dueño y `service_role`. |
 
 ## 3. Convenciones del modelo
 

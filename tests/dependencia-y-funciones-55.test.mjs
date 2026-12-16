@@ -372,16 +372,16 @@ for (const [nombre, sin] of [
   const d = await base(['24', '37']);
   const r = (await d.exec(SIN_DEP)).at(-1).rows;
   eq(
-    Object.fromEntries(r.map(x => [x.numero, [Number(x.acciones), x.propuesta !== null && x.propuesta === x.dependencias_de_sus_acciones, x.como_se_completa]])),
+    Object.fromEntries(r.map(x => [x.numero, [Number(x.acciones), x.propuesta && x.propuesta === x.dependencias_de_sus_acciones, x.como_se_completa]])),
     {
       1: [2, true, 'se completa con el script 55'],
-      2: [2, false, 'se completa con el script 55'],
-      3: [0, false, 'se completa con el script 55'],
-      4: [1, false, 'primero la dependencia de sus acciones'],
-      6: [0, false, 'Control Interno lo devuelve y la asigna'],
-      7: [0, false, 'se asigna al editar el hallazgo'],
-      8: [0, false, 'se asigna al editar el hallazgo'],
-      9: [0, false, 'se completa con el script 55']
+      2: [2, null, 'se completa con el script 55'],
+      3: [0, null, 'se completa con el script 55'],
+      4: [1, null, 'primero la dependencia de sus acciones'],
+      6: [0, null, 'Control Interno lo devuelve y la asigna'],
+      7: [0, null, 'se asigna al editar el hallazgo'],
+      8: [0, null, 'se asigna al editar el hallazgo'],
+      9: [0, null, 'se completa con el script 55']
     },
     'lista los que faltan, cómo se completa cada uno y propone solo cuando todas las acciones son de la misma dependencia'
   );
