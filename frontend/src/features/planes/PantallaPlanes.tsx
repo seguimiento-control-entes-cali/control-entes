@@ -1526,11 +1526,13 @@ function DetallePlan({
   } else {
     const secciones = hall
       .map(h => {
+        // «Sin dependencia asignada» también encuentra el hallazgo sin dependencia (con todas sus acciones)
+        const hallSinDep = ctx.edita && fEst === 'sindep' && !h.dependencia_id && !fDep && !q;
         const l = accAll
           .filter(a => a.hallazgo_id === h.id)
           .sort((a, b) => (a.orden || 0) - (b.orden || 0))
-          .filter(accOk);
-        if ((fEst || fDep || q) && !l.length) return null;
+          .filter(a => hallSinDep || accOk(a));
+        if (!hallSinDep && (fEst || fDep || q) && !l.length) return null;
         return (
           <SeccionHallazgo
             key={h.id}

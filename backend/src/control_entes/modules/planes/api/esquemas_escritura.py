@@ -102,8 +102,8 @@ class PlanCambios(BaseModel):
 
 # --- hallazgo (pm_hallazgos) -------------------------------------------------------------------------------------
 class HallazgoNuevo(BaseModel):
-    """``VentanaHallazgo`` al crear (``Formularios.tsx``). ``dependencia_id``: la dependencia que lo formula; la base admite
-    nulo (``18:11``) y la ventana la pide siempre."""
+    """``VentanaHallazgo`` al crear (``Formularios.tsx``). ``dependencia_id``: la dependencia que lo formula; la base
+    admite nulo (``18:11``) y la ventana la pide siempre."""
 
     model_config = _CERRADO
 

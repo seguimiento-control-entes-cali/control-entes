@@ -64,8 +64,8 @@ INEXISTENTE = _id(0xFFFFF)
 
 # Textos de la base (scripts 13, 19, 28 y 40), tal cual.
 YA_ENVIADO = "El hallazgo ya fue enviado a Control Interno o validado: no se puede modificar"  # 40:159
-DEPENDENCIA_FIJA = (
-    "La dependencia del hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o"  # 50:151
+DEPENDENCIA_FIJA = (  # 50:151
+    "La dependencia del hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o"
     " devuelto"
 )
 CAUSA_DE_LA_DEPENDENCIA = "El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve"
@@ -458,9 +458,7 @@ async def test_control_interno_crea_un_hallazgo_que_nace_en_borrador_sin_causa(e
 @pytest.mark.parametrize("rol", ["ci", "admin"])
 async def test_se_crea_con_dependencia_y_esa_dependencia_lo_formula_y_lo_envia(e: Entorno, rol: str) -> None:
     dep_a = e.base.cuentas["secA"].dependencia_id
-    r = await e.cliente.post(
-        f"{API}/hall", json=_hallazgo(numero=f"DEP-{rol}", dependencia_id=dep_a), headers=e.h(rol)
-    )
+    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero=f"DEP-{rol}", dependencia_id=dep_a), headers=e.h(rol))
     assert r.status_code == 201, r.text
     await _formular_y_enviar(e, r.json()["id"], dep_a)
 
@@ -470,11 +468,9 @@ async def _formular_y_enviar(e: Entorno, hallazgo: str, dep: int | None) -> None
     cuerpo = {"causa_metodo": "cinco_porques", "causa_raiz": "Causa raíz ficticia", "causa_detalle": {}}
     r = await e.cliente.put(f"{API}/hall/{hallazgo}", json=cuerpo, headers=e.h("enlA"))
     assert r.status_code == 200, r.text
-    r = await e.cliente.post(
-        f"{API}/acc", json=_accion(hallazgo_id=hallazgo, dependencia_id=dep), headers=e.h("enlA")
-    )
+    r = await e.cliente.post(f"{API}/acc", json=_accion(hallazgo_id=hallazgo, dependencia_id=dep), headers=e.h("enlA"))
     assert r.status_code == 201, r.text
-    r = await e.cliente.post(f"{API}/hall/{hallazgo}/envio", headers=e.h("enlA"))
+    r = await e.cliente.post(f"{API}/hallazgos/{hallazgo}/envio", headers=e.h("enlA"))
     assert r.status_code in (200, 204), r.text
     fila = await e.fila("pm_hallazgos", hallazgo)
     assert fila is not None

@@ -61,6 +61,11 @@ describe.each(['control.interno.demo@cali.gov.co', 'admin.demo@cali.gov.co'])('%
     expect(confirmar).toHaveBeenCalledTimes(1);
     expect(await (await seccion('1')).findByText('Sin dependencia asignada')).toBeTruthy();
     expect(screen.getByText('1 hallazgo sin dependencia')).toBeTruthy();
+    // El filtro que ya existía lo encuentra, aunque no tenga acciones
+    poner(screen.getByLabelText('Estado'), 'sindep');
+    expect(screen.getByText('Hallazgo 1')).toBeTruthy();
+    expect(screen.queryByText('Hallazgo 2')).toBeNull();
+    poner(screen.getByLabelText('Estado'), '');
     // Sin análisis ni acciones, asignarla no necesita confirmación
     ({ v, dep } = await editar('1'));
     poner(dep, SALUD);
@@ -139,5 +144,5 @@ it('la dependencia ve a quién le corresponde, sin poder cambiarlo', async () =>
   fireEvent.click(await screen.findByRole('button', { name: /^Formular hallazgo/ }, { timeout: 8000 }));
   expect((await seccion('1')).getAllByText(/Salud/).length).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Editar hallazgo' })).toBeNull();
-  expect(screen.queryByText('Sin dependencia asignada')).toBeNull();
+  expect((await seccion('1')).queryByText('Sin dependencia asignada')).toBeNull();
 });
