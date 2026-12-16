@@ -6,11 +6,12 @@ diciembre de 2026.
 Este documento describe la base de datos tal como la dejan los scripts del repositorio. Reemplaza, para DATIC, a
 `docs/MODELO_DE_DATOS.md` (más antiguo y sin diagrama). **Estado al 9 de diciembre de 2026.**
 
-**Alcance.** La huella vigente del esquema (scripts 01 a 51) cuenta 27 tablas, 3 vistas, 80 índices, 334 columnas,
+**Alcance.** La huella vigente del esquema (scripts 01 a 51, sin el 50) cuenta 27 tablas, 3 vistas, 80 índices, 334 columnas,
 57 funciones, 47 disparadores, 60 políticas, 124 restricciones, 70 permisos sobre tablas y 92 de ejecución de
 funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
 tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 51 está
-resumido en la sección 2.1.
+resumido en la sección 2.1. Los scripts 52 y 53 suman la tabla `descargas`, dos políticas y cuatro disparadores: 28 tablas,
+62 políticas y 51 disparadores.
 
 ## 1. De dónde sale cada dato de este documento
 

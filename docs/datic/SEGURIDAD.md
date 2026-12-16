@@ -41,7 +41,7 @@
 | Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (27; 28 con la tabla `descargas` del script 53); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
 | Archivos (PDF)                 | **Cubierto**                                          | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Cada cuenta lee solo los PDF de su dependencia (S-1, script 46); una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` se rechaza (script 47) (§4.3).                              |
 | Secretos                       | **Cubierto**                                          | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                      |
-| Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) listos y probados en el repositorio; se aplican al ejecutarlos en Supabase y la 3.0 debe llamar a la función (§6). |
+| Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) aplicados en la base de prueba y en producción. Falta que la 3.0 llame a la función para que cada descarga quede (§6). |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**                  | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                    |
 | Cabeceras y CSP                | **No implementado**                                   | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                                                                    |
 | Fuerza bruta                   | **Cubierto por Supabase Auth, sin bloqueo de cuenta** | Supabase limita por dirección IP el inicio de sesión (150 cada 5 min), la verificación del código de dos pasos (15 por minuto) y los correos; no documenta bloqueo de cuentas. El backend no recibe contraseñas (§7.7).                                                            |
@@ -63,11 +63,11 @@
   apagado** en prueba y producción (`disable_signup: true`; un intento responde HTTP 422 `signup_disabled`); (2) **script
   45** (`supabase/45_cuentas_nuevas_inactivas.sql`, 8/8 verificaciones): toda cuenta nueva nace **inactiva** y sin rol hasta
   que el Super administrador la active. Las cuentas se crean **solo por invitación** desde Gestión de cuentas.
-- **S-3 · Media · corrección lista en el repositorio.** En la base instalada hoy, `config` no tiene disparador de auditoría
+- **S-3 · Media · corregido en la base; falta la app.** Sin los scripts 52 y 53, `config` no tiene disparador de auditoría
   (lista de disparadores, §6.2): cambios del correo disciplinario, del umbral del semáforo o de las casillas de activación
   no quedan en la bitácora, y las descargas no se registran. El **script 52** (`supabase/52_auditoria_configuracion.sql`)
   audita cada cambio de ajuste de `config` y el **script 53** (`supabase/53_registro_descargas.sql`) crea el registro
-  auditado de descargas (§6.2, §6.4). Quedan por ejecutar en `control-entes-prueba` y producción, y la 3.0 debe llamar a
+  auditado de descargas (§6.2, §6.4). Están aplicados en `control-entes-prueba` y en producción; falta que la 3.0 llame a
   `registrar_descarga` antes de cada descarga.
 - **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore`) pero no `frontend/.env.local`, que es justamente el archivo
   que `frontend/.env.example` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
@@ -332,8 +332,8 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 - PDF de soporte: URL firmada de **300 s** (3.0: `frontend/src/datos/supabase/index.ts`; 2.6.2:
   `src/js/04-capa-de-datos.js`). Copias de seguridad: **120 s** (`index.ts`). Archivo documental: descarga
   directa con la sesión.
-- **Registro de descargas:** función `registrar_descarga(deposito, ruta)` del script 53 (§6.4). Hasta que se ejecute el
-  script y la 3.0 la llame, las descargas no quedan registradas.
+- **Registro de descargas:** función `registrar_descarga(deposito, ruta)` del script 53 (§6.4). El script está
+  aplicado en producción; hasta que la 3.0 la llame, las descargas no quedan registradas.
 
 ### 4.5 PDF obligatorio con huella al cerrar un requerimiento
 
@@ -452,8 +452,8 @@ agrega:
 
 Siguen sin registrarse las **lecturas** de datos en general (quién vio qué registro).
 
-Mientras los scripts 52 y 53 no se ejecuten en Supabase, siguen sin registrarse las descargas y los cambios de `config`
-(S-3).
+Los scripts 52 y 53 están aplicados en producción (`docs/backend/EJECUCION_SCRIPTS_52_53.md`): los cambios de `config` ya
+quedan en la bitácora. Las descargas empiezan a quedar cuando la 3.0 llame a `registrar_descarga` (S-3).
 
 ---
 
@@ -780,7 +780,7 @@ de datos personales y aviso de privacidad). Agenda completa: `docs/LEY_1581_READ
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                                      | Alta                                                                          | Jurídica y DATIC                                                                                            | Fuera del código                                                       |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                                     | Media                                                                         | **Hecho** con el script 45 (`supabase/45_*.sql`)                                                            | Ejecutado en prueba y producción                                       |
 | §8    | Moderadas en herramientas de desarrollo cuyo arreglo exige un cambio mayor (`eslint` 10, `vite-plugin-pwa`, `typescript-eslint`) | Baja                                                                          | Actualización en una tarea aparte; Dependabot, `npm audit`, `pip-audit`, Trivy y gitleaks corren en CI      | Validación independiente                                               |
-| S-3   | `config` sin auditoría                                                                                                           | Media                                                                         | Script 52 (hecho y probado en el repositorio)                                                               | Ejecutarlo en prueba y producción                                      |
+| S-3   | `config` sin auditoría                                                                                                           | Media                                                                         | Script 52, aplicado en producción | Ninguno para `config`; la 3.0 debe llamar a `registrar_descarga` |
 | §6.4  | Descargas de PDF no registradas                                                                                                  | Media                                                                         | Script 53 y función `registrar_descarga` (hechos y probados en el repositorio)                              | Ejecutarlo en prueba y producción; conectar la 3.0                     |
 | §1.3  | MFA solo obligatorio para el Super administrador                                                                                 | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                             | Decisión de la responsable                                             |
 | §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                                         | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                            | Aprobación de la responsable                                           |
