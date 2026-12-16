@@ -8,8 +8,8 @@ a 2, con cuánta memoria y cuántas conexiones, en ``docs/backend/INSTALACION_SE
 Por qué no basta ``uvicorn --workers``: con varios procesos, uvicorn repone al que muere. Un error de configuración
 termina el proceso con código 2 y lo repondría sin fin, con el contenedor «vivo» y sin atender a nadie. Por eso la
 configuración se revisa aquí, antes de crear ningún proceso, y si alguno no logra arrancar (por ejemplo, la base no
-acepta la conexión) el servidor entero termina con código 3, igual que con un solo proceso. Aquí no se importa ``main``: el
-proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la aplicación en memoria.
+acepta la conexión) el servidor entero termina con código 3, igual que con un solo proceso. Aquí no se importa ``main``:
+el proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la aplicación en memoria.
 """
 
 from __future__ import annotations
