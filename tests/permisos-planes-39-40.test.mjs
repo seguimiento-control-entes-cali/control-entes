@@ -54,9 +54,9 @@ async function nuevaBase(modo) {
   // Y el 50: su protección exige pm_importar del 39 y las guardas del 40.
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54'])
+      ? instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55'])
       : modo === 'con39'
-        ? instaladorSin(['40', '43', '44', '47', '49', '50', '51', '54'])
+        ? instaladorSin(['40', '43', '44', '47', '49', '50', '51', '54', '55'])
         : instaladorSin(['43', '51'])
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -1266,7 +1266,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54']));
+  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55']));
   const previa = await foto(d);
   const datos = async () =>
     (

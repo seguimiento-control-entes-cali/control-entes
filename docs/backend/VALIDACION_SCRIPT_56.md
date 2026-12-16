@@ -38,7 +38,8 @@ restauración, el arranque con varios procesos y el instalador.
 | Cuentas que ya no existen en `auth.users` | El perfil y las descargas conservan el uuid |
 | ¿Puede quedar a medias? | No: una sola transacción, los disparadores se apagan solo dentro de ella y quedan encendidos al final. En `psql` se agrega `ON_ERROR_STOP=1`: sin él, la base tampoco cambia, pero la orden termina como si nada |
 | Quién usa `respaldo_lote` | Solo `service_role`; `anon` y `authenticated` reciben «permission denied», antes y después del 55 |
-| Orden con el 54 y el 55 | Probado 55→56, 56→55 y sin el 54: verificaciones en `true`. El 56 da sus permisos de forma expresa |
+| Orden con el 54 y el 55 | Probado 55→56, 56→55 y sin el 54: verificaciones en `true`. Sobre una base como producción con el 55 ya puesto, los permisos quedan idénticos a los de antes |
+| ¿El 55 deja ciega la prueba del 56? | No: `respaldo_lote` ya existe (23) y conserva sus permisos. Además la prueba se los da a todos y se los quita a `service_role` antes de repetir el 56, y quitar el `revoke` la hace fallar |
 | Repetición, guarda y reversa | Se repite; ante una función desconocida no cambia nada; la reversa devuelve la del 23 letra por letra. Sin «drop» ni «truncate» en ninguno de los tres archivos |
 | Función nueva sin el 56 | La copia diaria sale completa menos `descargas` y deja un aviso. Con el 56 y la función anterior: nada cambia |
 | Cifrado | La parte que cifra no cambia; la copia sale cifrada si existe `RESPALDO_CLAVE` |
@@ -76,6 +77,6 @@ siguen restaurando.
 
 - La función no se ejecutó en el entorno de Supabase: lo comprueban los pasos 5 y 6 en la base de prueba.
 - Cada copia manual ocupa uno de los 14 puestos y desplaza a la más antigua.
-- `--como-produccion` trae también los scripts que aún no se han ejecutado en producción (hoy el 54 y el 56).
+- `--como-produccion` trae también los scripts que aún no se han ejecutado en producción (hoy, al menos el 56).
 - Con 2 procesos, si uno muere mientras la base no acepta conexiones, termina el servidor entero y lo levanta el contenedor o Render.
 - Render con 2 procesos: por verificar. El valor por defecto es 1 y no cambia.

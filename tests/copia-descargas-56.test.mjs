@@ -235,7 +235,7 @@ await db.close();
 // ---------------------------------------------------------------------------------------------------------------------
 // 7a. Producción antes del 43 y sin el 24: sus copias no traen columnas que hoy son obligatorias (pm_planes.suscrito_nombre, config.avisos_activo…)
 const vieja = await abrirPglite('producción antes del 43');
-await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '56']));
+await vieja.exec(instaladorSin(['24', '37', '43', '50', '51', '52', '53', '54', '55', '56']));
 await vieja.exec(fs.readFileSync(path.join(RAIZ, 'tests', 'sql', 'datos_ficticios_respaldo.sql'), 'utf8'));
 await vieja.query('insert into auth.users (id, email) values ($1, $2)', [ADMIN, 'admin.ficticio@cali.gov.co']);
 const CV = await cadena(vieja);
@@ -273,6 +273,31 @@ for (const [donde, texto] of [['completa', leerScript('00_instalar_todo.sql')], 
   eq(await cadena(vieja), C0, '--sin-columnas: se restaura y la cadena es la de la copia');
 }
 await vieja.close();
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 8. Como se ejecuta de verdad: producción (sin el 24 ni el 37) con el 55 ya puesto, y el 56 desde su propio archivo
+// ---------------------------------------------------------------------------------------------------------------------
+{
+  const d = await abrirPglite('producción con el 55');
+  await d.exec(instaladorSin(['24', '37', '56']));
+  const quien = async () => Object.fromEntries((await d.query(`select r, has_function_privilege(r, 'public.respaldo_lote(text, text, integer, integer)', 'execute') as p from unnest(array['anon', 'authenticated', 'service_role']) r`)).rows.map(x => [x.r, x.p]));
+  // Con el 55, una función nueva nace sin ejecución para anon ni authenticated
+  await d.exec("begin; create function public.nueva_56() returns int language sql as 'select 1'");
+  eq((await uno(d, "select has_function_privilege('authenticated', 'public.nueva_56()', 'execute') as p")).p, false, 'la base de partida tiene el 55');
+  await d.exec('rollback');
+  eq(await previa(d), { estado_lote: 'antes del 56', descargas_existe: true, fuera_de_la_copia: 'descargas' }, 'lectura previa en producción con el 55');
+  const ANTES = (await uno(d, "select proacl::text as a from pg_proc where proname = 'respaldo_lote'")).a;
+  eq((await copiar(d, FRASE)).cuerpo.ok, true, 'función nueva antes del 56: la copia sale');
+  eq(await ejecutarYVerificar(d, S56), TODO, 'el 56 sobre el 55: las cuatro en true');
+  eq(await quien(), { anon: false, authenticated: false, service_role: true }, 'solo service_role lee la copia');
+  eq((await uno(d, "select proacl::text as a from pg_proc where proname = 'respaldo_lote'")).a, ANTES, 'permisos idénticos a los de antes');
+  await d.exec('set role service_role');
+  eq(JSON.parse((await uno(d, "select public.respaldo_lote('descargas', 'id', 0, 10) as r")).r), [], 'service_role la ejecuta');
+  await d.exec('reset role');
+  const { cuerpo } = await copiar(d, FRASE);
+  eq([cuerpo.cifrada, (await uno(d, "select count(*)::int as c from public.eventos_sistema where mensaje like 'Copia SIN%'")).c], [true, 1], 'con el 56 no hay avisos nuevos (el único es el de antes)');
+  await d.close();
+}
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`copia-descargas-56.test.mjs: ${n} verificaciones OK`);

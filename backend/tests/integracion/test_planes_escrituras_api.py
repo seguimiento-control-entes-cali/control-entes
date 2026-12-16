@@ -65,7 +65,7 @@ INEXISTENTE = _id(0xFFFFF)
 
 # Textos de la base (scripts 13, 19, 28 y 40), tal cual.
 YA_ENVIADO = "El hallazgo ya fue enviado a Control Interno o validado: no se puede modificar"  # 40:159
-DEPENDENCIA_FIJA = (  # 50:151
+DEPENDENCIA_FIJA = (  # scripts 50 y 55
     "La dependencia del hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o"
     " devuelto"
 )
@@ -495,14 +495,33 @@ async def test_hallazgo_sin_dependencia_no_se_formula_hasta_que_control_interno_
 
 
 @pytest.mark.parametrize("rol", ["ci", "admin"])
-async def test_la_base_no_deja_cambiar_la_dependencia_de_un_hallazgo_validado(e: Entorno, rol: str) -> None:
+async def test_la_dependencia_de_un_hallazgo_validado_solo_se_completa(e: Entorno, rol: str) -> None:
+    """Script 55: si ya la tiene no se cambia; si le falta (lo importado ya suscrito), se completa una vez."""
+    dep_a = e.base.cuentas["secA"].dependencia_id
+    dep_b = e.base.cuentas["secB"].dependencia_id
+    ruta = f"{API}/hall/{HX}"
     r = await e.cliente.put(f"{API}/hall/{HV}", json={"dependencia_id": None}, headers=e.h(rol))
     _error(r, 422, DEPENDENCIA_FIJA)
-    # ni siquiera asignarla cuando no tiene (así entra lo importado en un plan ya suscrito)
     await e.interno("update public.pm_hallazgos set dependencia_id = null where id = $1::uuid", HX)
     try:
-        dep_a = e.base.cuentas["secA"].dependencia_id
-        r = await e.cliente.put(f"{API}/hall/{HX}", json={"dependencia_id": dep_a}, headers=e.h(rol))
+        # la dependencia no se la asigna a sí misma, ni sirve una sin acciones, ni cambiar otro dato
+        sin_dependencia = await e.fila("pm_hallazgos", HX)
+        assert (await e.cliente.put(ruta, json={"dependencia_id": dep_a}, headers=e.h("secA"))).is_error
+        r = await e.cliente.put(ruta, json={"dependencia_id": dep_b}, headers=e.h(rol))
+        _error(r, 422, "La dependencia del hallazgo validado debe ser una de las que tienen acciones en él")
+        r = await e.cliente.put(ruta, json={"dependencia_id": dep_a, "descripcion": "Otro texto"}, headers=e.h(rol))
+        _error(
+            r,
+            422,
+            "El hallazgo ya está validado: complete solo la dependencia, sin cambiar otro dato en el mismo guardado",
+        )
+        assert await e.fila("pm_hallazgos", HX) == sin_dependencia
+        r = await e.cliente.put(ruta, json={"dependencia_id": dep_a}, headers=e.h(rol))
+        assert r.status_code == 200, r.text
+        fila = await e.fila("pm_hallazgos", HX)
+        assert fila is not None
+        assert (fila["dependencia_id"], fila["formulacion_estado"]) == (dep_a, "validado")
+        r = await e.cliente.put(ruta, json={"dependencia_id": dep_b}, headers=e.h(rol))
         _error(r, 422, DEPENDENCIA_FIJA)
     finally:
         await e.interno(
