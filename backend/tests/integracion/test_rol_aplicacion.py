@@ -211,7 +211,7 @@ async def test_la_lista_de_funciones_ejecutables_por_ce_app_es_la_revisada(
     puras = {f["proname"] for f in filas if not f["prosecdef"] and not f["trigger"]}
     assert definer == set(SECURITY_DEFINER_REVISADAS), "función security definer nueva: revisar V-03"
     assert puras == SIN_SECURITY_DEFINER_NI_DISPARADOR, "función nueva ejecutable por PUBLIC: revisar V-03"
-    assert any(f["trigger"] for f in filas)
+    assert [f["firma"] for f in filas if f["trigger"]] == [], "el script 54 les quitó EXECUTE: revisar la función nueva"
 
 
 async def test_sin_cambiar_de_rol_ce_app_no_ejecuta_ninguna_security_definer(
@@ -258,13 +258,34 @@ async def test_como_authenticated_las_seis_siguen_funcionando_sin_usuario(
 async def test_las_funciones_de_disparador_no_se_pueden_llamar_a_mano(
     como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:
-    llamadas = 0
-    for f in await _ejecutables(conexion_admin):
-        if f["trigger"]:
-            llamadas += 1
-            with pytest.raises(asyncpg.PostgresError, match=r"trigger|disparador"):
-                await como_app.execute(f"select {f['firma'].split('(')[0]}()")  # nombres que salen del catálogo
-    assert llamadas > 0
+    """Script 54: ni ce_app ni authenticated tienen EXECUTE sobre ninguna función de disparador de public."""
+    funciones = await conexion_admin.fetch(
+        "select proname from pg_proc where pronamespace = 'public'::regnamespace and prorettype = 'trigger'::regtype"
+    )
+    assert len(funciones) >= 11
+    for f in funciones:
+        llamada = f"select public.{f['proname']}()"  # nombres que salen del catálogo
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match="permission denied for function"):
+            await como_app.execute(llamada)
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match="permission denied for function"):
+            async with como_app.transaction():
+                await como_app.execute("set local role authenticated")
+                await como_app.execute(llamada)
+
+
+async def test_ce_app_como_authenticated_no_vacia_tablas(
+    como_app: asyncpg.Connection[asyncpg.Record], conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Script 54: TRUNCATE no pasa por la RLS ni por la auditoría; ninguna tabla de public lo permite."""
+    tablas = await conexion_admin.fetch(
+        "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1"
+    )
+    assert len(tablas) >= 27
+    for t in tablas:
+        with pytest.raises(asyncpg.InsufficientPrivilegeError, match="permission denied for table"):
+            async with como_app.transaction():
+                await como_app.execute("set local role authenticated")
+                await como_app.execute(f'truncate public."{t["relname"]}" cascade')  # nombres que salen del catálogo
 
 
 # --- los dos caminos de «cambiarse sin heredar» y la protección del script --------------------------------------
