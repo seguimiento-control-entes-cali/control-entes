@@ -24,6 +24,8 @@ PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción d
 PRUEBAS.push('auditoria-configuracion-52.test.mjs'); // script 52: los cambios de Configuración quedan en la auditoría encadenada (S-3, PGlite)
 PRUEBAS.push('registro-descargas-53.test.mjs'); // script 53: registro auditado de descargas con las reglas de lectura de cada depósito (S-3, PGlite)
 PRUEBAS.push('permisos-minimos-54.test.mjs'); // script 54: permisos mínimos de anon y de las cuentas, search_path en las funciones de disparador (QA-2, QA-5, PGlite)
+PRUEBAS.push('copia-descargas-56.test.mjs'); // script 56 (AD-43): descargas en la copia de seguridad, con el código real de la función respaldo (PGlite)
+PRUEBAS.push('instalar-como-produccion.test.mjs'); // generar-instalador.mjs --como-produccion: sin el 24 ni el 37 (AD-50, L-56; PGlite)
 PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la dependencia de un hallazgo validado y funciones nuevas sin ejecución para todos (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)

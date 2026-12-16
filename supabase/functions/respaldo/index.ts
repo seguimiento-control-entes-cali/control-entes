@@ -41,6 +41,8 @@ const TABLAS: [string, string][] = [
   ['pm_traslados', 'id'], ['pm_prorrogas', 'id'], ['archivo_documentos', 'id'], ['pm_informes_avance', 'id'],
   // script 24: avisos diarios de planes ya enviados
   ['pm_avisos', 'id'],
+  // script 53: registro de descargas (entra a la copia con el script 56, AD-43)
+  ['descargas', 'id'],
   ['eventos_sistema', 'id'], ['audit_log', 'id'], ['pm_restauraciones', 'audit_id']
 ];
 const CONSERVAR = 14; // cuenta TODAS las copias del depósito (también las manuales); ver docs/RESPALDOS.md
@@ -99,6 +101,7 @@ Deno.serve(async req => {
     const tablas: Record<string, unknown[]> = {}; // formato 2 y, en el 3, solo para el inventario de archivos
     const tablasTexto: Record<string, string> = {}; // formato 3: texto JSON de PostgreSQL, sin tocar
     const conteo: Record<string, number> = {};
+    const omitidas: string[] = []; // tablas que respaldo_lote de esta base todavía no admite (falta ejecutar un script)
     for (const [t, orden] of TABLAS) {
       const filas: unknown[] = [];
       const partes: string[] = [];
@@ -106,6 +109,8 @@ Deno.serve(async req => {
       for (let desde = 0; ; desde += LOTE) {
         if (version === 3) {
           const { data, error } = await db.rpc('respaldo_lote', { p_tabla: t, p_orden: orden, p_desde: desde, p_cantidad: LOTE });
+          // Función desplegada antes que el script que amplía respaldo_lote: no se pierde la copia diaria por una tabla
+          if (error && /no hace parte de la copia/.test(error.message)) { existe = false; omitidas.push(t); break; }
           if (error) throw new Error(`Tabla ${t}: ${error.message}`);
           if (data === null) { existe = false; break; } // la tabla aún no existe (script pendiente)
           const lote = JSON.parse(data as string) as unknown[]; // solo para contar y para el inventario
@@ -145,6 +150,8 @@ Deno.serve(async req => {
     };
     if (version === 2)
       await evento('aviso', 'Copia en formato 2: falta ejecutar supabase/23_respaldo_texto.sql', { motivo: prueba.error?.message ?? '' }, usuario);
+    if (omitidas.length)
+      await evento('aviso', `Copia SIN ${omitidas.join(', ')}: falta ejecutar supabase/56_copia_incluye_descargas.sql`, { omitidas }, usuario);
     const comprimido = await gzip(JSON.stringify(copia));
     const sinCifrar = problemaFrase(FRASE);
     const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);

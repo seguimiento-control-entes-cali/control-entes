@@ -475,7 +475,7 @@ Dependencias de **desarrollo** (no van en la app):
 | Pydantic (pydantic-core 2.50.5) | 2.14.4 | Validación de datos | Esquemas de entrada y salida | MIT | `backend/uv.lock:411`, `:426` |
 | uvicorn | 0.55.0 | Servidor de aplicaciones | Atender peticiones | BSD-3-Clause | `backend/uv.lock:598`; `backend/Dockerfile:40` |
 | asyncpg | 0.32.0 | Conector de PostgreSQL | Conexión a la base | Apache 2.0 | `backend/uv.lock:82` |
-| uv | 0.13.12 | Gestor de Python | Instalar con versiones exactas (`--locked`) | por verificar | `backend/Dockerfile:10`, `:21`, `:24` |
+| uv | 0.13.14 | Gestor de Python | Instalar con versiones exactas (`--locked`) | por verificar | `backend/Dockerfile:10`, `:21`, `:24` |
 | uv_build | >=0.13.12, <0.14.0 | Constructor del paquete del backend | Empaquetar `control_entes` | por verificar | `backend/pyproject.toml:25-27` |
 | Imagen base `python:3.12.16-slim` | fijada por huella SHA-256 | Sistema del contenedor | Ejecutar el backend sin root (usuario 10001) | por verificar | `backend/Dockerfile:12`, `:26-29` |
 
