@@ -1,8 +1,9 @@
 """Arranque del servidor con el número de procesos que diga ``CE_PROCESOS`` (hallazgo AD-44)::
 
-    python -m control_entes.servidor
+    python -m control_entes.servidor [--host 127.0.0.1] [--port 8000]
 
-Es lo que ejecuta la imagen (``backend/Dockerfile``). Escucha en el puerto 8000. Por defecto, UN proceso: cuándo subirlo
+Es lo que ejecuta la imagen (``backend/Dockerfile``), que escucha en todas las direcciones del contenedor; instalado
+sin contenedor detrás de un proxy, use ``--host 127.0.0.1``. Por defecto, UN proceso: cuándo subirlo
 a 2, con cuánta memoria y cuántas conexiones, en ``docs/backend/INSTALACION_SERVIDOR.md`` §4.1.
 
 Por qué no basta ``uvicorn --workers``: con varios procesos, uvicorn repone al que muere. Un error de configuración
@@ -14,9 +15,10 @@ el proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la apli
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Final
 
 import uvicorn
@@ -63,7 +65,7 @@ def validar(env: Mapping[str, str]) -> int:
     return procesos
 
 
-def servir(procesos: int, *, host: str = "0.0.0.0", puerto: int = PUERTO) -> int:  # noqa: S104 (contenedor)
+def servir(procesos: int, *, host: str, puerto: int) -> int:
     """Atiende hasta que lo detengan. Devuelve el código de salida: 0, o 3 si un proceso no logró arrancar."""
     # server_header=False (AD-37): uvicorn no envía «server: uvicorn»
     if procesos == 1:  # lo mismo que la orden uvicorn de siempre; si no logra arrancar, sale con código 3
@@ -83,15 +85,19 @@ def servir(procesos: int, *, host: str = "0.0.0.0", puerto: int = PUERTO) -> int
     return STARTUP_FAILURE if any(p.exitcode == STARTUP_FAILURE for p in supervisor.processes) else 0
 
 
-def principal() -> int:
+def principal(argumentos: Sequence[str] = ()) -> int:
+    lector = argparse.ArgumentParser(prog="python -m control_entes.servidor")
+    lector.add_argument("--host", default="0.0.0.0")  # noqa: S104 (contenedor)
+    lector.add_argument("--port", type=int, default=PUERTO)
+    opciones = lector.parse_args(argumentos)  # una opción desconocida sale con código 2
     try:
         procesos = validar(os.environ)
     except ErrorConfiguracion as exc:
         sys.stderr.write("No se pudo iniciar el backend. Corrija la configuración:\n")
         sys.stderr.writelines(f"  - {problema}\n" for problema in exc.problemas)
         return 2
-    return servir(procesos)
+    return servir(procesos, host=opciones.host, puerto=opciones.port)
 
 
 if __name__ == "__main__":
-    sys.exit(principal())
+    sys.exit(principal(sys.argv[1:]))

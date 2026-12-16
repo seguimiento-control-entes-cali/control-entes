@@ -220,7 +220,8 @@ Lectura:
 * Con **2 copias y 20 conexiones por copia** cumplen 4 de las 5 corridas (80, 150, 150 y 240). La corrida 48165457173
   (150) no cumplió; su causa no está determinada (el backend y el generador comparten la CPU del runner: por verificar).
   Los textos de error de esa corrida son 503 «La base de datos no está disponible; intente de nuevo».
-* **Recomendación para el servidor:** 2 procesos (`--workers 2`) y `CE_BD_POOL_MAX=20`.
+* **Recomendación para el servidor:** 2 procesos (`CE_PROCESOS=2`) y `CE_BD_POOL_MAX=20`. La memoria que exige cada
+  proceso y el valor por defecto están en `INSTALACION_SERVIDOR.md` §4.1.
 
 ### 8.2 Parte 2 · base desechable (con escrituras) · MEDIDO el 8-dic-2026
 

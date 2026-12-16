@@ -31,9 +31,8 @@ def _puerto_libre() -> int:
         return int(s.getsockname()[1])
 
 
-def _orden(procesos: int, puerto: int) -> list[str]:
-    llamada = f"servir({procesos}, host='127.0.0.1', puerto={puerto})"
-    return [sys.executable, "-c", f"import sys; from control_entes.servidor import servir; sys.exit({llamada})"]
+def _orden(puerto: int) -> list[str]:
+    return [sys.executable, "-m", "control_entes.servidor", "--host", "127.0.0.1", "--port", str(puerto)]
 
 
 @pytest.mark.parametrize(("texto", "procesos"), [(None, 1), ("", 1), ("  ", 1), ("1", 1), (" 2 ", 2), ("8", 8)])
@@ -74,7 +73,11 @@ def test_atienden_tantos_procesos_como_se_piden(tmp_path: Path, procesos: int) -
     puerto, registro = _puerto_libre(), tmp_path / "registro.txt"
     with registro.open("w", encoding="utf-8") as salida:
         p = subprocess.Popen(
-            _orden(procesos, puerto), cwd=RAIZ_BACKEND, env=_entorno(**MINIMO), stdout=salida, stderr=subprocess.STDOUT
+            _orden(puerto),
+            cwd=RAIZ_BACKEND,
+            env=_entorno(**MINIMO, CE_PROCESOS=str(procesos)),
+            stdout=salida,
+            stderr=subprocess.STDOUT,
         )
         try:
             limite = time.monotonic() + 60
@@ -101,8 +104,10 @@ def test_atienden_tantos_procesos_como_se_piden(tmp_path: Path, procesos: int) -
 @pytest.mark.parametrize("procesos", [1, 2])
 def test_si_la_base_no_responde_no_queda_un_servidor_vivo_sin_atender(procesos: int) -> None:
     """Con CE_BD_URL y sin base, sale con código 3; con varios procesos uvicorn saldría con 0, como si nada."""
-    env = _entorno(**MINIMO, CE_BD_URL=f"postgresql://ce_app:ficticia@127.0.0.1:{_puerto_libre()}/nada")
-    orden = _orden(procesos, _puerto_libre())
+    env = _entorno(
+        **MINIMO, CE_PROCESOS=str(procesos), CE_BD_URL=f"postgresql://ce_app:ficticia@127.0.0.1:{_puerto_libre()}/nada"
+    )
+    orden = _orden(_puerto_libre())
     r = subprocess.run(
         orden, cwd=RAIZ_BACKEND, env=env, capture_output=True, encoding="utf-8", timeout=120, check=False
     )

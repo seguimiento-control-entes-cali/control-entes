@@ -9,6 +9,7 @@ trae las pruebas.
 # ruff: noqa: T201
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -23,7 +24,7 @@ def servidor() -> None:
             resumen = (carpeta / "smaps_rollup").read_text()
         except OSError:
             continue  # terminó, o es del núcleo
-        if orden.startswith("python -"):
+        if int(carpeta.name) == os.getpid():
             continue  # este mismo
         kib = next(int(linea.split()[1]) for linea in resumen.splitlines() if linea.startswith("Pss:"))
         total += kib

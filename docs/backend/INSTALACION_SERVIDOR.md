@@ -11,7 +11,7 @@
 ## 1. Qué es y qué hace hoy
 
 - Es un servicio web (FastAPI, Python 3.12) que escucha en el puerto 8000 (`backend/Dockerfile:35`, `:41`).
-- Arranque: `uvicorn --factory control_entes.main:app_desde_entorno --no-server-header` (`backend/Dockerfile:41`; la opción, desde AD-37). La fábrica lee las
+- Arranque: `python -m control_entes.servidor` (`CMD` de `backend/Dockerfile`), que abre uvicorn sin la cabecera `server` y con los procesos de `CE_PROCESOS` (sección 4.1). Lee las
   variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:288-295`,
   `:265-269`).
 - Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **70 rutas y 86 operaciones**,
@@ -52,7 +52,7 @@
 | Salida a internet | Para instalar: sí (ghcr.io o PyPI). En funcionamiento: solo si se enciende algún modo `supabase`/`jwks` (llama a `https://<proyecto>.supabase.co`) o si la base está fuera del servidor. Con todo apagado no sale a ninguna parte.              |
 | Base de datos     | PostgreSQL con los scripts de `supabase/` y el rol `ce_app` (`supabase/37_rol_aplicacion.sql`). El pool abre por defecto de 1 a 10 conexiones (`core/bd.py:86-87`), ajustable con `CE_BD_POOL_MIN` y `CE_BD_POOL_MAX` (AD-38, `core/config.py:58-67`; ver la tabla de variables), sin caché de sentencias preparadas (`core/bd.py:104`, para el pooler). |
 | Camino con Docker | Docker Engine o equivalente. Versión mínima: por verificar.                                                                                                                                                                                    |
-| Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.12 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
+| Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.14 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
 | Hora del servidor | Con la hora correcta (NTP): la validación del token mira vencimiento y emisión. Los registros salen en UTC.                                                                                                                                   |
 
 ## 3. Variables de entorno
@@ -73,6 +73,7 @@ Son **22 variables `CE_*`**: 12 en `backend/src/control_entes/core/config.py:27-
 | `CE_BD_URL`                               | No          | vacía                           | **SECRETO.** `postgresql://ce_app:<clave>@<servidor>:<puerto>/<base>` (`config.py:35-38`, `:163-165`). Sin ella el backend arranca, nadie tiene perfil (403) y las rutas que usan la base responden 503 (`main.py:11-13`, `core/transacciones.py:60-62`). Si se pone y la base no acepta la conexión, o el rol no es `ce_app` (o es privilegiado), **no arranca** (`main.py:138-140`). Nunca se imprime (`config.py:106`).                                                                  |
 | `CE_BD_POOL_MIN`                          | No          | `1`                             | AD-38 (8-dic-2026, §24 de `DISENO_BACKEND.md`, validado: `VALIDACION_PR_140.md`): conexiones a la base que el grupo (pool) mantiene abiertas en cada copia del backend; entero de 0 a 50 (`config.py:58-67`, `:195-199`, `:219-230`). Se pasa a `crear_pool` al arrancar (`main.py:140`). Valor de antes: 1 fijo en el código.                                                                                                                                                                                  |
 | `CE_BD_POOL_MAX`                          | No          | `10`                            | AD-38: máximo de conexiones a la base por copia; entero de 1 a 100 y no menor que `CE_BD_POOL_MIN` (si no, **no arranca** con un mensaje que nombra la variable, nunca su valor). Con varias copias, la suma de los máximos no debe pasar del límite de conexiones del pooler de la base (plan gratuito de Supabase: **por verificar**, P-06). Se ajusta con la prueba de carga (B-44). Valor de antes: 10 fijo.                                                                           |
+| `CE_PROCESOS` | No | `1` | Procesos que atienden dentro del mismo servidor; entero de 1 a 8 (si no, **no arranca** y el mensaje nombra la variable). Cada proceso abre su propio grupo de conexiones: el total es `CE_PROCESOS × CE_BD_POOL_MAX`. Manda sobre `WEB_CONCURRENCY`. Cuándo subirlo: sección 4.1. |
 | `CE_GRUPOS_API`                           | No          | vacía (todo apagado)            | B-50 (§25 de `DISENO_BACKEND.md`): interruptor de la 3.0, `grupo:modo` separados por comas (grupos `lectura`, `requerimientos`, `planes`, `sistema_cuentas`; modos `completo` o `solo_lectura`). La 3.0 lo lee sin publicar con `GET /api/v1/interruptor`. Un grupo o modo desconocido, sin modo o repetido: **no arranca** (el mensaje nombra la variable, nunca su valor). Encender exige el informe diario y el «sí» de Erika; apagar: quitar el grupo y reiniciar, o detener el backend (la 3.0 vuelve sola a Supabase en un minuto como máximo). |
 | `CE_MONITOR_MODO`, `CE_MONITOR_DIRECTORIO` y límites `CE_MONITOR_*` | No | `apagado` | B-53: apaga solo el grupo que falla. Variables, carpeta y pasos en [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) |
 | `CE_TOPE_CUERPO_BYTES`                    | No          | `2097152` (2 MB)                | O2 (§22): tope en bytes del cuerpo de las rutas que no declaran uno propio; entre 65536 y 67108864 (`config.py:50-57`, `:185-193`). Faltaba en esta tabla (se agrega el 8-dic-2026).                                                                                                                                                                                                                                                                                                       |
@@ -169,6 +170,39 @@ curl -fsS http://127.0.0.1:8000/salud
 `docker ps` debe mostrar `healthy`. Si el contenedor se detiene enseguida, `docker logs control-entes-backend` muestra
 qué variable falta o está mal (sin valores).
 
+### 4.1 Cuántos procesos atienden (`CE_PROCESOS`)
+
+| Servidor | `CE_PROCESOS` | `CE_BD_POOL_MAX` | Conexiones a la base (máximo) |
+|---|---|---|---|
+| Ensayo: 512 MB y media CPU | `1` (por defecto) | `10` (por defecto) | 10 |
+| Uso real: 1 GB de memoria o más y 1 CPU o más | `2` | `20` | 40 |
+
+La fila de uso real es la configuración con la que cumplieron 4 de las 5 corridas de carga de 80 a 240 usuarios
+(`PRUEBA_CARGA_B44.md` §8.1). El valor por defecto es 1 por la memoria, medida dentro de la imagen con un límite de
+512 MB y media CPU, sin base conectada (trabajo `contenedor` de `backend.yml`, que repite la medición en cada cambio):
+
+| Medida | Memoria |
+|---|---|
+| 1 proceso en reposo, según Docker | 46 MiB |
+| 2 procesos en reposo, según Docker (unos 50 MiB cada uno, más el que los vigila) | 122 MiB |
+| Pico de un proceso con una carga del histórico como la de hoy (3.650 filas, 2,9 MiB) | 74 MiB |
+| Pico de un proceso con la carga más grande permitida (50.000 filas, 46,3 MiB) | 332 MiB |
+
+Con 2 procesos, dos cargas máximas al mismo tiempo no caben en 512 MB; con 1 proceso tampoco, pero queda más margen para
+el resto. Por eso 2 procesos se usan desde 1 GB. Lo que suman las conexiones a la base y el uso continuo: por verificar en
+el servidor.
+
+**Cómo subir a 2:** en el servidor de 1 GB o más, poner `CE_PROCESOS=2` y `CE_BD_POOL_MAX=20` y reiniciar. En el registro
+debe aparecer dos veces «Application startup complete». **Volver atrás:** quitar las dos variables y reiniciar.
+
+Lo que cambia con más de un proceso:
+- **Conexiones:** el total es `CE_PROCESOS × CE_BD_POOL_MAX`; no debe pasar del límite del pooler de la base (P-06).
+- **Límites de frecuencia:** cada proceso cuenta los suyos, así que el límite real se multiplica por el número de procesos.
+- **Monitor (B-53):** funciona si los procesos comparten `CE_MONITOR_DIRECTORIO`, como pasa en un mismo servidor; cada
+  uno cuenta sus errores ([B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md)).
+- **Errores al arrancar:** una variable mal escrita detiene el servidor con código 2 y una base que no acepta la conexión,
+  con código 3, sea cual sea el número de procesos. Si un proceso cae después, se repone solo.
+
 ## 5. Camino B · sin Docker (Python 3.12 + uv)
 
 ```bash
@@ -181,7 +215,7 @@ uv sync --locked --no-dev
 
 # 3. Variables de entorno (archivo fuera del repositorio) y arranque
 set -a; . /etc/control-entes/backend.env; set +a
-uv run --no-dev uvicorn --factory control_entes.main:app_desde_entorno --host 127.0.0.1 --port 8000 --no-server-header
+uv run --no-dev python -m control_entes.servidor --host 127.0.0.1 --port 8000
 ```
 
 Para dejarlo como servicio permanente (systemd u otro): por verificar con DATIC; el comando de arranque es el de arriba
@@ -266,8 +300,8 @@ CORS, lleva (`core/cabeceras_seguridad.py`, el intermedio más externo, `main.py
 - `Referrer-Policy: no-referrer`;
 - `Cache-Control: no-store` (si una ruta fija el suyo, se respeta).
 
-La cabecera `server: uvicorn` no se envía: el `CMD` del contenedor arranca con `--no-server-header`
-(`backend/Dockerfile:41`); el comando del camino B (sección 5) también la lleva.
+La cabecera `server: uvicorn` no se envía: la apaga `control_entes.servidor`, que es el arranque del contenedor y
+del camino B (sección 5).
 
 `Strict-Transport-Security` (HSTS) **no** la pone el backend: solo tiene efecto sobre HTTPS y el HTTPS lo termina el
 proxy de DATIC (sección 6). Debe ponerla el proxy, por ejemplo en nginx
