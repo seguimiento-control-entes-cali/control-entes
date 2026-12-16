@@ -220,3 +220,17 @@ Se alteró el código a propósito para ver si las pruebas lo notaban: 25 cambio
 servidor y 2 en la 3.0). Las pruebas dejaban pasar 7 (entre ellos, reencender solo un grupo apagado mientras la carpeta no
 respondía); se agregaron los casos y ahora los notan todos. Además, la prueba de los dos procesos fallaba a veces sin razón y
 en Windows dejaba procesos abiertos.
+
+## 11. Corrección posterior: dos revisiones a la vez (16-dic-2026, sin validar)
+
+Una corrida de GitHub falló porque la prueba pidió una revisión de la carpeta mientras el ciclo de cada segundo tenía otra en
+curso. Se corrigieron tres cosas, cada una con su prueba en `tests/unit/test_monitor.py`:
+
+| Hallazgo | Corrección |
+|---|---|
+| Dos revisiones esperaban la misma lectura; la primera la soltaba, la segunda fallaba por dentro y **apagaba todos los grupos** hasta la revisión siguiente. En el servidor el ciclo hace una revisión a la vez, así que solo se ha visto en las pruebas | Cada revisión guarda su propia referencia a la lectura |
+| La segunda revisión podía olvidar una lectura más nueva que ya estaba en curso | Solo se suelta la lectura propia |
+| **Este sí podía pasar en el servidor:** si se decidía apagar un grupo mientras había una lectura en curso y el servidor se cerraba en ese momento, el apagado no quedaba en el archivo y el grupo volvía encendido al reiniciar | Al cerrar, si el apagado sigue sin anotar, se revisa una vez más |
+
+Si la carpeta no responde mientras el servidor se cierra, el cierre puede esperar hasta 6 segundos (antes 3). Una falla real
+de la lectura sigue apagando todos los grupos.

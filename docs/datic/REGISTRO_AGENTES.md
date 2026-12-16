@@ -309,6 +309,7 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | B-53 y B-55: monitor con apagado por grupo, vuelta atrás ensayada (dos procesos, reinicio, pestaña abierta) y corrección de dos casos de doble ejecución (funciones sin respuesta y 503 de un intermediario) | `feat/b53-monitor` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #191 (B-53 y B-55): caminos de doble escritura, carreras, disco lleno, abuso y costo de la cadena; corrigió que cualquier cuenta pudiera apagar un grupo con un carácter nulo, el reencendido con el disco lleno y el conteo que crecía sin fin | `feat/b53-monitor`, PR #191 |
 | 16-dic-2026 | Validador | Opus | Validar el script 55 (PR #192): caminos de la API, upsert y `ce_app`, lo que gana la dependencia, permisos por defecto en PostgreSQL 17.12 con extensiones; corrigió siete pruebas que el 55 dejaba ciegas y agregó casos | `feat/script-55`, PR #192 |
+| 16-dic-2026 | Implementador | Opus | Monitor B-53: dos revisiones a la vez ya no apagan todos los grupos, y un apagado decidido mientras el servidor se cierra queda anotado; con pruebas que fallan sin la corrección | `fix/monitor-revisiones-simultaneas` |
 
 ## Excluido (no es de este proyecto)
 
