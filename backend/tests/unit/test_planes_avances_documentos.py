@@ -57,6 +57,7 @@ from control_entes.modules.planes.dominio.escrituras import MENSAJE_SIN_PERMISO
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
 from control_entes.modules.planes.infraestructura.archivos_almacen import ruta_para_registro
 from control_entes.shared.errores import DatosRechazados, NoEncontrado, SinPermiso
+from tests.ayudas import RegistroDescargasFalso
 from tests.conftest import RAIZ_REPOSITORIO
 
 pytestmark = pytest.mark.anyio
@@ -268,6 +269,7 @@ class RepoFalso:
 class AlmacenFalso:
     subidos: dict[tuple[str, str], bytes] = field(default_factory=dict)
     descartados: list[tuple[str, str]] = field(default_factory=list)
+    purgados: list[tuple[str, str]] = field(default_factory=list)
 
     async def subir(self, deposito: Deposito, ruta: str, contenido: bytes, tipo: str) -> None:
         self.subidos[(deposito, ruta)] = contenido
@@ -275,6 +277,9 @@ class AlmacenFalso:
     async def descartar(self, deposito: Deposito, ruta: str) -> bool:
         self.descartados.append((deposito, ruta))
         return False
+
+    async def borrar_purgado(self, deposito: Deposito, ruta: str) -> None:
+        self.purgados.append((deposito, ruta))
 
     async def descargar(self, deposito: Deposito, ruta: str) -> bytes | None:
         return self.subidos.get((deposito, ruta))
@@ -431,18 +436,36 @@ async def test_purgar_que_no_borra_la_fila_no_toca_el_archivo(
     repo, almacen = RepoFalso(resultado=resultado), AlmacenFalso()
     with pytest.raises(error, match=mensaje):
         await casos.purgar_documento(repo, almacen, "d1")
-    assert almacen.descartados == []
+    assert (almacen.purgados, almacen.descartados) == ([], [])
 
 
 async def test_purgar_borra_el_archivo_solo_despues_de_borrar_la_fila() -> None:
     repo, almacen = RepoFalso(resultado="hecho", ruta_purgada=f"{PLAN}/2026/x-a.pdf"), AlmacenFalso()
     await casos.purgar_documento(repo, almacen, "d1")
-    assert almacen.descartados == [("archivo", f"{PLAN}/2026/x-a.pdf")]
+    assert almacen.purgados == [("archivo", f"{PLAN}/2026/x-a.pdf")]
 
 
 async def test_contenido_de_un_documento_que_no_se_ve_es_404() -> None:
     with pytest.raises(NoEncontrado, match=MENSAJE_DOCUMENTO_NO_EXISTE):
-        await casos.contenido_documento(RepoFalso(), AlmacenFalso(), "d1")
+        await casos.contenido_documento(RepoFalso(), RegistroDescargasFalso(), AlmacenFalso(), "d1")
+
+
+async def test_b51_toda_descarga_queda_registrada_antes_de_entregar_el_archivo() -> None:
+    """Script 53: documento y archivo del inventario se registran; con ``verificacion`` solo se comprueba la huella."""
+    ruta = f"{PLAN}/2026/x-a.pdf"
+    almacen = AlmacenFalso(subidos={("archivo", ruta): PDF})
+    repo = RepoFalso(guardados={"d1": DocumentoGuardado(ruta, "application/pdf", "a.pdf", "")})
+    registro = RegistroDescargasFalso()
+    assert (await casos.contenido_documento(repo, registro, almacen, "d1"))[1] == PDF
+    assert await casos.descargar_archivo(registro, almacen, "archivo", ruta, "descarga") == PDF
+    assert registro.registradas == [("archivo", ruta)] * 2
+    assert await casos.descargar_archivo(registro, almacen, "archivo", ruta, "verificacion") == PDF
+    assert len(registro.registradas) == 2
+    negado = RegistroDescargasFalso(visibles=False)
+    with pytest.raises(NoEncontrado):
+        await casos.contenido_documento(repo, negado, almacen, "d1")
+    with pytest.raises(NoEncontrado):
+        await casos.descargar_archivo(negado, almacen, "archivo", ruta, "descarga")
 
 
 # --- Simulación del depósito «archivo» (core/almacen.py) ----------------------------------------------------------

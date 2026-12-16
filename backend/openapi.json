@@ -8282,6 +8282,20 @@
               "title": "Path",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "uso",
+            "required": false,
+            "schema": {
+              "default": "descarga",
+              "enum": [
+                "descarga",
+                "verificacion"
+              ],
+              "title": "Uso",
+              "type": "string"
+            }
           }
         ],
         "responses": {

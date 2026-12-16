@@ -81,6 +81,7 @@ MENSAJE_AVANCE_NO_EXISTE: Final = "El avance no existe"
 # Textos propios del backend
 MENSAJE_DOCUMENTO_NO_EXISTE: Final = "El documento no existe"
 MENSAJE_SOLO_EN_PAPELERA: Final = "Solo se borra definitivamente un documento que está en la papelera"
+MENSAJE_PURGA_INCOMPLETA: Final = "El documento se quitó de la lista, pero no se pudo borrar su archivo."
 MENSAJE_RUTA_INVALIDA: Final = "La ruta del archivo no es válida"
 MENSAJE_ARCHIVO_NO_EXISTE: Final = "El archivo no existe o no tiene permiso para verlo"
 
@@ -306,6 +307,10 @@ def inventario_documento(path: str, nombre: str, huella: str, en_papelera: bool)
 # --- Lo que el caso de uso pide a la base y al almacén -----------------------------------------------------------
 
 
+# «descarga»: el archivo sale al equipo de la persona (se registra, script 53); «verificacion»: solo su huella.
+UsoArchivo = Literal["descarga", "verificacion"]
+
+
 @dataclass(frozen=True, slots=True)
 class DatosParaReportar:
     """Lo que el backend lee de la base, COMO EL USUARIO, antes de subir el PDF (si no ve la acción, no hay datos)."""
@@ -315,6 +320,15 @@ class DatosParaReportar:
     formulacion_estado: str | None
     pendiente: bool
     hoy: str  # public.hoy_colombia() (22_fecha_colombia.sql), AAAA-MM-DD
+
+
+@dataclass(frozen=True, slots=True)
+class DatosPlanFirmado:
+    """Lo que el backend lee del plan, COMO EL USUARIO, antes de subir el plan firmado."""
+
+    estado: str
+    formato: str
+    sin_validar: bool  # algún hallazgo que el usuario ve no está validado; los que no ve los revisa la base
 
 
 @dataclass(frozen=True, slots=True)
@@ -379,7 +393,11 @@ class AlmacenPlanes(Protocol):
         ...
 
     async def descartar(self, deposito: Deposito, ruta: str) -> bool:
-        """Intenta borrar un archivo que no quedó registrado o se purgó. Nunca falla: si no pudo, lo anota."""
+        """Intenta borrar un archivo que no quedó registrado. Nunca falla: si no pudo, lo anota."""
+        ...
+
+    async def borrar_purgado(self, deposito: Deposito, ruta: str) -> None:
+        """Borra el archivo de una ficha YA purgada. Si el depósito falla, lo anota y responde 503 (no se calla)."""
         ...
 
     async def descargar(self, deposito: Deposito, ruta: str) -> bytes | None: ...

@@ -1,0 +1,72 @@
+# B-51 · Paridad de los dos caminos de la 3.0 (docs/backend/B51_PARIDAD.md): el mismo código de frontend/src/datos hace
+# cada operación directo a Supabase (PostgREST y Storage reales, en contenedores) y por el backend, sobre dos bases
+# gemelas DESECHABLES del propio runner, y compara respuestas, rechazos, filas y auditoría.
+# No usa secretos ni sale del runner: no toca Supabase ni Render. NO es una comprobación obligatoria de main.
+name: Backend · paridad de los dos caminos (B-51)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/src/datos/**'
+      - 'frontend/pruebas/paridad/**'
+      - 'frontend/scripts/paridad.mjs'
+      - 'supabase/00_instalar_todo.sql'
+      - '.github/workflows/backend-paridad.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-paridad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paridad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # El mismo PostgreSQL que backend.yml. La contraseña es de un contenedor que se destruye al terminar (no es secreto).
+    services:
+      postgres:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_PASSWORD: prueba-ficticia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CE_PG_ADMIN_URL: postgresql://postgres:prueba-ficticia@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.12'
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Dependencias del backend (exactas, de uv.lock)
+        run: uv sync --locked
+        working-directory: backend
+      - name: Dependencias del frontend (exactas, de package-lock.json)
+        run: npm ci
+        working-directory: frontend
+      - name: Comparar los dos caminos
+        working-directory: backend
+        run: >-
+          uv run python -m tests.paridad.ejecutar
+          --salida ../paridad.json --resumen-md "$GITHUB_STEP_SUMMARY"
+      - name: Guardar el resultado completo
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paridad-b51
+          path: paridad.json
+          if-no-files-found: ignore
+          retention-days: 30

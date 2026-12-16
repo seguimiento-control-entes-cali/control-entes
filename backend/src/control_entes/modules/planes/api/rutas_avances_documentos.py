@@ -22,7 +22,7 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:320-353``) 
   secretario y enlace (``pm_cargar_plan_firmado``, script 51: la dependencia del plan o el Super administrador como
   respaldo; Control Interno no lo carga, lo revisa y registra la suscripción);
 * ``GET /archivos/inventario`` → ``inventarioArchivos`` → cualquier rol (la RLS de cada tabla recorta);
-* ``GET /archivos/contenido?deposito=&path=`` → ``descargarArchivo`` → cualquier rol (las políticas del depósito).
+* ``GET /archivos/contenido?deposito=&path=&uso=`` → ``descargarArchivo`` → cualquier rol (las políticas del depósito).
 
 FORMATO DE SUBIDA (igual que B-35, DISENO_BACKEND §18.2): el archivo viaja como el CUERPO de la petición y los datos en
 la dirección; sin ``multipart``, para no agregar bibliotecas (``python-multipart`` no está en ``pyproject.toml``) y
@@ -43,6 +43,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_almacen
+from control_entes.core.descargas import RegistroDescargasBd
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
@@ -62,10 +63,12 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     EstadoRevision,
     PdfRecibido,
     TipoDocumento,
+    UsoArchivo,
     cantidad_de_texto,
     sin_espacios,
     txt,
 )
+from control_entes.modules.planes.dominio.escrituras import MENSAJE_SIN_PERMISO
 from control_entes.modules.planes.infraestructura.archivos_almacen import ArchivosDePlanes
 from control_entes.modules.planes.infraestructura.avances_documentos_bd import RepositorioAvancesDocumentosBd
 
@@ -115,6 +118,10 @@ def _repositorio(request: Request, contexto: ContextoAcceso) -> RepositorioAvanc
 
 def _archivos(request: Request, contexto: ContextoAcceso) -> ArchivosDePlanes:
     return ArchivosDePlanes(almacen_de_la_app(request), usuario_almacen(contexto))
+
+
+def _descargas(request: Request, contexto: ContextoAcceso) -> RegistroDescargasBd:
+    return RegistroDescargasBd(transacciones_de(request, sesion_de(contexto)))
 
 
 def _reloj_ms() -> int:
@@ -277,7 +284,7 @@ async def contenido_documento(
     request: Request, documento_id: UUID, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
 ) -> Response:
     documento, contenido = await casos.contenido_documento(
-        _repositorio(request, contexto), _archivos(request, contexto), str(documento_id)
+        _repositorio(request, contexto), _descargas(request, contexto), _archivos(request, contexto), str(documento_id)
     )
     return _adjunto(contenido, documento.mime)
 
@@ -336,8 +343,14 @@ async def descargar_archivo(
     deposito: Deposito,
     contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()],
     path: Annotated[str, Query(max_length=1024)] = "",
+    uso: UsoArchivo = "descarga",
 ) -> Response:
     if not ruta_valida(path):
         raise ErrorApi(422, MENSAJE_RUTA_INVALIDA, Codigo.DATOS_INVALIDOS)
-    contenido = await casos.descargar_archivo(_archivos(request, contexto), deposito, path)
+    if uso == "verificacion" and contexto.rol is not Rol.ADMIN:
+        # Entrega el archivo sin registrar la descarga: solo para quien tiene la pantalla que verifica las huellas
+        raise ErrorApi(403, MENSAJE_SIN_PERMISO, Codigo.SIN_PERMISO)
+    contenido = await casos.descargar_archivo(
+        _descargas(request, contexto), _archivos(request, contexto), deposito, path, uso
+    )
     return _adjunto(contenido, "application/pdf" if deposito == "soportes" else _TIPO_BINARIO)

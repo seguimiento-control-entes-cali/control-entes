@@ -29,6 +29,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from control_entes.core.almacen import AlmacenNoDisponible
 from control_entes.core.bd import crear_pool
 from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.main import crear_app
@@ -43,6 +44,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     MENSAJE_PDF_GRANDE,
     MENSAJE_PDF_INVALIDO,
     MENSAJE_PLAN_EN_FORMULACION,
+    MENSAJE_PURGA_INCOMPLETA,
     MENSAJE_SOLO_EN_PAPELERA,
     AvanceRecibido,
 )
@@ -542,6 +544,31 @@ async def test_papelera_y_purgar_solo_admin_y_solo_en_papelera(e: Entorno) -> No
     _error(await e.cliente.patch(f"{API}/documentos/{doc}", json={"papelera": True}, headers=e.h("ci")), 404)
 
 
+async def test_purgar_avisa_si_el_deposito_falla_y_no_da_error_si_el_archivo_ya_no_estaba(
+    e: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Con 503 la 3.0 repite por Supabase directo y termina de borrar el archivo (datos/api/combinar.ts)."""
+
+    async def _caido(*_a: object, **_k: object) -> bool:
+        raise AlmacenNoDisponible("El depósito no responde.")
+
+    async def _no_estaba(*_a: object, **_k: object) -> bool:
+        return False
+
+    for borrar, estado in ((_caido, 503), (_no_estaba, 204)):
+        r = await _subir(e, "ci", PE, "Oficio ficticio.pdf")
+        assert r.status_code == 201, r.text
+        doc = r.json()["id"]
+        await e.cliente.patch(f"{API}/documentos/{doc}", json={"papelera": True}, headers=e.h("admin"))
+        monkeypatch.setattr(e.storage, "borrar", borrar)
+        r = await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin"))
+        assert r.status_code == estado, r.text
+        if estado == 503:
+            assert r.json()["detail"] == MENSAJE_PURGA_INCOMPLETA
+        assert await _documento(e, doc) is None
+        monkeypatch.undo()
+
+
 # --- inventario y descarga -----------------------------------------------------------------------------------------
 
 
@@ -572,6 +599,18 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
             assert r.content == PDF
         else:
             assert r.json()["detail"] == MENSAJE_ARCHIVO_NO_EXISTE
+    # Script 53 (B-51): las tres entregadas quedan registradas; comprobar la huella («verificacion») no es descargar.
+    cuantas = "select count(*) as n from public.descargas where ruta = $1"
+    assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
+    r = await e.cliente.get(f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h("admin"))
+    assert (r.status_code, r.content) == (200, PDF)
+    # Entregar sin registrar es solo para el Super administrador (Configuración): nadie más se salta el registro
+    for quien in ("secA", "enlA", "ci", "alcalde"):
+        r = await e.cliente.get(
+            f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h(quien)
+        )
+        _error(r, 403)
+    assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
     r = await e.cliente.get(
         f"{API}/archivos/contenido", params={"deposito": "soportes", "path": "../x.pdf"}, headers=e.h("admin")
     )
@@ -669,6 +708,7 @@ async def test_51_otra_dependencia_no_ve_el_plan_y_no_sube_nada(e: Entorno) -> N
 
 
 async def test_51_reglas_de_la_base_plan_suscrito_y_ordenador_del_gasto(e: Entorno) -> None:
+    antes = await e.objetos("archivo")
     _error(
         await _cargar_firmado(e, "secA", PE),
         422,
@@ -682,6 +722,7 @@ async def test_51_reglas_de_la_base_plan_suscrito_y_ordenador_del_gasto(e: Entor
     _error(await _cargar_firmado(e, "secA", PF, pdf=b"PK no es pdf"), 422, "El archivo no parece ser un PDF válido")
     (plan,) = await e.consulta("select plan_firmado_doc_id from public.pm_planes where id = $1::uuid", PF)
     assert plan["plan_firmado_doc_id"] is None
+    assert await e.objetos("archivo") == antes  # ningún rechazo deja el PDF suelto en el depósito
 
 
 async def test_51_la_dependencia_carga_el_plan_firmado_con_su_cuenta_como_duena(e: Entorno) -> None:

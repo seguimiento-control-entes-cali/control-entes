@@ -509,6 +509,11 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     expect(seguro(clasificar(404, { detail: 'La dirección solicitada no existe.' }, false))).toBe(true);
     expect(seguro(clasificar(500, { detail: 'x' }, false))).toBe(false);
     expect(seguro(clasificar(500, { detail: 'x' }, true))).toBe(true);
+    // B-51: la función del servidor se ejecutó y falló: su texto llega al usuario y el módulo no se apaga
+    expect(clasificar(502, { detail: 'Faltan los secretos SMTP', codigo: 'otro' }, false)).toEqual(
+      new ErrorDatos('otro', 'Faltan los secretos SMTP')
+    );
+    expect(clasificar(502, null, false)).toBeInstanceOf(FalloBackend); // el 502 de un proxy sí es una caída
     expect(clasificar(404, { detail: 'El plan no existe.', codigo: 'no_encontrado' }, false)).toMatchObject({
       codigo: 'otro',
       message: 'El plan no existe.'
@@ -550,6 +555,33 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     expect(await i.modo('planes')).toBeNull();
     t = 7001;
     expect(await i.modo('planes')).toBe('completo');
+  });
+
+  it('B-51: últimas cargas y descargas responden como Supabase ante cada negativa del backend', async () => {
+    let r: RespuestaHttp = respuesta(200, null);
+    const urls: string[] = [];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async url => {
+          urls.push(url);
+          return r;
+        }
+      )
+    );
+    expect(await d.sistema.ultimasCargas()).toBeNull(); // falta el script 16
+    r = respuesta(403, { detail: 'Su rol no tiene permiso para esta operación.', codigo: 'sin_permiso' });
+    expect(await d.sistema.ultimasCargas()).toEqual([]); // la RLS devuelve la lista vacía
+    const it0 = { deposito: 'soportes', path: 'a.pdf', nombre: '', sha256: '', origen: '' } as const;
+    await expect(d.planes.descargarArchivo(it0)).rejects.toThrow('Su rol no tiene permiso'); // detiene el ZIP
+    expect(await d.planes.descargarArchivo(it0, 'verificacion')).toBeNull();
+    r = respuesta(404, {
+      detail: 'El archivo no existe o no tiene permiso para verlo',
+      codigo: 'no_encontrado'
+    });
+    expect(await d.planes.descargarArchivo(it0)).toBeNull(); // FALTA en el manifiesto
+    expect(urls.map(u => /uso=verificacion/.test(u))).toEqual([false, false, false, true, false]);
   });
 
   it('el cliente sin sesión ni backend no inventa respuestas', async () => {

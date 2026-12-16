@@ -61,15 +61,22 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
 };
 
 /** Ante un error de NEGOCIO devuelve `vacio` (como la implementación de Supabase); un fallo del backend sigue. */
-async function oVacio<T>(p: Promise<T>, vacio: T): Promise<T> {
+async function oVacio<T>(
+  p: Promise<T>,
+  vacio: T,
+  cuando: (e: ErrorDatos) => boolean = () => true
+): Promise<T> {
   try {
     return await p;
   } catch (e) {
-    if (e instanceof ErrorDatos) return vacio;
+    if (e instanceof ErrorDatos && cuando(e)) return vacio;
     throw e;
   }
 }
 
+const sinPermiso = (e: ErrorDatos) => e.codigo === 'sin_permiso' || e.codigo === 'cuenta_inactiva';
+/** El 404 de un archivo que no está o no se puede ver (planes/dominio/avances_documentos.py). */
+const archivoNoExiste = (e: ErrorDatos) => /^El archivo no existe/.test(e.message);
 /** El backend reemplaza el celular por el que recibe: un número oculto (`********5566`) nunca se le envía. */
 function exigirCelularVisible(telefono: string): void {
   if (celularOculto(telefono))
@@ -293,7 +300,9 @@ export function datosApi(c: ClienteApi): DatosApi {
       async marcarRevisado(n) {
         await c.pedir('PATCH', '/sistema/eventos/' + id(n), { json: { revisado: true }, respuesta: 'nada' });
       },
-      ultimasCargas: () => oVacio(c.pedir<CargaExcel[] | null>('GET', '/sistema/cargas'), null)
+      // null = «falta el script 16» (PantallaConfiguracion.tsx); sin permiso, Supabase devuelve la lista vacía (B-51)
+      ultimasCargas: () =>
+        oVacio(oVacio(c.pedir<CargaExcel[] | null>('GET', '/sistema/cargas'), [], sinPermiso), null)
     },
     planes: {
       datos: () => c.pedir<DatosPlanes>('GET', '/planes/datos'),
@@ -374,13 +383,20 @@ export function datosApi(c: ClienteApi): DatosApi {
         });
       },
       inventarioArchivos: () => c.pedir<ArchivoInventario[]>('GET', '/planes/archivos/inventario'),
-      descargarArchivo: it =>
+      // Como en Supabase: un archivo que no está es null (FALTA en el ZIP); si la descarga no se pudo registrar (script
+      // 53), el error detiene el ZIP. Comprobar la huella («verificacion») no se registra y nunca falla.
+      descargarArchivo: (it, uso = 'descarga') =>
         oVacio(
           c.pedir<ArrayBuffer | null>('GET', '/planes/archivos/contenido', {
-            consulta: { deposito: it.deposito, path: it.path },
+            consulta: {
+              deposito: it.deposito,
+              path: it.path,
+              uso: uso === 'verificacion' ? uso : undefined
+            },
             respuesta: 'binario'
           }),
-          null
+          null,
+          uso === 'verificacion' ? undefined : archivoNoExiste
         ),
       async enviarFormulacion(n) {
         await c.pedir('POST', `/planes/hallazgos/${id(n)}/envio`, { respuesta: 'nada' });

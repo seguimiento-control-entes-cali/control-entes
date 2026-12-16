@@ -1502,7 +1502,7 @@ Rutas en `modules/requerimientos/api/rutas.py`, prefijo `/api/v1/requerimientos`
 | `POST` → 201 `{id}` | `crear` | admin, enlace | `req_ins` (01:358-361): enlace solo en su dependencia (si no, 403 «Tu rol no tiene permiso para esta operación») |
 | `POST /{id}/cierre?orfeo=&fecha=` (cuerpo = PDF) → `{hash}` | `cerrar` | admin, secretario, enlace | `cerrar_requerimiento` (39:181-219; con el 47, además el PDF) |
 | `POST /{id}/escalamientos` `{canal}` → 204 | `escalar` | admin, alcalde, control interno, enlace | `escalar_requerimiento` (44:134-150) |
-| `GET /soportes/enlace?path=` → `{url}` | `urlSoporte` (300 s) | cualquier rol activo | lectura de «soportes» del 46 (46:81-91) |
+| `GET /soportes/enlace?path=` → `{url}` | `urlSoporte` (300 s) | cualquier rol activo | lectura de «soportes» del 46 (46:81-91); antes deja el registro de descargas (script 53) |
 
 **Cierre en dos pasos** (como `supabase/index.ts:1038-1057`), sin red dentro de una transacción: (1) lectura corta como
 el usuario (si no lo ve, 404; si está cerrado, 422; ORFEO repetido entre los que ve; `hoy_colombia()`), y se repiten

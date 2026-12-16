@@ -26,6 +26,8 @@ from collections.abc import Callable
 from datetime import date
 
 from control_entes.modules.requerimientos.dominio.modelos import (
+    DEPOSITO_SOPORTES,
+    MENSAJE_ARCHIVO_NO_EXISTE,
     MENSAJE_FECHA_INVALIDA,
     MENSAJE_NO_EXISTE,
     MENSAJE_YA_CERRADO,
@@ -40,6 +42,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     validar_cierre,
     validar_nuevo,
 )
+from control_entes.shared.descargas import RegistroDescargas
 from control_entes.shared.errores import DatosRechazados, ErrorDeNegocio, NoEncontrado
 
 
@@ -105,6 +108,9 @@ async def escalar(repositorio: RepositorioRequerimientos, requerimiento_id: str,
     await repositorio.escalar(requerimiento_id, canal)
 
 
-async def enlace_soporte(almacen: AlmacenSoportes, ruta: str) -> str:
-    """Enlace temporal (5 minutos) del PDF; las políticas de «soportes» deciden si la cuenta lo puede ver."""
+async def enlace_soporte(registro: RegistroDescargas, almacen: AlmacenSoportes, ruta: str) -> str:
+    """Enlace temporal (5 minutos) del PDF; las políticas de «soportes» deciden si la cuenta lo puede ver. Primero queda
+    registrada la descarga (script 53), como ``urlSoporte`` de la 3.0: sin registro no hay enlace."""
+    if not await registro.registrar(DEPOSITO_SOPORTES, ruta):
+        raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)
     return await almacen.enlace(ruta)
