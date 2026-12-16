@@ -199,7 +199,8 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
    (40, «Las acciones las formula la dependencia…»). Por verificar con Erika y Control Interno si es intencional.
 2. **Texto engañoso para otra dependencia**: si una dependencia intenta crear una acción en un hallazgo ajeno, la
    frena primero `pm_acciones_guard` (13:126-131), cuya consulta corre con el RLS del usuario, no ve el hallazgo y
-   responde «La acción no corresponde al plan de su hallazgo» (422) en vez de «sin permiso». No escribe nada.
+   responde «La acción no corresponde al plan de su hallazgo». No escribe nada. El backend lo traduce (422) a «No se
+   guardó la acción: no tiene permiso para agregarla a ese hallazgo…», la frase de la 3.0.
 3. `obs_ci_at` y `daci_por` los manda el navegador, igual que en la 3.0; la base no los comprueba.
 4. `trg_pm_planes_suscribir_guard` (`update of estado`) se dispara en toda actualización de plan del backend, porque
    el SQL literal asigna todas las columnas (inofensivo: el valor no cambia).

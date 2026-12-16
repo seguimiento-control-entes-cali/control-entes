@@ -1,6 +1,6 @@
 # Validación de B-51 (paridad de los dos caminos)
 
-16-dic-2026. Agente distinto del que lo hizo. PR #183, rama `feat/b51-comparador`, al día con `main` (918e35a: scripts 54 y 42).
+16-dic-2026. Agente distinto del que lo hizo. PR #183, rama `feat/b51-comparador`, al día con `main` (3840a0f: scripts 54 y 42 y la corrección del camino directo, PR #189).
 
 **Veredicto: APROBADO CON CORRECCIONES** (aplicadas en la misma rama).
 
@@ -10,7 +10,8 @@
 |---|---|
 | Comparación con la rama como venía, más el script 54 | [49748398585](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49748398585): 1.496 comparaciones, 636 iguales, 0 sin explicar |
 | Comparación corregida, commit b2dc535 | [49755171389](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49755171389): 1.507 comparaciones, 644 iguales, 863 aceptadas, 0 sin explicar, 0 casos fuera del inventario |
-| Backend, Frontend 3.0, Pruebas, Secretos y Vulnerabilidades en b2dc535 | En verde |
+| Comparación con el camino directo corregido (#189), commit 056c90a | [49764807482](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49764807482): 1.507 comparaciones, 646 iguales, 861 aceptadas, 0 sin explicar, 0 fuera del inventario |
+| Backend, Frontend 3.0, Secretos y Vulnerabilidades en 056c90a | En verde |
 
 El script 42 está en el repositorio pero no en `supabase/00_instalar_todo.sql`: la comparación **no** lo cubre. Se repite cuando entre.
 
@@ -27,6 +28,13 @@ El script 42 está en el repositorio pero no en `supabase/00_instalar_todo.sql`:
 | 7 | Un archivo descargado se tomaba por «respuesta vacía» | `estaVacio` mira el tamaño |
 | 8 | Comprobar la huella (`uso=verificacion`) no se comparaba. En el backend, **cualquier rol** podía recibir así un archivo sin dejar el registro de descargas | Se compara con los 11 perfiles; el backend lo permite solo al Super administrador (403 a los demás), con prueba en `backend/tests/integracion/test_planes_avances_api.py` |
 | 9 | El paso «celular que la base no acepta» chocaba antes por el correo repetido y no probaba el celular; al corregirlo se vio que la base sí acepta el número sin 57, igual en los dos caminos | Correo propio y nombre correcto del paso |
+| 10 | **Backend:** el plan firmado se subía antes de revisar el plan. Con el nombre del ordenador mal escrito, la base rechazaba y el PDF quedaba suelto: la dependencia no puede borrar en «archivo». Salió al comparar con el directo ya corregido | Revisa estado, ordenador y hallazgos antes de subir (`aplicacion/plan_firmado.py`, `rechazo_seguro`), con pruebas de unidad y contra la base |
+| 11 | **Backend:** el borrado definitivo respondía 204 aunque el depósito fallara | Responde 503; la 3.0 repite por Supabase y termina de borrar el archivo. Con prueba |
+| 12 | **Backend:** quitar un tema o una revisión no miraba si se quitó | Si sigue ahí, 403. Con prueba. Por la API no se alcanzaba: la ruta ya niega esos roles |
+| 13 | **Backend:** crear una acción en un hallazgo ajeno daba un texto engañoso | La misma frase de la 3.0 |
+
+Sobre el cierre: el backend **sí** revisa el estado antes de subir el PDF (`modules/requerimientos/aplicacion/casos.py:84-97`: existe, no está
+cerrado, ORFEO, fechas y PDF). Solo queda la carrera entre dos personas a la vez, igual que en el directo.
 
 ## 3. Defectos puestos a propósito
 
@@ -63,6 +71,26 @@ Rama temporal propia, ya borrada. «Antes» es el comparador como venía ([49749
 una carrera entre dos personas. Lo cubre `backend/tests/unit/test_requerimientos.py:291`. Además se descartó quitar el correo del token: no cambió
 nada en la auditoría, así que no servía como defecto.
 
+### Si vuelve un defecto ya corregido
+
+Las reglas D-03, D-04 y A-01 se quitaron, y D-01 y D-02 quedaron en ocho casos exactos. Segunda rama temporal, ya borrada
+([49765013774](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49765013774)), con el comparador final:
+
+| Defecto puesto de nuevo | Resultado |
+|---|---|
+| Ninguno (control) | En verde |
+| D-01: no mirar si la base guardó algo | Detectado: 182 casos sin explicar |
+| D-01: no mirar si el tema se quitó | Detectado: 5 |
+| D-02: no revisar el cierre antes de subir | Detectado: 7 |
+| D-02: no revisar el avance antes de subir | Detectado: 5 |
+| D-02: no revisar el documento antes de subir | Detectado por el inventario: 2 casos cambian de regla |
+| D-03: borrar el archivo aunque la ficha siga | Detectado: 1 |
+| D-04: leer solo la primera página de 1.000 | Detectado: 2 |
+| Backend: subir el plan firmado sin revisar antes | Detectado: 1 |
+| Backend: purgar sin borrar el archivo | Detectado: 1 |
+
+La comparación no simula una caída del depósito: el 503 del borrado definitivo lo cubre `backend/tests/integracion/test_planes_avances_api.py`.
+
 ## 4. Revisión de los cambios del backend
 
 | Punto | Conclusión |
@@ -79,12 +107,11 @@ nada en la auditoría, así que no servía como defecto.
 
 ## 5. Lo que no se tocó
 
-`git diff origin/main...HEAD` no trae cambios en `configuracion.json`, `supabase/` ni `frontend/src/datos/supabase/`. De la 3.0 solo cambian `datos/api/cliente.ts`
+Esta rama no trae cambios en `configuracion.json`, `supabase/` ni `frontend/src/datos/supabase/`. De la 3.0 solo cambian `datos/api/cliente.ts`
 y `datos/api/index.ts`, el camino apagado. El flujo `backend-paridad.yml` usa `pull_request`, permiso `contents: read`, no nombra
 ningún secreto y no guarda la credencial de la copia.
 
 ## 6. Pendiente
 
-- A-01: la 3.0 debe mostrar el celular oculto antes de encender el grupo de lectura.
 - Repetir la comparación cuando el script 42 entre al instalador.
 - Lo que B-51 no cubre (`B51_PARIDAD.md` §7): Auth real, Edge Functions reales, red y pantallas.

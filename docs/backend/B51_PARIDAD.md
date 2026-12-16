@@ -8,20 +8,20 @@ No enciende nada: no toca Supabase, Render ni `configuracion.json`, y no usa sec
 
 ## 1. Resultado
 
-Corrida de referencia: [Actions 49755171389](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49755171389), 16-dic-2026.
+Corrida de referencia: [Actions 49764807482](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49764807482), 16-dic-2026.
 
 **1.507 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
 (salvo `probarResumen`, cuyo doble simula a propósito el fallo del correo).
 
 | Grupo | Comparaciones | Cambiaron la base | Iguales | Aceptadas (§4) | Defecto del camino de hoy (§4) | Abiertas (§5) |
 |---|---|---|---|---|---|---|
-| Lectura | 549 | 42 | 298 | 196 | 34 | 21 |
-| Requerimientos | 172 | 39 | 64 | 98 | 10 | 0 |
-| Planes | 545 | 105 | 213 | 186 | 146 | 0 |
-| Sistema y cuentas | 241 | 20 | 69 | 139 | 33 | 0 |
+| Lectura | 549 | 42 | 300 | 249 | 0 | 0 |
+| Requerimientos | 172 | 32 | 66 | 103 | 3 | 0 |
+| Planes | 545 | 98 | 211 | 329 | 5 | 0 |
+| Sistema y cuentas | 241 | 20 | 69 | 172 | 0 | 0 |
 
-En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, auditoría y archivos (salvo D-03). Las
-diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (§5).
+En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, auditoría y archivos. Las
+diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (T-17).
 
 ## 2. Cómo funciona
 
@@ -87,22 +87,24 @@ copia el campo `aceptadas` del artefacto `paridad-b51` en ese archivo, y la dife
 | T-10, T-11 | Campos de más del `select *` del directo; `cerradaApp: false` que solo manda el backend | El contrato de la 3.0 no los declara o los lee como falso |
 | T-12 | Leer un archivo solo para comprobar su huella (no queda como descarga): el backend lo permite solo al Super administrador | Es el único que tiene esa pantalla (Configuración, `frontend/src/dominio/menu.ts`) |
 
-### Defectos del camino de hoy que el backend no tiene
+| T-13, T-14, T-18 | Registro ajeno, inexistente o de otro rol: los dos avisan que no se guardó, con otra frase o código | Mismo resultado |
+| T-15 | Quien no tiene permiso lo intenta sobre algo ya cerrado o ya reportado: el directo dice el estado; el backend, el permiso | Mismo resultado |
+| T-16 | Cuenta inactiva o sin segundo factor que quita un tema o una revisión: el directo no avisa; el backend sí | No cambia nada y sin ingreso completo no hay pantalla |
+| T-17 | Celular completo en el directo y `********5566` en el backend, para secretario y enlace | Es la decisión de la entidad. La 3.0 muestra el número oculto y nunca lo guarda (`frontend/src/dominio/celular-oculto.test.ts`) |
 
-El encargo no permite cambiar el camino directo; quedan anotados.
+### Lo que el camino de hoy todavía hace distinto
 
-| Regla | Qué hace hoy la 3.0 | Dónde |
+| Regla | Qué hace la 3.0 directa | Alcance |
 |---|---|---|
-| D-01 | Da por guardado o borrado un registro que la base no dejó tocar (0 filas). El backend avisa | `frontend/src/datos/supabase/index.ts`, los `update` y `delete` sin leer las filas afectadas (`:425`, `:445`, `:676`, `:690`, `:830`, `:835`, `:1013`, `:1083`) |
-| D-02 | Si el cierre, el avance, el plan firmado o el documento se rechaza, el PDF ya subido **queda suelto** en el depósito: el borrado que intenta la app no lo permite la base | `frontend/src/datos/supabase/index.ts:1114-1128` |
-| D-03 | Borrar definitivamente un documento que no está en la papelera borra el **archivo** y deja la ficha. La pantalla solo lo ofrece en la papelera | `frontend/src/datos/supabase/index.ts:834-838` |
-| D-04 | Temas y revisiones de cruces se cortan en 1.000 filas, el tope por defecto de la API de Supabase (el valor del proyecto real está por verificar) | `frontend/src/datos/supabase/index.ts:1146-1160` |
+| D-01 | Eliminar un plan que ya no existe responde «hecho»; el backend dice que no existe | `pm_eliminar_plan` no avisa. No queda nada por borrar |
+| D-02 | Si el cierre o el avance se rechaza por el número ORFEO, la fecha o la descripción, o Control Interno carga el plan firmado, el PDF ya subido queda suelto | Solo si alguien se salta la pantalla, que revisa esos datos antes (`frontend/src/dominio/requerimientos.ts:193-195`, `planes.ts:721-725`) y no ofrece esa carga a Control Interno (`plan-firmado.ts`) |
+
+Los demás defectos del camino directo (avisar lo que la base no guardó, PDF sueltos, borrado definitivo fuera de la papelera y tope de
+1.000 filas) están corregidos y **no tienen regla: si vuelven, la comparación falla**.
 
 ## 5. Abiertas: antes de encender el grupo
 
-| Regla | Operación y perfil | Directo | Backend | Qué falta |
-|---|---|---|---|---|
-| A-01 | `directorio.responsables`, `catalogos.dependencias` y `actividad.notificaciones`, con secretario y enlace | Celular completo | `********5566` (`backend/src/control_entes/shared/enmascarado.py:47`) | Es la decisión de la entidad sobre el celular. Pero la 3.0 convierte ese texto en vacío (`normalizarCelular`, `frontend/src/dominio/directorio.ts:35`) y quita el botón de WhatsApp: debe mostrar el número oculto antes de encender el grupo de lectura |
+Ninguna.
 
 ## 6. Defectos encontrados y corregidos en el backend y en su adaptador
 
@@ -112,6 +114,10 @@ El encargo no permite cambiar el camino directo; quedan anotados.
 | Al descargar el archivo documental completo, un error cualquiera se marcaba como «FALTA» y la verificación de huellas contaba como descarga | `frontend/src/datos/api/index.ts` (`descargarArchivo`) y parámetro `uso` en la ruta del backend |
 | Guardar una tarjeta de Configuración dejaba una fila de auditoría por campo; el directo deja una | `backend/src/control_entes/modules/sistema/infraestructura/repositorio_bd.py:51-64` |
 | Si fallaba una función del servidor (p. ej. el correo del resumen), la app perdía el motivo y apagaba el módulo | `frontend/src/datos/api/cliente.ts:87-89` |
+| El plan firmado se subía antes de revisar el plan: un rechazo (ordenador del gasto mal escrito, plan ya suscrito, hallazgos sin validar) dejaba el PDF suelto, que la dependencia no puede borrar | `backend/src/control_entes/modules/planes/aplicacion/plan_firmado.py` (`rechazo_seguro`): revisa antes de subir |
+| El borrado definitivo respondía «hecho» aunque el depósito fallara, y el archivo quedaba | Responde 503 y la 3.0 termina de borrarlo por Supabase (`backend/src/control_entes/modules/planes/infraestructura/archivos_almacen.py`, `borrar_purgado`) |
+| Quitar un tema o una revisión no comprobaba si se quitó | `backend/src/control_entes/modules/cruces/infraestructura/repositorio_bd.py`: 403 si sigue ahí |
+| Crear una acción en un hallazgo ajeno decía que «no corresponde al plan» | La misma frase clara de la 3.0 (`backend/src/control_entes/modules/planes/infraestructura/escrituras_bd.py`) |
 | Sin permiso, «últimas cargas» decía que faltaba un script | `frontend/src/datos/api/index.ts` (`ultimasCargas`) |
 
 ## 7. Qué NO cubre
