@@ -261,7 +261,7 @@ Fuente de verdad: `supabase/00_instalar_todo.sql` (se cita el script de origen d
 **Vistas.** Las tres vistas (`v_requerimientos`, `v_cumplimiento_organismo`, `v_directorio_verificacion`) se crean con
 `security_invoker = true` (`22_fecha_colombia.sql`, `03_historico.sql`, `07_correo_institucional.sql`): aplican la
 RLS de quien consulta. En la base instalada, `authenticated` solo tiene `SELECT` sobre ellas (consulta de
-`information_schema.table_privileges`). Los permisos sobrantes de `anon` en producción se quitaron con el script 26.
+`information_schema.table_privileges`). Los permisos sobrantes de `anon` se quitaron con los scripts 26 y 54: la sesión anónima no tiene permisos sobre ninguna tabla, vista ni secuencia, y `authenticated` solo conserva SELECT, INSERT, UPDATE y DELETE donde corresponde.
 
 **Funciones del negocio.** Las escrituras sensibles (cerrar, escalar, reportar y revisar avances, enviar y revisar
 formulaciones, resolver prórrogas, importar, restaurar, cargar el histórico) son funciones `security definer` con

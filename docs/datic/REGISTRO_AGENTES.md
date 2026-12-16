@@ -273,6 +273,7 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | B-50 interruptor 3.0 | `feat/frontend-b50-interruptor` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
+| 8-dic-2026 | Validador | Opus | Validar script 42 cifrado del celular | PR #151 |
 | 8-dic-2026 | Implementador | Opus | Script 50 integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2) | PR #158 (`feat/script-50-integridad-planes`) |
 | 8-dic-2026 | Validador | Opus | Validar script 50 integridad del hallazgo y de la acción (mutaciones propias, deshacer, convivencia con el 43) | PR #158 (`docs/backend/VALIDACION_SCRIPT_50.md`) |
 | 8-dic-2026 | Validador | Sonnet | Validar PR #159 resultados B-44 (cifras contra las corridas de Actions) | PR #159 |
@@ -295,6 +296,8 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar 4b0e915..b868e5b del expediente (PR #180): copia diaria cifrada, scripts 52 y 53 ejecutados, texto del PDF contra `docs/datic/pdf`; corrigió documentos que aún decían «sin cifrar» o «config sin auditoría» y aclaró el alcance de los informes del PR #179 | `docs/expediente-al-dia-9dic`, PR #180 |
 | 16-dic-2026 | Implementador | Opus | Ley 1581: dejar a DATIC como único revisor en los documentos vigentes (borradores de `ley1581/`, agenda, expediente y presentación), sin tocar P-09, C9-b, licencia ni delegación | `docs/ley1581-solo-datic` |
 | 16-dic-2026 | Implementador | Opus | B-51: programa de paridad de los dos caminos de la 3.0 (directo a Supabase y por el backend) con PostgREST y Storage reales en contenedor; corrigió 5 defectos del backend y de su adaptador (registro de descargas, entre otros) | `feat/b51-comparador`, PR #183 |
+| 16-dic-2026 | Implementador | Opus | Poner al día el script 42 con main 1986c1d (43, 49, 50, 51, 52 y 53): choques, instalador regenerado, prueba de convivencia sobre la base de producción y la de prueba, y guía sencilla del secreto de Vault | PR #151 |
+| 16-dic-2026 | Validador | Opus | Validar la puesta al día del script 42 (sección 5, Vault, guía, convivencia con 43 a 54) | PR #151 |
 | 16-dic-2026 | Implementador | Opus | Claude, coordinador: script 54, permisos mínimos de la sesión anónima y de las cuentas y `search_path` fijo en 11 funciones de disparador (QA-2 y QA-5), con lectura previa, reversa y prueba | `feat/script-54-endurecimiento`, PR #185 |
 | 16-dic-2026 | Validador | Opus | Validar el script 54 (bases como producción y como prueba, repetición de los scripts 12 a 53, 20 mutaciones; corrigió la reversa, agregó la comprobación dentro de la transacción) y las cifras del cierre del 16-dic; informe en VALIDACION_SCRIPT_54.md | PR #185 y PR #184 |
 
