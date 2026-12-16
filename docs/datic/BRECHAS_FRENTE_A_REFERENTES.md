@@ -1,7 +1,8 @@
 # Brechas de Control de Entes frente a las soluciones de referencia y al marco colombiano
 
 Análisis del 8-dic-2026 · base leída: `origin/main` **9a55415** · solo lectura: no se cambió código, no se tocó
-Supabase y no se corrieron pruebas.
+Supabase y no se corrieron pruebas. **Validado con correcciones el 16-dic-2026** por otro agente: la columna «Estado» del §4 y
+el resumen quedaron al día con `main` 45db595. Los números de línea son los de 9a55415, salvo donde se indique otra cosa.
 
 Pregunta de Erika (8-dic-2026): «por dentro qué más le hace falta a la app para que la estructura sea perfecta y no falte
 nada, revisando las apps más completas que haya de este tipo».
@@ -36,21 +37,21 @@ Además hace dos cosas que **ningún producto de los revisados documenta**:
    - dónde vive la producción y con qué garantías (plan gratuito, F-1);
    - un ensayo de recuperación completo en otro servidor;
    - los avisos automáticos por correo (falta la cuenta SMTP);
-   - el aviso de privacidad y los demás requisitos de la Ley 1581;
-   - el registro de la base en el RNBD (Registro Nacional de Bases de Datos), por verificar con Jurídica;
-   - que el backend aguante el volumen futuro: hoy no pagina el histórico; el script 49 está en curso;
+   - el aviso de privacidad y los demás requisitos de la Ley 1581 (los borradores ya están en `docs/datic/ley1581/`);
+   - el registro de la base en el RNBD (Registro Nacional de Bases de Datos), por revisar con DATIC;
+   - que el backend aguante un volumen muy grande: con 10 veces los datos de hoy cumple; con 100 veces todavía no;
    - actualizar las reglas de la CGR a la Resolución REG-ORG-0073 de 2026 y su módulo **SIMEJORA**, que funciona
      desde el segundo semestre de 2026 y tiene plazos y prórroga automática propios.
 
    Casi todo esto **ya está identificado en el repositorio**; lo nuevo de este análisis es el régimen SIMEJORA de la CGR
    y el RNBD.
 2. **Importante** (le daría el nivel de los mejores productos):
-   - correos automáticos y una bandeja de avisos dentro de la app;
+   - correos automáticos y una bandeja de avisos única dentro de la app;
    - métricas y alertas a una persona;
    - prórrogas y respuestas parciales de los **requerimientos**, que hoy no existen;
    - que un requerimiento pueda tener varias dependencias responsables;
    - detectar hallazgos repetidos o reincidentes;
-   - controlar que las acciones no pasen de 6 meses (hoy solo aparece como sugerencia);
+   - controlar que las acciones no pasen de 6 meses (hoy la app solo avisa);
    - datos de la TRD (Tabla de Retención Documental) en el archivo de documentos;
    - la prueba de accesibilidad.
 3. **Deseable** (lo que ofrecen los productos grandes, sin que la norma lo exija):
@@ -64,7 +65,7 @@ Además hace dos cosas que **ningún producto de los revisados documenta**:
 **Qué requiere decisión de alguien:**
 
 - **DATIC:** alojamiento, plan, SMTP, monitoreo, SSO e integración con ORFEO.
-- **Jurídica y Planeación:** Ley 1581, RNBD y TRD.
+- **DATIC**, también, la Ley 1581 y el RNBD (pide concepto jurídico si lo considera necesario). **Gestión Documental:** la TRD.
 - **Control Interno:** reglas de la CGR, reincidencia, varias dependencias y riesgos.
 - **Erika:** prioridades y todo «sí» de Supabase.
 
@@ -77,7 +78,7 @@ Además hace dos cosas que **ningún producto de los revisados documenta**:
 
 | Producto | Lo que su fabricante (o una ficha) documenta y sirve para comparar | Fuente |
 | --- | --- | --- |
-| **Daruma** (Colombia; la Alcaldía lo usa desde 2021) | Auditorías, no conformidades, planes de acción, riesgos, indicadores, gestión documental, notificaciones y alertas, acceso móvil, nube o instalación local, integraciones. **Ficha de un tercero**, no del fabricante; el sitio del fabricante respondió 403. | https://www.softwaredoit.es/daruma/daruma.html ; memoria del proyecto `daruma-en-cali.md` |
+| **Daruma** (Colombia; la Alcaldía lo usa en su sistema de calidad: `supabase/28_planes_quien_hace_que.sql:9`) | Auditorías, no conformidades, planes de acción, riesgos, indicadores, gestión documental, notificaciones y alertas, acceso móvil, nube o instalación local, integraciones. **Ficha de un tercero**, no del fabricante; el sitio del fabricante respondió 403. | https://www.softwaredoit.es/daruma/daruma.html |
 | **ISOTools** | Auditorías internas y externas, no conformidades, acciones correctivas y preventivas, planes de acción, indicadores, riesgos (ISO 31000), gestión documental, app móvil «GAP», IA; certificaciones ISO 27001, 27017, 27018, 27701 y otras. | https://www.isotools.org/ ; https://isotools.org/app-isotools-gap/ ; https://isotools.org/about-us/#certificaciones |
 | **Pensemos · Suite Visión Empresarial** | Módulos de planes de acción y mejora continua, auditorías, riesgos, indicadores, gestión documental, MECI y MIPG, tableros y alertas; más de 50 entidades públicas. | https://pensemos.com/suite-vision-empresarial/ ; https://pensemos.com/software-mipg/ ; https://www.pensemos.com/ |
 | **AuditBoard (hoy Optro)** | Hallazgos hasta el cierre, IA que redacta planes de acción y marca hallazgos duplicados, tareas y notificaciones automáticas, tableros por rol, flujos de aprobación con persona, más de 150 integraciones, API REST y SCIM; ISO 27001. | https://optro.ai/product/operational-audit ; https://www.optro.ai/blog/auditboard-announces-iso-27001-certification |
@@ -133,7 +134,7 @@ Además hace dos cosas que **ningún producto de los revisados documenta**:
 | Copias diarias (14 conservadas) más copia externa cifrada semanal | `docs/datic/FUNCIONALIDADES.md:292`, `:305` | Respaldo del proveedor en productos SaaS |
 | PWA instalable con trabajo parcial sin conexión (service worker) | `frontend/src/app/arranque.ts:16-28` | App sin conexión de MetricStream (la de ellos sincroniza escrituras; la nuestra no) |
 | Backend con capas, contrato OpenAPI, rol sin privilegios, registros JSON, `/salud` y `/salud/lista`, contenedor | `backend/openapi.json` (ruta `/salud`, línea 10657); `backend/Dockerfile`; `docs/backend/REVISION_SENIOR_8DIC.md:30-38` | Arquitectura profesional |
-| Integración continua con comprobaciones obligatorias, pruebas en dos zonas horarias, prueba de carga en Actions | `.github/workflows/` (8 flujos: `backend.yml`, `backend-carga.yml`, `backend-prueba-real.yml`, `frontend.yml`, `pruebas.yml`, `publicar.yml`, `copia-externa.yml`, `mantener-activo.yml`) | Práctica de ingeniería de un producto comercial |
+| Integración continua con comprobaciones obligatorias, pruebas en dos zonas horarias, prueba de carga en Actions | `.github/workflows/` (10 flujos: `backend.yml`, `backend-carga.yml`, `backend-prueba-real.yml`, `frontend.yml`, `pruebas.yml`, `publicar.yml`, `copia-externa.yml`, `mantener-activo.yml`, `secretos.yml`, `vulnerabilidades.yml`) | Práctica de ingeniería de un producto comercial |
 | Documentos de gobierno: activos, matriz de riesgos, continuidad, incidentes, cambios, cuentas, registros, terceros, uso de IA (como **propuestas** para DATIC) | `docs/datic/GOBIERNO_Y_OPERACION.md:18`, `:41`, `:65`, `:114`, `:133`, `:160`, `:235`, `:271`, `:289` | Lo que pide el MSPI (Res. 500 de 2021) |
 
 ---
@@ -153,11 +154,11 @@ Cómo leer la tabla:
 | --- | --- | --- | --- | --- | --- | --- |
 | I-1 | Producción en el plan gratuito de Supabase: sin acuerdo de servicio ni copias del proveedor | Continuidad (MSPI); de esto dependen el monitoreo y las contraseñas filtradas | Planeado (F-1, L-03), para la cita del 11-dic | Medio-alto según la opción | DATIC | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:49` |
 | I-2 | Recuperación completa en otro servidor nunca ensayada; tiempo máximo de recuperación (RTO) sin acordar; las cuentas (`auth.users`) no van en la copia | Pérdida de datos y de las identidades de los autores | Planeado (L-05, L-06 plantillas sin respaldo) | Medio | DATIC | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:51-52` |
-| I-3 | Ley 1581: sin aviso de privacidad en la app (0 menciones de «privacidad» en `frontend/src`), sin política aplicada ni canal para los titulares | Obligación legal (Decreto 1377, arts. 13-15) | Planeado (L-04) | Bajo para el aviso; el resto fuera del código | Jurídica, Planeación | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:50` |
-| I-4 | **Inscribir la base en el RNBD**. El repositorio lo tiene como «P4 por verificar» y como «Media»; el Decreto 090 de 2018 lo extiende a las entidades públicas | Obligación legal | Existe como pregunta; **subir de prioridad** | Bajo (trámite) | Jurídica | `docs/datic/SEGURIDAD.md:689`; https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=85039 |
-| I-5 | **Régimen SIMEJORA de la CGR**. Las reglas de plazos de la app son las de la Contraloría de Cali (art. 15 y Res. 24.043: `frontend/src/dominio/planes-norma.ts:23-26`, `:235`). Para planes CGR no hay: ventana de reporte entre los días hábiles 15 y 20 de julio y de enero; prórroga de hasta 10 días hábiles por fuerza mayor; prórroga **automática** si la CGR no responde en 3 días. Búsqueda de «SIMEJORA», «SIRECI» y «STORM» en `frontend/src`, `supabase` y `backend/src`: 0 resultados. Ya se sabía que había que actualizar las citas de la 0066 a la 0073 | Rendir mal ante la CGR; el alcalde distrital suscribe (art. 65) | Parcial: citas planeadas (`docs/datic/AUDITORIA_COMPLETA_7DIC.md:193`); **las reglas de plazos CGR son NUEVAS** | Medio | Control Interno | https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_contraloria_reg0073_2026.htm |
-| I-6 | El backend no pagina el histórico ni el directorio. Con 10 y 100 veces el volumen de hoy falla incluso con 80 usuarios | Rendimiento y crecimiento (meta: 240 usuarios en menos de 2 s) | Planeado: script 49 de políticas RLS (rama `origin/fix/script-49-politicas-rls-rapidas`, «en curso»); paginación por planear | Medio | Equipo | `docs/backend/PRUEBA_CARGA_B44.md:277-300` |
-| I-7 | Registrar quién suscribió el plan (representante legal o delegado); el botón dice «Aprobar y suscribir» | Ley 87, art. 12, parágrafo; REG-ORG-0073, art. 65 | Planeado (script 43, L-15) | Bajo | Decidido (D1) | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:66` |
+| I-3 | Ley 1581: sin aviso de privacidad en la app (0 menciones de «privacidad» en `frontend/src`), sin política aplicada ni canal para los titulares | Obligación legal (Decreto 1377, arts. 13-15) | **En revisión:** los siete borradores están en `docs/datic/ley1581/`; falta implementarlos en la app (L-04) | Bajo para el aviso; el resto fuera del código | DATIC | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:50` |
+| I-4 | **Inscribir la base en el RNBD**. El repositorio lo tiene como «P4 por verificar» y como «Media»; el Decreto 090 de 2018 lo extiende a las entidades públicas | Obligación legal | **Ficha en borrador** (`docs/datic/ley1581/FICHA_RNBD.md`); falta la inscripción | Bajo (trámite) | DATIC | `docs/datic/SEGURIDAD.md:689`; https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=85039 |
+| I-5 | **Régimen SIMEJORA de la CGR**. Las reglas de plazos de la app son las de la Contraloría de Cali (art. 15 y Res. 24.043: `frontend/src/dominio/planes-norma.ts:23-26`, `:235`). Para planes CGR no hay: ventana de reporte entre los días hábiles 15 y 20 de julio y de enero; prórroga de hasta 10 días hábiles por fuerza mayor; prórroga **automática** si la CGR no responde en 3 días. La app ya nombra SIRECI, SIMEJORA y la REG-ORG-0073 en la exportación F14 («Hoja de trabajo para SIRECI», `planes-exportar.ts:547-553` de 45db595), pero no calcula esos plazos | Rendir mal ante la CGR; el alcalde distrital suscribe (art. 65) | Parcial: textos y exportación hechos; **las reglas de plazos CGR son NUEVAS** | Medio | Control Interno | https://cancilleria.gov.co/normograma/compilacion/docs/resolucion_contraloria_reg0073_2026.htm |
+| I-6 | El backend no pagina el histórico ni el directorio. Con 10 veces el volumen de hoy y 240 usuarios cumple (p95 de 0,546 s); con 100 veces no | Rendimiento y crecimiento (meta: 240 usuarios en menos de 2 s) | Parcial: script 49 en producción (`docs/backend/SCRIPT_49.md`); paginación e índices para 100 veces, por planear (L-14) | Medio | Equipo | `docs/backend/PRUEBA_CARGA_B44.md` §8.2b |
+| I-7 | Registrar quién suscribió el plan | Ley 87, art. 12, parágrafo; REG-ORG-0073, art. 65 | **Hecho:** scripts 43 y 51 en producción (dos firmas del PM_01 y PDF firmado; `docs/backend/SCRIPT_51.md`); falta un caso real | Bajo | Decidido (D1) | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:66` |
 | I-8 | Correo automático apagado: el resumen semanal y el aviso diario no envían; los escalamientos se mandan a mano | Sin aviso no hay seguimiento oportuno; todos los productos tienen alertas automáticas | Planeado (L-11; falta la cuenta SMTP) | Bajo, tras recibir la cuenta | DATIC | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:62` |
 
 ### 4.2 Importantes
@@ -168,14 +169,14 @@ Cómo leer la tabla:
 | M-2 | **Prórroga o ampliación del plazo de un requerimiento** concedida por el ente: `requerimientos` no tiene columna para eso; solo hay prórrogas en planes | Pasa en la práctica; sin ella el semáforo marca «vencido» algo que tiene plazo nuevo | **NUEVO** (por confirmar con los enlaces que ocurre) | Bajo-medio (script nuevo y pantalla) | Control Interno, Erika | `supabase/01_schema.sql:89-116`; búsqueda de «prorroga» en `supabase/01-12`: 0 resultados |
 | M-3 | **Un requerimiento solo tiene una dependencia** (`dependencia_id` único) y una sola respuesta: no hay co-responsables, traslado entre dependencias ni respuestas parciales | En los productos, un hallazgo o tarea se asigna a varios responsables; los entes piden a veces a varias dependencias | **NUEVO** | Medio-alto (toca RLS y semáforo) | Control Interno, Erika | `supabase/01_schema.sql:94`, `:99-101` |
 | M-4 | **Tipo de actuación del requerimiento** (solicitud de información, auditoría, indagación, etc.): la tabla no lo tiene. Solo el tema se deduce por palabras | Mejores filtros e indicadores por tipo de ente y de actuación | **NUEVO** | Bajo | Control Interno | `supabase/01_schema.sql:89-105`; `docs/datic/FUNCIONALIDADES.md:129` |
-| M-5 | **Plazo máximo de 6 meses por acción** (CGSC): hoy es solo una sugerencia en el texto de la observación, no una validación | Norma de la Contraloría de Cali; evita devoluciones | **NUEVO** como validación | Bajo | Control Interno (excepciones) | `frontend/src/features/planes/Formularios.tsx:1089`; publicación de la Alcaldía (§2) |
+| M-5 | **Plazo máximo de 6 meses por acción** (CGSC): la app avisa cuando la fecha de terminación supera el plazo, pero no pide ni guarda la justificación | Norma de la Contraloría de Cali; evita devoluciones | **NUEVO** como registro de la justificación (la norma admite excepciones) | Bajo | Control Interno (excepciones) | `frontend/src/dominio/planes.ts:522` de 45db595; publicación de la Alcaldía (§2) |
 | M-6 | **Reincidencia**: no hay forma de ver si un hallazgo se repite entre auditorías o si su causa ya tuvo una acción calificada «no efectiva» | La CGR califica la efectividad (REG-ORG-0073, art. 75); MetricStream y Optro detectan duplicados | **NUEVO** (búsqueda de «reincid» sin resultados) | Medio | Control Interno | `frontend/src/dominio/planes.ts:125` (efectividad ya guardada, materia prima) |
-| M-7 | Gestión documental según la TRD: `archivo_documentos` no lleva serie ni subserie, tiempo de retención ni índice electrónico; tampoco hay retención por antigüedad | Ley 594, art. 24; Acuerdo AGN 001 de 2024, arts. 4.3.2.2 y 5.2 | Parcial: retención planeada (L-47); **metadatos de TRD e índice: NUEVO** | Medio | Archivo, Jurídica | `supabase/20_norma_cgsc_y_memoria.sql:172-189`; `docs/datic/LIMITACIONES_Y_PENDIENTES.md:106` |
+| M-7 | Gestión documental según la TRD: `archivo_documentos` no lleva serie ni subserie, tiempo de retención ni índice electrónico; tampoco hay retención por antigüedad | Ley 594, art. 24; Acuerdo AGN 001 de 2024, arts. 4.3.2.2 y 5.2 | Parcial: propuesta de retención en borrador (`docs/datic/ley1581/RETENCION_TRD.md`, L-47); **metadatos de TRD e índice: NUEVO** | Medio | Gestión Documental, DATIC | `supabase/20_norma_cgsc_y_memoria.sql:172-189`; `docs/datic/LIMITACIONES_Y_PENDIENTES.md:106` |
 | M-8 | Accesibilidad WCAG 2.1 AA sin medir (hay `aria-` en 32 archivos de `frontend/src`, pero no hay herramienta ni informe) | Res. MinTIC 1519 de 2020, art. 3 | Planeado (L-49, D-10) | Medio | Equipo | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:108` |
-| M-9 | Cabeceras de seguridad (CSP), revisión de dependencias en CI (no existe `.github/dependabot.yml`), cobertura de pruebas y recorrido E2E de la 3.0 | ISO 27001 y MSPI; calidad | Planeado (L-08, L-10/AD-9, L-22, L-23/AD-20) | Medio | Equipo | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:59`, `:61`, `:81-82` |
-| M-10 | Cifrado del celular y de las copias en Supabase; copia externa con cifrado no autenticado | Ley 1581, seguridad | Planeado (script 42, L-09, L-21) | Medio | Erika (secreto en Vault) | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:60`, `:72` |
-| M-11 | Auditoría de `config` y de las descargas y consultas de PDF | Trazabilidad completa | Planeado (L-25, L-26) | Bajo-medio | Jurídica (descargas) | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:84-85` |
-| M-12 | **Bandeja de avisos dentro de la app** (lo que me toca hoy, lo que vence, lo que me devolvieron): no se encontró. Hay alertas de requerimientos y bitácora de WhatsApp, pero no una bandeja por usuario | Los productos tienen tareas y notificaciones por rol (Optro, Daruma según la ficha) | **NUEVO** (complementa I-8) | Medio | Erika | Búsqueda de «bandeja|campana|leida» en `frontend/src`: solo el ícono de alertas (`frontend/src/dominio/menu.ts:108`) |
+| M-9 | Cabeceras de seguridad (CSP) en la 3.0, cobertura de pruebas y recorrido E2E de la 3.0 | ISO 27001 y MSPI; calidad | Parcial: **hecha** la revisión de dependencias y secretos en CI (`.github/dependabot.yml`, `vulnerabilidades.yml`, `secretos.yml`); pendientes CSP (PR #168), L-22 y L-23 | Medio | Equipo | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:59`, `:61`, `:81-82` |
+| M-10 | Cifrado del celular; copia externa con cifrado no autenticado | Ley 1581, seguridad | Parcial: **copias de Supabase cifradas** desde el 11-dic-2026 (L-21); el celular (script 42, L-09) sigue pendiente | Medio | Erika (secreto en Vault) | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:60`, `:72` |
+| M-11 | Auditoría de `config` y de las descargas de archivos | Trazabilidad completa | **Hecho:** scripts 52 y 53 en producción y la 3.0 registra cada descarga (L-25, L-26); falta comprobarlo con una descarga real | Bajo-medio | — | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:84-85` |
+| M-12 | **Bandeja única de avisos por usuario** (lo que me toca hoy, lo que vence, lo que me devolvieron, de todos los módulos). Hoy hay piezas separadas: alertas de requerimientos, «Mis acciones de mejora» para la dependencia y la bandeja de Control Interno en Planes (`frontend/src/features/planes/PantallaPlanes.tsx:1158` de 45db595) | Los productos tienen tareas y notificaciones por rol (Optro, Daruma según la ficha) | **NUEVO** (complementa I-8) | Medio | Erika | `frontend/src/dominio/menu.ts:108` |
 | M-13 | Brechas de norma pendientes en Planes: cerrar el plan sin requisito (B7), la dependencia no puede proponer prórroga (B9), nota «no aprueba ni refrenda» (D2) | Ley 87, art. 12 | Planeado (L-42) | Bajo-medio | Erika, Control Interno | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:101` |
 | M-14 | Exportar requerimientos e histórico a `.xlsx` (hoy CSV) | Uso diario; los entes y Control Interno trabajan en Excel | Planeado (L-50) | Bajo | Usuarios | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:109` |
 | M-15 | Cuentas de GitHub y Supabase a nombre de una persona | Continuidad | Planeado (L-58) | Bajo | DATIC | `docs/datic/LIMITACIONES_Y_PENDIENTES.md:74` |
@@ -187,13 +188,13 @@ Cómo leer la tabla:
 | D-1 | **Ingreso con la cuenta institucional (SSO)** y alta y baja automática de usuarios desde el directorio de la Alcaldía | Optro ofrece SCIM; menos contraseñas que administrar; bajas a tiempo | **NUEVO** (búsqueda de «azure|saml|ldap|oidc|sso» en `frontend/src` y `backend/src`: 0 resultados); la sesión propia está planeada (B-59b) | Medio-alto | DATIC (qué directorio usa la Alcaldía: por verificar) | `docs/backend/PLAN_CONSTRUCCION.md:322` |
 | D-2 | **Conexión con ORFEO**: hoy el radicado se escribe a mano y solo se valida su forma | Evita errores de digitación; trazabilidad entre sistemas | **NUEVO** (búsqueda de «orfeo.*api» sin resultados); depende de que ORFEO tenga una API (**por verificar**) | Alto | DATIC | `supabase/01_schema.sql:110-116` |
 | D-3 | **Carga a SIMEJORA y al SIA Contralorías**: hoy solo se exporta el formato y se anota la fecha de cargue en el SIA | Menos digitación doble | **NUEVO**; no se encontró una API pública de esos sistemas (**por verificar**) | Por verificar | Control Interno, DATIC | `docs/datic/FUNCIONALIDADES.md:145`, `:157` |
-| D-4 | **IA** que sugiera acciones a partir de la causa, detecte hallazgos parecidos o resuma el informe (siempre revisada por una persona) | Optro y MetricStream lo ofrecen | **NUEVO** en la app; hay plantillas de acciones (`frontend/src/dominio/planes-plantillas.ts:37-38`); el uso de IA tiene su sección de gobierno | Medio | Erika, DATIC, Jurídica (datos) | `docs/datic/GOBIERNO_Y_OPERACION.md:289` |
+| D-4 | **IA** que sugiera acciones a partir de la causa, detecte hallazgos parecidos o resuma el informe (siempre revisada por una persona) | Optro y MetricStream lo ofrecen | **NUEVO** en la app; hay plantillas de acciones (`frontend/src/dominio/planes-plantillas.ts:37-38`); el uso de IA tiene su sección de gobierno | Medio | Erika, DATIC | `docs/datic/GOBIERNO_Y_OPERACION.md:289` |
 | D-5 | **Vínculo con el mapa de riesgos** (MIPG): ligar el hallazgo o la causa al riesgo institucional | ISOTools, Pensemos, MetricStream y ServiceNow lo hacen | **NUEVO**. Si los riesgos viven en Daruma, conviene **integrar, no duplicar** | Medio | Control Interno, Planeación | Ficha de Daruma (§1) |
-| D-6 | **Publicación para Transparencia**: generar el paquete de planes e informes para la sección de la página web | Ley 1712, art. 11, lit. e | **NUEVO** | Bajo-medio | Comunicaciones, Jurídica | §2 |
+| D-6 | **Publicación para Transparencia**: generar el paquete de planes e informes para la sección de la página web | Ley 1712, art. 11, lit. e | **NUEVO** | Bajo-medio | Comunicaciones, DATIC | §2 |
 | D-7 | **Trabajo sin conexión con sincronización** de avances (hoy el service worker sirve la app, pero no guarda escrituras pendientes) | MetricStream lo ofrece | **NUEVO** | Alto | Erika | `frontend/src/app/arranque.ts:16-28` |
 | D-8 | **Calendario** (.ics o integración) con los vencimientos de requerimientos y acciones | Recordatorio en la agenda de cada responsable | **NUEVO** (búsqueda de «.ics» sin resultados) | Bajo | Erika | — |
 | D-9 | Tablero ejecutivo de tendencias entre vigencias (hallazgos por ente, por causa, efectividad histórica) | Tableros ejecutivos de MetricStream y Pensemos | Parcial: ya hay informe, cumplimiento y cruces (`docs/datic/FUNCIONALIDADES.md:108-130`) | Medio | Erika | — |
-| D-10 | Firma electrónica dentro de la app (del oficio o del acta de suscripción) | Ley 527 y Decreto 2364 la permiten; hoy el oficio se firma y radica en ORFEO | **NUEVO**. Probablemente **no hace falta** si ORFEO ya firma (**por verificar**) | Alto | Jurídica, DATIC | `frontend/src/dominio/oficio-respuesta.ts:159-160` |
+| D-10 | Firma electrónica dentro de la app (del oficio o del acta de suscripción) | Ley 527 y Decreto 2364 la permiten; hoy el oficio se firma y radica en ORFEO | **NUEVO**. Probablemente **no hace falta** si ORFEO ya firma (**por verificar**) | Alto | DATIC | `frontend/src/dominio/oficio-respuesta.ts:159-160` |
 
 ### 4.4 Lo que NO conviene copiar de los productos grandes
 
@@ -202,8 +203,8 @@ Cómo leer la tabla:
   según la ficha citada. Duplicarlo crearía dos fuentes de verdad.
 - **Gestión documental institucional completa** (SGDEA). Le corresponde a ORFEO y a Archivo. La app debe entregar
   metadatos e índice (M-7), no reemplazarlos.
-- La recomendación de la memoria del proyecto se mantiene: presentar Control de Entes como **especializado en
-  contralorías y requerimientos, complementario a Daruma** (`daruma-en-cali.md`).
+- Recomendación: presentar Control de Entes como **especializado en contralorías y requerimientos, complementario a
+  Daruma**.
 
 ---
 
@@ -211,15 +212,15 @@ Cómo leer la tabla:
 
 | # | Brecha nueva | Prioridad propuesta |
 | --- | --- | --- |
-| I-4 | RNBD (existía como pregunta de prioridad Media) | Imprescindible |
+| I-4 | RNBD (hoy con ficha en borrador) | Imprescindible |
 | I-5 | Reglas de plazos y prórroga automática de SIMEJORA (CGR) | Imprescindible |
 | M-2 | Prórroga del plazo de un requerimiento | Importante |
 | M-3 | Varias dependencias o respuestas parciales en un requerimiento | Importante |
 | M-4 | Tipo de actuación del requerimiento | Importante |
-| M-5 | Validar el máximo de 6 meses por acción | Importante |
+| M-5 | Pedir la justificación cuando una acción pasa de 6 meses | Importante |
 | M-6 | Reincidencia de hallazgos | Importante |
 | M-7 | Metadatos de TRD e índice electrónico | Importante |
-| M-12 | Bandeja de avisos por usuario | Importante |
+| M-12 | Bandeja única de avisos por usuario | Importante |
 | D-1 a D-10 | Las 10 deseables (salvo B-59b, que ya existe) | Deseable |
 
 Antes de construir cualquiera de estas: confirmar con Control Interno y con los enlaces que la necesidad es real (M-2,
