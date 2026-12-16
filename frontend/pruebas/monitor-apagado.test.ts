@@ -25,7 +25,7 @@ const respuesta = (status: number, cuerpo: unknown): RespuestaHttp => ({
   arrayBuffer: async () => new ArrayBuffer(0)
 });
 
-type Falla = 'sin_respuesta' | 'proxy_503' | 'funcion_504' | 'error_500';
+type Falla = 'deposito_503' | 'sin_respuesta' | 'proxy_503' | 'funcion_504' | 'error_500';
 
 /** Servidor simulado con los grupos que anuncia y una lista de lo que de verdad ejecutó. */
 function escenario() {
@@ -54,6 +54,7 @@ function escenario() {
     await alAtender?.();
     enBackend.push(init.method + ' ' + ruta);
     if (falla === 'sin_respuesta') throw new TypeError('Failed to fetch');
+    if (falla === 'deposito_503') return respuesta(503, { detail: 'Falta borrar el archivo', codigo: 'red' });
     if (falla === 'proxy_503') return respuesta(503, null);
     if (falla === 'funcion_504') return respuesta(504, { detail: 'La función no respondió', codigo: 'red' });
     if (falla === 'error_500') return respuesta(500, { detail: 'Error interno', codigo: 'error_interno' });
@@ -160,6 +161,14 @@ describe('B-55 · una escritura nunca se hace por los dos caminos', () => {
     await e.datos.requerimientos.escalar('r1', 'correo');
     expect(e.enBackend.filter(x => x.startsWith('POST'))).toEqual([]);
     expect(e.enSupabase).toEqual(['requerimientos.escalar']);
+  });
+
+  it('borrado definitivo con el depósito caído (503 del backend): se termina UNA vez en Supabase', async () => {
+    const e = escenario();
+    e.fallar('deposito_503'); // planes/infraestructura/archivos_almacen.py, borrar_purgado: la ficha ya no está
+    await e.datos.planes.purgarDocumento({ id: 'd1', path: 'p/2026/a.pdf' } as never);
+    expect(e.enBackend).toEqual(['DELETE /api/v1/planes/documentos/d1']);
+    expect(e.enSupabase).toEqual(['planes.purgarDocumento']);
   });
 
   it('se apaga con la escritura en curso: termina en el backend y no se repite', async () => {

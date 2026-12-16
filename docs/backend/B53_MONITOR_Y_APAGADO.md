@@ -76,9 +76,17 @@ Las mediciones son del equipo de desarrollo, sin red de por medio. Con el servid
 - **La respuesta se perdió** (se cayó la red o se agotó el tiempo): no se sabe si quedó guardada, así que la 3.0 **no la
   repite**. Muestra «No se pudo confirmar… revise si el cambio aparece antes de repetirlo».
 
-Cada operación del backend guarda en la base **una sola vez por petición**; por eso un 503 de «no hay conexión» nunca llega
-después de haber guardado. Lo único que puede quedar de más es un **PDF suelto**: si el archivo alcanzó a subir y luego
+Cada operación del backend guarda en la base **una sola vez por petición**; por eso un 503 de «no hay conexión a la base» no
+llega después de haber guardado. Lo único que puede quedar de más es un **PDF suelto**: si el archivo alcanzó a subir y luego
 faltó la base, la 3.0 repite todo en Supabase con otro nombre de archivo. El registro queda una vez; el PDF, dos.
+
+Hay dos excepciones, y en las dos repetir no daña nada:
+
+- **Borrar un documento definitivamente:** si la ficha se borró pero falló el depósito, el backend responde 503 a propósito. La
+  3.0 repite en Supabase, no encuentra la ficha y termina de borrar el archivo. Si el archivo sí se había borrado y solo se
+  perdió la respuesta, el usuario ve un error aunque todo quedó hecho. Este 503 cuenta como falla: el depósito no respondió.
+- **Descargar un archivo:** la descarga se anota antes de pedir el archivo. Si el depósito falla, la 3.0 la pide por Supabase y
+  la misma descarga puede quedar anotada dos veces.
 
 Al ensayar esto aparecieron **dos casos en los que sí se podía hacer doble**, y se corrigieron con prueba:
 
