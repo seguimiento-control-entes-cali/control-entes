@@ -116,7 +116,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs`). No se edita a mano.
-2. **Qué contiene hoy:** de los **52 scripts** numerados del 01 al 54, todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
+2. **Qué contiene hoy:** de los **53 scripts** numerados del 01 al 55, todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
    **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas) y 42 (cifrado del celular: necesita
    el secreto `ce_clave_celular` de Vault, que se crea aparte, y se ejecuta después del `00`; `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
    El número 35 **no existe** (reservado).

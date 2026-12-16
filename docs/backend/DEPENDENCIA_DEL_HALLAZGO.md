@@ -54,7 +54,7 @@ hallazgo y reporta avances.
 
 Los 5 hallazgos de producción sin dependencia están **validados** y sus 7 acciones sí tienen dependencia, una sola por
 hallazgo (lectura del coordinador en producción, 16-dic-2026). Nadie está bloqueado: cada dependencia ve su hallazgo y reporta
-sus avances. Lo que falta es solo el dato del hallazgo, y completarlo exige el cambio propuesto abajo. Consulta de solo
+sus avances. Lo que falta es solo el dato del hallazgo, y completarlo exige el script 55 (abajo). Consulta de solo
 lectura para repetir la comprobación:
 
 ```sql
@@ -69,20 +69,15 @@ select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, h.dependen
  order by 1, 3;
 ```
 
-### Propuesta de script (sin hacer ni probar)
+### El script 55
 
-Permitir que Control Interno o el Super administrador **completen** la dependencia de un hallazgo validado que no tiene. Cambiar
-una ya asignada seguiría prohibido. En `pm_hallazgos_integridad_guard` (`50:149-152`):
+`supabase/55_dependencia_validado_y_funciones.sql` (`docs/backend/SCRIPT_55.md`; falta ejecutarlo) permite que Control Interno o el
+Super administrador **completen** la dependencia de un hallazgo validado que no la tiene. Cambiar una ya asignada sigue
+prohibido. La dependencia debe ser una de las que tienen acciones en el hallazgo (o cualquiera, si no tiene acciones) y en ese
+guardado no puede cambiar otro dato. Con él puesto, en la 3.0 cambia `puedeAsignarDependencia`
+(`frontend/src/dominio/formulacion.ts:70-73`), la lista de dependencias que se ofrece y el envío de esa sola columna.
 
-```sql
-if new.dependencia_id is distinct from old.dependencia_id
-   and (v_rol not in ('admin', 'control_interno')
-        or (old.formulacion_estado not in ('borrador', 'devuelto')
-            and not (old.formulacion_estado = 'validado' and old.dependencia_id is null))) then
-```
-
-Necesita número propio, lectura previa con la huella de la función, prueba y validación. En la 3.0 cambiaría solo
-`puedeAsignarDependencia` (`frontend/src/dominio/formulacion.ts`) y, en la demostración, su misma regla.
+Completar los 5 hallazgos de producción es aparte: `SCRIPT_55.md` §A trae la consulta y la propuesta.
 
 También falta en la aplicación cómo asignar la dependencia de una **acción** suelta de un hallazgo validado (la base sí lo
 permite, `40:222-226`): el botón de editar la acción solo lo tiene la dependencia, en borrador o devuelto.

@@ -326,6 +326,9 @@ Los de menos de un día no salen: pueden ser de una operación en curso. `en_pap
 eliminado que todavía se puede restaurar: **no se borra**. La consulta la prueba
 `backend/tests/integracion/test_planes_avances_api.py` tal como está escrita aquí.
 
+Esta es la versión corta, para la revisión mensual. Antes de proponer borrar algo use `supabase/consultas/pdf_sueltos.sql`, que
+además reconoce lo que alguna vez tuvo registro o alguien descargó.
+
 **Qué hacer con ellos: decisión pendiente de Erika y DATIC.** Recomendación: dejarlos (son pocos, y borrar un PDF no se
 puede deshacer) y revisar la lista cada mes; si se decide limpiar, lo hace el administrador uno por uno desde el panel
 de Storage, con la lista guardada como constancia y solo los de `en_papelera = false`. Nunca con un `delete` sobre
