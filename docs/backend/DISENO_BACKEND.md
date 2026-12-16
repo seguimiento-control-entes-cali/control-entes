@@ -1680,7 +1680,7 @@ Pydantic (FastAPI lee el cuerpo entero, sin tope de bytes); 4 son binarias y ya 
   del enrutador; una dirección que no coincide con ninguna ruta usa el de defecto. Sin tabla cargada, el middleware no
   atiende (negar por defecto).
 - **Por qué 2 MiB por defecto:** el mayor cuerpo JSON «normal» que admiten los esquemas (texto solo ASCII) es el de
-  `PUT /api/v1/planes/plan/{plan_id}`: 601 848 bytes (cálculo de `tests/contrato/test_topes_cuerpo.py`). 2 MiB lo
+  `PUT /api/v1/planes/plan/{plan_id}`: 602 289 bytes (cálculo de `tests/contrato/test_topes_cuerpo.py`). 2 MiB lo
   cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8).
 - Se descartó el `max_body_size` que trae FastAPI 0.165.0 (`fastapi/_body_limit.py`): su respuesta cuando la ruta no
   lee el cuerpo es texto plano «Content Too Large» desde fuera del registro y del CORS (sin `X-Request-ID` ni formato

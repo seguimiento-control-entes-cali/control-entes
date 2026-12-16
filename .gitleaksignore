@@ -1,0 +1,15 @@
+# Hallazgos de gitleaks revisados uno a uno y descartados (falsos positivos). Formato: commit:archivo:regla:línea
+# (huella que imprime gitleaks). Cada línea omite SOLO ese hallazgo en ese commit; cualquier otro, aunque esté en el
+# mismo archivo, se sigue detectando. Revisión: se leyó cada línea en su commit (git show <commit>:<archivo>).
+# Pruebas de la 3.0: tokenHash ficticio 'abcdefghij123' de los enlaces de invitación y recuperación.
+142c0d91a48b13ccaa4e4323057c86678633d270:frontend/src/app/App.test.tsx:generic-api-key:129
+142c0d91a48b13ccaa4e4323057c86678633d270:frontend/src/app/App.test.tsx:generic-api-key:147
+# Pruebas de la 3.0: token_hash ficticios 'pkce_abc123DEF456' y '0123456789abcdef' del lector de enlaces.
+142c0d91a48b13ccaa4e4323057c86678633d270:frontend/src/dominio/seguridad.test.ts:generic-api-key:40
+142c0d91a48b13ccaa4e4323057c86678633d270:frontend/src/dominio/seguridad.test.ts:generic-api-key:43
+142c0d91a48b13ccaa4e4323057c86678633d270:frontend/src/dominio/seguridad.test.ts:generic-api-key:44
+# Pruebas de mantener-activo: claves falsas ('eyJhbGciOiJIUzI1NiJ9.x.y', 'sb_secret_ABCDEF123456') que la prueba debe RECHAZAR.
+b4b6f375f6df17d2d52318745eb4100b8d5b0f2f:tests/mantener-activo.test.mjs:generic-api-key:33
+4583aa761c71dd374886ccc4b4295583e75557be:tests/mantener-activo.test.mjs:generic-api-key:92
+# Librería supabase-js minificada (vendor/web, de terceros): constante de nombre de almacenamiento, no es una clave.
+e5e4f0cac8ea13f48643ff604d9384e674f02c17:vendor/web/supabase.min.js:generic-api-key:1

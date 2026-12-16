@@ -2,8 +2,13 @@
 
 Módulo para formular, hacer seguimiento y reportar los planes de mejoramiento suscritos con:
 
-- **Contraloría General de Santiago de Cali (CGSC)**: formato **PM_01 CGSC**, columnas (1) a (18).
-- **Contraloría General de la República (CGR)**: **Formulario 14** (suscripción) y **Formulario 14.1** (seguimiento).
+- **Contraloría General de Santiago de Cali (CGSC)**: formato **PM_01 CGSC**, columnas (1) a (18) (Res. Reglamentaria
+  1000.30.00.24.043 de 2024; plantilla oficial en su versión del 24-feb-2025). Es el único formato que se imprime y se
+  firma: lo firman el representante legal (el Alcalde) y el ordenador del gasto del organismo, secretaría o dependencia.
+- **Contraloría General de la República (CGR)**: la REG-ORG-0073 de 2026 no adopta un formato para imprimir y firmar;
+  el plan se registra en **SIRECI** (formulario 400 F14.1; SIMEJORA desde el segundo semestre de 2026). La app genera
+  una **hoja de trabajo para SIRECI (F14/F14.1)**, sin firmas, para preparar lo que se digita allí. No es un formato
+  oficial vigente.
 
 Código: `src/js/19-planes-de-mejoramiento.js`, `src/css/14-planes-de-mejoramiento.css`.
 Base de datos: `supabase/13_planes_mejoramiento.sql`. Pruebas: `tests/planes.test.cjs`.
@@ -64,9 +69,20 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    *Nuevo plan* → hallazgos → acciones. La importación muestra una vista previa: formato detectado, datos del
    plan, dependencia reconocida para cada acción (editable), errores que bloquean y avisos. Es atómica: o entra
    todo o nada. No permite importar dos veces el mismo plan. Un plan creado a mano nace «en formulación» y solo pasa a
-   «en ejecución» (Aprobar y suscribir) cuando todos sus hallazgos tienen acciones, no hay observaciones de Control
-   Interno pendientes y Control Interno validó la formulación de cada hallazgo (scripts 39 y 40, decisión de Erika del
-   5-dic-2026). «Importar Excel» es la única forma de registrar un plan que ya está suscrito.
+   «en ejecución» (Registrar la suscripción, script 43) cuando todos sus hallazgos tienen acciones, no hay observaciones
+   de Control Interno pendientes y Control Interno validó la formulación de cada hallazgo (scripts 39 y 40, decisión de
+   Erika del 5-dic-2026). «Importar Excel» es la única forma de registrar un plan que ya está suscrito.
+   **Firmas del plan (script 51, decisión de Erika del 8-dic-2026).** Cuando Control Interno valida todos los hallazgos,
+   el plan queda **«En firmas (dependencia)»** (estado que se muestra; en la base sigue «en formulación») y vuelve a la
+   dependencia: la dependencia lo imprime (*Exportar formato*), recoge las firmas y, en un PM_01 de la CGSC, carga el
+   **plan firmado** en PDF con el nombre del **ordenador del gasto** que firmó (desde *Mis acciones de mejora* →
+   *Planes para firmar*). El PM_01 lleva dos firmas: la del **representante legal** (el Alcalde, o su delegado) y la del
+   **ordenador del gasto** de la dependencia (el secretario). Después **Control Interno** (o el Super administrador como
+   respaldo) revisa y **registra la suscripción**: ve las dos firmas y el PDF; la base no la deja registrar sin el
+   nombre del ordenador del gasto ni sin el PDF firmado que cargó la dependencia. Control Interno no aprueba ni
+   refrenda el plan (Ley 87 de 1993, art. 12, parágrafo): solo registra. El Despacho del Alcalde solo consulta. En los
+   planes de la CGR (F14, SIRECI) y «OTRO» basta el representante legal; el PDF es opcional. Detalle y pasos de
+   instalación: `docs/backend/SCRIPT_51.md`.
 2. **Reportar avance** (solo la dependencia: secretario o enlace, desde *Mis acciones de mejora*; ni Control Interno ni el
    Super administrador reportan, Control Interno revisa; decisión de Erika, 5-dic-2026): fecha de corte, avance acumulado, descripción y soporte (PDF o radicado ORFEO de 10 a 20
    dígitos; al menos uno, y la base también lo exige). Solo en planes suscritos y en hallazgos validados por Control
@@ -77,12 +93,16 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    acciones en ningún estado (los formula la dependencia; si hay un error, Control Interno devuelve el hallazgo y la
    dependencia corrige y reenvía; decisión de Erika, 5-dic-2026). Las prórrogas las concede la Contraloría y en la app las
    registra Control Interno (el Super administrador, como respaldo).
-4. **Exportar** el formato de la contraloría a una fecha de corte: PM_01 (con firmas) o F14 + F14.1 (con
-   fórmulas, totales y evaluación). Revisarlo y firmarlo antes de cargarlo al aplicativo de la contraloría.
+4. **Exportar** a una fecha de corte. CGSC: el PM_01 sale sobre la plantilla oficial (mismo diseño, listas oficiales
+   de entidad y tipo de actuación, y el bloque oficial de firmas con el nombre de cada firmante); el informe semestral
+   (art. 11) es el mismo PM_01 con las columnas 16, 17 y 18. Sin la plantilla (por ejemplo, sin conexión) no se
+   descarga nada. CGR: hoja de trabajo para SIRECI (F14/F14.1, con fórmulas, totales y evaluación), sin firmas; el plan
+   se registra en SIRECI. Revisar el archivo antes de firmarlo (PM_01) o de digitarlo (SIRECI).
 5. **Notificar** a la dependencia (WhatsApp o correo) las acciones vencidas y por vencer; queda en la bitácora.
 
 La pestaña **Calidad de datos** lista lo que impide medir o exportar bien: acciones sin dependencia, sin meta o sin
-fuente de verificación, plazo de cero días, fechas anteriores a la suscripción, hallazgos sin acciones, NIT faltante.
+fuente de verificación, plazo de cero días, fechas anteriores a la suscripción, hallazgos sin acciones, NIT faltante y,
+en el PM_01, descripciones (columna 7, con la causa) de más de 40 palabras.
 
 ## Seguridad (garantizada por la base de datos)
 

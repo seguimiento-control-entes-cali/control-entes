@@ -273,6 +273,22 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | B-50 interruptor 3.0 | `feat/frontend-b50-interruptor` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Análisis, documentos y auditoría | Opus | Revisión senior del backend | `docs/revision-senior-backend-8dic` (sin PR a las 9:30 a. m.) |
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
+| 8-dic-2026 | Validador | Sonnet | Validar PR #159 resultados B-44 (cifras contra las corridas de Actions) | PR #159 |
+| 8-dic-2026 | Implementador | Opus | Script 43, registrar la suscripción (nombre y cargo de quien firmó) | `feat/script-43-registrar-suscripcion` |
+| 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
+| 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Actualizar los 5 manuales (Word y PDF) al 8-dic-2026, con el flujo de firma corregido | `docs/manuales-al-dia-8dic` |
+| 8-dic-2026 | Validador | Opus | Validar los 5 manuales (cifras de B-44, flujo de firma según el dictamen, estado del 43, formato) y corregir en la misma rama | PR #160 |
+| 8-dic-2026 | Implementador | Opus | Plantilla oficial PM_01: firmas oficiales (representante legal y ordenador del gasto), listas oficiales, semestral sobre la plantilla, sin uniones repetidas, hoja de trabajo para SIRECI | `fix/plantilla-oficial-pm01` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #161 (PM_01 oficial): diff contra el dictamen, Excel propios comparados celda por celda con la plantilla, 13 mutaciones, pruebas en UTC y Bogotá; corrigió la paridad del backend (huella de planes.ts) y agregó la prueba del formulario | PR #161 |
+| 8-dic-2026 | Implementador | Opus | Rediseñar el registro de la suscripción con las dos firmas del PM_01 (ordenador del gasto y Alcalde) y el plan firmado que carga la dependencia: script 51, 3.0, pruebas y documentos | `feat/suscripcion-dos-firmas` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #162 (script 51, dos firmas del PM_01 y plan firmado): puesta al día con main, 26 mutaciones en PGlite, regla H3 agregada al 51, 3.0 sin el 51 y formulario «Editar plan», backend; informe en VALIDACION_PR_162.md | PR #162 |
+| 10-dic-2026 | Implementador | Opus | Revisión editorial del expediente ejecutivo para DATIC (exactitud de Edge Functions, arquitectura más clara, pendientes en el capítulo 8, sin duplicados ni historial; PDF de 55 a 52 páginas); informe en INFORME_REVISION_EDITORIAL_10DIC.md | `docs/expediente-editorial-10dic`, PR #179 |
+| 10-dic-2026 | Validador | Opus | Validar la revisión editorial del expediente ejecutivo (PR #179): diff contra 34c3c01, «por verificar» y matriz de roles sin pérdida, exactitud contra scripts y código, cifras y términos en el texto del PDF, 52 páginas revisadas como imagen; corrigió el capítulo 8 (puntos técnicos por verificar) y Respaldos (cuentas sin copia); informe en VALIDACION_REVISION_EDITORIAL_10DIC.md | `docs/expediente-editorial-10dic`, PR #179 |
+| 10-dic-2026 | Validador | Opus | Validar la preparación para imprimir del expediente ejecutivo (commit 6663d0c): tamaño carta, fuentes incrustadas, márgenes con pdftotext -bbox, texto sin pérdida frente a 6e63acb, 53 hojas revisadas como imagen y versión detallada; corrigió nombres técnicos partidos en las tablas (con salvaguarda para que la versión detallada no se imprima reducida) y el índice en una hoja (PDF de 53 a 52 páginas); informe en VALIDACION_IMPRESION_10DIC.md | `docs/expediente-editorial-10dic`, PR #179 |
+| 11-dic-2026 | Implementador | Opus | Resolver los choques del expediente con main f023549 (seguridad, instalación y calidad) conservando lo de ambos y llevando las citas al anexo | `docs/expediente-al-dia-9dic` |
+| 11-dic-2026 | Validador | Sonnet | Validar la unión del expediente con main: 25 afirmaciones leídas en su fuente, 31 citas corridas corregidas y cifra de scripts (49); commit 4b0e915 | `docs/expediente-al-dia-9dic` |
+| 16-dic-2026 | Validador | Opus | Validar 4b0e915..b868e5b del expediente (PR #180): copia diaria cifrada, scripts 52 y 53 ejecutados, texto del PDF contra `docs/datic/pdf`; corrigió documentos que aún decían «sin cifrar» o «config sin auditoría» y aclaró el alcance de los informes del PR #179 | `docs/expediente-al-dia-9dic`, PR #180 |
 
 ## Excluido (no es de este proyecto)
 

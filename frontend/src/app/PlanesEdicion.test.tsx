@@ -45,6 +45,23 @@ describe('3.0 · Planes de mejoramiento (demo, edición)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Nuevo plan/ }, { timeout: 8000 }));
     let v = await screen.findByRole('dialog');
     expect(within(v).getByText('Nuevo plan de mejoramiento')).toBeTruthy();
+    // Formato PM_01 vigente (validación del PR #161, dictamen PLANTILLA_OFICIAL_PLAN_MEJORAMIENTO.md, correcciones 2-4):
+    // rótulo de la segunda firma sin «punto de control», tipos de actuación de la lista oficial (GAT 4.0) y la lista
+    // oficial de sujetos de control como sugerencias de la entidad
+    expect(
+      within(v).getByLabelText('Ordenador del gasto del organismo, secretaría o dependencia (firma PM_01)')
+    ).toBeTruthy();
+    expect(within(v).queryByText(/punto de control/i)).toBeNull();
+    const tipos = [...(within(v).getByLabelText('Tipo de ejercicio') as HTMLSelectElement).options].map(
+      o => o.textContent
+    );
+    expect(tipos).toContain('Auditoría de Cumplimiento - AC');
+    expect(tipos).toContain('Informe de Cierre Fiscal');
+    expect(tipos).not.toContain('Auditoría de cumplimiento');
+    const sujetos = [...(v.querySelector('#pmPEntLista')?.querySelectorAll('option') ?? [])].map(
+      o => o.value
+    );
+    expect(sujetos).toContain('DISTRITO DE SANTIAGO DE CALI');
     // Sin nombre del ejercicio no guarda (mismo mensaje de la 2.x)
     fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByText('Escribe el nombre del ejercicio de fiscalización')).toBeTruthy();

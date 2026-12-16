@@ -58,7 +58,7 @@ El nombre «respaldo-semanal» se conserva a propósito: así la tarea mantiene 
 21 (que también quedó con el horario diario), no se crea una segunda tarea de copias. Renombrarla es una mejora opcional aparte.
 
 **Por qué las 11:00 p. m.:** es la hora de hoy, fuera del horario de trabajo, y el archivo lleva la hora de Colombia
-(`respaldo_AAAA-MM-DD_2300.json.gz`, `supabase/functions/respaldo/index.ts:53`), así que el nombre coincide con el día trabajado.
+(`respaldo_AAAA-MM-DD_2300.json.gz`, `supabase/functions/respaldo/index.ts:59`), así que el nombre coincide con el día trabajado.
 
 **Cuánto dato se puede perder (RPO).** Antes, hasta 7 días de trabajo; con la copia diaria, hasta **1 día** (lo hecho
 desde las 11:00 p. m. anteriores). Esto es solo la frecuencia de la copia: el tiempo de recuperación (RTO) y el simulacro
@@ -66,7 +66,7 @@ periódico siguen pendientes con DATIC (AD-6). La copia sigue viviendo en el mis
 protege de errores y borrados, no de la pérdida del proyecto; para eso está la copia externa.
 
 **Cuántas copias se conservan (decisión de Erika, 5-dic-2026): 14, dos semanas.** La función `respaldo` borra todo lo que
-pase de `CONSERVAR` copias (`supabase/functions/respaldo/index.ts:40`; borrado en `:146-149`): lista el depósito, lo ordena por
+pase de `CONSERVAR` copias (`supabase/functions/respaldo/index.ts:46`; borrado en `:161-164`): lista el depósito, lo ordena por
 nombre (que lleva la fecha, de la más nueva a la más vieja) y borra lo que pase del límite. Cuenta **todas** las copias, también las
 manuales. Con el valor de antes (12) y una copia por día, el borrado empezaba en cuanto hubiera más de 12 copias: si hoy hay N, desde
 la ejecución diaria 13 − N (con 12 copias, desde la primera), y tras 12 ejecuciones no quedaba ninguna copia semanal. Por eso Erika
@@ -161,6 +161,27 @@ y la nota de instalación dice «para la copia diaria, ejecute 21_programar_tare
    secreto, se detiene sin cambiar nada. En un proyecto donde la tarea ya existe como semanal se usa el script 38.
 4. En la app: *Crear copia ahora* y comprobar que aparece en la lista.
 
+## Cifrado de la copia dentro de Supabase (secreto RESPALDO_CLAVE)
+La función `respaldo` cifra el archivo si existe el secreto de la función **`RESPALDO_CLAVE`** (Edge Functions →
+Secrets), una frase de **20 caracteres o más** que solo conocen la responsable y DATIC, guardada fuera del equipo (si se
+pierde, las copias cifradas con ella no se pueden abrir).
+
+- **Esquema:** AES-256-GCM (cifra y comprueba que nadie cambió el archivo) con clave derivada de la frase por
+  PBKDF2-SHA-256 y 200.000 iteraciones, sal aleatoria de 16 bytes e iv de 12 bytes por copia
+  (`supabase/functions/respaldo/cifrado.js`). El archivo empieza por la marca `CEAES1`.
+- **El nombre no cambia** (`respaldo_AAAA-MM-DD_HHMM.json.gz`): la lista de copias de la 3.0 y la 2.6.2, el backend y la
+  conservación de 14 copias reconocen las copias por ese nombre. El evento «Copia de seguridad creada» dice `cifrada: true`.
+- **Sin el secreto** la copia se guarda exactamente como siempre, sin cifrar y sin avisos nuevos. **Con una frase de menos
+  de 20 caracteres** también se guarda sin cifrar y queda un evento `aviso` «Copia guardada SIN cifrar: …» en
+  `eventos_sistema` (error de configuración). Nunca se pierde una copia por falta de la frase.
+- **Para encenderlo:** crear el secreto (lo hace la responsable en el panel; nadie lo escribe en archivos ni mensajes) y
+  volver a desplegar la función (con la CLI sube `index.ts` y `cifrado.js`; para pegar en el editor del panel:
+  `node scripts/funcion-para-pegar.mjs respaldo`). Hacerlo primero en `control-entes-prueba`.
+- **Estado:** encendido en `control-entes-prueba` y en producción desde el 11-dic-2026.
+- **Copia externa de GitHub:** sigue igual; copia el archivo tal como está (cifrado o no) y lo vuelve a cifrar con
+  `RESPALDO_CLAVE_CIFRADO` (openssl). Pueden ser la misma frase o dos distintas; para restaurar se necesitan las dos.
+- **Descargar desde Configuración:** el archivo descargado viene cifrado; se abre solo con el script de restauración.
+
 ## Secretos de la bóveda (Vault) para las tareas programadas
 Las tareas programadas no tienen escrita la dirección del proyecto ni la clave: las leen de la bóveda cada vez
 que corren. Se necesitan dos secretos:
@@ -192,7 +213,12 @@ mensajes.
 
 ## Restaurar
 1. Descargar la copia (`respaldo_….json.gz`).
-2. Generar el SQL de restauración:
+2. Generar el SQL de restauración. Si la copia está cifrada (empieza por `CEAES1`), poner antes la frase en la variable
+   de entorno `RESPALDO_CLAVE` (nunca en la línea de órdenes ni en archivos: quedaría en el historial). En PowerShell (5.1 o 7),
+   sin que la frase se vea ni quede en el historial:
+   `$s = Read-Host "Frase" -AsSecureString; $env:RESPALDO_CLAVE = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))`
+   y, al terminar, `Remove-Item Env:RESPALDO_CLAVE`. Sin la frase, o con otra, el script se detiene con un
+   mensaje claro y no escribe SQL. Una copia sin cifrar no la necesita:
    ```
    node scripts/restaurar-respaldo.mjs respaldo_2026-10-25_2300.json.gz
    node scripts/restaurar-respaldo.mjs respaldo_2026-10-25_2300.json.gz --tablas requerimientos,pm_acciones
@@ -211,7 +237,7 @@ mensajes.
 5. **Si la copia es anterior al script 32** (hecha antes de que existieran las columnas `dependencia_id` y `ente_id`),
    después de restaurar hay que **volver a ejecutar `supabase/32_ids_dependencia_ente.sql`** en el SQL Editor. Motivo:
    el SQL de restauración se ejecuta con `set local session_replication_role = replica`
-   (`scripts/restaurar-respaldo.mjs:94`), que apaga los disparadores mientras se restaura. Los disparadores del 32
+   (`scripts/restaurar-respaldo.mjs:109`), que apaga los disparadores mientras se restaura. Los disparadores del 32
    (`trg_hist_ids`, `trg_dir_ids`, `trg_notif_ids`, `trg_informes_ids`, `supabase/32_ids_dependencia_ente.sql:132-143`)
    son los que rellenan los ids al insertar, así que con la restauración esas columnas quedan vacías (`null`). El
    script 32 es idempotente («se puede ejecutar más de una vez», `supabase/32_ids_dependencia_ente.sql:32`) y su paso de llenado

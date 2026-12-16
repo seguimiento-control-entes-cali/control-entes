@@ -33,6 +33,9 @@ CAMPOS_CONFIGURACION: Final[tuple[str, ...]] = (
     "avisos_copia_correo",
     "avisos_ultimo",
     "avisos_ultimo_detalle",
+    # Script 43: firmante por defecto de los planes (el Alcalde; decisión de Erika del 8-dic-2026)
+    "firmante_planes_nombre",
+    "firmante_planes_cargo",
 )
 # Sin fila (no debería pasar: 01_schema.sql:21 la crea), la 3.0 usa estos valores (index.ts:883).
 CONFIGURACION_POR_DEFECTO: Final[dict[str, object]] = {"dias_rojo": 5, "correo_disciplinario": ""}
@@ -41,6 +44,10 @@ CONFIGURACION_POR_DEFECTO: Final[dict[str, object]] = {"dias_rojo": 5, "correo_d
 MENSAJE_DIAS: Final = "Los días deben estar entre 1 y 30"
 MENSAJE_COPIA: Final = "El correo de copia a Control Interno debe ser @cali.gov.co"
 MENSAJE_SIN_CAMBIOS: Final = "No hay cambios para guardar."
+# Textos de la 3.0 (configuracion.ts, validarFirmantePlanes; script 43)
+MENSAJE_FIRMANTE_NOMBRE: Final = "El nombre del Alcalde debe tener al menos 5 caracteres"
+MENSAJE_FIRMANTE_CARGO: Final = "Indique el cargo de quien firma los planes"
+MENSAJE_FIRMANTE_LARGO: Final = "El nombre y el cargo admiten hasta 200 caracteres"
 MENSAJE_SIN_PERMISO_CONFIG: Final = "No tiene permiso para editar la configuración."
 MENSAJE_FALTA_SCRIPT: Final = "Esa opción todavía no está instalada en la base de datos (falta ejecutar su script)."
 MENSAJE_EVENTO_NO_EXISTE: Final = "El evento no existe o no tiene permiso para verlo."
@@ -108,6 +115,8 @@ class CambiosConfiguracion:
     resumen_activo: bool | None = None
     avisos_activo: bool | None = None
     avisos_copia_correo: str | None = None
+    firmante_planes_nombre: str | None = None
+    firmante_planes_cargo: str | None = None
 
     def vacio(self) -> bool:
         return all(
@@ -118,6 +127,8 @@ class CambiosConfiguracion:
                 self.resumen_activo,
                 self.avisos_activo,
                 self.avisos_copia_correo,
+                self.firmante_planes_nombre,
+                self.firmante_planes_cargo,
             )
         )
 
@@ -134,10 +145,26 @@ def limpiar_cambios(c: CambiosConfiguracion) -> tuple[CambiosConfiguracion, str 
         if error:
             return c, error
     correo = c.correo_disciplinario.strip() if c.correo_disciplinario is not None else None
+    nombre = c.firmante_planes_nombre.strip() if c.firmante_planes_nombre is not None else None
+    cargo = c.firmante_planes_cargo.strip() if c.firmante_planes_cargo is not None else None
+    if error := validar_firmante_planes(nombre, cargo):
+        return c, error
     return (
-        CambiosConfiguracion(c.dias_rojo, correo, c.resumen_activo, c.avisos_activo, copia),
+        CambiosConfiguracion(c.dias_rojo, correo, c.resumen_activo, c.avisos_activo, copia, nombre, cargo),
         None,
     )
+
+
+def validar_firmante_planes(nombre: str | None, cargo: str | None) -> str | None:
+    """``validarFirmantePlanes`` de la 3.0 (script 43): el nombre es vacío (sin configurar) o de 5 a 200 caracteres; el
+    cargo, de 3 a 200. ``None`` = no se envió. Recibe los textos ya sin espacios al principio y al final."""
+    if nombre and len(nombre) < 5:  # mismo límite que la base (43) y la 3.0
+        return MENSAJE_FIRMANTE_NOMBRE
+    if cargo is not None and len(cargo) < 3:
+        return MENSAJE_FIRMANTE_CARGO
+    if len(nombre or "") > 200 or len(cargo or "") > 200:
+        return MENSAJE_FIRMANTE_LARGO
+    return None
 
 
 @dataclass(frozen=True, slots=True)

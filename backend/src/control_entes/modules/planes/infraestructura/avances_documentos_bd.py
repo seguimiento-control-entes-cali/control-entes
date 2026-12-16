@@ -52,6 +52,10 @@ _SQL_PARA_REPORTAR: Final = (
 _SQL_REPORTAR: Final = (
     "select public.pm_reportar_avance($1::uuid, $2::date, $3::numeric, $4::text, $5::text, $6::text, $7::text)"
 )
+# Script 51: la dependencia carga el plan firmado (51:225-285); la base decide quién, cuándo y qué PDF
+_SQL_CARGAR_PLAN_FIRMADO: Final = (
+    "select public.pm_cargar_plan_firmado($1::uuid, $2::text, $3::text, $4::bigint, $5::text)"
+)
 _SQL_AVANCE_VISIBLE: Final = "select exists (select 1 from public.pm_avances v where v.id = $1) as visible"
 _SQL_REVISAR: Final = "select public.pm_revisar_avance($1::uuid, $2::text, $3::text)"
 _SQL_PLAN_VISIBLE: Final = "select exists (select 1 from public.pm_planes p where p.id = $1) as visible"
@@ -117,6 +121,14 @@ class RepositorioAvancesDocumentosBd:
                     avance.radicado_orfeo,
                     path,
                     huella,
+                )
+        return str(nuevo)
+
+    async def cargar_plan_firmado(self, plan_id: str, ruta: str, huella: str, tamano: int, ordenador_gasto: str) -> str:
+        with errores_de_planes():
+            async with self._transacciones.abrir() as bd:
+                nuevo = await bd.fetchval(
+                    _SQL_CARGAR_PLAN_FIRMADO, UUID(plan_id), ruta, huella, tamano, ordenador_gasto
                 )
         return str(nuevo)
 

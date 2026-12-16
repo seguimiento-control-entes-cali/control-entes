@@ -95,6 +95,24 @@ export function revisionAprobacion(p: Plan, d: DatosPlanes) {
   return { bloqueos, avisos };
 }
 
+/**
+ * Script 43 («Registrar la suscripción»): nombre y cargo de quien FIRMÓ el plan (representante legal o su delegado).
+ * Mismos textos y límites que la base (supabase/43_registrar_suscripcion.sql, pm_planes_suscripcion_guard): nombre de
+ * 5 a 200 caracteres y cargo de 3 a 200, sin contar espacios al principio y al final. Devuelve el primer error o null.
+ */
+export function errorFirmante(
+  nombre: string | null | undefined,
+  cargo: string | null | undefined
+): string | null {
+  const n = (nombre ?? '').trim(),
+    c = (cargo ?? '').trim();
+  if (n.length < 5) return 'Indique el nombre de quien firmó el plan (representante legal o su delegado)';
+  if (c.length < 3) return 'Indique el cargo de quien firmó el plan';
+  if (n.length > 200 || c.length > 200)
+    return 'El nombre y el cargo de quien firmó admiten hasta 200 caracteres';
+  return null;
+}
+
 /** pmMsg: mensaje para la dependencia con sus acciones vencidas y las que vencen pronto. */
 export function mensajeDependencia(
   depId: number | string,

@@ -370,6 +370,7 @@ describe('B-50 (b) · módulo encendido = backend', () => {
       enviarFormulacion: ['h1'],
       revisarFormulacion: ['h1', 'validado', ''],
       marcarSia: ['p1', '2026-01-01'],
+      cargarPlanFirmado: ['p1', archivo, 'Ordenador Ficticio'],
       buscarInforme: ['CGSC', '1'],
       restaurar: ['5']
     };

@@ -1,7 +1,7 @@
 -- =====================================================================
 -- INSTALADOR COMPLETO · Control de Entes · Alcaldía de Santiago de Cali
 -- GENERADO por scripts/generar-instalador.mjs: no editar a mano; editar los scripts y volver a generarlo.
--- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 44, 45, 46, 47, 48, 49.
+-- Contiene, en orden: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53.
 -- No contiene: 11 (datos reales), 15 (ya no hace nada), 21 (programa tareas), 25 (programa tareas), 38 (programa tareas).
 -- Ejecutar UNA sola vez en el SQL Editor de un proyecto de Supabase VACÍO. Va en una sola transacción: si algo
 -- falla, no queda nada instalado. No trae datos reales: solo los catálogos de entes y dependencias (02).
@@ -5653,6 +5653,329 @@ select
       and t.tgname in ('trg_audit_dir', 'trg_audit_notif', 'trg_audit_deps')
       and not t.tgisinternal) = 3                                                  as disparadores_de_las_3_tablas_intactos;
 
+-- >>>>>>>>>>>>>>>>>>>> 43_registrar_suscripcion.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 43 · Planes de mejoramiento: «Registrar la suscripción» con nombre y cargo de quien firmó el plan
+-- (decisión de Erika del 5-dic-2026 tras el informe del experto en Control Interno, docs/datic/CONTROL_INTERNO_QUE_HACE.md;
+-- brecha B1 de docs/datic/MATRIZ_PERMISOS_ROLES.md; plan en docs/backend/SCRIPT_43.md).
+--
+--   Antes: suscribir era pasar el plan a «en ejecución» con un update directo de pm_planes (estado, fecha_suscripcion y
+--          radicado_orfeo: frontend/src/features/planes/Oficio.tsx:136-140). No quedaba quién firmó el plan, y la
+--          pantalla decía «Aprobar y suscribir», aunque Control Interno no aprueba ni refrenda (Ley 87 de 1993, art. 12,
+--          parágrafo): suscribe el representante legal o su delegado.
+--   Ahora: cuatro columnas nuevas en pm_planes (con valor por defecto: los planes de hoy no cambian):
+--            suscrito_nombre, suscrito_cargo      nombre y cargo de quien FIRMÓ el plan (representante legal o delegado);
+--            suscripcion_registrada_uid, _at      quién lo REGISTRÓ en la app y cuándo (las llena la base).
+--          La fecha de la firma es la columna que ya existe, fecha_suscripcion.
+--          Firmante por defecto (decisión de Erika del 8-dic-2026: los planes los firma el Alcalde, REG-ORG-0073 de 2026,
+--          art. 65): dos columnas nuevas en public.config, firmante_planes_nombre (vacío hasta que el Super administrador
+--          lo escriba en Configuración) y firmante_planes_cargo («Alcalde Distrital de Santiago de Cali»). La 3.0 las
+--          propone al registrar la suscripción; otro firmante (delegado) es la excepción. La base no las impone.
+--          Una función y un disparador NUEVOS (no reemplazan ninguno): public.pm_planes_suscripcion_guard() y
+--          trg_pm_suscripcion_registro, BEFORE INSERT OR UPDATE OF estado, fecha_suscripcion, suscrito_nombre,
+--          suscrito_cargo, suscripcion_registrada_uid, suscripcion_registrada_at. Con usuario y sin pm.interno:
+--            · al ENTRAR a «en ejecución» exige nombre (5 a 200 caracteres) y cargo (3 a 200) de quien firmó y que la
+--              fecha de suscripción no sea futura; anota quién registró (auth.uid()) y cuándo (now());
+--            · en un plan ya suscrito o cerrado, el nombre y el cargo se pueden corregir pero no dejar vacíos (los planes
+--              de antes, vacíos, no se tocan mientras nadie cambie esas columnas);
+--            · nadie escribe directo quién registró ni cuándo.
+--          El nombre del disparador NO empieza por «trg_pm_planes_»: así la verificación «orden_de_disparadores» del 40
+--          (40_suscribir_y_autovalidacion.sql:536-539) sigue en true, y en el orden alfabético en que PostgreSQL ejecuta
+--          los disparadores corre DESPUÉS de la guarda H1 (trg_pm_planes_suscribir_guard): primero salen los bloqueos de
+--          H1 con sus textos de hoy y después lo del firmante.
+--   Sigue igual: quién puede registrar (Control Interno y el Super administrador como respaldo: política pm_planes_upd,
+--          39_alinear_permisos_planes.sql:107-109; la dependencia no cambia el estado, 28:73-90); la regla H1 (40:391-434);
+--          las funciones del módulo con pm.interno («Importar Excel» y restaurar de la papelera: decisión de Erika, el
+--          Excel queda como está) y las sesiones sin usuario (SQL Editor, tareas) no pasan por esta regla. La auditoría
+--          (trg_audit_pm_planes, 13:171) guarda el cambio como cualquier otro.
+--
+-- La función del disparador no la llama nadie a mano: se le quita EXECUTE a PUBLIC, anon y authenticated (igual que el 48).
+--
+-- Protección: antes de cambiar algo revisa que exista pm_planes con fecha_suscripcion y estado; que el 40 esté aplicado
+-- (función pm_planes_suscribir_guard y su disparador); que, si ya existen, las columnas nuevas tengan el tipo esperado; que,
+-- si la función nueva ya existe, sea la de este script (huella md5 del código SIN los CR ni los espacios al final de cada
+-- línea, como el 41, el 44, el 45 y el 48); y que, si el disparador ya existe, use esa función con el mismo tipo y las mismas
+-- columnas. Si algo no coincide, se detiene sin cambiar nada (una sola transacción). Al final prueba las reglas dentro de la
+-- misma transacción con filas propias que se deshacen; si alguna falla, se deshace todo.
+-- Requiere: scripts 01 a 40 (22 por hoy_colombia; 39 y 40 por la regla H1). Se puede ejecutar más de una vez. No cambia
+-- datos (las filas de hoy toman el valor por defecto de las columnas nuevas).
+-- NO ejecutar en producción sin pasar antes por control-entes-prueba. Orden recomendado: publicar antes la 3.0 que pide
+-- nombre y cargo (la 3.0 de hoy no los manda y la base rechazaría su «Aprobar y suscribir» con un mensaje claro).
+-- Lectura previa: supabase/consultas/lectura_previa_43.sql. Reversa: supabase/consultas/deshacer_43.sql (desactiva el
+-- disparador; no lo borra; las columnas quedan).
+-- =====================================================================
+
+-- 1. Protección --------------------------------------------------------------------------------------------------
+do $$
+declare
+  -- versión de este script, huella md5 sin CR ni espacios al final de línea
+  v_huella constant text := '5fb8d024ab3cd656dbecd9e22473ad78';
+  v_esperado constant jsonb := jsonb_build_object(
+    'suscrito_nombre', 'text', 'suscrito_cargo', 'text',
+    'suscripcion_registrada_uid', 'uuid', 'suscripcion_registrada_at', 'timestamp with time zone');
+  r record;
+begin
+  if to_regclass('public.pm_planes') is null then
+    raise exception 'No existe la tabla public.pm_planes. No se cambió nada.';
+  end if;
+  if (select count(*) from information_schema.columns
+       where table_schema = 'public' and table_name = 'pm_planes'
+         and ((column_name = 'fecha_suscripcion' and data_type = 'date')
+              or (column_name = 'estado' and data_type = 'text'))) <> 2 then
+    raise exception 'La tabla public.pm_planes no tiene fecha_suscripcion (date) y estado (text). No se cambió nada.';
+  end if;
+  if to_regprocedure('public.pm_planes_suscribir_guard()') is null
+     or not exists (select 1 from pg_trigger where tgrelid = 'public.pm_planes'::regclass
+                      and tgname = 'trg_pm_planes_suscribir_guard') then
+    raise exception 'Falta la regla H1 del script 40 (pm_planes_suscribir_guard y su disparador): ejecute antes el 40. No se cambió nada.';
+  end if;
+  if to_regprocedure('public.hoy_colombia()') is null or to_regprocedure('public.pm_interno()') is null then
+    raise exception 'Faltan public.hoy_colombia() (script 22) o public.pm_interno() (script 28). No se cambió nada.';
+  end if;
+  for r in select c.column_name, c.data_type from information_schema.columns c
+            where c.table_schema = 'public' and c.table_name = 'pm_planes' and v_esperado ? c.column_name loop
+    if r.data_type <> v_esperado ->> r.column_name then
+      raise exception 'La columna pm_planes.% ya existe con el tipo % (se esperaba %). No se cambió nada.',
+        r.column_name, r.data_type, v_esperado ->> r.column_name;
+    end if;
+  end loop;
+  if to_regclass('public.config') is null then
+    raise exception 'No existe la tabla public.config. No se cambió nada.';
+  end if;
+  for r in select c.column_name, c.data_type from information_schema.columns c
+            where c.table_schema = 'public' and c.table_name = 'config'
+              and c.column_name in ('firmante_planes_nombre', 'firmante_planes_cargo') loop
+    if r.data_type <> 'text' then
+      raise exception 'La columna config.% ya existe con el tipo % (se esperaba text). No se cambió nada.', r.column_name, r.data_type;
+    end if;
+  end loop;
+  if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'pm_planes_suscripcion_guard') > 1 then
+    raise exception 'Hay más de una función public.pm_planes_suscripcion_guard. No se cambió nada.';
+  end if;
+  if to_regprocedure('public.pm_planes_suscripcion_guard()') is not null
+     and not exists (select 1 from pg_proc p
+                      where p.oid = to_regprocedure('public.pm_planes_suscripcion_guard()')
+                        and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) = v_huella) then
+    raise exception 'Ya existe public.pm_planes_suscripcion_guard y no es la de este script. No se cambió nada.';
+  end if;
+  if exists (select 1 from pg_trigger t
+              where t.tgrelid = 'public.pm_planes'::regclass and t.tgname = 'trg_pm_suscripcion_registro'
+                and (t.tgfoid <> coalesce(to_regprocedure('public.pm_planes_suscripcion_guard()')::oid, 0)
+                     -- tgtype: 1 = por fila, 2 = BEFORE, 4 = INSERT, 16 = UPDATE (y nada más)
+                     or t.tgtype <> (1 + 2 + 4 + 16)
+                     or (select array_agg(a.attname::text order by a.attname)
+                           from pg_attribute a
+                          where a.attrelid = t.tgrelid and a.attnum = any (t.tgattr::int2[]))
+                        is distinct from array['estado', 'fecha_suscripcion', 'suscripcion_registrada_at',
+                                               'suscripcion_registrada_uid', 'suscrito_cargo', 'suscrito_nombre'])) then
+    raise exception 'Ya existe un disparador trg_pm_suscripcion_registro en pm_planes que no es el de este script. No se cambió nada.';
+  end if;
+end $$;
+
+-- 2. Columnas nuevas (modo compatible: con valor por defecto o nulas) ----------------------------------------------
+alter table public.pm_planes add column if not exists suscrito_nombre text not null default '';
+alter table public.pm_planes add column if not exists suscrito_cargo text not null default '';
+alter table public.pm_planes add column if not exists suscripcion_registrada_uid uuid;
+alter table public.pm_planes add column if not exists suscripcion_registrada_at timestamptz;
+comment on column public.pm_planes.suscrito_nombre is
+  'Nombre de quien firmó el plan (representante legal o su delegado). Lo registra Control Interno (script 43).';
+comment on column public.pm_planes.suscrito_cargo is
+  'Cargo de quien firmó el plan (representante legal o su delegado) (script 43).';
+comment on column public.pm_planes.suscripcion_registrada_uid is
+  'Cuenta que registró la suscripción en la app; la llena la base (script 43).';
+comment on column public.pm_planes.suscripcion_registrada_at is
+  'Cuándo se registró la suscripción en la app; la llena la base (script 43).';
+-- Firmante por defecto de los planes (lo edita el Super administrador en Configuración: política config_write, 01:339)
+alter table public.config add column if not exists firmante_planes_nombre text not null default '';
+alter table public.config add column if not exists firmante_planes_cargo text not null
+  default 'Alcalde Distrital de Santiago de Cali';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.config'::regclass
+                   and conname = 'config_firmante_planes_largo') then
+    alter table public.config add constraint config_firmante_planes_largo
+      check (char_length(firmante_planes_nombre) <= 200 and char_length(firmante_planes_cargo) <= 200);
+  end if;
+end $$;
+comment on column public.config.firmante_planes_nombre is
+  'Nombre del Alcalde Distrital, firmante por defecto de los planes de mejoramiento (script 43; decisión del 8-dic-2026).';
+comment on column public.config.firmante_planes_cargo is
+  'Cargo del firmante por defecto de los planes de mejoramiento (script 43).';
+
+-- 3. Función del disparador (NO es security definer) --------------------------------------------------------------
+create or replace function public.pm_planes_suscripcion_guard()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  -- Funciones del módulo (importar, restaurar de la papelera) y sesiones sin usuario: como antes
+  if public.pm_interno() or auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    -- Un plan nuevo nace en formulación (regla H1 del 40): nadie lo crea como ya registrado
+    new.suscripcion_registrada_uid := null;
+    new.suscripcion_registrada_at := null;
+    return new;
+  end if;
+  -- Quién registró y cuándo solo lo anota la base
+  if new.suscripcion_registrada_uid is distinct from old.suscripcion_registrada_uid
+     or new.suscripcion_registrada_at is distinct from old.suscripcion_registrada_at then
+    raise exception 'Quién registró la suscripción y cuándo lo anota la base';
+  end if;
+  new.suscrito_nombre := trim(coalesce(new.suscrito_nombre, ''));
+  new.suscrito_cargo := trim(coalesce(new.suscrito_cargo, ''));
+  -- Entrada a ejecución (desde formulación o desde cerrado) o corrección del firmante de un plan suscrito o cerrado
+  if (new.estado = 'en_ejecucion' and old.estado is distinct from 'en_ejecucion')
+     or (new.estado <> 'formulacion'
+         and (new.suscrito_nombre is distinct from old.suscrito_nombre
+              or new.suscrito_cargo is distinct from old.suscrito_cargo)) then
+    if length(new.suscrito_nombre) < 5 then
+      raise exception 'Indique el nombre de quien firmó el plan (representante legal o su delegado)';
+    end if;
+    if length(new.suscrito_cargo) < 3 then
+      raise exception 'Indique el cargo de quien firmó el plan';
+    end if;
+    if length(new.suscrito_nombre) > 200 or length(new.suscrito_cargo) > 200 then
+      raise exception 'El nombre y el cargo de quien firmó admiten hasta 200 caracteres';
+    end if;
+  end if;
+  if new.estado = 'en_ejecucion' and old.estado is distinct from 'en_ejecucion' then
+    if new.fecha_suscripcion > public.hoy_colombia() then
+      raise exception 'La fecha de suscripción no puede ser futura';
+    end if;
+    new.suscripcion_registrada_uid := auth.uid();
+    new.suscripcion_registrada_at := now();
+  end if;
+  return new;
+end $$;
+revoke execute on function public.pm_planes_suscripcion_guard() from public, anon, authenticated;
+grant execute on function public.pm_planes_suscripcion_guard() to service_role;
+
+-- 4. Disparador (se crea solo si no existe; si una reversa lo desactivó, se vuelve a activar) -------------------------
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_pm_suscripcion_registro'
+                   and tgrelid = 'public.pm_planes'::regclass) then
+    create trigger trg_pm_suscripcion_registro
+      before insert or update of estado, fecha_suscripcion, suscrito_nombre, suscrito_cargo,
+                                 suscripcion_registrada_uid, suscripcion_registrada_at
+      on public.pm_planes
+      for each row execute function public.pm_planes_suscripcion_guard();
+  end if;
+end $$;
+alter table public.pm_planes enable trigger trg_pm_suscripcion_registro;
+
+-- 5. Autopruebas dentro de la transacción (todo se deshace: el bloque termina siempre con un error propio) ------------
+-- Simulan una sesión CON usuario (auth.uid() no nulo) con filas propias; no tocan datos reales.
+do $$
+declare
+  v_msg text;
+  v_uid constant text := '00000000-0000-4000-8000-00000000f043';
+  v_plan uuid; v_h uuid;
+  v_fila public.pm_planes;
+begin
+  begin
+    -- Plan en formulación con un hallazgo validado y una acción (cumple H1), creado sin usuario
+    perform set_config('request.jwt.claim.sub', '', true);
+    insert into public.pm_planes (formato, contraloria, ejercicio, fecha_suscripcion, estado)
+    values ('PM_01_CGSC', 'Contraloría de autoprueba', 'AUTOPRUEBA del script 43', '2026-01-15', 'formulacion')
+    returning id into v_plan;
+    insert into public.pm_hallazgos (plan_id, numero, descripcion) values (v_plan, '1', 'AUTOPRUEBA del script 43')
+    returning id into v_h;
+    update public.pm_hallazgos set formulacion_estado = 'validado' where id = v_h;
+    insert into public.pm_acciones (plan_id, hallazgo_id, accion, fecha_inicio, fecha_fin)
+    values (v_plan, v_h, 'AUTOPRUEBA del script 43', '2026-02-01', '2026-12-31');
+    perform set_config('request.jwt.claim.sub', v_uid, true);
+    -- (a) sin nombre
+    begin
+      update public.pm_planes set estado = 'en_ejecucion' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Indique el nombre de quien firmó el plan (representante legal o su delegado)' then
+      raise exception 'Autoprueba 43 (sin nombre) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (b) sin cargo
+    begin
+      update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Indique el cargo de quien firmó el plan' then
+      raise exception 'Autoprueba 43 (sin cargo) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (c) fecha futura
+    begin
+      update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba',
+             suscrito_cargo = 'Cargo de autoprueba', fecha_suscripcion = public.hoy_colombia() + 1 where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'La fecha de suscripción no puede ser futura' then
+      raise exception 'Autoprueba 43 (fecha futura) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (d) quién registró no se escribe directo
+    begin
+      update public.pm_planes set suscripcion_registrada_uid = v_uid::uuid where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Quién registró la suscripción y cuándo lo anota la base' then
+      raise exception 'Autoprueba 43 (columna protegida) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (e) con todo: entra a ejecución y la base anota quién y cuándo
+    update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = '  Nombre de autoprueba ',
+           suscrito_cargo = 'Cargo de autoprueba' where id = v_plan;
+    select * into v_fila from public.pm_planes where id = v_plan;
+    if v_fila.estado <> 'en_ejecucion' or v_fila.suscrito_nombre <> 'Nombre de autoprueba'
+       or v_fila.suscripcion_registrada_uid is distinct from v_uid::uuid or v_fila.suscripcion_registrada_at is null then
+      raise exception 'Autoprueba 43 (registrar) fallida. Se deshace todo.';
+    end if;
+    -- (f) no se deja vacío el firmante de un plan suscrito
+    begin
+      update public.pm_planes set suscrito_cargo = '' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Indique el cargo de quien firmó el plan' then
+      raise exception 'Autoprueba 43 (vaciar el cargo) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    perform set_config('request.jwt.claim.sub', '', true);
+    raise exception using message = '__AUTOPRUEBA__';
+  exception when others then
+    if sqlerrm <> '__AUTOPRUEBA__' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+end $$;
+
+
+-- =====================================================================
+-- Verificación (solo lectura). Todas las columnas deben salir en true.
+-- =====================================================================
+select
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'pm_planes'
+      and ((column_name = 'suscrito_nombre' and data_type = 'text' and is_nullable = 'NO' and column_default = '''''::text')
+           or (column_name = 'suscrito_cargo' and data_type = 'text' and is_nullable = 'NO' and column_default = '''''::text')
+           or (column_name = 'suscripcion_registrada_uid' and data_type = 'uuid' and column_default is null)
+           or (column_name = 'suscripcion_registrada_at' and data_type = 'timestamp with time zone'
+               and column_default is null))) = 4                                                as columnas_nuevas,
+  (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
+    where oid = 'public.pm_planes_suscripcion_guard()'::regprocedure) = '5fb8d024ab3cd656dbecd9e22473ad78' as huella_guarda_suscripcion,
+  exists (select 1 from pg_proc where oid = 'public.pm_planes_suscripcion_guard()'::regprocedure and not prosecdef) as guarda_no_es_security_definer,
+  exists (select 1 from pg_trigger t
+           where t.tgrelid = 'public.pm_planes'::regclass and t.tgname = 'trg_pm_suscripcion_registro'
+             and t.tgfoid = 'public.pm_planes_suscripcion_guard()'::regprocedure
+             and t.tgtype = (1 + 2 + 4 + 16) and t.tgenabled in ('O', 'A')
+             and cardinality(t.tgattr::int2[]) = 6)                                             as disparador_activo,
+  not has_function_privilege('anon', 'public.pm_planes_suscripcion_guard()', 'execute')
+  and not has_function_privilege('authenticated', 'public.pm_planes_suscripcion_guard()', 'execute') as guarda_sin_execute_de_usuarios,
+  exists (select 1 from pg_trigger where tgrelid = 'public.pm_planes'::regclass and tgname = 'trg_pm_planes_suscribir_guard'
+            and tgenabled <> 'D')                                                               as regla_h1_sigue,
+  (select string_agg(tgname, ',' order by tgname) from pg_trigger
+    where tgrelid = 'public.pm_planes'::regclass and not tgisinternal and tgname like 'trg\_pm\_planes\_%'
+      and (tgtype & 2) = 2)
+    = 'trg_pm_planes_rol_guard,trg_pm_planes_suscribir_guard,trg_pm_planes_touch'               as orden_del_40_intacto,
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'config' and data_type = 'text' and is_nullable = 'NO'
+      and ((column_name = 'firmante_planes_nombre' and column_default = '''''::text')
+           or (column_name = 'firmante_planes_cargo'
+               and column_default = '''Alcalde Distrital de Santiago de Cali''::text'))) = 2
+  and exists (select 1 from pg_constraint where conrelid = 'public.config'::regclass
+                and conname = 'config_firmante_planes_largo')                                  as firmante_por_defecto;
+
 -- >>>>>>>>>>>>>>>>>>>> 44_prorrogas_y_escalar.sql <<<<<<<<<<<<<<<<<<<<
 -- =====================================================================
 -- 44 · Prórrogas solo por las funciones del módulo y escalar solo lo propio (matriz de permisos por rol,
@@ -7317,6 +7640,714 @@ with esperado(esquema, tabla, politica, orden, usando_antes, verif_antes, usando
                     where p.schemaname = 'public' and p.tablename = 'pm_acciones' and p.policyname = 'pm_acc_read'), false)
 )
 select politica, ok from filas order by n, politica;
+
+-- >>>>>>>>>>>>>>>>>>>> 51_suscripcion_dos_firmas.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 51 · Planes de mejoramiento: la suscripción de un plan PM_01 (CGSC) se registra con las DOS firmas y el plan firmado
+-- (decisión de Erika del 8-dic-2026; dictamen docs/datic/FLUJO_FIRMA_PLAN_MEJORAMIENTO.md, validado; plan y forma de
+-- ejecutarlo en docs/backend/SCRIPT_51.md).
+--
+--   El flujo (Erika, 8-dic-2026): cuando Control Interno valida la formulación de todos los hallazgos, el plan VUELVE A LA
+--   DEPENDENCIA. La dependencia imprime el PM_01; lo firman el secretario de la dependencia (ordenador del gasto) y el
+--   Alcalde (representante legal); la firma del Alcalde la consigue la dependencia, en físico. La dependencia CARGA el PDF
+--   firmado. Control Interno revisa y REGISTRA la suscripción (no aprueba ni refrenda: Ley 87 de 1993, art. 12,
+--   parágrafo); el Super administrador lo puede hacer como respaldo. El Despacho del Alcalde solo consulta.
+--   Planes de la CGR (F14_CGR) y «OTRO»: se suscriben en SIRECI y firma solo el representante legal: basta el firmante del 43.
+--
+--   Antes (43): registrar la suscripción pedía UN firmante (suscrito_nombre y suscrito_cargo, 43:121-122) para cualquier
+--          formato; el PM_01 vigente de la CGSC trae dos firmas (plantilla base B43 y B46,
+--          frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx; Res. 1000.30.00.24.043 de 2024, art. 4) y la app no
+--          pedía la segunda ni el documento firmado.
+--   Ahora, sin cambiar el 43 (su función, su disparador y su verificación siguen iguales):
+--     · Firma 1, representante legal (el Alcalde o su delegado): la del 43, suscrito_nombre y suscrito_cargo, para todo plan.
+--     · Firma 2, ordenador del gasto de la dependencia (el secretario): la columna que ya existe, pm_planes.ordenador_gasto
+--       (13_planes_mejoramiento.sql:27), la misma que imprime el PM_01. Se exige solo en los planes PM_01_CGSC.
+--     · El plan firmado: un PDF en el depósito «archivo» (el del archivo documental del plan, script 20) registrado en
+--       archivo_documentos (20:172-189, tipo 'soporte', porque la lista de tipos de 20:176 no se puede ampliar sin quitar
+--       su restricción) y enlazado al plan por UNA columna nueva, pm_planes.plan_firmado_doc_id (uuid, nula, llave a
+--       archivo_documentos con «on delete set null»). Por qué una columna: el plan puede tener varios documentos y el
+--       registro tiene que señalar EXACTAMENTE cuál es la constancia firmada, con su huella, y la auditoría de pm_planes
+--       (trg_audit_pm_planes, 13:171) deja escrito cuál fue.
+--   Quién hace qué:
+--     · La DEPENDENCIA del plan (secretario o enlace de una dependencia que participa en él: mismo criterio de
+--       pm_planes_read, 28:196-202) carga el PDF con la función NUEVA public.pm_cargar_plan_firmado(plan, ruta, huella,
+--       tamaño, ordenador del gasto), igual que un soporte de avance (47): primero sube el PDF y luego llama a la función,
+--       que exige que la ruta tenga el formato <plan>/plan_firmado_<milisegundos>.pdf, que el objeto exista en el depósito
+--       «archivo» subido por la MISMA cuenta (owner = auth.uid(), regla (a) del 47) y que ningún documento la use ya
+--       (regla (b) del 47); los cuatro casos dan el mismo mensaje, para no revelar si existe un archivo ajeno. Solo con
+--       el plan en formulación y todos sus hallazgos validados por Control Interno (el plan «en firmas»). El Super
+--       administrador también puede cargarlo (respaldo). Control Interno NO lo carga: lo revisa y registra.
+--     · Control Interno (o el Super administrador) REGISTRA la suscripción como hoy (update de pm_planes; política
+--       pm_planes_upd, 39:107-109: la dependencia y el alcalde no pueden). Un disparador NUEVO,
+--       trg_pm_suscripcion_registro_firmas (función public.pm_planes_firmas_guard), exige al pasar un plan PM_01 de
+--       «formulación» a «en ejecución»: el nombre del ordenador del gasto (5 a 200 caracteres) y el plan firmado vigente
+--       (el documento enlazado es de ese plan, no está en la papelera y su archivo existe, subido por quien lo registró).
+--       Regla H3 del 40 (nadie valida lo que él mismo envió): quien cargó el plan firmado no registra su suscripción; si
+--       el Super administrador lo cargó como respaldo, la registra Control Interno (validador del PR #162, 9-dic-2026).
+--       Nadie (con usuario, fuera de las funciones del módulo) cambia plan_firmado_doc_id directamente; en un plan PM_01
+--       ya suscrito el ordenador del gasto se puede corregir pero no dejar vacío; y el PDF firmado de un plan suscrito no
+--       se puede borrar (la llave lo dejaría vacío).
+--   Orden de los mensajes: PostgreSQL ejecuta los disparadores por nombre. trg_pm_suscripcion_registro_firmas corre
+--   DESPUÉS de la regla H1 (trg_pm_planes_suscribir_guard, 40) y del firmante (trg_pm_suscripcion_registro, 43): primero
+--   salen los mensajes de hoy y al final lo de la segunda firma y el PDF. El nombre no empieza por «trg_pm_planes_»: la
+--   verificación del 40 (orden_de_disparadores) y la del 43 (orden_del_40_intacto) siguen en true.
+--   Sigue igual: la regla H1; el firmante del 43; reabrir un plan cerrado (de cerrado a en ejecución) no pide el PDF (los
+--   planes suscritos antes del 51 no lo tienen); «Importar Excel» y restaurar de la papelera (pm.interno) y lo que corre sin
+--   usuario (SQL Editor, tareas) no pasan por esta regla; las políticas (las 74 del 49) no se tocan.
+--
+-- Las dos funciones son security definer (leen storage.objects y archivo_documentos sin la RLS de quien registra, como el
+-- 47 y el 50) con search_path vacío y nombres completos. La guarda no la llama nadie a mano: sin EXECUTE para PUBLIC, anon
+-- ni authenticated. pm_cargar_plan_firmado: EXECUTE solo para authenticated (y service_role).
+--
+-- Protección: antes de cambiar algo revisa que existan pm_planes (formato, estado, ordenador_gasto), archivo_documentos
+-- (path, plan_id, subido_por, eliminado_at), storage.objects.owner (uuid) y las funciones de apoyo; que el 43 esté aplicado
+-- (su función y su disparador); que, si ya existe, plan_firmado_doc_id sea uuid; que, si ya existen las funciones nuevas,
+-- sean las de este script (huella md5 del código SIN los CR ni los espacios al final de cada línea, como el 43); y que, si
+-- el disparador ya existe, use esa función con el mismo tipo y las mismas columnas. Si algo no coincide, se detiene sin
+-- cambiar nada (una sola transacción). Al final prueba las reglas dentro de la misma transacción con filas propias que se
+-- deshacen; si alguna falla, se deshace todo. No inserta en auth.users ni en storage.objects (como el 47): la prueba
+-- completa, con cuentas y archivos ficticios, está en tests/suscripcion-dos-firmas-51.test.mjs (PGlite).
+-- Requiere: scripts 01 a 43 (20 por archivo_documentos; 28 por pm_interno y current_dep; 40 por H1; 43 por el firmante).
+-- Se recomienda después del 50 (integridad de planes) si ya está; no depende de él. Se puede ejecutar más de una vez. No
+-- cambia datos (la columna nueva queda nula en los planes de hoy).
+-- NO ejecutar en producción sin pasar antes por control-entes-prueba. Orden: 43 → (50) → 51, el mismo día; después,
+-- publicar la 3.0 que carga el plan firmado y muestra las dos firmas (la 3.0 de hoy no carga el PDF: sin ella, Control
+-- Interno no podría registrar un PM_01 nuevo y vería el mensaje claro de la base).
+-- Lectura previa: supabase/consultas/lectura_previa_51.sql. Reversa: supabase/consultas/deshacer_51.sql (desactiva el
+-- disparador y quita EXECUTE de la función de carga; no borra nada; la columna queda).
+-- =====================================================================
+
+-- 1. Protección --------------------------------------------------------------------------------------------------
+do $$
+declare
+  -- funciones de este script: huella md5 sin CR ni espacios al final de línea
+  v_huellas constant jsonb := jsonb_build_object(
+    'pm_planes_firmas_guard', 'bdb42f8902d91eae3d6222ae3ac4a3c7',
+    'pm_cargar_plan_firmado', '75100d2bedd0d5f8c3023729b3e80813');
+  r record;
+begin
+  if to_regclass('public.pm_planes') is null or to_regclass('public.archivo_documentos') is null then
+    raise exception 'Faltan las tablas public.pm_planes o public.archivo_documentos (scripts 13 y 20). No se cambió nada.';
+  end if;
+  if (select count(*) from information_schema.columns
+       where table_schema = 'public' and table_name = 'pm_planes'
+         and ((column_name in ('formato', 'estado', 'ordenador_gasto') and data_type = 'text'))) <> 3 then
+    raise exception 'La tabla public.pm_planes no tiene formato, estado y ordenador_gasto (text). No se cambió nada.';
+  end if;
+  if (select count(*) from information_schema.columns
+       where table_schema = 'public' and table_name = 'archivo_documentos'
+         and ((column_name = 'path' and data_type = 'text') or (column_name = 'plan_id' and data_type = 'uuid')
+              or (column_name = 'subido_por' and data_type = 'uuid')
+              or (column_name = 'eliminado_at' and data_type = 'timestamp with time zone'))) <> 4 then
+    raise exception 'La tabla public.archivo_documentos no tiene path, plan_id, subido_por y eliminado_at con su tipo. No se cambió nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'storage' and table_name = 'objects' and column_name = 'owner' and data_type = 'uuid') then
+    raise exception 'storage.objects no tiene la columna owner (uuid). No se cambió nada.';
+  end if;
+  if to_regprocedure('public.pm_interno()') is null or to_regprocedure('public.current_rol()') is null
+     or to_regprocedure('public.current_dep()') is null then
+    raise exception 'Faltan public.pm_interno(), public.current_rol() o public.current_dep() (scripts 14 y 28). No se cambió nada.';
+  end if;
+  if to_regprocedure('public.pm_planes_suscripcion_guard()') is null
+     or not exists (select 1 from pg_trigger where tgrelid = 'public.pm_planes'::regclass
+                      and tgname = 'trg_pm_suscripcion_registro') then
+    raise exception 'Falta el script 43 (pm_planes_suscripcion_guard y su disparador): ejecute antes el 43. No se cambió nada.';
+  end if;
+  for r in select c.data_type from information_schema.columns c
+            where c.table_schema = 'public' and c.table_name = 'pm_planes' and c.column_name = 'plan_firmado_doc_id' loop
+    if r.data_type <> 'uuid' then
+      raise exception 'La columna pm_planes.plan_firmado_doc_id ya existe con el tipo % (se esperaba uuid). No se cambió nada.', r.data_type;
+    end if;
+  end loop;
+  for r in select key as nombre, value #>> '{}' as huella from jsonb_each(v_huellas) loop
+    if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = r.nombre) > 1 then
+      raise exception 'Hay más de una función public.%. No se cambió nada.', r.nombre;
+    end if;
+    if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = r.nombre
+                 and md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) <> r.huella) then
+      raise exception 'Ya existe public.% y no es la de este script. No se cambió nada.', r.nombre;
+    end if;
+  end loop;
+  if exists (select 1 from pg_trigger t
+              where t.tgrelid = 'public.pm_planes'::regclass and t.tgname = 'trg_pm_suscripcion_registro_firmas'
+                and (t.tgfoid <> coalesce(to_regprocedure('public.pm_planes_firmas_guard()')::oid, 0)
+                     -- tgtype: 1 = por fila, 2 = BEFORE, 4 = INSERT, 16 = UPDATE (y nada más)
+                     or t.tgtype <> (1 + 2 + 4 + 16)
+                     or (select array_agg(a.attname::text order by a.attname)
+                           from pg_attribute a
+                          where a.attrelid = t.tgrelid and a.attnum = any (t.tgattr::int2[]))
+                        is distinct from array['estado', 'formato', 'ordenador_gasto', 'plan_firmado_doc_id'])) then
+    raise exception 'Ya existe un disparador trg_pm_suscripcion_registro_firmas en pm_planes que no es el de este script. No se cambió nada.';
+  end if;
+end $$;
+
+-- 2. Columna nueva (modo compatible: nula; los planes de hoy no cambian) -------------------------------------------
+alter table public.pm_planes add column if not exists plan_firmado_doc_id uuid
+  references public.archivo_documentos(id) on delete set null;
+comment on column public.pm_planes.plan_firmado_doc_id is
+  'Documento del archivo con el plan firmado (PDF con las dos firmas del PM_01). Lo enlaza pm_cargar_plan_firmado (script 51).';
+-- Toda llave foránea con su índice (regla del 34; mismo nombre que le daría el 34): purgar un documento no recorre
+-- pm_planes entera.
+create index if not exists idx_pm_planes_plan_firmado_doc_id on public.pm_planes (plan_firmado_doc_id);
+
+-- 3. Guarda del registro (NO la llama nadie a mano) ---------------------------------------------------------------
+create or replace function public.pm_planes_firmas_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_pm01 boolean;
+begin
+  -- Funciones del módulo (cargar el plan firmado, importar, restaurar de la papelera) y sesiones sin usuario: como antes
+  if public.pm_interno() or auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    -- Un plan nuevo nace en formulación (regla H1 del 40): sin plan firmado
+    new.plan_firmado_doc_id := null;
+    return new;
+  end if;
+  -- El plan firmado solo lo enlaza pm_cargar_plan_firmado. Única excepción: la llave lo deja vacío porque el documento
+  -- se borró de verdad (purga desde la papelera) y el plan sigue en formulación.
+  if new.plan_firmado_doc_id is distinct from old.plan_firmado_doc_id then
+    if new.plan_firmado_doc_id is null and old.plan_firmado_doc_id is not null
+       and not exists (select 1 from public.archivo_documentos d where d.id = old.plan_firmado_doc_id) then
+      if old.estado <> 'formulacion' then
+        raise exception 'El plan firmado de un plan suscrito no se puede borrar';
+      end if;
+    else
+      raise exception 'El plan firmado lo carga la dependencia desde la aplicación';
+    end if;
+  end if;
+  v_pm01 := 'PM_01_CGSC' in (new.formato, old.formato);
+  if not v_pm01 then
+    return new;
+  end if;
+  new.ordenador_gasto := trim(coalesce(new.ordenador_gasto, ''));
+  -- Registrar la suscripción de un PM_01: de formulación a en ejecución
+  if new.estado = 'en_ejecucion' and old.estado = 'formulacion' then
+    if length(new.ordenador_gasto) < 5 then
+      raise exception 'Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)';
+    end if;
+    if length(new.ordenador_gasto) > 200 then
+      raise exception 'El nombre del ordenador del gasto admite hasta 200 caracteres';
+    end if;
+    if new.plan_firmado_doc_id is null
+       or not exists (select 1
+                        from public.archivo_documentos d
+                        join storage.objects o on o.bucket_id = 'archivo' and o.name = d.path and o.owner = d.subido_por
+                       where d.id = new.plan_firmado_doc_id and d.plan_id = new.id and d.eliminado_at is null) then
+      raise exception 'Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la suscripción';
+    end if;
+    -- Regla H3 (40): nadie registra lo que él mismo cargó. Si el Super administrador cargó el plan firmado (respaldo),
+    -- la suscripción la registra Control Interno.
+    if exists (select 1 from public.archivo_documentos d
+                where d.id = new.plan_firmado_doc_id and d.subido_por = auth.uid()) then
+      raise exception 'Quien cargó el plan firmado no registra su suscripción: la registra Control Interno';
+    end if;
+  -- PM_01 ya suscrito o cerrado: el ordenador del gasto se corrige, pero no se deja vacío
+  elsif new.estado <> 'formulacion' and new.ordenador_gasto is distinct from trim(coalesce(old.ordenador_gasto, '')) then
+    if length(new.ordenador_gasto) < 5 then
+      raise exception 'Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)';
+    end if;
+    if length(new.ordenador_gasto) > 200 then
+      raise exception 'El nombre del ordenador del gasto admite hasta 200 caracteres';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.pm_planes_firmas_guard() from public, anon, authenticated;
+grant execute on function public.pm_planes_firmas_guard() to service_role;
+
+-- 4. Disparador (se crea solo si no existe; si una reversa lo desactivó, se vuelve a activar) -------------------------
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_pm_suscripcion_registro_firmas'
+                   and tgrelid = 'public.pm_planes'::regclass) then
+    create trigger trg_pm_suscripcion_registro_firmas
+      before insert or update of estado, formato, ordenador_gasto, plan_firmado_doc_id
+      on public.pm_planes
+      for each row execute function public.pm_planes_firmas_guard();
+  end if;
+end $$;
+alter table public.pm_planes enable trigger trg_pm_suscripcion_registro_firmas;
+
+-- 5. La dependencia carga el plan firmado ---------------------------------------------------------------------------
+-- La app sube antes el PDF al depósito «archivo» en <plan>/plan_firmado_<milisegundos>.pdf con la sesión de quien carga
+-- (política archivo_subir_dep, 29:127-129) y luego llama a esta función. Devuelve el id del documento.
+create or replace function public.pm_cargar_plan_firmado(p_plan uuid, p_path text, p_sha256 text, p_tamano bigint,
+                                                         p_ordenador_gasto text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rol text := coalesce(public.current_rol(), '');
+  v_dep bigint := public.current_dep();
+  v_plan public.pm_planes;
+  v_ord text := trim(coalesce(p_ordenador_gasto, ''));
+  v_doc uuid;
+begin
+  select * into v_plan from public.pm_planes where id = p_plan for update;
+  -- Quién: la dependencia que participa en el plan (criterio de pm_planes_read, 28:196-202) o el Super administrador
+  if v_uid is null or v_plan.id is null
+     or not (v_rol = 'admin'
+             or (v_rol in ('secretario', 'enlace')
+                 and (coalesce(v_plan.created_by = v_uid, false)
+                      or exists (select 1 from public.pm_hallazgos h where h.plan_id = p_plan and h.dependencia_id = v_dep)
+                      or exists (select 1 from public.pm_acciones a where a.plan_id = p_plan and a.dependencia_id = v_dep)))) then
+    raise exception 'Solo la dependencia del plan carga el plan firmado';
+  end if;
+  -- Cuándo: plan en formulación con todos sus hallazgos validados por Control Interno (el plan «en firmas»)
+  if v_plan.estado <> 'formulacion' then
+    raise exception 'El plan ya no está en formulación: el plan firmado se carga antes de registrar la suscripción';
+  end if;
+  if not exists (select 1 from public.pm_hallazgos h where h.plan_id = p_plan)
+     or exists (select 1 from public.pm_hallazgos h where h.plan_id = p_plan and h.formulacion_estado <> 'validado') then
+    raise exception 'El plan se imprime y se firma cuando Control Interno haya validado todos los hallazgos';
+  end if;
+  -- La segunda firma del PM_01: el ordenador del gasto de la dependencia
+  if v_plan.formato = 'PM_01_CGSC' and length(v_ord) < 5 then
+    raise exception 'Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)';
+  end if;
+  if length(v_ord) > 200 then
+    raise exception 'El nombre del ordenador del gasto admite hasta 200 caracteres';
+  end if;
+  -- El PDF: formato de la ruta, subido por la misma cuenta y sin usar (reglas del 47); un solo mensaje para todo
+  if p_path is null
+     or p_path !~ ('^' || p_plan::text || '/plan_firmado_[0-9]+[.]pdf$')
+     or not exists (select 1 from storage.objects o
+                     where o.bucket_id = 'archivo' and o.name = p_path and o.owner = v_uid)
+     or exists (select 1 from public.archivo_documentos d where d.path = p_path) then
+    raise exception 'El PDF del plan firmado no es válido: vuelva a cargarlo desde la aplicación';
+  end if;
+  if p_sha256 is null or p_sha256 !~ '^[0-9a-f]{64}$' or p_tamano is null or p_tamano <= 0 then
+    raise exception 'La huella o el tamaño del PDF no son válidos: vuelva a cargarlo desde la aplicación';
+  end if;
+  insert into public.archivo_documentos (plan_id, tipo, nombre, path, mime, tamano, sha256, subido_por, subido_email,
+                                         observaciones)
+  values (p_plan, 'soporte', 'Plan de mejoramiento firmado.pdf', p_path, 'application/pdf', p_tamano, p_sha256, v_uid,
+          coalesce((select u.email from auth.users u where u.id = v_uid), ''),
+          'Plan firmado por el representante legal y el ordenador del gasto (script 51)')
+  returning id into v_doc;
+  perform set_config('pm.interno', '1', true);
+  update public.pm_planes
+     set plan_firmado_doc_id = v_doc,
+         ordenador_gasto = case when v_ord <> '' then v_ord else ordenador_gasto end
+   where id = p_plan;
+  perform set_config('pm.interno', '', true);
+  return v_doc;
+end $$;
+revoke execute on function public.pm_cargar_plan_firmado(uuid, text, text, bigint, text) from public, anon;
+grant execute on function public.pm_cargar_plan_firmado(uuid, text, text, bigint, text) to authenticated, service_role;
+
+-- 6. Autopruebas dentro de la transacción (todo se deshace: el bloque termina siempre con un error propio) ------------
+-- Simulan una sesión CON usuario (auth.uid() no nulo, sin perfil) con filas propias; no tocan datos reales ni insertan
+-- en auth.users ni en storage.objects.
+do $$
+declare
+  v_msg text;
+  v_uid constant text := '00000000-0000-4000-8000-00000000f051';
+  v_plan uuid; v_f14 uuid; v_h uuid; v_doc uuid;
+begin
+  begin
+    perform set_config('request.jwt.claim.sub', '', true);
+    -- Un PM_01 y un F14 en formulación, cada uno con un hallazgo validado y una acción (cumplen H1), creados sin usuario
+    insert into public.pm_planes (formato, contraloria, ejercicio, fecha_suscripcion, estado)
+    values ('PM_01_CGSC', 'Contraloría de autoprueba', 'AUTOPRUEBA del script 51', '2026-01-15', 'formulacion')
+    returning id into v_plan;
+    insert into public.pm_planes (formato, contraloria, ejercicio, fecha_suscripcion, estado)
+    values ('F14_CGR', 'Contraloría de autoprueba', 'AUTOPRUEBA del script 51 (F14)', '2026-01-15', 'formulacion')
+    returning id into v_f14;
+    insert into public.pm_hallazgos (plan_id, numero, descripcion) values (v_plan, '1', 'AUTOPRUEBA del script 51')
+    returning id into v_h;
+    update public.pm_hallazgos set formulacion_estado = 'validado' where id = v_h;
+    insert into public.pm_acciones (plan_id, hallazgo_id, accion, fecha_inicio, fecha_fin)
+    values (v_plan, v_h, 'AUTOPRUEBA del script 51', '2026-02-01', '2026-12-31');
+    insert into public.pm_hallazgos (plan_id, numero, descripcion) values (v_f14, '1', 'AUTOPRUEBA del script 51')
+    returning id into v_h;
+    update public.pm_hallazgos set formulacion_estado = 'validado' where id = v_h;
+    insert into public.pm_acciones (plan_id, hallazgo_id, accion, fecha_inicio, fecha_fin)
+    values (v_f14, v_h, 'AUTOPRUEBA del script 51', '2026-02-01', '2026-12-31');
+    -- Un documento del plan (sin archivo en el depósito: así no se puede usar como plan firmado)
+    insert into public.archivo_documentos (plan_id, tipo, nombre, path, sha256)
+    values (v_plan, 'soporte', 'AUTOPRUEBA del script 51', v_plan::text || '/plan_firmado_1.pdf', repeat('a', 64))
+    returning id into v_doc;
+    perform set_config('request.jwt.claim.sub', v_uid, true);
+    -- (a) PM_01 sin ordenador del gasto (con el firmante del 43)
+    begin
+      update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba',
+             suscrito_cargo = 'Cargo de autoprueba' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)' then
+      raise exception 'Autoprueba 51 (sin ordenador del gasto) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (b) PM_01 con ordenador del gasto y sin plan firmado
+    begin
+      update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba',
+             suscrito_cargo = 'Cargo de autoprueba', ordenador_gasto = 'Ordenador de autoprueba' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from
+       'Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la suscripción' then
+      raise exception 'Autoprueba 51 (sin plan firmado) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (c) nadie enlaza el plan firmado directamente
+    begin
+      update public.pm_planes set plan_firmado_doc_id = v_doc where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'El plan firmado lo carga la dependencia desde la aplicación' then
+      raise exception 'Autoprueba 51 (enlace directo) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (d) enlazado como lo hace la función del módulo, pero sin archivo en el depósito: sigue faltando
+    perform set_config('pm.interno', '1', true);
+    update public.pm_planes set plan_firmado_doc_id = v_doc where id = v_plan;
+    perform set_config('pm.interno', '', true);
+    begin
+      update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba',
+             suscrito_cargo = 'Cargo de autoprueba', ordenador_gasto = 'Ordenador de autoprueba' where id = v_plan;
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from
+       'Falta el plan firmado (PDF con las dos firmas): la dependencia debe cargarlo antes de registrar la suscripción' then
+      raise exception 'Autoprueba 51 (documento sin archivo) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    -- (e) un F14 (CGR) se registra solo con el firmante del 43
+    update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Nombre de autoprueba',
+           suscrito_cargo = 'Cargo de autoprueba' where id = v_f14;
+    if (select estado from public.pm_planes where id = v_f14) <> 'en_ejecucion' then
+      raise exception 'Autoprueba 51 (F14 con un firmante) fallida. Se deshace todo.';
+    end if;
+    -- (f) una cuenta sin rol no carga el plan firmado
+    begin
+      perform public.pm_cargar_plan_firmado(v_plan, v_plan::text || '/plan_firmado_2.pdf', repeat('b', 64), 10,
+                                            'Ordenador de autoprueba');
+      v_msg := 'NO SE RECHAZÓ';
+    exception when others then v_msg := sqlerrm; end;
+    if v_msg is distinct from 'Solo la dependencia del plan carga el plan firmado' then
+      raise exception 'Autoprueba 51 (carga sin rol) fallida: dio «%». Se deshace todo.', v_msg;
+    end if;
+    perform set_config('request.jwt.claim.sub', '', true);
+    raise exception using message = '__AUTOPRUEBA__';
+  exception when others then
+    if sqlerrm <> '__AUTOPRUEBA__' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('pm.interno', '', true);
+end $$;
+
+
+-- =====================================================================
+-- Verificación (solo lectura). Todas las columnas deben salir en true.
+-- =====================================================================
+select
+  exists (select 1 from information_schema.columns
+           where table_schema = 'public' and table_name = 'pm_planes' and column_name = 'plan_firmado_doc_id'
+             and data_type = 'uuid' and is_nullable = 'YES' and column_default is null)            as columna_plan_firmado,
+  exists (select 1 from pg_constraint c
+           where c.conrelid = 'public.pm_planes'::regclass and c.contype = 'f'
+             and c.confrelid = 'public.archivo_documentos'::regclass and c.confdeltype = 'n'
+             and c.conkey = array[(select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
+                                     and attname = 'plan_firmado_doc_id')]::int2[])             as llave_al_archivo,
+  exists (select 1 from pg_index i
+           where i.indrelid = 'public.pm_planes'::regclass and i.indisvalid and i.indpred is null and i.indexprs is null
+             and i.indkey[0] = (select attnum from pg_attribute where attrelid = 'public.pm_planes'::regclass
+                                  and attname = 'plan_firmado_doc_id'))                          as indice_de_la_llave,
+  (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
+    where oid = 'public.pm_planes_firmas_guard()'::regprocedure) = 'bdb42f8902d91eae3d6222ae3ac4a3c7'              as huella_guarda_firmas,
+  (select md5(regexp_replace(replace(prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g')) from pg_proc
+    where oid = 'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)'::regprocedure)
+    = '75100d2bedd0d5f8c3023729b3e80813'                                                                           as huella_carga,
+  (select bool_and(prosecdef and proconfig = array['search_path=""']) from pg_proc
+    where oid in ('public.pm_planes_firmas_guard()'::regprocedure,
+                  'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)'::regprocedure)) as security_definer_sin_ruta,
+  exists (select 1 from pg_trigger t
+           where t.tgrelid = 'public.pm_planes'::regclass and t.tgname = 'trg_pm_suscripcion_registro_firmas'
+             and t.tgfoid = 'public.pm_planes_firmas_guard()'::regprocedure
+             and t.tgtype = (1 + 2 + 4 + 16) and t.tgenabled in ('O', 'A')
+             and cardinality(t.tgattr::int2[]) = 4)                                               as disparador_activo,
+  not has_function_privilege('anon', 'public.pm_planes_firmas_guard()', 'execute')
+  and not has_function_privilege('authenticated', 'public.pm_planes_firmas_guard()', 'execute')
+  and not has_function_privilege('anon', 'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)', 'execute')
+  and has_function_privilege('authenticated', 'public.pm_cargar_plan_firmado(uuid, text, text, bigint, text)', 'execute')
+                                                                                                   as permisos_de_ejecucion,
+  exists (select 1 from pg_trigger where tgrelid = 'public.pm_planes'::regclass and tgname = 'trg_pm_planes_suscribir_guard'
+            and tgenabled <> 'D')
+  and exists (select 1 from pg_trigger where tgrelid = 'public.pm_planes'::regclass and tgname = 'trg_pm_suscripcion_registro'
+                and tgenabled <> 'D')                                                              as h1_y_43_siguen,
+  (select string_agg(tgname, ',' order by tgname) from pg_trigger
+    where tgrelid = 'public.pm_planes'::regclass and not tgisinternal and tgname like 'trg\_pm\_planes\_%'
+      and (tgtype & 2) = 2)
+    = 'trg_pm_planes_rol_guard,trg_pm_planes_suscribir_guard,trg_pm_planes_touch'                 as orden_del_40_intacto;
+
+-- >>>>>>>>>>>>>>>>>>>> 52_auditoria_configuracion.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 52 · Los cambios de Configuración quedan en la pista de auditoría encadenada (hallazgo S-3, docs/datic/SEGURIDAD.md)
+--
+-- Qué pasaba: public.config (01_schema.sql:16-21, una sola fila con id = 1) guarda los ajustes que cambia el Super
+-- administrador desde Configuración: días del semáforo rojo, correo disciplinario, casillas del resumen semanal y del
+-- aviso diario, correo de copia de los avisos y firmante de los planes (columnas de 01, 14, 24 y 43). Ningún script le
+-- puso el disparador de auditoría (los demás catálogos sí lo tienen: entes y dependencias en 01_schema.sql:240-246,
+-- directorio en 04:53-54), así que un cambio de configuración no dejaba rastro de quién, cuándo ni qué valor tenía antes.
+--
+-- Qué cambia (solo hacia adelante):
+--   · trg_audit_config_upd: AFTER UPDATE en public.config con la función de siempre, public.audit_trigger() (01 y 41):
+--     la fila y el «de → a» de cada columna cambiada entran a audit_log con el hash SHA-256 encadenado.
+--     Solo se dispara si cambia algún AJUSTE: las marcas de ejecución que escriben las funciones del servidor en cada
+--     corrida (respaldo_ultimo y su detalle, functions/respaldo/index.ts:168; resumen_ultimo y su detalle,
+--     functions/resumen-semanal/index.ts:271-272; avisos_ultimo y su detalle, functions/avisos-planes/index.ts:168-169)
+--     se excluyen de la comparación, porque cada corrida ya queda en public.eventos_sistema (respaldo/index.ts:11) y
+--     llenarían la cadena con una fila diaria sin valor de auditoría. Si en la misma orden cambia un ajuste y una marca,
+--     la fila entra completa (con la marca incluida en «cambios»).
+--   · trg_audit_config: AFTER INSERT OR DELETE en public.config (la fila única se crea al instalar; borrarla o crearla
+--     de nuevo desde el SQL Editor también queda registrado).
+--
+-- Qué NO cambia: audit_trigger(), audit_hash(), verificar_cadena_auditoria(), las filas ya guardadas en audit_log, la
+-- RLS de config (config_read, config_write: solo el Super administrador con código escribe) ni los datos. La cadena no
+-- se rompe: el disparador agrega filas nuevas por la misma función que usan las demás tablas.
+--
+-- Protección: antes de cambiar algo revisa que exista public.config con su columna id, que public.audit_trigger() exista
+-- (una sola) y sea security definer con search_path=public, extensions, y que, si ya hay disparadores con estos nombres,
+-- llamen a audit_trigger (si llaman a otra función se detiene sin cambiar nada). Todo va en una sola transacción.
+-- Se puede ejecutar más de una vez (create or replace trigger, PostgreSQL 14 o superior). No cambia datos.
+-- Requiere: 01 (y 14, 17, 24 y 43 para que existan las columnas de marcas; si alguna falta, la comparación la ignora).
+-- NO ejecutar en producción sin pasar antes por control-entes-prueba. Lectura previa: supabase/consultas/lectura_previa_52.sql.
+-- Reversa: supabase/consultas/deshacer_52.sql (desactiva los dos disparadores; no borra nada).
+-- =====================================================================
+
+-- 1. Protección
+do $$
+declare
+  v_n int;
+begin
+  if to_regclass('public.config') is null then
+    raise exception 'No existe public.config. No se cambió nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'config' and column_name = 'id') then
+    raise exception 'public.config no tiene la columna id que usa audit_trigger(). No se cambió nada.';
+  end if;
+  select count(*) into v_n from pg_proc where pronamespace = 'public'::regnamespace and proname = 'audit_trigger';
+  if v_n <> 1 then
+    raise exception 'Se esperaba una sola función public.audit_trigger y hay %. No se cambió nada.', v_n;
+  end if;
+  if not exists (select 1 from pg_proc p
+                  where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+                    and p.prosecdef and p.proconfig = array['search_path=public, extensions']) then
+    raise exception 'public.audit_trigger no es security definer con search_path=public, extensions. No se cambió nada.';
+  end if;
+  if exists (select 1 from pg_trigger t
+              where t.tgrelid = 'public.config'::regclass and not t.tgisinternal
+                and t.tgname in ('trg_audit_config', 'trg_audit_config_upd')
+                and t.tgfoid <> 'public.audit_trigger()'::regprocedure) then
+    raise exception 'Ya hay un disparador trg_audit_config(_upd) en public.config que no llama a audit_trigger. No se cambió nada.';
+  end if;
+end $$;
+
+-- 2. Disparadores
+create or replace trigger trg_audit_config
+  after insert or delete on public.config
+  for each row execute function public.audit_trigger();
+
+create or replace trigger trg_audit_config_upd
+  after update on public.config
+  for each row
+  when ((to_jsonb(old.*) - array['respaldo_ultimo', 'respaldo_ultimo_detalle', 'resumen_ultimo', 'resumen_ultimo_detalle',
+                                 'avisos_ultimo', 'avisos_ultimo_detalle'])
+        is distinct from
+        (to_jsonb(new.*) - array['respaldo_ultimo', 'respaldo_ultimo_detalle', 'resumen_ultimo', 'resumen_ultimo_detalle',
+                                 'avisos_ultimo', 'avisos_ultimo_detalle']))
+  execute function public.audit_trigger();
+
+
+-- 3. Verificación (todas deben salir en true)
+select
+  (select count(*) from pg_trigger t
+    where t.tgrelid = 'public.config'::regclass and t.tgname = 'trg_audit_config' and t.tgenabled = 'O'
+      and t.tgfoid = 'public.audit_trigger()'::regprocedure) = 1                                   as disparador_alta_baja,
+  (select count(*) from pg_trigger t
+    where t.tgrelid = 'public.config'::regclass and t.tgname = 'trg_audit_config_upd' and t.tgenabled = 'O'
+      and t.tgfoid = 'public.audit_trigger()'::regprocedure
+      and pg_get_triggerdef(t.oid) like '%respaldo_ultimo%avisos_ultimo_detalle%') = 1              as disparador_cambios_con_filtro,
+  (select count(*) from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+      and p.prosecdef and p.proconfig = array['search_path=public, extensions']) = 1               as audit_trigger_igual,
+  (select count(*) from public.config) = 1                                                       as config_sin_cambios;
+
+-- >>>>>>>>>>>>>>>>>>>> 53_registro_descargas.sql <<<<<<<<<<<<<<<<<<<<
+-- =====================================================================
+-- 53 · Registro de descargas de archivos (hallazgo S-3, segunda parte: «la auditoría no registra descargas»,
+-- docs/datic/SEGURIDAD.md)
+--
+-- Qué pasaba: la 3.0 y la 2.6.2 descargan los PDF y documentos DIRECTO de Supabase Storage con la sesión de la persona:
+-- URL firmadas de los soportes (frontend/src/datos/supabase/index.ts:1103; src/js/04-capa-de-datos.js:624), descarga
+-- de documentos del archivo (index.ts:797 y :889) y de copias de seguridad (index.ts:963). Storage no escribe nada en
+-- public.audit_log, así que no quedaba rastro de quién descargó qué.
+--
+-- Qué cambia (solo hacia adelante; nada se activa solo: la app debe llamar a la función, ver «Cómo se usa»):
+--   · Tabla nueva public.descargas (id, deposito, ruta, usuario, creado). Cada fila entra a la pista de auditoría
+--     encadenada SHA-256 por el disparador de siempre (trg_audit_descargas → public.audit_trigger(), 01 y 41).
+--   · Función nueva public.registrar_descarga(p_deposito text, p_ruta text) → bigint (id de la fila).
+--     Es SECURITY INVOKER con search_path fijo A PROPÓSITO: comprueba que el objeto exista en storage.objects leyendo
+--     con los permisos de quien llama, así que se aplican EXACTAMENTE las mismas políticas de lectura vigentes de cada
+--     depósito (soportes_read del 46 con el ajuste del 49, archivo_leer y archivo_leer_dep de 20 y 29, plantillas_leer
+--     del 30, respaldos_leer del 17). Una función SECURITY DEFINER no puede tomar el rol de quien llama (PostgreSQL
+--     prohíbe SET ROLE dentro de ella) y tendría que COPIAR esas condiciones, que se desactualizarían con el próximo
+--     cambio de política; por eso no se usa. Si la persona no puede ver el objeto (o no existe), la función responde
+--     42501 «No tiene acceso a ese archivo» y no escribe nada.
+--   · La tabla solo acepta inserciones de cuentas activas (current_rol() no nulo) y SOLO de objetos que esa misma
+--     sesión puede ver (política descargas_registrar, misma comprobación); usuario y fecha los pone la base (disparador
+--     BEFORE descargas_sellar: usuario = auth.uid(), creado = now()), así que nadie registra a nombre de otro ni con
+--     otra fecha. No hay permisos de UPDATE ni DELETE para nadie de la app. La leen completa Super administrador,
+--     Alcalde y Control Interno (como audit_log, 01_schema.sql:368-369); cada cuenta activa ve solo SUS registros (lo
+--     necesita el INSERT … RETURNING de la función: PostgreSQL exige que la fila devuelta pase la política de lectura).
+--
+-- Cómo se usa (lo conecta la 3.0, tarea aparte; este script no cambia la app):
+--   antes de pedir la URL firmada o descargar, `await sb.rpc('registrar_descarga', { p_deposito: 'soportes',
+--   p_ruta: path })`; si devuelve error, no descargar y mostrar el mensaje. Ver docs/datic/SEGURIDAD.md §S-3.
+--   Límite conocido: el registro lo hace la app; quien use la API de Storage a mano con su sesión puede descargar sin
+--   registrar (Storage no avisa a la base en cada lectura). Lo que sí queda siempre: la política decide QUÉ puede leer.
+--
+-- Copia de seguridad: la tabla nueva NO está en la lista de la copia (27 tablas, functions/respaldo/index.ts); cada
+-- descarga queda igual en audit_log, que sí se copia. Agregarla a la copia es una tarea aparte.
+-- Protección: revisa audit_trigger (una sola, security definer con search_path=public, extensions), que existan
+-- storage.objects y public.current_rol(), y que, si public.descargas ya existe, tenga exactamente las columnas de este
+-- script; si algo no coincide se detiene sin cambiar nada. Todo va en una sola transacción. Se puede ejecutar más de
+-- una vez (create … if not exists, create or replace y políticas creadas o ajustadas con alter policy). No cambia datos.
+-- Requiere: 01, 27 y 41. NO ejecutar en producción sin pasar antes por control-entes-prueba.
+-- Lectura previa: supabase/consultas/lectura_previa_53.sql. Reversa: supabase/consultas/deshacer_53.sql.
+-- =====================================================================
+
+-- 1. Protección
+do $$
+declare
+  v_cols text;
+begin
+  if (select count(*) from pg_proc p
+       where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger'
+         and p.prosecdef and p.proconfig = array['search_path=public, extensions']) <> 1 then
+    raise exception 'public.audit_trigger no existe una sola vez como security definer con search_path=public, extensions. No se cambió nada.';
+  end if;
+  if to_regclass('storage.objects') is null then
+    raise exception 'No existe storage.objects. No se cambió nada.';
+  end if;
+  if to_regprocedure('public.current_rol()') is null then
+    raise exception 'No existe public.current_rol(). No se cambió nada.';
+  end if;
+  if to_regclass('public.descargas') is not null then
+    select string_agg(column_name || ':' || data_type, ',' order by ordinal_position) into v_cols
+      from information_schema.columns where table_schema = 'public' and table_name = 'descargas';
+    if v_cols <> 'id:bigint,deposito:text,ruta:text,usuario:uuid,creado:timestamp with time zone' then
+      raise exception 'public.descargas ya existe con otras columnas (%). No se cambió nada.', v_cols;
+    end if;
+  end if;
+end $$;
+
+-- 2. Tabla
+create table if not exists public.descargas (
+  id       bigint generated always as identity primary key,
+  deposito text not null check (deposito in ('soportes', 'archivo', 'plantillas', 'respaldos')),
+  ruta     text not null check (length(ruta) between 1 and 1024),
+  usuario  uuid not null,
+  creado   timestamptz not null default now()
+);
+create index if not exists idx_descargas_usuario_creado on public.descargas (usuario, creado desc);
+create index if not exists idx_descargas_objeto on public.descargas (deposito, ruta);
+alter table public.descargas enable row level security;
+
+-- 3. Usuario y fecha los pone la base
+create or replace function public.descargas_sellar()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Solo una sesión de usuario registra descargas.' using errcode = '42501';
+  end if;
+  new.usuario := auth.uid();
+  new.creado  := now();
+  return new;
+end $$;
+
+create or replace trigger trg_descargas_sellar
+  before insert on public.descargas
+  for each row execute function public.descargas_sellar();
+
+create or replace trigger trg_audit_descargas
+  after insert on public.descargas
+  for each row execute function public.audit_trigger();
+
+-- 4. Políticas (crear o ajustar, sin borrar)
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'descargas' and policyname = 'descargas_registrar') then
+    create policy descargas_registrar on public.descargas for insert to authenticated
+      with check (
+        usuario = (select auth.uid())
+        and (select public.current_rol()) is not null
+        and exists (select 1 from storage.objects o where o.bucket_id = descargas.deposito and o.name = descargas.ruta)
+      );
+  else
+    alter policy descargas_registrar on public.descargas to authenticated
+      with check (
+        usuario = (select auth.uid())
+        and (select public.current_rol()) is not null
+        and exists (select 1 from storage.objects o where o.bucket_id = descargas.deposito and o.name = descargas.ruta)
+      );
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'descargas' and policyname = 'descargas_leer') then
+    create policy descargas_leer on public.descargas for select to authenticated
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno')
+             or ((select public.current_rol()) is not null and usuario = (select auth.uid())));
+  else
+    alter policy descargas_leer on public.descargas to authenticated
+      using ((select public.current_rol()) in ('admin', 'alcalde', 'control_interno')
+             or ((select public.current_rol()) is not null and usuario = (select auth.uid())));
+  end if;
+end $$;
+
+revoke all on public.descargas from public, anon, authenticated;
+grant select on public.descargas to authenticated;
+grant insert (deposito, ruta) on public.descargas to authenticated;
+
+-- 5. Función que llama la app
+create or replace function public.registrar_descarga(p_deposito text, p_ruta text)
+returns bigint language plpgsql security invoker set search_path = public as $$
+declare
+  v_id bigint;
+begin
+  if auth.uid() is null or (select public.current_rol()) is null then
+    raise exception 'Sesión no válida o cuenta inactiva.' using errcode = '42501';
+  end if;
+  if p_deposito is null or p_ruta is null
+     or p_deposito not in ('soportes', 'archivo', 'plantillas', 'respaldos')
+     or length(p_ruta) not between 1 and 1024 then
+    raise exception 'Depósito o ruta no válidos.' using errcode = '22023';
+  end if;
+  -- Se lee storage.objects con los permisos de quien llama: deciden las políticas de lectura vigentes del depósito.
+  if not exists (select 1 from storage.objects o where o.bucket_id = p_deposito and o.name = p_ruta) then
+    raise exception 'No tiene acceso a ese archivo.' using errcode = '42501';
+  end if;
+  insert into public.descargas (deposito, ruta) values (p_deposito, p_ruta) returning id into v_id;
+  return v_id;
+end $$;
+
+revoke execute on function public.registrar_descarga(text, text) from public, anon;
+grant execute on function public.registrar_descarga(text, text) to authenticated;
+revoke execute on function public.descargas_sellar() from public, anon, authenticated;
+
+
+-- 6. Verificación (todas deben salir en true)
+select
+  (select relrowsecurity from pg_class where oid = 'public.descargas'::regclass)                    as rls_activa,
+  (select count(*) from pg_policies where schemaname = 'public' and tablename = 'descargas') = 2   as dos_politicas,
+  exists (select 1 from pg_trigger t where t.tgrelid = 'public.descargas'::regclass and t.tgname = 'trg_audit_descargas'
+           and t.tgenabled = 'O' and t.tgfoid = 'public.audit_trigger()'::regprocedure)          as auditada,
+  exists (select 1 from pg_trigger t where t.tgrelid = 'public.descargas'::regclass and t.tgname = 'trg_descargas_sellar'
+           and t.tgenabled = 'O')                                                                as sella_usuario_y_fecha,
+  (select not p.prosecdef and p.proconfig = array['search_path=public']
+     from pg_proc p where p.oid = 'public.registrar_descarga(text,text)'::regprocedure)          as funcion_invoker_con_search_path,
+  not has_function_privilege('anon', 'public.registrar_descarga(text,text)', 'execute')          as anon_sin_funcion,
+  has_function_privilege('authenticated', 'public.registrar_descarga(text,text)', 'execute')     as authenticated_con_funcion,
+  not has_table_privilege('authenticated', 'public.descargas', 'update')
+    and not has_table_privilege('authenticated', 'public.descargas', 'delete')
+    and not has_table_privilege('anon', 'public.descargas', 'select')                            as sin_cambiar_ni_borrar;
 
 commit;
 

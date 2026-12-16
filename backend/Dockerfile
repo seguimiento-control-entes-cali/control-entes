@@ -24,8 +24,14 @@ COPY src ./src
 RUN uv sync --locked --no-editable --no-dev
 
 FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# Parches de seguridad de Debian sobre la imagen base fijada (flujo vulnerabilidades.yml, Trivy): la imagen oficial de
+# Python se reconstruye con retraso frente a los avisos de Debian (glibc, OpenSSL, zstd…). Solo se actualizan los
+# paquetes ya instalados (sin instalar nada nuevo) y se borra la lista de paquetes para no engordar la imagen.
 # Usuario sin privilegios: la aplicación nunca corre como root.
-RUN groupadd --system --gid 10001 ce \
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 ce \
     && useradd --system --uid 10001 --gid ce --no-create-home --shell /usr/sbin/nologin ce
 COPY --from=construccion --chown=ce:ce /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}" \
