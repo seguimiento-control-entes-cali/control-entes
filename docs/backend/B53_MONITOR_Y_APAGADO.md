@@ -41,7 +41,7 @@ todos. Con 2 procesos y límite de 5 errores, en el peor caso se necesitan 9 err
 
 **Varias copias del servidor (varias máquinas).** Solo funciona si todas comparten la misma carpeta. Si no la comparten,
 cada copia apaga lo suyo y las otras siguen anunciando el grupo. Mientras no se decida otra cosa, **usar una sola copia con
-2 procesos**. La otra opción es guardar el estado en una tabla de la base, pero eso exige un script nuevo y la decisión de
+2 procesos** (`CE_PROCESOS=2`). La otra opción es guardar el estado en una tabla de la base, pero eso exige un script nuevo y la decisión de
 Erika; no se hizo.
 
 **Si el servidor se reinicia.** Lee la carpeta antes de atender a nadie: lo que estaba apagado sigue apagado. Si el disco
