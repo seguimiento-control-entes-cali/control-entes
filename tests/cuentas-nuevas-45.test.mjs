@@ -378,8 +378,10 @@ async function debeDetenerse(d, patron, nombre) {
 }
 {
   // 4b. Otra función security definer ejecutable por anon que el 45 no conoce
+  // (el permiso se escribe aparte: desde el 55 una función nueva ya no nace abierta)
   const d = await nuevaBase('antes');
-  await d.exec(`create function public.funcion_desconocida() returns int language sql security definer set search_path = public as $$ select 1 $$;`);
+  await d.exec(`create function public.funcion_desconocida() returns int language sql security definer set search_path = public as $$ select 1 $$;
+    grant execute on function public.funcion_desconocida() to anon;`);
   await debeDetenerse(d, /otras funciones security definer ejecutables por anon que este script no conoce: (public\.)?funcion_desconocida\(\)/, '4b');
   await d.close();
 }
