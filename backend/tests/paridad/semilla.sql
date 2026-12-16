@@ -22,8 +22,8 @@ select 2026, 'PAR-' || n, 'Ente ficticio «Ñandú»',
   join lateral (select nombre from public.dependencias order by id offset (n % 2) limit 1) d on true;
 
 insert into public.directorio (organismo, cargo, nombre, telefono, correo)
-select nombre, 'Enlace', 'María Ñungo O''Higgins', '573001112233', 'maria.ficticia@cali.gov.co'
-  from (select nombre from public.dependencias order by id limit 2) d
+select nombre, 'Enlace', 'María Ñungo O''Higgins', '57300111223' || orden, 'maria.ficticia@cali.gov.co'
+  from (select nombre, row_number() over (order by id) as orden from public.dependencias order by id limit 2) d
 on conflict (organismo, cargo) do nothing;
 
 insert into public.notificaciones (organismo, destinatario, telefono, plantilla, n_items, mensaje, enviado_por, created_at)
