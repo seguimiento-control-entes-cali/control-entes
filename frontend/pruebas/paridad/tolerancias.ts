@@ -163,7 +163,7 @@ export const REGLAS: readonly Regla[] = [
     clase: 'tolerada',
     operacion: /^(requerimientos\.lista|sistema\.(eventos|ultimasCargas|vistaPreviaAvisos))$/,
     resultado: 'valor',
-    ruta: /^(\[\d+\]\.(created_by|created_at|dias_restantes|semaforo|hist_key|revisado|id|archivos|corte|resultado)|revisado|ok|vista_previa)$/,
+    ruta: /^(\[\d+\]\.)?(created_by|created_at|dias_restantes|semaforo|hist_key|revisado|id|archivos|corte|resultado|ok|vista_previa)$/,
     porque: new RegExp('^' + SOLO_DIRECTO + '$'),
     motivo: 'select * del directo: campos que el contrato de la 3.0 no declara y ninguna pantalla usa'
   },

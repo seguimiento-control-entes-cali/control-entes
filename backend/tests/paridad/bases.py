@@ -86,11 +86,14 @@ class Gemelas:
         return url_para(self.servidor, nombre)
 
 
+_STORAGE = ("create table storage.", "alter table storage.", "grant select, insert, update, delete on storage.")
+
+
 def _esquemas_sin_storage() -> str:
-    """``supabase_simulado.sql`` sin las tres sentencias de las tablas de Storage (las crea el Storage real)."""
+    """``supabase_simulado.sql`` sin las cuatro sentencias de las tablas de Storage (las crea el Storage real)."""
     lineas = SUPABASE_SIMULADO.read_text(encoding="utf-8").splitlines()
-    quedan = [x for x in lineas if not x.startswith(("create table storage.", "alter table storage."))]
-    if len(lineas) - len(quedan) != 3:
+    quedan = [x for x in lineas if not x.startswith(_STORAGE)]
+    if len(lineas) - len(quedan) != 4:
         raise RuntimeError("supabase_simulado.sql cambió: revise qué líneas crean las tablas de Storage.")
     return "\n".join(quedan)
 

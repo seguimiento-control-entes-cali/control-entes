@@ -16,5 +16,8 @@ create function auth.jwt() returns jsonb language sql stable as $$ select coales
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
 alter table storage.objects enable row level security;
+-- Lo que da Supabase (migraciones de Storage): las políticas de los scripts deciden las filas. Lo necesita
+-- registrar_descarga (script 53), que lee storage.objects con los permisos de quien llama.
+grant select, insert, update, delete on storage.objects to authenticated;
 grant usage on schema public, auth, storage, extensions to anon, authenticated, service_role;
 grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
