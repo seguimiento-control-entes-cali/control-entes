@@ -60,7 +60,8 @@ TIEMPO_ESCRITURA_S: Final = 120.0
 MENSAJE_GRUPO_APAGADO: Final = "Este módulo volvió a la conexión directa; la operación no se ejecutó aquí."
 # La función de Supabase contestó que falló (core/funciones_supabase.py): directo a Supabase fallaría igual
 FUNCION_FALLO: Final = 502
-# POST que no escriben (los de AD-34 solo traen la búsqueda o la ruta en el cuerpo): no obligan a verificar la cadena
+# POST que no cambian datos (los de AD-34 solo traen la búsqueda o la ruta en el cuerpo): no obligan a verificar la
+# cadena. Los dos de archivos anotan la descarga en la auditoría (script 53), igual que los GET que descargan
 _NO_ESCRIBEN: Final = frozenset(
     {
         "/api/v1/auditoria/verificar",

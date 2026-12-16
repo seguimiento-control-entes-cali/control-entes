@@ -10,12 +10,15 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.requests import ClientDisconnect
 from starlette.types import Message
 
 from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO, TOPE_LINEA_DE_DATOS, leer_datos_y_archivo
 from control_entes.core.errores import ErrorApi
 from control_entes.core.sesion import Rol
 from control_entes.main import crear_app
+from control_entes.modules.planes.aplicacion import avances_documentos, plan_firmado
+from control_entes.modules.requerimientos.aplicacion import casos as casos_requerimientos
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, subida, token_de
 from tests.conftest import config_de_prueba
 
@@ -127,3 +130,121 @@ def test_la_forma_anterior_responde_el_422_que_la_3_0_sabe_que_no_guardo_nada() 
         assert vieja.json()["errores"] == [{"campo": "body.formato", "tipo": "datos_y_archivo"}]
         nueva = c.post(ruta, **subida({"orfeo": "2026", "fecha": "2026-10-05"}, b"%PDF-1.4", enlace))
         assert "errores" not in nueva.json()  # pasó el formato: lo que falta en esta prueba es la base
+
+
+# --- validación del PR #194 -------------------------------------------------------------------------------------------
+
+
+async def test_un_cuerpo_cortado_a_la_mitad_no_se_toma_por_completo() -> None:
+    """Si la conexión se cae durante la subida, los bytes que alcanzaron a llegar no pueden pasar por el archivo."""
+    mensajes: list[Message] = [
+        {"type": "http.request", "body": b"{}\n%PDF-a medi", "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+
+    async def receive() -> Message:
+        return mensajes.pop(0)
+
+    peticion = Request({"type": "http", "headers": [(b"content-type", TIPO_DATOS_Y_ARCHIVO.encode())]}, receive)
+    with pytest.raises(ClientDisconnect):
+        await leer_datos_y_archivo(peticion, Datos, TOPE, "muy grande")
+
+
+UUID_X = "00000000-0000-4000-8000-00000000ffff"
+UUID_Y = "00000000-0000-4000-8000-00000000eeee"
+PLANES = "/api/v1/planes"
+PDF = b"%PDF-x\n"
+TIPO_PDF = "application/pdf"
+
+
+@pytest.mark.parametrize(
+    ("ruta", "modulo", "funcion", "datos", "esperados"),
+    [
+        (
+            f"{PLANES}/documentos",
+            avances_documentos,
+            "subir_documento",
+            {
+                "nombre": "n.pdf",
+                "tipo": "informe_final",
+                "plan_id": UUID_X,
+                "requerimiento_id": UUID_Y,
+                "radicado_orfeo": "123",
+                "observaciones": "obs\nlínea 2",
+            },
+            [PDF, "n.pdf", "informe_final", UUID_X, UUID_Y, "123", "obs\nlínea 2"],
+        ),
+        (
+            f"{PLANES}/{UUID_X}/plan-firmado",
+            plan_firmado,
+            "cargar_plan_firmado",
+            {"ordenador_gasto": "Ana Pérez", "tipo_archivo": TIPO_PDF},
+            [UUID_X, "Ana Pérez"],
+        ),
+        (
+            f"/api/v1/requerimientos/{UUID_X}/cierre",
+            casos_requerimientos,
+            "cerrar",
+            {"orfeo": " 2026 ", "fecha": "2026-10-05", "tipo_archivo": TIPO_PDF},
+            [UUID_X, "2026", "2026-10-05"],
+        ),
+    ],
+)
+def test_cada_dato_llega_a_su_campo(
+    monkeypatch: pytest.MonkeyPatch, ruta: str, modulo: Any, funcion: str, datos: dict[str, str], esperados: list[Any]
+) -> None:
+    recibidos: list[Any] = []
+
+    async def anotar(*args: Any) -> str:
+        recibidos.extend(args)
+        return UUID_X
+
+    monkeypatch.setattr(modulo, funcion, anotar)
+    perfiles = PerfilesSimulados()
+    admin = cabecera(token_de(perfiles.agregar(Rol.ADMIN)))
+    sin_usar: Any = object()  # la ruta exige que haya base; esta prueba no llega a ella
+    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=perfiles, pool=sin_usar)
+    r = TestClient(app).post(ruta, **subida(datos, PDF, admin))
+    assert r.is_success, r.text
+    assert [a for a in recibidos if isinstance(a, str | bytes)] == esperados
+    archivos = [(a.contenido, a.tipo) for a in recibidos if hasattr(a, "contenido")]
+    assert archivos == ([(PDF, TIPO_PDF)] if "tipo_archivo" in datos else [])
+
+
+FORMA_ANTERIOR: list[tuple[str, str, Any]] = [
+    # Las rutas que AD-40 renombró
+    ("POST", f"{PLANES}/plan", {}),
+    ("PUT", f"{PLANES}/plan/{UUID_X}", {}),
+    *(("POST", f"{PLANES}/{r}", {}) for r in ("hall", "acc", "tras")),
+    *((m, f"{PLANES}/{r}/{UUID_X}", {}) for r in ("hall", "acc", "tras") for m in ("PUT", "DELETE")),
+    # Las lecturas que AD-34 pasó a POST
+    ("GET", f"{PLANES}/informes/buscar?contraloria=x&numero=1", None),
+    ("GET", f"{PLANES}/archivos/contenido?deposito=soportes&path=a.pdf", None),
+    ("GET", "/api/v1/requerimientos/soportes/enlace?path=2026/a.pdf", None),
+    # Las cuatro subidas, y el avance sin archivo (sin cuerpo ni tipo)
+    ("POST", f"/api/v1/requerimientos/{UUID_X}/cierre?orfeo=2026&fecha=2026-10-05", PDF),
+    ("POST", f"{PLANES}/acciones/{UUID_X}/avances?fecha_corte=2026-10-05&cantidad=1&descripcion=x", PDF),
+    ("POST", f"{PLANES}/acciones/{UUID_X}/avances?fecha_corte=2026-10-05&cantidad=1&radicado_orfeo=1", b""),
+    ("POST", f"{PLANES}/{UUID_X}/plan-firmado?ordenador_gasto=x", PDF),
+    ("POST", f"{PLANES}/documentos?nombre=x.pdf&tipo=otro", PDF),
+]
+
+
+def test_la_3_0_anterior_sabe_que_nada_se_guardo_en_todas_las_formas_viejas() -> None:
+    """Con un grupo encendido por error, la 3.0 anterior repite en Supabase solo ante estas tres respuestas
+    (``clasificar``, frontend/src/datos/api/cliente.ts). Otra sería un error en pantalla o un doble registro."""
+    perfiles = PerfilesSimulados()
+    roles = {r: cabecera(token_de(perfiles.agregar(r))) for r in (Rol.ADMIN, Rol.ENLACE)}
+    app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=perfiles)
+    with TestClient(app) as c:
+        for metodo, ruta, cuerpo in FORMA_ANTERIOR:
+            quien = roles[Rol.ENLACE if "/avances" in ruta else Rol.ADMIN]
+            if isinstance(cuerpo, bytes):
+                tipo = {"Content-Type": TIPO_PDF} if cuerpo else {}
+                r = c.request(metodo, ruta, content=cuerpo, headers={**quien, **tipo})
+            else:
+                r = c.request(metodo, ruta, json=cuerpo, headers=quien)
+            problema = r.json()
+            sin_ruta = r.status_code == 404 and problema["detail"] == "La dirección solicitada no existe."
+            validacion = r.status_code == 422 and isinstance(problema.get("errores"), list)
+            assert sin_ruta or r.status_code == 405 or validacion, (metodo, ruta, r.status_code, problema)

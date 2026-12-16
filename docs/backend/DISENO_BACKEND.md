@@ -2176,7 +2176,7 @@ la recomendación de la revisión sigue en pie: `CE_BD_POOL_MIN` mayor que 1 (se
   siendo que todo lo del usuario es local a la transacción. Ahora esa limpieza ya no hace esperar al usuario; quitarla o
   cambiarla según el modo del pooler se decide con la prueba real (B-43), con una prueba en `backend/tests/prueba_real/`.
 
-## 26. Fechas, datos en la dirección, tope general de peticiones y nombres de rutas (AD-33, AD-34, AD-36, AD-39 y AD-40; 16-dic-2026; implementador; **sin validar**)
+## 26. Fechas, datos en la dirección, tope general de peticiones y nombres de rutas (AD-33, AD-34, AD-36, AD-39 y AD-40; 16-dic-2026; validado por otro agente en el PR #194)
 
 ### 26.1 AD-33 · una sola forma de escribir fecha y hora
 
@@ -2198,8 +2198,13 @@ si aparece otro texto (`tests/unit/test_datos_y_archivo.py`).
 * **Lecturas que llevan un texto** (`planes/informes/buscar`, `planes/archivos/contenido`, `requerimientos/soportes/enlace`):
   `POST` con JSON. Solo leen: la 3.0 las repite en Supabase si el backend falla y el monitor no las cuenta como escritura.
 * **Compatibilidad:** una 3.0 anterior que use la forma vieja recibe 422 con `errores`, 404 o 405. Las tres le dicen que
-  nada se guardó, así que lo hace por Supabase: ni error para el usuario ni doble registro. Hoy ningún grupo está encendido.
-* **Límite:** los enlaces temporales de Storage llevan la ruta del archivo en la dirección porque así los firma Supabase.
+  nada se guardó, así que lo hace por Supabase: ni error para el usuario ni doble registro (probado con las 19 formas
+  anteriores en `test_datos_y_archivo.py`). Hoy ningún grupo está encendido.
+* **Al revés no:** una 3.0 nueva contra un backend anterior a este cambio recibe un rechazo de datos al subir un archivo (nada se
+  guarda, pero se ve un error). Por eso se instala primero el backend, y para devolverlo a una versión anterior a esta se
+  apagan antes los grupos.
+* **Límite:** los enlaces temporales de Storage llevan la ruta del archivo en la dirección porque así los firma Supabase. También la llevan las llamadas
+  del backend a Storage: si DATIC pone un proxy de salida que registre direcciones, ahí quedarán.
 
 ### 26.3 AD-36 · tope general de peticiones (`core/limite_peticiones.py`)
 
@@ -2234,6 +2239,8 @@ prueba sube estas variables al máximo porque sus usuarios virtuales comparten s
 * **Orden:** dentro del CORS (la 3.0 puede leer el 429) y del monitor (un grupo apagado responde su 503 y todos vuelven a
   Supabase), y fuera del tope de tamaño. El token se verifica una sola vez por petición.
 * **No cuentan** `/salud`, `/salud/lista`, el permiso previo del navegador (CORS) ni el interruptor, que responde de memoria.
+* **Si la autenticación se cae** (no se pueden leer las claves de firma) nadie se puede reconocer y toda la oficina cuenta como una
+  sola dirección: pasado el tope se responde el mismo 503 `red` de siempre, sin leer el cuerpo, y la 3.0 vuelve a Supabase.
 * **Memoria:** un número por persona, como máximo 10 000 personas y 10 000 direcciones; al llenarse sale quien lleva más tiempo
   sin pedir. Menos de 5 MB por tabla, medido en la prueba.
 * **Dos procesos:** cada uno cuenta lo suyo, sin base ni archivos compartidos. El tope real queda entre una y dos veces el
@@ -2243,7 +2250,9 @@ prueba sube estas variables al máximo porque sus usuarios virtuales comparten s
   que invente el cliente queda antes y no cuenta. Sin configurarla, quienes no tienen sesión comparten la dirección del proxy;
   a quien tiene sesión no le afecta. IPv6 se agrupa por red /64.
 * **En la 3.0:** el 429 es un error que se muestra (`ErrorDemasiadas`, `datos/api/cliente.ts`). No se repite en Supabase, no
-  apaga el módulo y ninguna lectura lo convierte en una lista vacía ni en un archivo que «falta».
+  apaga el módulo y la capa de datos no lo convierte en una lista vacía ni en un archivo que «falta». Cuatro pantallas (Centro de mando,
+  Informe, Notificaciones y Actividad) sí muestran vacías algunas listas secundarias ante cualquier error, también este: ya era
+  así con Supabase.
 * **Los cuatro límites por operación** (verificar la cadena, cargar el histórico, resumen y respaldos) siguen igual y son más
   estrictos.
 * **Lo que no resuelve:** una avalancha desde muchas direcciones la frena el servidor de entrada de DATIC, no la aplicación.

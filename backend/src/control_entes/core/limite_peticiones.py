@@ -7,6 +7,8 @@ para los demás. No es para el uso normal: los valores se calcularon para que ni
   (``por_minuto``). Se guarda UN número por persona: cuándo volvería a estar llena su reserva (algoritmo GCRA).
 * **Quién es quién.** Por el usuario del token YA VERIFICADO: un token inventado no gasta la reserva de otra persona, y
   en una oficina con una sola dirección de internet nadie paga por el vecino. Sin sesión válida cuenta la dirección IP.
+* **Si la autenticación se cae** y no se sabe quién es, agotada la dirección se responde el 503 de siempre y no un 429:
+  con el 503 la 3.0 vuelve a Supabase; un 429 se le mostraría como error a toda la oficina.
 * **Dónde va.** Por dentro del CORS (la 3.0 puede leer el 429) y del monitor (un grupo apagado responde su 503 de
   siempre), y por fuera de la lectura del cuerpo: un 429 se da SIN leer lo que enviaron y SIN ejecutar nada.
 * **Qué no cuenta.** Solo mira ``/api/v1/``, así que ``/salud`` y ``/salud/lista`` quedan fuera. El interruptor tampoco:
@@ -30,7 +32,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from control_entes.core.config import ConfigLimites
 from control_entes.core.errores import Codigo, respuesta_problema
-from control_entes.core.permisos import sesion_de_la_peticion, token_de_cabecera
+from control_entes.core.permisos import MENSAJE_SIN_AUTENTICACION, sesion_de_la_peticion, token_de_cabecera
 from control_entes.core.registro import ESTADO_PLANTILLA
 from control_entes.core.sesion import AutenticacionNoDisponible, TokenInvalido
 from control_entes.core.tope_cuerpo import TablaDeTopes, ruta_de
@@ -164,23 +166,33 @@ class MiddlewareLimitePeticiones:
         encontrada = self._rutas.buscar(metodo, ruta)
         plantilla = encontrada.plantilla if encontrada is not None else ""
         peso = PESOS.get((metodo, plantilla), 1)
-        espera = await self._gastar(Request(scope), peso)
+        espera, autenticacion_caida = await self._gastar(Request(scope), peso)
         if espera <= 0:
             await self.app(scope, receive, send)
             return
         if plantilla:  # el enrutador no llegó a correr: el registro anota la plantilla, nunca la dirección escrita
             scope.setdefault("state", {})[ESTADO_PLANTILLA] = plantilla
-        segundos = math.ceil(espera)
-        respuesta = respuesta_problema(
-            Request(scope), 429, mensaje(segundos), Codigo.DEMASIADAS_SOLICITUDES, {"Retry-After": str(segundos)}
-        )
+        if autenticacion_caida:
+            respuesta = respuesta_problema(
+                Request(scope), 503, MENSAJE_SIN_AUTENTICACION, Codigo.RED, {"Retry-After": "5"}
+            )
+        else:
+            segundos = math.ceil(espera)
+            respuesta = respuesta_problema(
+                Request(scope), 429, mensaje(segundos), Codigo.DEMASIADAS_SOLICITUDES, {"Retry-After": str(segundos)}
+            )
         await respuesta(scope, receive, send)
 
-    async def _gastar(self, request: Request, peso: int) -> float:
+    async def _gastar(self, request: Request, peso: int) -> tuple[float, bool]:
+        """(segundos que faltan, si no se pudo saber quién es porque la autenticación está caída)."""
         token = token_de_cabecera(request)
+        autenticacion_caida = False
         if token is not None:
             try:
-                return self.usuarios.gastar((await sesion_de_la_peticion(request, token)).sub, peso)
-            except (TokenInvalido, AutenticacionNoDisponible):  # el 401 o el 503 los da core/permisos.py
+                return self.usuarios.gastar((await sesion_de_la_peticion(request, token)).sub, peso), False
+            except TokenInvalido:  # el 401 lo da core/permisos.py
                 pass
-        return self.direcciones.gastar(direccion_del_cliente(request.scope, self._proxies), peso)
+            except AutenticacionNoDisponible:
+                autenticacion_caida = True
+        espera = self.direcciones.gastar(direccion_del_cliente(request.scope, self._proxies), peso)
+        return espera, autenticacion_caida

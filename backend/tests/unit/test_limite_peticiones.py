@@ -23,7 +23,7 @@ from control_entes.core.limite_peticiones import (
     Reservas,
     direccion_del_cliente,
 )
-from control_entes.core.sesion import Rol, Sesion
+from control_entes.core.sesion import AutenticacionNoDisponible, Rol, Sesion
 from control_entes.main import crear_app
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, firmar_token, token_de
 from tests.conftest import config_de_prueba
@@ -307,3 +307,47 @@ def test_un_tope_que_estorbaria_no_deja_arrancar(variable: str, valor: str) -> N
     with pytest.raises(ErrorConfiguracion) as error:
         Config.desde_entorno({**BASE, variable: valor})
     assert any(variable in p for p in error.value.problemas)
+
+
+# --- validación del PR #194 -------------------------------------------------------------------------------------------
+
+
+class AutenticacionCaida:
+    async def verificar(self, token: str) -> Sesion:
+        raise AutenticacionNoDisponible("prueba")
+
+
+def test_con_la_autenticacion_caida_la_oficina_recibe_503_y_no_429() -> None:
+    """Con un 429 la 3.0 muestra un error; con el 503 «red» vuelve a Supabase. Quien no trae token sigue con su 429."""
+    app = crear_app(replace(config_de_prueba(), limites=POCOS), verificador=AutenticacionCaida())
+    with TestClient(app) as c:
+        respuestas = [c.get(YO, headers=cabecera("un-token")) for _ in range(5)]
+        assert [(r.status_code, r.json()["codigo"]) for r in respuestas] == [(503, "red")] * 5
+        assert len({r.json()["detail"] for r in respuestas}) == 1  # el mismo aviso antes y después del tope
+        assert respuestas[-1].headers["retry-after"] == "5"
+        assert c.get(YO).status_code == 429
+
+
+def test_una_persona_no_pierde_su_cuenta_por_las_que_lleguen_despues() -> None:
+    """Llenar la tabla no sirve para recuperar la propia reserva mientras se siga pidiendo."""
+    reloj = Reloj()
+    r = Reservas(60, 3, max_claves=10, reloj=reloj)
+    for n in range(8):
+        r.gastar(f"vieja-{n}")
+    for _ in range(3):
+        r.gastar("a")
+    for n in range(9):
+        r.gastar(f"nueva-{n}")
+    assert r.gastar("a") > 0
+    assert len(r) == 10
+
+
+def test_los_rodeos_de_la_direccion_no_esquivan_el_tope() -> None:
+    """Barra final, mayúsculas en «Bearer», método distinto o una ruta que no existe: todo gasta la misma reserva."""
+    app, ana, _ = _app(POCOS)
+    token = ana["Authorization"].split()[1]
+    with TestClient(app, follow_redirects=False) as c:
+        c.get(YO + "/", headers=ana)
+        c.delete("/api/v1/no-existe", headers={"authorization": f"bEARER {token}"})
+        c.head("/api/v1/planes", headers=ana)
+        assert c.get(YO, headers=ana).status_code == 429

@@ -66,6 +66,9 @@ class ContextoAcceso:
     token: str | None = field(default=None, repr=False, compare=False)
 
 
+MENSAJE_SIN_AUTENTICACION: Final = "El servicio de autenticación no está disponible."
+
+
 def token_de_cabecera(request: Request) -> str | None:
     partes = request.headers.get("authorization", "").split()
     if len(partes) == 2 and partes[0].lower() == "bearer":
@@ -148,7 +151,7 @@ class Politica:
         except TokenInvalido as exc:
             raise _denegar(request, 401, "El token de acceso no es válido.", Codigo.CREDENCIALES) from exc
         except AutenticacionNoDisponible as exc:  # falla ajena al usuario: 503, para que la app no cierre su sesión
-            raise _denegar(request, 503, "El servicio de autenticación no está disponible.", Codigo.RED) from exc
+            raise _denegar(request, 503, MENSAJE_SIN_AUTENTICACION, Codigo.RED) from exc
 
         if self.tipo == "sesion":
             return self._entregar(request, ContextoAcceso(sesion, None, token))
