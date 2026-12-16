@@ -24,13 +24,20 @@ from control_entes.core.monitor_estado import EstadoIlegible
 LARGO_MOTIVO = 200
 
 
+def _motivo(texto: str) -> str:
+    limpio = " ".join(texto.split())
+    if not limpio or len(limpio) > LARGO_MOTIVO or not limpio.isprintable():
+        raise argparse.ArgumentTypeError(f"escriba el motivo, en una línea de hasta {LARGO_MOTIVO} caracteres")
+    return limpio
+
+
 def _linea(directorio: Path, grupo: str) -> str:
     try:
         e = monitor_estado.leer(directorio, grupo)
     except EstadoIlegible as exc:
         return f"{grupo}: APAGADO (archivo ilegible: {exc})"
     if e is None:
-        return f"{grupo}: APAGADO (nadie lo ha encendido en este directorio)"
+        return f"{grupo}: APAGADO (sin archivo: nadie lo ha encendido aquí, o no se pudo anotar el apagado)"
     return f"{grupo}: {e.estado.upper()} desde {e.momento} por {e.origen} ({e.motivo})"
 
 
@@ -41,20 +48,20 @@ def main(argumentos: list[str] | None = None) -> int:
     for orden in ("encender", "apagar"):
         p = ordenes.add_parser(orden)
         p.add_argument("grupo", choices=GRUPOS_API)
-        p.add_argument("--motivo", required=True)
+        p.add_argument("--motivo", required=True, type=_motivo)
     opciones = analizador.parse_args(argumentos)
 
     texto = os.environ.get(VAR_MONITOR_DIRECTORIO, "").strip()
-    if not texto:
-        print(f"Falta la variable {VAR_MONITOR_DIRECTORIO} (la misma del backend).", file=sys.stderr)
+    if not Path(texto).is_absolute():
+        print(f"Falta la variable {VAR_MONITOR_DIRECTORIO}, con la misma ruta completa del backend.", file=sys.stderr)
         return 2
     directorio = Path(texto)
     try:
         monitor_estado.revisar_directorio(directorio)
         if opciones.orden == "encender":
-            monitor_estado.encender(directorio, opciones.grupo, opciones.motivo[:LARGO_MOTIVO])
+            monitor_estado.encender(directorio, opciones.grupo, opciones.motivo)
         elif opciones.orden == "apagar":
-            monitor_estado.apagar(directorio, opciones.grupo, opciones.motivo[:LARGO_MOTIVO], "persona")
+            monitor_estado.apagar(directorio, opciones.grupo, opciones.motivo, "persona")
     except (EstadoIlegible, OSError) as exc:
         print(f"No se pudo: {exc}", file=sys.stderr)
         return 1

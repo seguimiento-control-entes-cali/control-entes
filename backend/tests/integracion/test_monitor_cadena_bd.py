@@ -1,5 +1,6 @@
 """B-53 contra PostgreSQL de PRUEBA: la cadena de auditoría se verifica de verdad, con la sesión del usuario y la lista
-blanca de SQL encendida, y una cadena alterada apaga solo el grupo que escribió."""
+blanca de SQL encendida, y una cadena alterada apaga solo el grupo que escribió. Y una cuenta
+cualquiera no puede apagar un grupo mandando datos que la base no admite."""
 
 from __future__ import annotations
 
@@ -50,6 +51,24 @@ async def _escribir_y_verificar(c: httpx2.AsyncClient, monitor: Monitor, base: B
     assert r.status_code == 204, r.text
     assert monitor._verificacion is not None
     await monitor._verificacion
+
+
+async def test_una_cuenta_cualquiera_no_apaga_un_grupo_con_datos_imposibles(
+    vigilada: tuple[httpx2.AsyncClient, Monitor], base: BaseDePrueba
+) -> None:
+    c, monitor = vigilada
+    como_enlace = cabecera(token_de(base.cuentas["enlA"].id))
+    for _ in range(6):
+        r = await c.get(
+            "/api/v1/planes/informes/buscar", params={"contraloria": "a\0", "numero": "1"}, headers=como_enlace
+        )
+        assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")  # antes: 500
+    informe = {"alcance": "\0", "vigencias": "2026", "corte": "2026-01-01", "n": 1, "huella": "a"}
+    for _ in range(6):
+        r = await c.post("/api/v1/actividad/informes", json=informe, headers=como_enlace)
+        assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")
+    assert monitor.activo("planes")
+    assert monitor.activo("lectura")
 
 
 async def test_cadena_integra_no_apaga_y_cadena_alterada_apaga_el_grupo_que_escribio(

@@ -8,7 +8,8 @@ operación en Supabase sin riesgo de hacerla dos veces (``frontend/src/datos/api
   procesos cada segundo (``core/monitor_estado.py``). Ninguna petición toca el disco.
 * Nunca enciende: solo una persona, con ``control_entes.herramientas.monitor``.
 * Una falla del propio monitor no tumba la petición: se registra y la petición sigue su camino.
-* Los 4xx no cuentan, ni como falla ni en el total (si contaran, una ráfaga de 401 escondería la lentitud).
+* Los 4xx no cuentan, ni como falla ni en el total (si contaran, una ráfaga de 401 escondería la lentitud). Un 502 no
+  cuenta como falla: lo da la función de Supabase, no el backend.
 * Cadena de auditoría: ``verificar_cadena_auditoria()`` exige un usuario con rol (``supabase/01_schema.sql:257-259``) y
   el backend no inventa identidades: se comprueba, después de responder, con la sesión de una petición que acaba de
   autorizarse. No se guarda la sesión de nadie para usarla más tarde.
@@ -57,6 +58,8 @@ GRUPO_DE_MODULO: Final[Mapping[str, GrupoApi]] = {
 TIEMPO_LECTURA_S: Final = 15.0
 TIEMPO_ESCRITURA_S: Final = 120.0
 MENSAJE_GRUPO_APAGADO: Final = "Este módulo volvió a la conexión directa; la operación no se ejecutó aquí."
+# La función de Supabase contestó que falló (core/funciones_supabase.py): directo a Supabase fallaría igual
+FUNCION_FALLO: Final = 502
 # POST que no escribe: no obliga a verificar la cadena
 _NO_ESCRIBEN: Final = frozenset({"/api/v1/auditoria/verificar"})
 _METODOS_DE_LECTURA: Final = frozenset({"GET", "HEAD", "OPTIONS"})
@@ -72,12 +75,13 @@ MotivoApagado = Literal["errores", "lentitud", "cadena_auditoria"]
 VerificarCadena = Callable[[Sesion], Awaitable[bool]]
 
 
+def _ruta(scope: Scope) -> str:
+    return str(scope.get("path", "")).removeprefix(str(scope.get("root_path", "")))
+
+
 def grupo_de_ruta(scope: Scope) -> tuple[GrupoApi, str] | None:
     """(grupo, módulo) de la dirección, o ``None`` si no es de un grupo (salud, interruptor, identidad…)."""
-    ruta = str(scope.get("path", ""))
-    raiz = str(scope.get("root_path", ""))
-    if raiz and ruta.startswith(raiz):
-        ruta = ruta[len(raiz) :]
+    ruta = _ruta(scope)
     if not ruta.startswith(PREFIJO_API):
         return None
     modulo = ruta[len(PREFIJO_API) :].split("/", 1)[0]
@@ -93,18 +97,24 @@ class Ventana:
         self._casillas: dict[int, list[int]] = {}
 
     def sumar(self, ahora: float, *, error: bool, lenta: bool) -> None:
-        casilla = self._casillas.setdefault(int(ahora // self._ancho), [0, 0, 0])
+        actual = int(ahora // self._ancho)
+        if actual not in self._casillas:  # aquí y no solo en «totales»: sin fallas nadie lo llama y esto crecería
+            self._descartar_viejas(actual)
+            self._casillas[actual] = [0, 0, 0]
+        casilla = self._casillas[actual]
         casilla[0] += 1
         casilla[1] += error
         casilla[2] += lenta
 
     def totales(self, ahora: float) -> tuple[int, int, int]:
         """(peticiones, errores, lentas) de la ventana."""
-        primera = int(ahora // self._ancho) - _CASILLAS + 1
-        for llave in [k for k in self._casillas if k < primera]:
-            del self._casillas[llave]
+        self._descartar_viejas(int(ahora // self._ancho))
         filas = self._casillas.values()
         return sum(f[0] for f in filas), sum(f[1] for f in filas), sum(f[2] for f in filas)
+
+    def _descartar_viejas(self, actual: int) -> None:
+        for llave in [k for k in self._casillas if k <= actual - _CASILLAS]:
+            del self._casillas[llave]
 
 
 @dataclass(slots=True)
@@ -113,6 +123,7 @@ class _Grupo:
     marca: str | None = None  # encendido vigente según el disco; None = apagado
     por_anotar: MotivoApagado | None = None  # apagado ya decidido aquí; falta (o se reintenta) escribirlo
     sin_verificar: bool = False  # hubo escrituras después de la última verificación de la cadena
+    falla_al_escribir: str = ""  # la última registrada: un disco lleno no puede llenar también el registro
     visto: str = ""  # último estado registrado: una línea por cambio, no una por segundo
 
     @property
@@ -195,7 +206,7 @@ class Monitor:
             return
         duracion = medida.duracion(self._reloj())
         limite_ms = self._config.lenta_escritura_ms if medida.escribe else self._config.lenta_lectura_ms
-        error = estado >= 500 or self._agotada(medida, duracion)
+        error = (estado >= 500 and estado != FUNCION_FALLO) or self._agotada(medida, duracion)
         self._contar(medida, error=error, lenta=duracion * 1000 >= limite_ms)
 
     @staticmethod
@@ -312,11 +323,17 @@ class Monitor:
             lectura = _Lectura({n: EstadoIlegible("el disco no respondió a tiempo") for n in self._grupos})
         else:
             futuro, self._disco_en_curso = self._disco_en_curso, None
-            lectura = futuro.result()
+            try:
+                lectura = futuro.result()
+            except Exception as exc:  # falla imprevista: apagado, nunca seguir con lo último que se leyó
+                lectura = _Lectura({n: EstadoIlegible(type(exc).__name__) for n in self._grupos})
         for grupo, leido in lectura.estados.items():
             self._aplicar(grupo, leido)
-        for grupo, tipo in lectura.fallas_al_escribir.items():
-            registrar(logging.ERROR, "monitor_no_pudo_anotar_el_apagado", grupo=grupo, tipo=tipo)
+        for grupo, g in self._grupos.items():
+            tipo = lectura.fallas_al_escribir.get(grupo, "")
+            if tipo and tipo != g.falla_al_escribir:
+                registrar(logging.ERROR, "monitor_no_pudo_anotar_el_apagado", grupo=grupo, tipo=tipo)
+            g.falla_al_escribir = tipo
 
     def _disco(self, por_anotar: Mapping[GrupoApi, tuple[MotivoApagado, str]]) -> _Lectura:
         directorio = self._config.directorio
@@ -386,7 +403,7 @@ class MiddlewareMonitor:
             await respuesta(scope, receive, send)
             return
 
-        escribe = scope["method"] not in _METODOS_DE_LECTURA and scope["path"] not in _NO_ESCRIBEN
+        escribe = scope["method"] not in _METODOS_DE_LECTURA and _ruta(scope) not in _NO_ESCRIBEN
         medida = self.monitor.empezar(grupo, escribe)
         reloj = self.monitor._reloj
         cuerpo_completo = False

@@ -109,6 +109,27 @@ def test_los_errores_viejos_salen_de_la_ventana(tmp_path: Path) -> None:
     asyncio.run(caso())
 
 
+def test_el_conteo_no_crece_con_los_dias_aunque_nada_falle() -> None:
+    ventana = modulo.Ventana(300)
+    for segundo in range(0, 3 * 24 * 3600, 7):
+        ventana.sumar(segundo, error=False, lenta=False)
+    assert len(ventana._casillas) <= 30
+    assert 40 <= ventana.totales(3 * 24 * 3600)[0] <= 44  # 300 s, una cada 7 s
+
+
+def test_una_funcion_de_supabase_que_contesta_que_fallo_no_apaga_el_grupo(tmp_path: Path) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            for _ in range(30):  # p. ej. el resumen de prueba sin el correo configurado
+                b.pedir("sistema_cuentas", 502, escribe=True)
+            assert b.activos() == TODOS
+            for _ in range(5):
+                b.pedir("sistema_cuentas", 504, escribe=True)  # no se sabe qué pasó: sí cuenta
+            assert b.activos() == TODOS - {"sistema_cuentas"}
+
+    asyncio.run(caso())
+
+
 @pytest.mark.parametrize("estado", [400, 401, 403, 404, 405, 409, 413, 422, 429, None])
 def test_los_4xx_y_las_pestanas_cerradas_no_cuentan(tmp_path: Path, estado: int | None) -> None:
     async def caso() -> None:
@@ -294,22 +315,62 @@ def test_un_archivo_ilegible_es_apagado_y_solo_de_ese_grupo(tmp_path: Path, text
     asyncio.run(caso())
 
 
+def _disco_lleno(*_: object, **__: object) -> None:
+    raise OSError("disco lleno")
+
+
+def test_con_el_disco_lleno_el_apagado_vale_para_todos_y_sobrevive_al_reinicio(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as a, banco(tmp_path) as b:
+            monkeypatch.setattr(monitor_estado, "_escribir", _disco_lleno)
+            for _ in range(5):
+                a.pedir("planes", 500)
+            await a.monitor.revisar()
+            await b.monitor.revisar()
+            assert a.activos() == b.activos() == TODOS - {"planes"}
+        reinicio = Banco(tmp_path)
+        await reinicio.monitor.revisar()
+        assert reinicio.activos() == TODOS - {"planes"}
+        await reinicio.monitor.detener()
+
+    asyncio.run(caso())
+
+
+def test_una_falla_imprevista_al_leer_apaga_y_no_impide_arrancar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            with monkeypatch.context() as m:
+
+                def imprevista(*_: object) -> None:
+                    raise RecursionError
+
+                m.setattr(monitor_estado, "leer", imprevista)
+                await b.monitor.iniciar()
+                assert b.activos() == set()
+            await b.monitor.revisar()
+            assert b.activos() == TODOS
+
+    asyncio.run(caso())
+
+
 def test_si_no_puede_anotar_el_apagado_igual_queda_apagado_aqui_y_lo_reintenta(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     async def caso() -> None:
         async with banco(tmp_path) as b:
             with monkeypatch.context() as m:
-
-                def lleno(*_: object) -> None:
-                    raise OSError("disco lleno")
-
-                m.setattr(monitor_estado, "_escribir", lleno)
+                m.setattr(monitor_estado, "_escribir", _disco_lleno)
+                m.setattr(Path, "unlink", _disco_lleno)  # tampoco deja borrar
                 for _ in range(5):
                     b.pedir("planes", 500)
-                await b.monitor.revisar()
+                for _ in range(10):
+                    await b.monitor.revisar()
                 assert not b.monitor.activo("planes")
-            assert "monitor_no_pudo_anotar_el_apagado" in caplog.text
+            assert caplog.text.count("monitor_no_pudo_anotar_el_apagado") == 1  # una línea, no una por segundo
             await b.monitor.revisar()
             estado = monitor_estado.leer(tmp_path, "planes")
             assert estado is not None
@@ -466,5 +527,13 @@ def test_la_herramienta_enciende_apaga_y_muestra(
     salida = capsys.readouterr().out.splitlines()
     assert salida[0].startswith("lectura: APAGADO desde ")
     assert "nadie lo ha encendido" in salida[1]
+    for mal in ("", "   ", "x" * 201, "a\x1b[2J"):
+        with pytest.raises(SystemExit):
+            herramienta.main(["encender", "planes", "--motivo", mal])
+    with pytest.raises(SystemExit):
+        herramienta.main(["encender", "../planes", "--motivo", "x"])
+    assert [p.name for p in tmp_path.iterdir()] == ["grupo_lectura.json"]
+    monkeypatch.setenv("CE_MONITOR_DIRECTORIO", "relativa")
+    assert herramienta.main(["estado"]) == 2
     monkeypatch.setenv("CE_MONITOR_DIRECTORIO", str(tmp_path / "no-existe"))
     assert herramienta.main(["encender", "lectura", "--motivo", "x"]) == 1

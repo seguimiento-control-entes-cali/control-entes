@@ -104,7 +104,10 @@ def apagar(
     directorio: Path, grupo: str, motivo: str, origen: Literal["persona", "monitor"], marca: str | None = None
 ) -> EstadoGrupo:
     """Deja el grupo apagado. Con ``marca``, solo si sigue vigente ESE encendido: un proceso con conteos viejos no apaga
-    lo que una persona acaba de volver a encender. Devuelve el estado que quedó. Ante la duda (ilegible), apaga."""
+    lo que una persona acaba de volver a encender. Devuelve el estado que quedó. Ante la duda (ilegible), apaga.
+
+    Si no se puede escribir (disco lleno), borra el archivo: borrar no pide espacio y sin archivo el grupo está apagado
+    para todos los procesos y también después de un reinicio. Solo se pierde el motivo, que queda en el registro."""
     try:
         actual = leer(directorio, grupo)
     except EstadoIlegible:
@@ -112,5 +115,8 @@ def apagar(
     if marca is not None and actual is not None and (actual.estado == "apagado" or actual.marca != marca):
         return actual
     nuevo = EstadoGrupo("apagado", marca or (actual.marca if actual else uuid4().hex), origen, motivo, _ahora())
-    _escribir(directorio, grupo, nuevo)
+    try:
+        _escribir(directorio, grupo, nuevo)
+    except OSError:
+        _archivo(directorio, grupo).unlink(missing_ok=True)
     return nuevo
