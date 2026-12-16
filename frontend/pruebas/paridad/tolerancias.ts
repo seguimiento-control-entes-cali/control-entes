@@ -52,6 +52,15 @@ const NO_ESTA = solo(
   '[otro] El archivo no existe o no tiene permiso para verlo.',
   '[otro] La copia no existe o no tiene permiso para verla.'
 );
+/** Lo que dice el directo cuando la RLS no dejó tocar la fila o no la deja ver (0 filas). */
+const YA_NO_ESTA = solo(
+  '[sin_permiso] No se guardó: el registro ya no existe o no tiene permiso para cambiarlo. Actualice la página y revise.',
+  '[sin_permiso] No se eliminó: el registro ya no existe o no tiene permiso para cambiarlo. Actualice la página y revise.',
+  '[sin_permiso] El requerimiento no existe o no tiene permiso para responderlo',
+  '[sin_permiso] La acción no existe o no tiene permiso para reportar sus avances',
+  '[sin_permiso] El plan no existe o no tiene permiso para cargar el plan firmado',
+  '[sin_permiso] El plan del documento no existe o no tiene permiso para guardarle documentos'
+);
 const SIN_PANTALLA = /^(inactivo|sinDep|admin_aal1|alcalde_aal1|enlA|enlB|secA|secB|alcalde|ci)$/;
 const TODAS = /./;
 const LLAMADA = /^llamada a la función: /;
@@ -65,7 +74,7 @@ export const REGLAS: readonly Regla[] = [
     operacion: TODAS,
     resultado: 'mensaje',
     directo:
-      /permiso|Solo |Tu rol|Su rol|Sesión no válida|row-level security|Control Interno|dependencia responsable|La dependencia|La acción no corresponde al plan de su hallazgo/,
+      /permiso|Solo |Tu rol|Su rol|Sesión no válida|row-level security|Control Interno|dependencia responsable|La dependencia/,
     api: SIN_PERMISO,
     motivo: 'Los dos niegan el permiso; solo cambia la frase'
   },
@@ -142,6 +151,15 @@ export const REGLAS: readonly Regla[] = [
       '[otro] Para activar una cuenta inactiva use la acción «activar»: la función gestion-cuentas la asegura antes.'
     ),
     motivo: 'El mismo rechazo con la frase del backend'
+  },
+  {
+    id: 'T-06',
+    clase: 'tolerada',
+    operacion: /^requerimientos\.cerrar$/,
+    resultado: 'mensaje',
+    directo: /^\[otro\] El radicado ORFEO \d{10,20} ya fue registrado en otro requerimiento$/,
+    api: solo('[otro] Este radicado ORFEO ya está asociado a otro requerimiento'),
+    motivo: 'Lo mismo, con el radicado ya usado'
   },
   {
     id: 'T-07',
@@ -233,10 +251,58 @@ export const REGLAS: readonly Regla[] = [
     motivo:
       'Leer un archivo sin registrar la descarga: el backend solo se lo permite al Super administrador, el único que tiene esa pantalla (Configuración)'
   },
-  // ---------- Abiertas: hay que resolverlas antes de encender el grupo ----------
+  // ---------- Registros que no están o no se pueden ver ----------
   {
-    id: 'A-01',
-    clase: 'abierta',
+    id: 'T-13',
+    clase: 'tolerada',
+    operacion:
+      /^(catalogos\.guardarEnte|planes\.(guardar|eliminar|reportar|cargarPlanFirmado|subirDocumento)|requerimientos\.cerrar|sistema\.marcarRevisado|cuentas\.guardar)$/,
+    resultado: 'mensaje',
+    directo: YA_NO_ESTA,
+    api: NO_ESTA,
+    motivo: 'Registro ajeno o inexistente: los dos avisan que no se guardó; solo cambia la frase'
+  },
+  {
+    id: 'T-14',
+    clase: 'tolerada',
+    operacion: /^planes\.guardar$/,
+    detalle: /^acción: (observación de Control Interno|calificación|seguimiento del DACI)$/,
+    perfil: /^(enlA|secA)$/,
+    resultado: 'mensaje',
+    directo: YA_NO_ESTA,
+    api: solo('[sin_permiso] Tu rol no tiene permiso para esta operación'),
+    motivo:
+      'La dependencia no escribe lo de Control Interno: los dos lo niegan con sin_permiso; solo cambia la frase'
+  },
+  {
+    id: 'T-15',
+    clase: 'tolerada',
+    operacion: /^(requerimientos\.cerrar|planes\.reportar)$/,
+    perfil: /^(alcalde|ci|admin)$/,
+    resultado: 'mensaje',
+    directo: solo(
+      '[otro] El requerimiento ya está cerrado',
+      '[otro] Esta acción ya tiene un avance pendiente de validar'
+    ),
+    api: SIN_PERMISO,
+    motivo:
+      'Quien no puede hacerlo lo intenta sobre algo ya hecho: el directo dice el estado y el backend, el permiso'
+  },
+  {
+    id: 'T-16',
+    clase: 'tolerada',
+    operacion: /^cruces\.(guardarTema|guardarRevision)$/,
+    detalle: /^(volver al automático|quitar)$/,
+    perfil: /^(inactivo|admin_aal1|alcalde_aal1)$/,
+    resultado: 'silencio',
+    directo: /^vacío$/,
+    api: SIN_PERMISO,
+    motivo:
+      'Cuenta inactiva o sin segundo factor: no puede leer la decisión, así que el directo no distingue «no estaba» de «no se quitó». Sin ingreso completo no hay pantalla'
+  },
+  {
+    id: 'T-17',
+    clase: 'tolerada',
     operacion: /^(directorio\.responsables|catalogos\.dependencias|actividad\.notificaciones)$/,
     perfil: /^(sinDep|enlA|enlB|secA|secB)$/,
     resultado: 'valor',
@@ -244,7 +310,39 @@ export const REGLAS: readonly Regla[] = [
     porque: /^texto distinto$/,
     valores: (d, a) => typeof d === 'string' && d.length > 4 && a === '*'.repeat(d.length - 4) + d.slice(-4),
     motivo:
-      'Celular oculto (últimos 4) para secretario y enlace, por decisión de la entidad: la 3.0 debe mostrarlo así (hoy lo vacía y quita el botón)'
+      'Celular oculto (últimos 4) para secretario y enlace, por decisión de la entidad: la 3.0 lo muestra así y nunca lo guarda'
+  },
+  // ---------- Defectos del camino de hoy que el backend no tiene ----------
+  {
+    id: 'D-01',
+    clase: 'directo',
+    operacion: /^planes\.eliminarPlan$/,
+    perfil: /^admin$/,
+    resultado: 'silencio',
+    directo: /^vacío$/,
+    api: solo('[otro] El plan no existe'),
+    motivo:
+      'Eliminar un plan que ya no existe: la función de la base no avisa; el backend sí. No queda nada por borrar'
+  },
+  {
+    id: 'D-02',
+    clase: 'directo',
+    operacion: /^(requerimientos\.cerrar|planes\.(reportar|cargarPlanFirmado))$/,
+    detalle:
+      /^(ORFEO con mal formato|fecha futura|fecha anterior a la radicación|descripción muy corta|plan firmado)$/,
+    perfil: /^(secA|ci)$/,
+    resultado: 'huerfano',
+    ruta: ARCHIVO_SUELTO,
+    directo: solo(
+      '[otro] El radicado ORFEO debe tener entre 10 y 20 dígitos',
+      '[otro] La fecha de envío no puede ser futura',
+      '[otro] La fecha de envío no puede ser anterior a la radicación',
+      '[otro] La fecha de corte no puede ser futura',
+      '[otro] Describe el avance (mínimo 10 caracteres)',
+      '[otro] Solo la dependencia del plan carga el plan firmado'
+    ),
+    motivo:
+      'Rechazos que la pantalla revisa antes y la capa de datos directa no repite: si se llegara a ella, deja el PDF suelto; el backend no lo sube'
   }
 ];
 

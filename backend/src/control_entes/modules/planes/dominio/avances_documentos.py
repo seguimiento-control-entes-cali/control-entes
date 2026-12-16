@@ -323,6 +323,15 @@ class DatosParaReportar:
 
 
 @dataclass(frozen=True, slots=True)
+class DatosPlanFirmado:
+    """Lo que el backend lee del plan, COMO EL USUARIO, antes de subir el plan firmado."""
+
+    estado: str
+    formato: str
+    sin_validar: bool  # algún hallazgo que el usuario ve no está validado; los que no ve los revisa la base
+
+
+@dataclass(frozen=True, slots=True)
 class NuevoDocumento:
     """Fila nueva de ``archivo_documentos`` (``index.ts:735-749``)."""
 

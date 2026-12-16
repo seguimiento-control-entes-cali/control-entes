@@ -87,7 +87,7 @@ export function escenario(e: Entrada): Paso[] {
     'directorio.responsables': 'organismo',
     'actividad.notificaciones': 'ts',
     'actividad.informes': 'ts',
-    // datos/supabase/index.ts:607-608 y :1097-1098 (campo y luego id); :850 no ordena
+    // datos/supabase/index.ts:607-608 y :1097-1098 (campo y luego id)
     'planes.datos': {
       planes: 'fecha_suscripcion',
       hallazgos: 'orden',
@@ -98,8 +98,7 @@ export function escenario(e: Entrada): Paso[] {
       informes: 'created_at',
       documentos: 'created_at'
     },
-    'requerimientos.lista': 'fecha_limite',
-    'planes.inventarioArchivos': ''
+    'requerimientos.lista': 'fecha_limite'
   };
   const paso = (perfil: string, operacion: string, detalle: string, hacer: Paso['hacer'], sql?: string) =>
     pasos.push({ grupo, perfil, operacion, detalle, hacer, sql, empates: EMPATES[operacion] });

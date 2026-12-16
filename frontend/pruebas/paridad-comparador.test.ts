@@ -8,7 +8,8 @@ import {
   fueraDeInventario,
   inventario,
   resolver,
-  type Desenlace
+  type Desenlace,
+  type Resultado
 } from './paridad/ejecutar';
 import { REGLAS } from './paridad/tolerancias';
 
@@ -145,7 +146,22 @@ describe('Comparador: lo que cada camino genera', () => {
 });
 
 describe('reglas: cada una acepta solo lo suyo', () => {
-  const caso = (operacion: string, perfil: string, regla = 'A-01') => ({
+  it('los defectos corregidos del camino directo ya no tienen regla: si vuelven, la comparación falla', () => {
+    const cubre = (op: string, detalle: string, perfil: string, resultado: Resultado) =>
+      REGLAS.some(
+        r =>
+          r.operacion.test(op) &&
+          (!r.detalle || r.detalle.test(detalle)) &&
+          (!r.perfil || r.perfil.test(perfil)) &&
+          ([] as Resultado[]).concat(r.resultado).includes(resultado)
+      );
+    expect(cubre('planes.guardar', 'plan: actualizar', 'secB', 'silencio')).toBe(false); // D-01
+    expect(cubre('cruces.guardarTema', 'volver al automático', 'secA', 'silencio')).toBe(false); // D-01
+    expect(cubre('requerimientos.cerrar', 'el de la dependencia A', 'secB', 'huerfano')).toBe(false); // D-02
+    expect(cubre('planes.purgarDocumento', 'sin pasar por la papelera', 'admin', 'grave')).toBe(false); // D-03
+    expect(cubre('cruces.temasManuales', 'con más de 1000 temas', 'admin', 'valor')).toBe(false); // D-04
+  });
+  const caso = (operacion: string, perfil: string, regla = 'T-17') => ({
     regla,
     operacion,
     perfil,
@@ -153,20 +169,20 @@ describe('reglas: cada una acepta solo lo suyo', () => {
   });
   it('un caso de más o de menos se ve', () => {
     const esperado = inventario([caso('a.b', 'enlA'), caso('a.b', 'secA')]);
-    expect(esperado['A-01']).toEqual({ 'a.b: x': 'enlA secA' });
+    expect(esperado['T-17']).toEqual({ 'a.b: x': 'enlA secA' });
     expect(fueraDeInventario(esperado, esperado)).toEqual([]);
     expect(fueraDeInventario(inventario([caso('a.b', 'enlA')]), esperado)).toEqual([
-      'A-01 ya no se da en a.b: x · secA'
+      'T-17 ya no se da en a.b: x · secA'
     ]);
     expect(
       fueraDeInventario(
         inventario([caso('a.b', 'enlA'), caso('a.b', 'secA'), caso('a.b', 'admin')]),
         esperado
       )
-    ).toEqual(['A-01 cubre de más a.b: x · admin']);
+    ).toEqual(['T-17 cubre de más a.b: x · admin']);
   });
   it('el celular oculto son los últimos 4 del mismo número', () => {
-    const v = REGLAS.find(r => r.id === 'A-01')?.valores;
+    const v = REGLAS.find(r => r.id === 'T-17')?.valores;
     expect(v?.('573001112233', '********2233')).toBe(true);
     for (const a of ['********9999', '', null, '*******12233']) expect(v?.('573001112233', a)).toBe(false);
   });

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from control_entes.modules.planes.aplicacion import plan_firmado as casos
-from control_entes.modules.planes.dominio.avances_documentos import Deposito, PdfRecibido
+from control_entes.modules.planes.dominio.avances_documentos import DatosPlanFirmado, Deposito, PdfRecibido
 from control_entes.shared.errores import DatosRechazados, NoEncontrado
 
 pytestmark = pytest.mark.anyio
@@ -27,10 +27,13 @@ def _reloj() -> int:
     return 1765000000123
 
 
+LISTO = DatosPlanFirmado("formulacion", "PM_01_CGSC", False)
+
+
 @dataclass
 class RepoFalso:
     rechazo: Exception | None = None
-    visible: bool = True
+    datos: DatosPlanFirmado | None = LISTO
     llamadas: list[tuple[str, str, str, int, str]] = field(default_factory=list)
 
     async def cargar_plan_firmado(self, plan_id: str, ruta: str, huella: str, tamano: int, ordenador_gasto: str) -> str:
@@ -39,8 +42,8 @@ class RepoFalso:
             raise self.rechazo
         return "doc-nuevo"
 
-    async def plan_visible(self, plan_id: str) -> bool:
-        return self.visible
+    async def datos_plan_firmado(self, plan_id: str) -> DatosPlanFirmado | None:
+        return self.datos
 
 
 @dataclass
@@ -91,6 +94,31 @@ async def test_revisa_el_pdf_antes_de_subir_nada(pdf: PdfRecibido | None, mensaj
     assert repo.llamadas == []
 
 
+@pytest.mark.parametrize(
+    ("datos", "ordenador", "mensaje"),
+    [
+        (DatosPlanFirmado("en_ejecucion", "PM_01_CGSC", False), "Ordenador Ficticio", "ya no está en formulación"),
+        (DatosPlanFirmado("formulacion", "PM_01_CGSC", False), "  Ana  ", "Indique el nombre del ordenador"),
+        (DatosPlanFirmado("formulacion", "F14_CGR", False), "x" * 201, "admite hasta 200 caracteres"),
+        (DatosPlanFirmado("formulacion", "PM_01_CGSC", True), "Ordenador Ficticio", "haya validado todos"),
+    ],
+)
+async def test_lo_que_la_base_rechazaria_no_deja_un_pdf_suelto(
+    datos: DatosPlanFirmado, ordenador: str, mensaje: str
+) -> None:
+    repo, almacen = RepoFalso(datos=datos), AlmacenFalso()
+    with pytest.raises(DatosRechazados, match=mensaje):
+        await casos.cargar_plan_firmado(repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), ordenador, _reloj)
+    assert almacen.subidos == {}
+    assert repo.llamadas == []
+
+
+async def test_el_f14_no_exige_ordenador_del_gasto() -> None:
+    repo = RepoFalso(datos=DatosPlanFirmado("formulacion", "F14_CGR", False))
+    await casos.cargar_plan_firmado(repo, AlmacenFalso(), PLAN, PdfRecibido(PDF, "application/pdf"), "", _reloj)
+    assert len(repo.llamadas) == 1
+
+
 async def test_tipo_vacio_se_acepta_como_en_la_3_0() -> None:
     repo = RepoFalso()
     await casos.cargar_plan_firmado(repo, AlmacenFalso(), PLAN, PdfRecibido(PDF, ""), "Ordenador Ficticio", _reloj)
@@ -101,20 +129,26 @@ async def test_si_la_base_lo_rechaza_se_intenta_borrar_el_pdf() -> None:
     rechazo = DatosRechazados("Solo la dependencia del plan carga el plan firmado")
     repo, almacen = RepoFalso(rechazo=rechazo), AlmacenFalso()
     with pytest.raises(DatosRechazados):
-        await casos.cargar_plan_firmado(repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "", _reloj)
+        await casos.cargar_plan_firmado(
+            repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "Ordenador Ficticio", _reloj
+        )
     assert almacen.descartados == [("archivo", f"{PLAN}/plan_firmado_1765000000123.pdf")]
 
 
 async def test_si_falla_otra_cosa_no_se_borra_el_pdf() -> None:
     repo, almacen = RepoFalso(rechazo=ConnectionError("cortada")), AlmacenFalso()
     with pytest.raises(ConnectionError):
-        await casos.cargar_plan_firmado(repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "", _reloj)
+        await casos.cargar_plan_firmado(
+            repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "Ordenador Ficticio", _reloj
+        )
     assert almacen.descartados == []
 
 
 async def test_plan_que_no_se_ve_404_sin_subir_nada() -> None:
-    repo, almacen = RepoFalso(visible=False), AlmacenFalso()
+    repo, almacen = RepoFalso(datos=None), AlmacenFalso()
     with pytest.raises(NoEncontrado, match="El plan no existe"):
-        await casos.cargar_plan_firmado(repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "", _reloj)
+        await casos.cargar_plan_firmado(
+            repo, almacen, PLAN, PdfRecibido(PDF, "application/pdf"), "Ordenador Ficticio", _reloj
+        )
     assert almacen.subidos == {}
     assert repo.llamadas == []

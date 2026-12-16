@@ -708,6 +708,7 @@ async def test_51_otra_dependencia_no_ve_el_plan_y_no_sube_nada(e: Entorno) -> N
 
 
 async def test_51_reglas_de_la_base_plan_suscrito_y_ordenador_del_gasto(e: Entorno) -> None:
+    antes = await e.objetos("archivo")
     _error(
         await _cargar_firmado(e, "secA", PE),
         422,
@@ -721,6 +722,7 @@ async def test_51_reglas_de_la_base_plan_suscrito_y_ordenador_del_gasto(e: Entor
     _error(await _cargar_firmado(e, "secA", PF, pdf=b"PK no es pdf"), 422, "El archivo no parece ser un PDF válido")
     (plan,) = await e.consulta("select plan_firmado_doc_id from public.pm_planes where id = $1::uuid", PF)
     assert plan["plan_firmado_doc_id"] is None
+    assert await e.objetos("archivo") == antes  # ningún rechazo deja el PDF suelto en el depósito
 
 
 async def test_51_la_dependencia_carga_el_plan_firmado_con_su_cuenta_como_duena(e: Entorno) -> None:
