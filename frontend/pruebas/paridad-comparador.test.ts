@@ -1,0 +1,118 @@
+// B-51: el comparador de los dos caminos debe VER las diferencias reales y aceptar solo lo que cada camino genera por su
+// cuenta (docs/backend/B51_PARIDAD.md §3). Si esta prueba se relaja, «0 diferencias» deja de significar algo.
+import { describe, expect, it } from 'vitest';
+import { Comparador, ordenarFilas } from './paridad/comparar';
+import { estaVacio, resolver, type Desenlace } from './paridad/ejecutar';
+
+const INICIO = Date.parse('2026-12-16T12:00:00Z');
+const nuevo = () =>
+  new Comparador({ directo: 'http://127.0.0.1:1', api: 'http://127.0.0.1:2' }, INICIO, () => INICIO + 60_000);
+const U1 = '11111111-1111-4111-8111-111111111111',
+  U2 = '22222222-2222-4222-8222-222222222222',
+  U3 = '33333333-3333-4333-8333-333333333333';
+const SIN_EFECTO = { directo: {}, api: {}, funciones: { directo: [], api: [] } };
+const fila = (x: unknown) => ({ pm_x: { nuevas: [x], cambiadas: [], borradas: [] } });
+const b64 = (o: unknown) =>
+  (globalThis as unknown as { btoa(s: string): string })
+    .btoa(JSON.stringify(o))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+describe('Comparador: lo que NO deja pasar', () => {
+  it.each([
+    ['número', { n: 1 }, { n: 2 }],
+    ['número como texto', { n: 1.5 }, { n: '1.5' }],
+    ['null y texto vacío', { n: null }, { n: '' }],
+    ['null y ausente', { n: null }, {}],
+    ['null y lista vacía', { traslados: null }, { traslados: [] }],
+    ['una fila de menos', [1, 2], [1]],
+    ['otro orden', ['a', 'b'], ['b', 'a']],
+    ['texto', 'No se pudo guardar', 'No se pudo guardar.'],
+    ['ORFEO de 14 dígitos', '20264110000001', '20264110000002'],
+    ['contenido', new Uint8Array([1, 2]), new Uint8Array([1, 3])],
+    ['fecha sin hora', '2026-12-16', '2026-12-17'],
+    ['zona de la hora', '2026-12-16T12:00:01+00:00', '2026-12-16T12:00:01Z'],
+    ['hora fuera de la corrida', '2026-11-01T12:00:01Z', '2026-11-01T12:00:02Z'],
+    ['una hora con fracción y otra sin ella', '2026-12-16T12:00:01.5Z', '2026-12-16T12:00:01Z'],
+    ['id sembrado cambiado', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
+  ])('%s', (_n, d, a) => {
+    expect(nuevo().comparar(d, a).length).toBeGreaterThan(0);
+  });
+  it('un id generado que cambia de pareja (apunta a otra fila)', () => {
+    const c = nuevo();
+    expect(c.comparar([U1], [U2])).toEqual([]);
+    expect(c.comparar([U1], [U3])).toHaveLength(1);
+    expect(c.comparar([U3], [U2])).toHaveLength(1);
+    expect(c.comparar([U1, U1], [U2, U2])).toEqual([]);
+  });
+  it('un enlace firmado a otro archivo o con otra duración', () => {
+    const enlace = (puerto: number, url: string, dura: number, iat = 100) =>
+      `http://127.0.0.1:${puerto}/x?token=eyJhbGciOiJIUzI1NiJ9.${b64({ url, iat, exp: iat + dura })}.abc`;
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', 300, 107))).toEqual([]);
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'b.pdf', 300))).toHaveLength(1);
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', 120))).toHaveLength(1);
+  });
+});
+
+describe('Comparador: lo que cada camino genera', () => {
+  it('ids, huellas, horas de la corrida y nombres de archivo con la hora', () => {
+    const c = nuevo();
+    const de = (u: string, h: string, ms: number, hora: string) => ({
+      id: u,
+      hash: h.repeat(64),
+      path: `pm/${u}/a_${ms}.pdf`,
+      hora
+    });
+    expect(
+      c.comparar(
+        de(U1, 'a', INICIO + 5, '2026-12-16T12:00:01.123456+00:00'),
+        de(U2, 'b', INICIO + 9, '2026-12-16T12:00:02.1+00:00')
+      )
+    ).toEqual([]);
+  });
+  it('ordena las filas nuevas sin mirar lo generado', () => {
+    expect(
+      ordenarFilas([
+        { id: U1, n: 2 },
+        { id: U3, n: 1 }
+      ])
+    ).toEqual([
+      { id: U3, n: 1 },
+      { id: U1, n: 2 }
+    ]);
+  });
+});
+
+describe('resolver: respuesta y efecto en la base', () => {
+  const ok = (valor: unknown = undefined): Desenlace => ({ tipo: 'valor', valor });
+  const no = (mensaje: string): Desenlace => ({ tipo: 'rechazo', codigo: 'otro', mensaje });
+  const r = (d: Desenlace, a: Desenlace, efecto: Parameters<typeof resolver>[2] = SIN_EFECTO) =>
+    resolver(d, a, efecto, nuevo()).resultado;
+  it('clasifica cada caso', () => {
+    expect(r(ok(1), ok(1))).toBe('igual');
+    expect(r(ok(1), ok(2))).toBe('valor');
+    expect(r(no('a'), no('a'))).toBe('igual');
+    expect(r(no('a'), no('b'))).toBe('mensaje');
+    expect(r(ok([]), no('sin permiso'))).toBe('negacion');
+    expect(r(ok([1]), no('sin permiso'))).toBe('grave');
+    expect(r(no('sin permiso'), ok([]))).toBe('grave');
+    expect(r(ok(), { tipo: 'fallo', mensaje: 'estado 500' })).toBe('grave');
+  });
+  it('la misma respuesta con otro efecto en la base es grave', () => {
+    const efecto = (d: unknown, a: unknown) => ({ ...SIN_EFECTO, directo: fila(d), api: fila(a) });
+    expect(r(ok(), ok(), efecto({ n: 1 }, { n: 1 }))).toBe('igual');
+    expect(r(ok(), ok(), efecto({ n: 1 }, { n: 2 }))).toBe('grave');
+    expect(r(ok(), ok(), { ...SIN_EFECTO, directo: fila({ n: 1 }) })).toBe('grave');
+    // Un «vacío» que sí escribió no se toma como una negación
+    expect(r(ok(), no('sin permiso'), { ...SIN_EFECTO, directo: fila({ n: 1 }) })).toBe('grave');
+  });
+  it('la llamada a una función del servidor con otro cuerpo es grave', () => {
+    const funciones = { directo: [{ cuerpo: { id: 1 } }], api: [{ cuerpo: { id: 2 } }] };
+    expect(r(ok(), ok(), { ...SIN_EFECTO, funciones })).toBe('grave');
+  });
+  it('vacío es lo que la RLS devuelve sin permiso', () => {
+    expect([undefined, null, [], {}, { filas: [], corte: '' }].every(estaVacio)).toBe(true);
+    expect([0, 1, [1], { a: 1 }, 'x'].some(estaVacio)).toBe(false);
+  });
+});
