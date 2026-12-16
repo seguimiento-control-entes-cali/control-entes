@@ -13,11 +13,11 @@ export interface Responsable {
   organismo: string;
   cargo: string;
   nombre: string;
-  /** 57 + 10 dígitos, o vacío. */
+  /** 57 + 10 dígitos, vacío, u oculto (`********5566`) si el rol solo puede ver los últimos 4. */
   telefono: string;
   correo: string;
 }
-export type EstadoContacto = 'ok' | 'nombre' | 'celular' | 'sin';
+export type EstadoContacto = 'ok' | 'oculto' | 'nombre' | 'celular' | 'sin';
 
 /** Llave para que dependencia, directorio y cuenta coincidan aunque cambien tildes, mayúsculas o espacios. */
 export function claveOrganismo(s: string | null | undefined): string {
@@ -37,6 +37,21 @@ export function normalizarCelular(s: string | null | undefined): string {
   if (/^57\d{10}$/.test(d)) return d;
   if (/^3\d{9}$/.test(d)) return '57' + d;
   return '';
+}
+
+/**
+ * ¿Es un celular oculto? El servidor lo entrega así a quien solo puede ver los últimos 4 dígitos (public.ocultar_celular,
+ * script 41): un asterisco por cada carácter menos los 4 últimos. Se muestra tal cual, no sirve para WhatsApp ni para
+ * llamar, y nunca se guarda.
+ */
+export function celularOculto(s: string | null | undefined): boolean {
+  return /^\*+[^*]{4}$/.test(String(s || '').trim());
+}
+
+/** Celular para mostrar: con formato si es válido, tal cual si viene oculto, o vacío. */
+export function textoCelular(s: string | null | undefined): string {
+  const n = normalizarCelular(s);
+  return n ? formatoCelular(n) : celularOculto(s) ? String(s).trim() : '';
 }
 
 export function formatoCelular(d: string): string {
@@ -68,15 +83,18 @@ export function estadoContacto(x: Responsable | null): EstadoContacto {
     ? 'sin'
     : !esNombreCompleto(x.nombre)
       ? 'nombre'
-      : !normalizarCelular(x.telefono)
-        ? 'celular'
-        : 'ok';
+      : normalizarCelular(x.telefono)
+        ? 'ok'
+        : celularOculto(x.telefono)
+          ? 'oculto'
+          : 'celular';
 }
 
 export const ETIQUETA_ESTADO: Readonly<
   Record<EstadoContacto, { tono: 'verde' | 'amarillo' | 'rojo'; texto: string }>
 > = {
   ok: { tono: 'verde', texto: 'Listo para WhatsApp' },
+  oculto: { tono: 'verde', texto: 'Con celular registrado' },
   nombre: { tono: 'amarillo', texto: 'Falta nombre completo' },
   celular: { tono: 'amarillo', texto: 'Falta celular válido' },
   sin: { tono: 'rojo', texto: 'Sin responsable' }
@@ -114,6 +132,9 @@ export function organismosPrincipales(lista: readonly Organismo[]): string[] {
     )
   ].sort((a, b) => a.localeCompare(b, 'es'));
 }
+
+/** Responsable completo: con celular, aunque este rol no pueda ver el número. */
+const completo = (e: EstadoContacto) => e === 'ok' || e === 'oculto';
 
 export interface FilaDirectorio {
   organismo: string;
@@ -163,7 +184,7 @@ export function resumirDirectorio(
   const n = (s: EstadoContacto) => filas.filter(f => f.estado === s).length;
   const listas = organismos.filter(o => {
     const k = claveOrganismo(o);
-    return lista.some(x => claveOrganismo(x.organismo) === k && estadoContacto(x) === 'ok');
+    return lista.some(x => claveOrganismo(x.organismo) === k && completo(estadoContacto(x)));
   }).length;
   return {
     filas,
@@ -181,7 +202,12 @@ export function filtrarFilas(filas: readonly FilaDirectorio[], texto: string, fi
   const q = claveOrganismo(texto);
   return filas.filter(
     f =>
-      (filtro === 'todos' || (filtro === 'pend' ? f.estado !== 'ok' : f.estado === filtro)) &&
+      (filtro === 'todos' ||
+        (filtro === 'pend'
+          ? !completo(f.estado)
+          : filtro === 'ok'
+            ? completo(f.estado)
+            : f.estado === filtro)) &&
       (!q ||
         claveOrganismo(
           f.organismo + ' ' + (f.responsable ? f.responsable.nombre + ' ' + f.responsable.cargo : '')
@@ -200,7 +226,10 @@ export function validarResponsable(
   const cargo = limpio(escrito.cargo),
     nombre = limpio(escrito.nombre),
     tel = limpio(escrito.telefono);
-  if (tel && !normalizarCelular(tel)) return { error: 'El celular debe tener 10 dígitos e iniciar en 3' };
+  // El celular oculto que ya estaba se deja como está (la capa de datos no lo escribe); cualquier otro debe ser válido
+  const sigueOculto = celularOculto(tel) && tel === limpio(actual.telefono);
+  if (tel && !sigueOculto && !normalizarCelular(tel))
+    return { error: 'El celular debe tener 10 dígitos e iniciar en 3' };
   if (nombre && !esNombreCompleto(nombre))
     return { error: 'Escribe el nombre completo: nombres y apellidos' };
   if (tel && !nombre)
@@ -213,7 +242,7 @@ export function validarResponsable(
   );
   if (otroCorreo) return { error: 'Ese correo ya está asignado a ' + nombreCorto(otroCorreo.organismo) };
   const otroTel = lista.find(
-    (y, k) => k !== indice && tel && normalizarCelular(y.telefono) === normalizarCelular(tel)
+    (y, k) => k !== indice && tel && !sigueOculto && normalizarCelular(y.telefono) === normalizarCelular(tel)
   );
   if (otroTel) return { error: 'Ese celular ya está asignado a ' + nombreCorto(otroTel.organismo) };
   return {
@@ -221,7 +250,7 @@ export function validarResponsable(
       organismo: actual.organismo,
       cargo: cargo || actual.cargo,
       nombre,
-      telefono: tel ? normalizarCelular(tel) : '',
+      telefono: sigueOculto ? tel : tel ? normalizarCelular(tel) : '',
       correo
     }
   };

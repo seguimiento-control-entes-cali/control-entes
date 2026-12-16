@@ -145,13 +145,18 @@ describe('memoria · Supabase simulado', () => {
     const sb = {
       auth: { getUser: () => Promise.resolve({ data: { user: { email: 'ci@cali.gov.co' } } }) },
       from: (t: string) => {
+        // Lectura del plan antes de subir: existe y la cuenta lo ve
+        const lectura = {
+          eq: () => lectura,
+          limit: () => Promise.resolve({ data: [{ id: 'pm-9' }], error: null })
+        };
         const q = {
           insert: (o: Record<string, unknown>) => (
-            log.push(`insert ${t} ${String(o.path)} ${String(o.subido_email)}`), q
+            log.push(`insert ${t} ${String(o.path)} ${String(o.subido_email)}`), { select: () => q }
           ),
           update: (o: unknown) => (log.push(`update ${t} ${JSON.stringify(o).slice(0, 15)}`), q),
           delete: () => (log.push(`delete ${t}`), q),
-          select: () => q,
+          select: () => lectura,
           single: () =>
             Promise.resolve(
               fallaInsert

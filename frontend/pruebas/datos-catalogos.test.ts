@@ -92,20 +92,25 @@ function cliente(errorGuardar?: string, sinScript30 = false) {
           ),
         insert: (fila: unknown) => {
           llamadas.push(`insert ${tabla} ${JSON.stringify(fila)}`);
-          if (sinScript30 && nueva(JSON.stringify(fila)))
-            return Promise.resolve({
-              error: { code: 'PGRST204', message: "Could not find the 'titular_cargo' column" }
-            });
-          return Promise.resolve({ error: errorGuardar ? { message: errorGuardar } : null });
+          const r =
+            sinScript30 && nueva(JSON.stringify(fila))
+              ? { error: { code: 'PGRST204', message: "Could not find the 'titular_cargo' column" } }
+              : { data: [{ id: 1 }], error: errorGuardar ? { message: errorGuardar } : null };
+          return { select: () => Promise.resolve(r) };
         },
         update: (fila: unknown) => {
           llamadas.push(`update ${tabla} ${JSON.stringify(fila)}`);
           return {
             eq: (c: string, v: number) => (
               llamadas.push(`eq ${c}=${v}`),
-              Promise.resolve({
-                error: sinScript30 && nueva(JSON.stringify(fila)) ? { code: 'PGRST204', message: 'x' } : null
-              })
+              {
+                select: () =>
+                  Promise.resolve({
+                    data: [{ id: v }],
+                    error:
+                      sinScript30 && nueva(JSON.stringify(fila)) ? { code: 'PGRST204', message: 'x' } : null
+                  })
+              }
             )
           };
         }
