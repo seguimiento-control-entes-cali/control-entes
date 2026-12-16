@@ -88,9 +88,11 @@ describe('Comparador: lo que cada camino genera', () => {
       )
     ).toEqual([]);
   });
-  it('el mismo instante con otra cantidad de ceros (PostgREST «.5», backend «.500000»)', () => {
-    expect(nuevo().comparar('2026-11-01T12:00:01.5+00:00', '2026-11-01T12:00:01.500000+00:00')).toEqual([]);
-    expect(nuevo().comparar('2026-11-01T12:00:01+00:00', '2026-11-01T12:00:01.000000+00:00')).toEqual([]);
+  it('el mismo instante escrito con otra cantidad de ceros es una diferencia (AD-33: un solo formato)', () => {
+    expect(nuevo().comparar('2026-11-01T12:00:01.5+00:00', '2026-11-01T12:00:01.500000+00:00')).toHaveLength(
+      1
+    );
+    expect(nuevo().comparar('2026-11-01T12:00:01+00:00', '2026-11-01T12:00:01.000000+00:00')).toHaveLength(1);
   });
   it('la transacción de la auditoría: parejas fijas, no cualquier número', () => {
     const c = nuevo();

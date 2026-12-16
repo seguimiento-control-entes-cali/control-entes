@@ -7,10 +7,21 @@ import { describe, expect, it } from 'vitest';
 import { armarDatos } from '../src/datos/index';
 import { datosSupabase, type ClienteSupabase } from '../src/datos/supabase';
 import { datosApi, ESCRITURAS } from '../src/datos/api';
-import { clasificar, crearClienteApi, FalloBackend, type ClienteApi } from '../src/datos/api/cliente';
+import {
+  clasificar,
+  crearClienteApi,
+  ErrorDemasiadas,
+  FalloBackend,
+  type ClienteApi
+} from '../src/datos/api/cliente';
 import { crearInterruptor, GRUPOS, leerRespuesta, MODULOS_CONECTABLES } from '../src/datos/api/interruptor';
 import { MENSAJE_SIN_CONFIRMAR } from '../src/datos/api/combinar';
-import type { PedidoHttp, Pedidor, RespuestaHttp } from '../src/datos/api/http';
+import {
+  TIPO_DATOS_Y_ARCHIVO,
+  type PedidoHttp,
+  type Pedidor,
+  type RespuestaHttp
+} from '../src/datos/api/http';
 import { leerBackendUrl, leerEntorno, type Entorno } from '../src/config/entorno';
 import { ErrorDatos, type Datos } from '../src/datos/contratos';
 import openapiTexto from '../../backend/openapi.json?raw';
@@ -291,7 +302,7 @@ describe('B-50 (b) · módulo encendido = backend', () => {
       async pedir<T>(metodo: string, ruta: string) {
         vistas.push(metodo + ' ' + ruta.split('?')[0]);
         return (
-          metodo === 'GET' && /entes|planes\/papelera|informes\/buscar|perfiles/.test(ruta)
+          /informes\/buscar/.test(ruta) || (metodo === 'GET' && /entes|planes\/papelera|perfiles/.test(ruta))
             ? []
             : {
                 id: 'x',
@@ -478,7 +489,7 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     const { pedidor } = backendSimulado(
       { grupos: { planes: 'completo' } },
       {
-        'POST /api/v1/planes/plan': () =>
+        'POST /api/v1/planes': () =>
           respuesta(422, {
             detail: 'Los datos enviados no son válidos.',
             codigo: 'datos_invalidos',
@@ -561,13 +572,13 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
 
   it('B-51: últimas cargas y descargas responden como Supabase ante cada negativa del backend', async () => {
     let r: RespuestaHttp = respuesta(200, null);
-    const urls: string[] = [];
+    const usos: string[] = [];
     const d = datosApi(
       crearClienteApi(
         BACKEND,
         async () => 'token-ficticio',
-        async url => {
-          urls.push(url);
+        async (url, init) => {
+          if (url.endsWith('/contenido')) usos.push(JSON.parse(String(init.body)).uso);
           return r;
         }
       )
@@ -583,7 +594,178 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
       codigo: 'no_encontrado'
     });
     expect(await d.planes.descargarArchivo(it0)).toBeNull(); // FALTA en el manifiesto
-    expect(urls.map(u => /uso=verificacion/.test(u))).toEqual([false, false, false, true, false]);
+    expect(usos).toEqual(['descarga', 'verificacion', 'descarga']);
+  });
+
+  it('AD-34: los textos, los nombres y las rutas de archivo van en el cuerpo; la dirección queda limpia', async () => {
+    const pedidos: Pedido[] = [];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async (url, init) => {
+          pedidos.push({ url, init });
+          return respuesta(200, /buscar/.test(url) ? [] : { id: 'x', hash: 'h', url: 'u' });
+        }
+      )
+    );
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x0a, 0xff, 0x00]);
+    const archivo = { name: 'Ana Pérez.pdf', size: pdf.length, arrayBuffer: async () => pdf.slice().buffer };
+    const accion = { id: 'a1', plan_id: 'p1' };
+    const avance = {
+      fecha_corte: '2026-06-30',
+      cantidad: 1,
+      descripcion: 'Línea 1\nAna',
+      radicado_orfeo: ''
+    };
+    type Suelto = (...a: unknown[]) => Promise<unknown>;
+    await (d.requerimientos.cerrar as Suelto)({ id: 'r1' }, '2026 01', '2026-01-02', archivo);
+    await (d.requerimientos.urlSoporte as Suelto)('2026/R_1.pdf');
+    await (d.planes.reportar as Suelto)(accion, avance, archivo);
+    await (d.planes.reportar as Suelto)(accion, avance, null);
+    await (d.planes.subirDocumento as Suelto)(archivo, {
+      tipo: 'informe_final',
+      plan_id: 'p1',
+      requerimiento_id: 'r9',
+      radicado_orfeo: '77',
+      observaciones: 'Ana'
+    });
+    await (d.planes.cargarPlanFirmado as Suelto)('p1', archivo, 'Ana Pérez');
+    await d.planes.buscarInforme('Contraloría', '12');
+    await (d.planes.descargarArchivo as Suelto)({ deposito: 'soportes', path: 'pm/Ana.pdf' });
+    expect(pedidos.map(p => p.init.method + p.url.replace(BACKEND + '/api/v1', ' '))).toEqual([
+      'POST /requerimientos/r1/cierre',
+      'POST /requerimientos/soportes/enlace',
+      'POST /planes/acciones/a1/avances',
+      'POST /planes/acciones/a1/avances',
+      'POST /planes/documentos',
+      'POST /planes/p1/plan-firmado',
+      'POST /planes/informes/buscar',
+      'POST /planes/archivos/contenido'
+    ]);
+    const utf8 = (b: Uint8Array) =>
+      decodeURIComponent(Array.from(b, x => '%' + x.toString(16).padStart(2, '0')).join(''));
+    const partes = (p: Pedido | undefined) => {
+      const b = new Uint8Array(p?.init.body as ArrayBuffer);
+      const fin = b.indexOf(0x0a);
+      return { datos: JSON.parse(utf8(b.slice(0, fin))), archivo: [...b.slice(fin + 1)] };
+    };
+    const tipo_archivo = 'application/pdf';
+    expect(pedidos[0]?.init.headers['Content-Type']).toBe(TIPO_DATOS_Y_ARCHIVO);
+    expect(partes(pedidos[0])).toEqual({
+      datos: { orfeo: '2026 01', fecha: '2026-01-02', tipo_archivo },
+      archivo: [...pdf]
+    });
+    expect(partes(pedidos[2])).toEqual({
+      datos: { ...avance, cantidad: '1', tipo_archivo },
+      archivo: [...pdf]
+    });
+    expect(partes(pedidos[3])).toEqual({
+      datos: { ...avance, cantidad: '1', tipo_archivo: '' },
+      archivo: []
+    });
+    expect(partes(pedidos[4])).toEqual({
+      datos: {
+        nombre: 'Ana Pérez.pdf',
+        tipo: 'informe_final',
+        plan_id: 'p1',
+        requerimiento_id: 'r9',
+        radicado_orfeo: '77',
+        observaciones: 'Ana'
+      },
+      archivo: [...pdf]
+    });
+    expect(partes(pedidos[5]).datos).toEqual({ ordenador_gasto: 'Ana Pérez', tipo_archivo });
+  });
+
+  it('AD-34: un POST que solo lee se puede repetir en Supabase si el backend falla, como un GET', async () => {
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async () => respuesta(500, null)
+      )
+    );
+    const it0 = { deposito: 'soportes', path: 'a.pdf', nombre: '', sha256: '', origen: '' } as const;
+    const fallas = await Promise.all(
+      [
+        d.requerimientos.urlSoporte('2026/a.pdf'),
+        d.planes.buscarInforme('x', '1'),
+        d.planes.descargarArchivo(it0),
+        d.requerimientos.escalar('r1', 'correo') // una escritura: no se sabe si quedó hecha
+      ].map(p => p.catch((e: unknown) => e))
+    );
+    expect(fallas.every(e => e instanceof FalloBackend)).toBe(true);
+    expect(fallas.map(e => (e as FalloBackend).seguroReintentar)).toEqual([true, true, true, false]);
+  });
+
+  it('AD-40: cada tipo de registro de planes se guarda y se borra en SU ruta', async () => {
+    const vistas: string[] = [];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async (url, init) => {
+          vistas.push(init.method + url.replace(BACKEND + '/api/v1/planes', ' '));
+          return respuesta(200, { id: 'n' });
+        }
+      )
+    );
+    for (const tipo of ['plan', 'hall', 'acc', 'tras'] as const) {
+      await d.planes.guardar(tipo, {}, null);
+      await d.planes.guardar(tipo, {}, 'x1');
+      await (tipo === 'plan' ? d.planes.eliminarPlan('x1') : d.planes.eliminar(tipo, 'x1'));
+    }
+    expect(vistas).toEqual(
+      ['', '/hallazgos', '/acciones', '/traslados'].flatMap(r => [
+        `POST ${r}`,
+        `PUT ${r}/x1`,
+        `DELETE ${r}/x1`
+      ])
+    );
+  });
+
+  it('AD-36: un 429 se muestra, NO se repite en Supabase, no apaga el módulo y no parece una lista vacía', async () => {
+    const s = supabaseGrabador(CON_SESION);
+    const texto =
+      'Se hicieron demasiadas solicitudes en muy poco tiempo. Esta no se realizó: espere 4 segundos y vuelva a intentarlo.';
+    const frenado = () => respuesta(429, { detail: texto, codigo: 'demasiadas_solicitudes' });
+    const { pedidor, pedidos } = backendSimulado(
+      {
+        grupos: {
+          lectura: 'completo',
+          requerimientos: 'completo',
+          planes: 'completo',
+          sistema_cuentas: 'completo'
+        }
+      },
+      {
+        'POST /api/v1/requerimientos/r1/escalamientos': frenado,
+        'GET /api/v1/actividad/notificaciones': frenado,
+        'GET /api/v1/sistema/cargas': frenado,
+        'POST /api/v1/planes/archivos/contenido': frenado,
+        'POST /api/v1/sistema/errores': frenado
+      }
+    );
+    const d = armarDatos(s.sb, CON_BACKEND, pedidor);
+    const it0 = { deposito: 'soportes', path: 'a.pdf', nombre: '', sha256: '', origen: '' } as const;
+    const casos = [
+      () => d.requerimientos.escalar('r1', 'correo'),
+      () => d.actividad.notificaciones(),
+      () => d.sistema.ultimasCargas(),
+      () => d.planes.descargarArchivo(it0),
+      () => d.planes.descargarArchivo(it0, 'verificacion')
+    ];
+    for (const caso of casos) {
+      const e = await caso().catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(ErrorDemasiadas);
+      expect((e as Error).message).toBe(texto);
+    }
+    await d.sistema.registrarError('m', {}); // registrar un error nunca interrumpe
+    expect(s.log.filter(l => /from\(|rpc\(|storage/.test(l))).toEqual([]); // nada fue a Supabase
+    const antes = pedidos.length;
+    await d.requerimientos.escalar('r1', 'correo').catch(() => undefined);
+    expect(pedidos.length).toBe(antes + 1); // el módulo sigue en el backend
   });
 
   it('el cliente sin sesión ni backend no inventa respuestas', async () => {

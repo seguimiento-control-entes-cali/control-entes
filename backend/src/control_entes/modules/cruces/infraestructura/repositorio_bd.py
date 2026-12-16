@@ -13,7 +13,6 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Final
 
 from control_entes.core.errores_bd import errores_de_escritura
@@ -26,6 +25,7 @@ from control_entes.modules.cruces.dominio.modelos import (
     TemaManual,
 )
 from control_entes.shared.errores import SinPermiso
+from control_entes.shared.fechas import marca_de_fila
 
 _SQL_TEMAS: Final = "select t.row_key, t.tema, t.usuario, t.updated_at from public.tema_manual t order by t.row_key"
 _SQL_REVISIONES: Final = (
@@ -45,10 +45,6 @@ _SQL_QUITAR_REVISION: Final = "delete from public.cruce_revision where clave = $
 _SQL_QUEDA_REVISION: Final = "select c.clave from public.cruce_revision c where c.clave = $1"
 
 
-def _instante(valor: object) -> str:
-    return valor.isoformat() if isinstance(valor, datetime) else str(valor)
-
-
 def _opcional(valor: object) -> str | None:
     return None if valor is None else str(valor)
 
@@ -64,7 +60,7 @@ class RepositorioCrucesBd:
             filas = await bd.fetch(_SQL_TEMAS)
         return {
             str(f["row_key"]): TemaManual(
-                tema=str(f["tema"]), usuario=_opcional(f["usuario"]), ts=_instante(f["updated_at"])
+                tema=str(f["tema"]), usuario=_opcional(f["usuario"]), ts=marca_de_fila(f["updated_at"])
             )
             for f in filas
         }
@@ -77,7 +73,7 @@ class RepositorioCrucesBd:
                 estado=str(f["estado"]),
                 nota=str(f["nota"] or ""),  # `x.nota || ''` (index.ts:1087)
                 usuario=_opcional(f["usuario"]),
-                ts=_instante(f["updated_at"]),
+                ts=marca_de_fila(f["updated_at"]),
             )
             for f in filas
         }

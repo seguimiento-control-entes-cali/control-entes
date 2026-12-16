@@ -9,7 +9,8 @@ Qué declara cada operación:
 * toda ruta con sesión (política ``sesion``, ``cualquier_rol`` o ``roles``; ``core/permisos.py``): el esquema de
   seguridad ``bearerAuth`` (HTTP Bearer, JWT) y 401 (falta el token, venció o no es válido: ``permisos.py``,
   ``Politica.__call__``), 403 (sin perfil, inactiva, sin segundo paso, rol no autorizado; o la base negó:
-  ``core/bd.py``) y 503 (autenticación, base, almacén o funciones no disponibles). Las públicas (``/salud`` y
+  ``core/bd.py``), 429 (tope general de peticiones, ``core/limite_peticiones.py``, AD-36) y 503 (autenticación, base,
+  almacén o funciones no disponibles). Las públicas (``/salud`` y
   ``/salud/lista``) no llevan nada de esto;
 * 413 en toda operación que recibe cuerpo (``requestBody``) o declara su propio tope (``x-tope-cuerpo-bytes``): el
   intermedio ``core/tope_cuerpo.py`` los aplica a todas las rutas. Un ``GET`` con cuerpo enorme también recibe 413, pero
@@ -99,7 +100,7 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "POST /api/v1/requerimientos": frozenset({409, 422}),
     "POST /api/v1/requerimientos/{requerimiento_id}/cierre": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
     "POST /api/v1/requerimientos/{requerimiento_id}/escalamientos": frozenset({409, 422}),
-    "GET /api/v1/requerimientos/soportes/enlace": frozenset({404, 422}),
+    "POST /api/v1/requerimientos/soportes/enlace": frozenset({404, 422}),
     # sistema (Edge Functions; límite de frecuencia en resumen y respaldos)
     "GET /api/v1/sistema/configuracion": frozenset(),
     "PATCH /api/v1/sistema/configuracion": frozenset({409, 422}),
@@ -123,17 +124,17 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "GET /api/v1/planes/{plan_id}": frozenset({404}),
     # planes, escrituras (errores_de_planes: única → 409; raise/check/llave/número → 422; fila que no ve → 404)
     "DELETE /api/v1/planes/{plan_id}": frozenset({404, 409, 422}),
-    "POST /api/v1/planes/plan": frozenset({409, 422}),
-    "PUT /api/v1/planes/plan/{plan_id}": frozenset({404, 409, 422}),
-    "POST /api/v1/planes/hall": frozenset({409, 422}),
-    "PUT /api/v1/planes/hall/{hallazgo_id}": frozenset({404, 409, 422}),
-    "DELETE /api/v1/planes/hall/{hallazgo_id}": frozenset({404, 409, 422}),
-    "POST /api/v1/planes/acc": frozenset({409, 422}),
-    "PUT /api/v1/planes/acc/{accion_id}": frozenset({404, 409, 422}),
-    "DELETE /api/v1/planes/acc/{accion_id}": frozenset({404, 409, 422}),
-    "POST /api/v1/planes/tras": frozenset({409, 422}),
-    "PUT /api/v1/planes/tras/{traslado_id}": frozenset({404, 409, 422}),
-    "DELETE /api/v1/planes/tras/{traslado_id}": frozenset({404, 409, 422}),
+    "POST /api/v1/planes": frozenset({409, 422}),
+    "PUT /api/v1/planes/{plan_id}": frozenset({404, 409, 422}),
+    "POST /api/v1/planes/hallazgos": frozenset({409, 422}),
+    "PUT /api/v1/planes/hallazgos/{hallazgo_id}": frozenset({404, 409, 422}),
+    "DELETE /api/v1/planes/hallazgos/{hallazgo_id}": frozenset({404, 409, 422}),
+    "POST /api/v1/planes/acciones": frozenset({409, 422}),
+    "PUT /api/v1/planes/acciones/{accion_id}": frozenset({404, 409, 422}),
+    "DELETE /api/v1/planes/acciones/{accion_id}": frozenset({404, 409, 422}),
+    "POST /api/v1/planes/traslados": frozenset({409, 422}),
+    "PUT /api/v1/planes/traslados/{traslado_id}": frozenset({404, 409, 422}),
+    "DELETE /api/v1/planes/traslados/{traslado_id}": frozenset({404, 409, 422}),
     # planes, avances y documentos (suben el PDF sin reemplazar)
     "POST /api/v1/planes/acciones/{accion_id}/avances": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
     "POST /api/v1/planes/{plan_id}/plan-firmado": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
@@ -143,7 +144,7 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "PATCH /api/v1/planes/documentos/{documento_id}": frozenset({404, 409, 422}),
     "DELETE /api/v1/planes/documentos/{documento_id}": frozenset({404, 409, 422}),
     "GET /api/v1/planes/archivos/inventario": frozenset(),
-    "GET /api/v1/planes/archivos/contenido": frozenset({404, 422}),
+    "POST /api/v1/planes/archivos/contenido": frozenset({404, 422}),
     # planes, parte 4
     "POST /api/v1/planes/importaciones": frozenset({409, 422}),
     "GET /api/v1/planes/papelera": frozenset(),
@@ -152,7 +153,7 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "PUT /api/v1/planes/prorrogas/{prorroga_id}": frozenset({404, 409, 422}),
     "POST /api/v1/planes/prorrogas/{prorroga_id}/resolucion": frozenset({409, 422}),
     "POST /api/v1/planes/informes": frozenset({409, 422}),
-    "GET /api/v1/planes/informes/buscar": frozenset(),
+    "POST /api/v1/planes/informes/buscar": frozenset(),
     "PUT /api/v1/planes/informes/{informe_id}": frozenset({404, 409, 422}),
     "POST /api/v1/planes/hallazgos/{hallazgo_id}/envio": frozenset({409, 422}),
     "POST /api/v1/planes/hallazgos/{hallazgo_id}/revision": frozenset({409, 422}),
@@ -169,7 +170,7 @@ _DESCRIPCIONES: Final[Mapping[int, str]] = {
     409: "Conflicto: un dato que debe ser único ya existe, o la misma operación está en curso",
     413: "Contenido demasiado grande (cuerpo o archivo por encima del tope de la ruta)",
     422: "Datos inválidos: no cumplen el esquema, o la regla de negocio o la base los rechazó",
-    429: "Demasiadas solicitudes: límite de frecuencia de la operación",
+    429: "Demasiadas solicitudes de la misma persona o dirección, o de esta operación; NO se ejecutó",
     502: "La función del servidor se ejecutó y falló",
     503: "Servicio no disponible: autenticación, base de datos, almacén o funciones; la operación NO se ejecutó",
     504: "La función del servidor no respondió como se espera; no se sabe si alcanzó a ejecutarse",
@@ -282,7 +283,7 @@ def completar_contrato(app: FastAPI, contrato: dict[str, Any]) -> None:
                 estados.add(413)
             if con_sesion:
                 operacion["security"] = [{ESQUEMA_SEGURIDAD: []}]
-                estados |= {401, 403, 503}
+                estados |= {401, 403, 429, 503}
                 estados |= ERRORES_DE_LA_RUTA.get(clave_de_operacion(metodo, ruta), frozenset())
             for estado in sorted(estados):
                 respuestas[str(estado)] = {"$ref": f"#/components/responses/{NOMBRES_DE_RESPUESTA[estado]}"}

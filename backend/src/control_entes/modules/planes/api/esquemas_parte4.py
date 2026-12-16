@@ -248,6 +248,13 @@ class SiaMarcado(BaseModel):
     hallazgos: int
 
 
+class BusquedaInforme(BaseModel):
+    model_config = _CERRADO
+
+    contraloria: Annotated[str, Field(max_length=LARGO_BUSQUEDA)] = ""
+    numero: Annotated[str, Field(max_length=LARGO_BUSQUEDA)] = ""
+
+
 class InformeEncontrado(BaseModel):
     """Fila de ``pm_buscar_informe`` (39:251-252). La 3.0 usa ``plan_id``, ``ejercicio`` y ``creado_por``
     (``supabase/index.ts:709-720``); ``fecha_suscripcion`` también la devuelve la función."""
