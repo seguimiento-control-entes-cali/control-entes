@@ -351,7 +351,7 @@ Secretaría Privada; segundo nivel (técnico, caídas, cuentas) en DATIC; tiempo
 - **Riesgo:** quien lo lea conoce la arquitectura, las tablas, las políticas y las funciones; incluye el correo
   institucional de los autores de los commits (misma fuente).
 - **Controles:** sin secretos ni datos reales en el repositorio (`.gitignore`); la seguridad no depende de esconder el código sino de RLS y de las funciones que revisan el rol
-  (`SEGURIDAD.md` §3); falta un escáner de secretos en CI (L-10).
+  (`SEGURIDAD.md` §3); gitleaks revisa los secretos en cada PR (`.github/workflows/secretos.yml`).
 - **Decisión:** DATIC dice si debe seguir público o pasar a privado (en privado, las tareas de GitHub y Pages podrían
   tener costo: **por verificar**).
 
