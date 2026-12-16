@@ -235,7 +235,7 @@ export function escenario(e: Entrada): Paso[] {
   paso('alcalde', 'directorio.guardar', 'celular y correo de otra persona', d =>
     d.directorio.guardar(responsable(0, { cargo: 'Repetido' }))
   );
-  paso('alcalde', 'directorio.guardar', 'celular que la base no acepta', d =>
+  paso('alcalde', 'directorio.guardar', 'celular sin el 57 del país', d =>
     d.directorio.guardar(
       responsable(0, { cargo: 'Malo', telefono: '3001112233', correo: 'malo@cali.gov.co' })
     )

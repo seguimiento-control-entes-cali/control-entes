@@ -57,11 +57,21 @@ function aBytes(v: unknown): string | null {
   return `bytes(${v.length}):` + [...v].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Las huellas de la cadena de auditoría (hash y prev_hash de una misma fila) sí dependen de cada base. */
+const esDeLaCadena = (fila: Record<string, unknown>, k: string): boolean =>
+  'prev_hash' in fila && (k === 'hash' || k === 'prev_hash');
+
 /** Texto de un valor sin lo generado: sirve para poner en el mismo orden las filas nuevas de las dos bases. */
-export function esqueleto(v: unknown, conocido: (valor: string) => string = () => ''): string {
+export function esqueleto(
+  v: unknown,
+  conocido: (valor: string) => string = () => '',
+  encadenada = false
+): string {
   if (typeof v === 'string') {
     const { fijo, piezas } = trocear(v);
-    return JSON.stringify(fijo + piezas.map(p => conocido(p.valor)).join(''));
+    return JSON.stringify(
+      fijo + piezas.map(p => (p.tipo === 'huella' && !encadenada ? p.valor : conocido(p.valor))).join('')
+    );
   }
   if (Array.isArray(v)) return '[' + v.map(x => esqueleto(x, conocido)).join(',') + ']';
   if (esObjeto(v))
@@ -69,7 +79,7 @@ export function esqueleto(v: unknown, conocido: (valor: string) => string = () =
       '{' +
       Object.keys(v)
         .sort()
-        .map(k => k + ':' + esqueleto(v[k], conocido))
+        .map(k => k + ':' + esqueleto(v[k], conocido, esDeLaCadena(v, k)))
         .join(',') +
       '}'
     );
@@ -162,7 +172,7 @@ export class Comparador {
             });
           continue;
         }
-        this.recorrer(donde, x, y, salida, 'prev_hash' in d && (k === 'hash' || k === 'prev_hash'));
+        this.recorrer(donde, x, y, salida, esDeLaCadena(d, k));
       }
       return;
     }

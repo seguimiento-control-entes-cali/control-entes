@@ -127,6 +127,10 @@ describe('Comparador: lo que cada camino genera', () => {
     expect(nuevo().comparar({}, { a: null })[0]?.motivo).toBe(SOLO_API);
     expect(nuevo().comparar({ a: undefined }, {})).toEqual([]);
   });
+  it('ordena por la huella de un archivo: es la misma en los dos lados', () => {
+    const [x, y] = ['a', 'b'].map(h => ({ id: U1, sha256: h.repeat(64) }));
+    expect(ordenarFilas([y, x])).toEqual([x, y]);
+  });
   it('ordena las filas nuevas sin mirar lo generado', () => {
     expect(
       ordenarFilas([
@@ -216,6 +220,6 @@ describe('resolver: respuesta y efecto en la base', () => {
   });
   it('vacío es lo que la RLS devuelve sin permiso', () => {
     expect([undefined, null, [], {}, { filas: [], corte: '' }].every(estaVacio)).toBe(true);
-    expect([0, 1, [1], { a: 1 }, 'x'].some(estaVacio)).toBe(false);
+    expect([0, 1, [1], { a: 1 }, 'x', new Uint8Array([1]).buffer].some(estaVacio)).toBe(false);
   });
 });

@@ -109,7 +109,21 @@ export const REGLAS: readonly Regla[] = [
     resultado: 'mensaje',
     directo:
       /^\[otro\] (No se pudo guardar: )?(duplicate key value|new row for relation|insert or update on table) .*violates (unique|check|foreign key) constraint/,
-    api: /^\[otro\] [A-ZÁÉÍÓÚ][^"]+$/,
+    api: solo(
+      '[otro] Ya existe un ente de control con ese nombre.',
+      '[otro] Ya existe una dependencia con ese nombre.',
+      '[otro] Ese celular ya está registrado para otro responsable del directorio.',
+      '[otro] Ese correo ya está registrado para otro responsable del directorio.',
+      '[otro] El tema elegido no es uno de los temas de la clasificación.',
+      '[otro] Radicado inválido. Ejemplo: 2026EE004812',
+      '[otro] La fecha límite no puede ser anterior a la radicación',
+      '[otro] El ente o la dependencia no existe',
+      '[otro] Los datos no cumplen las reglas de la base de datos.',
+      '[otro] El plan, el hallazgo, la dependencia o el oficio indicado no existe',
+      '[otro] La nueva fecha debe ser posterior al vencimiento anterior',
+      '[otro] El corte del informe semestral debe ser el 30 de junio o el 31 de diciembre',
+      '[otro] Los días deben estar entre 1 y 30'
+    ),
     motivo: 'El directo muestra el error de PostgreSQL en inglés; el backend, la razón en español'
   },
   {

@@ -85,6 +85,7 @@ export function estaVacio(v: unknown): boolean {
   if (v === undefined || v === null || v === '') return true;
   if (Array.isArray(v)) return v.length === 0;
   if (typeof v !== 'object') return false;
+  if (v instanceof ArrayBuffer) return v.byteLength === 0; // un archivo: no tiene claves, pero no está vacío
   return Object.values(v as Record<string, unknown>).every(x => typeof x === 'boolean' || estaVacio(x));
 }
 
