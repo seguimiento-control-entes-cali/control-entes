@@ -177,6 +177,7 @@ pierde, las copias cifradas con ella no se pueden abrir).
 - **Para encenderlo:** crear el secreto (lo hace la responsable en el panel; nadie lo escribe en archivos ni mensajes) y
   volver a desplegar la función (con la CLI sube `index.ts` y `cifrado.js`; para pegar en el editor del panel:
   `node scripts/funcion-para-pegar.mjs respaldo`). Hacerlo primero en `control-entes-prueba`.
+- **Estado:** encendido en `control-entes-prueba` y en producción desde el 11-dic-2026.
 - **Copia externa de GitHub:** sigue igual; copia el archivo tal como está (cifrado o no) y lo vuelve a cifrar con
   `RESPALDO_CLAVE_CIFRADO` (openssl). Pueden ser la misma frase o dos distintas; para restaurar se necesitan las dos.
 - **Descargar desde Configuración:** el archivo descargado viene cifrado; se abre solo con el script de restauración.

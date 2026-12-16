@@ -35,7 +35,8 @@ El 52 (hallazgo S-3 de `docs/datic/SEGURIDAD.md`): los cambios de ajustes de `co
 (`*_ultimo` y sus detalles) no, porque ya quedan en `eventos_sistema`. Requiere el 01 (y el 41 para el celular oculto).
 El 53 (S-3, segunda parte): tabla `descargas` auditada y función `registrar_descarga(p_deposito, p_ruta)`, `security invoker`,
 que solo registra objetos de Storage que quien llama puede leer según las políticas vigentes de cada depósito. La 3.0 debe
-llamarla antes de cada descarga (tarea aparte). Requiere 01, 27 y 41.
+llamarla antes de cada descarga (tarea aparte). Requiere 01, 27 y 41. El 52 y el 53 se ejecutaron en prueba y en
+producción el 16-dic-2026 (`docs/backend/EJECUCION_SCRIPTS_52_53.md`).
 
 Script 45 (7-dic-2026): toda cuenta nueva nace inactiva (la activa el Super administrador en Gestión de cuentas) y anon
 ya no ejecuta funciones security definer. Recomendaciones que el 45 NO hace:

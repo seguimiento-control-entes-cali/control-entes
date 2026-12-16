@@ -1,5 +1,9 @@
 # Informe de la revisión editorial del expediente ejecutivo para DATIC
 
+> **Alcance:** este documento describe la rama `docs/expediente-editorial-10dic` (PR #179), cuyos cambios en
+> `docs/datic/pdf/` y en el PDF **no** están en el expediente vigente. Sus páginas, huellas y citas (por ejemplo,
+> `pdf/LIMITACIONES_Y_PENDIENTES.md`) corresponden a esa rama; se conserva como registro del trabajo.
+
 Documento de trabajo (no forma parte del PDF). Rama `docs/expediente-editorial-10dic` (desde
 `origin/docs/expediente-al-dia-9dic` 34c3c01), PR #179 hacia esa misma rama. Plan: `PLAN_REVISION_EDITORIAL_10DIC.md`.
 **Sin validar:** lo debe revisar otro agente.

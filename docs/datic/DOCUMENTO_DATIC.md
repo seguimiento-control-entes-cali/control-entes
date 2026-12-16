@@ -676,7 +676,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-14 | El backend solo sirve hoy con Supabase en la nube | Alta | Según la opción que elija DATIC |
 | AD-15 | 5 funciones distintas entre repositorio y producción | Alta | Comparar y corregir antes del bloque C |
 | AD-16 | Enmascarado solo en el navegador | Media | B-38, con decisión de Jurídica |
-| AD-17 | Conservación de datos y copias sin cifrar en Supabase | Media | Con Jurídica y la TRD |
+| AD-17 | Conservación de datos (las copias en Supabase se cifran desde el 11-dic-2026) | Media | Con Jurídica y la TRD |
 | AD-18 | Contraseñas de 10 caracteres con letras y números (ASVS pide 12, sin reglas de composición); MFA de supervisión opcional | Alta / Media | Ver decisión abajo |
 | AD-19 | Manual de instalación con puntos por verificar | Media | Completar con DATIC |
 | AD-20 | Sin medida de cobertura; recorrido E2E fuera de CI | Media | Transversal |

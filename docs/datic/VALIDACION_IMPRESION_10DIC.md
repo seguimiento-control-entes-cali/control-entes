@@ -1,5 +1,9 @@
 # Validación de la preparación para imprimir del expediente ejecutivo para DATIC
 
+> **Alcance:** este documento describe la rama `docs/expediente-editorial-10dic` (PR #179), cuyos cambios en
+> `docs/datic/pdf/` y en el PDF **no** están en el expediente vigente. Sus páginas, huellas y citas (por ejemplo,
+> `pdf/LIMITACIONES_Y_PENDIENTES.md`) corresponden a esa rama; se conserva como registro del trabajo.
+
 Documento de trabajo (no forma parte del PDF). Validador independiente del commit 6663d0c de la rama
 `docs/expediente-editorial-10dic`, comparado con su padre 6e63acb (`git diff 6e63acb 6663d0c -- scripts/expediente-pdf.mjs
 docs/datic/pdf/MODELO_DE_DATOS.md`). Herramientas: Poppler 26.09 (`pdfinfo`, `pdffonts`, `pdftotext -bbox`, `pdftoppm`) y

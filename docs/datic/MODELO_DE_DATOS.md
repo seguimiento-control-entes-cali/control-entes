@@ -94,9 +94,9 @@ script indicado de cada fila.
   `cruce_revision` las firma un disparador (`firmar_decision`).
 - **Fechas de Colombia.** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usaba la zona UTC del
   servidor) en la vista de requerimientos y en las validaciones (`supabase/22_fecha_colombia.sql`).
-- **Auditoría.** 21 de los 47 disparadores escriben en `audit_log` con `audit_trigger` (cadena SHA-256). Tablas **sin**
+- **Auditoría.** Hasta el script 51, 21 de los 47 disparadores escriben en `audit_log` con `audit_trigger` (cadena SHA-256). Tablas **sin**
   disparador de auditoría: `accesos`, `config`, `eventos_sistema`, `historico_requerimientos`, `pm_restauraciones` (y
-  `audit_log` misma, que es la bitácora). Ver §6.
+  `audit_log` misma, que es la bitácora). El script 52 agrega la auditoría de `config` y el 53, la de `descargas`. Ver §6.
 - **Reglas del negocio dentro de la base.** Además de `check` y llaves, hay «guardas» (disparadores `*_guard`) que
   deciden qué puede cambiar cada rol, y funciones RPC (`security definer`) para las operaciones con varias reglas
   (cerrar un requerimiento, reportar y revisar avances, resolver prórrogas). Varias guardas dejan pasar las sesiones
@@ -691,7 +691,7 @@ Políticas RLS: `audit_read` (SELECT; `01_schema.sql`).
 
 **Para qué sirve.** Configuración general de una sola fila (`id = 1`): umbral de días para el semáforo rojo, correo de disciplinario y el estado de las tareas programadas (resumen semanal, copia de seguridad, avisos de planes).
 
-**Creada en** `supabase/01_schema.sql`. RLS activo: sí. **Sin disparador de auditoría**: los cambios de configuración no quedan en `audit_log` (verificado: ninguna línea `create trigger … on public.config` en los scripts). Debilidad anotada para SEGURIDAD/LIMITACIONES.
+**Creada en** `supabase/01_schema.sql`. RLS activo: sí. Auditoría: la agrega el script 52 (`supabase/52_auditoria_configuracion.sql`, disparadores `trg_audit_config` y `trg_audit_config_upd`); las marcas de cada corrida (`*_ultimo` y sus detalles) no se auditan.
 
 | Campo                     | Tipo                     | Obligatorio | Valor por defecto | Llave | Origen si se agregó después                |
 | ------------------------- | ------------------------ | ----------- | ----------------- | ----- | ------------------------------------------ |
@@ -1588,9 +1588,8 @@ editor SQL del proyecto, guardar el resultado y ejecutar `npm run bd:huella -- -
 
 1. **Columnas de autor sin llave foránea** (P23): `created_by`, `user_id`, `reportado_por`, etc. no apuntan a
    `profiles`; un uuid inválido no se rechaza. Pendiente de decisión (`docs/LEY_1581_README.md`).
-2. **`config` y `historico_requerimientos` no se auditan por fila.** Un cambio del umbral del semáforo o de los correos
-   de configuración no deja rastro en `audit_log`; el histórico solo deja el registro de cada carga
-   (`historico_cargas`).
+2. **`historico_requerimientos` no se audita por fila:** solo deja el registro de cada carga (`historico_cargas`).
+   `config` sí se audita desde el script 52.
 3. **La carga del histórico borra y reinserta** por vigencia (`supabase/16_carga_excel.sql`): los `id` cambian en
    cada carga; por eso `tema_manual` y `cruce_revision` se enlazan por texto y no por llave (P24,
    `docs/LEY_1581_README.md`).

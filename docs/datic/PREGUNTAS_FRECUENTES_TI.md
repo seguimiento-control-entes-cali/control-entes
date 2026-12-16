@@ -130,15 +130,16 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
 SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
-(`supabase/01_schema.sql`). En producción: 513 filas y 0 eslabones rotos tras el script 44. Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); no se
-auditan `config` ni las descargas de PDF (`SEGURIDAD.md` §6).
+(`supabase/01_schema.sql`). En producción: 513 filas y 0 eslabones rotos tras el script 44. Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
+cambios de `config` se auditan desde el script 52; las descargas de PDF aún no quedan registradas, hasta que la 3.0 llame a
+`registrar_descarga` (script 53) (`SEGURIDAD.md` §6).
 
 ### 15. ¿Qué datos personales guarda y cómo cumple la Ley 1581 de 2012?
 
 Nombre y correo de funcionarios; nombre, celular y correo de titulares de dependencias (directorio); titulares de entes; y
 texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay columnas de cédula (`SEGURIDAD.md` §10.1).
 Protección hoy: acceso por rol, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva (script 41), copia
-externa cifrada. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
+diaria y copia externa cifradas. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
 de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención (`SEGURIDAD.md` §10.3). Revisores: DATIC
 (técnico) y Jurídica (legal).
 
@@ -153,7 +154,7 @@ de **prueba** con datos ficticios (`ARQUITECTURA.md` §1); antes de pasarle dato
 
 ### 17. ¿Hay copias de seguridad? ¿Cuánto se puede perder y en cuánto se recupera?
 
-Copia **diaria** de todas las tablas (11:00 p. m. de Colombia, se conservan 14) en un depósito privado del mismo proyecto,
+Copia **diaria** de todas las tablas, cifrada con AES-256-GCM (11:00 p. m. de Colombia, se conservan 14), en un depósito privado del mismo proyecto,
 verificada; copia **externa semanal** cifrada con AES-256, guardada 90 días en GitHub; ZIP de
 archivos a mano desde Configuración (`INSTALACION_Y_MIGRACION.md` §6). **RPO:** hasta 1 día. **RTO y simulacro periódico:
 no acordados** (`docs/RESPALDOS.md`). Huecos: el depósito `plantillas` no tiene respaldo y las cuentas de `auth.users`
