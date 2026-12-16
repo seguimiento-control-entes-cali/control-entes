@@ -193,8 +193,8 @@ export function escenario(e: Entrada): Paso[] {
     organismo: 'Organismo ficticio de paridad',
     cargo: 'Cargo ' + x,
     nombre: 'Persona Ficticia Ñ',
-    telefono: '573009998877',
-    correo: 'ficticia@cali.gov.co',
+    telefono: '5730099' + String(10000 + x),
+    correo: `ficticia${x}@cali.gov.co`,
     ...cambios
   });
   cada('directorio.guardar', 'crear', (d, _m, x) => d.directorio.guardar(responsable(x)));
@@ -203,6 +203,9 @@ export function escenario(e: Entrada): Paso[] {
   );
   paso('alcalde', 'directorio.guardar', 'celular y correo vacíos', d =>
     d.directorio.guardar(responsable(0, { cargo: 'Sin datos', telefono: '', correo: '' }))
+  );
+  paso('alcalde', 'directorio.guardar', 'celular y correo de otra persona', d =>
+    d.directorio.guardar(responsable(0, { cargo: 'Repetido' }))
   );
   paso('alcalde', 'directorio.guardar', 'celular que la base no acepta', d =>
     d.directorio.guardar(responsable(0, { cargo: 'Malo', telefono: '3001112233' }))
