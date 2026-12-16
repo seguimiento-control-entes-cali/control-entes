@@ -57,7 +57,11 @@ export function leerRespuesta(j: unknown): Map<ModuloConectable, Modo> {
 export interface Interruptor {
   /** Modo del módulo ahora (null = apagado: directo a Supabase). Lee de nuevo si la lectura anterior venció. */
   modo(modulo: ModuloConectable): Promise<Modo | null>;
-  /** Apaga el módulo en ESTA pestaña durante ENFRIAMIENTO_MS (el backend falló): vuelve a Supabase directo. */
+  /**
+   * Apaga el módulo en ESTA pestaña durante ENFRIAMIENTO_MS (el backend falló): vuelve a Supabase directo. La próxima
+   * llamada de cualquier módulo lee de nuevo el interruptor: si el monitor apagó el grupo (B-53), los demás módulos del
+   * grupo lo saben sin esperar a que venza la lectura anterior ni fallar uno por uno.
+   */
   apagarPorFallo(modulo: ModuloConectable): void;
 }
 
@@ -118,6 +122,7 @@ export function crearInterruptor(o: {
     },
     apagarPorFallo(modulo) {
       apagados.set(modulo, ahora() + enfriamiento);
+      leidoEn = -Infinity;
     }
   };
 }

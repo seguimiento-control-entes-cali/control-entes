@@ -1,0 +1,173 @@
+# Monitor con apagado automático y vuelta atrás (B-53 y B-55)
+
+> **Estado:** construido y probado en el repositorio, **sin validar** por otro agente y **apagado por defecto**. No se ha
+> encendido en ningún servidor. Los límites son **propuestos**: los decide Erika (P-23).
+
+## 1. Qué es, en pocas palabras
+
+Cuando la 3.0 empiece a usar el backend, lo hará por **grupos**: lectura, requerimientos, planes, y sistema y cuentas. El
+monitor vigila cada grupo. Si uno empieza a fallar o a ponerse lento, **apaga solo ese grupo** y la 3.0 vuelve sola a
+trabajar directo con Supabase, como hoy. Los demás grupos siguen igual y no hay que publicar nada.
+
+Tres reglas que no cambian:
+
+1. **El monitor solo apaga. Nunca enciende.** Si volviera a encender solo, el grupo se prendería y apagaría una y otra vez
+   con la causa sin corregir. Encender es siempre una orden de una persona.
+2. **Ante la duda, apagado.** Sin archivo de estado, con el archivo dañado o con el disco sin responder, el grupo queda
+   apagado y los usuarios siguen con Supabase.
+3. **Una falla del monitor no tumba el backend.** Se anota en el registro y la petición sigue su camino.
+
+## 2. Cómo funciona
+
+**Qué cuenta como falla**
+
+| Señal | Cuenta | No cuenta |
+|---|---|---|
+| Errores | Respuestas 500 o más; una lectura que pasa de 15 s o una escritura que pasa de 120 s (lo que espera la 3.0 antes de rendirse), aunque nunca termine | Los 4xx esperados: sin sesión, sin permiso, dato inválido, repetido (409), muy grande (413), demasiadas solicitudes (429). Tampoco una pestaña que se cierra |
+| Lentitud | Lecturas y escrituras que pasan de su límite de tiempo | El tiempo que tarda el usuario en subir su archivo |
+| Auditoría | `verificar_cadena_auditoria()` responde que la cadena está rota después de una escritura | No haber podido verificar: se avisa y se reintenta |
+
+Los 4xx no entran ni en el total: si entraran, muchas respuestas rápidas de «sin sesión» esconderían la lentitud.
+
+**Dónde vive cada cosa**
+
+- **El conteo** vive en la memoria de cada proceso del servidor, en una ventana de tiempo que se va corriendo. Ninguna
+  petición espera al disco.
+- **El apagado** vive en un archivo por grupo, en la carpeta `CE_MONITOR_DIRECTORIO`. Todos los procesos leen esa carpeta
+  cada segundo, en un hilo aparte.
+
+**Dos o más procesos en el mismo servidor.** Cada uno cuenta lo suyo y el primero que llega al límite apaga el grupo para
+todos. Con 2 procesos y límite de 5 errores, en el peor caso se necesitan 9 errores repartidos.
+
+**Varias copias del servidor (varias máquinas).** Solo funciona si todas comparten la misma carpeta. Si no la comparten,
+cada copia apaga lo suyo y las otras siguen anunciando el grupo. Mientras no se decida otra cosa, **usar una sola copia con
+2 procesos**. La otra opción es guardar el estado en una tabla de la base, pero eso exige un script nuevo y la decisión de
+Erika; no se hizo.
+
+**Si el servidor se reinicia.** Lee la carpeta antes de atender a nadie: lo que estaba apagado sigue apagado. Si el disco
+se borra en cada reinicio (por ejemplo, un contenedor sin volumen), la carpeta queda vacía y **todo** amanece apagado hasta
+que una persona encienda. Así, sin base compartida, se garantiza que nunca reenciende solo; el precio es tener que encender
+a mano después de cada reinicio. Con un disco que se conserva, eso no pasa. Si el servicio actual de Render conserva una
+carpeta: **por verificar**.
+
+**La auditoría.** La base solo deja verificar la cadena a un usuario con rol, y el backend no inventa usuarios. Por eso se
+verifica en segundo plano, justo después de responder, con la sesión de la persona que hizo esa petición y en solo lectura.
+Es una verificación a la vez por proceso, como mucho una por minuto, y nunca ocupa más de la veinteava parte del tiempo de
+una conexión. Si la cadena está rota, se apagan los grupos que escribieron desde la última verificación de ese proceso.
+
+## 3. Cuánto tarda en notarse
+
+| Momento | Tiempo | De dónde sale |
+|---|---|---|
+| El proceso que detectó la falla deja de atender ese grupo | Inmediato, en el error número 5 | `tests/contrato/test_monitor_apagado.py` |
+| El otro proceso del servidor se entera | 0,66 s medido; cerca de 1 s por diseño | `tests/contrato/test_monitor_procesos.py`, dos procesos reales |
+| Orden de una persona, para apagar o encender | 1,00 s y 0,99 s medidos | `tests/contrato/test_monitor_apagado.py` |
+| Una pestaña abierta que está trabajando | En su siguiente operación: el backend responde «no la hice» y la 3.0 la hace en Supabase, sin error para el usuario | `frontend/pruebas/monitor-apagado.test.ts` |
+| Una pestaña abierta y quieta | Como mucho 60 s, o en su siguiente operación | igual |
+
+Las mediciones son del equipo de desarrollo, sin red de por medio. Con el servidor real: **por verificar** en el ensayo.
+
+## 4. Una escritura a medias no se guarda dos veces
+
+- **Grupo ya apagado:** el backend responde 503 **antes de ejecutar nada**. La 3.0 la hace una sola vez, en Supabase.
+- **Se apaga mientras una escritura está en curso:** esa escritura termina en el backend y responde normal. No se repite.
+- **La respuesta se perdió** (se cayó la red o se agotó el tiempo): no se sabe si quedó guardada, así que la 3.0 **no la
+  repite**. Muestra «No se pudo confirmar… revise si el cambio aparece antes de repetirlo».
+
+Al ensayar esto aparecieron **dos casos en los que sí se podía hacer doble**, y se corrigieron con prueba:
+
+1. **Funciones de Supabase** (invitar o activar una cuenta, clave temporal, copia de seguridad, resumen de prueba). Si la
+   función no contestaba a tiempo, el backend respondía 503, la 3.0 entendía «no se hizo» y la repetía: dos correos o dos
+   copias. Ahora responde **504**, «no se sabe», y no se repite.
+2. **Un 503 que no es del backend.** Un intermediario de red puede responder 503 cuando la petición ya había llegado. Ahora
+   la 3.0 solo confía en el 503 que trae el código del propio backend.
+
+Además, cuando un módulo tropieza, la 3.0 vuelve a leer enseguida qué grupos están encendidos. Así los otros módulos del
+mismo grupo no tienen que fallar uno por uno.
+
+## 5. Variables
+
+Todas son opcionales. Sin `CE_MONITOR_MODO=encendido` no se instala nada y el backend se comporta como antes.
+
+| Variable | Propuesto | Por qué ese valor |
+|---|---|---|
+| `CE_MONITOR_MODO` | `apagado` | `encendido` lo activa |
+| `CE_MONITOR_DIRECTORIO` | (vacía) | Carpeta que ya existe, ruta completa, con permiso de escritura para el usuario del backend. Obligatoria al encender |
+| `CE_MONITOR_VENTANA_S` | 300 | Cinco minutos: con pocos usuarios, en un minuto casi no hay peticiones para decidir |
+| `CE_MONITOR_ERRORES` | 5 | En la prueba de carga que cumplió, con 240 usuarios, hubo 0 errores en 21.286 peticiones: cinco en cinco minutos no es normal. Uno solo puede ser un tropiezo de red |
+| `CE_MONITOR_LENTA_LECTURA_MS` | 2000 | La meta es responder en menos de 2 segundos (P-05) |
+| `CE_MONITOR_LENTA_ESCRITURA_MS` | 10000 | Hay escrituras pesadas por naturaleza: importar un plan, cargar el histórico, subir un PDF |
+| `CE_MONITOR_LENTAS_PORCENTAJE` | 20 | En esa misma prueba el 95 % respondió en 0,26 s o menos. Una de cada cinco lenta es un problema general, no una consulta suelta |
+| `CE_MONITOR_MUESTRA_MINIMA` | 20 | Con menos peticiones, una o dos lentas ya serían el 20 % |
+| `CE_MONITOR_CADENA_S` | 60 | Descanso mínimo entre dos verificaciones de la auditoría |
+
+De las cinco corridas de esa prueba con dos procesos, una no cumplió (150 usuarios, la mitad de las respuestas cerca de
+10 segundos y 99 errores 503): con estos límites, el monitor habría apagado el grupo.
+
+Son límites estrictos a propósito: apagar de más cuesta poco, porque el usuario sigue trabajando con Supabase.
+
+## 6. Paso a paso
+
+Los comandos se ejecutan **en el servidor del backend**, con la misma variable `CE_MONITOR_DIRECTORIO`. En un contenedor se
+antepone `docker exec <contenedor>`. El motivo queda guardado: no escribir datos personales ni claves.
+
+**Preparar (una sola vez)**
+
+1. Crear la carpeta en un disco que se conserve y dar permiso de escritura al usuario del backend (en la imagen es el
+   usuario 10001).
+2. Poner `CE_MONITOR_MODO=encendido` y `CE_MONITOR_DIRECTORIO`, y reiniciar. Todo queda apagado: es lo esperado.
+
+**Encender un grupo** (con el informe diario y el «sí» de Erika). Hacen falta las dos llaves:
+
+1. El grupo está en `CE_GRUPOS_API`, por ejemplo `lectura:solo_lectura`. Cambiar esta variable pide reiniciar.
+2. `python -m control_entes.herramientas.monitor encender lectura --motivo "informe del día 1 aprobado"`
+3. Abrir `<dirección del backend>/api/v1/interruptor`: el grupo debe aparecer.
+
+**Apagar a mano:** `python -m control_entes.herramientas.monitor apagar lectura --motivo "pausa"`. Si no se puede entrar al
+servidor, sirve quitar el grupo de `CE_GRUPOS_API` y reiniciar, o detener el backend.
+
+**Ver cómo está todo:** `python -m control_entes.herramientas.monitor estado`
+
+**Si el monitor apagó un grupo**
+
+1. Nadie tiene que correr: los usuarios ya están trabajando con Supabase.
+2. Buscar en el registro del servidor `monitor_grupo_apagado`: dice el grupo, el motivo (`errores`, `lentitud` o
+   `cadena_auditoria`) y los conteos.
+3. Si el motivo es `cadena_auditoria`, **no encender**: revisar primero la auditoría. Es de todo el sistema, así que la
+   causa puede ser el backend o no.
+4. Corregir la causa, probarla, y volver a encender como arriba. Los conteos empiezan de cero.
+
+**Quitar el monitor por completo:** borrar `CE_MONITOR_MODO` y reiniciar. Atención: desde ese momento manda solo
+`CE_GRUPOS_API`, así que un grupo que el monitor había apagado **volvería a quedar encendido**. Quitarlo antes de ahí.
+
+## 7. Qué queda en el registro
+
+`monitor_grupo_apagado`, `monitor_grupo_fuera` (otro proceso se enteró), `monitor_grupo_encendido`,
+`monitor_grupo_sin_encender`, `monitor_estado_ilegible`, `monitor_no_pudo_anotar_el_apagado`,
+`monitor_cadena_sin_verificar` y `monitor_error`. Ninguno lleva nombres, correos, direcciones completas ni sesiones. En la
+3.0, «Salud del sistema» recibe además el aviso de que un módulo volvió a Supabase, como desde B-50.
+
+## 8. Límites conocidos
+
+- **Pocos usuarios:** si hay menos de 5 errores en 5 minutos, el grupo no se apaga. No pierden trabajo, porque cada pestaña
+  vuelve sola a Supabase cuando algo le falla.
+- **Si el servidor se cae entero y vuelve,** los grupos encendidos siguen encendidos: no los apagó el monitor. Mientras
+  estuvo caído, la 3.0 usó Supabase.
+- **La última escritura del día** se verifica cuando llega otra petición a ese proceso, no antes.
+- **No poder escribir en la carpeta** en el momento de apagar (por ejemplo, disco lleno): ese proceso apaga igual y
+  reintenta cada segundo, pero los demás no se enteran hasta que lo logre. Si la carpeta no tiene permiso de escritura, todo
+  queda apagado.
+- **Un archivo ilegible por un instante** apaga el grupo por ese instante. Vuelve al leerse bien, porque nadie lo apagó.
+- **Los fallos de las funciones de Supabase cuentan** en el grupo de sistema y cuentas, aunque por el camino directo también
+  fallarían. Por ejemplo, probar el resumen cinco veces sin el correo configurado apagaría ese grupo.
+- **Al subir un archivo grande con el grupo recién apagado,** el navegador podría ver la conexión cortada en vez del 503, y
+  mostrar «No se pudo confirmar». No hay doble guardado, pero el usuario tendría que repetir. **Por verificar** con un
+  navegador y el servidor real.
+- **La 3.0 publicada aún no tiene las correcciones de la sección 4.** Deben publicarse antes de encender el primer grupo.
+
+## 9. Falta decidir
+
+1. **Los límites de la sección 5** (P-23, Erika). Conviene confirmarlos con los tiempos reales del modo sombra (B-54).
+2. **Quién recibe el aviso y por qué medio** (P-23). Hoy queda en el registro del servidor, que alguien tiene que mirar.
+3. **Dónde vivirá la carpeta** en el servidor definitivo, y si habrá más de una copia (DATIC).
+4. **El ensayo con el servidor real** contra `control-entes-prueba`. Encenderlo requiere el «sí» de Erika.

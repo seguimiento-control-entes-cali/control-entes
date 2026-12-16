@@ -317,11 +317,11 @@ def test_resumen_con_error_de_correo_es_502() -> None:
         assert r.json()["detail"] == PREFIJO_ERROR_CORREO + "535 autenticación rechazada"
 
 
-def test_vista_previa_con_otra_forma_es_503() -> None:
+def test_vista_previa_con_otra_forma_es_504() -> None:
     e, gen = _con({"ok": True, "vista_previa": True})
     for c in gen:
         r = c.get(f"{SISTEMA}/avisos/vista-previa", headers=e.h(Rol.ADMIN))
-        assert (r.status_code, r.headers.get("Retry-After")) == (503, "5")
+        assert r.status_code == 504
 
 
 def test_error_de_la_funcion_pasa_traducido() -> None:

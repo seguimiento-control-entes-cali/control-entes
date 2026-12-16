@@ -59,6 +59,16 @@
         },
         "description": "La función del servidor se ejecutó y falló"
       },
+      "FuncionSinRespuesta": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problema"
+            }
+          }
+        },
+        "description": "La función del servidor no respondió como se espera; no se sabe si alcanzó a ejecutarse"
+      },
       "NoAutenticado": {
         "content": {
           "application/problem+json": {
@@ -85,7 +95,7 @@
             }
           }
         },
-        "description": "Servicio no disponible: autenticación, base de datos, almacén o funciones del servidor",
+        "description": "Servicio no disponible: autenticación, base de datos, almacén o funciones; la operación NO se ejecutó",
         "headers": {
           "Retry-After": {
             "description": "Segundos que conviene esperar antes de reintentar",
@@ -7459,6 +7469,9 @@
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [
@@ -7580,6 +7593,9 @@
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [
@@ -7883,7 +7899,7 @@
     },
     "/api/v1/interruptor": {
       "get": {
-        "description": "Lo lee la 3.0 al abrir y cada minuto, sin sesión y sin caché (``Cache-Control: no-store`` del intermedio de\ncabeceras). Lo fija ``CE_GRUPOS_API`` en el servidor: ningún usuario de la app puede encenderlo. Si esta ruta no\nresponde, la 3.0 deja todo apagado y sigue directo a Supabase.",
+        "description": "Lo lee la 3.0 al abrir y cada minuto, sin sesión y sin caché (``Cache-Control: no-store`` del intermedio de\ncabeceras). Lo fija ``CE_GRUPOS_API`` en el servidor: ningún usuario de la app puede encenderlo. Si esta ruta no\nresponde, la 3.0 deja todo apagado y sigue directo a Supabase. Con el monitor (B-53) solo aparecen los grupos que\nademás siguen encendidos: los que apagó el monitor o una persona no están.",
         "operationId": "interruptor_api_v1_interruptor_get",
         "responses": {
           "200": {
@@ -10442,6 +10458,9 @@
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [
@@ -10798,6 +10817,9 @@
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [
@@ -10901,6 +10923,9 @@
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [

@@ -39,18 +39,22 @@ from control_entes.core.errores import registrar_manejadores
 from control_entes.core.funciones import FuncionesNoConectadas, FuncionesServidor
 from control_entes.core.funciones_supabase import FuncionesSupabase
 from control_entes.core.limite_frecuencia import RegistroDeLimitadores
+from control_entes.core.monitor import MiddlewareMonitor, Monitor
 from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
 from control_entes.core.registro import CABECERA_ID, MiddlewareRegistro, configurar_registro, registrador
 from control_entes.core.sesion import (
     PerfilesVacios,
     ProveedorPerfiles,
+    Sesion,
     VerificadorRechazaTodo,
     VerificadorToken,
 )
 from control_entes.core.tope_cuerpo import MiddlewareTopeCuerpo, TablaDeTopes
+from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.modules.actividad.api.rutas import router as router_actividad
 from control_entes.modules.auditoria.api.rutas import router as router_auditoria
+from control_entes.modules.auditoria.infraestructura.repositorio_bd import RepositorioAuditoriaBd
 from control_entes.modules.catalogos.api.rutas import router as router_catalogos
 from control_entes.modules.cruces.api.rutas import router as router_cruces
 from control_entes.modules.cuentas.api.rutas import router as router_cuentas
@@ -149,9 +153,11 @@ router_interruptor = APIRouter(tags=["interruptor"])
 async def interruptor(request: Request) -> EstadoInterruptor:
     """Lo lee la 3.0 al abrir y cada minuto, sin sesión y sin caché (``Cache-Control: no-store`` del intermedio de
     cabeceras). Lo fija ``CE_GRUPOS_API`` en el servidor: ningún usuario de la app puede encenderlo. Si esta ruta no
-    responde, la 3.0 deja todo apagado y sigue directo a Supabase."""
+    responde, la 3.0 deja todo apagado y sigue directo a Supabase. Con el monitor (B-53) solo aparecen los grupos que
+    además siguen encendidos: los que apagó el monitor o una persona no están."""
     config: Config = request.app.state.config
-    return EstadoInterruptor(grupos=dict(config.grupos_api))
+    monitor: Monitor | None = request.app.state.monitor
+    return EstadoInterruptor(grupos={g: m for g, m in config.grupos_api if monitor is None or monitor.activo(g)})
 
 
 @asynccontextmanager
@@ -163,9 +169,14 @@ async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
         # falla (y no arranca) si el rol no es ce_app o es privilegiado. Tamaño: CE_BD_POOL_MIN/MAX (AD-38)
         abierto_aqui = await crear_pool(config.bd_url, min_size=config.bd_pool_min, max_size=config.bd_pool_max)
         app.state.pool = abierto_aqui
+    monitor: Monitor | None = app.state.monitor
     try:
+        if monitor is not None:
+            await monitor.iniciar()
         yield
     finally:
+        if monitor is not None:
+            await monitor.detener()
         cerrar = getattr(app.state.verificador, "cerrar", None)
         if cerrar is not None:
             await cerrar()
@@ -191,6 +202,24 @@ def _funciones_de_config(config: Config) -> FuncionesServidor:
             raise RuntimeError("CE_FUNCIONES_MODO=supabase necesita CE_SUPABASE_URL y CE_SUPABASE_CLAVE_PUBLICABLE")
         return FuncionesSupabase.desde_proyecto(config.supabase_url, config.clave_publicable)
     return FuncionesNoConectadas()
+
+
+def _crear_monitor(app: FastAPI, config: Config) -> Monitor | None:
+    """B-53: ``None`` (nada instalado) salvo con ``CE_MONITOR_MODO=encendido``. Va aquí porque ``core`` no conoce los
+    módulos: la verificación es la misma consulta de ``POST /api/v1/auditoria/verificar``."""
+    if config.monitor is None:
+        return None
+
+    async def cadena_integra(sesion: Sesion) -> bool:
+        pool: asyncpg.Pool[asyncpg.Record] | None = app.state.pool
+        if pool is None:
+            raise RuntimeError("Sin base no se puede verificar la cadena")
+        resultado = await RepositorioAuditoriaBd(TransaccionesDeUsuario(pool, sesion)).verificar_cadena()
+        if resultado is None:
+            raise RuntimeError("La verificación de la cadena no devolvió resultado")
+        return resultado.ok
+
+    return Monitor(config.monitor, [g for g, _ in config.grupos_api], cadena_integra)
 
 
 def crear_app(
@@ -252,6 +281,10 @@ def crear_app(
     topes = TablaDeTopes(config.tope_cuerpo_bytes)
     app.state.topes_cuerpo = topes
     app.add_middleware(MiddlewareTopeCuerpo, tabla=topes)
+    # B-53: por dentro del CORS, para que el navegador pueda leer el 503 de un grupo apagado
+    app.state.monitor = _crear_monitor(app, config)
+    if app.state.monitor is not None:
+        app.add_middleware(MiddlewareMonitor, monitor=app.state.monitor)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(config.origenes_permitidos),
@@ -289,6 +322,8 @@ def crear_app(
         "Interruptor de la 3.0 (CE_GRUPOS_API): %s",
         ", ".join(f"{g}={m}" for g, m in config.grupos_api) or "todo apagado",
     )
+    if config.monitor is not None:
+        registrador.info("Monitor con apagado por grupo (CE_MONITOR_MODO): encendido")
     return app
 
 

@@ -504,7 +504,9 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     const seguro = (x: unknown) => (x as FalloBackend).seguroReintentar;
     expect(clasificar(401, { detail: 'x' }, false)).toBeInstanceOf(FalloBackend);
     expect(seguro(clasificar(401, { detail: 'x' }, false))).toBe(true);
-    expect(seguro(clasificar(503, null, false))).toBe(true);
+    expect(seguro(clasificar(503, { detail: 'x', codigo: 'red' }, false))).toBe(true);
+    expect(seguro(clasificar(503, null, false))).toBe(false); // de un intermediario: no se sabe si llegó (B-55)
+    expect(seguro(clasificar(504, { detail: 'x', codigo: 'red' }, false))).toBe(false);
     expect(seguro(clasificar(413, { detail: 'grande' }, false))).toBe(true);
     expect(seguro(clasificar(404, { detail: 'La dirección solicitada no existe.' }, false))).toBe(true);
     expect(seguro(clasificar(500, { detail: 'x' }, false))).toBe(false);

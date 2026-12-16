@@ -1,0 +1,78 @@
+"""B-53 contra PostgreSQL de PRUEBA: la cadena de auditoría se verifica de verdad, con la sesión del usuario y la lista
+blanca de SQL encendida, y una cadena alterada apaga solo el grupo que escribió."""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import asyncpg
+import httpx2
+import pytest
+
+from control_entes.core import monitor_estado
+from control_entes.core.config import ConfigMonitor
+from control_entes.core.monitor import Monitor
+from control_entes.main import crear_app
+from tests.ayudas import VerificadorSimulado, cabecera, token_de
+from tests.conftest import config_de_prueba
+from tests.integracion.preparar_bd import BaseDePrueba
+
+pytestmark = pytest.mark.anyio
+
+TEMAS = "/api/v1/cruces/temas"
+
+
+@pytest.fixture
+async def vigilada(
+    pool: asyncpg.Pool[asyncpg.Record], sql_revisado_como_en_produccion: None, tmp_path: Path
+) -> AsyncIterator[tuple[httpx2.AsyncClient, Monitor]]:
+    for grupo in ("lectura", "planes"):
+        monitor_estado.encender(tmp_path, grupo, "prueba")
+    config = dataclasses.replace(
+        config_de_prueba(),
+        grupos_api=(("lectura", "completo"), ("planes", "completo")),
+        monitor=ConfigMonitor(directorio=tmp_path, cadena_s=5),
+    )
+    app = crear_app(config, verificador=VerificadorSimulado(), pool=pool)
+    monitor: Monitor = app.state.monitor
+    await monitor.iniciar()  # el transporte ASGI no ejecuta el ciclo de vida
+    async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url="http://backend.prueba") as c:
+        yield c, monitor
+    await monitor.detener()
+
+
+async def _escribir_y_verificar(c: httpx2.AsyncClient, monitor: Monitor, base: BaseDePrueba) -> None:
+    monitor._verificar_desde = 0.0  # sin esperar el intervalo
+    r = await c.put(
+        TEMAS, headers=cabecera(token_de(base.cuentas["admin"].id)), json={"llave": "2026|1|2|Org", "tema": "Tema"}
+    )
+    assert r.status_code == 204, r.text
+    assert monitor._verificacion is not None
+    await monitor._verificacion
+
+
+async def test_cadena_integra_no_apaga_y_cadena_alterada_apaga_el_grupo_que_escribio(
+    vigilada: tuple[httpx2.AsyncClient, Monitor],
+    base: BaseDePrueba,
+    conexion_admin: asyncpg.Connection[asyncpg.Record],
+) -> None:
+    c, monitor = vigilada
+    await _escribir_y_verificar(c, monitor, base)
+    assert not monitor._grupos["lectura"].sin_verificar  # se verificó de verdad (si fallara, quedaría pendiente)
+    assert monitor.activo("lectura")
+
+    victima = int(await conexion_admin.fetchval("select id from public.audit_log order by id offset 1 limit 1"))
+    original = await conexion_admin.fetchval("select hash from public.audit_log where id = $1", victima)
+    await conexion_admin.execute("set session_replication_role = replica")
+    try:
+        await conexion_admin.execute("update public.audit_log set hash = repeat('0', 64) where id = $1", victima)
+        await _escribir_y_verificar(c, monitor, base)
+    finally:
+        await conexion_admin.execute("update public.audit_log set hash = $2 where id = $1", victima, original)
+        await conexion_admin.execute("reset session_replication_role")
+
+    assert (await c.get("/api/v1/interruptor")).json() == {"grupos": {"planes": "completo"}}
+    await monitor.revisar()
+    assert (await c.get("/api/v1/interruptor")).json() == {"grupos": {"planes": "completo"}}  # también desde el disco

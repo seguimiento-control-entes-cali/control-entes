@@ -242,7 +242,7 @@ def _error(estado: int, cuerpo: Any) -> ErrorApi:
     return exc.value
 
 
-_SIN_RESPUESTA = (503, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")
+_SIN_RESPUESTA = (504, "red", "La función del servidor no respondió; intente de nuevo en unos minutos.")
 _SESION = "Sesión no válida. Vuelve a ingresar."
 _SOLO_ADMIN = "Solo el Super administrador puede gestionar cuentas."
 _NO_DESPLEGADA = "La función gestion-cuentas no está desplegada en Supabase (ver docs/DESPLIEGUE.md)."
@@ -435,7 +435,7 @@ def test_con_servidor_local_un_error_trae_el_texto_de_la_funcion() -> None:
 def test_con_servidor_local_no_sigue_redirecciones(estado: int) -> None:
     """La redirección apunta al MISMO servidor (validador B-37): si el transporte la siguiera, el servidor anotaría una
     segunda petición con el token. Antes apuntaba a un puerto cerrado con 307 y no detectaba la mutación «seguir
-    redirecciones» (urllib no sigue un 307 de POST y el puerto cerrado da el mismo 503)."""
+    redirecciones» (urllib no sigue un 307 de POST y el puerto cerrado da el mismo 504)."""
 
     def atiende(h: BaseHTTPRequestHandler) -> None:
         if h.path.endswith("/robado"):
@@ -448,7 +448,7 @@ def test_con_servidor_local_no_sigue_redirecciones(estado: int) -> None:
         pytest.raises(ErrorApi) as exc,
     ):
         asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
-    assert exc.value.estado == 503
+    assert exc.value.estado == 504
     assert [r["ruta"] for r in recibidas] == ["/functions/v1/respaldo"]  # el token no viajó a ninguna otra dirección
 
 
@@ -458,7 +458,7 @@ def test_con_servidor_local_una_respuesta_enorme_se_corta() -> None:
         pytest.raises(ErrorApi) as exc,
     ):
         asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "avisos-planes", {}))
-    assert exc.value.estado == 503
+    assert exc.value.estado == 504
 
 
 def test_con_servidor_local_el_tiempo_agotado_no_cuelga(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -474,7 +474,7 @@ def test_con_servidor_local_el_tiempo_agotado_no_cuelga(monkeypatch: pytest.Monk
             asyncio.run(FuncionesSupabase(base, CLAVE).invocar(_usuario(), "respaldo", {}))
         # Medido ANTES de cerrar el servidor (que espera a que el manejador lento termine).
         assert time.monotonic() - inicio < 2.4
-    assert exc.value.estado == 503
+    assert exc.value.estado == 504
 
 
 # --- 4. Configuración y de punta a punta -----------------------------------------------------------------------------

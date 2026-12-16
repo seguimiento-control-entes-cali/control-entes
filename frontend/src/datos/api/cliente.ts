@@ -71,8 +71,9 @@ const codigoDe = (c: unknown): CodigoError =>
  * Decide si una respuesta con error es una regla de negocio (ErrorDatos) o un fallo del backend (FalloBackend).
  * Se marcan «seguras de repetir» las respuestas que el backend da ANTES de ejecutar nada: 401 (no pudo validar la
  * sesión), 404/405 de una RUTA que no existe, 413 (tope del cuerpo, se rechaza antes de leerlo), 422 de validación del
- * contrato (trae la lista `errores`) y 503 (no pudo tomar la base, el almacén o el servicio). Un 500 u otra respuesta
- * rara en una escritura NO es segura de repetir (no se sabe si quedó hecha).
+ * contrato (trae la lista `errores`) y 503 DEL PROPIO BACKEND (no pudo tomar la base, el almacén o el servicio, o el
+ * monitor apagó el grupo). Un 503 sin su código lo pone un intermediario (proxy) y pudo darse cuando la petición ya
+ * había llegado: ese, un 500, un 504 u otra respuesta rara en una escritura NO son seguros de repetir (B-55).
  */
 export function clasificar(
   estado: number,
@@ -82,7 +83,8 @@ export function clasificar(
   const detalle = typeof cuerpo?.detail === 'string' ? cuerpo.detail : '';
   const rutaInexistente = (estado === 404 && detalle === RUTA_INEXISTENTE) || estado === 405;
   const validacion = estado === 422 && Array.isArray(cuerpo?.errores);
-  if (estado === 401 || rutaInexistente || estado === 413 || validacion || estado === 503)
+  const noAtendida = estado === 503 && cuerpo?.codigo === 'red';
+  if (estado === 401 || rutaInexistente || estado === 413 || validacion || noAtendida)
     return new FalloBackend(`estado ${estado}`, estado, true);
   if (estado >= 500 || estado < 400 || !cuerpo || !detalle)
     return new FalloBackend(`estado ${estado}`, estado, lectura);
