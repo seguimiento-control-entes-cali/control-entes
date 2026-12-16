@@ -13,7 +13,7 @@ nombres ni celulares: las cuentas se nombran por su rol y los 8 primeros caracte
 
 **Resumen: 117 comprobaciones (26 en producción, 72 pasos de flujo en prueba más la comparación de conteos, 15 de servicios y 3 de GitHub); las 117 dan el resultado correcto (una, la 2.30, después de una prueba complementaria que
 explica la diferencia). No se encontró ningún error de SQL, ninguna recursión y ningún dato ajeno visible.
-Hallazgos: 0 altos, 0 medios, 4 bajos o informativos (sección 6).**
+Hallazgos: 0 altos, 0 medios, 5 bajos o informativos (sección 6).**
 
 ---
 
