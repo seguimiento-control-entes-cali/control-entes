@@ -125,3 +125,44 @@ GitHub Actions en el PR que ponga al día la rama): por verificar en esa CI.
   prohibida). Si se deshace el 39 o el 40, antes se deshace el 50 (README).
 - Por verificar en Supabase real (no se tocó): `storage.objects.owner` en subidas al depósito «archivo» (el 46 lo
   verificó para «soportes» y «archivo» en producción) y los mensajes en la 3.0.
+
+## 8. Segunda validación: puesta al día con 43, 49, 51, 52 y 53 (16-dic-2026, commit aac1649)
+
+Validador distinto del implementador y del primer validador. Sin tocar Supabase. **Veredicto: APROBADO**; el SQL no
+necesita cambios y la prueba queda reforzada por este validador.
+
+- **Cambio en el 50 desde 50e8e7b:** solo una frase del encabezado. Las huellas de las cuatro funciones coinciden con las
+  del propio script.
+- **Palabra que rechaza el conector:** 0 apariciones en el 50, `deshacer_50.sql` y `lectura_previa_50.sql`, comentarios
+  incluidos.
+- **Unión con main f023549:** la diferencia contra main solo contiene lo del 50. En README, REGISTRO_AGENTES y
+  ejecutar-pruebas se conserva todo lo de ambos lados. Regenerar el 00 y la huella no deja diferencias.
+- **Bases de hoy:** la prueba partía de una producción sin 52 ni 53 y con `pm_avisos`, que no es la real. Ahora parte de
+  producción (sin 24, 37 ni 50) y de `control-entes-prueba` (sin el 50). En las dos: «antes del 50», 12/12 true, repetible,
+  ninguna función, política ni disparador ajeno cambia, mismas filas en cada tabla, el flujo de dos firmas del 51 y la
+  importación funcionan, y `deshacer_50` da todo true y permite volver a aplicarlo.
+- **Salida (PGlite 0.5.15):** `integridad-planes-50` 503 verificaciones en UTC y en America/Bogota; con
+  `CE_PROBAR_COMO=antes`, 80 fallas (la prueba falla sin la corrección). En UTC: instalador 62, 51 354, rls 173,
+  rol-nulo-niega 130, permisos-planes-39-40 716, todas OK.
+
+Mutaciones propias (con las huellas del script recalculadas, para que no las delate la huella):
+
+| Id | Mutación | Prueba de aac1649 (bases corregidas) | Prueba reforzada |
+| --- | --- | --- | --- |
+| W1 | archivo: vale un objeto de cualquier depósito | **NO detectada** | detectada |
+| W2 | archivo: exige la carpeta del año (rompe el 51) | detectada por el flujo del 51 | detectada |
+| W3 | M-2: `daci_por` suelto no se conserva | detectada | detectada |
+| W4 | M-2: `obs_ci_at` suelto no se conserva | detectada | detectada |
+| W5 | A-1: no deja reasignar un hallazgo devuelto | **NO detectada** | detectada |
+| W6 | archivo: no cuenta participar solo con una acción | **NO detectada** | detectada |
+| W7 | archivo: no cuenta haber creado el plan | **NO detectada** | detectada |
+| W8 | importar: pierde el plan de origen que la dependencia sí ve | **NO detectada** | detectada |
+| W9 | importar: asigna a quien importa el hallazgo sin dependencia | detectada | detectada |
+| W10 | hallazgos: no deja pasar las funciones del módulo (bloquea enviar la formulación) | **NO detectada** | detectada |
+| W11 | acciones: no deja pasar las funciones del módulo | **NO detectada** | sin caso |
+| W12 | importar: deja `pm.interno` encendido al terminar | **NO detectada** | detectada |
+
+W11 queda sin caso en esta prueba: no se halló en ella una función del módulo cuyo resultado cambie con esa mutación.
+
+Por verificar en Supabase real: `storage.objects.owner` al subir al depósito «archivo» desde la 3.0, y los mensajes en
+pantalla.

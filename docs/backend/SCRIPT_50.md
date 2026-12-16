@@ -2,7 +2,7 @@
 
 Fecha: 8-dic-2026; puesto al día con main f023549 (scripts 43, 49, 51, 52 y 53) el 16-dic-2026. Rama
 `feat/script-50-integridad-planes`. Estado: validado por otro agente sobre ccf4d49 (`VALIDACION_SCRIPT_50.md`); la puesta
-al día (§9) está **SIN VALIDAR**; **sin ejecutar** en Supabase (ni `control-entes-prueba` ni producción).
+al día (§9) está validada por un segundo validador (misma ficha, §8); **sin ejecutar** en Supabase (ni `control-entes-prueba` ni producción).
 
 Archivos:
 
@@ -120,7 +120,7 @@ huella original al terminar. **12 de 12 detectadas**:
 
 ## 9. Convivencia con 43, 49, 51, 52 y 53 (puesta al día con main f023549)
 
-En producción están el 43, el 49 y el 51; faltan el 50, el 52 y el 53. Por eso el 50 se ejecuta **después** del 51. El cuerpo
+En producción y en `control-entes-prueba` están el 43, el 49, el 51, el 52 y el 53; el 50 se ejecuta **al final**. El cuerpo
 del 50 no cambió (solo una frase de su encabezado): ningún otro script toca lo que él cambia ni las guardas que reconoce.
 
 | Script | Qué toca | Cruce con el 50 |
@@ -131,10 +131,11 @@ del 50 no cambió (solo una frase de su encabezado): ningún otro script toca lo
 | 52 | `config` (dos disparadores de auditoría) | Ninguno |
 | 53 | Tabla `descargas` y `registrar_descarga` | Ninguno |
 
-Lo comprueba la última sección de `tests/integridad-planes-50.test.mjs`, que parte de la base de producción (instalador sin
-50, 52 ni 53): lectura previa «antes del 50», 50 en true, huellas de las demás funciones, políticas y disparadores iguales,
-la batería completa, el flujo del 51 (carga el secretario, el enlace o el Super administrador; registra Control Interno),
-52 y 53 encima, repetición de 49, 51 y 50, y `deshacer_50`.
+Lo comprueba la última sección de `tests/integridad-planes-50.test.mjs`, que parte de dos bases: producción (instalador
+sin 24, 37 ni 50: no tiene `pm_avisos` ni `ce_app`) y `control-entes-prueba` (sin el 50). En cada una: lectura previa
+«antes del 50», 50 en true, huellas de las demás funciones, políticas y disparadores iguales, mismas filas por tabla, la
+batería completa, el flujo del 51 (carga el secretario, el enlace o el Super administrador; registra Control Interno),
+repetición de 52, 53, 49, 51 y 50, y `deshacer_50`.
 
 Si en el futuro se endurece la regla de la ruta (por ejemplo, exigir la carpeta del año), el 51 dejaría de poder cargar el
 plan firmado: la prueba lo detecta.

@@ -286,6 +286,7 @@ este agente).
 | 8-dic-2026 | Implementador | Opus | Rediseñar el registro de la suscripción con las dos firmas del PM_01 (ordenador del gasto y Alcalde) y el plan firmado que carga la dependencia: script 51, 3.0, pruebas y documentos | `feat/suscripcion-dos-firmas` |
 | 9-dic-2026 | Validador | Opus | Validar el PR #162 (script 51, dos firmas del PM_01 y plan firmado): puesta al día con main, 26 mutaciones en PGlite, regla H3 agregada al 51, 3.0 sin el 51 y formulario «Editar plan», backend; informe en VALIDACION_PR_162.md | PR #162 |
 | 16-dic-2026 | Implementador | Opus | Poner al día el script 50 con main f023549 (43, 49, 51, 52 y 53): choques, 00 y huella regenerados y prueba de convivencia desde la base de producción | PR #158 |
+| 16-dic-2026 | Validador | Opus | Validar la puesta al día del script 50: bases de producción (sin 24 ni 37) y de prueba, 12 mutaciones propias, prueba reforzada a 503 verificaciones | PR #158 |
 
 ## Excluido (no es de este proyecto)
 

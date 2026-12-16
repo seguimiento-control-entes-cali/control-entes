@@ -8,7 +8,8 @@
    corrección); con CE_LISTAR_FALLAS=1 las lista todas en vez de detenerse en la primera.
    storage.objects se simula como en tests/soporte-path-propio-47.test.mjs: «subir» es un INSERT con owner = auth.uid().
    Además: repetición, reversa, volver a aplicar, protección (versión desconocida: se detiene sin cambiar nada) y
-   convivencia con 43, 49, 51, 52 y 53 desde la base de producción (43, 49 y 51 aplicados; 52 y 53 todavía no).
+   convivencia con 43, 49, 51, 52 y 53 desde las bases de hoy: producción (sin 24, 37 ni 50: no tiene pm_avisos ni ce_app) y
+   control-entes-prueba (con 24 y 37, sin 50).
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
 import { abrirPglite, instaladorSin, leerScript, leerConsulta, ejecutarYVerificar } from './ayuda-pglite.mjs';
@@ -76,8 +77,9 @@ const M = {
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 50 (' + modo + ')');
-  // «produccion»: lo que hay hoy en Supabase de producción (43, 49 y 51 aplicados; 50, 52 y 53 todavía no)
-  const faltan = { antes: ['50'], produccion: ['50', '52', '53'] }[modo];
+  // Lo que hay hoy en Supabase, con 43, 49, 51, 52 y 53 ya puestos: «produccion» no tiene el 24 (tabla pm_avisos) ni el 37
+  // (rol ce_app); «prueba» (control-entes-prueba) sí
+  const faltan = { antes: ['50'], produccion: ['24', '37', '50'], prueba: ['50'] }[modo];
   await d.exec(CON_50 && faltan ? instaladorSin(faltan) : INSTALADOR);
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   await d.exec('create unique index bucketid_objname on storage.objects (bucket_id, name)');
@@ -215,6 +217,9 @@ async function bateria(d) {
   // Validador del 50: también con el hallazgo ENVIADO (no solo validado); el paso sin usuario lo pone en «enviado»
   r = await flujo(d, [['sql', `update public.pm_hallazgos set formulacion_estado = 'enviado' where id = '${H3}'`], HALL('ci', H3, `dependencia_id = ${DEP.A}`)]);
   chk('A-1 (validador) Control Interno cambia la dependencia de un hallazgo ENVIADO', res(r[1]), E(1, M.dep));
+  // Segundo validador: «devuelto» sí se puede reasignar (la regla no se queda solo con «borrador»)
+  r = await flujo(d, [['sql', `update public.pm_hallazgos set formulacion_estado = 'devuelto' where id = '${H3}'`], HALL('ci', H3, `dependencia_id = ${DEP.A}`)]);
+  chk('A-1 (sigue) Control Interno reasigna un hallazgo DEVUELTO', res(r[1]), 1);
 
   // ---------------- A-2 · el texto de la Contraloría y el plan ----------------
   const textos = [
@@ -244,6 +249,15 @@ async function bateria(d) {
   r = await flujo(d, [HALL('ci', H2, `descripcion = 'Corrección de un error de digitación'`), HALL('ci', H2, `eval_cgsc = 'efectiva', eval_cgsc_obs = 'ok'`)]);
   chk('A-2 (sigue, decisión de Erika) Control Interno corrige la descripción de un hallazgo validado', res(r[0]), 1);
   chk('A-2 (sigue) Control Interno registra la evaluación de la Contraloría', res(r[1]), 1);
+
+  // Segundo validador: las funciones del módulo siguen pasando (la dependencia envía su formulación: cambia formulacion_estado)
+  r = await flujo(d, [
+    HALL('secA', H1, `causa_metodo = 'cinco_porques', causa_raiz = 'Falta de control', causa_detalle = '{"p1":"x"}'`),
+    ['sql', `update public.pm_acciones set unidad_medida = 'Porcentaje', responsable = 'Líder ficticio', meta = 'Meta', fuente_verificacion = 'Acta' where hallazgo_id = '${H1}'`],
+    ['secA', `select public.pm_enviar_formulacion('${H1}')`],
+    LEER(`select formulacion_estado as v from public.pm_hallazgos where id = '${H1}'`)
+  ]);
+  chk('A-2 (sigue) la dependencia envía su formulación a Control Interno', [r[2].error ?? 'ok', res(r[3])], ['ok', 'enviado']);
 
   // ---------------- A-3 · mover acciones ----------------
   r = await flujo(d, [ACC('secA', AC1, `hallazgo_id = '${H2}'`)]);
@@ -354,6 +368,34 @@ async function bateria(d) {
   r = await flujo(d, [SUBIR('secA', propia3), DOC('secA', P1, propia3, REQ_A), VE_ARCHIVO('secA', propia3)]);
   chk('B-1 (sigue, camino de la app) la dependencia sube y registra su documento con su requerimiento', res(r[1]), 1);
   chk('B-1 (sigue) y lo ve', res(r[2]), 1);
+  // Segundo validador: el objeto debe estar en el depósito «archivo» (no basta uno propio con la misma ruta en otro)
+  const enSoportes = `${P1}/2026/en-soportes.pdf`;
+  r = await flujo(d, [['sql', `insert into storage.objects (bucket_id, name, owner) values ('soportes', $1, $2)`, [enSoportes, U.secA[0]]], DOC('secA', P1, enSoportes)]);
+  chk('B-1 la dependencia registra la ruta de un archivo suyo que está en otro depósito', res(r[1]), E(1, M.docRuta));
+  // … y participar por una sola acción o por haber creado el plan también vale (mismo criterio de pm_planes_read)
+  const porAccion = `${P2}/2026/por-accion.pdf`;
+  r = await flujo(d, [
+    ['sql', `insert into storage.objects (bucket_id, name, owner) values ('archivo', $1, $2)`, [porAccion, U.secA[0]]],
+    [
+      'sql',
+      `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+       values ('${P2}', '${H5}', ${DEP.A}, 'PRUEBA · acción de A en un hallazgo de B', '2026-02-01', '2026-12-31')`
+    ],
+    DOC('secA', P2, porAccion)
+  ]);
+  chk('B-1 (sigue) la dependencia registra un documento de un plan en el que solo tiene una acción', res(r[2]), 1);
+  const P4 = id(4);
+  const propio = `${P4}/2026/plan-propio.pdf`;
+  r = await flujo(d, [
+    [
+      'sql',
+      `insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, estado, numero_informe, created_by)
+       values ('${P4}', 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan 4 del 50', '2026-01-15', 'formulacion', 'INF-50-4', '${U.secA[0]}')`
+    ],
+    ['sql', `insert into storage.objects (bucket_id, name, owner) values ('archivo', $1, $2)`, [propio, U.secA[0]]],
+    DOC('secA', P4, propio)
+  ]);
+  chk('B-1 (sigue) la dependencia registra un documento del plan que ella creó (aún sin hallazgos suyos)', res(r[2]), 1);
   r = await flujo(d, [DOC('ci', P2, `${P2}/2026/cualquiera.pdf`, REQ_B)]);
   chk('B-1 (sigue) Control Interno registra documentos como hoy', res(r[0]), 1);
 
@@ -368,17 +410,19 @@ async function bateria(d) {
     IMPORTAR('secA', 'INF-50-IMP-A', { requerimiento_id: REQ_B, plan_origen_id: P2 }, hallImport),
     LEER(`select string_agg(numero || ':' || coalesce(dependencia_id::text, 'sin'), ',' order by numero) as v from public.pm_hallazgos where plan_id = ${deImport('INF-50-IMP-A')}`),
     LEER(`select coalesce(requerimiento_id::text, 'sin') || ' ' || coalesce(plan_origen_id::text, 'sin') as v from public.pm_planes where numero_informe = 'INF-50-IMP-A'`),
-    LEER(`select count(*)::int as v from public.pm_acciones where plan_id = ${deImport('INF-50-IMP-A')}`)
+    LEER(`select count(*)::int as v from public.pm_acciones where plan_id = ${deImport('INF-50-IMP-A')}`),
+    HALL('secA', H1, `plan_id = '${P2}'`)
   ]);
+  chk('B-2 tras importar, las reglas siguen puestas en la misma transacción', res(r[4]), E(1, M.plan));
   chk('B-2 (control) la dependencia importa el informe', res(r[0]), true);
   chk('B-2 el hallazgo asignado a OTRA dependencia queda sin dependencia (lo asigna Control Interno)', res(r[1]), E(`1:${DEP.B},2:${DEP.A},3:sin`, `1:sin,2:${DEP.A},3:sin`));
   chk('B-2 requerimiento y plan de origen que la dependencia no ve', res(r[2]), E(`${REQ_B} ${P2}`, 'sin sin'));
   chk('B-2 (sigue, 39) solo se traen las acciones propias', res(r[3]), 1);
   r = await flujo(d, [
-    IMPORTAR('secA', 'INF-50-IMP-A2', { requerimiento_id: REQ_A }, [hallImport[1]]),
-    LEER(`select coalesce(requerimiento_id::text, 'sin') as v from public.pm_planes where numero_informe = 'INF-50-IMP-A2'`)
+    IMPORTAR('secA', 'INF-50-IMP-A2', { requerimiento_id: REQ_A, plan_origen_id: P1 }, [hallImport[1]]),
+    LEER(`select coalesce(requerimiento_id::text, 'sin') || ' ' || coalesce(plan_origen_id::text, 'sin') as v from public.pm_planes where numero_informe = 'INF-50-IMP-A2'`)
   ]);
-  chk('B-2 (sigue) la dependencia enlaza su propio requerimiento', res(r[1]), REQ_A);
+  chk('B-2 (sigue) la dependencia enlaza su propio requerimiento y un plan de origen que ve', res(r[1]), `${REQ_A} ${P1}`);
   r = await flujo(d, [
     IMPORTAR('admin', 'INF-50-IMP-ADM', { estado: 'en_ejecucion', requerimiento_id: REQ_B, plan_origen_id: P2 }, [
       { ...hallImport[0], acciones: [{ ...hallImport[0].acciones[0], avance: 40, fecha_corte: '2026-06-30' }] }
@@ -464,8 +508,8 @@ for (const modo of CON_50 ? ['antes', 'con50'] : ['antes']) {
 }
 
 /* ---- Convivencia con 43, 49, 51, 52 y 53 ----
-   En producción están aplicados el 43, el 49 y el 51 y el 50 se ejecuta DESPUÉS (CLAUDE.md); el 52 y el 53 pueden ir antes o
-   después. Se parte de esa base: el 50 la reconoce, no cambia ninguna función, política ni disparador ajeno, la dependencia
+   En Supabase están aplicados el 43, el 49, el 51, el 52 y el 53, y el 50 se ejecuta AL FINAL, primero en la base de prueba y
+   luego en producción. Se parte de cada una de esas dos bases: el 50 la reconoce, no cambia ninguna función, política ni disparador ajeno, la dependencia
    sigue cargando el plan firmado del 51 (que inserta en archivo_documentos y por eso pasa por la guarda B-1) y los demás
    scripts se pueden instalar o repetir encima. */
 async function todoTrue(d, sql, nombre) {
@@ -488,23 +532,40 @@ const ajeno = async d =>
     order by 1`)
   ).rows;
 
-if (CON_50 && !probarComo) {
-  const d = await nuevaBase('produccion');
-  modoBase = 'produccion+50';
+// Cuántas filas tiene cada tabla de public (el 50 no cambia datos ni deja restos de sus autopruebas)
+const conteos = async d => {
+  const tablas = (await d.query(`select tablename from pg_tables where schemaname = 'public' order by 1`)).rows;
+  const c = {};
+  for (const { tablename } of tablas) c[tablename] = (await d.query(`select count(*)::int as n from public."${tablename}"`)).rows[0].n;
+  return c;
+};
+
+for (const base of CON_50 && !probarComo ? ['produccion', 'prueba'] : []) {
+  const d = await nuevaBase(base);
+  modoBase = base + '+50';
   modoEsperado = 'con50';
   const previo = (
     await d.query(`select to_regprocedure('public.pm_planes_suscripcion_guard()') is not null as s43,
       (select qual like '%SELECT%' from pg_policies where tablename = 'pm_hallazgos' and policyname = 'pm_hall_read') as s49,
       to_regprocedure('public.pm_planes_firmas_guard()') is not null as s51,
-      not exists (select 1 from pg_trigger where tgname = 'trg_audit_config') as sin52,
-      to_regclass('public.descargas') is null as sin53,
+      exists (select 1 from pg_trigger where tgname = 'trg_audit_config') as s52,
+      to_regclass('public.descargas') is not null as s53,
+      to_regclass('public.pm_avisos') is not null as s24,
+      exists (select 1 from pg_roles where rolname = 'ce_app') as s37,
       to_regprocedure('public.pm_hallazgos_integridad_guard()') is null as sin50`)
   ).rows[0];
-  eq(previo, { s43: true, s49: true, s51: true, sin52: true, sin53: true, sin50: true }, 'la base es la de producción: con 43, 49 y 51, sin 50, 52 ni 53');
+  const deLaPrueba = base === 'prueba';
+  eq(
+    previo,
+    { s43: true, s49: true, s51: true, s52: true, s53: true, s24: deLaPrueba, s37: deLaPrueba, sin50: true },
+    `la base ${base} es la de hoy: con 43, 49, 51, 52 y 53, sin el 50`
+  );
   const antes = await ajeno(d);
-  eq(await estadoLectura(d), 'antes del 50', 'la lectura previa reconoce la base de producción');
-  await todoTrue(d, SCRIPT_50, 'el 50 sobre la base de producción');
-  eq(await ajeno(d), antes, 'el 50 no cambia funciones, políticas ni disparadores de otros scripts (43, 49 y 51 incluidos)');
+  const filas = await conteos(d);
+  eq(await estadoLectura(d), 'antes del 50', `la lectura previa reconoce la base ${base}`);
+  await todoTrue(d, SCRIPT_50, `el 50 sobre la base ${base}`);
+  eq(await ajeno(d), antes, `el 50 no cambia funciones, políticas ni disparadores de otros scripts (base ${base})`);
+  eq(await conteos(d), filas, `el 50 no agrega ni quita filas (base ${base})`);
   await bateria(d);
 
   // El flujo del 51 con el 50 puesto: la dependencia carga el PDF firmado y Control Interno registra la suscripción
@@ -538,9 +599,9 @@ if (CON_50 && !probarComo) {
       `51 con el 50 (${cuando}): siguen los mensajes del 51 y la dependencia no registra un PDF firmado que no subió`
     );
   };
-  await flujo51('base de producción');
+  await flujo51('base ' + base);
 
-  // Después se instalan el 52 y el 53, y el 49, el 51 y el 50 se repiten encima. El 43 no se repite con el 51 puesto
+  // Después se repiten encima el 52, el 53, el 49, el 51 y el 50. El 43 no se repite con el 51 puesto
   // (con o sin el 50: su autoprueba suscribe un PM_01 sin la segunda firma y el 51 la rechaza): se repite abajo, sin el 51
   for (const s of [
     '52_auditoria_configuracion.sql',
@@ -552,8 +613,8 @@ if (CON_50 && !probarComo) {
     await todoTrue(d, leerScript(s), `${s} con el 50 puesto`);
   }
   const completa = await ajeno(d);
-  eq(await estadoLectura(d), 'con el 50', 'con 52 y 53 encima, la lectura previa dice «con el 50»');
-  await flujo51('con 52 y 53');
+  eq(await estadoLectura(d), 'con el 50', 'con los demás repetidos encima, la lectura previa dice «con el 50»');
+  await flujo51('con los demás repetidos');
   // La reversa del 50 no toca lo de los demás, y el 50 vuelve a entrar
   await todoTrue(d, DESHACER_50, 'deshacer_50 con 43, 49, 51, 52 y 53');
   eq(await ajeno(d), completa, 'deshacer_50 no cambia nada de los otros scripts');
