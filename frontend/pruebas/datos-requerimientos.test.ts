@@ -153,7 +153,7 @@ describe('cerrar · Supabase simulado', () => {
       },
       rpc: (f: string, a: Record<string, unknown>) => {
         llamadas.push(`rpc ${f} ${String(a.p_orfeo)} ${String(a.p_path)} ${String(a.p_hash).length}`);
-        return Promise.resolve({ error: errorRpc ? { message: errorRpc } : null });
+        return Promise.resolve({ error: errorRpc ? { message: errorRpc, code: 'P0001' } : null });
       }
     };
     return {

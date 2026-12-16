@@ -141,11 +141,12 @@ function sinCelularOculto<T extends { telefono: string }>(
   return resto;
 }
 
-/** La llamada se quedó sin respuesta (se cayó la red): no se sabe si la base alcanzó a hacerla. */
-const sinRespuesta = (e: { message: string }) =>
-  /failed to fetch|fetch failed|networkerror|load failed|network request failed|timeouterror|aborterror/i.test(
-    e.message
-  );
+/**
+ * ¿La base rechazó la operación con seguridad (y por eso no quedó nada guardado)? Solo si respondió con su propio código:
+ * uno de PostgreSQL (P0001, 23505, 42501…) o uno de la API sobre la petición (PGRST1xx a PGRST3xx). Sin código (se cayó la
+ * red, el servidor intermedio cortó la espera) o con uno de conexión (clases 08 y 57P, PGRST0xx) no se sabe si alcanzó.
+ */
+const rechazoSeguro = (e: { code?: string }) => /^(?!08|57P)[0-9A-Z]{5}$|^PGRST[1-3]\d\d$/.test(e.code ?? '');
 
 /** Errores de requerimientos con los mismos textos de la 2.x (dbErr de src/js/04-capa-de-datos.js). */
 export function errorRequerimiento(error: { message: string }): ErrorDatos {
@@ -228,10 +229,10 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
    * «archivo» y solo al Super administrador (archivo_borrar, 20_norma_cgsc_y_memoria.sql:169); en «soportes» no hay
    * política de DELETE: nadie puede, y el borrado responde bien sin borrar nada. Por eso, ANTES de subir, se revisa el
    * estado que la base va a exigir (revisarCierre, revisarAvance, revisarPlanFirmado y revisarDocumentoNuevo).
-   * Si se cayó la red no se borra: la base pudo alcanzar a registrar el archivo y quedaría una ficha sin su PDF.
+   * Si no es seguro que la base la rechazó, no se borra: pudo alcanzar a registrar el archivo y quedaría sin su PDF.
    */
-  async function borrarSubida(deposito: 'soportes' | 'archivo', path: string, error: { message: string }) {
-    if (sinRespuesta(error)) return;
+  async function borrarSubida(deposito: 'soportes' | 'archivo', path: string, error: { code?: string }) {
+    if (!rechazoSeguro(error)) return;
     await sb.storage.from(deposito).remove([path]);
   }
 
@@ -1005,12 +1006,14 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
                 )
               : new ErrorDatos('otro', 'Solo se borra definitivamente un documento que está en la papelera');
         }
-        const { error } = await sb.storage.from('archivo').remove([d.path]);
+        const { data: borrados, error } = await sb.storage.from('archivo').remove([d.path]);
         if (error)
           throw new ErrorDatos(
             'otro',
             'El documento se quitó de la lista, pero no se pudo borrar su archivo. Pulse de nuevo «Eliminar definitivamente» para terminar.'
           );
+        // Ni ficha ni archivo: ya no existía o la cuenta dejó de tener permiso (el depósito tampoco da error). No se hizo nada
+        if (!r.data?.length && !borrados?.length) exigirFila(r, errorPlanes, 'eliminó');
       },
       async resolverProrroga(id, estado, radicado, fecha) {
         const { error } = await sb.rpc(
@@ -1033,6 +1036,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
             const { data, error } = await sb
               .from(tabla as never)
               .select(cols)
+              .order('id') // sin un orden fijo, una página puede repetir o saltarse filas
               .range(desde, desde + 999);
             if (error) return todo;
             todo = todo.concat((data ?? []) as T[]);

@@ -18,6 +18,7 @@ interface Opciones {
 function base(tablas: Record<string, Fila[]>, o: Opciones = {}) {
   const log: string[] = [];
   const archivos = new Set<string>();
+  let paginas = 0;
   const consulta = (tabla: string) => {
     let op: 'leer' | 'insert' | 'update' | 'delete' | 'upsert' = 'leer',
       cambio: Fila = {},
@@ -46,6 +47,8 @@ function base(tablas: Record<string, Fila[]>, o: Opciones = {}) {
         return { data: devolver ? sel : null, error: null };
       }
       if (orden) sel = [...sel].sort((a, b) => (String(a[orden]) < String(b[orden]) ? -1 : 1));
+      // Sin un orden fijo, PostgreSQL puede dar las filas en otro orden en cada página
+      else if (rango) sel = [...sel.slice(paginas), ...sel.slice(0, paginas++)];
       if (rango) sel = sel.slice(rango[0], rango[1] + 1);
       return { data: sel.slice(0, Math.min(max, 1000)), error: null };
     };
@@ -83,8 +86,9 @@ function base(tablas: Record<string, Fila[]>, o: Opciones = {}) {
           log.push('borrar ' + b);
           if (o.errorBorrarArchivo)
             return Promise.resolve({ data: null, error: { message: o.errorBorrarArchivo } });
-          for (const p of l) archivos.delete(p);
-          return Promise.resolve({ data: l.map(name => ({ name })), error: null });
+          // Como el depósito real: lo que no existe o no se puede borrar no da error, solo no vuelve en la lista
+          const borrados = o.sinPermiso?.includes('storage') ? [] : l.filter(p => archivos.delete(p));
+          return Promise.resolve({ data: borrados.map(name => ({ name })), error: null });
         }
       })
     }
@@ -257,6 +261,99 @@ describe('D-02 · se revisa antes de subir el PDF, para no dejarlo suelto', () =
   });
 });
 
+describe('D-02 · el PDF subido solo se borra si es seguro que la base lo rechazó', () => {
+  const avance = { fecha_corte: '2026-12-01', cantidad: 1, descripcion: 'Avance', radicado_orfeo: '' };
+  const tablas = () => ({
+    requerimientos: [{ id: 'r1', estado: 'abierto' }],
+    pm_planes: [{ id: 'p', estado: 'en_ejecucion', formato: 'PM_01_CGSC' }],
+    pm_hallazgos: [{ id: 'h', plan_id: 'p', formulacion_estado: 'validado' }],
+    pm_acciones: [{ id: 'a', plan_id: 'p', hallazgo_id: 'h' }]
+  });
+  type D = ReturnType<typeof base>['d'];
+  const subidas: [string, string, string, (d: D) => Promise<unknown>, string][] = [
+    [
+      'cierre',
+      'cerrar_requerimiento',
+      'soportes',
+      d =>
+        d.requerimientos.cerrar(
+          { id: 'r1', radicado: '2026EE1', vigencia: 2026 },
+          '2026411010000001',
+          '2026-12-01',
+          pdf
+        ),
+      'en_ejecucion'
+    ],
+    [
+      'avance',
+      'pm_reportar_avance',
+      'soportes',
+      d => d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, pdf),
+      'en_ejecucion'
+    ],
+    [
+      'plan firmado',
+      'pm_cargar_plan_firmado',
+      'archivo',
+      d => d.planes.cargarPlanFirmado('p', pdf, 'Persona Ficticia'),
+      'formulacion'
+    ],
+    [
+      'documento',
+      'archivo_documentos',
+      'archivo',
+      d => d.planes.subirDocumento(pdf, { plan_id: 'p', tipo: 'otro' }),
+      'en_ejecucion'
+    ]
+  ];
+  it.each(subidas)('%s', async (_n, operacion, deposito, hacer, estado) => {
+    const con = (error: { message: string; code?: string }) => {
+      const t = tablas();
+      t.pm_planes = [{ id: 'p', estado, formato: 'PM_01_CGSC' }];
+      return base(t, { errores: { [operacion]: error } });
+    };
+    for (const code of ['P0001', '42501', '23505', 'PGRST202']) {
+      const b = con({ message: 'La base dijo que no', code });
+      await expect(hacer(b.d), code).rejects.toThrow('La base dijo que no');
+      expect(b.log.at(-1), code).toBe('borrar ' + deposito);
+      expect(b.archivos.size, code).toBe(0);
+    }
+    // Red caída, espera cortada por un servidor intermedio o conexión perdida: la base pudo alcanzar a registrarlo
+    for (const error of [
+      { message: 'TypeError: Failed to fetch', code: '' },
+      { message: 'upstream request timeout' },
+      { message: 'server closed the connection', code: '08006' },
+      { message: 'terminating connection', code: '57P01' },
+      { message: 'Database client error. Retrying the connection.', code: 'PGRST001' }
+    ]) {
+      const b = con(error);
+      await expect(hacer(b.d), error.message).rejects.toThrow();
+      expect(b.archivos.size, error.message).toBe(1);
+    }
+  });
+  it('lo que la cuenta no puede ver o leer no bloquea: decide la base', async () => {
+    // El hallazgo ajeno no se ve; las lecturas fallan; un avance sin PDF no se revisa antes
+    const sinHallazgo = base({ ...tablas(), pm_hallazgos: [] });
+    await sinHallazgo.d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, pdf);
+    expect(sinHallazgo.log).toEqual(['subir soportes', 'rpc pm_reportar_avance']);
+    const ciega = base(
+      {},
+      { ilegibles: ['pm_acciones', 'pm_planes', 'pm_hallazgos', 'pm_avances', 'requerimientos'] }
+    );
+    await ciega.d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, pdf);
+    await ciega.d.planes.cargarPlanFirmado('p', pdf, 'Persona Ficticia');
+    await ciega.d.planes.subirDocumento(pdf, { plan_id: 'p', requerimiento_id: 'r1', tipo: 'otro' });
+    expect(ciega.archivos.size).toBe(3);
+    const sinPdf = base({});
+    await sinPdf.d.planes.reportar({ id: 'a', plan_id: 'p' }, avance, null);
+    expect(sinPdf.log).toEqual(['rpc pm_reportar_avance']);
+    // El F14 de la CGR no lleva ordenador del gasto
+    const f14 = base({ pm_planes: [{ id: 'p', estado: 'formulacion', formato: 'F14_CGR' }] });
+    await f14.d.planes.cargarPlanFirmado('p', pdf, '');
+    expect(f14.archivos.size).toBe(1);
+  });
+});
+
 describe('D-03 · borrar definitivamente: primero la ficha y después el archivo', () => {
   const doc = { id: 'd', path: 'p/2026/a.pdf' } as Parameters<
     ReturnType<typeof base>['d']['planes']['purgarDocumento']
@@ -283,6 +380,22 @@ describe('D-03 · borrar definitivamente: primero la ficha y después el archivo
     delete o.errorBorrarArchivo;
     await b.d.planes.purgarDocumento(doc);
     expect(b.archivos.size).toBe(0);
+    expect(b.log.map(l => l.split(' ').slice(0, 2).join(' '))).toEqual([
+      'delete archivo_documentos',
+      'borrar archivo',
+      'delete archivo_documentos',
+      'borrar archivo'
+    ]);
+  });
+});
+
+describe('D-03 · cuenta que perdió el permiso', () => {
+  it('si no ve la ficha ni puede borrar el archivo, no dice que se eliminó', async () => {
+    const b = base({}, { sinPermiso: ['storage'] });
+    b.archivos.add('p/2026/a.pdf');
+    const doc = { id: 'd', path: 'p/2026/a.pdf' } as Parameters<typeof b.d.planes.purgarDocumento>[0];
+    await expect(b.d.planes.purgarDocumento(doc)).rejects.toThrow(SIN_EFECTO);
+    expect(b.archivos.size).toBe(1);
   });
 });
 
@@ -295,6 +408,15 @@ describe('D-04 · temas y revisiones completos, aunque pasen de 1000', () => {
     });
     expect(Object.keys(await b.d.cruces.temasManuales())).toHaveLength(n);
     expect(Object.keys(await b.d.cruces.revisiones())).toHaveLength(n);
+    const justas = base({ tema_manual: Array.from({ length: 1000 }, (_, i) => ({ row_key: 'k' + i })) });
+    expect(Object.keys(await justas.d.cruces.temasManuales())).toHaveLength(1000);
+  });
+  it('el inventario de archivos también sale completo', async () => {
+    const b = base({
+      pm_avances: Array.from({ length: 2300 }, (_, i) => ({ id: 'v' + i, soporte_path: 's' + i }))
+    });
+    const rutas = (await b.d.planes.inventarioArchivos()).map(x => x.path);
+    expect(new Set(rutas).size).toBe(2300);
   });
 });
 
@@ -341,6 +463,17 @@ describe('celular oculto · nunca se escribe de vuelta', () => {
     await b.d.directorio.guardar({ ...fila, telefono: '573001112233' });
     await b.d.directorio.guardar({ ...fila, telefono: '' });
     expect(b.log.slice(-2).map(l => /"telefono":"(\d*)"/.exec(l)?.[1])).toEqual(['573001112233', '']);
+  });
+  it('registrar una notificación no guarda el número oculto; el completo sí', async () => {
+    const b = base({});
+    const n = { org: 'O', n: 1, nombre: 'P', correo: '', tpl: 't', canal: 'correo', texto: '' };
+    const registrar = (tel: string) =>
+      b.d.actividad.registrarNotificacion({ ...n, tel } as unknown as Parameters<
+        typeof b.d.actividad.registrarNotificacion
+      >[0]);
+    await registrar('********5566');
+    await registrar('573001112233');
+    expect(b.log.map(l => /"telefono":"([^"]*)"/.exec(l)?.[1])).toEqual(['', '573001112233']);
   });
   it('por el backend: no se envía y lo explica', async () => {
     const llamadas: unknown[] = [];

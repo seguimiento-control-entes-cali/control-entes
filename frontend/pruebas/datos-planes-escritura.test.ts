@@ -289,7 +289,7 @@ describe('planes · escritura con Supabase simulado', () => {
   });
 
   it('si el registro falla, borra el PDF subido', async () => {
-    const s = simulado({ message: 'Esta acción ya tiene un avance pendiente de validar' });
+    const s = simulado({ message: 'Esta acción ya tiene un avance pendiente de validar', code: 'P0001' });
     await expect(s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1), pdf('%PDF'))).rejects.toThrow();
     expect(s.log.at(-1)).toMatch(/^remove soportes\/pm\/pm-9\/a-9_\d+\.pdf$/);
   });

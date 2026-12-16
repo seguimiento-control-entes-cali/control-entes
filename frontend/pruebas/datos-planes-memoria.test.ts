@@ -160,7 +160,7 @@ describe('memoria · Supabase simulado', () => {
           single: () =>
             Promise.resolve(
               fallaInsert
-                ? { data: null, error: { message: 'permiso denegado' } }
+                ? { data: null, error: { message: 'permiso denegado', code: '42501' } }
                 : { data: { id: 'doc-1' }, error: null }
             ),
           eq: (c: string, v: string) => (

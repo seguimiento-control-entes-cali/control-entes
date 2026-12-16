@@ -95,7 +95,11 @@ describe('inventario de archivos', () => {
     };
     const sb = {
       from: (t: string) => {
-        const q = { select: () => q, range: () => Promise.resolve({ data: filas[t] ?? [], error: null }) };
+        const q = {
+          select: () => q,
+          order: () => q,
+          range: () => Promise.resolve({ data: filas[t] ?? [], error: null })
+        };
         return q;
       },
       rpc: () => Promise.resolve({ data: 1, error: null }),
