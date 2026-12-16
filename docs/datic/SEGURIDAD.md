@@ -15,7 +15,7 @@
   disparadores (47 en tablas de `public`, la cifra de `supabase/huella_esquema.json` para los scripts 01 a 51, y 1 sobre
   `auth.users`, `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 47 + 1). Las 60 políticas de tablas
   y las 13 de archivos (73) siguen siendo las de la huella y de `00_instalar_todo.sql`. Con los scripts 52 y 53, que el
-  instalador ya incluye, la huella sube a 28 tablas, 62 políticas de tablas y 51 disparadores (54 con el script 50) en tablas de `public`
+  instalador ya incluye, la huella sube a 28 tablas y 62 políticas de tablas, y con el script 50 llega a 54 disparadores en tablas de `public`
   (`supabase/huella_esquema.json`). **Es lo que instalan los scripts del
   repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en `public` y 13 en `storage.objects`,
@@ -445,7 +445,8 @@ agrega:
 - **Cómo la usa la 3.0:** antes de pedir la URL firmada o de descargar llama a `registrar_descarga` y, si hay error, no
   descarga y muestra el mensaje (`frontend/src/datos/supabase/index.ts`; prueba
   `frontend/pruebas/datos-descargas.test.ts`). La lectura interna de la plantilla de oficio no se registra: se llena en el
-  navegador y lo que sale es el oficio.
+  navegador y lo que sale es el oficio. Tampoco la comprobación de huellas del archivo documental («verificación»,
+  `frontend/src/features/configuracion/ArchivosRespaldo.tsx`): lee los archivos en el navegador sin guardarlos en el equipo.
 - **Límite:** el registro lo pide la app. Quien use la API de Storage a mano con su propia sesión puede descargar lo que
   sus políticas le permiten sin registrarlo: Storage no avisa a la base en cada lectura. Registrar en el servidor cada
   lectura exige que las descargas pasen por el backend (`backend/src/control_entes/core/almacen.py`), lo que llega con la
