@@ -296,6 +296,7 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | Ley 1581: dejar a DATIC como único revisor en los documentos vigentes (borradores de `ley1581/`, agenda, expediente y presentación), sin tocar P-09, C9-b, licencia ni delegación | `docs/ley1581-solo-datic` |
 | 16-dic-2026 | Implementador | Opus | Claude, coordinador: script 54, permisos mínimos de la sesión anónima y de las cuentas y `search_path` fijo en 11 funciones de disparador (QA-2 y QA-5), con lectura previa, reversa y prueba | `feat/script-54-endurecimiento`, PR #185 |
 | 16-dic-2026 | Validador | Opus | Validar el script 54 (bases como producción y como prueba, repetición de los scripts 12 a 53, 20 mutaciones; corrigió la reversa, agregó la comprobación dentro de la transacción) y las cifras del cierre del 16-dic; informe en VALIDACION_SCRIPT_54.md | PR #185 y PR #184 |
+| 16-dic-2026 | Implementador | Opus | Claude, coordinador: corregir en la 3.0 los defectos del camino directo a Supabase (D-01 a D-04 de B-51), el celular oculto, las columnas del cifrado en Actividad y el mensaje de QA-4, con sus pruebas | `fix/camino-directo-16dic` |
 
 ## Excluido (no es de este proyecto)
 

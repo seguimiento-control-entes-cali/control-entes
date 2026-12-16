@@ -103,6 +103,11 @@ const errorGuardar = (error: { message: string }, que: string) =>
     ? new ErrorDatos('sin_permiso', 'No tiene permiso para editar ' + que + '.')
     : new ErrorDatos('otro', 'No se pudo guardar: ' + error.message);
 
+interface RespuestaBase {
+  data: unknown;
+  error: { message: string; code?: string } | null;
+}
+
 /**
  * D-01 · Un `update` o un `delete` que la RLS no deja hacer NO da error: responde bien con 0 filas. Por eso los cambios
  * por id piden de vuelta las filas tocadas (`.select('id')`) y aquí se comprueba que haya alguna.
@@ -111,7 +116,7 @@ const errorGuardar = (error: { message: string }, que: string) =>
  * el cambio falla con error, no con 0 filas (comprobado en tests/rls.test.mjs, sección 8).
  */
 function exigirFila(
-  r: { data: unknown; error: { message: string } | null },
+  r: RespuestaBase,
   traducir: (e: { message: string }) => ErrorDatos,
   accion: 'guardó' | 'eliminó' = 'guardó'
 ): void {
@@ -558,15 +563,17 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const base = { nombre: e.nombre, sigla: e.sigla, tipo: e.tipo, activo: e.activo };
         const guardar = (fila: typeof base & { titular_nombre?: string; titular_cargo?: string }) =>
           id === undefined
-            ? sb.from('entes').insert(fila).select('id')
+            ? sb.from('entes').insert(fila)
             : sb.from('entes').update(fila).eq('id', id).select('id');
-        let r = await guardar({
+        let r: RespuestaBase = await guardar({
           ...base,
           titular_nombre: e.titularNombre ?? '',
           titular_cargo: e.titularCargo ?? ''
         });
         if (r.error && faltaColumna(r.error)) r = await guardar(base);
-        exigirFila(r, x => errorGuardar(x, 'los catálogos'));
+        // Un registro nuevo rechazado por la RLS sí da error; solo el cambio por id puede quedar en 0 filas
+        if (r.error) throw errorGuardar(r.error, 'los catálogos');
+        if (id !== undefined) exigirFila(r, x => errorGuardar(x, 'los catálogos'));
       },
       async guardarDependencia({ id, ...d }) {
         const base = sinCelularOculto({
@@ -578,11 +585,13 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         });
         const guardar = (fila: typeof base & { cargo_remitente?: string }) =>
           id === undefined
-            ? sb.from('dependencias').insert(fila).select('id')
+            ? sb.from('dependencias').insert(fila)
             : sb.from('dependencias').update(fila).eq('id', id).select('id');
-        let r = await guardar({ ...base, cargo_remitente: d.cargoRemitente ?? '' });
+        let r: RespuestaBase = await guardar({ ...base, cargo_remitente: d.cargoRemitente ?? '' });
         if (r.error && faltaColumna(r.error)) r = await guardar(base);
-        exigirFila(r, x => errorGuardar(x, 'los catálogos'));
+        // Un registro nuevo rechazado por la RLS sí da error; solo el cambio por id puede quedar en 0 filas
+        if (r.error) throw errorGuardar(r.error, 'los catálogos');
+        if (id !== undefined) exigirFila(r, x => errorGuardar(x, 'los catálogos'));
       }
     },
     actividad: {

@@ -11,7 +11,6 @@ import { porcentaje1, UMBRALES } from '../../dominio/cumplimiento';
 import {
   claveOrganismo,
   estadoContacto,
-  formatoCelular,
   nombreCorto,
   textoCelular,
   type Responsable

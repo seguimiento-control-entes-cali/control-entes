@@ -99,7 +99,7 @@ function base(tablas: Record<string, Fila[]>, o: Opciones = {}) {
 const pdf = {
   name: 'a.pdf',
   size: 9,
-  arrayBuffer: () => Promise.resolve(new TextEncoder().encode('%PDF-1.4x').buffer)
+  arrayBuffer: () => Promise.resolve(Uint8Array.from('%PDF-1.4x', c => c.charCodeAt(0)).buffer)
 };
 const SIN_EFECTO = /^No se (guardó|eliminó): el registro ya no existe o no tiene permiso para cambiarlo/;
 
