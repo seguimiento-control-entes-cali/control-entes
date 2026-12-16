@@ -22,6 +22,7 @@ from tests.integracion.preparar_bd import BaseDePrueba
 pytestmark = pytest.mark.anyio
 
 TEMAS = "/api/v1/cruces/temas"
+LLAVE = "2026|monitor|b53"
 
 
 @pytest.fixture
@@ -45,9 +46,7 @@ async def vigilada(
 
 async def _escribir_y_verificar(c: httpx2.AsyncClient, monitor: Monitor, base: BaseDePrueba) -> None:
     monitor._verificar_desde = 0.0  # sin esperar el intervalo
-    r = await c.put(
-        TEMAS, headers=cabecera(token_de(base.cuentas["admin"].id)), json={"llave": "2026|1|2|Org", "tema": "Tema"}
-    )
+    r = await c.put(TEMAS, headers=cabecera(token_de(base.cuentas["admin"].id)), json={"llave": LLAVE, "tema": "obras"})
     assert r.status_code == 204, r.text
     assert monitor._verificacion is not None
     await monitor._verificacion
@@ -72,6 +71,7 @@ async def test_cadena_integra_no_apaga_y_cadena_alterada_apaga_el_grupo_que_escr
     finally:
         await conexion_admin.execute("update public.audit_log set hash = $2 where id = $1", victima, original)
         await conexion_admin.execute("reset session_replication_role")
+        await conexion_admin.execute("delete from public.tema_manual where row_key = $1", LLAVE)
 
     assert (await c.get("/api/v1/interruptor")).json() == {"grupos": {"planes": "completo"}}
     await monitor.revisar()

@@ -12,11 +12,12 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from starlette.types import Message, Receive, Scope, Send
 
 from control_entes.core import monitor as modulo
 from control_entes.core import monitor_estado
 from control_entes.core.config import GRUPOS_API, Config, ConfigMonitor, ErrorConfiguracion, GrupoApi
-from control_entes.core.monitor import GRUPO_DE_MODULO, Monitor, grupo_de_ruta
+from control_entes.core.monitor import GRUPO_DE_MODULO, MiddlewareMonitor, Monitor, grupo_de_ruta
 from control_entes.core.sesion import Sesion
 from control_entes.herramientas import monitor as herramienta
 
@@ -176,15 +177,46 @@ def test_una_lectura_colgada_cuenta_una_sola_vez_aunque_nunca_termine(tmp_path: 
 def test_la_subida_lenta_del_usuario_no_cuenta_como_lentitud(tmp_path: Path) -> None:
     async def caso() -> None:
         async with banco(tmp_path) as b:
-            for _ in range(40):
-                m = b.monitor.empezar("planes", True)
+            subidas = [b.monitor.empezar("planes", True) for _ in range(40)]
+            for m in subidas:
                 m.esperando_desde = b.reloj.t
-                b.reloj.t += 200  # el usuario tarda 200 s en mandar el PDF
-                await b.monitor.revisar()
+            b.reloj.t += 200  # los usuarios tardan 200 s en mandar el PDF
+            await b.monitor.revisar()
+            for m in subidas:
                 m.espera_cuerpo, m.esperando_desde = 200, None
-                b.reloj.t += 0.1
                 b.monitor.terminar(m, 200)
             assert b.activos() == TODOS
+
+    asyncio.run(caso())
+
+
+@pytest.mark.parametrize(("red_s", "trabajo_s", "activo"), [(0.4, 0.0, True), (0.0, 0.4, False)])
+def test_el_middleware_separa_la_red_del_usuario_del_trabajo_del_servidor(
+    tmp_path: Path, red_s: float, trabajo_s: float, activo: bool
+) -> None:
+    """Con el reloj de verdad: un límite de 200 ms y 400 ms gastados en la red o en el servidor."""
+
+    async def caso() -> None:
+        monitor_estado.encender(tmp_path, "planes", "prueba")
+        config = ConfigMonitor(directorio=tmp_path, lenta_escritura_ms=200, muestra_minima=1)
+        monitor = Monitor(config, ["planes"], Cadena())
+        await monitor.revisar()
+
+        async def recibir() -> Message:
+            await asyncio.sleep(red_s)
+            return {"type": "http.request", "body": b"x", "more_body": False}
+
+        async def enviar(_: Message) -> None: ...
+
+        async def app(_: Scope, receive: Receive, send: Send) -> None:
+            await receive()
+            await asyncio.sleep(trabajo_s)
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+        scope = {"type": "http", "method": "POST", "path": "/api/v1/planes/documentos"}
+        await MiddlewareMonitor(app, monitor)(scope, recibir, enviar)
+        assert monitor.activo("planes") is activo
+        await monitor.detener()
 
     asyncio.run(caso())
 
@@ -240,7 +272,18 @@ def test_reiniciar_no_reenciende_y_un_disco_vacio_deja_todo_apagado(tmp_path: Pa
     asyncio.run(caso())
 
 
-@pytest.mark.parametrize("texto", ["", "{", "[]", "null", '{"estado":"encendido"}', '{"estado":"si","marca":"x"}'])
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "",
+        "{",
+        "[]",
+        "null",
+        '{"estado":"encendido"}',
+        '{"estado":"si","marca":"x"}',
+        '{"estado":"encendido","marca":"","origen":"persona","motivo":"","momento":""}',
+    ],
+)
 def test_un_archivo_ilegible_es_apagado_y_solo_de_ese_grupo(tmp_path: Path, texto: str) -> None:
     async def caso() -> None:
         async with banco(tmp_path) as b:
