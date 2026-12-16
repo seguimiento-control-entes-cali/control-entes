@@ -430,7 +430,15 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
   });
 
   it('error 500 en una lectura: Supabase; 503 en una escritura: el backend no la hizo → Supabase', async () => {
-    const s = supabaseGrabador(CON_SESION);
+    // La cuenta se guarda: la base devuelve la fila cambiada (sin filas sería «no se guardó»)
+    const cambio = { rol: 'enlace', dependencia_id: 1, activo: true };
+    const s = supabaseGrabador({
+      ...CON_SESION,
+      [`sb.from(["profiles"]).update(${JSON.stringify([cambio])}).eq(["id","u1"]).select(["id"])`]: {
+        data: [{ id: 'u1' }],
+        error: null
+      }
+    });
     const { pedidor } = backendSimulado(
       { grupos: { requerimientos: 'completo', sistema_cuentas: 'completo' } },
       {
@@ -442,7 +450,7 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     const d = armarDatos(s.sb, CON_BACKEND, pedidor);
     await d.requerimientos.lista(2026);
     expect(s.log.some(l => l.includes('from(["v_requerimientos"])'))).toBe(true);
-    await d.cuentas.guardar({ id: 'u1', rol: 'enlace', dependencia_id: 1, activo: true });
+    await d.cuentas.guardar({ id: 'u1', ...cambio });
     expect(s.log.some(l => l.includes('from(["profiles"]).update'))).toBe(true);
   });
 

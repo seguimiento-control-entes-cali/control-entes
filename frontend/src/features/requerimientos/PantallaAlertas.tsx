@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Perfil } from '../../datos/contratos';
 import { formatoFechaHora } from '../../dominio/auditoria';
-import { claveOrganismo, normalizarCelular } from '../../dominio/directorio';
+import { celularOculto, claveOrganismo, normalizarCelular } from '../../dominio/directorio';
 import { formatoCorto } from '../../dominio/historico';
 import { alertas, enlaceDisciplinario, mensajeAlerta, textoDias } from '../../dominio/requerimientos';
 import { Aviso, Icono, useAvisos } from '../../shared/ui';
@@ -68,10 +68,8 @@ export function PantallaAlertas({ perfil }: { perfil: Perfil }) {
     await recargar();
     setOcupado(false);
   };
-  const celularDe = (dep: string) => {
-    const ct = (resp.data ?? []).find(x => claveOrganismo(x.organismo) === claveOrganismo(dep));
-    return normalizarCelular(ct?.telefono);
-  };
+  const telefonoDe = (dep: string) =>
+    (resp.data ?? []).find(x => claveOrganismo(x.organismo) === claveOrganismo(dep))?.telefono;
 
   return (
     <>
@@ -108,7 +106,7 @@ export function PantallaAlertas({ perfil }: { perfil: Perfil }) {
       {rojos.map(r => {
         const l = mensajeAlerta(
           r,
-          celularDe(r.dep_n),
+          normalizarCelular(telefonoDe(r.dep_n)),
           deps.find(d => d.id === r.dependencia_id)?.correo ?? '',
           formatoCorto
         );
@@ -143,15 +141,18 @@ export function PantallaAlertas({ perfil }: { perfil: Perfil }) {
                 <span className="pill neutral">Escalado {formatoFechaHora(r.escalado_at)}</span>
               )}
               <span className="spacer" />
-              <a
-                className="btn sm"
-                href={l.wa}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => anotar(r.id, 'whatsapp')}
-              >
-                <Icono nombre="fa-whatsapp" tipo="brands" /> WhatsApp
-              </a>
+              {/* Con el celular oculto para el rol no hay número a dónde escribir */}
+              {!celularOculto(telefonoDe(r.dep_n)) && (
+                <a
+                  className="btn sm"
+                  href={l.wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => anotar(r.id, 'whatsapp')}
+                >
+                  <Icono nombre="fa-whatsapp" tipo="brands" /> WhatsApp
+                </a>
+              )}
               <a className="btn sm" href={l.mail} onClick={() => anotar(r.id, 'correo')}>
                 <Icono nombre="fa-envelope" tipo="regular" /> Correo
               </a>

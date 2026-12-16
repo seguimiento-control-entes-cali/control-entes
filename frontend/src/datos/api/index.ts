@@ -5,7 +5,7 @@
 // combinar.ts, que vuelve a Supabase directo.
 import { ErrorDatos, type Datos, type ResultadoCargaExcel } from '../contratos';
 import type { Requerimiento } from '../../dominio/requerimientos';
-import type { Organismo, Responsable } from '../../dominio/directorio';
+import { celularOculto, type Organismo, type Responsable } from '../../dominio/directorio';
 import type { RadicadoHistorico } from '../../dominio/historico';
 import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
@@ -77,6 +77,14 @@ async function oVacio<T>(
 const sinPermiso = (e: ErrorDatos) => e.codigo === 'sin_permiso' || e.codigo === 'cuenta_inactiva';
 /** El 404 de un archivo que no está o no se puede ver (planes/dominio/avances_documentos.py). */
 const archivoNoExiste = (e: ErrorDatos) => /^El archivo no existe/.test(e.message);
+/** El backend reemplaza el celular por el que recibe: un número oculto (`********5566`) nunca se le envía. */
+function exigirCelularVisible(telefono: string): void {
+  if (celularOculto(telefono))
+    throw new ErrorDatos(
+      'otro',
+      'No se guardó: el celular está oculto para su rol. Escriba el número completo o pida el cambio al Super administrador.'
+    );
+}
 
 const id = (x: string | number) => encodeURIComponent(String(x));
 
@@ -109,6 +117,7 @@ export function datosApi(c: ClienteApi): DatosApi {
         else await c.pedir('PUT', '/catalogos/entes/' + id(n), { json: cuerpo, respuesta: 'nada' });
       },
       async guardarDependencia({ id: n, ...d }) {
+        exigirCelularVisible(d.telefono);
         const cuerpo = {
           nombre: d.nombre,
           secretarioNombre: d.secretarioNombre,
@@ -145,6 +154,7 @@ export function datosApi(c: ClienteApi): DatosApi {
       organismos: () => c.pedir<Organismo[]>('GET', '/directorio/organismos'),
       responsables: () => c.pedir<Responsable[]>('GET', '/directorio/responsables'),
       async guardar(r) {
+        exigirCelularVisible(r.telefono);
         await c.pedir('PUT', '/directorio/responsables', {
           json: {
             organismo: r.organismo,
@@ -184,7 +194,7 @@ export function datosApi(c: ClienteApi): DatosApi {
             org: n.org,
             n: n.n,
             nombre: n.nombre ?? '',
-            tel: n.tel ?? '',
+            tel: celularOculto(n.tel) ? '' : (n.tel ?? ''),
             correo: n.correo ?? '',
             tpl: n.tpl ?? '',
             canal: n.canal ?? '',

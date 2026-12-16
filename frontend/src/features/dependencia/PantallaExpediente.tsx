@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { Perfil } from '../../datos/contratos';
 import { porcentaje1, semaforoHistorico, UMBRALES } from '../../dominio/cumplimiento';
-import { claveOrganismo, formatoCelular, normalizarCelular } from '../../dominio/directorio';
+import { claveOrganismo, textoCelular } from '../../dominio/directorio';
 import {
   anillo,
   archivoReporte,
@@ -228,12 +228,12 @@ export function PantallaExpediente({ perfil }: { perfil: Perfil }) {
           <h2 style={{ fontSize: '1.25rem', marginBottom: 6 }}>{org}</h2>
           {contactos.length ? (
             contactos.map(x => {
-              const cel = normalizarCelular(x.telefono);
+              const cel = textoCelular(x.telefono);
               return (
                 <div key={x.cargo + x.nombre} className="muted" style={{ fontSize: '.84rem' }}>
                   {x.cargo}:{' '}
                   <b style={{ color: 'var(--ink)' }}>{x.nombre || 'sin nombre en el directorio'}</b>
-                  {cel ? ' · ' + formatoCelular(cel) : ''}
+                  {cel ? ' · ' + cel : ''}
                 </div>
               );
             })

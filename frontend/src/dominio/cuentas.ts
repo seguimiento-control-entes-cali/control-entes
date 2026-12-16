@@ -4,6 +4,7 @@
 import {
   claveOrganismo,
   esNombreCompleto,
+  celularOculto,
   normalizarCelular,
   normalizarCorreo,
   type Responsable
@@ -70,14 +71,18 @@ export const titularCompleto = (t: Responsable | null) =>
 export function validarTitular(
   d: { nombre: string; correo: string; telefono: string },
   idCuentaActual: string | null,
-  cuentas: readonly Cuenta[]
+  cuentas: readonly Cuenta[],
+  celularActual = ''
 ): string | null {
   const nombre = d.nombre.trim().replace(/\s+/g, ' '),
     correo = normalizarCorreo(d.correo),
     telTxt = d.telefono.trim();
   if (!esNombreCompleto(nombre)) return 'Escribe el nombre completo: nombres y apellidos.';
   if (!correo) return 'El correo debe ser institucional @cali.gov.co.';
-  if (telTxt && !normalizarCelular(telTxt)) return 'El celular debe tener 10 dígitos e iniciar en 3.';
+  // El celular oculto que ya estaba se acepta sin tocar (la capa de datos no lo escribe)
+  const sigueOculto = celularOculto(telTxt) && telTxt === celularActual.trim();
+  if (telTxt && !sigueOculto && !normalizarCelular(telTxt))
+    return 'El celular debe tener 10 dígitos e iniciar en 3.';
   const otro = cuentas.find(x => String(x.email).toLowerCase() === correo && x.id !== idCuentaActual);
   if (otro) return 'Ese correo ya pertenece a otra cuenta (' + otro.email + ').';
   return null;

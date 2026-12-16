@@ -103,9 +103,14 @@ function cliente(errorGuardar?: string, sinScript30 = false) {
           return {
             eq: (c: string, v: number) => (
               llamadas.push(`eq ${c}=${v}`),
-              Promise.resolve({
-                error: sinScript30 && nueva(JSON.stringify(fila)) ? { code: 'PGRST204', message: 'x' } : null
-              })
+              {
+                select: () =>
+                  Promise.resolve({
+                    data: [{ id: v }],
+                    error:
+                      sinScript30 && nueva(JSON.stringify(fila)) ? { code: 'PGRST204', message: 'x' } : null
+                  })
+              }
             )
           };
         }

@@ -87,15 +87,27 @@ export function queCambio(a: Pick<EventoAuditoria, 'tabla' | 'registro_id' | 'pa
   return `${ETIQUETA_TABLA[a.tabla] || a.tabla}: ${textoCorto(String(id), 70)}`;
 }
 
+/** Columnas internas del celular cifrado (script 42): no se muestran con su nombre técnico. */
+const CELULAR_CIFRADO: readonly string[] = ['telefono_cifrado', 'telefono_huella'];
+const NO_SE_MUESTRAN: readonly string[] = ['updated_at', 'updated_by', 'created_at', ...CELULAR_CIFRADO];
+
 /** "Detalle del cambio": hasta 4 campos con su valor anterior y el nuevo (auditDetail de la 2.x). */
 export function detalleCambio(a: Pick<EventoAuditoria, 'accion' | 'tabla' | 'cambios' | 'payload'>): string {
   const ch = (a.cambios || {}) as Record<string, { de: unknown; a: unknown }>,
-    keys = Object.keys(ch).filter(k => !['updated_at', 'updated_by', 'created_at'].includes(k));
+    keys = Object.keys(ch).filter(k => !NO_SE_MUESTRAN.includes(k)),
+    cifrado = CELULAR_CIFRADO.filter(k => ch[k]);
+  // Si del celular solo se registró el cifrado, se dice igual en palabras sencillas, en su propio renglón
+  if (cifrado.length && !ch.telefono) keys.unshift('telefono');
   if (a.accion === 'UPDATE' && keys.length)
     return (
       keys
         .slice(0, 4)
         .map(k => {
+          // Antes no había cifrado: el mismo número quedó protegido. Si ya había, el número cambió
+          if (k === 'telefono' && !ch.telefono)
+            return cifrado.some(c => ch[c]?.de)
+              ? 'Celular: cambió (número oculto)'
+              : 'Celular: quedó protegido';
           const v = (x: unknown) =>
             x == null || x === ''
               ? 'vacío'
