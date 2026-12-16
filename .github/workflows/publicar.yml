@@ -106,4 +106,4 @@ jobs:
         with:
           path: dist/institucional
       - id: despliegue
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
