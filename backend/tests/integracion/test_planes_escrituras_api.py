@@ -514,7 +514,7 @@ async def test_la_base_no_deja_cambiar_la_dependencia_de_un_hallazgo_validado(e:
 async def test_la_dependencia_no_cambia_la_dependencia_de_su_hallazgo(e: Entorno) -> None:
     antes = await e.fila("pm_hallazgos", HA1)
     r = await e.cliente.put(f"{API}/hall/{HA1}", json={"dependencia_id": None}, headers=e.h("secA"))
-    assert r.status_code in (403, 422), r.text
+    _error(r, 422, DEPENDENCIA_FIJA)
     assert await e.fila("pm_hallazgos", HA1) == antes
 
 
