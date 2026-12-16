@@ -7,7 +7,8 @@
    CE_PROBAR_COMO=antes|con50 corre las expectativas de un modo sobre la base del otro (demuestra que la prueba falla sin la
    corrección); con CE_LISTAR_FALLAS=1 las lista todas en vez de detenerse en la primera.
    storage.objects se simula como en tests/soporte-path-propio-47.test.mjs: «subir» es un INSERT con owner = auth.uid().
-   Además: repetición, reversa, volver a aplicar y protección (versión desconocida: se detiene sin cambiar nada).
+   Además: repetición, reversa, volver a aplicar, protección (versión desconocida: se detiene sin cambiar nada) y
+   convivencia con 43, 49, 51, 52 y 53 desde la base de producción (43, 49 y 51 aplicados; 52 y 53 todavía no).
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
 import { abrirPglite, instaladorSin, leerScript, leerConsulta, ejecutarYVerificar } from './ayuda-pglite.mjs';
@@ -75,7 +76,9 @@ const M = {
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 50 (' + modo + ')');
-  await d.exec(modo === 'antes' && CON_50 ? instaladorSin(['50']) : INSTALADOR);
+  // «produccion»: lo que hay hoy en Supabase de producción (43, 49 y 51 aplicados; 50, 52 y 53 todavía no)
+  const faltan = { antes: ['50'], produccion: ['50', '52', '53'] }[modo];
+  await d.exec(CON_50 && faltan ? instaladorSin(faltan) : INSTALADOR);
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   await d.exec('create unique index bucketid_objname on storage.objects (bucket_id, name)');
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
@@ -457,6 +460,110 @@ for (const modo of CON_50 ? ['antes', 'con50'] : ['antes']) {
     await d.exec('rollback').catch(() => {});
     eq(/pm_acciones_rol_guard no coincide con ninguna versión esperada/.test(msg), true, 'el 50 se detiene si la guarda del 40 cambió: ' + msg);
   }
+  await d.close();
+}
+
+/* ---- Convivencia con 43, 49, 51, 52 y 53 ----
+   En producción están aplicados el 43, el 49 y el 51 y el 50 se ejecuta DESPUÉS (CLAUDE.md); el 52 y el 53 pueden ir antes o
+   después. Se parte de esa base: el 50 la reconoce, no cambia ninguna función, política ni disparador ajeno, la dependencia
+   sigue cargando el plan firmado del 51 (que inserta en archivo_documentos y por eso pasa por la guarda B-1) y los demás
+   scripts se pueden instalar o repetir encima. */
+async function todoTrue(d, sql, nombre) {
+  const filas = (await d.exec(sql)).at(-1).rows;
+  eq(filas.length > 0, true, nombre + ': trae la verificación');
+  const malas = filas.filter(f => {
+    const logicas = Object.values(f).filter(x => typeof x === 'boolean');
+    return !logicas.length || !logicas.every(Boolean);
+  });
+  eq(malas, [], nombre + ': verificación toda en true');
+}
+// Funciones (menos pm_importar y las tres del 50), políticas y disparadores (menos los z50), con su huella y su estado
+const ajeno = async d =>
+  (
+    await d.query(`
+    select 'f ' || p.oid::regprocedure::text as obj, md5(p.prosrc) || p.prosecdef::text || coalesce(p.proconfig::text, '') || coalesce(p.proacl::text, '') as h
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname <> 'pm_importar' and p.proname not like '%integridad_guard'
+    union all select 'p ' || schemaname || '.' || tablename || '.' || policyname, md5(coalesce(qual, '') || '|' || coalesce(with_check, '') || cmd || roles::text) from pg_policies
+    union all select 't ' || tgrelid::regclass || '.' || tgname, md5(pg_get_triggerdef(oid)) || tgenabled::text from pg_trigger where not tgisinternal and tgname not like '%z50%'
+    order by 1`)
+  ).rows;
+
+if (CON_50 && !probarComo) {
+  const d = await nuevaBase('produccion');
+  modoBase = 'produccion+50';
+  modoEsperado = 'con50';
+  const previo = (
+    await d.query(`select to_regprocedure('public.pm_planes_suscripcion_guard()') is not null as s43,
+      (select qual like '%SELECT%' from pg_policies where tablename = 'pm_hallazgos' and policyname = 'pm_hall_read') as s49,
+      to_regprocedure('public.pm_planes_firmas_guard()') is not null as s51,
+      not exists (select 1 from pg_trigger where tgname = 'trg_audit_config') as sin52,
+      to_regclass('public.descargas') is null as sin53,
+      to_regprocedure('public.pm_hallazgos_integridad_guard()') is null as sin50`)
+  ).rows[0];
+  eq(previo, { s43: true, s49: true, s51: true, sin52: true, sin53: true, sin50: true }, 'la base es la de producción: con 43, 49 y 51, sin 50, 52 ni 53');
+  const antes = await ajeno(d);
+  eq(await estadoLectura(d), 'antes del 50', 'la lectura previa reconoce la base de producción');
+  await todoTrue(d, SCRIPT_50, 'el 50 sobre la base de producción');
+  eq(await ajeno(d), antes, 'el 50 no cambia funciones, políticas ni disparadores de otros scripts (43, 49 y 51 incluidos)');
+  await bateria(d);
+
+  // El flujo del 51 con el 50 puesto: la dependencia carga el PDF firmado y Control Interno registra la suscripción
+  const firmado = `${P3}/plan_firmado_1765200000000.pdf`;
+  const CARGAR = (quien, ruta) => [
+    quien,
+    `select public.pm_cargar_plan_firmado('${P3}', $1, '${HASH}', 1234, 'Ordenadora Ficticia') is not null as v`,
+    [ruta]
+  ];
+  const EN_FIRMAS = [
+    'sql',
+    `with a as (insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+                values ('${P3}', '${H6}', ${d.DEP.A}, 'PRUEBA · acción del plan en firmas', '2026-02-01', '2026-12-31'))
+     update public.pm_hallazgos set formulacion_estado = 'validado' where id = '${H6}' returning 1`
+  ];
+  const flujo51 = async cuando => {
+    for (const quien of ['secA', 'enlA', 'admin']) {
+      const r = await flujo(d, [
+        EN_FIRMAS,
+        SUBIR(quien, firmado),
+        CARGAR(quien, firmado),
+        ['ci', `update public.pm_planes set estado = 'en_ejecucion', suscrito_nombre = 'Alcalde Ficticio', suscrito_cargo = 'Alcalde' where id = '${P3}' returning 1`],
+        LEER(`select estado || ' ' || ordenador_gasto || ' ' || (plan_firmado_doc_id is not null) as v from public.pm_planes where id = '${P3}'`)
+      ]);
+      eq(r.map(res), [1, 1, true, 1, 'en_ejecucion Ordenadora Ficticia true'], `51 con el 50 (${cuando}): ${quien} carga el plan firmado y Control Interno registra la suscripción`);
+    }
+    const r = await flujo(d, [EN_FIRMAS, SUBIR('admin', firmado), CARGAR('secA', firmado), CARGAR('secB', firmado), DOC('secA', P3, firmado)]);
+    eq(
+      r.slice(2).map(res),
+      ['El PDF del plan firmado no es válido: vuelva a cargarlo desde la aplicación', 'Solo la dependencia del plan carga el plan firmado', M.docRuta],
+      `51 con el 50 (${cuando}): siguen los mensajes del 51 y la dependencia no registra un PDF firmado que no subió`
+    );
+  };
+  await flujo51('base de producción');
+
+  // Después se instalan el 52 y el 53, y el 49, el 51 y el 50 se repiten encima. El 43 no se repite con el 51 puesto
+  // (con o sin el 50: su autoprueba suscribe un PM_01 sin la segunda firma y el 51 la rechaza): se repite abajo, sin el 51
+  for (const s of [
+    '52_auditoria_configuracion.sql',
+    '53_registro_descargas.sql',
+    '49_politicas_rls_rapidas.sql',
+    '51_suscripcion_dos_firmas.sql',
+    '50_integridad_planes.sql'
+  ]) {
+    await todoTrue(d, leerScript(s), `${s} con el 50 puesto`);
+  }
+  const completa = await ajeno(d);
+  eq(await estadoLectura(d), 'con el 50', 'con 52 y 53 encima, la lectura previa dice «con el 50»');
+  await flujo51('con 52 y 53');
+  // La reversa del 50 no toca lo de los demás, y el 50 vuelve a entrar
+  await todoTrue(d, DESHACER_50, 'deshacer_50 con 43, 49, 51, 52 y 53');
+  eq(await ajeno(d), completa, 'deshacer_50 no cambia nada de los otros scripts');
+  await todoTrue(d, SCRIPT_50, 'el 50 de nuevo, con 52 y 53 puestos');
+  eq(await ajeno(d), completa, 'el 50 de nuevo: nada de los otros scripts cambia');
+  // Con las reversas del 51 y del 43 aplicadas, el 50 se sigue pudiendo ejecutar
+  await todoTrue(d, leerConsulta('deshacer_51.sql'), 'deshacer_51 con el 50 puesto');
+  await todoTrue(d, leerScript('43_registrar_suscripcion.sql'), 'el 43 se repite con el 50 puesto y el 51 deshecho');
+  await todoTrue(d, leerConsulta('deshacer_43.sql'), 'deshacer_43 con el 50 puesto');
+  await todoTrue(d, SCRIPT_50, 'el 50 con el 43 y el 51 deshechos');
   await d.close();
 }
 
