@@ -5,7 +5,7 @@
   "url_proyecto": "https://abcdefghijklmnopqrst.supabase.co",
   "clave": "sb_publishable_ABCDEFGHIJ_1234",
   "token": "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
-  "huella_index_ts": "bac47c565b0f5e0669f9dbc53422e4fbbf824b0ca1a1dbd04119e46127d8e68f",
+  "huella_index_ts": "d73b467465181d8d6f2495ed9126a6bed20a241c103d54766b15f935e8a83587",
   "casos": [
     {
       "nombre": "resumen_ok",
