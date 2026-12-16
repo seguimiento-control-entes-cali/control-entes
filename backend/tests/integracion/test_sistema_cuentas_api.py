@@ -77,6 +77,8 @@ async def test_el_admin_guarda_la_configuracion_y_queda_en_la_auditoria(
     assert antes is not None
     nuevo = 7 if antes["dias_rojo"] != 7 else 8
     try:
+        auditadas = "select count(*) from public.audit_log where tabla = 'config'"
+        habia = await conexion_admin.fetchval(auditadas)
         r = await cliente_api.patch(
             f"{SISTEMA}/configuracion",
             headers=_h(base, "admin"),
@@ -88,6 +90,8 @@ async def test_el_admin_guarda_la_configuracion_y_queda_en_la_auditoria(
         )
         assert despues is not None
         assert (despues["dias_rojo"], despues["correo_disciplinario"]) == (nuevo, "disciplinario.ficticio@cali.gov.co")
+        # B-51: una tarjeta guardada es UNA fila de auditoría, como con la 3.0 (antes, una por columna)
+        assert await conexion_admin.fetchval(auditadas) == habia + 1
         r = await cliente_api.patch(f"{SISTEMA}/configuracion", headers=_h(base, "admin"), json={"dias_rojo": 31})
         assert (r.status_code, r.json()["detail"]) == (422, "Los días deben estar entre 1 y 30")
         for clave in NO_ADMIN:

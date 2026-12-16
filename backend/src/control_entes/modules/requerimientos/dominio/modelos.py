@@ -78,6 +78,7 @@ MENSAJE_ORFEO_REGISTRADO: Final = "Ese radicado ORFEO ya fue registrado en otro 
 MENSAJE_FECHA_INVALIDA: Final = "La fecha de envío no es una fecha válida (AAAA-MM-DD)"
 MENSAJE_LLAVE: Final = "El ente o la dependencia no existe"
 MENSAJE_RUTA_INVALIDA: Final = "La ruta del soporte no es válida"
+MENSAJE_ARCHIVO_NO_EXISTE: Final = "El archivo no existe o no tiene permiso para verlo."
 
 MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
     # Índice único de los radicados creados en la app (12:27-28) y el de antes del 12 (01:108); ORFEO único (01:109).

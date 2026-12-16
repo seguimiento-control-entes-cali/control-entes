@@ -64,6 +64,10 @@ MENSAJE_FECHAS_ACCION: Final = "La fecha de terminación no puede ser anterior a
 MENSAJE_SIN_PERMISO: Final = "Tu rol no tiene permiso para esta operación"
 # Textos propios del backend (la 3.0 mostraría el texto de PostgreSQL en inglés, o nada: ver «diferencias»).
 MENSAJE_NO_EXISTE: Final = "El registro no existe"
+MENSAJE_ACCION_AJENA: Final = (
+    "No se guardó la acción: no tiene permiso para agregarla a ese hallazgo, porque es de otra dependencia o no "
+    "pertenece a este plan."
+)
 MENSAJE_LLAVE: Final = "El plan, el hallazgo, la dependencia o el oficio indicado no existe"
 MENSAJE_NADA_QUE_GUARDAR: Final = "No hay datos para guardar"
 MENSAJE_FECHA: Final = "Las fechas deben ser AAAA-MM-DD válidas"

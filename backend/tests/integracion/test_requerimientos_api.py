@@ -268,6 +268,16 @@ async def test_cierre_de_punta_a_punta_con_auditoria_y_soporte_del_que_cierra(e:
     for quien, codigo in (("enlA", 200), ("secA", 200), ("admin", 200), ("alcalde", 200), ("ci", 200), ("secB", 404)):
         r = await e.cliente.get(f"{API}/soportes/enlace", params={"path": ruta}, headers=e.h(quien))
         assert r.status_code == codigo, (quien, r.text)
+    # Script 53 (B-51): cada enlace entregado queda registrado a nombre de quien lo pidió, y auditado; el negado, no.
+    registro = await _fila(
+        e,
+        "select array_agg(d.usuario::text order by d.id) as usuarios, count(a.id) as auditadas from public.descargas d"
+        " left join public.audit_log a on a.tabla = 'descargas' and a.registro_id = d.id::text"
+        " where d.deposito = 'soportes' and d.ruta = $1",
+        ruta,
+    )
+    esperadas = [e.cuentas[q].id for q in ("enlA", "secA", "admin", "alcalde", "ci")]
+    assert (registro["usuarios"], registro["auditadas"]) == (esperadas, 5)
 
     # Cerrarlo otra vez: 422 sin subir otro PDF.
     r = await _cerrar(e, "enlA", req, _orfeo())

@@ -31,6 +31,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_almacen
+from control_entes.core.descargas import RegistroDescargasBd
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
@@ -121,6 +122,10 @@ def _repositorio(request: Request, contexto: ContextoAcceso) -> RepositorioReque
 
 def _soportes(request: Request, contexto: ContextoAcceso) -> SoportesEnAlmacen:
     return SoportesEnAlmacen(almacen_de_la_app(request), usuario_almacen(contexto))
+
+
+def _descargas(request: Request, contexto: ContextoAcceso) -> RegistroDescargasBd:
+    return RegistroDescargasBd(transacciones_de(request, sesion_de(contexto)))
 
 
 def _dia(texto: str) -> date | None:
@@ -256,4 +261,6 @@ async def enlace_soporte(
 ) -> EnlaceSoporte:
     if not ruta_valida(path):
         raise ErrorApi(422, MENSAJE_RUTA_INVALIDA, Codigo.DATOS_INVALIDOS)
-    return EnlaceSoporte(url=await casos.enlace_soporte(_soportes(request, contexto), path))
+    return EnlaceSoporte(
+        url=await casos.enlace_soporte(_descargas(request, contexto), _soportes(request, contexto), path)
+    )

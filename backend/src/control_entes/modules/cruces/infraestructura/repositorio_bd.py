@@ -7,7 +7,8 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * guardar: el mismo ``upsert`` de la 3.0 (``onConflict: 'row_key'`` / ``'clave'``, ``index.ts:1096``, ``:1102``),
   escrito como ``insert ... on conflict ... do update``. ``usuario`` y ``updated_at`` los pone ``firmar_decision``
   (``08_cruces_temas.sql:30-36``), que corre ANTES de buscar el conflicto;
-* quitar: ``delete ... where`` la llave (``index.ts:1097``, ``:1103``). Si no existía, no pasa nada (como la 3.0).
+* quitar: ``delete ... where`` la llave. Si no existía, no pasa nada; si SIGUE ahí, la RLS no dejó borrarla (un borrado
+  negado no da error, responde con 0 filas) y se avisa con 403, como ``guardarTema`` y ``guardarRevision`` de la 3.0.
 """
 
 from __future__ import annotations
@@ -17,7 +18,14 @@ from typing import Final
 
 from control_entes.core.errores_bd import errores_de_escritura
 from control_entes.core.transacciones import TransaccionesDeUsuario
-from control_entes.modules.cruces.dominio.modelos import MENSAJES_DE_RESTRICCION, RevisionCruce, TemaManual
+from control_entes.modules.cruces.dominio.modelos import (
+    MENSAJE_SIN_PERMISO_CRUCES,
+    MENSAJE_SIN_PERMISO_TEMAS,
+    MENSAJES_DE_RESTRICCION,
+    RevisionCruce,
+    TemaManual,
+)
+from control_entes.shared.errores import SinPermiso
 
 _SQL_TEMAS: Final = "select t.row_key, t.tema, t.usuario, t.updated_at from public.tema_manual t order by t.row_key"
 _SQL_REVISIONES: Final = (
@@ -28,11 +36,13 @@ _SQL_GUARDAR_TEMA: Final = (
     " on conflict (row_key) do update set tema = excluded.tema"
 )
 _SQL_QUITAR_TEMA: Final = "delete from public.tema_manual where row_key = $1"
+_SQL_QUEDA_TEMA: Final = "select t.row_key from public.tema_manual t where t.row_key = $1"
 _SQL_GUARDAR_REVISION: Final = (
     "insert into public.cruce_revision (clave, estado, nota) values ($1, $2, $3)"
     " on conflict (clave) do update set estado = excluded.estado, nota = excluded.nota"
 )
 _SQL_QUITAR_REVISION: Final = "delete from public.cruce_revision where clave = $1"
+_SQL_QUEDA_REVISION: Final = "select c.clave from public.cruce_revision c where c.clave = $1"
 
 
 def _instante(valor: object) -> str:
@@ -81,6 +91,8 @@ class RepositorioCrucesBd:
         with errores_de_escritura(MENSAJES_DE_RESTRICCION):
             async with self._transacciones.abrir() as bd:
                 await bd.execute(_SQL_QUITAR_TEMA, llave)
+                if await bd.fetch(_SQL_QUEDA_TEMA, llave):
+                    raise SinPermiso(MENSAJE_SIN_PERMISO_TEMAS)
 
     async def guardar_revision(self, clave: str, estado: str, nota: str) -> None:
         with errores_de_escritura(MENSAJES_DE_RESTRICCION):
@@ -91,3 +103,5 @@ class RepositorioCrucesBd:
         with errores_de_escritura(MENSAJES_DE_RESTRICCION):
             async with self._transacciones.abrir() as bd:
                 await bd.execute(_SQL_QUITAR_REVISION, clave)
+                if await bd.fetch(_SQL_QUEDA_REVISION, clave):
+                    raise SinPermiso(MENSAJE_SIN_PERMISO_CRUCES)

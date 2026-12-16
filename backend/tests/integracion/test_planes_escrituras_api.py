@@ -29,6 +29,7 @@ from control_entes.core.almacen import AlmacenEnMemoria
 from control_entes.core.bd import crear_pool
 from control_entes.main import crear_app
 from control_entes.modules.planes.dominio.escrituras import (
+    MENSAJE_ACCION_AJENA,
     MENSAJE_FECHAS_ACCION,
     MENSAJE_HALLAZGO_REPETIDO,
     MENSAJE_NO_EXISTE,
@@ -671,8 +672,8 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
         f"{API}/acc", json=_accion(dependencia_id=e.base.cuentas["secB"].dependencia_id), headers=e.h("secB")
     )
     # No escribe. Lo frena primero pm_acciones_guard (13:128-130): su consulta del hallazgo corre con el RLS del
-    # usuario, no ve el hallazgo ajeno y responde con este texto (engañoso aquí; hallazgo anotado en B36_PLANES §3).
-    _error(r, 422, "La acción no corresponde al plan de su hallazgo")
+    # usuario, no ve el hallazgo ajeno y responde «La acción no corresponde al plan…»: se traduce como en la 3.0.
+    _error(r, 422, MENSAJE_ACCION_AJENA)
     assert await e.fila("pm_hallazgos", HA1) == antes_h
     assert await e.fila("pm_acciones", AA1) == antes_a
 

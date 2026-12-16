@@ -45,6 +45,7 @@ from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.modules.planes.dominio.escrituras import (
     COLUMNAS_AL_ACTUALIZAR,
     COLUMNAS_AL_CREAR,
+    MENSAJE_ACCION_AJENA,
     MENSAJE_LLAVE,
     MENSAJE_SIN_PERMISO,
     MENSAJES_DE_RESTRICCION,
@@ -188,6 +189,10 @@ _SQL_VISIBLE_TRASLADO: Final = "select exists (select 1 from public.pm_traslados
 _SQL_ELIMINAR_PLAN: Final = "select public.pm_eliminar_plan($1)"
 
 
+# La guarda de la base (13:130) no ve un hallazgo ajeno y responde como si el plan no cuadrara: se dice con claridad
+_ACCION_DE_OTRO_HALLAZGO: Final = "La acción no corresponde al plan de su hallazgo"
+
+
 @contextmanager
 def errores_de_planes() -> Iterator[None]:
     """``errores_de_escritura`` con los textos de ``errorPlanes``, más la política RLS, las llaves foráneas y los
@@ -195,6 +200,10 @@ def errores_de_planes() -> Iterator[None]:
     try:
         with errores_de_escritura(MENSAJES_DE_RESTRICCION):
             yield
+    except DatosRechazados as exc:
+        if str(exc) == _ACCION_DE_OTRO_HALLAZGO:
+            raise DatosRechazados(MENSAJE_ACCION_AJENA) from exc
+        raise
     except asyncpg.InsufficientPrivilegeError as exc:
         if "row-level security" in (exc.message or ""):
             raise SinPermiso(MENSAJE_SIN_PERMISO) from exc
