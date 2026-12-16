@@ -1,15 +1,41 @@
-# Auditoría experta del módulo de Planes de mejoramiento (SIN VALIDAR)
+# Auditoría experta del módulo de Planes de mejoramiento
 
-Actualización (8-dic-2026, noche): §6 con las seis preguntas respondidas (P-5 = decisión de Erika del 8-dic-2026: firma el
-Alcalde), §7 reescrita como plan de corrección cerrado, y N4 corregida con la Sentencia C-209 de 2023 (N5).
+**Validada con correcciones el 16-dic-2026** por otro agente: comprobó el estado de los hallazgos en `main` 45db595 y
+contrastó las normas N1 (arts. 65, 68 y 72 a 76) y N5 (parte resolutiva); N2, N3 y N4 no las volvió a leer. Las brechas de la base A-1, A-2, A-3, M-1, M-2, B-1 y B-2 las reprodujo en PGlite
+el script 50 (`docs/backend/SCRIPT_50.md` §1). La auditoría describe el módulo como estaba en `main` 2505b7b; lo que sigue
+abierto hoy está en esta tabla, que **manda sobre el resto del documento**.
+
+## Estado al 16-dic-2026
+
+| Hallazgo | Estado | Dónde se comprueba |
+|---|---|---|
+| A-1 dependencia del hallazgo | **Parcial.** La base solo deja cambiarla a Control Interno o al Super administrador, en borrador o devuelto. **Sigue sin haber pantalla ni campo en el backend para asignarla** | `supabase/50_integridad_planes.sql`; `VentanaHallazgo` en `frontend/src/features/planes/Formularios.tsx:460-469`; `HallazgoNuevo` y `HallazgoCambios` en `esquemas_escritura.py:104-135` |
+| A-2, A-3, M-1, M-2, B-1, B-2 | **Cerrados** en la base (script 50, en producción) | `docs/backend/EJECUCION_SCRIPT_50.md` |
+| M-3 la dependencia no ve prórrogas ni informes | Abierto | `20:103-104`, `20:240-241` (el 49 cambió solo la forma de la regla) |
+| M-4 cerrar el plan sin requisito | Abierto | Selector «Estado» en `Formularios.tsx:308-317`; L-42 de `LIMITACIONES_Y_PENDIENTES.md` |
+| M-5 anotar el SIA antes de suscribir | Abierto | `28:323-342`; `Formulacion.tsx:110-115` |
+| M-6 reglas de la CGR | **Parcial.** El F14 ya se exporta como «Hoja de trabajo para SIRECI», sin firmas. Faltan los plazos de la CGR y separar las prórrogas por formato | `planes-exportar.ts:547-553`; `44:93-127` |
+| M-7 calificación de Control Interno en el PM_01 | Abierto: al exportar con avance se llena con `calificacionAccion` | `planes-exportar.ts:230-233` |
+| M-8 varias dependencias por hallazgo | Abierto (decisión de Control Interno) | `18:11` |
+| M-9 textos | **Parcial.** El botón dice «Registrar la suscripción» y la ventana aclara que Control Interno no aprueba ni refrenda. Falta esa nota en «Validado» y corregir la fila P5 de la matriz | `Oficio.tsx:251`; `formulacion.ts:30-34`; `MATRIZ_PERMISOS_ROLES.md:142` |
+| B-3 justificar más de 6 meses | Abierto | — |
+| B-4 fecha de suscripción en formulación | **Parcial.** La 3.0 ya no la muestra en formulación (PR #163); la columna sigue siendo obligatoria | `13:36` |
+| B-5 mostrar «texto corregido» | Abierto | — |
+| P-5 quién firma | **Reemplazada.** El PM_01 lleva **dos** firmas: el Alcalde (representante legal) y el ordenador del gasto; la dependencia carga el PDF firmado y Control Interno registra. La CGR: solo el representante legal | `docs/backend/SCRIPT_51.md` |
+
+**Numeración:** los números 51, 52 y 53 ya se usaron para otra cosa (dos firmas, auditoría de Configuración y registro de
+descargas). Donde las secciones 6 y 7 dicen «script 51» (ciclo del plan) o «script 52» (hallazgos compartidos), léase «un
+script nuevo con el siguiente número libre». El plan de la sección 7 es una **propuesta**: las tareas 1 y 3 están hechas (la 3,
+con las dos firmas del 51).
+
+---
 
 Fecha: 8-dic-2026. Rama `docs/auditoria-experta-planes`, desde `origin/main` 2505b7b. Autor: agente auditor (perfil:
 auditor de la CGR y de una contraloría territorial, jefe de Control Interno de una alcaldía, lector de código).
-Alcance: SOLO lectura y propuestas. No se tocó Supabase, ni código, ni datos. Este documento **no está validado**: por la
-regla NO ALUCINAR (CLAUDE.md, regla 4) debe revisarlo otro agente, repitiendo las lecturas y buscando errores.
+Alcance: SOLO lectura y propuestas. No se tocó Supabase, ni código, ni datos.
 
 Convenciones: `NN:a-b` = `supabase/NN_*.sql`, líneas a-b, leídas en esta tarea sobre 2505b7b. «43» = rama abierta
-`origin/feat/script-43-registrar-suscripcion` (f4ac179, en curso; no se duplica aquí). Roles: **A** Super administrador,
+`origin/feat/script-43-registrar-suscripcion` (f4ac179; ya está en `main`). Roles: **A** Super administrador,
 **L** Alcalde/Despacho, **C** Control Interno, **D** dependencia (secretario y enlace: en planes tienen exactamente los
 mismos permisos). «Por verificar» = no se pudo comprobar en la fuente.
 
@@ -203,8 +229,8 @@ conocido de B-36 p2, ampliado).
   proponer solo que el **cambio de `plan_id`** de un hallazgo con acciones se niegue (el plan suscrito no debe perder ni
   ganar hallazgos por un update).
 
-**A-3 · H-4: la dependencia puede pasar su acción a otro hallazgo (incluso validado o de otra dependencia) o a otro
-plan.** CONFIRMADO.
+**A-3 · H-4: la dependencia puede pasar su acción a otro hallazgo suyo (incluso validado) o a otro plan suyo.** CONFIRMADO
+(la prueba del script 50 mostró que hacia el hallazgo de OTRA dependencia ya lo frenaba la guarda del 13).
 - Evidencia: `pm_acc_upd` revisa el estado del hallazgo de ORIGEN en `using` (28:250-254), pero el `with check` solo pide
   `dependencia_id = current_dep()` (28:255-256); la única regla sobre el destino es «el hallazgo es del mismo plan que la
   acción» (13:129-131), y como la acción puede cambiar `plan_id` y `hallazgo_id` juntos, sirve cualquier hallazgo de
