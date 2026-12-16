@@ -188,6 +188,9 @@ if (process.env.CE_PROBAR_COMO === 'antes') {
   eq(await foto(), antes, 'SELECT, INSERT, UPDATE y DELETE de las cuentas, service_role, código y políticas quedan iguales');
   const previa = await d.exec(LECTURA);
   eq(previa[0].rows, [], 'lectura previa después del 54: no queda ningún permiso por quitar');
+  const once = ['audit_block_changes', 'pm_acciones_guard', 'pm_acciones_rol_guard', 'pm_borrado_guard', 'pm_calificacion_guard', 'pm_hallazgos_rol_guard',
+    'pm_planes_rol_guard', 'pm_planes_suscribir_guard', 'pm_prorrogas_guard', 'pm_touch', 'req_cierre_guard'];
+  eq(previa[2].rows.filter(x => once.includes(x.proname)).map(x => String(x.proconfig)), once.map(() => 'search_path=public'), 'las 11 funciones quedan con search_path = public');
   await expectativas(d, dep);
 
   // 3. Repetir, reversa y volver a aplicar
