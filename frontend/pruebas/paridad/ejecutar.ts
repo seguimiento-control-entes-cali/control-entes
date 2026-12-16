@@ -5,7 +5,7 @@ import { crearClienteApi, FalloBackend } from '../../src/datos/api/cliente';
 import { datosApi, ESCRITURAS, type DatosApi } from '../../src/datos/api';
 import { ErrorDatos } from '../../src/datos/contratos';
 import { crearClienteSupabase, datosSupabase, tokenDeAcceso } from '../../src/datos/supabase';
-import { Comparador, ordenarFilas, type Diferencia } from './comparar';
+import { Comparador, ordenarFilas, type Diferencia, type Ordenar } from './comparar';
 import { escenario, type Entrada, type Grupo, type Memoria, type Paso } from './escenario';
 import { REGLAS, SOLO_RECHAZOS, type Regla } from './tolerancias';
 
@@ -88,14 +88,26 @@ export function estaVacio(v: unknown): boolean {
 }
 
 /** Pone en un orden fijo las filas SEGUIDAS que empatan en `campo` (lo único que ordena la consulta de la 3.0). */
-export function desempatar(v: unknown, campo: string): unknown {
+export function desempatar(
+  v: unknown,
+  campo: NonNullable<Paso['empates']>,
+  ordenar: Ordenar = ordenarFilas
+): unknown {
+  if (typeof campo !== 'string') {
+    if (typeof v !== 'object' || v === null) return v;
+    const o = v as Record<string, unknown>;
+    return {
+      ...o,
+      ...Object.fromEntries(Object.entries(campo).map(([k, c]) => [k, desempatar(o[k], c, ordenar)]))
+    };
+  }
   if (!Array.isArray(v)) return v;
   const clave = (f: unknown) => JSON.stringify((f as Record<string, unknown> | null)?.[campo]);
   const salida: unknown[] = [];
   for (let i = 0; i < v.length; ) {
     let j = i + 1;
     while (j < v.length && clave(v[j]) === clave(v[i])) j++;
-    salida.push(...ordenarFilas(v.slice(i, j)));
+    salida.push(...ordenar(v.slice(i, j)));
     i = j;
   }
   return salida;
@@ -113,16 +125,16 @@ const soloHuerfanos = (ed: Record<string, CambiosTabla>, ea: Record<string, Camb
   );
 };
 
-const ordenar = (x: Record<string, CambiosTabla>) =>
+const ordenarEfecto = (x: Record<string, CambiosTabla>, filas: Ordenar) =>
   Object.fromEntries(
     Object.entries(x)
       .filter(([, c]) => c.nuevas.length + c.cambiadas.length + c.borradas.length > 0)
       .map(([t, c]) => [
         t,
         {
-          nuevas: ordenarFilas(c.nuevas),
-          cambiadas: ordenarFilas(c.cambiadas),
-          borradas: ordenarFilas(c.borradas)
+          nuevas: filas(c.nuevas),
+          cambiadas: filas(c.cambiadas),
+          borradas: filas(c.borradas)
         }
       ])
   );
@@ -132,14 +144,19 @@ export function resolver(
   a: Desenlace,
   efecto: Efecto,
   comparador: Comparador,
-  o: { escritura?: boolean; empates?: string } = {}
+  o: { escritura?: boolean; empates?: Paso['empates'] } = {}
 ): { resultado: Resultado; diferencias: Diferencia[]; conEfecto: boolean } {
-  const ed = ordenar(efecto.directo),
-    ea = ordenar(efecto.api);
+  const filasD = comparador.ordenar('directo'),
+    filasA = comparador.ordenar('api');
+  const ed = ordenarEfecto(efecto.directo, filasD),
+    ea = ordenarEfecto(efecto.api, filasA);
   const conEfecto = Object.keys(ed).length + Object.keys(ea).length > 0;
-  const preparar = (v: unknown) => (o.empates ? desempatar(v, o.empates) : v);
+  const preparar = (v: unknown, filas: Ordenar) =>
+    o.empates === undefined ? v : desempatar(v, o.empates, filas);
   const respuesta =
-    d.tipo === 'valor' && a.tipo === 'valor' ? comparador.comparar(preparar(d.valor), preparar(a.valor)) : [];
+    d.tipo === 'valor' && a.tipo === 'valor'
+      ? comparador.comparar(preparar(d.valor, filasD), preparar(a.valor, filasA))
+      : [];
   const enBase = [
     ...comparador.comparar(ed, ea).map(x => ({ ...x, ruta: 'base: ' + x.ruta })),
     ...comparador
@@ -192,7 +209,8 @@ function reglaDe(c: Omit<Comparacion, 'regla'>): Regla | undefined {
       (!r.perfil || r.perfil.test(c.perfil)) &&
       (!r.directo || r.directo.test(c.directo)) &&
       (!r.api || r.api.test(c.api)) &&
-      (!r.ruta || c.diferencias.every(x => r.ruta?.test(x.ruta)))
+      (!r.ruta || c.diferencias.every(x => r.ruta?.test(x.ruta))) &&
+      (!r.porque || c.diferencias.every(x => r.porque?.test(x.motivo)))
   );
 }
 
@@ -208,7 +226,7 @@ function sinLograr(cs: readonly Comparacion[]): string[] {
   }
   return [...bloques]
     .filter(([, xs]) => xs.length > 1 && !xs.some(x => x.logrado))
-    .map(([k, xs]) => `${k} → ${xs[xs.length - 1]?.directo}`);
+    .map(([k, xs]) => `${k} → ${xs.map(x => `${x.perfil}: ${x.directo}`).join(' / ')}`);
 }
 
 /** Métodos de datos/api que el escenario no llamó: deben ser cero. */
@@ -304,7 +322,7 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
 }
 
 const GRUPOS: readonly Grupo[] = ['lectura', 'requerimientos', 'planes', 'sistema_cuentas'];
-const clase = (id: string | undefined) => REGLAS.find(r => r.id === id)?.clase;
+const claseDe = (id: string | undefined) => REGLAS.find(r => r.id === id)?.clase;
 
 export function resumen(
   cs: readonly Comparacion[],
@@ -316,7 +334,7 @@ export function resumen(
   const filas = GRUPOS.map(g => {
     const de = cs.filter(c => c.grupo === g);
     const n = (f: (c: Comparacion) => boolean) => de.filter(f).length;
-    return `| ${g} | ${de.length} | ${n(c => c.conEfecto)} | ${n(c => c.resultado === 'igual')} | ${n(c => clase(c.regla) === 'tolerada')} | ${n(c => clase(c.regla) === 'abierta')} | ${n(c => c.resultado !== 'igual' && !c.regla)} |`;
+    return `| ${g} | ${de.length} | ${n(c => c.conEfecto)} | ${n(c => c.resultado === 'igual')} | ${n(c => claseDe(c.regla) === 'tolerada')} | ${n(c => claseDe(c.regla) === 'directo')} | ${n(c => claseDe(c.regla) === 'abierta')} | ${n(c => c.resultado !== 'igual' && !c.regla)} |`;
   });
   const usadas = REGLAS.map(r => ({ r, n: cuantas(c => c.regla === r.id) }));
   const nuevas = cs.filter(c => c.resultado !== 'igual' && !c.regla);
@@ -325,8 +343,8 @@ export function resumen(
     '',
     `${cs.length} comparaciones; ${cuantas(c => c.resultado === 'igual')} iguales (respuesta y efecto); **${nuevas.length} diferencias sin explicar**. Métodos de datos/api sin probar: ${faltan.length ? faltan.join(', ') : 'ninguno'}. Pasos que nadie logró: ${huecos.length ? huecos.join('; ') : 'ninguno'}.`,
     '',
-    '| Grupo | Comparaciones | Cambiaron la base | Iguales | Toleradas | Abiertas | Sin explicar |',
-    '|---|---|---|---|---|---|---|',
+    '| Grupo | Comparaciones | Cambiaron la base | Iguales | Toleradas | Defecto del directo | Abiertas | Sin explicar |',
+    '|---|---|---|---|---|---|---|---|',
     ...filas,
     '',
     '| Regla | Clase | Veces | Motivo |',

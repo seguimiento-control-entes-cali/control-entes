@@ -6,9 +6,9 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   ``select('*')`` de la 3.0 (``frontend/src/datos/supabase/index.ts:880-890``): así una columna de un script que no
   está instalado simplemente no llega. Se devuelven solo las columnas que la 3.0 conoce (``CAMPOS_CONFIGURACION``);
 * guardar: una sentencia FIJA por tarjeta de la pantalla (parámetros, resumen, avisos y firmante; ``coalesce``
-  deja igual lo que no vino), todas en una transacción: la regla 5 de la lista blanca no deja armar el SQL con texto. Así queda
-  UNA fila de auditoría por tarjeta guardada, como con la 3.0 (B-51), y las columnas de un script que no está
-  instalado solo se nombran si se piden. ``config_write``
+  deja igual lo que no vino), todas en una transacción: la regla 5 de la lista blanca no deja armar el SQL con texto.
+  Así queda UNA fila de auditoría por tarjeta guardada, como con la 3.0 (B-51), y las columnas de un script que
+  no está instalado solo se nombran si se piden. ``config_write``
   (``01:339``) decide; si no actualiza nada, 403. Una columna que no existe (script sin instalar) → 422;
 * errores del navegador: ``public.registrar_error_app($1, $2::jsonb)`` (``17:50-63``; la 3.0, ``index.ts:877-879``);
 * salud del sistema: ``eventos_sistema`` de nivel error o aviso sin revisar, los 20 más recientes (``index.ts:930-939``;

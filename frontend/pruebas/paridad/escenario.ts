@@ -29,8 +29,11 @@ export interface Paso {
   detalle: string;
   perfil: string;
   hacer(d: DatosApi, m: Memoria): Promise<unknown>;
-  /** La consulta de la 3.0 ordena solo por este campo: entre filas empatadas el orden no significa nada. */
-  empates?: string;
+  /**
+   * Campo por el que ordena la consulta de la 3.0; entre filas empatadas en él el orden lo da un id al azar (o nada) y no
+   * significa nada. Un texto: la respuesta es la lista ('' = la consulta no ordena). Un objeto: cada lista de la respuesta.
+   */
+  empates?: string | Readonly<Record<string, string>>;
   /** Preparación igual en las dos bases antes del paso (no es de ningún camino). */
   sql?: string;
 }
@@ -80,10 +83,23 @@ export function escenario(e: Entrada): Paso[] {
   const { A, B } = e.dependencias;
   const pasos: Paso[] = [];
   let grupo: Grupo = 'lectura';
-  const EMPATES: Readonly<Record<string, string>> = {
+  const EMPATES: Readonly<Record<string, NonNullable<Paso['empates']>>> = {
     'directorio.responsables': 'organismo',
     'actividad.notificaciones': 'ts',
-    'actividad.informes': 'ts'
+    'actividad.informes': 'ts',
+    // datos/supabase/index.ts:607-608 y :1097-1098 (campo y luego id); :850 no ordena
+    'planes.datos': {
+      planes: 'fecha_suscripcion',
+      hallazgos: 'orden',
+      acciones: 'orden',
+      avances: 'created_at',
+      traslados: 'created_at',
+      prorrogas: 'created_at',
+      informes: 'created_at',
+      documentos: 'created_at'
+    },
+    'requerimientos.lista': 'fecha_limite',
+    'planes.inventarioArchivos': ''
   };
   const paso = (perfil: string, operacion: string, detalle: string, hacer: Paso['hacer'], sql?: string) =>
     pasos.push({ grupo, perfil, operacion, detalle, hacer, sql, empates: EMPATES[operacion] });
@@ -179,7 +195,7 @@ export function escenario(e: Entrada): Paso[] {
       );
       return d.catalogos.guardarDependencia({ id: id || B, ...dependencia(x) });
     },
-    ['inactivo', 'enlA', 'secA', 'alcalde', 'ci']
+    ['inactivo', 'enlA', 'secA', 'alcalde', 'ci', 'admin']
   );
   paso('admin', 'catalogos.guardarDependencia', 'nombre repetido', async d => {
     const primera =
@@ -498,17 +514,17 @@ export function escenario(e: Entrada): Paso[] {
     'hallazgo: plan que no existe',
     guardarEn('-', 'hall', m => hallazgo(m, 902, { plan_id: NO_EXISTE }))
   );
+  // Lo que manda la pantalla (Formulacion.tsx:323); `causa` es el texto del informe y no lo toca la dependencia (script 50)
+  const analisis = (x: number) => ({
+    causa_metodo: 'cinco_porques',
+    causa_raiz: 'Raíz del problema de paridad ' + x,
+    causa_detalle: { porques: ['uno', 'dós'] }
+  });
   cada('planes.guardar', 'hallazgo: la causa (dependencia A)', (d, _m, x) =>
-    d.planes.guardar(
-      'hall',
-      {
-        causa: 'Causa de prueba ' + x,
-        causa_metodo: 'cinco_porques',
-        causa_raiz: 'Raíz ' + x,
-        causa_detalle: { porques: ['uno', 'dós'] }
-      },
-      SEM + 'c3'
-    )
+    d.planes.guardar('hall', analisis(x), SEM + 'c3')
+  );
+  paso('secA', 'planes.guardar', 'hallazgo: el texto del informe', d =>
+    d.planes.guardar('hall', { causa: 'otra' }, SEM + 'c3')
   );
   const accion = (x: number, cambios: Record<string, unknown> = {}) => ({
     plan_id: PLAN_FORM,
@@ -564,7 +580,7 @@ export function escenario(e: Entrada): Paso[] {
   paso('enlA', 'planes.enviarFormulacion', 'reenviar', d => d.planes.enviarFormulacion(SEM + 'c3'));
   cada('planes.revisarFormulacion', 'validar', d => d.planes.revisarFormulacion(SEM + 'c3', 'validado', ''));
   paso('secA', 'planes.guardar', 'hallazgo: la causa de uno ya validado', d =>
-    d.planes.guardar('hall', { causa: 'otra' }, SEM + 'c3')
+    d.planes.guardar('hall', analisis(0), SEM + 'c3')
   );
   const suscribir = (d: DatosApi) =>
     d.planes.guardar(
@@ -581,7 +597,7 @@ export function escenario(e: Entrada): Paso[] {
     );
   paso('ci', 'planes.guardar', 'suscripción: con un hallazgo sin validar', d => suscribir(d));
   paso('secB', 'planes.guardar', 'hallazgo: la causa (dependencia B)', d =>
-    d.planes.guardar('hall', { causa: 'Causa de prueba B' }, SEM + 'c4')
+    d.planes.guardar('hall', analisis(1), SEM + 'c4')
   );
   paso('secB', 'planes.enviarFormulacion', 'hallazgo de la B', d => d.planes.enviarFormulacion(SEM + 'c4'));
   paso('ci', 'planes.revisarFormulacion', 'validar el de la B', d =>
@@ -653,7 +669,10 @@ export function escenario(e: Entrada): Paso[] {
     obs_ci_estado: 'pendiente',
     obs_ci_at: '2026-11-30T15:00:00.000Z'
   }));
-  enAccion('acción: calificación', () => ({ cal_cumplimiento: 2, cal_efectividad: 1 }));
+  enAccion('acción: calificación', () => ({ cal_cumplimiento: 2, cal_efectividad: 2 }));
+  paso('ci', 'planes.guardar', 'acción: calificación que la norma no admite', d =>
+    d.planes.guardar('acc', { cal_cumplimiento: 2, cal_efectividad: 1 }, SEM + 'd1')
+  );
   enAccion('acción: seguimiento del DACI', x => ({
     daci_verificacion: 'verificada',
     daci_fecha: '2026-11-30',

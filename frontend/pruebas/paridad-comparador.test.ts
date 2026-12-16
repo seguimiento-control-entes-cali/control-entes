@@ -1,7 +1,7 @@
 // B-51: el comparador de los dos caminos debe VER las diferencias reales y aceptar solo lo que cada camino genera por su
 // cuenta (docs/backend/B51_PARIDAD.md §3). Si esta prueba se relaja, «0 diferencias» deja de significar algo.
 import { describe, expect, it } from 'vitest';
-import { Comparador, ordenarFilas } from './paridad/comparar';
+import { Comparador, ordenarFilas, SOLO_API, SOLO_DIRECTO } from './paridad/comparar';
 import { desempatar, estaVacio, resolver, type Desenlace } from './paridad/ejecutar';
 
 const INICIO = Date.parse('2026-12-16T12:00:00Z');
@@ -95,6 +95,26 @@ describe('Comparador: lo que cada camino genera', () => {
     const f = (o: string, n: number) => ({ o, n });
     expect(desempatar([f('a', 2), f('a', 1), f('b', 1)], 'o')).toEqual([f('a', 1), f('a', 2), f('b', 1)]);
     expect(desempatar([f('b', 1), f('a', 2)], 'o')).toEqual([f('b', 1), f('a', 2)]);
+  });
+  it('desempata cada lista de la respuesta, y toda la lista si la consulta no ordena', () => {
+    const f = (o: number, n: number) => ({ o, n });
+    expect(desempatar({ x: [f(1, 2), f(1, 1)], otra: [2, 1] }, { x: 'o' })).toEqual({
+      x: [f(1, 1), f(1, 2)],
+      otra: [2, 1]
+    });
+    expect(desempatar([f(2, 1), f(1, 1)], '')).toEqual([f(1, 1), f(2, 1)]);
+  });
+  it('dos filas iguales salvo a quién apuntan se emparejan por los ids ya vistos', () => {
+    const c = nuevo();
+    c.comparar([U1, U2], [U3, U1]); // U1↔U3 y U2↔U1
+    const directo = c.ordenar('directo')([{ plan: U2 }, { plan: U1 }]),
+      api = c.ordenar('api')([{ plan: U3 }, { plan: U1 }]);
+    expect(c.comparar(directo, api)).toEqual([]);
+  });
+  it('dice cuándo un campo solo lo trae un lado', () => {
+    expect(nuevo().comparar({ a: 1 }, {})[0]?.motivo).toBe(SOLO_DIRECTO);
+    expect(nuevo().comparar({}, { a: null })[0]?.motivo).toBe(SOLO_API);
+    expect(nuevo().comparar({ a: undefined }, {})).toEqual([]);
   });
   it('ordena las filas nuevas sin mirar lo generado', () => {
     expect(

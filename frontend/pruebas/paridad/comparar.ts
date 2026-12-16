@@ -12,6 +12,10 @@ export interface Diferencia {
   motivo: string;
 }
 
+/** Un campo que solo trae uno de los dos (no es lo mismo que traerlo en null). */
+export const SOLO_DIRECTO = 'campo que solo trae el directo';
+export const SOLO_API = 'campo que solo trae el backend';
+
 const PIEZAS: readonly [tipo: string, re: string][] = [
   ['jwt', 'eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+'],
   ['hora', '\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d(?::?\\d\\d)?)?'],
@@ -19,7 +23,8 @@ const PIEZAS: readonly [tipo: string, re: string][] = [
   ['huella', '(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-f])'],
   ['ms', '(?<!\\d)\\d{13}(?!\\d)'],
   // rutaDocumento (dominio/planes-memoria.ts): <plan>/<año>/<hora en base 36>-<nombre>
-  ['ms36', '(?<=\\/\\d{4}\\/)[0-9a-z]{8}(?=-)']
+  // (storage.objects.path_tokens trae esa última parte sola)
+  ['ms36', '(?:(?<=\\/\\d{4}\\/)|(?<=^))m[0-9a-z]{7}(?=-)']
 ];
 const RE = new RegExp(PIEZAS.map(([t, re]) => `(?<${t}>${re})`).join('|'), 'g');
 
@@ -52,23 +57,27 @@ function aBytes(v: unknown): string | null {
 }
 
 /** Texto de un valor sin lo generado: sirve para poner en el mismo orden las filas nuevas de las dos bases. */
-export function esqueleto(v: unknown): string {
-  if (typeof v === 'string') return JSON.stringify(trocear(v).fijo);
-  if (Array.isArray(v)) return '[' + v.map(esqueleto).join(',') + ']';
+export function esqueleto(v: unknown, conocido: (valor: string) => string = () => ''): string {
+  if (typeof v === 'string') {
+    const { fijo, piezas } = trocear(v);
+    return JSON.stringify(fijo + piezas.map(p => conocido(p.valor)).join(''));
+  }
+  if (Array.isArray(v)) return '[' + v.map(x => esqueleto(x, conocido)).join(',') + ']';
   if (esObjeto(v))
     return (
       '{' +
       Object.keys(v)
         .sort()
-        .map(k => k + ':' + esqueleto(v[k]))
+        .map(k => k + ':' + esqueleto(v[k], conocido))
         .join(',') +
       '}'
     );
   return String(v);
 }
-export const ordenarFilas = (filas: readonly unknown[]): unknown[] =>
+export type Ordenar = (filas: readonly unknown[]) => unknown[];
+export const ordenarFilas = (filas: readonly unknown[], conocido?: (valor: string) => string): unknown[] =>
   filas
-    .map(f => [esqueleto(f), f] as const)
+    .map(f => [esqueleto(f, conocido), f] as const)
     .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))
     .map(x => x[1]);
 
@@ -88,6 +97,16 @@ export class Comparador {
   avanzarCadena(directo: string | undefined, api: string | undefined): void {
     if (!directo && !api) return;
     this.cadena = { directo: directo ?? this.cadena?.directo ?? '', api: api ?? this.cadena?.api ?? '' };
+  }
+
+  /**
+   * Orden de las filas de un lado. Dos filas iguales salvo a quién apuntan (p. ej. el mismo hallazgo importado en dos
+   * planes) se distinguen por la pareja, ya vista, de los ids que traen.
+   */
+  ordenar(lado: 'directo' | 'api'): Ordenar {
+    const conocido = (v: string) =>
+      lado === 'directo' ? (this.deDirecto.has(v) ? v : '') : (this.deApi.get(v) ?? '');
+    return filas => ordenarFilas(filas, conocido);
   }
 
   comparar(directo: unknown, api: unknown): Diferencia[] {
@@ -130,7 +149,18 @@ export class Comparador {
           continue;
         // La cadena sigue, en cada base, de la última huella de ESA base (un paso con otra auditoría ya se contó)
         if (k === 'prev_hash' && this.cadena && x === this.cadena.directo && y === this.cadena.api) continue;
-        this.recorrer(ruta ? `${ruta}.${k}` : k, x, y, salida);
+        const donde = ruta ? `${ruta}.${k}` : k;
+        if (x === undefined || y === undefined) {
+          if (x !== y)
+            salida.push({
+              ruta: donde,
+              directo: x,
+              api: y,
+              motivo: y === undefined ? SOLO_DIRECTO : SOLO_API
+            });
+          continue;
+        }
+        this.recorrer(donde, x, y, salida);
       }
       return;
     }
