@@ -4,8 +4,8 @@ Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Cubre auten
 archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 2012.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
-sus catálogos: 27 tablas en `public` con RLS activo, 73 políticas (60 de tablas y 13 de archivos), 4 depósitos y 47
-disparadores en `public` más 1 sobre `auth.users`. Producción tiene 27 tablas (con `descargas` y sin `pm_avisos`, a propósito) y no tiene el
+sus catálogos: 28 tablas en `public` con RLS activo, 75 políticas (62 de tablas y 13 de archivos), 4 depósitos y 51
+disparadores en `public` más 1 sobre `auth.users`. Producción tiene 27 tablas (sin `pm_avisos`, a propósito) y no tiene el
 rol `ce_app` del backend.
 
 ## 0. Resumen en una página
@@ -152,7 +152,7 @@ eslabones rotos.
 
 ### 6.2 Qué se audita
 
-23 tablas tienen disparador de auditoría, entre ellas la configuración y el registro de descargas.
+23 tablas tienen disparador de auditoría (22 en producción, sin `pm_avisos`), entre ellas la configuración y el registro de descargas.
 
 ### 6.3 El celular, oculto
 

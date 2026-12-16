@@ -20,17 +20,17 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 | Objeto                                  | Cantidad | Nota                                                                    |
 | --------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| Tablas                                  | **27**   | Todas con RLS activo. Producción: 27, con `descargas` y sin `pm_avisos`  |
-| Columnas                                | 334      |                                                                         |
-| Restricciones (PK, FK, únicas, `check`) | 124      | 27 llaves primarias y 33 llaves foráneas                                |
-| Índices                                 | 80       | Incluye los de llaves primarias y restricciones únicas                  |
+| Tablas                                  | **28**   | Todas con RLS activo (producción: 27, sin `pm_avisos`, a propósito)     |
+| Columnas                                | 339      |                                                                         |
+| Restricciones (PK, FK, únicas, `check`) | 127      | 28 llaves primarias y 33 llaves foráneas                                |
+| Índices                                 | 83       | Incluye los de llaves primarias y restricciones únicas                  |
 | Vistas                                  | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta) |
-| Funciones                               | 57       | 35 con `security definer`, todas con `search_path` fijo                 |
-| Disparadores (`triggers`)               | 47       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
-| Políticas RLS                           | 60       | Más 13 políticas sobre `storage.objects` (archivos)                     |
-| Permisos sobre tablas / sobre funciones | 70 / 92  | Detalle en la huella                                                    |
+| Funciones                               | 59       | 35 con `security definer`, todas con `search_path` fijo                 |
+| Disparadores (`triggers`)               | 51       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
+| Políticas RLS                           | 62       | Más 13 políticas sobre `storage.objects` (archivos)                     |
+| Permisos sobre tablas / sobre funciones | 71 / 93  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 51
+### 2.1 Qué agregan los scripts 43 y 45 a 53
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -41,6 +41,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                        |
 | 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                          |
 | 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
+| 52 · auditoría de la configuración  | Cada cambio de un ajuste de Configuración queda en la auditoría; las marcas de las tareas automáticas no.                                        |
+| 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo.                           |
 
 ## 3. Convenciones del modelo
 
@@ -48,7 +50,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   con `uuid` (`gen_random_uuid()`); `config` es una sola fila.
 - **Quién y cuándo:** las columnas de autor toman `auth.uid()` por defecto: el servidor pone el usuario, no la app.
 - **Fechas de Colombia:** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usa la zona UTC del servidor).
-- **Auditoría:** 21 de los 47 disparadores escriben en `audit_log` con una cadena SHA-256.
+- **Auditoría:** 24 de los 51 disparadores escriben en `audit_log` con una cadena SHA-256.
 - **Reglas del negocio dentro de la base:** además de `check` y llaves, «guardas» (disparadores `*_guard`) deciden qué puede
   cambiar cada rol, y funciones RPC `security definer` hacen las operaciones con varias reglas (cerrar un requerimiento,
   reportar y revisar avances, resolver prórrogas, cargar el plan firmado).
@@ -57,8 +59,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 ## 4. Modelo relacional (diagrama de clases UML)
 
-Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): las **27 tablas** y
-las **33 llaves foráneas**, en una sola página (el script 53 agrega la tabla 28, `descargas`, que registra cada descarga). Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
+Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): 27 tablas y
+las **33 llaves foráneas**, en una sola página. La tabla 28, `descargas`, no tiene llaves foráneas y no se dibuja. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
 cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
 - **Composición** (rombo lleno): borrado en cascada; si se borra el padre, se borran sus hijos (por ejemplo, plan → hallazgos).
@@ -431,7 +433,7 @@ classDiagram
   entes "1" <-- "*" requerimientos : ente_id
 ```
 
-## 5. Las 27 tablas
+## 5. Las 28 tablas
 
 | Tabla                      | Para qué sirve                                                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -462,16 +464,17 @@ classDiagram
 | `pm_restauraciones`        | Marca qué registro de la papelera ya se restauró.                                                                          |
 | `pm_avisos`                | Avisos diarios de planes ya enviados (script 24).                                                                          |
 | `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.           |
+| `descargas`                | Registro de descargas de archivos: depósito, ruta, usuario y fecha, que pone la base.                                      |
 
 ## 6. Disparadores (triggers), por tipo
 
 | Tipo                          | Cantidad | Qué hacen                                                                                       |
 | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| Auditoría                     | 21       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
+| Auditoría                     | 24       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
 | Inmutabilidad de la auditoría | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
 | Guardas de reglas por rol     | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
 | Borrado protegido             | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
-| Llenado automático            | 9        | Ponen ids desde textos, firman decisiones o actualizan `updated_at`; validan el directorio.     |
+| Llenado automático            | 10       | Ponen ids desde textos, usuario y fecha, o actualizan `updated_at`; validan el directorio.      |
 | Scripts 43, 48 y 51           | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
 
 ## 7. Vistas
@@ -484,7 +487,7 @@ classDiagram
 
 ## 8. Funciones
 
-57 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
+59 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
 `escalar_requerimiento`, `pm_enviar_formulacion`, `pm_revisar_formulacion`, `pm_reportar_avance`, `pm_revisar_avance`,
 `pm_resolver_prorroga`, `pm_cargar_plan_firmado`, `pm_importar`, `pm_papelera`, `pm_restaurar`, `cargar_historico`,
 `verificar_cadena_auditoria` y otras. Base de todas las políticas: `current_rol()` (devuelve nulo si la cuenta está inactiva
