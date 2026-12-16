@@ -220,3 +220,28 @@ Se alteró el código a propósito para ver si las pruebas lo notaban: 25 cambio
 servidor y 2 en la 3.0). Las pruebas dejaban pasar 7 (entre ellos, reencender solo un grupo apagado mientras la carpeta no
 respondía); se agregaron los casos y ahora los notan todos. Además, la prueba de los dos procesos fallaba a veces sin razón y
 en Windows dejaba procesos abiertos.
+
+## 11. Corrección posterior: dos revisiones a la vez (16-dic-2026, validada por otro agente)
+
+Una corrida de GitHub falló porque la prueba pidió una revisión de la carpeta mientras el ciclo de cada segundo tenía otra en
+curso. Se corrigieron tres cosas, cada una con su prueba en `tests/unit/test_monitor.py`:
+
+| Hallazgo | Corrección |
+|---|---|
+| Dos revisiones esperaban la misma lectura; la primera la soltaba, la segunda fallaba por dentro y **apagaba todos los grupos** hasta la revisión siguiente. En el servidor el ciclo hace una revisión a la vez, así que solo se ha visto en las pruebas | Cada revisión guarda su propia referencia a la lectura |
+| La segunda revisión podía olvidar una lectura más nueva que ya estaba en curso | Solo se suelta la lectura propia |
+| **Este sí podía pasar en el servidor:** si se decidía apagar un grupo mientras había una lectura en curso y el servidor se cerraba en ese momento, el apagado no quedaba en el archivo y el grupo volvía encendido al reiniciar | Al cerrar, el apagado se anota siempre en una escritura nueva, sin confiar en la lectura que ya estaba en curso |
+
+Una falla real de la lectura sigue apagando todos los grupos.
+
+La validación encontró que la primera versión del tercer arreglo aún perdía el apagado si la carpeta tardaba más de 3 segundos,
+y que alargaba el cierre a 6. Quedó así:
+
+- El cierre del monitor espera como mucho 3 segundos a la carpeta. Si tarda más, la escritura queda en fila y se hace cuando
+  la carpeta conteste, siempre que el servidor no mate antes el proceso.
+- Plazos para cerrar: Render da 30 segundos (valor por defecto de su documentación; el configurado en el servicio está **por
+  verificar**) y `docker stop`, 10. El repositorio no fija ninguno. El servidor primero termina las peticiones en curso, sin
+  tope de tiempo propio; mientras tanto el monitor sigue anotando los apagados cada segundo. Si el plazo se agota en esa
+  espera, no se pierde un apagado que la carpeta ya haya aceptado.
+- Si la carpeta no contesta nunca, el proceso no termina solo: lo termina el plazo anterior, y ese apagado se pierde (límite
+  ya descrito en la sección 8).
