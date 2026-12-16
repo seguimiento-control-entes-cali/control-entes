@@ -10,8 +10,8 @@
 |---|---|
 | Comparación con la rama como venía, más el script 54 | [49748398585](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49748398585): 1.496 comparaciones, 636 iguales, 0 sin explicar |
 | Comparación corregida, commit b2dc535 | [49755171389](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49755171389): 1.507 comparaciones, 644 iguales, 863 aceptadas, 0 sin explicar, 0 casos fuera del inventario |
-| Comparación con el camino directo corregido (#189), commit 056c90a | [49764807482](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49764807482): 1.507 comparaciones, 646 iguales, 861 aceptadas, 0 sin explicar, 0 fuera del inventario |
-| Backend, Frontend 3.0, Secretos y Vulnerabilidades en 056c90a | En verde |
+| Comparación con el #189 y el #190, commit 274be3f | [49771959685](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49771959685): 1.520 comparaciones, 651 iguales, 869 aceptadas, 0 sin explicar, 0 fuera del inventario |
+| Backend, Frontend 3.0, Secretos y Vulnerabilidades en 274be3f | En verde |
 
 El script 42 está en el repositorio pero no en `supabase/00_instalar_todo.sql`: la comparación **no** lo cubre. Se repite cuando entre.
 
@@ -35,6 +35,9 @@ El script 42 está en el repositorio pero no en `supabase/00_instalar_todo.sql`:
 
 Sobre el cierre: el backend **sí** revisa el estado antes de subir el PDF (`modules/requerimientos/aplicacion/casos.py:84-97`: existe, no está
 cerrado, ORFEO, fechas y PDF). Solo queda la carrera entre dos personas a la vez, igual que en el directo.
+
+El PR #190 hizo obligatoria la dependencia al crear un hallazgo por el backend. El escenario la envía como la pantalla y compara además cambiarla
+(11 perfiles), una que no existe y dejarla vacía: igual en los dos caminos para quien puede hacerlo.
 
 ## 3. Defectos puestos a propósito
 

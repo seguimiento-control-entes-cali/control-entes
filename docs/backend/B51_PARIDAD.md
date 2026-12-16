@@ -8,17 +8,17 @@ No enciende nada: no toca Supabase, Render ni `configuracion.json`, y no usa sec
 
 ## 1. Resultado
 
-Corrida de referencia: [Actions 49764807482](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49764807482), 16-dic-2026.
+Corrida de referencia: [Actions 49771959685](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49771959685), 16-dic-2026.
 
-**1.507 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
+**1.520 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
 (salvo `probarResumen`, cuyo doble simula a propósito el fallo del correo).
 
 | Grupo | Comparaciones | Cambiaron la base | Iguales | Aceptadas (§4) | Defecto del camino de hoy (§4) | Abiertas (§5) |
 |---|---|---|---|---|---|---|
 | Lectura | 549 | 42 | 300 | 249 | 0 | 0 |
 | Requerimientos | 172 | 32 | 66 | 103 | 3 | 0 |
-| Planes | 545 | 98 | 211 | 329 | 5 | 0 |
-| Sistema y cuentas | 241 | 20 | 69 | 172 | 0 | 0 |
+| Planes | 558 | 101 | 216 | 337 | 5 | 0 |
+| Sistema y cuentas | 241 | 21 | 69 | 172 | 0 | 0 |
 
 En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, auditoría y archivos. Las
 diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (T-17).
