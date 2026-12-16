@@ -39,6 +39,7 @@ from control_entes.core.errores import registrar_manejadores
 from control_entes.core.funciones import FuncionesNoConectadas, FuncionesServidor
 from control_entes.core.funciones_supabase import FuncionesSupabase
 from control_entes.core.limite_frecuencia import RegistroDeLimitadores
+from control_entes.core.limite_peticiones import MiddlewareLimitePeticiones
 from control_entes.core.monitor import MiddlewareMonitor, Monitor
 from control_entes.core.perfiles_bd import PerfilesBd
 from control_entes.core.permisos import acceso_publico, guardia_negar_por_defecto, rutas_sin_politica
@@ -281,6 +282,8 @@ def crear_app(
     topes = TablaDeTopes(config.tope_cuerpo_bytes)
     app.state.topes_cuerpo = topes
     app.add_middleware(MiddlewareTopeCuerpo, tabla=topes)
+    # AD-36: tope general de peticiones, antes de leer el cuerpo; por dentro del monitor (un grupo apagado sigue en 503)
+    app.add_middleware(MiddlewareLimitePeticiones, limites=config.limites, rutas=topes)
     # B-53: por dentro del CORS, para que el navegador pueda leer el 503 de un grupo apagado
     app.state.monitor = _crear_monitor(app, config)
     if app.state.monitor is not None:

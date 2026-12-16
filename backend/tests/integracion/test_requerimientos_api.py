@@ -37,7 +37,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     MENSAJE_SIN_PERMISO,
     TIPO_PDF,
 )
-from tests.ayudas import VerificadorSimulado, cabecera, token_de
+from tests.ayudas import VerificadorSimulado, cabecera, subida, token_de
 from tests.conftest import RAIZ_REPOSITORIO, config_de_prueba
 from tests.contrato.test_contratos_catalogos_directorio import campos_de_interfaz
 from tests.integracion.preparar_bd import (
@@ -139,9 +139,7 @@ async def _nuevo(e: Entorno, dependencia: int) -> str:
 async def _cerrar(e: Entorno, quien: str, req: str, orfeo: str, pdf: bytes = PDF) -> httpx2.Response:
     return await e.cliente.post(
         f"{API}/{req}/cierre",
-        params={"orfeo": orfeo, "fecha": FECHA_ENVIO},
-        headers={**e.h(quien), "Content-Type": TIPO_PDF},
-        content=pdf,
+        **subida({"orfeo": orfeo, "fecha": FECHA_ENVIO, "tipo_archivo": TIPO_PDF}, pdf, e.h(quien)),
     )
 
 
@@ -266,7 +264,7 @@ async def test_cierre_de_punta_a_punta_con_auditoria_y_soporte_del_que_cierra(e:
     # Enlace del PDF según la lectura del 46: lo ven admin, quien lo subió y quien ve el requerimiento; otra
     # dependencia no (404, como si no existiera).
     for quien, codigo in (("enlA", 200), ("secA", 200), ("admin", 200), ("alcalde", 200), ("ci", 200), ("secB", 404)):
-        r = await e.cliente.get(f"{API}/soportes/enlace", params={"path": ruta}, headers=e.h(quien))
+        r = await e.cliente.post(f"{API}/soportes/enlace", json={"path": ruta}, headers=e.h(quien))
         assert r.status_code == codigo, (quien, r.text)
     # Script 53 (B-51): cada enlace entregado queda registrado a nombre de quien lo pidió, y auditado; el negado, no.
     registro = await _fila(

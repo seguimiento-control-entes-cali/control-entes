@@ -49,7 +49,7 @@ VAR_FUNCIONES_MODO: Final = "CE_FUNCIONES_MODO"
 ModoFunciones = Literal["apagado", "supabase"]
 MODOS_FUNCIONES: Final[tuple[ModoFunciones, ...]] = ("apagado", "supabase")
 # O2 (DISENO_BACKEND §22): tope de bytes del cuerpo de las rutas que no declaran uno propio (core/tope_cuerpo.py). El
-# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/plan/{plan_id}, 602 289
+# mayor cuerpo JSON «normal» que admiten los esquemas (solo ASCII) es el de PUT /api/v1/planes/{plan_id}, 602 289
 # bytes: 2 MiB lo cubre aun si todo el texto lleva tildes (2 bytes por carácter en UTF-8). Las rutas que necesitan más
 # (importación de planes, carga del histórico, archivos) declaran su propio tope y esta variable no las cambia.
 VAR_TOPE_CUERPO: Final = "CE_TOPE_CUERPO_BYTES"
@@ -82,6 +82,9 @@ VAR_MONITOR_MODO: Final = "CE_MONITOR_MODO"
 MODOS_MONITOR: Final[tuple[str, ...]] = ("apagado", "encendido")
 # Directorio que comparten los procesos del servidor; si se conserva entre reinicios, el estado también
 VAR_MONITOR_DIRECTORIO: Final = "CE_MONITOR_DIRECTORIO"
+# AD-36 (DISENO_BACKEND §26): tope general de peticiones, por proceso (core/limite_peticiones.py).
+# Intermediarios PROPIOS que agregan X-Forwarded-For delante del backend. 0 (por defecto) = no se le cree a nadie.
+VAR_PROXIES: Final = "CE_PROXIES_CONFIABLES"
 _VERDADEROS: Final = ("1", "true", "si", "sí")
 _FALSOS: Final = ("", "0", "false", "no")
 
@@ -137,6 +140,27 @@ VARIABLES_DEL_MONITOR: Final[Mapping[str, tuple[str, int, int]]] = {
 
 
 @dataclass(frozen=True, slots=True)
+class ConfigLimites:
+    """Tope general de peticiones (cómo se calculó: DISENO_BACKEND §26.3)."""
+
+    usuario_minuto: int = 600
+    usuario_rafaga: int = 300
+    ip_minuto: int = 600
+    ip_rafaga: int = 1_500
+    proxies: int = 0
+
+
+# Campo de ConfigLimites → (variable, mínimo, máximo). Los mínimos no dejan un tope que estorbe el uso normal.
+VARIABLES_DE_LIMITES: Final[Mapping[str, tuple[str, int, int]]] = {
+    "usuario_minuto": ("CE_LIMITE_USUARIO_MINUTO", 120, 1_000_000),
+    "usuario_rafaga": ("CE_LIMITE_USUARIO_RAFAGA", 100, 1_000_000),
+    "ip_minuto": ("CE_LIMITE_IP_MINUTO", 120, 1_000_000),
+    "ip_rafaga": ("CE_LIMITE_IP_RAFAGA", 100, 1_000_000),
+    "proxies": (VAR_PROXIES, 0, 5),
+}
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     """Configuración ya validada del backend."""
 
@@ -154,6 +178,7 @@ class Config:
     bd_pool_max: int = BD_POOL_MAX_POR_DEFECTO
     grupos_api: tuple[tuple[GrupoApi, ModoGrupo], ...] = ()
     monitor: ConfigMonitor | None = None  # B-53; None = apagado
+    limites: ConfigLimites = ConfigLimites()  # AD-36
 
     @property
     def documentacion_visible(self) -> bool:
@@ -249,6 +274,9 @@ class Config:
         monitor, errores_monitor = _leer_monitor(env)
         problemas.extend(errores_monitor)
 
+        limites, errores_limites = _leer_limites(env)
+        problemas.extend(errores_limites)
+
         if problemas:
             raise ErrorConfiguracion(problemas)
         return cls(
@@ -266,6 +294,7 @@ class Config:
             bd_pool_max=pool_max,
             grupos_api=grupos_api,
             monitor=monitor,
+            limites=limites,
         )
 
 
@@ -300,6 +329,17 @@ def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[st
     if problemas or modo != "encendido":
         return None, problemas
     return ConfigMonitor(directorio=directorio, **valores), []
+
+
+def _leer_limites(env: Mapping[str, str]) -> tuple[ConfigLimites, list[str]]:
+    problemas: list[str] = []
+    por_defecto = asdict(ConfigLimites())
+    valores: dict[str, int] = {}
+    for campo, (variable, minimo, maximo) in VARIABLES_DE_LIMITES.items():
+        valores[campo], problema = _entero_en_rango(env, variable, por_defecto[campo], (minimo, maximo))
+        if problema:
+            problemas.append(problema)
+    return ConfigLimites(**valores), problemas
 
 
 def _validar_grupos(texto: str) -> tuple[tuple[tuple[GrupoApi, ModoGrupo], ...], list[str]]:

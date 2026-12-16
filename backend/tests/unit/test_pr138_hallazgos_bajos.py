@@ -15,16 +15,16 @@ from typing import Any
 
 import pytest
 from fastapi import Request
+from pydantic import BaseModel
 from starlette.types import Message, Scope
 
+from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO, leer_datos_y_archivo
 from control_entes.core.errores import Codigo, ErrorApi, cuerpo_problema
 from control_entes.core.registro import FormatoJson
 from control_entes.core.tope_cuerpo import entero_de_content_length
 from control_entes.main import crear_app
 from control_entes.modules.catalogos.api import rutas as rutas_catalogos
 from control_entes.modules.catalogos.dominio.modelos import MENSAJE_PLANTILLA_GRANDE
-from control_entes.modules.planes.api import rutas_avances_documentos as rutas_planes
-from control_entes.modules.requerimientos.api import rutas as rutas_requerimientos
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado
 from tests.conftest import config_de_prueba
 
@@ -86,21 +86,30 @@ def _request(content_length: str, cuerpo: bytes) -> Request:
         enviado = True
         return {"type": "http.request", "body": cuerpo, "more_body": False}
 
-    cabeceras = [(b"content-length", content_length.encode("utf-8"))]
+    cabeceras = [(b"content-length", content_length.encode("utf-8")), (b"content-type", TIPO_DATOS_Y_ARCHIVO.encode())]
     return Request(_scope("PUT", "/x", cabeceras), receive)
 
 
 LECTORES: dict[str, Callable[[Request], Awaitable[bytes]]] = {
     "catalogos": lambda r: rutas_catalogos._cuerpo_con_limite(r, 100),
-    "planes": lambda r: rutas_planes._cuerpo_con_limite(r, 100, "grande"),
-    "requerimientos": rutas_requerimientos._pdf_con_limite,
+    "datos_y_archivo": lambda r: _archivo_de(r),  # planes y requerimientos (AD-34)
 }
+
+
+class _SinDatos(BaseModel):
+    pass
+
+
+async def _archivo_de(request: Request) -> bytes:
+    _, archivo = await leer_datos_y_archivo(request, _SinDatos, 100, "grande")
+    return archivo
 
 
 @pytest.mark.parametrize("modulo", sorted(LECTORES))
 async def test_content_length_no_ascii_no_rompe_la_lectura(modulo: str) -> None:
     """Antes: ``"²".isdigit()`` → ``int("²")`` → ``ValueError`` (500). Ahora se ignora la cabecera y se cuenta."""
-    assert await LECTORES[modulo](_request("²", b"%PDF-1.4 abc")) == b"%PDF-1.4 abc"
+    linea = b"{}\n" if modulo == "datos_y_archivo" else b""
+    assert await LECTORES[modulo](_request("²", linea + b"%PDF-1.4 abc")) == b"%PDF-1.4 abc"
 
 
 @pytest.mark.parametrize("modulo", sorted(LECTORES))

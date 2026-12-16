@@ -402,14 +402,14 @@ async def _actualizar(
     return Guardado(id=hecho)
 
 
-@router.post("/plan", status_code=201, response_model=Guardado, summary="Crea un plan (admin, control interno)")
+@router.post("", status_code=201, response_model=Guardado, summary="Crea un plan (admin, control interno)")
 async def crear_plan(
     request: Request, cuerpo: PlanNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
 ) -> Guardado:
     return await _crear(request, contexto, "plan", cuerpo)
 
 
-@router.put("/plan/{plan_id}", response_model=Guardado, summary="Actualiza un plan (admin, control interno)")
+@router.put("/{plan_id}", response_model=Guardado, summary="Actualiza un plan (admin, control interno)")
 async def actualizar_plan(
     request: Request,
     plan_id: UUID,
@@ -432,7 +432,9 @@ async def eliminar_plan(
     return Response(status_code=204)
 
 
-@router.post("/hall", status_code=201, response_model=Guardado, summary="Crea un hallazgo (admin, control interno)")
+@router.post(
+    "/hallazgos", status_code=201, response_model=Guardado, summary="Crea un hallazgo (admin, control interno)"
+)
 async def crear_hallazgo(
     request: Request, cuerpo: HallazgoNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
 ) -> Guardado:
@@ -440,7 +442,7 @@ async def crear_hallazgo(
 
 
 @router.put(
-    "/hall/{hallazgo_id}",
+    "/hallazgos/{hallazgo_id}",
     response_model=Guardado,
     summary="Actualiza un hallazgo (admin, control interno, secretario, enlace; la base decide qué columnas)",
 )
@@ -454,7 +456,7 @@ async def actualizar_hallazgo(
 
 
 @router.delete(
-    "/hall/{hallazgo_id}",
+    "/hallazgos/{hallazgo_id}",
     status_code=204,
     response_class=Response,
     summary="Elimina un hallazgo con sus acciones (admin, control interno)",
@@ -467,7 +469,7 @@ async def eliminar_hallazgo(
 
 
 @router.post(
-    "/acc",
+    "/acciones",
     status_code=201,
     response_model=Guardado,
     summary="Crea una acción (la base solo la deja a la dependencia del hallazgo)",
@@ -479,7 +481,7 @@ async def crear_accion(
 
 
 @router.put(
-    "/acc/{accion_id}",
+    "/acciones/{accion_id}",
     response_model=Guardado,
     summary="Actualiza una acción (admin, control interno, secretario, enlace; la base decide qué columnas)",
 )
@@ -493,7 +495,7 @@ async def actualizar_accion(
 
 
 @router.delete(
-    "/acc/{accion_id}",
+    "/acciones/{accion_id}",
     status_code=204,
     response_class=Response,
     summary="Elimina una acción (admin, secretario, enlace; la base decide)",
@@ -505,14 +507,18 @@ async def eliminar_accion(
     return Response(status_code=204)
 
 
-@router.post("/tras", status_code=201, response_model=Guardado, summary="Crea un traslado (admin, control interno)")
+@router.post(
+    "/traslados", status_code=201, response_model=Guardado, summary="Crea un traslado (admin, control interno)"
+)
 async def crear_traslado(
     request: Request, cuerpo: TrasladoNuevo, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
 ) -> Guardado:
     return await _crear(request, contexto, "tras", cuerpo)
 
 
-@router.put("/tras/{traslado_id}", response_model=Guardado, summary="Actualiza un traslado (admin, control interno)")
+@router.put(
+    "/traslados/{traslado_id}", response_model=Guardado, summary="Actualiza un traslado (admin, control interno)"
+)
 async def actualizar_traslado(
     request: Request,
     traslado_id: UUID,
@@ -523,7 +529,7 @@ async def actualizar_traslado(
 
 
 @router.delete(
-    "/tras/{traslado_id}",
+    "/traslados/{traslado_id}",
     status_code=204,
     response_class=Response,
     summary="Elimina un traslado (admin, control interno)",

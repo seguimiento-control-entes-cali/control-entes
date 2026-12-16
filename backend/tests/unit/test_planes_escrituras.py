@@ -370,20 +370,20 @@ def api() -> tuple[TestClient, dict[Rol, dict[str, str]]]:
 @pytest.mark.parametrize(
     ("metodo", "ruta", "cuerpo"),
     [
-        ("POST", "/tras", {**TRASLADO, "id": UUID_X}),
-        ("POST", "/tras", {**TRASLADO, "created_by": UUID_X}),
-        ("PUT", f"/hall/{UUID_X}", {"formulacion_estado": "validado"}),
-        ("PUT", f"/hall/{UUID_X}", {"sia_cargado_at": "2026-01-01"}),
-        ("PUT", f"/hall/{UUID_X}", {"orden": 3}),  # el orden solo se escribe al crear
-        ("PUT", f"/acc/{UUID_X}", {"avance": 100}),
-        ("PUT", f"/acc/{UUID_X}", {"fecha_fin_original": "2026-01-01"}),
-        ("PUT", f"/plan/{UUID_X}", {"created_by": UUID_X}),
-        ("POST", "/tras", {k: v for k, v in TRASLADO.items() if k != "destino"}),  # al crear, todo es obligatorio
-        ("PUT", f"/acc/{UUID_X}", {"cantidad": "100"}),  # número como texto
-        ("PUT", f"/acc/{UUID_X}", {"cal_cumplimiento": True}),  # booleano como número
-        ("PUT", f"/acc/{UUID_X}", {"cantidad": 1e13}),  # no cabe en numeric(14,2)
-        ("PUT", f"/acc/{UUID_X}", {"fecha_fin": "31/12/2026"}),
-        ("PUT", f"/tras/{UUID_X}", {"plan_id": "no-es-uuid"}),
+        ("POST", "/traslados", {**TRASLADO, "id": UUID_X}),
+        ("POST", "/traslados", {**TRASLADO, "created_by": UUID_X}),
+        ("PUT", f"/hallazgos/{UUID_X}", {"formulacion_estado": "validado"}),
+        ("PUT", f"/hallazgos/{UUID_X}", {"sia_cargado_at": "2026-01-01"}),
+        ("PUT", f"/hallazgos/{UUID_X}", {"orden": 3}),  # el orden solo se escribe al crear
+        ("PUT", f"/acciones/{UUID_X}", {"avance": 100}),
+        ("PUT", f"/acciones/{UUID_X}", {"fecha_fin_original": "2026-01-01"}),
+        ("PUT", f"/{UUID_X}", {"created_by": UUID_X}),
+        ("POST", "/traslados", {k: v for k, v in TRASLADO.items() if k != "destino"}),  # al crear, todo es obligatorio
+        ("PUT", f"/acciones/{UUID_X}", {"cantidad": "100"}),  # número como texto
+        ("PUT", f"/acciones/{UUID_X}", {"cal_cumplimiento": True}),  # booleano como número
+        ("PUT", f"/acciones/{UUID_X}", {"cantidad": 1e13}),  # no cabe en numeric(14,2)
+        ("PUT", f"/acciones/{UUID_X}", {"fecha_fin": "31/12/2026"}),
+        ("PUT", f"/traslados/{UUID_X}", {"plan_id": "no-es-uuid"}),
     ],
 )
 def test_cuerpo_con_columnas_ajenas_o_mal_tipadas_es_422_sin_llegar_a_la_base(
@@ -398,27 +398,27 @@ def test_cuerpo_con_columnas_ajenas_o_mal_tipadas_es_422_sin_llegar_a_la_base(
 def test_un_cuerpo_valido_pasa_el_filtro_y_sin_base_es_503(api: tuple[TestClient, dict[Rol, dict[str, str]]]) -> None:
     cliente, cabeceras = api
     with cliente:
-        r = cliente.post(f"{API}/tras", json=TRASLADO, headers=cabeceras[Rol.CONTROL_INTERNO])
+        r = cliente.post(f"{API}/traslados", json=TRASLADO, headers=cabeceras[Rol.CONTROL_INTERNO])
     assert r.status_code == 503
 
 
 @pytest.mark.parametrize(
     ("metodo", "ruta", "roles"),
     [
-        ("PUT", f"/plan/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        ("PUT", f"/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
         ("DELETE", f"/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
-        ("PUT", f"/hall/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
-        ("DELETE", f"/hall/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
-        ("PUT", f"/acc/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
-        ("DELETE", f"/acc/{UUID_X}", {Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
-        ("DELETE", f"/tras/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        ("PUT", f"/hallazgos/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
+        ("DELETE", f"/hallazgos/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        ("PUT", f"/acciones/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
+        ("DELETE", f"/acciones/{UUID_X}", {Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
+        ("DELETE", f"/traslados/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
     ],
 )
 def test_roles_de_cada_ruta_son_los_de_la_politica(
     api: tuple[TestClient, dict[Rol, dict[str, str]]], metodo: str, ruta: str, roles: set[Rol]
 ) -> None:
     cliente, cabeceras = api
-    cuerpo = {"observaciones": "x"} if ruta.startswith("/plan") else ({"causa": "x"} if "/hall" in ruta else None)
+    cuerpo = {"observaciones": "x"} if ruta == f"/{UUID_X}" else ({"causa": "x"} if "/hallazgos" in ruta else None)
     if ruta.startswith("/acc"):
         cuerpo = {"obs_ci": "x"} if metodo == "PUT" else None
     with cliente:

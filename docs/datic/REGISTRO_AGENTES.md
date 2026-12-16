@@ -310,6 +310,9 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar el PR #191 (B-53 y B-55): caminos de doble escritura, carreras, disco lleno, abuso y costo de la cadena; corrigió que cualquier cuenta pudiera apagar un grupo con un carácter nulo, el reencendido con el disco lleno y el conteo que crecía sin fin | `feat/b53-monitor`, PR #191 |
 | 16-dic-2026 | Validador | Opus | Validar el script 55 (PR #192): caminos de la API, upsert y `ce_app`, lo que gana la dependencia, permisos por defecto en PostgreSQL 17.12 con extensiones; corrigió siete pruebas que el 55 dejaba ciegas y agregó casos | `feat/script-55`, PR #192 |
 | 16-dic-2026 | Implementador | Opus | Monitor B-53: dos revisiones a la vez ya no apagan todos los grupos, y un apagado decidido mientras el servidor se cierra queda anotado; con pruebas que fallan sin la corrección | `fix/monitor-revisiones-simultaneas` |
+| 16-dic-2026 | Implementador | Opus | AD-33, AD-34, AD-36, AD-39 y AD-40: un solo formato de fecha, datos de las subidas en el cuerpo, tope general de peticiones por persona, manual de archivos sin registro y nombres de rutas de planes | `fix/backend-ad33-40` |
+| 16-dic-2026 | Validador | Opus | Validar el PR #194 (AD-33, AD-34, AD-36 y AD-40): evasión y bloqueo del tope, subidas en el cuerpo, formas anteriores de la 3.0 y mutaciones propias | `fix/backend-ad33-40` (PR #194) |
+| 16-dic-2026 | Validador | Opus | Validar el PR #196 (monitor B-53): carreras entre revisiones, cierre con el disco lento y mutaciones propias; corrigió que con un disco lento el apagado aún se perdía al cerrar y bajó la espera del cierre a 3 s | `fix/monitor-revisiones-simultaneas`, PR #196 |
 
 ## Excluido (no es de este proyecto)
 

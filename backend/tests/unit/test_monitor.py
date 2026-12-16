@@ -549,6 +549,60 @@ def test_cerrar_durante_una_lectura_no_pierde_el_apagado_recien_decidido(
     asyncio.run(caso())
 
 
+def test_cerrar_con_el_disco_lento_no_se_queda_esperando_y_anota_el_apagado_cuando_conteste(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        for g in GRUPOS_API:
+            monitor_estado.encender(tmp_path, g, "prueba")
+        b = Banco(tmp_path)
+        await b.monitor.revisar()
+        disco = DiscoConPuerta(monkeypatch)
+        en_curso = asyncio.create_task(b.monitor.revisar())
+        await disco.esperar_lectura()
+        for _ in range(5):
+            b.pedir("planes", 500)
+        monkeypatch.setattr(modulo, "ESPERA_DISCO_S", 0.05)
+        await asyncio.wait_for(b.monitor.detener(), 5)  # el disco sigue sin contestar
+        disco.liberar.set()
+        await en_curso
+        await asyncio.to_thread(b.monitor._hilo.shutdown, wait=True)  # lo mismo que hace Python al terminar
+        estado = monitor_estado.leer(tmp_path, "planes")
+        assert estado is not None
+        assert (estado.estado, estado.motivo) == ("apagado", "errores")
+
+    asyncio.run(caso())
+
+
+def test_una_revision_cancelada_o_tres_a_la_vez_no_cambian_lo_encendido(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            disco = DiscoConPuerta(monkeypatch)
+            varias = [asyncio.create_task(b.monitor.revisar()) for _ in range(4)]
+            await disco.esperar_lectura()
+            varias[0].cancel()  # la que empezó la lectura: las demás la siguen esperando
+            await asyncio.sleep(0)
+            disco.liberar.set()
+            resultados = await asyncio.gather(*varias, return_exceptions=True)
+            assert isinstance(resultados[0], asyncio.CancelledError)
+            assert resultados[1:] == [None] * 3
+            assert b.activos() == TODOS
+            assert disco.lecturas == 1
+
+    asyncio.run(caso())
+
+
+def test_detener_sin_iniciar_o_dos_veces_no_falla(tmp_path: Path) -> None:
+    async def caso() -> None:
+        b = Banco(tmp_path)
+        await b.monitor.detener()
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+
+
 # --- Cadena de auditoría ----------------------------------------------------------------------------------------------
 
 
