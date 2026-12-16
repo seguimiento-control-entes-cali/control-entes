@@ -41,6 +41,7 @@ import {
   type Hallazgo,
   type Plan
 } from '../../dominio/planes';
+import { accionesDeLaDependencia, estadoDe, puedeAsignarDependencia } from '../../dominio/formulacion';
 import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
 import { bloqueosDosFirmas } from '../../dominio/plan-firmado';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
@@ -437,11 +438,15 @@ export function VentanaPlan({
 export function VentanaHallazgo({
   h,
   planId,
+  deps,
+  rol,
   d,
   alCerrar
 }: {
   h: Hallazgo | null;
   planId: string;
+  deps: readonly Dep[];
+  rol: string;
   d: DatosPlanes;
   alCerrar: () => void;
 }) {
@@ -455,6 +460,42 @@ export function VentanaHallazgo({
   const [efecto, setEfecto] = useState(h?.efecto ?? '');
   const [conn, setConn] = useState<string[]>(h?.connotaciones ?? ['administrativa']);
   const [macro, setMacro] = useState(h?.macroproceso ?? '');
+  // Dependencia responsable: la base solo la deja asignar en borrador o devuelto (script 50)
+  const depAntes = h?.dependencia_id ?? null;
+  const [depId, setDepId] = useState(String(depAntes ?? ''));
+  const [pasarAcciones, setPasarAcciones] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const asigna = puedeAsignarDependencia(h, rol);
+  const depNueva = depId ? Number(depId) : null;
+  const cambiaDep = !!h && asigna && depNueva !== depAntes;
+  const nombreDep = (id: number | null) =>
+    id == null ? 'ninguna dependencia' : (deps.find(x => x.id === id)?.nombre ?? 'la dependencia anterior');
+  const opcionesDep = deps
+    .filter(x => x.activo !== false || x.id === depAntes)
+    .sort((x, y) => x.nombre.localeCompare(y.nombre));
+  const accionesH = h ? d.acciones.filter(a => a.hallazgo_id === h.id) : [];
+  const siguen = h ? accionesDeLaDependencia(h, accionesH) : [];
+  const tieneAnalisis = !!h && !!(h.causa_metodo || txt(h.causa_raiz));
+  // Lo que pasa con lo ya trabajado si se cambia la dependencia (se muestra antes de guardar y se confirma)
+  const efectos: string[] = [];
+  if (cambiaDep) {
+    if (depNueva == null) efectos.push('El hallazgo queda sin dependencia: nadie podrá formularlo.');
+    if (tieneAnalisis && depNueva != null)
+      efectos.push(`${nombreDep(depNueva)} recibe el análisis de causa ya escrito y lo podrá cambiar.`);
+    if (depAntes != null && depNueva != null)
+      efectos.push(`${nombreDep(depAntes)} ya no podrá formular este hallazgo.`);
+    if (siguen.length && (depNueva == null || !pasarAcciones))
+      efectos.push(
+        `Las acciones ya escritas (${siguen.length}) se quedan como están: solo su dependencia actual las puede cambiar.`
+      );
+    if (siguen.length && depNueva != null && pasarAcciones)
+      efectos.push(`Las acciones ya escritas (${siguen.length}) pasan a ${nombreDep(depNueva)}.`);
+    if (accionesH.length > siguen.length)
+      efectos.push(
+        `Las acciones de otras dependencias (${accionesH.length - siguen.length}) siguen a nombre de ellas.`
+      );
+  }
+  const hayTrabajo = tieneAnalisis || accionesH.length > 0;
   const guardar = async () => {
     const cu = txt(cuantia);
     const o: Record<string, unknown> = {
@@ -474,14 +515,35 @@ export function VentanaHallazgo({
       cuantia: o.cuantia as number | null
     });
     if (err) return avisar(err, 'error');
+    if (!h && depNueva == null)
+      return avisar(
+        'Elija la dependencia responsable: es la que escribe el análisis de causa y las acciones',
+        'error'
+      );
+    if (
+      cambiaDep &&
+      (hayTrabajo || depNueva == null) &&
+      !window.confirm(
+        `¿Cambiar la dependencia responsable del hallazgo ${h.numero}?\n\n• ${efectos.join('\n• ')}`
+      )
+    )
+      return;
+    // Solo se envía si se asigna o cambia: con el hallazgo enviado o validado la base no la deja tocar
+    if (!h || cambiaDep) o.dependencia_id = depNueva;
     if (!h) o.orden = d.hallazgos.filter(x => x.plan_id === planId).length + 1;
+    setOcupado(true);
     try {
+      // Primero las acciones: si una falla, el hallazgo no cambia y se puede guardar otra vez
+      if (cambiaDep && depNueva != null && pasarAcciones)
+        for (const a of siguen) await planes.guardar('acc', { dependencia_id: depNueva }, a.id);
       await planes.guardar('hall', o, h?.id ?? null);
       avisar(h ? 'Hallazgo actualizado' : 'Hallazgo agregado', 'ok');
       await refrescar();
       alCerrar();
     } catch (er) {
       avisar((er as Error).message, 'error');
+      setOcupado(false);
+      if (cambiaDep) await refrescar();
     }
   };
   return (
@@ -490,7 +552,7 @@ export function VentanaHallazgo({
       ancha
       titulo={h ? 'Editar hallazgo' : 'Agregar hallazgo'}
       alCerrar={alCerrar}
-      pie={<Pie alCerrar={alCerrar} guardar={() => void guardar()} />}
+      pie={<Pie alCerrar={alCerrar} guardar={() => void guardar()} ocupado={ocupado} />}
     >
       <div className="row2">
         <Campo id="pmHNum" label="N.º o código del hallazgo *">
@@ -506,6 +568,45 @@ export function VentanaHallazgo({
           />
         </Campo>
       </div>
+      <Campo
+        id="pmHDep"
+        label={'Dependencia responsable' + (h ? '' : ' *')}
+        hint={
+          asigna
+            ? 'Es la que escribe el análisis de causa y las acciones, y las envía a Control Interno'
+            : `No se puede cambiar: el hallazgo ya está ${h && estadoDe(h) === 'enviado' ? 'enviado a Control Interno' : 'validado'}. Se asigna mientras está en formulación o devuelto.`
+        }
+      >
+        <select id="pmHDep" value={depId} disabled={!asigna} onChange={e => setDepId(e.target.value)}>
+          <option value="">{h ? 'Sin dependencia asignada' : 'Seleccione…'}</option>
+          {opcionesDep.map(x => (
+            <option key={x.id} value={x.id}>
+              {x.nombre}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      {h && depAntes == null && h.dependencia_texto && (
+        <div className="hint">En el informe figura: {h.dependencia_texto}</div>
+      )}
+      {cambiaDep && (hayTrabajo || depNueva == null) && (
+        <div className="pm-note y" role="note" style={{ marginBottom: 8 }}>
+          <b>Antes de cambiar la dependencia:</b>
+          {efectos.map(x => (
+            <div key={x}>{x}</div>
+          ))}
+          {siguen.length > 0 && depNueva != null && (
+            <label style={{ display: 'block', marginTop: 4 }}>
+              <input
+                type="checkbox"
+                checked={pasarAcciones}
+                onChange={e => setPasarAcciones(e.target.checked)}
+              />{' '}
+              Pasar también las acciones a la nueva dependencia
+            </label>
+          )}
+        </div>
+      )}
       <Campo id="pmHDes" label="Descripción de la condición del hallazgo *">
         <textarea id="pmHDes" rows={4} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
       </Campo>

@@ -18,6 +18,7 @@ import {
 import {
   avanceImpTxt,
   cargaImportacion,
+  conDependenciaDeSusAcciones,
   leerInformePdf,
   leerLibroPlan,
   revisarImportacion,
@@ -133,7 +134,7 @@ export function VentanaImportar({
     if (!imp || !k || k.err.length) return;
     setOcupado(true);
     try {
-      const carga = cargaImportacion(normal(imp), entes, hoy);
+      const carga = conDependenciaDeSusAcciones(cargaImportacion(normal(imp), entes, hoy));
       const sug = oficioSugerido(imp.plan as unknown as Plan, oficios);
       if (d.v19) Object.assign(carga.plan, { requerimiento_id: sug?.id ?? null });
       if (d.v20) Object.assign(carga.plan, { fecha_radicacion_informe: sug?.fecha_radicacion ?? null });

@@ -102,7 +102,8 @@ class PlanCambios(BaseModel):
 
 # --- hallazgo (pm_hallazgos) -------------------------------------------------------------------------------------
 class HallazgoNuevo(BaseModel):
-    """``VentanaHallazgo`` al crear (``Formularios.tsx:398-420``)."""
+    """``VentanaHallazgo`` al crear (``Formularios.tsx``). ``dependencia_id``: la dependencia que lo formula; la base admite
+    nulo (``18:11``) y la ventana la pide siempre."""
 
     model_config = _CERRADO
 
@@ -114,11 +115,14 @@ class HallazgoNuevo(BaseModel):
     connotaciones: Connotaciones
     cuantia: Numero18 | None
     macroproceso: Texto
+    dependencia_id: IdDependencia | None
     orden: Entero
 
 
 class HallazgoCambios(BaseModel):
-    """``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``)."""
+    """``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).
+    ``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto
+    (``pm_hallazgos_integridad_guard``, ``50:149-152``)."""
 
     model_config = _CERRADO
 
@@ -130,6 +134,7 @@ class HallazgoCambios(BaseModel):
     connotaciones: Connotaciones | None = None
     cuantia: Numero18 | None = None
     macroproceso: Texto | None = None
+    dependencia_id: IdDependencia | None = None
     eval_cgsc: Corto | None = None
     eval_cgsc_obs: Texto | None = None
     eval_cgsc_fecha: Fecha | None = None

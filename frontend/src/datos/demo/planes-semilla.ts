@@ -86,6 +86,7 @@ export function semillaPlanes(hoy: string): DatosPlanes {
       ...o
     };
     st.acciones.push(a);
+    h.dependencia_id ??= a.dependencia_id; // el hallazgo es de la dependencia de su primera acción
     return a;
   };
   const V = (a: Accion, o: Pick<Avance, 'fecha_corte' | 'cantidad' | 'descripcion' | 'estado'>) =>

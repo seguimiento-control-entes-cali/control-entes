@@ -1310,6 +1310,7 @@ function DetallePlan({
     d.traslados ?? null,
     ctx.hoy
   );
+  const sinDep = hall.filter(h => !h.dependencia_id).length;
   const q = llave(fQ);
   const accOk = (a: Accion) =>
     (!fEst ||
@@ -1728,6 +1729,11 @@ function DetallePlan({
         <TarjetaNorma p={p} d={d} edita={ctx.edita} hoy={ctx.hoy} abrir={ctx.abrir} />
         <div className="pm-chips" style={{ marginTop: 10 }}>
           <span className="pm-chip">{hall.length} hallazgos</span>
+          {ctx.edita && sinDep > 0 && (
+            <span className="pm-chip y">
+              {sinDep} {sinDep === 1 ? 'hallazgo' : 'hallazgos'} sin dependencia
+            </span>
+          )}
           <span className="pm-chip">{cn.n} acciones</span>
           {cn.cumplida > 0 && <span className="pm-chip g">{cn.cumplida} cumplidas</span>}
           {p.estado !== 'formulacion' && cn.vencida > 0 && (
@@ -1839,9 +1845,14 @@ function SeccionHallazgo({
           {abierto ? 'Ver menos' : 'Ver descripción completa'}
         </button>
       )}
-      {(h.dependencia_id || h.dependencia_texto) && (
+      {(h.dependencia_id || h.dependencia_texto || ctx.edita) && (
         <div className="muted" style={{ fontSize: '.78rem', marginTop: 4 }}>
-          <Icono nombre="fa-building-columns" /> {ctx.dep(h.dependencia_id) || h.dependencia_texto}
+          <Icono nombre="fa-building-columns" />{' '}
+          {!h.dependencia_id && ctx.edita && (
+            <span style={{ color: 'var(--redink)' }}>Sin dependencia asignada</span>
+          )}
+          {!h.dependencia_id && ctx.edita && h.dependencia_texto ? ' · en el informe: ' : ''}
+          {ctx.dep(h.dependencia_id) || h.dependencia_texto}
         </div>
       )}
       {ctx.d.v28 && enFlujoFormulacion(h) && (
@@ -1978,7 +1989,14 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
         }}
       />
     ) : w?.t === 'hall' ? (
-      <VentanaHallazgo h={w.h} planId={w.planId} d={datos.data} alCerrar={cerrarVentana} />
+      <VentanaHallazgo
+        h={w.h}
+        planId={w.planId}
+        deps={deps.data ?? []}
+        rol={perfil.rol}
+        d={datos.data}
+        alCerrar={cerrarVentana}
+      />
     ) : w?.t === 'acc' ? (
       (() => {
         const pl = datos.data.planes.find(x => x.id === w.h.plan_id);
