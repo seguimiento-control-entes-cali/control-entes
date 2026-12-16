@@ -41,6 +41,9 @@
 -- existente salvo llenar las dos columnas nuevas. NO ejecutar en producción sin lectura previa: primero en control-entes-prueba.
 -- =====================================================================
 begin;
+-- Si alguien tiene ocupadas las tablas, se espera como máximo 10 segundos y se cancela sin cambiar nada (así no se forma una fila
+-- que deje esperando a toda la aplicación). Si sale «canceling statement due to lock timeout», se repite más tarde.
+set local lock_timeout = '10s';
 
 -- 1. Protección ----------------------------------------------------------------------------------------------------
 do $$
@@ -72,8 +75,8 @@ begin
     raise exception 'Faltan current_rol() o current_dep_name() (scripts 01 y 04). No se cambió nada.';
   end if;
   if to_regprocedure('public.ocultar_celular(text)') is null or to_regprocedure('public.audit_ocultar_celular(jsonb)') is null
-     or position('audit_ocultar_celular(v_payload)' in (select p.prosrc from pg_proc p
-                   where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger')) = 0 then
+     or coalesce(position('audit_ocultar_celular(v_payload)' in (select p.prosrc from pg_proc p
+                   where p.pronamespace = 'public'::regnamespace and p.proname = 'audit_trigger')), 0) = 0 then
     raise exception 'El script 41 no está aplicado (ocultar_celular, audit_ocultar_celular o audit_trigger que la usa). Ejecute antes el 41. No se cambió nada.';
   end if;
   if not exists (select 1 from pg_proc p
@@ -87,13 +90,28 @@ begin
   end if;
 end $$;
 
--- Candado: mientras dura el script nadie escribe en estas tablas, así ninguna fila se escapa del llenado inicial.
+-- Candado: mientras dura el script nadie escribe en estas tablas, así ninguna fila se escapa del llenado inicial. Agregar las
+-- columnas (paso 2) pide el candado exclusivo: hasta el final tampoco se leen. Son pocas filas.
 lock table public.directorio, public.notificaciones, public.dependencias in share row exclusive mode;
 
 -- 2. Columnas nuevas (la columna telefono no se toca) -----------------------------------------------------------------
 alter table public.dependencias   add column if not exists telefono_cifrado bytea, add column if not exists telefono_huella text;
 alter table public.directorio     add column if not exists telefono_cifrado bytea, add column if not exists telefono_huella text;
 alter table public.notificaciones add column if not exists telefono_cifrado bytea, add column if not exists telefono_huella text;
+
+-- Protección contra pérdida definitiva: si una tabla tiene celulares cifrados y NINGUNO en la columna «telefono», esa columna ya se
+-- vació (paso C6) y el cifrado es la única copia que queda: repetir el 42 lo borraría.
+do $$
+declare t text; v_mal boolean;
+begin
+  foreach t in array array['directorio', 'notificaciones', 'dependencias'] loop
+    execute format($q$select exists (select 1 from public.%1$I where telefono_cifrado is not null)
+      and not exists (select 1 from public.%1$I where telefono ~ '\d')$q$, t) into v_mal;
+    if v_mal then
+      raise exception 'La tabla % tiene celulares cifrados y ninguno en la columna telefono: seguir borraría la única copia. No se cambió nada.', t;
+    end if;
+  end loop;
+end $$;
 
 -- 3. Funciones ------------------------------------------------------------------------------------------------------
 -- 3a. La clave, leída de Vault en el momento de usarla (nunca se guarda en otro lugar).
@@ -375,6 +393,9 @@ select
                                                                                   as telefono_de_para_sesiones,
   (select count(*) from pg_trigger
     where tgname in ('trg_dir_zcelular', 'trg_notif_zcelular', 'trg_deps_zcelular') and not tgisinternal and tgenabled = 'O') = 3
+  -- y ningún otro disparador de las tres tablas (validación, identificadores, auditoría) quedó apagado
+  and not exists (select 1 from pg_trigger where not tgisinternal and tgenabled = 'D'
+        and tgrelid in ('public.directorio'::regclass, 'public.notificaciones'::regclass, 'public.dependencias'::regclass))
                                                                                   as disparadores_activos,
   exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'ux_directorio_telefono_huella')
                                                                                   as indice_unico_huella,

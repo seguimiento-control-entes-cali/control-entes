@@ -8,11 +8,15 @@
 -- de la auditoría se quedan. Las columnas y funciones no se borran (el conector de Supabase rechaza la orden de borrar; si
 -- algún día se necesita, se hace aparte con aprobación). Volver a ejecutar el 42 lo deja todo como antes (enciende los
 -- disparadores y vuelve a llenar).
--- Guardia: si falta alguno de los tres disparadores, se detiene SIN cambiar nada. Se puede ejecutar más de una vez.
+-- Guardia: si falta alguno de los tres disparadores, o si la columna «telefono» ya se vació (el cifrado sería la única copia),
+-- se detiene SIN cambiar nada. Se puede ejecutar más de una vez.
 -- El llenado deja filas en la auditoría (con el cifrado y la huella ocultos), igual que el del 42.
 -- Al final, la verificación: todo debe salir en true.
 -- =====================================================================
 begin;
+-- Si alguien tiene ocupadas las tablas, se espera como máximo 10 segundos y se cancela sin cambiar nada (así no se forma una fila
+-- que deje esperando a toda la aplicación). Si sale «canceling statement due to lock timeout», se repite más tarde.
+set local lock_timeout = '10s';
 
 do $$
 begin
@@ -23,6 +27,20 @@ begin
 end $$;
 
 lock table public.directorio, public.notificaciones, public.dependencias in share row exclusive mode;
+
+-- Protección contra pérdida definitiva: si una tabla tiene celulares cifrados y NINGUNO en la columna «telefono», esa columna ya se
+-- vació (paso C6) y el cifrado es la única copia que queda: la reversa lo borraría.
+do $$
+declare t text; v_mal boolean;
+begin
+  foreach t in array array['directorio', 'notificaciones', 'dependencias'] loop
+    execute format($q$select exists (select 1 from public.%1$I where telefono_cifrado is not null)
+      and not exists (select 1 from public.%1$I where telefono ~ '\d')$q$, t) into v_mal;
+    if v_mal then
+      raise exception 'La tabla % tiene celulares cifrados y ninguno en la columna telefono: seguir borraría la única copia. No se cambió nada.', t;
+    end if;
+  end loop;
+end $$;
 
 alter table public.directorio     disable trigger trg_dir_zcelular;
 alter table public.notificaciones disable trigger trg_notif_zcelular;

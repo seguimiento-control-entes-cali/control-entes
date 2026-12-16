@@ -64,6 +64,19 @@ const MUTACIONES = {
     '   where public.celular_normalizar(d.telefono) is not null\n     and (d.telefono_cifrado is null or d.telefono_huella is null);'], // la condición del implementador (0ad4afd)
   // 16-dic-2026: al repetir el 42 con los disparadores encendidos, conservaban el cifrado de la clave perdida
   repetir_con_clave_nueva: ["    execute format('alter table %s disable trigger %I', r.tabla, r.tgname);", '    null;'],
+  // Segundo validador (16-dic-2026)
+  validacion_queda_apagada: ['  alter table public.directorio enable trigger trg_dir_validar;\n', ''],
+  cifrado_queda_apagado: ['alter table public.notificaciones enable trigger trg_notif_zcelular;\n', ''],
+  llenado_sin_auditoria: ['update public.dependencias d\n   set telefono_cifrado', 'alter table public.dependencias disable trigger trg_audit_deps;\nupdate public.dependencias d\n   set telefono_cifrado'],
+  llenado_sin_auditoria_que_la_enciende: ['  alter table public.directorio disable trigger trg_dir_validar;', '  alter table public.directorio disable trigger trg_audit_dir;\n  alter table public.directorio disable trigger trg_dir_validar;',
+    '  alter table public.directorio enable trigger trg_dir_validar;', '  alter table public.directorio enable trigger trg_dir_validar;\n  alter table public.directorio enable trigger trg_audit_dir;'],
+  repetir_tras_c6_borra: ['    if v_mal then', '    if false then'],
+  sin_limite_de_espera: ["set local lock_timeout = '10s';", ''],
+  auditoria_sin_el_41: ["p.proname = 'audit_trigger')), 0) = 0 then", "p.proname = 'audit_trigger')), 0) < 0 then"],
+  cualquier_secreto: ["where s.name = 'ce_clave_celular' limit 1", 'limit 1'],
+  cifrado_debil: ["'cipher-algo=aes256'", "'cipher-algo=aes128'"],
+  disparador_sin_permiso: ['returns trigger language plpgsql security definer', 'returns trigger language plpgsql'],
+  telefono_de_para_anon: ['revoke execute on function public.telefono_de(text, bigint) from public, anon;', ''],
   exige_el_24: ["if to_regclass('public.directorio') is null or", "if to_regclass('public.pm_avisos') is null or"]
 };
 const MUTAR = process.env.CE_MUTAR || '';
@@ -73,13 +86,18 @@ if (MUTAR) {
   if (!m) throw new Error('CE_MUTAR desconocido: ' + MUTAR + '. Opciones: ' + Object.keys(MUTACIONES).join(', '));
   if (!SCRIPT_42.includes(m[0])) throw new Error('La mutación ' + MUTAR + ' ya no encaja con el script: actualizar la prueba');
   SCRIPT_42 = SCRIPT_42.replace(m[0], () => m[1]);
+  if (m[2]) SCRIPT_42 = SCRIPT_42.replace(m[2], () => m[3]);
 }
 
 const CLAVE = 'clave-FICTICIA-solo-para-la-prueba-42-0123456789abcdef'; // nace aquí; no es ningún secreto real
 const CLAVE_OTRA = 'otra-clave-FICTICIA-distinta-0123456789abcdef-xyz';
 const VAULT = `create schema vault;
   create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text);
-  create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;`;
+  create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null, new_description text default '', new_key_id uuid default null)
+    returns uuid language sql security definer set search_path = '' as 'insert into vault.secrets (secret, name) values (new_secret, new_name) returning id';
+  revoke all on function vault.create_secret from public;
+  insert into vault.secrets (name, secret) values ('ce_otro_secreto', 'otro secreto FICTICIO que ya estaba en la bóveda 0123456789');`;
 const huellaJs = (num, clave = CLAVE) => crypto.createHmac('sha256', clave).update(num.replace(/\D/g, '')).digest('hex');
 
 const U = {
@@ -178,6 +196,13 @@ await db.exec(fnAlterada);
 falla(await intentar(db), /no coincide con ninguna versión conocida/, '0d. audit_ocultar_celular desconocida');
 await sinCambios(db, '0d');
 await db.exec(fnOriginal);
+// 0m. (2.º validador) la función del 41 está, pero audit_trigger no la usa: el cifrado quedaría grabado en la auditoría
+const trgOriginal = (await db.query(`select pg_get_functiondef('public.audit_trigger()'::regprocedure) as d`)).rows[0].d;
+await db.exec(trgOriginal.replaceAll('audit_ocultar_celular(v_payload)', 'jsonb_strip_nulls(v_payload)'));
+falla(await intentar(db), /El script 41 no está aplicado/, '0m. audit_trigger que no usa la función del 41');
+await sinCambios(db, '0m');
+await db.exec(trgOriginal);
+ok(/^begin;\n(--.*\n)*set local lock_timeout = '10s';\n/m.test(SCRIPT_42), '0n. el script espera como máximo 10 segundos por las tablas');
 // sin el 41: otra base
 const sin41 = await abrirPglite('script 42 sin 41');
 await sin41.exec(`create role supabase_auth_admin nologin;`);
@@ -201,11 +226,12 @@ ok(!SCRIPT_42.includes(CLAVE) && !/ce_clave_celular['"]?\s*,\s*['"][A-Za-z0-9+/=
 const lecturaPrevia = async d => {
   const r = await d.exec(leerConsulta('lectura_previa_42.sql'));
   const por = campo => r.find(x => x.fields?.some(f => f.name === campo))?.rows ?? [];
-  return { vault: por('secreto_largo_ok')[0], audit: por('audit_ocultar_celular')[0], columnas: por('column_name'), conteos: por('directorio_con_celular')[0],
+  return { vault: por('secreto_largo_ok')[0], pg: por('vault_create_secret_ok')[0], cifra: por('cifra_y_descifra_ok')[0], audit: por('audit_ocultar_celular')[0], columnas: por('column_name'), conteos: por('directorio_con_celular')[0],
     disparadores: por('disparador').map(x => x.disparador), quien: por('puede_leer_vault')[0] };
 };
 const lp0 = await lecturaPrevia(db);
 eq([lp0.vault.vault_disponible, lp0.vault.secreto_existe, lp0.vault.secreto_largo_ok], [true, true, true], '0h. lectura previa: Vault y secreto en orden (solo true/false)');
+eq([lp0.vault.vault_descifra_ok, lp0.pg.vault_create_secret_ok, lp0.cifra.cifra_y_descifra_ok], [true, true, true], '0o. lectura previa: Vault y pgcrypto descifran de verdad');
 eq(lp0.audit.audit_ocultar_celular, 'versión del 41', '0i. lectura previa: audit_ocultar_celular es la del 41');
 eq(lp0.columnas.length, 0, '0j. lectura previa: las columnas nuevas todavía no existen');
 eq([lp0.conteos.directorio_con_celular, lp0.conteos.directorio_celulares_repetidos].map(Number), [2, 0], '0k. lectura previa: 2 celulares en el directorio y ninguno repetido');
@@ -225,6 +251,7 @@ for (const [tabla, filtro, params, tel] of [
   const f = (await db.query(`select telefono, telefono_cifrado, telefono_huella, public.celular_descifrar(telefono_cifrado) as claro from public.${tabla} where ${filtro}`, params)).rows[0];
   eq(f.claro, f.telefono, `1e. ${tabla}: descifrar devuelve lo mismo que la columna actual`);
   eq(f.telefono_huella, huellaJs(tel), `1f. ${tabla}: la huella es el HMAC-SHA256 del número con la clave (calculado en la prueba)`);
+  eq([...f.telefono_cifrado.slice(2, 4)], [4, 9], `1g. ${tabla}: cifrado con AES-256 (RFC 4880: versión 4, algoritmo 9)`);
   ok(f.telefono_cifrado.length > 40 && !Buffer.from(f.telefono_cifrado).includes(Buffer.from(f.telefono)), `1g. ${tabla}: el texto cifrado no contiene el número`);
 }
 eq((await db.query(`select telefono_cifrado is null and telefono_huella is null as v from public.directorio where cargo = 'Director'`)).rows[0].v, true, '1h. celular vacío: columnas nuevas nulas');
@@ -232,7 +259,7 @@ eq((await db.query(`select count(*)::int as c from public.notificaciones where t
 
 // Auditoría: el llenado quedó anotado, sin el cifrado ni la huella, y la cadena sigue íntegra
 const audNueva = (await db.query('select tabla, payload, cambios from public.audit_log order by id offset $1', [HOY.auditoria])).rows;
-ok(audNueva.length > 0, '1j. el llenado quedó anotado en la auditoría');
+eq(audNueva.map(x => x.tabla).sort(), ['dependencias', 'directorio', 'directorio'], '1j. el llenado deja una fila de auditoría por cada directorio y dependencia con celular');
 ok(audNueva.every(r => !/\\x[0-9a-f]{16,}/.test(JSON.stringify(r.payload) + JSON.stringify(r.cambios))), '1k. la auditoría nueva no guarda texto cifrado');
 ok(audNueva.every(r => !/57[0-9]{10}/.test(JSON.stringify(r.payload) + JSON.stringify(r.cambios))), '1l. la auditoría nueva no guarda ningún celular completo');
 ok(audNueva.some(r => r.payload.telefono_cifrado === '[protegido]' && r.payload.telefono_huella === '[protegido]'), '1m. el payload dice «[protegido]» en las dos columnas nuevas');
@@ -509,6 +536,19 @@ for (const [tabla, filas] of Object.entries(E6)) {
 }
 eq(valor(await ver(db, 'admin', 'directorio', idB)), TEL_B, '6x. telefono_de vuelve a descifrar');
 eq(await cadena(), true, '6y. la cadena de auditoría sigue íntegra');
+// 6z. (2.º validador) cuando la columna en claro ya se vació (C6, sin hacer) el cifrado es la única copia: ni repetir el 42 ni la reversa lo borran
+for (const tabla of ['directorio', 'dependencias', 'notificaciones']) {
+  const guardado = (await db.query(`select id, telefono from public.${tabla}`)).rows;
+  await db.exec(`begin; set local session_replication_role = replica; update public.${tabla} set telefono = ''; commit;`);
+  const cifrados = async () => (await db.query(`select id, telefono_cifrado c from public.${tabla} order by id`)).rows.map(x => [x.id, bytes(x.c)]);
+  const unicos = await cifrados();
+  falla(await intentar(db), /borraría la única copia/, `6z. ${tabla} sin columna en claro: el 42 no se repite`);
+  falla(await intentar(db, DESHACER), /borraría la única copia/, `6z. ${tabla} sin columna en claro: la reversa no se aplica`);
+  eq(await cifrados(), unicos, `6z. ${tabla}: los celulares cifrados siguen ahí`);
+  await db.exec('begin; set local session_replication_role = replica;');
+  for (const x of guardado) await db.query(`update public.${tabla} set telefono = $2 where id = $1`, [x.id, x.telefono]);
+  await db.exec('commit');
+}
 await db.close();
 
 // ===============================================================================================================
@@ -575,6 +615,42 @@ for (const [nombre, faltan] of [['producción (sin 24 ni 37)', ['24', '37']], ['
     eq((await c.query('select telefono from public.directorio order by id')).rows.map(x => x.telefono), E.dir.map(x => x[1]), '7o. la copia con 42 se restaura en una base sin el 42');
     await c.close();
   }
+}
+// ===============================================================================================================
+// 8. (2.º validador) Con los permisos de Supabase: postgres no es superusuario y sobre Vault solo tiene lo que le da
+// supabase/postgres (ansible/files/postgresql_extension_custom_scripts/supabase_vault/after-create.sql, Vault 0.3.x).
+// Las demás secciones corren como superusuario, que se salta esos permisos.
+// ===============================================================================================================
+{
+  const b = await nuevaBase();
+  await datosDeHoy(b);
+  await b.exec(VAULT);
+  await b.exec(`create role duena nosuperuser nologin bypassrls createrole;
+    grant usage on schema vault, extensions, auth, storage to duena; grant usage, create on schema public to duena;
+    grant select, delete on vault.secrets, vault.decrypted_secrets to duena;
+    grant execute on function vault.create_secret to duena;
+    grant select on all tables in schema auth to duena; grant execute on all functions in schema auth to duena;
+    do $$ declare r record; begin
+      for r in select c.oid::regclass as o from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'p')
+      loop execute format('alter table %s owner to duena', r.o); end loop;
+      for r in select p.oid::regprocedure as o from pg_proc p where p.pronamespace = 'public'::regnamespace
+      loop execute format('alter function %s owner to duena', r.o); end loop;
+    end $$;`);
+  const comoDuena = async sql => { await b.exec('set role duena'); try { return await b.exec(sql); } finally { await b.exec('rollback; reset role'); } };
+  await comoDuena(`select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'ce_clave_celular', 'Clave del cifrado del celular (script 42)')`);
+  const guia = (await comoDuena(`select name, length(decrypted_secret) >= 32 as clave_ok from vault.decrypted_secrets where name = 'ce_clave_celular'`))[0].rows;
+  eq(guia, [{ name: 'ce_clave_celular', clave_ok: true }], '8a. la línea de la guía (§2a) crea la clave y la comprobación da true');
+  let repetido = '';
+  try { await comoDuena(`select vault.create_secret('x', 'ce_clave_celular')`); } catch (e) { repetido = e.message; }
+  ok(/duplicate key/.test(repetido), '8b. crearla dos veces da «duplicate key», como dice la guía');
+  const v = (await comoDuena(SCRIPT_42)).at(-1).rows[0];
+  eq(Object.entries(v).filter(([, x]) => x !== true).map(([k]) => k), [], '8c. sin ser superusuario el 42 se ejecuta: verificación en true');
+  const alta = await como(b, 'admin', `insert into public.directorio (organismo, cargo, nombre, telefono, correo) values ($1, 'Jefe', 'Hugo Prueba Ficticio', '3156667777', '') returning id`, { guardar: true, params: [b.DEP.A.nombre] });
+  ok(!alta.error, `8d. una sesión guarda un celular y el disparador lee la clave como su dueño ${alta.error || ''}`);
+  eq([valor(await ver(b, 'admin', 'directorio', alta.filas[0].id)), valor(await ver(b, 'secA', 'directorio', alta.filas[0].id))], ['573156667777', '********7777'], '8e. telefono_de descifra con los permisos de su dueño');
+  const rv = (await comoDuena(DESHACER)).at(-1).rows[0];
+  eq(Object.values(rv).every(x => x === true), true, '8f. la reversa también corre sin ser superusuario');
+  await b.close();
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 

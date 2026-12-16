@@ -1,12 +1,15 @@
 -- =====================================================================
 -- Lectura previa del script 42 (cifrado del celular). SOLO LECTURA: no cambia nada y NO muestra la clave ni ningún celular.
 -- Se ejecuta ANTES del 42, primero en control-entes-prueba y luego en producción, y se compara con lo esperado.
+-- Se ejecuta bloque por bloque: el SQL Editor y el conector muestran solo el resultado de la última consulta del envío.
+-- Si un bloque da error (por ejemplo, «schema "vault" does not exist»), NO ejecutar el 42.
 -- Qué mirar:
 --   (1) version_postgres: dato informativo.
 --   (2) Vault: secreto_existe debe ser true y secreto_largo_ok true (mínimo 32 caracteres). Si sale false, crear el secreto
---       ANTES (docs/backend/SCRIPT_42_CIFRADO_CELULAR.md §2). Solo se muestran true/false, nunca el valor.
---   (3) pgcrypto: las funciones deben existir en el esquema extensions (01_schema.sql:11), y vault.create_secret (firma a verificar:
---       si vault_create_secret_ok sale false, mirar la firma real con df vault.create_secret antes de crear la clave).
+--       ANTES (docs/backend/SCRIPT_42_CIFRADO_CELULAR.md §2). Solo se muestran true/false, nunca el valor. vault_descifra_ok
+--       descifra de verdad los secretos que ya existen: true (nulo solo si la bóveda está vacía).
+--   (3) pgcrypto: las funciones deben existir en el esquema extensions (01_schema.sql:11), y vault.create_secret, que quien ejecuta debe poder usar (firma en el código oficial de supabase/vault,
+--       sql/supabase_vault--0.3.0.sql). El segundo bloque cifra y descifra un texto de ejemplo: cifra_y_descifra_ok true.
 --   (4) estado de audit_ocultar_celular: debe salir «versión del 41» (o «versión del 42» si ya se ejecutó). Si sale
 --       «DESCONOCIDA» o «no existe», NO ejecutar el 42: falta el 41 o alguien cambió la función.
 --   (5) las columnas nuevas NO deben existir todavía (0 filas); después del 42, 6 filas.
@@ -23,14 +26,18 @@ select version() as version_postgres;
 -- (2) Vault (solo true/false)
 select to_regclass('vault.decrypted_secrets') is not null as vault_disponible,
        (select exists (select 1 from vault.secrets where name = 'ce_clave_celular')) as secreto_existe,
-       (select exists (select 1 from vault.decrypted_secrets where name = 'ce_clave_celular' and length(coalesce(decrypted_secret, '')) >= 32)) as secreto_largo_ok;
+       (select exists (select 1 from vault.decrypted_secrets where name = 'ce_clave_celular' and length(coalesce(decrypted_secret, '')) >= 32)) as secreto_largo_ok,
+       (select bool_and(length(decrypted_secret) > 0) from vault.decrypted_secrets) as vault_descifra_ok;
 
 -- (3) pgcrypto
 select to_regprocedure('extensions.pgp_sym_encrypt(text,text,text)') is not null as cifrar_ok,
        to_regprocedure('extensions.pgp_sym_decrypt(bytea,text)') is not null as descifrar_ok,
        to_regprocedure('extensions.hmac(text,text,text)') is not null as hmac_ok,
        to_regprocedure('extensions.gen_random_bytes(integer)') is not null as gen_random_bytes_ok,
-       to_regprocedure('vault.create_secret(text,text,text,uuid)') is not null as vault_create_secret_ok;
+       coalesce(has_function_privilege(to_regprocedure('vault.create_secret(text,text,text,uuid)'), 'execute'), false) as vault_create_secret_ok;
+
+select extensions.pgp_sym_decrypt(extensions.pgp_sym_encrypt('ejemplo', 'clave de ejemplo', 'cipher-algo=aes256'), 'clave de ejemplo') = 'ejemplo'
+   and length(encode(extensions.hmac('ejemplo', 'clave de ejemplo', 'sha256'), 'hex')) = 64 as cifra_y_descifra_ok;
 
 -- (4) audit_ocultar_celular
 select coalesce((select case md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|$)', E'\\1', 'g'))
