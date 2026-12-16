@@ -5,6 +5,9 @@ Script: `supabase/49_politicas_rls_rapidas.sql` de `origin/main` ccf4d49 (PR #14
 `docs/backend/VALIDACION_SCRIPT_49.md`). Autorización: permanente de Erika para scripts validados (CLAUDE.md, regla de
 Supabase del 4-dic-2026): primero `control-entes-prueba`, luego producción con lectura previa.
 Guía seguida: `docs/backend/SCRIPT_49.md` §4 y §5.
+Revisión del 16-dic-2026 (otro agente, solo lectura del repositorio): las líneas, los conteos esperados (71 políticas, 12 de
+`storage.objects`, 74 y 72 filas de verificación) y las guías citadas coinciden con `main`. Los resultados de Supabase
+son los que anotó el ejecutor; no se volvieron a consultar.
 
 Resultado: **ejecutado sin errores en prueba y en producción; todas las verificaciones en true; conteos iguales antes y
 después.** Una diferencia con lo esperado en la lectura previa (consulta 6, `storage.objects`), explicada abajo.
@@ -120,8 +123,10 @@ se mostró.
 | Plan | `Filter: current_rol() … current_dep_name()` (por fila) | `InitPlan 1-3` (una vez) |
 
 Con los datos de hoy (3651 filas) la lectura del histórico de un secretario es unas 60 veces más rápida y ve las mismas
-filas. **Por verificar:** que desaparezcan los 5xx de la prueba de carga B-44 (repetir 80/150/240 usuarios) y la
-escritura real de la dependencia en la app (SCRIPT_49.md §7.2).
+filas. La prueba de carga B-44 se repitió con el 49: con 10 veces el volumen y 240 usuarios cumple (p95 de 0,546 s, 0
+respuestas 5xx); con 100 veces todavía no (`docs/backend/PRUEBA_CARGA_B44.md` §8.2b, que advierte que en esas corridas
+cambiaron además las copias, el pool y RS-1). **Por verificar:** la escritura real de la dependencia en la app
+(SCRIPT_49.md §7.2).
 
 ## Diferencias encontradas
 
@@ -132,6 +137,6 @@ escritura real de la dependencia en la app (SCRIPT_49.md §7.2).
 
 ## Pendiente
 
-- Anotar el resultado en `CLAUDE.md` (lo hace la conversación principal).
+- Corregir la consulta 6 de `lectura_previa_49.sql` y la fila 6 de SCRIPT_49.md §4 (diferencia 1).
 - Actualizar la huella del esquema de producción y «Qué falta» de `VALIDACION_SCRIPT_49.md` (SCRIPT_49.md §7.8).
-- Repetir B-44 con el 49 y RS-1 contra `control-entes-prueba`.
+- Comprobar en la app una escritura real de la dependencia: reportar un avance y formular (SCRIPT_49.md §7.2).
