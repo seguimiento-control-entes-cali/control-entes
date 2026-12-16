@@ -32,7 +32,7 @@ from tests.integracion.preparar_bd import INSTALADOR, SUPABASE_SIMULADO, Cuenta,
 SEMILLA_SQL: Final = Path(__file__).with_name("semilla.sql")
 CLAVE_SERVICIOS: Final = "prueba-ficticia"  # la del contenedor de PostgreSQL, que muere con el trabajo
 
-# Cuentas propias de la comparación, además de las siete de preparar_bd (admin, alcalde, ci, secA, enlA, secB, inactivo).
+# Cuentas propias de la comparación, además de las siete de preparar_bd (tests/integracion/preparar_bd.py).
 # Cuatro administradores: el backend limita la frecuencia por usuario (verificar, cargar y respaldar).
 CUENTAS_EXTRA: Final[dict[str, tuple[str, str, str | None, bool, bool]]] = {
     "admin2": ("00000000-0000-4000-8000-0000000000e1", "admin", None, True, True),
@@ -160,7 +160,9 @@ async def llenar(g: Gemelas) -> None:
 _TABLAS_SQL: Final = """
 select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
  where c.relkind = 'r' and (n.nspname = 'public' or (n.nspname = 'storage' and c.relname = 'objects')) order by 1"""
-_SECUENCIAS_SQL: Final = "select schemaname || '.' || quote_ident(sequencename) from pg_sequences where schemaname = 'public'"
+_SECUENCIAS_SQL: Final = (
+    "select schemaname || '.' || quote_ident(sequencename) from pg_sequences where schemaname = 'public'"
+)
 
 
 class Testigo:
@@ -242,7 +244,8 @@ async def igualar_secuencias(a: Testigo, b: Testigo) -> None:
     for s in nombres:
         va = await a.con.fetchrow(f"select last_value, is_called from {s}")
         vb = await b.con.fetchrow(f"select last_value, is_called from {s}")
-        assert va is not None and vb is not None
+        assert va is not None
+        assert vb is not None
         if tuple(va) == tuple(vb):
             continue
         mayor = max(int(va["last_value"]), int(vb["last_value"]))

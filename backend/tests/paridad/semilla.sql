@@ -104,4 +104,10 @@ insert into public.pm_traslados (id, plan_id, hallazgo_id, tipo, destino, fecha,
   ('00000000-0000-4000-8000-0000000001f1', '00000000-0000-4000-8000-0000000001b1',
    '00000000-0000-4000-8000-0000000001c1', 'fiscal', 'Destino ficticio', null, '2026-02-01 08:00:00+00',
    '2026-02-01 08:00:00+00');
+-- Copias de seguridad ficticias: solo la ficha en el depósito (la lista y el enlace firmado no leen el contenido)
+insert into storage.objects (bucket_id, name, metadata, created_at, updated_at)
+select 'respaldos', nombre, jsonb_build_object('size', tamano, 'mimetype', 'application/gzip'),
+       '2026-12-01 04:00:00+00', '2026-12-01 04:00:00+00'
+  from (values ('respaldo_2026-11-29_2300.json.gz', 423936), ('respaldo_2026-11-30_2300.json.gz', 500),
+               ('nota.txt', 10)) c(nombre, tamano);
 commit;

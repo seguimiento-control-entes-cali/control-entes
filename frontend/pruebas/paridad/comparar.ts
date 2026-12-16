@@ -1,0 +1,190 @@
+// B-51 (docs/backend/B51_PARIDAD.md): comparador de lo que devuelven los dos caminos de la 3.0.
+// Compara EXACTO, salvo los valores que cada camino genera por su cuenta al escribir (no pueden ser iguales: son dos
+// escrituras en dos bases): identificadores uuid, huellas, horas de la corrida, la hora en milisegundos de los nombres de
+// archivo y la firma de los enlaces temporales. Esos no se ignoran: deben ser del mismo tipo y formato, la pareja
+// (valor del directo, valor del backend) debe ser siempre la misma y las horas deben caer dentro de la corrida.
+
+export interface Diferencia {
+  /** Dónde está, p. ej. `planes[2].cuantia`. */
+  ruta: string;
+  directo: unknown;
+  api: unknown;
+  motivo: string;
+}
+
+const PIEZAS: readonly [tipo: string, re: string][] = [
+  ['jwt', 'eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+'],
+  ['hora', '\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d(?::?\\d\\d)?)?'],
+  ['uuid', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'],
+  ['huella', '(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-f])'],
+  ['ms', '(?<!\\d)\\d{13}(?!\\d)']
+];
+const RE = new RegExp(PIEZAS.map(([t, re]) => `(?<${t}>${re})`).join('|'), 'g');
+
+interface Pieza {
+  tipo: string;
+  valor: string;
+}
+function trocear(s: string): { fijo: string; piezas: Pieza[] } {
+  const piezas: Pieza[] = [];
+  const fijo = s.replace(RE, (valor, ...resto) => {
+    const grupos = resto[resto.length - 1] as Record<string, string | undefined>;
+    const tipo = Object.keys(grupos).find(k => grupos[k] !== undefined) ?? '?';
+    piezas.push({ tipo, valor });
+    return `<${tipo}>`;
+  });
+  return { fijo, piezas };
+}
+
+const esObjeto = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const base64 = (s: string): string =>
+  (globalThis as unknown as { atob(s: string): string }).atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+
+/** Los bytes se comparan por su contenido exacto. */
+function aBytes(v: unknown): string | null {
+  if (v instanceof ArrayBuffer) v = new Uint8Array(v);
+  if (!(v instanceof Uint8Array)) return null;
+  return `bytes(${v.length}):` + [...v].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Texto de un valor sin lo generado: sirve para poner en el mismo orden las filas nuevas de las dos bases. */
+export function esqueleto(v: unknown): string {
+  if (typeof v === 'string') return JSON.stringify(trocear(v).fijo);
+  if (Array.isArray(v)) return '[' + v.map(esqueleto).join(',') + ']';
+  if (esObjeto(v))
+    return (
+      '{' +
+      Object.keys(v)
+        .sort()
+        .map(k => k + ':' + esqueleto(v[k]))
+        .join(',') +
+      '}'
+    );
+  return String(v);
+}
+export const ordenarFilas = (filas: readonly unknown[]): unknown[] =>
+  filas
+    .map(f => [esqueleto(f), f] as const)
+    .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))
+    .map(x => x[1]);
+
+export class Comparador {
+  /** Parejas de valores generados ya vistas (uuid y huellas), en los dos sentidos. */
+  private readonly deDirecto = new Map<string, string>();
+  private readonly deApi = new Map<string, string>();
+  constructor(
+    private readonly servidores: { directo: string; api: string },
+    private readonly inicio: number,
+    private readonly ahora: () => number = Date.now
+  ) {}
+
+  comparar(directo: unknown, api: unknown): Diferencia[] {
+    const salida: Diferencia[] = [];
+    this.recorrer('', directo, api, salida);
+    return salida;
+  }
+
+  private recorrer(ruta: string, d: unknown, a: unknown, salida: Diferencia[]): void {
+    const anotar = (motivo: string) => salida.push({ ruta: ruta || '(valor)', directo: d, api: a, motivo });
+    const bd = aBytes(d),
+      ba = aBytes(a);
+    if (bd !== null || ba !== null) {
+      if (bd !== ba) anotar('contenido distinto');
+      return;
+    }
+    if (typeof d === 'string' && typeof a === 'string') {
+      const motivo = this.textos(
+        d.replaceAll(this.servidores.directo, '{servidor}'),
+        a.replaceAll(this.servidores.api, '{servidor}')
+      );
+      if (motivo) anotar(motivo);
+      return;
+    }
+    if (Array.isArray(d) && Array.isArray(a)) {
+      if (d.length !== a.length) {
+        anotar(`cantidad distinta: ${d.length} y ${a.length}`);
+        return;
+      }
+      d.forEach((x, i) => this.recorrer(`${ruta}[${i}]`, x, a[i], salida));
+      return;
+    }
+    if (esObjeto(d) && esObjeto(a)) {
+      for (const k of new Set([...Object.keys(d), ...Object.keys(a)]))
+        this.recorrer(ruta ? `${ruta}.${k}` : k, d[k], a[k], salida);
+      return;
+    }
+    if (!Object.is(d, a)) anotar(typeof d === typeof a ? 'valor distinto' : 'tipo distinto');
+  }
+
+  /** null si son equivalentes; si no, por qué no. */
+  private textos(d: string, a: string): string | null {
+    const x = trocear(d),
+      y = trocear(a);
+    if (x.fijo !== y.fijo) return 'texto distinto';
+    for (let i = 0; i < x.piezas.length; i++) {
+      const motivo = this.pieza(x.piezas[i] as Pieza, y.piezas[i] as Pieza);
+      if (motivo) return motivo;
+    }
+    return null;
+  }
+
+  private pieza(d: Pieza, a: Pieza): string | null {
+    switch (d.tipo) {
+      case 'uuid':
+      case 'huella':
+        return this.pareja(d.valor, a.valor) ? null : `${d.tipo} que no corresponde a su pareja`;
+      case 'hora':
+        return this.hora(d.valor, a.valor);
+      case 'ms':
+        return d.valor === a.valor || (this.reciente(Number(d.valor)) && this.reciente(Number(a.valor)))
+          ? null
+          : 'número distinto';
+      default:
+        return this.enlace(d.valor, a.valor);
+    }
+  }
+
+  /** Dos valores generados son pareja si ninguno se vio antes con otro. Los ids sembrados son iguales en las dos bases. */
+  private pareja(d: string, a: string): boolean {
+    const va = this.deDirecto.get(d),
+      vd = this.deApi.get(a);
+    if (va === undefined && vd === undefined) {
+      if (d !== a && (d.startsWith('00000000-') || a.startsWith('00000000-'))) return false;
+      this.deDirecto.set(d, a);
+      this.deApi.set(a, d);
+      return true;
+    }
+    return va === a && vd === d;
+  }
+
+  private reciente(ms: number): boolean {
+    return ms >= this.inicio - 60_000 && ms <= this.ahora() + 60_000;
+  }
+
+  private hora(d: string, a: string): string | null {
+    if (d === a) return null;
+    const forma = (s: string) => s.replace(/\.\d+/, '.f').replace(/\d/g, '0');
+    const zona = (s: string) => /(Z|[+-]\d\d(:?\d\d)?)$/.exec(s.slice(19))?.[0] ?? '';
+    if (forma(d) !== forma(a) || zona(d) !== zona(a)) return 'formato de hora distinto';
+    const leer = (s: string) =>
+      Date.parse(s.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00') + (zona(s) ? '' : 'Z'));
+    return this.reciente(leer(d)) && this.reciente(leer(a)) ? null : 'hora distinta';
+  }
+
+  /** Enlaces firmados: mismo archivo y misma duración (la firma y la hora dependen de cada servidor). */
+  private enlace(d: string, a: string): string | null {
+    try {
+      const leer = (t: string) => {
+        const { iat, exp, ...resto } = JSON.parse(base64(t.split('.')[1] ?? '')) as Record<string, unknown>;
+        return { ...resto, dura: Number(exp) - Number(iat) };
+      };
+      const salida: Diferencia[] = [];
+      this.recorrer('', leer(d), leer(a), salida);
+      return salida.length ? `enlace firmado distinto: ${salida.map(x => x.ruta).join(', ')}` : null;
+    } catch {
+      return 'enlace firmado ilegible';
+    }
+  }
+}
