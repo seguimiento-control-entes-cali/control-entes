@@ -253,7 +253,7 @@ Cambio pequeño en `core/almacen.py`: reglas simuladas del depósito «archivo»
 | `PATCH /documentos/{id}` `{papelera}` | admin, control interno (20:199-201) | papelera / restaurar; 204 |
 | `DELETE /documentos/{id}` | admin (20:203-205, 20:169-170) | purgar: solo si está en la papelera (422 si no); borra la fila y después el archivo; 204 |
 | `GET /archivos/inventario` | cualquier rol activo | inventario de soportes de requerimientos, de avances y documentos (lo que el usuario ve) |
-| `GET /archivos/contenido?deposito=&path=&uso=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; antes deja el registro de descargas (script 53), salvo con `uso=verificacion` (comprobar la huella no es descargar); ruta fuera de formato → 422 |
+| `GET /archivos/contenido?deposito=&path=&uso=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; antes deja el registro de descargas (script 53), salvo con `uso=verificacion` (comprobar la huella no es descargar; solo Super administrador, los demás 403); ruta fuera de formato → 422 |
 
 El inventario va en `/archivos/inventario` y no en `/archivos` del plan de §2 porque las rutas de un solo segmento
 tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).

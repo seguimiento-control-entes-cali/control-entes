@@ -300,6 +300,7 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar la puesta al día del script 42 (sección 5, Vault, guía, convivencia con 43 a 54) | PR #151 |
 | 16-dic-2026 | Implementador | Opus | Claude, coordinador: script 54, permisos mínimos de la sesión anónima y de las cuentas y `search_path` fijo en 11 funciones de disparador (QA-2 y QA-5), con lectura previa, reversa y prueba | `feat/script-54-endurecimiento`, PR #185 |
 | 16-dic-2026 | Validador | Opus | Validar el script 54 (bases como producción y como prueba, repetición de los scripts 12 a 53, 20 mutaciones; corrigió la reversa, agregó la comprobación dentro de la transacción) y las cifras del cierre del 16-dic; informe en VALIDACION_SCRIPT_54.md | PR #185 y PR #184 |
+| 16-dic-2026 | Validador | Opus | Validar el comparador B-51 (reglas una por una, 23 defectos puestos a propósito en GitHub Actions: 8 se escapaban y hoy se detectan; inventario exacto de diferencias aceptadas; entrega de archivos sin registro solo para el Super administrador) | `feat/b51-comparador`, PR #183 |
 
 ## Excluido (no es de este proyecto)
 

@@ -8,17 +8,17 @@ No enciende nada: no toca Supabase, Render ni `configuracion.json`, y no usa sec
 
 ## 1. Resultado
 
-Corrida de referencia: [Actions 49744489426](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49744489426), 16-dic-2026.
+Corrida de referencia: [Actions 49755171389](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49755171389), 16-dic-2026.
 
-**1.496 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
+**1.507 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
 (salvo `probarResumen`, cuyo doble simula a propósito el fallo del correo).
 
 | Grupo | Comparaciones | Cambiaron la base | Iguales | Aceptadas (§4) | Defecto del camino de hoy (§4) | Abiertas (§5) |
 |---|---|---|---|---|---|---|
-| Lectura | 549 | 41 | 297 | 197 | 34 | 21 |
+| Lectura | 549 | 42 | 298 | 196 | 34 | 21 |
 | Requerimientos | 172 | 39 | 64 | 98 | 10 | 0 |
-| Planes | 534 | 105 | 206 | 182 | 146 | 0 |
-| Sistema y cuentas | 241 | 21 | 69 | 139 | 33 | 0 |
+| Planes | 545 | 105 | 213 | 186 | 146 | 0 |
+| Sistema y cuentas | 241 | 20 | 69 | 139 | 33 | 0 |
 
 En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, auditoría y archivos (salvo D-03). Las
 diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (§5).
@@ -56,7 +56,8 @@ La comparación es **exacta** (`frontend/pruebas/paridad/comparar.ts`): `null`, 
 
 | Valor | Qué se exige |
 |---|---|
-| Identificadores y huellas generados | Siempre la misma pareja: si un registro apunta a otro, en el otro lado debe apuntar a su pareja |
+| Identificadores y huellas de la cadena de auditoría | Siempre la misma pareja: si un registro apunta a otro, en el otro lado debe apuntar a su pareja |
+| Huella de un archivo (SHA-256) | Idéntica: es el mismo archivo en los dos lados |
 | Cadena de auditoría (`prev_hash`) | Sigue de la última huella de su propia base |
 | Horas de la corrida | Mismo formato y dentro de la corrida; las demás, el mismo instante |
 | Hora en el nombre de los archivos | Dentro de la corrida; el resto del nombre, idéntico |
@@ -69,6 +70,11 @@ Las pruebas del comparador están en `frontend/pruebas/paridad-comparador.test.t
 
 Están escritas como reglas estrictas en `frontend/pruebas/paridad/tolerancias.ts`: operación, tipo y texto o campo exactos.
 
+Los casos que cubre cada regla (operación, detalle y perfil) están además en `frontend/pruebas/paridad/aceptadas.json`. **Un caso
+de más o de menos hace fallar la comparación**: de más, porque un defecto nuevo puede caber en una regla vieja; de menos, porque el
+backend pudo dejar de hacer algo decidido (p. ej. ocultar el celular) y quedar «igual» al directo. Si el cambio es intencional, se
+copia el campo `aceptadas` del artefacto `paridad-b51` en ese archivo, y la diferencia queda a la vista en el PR.
+
 | Regla | Qué cambia | Por qué se acepta |
 |---|---|---|
 | T-01 | Los dos niegan el permiso con otra frase | Mismo resultado |
@@ -79,6 +85,7 @@ Están escritas como reglas estrictas en `frontend/pruebas/paridad/tolerancias.t
 | T-07 | Canal o tipo de documento inventado: lo rechaza la base o el contrato (422) | Ninguna pantalla ofrece ese valor |
 | T-08, T-09 | El directo entrega «lo propio» a quien no tiene la pantalla o no terminó de ingresar; el backend lo niega | Actividad, Cuentas y Configuración no están en su menú (`frontend/src/dominio/menu.ts`) |
 | T-10, T-11 | Campos de más del `select *` del directo; `cerradaApp: false` que solo manda el backend | El contrato de la 3.0 no los declara o los lee como falso |
+| T-12 | Leer un archivo solo para comprobar su huella (no queda como descarga): el backend lo permite solo al Super administrador | Es el único que tiene esa pantalla (Configuración, `frontend/src/dominio/menu.ts`) |
 
 ### Defectos del camino de hoy que el backend no tiene
 
