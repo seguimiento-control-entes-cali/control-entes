@@ -1862,7 +1862,7 @@ function SeccionHallazgo({
             <button
               type="button"
               className="btn sm"
-              style={{ marginLeft: 8 }}
+              style={{ margin: '4px 0 0 8px' }}
               aria-label={`Asignar dependencia al hallazgo ${h.numero}`}
               onClick={() => ctx.abrir({ t: 'hallDep', h })}
             >
