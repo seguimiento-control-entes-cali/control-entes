@@ -45,7 +45,8 @@ Lo que falta en la 3.0 para hacerlo desde la pantalla (no está hecho):
    espacio de más en el texto guardado contaría como cambio y la base lo rechazaría.
 4. La misma regla en la demostración.
 
-El backend no necesita cambios: ya acepta `dependencia_id` en `PUT /planes/hall/{id}` y devuelve el mensaje de la base.
+El backend funciona sin cambios: acepta `dependencia_id` en `PUT /planes/hall/{id}` y devuelve el mensaje de la base
+(`backend/tests/integracion/test_planes_escrituras_api.py`).
 
 ## B · PDF sueltos: por qué no se abre el borrado
 
