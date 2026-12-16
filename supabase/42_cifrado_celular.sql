@@ -35,7 +35,8 @@
 -- audit_ocultar_celular sea una versión conocida (huella md5 del código sin CR ni espacios al final de línea) y que las
 -- tablas y funciones de las que depende existan. Si algo no coincide, se detiene sin cambiar nada (una sola transacción).
 -- Al final hay una autoprueba (cifra, descifra, huella estable); si falla, se deshace todo.
--- Requiere: scripts 01 a 34, 36 y 41 (los demás no son requisito). Se puede ejecutar más de una vez. NO va en el
+-- Requiere: scripts 01 a 34, 36 y 41 (los demás no son requisito; el 24 y el 37 pueden faltar, como en producción).
+-- Convive con 43 a 53: ninguno cambia las funciones que este script usa o reemplaza. Se puede ejecutar más de una vez. NO va en el
 -- instalador 00 (necesita el secreto de Vault, que se crea aparte, como las tareas del 21 y el 38). No cambia ningún dato
 -- existente salvo llenar las dos columnas nuevas. NO ejecutar en producción sin lectura previa: primero en control-entes-prueba.
 -- =====================================================================
@@ -264,6 +265,19 @@ revoke execute on function public.audit_ocultar_celular(jsonb) from public, anon
 -- Se recalcula toda fila cuya huella no sea la del celular actual o cuyo cifrado falte o sobre. Así, al repetir el 42
 -- después de la reversa (disparadores apagados), lo que alguien haya escrito a mano en las columnas nuevas mientras tanto
 -- se reemplaza (validación del 8-dic-2026, hallazgo V42-2); una fila ya correcta no se toca (su texto cifrado no cambia).
+-- Al REPETIR el 42 los disparadores del cifrado ya existen y conservan lo viejo cuando el celular no cambia: se apagan
+-- mientras dura el llenado (se encienden en el paso 6). Así, si la clave se perdió y se creó otra, repetir el 42 vuelve a
+-- cifrar todo con la clave nueva a partir de la columna «telefono» (posible solo mientras esa columna siga en claro, hasta C6).
+do $$
+declare r record;
+begin
+  for r in select tgrelid::regclass as tabla, tgname from pg_trigger
+            where tgname in ('trg_dir_zcelular', 'trg_notif_zcelular', 'trg_deps_zcelular') and not tgisinternal
+              and tgrelid in ('public.directorio'::regclass, 'public.notificaciones'::regclass, 'public.dependencias'::regclass) loop
+    execute format('alter table %s disable trigger %I', r.tabla, r.tgname);
+  end loop;
+end $$;
+
 do $$
 begin
   alter table public.directorio disable trigger trg_dir_validar;
@@ -366,12 +380,14 @@ select
                                                                                   as indice_unico_huella,
   position('[protegido]' in (select p.prosrc from pg_proc p where p.oid = 'public.audit_ocultar_celular(jsonb)'::regprocedure)) > 0
                                                                                   as auditoria_protege_cifrado,
-  (select count(*) from public.directorio where public.celular_normalizar(telefono) is not null and telefono_huella is null)
-  + (select count(*) from public.dependencias where public.celular_normalizar(telefono) is not null and telefono_huella is null)
-  + (select count(*) from public.notificaciones where public.celular_normalizar(telefono) is not null and telefono_huella is null) = 0
+  (select count(*) from public.directorio where telefono_huella is distinct from public.celular_huella(telefono))
+  + (select count(*) from public.dependencias where telefono_huella is distinct from public.celular_huella(telefono))
+  + (select count(*) from public.notificaciones where telefono_huella is distinct from public.celular_huella(telefono)) = 0
                                                                                   as todo_celular_con_huella,
   not exists (select 1 from public.directorio where telefono_cifrado is not null
                and public.celular_descifrar(telefono_cifrado) is distinct from telefono)
   and not exists (select 1 from public.dependencias where telefono_cifrado is not null
+               and public.celular_descifrar(telefono_cifrado) is distinct from telefono)
+  and not exists (select 1 from public.notificaciones where telefono_cifrado is not null
                and public.celular_descifrar(telefono_cifrado) is distinct from telefono)
                                                                                   as descifrado_coincide_con_la_columna;

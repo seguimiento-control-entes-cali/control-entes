@@ -18,6 +18,10 @@
                     el 42 la vuelve a proteger;
      copia        : la copia de seguridad (respaldo_lote de 23 + restaurar-respaldo) trae y restaura el cifrado sin perder nada;
                     una copia anterior al 42 se vuelve a llenar ejecutando el 42; con OTRA clave no se descifra;
+     clave perdida: con una clave nueva, repetir el 42 vuelve a cifrar todo desde la columna «telefono»;
+     convivencia  : lo mismo sobre las dos bases de Supabase con 43 a 53 puestos: producción (sin 24 ni 37) y control-entes-prueba
+                    (con 24 y 37): nada más cambia (políticas, funciones, otros disparadores), la app guarda como hoy y la
+                    copia cifrada de la función respaldo (marca CEAES1) trae y restaura las columnas nuevas;
      operación    : sin el secreto no se guarda un celular nuevo (mensaje claro) pero sí un registro sin celular.
    CE_MUTAR=<nombre> aplica una falla al script antes de ejecutarla: la prueba DEBE fallar (demuestra que la detecta).
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
@@ -26,8 +30,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
-import { abrirPglite, RAIZ, leerScript, leerConsulta, ejecutarYVerificar } from './ayuda-pglite.mjs';
+import { abrirPglite, RAIZ, leerScript, leerConsulta, ejecutarYVerificar, instaladorSin } from './ayuda-pglite.mjs';
+import { cifrar, estaCifrado } from '../supabase/functions/respaldo/cifrado.js';
 
 const probe = await abrirPglite('script 42 (cifrado del celular)');
 if (!probe) process.exit(0);
@@ -55,7 +61,10 @@ const MUTACIONES = {
   // V42-2 el llenado solo mira nulos y conserva lo escrito a mano durante la reversa
   sin_dependencia_ve: ['public.current_dep_name()), false);', 'public.current_dep_name()), null);'],
   llenado_solo_nulos: ['   where (d.telefono_huella is distinct from public.celular_huella(d.telefono)\n      or (d.telefono_cifrado is null) <> (public.celular_normalizar(d.telefono) is null));',
-    '   where public.celular_normalizar(d.telefono) is not null\n     and (d.telefono_cifrado is null or d.telefono_huella is null);'] // la condición del implementador (0ad4afd)
+    '   where public.celular_normalizar(d.telefono) is not null\n     and (d.telefono_cifrado is null or d.telefono_huella is null);'], // la condición del implementador (0ad4afd)
+  // 16-dic-2026: al repetir el 42 con los disparadores encendidos, conservaban el cifrado de la clave perdida
+  repetir_con_clave_nueva: ["    execute format('alter table %s disable trigger %I', r.tabla, r.tgname);", '    null;'],
+  exige_el_24: ["if to_regclass('public.directorio') is null or", "if to_regclass('public.pm_avisos') is null or"]
 };
 const MUTAR = process.env.CE_MUTAR || '';
 let SCRIPT_42 = leerScript('42_cifrado_celular.sql');
@@ -87,11 +96,11 @@ const U = {
 };
 const TEL_A = '573001234567', TEL_B = '573109876543', TEL_DEP = '573205550001', TEL_NOTIF = '573001112233';
 
-async function nuevaBase() {
+async function nuevaBase(sql = fs.readFileSync(path.join(RAIZ, 'supabase', '00_instalar_todo.sql'), 'utf8')) {
   const d = await abrirPglite('script 42');
   await d.exec(`create role supabase_auth_admin nologin; grant usage on schema auth to supabase_auth_admin;
                 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`);
-  await d.exec(fs.readFileSync(path.join(RAIZ, 'supabase', '00_instalar_todo.sql'), 'utf8'));
+  await d.exec(sql);
   await d.exec(`grant all on all tables in schema public to service_role;`);
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0], B: deps[1] };
@@ -484,7 +493,89 @@ eq((await cif(idB)).h, huellaJs(TEL_B), '6q. la huella falsa se reemplaza por la
 eq((await db.query('select public.celular_descifrar(telefono_cifrado) as t from public.directorio where id = $1', [idB])).rows[0].t, TEL_B, '6r. el cifrado falso se reemplaza');
 eq([(await cif(idSin)).c, (await cif(idSin)).h], [null, null], '6s. en una fila sin celular, lo escrito a mano se vacía');
 eq((await db.query(`select count(*)::int as c from pg_trigger where tgname like 'trg\_%zcelular' and tgenabled = 'O'`)).rows[0].c, 3, '6n. los tres disparadores quedan encendidos');
+
+// 6t. clave perdida (16-dic-2026): se crea OTRA clave y se repite el 42 con los disparadores encendidos. Mientras «telefono»
+// siga en claro no se pierde ningún número: todo queda cifrado con la clave nueva.
+const telAntes = (await estado(db)).dir.map(x => x[1]);
+await db.query(`update vault.secrets set secret = $1 where name = 'ce_clave_celular'`, [CLAVE_OTRA]);
+falla(await ver(db, 'admin', 'directorio', idB), /Wrong key or corrupt data/, '6t. (preparación) con la clave nueva lo viejo no se descifra');
+const v6t = await ejecutarYVerificar(db, SCRIPT_42);
+eq(Object.entries(v6t).filter(([, v]) => v !== true).map(([k]) => k), [], '6u. repetir el 42 con la clave nueva: verificación en true');
+const E6 = await estado(db);
+eq(E6.dir.map(x => x[1]), telAntes, '6v. la columna «telefono» no cambió');
+for (const [tabla, filas] of Object.entries(E6)) {
+  ok(filas.some(x => x[1]), `6w. (preparación) ${tabla} tiene celulares`);
+  for (const [id, tel, , h] of filas) eq(h, tel ? huellaJs(tel, CLAVE_OTRA) : null, `6w. ${tabla} ${id}: huella con la clave nueva`);
+}
+eq(valor(await ver(db, 'admin', 'directorio', idB)), TEL_B, '6x. telefono_de vuelve a descifrar');
+eq(await cadena(), true, '6y. la cadena de auditoría sigue íntegra');
 await db.close();
+
+// ===============================================================================================================
+// 7. Convivencia con 43 a 53 sobre las dos bases de Supabase (16-dic-2026)
+// ===============================================================================================================
+const FRASE = 'frase FICTICIA solo para la prueba 42';
+/* Todo lo de public que el 42 NO debe cambiar: políticas, funciones (menos las suyas y audit_ocultar_celular) y disparadores */
+const resto = async d => (await d.query(`
+  select 'politica' as t, tablename || '.' || policyname as n, md5(concat_ws('|', cmd, roles::text, qual, with_check)) as h from pg_policies where schemaname = 'public'
+  union all
+  select 'funcion', p.oid::regprocedure::text, md5(p.prosrc || coalesce(p.proacl::text, '') || p.prosecdef::text || coalesce(p.proconfig::text, ''))
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname !~ '^celular_' and p.proname not in ('telefono_de', 'audit_ocultar_celular')
+  union all
+  select 'disparador', tgrelid::regclass::text || '.' || tgname, tgenabled::text || pg_get_triggerdef(oid) from pg_trigger where not tgisinternal and tgname !~ 'zcelular$'
+  order by 1, 2`)).rows;
+for (const [nombre, faltan] of [['producción (sin 24 ni 37)', ['24', '37']], ['control-entes-prueba (con 24 y 37)', []]]) {
+  const b = await nuevaBase(instaladorSin(faltan));
+  const hay = (await b.query(`select to_regclass('public.pm_avisos') is not null as t24, exists (select 1 from pg_roles where rolname = 'ce_app') as t37,
+    to_regclass('public.descargas') is not null as t53, exists (select 1 from pg_proc where proname = 'pm_planes_suscripcion_guard') as t43`)).rows[0];
+  eq(hay, { t24: !faltan.length, t37: !faltan.length, t53: true, t43: true }, `7a. ${nombre}: la base es la esperada`);
+  await datosDeHoy(b);
+  await b.exec(VAULT);
+  await b.query(`insert into vault.secrets (name, secret) values ('ce_clave_celular', $1)`, [CLAVE]);
+  const sin42 = await hacerCopia(b);
+  const antes = await resto(b);
+  const lp = await lecturaPrevia(b);
+  eq([lp.audit.audit_ocultar_celular, lp.audit.audit_trigger_usa_la_funcion, lp.columnas.length], ['versión del 41', true, 0], `7b. ${nombre}: la lectura previa da lo esperado`);
+  for (const vez of [1, 2]) {
+    const v = await ejecutarYVerificar(b, SCRIPT_42);
+    eq(Object.entries(v).filter(([, x]) => x !== true).map(([k]) => k), [], `7c. ${nombre}: verificación en true (vez ${vez})`);
+  }
+  eq(await resto(b), antes, `7d. ${nombre}: políticas, demás funciones y demás disparadores idénticos`);
+  // La 3.0 sigue igual: escribe y lee «telefono» con sus columnas (frontend/src/datos/supabase/index.ts)
+  const g = await como(b, 'admin', `insert into public.directorio (organismo, cargo, nombre, telefono, correo) values ($1, 'Jefe', 'Gil Prueba Ficticio', '3157778888', '') returning id, telefono, telefono_huella`, { guardar: true, params: [b.DEP.A.nombre] });
+  eq([g.filas?.[0]?.telefono, g.filas?.[0]?.telefono_huella], ['573157778888', huellaJs('573157778888')], `7e. ${nombre}: guardar un celular funciona y queda cifrado ${g.error || ''}`);
+  eq((await como(b, 'secA', 'select telefono from public.directorio where id = ' + g.filas[0].id)).filas, [{ telefono: '573157778888' }], `7f. ${nombre}: leer la columna «telefono» funciona como hoy`);
+  // 52: cambiar Configuración se sigue auditando; auditoría sin números ni cifrado; cadena íntegra
+  const cfg = await como(b, 'admin', 'update public.config set dias_rojo = coalesce(dias_rojo, 5) + 1 where id = 1', { guardar: true });
+  ok(!cfg.error && cfg.cambiadas === 1, `7g. ${nombre}: Configuración se guarda (52) ${cfg.error || ''}`);
+  const aud = JSON.stringify((await b.query('select * from public.audit_log')).rows);
+  ok(aud.includes('********8888') && !aud.includes('573157778888') && !aud.includes(huellaJs('573157778888')), `7h. ${nombre}: la auditoría no guarda el número ni la huella`);
+  ok(!/"telefono_cifrado":"\\*x[0-9a-f]/.test(aud), `7i. ${nombre}: la auditoría no guarda el texto cifrado`);
+  eq((await como(b, 'admin', 'select ok from public.verificar_cadena_auditoria()')).filas[0].ok, true, `7j. ${nombre}: cadena íntegra`);
+  // Copia como la hace hoy la función respaldo: json.gz cifrado (CEAES1); se restaura con la frase
+  const E = await estado(b), con42 = await hacerCopia(b);
+  const bytesCopia = Buffer.from(await cifrar(new Uint8Array(zlib.gzipSync(JSON.stringify(con42))), FRASE));
+  ok(estaCifrado(bytesCopia) && !bytesCopia.includes('telefono_cifrado'), `7k. ${nombre}: la copia va cifrada`);
+  const archivo = path.join(tmp, 'copia-cifrada.json.gz'), salida = path.join(tmp, 'copia-cifrada.sql');
+  fs.writeFileSync(archivo, bytesCopia);
+  const rr = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'restaurar-respaldo.mjs'), archivo, '--salida', salida], { encoding: 'utf8', env: { ...process.env, RESPALDO_CLAVE: FRASE } });
+  eq(rr.status, 0, `7l. ${nombre}: la copia cifrada se abre con la frase ${rr.stderr}`);
+  await b.exec(`begin; set local session_replication_role = replica; delete from public.notificaciones; delete from public.directorio; commit;`);
+  await b.exec(fs.readFileSync(salida, 'utf8'));
+  eq(await estado(b), E, `7m. ${nombre}: restaurada, las 3 tablas quedan idénticas`);
+  // Copia de ANTES del 42 sobre la base con 42: los números vuelven y, al repetir el 42, quedan cifrados
+  await b.exec(restaurarSql(sin42));
+  await ejecutarYVerificar(b, SCRIPT_42);
+  ok((await estado(b)).dir.every(([, tel, c, h]) => (tel ? c && h === huellaJs(tel) : !c && !h)), `7n. ${nombre}: una copia anterior al 42 se restaura y se vuelve a cifrar`);
+  await b.close();
+  // Una copia CON el 42 también se restaura en una base que no lo tiene (las columnas de más se ignoran)
+  if (!faltan.length) {
+    const c = await nuevaBase();
+    await c.exec(restaurarSql(con42));
+    eq((await c.query('select telefono from public.directorio order by id')).rows.map(x => x.telefono), E.dir.map(x => x[1]), '7o. la copia con 42 se restaura en una base sin el 42');
+    await c.close();
+  }
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 
 console.log(`cifrado-celular-42.test.mjs${MUTAR ? ' [CE_MUTAR=' + MUTAR + ']' : ''}: ${n} verificaciones OK`);
