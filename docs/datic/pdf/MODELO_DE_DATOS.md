@@ -7,10 +7,10 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **49 scripts**, del `01` al `53`, sin el `11` (datos reales), el `35`
-  (reservado), el `42` ni el `50`.
+  idempotente y con verificación al final. Existen **52 scripts**, del `01` al `54`, sin el `11` (datos reales) ni el `35`
+  (reservado). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
-  contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`).
+  contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave).
 - **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria
   (PGlite) y lista cada tabla, columna, índice, función, disparador y política del esquema `public`. La integración continua
   falla si la huella no coincide con los scripts. La misma consulta, de solo lectura, se puede correr en producción para
@@ -25,12 +25,12 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | Restricciones (PK, FK, únicas, `check`) | 127      | 28 llaves primarias y 33 llaves foráneas                                |
 | Índices                                 | 83       | Incluye los de llaves primarias y restricciones únicas                  |
 | Vistas                                  | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta) |
-| Funciones                               | 59       | 35 con `security definer`, todas con `search_path` fijo                 |
-| Disparadores (`triggers`)               | 51       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
+| Funciones                               | 62       | 36 con `security definer`, todas con `search_path` fijo                 |
+| Disparadores (`triggers`)               | 54       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
 | Políticas RLS                           | 62       | Más 13 políticas sobre `storage.objects` (archivos)                     |
-| Permisos sobre tablas / sobre funciones | 71 / 93  | Detalle en la huella                                                    |
+| Permisos sobre tablas / sobre funciones | 71 / 74  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 53
+### 2.1 Qué agregan los scripts 43 y 45 a 54
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -40,9 +40,11 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 47 · soporte propio                 | La ruta del PDF al cerrar un requerimiento o reportar un avance debe existir, ser de quien registra, no estar usada y tener el formato esperado. |
 | 48 · activar solo por función       | Una cuenta solo pasa a activa por la función `gestion-cuentas` o por el dueño de la base.                                                        |
 | 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                          |
+| 50 · integridad de los planes       | La dependencia solo cambia su análisis de causa y sus acciones; ningún hallazgo ni acción pasa a otro plan; la base pone la firma y la fecha de Control Interno. |
 | 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
 | 52 · auditoría de la configuración  | Cada cambio de un ajuste de Configuración queda en la auditoría; las marcas de las tareas automáticas no.                                        |
-| 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo. Se llena cuando la app llame a la función (pendiente).                           |
+| 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo. La app la llama antes de entregar cada archivo.                           |
+| 54 · permisos mínimos               | La sesión anónima no tiene permisos sobre tablas, vistas ni secuencias; las cuentas solo conservan los de datos, gobernados por las políticas.    |
 
 ## 3. Convenciones del modelo
 
@@ -50,7 +52,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   con `uuid` (`gen_random_uuid()`); `config` es una sola fila.
 - **Quién y cuándo:** las columnas de autor toman `auth.uid()` por defecto: el servidor pone el usuario, no la app.
 - **Fechas de Colombia:** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usa la zona UTC del servidor).
-- **Auditoría:** 24 de los 51 disparadores escriben en `audit_log` con una cadena SHA-256.
+- **Auditoría:** 24 de los 54 disparadores escriben en `audit_log` con una cadena SHA-256.
 - **Reglas del negocio dentro de la base:** además de `check` y llaves, «guardas» (disparadores `*_guard`) deciden qué puede
   cambiar cada rol, y funciones RPC `security definer` hacen las operaciones con varias reglas (cerrar un requerimiento,
   reportar y revisar avances, resolver prórrogas, cargar el plan firmado).
@@ -487,7 +489,7 @@ classDiagram
 
 ## 8. Funciones
 
-59 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
+62 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
 `escalar_requerimiento`, `pm_enviar_formulacion`, `pm_revisar_formulacion`, `pm_reportar_avance`, `pm_revisar_avance`,
 `pm_resolver_prorroga`, `pm_cargar_plan_firmado`, `pm_importar`, `pm_papelera`, `pm_restaurar`, `cargar_historico`,
 `verificar_cadena_auditoria` y otras. Base de todas las políticas: `current_rol()` (devuelve nulo si la cuenta está inactiva

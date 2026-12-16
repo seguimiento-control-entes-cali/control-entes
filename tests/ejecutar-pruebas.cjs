@@ -23,6 +23,7 @@ PRUEBAS.push('integridad-planes-50.test.mjs'); // script 50: integridad del hall
 PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
 PRUEBAS.push('auditoria-configuracion-52.test.mjs'); // script 52: los cambios de Configuración quedan en la auditoría encadenada (S-3, PGlite)
 PRUEBAS.push('registro-descargas-53.test.mjs'); // script 53: registro auditado de descargas con las reglas de lectura de cada depósito (S-3, PGlite)
+PRUEBAS.push('permisos-minimos-54.test.mjs'); // script 54: permisos mínimos de anon y de las cuentas, search_path en las funciones de disparador (QA-2, QA-5, PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
