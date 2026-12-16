@@ -296,6 +296,7 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar 4b0e915..b868e5b del expediente (PR #180): copia diaria cifrada, scripts 52 y 53 ejecutados, texto del PDF contra `docs/datic/pdf`; corrigió documentos que aún decían «sin cifrar» o «config sin auditoría» y aclaró el alcance de los informes del PR #179 | `docs/expediente-al-dia-9dic`, PR #180 |
 | 16-dic-2026 | Implementador | Opus | Ley 1581: dejar a DATIC como único revisor en los documentos vigentes (borradores de `ley1581/`, agenda, expediente y presentación), sin tocar P-09, C9-b, licencia ni delegación | `docs/ley1581-solo-datic` |
 | 16-dic-2026 | Implementador | Opus | Poner al día el script 42 con main 1986c1d (43, 49, 50, 51, 52 y 53): choques, instalador regenerado, prueba de convivencia sobre la base de producción y la de prueba, y guía sencilla del secreto de Vault | PR #151 |
+| 16-dic-2026 | Validador | Opus | Validar la puesta al día del script 42 (sección 5, Vault, guía, convivencia con 43 a 54) | PR #151 |
 
 ## Excluido (no es de este proyecto)
 

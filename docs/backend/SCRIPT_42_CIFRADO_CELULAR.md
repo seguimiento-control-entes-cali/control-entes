@@ -1,12 +1,12 @@
 # Script 42 · Cifrado del celular en modo compatible (C1 a C4)
 
 Estado (16-dic-2026): **NO ejecutado en Supabase** (ni en prueba ni en producción). La versión del 8-dic se validó con correcciones
-(`docs/backend/VALIDACION_SCRIPT_42.md`); la puesta al día del 16-dic (scripts 43 a 53 y repetir el 42 con una clave nueva, §9) está
-**por validar** por otro agente. Decisión de origen: Erika, 5-dic-2026 (C0 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`): pgcrypto con la clave en
+y la puesta al día del 16-dic (scripts 43 a 53 y repetir el 42 con una clave nueva, §9) la validó otro agente, también con correcciones
+(`docs/backend/VALIDACION_SCRIPT_42.md`, §8). Decisión de origen: Erika, 5-dic-2026 (C0 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`): pgcrypto con la clave en
 Vault; número completo para alcalde, control interno y admin (respaldo); secretario y enlace, solo los últimos 4 dígitos.
 
 Archivos: `supabase/42_cifrado_celular.sql` (el script), `supabase/consultas/lectura_previa_42.sql` (solo lectura),
-`supabase/consultas/deshacer_42.sql` (reversa), `tests/cifrado-celular-42.test.mjs` (314 verificaciones en PGlite).
+`supabase/consultas/deshacer_42.sql` (reversa), `tests/cifrado-celular-42.test.mjs` (338 verificaciones en PGlite).
 
 ## 1. Qué hace
 
@@ -85,30 +85,45 @@ Si en el paso 4 sale un error de nombre repetido (`duplicate key`), la clave ya 
    select decrypted_secret from vault.decrypted_secrets where name = 'ce_clave_celular';
    ```
 
-   Salen 64 letras y números. Guárdelos igual que la frase de las copias de seguridad: fuera de la conversación, en dos lugares
+   Salen 64 letras y números. **Desde este momento la clave está a la vista en la pantalla:** que no haya nadie al lado, ni pantalla
+   compartida o en grabación. Guárdelos igual que la frase de las copias de seguridad: fuera de la conversación, en dos lugares
    (por ejemplo, su gestor de contraseñas y un papel en sobre cerrado). Nunca por correo, chat, foto ni archivo del proyecto, y no se
    los dé a Claude.
-3. Avísele a Claude: «ya creé la clave en producción y guardé la copia».
+3. Compruebe la copia **antes** de borrar la pantalla: compárela con lo que guardó, de cuatro en cuatro. Son solo números y letras de
+   la *a* a la *f* (no hay «o» ni «l»: es cero y es uno).
+4. Quite la clave de la pantalla: borre la consulta, escriba `select 1;`, oprima **Run** y cierre esa pestaña. No use los botones de
+   exportar o descargar el resultado. Si copió la clave con Ctrl+C, copie después cualquier otra palabra; si tiene encendido el
+   historial del portapapeles (tecla Windows + V), bórrelo también.
+5. Avísele a Claude: «ya creé la clave en producción y guardé la copia».
 
 ### 2c. ¿Y si la clave se pierde o se borra?
 
 | Situación | Qué pasa | Qué se hace |
 |---|---|---|
 | Se pierde **su copia**, pero la clave sigue en Supabase | Nada. La app sigue igual | Volver a leerla (2b, paso 2) y guardarla otra vez |
-| Se borra **la clave de Supabase** y usted tiene la copia | No se puede guardar un celular nuevo ni cambiado, ni registrar una notificación que lleve celular (sale un mensaje que lo dice); lo demás funciona | Crear el secreto con el valor guardado (§3, paso 5) |
-| Se pierden **las dos**, hoy (modo compatible) | Lo mismo que arriba. **No se pierde ningún celular**: la columna de siempre, `telefono`, sigue completa | Crear una clave nueva con la línea del paso 3 y volver a ejecutar el 42: vuelve a cifrar todo (probado, §8) |
+| Se borra **la clave de Supabase** y usted tiene la copia | No se puede guardar un celular nuevo ni cambiado, ni registrar una notificación que lleve celular (sale un mensaje que lo dice); lo demás funciona | Mientras la columna `telefono` siga completa (hoy): crear una clave **nueva** con la línea de 2a, paso 3, guardar su copia y pedir que se repita el 42. Es más seguro que escribir la clave vieja en una consulta, donde quedaría anotada |
+| Alguien **cambió** el valor de la clave en el panel | Lo mismo, y los celulares ya cifrados no se pueden leer con la clave nueva | Guardar la copia de la clave que quedó (2b) y pedir que se repita el 42 |
+| Se pierden **las dos**, hoy (modo compatible) | Lo mismo que arriba. **No se pierde ningún celular**: la columna de siempre, `telefono`, sigue completa | Crear una clave nueva con la línea de 2a, paso 3, guardar su copia y volver a ejecutar el 42: vuelve a cifrar todo (probado, §8) |
 | Se pierden **las dos**, cuando ya se haya quitado la columna sin cifrar (paso C6, que no está hecho) | **Los celulares no se pueden recuperar.** Nadie puede: ni Claude, ni Supabase | Volver a escribirlos. Por eso la copia es obligatoria antes de llegar a C6 |
 
 Regla simple: **no cambie ni borre `ce_clave_celular` en el panel.** El panel también tiene una pantalla para crear secretos en Vault
 (documentación oficial, https://supabase.com/docs/guides/database/vault), pero ahí habría que inventar y escribir la clave a mano; por eso
-se recomienda la línea del paso 3.
+se recomienda la línea de 2a, paso 3.
 
 ### 2d. Notas técnicas
 
 Firma verificada en la documentación oficial de Supabase (https://supabase.com/docs/guides/database/vault, consulta del
 8-dic-2026): `vault.create_secret(secret, unique_name, description)`; devuelve el UUID del secreto nuevo. Que
 `extensions.gen_random_bytes` exista en el proyecto de prueba (con supabase_vault 0.3.1) lo verificó el coordinador el 8-dic-2026 (dato del encargo; este agente no tocó Supabase); en producción: por verificar con la lectura previa. La clave resultante
-tiene 64 caracteres hexadecimales (256 bits). La lectura previa (`lectura_previa_42.sql`) comprueba la clave sin mostrarla (solo true/false).
+tiene 64 caracteres hexadecimales (256 bits). La línea de 2a no contiene la clave, así que no queda en el historial ni en los
+registros; escribirla a mano en una consulta sí la dejaría: el README oficial de Vault (https://github.com/supabase/vault) avisa que esas órdenes se registran sin cifrar.
+
+Permisos de Vault (código oficial de Supabase, https://github.com/supabase/postgres, archivo
+`ansible/files/postgresql_extension_custom_scripts/supabase_vault/after-create.sql`, leído el 16-dic-2026): `postgres` puede leer
+`vault.decrypted_secrets`, crear y cambiar secretos; **`service_role` también puede leerlos**. anon y authenticated, no. Consecuencia: quien
+tenga la clave `service_role` podría leer la clave del celular si el esquema `vault` estuviera expuesto en la API. Antes de producción,
+comprobar en el panel (Settings → API → Exposed schemas) que `vault` **no** esté en la lista: por verificar. Ese permiso lo da
+Supabase, no este repositorio. La lectura previa (`lectura_previa_42.sql`) comprueba la clave sin mostrarla (solo true/false).
 
 ## 3. Cómo se respalda la clave (riesgo principal)
 
@@ -134,14 +149,16 @@ el historial de consultas y la base puede registrar el texto de las órdenes; el
    de Erika, sin internet (en PowerShell: un ayudante como el de `ce_app`, que lee la clave de un archivo temporal y lo borra) y
    compararla con la huella del paso 3. Si coinciden, la copia sirve. **No** escribir la clave dentro de una consulta SQL para
    probarla (quedaría en el historial).
-5. Recuperación real (otro proyecto u otro servidor): crear el secreto con el valor guardado. Ese único paso sí escribe la clave en una
+5. Recuperación real (otro proyecto u otro servidor). Mientras la copia traiga `telefono` en claro (hasta C6), lo más seguro es crear una
+   clave nueva con la línea de §2a y repetir el 42: no hay que escribir la vieja. Después de C6: crear el secreto con el valor guardado. Ese único paso sí escribe la clave en una
    consulta; hacerlo en una sesión que Erika controle y borrar después esa consulta del historial del SQL Editor (o usar `psql`).
    Alternativa de Supabase, sin escribir la clave: un restaurado al MISMO proyecto, o «restaurar en un proyecto nuevo», conservan la
    llave de Vault (documentación oficial de Vault, consultada el 8-dic-2026); un `pg_dump`/`pg_restore` manual a otro proyecto NO.
 6. **Cambiar la clave (rotación o clave perdida), mientras `telefono` siga en claro:** poner la clave nueva en Vault y **enseguida**
    volver a ejecutar el 42, que recalcula el cifrado y la huella de todas las filas desde `telefono`. Entre un paso y el otro,
    `telefono_de` responde «Wrong key or corrupt data» en las filas viejas (la 3.0 de hoy no la usa). **Después de C6** (columna en claro
-   vacía) este camino ya no sirve: antes de C6 hace falta un script que re-cifre con la clave vieja y la nueva.
+   vacía) este camino ya no sirve, y el 42 y su reversa **se niegan a correr** si encuentran una tabla con celulares cifrados y ninguno en
+   claro, porque borrarían la única copia (prueba 6z). Antes de C6 hace falta un script que re-cifre con la clave vieja y la nueva.
 
 ## 4. Qué pasa en una restauración
 
@@ -160,12 +177,15 @@ descifra los celulares). La copia lleva además la columna `telefono` en claro (
 
 ## 5. Lectura previa y verificación
 
-**Antes (prueba y luego producción):** ejecutar `supabase/consultas/lectura_previa_42.sql` (solo lectura, no muestra la clave ni celulares) y
-comprobar: `secreto_existe` y `secreto_largo_ok` en true; `cifrar_ok`, `descifrar_ok`, `hmac_ok` en true; `audit_ocultar_celular` =
+**Antes (prueba y luego producción):** ejecutar `supabase/consultas/lectura_previa_42.sql` **bloque por bloque** (solo lectura, no muestra la
+clave ni celulares) y comprobar: `vault_descifra_ok` y `cifra_y_descifra_ok` en true (descifran de verdad, no solo miran que las funciones existan; sirven también antes de crear la clave); `secreto_existe` y `secreto_largo_ok` en true; `cifrar_ok`, `descifrar_ok`, `hmac_ok` en true; `audit_ocultar_celular` =
 «versión del 41» (o «versión del 42» si ya corrió); 0 columnas nuevas; `directorio_celulares_repetidos` = 0; `puede_leer_vault` = true.
 Si `audit_ocultar_celular` sale «DESCONOCIDA» o «no existe», NO ejecutar. Anotar el conteo de filas de auditoría (el llenado agrega una
 por cada fila de directorio y de dependencias con celular, con el cifrado y la huella ocultos; las notificaciones no se auditan al
 actualizar, `04:56`).
+
+**Durante:** las tres tablas quedan ocupadas, también para leer, hasta que el script termina. Si alguien las está usando, espera como máximo 10 segundos; si sale
+«canceling statement due to lock timeout», no se cambió nada y se repite más tarde.
 
 **Después:** el script termina con una consulta de 10 columnas con nombre que deben salir todas en `true`:
 `columnas_nuevas`, `funciones_security_definer_search_path_fijo`, `sin_permiso_public`, `internas_cerradas_a_anon_y_authenticated`,
@@ -210,7 +230,7 @@ La protección de la auditoría se queda (el cifrado nunca debe grabarse allí).
 
 ## 8. Pruebas (PGlite, clave ficticia que nace en la prueba)
 
-`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/cifrado-celular-42.test.mjs` → 314 verificaciones en UTC y en America/Bogota (entre ellas, del validador: `telefono_de` igual a RLS cuenta por cuenta y fila por fila, cuentas sin dependencia y valores escritos a mano durante la reversa):
+`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/cifrado-celular-42.test.mjs` → 338 verificaciones en UTC y en America/Bogota (entre ellas, del validador: `telefono_de` igual a RLS cuenta por cuenta y fila por fila, cuentas sin dependencia y valores escritos a mano durante la reversa):
 protecciones (sin Vault, sin secreto, clave corta, sin el 41, función desconocida), llenado (HMAC calculado en la prueba, el cifrado
 no contiene el número, la columna actual y `updated_at` intactos), auditoría sin cifrado y con cadena íntegra, disparadores, unicidad,
 `telefono_de` por rol (8 cuentas), internas cerradas, repetición, el 41 repetido, copia y restauración (incluida una copia anterior al 42 y
@@ -220,7 +240,9 @@ Mutaciones (`CE_MUTAR=<nombre>`; la prueba debe fallar) — las 14 fallaron (16-
 (3a), `sin_proteger_auditoria` (la autoprueba del script), `sin_llenar_notificaciones` (1a), `ve_otra_dependencia` (3a), `columnas_editables` (2g),
 `internas_abiertas` (1a), `huella_sin_normalizar` (la autoprueba del script), `sin_indice_unico` (1a), `rol_inactivo_ve` (3a).
 
-## 9. Puesta al día con los scripts 43 a 53 (16-dic-2026, por validar)
+Mutaciones del segundo validador (16-dic-2026): 11 más, en `docs/backend/VALIDACION_SCRIPT_42.md` §8.
+
+## 9. Puesta al día con los scripts 43 a 53 (16-dic-2026)
 
 **Revisión.** Ninguno de los scripts 43 a 53 cambia lo que el 42 reemplaza (`audit_ocultar_celular`) ni lo que usa (`audit_trigger`,
 `ocultar_celular`, `current_rol`, `current_dep_name`): el 45 solo ajusta permisos de ejecución (`45_cuentas_nuevas_inactivas.sql:130-138`),
@@ -239,6 +261,12 @@ la prueba 3w lo compara) y el 52 y el 53 solo agregan disparadores que llaman a 
 la lectura previa da lo esperado; el 42 se ejecuta dos veces con las 10 comprobaciones en true; políticas, demás funciones y demás
 disparadores quedan idénticos; la app guarda y lee el celular como hoy; Configuración se sigue auditando; la auditoría no guarda el
 número, el cifrado ni la huella y la cadena queda íntegra; la copia cifrada se abre y se restaura.
+
+**Con el script 54** (permisos mínimos, rama `feat/script-54-endurecimiento`, sin unir): no se estorban en ningún orden
+(`VALIDACION_SCRIPT_42.md` §8).
+
+**Observación para la 3.0:** Actividad mostraría los dos campos nuevos con su nombre técnico («telefono_cifrado: [protegido] → [protegido]»;
+`frontend/src/dominio/actividad.ts:90-107`). No daña nada; conviene ocultarlos ahí antes de C5.
 
 **Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` desde una función, y que la huella
 de `audit_ocultar_celular` sea la del 41 en los dos proyectos (lectura previa, bloques 4 y 8).

@@ -141,3 +141,83 @@ posterior que solo cambia este archivo.
    comprobar auditoría íntegra (0 eslabones rotos).
 5. Producción, después: lectura previa (incluido `gen_random_bytes` y la firma de `vault.create_secret`), clave nueva creada por Erika
    con la custodia de §4 hecha ANTES de ejecutar el 42 (sin copia de la clave, un error de Vault dejaría ilegible el cifrado).
+
+## 8. Segunda validación: puesta al día del 16-dic-2026 (validador distinto, Opus)
+
+Revisado: `git diff 37fc9ed..4abdf31` y el script completo. No se tocó Supabase. **Veredicto: APROBADO CON CORRECCIONES** para
+`control-entes-prueba`; producción, después de ese ensayo.
+
+### 8.1 Hallazgos
+
+| Id | Severidad | Qué | Estado |
+|---|---|---|---|
+| V42-9 | Alta a futuro (hoy no ocurre) | Repetir el 42, o aplicar su reversa, **después** de vaciar `telefono` (C6) ponía en nulo el cifrado: se perdía la única copia de todos los celulares, sin aviso. El script se anuncia como repetible. | **Corregido** en el 42 y en `deshacer_42.sql`: si una tabla tiene celulares cifrados y ninguno en claro, se detienen sin cambiar nada (prueba 6z). Si C6 vacía solo parte de una tabla, esta guarda no lo ve: C6 debe cambiar también el llenado del 42. |
+| V42-10 | Media | Agregar columnas pide el candado exclusivo. Sin límite de espera, una consulta larga de otro habría dejado en fila detrás del 42 a toda lectura de las tres tablas. | **Corregido**: `lock_timeout` de 10 s por candado, en el 42 y en la reversa. Comprobado solo por texto (0n): PGlite tiene una sola conexión. |
+| V42-11 | Media | La verificación final solo miraba los tres disparadores del 42. Si quedaban apagados la validación del directorio o la auditoría, salía todo en true. | **Corregido**: `disparadores_activos` exige que no haya ninguno apagado en las tres tablas. La prueba 1j cuenta las filas de auditoría del llenado. |
+| V42-12 | Media | La prueba corría como superusuario, así que no probaba que `postgres` (que en Supabase no lo es) pudiera leer Vault desde las funciones. | **Corregido**: sección 8 de la prueba, con una dueña sin superusuario y los permisos del código oficial (8.3). |
+| V42-13 | Media | La lectura previa solo miraba que existieran las funciones, y el SQL Editor muestra solo el último resultado. | **Corregido**: `vault_descifra_ok` y `cifra_y_descifra_ok` descifran de verdad; se indica ejecutarla bloque por bloque. Sin Vault da error en el bloque 2 (se explica: no ejecutar). |
+| V42-14 | Media (guía) | La guía no avisaba que la clave queda a la vista, ni cómo quitarla de la pantalla y del portapapeles, ni pedía comprobar la copia. Si se borraba la clave, mandaba escribir la vieja en una consulta, sin necesidad. | **Corregido** en §2b, §2c y §3 del documento. |
+| V42-15 | Media | `service_role` puede leer Vault por defecto en Supabase (8.3). El script le cierra las funciones internas, pero ese permiso es de Supabase. | Documentado (§2d). **Por verificar antes de producción**: que `vault` no esté entre los esquemas expuestos de la API. |
+| V42-16 | Baja | Si `audit_trigger` no existiera, la guarda comparaba con nulo y no se detenía. | **Corregido** (`coalesce`). |
+| V42-17 | Baja (3.0) | Actividad mostraría «telefono_cifrado: [protegido] → [protegido]» (`frontend/src/dominio/actividad.ts:90-107`). | Sin corregir: no daña nada; hacerlo antes de C5. |
+
+### 8.2 Sección 5 (disparadores apagados durante el llenado)
+
+- Todo va en una transacción: un error deshace también el apagado. El candado `share row exclusive` se toma antes del llenado, así que
+  nadie escribe mientras los disparadores están apagados y no se pierden cambios de otros: esperan y pasan después por el disparador.
+- Los de auditoría (`trg_audit_dir`, `trg_audit_deps`) no se apagan; el llenado deja una fila por celular. `notificaciones` no audita
+  actualizaciones desde antes (`trg_audit_notif` es solo `after insert`).
+- Costo: las tres tablas quedan bloqueadas, incluso para leer, hasta el final. Son pocas filas; la duración real en Supabase está por medir
+  en el ensayo.
+
+### 8.3 Vault, contra fuentes oficiales (16-dic-2026)
+
+- `vault.create_secret(new_secret text, new_name text, new_description text, new_key_id uuid)` e índice único sobre `name`:
+  https://github.com/supabase/vault, `sql/supabase_vault--0.3.0.sql`. Confirma la firma que busca la lectura previa.
+- `postgres` recibe `select, delete` sobre `vault.secrets` y `vault.decrypted_secrets`, y ejecución de `create_secret`, `update_secret` y la función
+  de descifrar; `service_role`, también: https://github.com/supabase/postgres,
+  `ansible/files/postgresql_extension_custom_scripts/supabase_vault/after-create.sql`. Es el código actual: que los dos proyectos lo tengan
+  igual lo dirá la lectura previa.
+- La llave de Vault no está en la base; un `pg_dump`/`pg_restore` a otro proyecto no descifra: https://supabase.com/docs/guides/database/vault.
+- Escribir un secreto en una orden lo deja en los registros: README de https://github.com/supabase/vault.
+
+### 8.4 Unión con main, convivencia y script 54
+
+- `git diff origin/main HEAD` (main 1986c1d, ya contenido en la rama): 15 archivos, todos del 42; ningún archivo borrado; las 18 líneas
+  quitadas son textos y listas reemplazadas por su versión con el 42. No se perdió nada.
+- De 43 a 53 ninguno redefine lo que usa el 42; el 45, el 52 y el 53 solo nombran `audit_trigger` o ajustan permisos.
+- **54** (`origin/feat/script-54-endurecimiento`, b772805): ensayo aparte, sobre la base de producción y la de prueba, con los órdenes
+  42-54, 54-42-54-42 y 42-54-reversa 42-42-reversa 54-54. Siempre 42: 10/10, 54: 8/8 y reversas 3/3; guardar un celular y `telefono_de`
+  funcionan. Al unir las dos ramas habrá que regenerar el `00` y resolver textos en `supabase/README.md` y `tests/ejecutar-pruebas.cjs`.
+- 3.0: lee y escribe `telefono` con listas de columnas (`frontend/src/datos/supabase/index.ts:353`, `:475`, `:1202`): no recibe las nuevas.
+- «drop»: 0 apariciones en el script, la lectura previa y la reversa (0f y 6d).
+
+### 8.5 Pruebas
+
+`CE_PGLITE=<carpeta> node tests/cifrado-celular-42.test.mjs`: antes de corregir, `314 verificaciones OK`; con las correcciones, `TZ=UTC` y
+`TZ=America/Bogota`: `338 verificaciones OK`. `node scripts/generar-instalador.mjs --revisar`: al día. `node tests/instalador.test.cjs`: `OK: 63
+verificaciones`. La batería completa la corre GitHub Actions en el PR #151.
+
+Mutaciones nuevas (la prueba debe fallar con cada una). Las 14 anteriores, repetidas con el script final, también dieron salida 1: 25 de 25.
+
+| Mutación | Resultado real |
+|---|---|
+| `validacion_queda_apagada` | salida 1 · `1a. la verificación del script: todo en true` |
+| `cifrado_queda_apagado` | salida 1 · `4a. repetido: la verificación sigue en true` |
+| `llenado_sin_auditoria` | salida 1 · `1a. la verificación del script: todo en true` |
+| `llenado_sin_auditoria_que_la_enciende` | salida 1 · `1j. el llenado deja una fila de auditoría por cada directorio y dependencia con celular` |
+| `repetir_tras_c6_borra` | salida 1 · `6z. directorio sin columna en claro: el 42 no se repite` |
+| `sin_limite_de_espera` | salida 1 · `0n. el script espera como máximo 10 segundos por las tablas` |
+| `auditoria_sin_el_41` | salida 1 · `0m. audit_trigger que no usa la función del 41` |
+| `cualquier_secreto` | salida 1 · `1f. directorio: la huella es el HMAC-SHA256 del número con la clave (calculado en la prueba)` |
+| `cifrado_debil` | salida 1 · `1g. directorio: cifrado con AES-256 (RFC 4880: versión 4, algoritmo 9)` |
+| `disparador_sin_permiso` | salida 1 · `1a. la verificación del script: todo en true` |
+| `telefono_de_para_anon` | salida 1 · `1a. la verificación del script: todo en true` |
+
+### 8.6 Riesgos antes de ejecutarlo
+
+1. Ningún ensayo ha usado el Vault real: la lectura previa en `control-entes-prueba` decide.
+2. La copia de la clave de producción debe existir **antes** de C6. Hasta entonces el celular sigue también en claro en `telefono`: el 42
+   prepara el cambio, todavía no protege ese dato.
+3. Con el 42 puesto, si la clave falta no se puede guardar un celular nuevo ni una notificación con celular (mensaje claro). Salida: 2c del documento.
+4. Ejecutarlo en un momento sin uso, lejos de la copia de las 11:00 p. m., y con una copia reciente verificada.
