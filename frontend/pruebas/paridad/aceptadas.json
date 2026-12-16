@@ -1,20 +1,24 @@
 {
   "T-01": {
     "catalogos.guardarEnte: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "catalogos.guardarEnte: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "catalogos.guardarDependencia: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "catalogos.guardarDependencia: actualizar la creada por el administrador": "inactivo enlA secA alcalde ci",
     "catalogos.subirPlantillaOficio: dependencia A": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "directorio.guardar: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA ci",
     "directorio.guardar: cambiar uno que existe": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA ci",
     "cruces.guardarTema: poner": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
     "cruces.guardarTema: cambiar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
+    "cruces.guardarTema: volver al automático": "sinDep enlB secB enlA secA",
     "cruces.guardarRevision: confirmar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
     "cruces.guardarRevision: descartar sin nota": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
+    "cruces.guardarRevision: quitar": "sinDep enlB secB enlA secA",
     "actividad.registrarNotificacion: WhatsApp": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
     "actividad.registrarNotificacion: correo, con lo mínimo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
     "actividad.registrarInforme: con y sin corte": "inactivo admin_aal1 alcalde_aal1",
     "auditoria.verificar: cadena completa": "inactivo admin_aal1 alcalde_aal1",
     "requerimientos.crear: en la dependencia A": "inactivo admin_aal1 alcalde_aal1 secB secA alcalde ci",
-    "requerimientos.cerrar: el de la dependencia A": "inactivo admin_aal1 alcalde_aal1 alcalde ci",
+    "requerimientos.cerrar: el de la dependencia A": "inactivo admin_aal1 alcalde_aal1",
     "requerimientos.urlSoporte: PDF del requerimiento de la A": "inactivo admin_aal1 alcalde_aal1",
     "requerimientos.escalar: registro": "inactivo secB",
     "requerimientos.escalar: whatsapp": "inactivo secB",
@@ -22,16 +26,29 @@
     "requerimientos.escalar: disciplinario": "inactivo secB",
     "historico.cargarVigencias: vigencia 2026 (reemplaza)": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "planes.guardar: plan: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: plan: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.guardar: hallazgo: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: hallazgo: la causa (dependencia A)": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.guardar: acción: crear en un hallazgo de la A": "inactivo admin_aal1 alcalde_aal1 alcalde",
+    "planes.guardar: acción: actualizar": "inactivo admin_aal1 alcalde_aal1 alcalde",
+    "planes.eliminar: acción": "inactivo admin_aal1 alcalde_aal1 alcalde ci",
+    "planes.eliminar: hallazgo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.enviarFormulacion: hallazgo de la A": "inactivo admin_aal1 alcalde_aal1 alcalde ci",
     "planes.revisarFormulacion: devolver": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.revisarFormulacion: validar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.cargarPlanFirmado: plan firmado": "inactivo alcalde",
     "planes.marcarSia: antes de suscribir": "inactivo admin_aal1 alcalde_aal1 alcalde",
-    "planes.reportar: con PDF": "inactivo admin_aal1 alcalde_aal1 alcalde ci",
+    "planes.guardar: suscripción": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.reportar: con PDF": "inactivo admin_aal1 alcalde_aal1",
     "planes.revisar: devolver": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: acción: observación de Control Interno": "inactivo admin_aal1 alcalde_aal1 alcalde",
+    "planes.guardar: acción: calificación": "inactivo admin_aal1 alcalde_aal1 alcalde",
+    "planes.guardar: acción: seguimiento del DACI": "inactivo admin_aal1 alcalde_aal1 alcalde",
+    "planes.guardar: plan: evaluación de la CGSC": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: hallazgo: evaluación de la CGSC": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.guardar: traslado: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: traslado: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.eliminar: traslado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.guardar: prórroga: solicitar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.resolverProrroga: negada": "inactivo enlA secA alcalde",
     "planes.guardar: informe semestral: registrar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
@@ -39,11 +56,17 @@
     "planes.contenidoDocumento: el del plan": "inactivo admin_aal1 alcalde_aal1",
     "planes.descargarArchivo: del archivo documental": "inactivo admin_aal1 alcalde_aal1",
     "planes.descargarArchivo: soporte de un avance": "inactivo admin_aal1 alcalde_aal1",
+    "planes.moverDocumento: a la papelera": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.contenidoDocumento: en la papelera": "inactivo admin_aal1 alcalde_aal1",
+    "planes.purgarDocumento: desde la papelera": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "planes.importar: plan con hallazgo, acción y avance": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.eliminarPlan: el creado en la prueba": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.restaurar: el plan eliminado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "sistema.urlRespaldo: una copia que existe": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
+    "sistema.guardar: días en rojo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "sistema.marcarRevisado: un evento": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "sistema.urlRespaldo: una copia que existe": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "cuentas.guardar: cambiar el rol de otra cuenta": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "cuentas.guardar: volverse administrador": "enlA"
   },
   "T-02": {
     "catalogos.entes: al empezar": "inactivo admin_aal1 alcalde_aal1",
@@ -79,8 +102,6 @@
   "T-03": {
     "requerimientos.urlSoporte: PDF del requerimiento de la A": "sinDep enlB secB",
     "requerimientos.urlSoporte: PDF que no existe": "admin",
-    "planes.cargarPlanFirmado: plan firmado": "sinDep",
-    "planes.subirDocumento: PDF del plan": "sinDep",
     "planes.contenidoDocumento: el del plan": "sinDep enlB secB enlA secA",
     "planes.contenidoDocumento: en la papelera": "sinDep enlB secB enlA secA",
     "sistema.urlRespaldo: una copia que no existe": "admin"
@@ -108,6 +129,7 @@
   },
   "T-06": {
     "directorio.guardar: correo que la base no acepta": "alcalde",
+    "requerimientos.cerrar: ORFEO ya usado en otro": "admin",
     "planes.guardar: prórroga: solicitar": "admin",
     "cuentas.guardar: activar directo una cuenta inactiva": "admin"
   },
@@ -156,62 +178,61 @@
   "T-12": {
     "planes.descargarArchivo: solo comprobar la huella": "enlA secA alcalde ci"
   },
-  "D-01": {
-    "catalogos.guardarEnte: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+  "T-13": {
     "catalogos.guardarEnte: actualizar uno que no existe": "admin",
-    "catalogos.guardarDependencia: actualizar la creada por el administrador": "inactivo enlA secA alcalde ci",
-    "cruces.guardarTema: volver al automático": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
-    "cruces.guardarRevision: quitar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA",
-    "planes.guardar: plan: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "requerimientos.cerrar: un requerimiento que no existe": "secA",
+    "requerimientos.cerrar: el de la dependencia A": "sinDep enlB secB",
     "planes.guardar: plan: actualizar uno que no existe": "admin",
-    "planes.guardar: hallazgo: la causa (dependencia A)": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB alcalde",
-    "planes.guardar: acción: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB alcalde",
-    "planes.eliminar: acción": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB secA alcalde ci admin",
+    "planes.guardar: hallazgo: la causa (dependencia A)": "sinDep enlB secB",
+    "planes.guardar: acción: actualizar": "sinDep enlB secB",
+    "planes.eliminar: acción": "sinDep enlB secB secA admin",
     "planes.eliminar: acción que no existe": "secA",
-    "planes.eliminar: hallazgo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde admin",
-    "planes.guardar: suscripción": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.guardar: acción: observación de Control Interno": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.guardar: acción: calificación": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.guardar: acción: seguimiento del DACI": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.guardar: plan: evaluación de la CGSC": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.guardar: hallazgo: evaluación de la CGSC": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB alcalde",
-    "planes.guardar: traslado: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.eliminar: traslado": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde admin",
-    "planes.moverDocumento: a la papelera": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
-    "planes.purgarDocumento: desde la papelera": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "planes.eliminarPlan: el creado en la prueba": "admin",
-    "planes.eliminarPlan: uno que no existe": "admin",
-    "sistema.guardar: días en rojo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "sistema.marcarRevisado: un evento": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "planes.eliminar: hallazgo": "admin",
+    "planes.cargarPlanFirmado: plan firmado": "sinDep",
+    "planes.reportar: con PDF": "sinDep enlB secB",
+    "planes.guardar: acción: observación de Control Interno": "sinDep enlB secB",
+    "planes.guardar: acción: calificación": "sinDep enlB secB",
+    "planes.guardar: acción: seguimiento del DACI": "sinDep enlB secB",
+    "planes.guardar: hallazgo: evaluación de la CGSC": "sinDep enlB secB",
+    "planes.eliminar: traslado": "admin",
+    "planes.subirDocumento: PDF del plan": "sinDep",
     "sistema.marcarRevisado: uno que no existe": "admin",
-    "cuentas.guardar: cambiar el rol de otra cuenta": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "cuentas.guardar: volverse administrador": "enlA",
     "cuentas.guardar: una cuenta que no existe": "admin"
   },
-  "D-02": {
-    "requerimientos.cerrar: ORFEO con mal formato": "secA",
-    "requerimientos.cerrar: fecha futura": "secA",
-    "requerimientos.cerrar: fecha anterior a la radicación": "secA",
-    "requerimientos.cerrar: un requerimiento que no existe": "secA",
-    "requerimientos.cerrar: el de la dependencia A": "sinDep enlB secB secA admin",
-    "requerimientos.cerrar: ORFEO ya usado en otro": "admin",
-    "planes.cargarPlanFirmado: plan firmado": "ci",
-    "planes.reportar: fecha futura": "secA",
-    "planes.reportar: descripción muy corta": "secA",
-    "planes.reportar: con PDF": "sinDep enlB secB secA admin"
+  "T-14": {
+    "planes.guardar: acción: observación de Control Interno": "enlA secA",
+    "planes.guardar: acción: calificación": "enlA secA",
+    "planes.guardar: acción: seguimiento del DACI": "enlA secA"
   },
-  "D-03": {
-    "planes.purgarDocumento: sin pasar por la papelera": "admin"
+  "T-15": {
+    "requerimientos.cerrar: el de la dependencia A": "alcalde ci",
+    "planes.reportar: con PDF": "alcalde ci admin"
   },
-  "D-04": {
-    "cruces.temasManuales: con más de 1000 temas": "admin",
-    "cruces.revisiones: con más de 1000 revisiones": "admin"
+  "T-16": {
+    "cruces.guardarTema: volver al automático": "inactivo admin_aal1 alcalde_aal1",
+    "cruces.guardarRevision: quitar": "inactivo admin_aal1 alcalde_aal1"
   },
-  "A-01": {
+  "T-17": {
     "directorio.responsables: al empezar": "enlB secB enlA secA",
     "actividad.notificaciones: al empezar": "enlB secB enlA secA",
     "catalogos.dependencias: al terminar": "sinDep enlB secB enlA secA",
     "directorio.responsables: al terminar": "enlB secB enlA secA",
     "actividad.notificaciones: al terminar": "enlB secB enlA secA"
+  },
+  "D-01": {
+    "planes.eliminarPlan: el creado en la prueba": "admin",
+    "planes.eliminarPlan: uno que no existe": "admin"
+  },
+  "D-02": {
+    "requerimientos.cerrar: ORFEO con mal formato": "secA",
+    "requerimientos.cerrar: fecha futura": "secA",
+    "requerimientos.cerrar: fecha anterior a la radicación": "secA",
+    "planes.cargarPlanFirmado: plan firmado": "ci",
+    "planes.reportar: fecha futura": "secA",
+    "planes.reportar: descripción muy corta": "secA"
+  },
+  "T-18": {
+    "planes.guardar: acción: crear en un hallazgo de la A": "sinDep enlB secB",
+    "planes.guardar: acción: hallazgo de otra dependencia": "secA"
   }
 }

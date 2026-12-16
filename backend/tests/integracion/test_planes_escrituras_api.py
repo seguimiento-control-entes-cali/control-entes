@@ -580,7 +580,7 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
     )
     # No escribe. Lo frena primero pm_acciones_guard (13:128-130): su consulta del hallazgo corre con el RLS del
     # usuario, no ve el hallazgo ajeno y responde «La acción no corresponde al plan…»: se traduce como en la 3.0.
-    _error(r, 403, MENSAJE_ACCION_AJENA)
+    _error(r, 422, MENSAJE_ACCION_AJENA)
     assert await e.fila("pm_hallazgos", HA1) == antes_h
     assert await e.fila("pm_acciones", AA1) == antes_a
 

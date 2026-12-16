@@ -61,6 +61,10 @@ const YA_NO_ESTA = solo(
   '[sin_permiso] El plan no existe o no tiene permiso para cargar el plan firmado',
   '[sin_permiso] El plan del documento no existe o no tiene permiso para guardarle documentos'
 );
+const ACCION_AJENA = (codigo: string) =>
+  solo(
+    `[${codigo}] No se guardó la acción: no tiene permiso para agregarla a ese hallazgo, porque es de otra dependencia o no pertenece a este plan.`
+  );
 const SIN_PANTALLA = /^(inactivo|sinDep|admin_aal1|alcalde_aal1|enlA|enlB|secA|secB|alcalde|ci)$/;
 const TODAS = /./;
 const LLAMADA = /^llamada a la función: /;
@@ -273,6 +277,16 @@ export const REGLAS: readonly Regla[] = [
     api: solo('[sin_permiso] Tu rol no tiene permiso para esta operación'),
     motivo:
       'La dependencia no escribe lo de Control Interno: los dos lo niegan con sin_permiso; solo cambia la frase'
+  },
+  {
+    id: 'T-18',
+    clase: 'tolerada',
+    operacion: /^planes\.guardar$/,
+    detalle: /^acción: (crear en un hallazgo de la A|hallazgo de otra dependencia)$/,
+    resultado: 'mensaje',
+    directo: ACCION_AJENA('sin_permiso'),
+    api: ACCION_AJENA('otro'),
+    motivo: 'La misma frase; el backend la marca como dato rechazado (422), que es como la base lo rechaza'
   },
   {
     id: 'T-15',

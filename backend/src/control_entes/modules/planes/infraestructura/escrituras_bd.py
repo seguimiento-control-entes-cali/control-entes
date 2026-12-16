@@ -201,7 +201,7 @@ def errores_de_planes() -> Iterator[None]:
             yield
     except DatosRechazados as exc:
         if str(exc) == _ACCION_DE_OTRO_HALLAZGO:
-            raise SinPermiso(MENSAJE_ACCION_AJENA) from exc
+            raise DatosRechazados(MENSAJE_ACCION_AJENA) from exc
         raise
     except asyncpg.InsufficientPrivilegeError as exc:
         if "row-level security" in (exc.message or ""):

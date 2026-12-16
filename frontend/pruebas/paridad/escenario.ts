@@ -98,7 +98,9 @@ export function escenario(e: Entrada): Paso[] {
       informes: 'created_at',
       documentos: 'created_at'
     },
-    'requerimientos.lista': 'fecha_limite'
+    'requerimientos.lista': 'fecha_limite',
+    // Los dos ordenan por el id, que es un uuid al azar distinto en cada base: el orden entre filas no se puede comparar
+    'planes.inventarioArchivos': ''
   };
   const paso = (perfil: string, operacion: string, detalle: string, hacer: Paso['hacer'], sql?: string) =>
     pasos.push({ grupo, perfil, operacion, detalle, hacer, sql, empates: EMPATES[operacion] });
