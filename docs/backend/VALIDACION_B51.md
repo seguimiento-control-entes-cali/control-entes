@@ -1,6 +1,6 @@
 # Validación de B-51 (paridad de los dos caminos)
 
-16-dic-2026. Agente distinto del que lo hizo. PR #183, rama `feat/b51-comparador`, al día con `main` (3840a0f: scripts 54 y 42 y la corrección del camino directo, PR #189).
+16-dic-2026. Agente distinto del que lo hizo. PR #183, rama `feat/b51-comparador`, al día con `main` (8f05b91: scripts 54 y 42, camino directo corregido del PR #189 y dependencia del hallazgo del PR #190).
 
 **Veredicto: APROBADO CON CORRECCIONES** (aplicadas en la misma rama).
 

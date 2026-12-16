@@ -65,6 +65,10 @@ INEXISTENTE = _id(0xFFFFF)
 
 # Textos de la base (scripts 13, 19, 28 y 40), tal cual.
 YA_ENVIADO = "El hallazgo ya fue enviado a Control Interno o validado: no se puede modificar"  # 40:159
+DEPENDENCIA_FIJA = (  # 50:151
+    "La dependencia del hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o"
+    " devuelto"
+)
 CAUSA_DE_LA_DEPENDENCIA = "El análisis de causa lo formula la dependencia; Control Interno lo valida o lo devuelve"
 ACCIONES_DE_LA_DEPENDENCIA = "Las acciones las formula la dependencia; Control Interno las valida o las devuelve"
 PLAN_NUEVO_EN_EJECUCION = (
@@ -267,6 +271,7 @@ def _hallazgo(**cambios: Any) -> dict[str, Any]:
         "connotaciones": ["administrativa"],
         "cuantia": None,
         "macroproceso": "",
+        "dependencia_id": None,
         "orden": 9,
         **cambios,
     }
@@ -449,6 +454,94 @@ async def test_control_interno_crea_un_hallazgo_que_nace_en_borrador_sin_causa(e
     fila = await e.fila("pm_hallazgos", r.json()["id"])
     assert fila is not None
     assert (fila["formulacion_estado"], fila["causa_metodo"], fila["orden"]) == ("borrador", "", 9)
+
+
+@pytest.mark.parametrize("rol", ["ci", "admin"])
+async def test_se_crea_con_dependencia_y_esa_dependencia_lo_formula_y_lo_envia(e: Entorno, rol: str) -> None:
+    dep_a = e.base.cuentas["secA"].dependencia_id
+    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero=f"DEP-{rol}", dependencia_id=dep_a), headers=e.h(rol))
+    assert r.status_code == 201, r.text
+    await _formular_y_enviar(e, r.json()["id"], dep_a)
+
+
+async def _formular_y_enviar(e: Entorno, hallazgo: str, dep: int | None) -> None:
+    """Lo que hace la dependencia A: análisis de causa, una acción y el envío a Control Interno."""
+    cuerpo = {"causa_metodo": "cinco_porques", "causa_raiz": "Causa raíz ficticia", "causa_detalle": {}}
+    r = await e.cliente.put(f"{API}/hall/{hallazgo}", json=cuerpo, headers=e.h("enlA"))
+    assert r.status_code == 200, r.text
+    r = await e.cliente.post(f"{API}/acc", json=_accion(hallazgo_id=hallazgo, dependencia_id=dep), headers=e.h("enlA"))
+    assert r.status_code == 201, r.text
+    r = await e.cliente.post(f"{API}/hallazgos/{hallazgo}/envio", headers=e.h("enlA"))
+    assert r.status_code in (200, 204), r.text
+    fila = await e.fila("pm_hallazgos", hallazgo)
+    assert fila is not None
+    assert (fila["dependencia_id"], fila["formulacion_estado"]) == (dep, "enviado")
+
+
+async def test_hallazgo_sin_dependencia_no_se_formula_hasta_que_control_interno_la_asigna(e: Entorno) -> None:
+    dep_a = e.base.cuentas["secA"].dependencia_id
+    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="SIN-DEP"), headers=e.h("ci"))
+    assert r.status_code == 201, r.text
+    nuevo = r.json()["id"]
+    accion = _accion(hallazgo_id=nuevo, dependencia_id=dep_a)
+    assert (await e.cliente.put(f"{API}/hall/{nuevo}", json={"causa_raiz": "x"}, headers=e.h("enlA"))).is_error
+    assert (await e.cliente.post(f"{API}/acc", json=accion, headers=e.h("enlA"))).is_error
+    r = await e.cliente.put(f"{API}/hall/{nuevo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    await _formular_y_enviar(e, nuevo, dep_a)
+    # enviado: ya no se cambia
+    r = await e.cliente.put(f"{API}/hall/{nuevo}", json={"dependencia_id": None}, headers=e.h("ci"))
+    _error(r, 422, DEPENDENCIA_FIJA)
+
+
+@pytest.mark.parametrize("rol", ["ci", "admin"])
+async def test_la_base_no_deja_cambiar_la_dependencia_de_un_hallazgo_validado(e: Entorno, rol: str) -> None:
+    r = await e.cliente.put(f"{API}/hall/{HV}", json={"dependencia_id": None}, headers=e.h(rol))
+    _error(r, 422, DEPENDENCIA_FIJA)
+    # ni siquiera asignarla cuando no tiene (así entra lo importado en un plan ya suscrito)
+    await e.interno("update public.pm_hallazgos set dependencia_id = null where id = $1::uuid", HX)
+    try:
+        dep_a = e.base.cuentas["secA"].dependencia_id
+        r = await e.cliente.put(f"{API}/hall/{HX}", json={"dependencia_id": dep_a}, headers=e.h(rol))
+        _error(r, 422, DEPENDENCIA_FIJA)
+    finally:
+        await e.interno(
+            "update public.pm_hallazgos set dependencia_id = $2 where id = $1::uuid",
+            HX,
+            e.base.cuentas["secA"].dependencia_id,
+        )
+
+
+async def test_la_dependencia_no_cambia_la_dependencia_de_su_hallazgo(e: Entorno) -> None:
+    antes = await e.fila("pm_hallazgos", HA1)
+    r = await e.cliente.put(f"{API}/hall/{HA1}", json={"dependencia_id": None}, headers=e.h("secA"))
+    _error(r, 422, DEPENDENCIA_FIJA)
+    assert await e.fila("pm_hallazgos", HA1) == antes
+
+
+async def test_cambiar_la_dependencia_no_mueve_las_acciones_y_control_interno_las_pasa_aparte(e: Entorno) -> None:
+    """La base no mueve las acciones sola: la 3.0 avisa y las pasa una por una (``dependencia_id`` de la acción)."""
+    dep_a = e.base.cuentas["secA"].dependencia_id
+    dep_b = e.base.cuentas["secB"].dependencia_id
+    assert dep_a != dep_b
+    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="CAMBIA", dependencia_id=dep_b), headers=e.h("ci"))
+    assert r.status_code == 201, r.text
+    hallazgo = r.json()["id"]
+    cuerpo = _accion(hallazgo_id=hallazgo, dependencia_id=dep_b)
+    r = await e.cliente.post(f"{API}/acc", json=cuerpo, headers=e.h("secB"))
+    assert r.status_code == 201, r.text
+    accion = r.json()["id"]
+    r = await e.cliente.put(f"{API}/hall/{hallazgo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    fila = await e.fila("pm_acciones", accion)
+    assert fila is not None
+    assert fila["dependencia_id"] == dep_b
+    r = await e.cliente.put(f"{API}/acc/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
+    assert r.is_error, "la nueva dependencia no cambia la acción de la anterior"
+    r = await e.cliente.put(f"{API}/acc/{accion}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    r = await e.cliente.put(f"{API}/acc/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
+    assert r.status_code == 200, r.text
 
 
 async def test_la_dependencia_no_crea_hallazgos(e: Entorno) -> None:

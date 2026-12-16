@@ -18,6 +18,7 @@ import {
 import {
   avanceImpTxt,
   cargaImportacion,
+  conDependenciaDeSusAcciones,
   leerInformePdf,
   leerLibroPlan,
   revisarImportacion,
@@ -133,7 +134,7 @@ export function VentanaImportar({
     if (!imp || !k || k.err.length) return;
     setOcupado(true);
     try {
-      const carga = cargaImportacion(normal(imp), entes, hoy);
+      const carga = conDependenciaDeSusAcciones(cargaImportacion(normal(imp), entes, hoy));
       const sug = oficioSugerido(imp.plan as unknown as Plan, oficios);
       if (d.v19) Object.assign(carga.plan, { requerimiento_id: sug?.id ?? null });
       if (d.v20) Object.assign(carga.plan, { fecha_radicacion_informe: sug?.fecha_radicacion ?? null });
@@ -462,6 +463,12 @@ export function VentanaImportar({
           )}
           <div className="field" hidden={!!imp.desdePdf}>
             <label>Dependencia responsable de cada acción</label>
+            {depPropia == null && !imp.desdePdf && (
+              <div className="hint">
+                Si todas las acciones de un hallazgo son de la misma dependencia, el hallazgo también queda a
+                su nombre. Revíselo antes de importar: en un plan ya suscrito no se puede cambiar después.
+              </div>
+            )}
             <div className="pm-imp-all">
               <span className="muted" style={{ fontSize: '.78rem' }}>
                 Asignar a todas las que están sin asignar:
