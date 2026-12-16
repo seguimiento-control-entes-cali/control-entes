@@ -33,10 +33,10 @@ async function cargarEsbuild() {
 
 const esbuild = await cargarEsbuild();
 const entrada = `
-import { cargaImportacion, leerLibroPlan } from ${JSON.stringify(path.join(SRC, 'dominio', 'planes-importar.ts'))};
+import { cargaImportacion, conDependenciaDeSusAcciones, leerLibroPlan } from ${JSON.stringify(path.join(SRC, 'dominio', 'planes-importar.ts'))};
 import { cargaNuevoPlan } from ${JSON.stringify(path.join(SRC, 'dominio', 'planes-norma.ts'))};
 import { semillaPlanes } from ${JSON.stringify(path.join(SRC, 'datos', 'demo', 'planes-semilla.ts'))};
-export { cargaImportacion, leerLibroPlan, cargaNuevoPlan, semillaPlanes };
+export { cargaImportacion, conDependenciaDeSusAcciones, leerLibroPlan, cargaNuevoPlan, semillaPlanes };
 `;
 const salida = await esbuild.build({
   stdin: { contents: entrada, resolveDir: SRC, loader: 'ts' },
@@ -93,7 +93,7 @@ const filas = [
 // Dependencia ficticia con id 21: la prueba de integración lo reemplaza por la dependencia A de su base.
 const deps = [{ id: 21, nombre: 'Secretaría de Salud Pública' }];
 const imp = m.leerLibroPlan([{ nombre: 'PM_01', filas }], 'plan-ficticio.xlsx', deps, { planes: [], hallazgos: [] });
-const excel = m.cargaImportacion(imp, [{ id: 3, nombre: 'Contraloría General de Santiago de Cali' }], HOY);
+const excel = m.conDependenciaDeSusAcciones(m.cargaImportacion(imp, [{ id: 3, nombre: 'Contraloría General de Santiago de Cali' }], HOY));
 // Importar.tsx:137-139 agrega el oficio sugerido (scripts 19 y 20): sin oficio, los dos quedan en null
 const excelConOficio = structuredClone(excel);
 Object.assign(excelConOficio.plan, { requerimiento_id: null }, { fecha_radicacion_informe: null });

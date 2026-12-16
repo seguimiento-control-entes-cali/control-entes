@@ -94,8 +94,8 @@ _SQL_ACTUALIZAR_PLAN: Final = (
 _SQL_VISIBLE_PLAN: Final = "select exists (select 1 from public.pm_planes p where p.id = $1) as visible"
 _SQL_CREAR_HALLAZGO: Final = (
     "insert into public.pm_hallazgos (plan_id, numero, descripcion, causa, efecto, connotaciones, cuantia, "
-    "macroproceso, orden) values ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text[], $7::numeric, "
-    "$8::text, $9::integer) returning id"
+    "macroproceso, dependencia_id, orden) values ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text[], "
+    "$7::numeric, $8::text, $9::bigint, $10::integer) returning id"
 )
 _SQL_ACTUALIZAR_HALLAZGO: Final = (
     "update public.pm_hallazgos h set plan_id = case when 'plan_id' = any($1::text[]) then $2::uuid else "
@@ -104,13 +104,14 @@ _SQL_ACTUALIZAR_HALLAZGO: Final = (
     "any($1::text[]) then $5::text else h.causa end, efecto = case when 'efecto' = any($1::text[]) then $6::text "
     "else h.efecto end, connotaciones = case when 'connotaciones' = any($1::text[]) then $7::text[] else "
     "h.connotaciones end, cuantia = case when 'cuantia' = any($1::text[]) then $8::numeric else h.cuantia end, "
-    "macroproceso = case when 'macroproceso' = any($1::text[]) then $9::text else h.macroproceso end, eval_cgsc ="
-    " case when 'eval_cgsc' = any($1::text[]) then $10::text else h.eval_cgsc end, eval_cgsc_obs = case when "
-    "'eval_cgsc_obs' = any($1::text[]) then $11::text else h.eval_cgsc_obs end, eval_cgsc_fecha = case when "
-    "'eval_cgsc_fecha' = any($1::text[]) then $12::date else h.eval_cgsc_fecha end, causa_metodo = case when "
-    "'causa_metodo' = any($1::text[]) then $13::text else h.causa_metodo end, causa_raiz = case when 'causa_raiz'"
-    " = any($1::text[]) then $14::text else h.causa_raiz end, causa_detalle = case when 'causa_detalle' = "
-    "any($1::text[]) then $15::jsonb else h.causa_detalle end where h.id = $16 returning h.id"
+    "macroproceso = case when 'macroproceso' = any($1::text[]) then $9::text else h.macroproceso end, dependencia_id = "
+    "case when 'dependencia_id' = any($1::text[]) then $10::bigint else h.dependencia_id end, eval_cgsc ="
+    " case when 'eval_cgsc' = any($1::text[]) then $11::text else h.eval_cgsc end, eval_cgsc_obs = case when "
+    "'eval_cgsc_obs' = any($1::text[]) then $12::text else h.eval_cgsc_obs end, eval_cgsc_fecha = case when "
+    "'eval_cgsc_fecha' = any($1::text[]) then $13::date else h.eval_cgsc_fecha end, causa_metodo = case when "
+    "'causa_metodo' = any($1::text[]) then $14::text else h.causa_metodo end, causa_raiz = case when 'causa_raiz'"
+    " = any($1::text[]) then $15::text else h.causa_raiz end, causa_detalle = case when 'causa_detalle' = "
+    "any($1::text[]) then $16::jsonb else h.causa_detalle end where h.id = $17 returning h.id"
 )
 _SQL_BORRAR_HALLAZGO: Final = "delete from public.pm_hallazgos h where h.id = $1 returning h.id"
 _SQL_VISIBLE_HALLAZGO: Final = "select exists (select 1 from public.pm_hallazgos h where h.id = $1) as visible"

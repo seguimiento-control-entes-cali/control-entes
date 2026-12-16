@@ -28,7 +28,14 @@ import {
   type Traslado
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
-import { enviar, estadoDe, puedeFormular, revisar } from '../../dominio/formulacion';
+import {
+  MENSAJE_DEPENDENCIA_FIJA,
+  enviar,
+  estadoDe,
+  puedeAsignarDependencia,
+  puedeFormular,
+  revisar
+} from '../../dominio/formulacion';
 import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
 import {
   bloqueosDosFirmas,
@@ -330,6 +337,9 @@ export function datosDemo(): Datos {
             'El estado de la formulación cambia al enviarla, validarla o devolverla'
           );
         if (p.rol === 'admin' && CAUSA.some(k => cambia(antes, o, k))) formulaSoloLaDependencia('causa');
+        // Script 50 (A-1): la dependencia se asigna con el hallazgo en borrador o devuelto
+        if (cambia(antes, o, 'dependencia_id') && !puedeAsignarDependencia(hallazgoDe(id), p.rol))
+          throw new ErrorDatos('otro', MENSAJE_DEPENDENCIA_FIJA);
       }
     }
     if (tipo === 'acc' && p.rol === 'admin') {
@@ -400,6 +410,13 @@ export function datosDemo(): Datos {
         throw new ErrorDatos('sin_permiso', 'La verificación de las metas la registra Control Interno');
       if ((tipo === 'hall' || tipo === 'plan') && EVAL.some(k => cambia(antesEval, o, k)))
         throw new ErrorDatos('sin_permiso', 'La evaluación de la Contraloría la registra Control Interno');
+      // Script 50 (A-1): la dependencia no cambia a quién le corresponde el hallazgo
+      if (
+        tipo === 'hall' &&
+        id &&
+        cambia(hallDe(id) as unknown as Record<string, unknown> | undefined, o, 'dependencia_id')
+      )
+        throw new ErrorDatos('otro', MENSAJE_DEPENDENCIA_FIJA);
       const h =
         tipo === 'hall'
           ? id
