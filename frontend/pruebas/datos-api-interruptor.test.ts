@@ -478,7 +478,7 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     const { pedidor } = backendSimulado(
       { grupos: { planes: 'completo' } },
       {
-        'POST /api/v1/planes/plan': () =>
+        'POST /api/v1/planes': () =>
           respuesta(422, {
             detail: 'Los datos enviados no son válidos.',
             codigo: 'datos_invalidos',

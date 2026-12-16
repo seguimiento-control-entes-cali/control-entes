@@ -321,8 +321,8 @@ def _error(r: httpx2.Response, estado: int, texto: str) -> None:
 
 
 async def test_sin_sesion_401_e_inactivo_403(e: Entorno) -> None:
-    assert (await e.cliente.post(f"{API}/tras", json=_traslado())).status_code == 401
-    r = await e.cliente.put(f"{API}/hall/{HA1}", json={"causa_raiz": "x"}, headers=e.h("inactivo"))
+    assert (await e.cliente.post(f"{API}/traslados", json=_traslado())).status_code == 401
+    r = await e.cliente.put(f"{API}/hallazgos/{HA1}", json={"causa_raiz": "x"}, headers=e.h("inactivo"))
     assert r.status_code == 403
     assert (await e.fila("pm_hallazgos", HA1) or {})["causa_raiz"] == ""
 
@@ -332,7 +332,7 @@ async def test_sin_sesion_401_e_inactivo_403(e: Entorno) -> None:
 
 async def test_admin_crea_un_plan_en_formulacion_y_la_auditoria_la_escribe_la_base(e: Entorno) -> None:
     antes = await e.auditoria()
-    r = await e.cliente.post(f"{API}/plan", json=_plan(), headers=e.h("admin"))
+    r = await e.cliente.post(f"{API}", json=_plan(), headers=e.h("admin"))
     assert r.status_code == 201, r.text
     fila = await e.fila("pm_planes", r.json()["id"])
     assert fila is not None
@@ -342,26 +342,26 @@ async def test_admin_crea_un_plan_en_formulacion_y_la_auditoria_la_escribe_la_ba
 
 
 async def test_un_plan_nuevo_no_nace_en_ejecucion_h1(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/plan", json=_plan(estado="en_ejecucion"), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}", json=_plan(estado="en_ejecucion"), headers=e.h("ci"))
     _error(r, 422, PLAN_NUEVO_EN_EJECUCION)
 
 
 async def test_la_dependencia_no_crea_ni_cambia_planes(e: Entorno) -> None:
-    assert (await e.cliente.post(f"{API}/plan", json=_plan(), headers=e.h("secA"))).status_code == 403
-    r = await e.cliente.put(f"{API}/plan/{PF}", json={"observaciones": "x"}, headers=e.h("enlA"))
+    assert (await e.cliente.post(f"{API}", json=_plan(), headers=e.h("secA"))).status_code == 403
+    r = await e.cliente.put(f"{API}/{PF}", json={"observaciones": "x"}, headers=e.h("enlA"))
     assert r.status_code == 403
 
 
 async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
     r = await e.cliente.put(
-        f"{API}/plan/{PS}", json={"estado": "en_ejecucion", "fecha_suscripcion": "2026-04-01"}, headers=e.h("ci")
+        f"{API}/{PS}", json={"estado": "en_ejecucion", "fecha_suscripcion": "2026-04-01"}, headers=e.h("ci")
     )
     _error(r, 422, "Faltan 1 hallazgo(s) por validar por Control Interno: S1.")
     assert (await e.fila("pm_planes", PS) or {})["estado"] == "formulacion"
     await e.interno("update public.pm_hallazgos set formulacion_estado = 'validado' where id = $1::uuid", HS)
     # Script 43: con H1 cumplida, la base pide nombre y cargo de quien firmó (mensaje de la base, 422)
     r = await e.cliente.put(
-        f"{API}/plan/{PS}", json={"estado": "en_ejecucion", "fecha_suscripcion": "2026-04-01"}, headers=e.h("ci")
+        f"{API}/{PS}", json={"estado": "en_ejecucion", "fecha_suscripcion": "2026-04-01"}, headers=e.h("ci")
     )
     _error(r, 422, "Indique el nombre de quien firmó el plan (representante legal o su delegado)")
     assert (await e.fila("pm_planes", PS) or {})["estado"] == "formulacion"
@@ -372,10 +372,10 @@ async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
         "suscrito_cargo": "Alcalde Distrital de Santiago de Cali",
     }
     # Script 51: el PM_01 lleva también la firma del ordenador del gasto y el plan firmado que carga la dependencia
-    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/{PS}", json=firmante, headers=e.h("ci"))
     _error(r, 422, "Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)")
     await e.interno("update public.pm_planes set ordenador_gasto = 'Ordenador Ficticio' where id = $1::uuid", PS)
-    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/{PS}", json=firmante, headers=e.h("ci"))
     _error(
         r,
         422,
@@ -398,7 +398,7 @@ async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
         sec_a,
     )
     await e.interno("update public.pm_planes set plan_firmado_doc_id = $1::uuid where id = $2::uuid", doc, PS)
-    r = await e.cliente.put(f"{API}/plan/{PS}", json=firmante, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/{PS}", json=firmante, headers=e.h("ci"))
     assert (r.status_code, r.json()) == (200, {"id": PS}), r.text
     fila = await e.fila("pm_planes", PS)
     assert fila is not None
@@ -415,28 +415,28 @@ async def test_suscribir_solo_con_todo_validado_h1(e: Entorno) -> None:
 
 async def test_evaluacion_de_la_contraloria_y_nulos_explicitos(e: Entorno) -> None:
     r = await e.cliente.put(
-        f"{API}/plan/{PF}", json={"puntaje_cgsc": 87.35, "eval_cgsc_fecha": "2026-05-01"}, headers=e.h("ci")
+        f"{API}/{PF}", json={"puntaje_cgsc": 87.35, "eval_cgsc_fecha": "2026-05-01"}, headers=e.h("ci")
     )
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_planes", PF)
     assert fila is not None
     assert (fila["puntaje_cgsc"], fila["eval_cgsc_fecha"]) == (87.35, "2026-05-01")
-    r = await e.cliente.put(f"{API}/plan/{PF}", json={"eval_cgsc_fecha": None}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/{PF}", json={"eval_cgsc_fecha": None}, headers=e.h("ci"))
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_planes", PF)
     assert fila is not None
     assert (fila["puntaje_cgsc"], fila["eval_cgsc_fecha"]) == (87.35, None)
-    r = await e.cliente.put(f"{API}/plan/{PF}", json={"ejercicio": None}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/{PF}", json={"ejercicio": None}, headers=e.h("ci"))
     _error(r, 422, "El campo ejercicio no puede quedar vacío")
 
 
 async def test_actualizar_o_borrar_lo_que_no_existe_es_404(e: Entorno) -> None:
     _error(
-        await e.cliente.put(f"{API}/plan/{INEXISTENTE}", json={"nit": "1"}, headers=e.h("admin")),
+        await e.cliente.put(f"{API}/{INEXISTENTE}", json={"nit": "1"}, headers=e.h("admin")),
         404,
         MENSAJE_NO_EXISTE,
     )
-    _error(await e.cliente.delete(f"{API}/hall/{INEXISTENTE}", headers=e.h("ci")), 404, MENSAJE_NO_EXISTE)
+    _error(await e.cliente.delete(f"{API}/hallazgos/{INEXISTENTE}", headers=e.h("ci")), 404, MENSAJE_NO_EXISTE)
     _error(await e.cliente.delete(f"{API}/{INEXISTENTE}", headers=e.h("admin")), 404, MENSAJE_PLAN_NO_EXISTE)
 
 
@@ -444,12 +444,12 @@ async def test_actualizar_o_borrar_lo_que_no_existe_es_404(e: Entorno) -> None:
 
 
 async def test_numero_de_hallazgo_repetido_es_409_con_el_texto_de_la_3_0(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="1"), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/hallazgos", json=_hallazgo(numero="1"), headers=e.h("ci"))
     _error(r, 409, MENSAJE_HALLAZGO_REPETIDO)
 
 
 async def test_control_interno_crea_un_hallazgo_que_nace_en_borrador_sin_causa(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="CI-1"), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/hallazgos", json=_hallazgo(numero="CI-1"), headers=e.h("ci"))
     assert r.status_code == 201, r.text
     fila = await e.fila("pm_hallazgos", r.json()["id"])
     assert fila is not None
@@ -459,7 +459,9 @@ async def test_control_interno_crea_un_hallazgo_que_nace_en_borrador_sin_causa(e
 @pytest.mark.parametrize("rol", ["ci", "admin"])
 async def test_se_crea_con_dependencia_y_esa_dependencia_lo_formula_y_lo_envia(e: Entorno, rol: str) -> None:
     dep_a = e.base.cuentas["secA"].dependencia_id
-    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero=f"DEP-{rol}", dependencia_id=dep_a), headers=e.h(rol))
+    r = await e.cliente.post(
+        f"{API}/hallazgos", json=_hallazgo(numero=f"DEP-{rol}", dependencia_id=dep_a), headers=e.h(rol)
+    )
     assert r.status_code == 201, r.text
     await _formular_y_enviar(e, r.json()["id"], dep_a)
 
@@ -467,9 +469,11 @@ async def test_se_crea_con_dependencia_y_esa_dependencia_lo_formula_y_lo_envia(e
 async def _formular_y_enviar(e: Entorno, hallazgo: str, dep: int | None) -> None:
     """Lo que hace la dependencia A: análisis de causa, una acción y el envío a Control Interno."""
     cuerpo = {"causa_metodo": "cinco_porques", "causa_raiz": "Causa raíz ficticia", "causa_detalle": {}}
-    r = await e.cliente.put(f"{API}/hall/{hallazgo}", json=cuerpo, headers=e.h("enlA"))
+    r = await e.cliente.put(f"{API}/hallazgos/{hallazgo}", json=cuerpo, headers=e.h("enlA"))
     assert r.status_code == 200, r.text
-    r = await e.cliente.post(f"{API}/acc", json=_accion(hallazgo_id=hallazgo, dependencia_id=dep), headers=e.h("enlA"))
+    r = await e.cliente.post(
+        f"{API}/acciones", json=_accion(hallazgo_id=hallazgo, dependencia_id=dep), headers=e.h("enlA")
+    )
     assert r.status_code == 201, r.text
     r = await e.cliente.post(f"{API}/hallazgos/{hallazgo}/envio", headers=e.h("enlA"))
     assert r.status_code in (200, 204), r.text
@@ -480,29 +484,29 @@ async def _formular_y_enviar(e: Entorno, hallazgo: str, dep: int | None) -> None
 
 async def test_hallazgo_sin_dependencia_no_se_formula_hasta_que_control_interno_la_asigna(e: Entorno) -> None:
     dep_a = e.base.cuentas["secA"].dependencia_id
-    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="SIN-DEP"), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/hallazgos", json=_hallazgo(numero="SIN-DEP"), headers=e.h("ci"))
     assert r.status_code == 201, r.text
     nuevo = r.json()["id"]
     accion = _accion(hallazgo_id=nuevo, dependencia_id=dep_a)
-    assert (await e.cliente.put(f"{API}/hall/{nuevo}", json={"causa_raiz": "x"}, headers=e.h("enlA"))).is_error
-    assert (await e.cliente.post(f"{API}/acc", json=accion, headers=e.h("enlA"))).is_error
-    r = await e.cliente.put(f"{API}/hall/{nuevo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    assert (await e.cliente.put(f"{API}/hallazgos/{nuevo}", json={"causa_raiz": "x"}, headers=e.h("enlA"))).is_error
+    assert (await e.cliente.post(f"{API}/acciones", json=accion, headers=e.h("enlA"))).is_error
+    r = await e.cliente.put(f"{API}/hallazgos/{nuevo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
     assert r.status_code == 200, r.text
     await _formular_y_enviar(e, nuevo, dep_a)
     # enviado: ya no se cambia
-    r = await e.cliente.put(f"{API}/hall/{nuevo}", json={"dependencia_id": None}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/hallazgos/{nuevo}", json={"dependencia_id": None}, headers=e.h("ci"))
     _error(r, 422, DEPENDENCIA_FIJA)
 
 
 @pytest.mark.parametrize("rol", ["ci", "admin"])
 async def test_la_base_no_deja_cambiar_la_dependencia_de_un_hallazgo_validado(e: Entorno, rol: str) -> None:
-    r = await e.cliente.put(f"{API}/hall/{HV}", json={"dependencia_id": None}, headers=e.h(rol))
+    r = await e.cliente.put(f"{API}/hallazgos/{HV}", json={"dependencia_id": None}, headers=e.h(rol))
     _error(r, 422, DEPENDENCIA_FIJA)
     # ni siquiera asignarla cuando no tiene (así entra lo importado en un plan ya suscrito)
     await e.interno("update public.pm_hallazgos set dependencia_id = null where id = $1::uuid", HX)
     try:
         dep_a = e.base.cuentas["secA"].dependencia_id
-        r = await e.cliente.put(f"{API}/hall/{HX}", json={"dependencia_id": dep_a}, headers=e.h(rol))
+        r = await e.cliente.put(f"{API}/hallazgos/{HX}", json={"dependencia_id": dep_a}, headers=e.h(rol))
         _error(r, 422, DEPENDENCIA_FIJA)
     finally:
         await e.interno(
@@ -514,7 +518,7 @@ async def test_la_base_no_deja_cambiar_la_dependencia_de_un_hallazgo_validado(e:
 
 async def test_la_dependencia_no_cambia_la_dependencia_de_su_hallazgo(e: Entorno) -> None:
     antes = await e.fila("pm_hallazgos", HA1)
-    r = await e.cliente.put(f"{API}/hall/{HA1}", json={"dependencia_id": None}, headers=e.h("secA"))
+    r = await e.cliente.put(f"{API}/hallazgos/{HA1}", json={"dependencia_id": None}, headers=e.h("secA"))
     _error(r, 422, DEPENDENCIA_FIJA)
     assert await e.fila("pm_hallazgos", HA1) == antes
 
@@ -524,33 +528,37 @@ async def test_cambiar_la_dependencia_no_mueve_las_acciones_y_control_interno_la
     dep_a = e.base.cuentas["secA"].dependencia_id
     dep_b = e.base.cuentas["secB"].dependencia_id
     assert dep_a != dep_b
-    r = await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="CAMBIA", dependencia_id=dep_b), headers=e.h("ci"))
+    r = await e.cliente.post(
+        f"{API}/hallazgos", json=_hallazgo(numero="CAMBIA", dependencia_id=dep_b), headers=e.h("ci")
+    )
     assert r.status_code == 201, r.text
     hallazgo = r.json()["id"]
     cuerpo = _accion(hallazgo_id=hallazgo, dependencia_id=dep_b)
-    r = await e.cliente.post(f"{API}/acc", json=cuerpo, headers=e.h("secB"))
+    r = await e.cliente.post(f"{API}/acciones", json=cuerpo, headers=e.h("secB"))
     assert r.status_code == 201, r.text
     accion = r.json()["id"]
-    r = await e.cliente.put(f"{API}/hall/{hallazgo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/hallazgos/{hallazgo}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_acciones", accion)
     assert fila is not None
     assert fila["dependencia_id"] == dep_b
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
     assert r.is_error, "la nueva dependencia no cambia la acción de la anterior"
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"dependencia_id": dep_a}, headers=e.h("ci"))
     assert r.status_code == 200, r.text
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"meta": "Otra"}, headers=e.h("secA"))
     assert r.status_code == 200, r.text
 
 
 async def test_la_dependencia_no_crea_hallazgos(e: Entorno) -> None:
-    assert (await e.cliente.post(f"{API}/hall", json=_hallazgo(numero="D-1"), headers=e.h("secA"))).status_code == 403
+    assert (
+        await e.cliente.post(f"{API}/hallazgos", json=_hallazgo(numero="D-1"), headers=e.h("secA"))
+    ).status_code == 403
 
 
 async def test_la_dependencia_formula_la_causa_de_su_hallazgo_en_borrador(e: Entorno) -> None:
     cuerpo = {"causa_metodo": "cinco_porques", "causa_raiz": "Causa raíz ficticia", "causa_detalle": {"porques": ["a"]}}
-    r = await e.cliente.put(f"{API}/hall/{HA1}", json=cuerpo, headers=e.h("enlA"))
+    r = await e.cliente.put(f"{API}/hallazgos/{HA1}", json=cuerpo, headers=e.h("enlA"))
     assert (r.status_code, r.json()) == (200, {"id": HA1}), r.text
     fila = await e.fila("pm_hallazgos", HA1)
     assert fila is not None
@@ -567,27 +575,31 @@ async def test_la_dependencia_no_cambia_causa_ni_acciones_de_un_hallazgo_enviado
     e: Entorno, hallazgo: str, accion: str
 ) -> None:
     antes_h, antes_a = await e.fila("pm_hallazgos", hallazgo), await e.fila("pm_acciones", accion)
-    r = await e.cliente.put(f"{API}/hall/{hallazgo}", json={"causa_raiz": "Otra causa"}, headers=e.h("secA"))
+    r = await e.cliente.put(f"{API}/hallazgos/{hallazgo}", json={"causa_raiz": "Otra causa"}, headers=e.h("secA"))
     _error(r, 422, YA_ENVIADO)
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"accion": "Otra acción ficticia"}, headers=e.h("secA"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"accion": "Otra acción ficticia"}, headers=e.h("secA"))
     _error(r, 403, MENSAJE_SIN_PERMISO)  # la ve, pero pm_acc_upd (28:250-256) no la deja cambiar
-    _error(await e.cliente.delete(f"{API}/acc/{accion}", headers=e.h("enlA")), 403, MENSAJE_SIN_PERMISO)
+    _error(await e.cliente.delete(f"{API}/acciones/{accion}", headers=e.h("enlA")), 403, MENSAJE_SIN_PERMISO)
     assert await e.fila("pm_hallazgos", hallazgo) == antes_h
     assert await e.fila("pm_acciones", accion) == antes_a
 
 
 async def test_el_super_administrador_no_cambia_la_formulacion(e: Entorno) -> None:
-    r = await e.cliente.put(f"{API}/hall/{HV}", json={"causa_raiz": "Causa del admin"}, headers=e.h("admin"))
+    r = await e.cliente.put(f"{API}/hallazgos/{HV}", json={"causa_raiz": "Causa del admin"}, headers=e.h("admin"))
     _error(r, 422, CAUSA_DE_LA_DEPENDENCIA)
-    r = await e.cliente.put(f"{API}/acc/{AV}", json={"accion": "Acción del admin"}, headers=e.h("admin"))
+    r = await e.cliente.put(f"{API}/acciones/{AV}", json={"accion": "Acción del admin"}, headers=e.h("admin"))
     _error(r, 422, ACCIONES_DE_LA_DEPENDENCIA)
-    r = await e.cliente.post(f"{API}/acc", json=_accion(), headers=e.h("admin"))
+    r = await e.cliente.post(f"{API}/acciones", json=_accion(), headers=e.h("admin"))
     _error(r, 422, ACCIONES_DE_LA_DEPENDENCIA)
     # el seguimiento sí (40:197-205); el plan es de la Res. 24.043 (20:46-56: PM_01_CGSC suscrito desde 2025), que
     # califica solo con 0 o 2: el 1 lo rechaza pm_calificacion_guard (20:59-73) y su texto llega tal cual
-    r = await e.cliente.put(f"{API}/acc/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 1}, headers=e.h("admin"))
+    r = await e.cliente.put(
+        f"{API}/acciones/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 1}, headers=e.h("admin")
+    )
     _error(r, 422, "La Resolución 24.043 (artículo 12) califica cada acción solo con 0 (no cumple) o 2 (sí cumple)")
-    r = await e.cliente.put(f"{API}/acc/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 0}, headers=e.h("admin"))
+    r = await e.cliente.put(
+        f"{API}/acciones/{AV}", json={"cal_cumplimiento": 2, "cal_efectividad": 0}, headers=e.h("admin")
+    )
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_acciones", AV)
     assert fila is not None
@@ -604,14 +616,16 @@ async def test_control_interno_observa_verifica_y_evalua_pero_no_formula(e: Ento
         "daci_observacion": "",
         "daci_por": "ci@cali.gov.co",
     }
-    r = await e.cliente.put(f"{API}/acc/{AE}", json=cuerpo, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{AE}", json=cuerpo, headers=e.h("ci"))
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_acciones", AE)
     assert fila is not None
     assert (fila["obs_ci_estado"], fila["daci_verificacion"]) == ("pendiente", "verificada")
-    r = await e.cliente.put(f"{API}/acc/{AE}", json={"meta": "Otra meta"}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{AE}", json={"meta": "Otra meta"}, headers=e.h("ci"))
     _error(r, 422, "Control Interno no modifica la acción (meta): déjelo en la observación")
-    r = await e.cliente.put(f"{API}/hall/{HV}", json={"eval_cgsc": "efectiva", "eval_cgsc_obs": ""}, headers=e.h("ci"))
+    r = await e.cliente.put(
+        f"{API}/hallazgos/{HV}", json={"eval_cgsc": "efectiva", "eval_cgsc_obs": ""}, headers=e.h("ci")
+    )
     assert r.status_code == 200, r.text
 
 
@@ -647,9 +661,9 @@ async def test_la_observacion_no_dispara_la_guarda_de_calificacion_si_no_se_cali
     )
     await e.interno("update public.pm_planes set resolucion = '' where id = $1::uuid", plan)  # ahora es la 24.043
     cuerpo = {"obs_ci": "Observación ficticia", "obs_ci_estado": "pendiente", "obs_ci_at": "2026-05-02T15:00:00Z"}
-    r = await e.cliente.put(f"{API}/acc/{accion}", json=cuerpo, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json=cuerpo, headers=e.h("ci"))
     assert (r.status_code, r.json()) == (200, {"id": accion}), r.text
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"daci_verificacion": "verificada"}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"daci_verificacion": "verificada"}, headers=e.h("ci"))
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_acciones", accion)
     assert fila is not None
@@ -659,17 +673,21 @@ async def test_la_observacion_no_dispara_la_guarda_de_calificacion_si_no_se_cali
         1,
     )
     # Si SÍ se califica, la guarda sigue actuando (la base decide)
-    r = await e.cliente.put(f"{API}/acc/{accion}", json={"cal_cumplimiento": 1}, headers=e.h("ci"))
+    r = await e.cliente.put(f"{API}/acciones/{accion}", json={"cal_cumplimiento": 1}, headers=e.h("ci"))
     _error(r, 422, "La Resolución 24.043 (artículo 12) califica cada acción solo con 0 (no cumple) o 2 (sí cumple)")
 
 
 async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> None:
     antes_h, antes_a = await e.fila("pm_hallazgos", HA1), await e.fila("pm_acciones", AA1)
-    _error(await e.cliente.put(f"{API}/hall/{HA1}", json={"causa": "x"}, headers=e.h("secB")), 404, MENSAJE_NO_EXISTE)
-    _error(await e.cliente.put(f"{API}/acc/{AA1}", json={"meta": "x"}, headers=e.h("secB")), 404, MENSAJE_NO_EXISTE)
-    _error(await e.cliente.delete(f"{API}/acc/{AA1}", headers=e.h("secB")), 404, MENSAJE_NO_EXISTE)
+    _error(
+        await e.cliente.put(f"{API}/hallazgos/{HA1}", json={"causa": "x"}, headers=e.h("secB")), 404, MENSAJE_NO_EXISTE
+    )
+    _error(
+        await e.cliente.put(f"{API}/acciones/{AA1}", json={"meta": "x"}, headers=e.h("secB")), 404, MENSAJE_NO_EXISTE
+    )
+    _error(await e.cliente.delete(f"{API}/acciones/{AA1}", headers=e.h("secB")), 404, MENSAJE_NO_EXISTE)
     r = await e.cliente.post(
-        f"{API}/acc", json=_accion(dependencia_id=e.base.cuentas["secB"].dependencia_id), headers=e.h("secB")
+        f"{API}/acciones", json=_accion(dependencia_id=e.base.cuentas["secB"].dependencia_id), headers=e.h("secB")
     )
     # No escribe. Lo frena primero pm_acciones_guard (13:128-130): su consulta del hallazgo corre con el RLS del
     # usuario, no ve el hallazgo ajeno y responde «La acción no corresponde al plan…»: se traduce como en la 3.0.
@@ -679,7 +697,7 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
 
 
 async def test_control_interno_borra_un_hallazgo_con_sus_acciones(e: Entorno) -> None:
-    r = await e.cliente.delete(f"{API}/hall/{HD}", headers=e.h("ci"))
+    r = await e.cliente.delete(f"{API}/hallazgos/{HD}", headers=e.h("ci"))
     assert r.status_code == 204, r.text
     assert await e.fila("pm_hallazgos", HD) is None
     assert await e.fila("pm_acciones", AD) is None
@@ -690,50 +708,54 @@ async def test_control_interno_borra_un_hallazgo_con_sus_acciones(e: Entorno) ->
 
 async def test_la_dependencia_crea_edita_y_borra_su_accion(e: Entorno) -> None:
     dep_a = e.base.cuentas["secA"].dependencia_id
-    r = await e.cliente.post(f"{API}/acc", json=_accion(dependencia_id=dep_a, cantidad=12.5), headers=e.h("secA"))
+    r = await e.cliente.post(f"{API}/acciones", json=_accion(dependencia_id=dep_a, cantidad=12.5), headers=e.h("secA"))
     assert r.status_code == 201, r.text
     nueva = r.json()["id"]
     fila = await e.fila("pm_acciones", nueva)
     assert fila is not None
     assert (fila["cantidad"], fila["avance"], fila["orden"]) == (12.5, 0, 9)
-    r = await e.cliente.put(f"{API}/acc/{nueva}", json={"meta": "Meta ficticia"}, headers=e.h("enlA"))
+    r = await e.cliente.put(f"{API}/acciones/{nueva}", json={"meta": "Meta ficticia"}, headers=e.h("enlA"))
     assert r.status_code == 200, r.text
-    r = await e.cliente.put(f"{API}/acc/{nueva}", json={"obs_ci": "La dependencia no observa"}, headers=e.h("secA"))
+    r = await e.cliente.put(
+        f"{API}/acciones/{nueva}", json={"obs_ci": "La dependencia no observa"}, headers=e.h("secA")
+    )
     _error(r, 422, "La observación y la calificación de seguimiento las registra Control Interno")
-    assert (await e.cliente.delete(f"{API}/acc/{nueva}", headers=e.h("secA"))).status_code == 204
+    assert (await e.cliente.delete(f"{API}/acciones/{nueva}", headers=e.h("secA"))).status_code == 204
     assert await e.fila("pm_acciones", nueva) is None
 
 
 async def test_fechas_de_la_accion_con_el_texto_de_la_3_0(e: Entorno) -> None:
     dep_a = e.base.cuentas["secA"].dependencia_id
     cuerpo = _accion(dependencia_id=dep_a, fecha_inicio="2026-08-31", fecha_fin="2026-03-01")
-    _error(await e.cliente.post(f"{API}/acc", json=cuerpo, headers=e.h("secA")), 422, MENSAJE_FECHAS_ACCION)
+    _error(await e.cliente.post(f"{API}/acciones", json=cuerpo, headers=e.h("secA")), 422, MENSAJE_FECHAS_ACCION)
 
 
 async def test_control_interno_no_crea_ni_borra_acciones(e: Entorno) -> None:
-    _error(await e.cliente.post(f"{API}/acc", json=_accion(), headers=e.h("ci")), 422, ACCIONES_DE_LA_DEPENDENCIA)
-    assert (await e.cliente.delete(f"{API}/acc/{AA1}", headers=e.h("ci"))).status_code == 403  # ruta (39:96-100)
+    _error(await e.cliente.post(f"{API}/acciones", json=_accion(), headers=e.h("ci")), 422, ACCIONES_DE_LA_DEPENDENCIA)
+    assert (await e.cliente.delete(f"{API}/acciones/{AA1}", headers=e.h("ci"))).status_code == 403  # ruta (39:96-100)
 
 
 # --- traslado ---------------------------------------------------------------------------------------------------------
 
 
 async def test_traslado_completo_por_control_interno(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/tras", json=_traslado(), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/traslados", json=_traslado(), headers=e.h("ci"))
     assert r.status_code == 201, r.text
     nuevo = r.json()["id"]
-    r = await e.cliente.put(f"{API}/tras/{nuevo}", json={"radicado": "2026-123", "fecha": None}, headers=e.h("admin"))
+    r = await e.cliente.put(
+        f"{API}/traslados/{nuevo}", json={"radicado": "2026-123", "fecha": None}, headers=e.h("admin")
+    )
     assert r.status_code == 200, r.text
     fila = await e.fila("pm_traslados", nuevo)
     assert fila is not None
     assert (fila["radicado"], fila["fecha"], fila["destino"]) == ("2026-123", None, "Contraloría ficticia")
-    assert (await e.cliente.delete(f"{API}/tras/{nuevo}", headers=e.h("secA"))).status_code == 403
-    assert (await e.cliente.delete(f"{API}/tras/{nuevo}", headers=e.h("ci"))).status_code == 204
-    _error(await e.cliente.delete(f"{API}/tras/{nuevo}", headers=e.h("ci")), 404, MENSAJE_NO_EXISTE)
+    assert (await e.cliente.delete(f"{API}/traslados/{nuevo}", headers=e.h("secA"))).status_code == 403
+    assert (await e.cliente.delete(f"{API}/traslados/{nuevo}", headers=e.h("ci"))).status_code == 204
+    _error(await e.cliente.delete(f"{API}/traslados/{nuevo}", headers=e.h("ci")), 404, MENSAJE_NO_EXISTE)
 
 
 async def test_un_traslado_de_un_plan_que_no_existe_es_422(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/tras", json=_traslado(plan_id=INEXISTENTE), headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/traslados", json=_traslado(plan_id=INEXISTENTE), headers=e.h("ci"))
     assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos"), r.text
 
 

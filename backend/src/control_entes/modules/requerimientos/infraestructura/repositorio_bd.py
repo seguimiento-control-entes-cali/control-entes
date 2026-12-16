@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date
 from typing import Final
 from uuid import UUID
 
@@ -44,6 +44,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     estado_de,
 )
 from control_entes.shared.errores import DatosRechazados, SinPermiso
+from control_entes.shared.fechas import marca_de_fila
 
 _SQL_LISTA: Final = (
     "select v.id, v.radicado, v.vigencia, v.ente_id, v.dependencia_id, v.asunto, v.fecha_radicacion, v.fecha_limite,"
@@ -70,10 +71,8 @@ def _fecha(valor: object) -> str | None:
 
 
 def _marca(valor: object) -> str | None:
-    """``escalado_at`` (timestamptz) en ISO 8601 con zona, como en ``modules/auditoria``."""
-    if valor is None:
-        return None
-    return valor.isoformat() if isinstance(valor, datetime) else str(valor)
+    """``escalado_at`` (timestamptz), con el texto que entrega PostgREST."""
+    return None if valor is None else marca_de_fila(valor)
 
 
 def _texto(valor: object) -> str | None:

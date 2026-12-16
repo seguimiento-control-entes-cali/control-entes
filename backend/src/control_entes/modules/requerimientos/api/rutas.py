@@ -5,14 +5,14 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
 * ``GET ?vigencia=`` → ``lista`` (:237) → cualquier rol (``req_read``, ``01_schema.sql:354-357``: la base recorta
   a secretario y enlace a su dependencia);
 * ``POST`` → ``crear`` (:239-247) → admin y enlace (``req_ins``, ``01:358-361``; el enlace solo en su dependencia);
-* ``POST /{id}/cierre?orfeo=&fecha=`` con el PDF como cuerpo → ``cerrar`` (:252-257) → admin, secretario y enlace
+* ``POST /{id}/cierre`` (ORFEO, fecha y PDF) → ``cerrar`` (:252-257) → admin, secretario y enlace
   (``cerrar_requerimiento``, ``22:99-101``; soportes_ins, ``01:395-396``);
 * ``POST /{id}/escalamientos`` → ``escalar`` (:259) → admin, alcalde, control interno y enlace
   (``escalar_requerimiento``, ``44_prorrogas_y_escalar.sql:137-139``);
-* ``GET /soportes/enlace?path=`` → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``, ``46:81-91``).
+* ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``, ``46:81-91``).
 
-Diferencias a propósito con la 3.0: el PDF viaja como el cuerpo de la petición (``application/pdf``, sin multipart,
-para no agregar bibliotecas) y el ORFEO y la fecha en la dirección; la huella la calcula el servidor; la ruta del PDF
+Diferencias a propósito con la 3.0: los datos y el PDF viajan juntos en el cuerpo (``core/datos_y_archivo.py``)
+y la ruta del PDF, que lleva el radicado, en el JSON de un ``POST``: nada de eso va en la dirección (AD-34); la huella la calcula el servidor; la ruta del PDF
 sale del radicado y la vigencia LEÍDOS DE LA BASE (no los manda el cliente). Crear responde 201 con el id; el cierre,
 ``{"hash": …}``; el enlace, ``{"url": …}``; escalar, 204.
 
@@ -31,11 +31,11 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from control_entes.core.almacen import almacen_de_la_app, ruta_valida, usuario_almacen
+from control_entes.core.datos_y_archivo import documentar_subida, leer_datos_y_archivo
 from control_entes.core.descargas import RegistroDescargasBd
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
-from control_entes.core.tope_cuerpo import entero_de_content_length, tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
@@ -55,6 +55,20 @@ router = APIRouter(prefix="/api/v1/requerimientos", tags=["requerimientos"])
 # Tope de texto: defensa contra cuerpos enormes (la base no limita el largo del asunto).
 LARGO_ASUNTO: Final = 5000
 Vigencia = Annotated[int, Query(ge=1, le=9999, description="Año de la vigencia")]
+
+
+class CierreEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    orfeo: Annotated[str, Field(max_length=40)] = ""
+    fecha: Annotated[str, Field(max_length=10)] = ""
+    tipo_archivo: Annotated[str, Field(max_length=255)] = ""
+
+
+class SoportePedido(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    path: Annotated[str, Field(max_length=1024)] = ""
 
 
 class RequerimientoRespuesta(BaseModel):
@@ -189,48 +203,25 @@ async def crear(
     return RequerimientoCreado(id=await casos.crear(_repositorio(request, contexto), nuevo))
 
 
-async def _pdf_con_limite(request: Request) -> bytes:
-    """Lee el cuerpo sin pasar de 10 MB (uno mayor se corta y responde 413 sin guardarse entero)."""
-    # H-2 del PR #138: solo dígitos ASCII (``"²".isdigit()`` es True y ``int("²")`` falla)
-    declarado = entero_de_content_length(request.headers.get("content-length", ""))
-    if declarado is not None and declarado > TAMANO_MAXIMO_SOPORTE:
-        raise ErrorApi(413, MENSAJE_PDF_GRANDE, Codigo.DATOS_INVALIDOS)
-    leido = bytearray()
-    async for trozo in request.stream():
-        leido.extend(trozo)
-        if len(leido) > TAMANO_MAXIMO_SOPORTE:
-            raise ErrorApi(413, MENSAJE_PDF_GRANDE, Codigo.DATOS_INVALIDOS)
-    return bytes(leido)
-
-
-_PDF_BINARIO: Final = {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}
-
-
 @router.post(
     "/{requerimiento_id}/cierre",
     response_model=CierreRespuesta,
-    openapi_extra={
-        "requestBody": {"required": True, "content": _PDF_BINARIO},
-        **tope_de_cuerpo(TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE),
-    },
+    openapi_extra=documentar_subida(CierreEntrada, TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE),
     summary="Cierra con ORFEO de salida, fecha de envío y PDF de soporte (admin, secretario, enlace)",
 )
 async def cerrar(
     request: Request,
     requerimiento_id: UUID,
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE)],
-    orfeo: Annotated[str, Query(max_length=40)] = "",
-    fecha: Annotated[str, Query(max_length=10)] = "",
 ) -> CierreRespuesta:
-    tipo = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    contenido = await _pdf_con_limite(request)
-    soporte = SoporteRecibido(contenido, tipo) if contenido else None
+    d, contenido = await leer_datos_y_archivo(request, CierreEntrada, TAMANO_MAXIMO_SOPORTE, MENSAJE_PDF_GRANDE)
+    soporte = SoporteRecibido(contenido, d.tipo_archivo) if contenido else None
     huella = await casos.cerrar(
         _repositorio(request, contexto),
         _soportes(request, contexto),
         str(requerimiento_id),
-        orfeo.strip(),
-        fecha.strip(),
+        d.orfeo.strip(),
+        d.fecha.strip(),
         soporte,
         lambda: time.time_ns() // 1_000_000,
     )
@@ -253,14 +244,12 @@ async def escalar(
     return Response(status_code=204)
 
 
-@router.get("/soportes/enlace", response_model=EnlaceSoporte, summary="Enlace temporal (5 minutos) del PDF de soporte")
+@router.post("/soportes/enlace", response_model=EnlaceSoporte, summary="Enlace temporal (5 minutos) del PDF de soporte")
 async def enlace_soporte(
-    request: Request,
-    contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()],
-    path: Annotated[str, Query(max_length=1024)] = "",
+    request: Request, pedido: SoportePedido, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
 ) -> EnlaceSoporte:
-    if not ruta_valida(path):
+    if not ruta_valida(pedido.path):
         raise ErrorApi(422, MENSAJE_RUTA_INVALIDA, Codigo.DATOS_INVALIDOS)
     return EnlaceSoporte(
-        url=await casos.enlace_soporte(_descargas(request, contexto), _soportes(request, contexto), path)
+        url=await casos.enlace_soporte(_descargas(request, contexto), _soportes(request, contexto), pedido.path)
     )

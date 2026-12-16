@@ -60,8 +60,15 @@ TIEMPO_ESCRITURA_S: Final = 120.0
 MENSAJE_GRUPO_APAGADO: Final = "Este módulo volvió a la conexión directa; la operación no se ejecutó aquí."
 # La función de Supabase contestó que falló (core/funciones_supabase.py): directo a Supabase fallaría igual
 FUNCION_FALLO: Final = 502
-# POST que no escribe: no obliga a verificar la cadena
-_NO_ESCRIBEN: Final = frozenset({"/api/v1/auditoria/verificar"})
+# POST que no escriben (los de AD-34 solo traen la búsqueda o la ruta en el cuerpo): no obligan a verificar la cadena
+_NO_ESCRIBEN: Final = frozenset(
+    {
+        "/api/v1/auditoria/verificar",
+        "/api/v1/planes/informes/buscar",
+        "/api/v1/planes/archivos/contenido",
+        "/api/v1/requerimientos/soportes/enlace",
+    }
+)
 _METODOS_DE_LECTURA: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 INTERVALO_REVISION_S: Final = 1.0

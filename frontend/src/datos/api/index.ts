@@ -90,12 +90,12 @@ const id = (x: string | number) => encodeURIComponent(String(x));
 
 /** Ruta de cada tipo de registro de planes (backend/openapi.json: /planes/plan, /hall, /acc, /prorrogas…). */
 const RUTA_PLANES = {
-  plan: '/planes/plan',
-  hall: '/planes/hall',
-  acc: '/planes/acc',
+  plan: '/planes',
+  hall: '/planes/hallazgos',
+  acc: '/planes/acciones',
   pror: '/planes/prorrogas',
   inf: '/planes/informes',
-  tras: '/planes/tras'
+  tras: '/planes/traslados'
 } as const;
 
 export function datosApi(c: ClienteApi): DatosApi {

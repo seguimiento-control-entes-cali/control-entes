@@ -66,7 +66,7 @@ class ContextoAcceso:
     token: str | None = field(default=None, repr=False, compare=False)
 
 
-def _token_de_cabecera(request: Request) -> str | None:
+def token_de_cabecera(request: Request) -> str | None:
     partes = request.headers.get("authorization", "").split()
     if len(partes) == 2 and partes[0].lower() == "bearer":
         return partes[1]
@@ -98,6 +98,24 @@ def _denegar(
     return ErrorApi(estado, detalle, codigo, cabeceras)
 
 
+async def sesion_de_la_peticion(request: Request, token: str) -> Sesion:
+    """La sesión de ``token``, verificada UNA sola vez por petición (el resultado, bueno o malo, se guarda en ella).
+
+    La piden el tope de peticiones (``core/limite_peticiones.py``, antes de leer el cuerpo) y la política de la ruta.
+    """
+    previo: Sesion | TokenInvalido | AutenticacionNoDisponible | None = getattr(request.state, "token_revisado", None)
+    if previo is None:
+        verificador: VerificadorToken = getattr(request.app.state, "verificador", None) or VerificadorRechazaTodo()
+        try:
+            previo = await verificador.verificar(token)
+        except (TokenInvalido, AutenticacionNoDisponible) as exc:
+            previo = exc
+        request.state.token_revisado = previo
+    if isinstance(previo, Sesion):
+        return previo
+    raise previo
+
+
 @dataclass(frozen=True, slots=True)
 class Politica:
     """Dependencia que evalúa el acceso de una ruta. Una instancia por declaración."""
@@ -118,14 +136,13 @@ class Politica:
         if self.tipo == "publico":
             return ContextoAcceso(None, None)
 
-        token = _token_de_cabecera(request)
+        token = token_de_cabecera(request)
         if token is None:
             raise _denegar(
                 request, 401, "Falta el token de acceso (cabecera Authorization: Bearer).", Codigo.CREDENCIALES
             )
-        verificador: VerificadorToken = getattr(request.app.state, "verificador", None) or VerificadorRechazaTodo()
         try:
-            sesion = await verificador.verificar(token)
+            sesion = await sesion_de_la_peticion(request, token)
         except TokenVencido as exc:
             raise _denegar(request, 401, "El token venció; vuelva a ingresar.", Codigo.CREDENCIALES) from exc
         except TokenInvalido as exc:

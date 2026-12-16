@@ -2,20 +2,19 @@
 
 * eventos: las mismas columnas que pide la 3.0 (``frontend/src/datos/supabase/index.ts:503``), ``order by id desc`` y
   límite por parámetro. ``payload`` y ``cambios`` son ``jsonb``: se piden como texto y se convierten aquí (asyncpg no
-  tiene conversor de JSON configurado). ``created_at`` sale en ISO 8601 con zona (``datetime.isoformat``); la Data API
-  de Supabase lo escribe con el formato JSON de PostgreSQL, que puede omitir ceros finales de los microsegundos: el
-  mismo instante, texto quizá distinto (la 3.0 solo lo convierte a fecha para mostrarlo, ``auditoria.ts:53``).
+  tiene conversor de JSON configurado). ``created_at`` sale con el mismo texto que entrega PostgREST
+  (``shared/fechas.py``, AD-33).
 * verificación: ``public.verificar_cadena_auditoria()`` (``supabase/01_schema.sql:248-268``), en solo lectura.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from typing import Final
 
 from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.modules.auditoria.dominio.modelos import EventoAuditoria, ResultadoVerificacion
+from control_entes.shared.fechas import marca_de_fila
 
 _SQL_EVENTOS: Final = (
     "select a.id, a.tabla, a.accion, a.registro_id, a.usuario, a.payload::text as payload,"
@@ -23,10 +22,6 @@ _SQL_EVENTOS: Final = (
     " from public.audit_log a order by a.id desc limit $1"
 )
 _SQL_VERIFICAR: Final = "select v.ok, v.total, v.primer_id_roto from public.verificar_cadena_auditoria() v"
-
-
-def _fecha(valor: object) -> str:
-    return valor.isoformat() if isinstance(valor, datetime) else str(valor)
 
 
 class RepositorioAuditoriaBd:
@@ -49,7 +44,7 @@ class RepositorioAuditoriaBd:
                 cambios=json.loads(f["cambios"]),
                 prev_hash=str(f["prev_hash"]),
                 hash=str(f["hash"]),
-                created_at=_fecha(f["created_at"]),
+                created_at=marca_de_fila(f["created_at"]),
             )
             for f in filas
         ]

@@ -433,7 +433,7 @@ async def test_tope_de_bytes_de_la_importacion_o2(e: Entorno) -> None:
 
 
 async def test_papelera_y_restauracion_sin_fuga_entre_dependencias(e: Entorno) -> None:
-    assert (await e.cliente.delete(f"{API}/hall/{HPB}", headers=e.h("admin"))).status_code == 204
+    assert (await e.cliente.delete(f"{API}/hallazgos/{HPB}", headers=e.h("admin"))).status_code == 204
     assert await e.fila("pm_hallazgos", HPB) is None
     assert await e.fila("pm_acciones", APB) is None
     r = await e.cliente.get(f"{API}/papelera", headers=e.h("ci"))

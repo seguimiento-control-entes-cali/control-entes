@@ -97,7 +97,7 @@ def test_rutas_de_escritura_en_openapi() -> None:
     rutas = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))["paths"]
     for tipo in TIPOS:
         assert "post" in rutas[f"/api/v1/planes/{tipo}"], tipo
-    assert set(rutas["/api/v1/planes/plan/{plan_id}"]) == {"put"}
+    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"put"}
     for tipo, parametro in (("hall", "hallazgo_id"), ("acc", "accion_id"), ("tras", "traslado_id")):
         assert set(rutas[f"/api/v1/planes/{tipo}/{{{parametro}}}"]) == {"put", "delete"}, tipo
     assert "delete" in rutas["/api/v1/planes/{plan_id}"]

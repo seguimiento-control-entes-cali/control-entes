@@ -42,26 +42,26 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("PATCH", "/api/v1/cuentas/{cuenta_id}"): D,
     ("PUT", "/api/v1/directorio/responsables"): D,
     ("POST", "/api/v1/historico/cargas"): TOPE_BYTES_CARGA,
-    ("POST", "/api/v1/planes/acc"): D,
-    ("PUT", "/api/v1/planes/acc/{accion_id}"): D,
+    ("POST", "/api/v1/planes/acciones"): D,
+    ("PUT", "/api/v1/planes/acciones/{accion_id}"): D,
     ("POST", "/api/v1/planes/acciones/{accion_id}/avances"): TAMANO_MAXIMO_SOPORTE,
     ("POST", "/api/v1/planes/{plan_id}/plan-firmado"): TAMANO_MAXIMO_SOPORTE,  # script 51
     ("POST", "/api/v1/planes/avances/{avance_id}/revision"): D,
     ("POST", "/api/v1/planes/documentos"): TAMANO_MAXIMO_DOCUMENTO,
     ("PATCH", "/api/v1/planes/documentos/{documento_id}"): D,
-    ("POST", "/api/v1/planes/hall"): D,
-    ("PUT", "/api/v1/planes/hall/{hallazgo_id}"): D,
+    ("POST", "/api/v1/planes/hallazgos"): D,
+    ("PUT", "/api/v1/planes/hallazgos/{hallazgo_id}"): D,
     ("POST", "/api/v1/planes/hallazgos/{hallazgo_id}/revision"): D,
     ("POST", "/api/v1/planes/importaciones"): TOPE_BYTES_IMPORTACION,
     ("POST", "/api/v1/planes/informes"): D,
     ("PUT", "/api/v1/planes/informes/{informe_id}"): D,
-    ("POST", "/api/v1/planes/plan"): D,
-    ("PUT", "/api/v1/planes/plan/{plan_id}"): D,
+    ("POST", "/api/v1/planes"): D,
+    ("PUT", "/api/v1/planes/{plan_id}"): D,
     ("POST", "/api/v1/planes/prorrogas"): D,
     ("PUT", "/api/v1/planes/prorrogas/{prorroga_id}"): D,
     ("POST", "/api/v1/planes/prorrogas/{prorroga_id}/resolucion"): D,
-    ("POST", "/api/v1/planes/tras"): D,
-    ("PUT", "/api/v1/planes/tras/{traslado_id}"): D,
+    ("POST", "/api/v1/planes/traslados"): D,
+    ("PUT", "/api/v1/planes/traslados/{traslado_id}"): D,
     ("POST", "/api/v1/planes/{plan_id}/sia"): D,
     ("POST", "/api/v1/requerimientos"): D,
     ("POST", "/api/v1/requerimientos/{requerimiento_id}/cierre"): PDF_REQUERIMIENTO,
@@ -74,7 +74,7 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
 # Campos sin tope de largo en el esquema: el tope de bytes por defecto es su ÚNICO límite antes de leer el cuerpo.
 # ``detalle`` de errores se revisa además DESPUÉS (8 KB, sistema/api/rutas.py); ``causa_detalle`` no (DISENO §22.5).
 SIN_TOPE_EN_EL_ESQUEMA: Final = {
-    ("PUT", "/api/v1/planes/hall/{hallazgo_id}"),
+    ("PUT", "/api/v1/planes/hallazgos/{hallazgo_id}"),
     ("POST", "/api/v1/sistema/errores"),
 }
 
@@ -160,7 +160,7 @@ def test_los_cuerpos_json_con_el_tope_por_defecto_caben_en_el() -> None:
 
 
 def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
-    """DISENO_BACKEND §22.2 y core/config.py citan 602 289 bytes (PUT /planes/plan/{plan_id}): si cambia, actualizar."""
+    """DISENO_BACKEND §22.2 y core/config.py citan 602 289 bytes (PUT /planes/{plan_id}): si cambia, actualizar."""
     doc = _openapi()
     componentes = doc["components"]["schemas"]
     maximos = {
@@ -171,4 +171,4 @@ def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
         and clave not in SIN_TOPE_EN_EL_ESQUEMA
     }
     mayor = max(maximos, key=lambda c: maximos[c])
-    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/plan/{plan_id}"), 602_289)
+    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/{plan_id}"), 602_289)
