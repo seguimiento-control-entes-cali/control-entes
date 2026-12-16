@@ -3021,7 +3021,9 @@
       "nombre": "audit_block_changes",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3257,7 +3259,9 @@
       "nombre": "pm_acciones_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3275,7 +3279,9 @@
       "nombre": "pm_acciones_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3283,7 +3289,9 @@
       "nombre": "pm_borrado_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3301,7 +3309,9 @@
       "nombre": "pm_calificacion_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3349,7 +3359,9 @@
       "nombre": "pm_hallazgos_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3413,7 +3425,9 @@
       "nombre": "pm_planes_rol_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3421,7 +3435,9 @@
       "nombre": "pm_planes_suscribir_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3439,7 +3455,9 @@
       "nombre": "pm_prorrogas_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3515,7 +3533,9 @@
       "nombre": "pm_touch",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -3553,7 +3573,9 @@
       "nombre": "req_cierre_guard",
       "devuelve": "trigger",
       "argumentos": "",
-      "configuracion": [],
+      "configuracion": [
+        "search_path=public"
+      ],
       "seguridad_definidor": false
     },
     {
@@ -5550,21 +5572,6 @@
     },
     {
       "rol": "anon",
-      "funcion": "audit_block_changes",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "audit_block_changes",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "audit_block_changes",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
       "funcion": "audit_hash",
       "argumentos": "p_prev text, p_tabla text, p_accion text, p_registro text, p_usuario text, p_ts timestamp with time zone, p_payload jsonb, p_cambios jsonb"
     },
@@ -5704,74 +5711,14 @@
       "argumentos": "t text"
     },
     {
-      "rol": "anon",
-      "funcion": "pm_acciones_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_acciones_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_acciones_guard",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "pm_acciones_integridad_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_acciones_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_acciones_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_acciones_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_borrado_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_borrado_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_borrado_guard",
       "argumentos": ""
     },
     {
       "rol": "authenticated",
       "funcion": "pm_buscar_informe",
       "argumentos": "p_contraloria text, p_numero text"
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_calificacion_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_calificacion_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_calificacion_guard",
-      "argumentos": ""
     },
     {
       "rol": "authenticated",
@@ -5796,21 +5743,6 @@
     {
       "rol": "service_role",
       "funcion": "pm_hallazgos_integridad_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_hallazgos_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_hallazgos_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_hallazgos_rol_guard",
       "argumentos": ""
     },
     {
@@ -5864,53 +5796,8 @@
       "argumentos": ""
     },
     {
-      "rol": "anon",
-      "funcion": "pm_planes_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_planes_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_planes_rol_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_planes_suscribir_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_planes_suscribir_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_planes_suscribir_guard",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "pm_planes_suscripcion_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "anon",
-      "funcion": "pm_prorrogas_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_prorrogas_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_prorrogas_guard",
       "argumentos": ""
     },
     {
@@ -5954,21 +5841,6 @@
       "argumentos": "p_hallazgo uuid, p_estado text, p_observacion text"
     },
     {
-      "rol": "anon",
-      "funcion": "pm_touch",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "pm_touch",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "pm_touch",
-      "argumentos": ""
-    },
-    {
       "rol": "service_role",
       "funcion": "profiles_activar_guard",
       "argumentos": ""
@@ -5982,21 +5854,6 @@
       "rol": "authenticated",
       "funcion": "registrar_error_app",
       "argumentos": "p_mensaje text, p_detalle jsonb"
-    },
-    {
-      "rol": "anon",
-      "funcion": "req_cierre_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "authenticated",
-      "funcion": "req_cierre_guard",
-      "argumentos": ""
-    },
-    {
-      "rol": "service_role",
-      "funcion": "req_cierre_guard",
-      "argumentos": ""
     },
     {
       "rol": "service_role",
