@@ -195,7 +195,9 @@ const corto = (d: Desenlace): string =>
   d.tipo === 'valor'
     ? estaVacio(d.valor)
       ? 'vacío'
-      : 'responde'
+      : typeof d.valor === 'number'
+        ? `responde ${d.valor}`
+        : 'responde'
     : d.tipo === 'rechazo'
       ? `[${d.codigo}] ${d.mensaje}`
       : d.mensaje;

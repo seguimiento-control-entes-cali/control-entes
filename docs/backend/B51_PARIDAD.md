@@ -8,7 +8,19 @@ No enciende nada: no toca Supabase, Render ni `configuracion.json`, y no usa sec
 
 ## 1. Resultado
 
-@@RESULTADO@@
+Corrida de referencia: [Actions 49744489426](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49744489426), 16-dic-2026.
+
+**1.496 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos.
+
+| Grupo | Comparaciones | Cambiaron la base | Iguales | Aceptadas (§4) | Defecto del camino de hoy (§4) | Abiertas (§5) |
+|---|---|---|---|---|---|---|
+| Lectura | 549 | 41 | 297 | 197 | 34 | 21 |
+| Requerimientos | 172 | 39 | 64 | 98 | 10 | 0 |
+| Planes | 534 | 105 | 206 | 182 | 146 | 0 |
+| Sistema y cuentas | 241 | 21 | 69 | 139 | 33 | 0 |
+
+En lo que cada rol **sí puede hacer**, los dos caminos guardan lo mismo: mismas filas, misma auditoría y mismos archivos. Las
+diferencias están en los rechazos, en campos que ninguna pantalla usa y en el celular oculto (§5).
 
 ## 2. Cómo funciona
 
@@ -73,10 +85,10 @@ El encargo no permite cambiar el camino directo; quedan anotados.
 
 | Regla | Qué hace hoy la 3.0 | Dónde |
 |---|---|---|
-| D-01 | Da por guardado o borrado un registro que la base no dejó tocar (0 filas). El backend avisa | `frontend/src/datos/supabase/index.ts`, los `update` y `delete` sin leer las filas afectadas (p. ej. `:835`) |
+| D-01 | Da por guardado o borrado un registro que la base no dejó tocar (0 filas). El backend avisa | `frontend/src/datos/supabase/index.ts`, los `update` y `delete` sin leer las filas afectadas (`:425`, `:445`, `:676`, `:690`, `:830`, `:835`, `:1013`, `:1083`) |
 | D-02 | Si el cierre, el avance, el plan firmado o el documento se rechaza, el PDF ya subido **queda suelto** en el depósito: el borrado que intenta la app no lo permite la base | `frontend/src/datos/supabase/index.ts:1114-1128` |
 | D-03 | Borrar definitivamente un documento que no está en la papelera borra el **archivo** y deja la ficha. La pantalla solo lo ofrece en la papelera | `frontend/src/datos/supabase/index.ts:834-838` |
-| D-04 | Temas y revisiones de cruces se cortan en 1.000 filas | `frontend/src/datos/supabase/index.ts:1146-1160` |
+| D-04 | Temas y revisiones de cruces se cortan en 1.000 filas, el tope por defecto de la API de Supabase (el valor del proyecto real está por verificar) | `frontend/src/datos/supabase/index.ts:1146-1160` |
 
 ## 5. Abiertas: antes de encender el grupo
 

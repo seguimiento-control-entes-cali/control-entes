@@ -212,6 +212,8 @@ export const REGLAS: readonly Regla[] = [
     operacion: /^cruces\.(temasManuales|revisiones)$/,
     detalle: /^con más de 1000 /,
     resultado: 'valor',
+    directo: /^responde 1000$/,
+    api: /^responde 11\d\d$/, // el escenario agrega 1100
     motivo: 'El directo se corta en 1000 filas (tope de la API de Supabase); el backend las trae todas'
   },
   // ---------- Abiertas: hay que resolverlas antes de encender el grupo ----------
