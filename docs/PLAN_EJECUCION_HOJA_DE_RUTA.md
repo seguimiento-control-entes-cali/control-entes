@@ -237,7 +237,7 @@ Claude los instaló** (ver B9 y la bitácora).
   4-dic-2026 en producción (Claude con el «sí» de Erika, conector de Supabase; resultado pegado en «Resultado de la medición»
   de la propuesta, sin validar). Falta que Erika decida (A.5 de la propuesta) y la revisión manual de las filas con señales.
 
-### Bloque D · Documentos (P1 a P7) · Jurídica, en paralelo
+### Bloque D · Documentos (P1 a P7) · DATIC, en paralelo
 
 - [E] D1. Política de tratamiento, aviso de privacidad, RNBD, contratos con encargados, incidentes. No dependen del código.
 

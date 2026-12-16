@@ -1,6 +1,6 @@
 # Canal de consultas y reclamos de los titulares · Control de Entes
 
-> **Borrador para revisión de Jurídica.** DATIC revisa la propuesta técnica del §6. Nada de lo propuesto aquí está
+> **Borrador para revisión de DATIC.** Incluye la propuesta técnica del §6. Nada de lo propuesto aquí está
 > implementado en la aplicación.
 
 ## 1. Principio
@@ -13,7 +13,7 @@ Canales publicados por la Alcaldía (https://www.cali.gov.co/participacion/publi
 (195; +57 602 885 6173, 885 6174, 885 6178; línea nacional 01 8000 222 195), presencial (CAM, Avenida 2 Norte # 10-70)
 y chat asistido. El correo `contactenos@cali.gov.co` aparece «temporalmente fuera de servicio».
 
-**Por definir con Jurídica:** el canal exacto y el área que recibe las solicitudes de datos personales según la
+**Por definir con DATIC:** el canal exacto y el área que recibe las solicitudes de datos personales según la
 política de la Alcaldía (ver `POLITICA_APLICADA_A_LA_APP.md` §1).
 
 ## 2. Quién puede pedir
@@ -45,8 +45,9 @@ El titular solo puede acudir a la SIC después de agotar la consulta o el reclam
 5. **Buscar los datos del titular** en esta base (consulta de solo lectura que la dependencia administradora pide a
    DATIC o al administrador de la base): `profiles`, `accesos`, `directorio`, `dependencias`, `notificaciones`,
    `audit_log` (por el correo o el identificador del usuario) y textos libres que lo mencionen.
-6. **Decidir con Jurídica** si procede la corrección o la supresión. La supresión no procede cuando hay deber legal de
-   conservar (Decreto 1074 de 2015, art. 2.2.2.25.2.6), por ejemplo documentos sujetos a la TRD o la auditoría.
+6. **Decidir** si procede la corrección o la supresión; si hay duda, DATIC pide concepto jurídico. La supresión no
+   procede cuando hay deber legal de conservar (Decreto 1074 de 2015, art. 2.2.2.25.2.6), por ejemplo documentos
+   sujetos a la TRD o la auditoría.
 7. **Aplicar el cambio** por la aplicación (por ejemplo, corregir el nombre o el celular en el directorio). El cambio
    queda en la auditoría.
 8. **Responder** por escrito dentro del plazo, por el mismo canal.
@@ -72,7 +73,7 @@ Requiere script nuevo numerado, ensayo en `control-entes-prueba`, validación po
 1. **Tabla `solicitudes_titulares`** con: radicado, canal, fecha de recibo, tipo (consulta o reclamo), titular
    (correo o nombre), datos afectados (tabla y registro), estado (recibida, incompleta, en trámite, respondida,
    desistida), fecha límite calculada, prórroga (sí/no y nueva fecha), respuesta y fecha de respuesta.
-   - RLS: solo admin y el rol que Jurídica defina; nunca las dependencias.
+   - RLS: solo admin y el rol que se defina con DATIC; nunca las dependencias.
    - Auditada con el disparador de auditoría existente.
 2. **Fecha límite en días hábiles** con el calendario de festivos que la 3.0 ya usa en el navegador
    (`frontend/src/dominio/dias-habiles.ts`). La base no tiene una tabla de festivos (búsqueda de «festivo» en los
@@ -84,7 +85,7 @@ Requiere script nuevo numerado, ensayo en `control-entes-prueba`, validación po
 
 ## 7. Por verificar
 
-- Canal y área oficiales para datos personales según el decreto de la política (Jurídica).
+- Canal y área oficiales para datos personales según el decreto de la política (DATIC).
 - Si la Alcaldía ya tiene un sistema de PQRSD con registro y plazos que pueda usarse en lugar del §6 (DATIC); en ese
   caso la app solo necesita la leyenda «reclamo en trámite».
 - Dónde se calcula la fecha límite (base o backend).
