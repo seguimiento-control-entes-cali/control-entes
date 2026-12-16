@@ -69,7 +69,7 @@ async function nuevaBase(modo, { porDefecto = true } = {}) {
   await d.exec(`create role supabase_auth_admin nologin; grant usage on schema auth to supabase_auth_admin;
                 grant insert, select on auth.users to supabase_auth_admin;`);
   if (porDefecto) await d.exec(PRIV_POR_DEFECTO);
-  await d.exec(modo === 'antes' ? instaladorSin(['45', '51']) : instaladorSin(['51']));
+  await d.exec(modo === 'antes' ? instaladorSin(['45', '51', '55']) : instaladorSin(['51']));
   // Supabase da a service_role todos los permisos sobre las tablas (gestion-cuentas escribe profiles con esa llave)
   await d.exec('grant all on all tables in schema public to service_role;');
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -378,10 +378,8 @@ async function debeDetenerse(d, patron, nombre) {
 }
 {
   // 4b. Otra función security definer ejecutable por anon que el 45 no conoce
-  // (el permiso se escribe aparte: desde el 55 una función nueva ya no nace abierta)
   const d = await nuevaBase('antes');
-  await d.exec(`create function public.funcion_desconocida() returns int language sql security definer set search_path = public as $$ select 1 $$;
-    grant execute on function public.funcion_desconocida() to anon;`);
+  await d.exec(`create function public.funcion_desconocida() returns int language sql security definer set search_path = public as $$ select 1 $$;`);
   await debeDetenerse(d, /otras funciones security definer ejecutables por anon que este script no conoce: (public\.)?funcion_desconocida\(\)/, '4b');
   await d.close();
 }

@@ -55,7 +55,7 @@ async function nuevaBase(modo) {
                 create role datic_admin superuser nologin;
                 create role rol_ajeno nologin bypassrls;`);
   await d.exec(PRIV_POR_DEFECTO);
-  await d.exec(modo === 'antes' ? instaladorSin(['48']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(modo === 'antes' ? instaladorSin(['48', '55']) : leerScript('00_instalar_todo.sql'));
   // Supabase da a service_role todos los permisos sobre las tablas (gestion-cuentas escribe profiles con esa llave)
   await d.exec(`grant all on all tables in schema public to service_role;
                 grant all on public.profiles to supabase_admin, rol_ajeno; grant usage on schema public to supabase_admin, rol_ajeno;`);
