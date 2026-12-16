@@ -294,6 +294,8 @@ este agente).
 | 11-dic-2026 | Validador | Sonnet | Validar la unión del expediente con main: 25 afirmaciones leídas en su fuente, 31 citas corridas corregidas y cifra de scripts (49); commit 4b0e915 | `docs/expediente-al-dia-9dic` |
 | 16-dic-2026 | Validador | Opus | Validar 4b0e915..b868e5b del expediente (PR #180): copia diaria cifrada, scripts 52 y 53 ejecutados, texto del PDF contra `docs/datic/pdf`; corrigió documentos que aún decían «sin cifrar» o «config sin auditoría» y aclaró el alcance de los informes del PR #179 | `docs/expediente-al-dia-9dic`, PR #180 |
 | 16-dic-2026 | Implementador | Opus | Ley 1581: dejar a DATIC como único revisor en los documentos vigentes (borradores de `ley1581/`, agenda, expediente y presentación), sin tocar P-09, C9-b, licencia ni delegación | `docs/ley1581-solo-datic` |
+| 16-dic-2026 | Implementador | Opus | Claude, coordinador: script 54, permisos mínimos de la sesión anónima y de las cuentas y `search_path` fijo en 11 funciones de disparador (QA-2 y QA-5), con lectura previa, reversa y prueba | `feat/script-54-endurecimiento`, PR #185 |
+| 16-dic-2026 | Validador | Opus | Validar el script 54 (bases como producción y como prueba, repetición de los scripts 12 a 53, 20 mutaciones; corrigió la reversa, agregó la comprobación dentro de la transacción) y las cifras del cierre del 16-dic; informe en VALIDACION_SCRIPT_54.md | PR #185 y PR #184 |
 
 ## Excluido (no es de este proyecto)
 

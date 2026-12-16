@@ -15,7 +15,7 @@
   disparadores (47 en tablas de `public`, la cifra de `supabase/huella_esquema.json` para los scripts 01 a 51, y 1 sobre
   `auth.users`, `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 47 + 1). Las 60 políticas de tablas
   y las 13 de archivos (73) siguen siendo las de la huella y de `00_instalar_todo.sql`. Con los scripts 52 y 53, que el
-  instalador ya incluye, la huella sube a 28 tablas, 62 políticas de tablas y 51 disparadores en tablas de `public`
+  instalador ya incluye, la huella sube a 28 tablas y 62 políticas de tablas, y con el script 50 llega a 54 disparadores en tablas de `public`
   (`supabase/huella_esquema.json`). **Es lo que instalan los scripts del
   repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en `public` y 13 en `storage.objects`,
@@ -42,7 +42,7 @@
 | Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (27; 28 con la tabla `descargas` del script 53); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
 | Archivos (PDF)                 | **Cubierto**                                          | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Cada cuenta lee solo los PDF de su dependencia (S-1, script 46); una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` se rechaza (script 47) (§4.3).                              |
 | Secretos                       | **Cubierto**                                          | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                      |
-| Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) aplicados en la base de prueba y en producción. Falta que la 3.0 llame a la función para que cada descarga quede (§6). |
+| Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) aplicados en la base de prueba y en producción. La 3.0 la llama antes de cada descarga (§6). |
 | Inyección SQL, XSS, CSRF       | **Cubierto (3.0) · Parcial (2.6.2)**                  | Consultas parametrizadas; React escapa el texto; token Bearer, no cookies (§7).                                                                                                                                                                                                    |
 | Cabeceras y CSP                | **No implementado**                                   | Ni CSP ni cabeceras de seguridad en las apps publicadas (§7.6).                                                                                                                                                                                                                    |
 | Fuerza bruta                   | **Cubierto por Supabase Auth, sin bloqueo de cuenta** | Supabase limita por dirección IP el inicio de sesión (150 cada 5 min), la verificación del código de dos pasos (15 por minuto) y los correos; no documenta bloqueo de cuentas. El backend no recibe contraseñas (§7.7).                                                            |
@@ -64,12 +64,12 @@
   apagado** en prueba y producción (`disable_signup: true`; un intento responde HTTP 422 `signup_disabled`); (2) **script
   45** (`supabase/45_cuentas_nuevas_inactivas.sql`, 8/8 verificaciones): toda cuenta nueva nace **inactiva** y sin rol hasta
   que el Super administrador la active. Las cuentas se crean **solo por invitación** desde Gestión de cuentas.
-- **S-3 · Media · corregido en la base; falta la app.** Sin los scripts 52 y 53, `config` no tiene disparador de auditoría
+- **S-3 · Media · corregido.** Sin los scripts 52 y 53, `config` no tiene disparador de auditoría
   (lista de disparadores, §6.2): cambios del correo disciplinario, del umbral del semáforo o de las casillas de activación
   no quedan en la bitácora, y las descargas no se registran. El **script 52** (`supabase/52_auditoria_configuracion.sql`)
   audita cada cambio de ajuste de `config` y el **script 53** (`supabase/53_registro_descargas.sql`) crea el registro
-  auditado de descargas (§6.2, §6.4). Están aplicados en `control-entes-prueba` y en producción; falta que la 3.0 llame a
-  `registrar_descarga` antes de cada descarga.
+  auditado de descargas (§6.2, §6.4). Están aplicados en `control-entes-prueba` y en producción, y la 3.0 llama a
+  `registrar_descarga` antes de cada descarga (`frontend/src/datos/supabase/index.ts`).
 - **S-4 · Baja.** `.gitignore` ignora `.env` (`.gitignore`) pero no `frontend/.env.local`, que es justamente el archivo
   que `frontend/.env.example` pide crear (comprobado con `git check-ignore`). Hoy solo tendría la clave publicable.
 - **S-5 · Baja.** `scripts/build.mjs` (2.6.2) rechaza `service_role` pero no el prefijo `sb_secret_` de las claves
@@ -333,8 +333,8 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 - PDF de soporte: URL firmada de **300 s** (3.0: `frontend/src/datos/supabase/index.ts`; 2.6.2:
   `src/js/04-capa-de-datos.js`). Copias de seguridad: **120 s** (`index.ts`). Archivo documental: descarga
   directa con la sesión.
-- **Registro de descargas:** función `registrar_descarga(deposito, ruta)` del script 53 (§6.4). El script está
-  aplicado en producción; hasta que la 3.0 la llame, las descargas no quedan registradas.
+- **Registro de descargas:** función `registrar_descarga(deposito, ruta)` del script 53 (§6.4). La 3.0 la llama
+  antes de entregar cada archivo; si el registro falla, no lo entrega.
 
 ### 4.5 PDF obligatorio con huella al cerrar un requerimiento
 
@@ -425,8 +425,7 @@ se toca: en producción quedan 125 filas antiguas con un celular completo; qué 
 ### 6.4 Registro de descargas (script 53) y lo que no se registra
 
 La 3.0 y la 2.6.2 descargan directo de Supabase Storage con la sesión de la persona (URL firmadas de soportes, archivo
-documental y copias: `frontend/src/datos/supabase/index.ts`). Storage no escribe en `audit_log`; hoy solo quedan los
-ingresos (`accesos`) y los informes generados (`informes`) (`docs/datic/AUDITORIA_COMPLETA_7DIC.md`). El script 53
+documental y copias: `frontend/src/datos/supabase/index.ts`). Storage no escribe en `audit_log`; por eso el script 53
 agrega:
 
 - **Tabla `descargas`** (depósito, ruta, usuario, fecha) con RLS y con el disparador de auditoría: cada registro entra
@@ -443,9 +442,11 @@ agrega:
 - **Pruebas** (`tests/registro-descargas-53.test.mjs`, PostgreSQL real): por rol y dependencia, usuario y fecha
   imposibles de falsificar, sin cambiar ni borrar, auditoría íntegra, repetición, reversa y protección; falla sobre la
   base sin el 53.
-- **Cómo la conecta la 3.0** (tarea aparte; no está hecha): antes de pedir la URL firmada o descargar,
-  `const { error } = await sb.rpc('registrar_descarga', { p_deposito: 'soportes', p_ruta: path });` y, si hay error, no
-  descargar y mostrar el mensaje. Lo mismo para `archivo` y `respaldos`.
+- **Cómo la usa la 3.0:** antes de pedir la URL firmada o de descargar llama a `registrar_descarga` y, si hay error, no
+  descarga y muestra el mensaje (`frontend/src/datos/supabase/index.ts`; prueba
+  `frontend/pruebas/datos-descargas.test.ts`). La lectura interna de la plantilla de oficio no se registra: se llena en el
+  navegador y lo que sale es el oficio. Tampoco la comprobación de huellas del archivo documental («verificación»,
+  `frontend/src/features/configuracion/ArchivosRespaldo.tsx`): lee los archivos en el navegador sin guardarlos en el equipo.
 - **Límite:** el registro lo pide la app. Quien use la API de Storage a mano con su propia sesión puede descargar lo que
   sus políticas le permiten sin registrarlo: Storage no avisa a la base en cada lectura. Registrar en el servidor cada
   lectura exige que las descargas pasen por el backend (`backend/src/control_entes/core/almacen.py`), lo que llega con la
@@ -454,7 +455,7 @@ agrega:
 Siguen sin registrarse las **lecturas** de datos en general (quién vio qué registro).
 
 Los scripts 52 y 53 están aplicados en producción (`docs/backend/EJECUCION_SCRIPTS_52_53.md`): los cambios de `config` ya
-quedan en la bitácora. Las descargas empiezan a quedar cuando la 3.0 llame a `registrar_descarga` (S-3).
+quedan en la bitácora. Las descargas hechas desde la 3.0 también.
 
 ---
 
@@ -780,8 +781,8 @@ pide concepto jurídico si lo considera necesario. Agenda completa: `docs/LEY_15
 | §10.3 | Ley 1581: aviso, política, titulares, contratos, incidentes                                                                      | Alta                                                                          | DATIC                                                                                                       | Fuera del código                                                       |
 | §9.3  | Funciones `security definer` ejecutables por `anon` (incluida `org_oficial`)                                                     | Media                                                                         | **Hecho** con el script 45 (`supabase/45_*.sql`)                                                            | Ejecutado en prueba y producción                                       |
 | §8    | Moderadas en herramientas de desarrollo cuyo arreglo exige un cambio mayor (`eslint` 10, `vite-plugin-pwa`, `typescript-eslint`) | Baja                                                                          | Actualización en una tarea aparte; Dependabot, `npm audit`, `pip-audit`, Trivy y gitleaks corren en CI      | Validación independiente                                               |
-| S-3   | `config` sin auditoría                                                                                                           | Media                                                                         | Script 52, aplicado en producción | Ninguno para `config`; la 3.0 debe llamar a `registrar_descarga` |
-| §6.4  | Descargas de PDF no registradas                                                                                                  | Media                                                                         | Script 53 y función `registrar_descarga`, aplicados en producción | Conectar la 3.0 |
+| S-3   | `config` sin auditoría                                                                                                           | Media                                                                         | Script 52, aplicado en producción | Ninguno |
+| §6.4  | Descargas de PDF no registradas                                                                                                  | Media                                                                         | Script 53 y función `registrar_descarga`, aplicados en producción | La descarga directa por la API de Storage no pasa por la app (§6.4) |
 | §1.3  | MFA solo obligatorio para el Super administrador                                                                                 | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                             | Decisión de la responsable                                             |
 | §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                                         | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                            | Aprobación de la responsable                                           |
 | §4.5  | La huella del PDF la calcula el navegador                                                                                        | Baja                                                                          | Recalcularla en el servidor (backend, módulo `archivo`)                                                     | Backend                                                                |
