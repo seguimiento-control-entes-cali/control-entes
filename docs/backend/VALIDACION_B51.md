@@ -71,7 +71,7 @@ nada en la auditoría, así que no servía como defecto.
 | Registro antes de entregar | Soportes, copias, documentos y archivos del inventario registran primero; si el registro falla, no se entrega (`backend/src/control_entes/core/descargas.py`) |
 | Transacciones | El registro va en su propia transacción corta, sin llamadas de red dentro. La configuración se guarda completa o no se guarda |
 | Duplicados | Uno por entrega. Si Storage falla después del registro, la app repite la lectura por Supabase y quedan dos filas de una sola entrega: registra de más, nunca de menos |
-| Datos en errores | La base solo aporta textos fijos del script 53; los demás errores salen con mensaje propio. El registro técnico no lleva la ruta del archivo |
+| Datos en errores | La base solo aporta textos fijos del script 53; los demás errores salen con mensaje propio. El registro técnico de la descarga no lleva la ruta del archivo |
 | Error de una función del servidor (502) | Solo los genera el código que llama a esas funciones; una caída de Storage o de un proxy sigue apagando el módulo como antes |
 
 **Límite que sigue:** quien use la API de Storage a mano con su sesión puede descargar sin registro (`supabase/53_registro_descargas.sql`,
