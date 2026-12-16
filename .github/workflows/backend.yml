@@ -132,6 +132,33 @@ jobs:
           curl -fsS http://127.0.0.1:8000/salud | grep -q '"estado":"ok"'
           docker logs ce
           docker rm -f ce
+      # AD-44: con 1 y con 2 procesos, dentro de la memoria y la CPU del servidor de preproducción (Render Starter: 512 MB y
+      # media CPU), arranca, atiende y se detiene bien. Las cifras quedan en el registro de este paso. Sin base: es la
+      # memoria en reposo. La segunda parte mide el pico de un proceso al recibir la carga del histórico (hoy ~3.650 filas;
+      # y el tamaño máximo que admite la ruta).
+      - name: Memoria con 1 y 2 procesos (512 MB y media CPU)
+        run: |
+          set -eu
+          for procesos in 1 2; do
+            docker run -d --name ce -p 8000:8000 --memory 512m --memory-swap 512m --cpus 0.5 \
+              -e CE_ENTORNO=prueba -e CE_ORIGENES_PERMITIDOS=https://app.ejemplo.test -e CE_PROCESOS=$procesos \
+              control-entes-backend:prueba
+            for i in $(seq 1 60); do
+              test "$(docker logs ce 2>&1 | grep -c 'Application startup complete')" = "$procesos" && break
+              sleep 1
+            done
+            echo "CE_PROCESOS=$procesos: listo en ~$i s"
+            test "$(docker logs ce 2>&1 | grep -c 'Application startup complete')" = "$procesos"
+            for i in $(seq 1 200); do curl -fsS http://127.0.0.1:8000/salud > /dev/null; done
+            docker exec -i ce python - servidor < backend/tests/memoria_contenedor.py
+            docker stats --no-stream --format '  según Docker: {{.MemUsage}}' ce
+            test "$(docker inspect -f '{{.State.OOMKilled}} {{.State.Running}} {{.RestartCount}}' ce)" = "false true 0"
+            antes=$(date +%s); docker stop -t 20 ce > /dev/null; echo "  se detuvo en $(( $(date +%s) - antes )) s"
+            docker rm -f ce > /dev/null
+          done
+          for carga in '3650 200' '50000 350'; do
+            docker run --rm -i --entrypoint python control-entes-backend:prueba - carga $carga < backend/tests/memoria_contenedor.py
+          done
 
   # Solo en un envío (push) a main, nunca en una solicitud de cambios. Es el único trabajo con permiso de escribir paquetes.
   publicar:

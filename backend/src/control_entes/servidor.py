@@ -1,0 +1,97 @@
+"""Arranque del servidor con el número de procesos que diga ``CE_PROCESOS`` (hallazgo AD-44)::
+
+    python -m control_entes.servidor
+
+Es lo que ejecuta la imagen (``backend/Dockerfile``). Escucha en el puerto 8000. Por defecto, UN proceso: cuándo subirlo
+a 2, con cuánta memoria y cuántas conexiones, en ``docs/backend/INSTALACION_SERVIDOR.md`` §4.1.
+
+Por qué no basta ``uvicorn --workers``: con varios procesos, uvicorn repone al que muere. Un error de configuración
+termina el proceso con código 2 y lo repondría sin fin, con el contenedor «vivo» y sin atender a nadie. Por eso la
+configuración se revisa aquí, antes de crear ningún proceso, y si alguno no logra arrancar (por ejemplo, la base no
+acepta la conexión) el servidor entero termina con código 3, igual que con un solo proceso. Aquí no se importa ``main``: el
+proceso principal de ``CE_PROCESOS`` > 1 solo vigila y no debe cargar la aplicación en memoria.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections.abc import Mapping
+from typing import Final
+
+import uvicorn
+from uvicorn.config import STARTUP_FAILURE
+from uvicorn.supervisors import Multiprocess
+
+from control_entes.core.auth_config import ConfigAuth
+from control_entes.core.config import Config, ErrorConfiguracion
+
+VAR_PROCESOS: Final = "CE_PROCESOS"
+PROCESOS_POR_DEFECTO: Final = 1
+PROCESOS_MAXIMO: Final = 8
+APLICACION: Final = "control_entes.main:app_desde_entorno"
+PUERTO: Final = 8000
+# Con varios procesos, uvicorn mata al que no responda un latido en 5 s. El latido va en un hilo aparte, pero convertir
+# un cuerpo grande (la carga del histórico admite 48,8 MB) puede ocupar el proceso más que eso con media CPU.
+SEGUNDOS_SIN_LATIDO: Final = 60
+
+
+def leer_procesos(env: Mapping[str, str]) -> int:
+    """Entero de 1 a 8; ausente o vacía = 1. Manda sobre ``WEB_CONCURRENCY``, que uvicorn leería sin avisar."""
+    texto = env.get(VAR_PROCESOS, "").strip()
+    if not texto:
+        return PROCESOS_POR_DEFECTO
+    if texto.isascii() and texto.isdigit() and 1 <= int(texto) <= PROCESOS_MAXIMO:
+        return int(texto)
+    raise ErrorConfiguracion([f"{VAR_PROCESOS} debe ser un número entero entre 1 y {PROCESOS_MAXIMO}"])
+
+
+def validar(env: Mapping[str, str]) -> int:
+    """Revisa toda la configuración y devuelve el número de procesos; junta los problemas de las dos partes."""
+    problemas: list[str] = []
+    procesos = PROCESOS_POR_DEFECTO
+    try:
+        procesos = leer_procesos(env)
+    except ErrorConfiguracion as exc:
+        problemas.extend(exc.problemas)
+    try:
+        ConfigAuth.desde_entorno(env, Config.desde_entorno(env))
+    except ErrorConfiguracion as exc:
+        problemas.extend(exc.problemas)
+    if problemas:
+        raise ErrorConfiguracion(problemas)
+    return procesos
+
+
+def servir(procesos: int, *, host: str = "0.0.0.0", puerto: int = PUERTO) -> int:  # noqa: S104 (contenedor)
+    """Atiende hasta que lo detengan. Devuelve el código de salida: 0, o 3 si un proceso no logró arrancar."""
+    # server_header=False (AD-37): uvicorn no envía «server: uvicorn»
+    if procesos == 1:  # lo mismo que la orden uvicorn de siempre; si no logra arrancar, sale con código 3
+        uvicorn.run(APLICACION, factory=True, host=host, port=puerto, server_header=False, workers=1)
+        return 0
+    config = uvicorn.Config(
+        APLICACION,
+        factory=True,
+        host=host,
+        port=puerto,
+        server_header=False,
+        workers=procesos,
+        timeout_worker_healthcheck=SEGUNDOS_SIN_LATIDO,
+    )
+    supervisor = Multiprocess(config, sockets=[config.bind_socket()])
+    supervisor.run()
+    return STARTUP_FAILURE if any(p.exitcode == STARTUP_FAILURE for p in supervisor.processes) else 0
+
+
+def principal() -> int:
+    try:
+        procesos = validar(os.environ)
+    except ErrorConfiguracion as exc:
+        sys.stderr.write("No se pudo iniciar el backend. Corrija la configuración:\n")
+        sys.stderr.writelines(f"  - {problema}\n" for problema in exc.problemas)
+        return 2
+    return servir(procesos)
+
+
+if __name__ == "__main__":
+    sys.exit(principal())
