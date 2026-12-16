@@ -2272,7 +2272,7 @@ las demás. Se cambia ahora porque ningún grupo está encendido; después costa
 
 * **Corregido:** con la autenticación caída y la reserva de la dirección agotada se respondía 429, que la 3.0 muestra como error;
   ahora es el 503 `red` y la 3.0 vuelve a Supabase.
-* **43 mutaciones** del validador (31 del backend y 12 de la 3.0): 14 no las detectaba ninguna prueba de las corridas en el
+* **43 mutaciones** del validador (31 del backend y 12 de la 3.0): 15 no las detectaba ninguna prueba de las corridas en el
   equipo; con las pruebas agregadas se detectan todas.
 * **Comparación de los dos caminos:** exige el mismo texto en las fechas y su lista de diferencias aceptadas no cambió.
 * **Por verificar con un servidor real:** cuántos intermediarios agregan `X-Forwarded-For` en Render y en la Alcaldía
