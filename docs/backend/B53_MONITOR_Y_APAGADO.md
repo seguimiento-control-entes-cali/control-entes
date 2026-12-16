@@ -185,9 +185,9 @@ excepción posible es el **motivo** que escribe la persona al encender o apagar:
 - **Lo que falte configurar también cuenta.** Con `CE_ALMACEN_MODO=apagado`, cinco intentos de usar un archivo dan 503 y
   apagan el grupo. Antes de encender uno, dejar configurados el almacén y las funciones que usa.
 - **Alguien con cuenta activa podría apagar un grupo a propósito** si logra volver lento el servidor con cientos de peticiones
-  pesadas: el backend no tiene un tope general de peticiones por usuario (AD-36). No hay pérdida de datos: todos vuelven a
-  Supabase hasta que una persona encienda. Las peticiones sin sesión no cuentan (401), pero una avalancha podría volver lento
-  el servidor igual: frenarla le toca al intermediario de red.
+  pesadas. El tope general por persona (AD-36, `DISENO_BACKEND.md` §26.3) lo reduce: pasado el tope, la petición recibe 429 sin
+  ejecutarse, y un 429 no cuenta como falla. No hay pérdida de datos: todos vuelven a Supabase hasta que una persona encienda.
+  Una avalancha desde muchas direcciones le toca frenarla al intermediario de red.
 - **Reintentos por debajo de la aplicación:** el backend no reintenta nada. Si el navegador o el intermediario del servidor
   (Render o el de DATIC) reenvían por su cuenta una petición cortada: **por verificar** en el ensayo.
 - **Al subir un archivo grande con el grupo recién apagado,** el navegador podría ver la conexión cortada en vez del 503, y

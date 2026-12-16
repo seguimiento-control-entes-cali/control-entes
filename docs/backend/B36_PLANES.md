@@ -117,7 +117,7 @@ validado (40); el Super administrador no cambia la formulación (decisión de Er
 | `GET /planes/documentos/{id}/contenido` | `contenidoDocumento` (`contratos:338`) | descarga de «archivo» (`index.ts:757-761`) | `archivo_leer` (20:163) y `archivo_leer_dep` (29:131) |
 | `PATCH /planes/documentos/{id}` `{papelera: bool}` | `moverDocumento` (`contratos:340`) | update `eliminado_at` (`index.ts:762-768`) | `archivo_doc_papelera` (20:199) |
 | `DELETE /planes/documentos/{id}` | `purgarDocumento` (`contratos:342`) | delete + borrar de «archivo» (`index.ts:769-773`) | `archivo_doc_purgar` (20:204, solo admin y solo en papelera) y `archivo_borrar` (20:169) |
-| `GET /planes/archivos` y `GET /planes/archivos/contenido?deposito=&path=` | `inventarioArchivos`, `descargarArchivo` (`contratos:351-353`) | lecturas de 3 tablas y descarga (`index.ts:787-852`) | políticas de cada tabla y depósito |
+| `GET /planes/archivos/inventario` y `POST /planes/archivos/contenido` `{deposito, path}` | `inventarioArchivos`, `descargarArchivo` (`contratos:351-353`) | lecturas de 3 tablas y descarga (`index.ts:787-852`) | políticas de cada tabla y depósito |
 
 Reglas de la 3.0 a copiar con paridad (generador `.mjs`, como B-35): `revisarDocumento`, `contenidoNoCoincide` y
 `rutaDocumento` (`frontend/src/dominio/planes-memoria.ts:38`, `:50` y `:70`), la
@@ -137,7 +137,7 @@ borrado (DISENO §18.2, HALLAZGO): el PDF de un avance rechazado quedaría suelt
 | `POST /planes/hallazgos/{id}/envio` | `enviarFormulacion` | `pm_enviar_formulacion(p_hallazgo)` (`36:104`) | la dependencia del hallazgo |
 | `POST /planes/hallazgos/{id}/revision` | `revisarFormulacion` | `pm_revisar_formulacion(p_hallazgo, p_estado, p_observacion)` (`40:252`) | Control Interno (H3-A) |
 | `POST /planes/{id}/sia` | `marcarSia` | `pm_marcar_sia(p_plan, p_fecha)` (`28:323`) | la función |
-| `GET /planes/informes/buscar?contraloria=&numero=` | `buscarInforme` | `pm_buscar_informe(p_contraloria, p_numero)` (`39:251`) | la función |
+| `POST /planes/informes/buscar` `{contraloria, numero}` | `buscarInforme` | `pm_buscar_informe(p_contraloria, p_numero)` (`39:251`) | la función |
 
 Atención en la parte 4: `pm_importar` recibe la `CargaPlan` de la 3.0 (`frontend/src/dominio/planes-importar.ts`): el
 modelo de entrada se arma con sus campos y topes de tamaño, y la prueba de paridad usa el lector de Excel de la 3.0.
@@ -153,13 +153,13 @@ Rama `feat/backend-b36-p2` (desde la parte 1; unida con `origin/main` 0207747, P
 
 | Ruta | Roles en la ruta (= políticas de la base) | Respuesta | En la 3.0 |
 |---|---|---|---|
-| `POST /plan`, `PUT /plan/{plan_id}` | admin, control interno (`pm_planes_ins`/`upd`, 28:205-212 y 39:105-109) | 201 / 200 `{"id"}` | `guardar('plan', …)` (`index.ts:631-647`) |
+| `POST` (sin más ruta), `PUT /{plan_id}` | admin, control interno (`pm_planes_ins`/`upd`, 28:205-212 y 39:105-109) | 201 / 200 `{"id"}` | `guardar('plan', …)` (`index.ts:631-647`) |
 | `DELETE /{plan_id}` | admin, control interno | 204 | `eliminarPlan` → RPC `pm_eliminar_plan` (`index.ts:653-656`, 19:151) |
-| `POST /hall`, `DELETE /hall/{id}` | admin, control interno (`pm_hall_ins`/`del`, 39:110-113) | 201 / 204 | `guardar('hall')`, `eliminar('hall')` (`index.ts:649-652`) |
-| `PUT /hall/{id}` | los 4 roles (`pm_hall_upd`, 28:230-234) | 200 | `guardar('hall', …, id)` |
-| `POST /acc`, `PUT /acc/{id}` | los 4 roles (`pm_acc_ins`/`upd`, 28:244-256) | 201 / 200 | `guardar('acc')` |
-| `DELETE /acc/{id}` | admin, secretario, enlace (`pm_acc_del`, 39:96-100) | 204 | `eliminar('acc')` |
-| `POST /tras`, `PUT /tras/{id}`, `DELETE /tras/{id}` | admin, control interno (`pm_tras_write`, 18:35-37) | 201 / 200 / 204 | `guardar('tras')`, `eliminar('tras')` |
+| `POST /hallazgos`, `DELETE /hallazgos/{id}` | admin, control interno (`pm_hall_ins`/`del`, 39:110-113) | 201 / 204 | `guardar('hall')`, `eliminar('hall')` (`index.ts:649-652`) |
+| `PUT /hallazgos/{id}` | los 4 roles (`pm_hall_upd`, 28:230-234) | 200 | `guardar('hall', …, id)` |
+| `POST /acciones`, `PUT /acciones/{id}` | los 4 roles (`pm_acc_ins`/`upd`, 28:244-256) | 201 / 200 | `guardar('acc')` |
+| `DELETE /acciones/{id}` | admin, secretario, enlace (`pm_acc_del`, 39:96-100) | 204 | `eliminar('acc')` |
+| `POST /traslados`, `PUT /traslados/{id}`, `DELETE /traslados/{id}` | admin, control interno (`pm_tras_write`, 18:35-37) | 201 / 200 / 204 | `guardar('tras')`, `eliminar('tras')` |
 
 El rol de la ruta es una barrera ADICIONAL (defensa en profundidad); la que decide es la base: toda escritura va en
 `TransaccionesDeUsuario` de escritura como el usuario (`set local role authenticated` y sus claims), con las políticas
@@ -233,7 +233,7 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 
 - Paridad con la 3.0 contra `control-entes-prueba` (B-41/B-43), no hecha.
 - El hallazgo 1 de §3.4 (decisión de negocio).
-- «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /plan`.
+- «Registrar la suscripción» (script 43, sin escribir) cambiará las columnas de `PUT /{plan_id}`.
 
 ## 4. Parte 3 · avances y documentos (hecha el 8-dic-2026, validada por otro agente: `VALIDACION_B36_PARTE3.md`)
 
@@ -248,23 +248,22 @@ Cambio pequeño en `core/almacen.py`: reglas simuladas del depósito «archivo»
 
 | Ruta | Roles de la ruta (barrera adicional; decide la base) | Qué hace |
 |---|---|---|
-| `POST /acciones/{accion_id}/avances` | secretario, enlace (47:175-177) | cuerpo = PDF opcional (`application/pdf`), datos en la dirección; sube a «soportes» `pm/<plan>/<acción>_<ms>.pdf` y llama `pm_reportar_avance` (47:161-221); 201 `{id, hash}` |
+| `POST /acciones/{accion_id}/avances` | secretario, enlace (47:175-177) | cuerpo = datos y PDF opcional (DISENO §26.2); sube a «soportes» `pm/<plan>/<acción>_<ms>.pdf` y llama `pm_reportar_avance` (47:161-221); 201 `{id, hash}` |
 | `POST /avances/{avance_id}/revision` | admin, control interno (40:291-293) | `pm_revisar_avance`; nadie valida lo que reportó (40:298-300); 204 |
-| `POST /documentos` | admin, control interno, secretario, enlace (20:166-167, 29:119-133) | cuerpo = archivo; sube a «archivo» con `rutaDocumento` e inserta en `archivo_documentos`; 201 `{id}` |
+| `POST /documentos` | admin, control interno, secretario, enlace (20:166-167, 29:119-133) | cuerpo = datos y archivo (DISENO §26.2); sube a «archivo» con `rutaDocumento` e inserta en `archivo_documentos`; 201 `{id}` |
 | `GET /documentos/{id}/contenido` | cualquier rol activo (20:163-164, 29:131-133) | descarga como adjunto con `nosniff` |
 | `PATCH /documentos/{id}` `{papelera}` | admin, control interno (20:199-201) | papelera / restaurar; 204 |
 | `DELETE /documentos/{id}` | admin (20:203-205, 20:169-170) | purgar: solo si está en la papelera (422 si no); borra la fila y después el archivo; 204 |
 | `GET /archivos/inventario` | cualquier rol activo | inventario de soportes de requerimientos, de avances y documentos (lo que el usuario ve) |
-| `GET /archivos/contenido?deposito=&path=&uso=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; antes deja el registro de descargas (script 53), salvo con `uso=verificacion` (comprobar la huella no es descargar; solo Super administrador, los demás 403); ruta fuera de formato → 422 |
+| `POST /archivos/contenido` `{deposito, path, uso}` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; antes deja el registro de descargas (script 53), salvo con `uso=verificacion` (comprobar la huella no es descargar; solo Super administrador, los demás 403); ruta fuera de formato → 422 |
 
 El inventario va en `/archivos/inventario` y no en `/archivos` del plan de §2 porque las rutas de un solo segmento
 tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).
 
 ### 4.2 Decisiones (con su fuente)
 
-1. Formato de subida igual que B-35 (DISENO §18.2): archivo como cuerpo crudo, datos en la dirección; sin `multipart`
-   porque `python-multipart` no está en `backend/pyproject.toml`. Textos acotados a 2000 caracteres (la dirección
-   queda en ~12 KB, por debajo de los 16 KiB de h11). Límite real con uvicorn y el proxy de DATIC: por verificar en B-44.
+1. Formato de subida igual que B-35: los datos y el archivo, juntos en el cuerpo (DISENO §26.2); sin `multipart`
+   porque `python-multipart` no está en `backend/pyproject.toml`. Textos acotados a 2000 caracteres.
 2. Antes de subir el PDF se repiten las comprobaciones de la base que no dependen del archivo (plan en formulación,
    hallazgo no validado, acción pendiente: 47:184-195) para no dejar un PDF suelto en los casos comunes; la base
    sigue decidiendo (las 47 reglas de propiedad, uso y formato de la ruta: 47:206-212).
@@ -344,7 +343,7 @@ compartidos solo se agregó: `api/rutas.py` incluye `rutas_parte4` justo despué
 | `POST /prorrogas`, `PUT /prorrogas/{id}` | admin, control interno | insert/update en `pm_prorrogas` (`pm_pror_write` 20:106-108 + guarda del 44, 44:153-198) | 201 / 200 `{"id"}` |
 | `POST /prorrogas/{id}/resolucion` | admin, control interno | `pm_resolver_prorroga(uuid, text, text, date)` (44:93-127) | 204 |
 | `POST /informes`, `PUT /informes/{id}` | admin, control interno | insert/update en `pm_informes_avance` (`pm_inf_write` 20:243-245) | 201 / 200 `{"id"}` |
-| `GET /informes/buscar?contraloria=&numero=` | cualquier rol activo | `pm_buscar_informe(text, text)` (39:251-267) | lista |
+| `POST /informes/buscar` `{contraloria, numero}` | cualquier rol activo | `pm_buscar_informe(text, text)` (39:251-267) | lista |
 | `POST /hallazgos/{id}/envio` | admin, secretario, enlace | `pm_enviar_formulacion(uuid)` (36:104-130) | 204 |
 | `POST /hallazgos/{id}/revision` | admin, control interno | `pm_revisar_formulacion(uuid, text, text)` (40:252-282) | 204 |
 | `POST /{plan_id}/sia` | admin, control interno, secretario, enlace | `pm_marcar_sia(uuid, date)` (28:323-342) | `{"hallazgos"}` |
@@ -379,7 +378,7 @@ Control Interno registran prórrogas» (44:101); «Solo la dependencia responsab
 - **H3-A**: la ruta de revisión admite al Super administrador (respaldo), y la base le niega validar lo que él mismo
   envió (40:271); la prueba lo ejercita.
 - **Script 43** («Registrar la suscripción»): NO existe en el repositorio; no se inventó. Cuando se escriba, revisar
-  `PlanImportado` (si `pm_importar` cambia) y las columnas de `PUT /plan` (parte 2).
+  `PlanImportado` (si `pm_importar` cambia) y las columnas de `PUT /{plan_id}` (parte 2).
 
 ### 5.3 Diferencias con la 3.0 (para la conexión, bloque E)
 

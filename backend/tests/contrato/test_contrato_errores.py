@@ -1,6 +1,6 @@
 """AD-32 (DISENO_BACKEND §24): el contrato publicado describe los errores reales (RFC 9457) y la autenticación Bearer.
 
-* Toda ruta con sesión declara ``bearerAuth``, 401, 403 y 503; las públicas no.
+* Toda ruta con sesión declara ``bearerAuth``, 401, 403, 429 y 503; las públicas no.
 * El 422 se declara con ``Problema`` en ``application/problem+json`` (no con ``HTTPValidationError``).
 * Toda operación con cuerpo declara 413.
 * La tabla de errores propios (``core/contrato_openapi.ERRORES_DE_LA_RUTA``) cubre EXACTAMENTE las rutas con sesión.
@@ -82,7 +82,7 @@ def test_el_esquema_de_seguridad_es_bearer_jwt() -> None:
     assert (esquema["type"], esquema["scheme"], esquema["bearerFormat"]) == ("http", "bearer", "JWT")
 
 
-def test_toda_ruta_con_sesion_declara_bearer_401_403_y_503() -> None:
+def test_toda_ruta_con_sesion_declara_bearer_401_403_429_y_503() -> None:
     contrato = _contrato()
     con_sesion = _rutas_con_sesion()
     faltan: list[str] = []
@@ -93,7 +93,7 @@ def test_toda_ruta_con_sesion_declara_bearer_401_403_y_503() -> None:
         revisadas += 1
         if op.get("security") != [{ESQUEMA_SEGURIDAD: []}]:
             faltan.append(f"{metodo} {ruta}: sin bearerAuth")
-        for estado in (401, 403, 503):
+        for estado in (401, 403, 429, 503):
             if str(estado) not in op["responses"]:
                 faltan.append(f"{metodo} {ruta}: sin {estado}")
     assert revisadas == len(con_sesion) == 85  # 88 operaciones menos /salud, /salud/lista y /api/v1/interruptor (B-50)
@@ -159,13 +159,14 @@ def test_cada_estado_de_la_tabla_queda_declarado_en_su_operacion() -> None:
 
 def test_una_ruta_con_sesion_sin_clasificar_recibe_igual_los_errores_generales(monkeypatch: pytest.MonkeyPatch) -> None:
     """Si falta en la tabla, la generación no se rompe (``/openapi.json`` en desarrollo sigue sirviendo): la ruta queda
-    con 401/403/503 y Bearer, y ``test_la_tabla_de_errores_cubre_exactamente_las_rutas_con_sesion`` es la que falla."""
+    con 401/403/429/503 y Bearer, y
+    ``test_la_tabla_de_errores_cubre_exactamente_las_rutas_con_sesion`` es la que falla."""
     incompleta = dict(ERRORES_DE_LA_RUTA)
     del incompleta["POST /api/v1/historico/cargas"]
     monkeypatch.setattr(contrato_openapi, "ERRORES_DE_LA_RUTA", incompleta)
     op = crear_app(config_de_referencia()).openapi()["paths"]["/api/v1/historico/cargas"]["post"]
-    assert {401, 403, 503} <= _estados(op)
-    assert 429 not in _estados(op)
+    assert {401, 403, 429, 503} <= _estados(op)
+    assert 409 not in _estados(op)
 
 
 # --- Lo declarado coincide con lo que la API responde ----------

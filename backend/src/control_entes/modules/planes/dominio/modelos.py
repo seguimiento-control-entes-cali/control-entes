@@ -25,6 +25,8 @@ from decimal import Decimal
 from typing import Any, Final, Protocol
 from uuid import UUID
 
+from control_entes.shared.fechas import marca_como_postgresql
+
 # Texto propio del backend (la 3.0 no tiene una pantalla «ver un plan» que pida un id: abre el plan de la lista).
 MENSAJE_PLAN_NO_EXISTE: Final = "El plan no existe"
 
@@ -55,18 +57,6 @@ class Columna:
     nombre: str
     tipo: str
     nula: bool
-
-
-def marca_como_postgresql(valor: datetime) -> str:
-    """``timestamptz`` en el texto que PostgreSQL pone en JSON (y PostgREST entrega a la 3.0): ISO 8601 con zona y los
-    microsegundos SIN ceros a la derecha (``…55.16004+00:00``, no ``…55.160040+00:00``; sin fracción si son 0).
-    ``datetime.isoformat`` siempre escribe 6 cifras: la prueba de integración lo detectó comparando con ``to_jsonb``."""
-    texto = valor.isoformat()
-    if not valor.microsecond:
-        return texto
-    fecha_hora, punto, resto = texto.partition(".")
-    fraccion, zona = resto[:6], resto[6:]
-    return fecha_hora + punto + fraccion.rstrip("0") + zona
 
 
 def valor_json(columna: Columna, valor: object) -> Any:

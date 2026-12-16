@@ -233,12 +233,9 @@ export class Comparador {
 
   private hora(d: string, a: string): string | null {
     if (d === a) return null;
-    // PostgREST escribe «.5» y el backend «.500000»: es el mismo instante; solo se quitan los ceros de la derecha
-    const sinCeros = (s: string) => s.replace(/(\.\d*?)0+(?=$|Z|[+-])/, '$1').replace(/\.(?=$|Z|[+-])/, '');
     const forma = (s: string) => s.replace(/\.\d+/, '').replace(/\d/g, '0');
     const zona = (s: string) => /(Z|[+-]\d\d(:?\d\d)?)$/.exec(s.slice(19))?.[0] ?? '';
     if (forma(d) !== forma(a) || zona(d) !== zona(a)) return 'formato de hora distinto';
-    if (sinCeros(d) === sinCeros(a)) return null;
     const leer = (s: string) =>
       Date.parse(s.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00') + (zona(s) ? '' : 'Z'));
     return this.reciente(leer(d)) && this.reciente(leer(a)) ? null : 'hora distinta';

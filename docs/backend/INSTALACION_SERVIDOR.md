@@ -77,6 +77,8 @@ Son **22 variables `CE_*`**: 12 en `backend/src/control_entes/core/config.py:27-
 | `CE_GRUPOS_API`                           | No          | vacía (todo apagado)            | B-50 (§25 de `DISENO_BACKEND.md`): interruptor de la 3.0, `grupo:modo` separados por comas (grupos `lectura`, `requerimientos`, `planes`, `sistema_cuentas`; modos `completo` o `solo_lectura`). La 3.0 lo lee sin publicar con `GET /api/v1/interruptor`. Un grupo o modo desconocido, sin modo o repetido: **no arranca** (el mensaje nombra la variable, nunca su valor). Encender exige el informe diario y el «sí» de Erika; apagar: quitar el grupo y reiniciar, o detener el backend (la 3.0 vuelve sola a Supabase en un minuto como máximo). |
 | `CE_MONITOR_MODO`, `CE_MONITOR_DIRECTORIO` y límites `CE_MONITOR_*` | No | `apagado` | B-53: apaga solo el grupo que falla. Variables, carpeta y pasos en [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) |
 | `CE_TOPE_CUERPO_BYTES`                    | No          | `2097152` (2 MB)                | O2 (§22): tope en bytes del cuerpo de las rutas que no declaran uno propio; entre 65536 y 67108864 (`config.py:50-57`, `:185-193`). Faltaba en esta tabla (se agrega el 8-dic-2026).                                                                                                                                                                                                                                                                                                       |
+| `CE_LIMITE_USUARIO_MINUTO`, `CE_LIMITE_USUARIO_RAFAGA`, `CE_LIMITE_IP_MINUTO`, `CE_LIMITE_IP_RAFAGA` | No | `600`, `300`, `600`, `1500` | AD-36 (§26.3 de `DISENO_BACKEND.md`): tope general de peticiones por persona y, sin sesión válida, por dirección IP; por proceso. Por minuto, de 120 a 1000000; seguidas, de 100 a 1000000. Pasado el tope, 429 con `Retry-After`. |
+| `CE_PROXIES_CONFIABLES` | No | `0` | AD-36: cuántos servidores intermedios PROPIOS agregan `X-Forwarded-For` delante del backend (0 a 5; sección 6). |
 | `CE_ALMACEN_MODO`                         | No          | `apagado`                       | `apagado` = 503 a todo lo que usa archivos (plantillas, PDF de soporte, enlaces temporales; `core/almacen.py:158-162`); `supabase` = API de Storage del proyecto **con el token de cada usuario** (`config.py:39-43`, `:167-173`; `main.py:153-160`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                                                                                                             |
 | `CE_FUNCIONES_MODO`                       | No          | `apagado`                       | `apagado` = 503 a las rutas que usan las funciones del servidor (`core/funciones.py:69-73`); `supabase` = reenvía a las Edge Functions `gestion-cuentas`, `respaldo`, `resumen-semanal` y `avisos-planes` con el token del usuario y la clave publicable, nunca la llave de servicio (`config.py:44-49`, `:175-183`; `main.py:163-169`). Con `supabase` hacen falta las dos variables de Supabase o no arranca.                                                                       |
 | `CE_NIVEL_REGISTRO`                       | No          | `INFO`                          | `DEBUG`, `INFO`, `WARNING`, `ERROR` o `CRITICAL` (`config.py:152-154`).                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -108,7 +110,7 @@ de confirmar `iss`/`aud` con un token real y la clave *standby* (P-26 (2) y (3),
 
 - **Secreta:** solo `CE_BD_URL` (lleva la contraseña de `ce_app`). Va en el archivo de variables del servidor con
   permisos de solo lectura para el administrador; nunca en el repositorio ni en la imagen.
-- **No secretas:** las otras 18 (la clave publicable ya es pública en la app).
+- **No secretas:** todas las demás (la clave publicable ya es pública en la app).
 - Si **cualquier** variable `CE_*` trae una clave de servicio (`sb_secret_…`, el texto `service_role` o un JWT con ese
   rol), el backend **se niega a arrancar** y dice cuál variable es, sin mostrar el valor (`config.py:250-272`).
 - Si falta algo, se detiene con un mensaje en español y código de salida 2, por ejemplo
@@ -255,6 +257,14 @@ o en otro contenedor, defina la variable `FORWARDED_ALLOW_IPS` con **la direcci�
 Con Docker (camino A), aunque el proxy esté en el mismo servidor, dentro del contenedor la petición suele llegar desde
 la puerta de enlace de la red de Docker y no desde `127.0.0.1`; qué dirección exacta ve el contenedor: **por verificar**
 en el servidor (por ejemplo con `docker network inspect bridge`, campo `Gateway`).
+**Dirección de quien se conecta (AD-36).** Solo se usa para el tope de peticiones sin sesión. Use UNA de las dos formas: si
+uvicorn ya confía en el proxy (párrafo anterior), deje `CE_PROXIES_CONFIABLES=0`; si el proxy no tiene una dirección fija
+(contenedores, Render), ponga el número exacto de intermediarios que agregan la cabecera. Uno de más dejaría que un cliente
+inventara su dirección. Cuántos hay en la Alcaldía: **por verificar con DATIC**; en Render, por verificar en el ensayo.
+
+**Registros del proxy (AD-34).** El backend no recibe textos en la dirección, solo identificadores, la vigencia y el nombre de
+una copia de seguridad. El proxy no debe guardar los cuerpos ni la cabecera `Authorization`.
+
 La dirección que debe aparecer en `CE_ORIGENES_PERMITIDOS` es la de la **aplicación web** (no la del backend).
 
 ### 6.1 Proxy de SALIDA (si el servidor de la Alcaldía solo sale a internet por un proxy)
@@ -322,6 +332,44 @@ la única es `/docs`, apagada en producción, que carga Swagger desde un CDN
 - Cada respuesta trae la cabecera `X-Request-ID`; el mismo id sale en el registro y en el cuerpo de los errores: con
   ese número se rastrea un problema.
 - Rotación y conservación de los registros: por verificar con DATIC.
+
+### 8.1 Archivos que quedan sin registro en Storage (AD-39)
+
+Un archivo se sube ANTES de escribir en la base (la base exige que ya exista). Si la base rechaza la operación (por
+ejemplo, un ORFEO que ya se usó) o se corta la red a mitad, el archivo queda en el depósito sin que ningún registro lo
+use. No daña nada: nadie lo ve en la aplicación (script 46: solo el administrador y quien lo subió) y ocupa espacio.
+
+**Cómo se detectan.** (1) En los registros, los eventos `soporte_sin_borrar` y `archivo_de_planes_sin_borrar`. (2) Una
+vez al mes, con esta consulta en el SQL Editor; solo lee:
+
+```sql
+select o.bucket_id as deposito, o.name as ruta, o.created_at as subido, o.owner as cuenta,
+       exists (select 1 from public.audit_log a
+                where a.accion = 'DELETE' and a.payload->>'soporte_path' = o.name) as en_papelera
+  from storage.objects o
+ where o.bucket_id in ('soportes', 'archivo')
+   and o.created_at < now() - interval '1 day'
+   and not exists (select 1 from public.requerimientos r
+                    where o.bucket_id = 'soportes' and r.soporte_path = o.name)
+   and not exists (select 1 from public.pm_avances v
+                    where o.bucket_id = 'soportes' and v.soporte_path = o.name)
+   and not exists (select 1 from public.archivo_documentos d
+                    where o.bucket_id = 'archivo' and d.path = o.name)
+ order by o.created_at;
+```
+
+Los de menos de un día no salen: pueden ser de una operación en curso. `en_papelera = true` es el soporte de un avance
+eliminado que todavía se puede restaurar: **no se borra**. La consulta la prueba
+`backend/tests/integracion/test_planes_avances_api.py` tal como está escrita aquí.
+
+Esta es la versión corta, para la revisión mensual. Antes de proponer borrar algo use `supabase/consultas/pdf_sueltos.sql`, que
+además reconoce lo que alguna vez tuvo registro o alguien descargó.
+
+**Qué hacer con ellos: decisión pendiente de Erika y DATIC.** Recomendación: dejarlos (son pocos, y borrar un PDF no se
+puede deshacer) y revisar la lista cada mes; si se decide limpiar, lo hace el administrador uno por uno desde el panel
+de Storage, con la lista guardada como constancia y solo los de `en_papelera = false`. Nunca con un `delete` sobre
+`storage.objects`: quita el registro y deja el archivo. No se propone una política que deje borrar soportes a las
+cuentas de la aplicación: hoy ninguna puede, y eso protege la evidencia de las respuestas.
 
 ## 9. Actualizar y volver a la versión anterior
 

@@ -14,6 +14,7 @@ import json
 import re
 from typing import Any
 
+from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO
 from control_entes.herramientas.openapi import RUTA_OPENAPI
 from tests.conftest import RAIZ_REPOSITORIO
 from tests.contrato.test_contratos_catalogos_directorio import campos_de_interfaz
@@ -73,16 +74,18 @@ def test_escalar_acepta_solo_los_canales_de_la_base() -> None:
 
 def test_cierre_recibe_pdf_y_devuelve_hash() -> None:
     operacion = _contrato()["paths"]["/api/v1/requerimientos/{requerimiento_id}/cierre"]["post"]
-    assert set(operacion["requestBody"]["content"]) == {"application/pdf"}
-    parametros = {(p["name"], p["in"]) for p in operacion["parameters"]}
-    assert parametros == {("requerimiento_id", "path"), ("orfeo", "query"), ("fecha", "query")}
+    assert set(operacion["requestBody"]["content"]) == {TIPO_DATOS_Y_ARCHIVO}
+    datos = operacion["requestBody"]["content"][TIPO_DATOS_Y_ARCHIVO]["schema"]["x-datos"]
+    assert set(datos["properties"]) == {"orfeo", "fecha", "tipo_archivo"}
+    assert {(p["name"], p["in"]) for p in operacion["parameters"]} == {("requerimiento_id", "path")}
     assert "Promise<{ hash: string }>" in CONTRATOS.read_text(encoding="utf-8")
     assert set(_contrato()["components"]["schemas"]["CierreRespuesta"]["properties"]) == {"hash"}
 
 
 def test_enlace_del_soporte_recibe_path_y_devuelve_url() -> None:
-    operacion = _contrato()["paths"]["/api/v1/requerimientos/soportes/enlace"]["get"]
-    assert {(p["name"], p["in"]) for p in operacion["parameters"]} == {("path", "query")}
+    operacion = _contrato()["paths"]["/api/v1/requerimientos/soportes/enlace"]["post"]
+    assert "parameters" not in operacion
+    assert set(_contrato()["components"]["schemas"]["SoportePedido"]["properties"]) == {"path"}
     assert "urlSoporte(path: string): Promise<string>;" in CONTRATOS.read_text(encoding="utf-8")
     assert set(_contrato()["components"]["schemas"]["EnlaceSoporte"]["properties"]) == {"url"}
 
