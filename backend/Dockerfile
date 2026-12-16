@@ -9,7 +9,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
-FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS construccion
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS construccion
 COPY --from=uv /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -23,7 +23,7 @@ RUN uv sync --frozen --no-install-project --no-editable --no-dev
 COPY src ./src
 RUN uv sync --locked --no-editable --no-dev
 
-FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 # Parches de seguridad de Debian sobre la imagen base fijada (flujo vulnerabilidades.yml, Trivy): la imagen oficial de
 # Python se reconstruye con retraso frente a los avisos de Debian (glibc, OpenSSL, zstd…). Solo se actualizan los
 # paquetes ya instalados (sin instalar nada nuevo) y se borra la lista de paquetes para no engordar la imagen.
