@@ -200,7 +200,8 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
    backend la acepta (`DEPENDENCIA_DEL_HALLAZGO.md`).
 2. **Texto engañoso para otra dependencia**: si una dependencia intenta crear una acción en un hallazgo ajeno, la
    frena primero `pm_acciones_guard` (13:126-131), cuya consulta corre con el RLS del usuario, no ve el hallazgo y
-   responde «La acción no corresponde al plan de su hallazgo» (422) en vez de «sin permiso». No escribe nada.
+   responde «La acción no corresponde al plan de su hallazgo». No escribe nada. El backend lo traduce (422) a «No se
+   guardó la acción: no tiene permiso para agregarla a ese hallazgo…», la frase de la 3.0.
 3. `obs_ci_at` y `daci_por` los manda el navegador, igual que en la 3.0; la base no los comprueba.
 4. `trg_pm_planes_suscribir_guard` (`update of estado`) se dispara en toda actualización de plan del backend, porque
    el SQL literal asigna todas las columnas (inofensivo: el valor no cambia).
@@ -254,7 +255,7 @@ Cambio pequeño en `core/almacen.py`: reglas simuladas del depósito «archivo»
 | `PATCH /documentos/{id}` `{papelera}` | admin, control interno (20:199-201) | papelera / restaurar; 204 |
 | `DELETE /documentos/{id}` | admin (20:203-205, 20:169-170) | purgar: solo si está en la papelera (422 si no); borra la fila y después el archivo; 204 |
 | `GET /archivos/inventario` | cualquier rol activo | inventario de soportes de requerimientos, de avances y documentos (lo que el usuario ve) |
-| `GET /archivos/contenido?deposito=&path=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; ruta fuera de formato → 422 |
+| `GET /archivos/contenido?deposito=&path=&uso=` | cualquier rol activo | descarga de «soportes» o «archivo» con el token del usuario; antes deja el registro de descargas (script 53), salvo con `uso=verificacion` (comprobar la huella no es descargar; solo Super administrador, los demás 403); ruta fuera de formato → 422 |
 
 El inventario va en `/archivos/inventario` y no en `/archivos` del plan de §2 porque las rutas de un solo segmento
 tras `/api/v1/planes` las captura `GET /{plan_id}` (parte 1).

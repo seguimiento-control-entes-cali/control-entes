@@ -59,7 +59,7 @@ Cómo se garantiza que el backend no abre el modo cron:
 | `GET /avisos/vista-previa` | `vistaPreviaAvisos` | admin | la función |
 | `POST /respaldos` | `crearRespaldo` | admin + 1 cada 60 s por usuario | la función |
 | `GET /respaldos` | `respaldos` | admin | `respaldos_leer` (`17:22-23`) en Storage con el token |
-| `GET /respaldos/{nombre}/enlace` | `urlRespaldo` (120 s) | admin; `Cache-Control: no-store` | Storage con el token |
+| `GET /respaldos/{nombre}/enlace` | `urlRespaldo` (120 s) | admin; `Cache-Control: no-store` | Storage con el token; antes deja el registro de descargas (script 53) |
 | `GET /eventos`, `PATCH /eventos/{id}` | `eventos`, `marcarRevisado` | admin | `eventos_leer`, `eventos_revisar` (`17:40-46`) |
 | `GET /cargas` | `ultimasCargas` | admin, alcalde, control interno | `hcargas_read` (`16:26-27`); `null` si falta el 16 |
 

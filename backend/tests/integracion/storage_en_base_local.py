@@ -13,9 +13,8 @@ los BYTES se guardan en memoria. Lo que hace aquí y que en Supabase hace el ser
 * lo que la RLS no deja ver se trata como inexistente (descarga ``None``; enlace 404).
 
 Permisos: Supabase da a ``authenticated`` select/insert/update/delete sobre ``storage.objects`` y la RLS decide
-(``tests/rls.test.mjs:353-354``). La base de sesión de pytest NO los tiene (``preparar_bd``), y otras pruebas
-(``test_rol_aplicacion.py``) cuentan con eso; por eso este doble los concede DENTRO de cada transacción y los retira
-antes de confirmarla: al terminar, los permisos quedan exactamente como estaban.
+(``supabase_simulado.sql``). En una base de prueba que no los tenga, este doble los concede DENTRO de cada transacción
+y los retira antes de confirmarla: al terminar, los permisos quedan exactamente como estaban.
 """
 
 from __future__ import annotations

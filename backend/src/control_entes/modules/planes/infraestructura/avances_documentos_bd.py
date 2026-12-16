@@ -33,6 +33,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     ArchivoInventario,
     AvanceRecibido,
     DatosParaReportar,
+    DatosPlanFirmado,
     DocumentoGuardado,
     EstadoRevision,
     NuevoDocumento,
@@ -55,6 +56,10 @@ _SQL_REPORTAR: Final = (
 # Script 51: la dependencia carga el plan firmado (51:225-285); la base decide quién, cuándo y qué PDF
 _SQL_CARGAR_PLAN_FIRMADO: Final = (
     "select public.pm_cargar_plan_firmado($1::uuid, $2::text, $3::text, $4::bigint, $5::text)"
+)
+_SQL_PARA_PLAN_FIRMADO: Final = (
+    "select p.estado, p.formato, exists (select 1 from public.pm_hallazgos h where h.plan_id = p.id and "
+    "h.formulacion_estado <> 'validado') as sin_validar from public.pm_planes p where p.id = $1"
 )
 _SQL_AVANCE_VISIBLE: Final = "select exists (select 1 from public.pm_avances v where v.id = $1) as visible"
 _SQL_REVISAR: Final = "select public.pm_revisar_avance($1::uuid, $2::text, $3::text)"
@@ -123,6 +128,15 @@ class RepositorioAvancesDocumentosBd:
                     huella,
                 )
         return str(nuevo)
+
+    async def datos_plan_firmado(self, plan_id: str) -> DatosPlanFirmado | None:
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            fila = await bd.fetchrow(_SQL_PARA_PLAN_FIRMADO, UUID(plan_id))
+        if fila is None:
+            return None
+        return DatosPlanFirmado(
+            estado=str(fila["estado"]), formato=str(fila["formato"]), sin_validar=bool(fila["sin_validar"])
+        )
 
     async def cargar_plan_firmado(self, plan_id: str, ruta: str, huella: str, tamano: int, ordenador_gasto: str) -> str:
         with errores_de_planes():

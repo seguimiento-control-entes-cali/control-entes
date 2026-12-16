@@ -86,6 +86,9 @@ export function clasificar(
   const noAtendida = estado === 503 && cuerpo?.codigo === 'red';
   if (estado === 401 || rutaInexistente || estado === 413 || validacion || noAtendida)
     return new FalloBackend(`estado ${estado}`, estado, true);
+  // 502 «otro» con texto: el backend está bien; la función de Supabase que llamó se ejecutó y falló (p. ej. el correo del
+  // resumen; core/funciones_supabase.py). Se muestra ese texto, como hoy, sin apagar el módulo ni repetir (B-51)
+  if (estado === 502 && cuerpo?.codigo === 'otro' && detalle) return new ErrorDatos('otro', detalle);
   if (estado >= 500 || estado < 400 || !cuerpo || !detalle)
     return new FalloBackend(`estado ${estado}`, estado, lectura);
   return new ErrorDatos(codigoDe(cuerpo.codigo), detalle);

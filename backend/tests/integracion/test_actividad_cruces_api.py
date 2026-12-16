@@ -21,6 +21,7 @@ from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.modules.actividad.dominio.modelos import FilaInforme, FilaNotificacion
 from control_entes.modules.actividad.infraestructura.repositorio_bd import RepositorioActividadBd
 from control_entes.modules.cruces.infraestructura.repositorio_bd import RepositorioCrucesBd
+from control_entes.shared.errores import SinPermiso
 from tests.ayudas import cabecera, token_de
 from tests.integracion.preparar_bd import BaseDePrueba, verificar_cadena_como_admin
 
@@ -423,6 +424,13 @@ async def test_la_base_niega_escribir_cruces_a_una_dependencia_aunque_el_filtro_
         await repo.guardar_tema(_unico("otra"), "fiscal")
     with pytest.raises(asyncpg.InsufficientPrivilegeError):
         await repo.guardar_revision(_unico("otra"), "confirmado", "")
-    await repo.quitar_tema(llave)
+    await conexion_admin.execute("insert into public.cruce_revision (clave, estado) values ($1, 'descartado')", llave)
+    with pytest.raises(SinPermiso, match="No tiene permiso para editar los temas"):
+        await repo.quitar_tema(llave)
+    with pytest.raises(SinPermiso, match="No tiene permiso para editar los cruces"):
+        await repo.quitar_revision(llave)
+    await repo.quitar_tema(_unico("no-estaba"))  # quitar lo que no estaba guardado es normal
+    await repo.quitar_revision(_unico("no-estaba"))
     assert await conexion_admin.fetchval("select tema from public.tema_manual where row_key = $1", llave) == "fiscal"
+    assert await conexion_admin.fetchval("select 1 from public.cruce_revision where clave = $1", llave) == 1
     assert llave in await repo.temas()  # leer sí puede (tema_read, 08:58)

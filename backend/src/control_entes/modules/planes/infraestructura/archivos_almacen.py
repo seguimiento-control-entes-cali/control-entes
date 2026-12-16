@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import logging
 
-from control_entes.core.almacen import AlmacenArchivos, ErrorAlmacen, UsuarioAlmacen
+from control_entes.core.almacen import AlmacenArchivos, AlmacenNoDisponible, ErrorAlmacen, UsuarioAlmacen
 from control_entes.core.registro import registrar
-from control_entes.modules.planes.dominio.avances_documentos import Deposito
+from control_entes.modules.planes.dominio.avances_documentos import MENSAJE_PURGA_INCOMPLETA, Deposito
 
 
 def ruta_para_registro(deposito: Deposito, ruta: str) -> str:
@@ -45,13 +45,25 @@ class ArchivosDePlanes:
         except ErrorAlmacen:
             borrado = False
         if not borrado:
-            registrar(
-                logging.WARNING,
-                "archivo_de_planes_sin_borrar",
-                deposito=deposito,
-                ruta=ruta_para_registro(deposito, ruta),
-            )
+            self._anotar_sin_borrar(deposito, ruta)
         return borrado
+
+    async def borrar_purgado(self, deposito: Deposito, ruta: str) -> None:
+        try:
+            borrado = await self._almacen.borrar(self._usuario, deposito, ruta)
+        except ErrorAlmacen as exc:
+            self._anotar_sin_borrar(deposito, ruta)
+            raise AlmacenNoDisponible(MENSAJE_PURGA_INCOMPLETA) from exc
+        if not borrado:  # el archivo ya no estaba: la purga quedó completa, pero se deja anotado
+            self._anotar_sin_borrar(deposito, ruta)
+
+    def _anotar_sin_borrar(self, deposito: Deposito, ruta: str) -> None:
+        registrar(
+            logging.WARNING,
+            "archivo_de_planes_sin_borrar",
+            deposito=deposito,
+            ruta=ruta_para_registro(deposito, ruta),
+        )
 
     async def descargar(self, deposito: Deposito, ruta: str) -> bytes | None:
         return await self._almacen.descargar(self._usuario, deposito, ruta)

@@ -2,9 +2,10 @@
 
 Como la 3.0 (``frontend/src/datos/supabase/index.ts``, ``cargarPlanFirmado``):
 
-1. las revisiones de la pantalla (``frontend/src/dominio/plan-firmado.ts``: ``errorPdfFirmado``; el ordenador del gasto
-   lo revisa la base, que distingue PM_01 de F14) y una lectura corta COMO EL USUARIO (si no ve el plan, 404 «El plan
-   no existe», como las demás rutas del plan), ANTES de subir nada;
+1. las revisiones de la pantalla (``frontend/src/dominio/plan-firmado.ts``: ``errorPdfFirmado``) y una lectura corta
+   COMO EL USUARIO (si no ve el plan, 404 «El plan no existe», como las demás rutas del plan) con las tres reglas de la
+   base que más se dan (plan en formulación, ordenador del gasto del PM_01 y hallazgos validados), ANTES de subir nada:
+   el PDF de un rechazo quedaría suelto en el depósito, porque la dependencia no lo puede borrar (``archivo_borrar``);
 2. el PDF se sube al depósito «archivo» SIN reemplazar en ``<plan>/plan_firmado_<ms>.pdf`` con el token del usuario
    (dueño = su cuenta, lo que exige ``pm_cargar_plan_firmado``) y su huella SHA-256 se calcula aquí;
 3. ``pm_cargar_plan_firmado`` decide (quién: la dependencia del plan o el Super administrador; cuándo: plan en
@@ -25,6 +26,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     TAMANO_MAXIMO_SOPORTE,
     TIPO_PDF,
     AlmacenPlanes,
+    DatosPlanFirmado,
     PdfRecibido,
     huella_sha256,
 )
@@ -35,6 +37,15 @@ from control_entes.shared.errores import DatosRechazados, ErrorDeNegocio, NoEnco
 MENSAJE_SIN_PDF_FIRMADO: Final = "Adjunte el PDF del plan firmado"
 MENSAJE_FIRMADO_NO_PDF: Final = "El plan firmado debe ser un archivo PDF"
 LARGO_MAXIMO_ORDENADOR: Final = 200
+# Textos de la base (51:255-268), los mismos de revisarPlanFirmado de la 3.0
+MENSAJE_PLAN_YA_SUSCRITO: Final = (
+    "El plan ya no está en formulación: el plan firmado se carga antes de registrar la suscripción"
+)
+MENSAJE_SIN_ORDENADOR: Final = "Indique el nombre del ordenador del gasto que firmó el plan (segunda firma del PM_01)"
+MENSAJE_ORDENADOR_LARGO: Final = "El nombre del ordenador del gasto admite hasta 200 caracteres"
+MENSAJE_HALLAZGOS_SIN_VALIDAR: Final = (
+    "El plan se imprime y se firma cuando Control Interno haya validado todos los hallazgos"
+)
 
 
 def ruta_plan_firmado(plan_id: str, marca_ms: int) -> str:
@@ -55,13 +66,24 @@ def validar_pdf_firmado(pdf: PdfRecibido | None) -> str | None:
     return None
 
 
+def rechazo_seguro(datos: DatosPlanFirmado, ordenador: str) -> str | None:
+    """Lo que es seguro que la base rechazaría (``revisarPlanFirmado`` de la 3.0, en el mismo orden)."""
+    if datos.estado != "formulacion":
+        return MENSAJE_PLAN_YA_SUSCRITO
+    if datos.formato == "PM_01_CGSC" and len(ordenador) < 5:
+        return MENSAJE_SIN_ORDENADOR
+    if len(ordenador) > LARGO_MAXIMO_ORDENADOR:
+        return MENSAJE_ORDENADOR_LARGO
+    return MENSAJE_HALLAZGOS_SIN_VALIDAR if datos.sin_validar else None
+
+
 class RepositorioPlanFirmado(Protocol):
     async def cargar_plan_firmado(self, plan_id: str, ruta: str, huella: str, tamano: int, ordenador_gasto: str) -> str:
         """``pm_cargar_plan_firmado``; devuelve el id del documento creado."""
         ...
 
-    async def plan_visible(self, plan_id: str) -> bool:
-        """¿El usuario ve el plan? (``pm_planes_read``)."""
+    async def datos_plan_firmado(self, plan_id: str) -> DatosPlanFirmado | None:
+        """Estado, formato y hallazgos del plan; ``None`` si el usuario no lo ve (``pm_planes_read``)."""
         ...
 
 
@@ -77,9 +99,13 @@ async def cargar_plan_firmado(
     error = validar_pdf_firmado(pdf)
     if error or pdf is None:
         raise DatosRechazados(error or MENSAJE_SIN_PDF_FIRMADO)
-    if not await repositorio.plan_visible(plan_id):
+    datos = await repositorio.datos_plan_firmado(plan_id)
+    if datos is None:
         raise NoEncontrado(MENSAJE_PLAN_NO_EXISTE)
     ordenador = ordenador_gasto.strip()
+    rechazo = rechazo_seguro(datos, ordenador)
+    if rechazo:
+        raise DatosRechazados(rechazo)
     huella = huella_sha256(pdf.contenido)
     ruta = ruta_plan_firmado(plan_id, reloj_ms())
     await almacen.subir(DEPOSITO_ARCHIVO, ruta, pdf.contenido, TIPO_PDF)

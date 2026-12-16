@@ -5,8 +5,10 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * configuración: ``select c.*`` de ``public.config`` (``config_read``, ``01_schema.sql:338``), como el
   ``select('*')`` de la 3.0 (``frontend/src/datos/supabase/index.ts:880-890``): así una columna de un script que no
   está instalado simplemente no llega. Se devuelven solo las columnas que la 3.0 conoce (``CAMPOS_CONFIGURACION``);
-* guardar: una sentencia FIJA por columna (``update public.config set <columna> = $1 where id = 1 returning id``),
-  todas en una transacción: la regla 5 de la lista blanca no deja armar el SQL con texto. ``config_write``
+* guardar: una sentencia FIJA por tarjeta de la pantalla (parámetros, resumen, avisos y firmante; ``coalesce``
+  deja igual lo que no vino), todas en una transacción: la regla 5 de la lista blanca no deja armar el SQL con texto.
+  Así queda UNA fila de auditoría por tarjeta guardada, como con la 3.0 (B-51), y las columnas de un script que
+  no está instalado solo se nombran si se piden. ``config_write``
   (``01:339``) decide; si no actualiza nada, 403. Una columna que no existe (script sin instalar) → 422;
 * errores del navegador: ``public.registrar_error_app($1, $2::jsonb)`` (``17:50-63``; la 3.0, ``index.ts:877-879``);
 * salud del sistema: ``eventos_sistema`` de nivel error o aviso sin revisar, los 20 más recientes (``index.ts:930-939``;
@@ -47,13 +49,19 @@ from control_entes.modules.sistema.dominio.modelos import (
 from control_entes.shared.errores import DatosRechazados, NoEncontrado, SinPermiso
 
 _SQL_CONFIGURACION: Final = "select c.* from public.config c where c.id = 1"
-_SQL_DIAS_ROJO: Final = "update public.config set dias_rojo = $1 where id = 1 returning id"
-_SQL_CORREO_DISCIPLINARIO: Final = "update public.config set correo_disciplinario = $1 where id = 1 returning id"
+_SQL_PARAMETROS: Final = (
+    "update public.config set dias_rojo = coalesce($1, dias_rojo),"
+    " correo_disciplinario = coalesce($2, correo_disciplinario) where id = 1 returning id"
+)
 _SQL_RESUMEN_ACTIVO: Final = "update public.config set resumen_activo = $1 where id = 1 returning id"
-_SQL_AVISOS_ACTIVO: Final = "update public.config set avisos_activo = $1 where id = 1 returning id"
-_SQL_AVISOS_COPIA: Final = "update public.config set avisos_copia_correo = $1 where id = 1 returning id"
-_SQL_FIRMANTE_NOMBRE: Final = "update public.config set firmante_planes_nombre = $1 where id = 1 returning id"
-_SQL_FIRMANTE_CARGO: Final = "update public.config set firmante_planes_cargo = $1 where id = 1 returning id"
+_SQL_AVISOS: Final = (
+    "update public.config set avisos_activo = coalesce($1, avisos_activo),"
+    " avisos_copia_correo = coalesce($2, avisos_copia_correo) where id = 1 returning id"
+)
+_SQL_FIRMANTE: Final = (
+    "update public.config set firmante_planes_nombre = coalesce($1, firmante_planes_nombre),"
+    " firmante_planes_cargo = coalesce($2, firmante_planes_cargo) where id = 1 returning id"
+)
 _SQL_REGISTRAR_ERROR: Final = "select public.registrar_error_app($1, $2::jsonb)"
 _SQL_EVENTOS: Final = (
     "select e.id, e.created_at, e.origen, e.nivel, e.mensaje, e.detalle::text as detalle, e.usuario"
@@ -106,20 +114,16 @@ class RepositorioSistemaBd:
         with _errores_de_configuracion():
             async with self._transacciones.abrir() as bd:
                 hechos: list[object] = []
-                if cambios.dias_rojo is not None:
-                    hechos.append(await bd.fetchval(_SQL_DIAS_ROJO, cambios.dias_rojo))
-                if cambios.correo_disciplinario is not None:
-                    hechos.append(await bd.fetchval(_SQL_CORREO_DISCIPLINARIO, cambios.correo_disciplinario))
+                if cambios.dias_rojo is not None or cambios.correo_disciplinario is not None:
+                    hechos.append(await bd.fetchval(_SQL_PARAMETROS, cambios.dias_rojo, cambios.correo_disciplinario))
                 if cambios.resumen_activo is not None:
                     hechos.append(await bd.fetchval(_SQL_RESUMEN_ACTIVO, cambios.resumen_activo))
-                if cambios.avisos_activo is not None:
-                    hechos.append(await bd.fetchval(_SQL_AVISOS_ACTIVO, cambios.avisos_activo))
-                if cambios.avisos_copia_correo is not None:
-                    hechos.append(await bd.fetchval(_SQL_AVISOS_COPIA, cambios.avisos_copia_correo))
-                if cambios.firmante_planes_nombre is not None:
-                    hechos.append(await bd.fetchval(_SQL_FIRMANTE_NOMBRE, cambios.firmante_planes_nombre))
-                if cambios.firmante_planes_cargo is not None:
-                    hechos.append(await bd.fetchval(_SQL_FIRMANTE_CARGO, cambios.firmante_planes_cargo))
+                if cambios.avisos_activo is not None or cambios.avisos_copia_correo is not None:
+                    hechos.append(await bd.fetchval(_SQL_AVISOS, cambios.avisos_activo, cambios.avisos_copia_correo))
+                if cambios.firmante_planes_nombre is not None or cambios.firmante_planes_cargo is not None:
+                    hechos.append(
+                        await bd.fetchval(_SQL_FIRMANTE, cambios.firmante_planes_nombre, cambios.firmante_planes_cargo)
+                    )
                 if any(h is None for h in hechos):
                     # La política no dejó actualizar la fila: se deshace todo lo de esta petición.
                     raise SinPermiso(MENSAJE_SIN_PERMISO_CONFIG)

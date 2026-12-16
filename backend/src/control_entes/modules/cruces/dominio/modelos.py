@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final, Protocol
 
+MENSAJE_SIN_PERMISO_TEMAS: Final = "No tiene permiso para editar los temas."
+MENSAJE_SIN_PERMISO_CRUCES: Final = "No tiene permiso para editar los cruces."
 MENSAJES_DE_RESTRICCION: Final[dict[str, str]] = {
     "tema_manual_tema_check": "El tema elegido no es uno de los temas de la clasificación.",
     "cruce_revision_estado_check": "La revisión de un cruce debe ser «confirmado» o «descartado» (vacío la quita).",

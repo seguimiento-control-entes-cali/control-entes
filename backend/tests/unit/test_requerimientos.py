@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient
 from control_entes.core.almacen import AlmacenEnMemoria, ArchivoNoEncontrado, ArchivoYaExiste, UsuarioAlmacen
 from control_entes.core.sesion import Rol, Sesion
 from control_entes.main import crear_app
+from control_entes.modules.requerimientos.api import rutas
 from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
     DEPOSITO_SOPORTES,
@@ -55,7 +56,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
 from control_entes.modules.requerimientos.infraestructura.repositorio_bd import errores_de_requerimientos
 from control_entes.modules.requerimientos.infraestructura.soportes_almacen import SoportesEnAlmacen
 from control_entes.shared.errores import Conflicto, DatosRechazados, NoEncontrado, SinPermiso
-from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
+from tests.ayudas import PerfilesSimulados, RegistroDescargasFalso, VerificadorSimulado, cabecera, token_de
 from tests.conftest import RAIZ_REPOSITORIO, config_de_prueba
 
 PARIDAD = Path(__file__).with_name("paridad_requerimientos.json")
@@ -321,7 +322,15 @@ def test_escalar_y_enlace_pasan_al_repositorio_y_al_almacen() -> None:
     repo, soportes = RepoFalso(), SoportesFalsos()
     asyncio.run(casos.escalar(repo, "id-1", "correo"))
     assert repo.llamadas == [("escalar", ("id-1", "correo"))]
-    assert asyncio.run(casos.enlace_soporte(soportes, "2026/X_1.pdf")) == "enlace://2026/X_1.pdf"
+    registro = RegistroDescargasFalso()
+    assert asyncio.run(casos.enlace_soporte(registro, soportes, "2026/X_1.pdf")) == "enlace://2026/X_1.pdf"
+    assert registro.registradas == [("soportes", "2026/X_1.pdf")]
+
+
+def test_b51_sin_registro_de_la_descarga_no_hay_enlace() -> None:
+    """Script 53: la 3.0 registra ANTES de pedir la URL firmada; si la base dice que no, no se pide."""
+    with pytest.raises(NoEncontrado, match="El archivo no existe"):
+        asyncio.run(casos.enlace_soporte(RegistroDescargasFalso(visibles=False), SoportesFalsos(), "2026/X_1.pdf"))
 
 
 # --- Traducción de errores de la base ----------------------------------------------------------------------------
@@ -417,7 +426,8 @@ def test_el_enlace_lo_pide_el_dueno_o_el_admin_y_otro_no_lo_ve() -> None:
 # --- Rutas que no necesitan base -----------------------------------------------------------------------------------
 
 
-def test_rutas_sin_base_enlace_y_limites_del_pdf() -> None:
+def test_rutas_sin_base_enlace_y_limites_del_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rutas, "_descargas", lambda *_: RegistroDescargasFalso())  # el registro va a la base
     perfiles = PerfilesSimulados()
     sub_enlace = perfiles.agregar(Rol.ENLACE)
     enlace = cabecera(token_de(sub_enlace))

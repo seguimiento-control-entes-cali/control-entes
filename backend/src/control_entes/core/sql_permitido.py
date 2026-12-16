@@ -155,6 +155,7 @@ FUNCIONES_PUBLIC: Final = frozenset(
         "cargar_historico",
         "sembrar_desde_historico",
         "registrar_error_app",
+        "registrar_descarga",
         "pm_reportar_avance",
         "pm_cargar_plan_firmado",
         "pm_revisar_avance",
