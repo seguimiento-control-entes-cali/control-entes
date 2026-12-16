@@ -3007,6 +3007,16 @@
       "seguridad_definidor": true
     },
     {
+      "md5": "29f0277611d2044929c9657afddfd906",
+      "nombre": "archivo_doc_integridad_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "17aa7b4cada7fb69703d8eccb7b5f09f",
       "nombre": "audit_block_changes",
       "devuelve": "trigger",
@@ -3251,6 +3261,16 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "8ca76da967e67f5d7cb8a396ed8e9c73",
+      "nombre": "pm_acciones_integridad_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "f82e28da6fbe0ed8ca1e31678027ef0f",
       "nombre": "pm_acciones_rol_guard",
       "devuelve": "trigger",
@@ -3315,6 +3335,16 @@
       "seguridad_definidor": true
     },
     {
+      "md5": "69da6547904a7c1eeaaab7d6ce14af78",
+      "nombre": "pm_hallazgos_integridad_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": false
+    },
+    {
       "md5": "680257d178e2a23968a80b6e58420c7c",
       "nombre": "pm_hallazgos_rol_guard",
       "devuelve": "trigger",
@@ -3323,7 +3353,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "674747ef175345c06f160954e727a949",
+      "md5": "630cde9b974e6fcb35c3d47464c4fe95",
       "nombre": "pm_importar",
       "devuelve": "uuid",
       "argumentos": "p jsonb",
@@ -4254,6 +4284,11 @@
     },
     {
       "tabla": "archivo_documentos",
+      "nombre": "trg_archivo_doc_z50_integridad",
+      "definicion": "CREATE TRIGGER trg_archivo_doc_z50_integridad BEFORE INSERT ON public.archivo_documentos FOR EACH ROW EXECUTE FUNCTION archivo_doc_integridad_guard()"
+    },
+    {
+      "tabla": "archivo_documentos",
       "nombre": "trg_audit_archivo_doc",
       "definicion": "CREATE TRIGGER trg_audit_archivo_doc AFTER INSERT OR DELETE OR UPDATE ON public.archivo_documentos FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
     },
@@ -4379,6 +4414,11 @@
     },
     {
       "tabla": "pm_acciones",
+      "nombre": "trg_pm_acciones_z50_integridad",
+      "definicion": "CREATE TRIGGER trg_pm_acciones_z50_integridad BEFORE INSERT OR UPDATE ON public.pm_acciones FOR EACH ROW EXECUTE FUNCTION pm_acciones_integridad_guard()"
+    },
+    {
+      "tabla": "pm_acciones",
       "nombre": "trg_pm_calificacion_guard",
       "definicion": "CREATE TRIGGER trg_pm_calificacion_guard BEFORE INSERT OR UPDATE OF cal_cumplimiento, cal_efectividad ON public.pm_acciones FOR EACH ROW EXECUTE FUNCTION pm_calificacion_guard()"
     },
@@ -4411,6 +4451,11 @@
       "tabla": "pm_hallazgos",
       "nombre": "trg_pm_hallazgos_rol_guard",
       "definicion": "CREATE TRIGGER trg_pm_hallazgos_rol_guard BEFORE INSERT OR UPDATE ON public.pm_hallazgos FOR EACH ROW EXECUTE FUNCTION pm_hallazgos_rol_guard()"
+    },
+    {
+      "tabla": "pm_hallazgos",
+      "nombre": "trg_pm_hallazgos_z50_integridad",
+      "definicion": "CREATE TRIGGER trg_pm_hallazgos_z50_integridad BEFORE UPDATE ON public.pm_hallazgos FOR EACH ROW EXECUTE FUNCTION pm_hallazgos_integridad_guard()"
     },
     {
       "tabla": "pm_informes_avance",
@@ -5499,6 +5544,11 @@
       "argumentos": ""
     },
     {
+      "rol": "service_role",
+      "funcion": "archivo_doc_integridad_guard",
+      "argumentos": ""
+    },
+    {
       "rol": "anon",
       "funcion": "audit_block_changes",
       "argumentos": ""
@@ -5669,6 +5719,11 @@
       "argumentos": ""
     },
     {
+      "rol": "service_role",
+      "funcion": "pm_acciones_integridad_guard",
+      "argumentos": ""
+    },
+    {
       "rol": "anon",
       "funcion": "pm_acciones_rol_guard",
       "argumentos": ""
@@ -5737,6 +5792,11 @@
       "rol": "authenticated",
       "funcion": "pm_enviar_formulacion",
       "argumentos": "p_hallazgo uuid"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_hallazgos_integridad_guard",
+      "argumentos": ""
     },
     {
       "rol": "anon",

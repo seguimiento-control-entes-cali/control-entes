@@ -585,7 +585,19 @@ async def test_seccion_5_importar_informe(plantilla: PlantillaRls, copia_propia:
         ("ci", "select count(*)::int as n from public.archivo_documentos where nombre = 'informe.pdf'", []),  # 12
     ]
     async with pool_de(copia_propia) as pool:
-        r = await _flujo(pool, plantilla, pasos)
+        r = await _flujo(pool, plantilla, pasos[:8])
+        # Script 50 (B-1): la ruta del documento debe ser un archivo que la misma cuenta subió al depósito «archivo» (como
+        # hace la 3.0 antes de registrarlo). Preparación con la conexión de administración, como el soporte del 47.
+        con = await asyncpg.connect(copia_propia.url_admin)
+        try:
+            await con.execute(
+                "insert into storage.objects (bucket_id, name, owner) select 'archivo', p.id || '/2026/x-a.pdf',"
+                " $1::text::uuid from public.pm_planes p where p.numero_informe = 'INF-IMP-1'",
+                str(plantilla.cuentas["secA"].id),
+            )
+        finally:
+            await con.close()
+        r += await _flujo(pool, plantilla, pasos[8:])
 
     def fila(i: int) -> dict[str, Any]:
         filas = r[i].filas
