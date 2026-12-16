@@ -107,7 +107,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - frontend/src/dominio/ → `docs/migracion/README.md:230`
 - frontend/src/datos/ → `frontend/src/datos/index.ts:1-11`
 - frontend/src/shared/, config/, styles/ → `frontend/src/config/entorno.ts:1`
-- supabase/ · 52 scripts numerados del 01 al 54, sin 11 ni 35 → `supabase/00_instalar_todo.sql:4-5`
+- supabase/ · 53 scripts numerados del 01 al 55, sin 11 ni 35 → `supabase/00_instalar_todo.sql:4-5`
 - vendor/ · web/ (supabase-js, SheetJS, Font Awesome, fuentes) y npm/ (SheetJS para las pruebas) → `vendor/web/LEEME.md:5-10`
 
 **3.1 Capas de la 3.0**
@@ -1004,7 +1004,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **3.2 Base de datos**
 
 - 1. Generar o revisar el instalador. node une en orden los scripts numerados en, en una sola transacción (si… → `scripts/generar-instalador.mjs:1-15`
-- 2. Qué contiene hoy (16-dic-2026): de los 52 scripts numerados del 01 al 54, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
+- 2. Qué contiene hoy (16-dic-2026): de los 53 scripts numerados del 01 al 55, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
 - 3. Ejecutarlo una vez en el SQL Editor o con psql, deteniéndose en el primer error: psql "<cadena de conexión… → `docs/RESPALDOS.md:225-228`; `scripts/generar-instalador.mjs:46, 51-59`
 - 4. Ojo: el 00 instala más que producción. Trae el 24 (tabla pm_avisos y columnas avisos_*) y el 37 (rol… → `supabase/24_avisos_planes.sql:13`; `supabase/37_rol_aplicacion.sql:24-27`; `scripts/generar-instalador.mjs:24`; `supabase/00_instalar_todo.sql:4`; `supabase/39_alinear_permisos_planes.sql:41`; `supabase/40_suscribir_y_autovalidacion.sql:39`
 - 5. Datos iniciales: el 02 carga solo los catálogos de entes y dependencias. Los datos reales vienen de la… → `supabase/00_instalar_todo.sql:7`; `docs/DESPLIEGUE.md:14`

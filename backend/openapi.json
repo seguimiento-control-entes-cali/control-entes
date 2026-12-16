@@ -2687,7 +2687,7 @@
       },
       "HallazgoCambios": {
         "additionalProperties": false,
-        "description": "``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).\n``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto\n(``pm_hallazgos_integridad_guard``, ``50:149-152``).",
+        "description": "``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).\n``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto,\ny completarla en uno validado que no la tiene (``pm_hallazgos_integridad_guard``, scripts 50 y 55).",
         "properties": {
           "causa": {
             "anyOf": [

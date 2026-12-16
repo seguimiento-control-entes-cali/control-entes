@@ -32,7 +32,7 @@ for (const [nombre, texto] of [['52', SCRIPT_52], ['deshacer_52', DESHACER_52], 
 
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 52 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['52']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(modo === 'antes' ? instaladorSin(['52', '55']) : leerScript('00_instalar_todo.sql'));
   const dep = (await d.query('select min(id) as id from public.dependencias')).rows[0].id;
   for (const [uid, rol, depId] of [[ADMIN, 'admin', null], [SECRE, 'secretario', dep]]) {
     await d.query('insert into auth.users (id, email) values ($1, $2)', [uid, `${rol}.ficticio@ficticio.test`]);

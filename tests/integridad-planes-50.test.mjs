@@ -79,7 +79,7 @@ async function nuevaBase(modo) {
   const d = await abrirPglite('script 50 (' + modo + ')');
   // Lo que hay hoy en Supabase, con 43, 49, 51, 52 y 53 ya puestos: «produccion» no tiene el 24 (tabla pm_avisos) ni el 37
   // (rol ce_app); «prueba» (control-entes-prueba) sí
-  const faltan = { antes: ['50'], produccion: ['24', '37', '50'], prueba: ['50'] }[modo];
+  const faltan = { antes: ['50', '55'], con50: ['55'], produccion: ['24', '37', '50', '55'], prueba: ['50', '55'] }[modo];
   await d.exec(CON_50 && faltan ? instaladorSin(faltan) : INSTALADOR);
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   await d.exec('create unique index bucketid_objname on storage.objects (bucket_id, name)');

@@ -121,8 +121,8 @@ class HallazgoNuevo(BaseModel):
 
 class HallazgoCambios(BaseModel):
     """``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).
-    ``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto
-    (``pm_hallazgos_integridad_guard``, ``50:149-152``)."""
+    ``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto,
+    y completarla en uno validado que no la tiene (``pm_hallazgos_integridad_guard``, scripts 50 y 55)."""
 
     model_config = _CERRADO
 
