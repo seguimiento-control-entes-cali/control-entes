@@ -623,7 +623,13 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     await (d.requerimientos.urlSoporte as Suelto)('2026/R_1.pdf');
     await (d.planes.reportar as Suelto)(accion, avance, archivo);
     await (d.planes.reportar as Suelto)(accion, avance, null);
-    await (d.planes.subirDocumento as Suelto)(archivo, { plan_id: 'p1', observaciones: 'Ana' });
+    await (d.planes.subirDocumento as Suelto)(archivo, {
+      tipo: 'informe_final',
+      plan_id: 'p1',
+      requerimiento_id: 'r9',
+      radicado_orfeo: '77',
+      observaciones: 'Ana'
+    });
     await (d.planes.cargarPlanFirmado as Suelto)('p1', archivo, 'Ana Pérez');
     await d.planes.buscarInforme('Contraloría', '12');
     await (d.planes.descargarArchivo as Suelto)({ deposito: 'soportes', path: 'pm/Ana.pdf' });
@@ -658,8 +664,65 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
       datos: { ...avance, cantidad: '1', tipo_archivo: '' },
       archivo: []
     });
-    expect(partes(pedidos[4]).datos).toMatchObject({ nombre: 'Ana Pérez.pdf', plan_id: 'p1' });
+    expect(partes(pedidos[4])).toEqual({
+      datos: {
+        nombre: 'Ana Pérez.pdf',
+        tipo: 'informe_final',
+        plan_id: 'p1',
+        requerimiento_id: 'r9',
+        radicado_orfeo: '77',
+        observaciones: 'Ana'
+      },
+      archivo: [...pdf]
+    });
     expect(partes(pedidos[5]).datos).toEqual({ ordenador_gasto: 'Ana Pérez', tipo_archivo });
+  });
+
+  it('AD-34: un POST que solo lee se puede repetir en Supabase si el backend falla, como un GET', async () => {
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async () => respuesta(500, null)
+      )
+    );
+    const it0 = { deposito: 'soportes', path: 'a.pdf', nombre: '', sha256: '', origen: '' } as const;
+    const fallas = await Promise.all(
+      [
+        d.requerimientos.urlSoporte('2026/a.pdf'),
+        d.planes.buscarInforme('x', '1'),
+        d.planes.descargarArchivo(it0),
+        d.requerimientos.escalar('r1', 'correo') // una escritura: no se sabe si quedó hecha
+      ].map(p => p.catch((e: unknown) => e))
+    );
+    expect(fallas.every(e => e instanceof FalloBackend)).toBe(true);
+    expect(fallas.map(e => (e as FalloBackend).seguroReintentar)).toEqual([true, true, true, false]);
+  });
+
+  it('AD-40: cada tipo de registro de planes se guarda y se borra en SU ruta', async () => {
+    const vistas: string[] = [];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async (url, init) => {
+          vistas.push(init.method + url.replace(BACKEND + '/api/v1/planes', ' '));
+          return respuesta(200, { id: 'n' });
+        }
+      )
+    );
+    for (const tipo of ['plan', 'hall', 'acc', 'tras'] as const) {
+      await d.planes.guardar(tipo, {}, null);
+      await d.planes.guardar(tipo, {}, 'x1');
+      await (tipo === 'plan' ? d.planes.eliminarPlan('x1') : d.planes.eliminar(tipo, 'x1'));
+    }
+    expect(vistas).toEqual(
+      ['', '/hallazgos', '/acciones', '/traslados'].flatMap(r => [
+        `POST ${r}`,
+        `PUT ${r}/x1`,
+        `DELETE ${r}/x1`
+      ])
+    );
   });
 
   it('AD-36: un 429 se muestra, NO se repite en Supabase, no apaga el módulo y no parece una lista vacía', async () => {
