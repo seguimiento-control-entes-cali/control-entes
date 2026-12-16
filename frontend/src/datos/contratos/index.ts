@@ -349,8 +349,11 @@ export interface RepositorioPlanes {
   ): Promise<void>;
   /** Inventario de archivos con su huella registrada: soportes de respuestas y de avances y archivo documental. */
   inventarioArchivos(): Promise<ArchivoInventario[]>;
-  /** Contenido de un archivo del inventario, o null si no está en el depósito. */
-  descargarArchivo(it: ArchivoInventario): Promise<ArrayBuffer | null>;
+  /**
+   * Contenido de un archivo del inventario, o null si no está en el depósito. Con uso 'verificacion' solo se comprueba
+   * la huella: el archivo no sale al equipo de la persona y no se registra como descarga.
+   */
+  descargarArchivo(it: ArchivoInventario, uso?: 'descarga' | 'verificacion'): Promise<ArrayBuffer | null>;
   // ---- Script 28: quién hace qué (la dependencia formula, Control Interno valida) ----
   /** La dependencia envía el análisis de causa y las acciones de un hallazgo a Control Interno. */
   enviarFormulacion(hallazgoId: string): Promise<void>;
@@ -358,6 +361,12 @@ export interface RepositorioPlanes {
   revisarFormulacion(hallazgoId: string, estado: 'validado' | 'devuelto', observacion: string): Promise<void>;
   /** Registra la fecha en que se cargaron en el SIA los hallazgos validados del plan; devuelve cuántos. */
   marcarSia(planId: string, fecha: string): Promise<number>;
+  /**
+   * Script 51: la dependencia carga el plan firmado (PDF con las dos firmas del PM_01) y el nombre del ordenador del
+   * gasto que firmó. Sube el PDF al depósito «archivo» y lo registra con pm_cargar_plan_firmado; devuelve el id del
+   * documento. Control Interno registra después la suscripción.
+   */
+  cargarPlanFirmado(planId: string, archivo: ArchivoSoporte, ordenadorGasto: string): Promise<string>;
   /** ¿Ya se cargó un informe con ese número en esa contraloría? (aunque el plan sea de otra dependencia) */
   buscarInforme(
     contraloria: string,

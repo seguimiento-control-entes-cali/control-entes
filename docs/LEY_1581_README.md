@@ -15,19 +15,19 @@
 **Una aclaración honesta:** ninguna norma que yo conozca dice «cifre la columna tal». La Ley 1581 exige **seguridad
 proporcional al riesgo**: principio de seguridad (**art. 4, literal g**) y deber del Responsable de conservar la información
 «con las condiciones de seguridad necesarias para impedir su adulteración, pérdida, consulta, uso o acceso no autorizado o
-fraudulento» (**art. 17, literal d**). El cifrado es la medida usual para los datos más delicados. Jurídica y DATIC deben
+fraudulento» (**art. 17, literal d**). El cifrado es la medida usual para los datos más delicados. DATIC debe
 confirmar este criterio.
 
 | Prioridad | Dato | Dónde está hoy | ¿Cifrar? | Por qué | Norma |
 |---|---|---|---|---|---|
 | 1 | **Celular** | `directorio.telefono`, `notificaciones.telefono`, `dependencias.telefono` | **Sí** | Es el dato personal de contacto más delicado; está repetido en 3 tablas y en cada copia de seguridad | Ley 1581, art. 4 g y art. 17 d |
-| 1 | **Copias de seguridad semanales** de Supabase (`.json.gz`) | Depósito `respaldos` | **Sí** (hoy solo se cifra la copia externa de GitHub) | Contienen todos los datos de la base. `.gz` comprime, no cifra. Los documentos del repositorio no mencionan cifrado en esta copia | Art. 17 d |
+| 1 | **Copias de seguridad semanales** de Supabase (`.json.gz`) | Depósito `respaldos` | **Sí** (cifradas con AES-256-GCM desde el 11-dic-2026) | Contienen todos los datos de la base. `.gz` comprime, no cifra; las copias nuevas van además cifradas (`RESPALDOS.md`) | Art. 17 d |
 | 2 | **Correos** | `profiles.email`, `dependencias.correo`, `pm_avisos.correo` y `copia`, `reportado_email`, `revisado_email` | **Recomendado**, pero primero reducir las copias | Casi todos son @cali.gov.co (riesgo menor). Se repiten en varias tablas: conviene guardarlos una vez y cifrar ese único lugar | Art. 4 g y art. 17 d |
 | 2 | **Documentos PDF** (soportes y archivo documental) | Depósitos `soportes` y `archivo` | **Por verificar** | Contienen lo que tenga cada PDF. No he comprobado si el depósito de Supabase cifra en reposo | Art. 17 d |
 | 3 | **Documentos o nombres de particulares dentro del texto** | `requerimientos.asunto`, `historico_requerimientos.asunto`, `observaciones`, `notificaciones.mensaje` | **No cifrar la columna.** Sí minimizar y enmascarar en el servidor | Es texto libre que se busca y se lista en pantalla; cifrarlo lo dejaría inservible. Lo correcto es no guardar el dato personal innecesario | Art. 4 b (finalidad) y art. 4 g |
 | 1 | **Datos sensibles o de menores** (salud, orientación política, origen étnico, etc.) | No los encontré en columnas propias. Podrían venir en un PDF o en un texto libre | **Sí, siempre**, si aparecen | Tienen tratamiento restringido | Art. 5, 6 y 7 |
 | — | Contraseñas | Supabase Auth | Ya las protege Supabase (no están en nuestras tablas) | Tomado de cómo funciona Supabase; no lo verifiqué en su documentación | Art. 4 g |
-| — | **No cifrar:** nombres de funcionarios en su cargo, fechas, radicados, estados, accesos, huellas SHA-256 | Varias | No | Cifrarlos rompería búsquedas y la auditoría. Los datos del cargo público suelen ser públicos: **por verificar con Jurídica** (Ley 1712 de 2014) | — |
+| — | **No cifrar:** nombres de funcionarios en su cargo, fechas, radicados, estados, accesos, huellas SHA-256 | Varias | No | Cifrarlos rompería búsquedas y la auditoría. Los datos del cargo público suelen ser públicos: **por verificar con DATIC** (Ley 1712 de 2014) | — |
 
 **Dos cuidados técnicos al cifrar el celular** (verificados en el código):
 - La clave de cifrado va en la bóveda (Vault) de Supabase, **no** en una tabla ni en el repositorio.
@@ -70,7 +70,7 @@ Con unos 4.300 registros y pocos usuarios **hoy no hay problema**. Estos son los
 4. Ajustar la app (2.x y `frontend/` de la 3.0) para escribir el id.
 5. Cada paso es un **script numerado nuevo** (desde el 32), idempotente, con consulta de verificación. Primero se ensaya en `control-entes-prueba`. Lo ejecutas tú.
 > **Aviso importante:** este documento NO es concepto jurídico. Las partes legales (secciones 1 y 2) son un resumen para
-> orientar el trabajo y deben ser validadas por la Oficina Jurídica y por DATIC antes de tomarlas como definitivas.
+> orientar el trabajo y las revisa DATIC, que pide concepto jurídico si lo considera necesario, antes de tomarlas como definitivas.
 > Lo que dice sobre el código fue verificado en los archivos citados (ruta y línea).
 
 Marcas que se usan en todo el documento:
@@ -79,7 +79,7 @@ Marcas que se usan en todo el documento:
 
 ---
 
-## 1. Normas que se deben tener presentes (verificar vigencia y texto con Jurídica)
+## 1. Normas que se deben tener presentes (vigencia y texto por verificar)
 
 | Norma | De qué trata, en una línea |
 |---|---|
@@ -105,12 +105,12 @@ Marcas que se usan en todo el documento:
 - **Datos sensibles (art. 5) y de niños, niñas y adolescentes (art. 7):** tratamiento restringido; hay que saber si la
   app los recibe.
 - **Autorización (art. 9) y excepciones (art. 10):** no se exige autorización cuando una entidad pública pide la
-  información en ejercicio de sus funciones legales. Qué datos de la app caen en esa excepción lo decide Jurídica.
+  información en ejercicio de sus funciones legales. Qué datos de la app caen en esa excepción: **Por verificar** con DATIC.
 - **RNBD (art. 25):** inscripción de las bases de datos. Si aplica a la Alcaldía y desde cuándo: **Por verificar**.
 - **Transferencia y transmisión internacional (art. 26 y decreto reglamentario):** relevante porque Supabase aloja la
-  base en East US (ver CLAUDE.md, «Estado verificado»). Qué se necesita para ese caso: **Por verificar** con Jurídica.
+  base en East US (ver CLAUDE.md, «Estado verificado»). Qué se necesita para ese caso: **Por verificar** con DATIC.
 
-## 3. Quién es quién (por confirmar con Jurídica y DATIC)
+## 3. Quién es quién (por confirmar con DATIC)
 
 | Papel | Quién sería | Estado |
 |---|---|---|
@@ -164,17 +164,17 @@ solo podría aparecer escrito dentro de un asunto o de un PDF.
 Orden sugerido: primero lo que no depende de programar (documentos y decisiones), después lo técnico.
 Al cerrar un punto, cambiar su estado y anotar la fecha en la sección 9.
 
-### A. Documentos y trámites (los lidera Jurídica; Erika los pide y los lleva)
+### A. Documentos y trámites (los revisa DATIC; Erika los pide y los lleva)
 
 | N.º | Qué se necesita | Quién | Estado |
 |---|---|---|---|
-| P1 | **Política de Tratamiento de Datos Personales** de la Alcaldía: confirmar si ya existe una general y si cubre esta app, o si hay que hacer un anexo | Jurídica / DATIC | Por verificar |
-| P2 | **Aviso de privacidad** visible en la pantalla de ingreso y donde se pidan datos (cuentas, directorio) | Jurídica redacta; Claude lo agrega a la app | Pendiente |
-| P3 | **Base legal por grupo de titulares**: funcionarios con cuenta, gabinete en el directorio, particulares citados en los asuntos. Definir en cada caso si se trata por función legal (excepción del art. 10) o si se necesita autorización | Jurídica | Pendiente |
-| P4 | **Registro Nacional de Bases de Datos**: confirmar si la Alcaldía ya lo hizo, qué bases inscribió y si esta app es una base nueva o parte de una ya inscrita | Jurídica / DATIC | Por verificar |
-| P5 | **Canal de consultas y reclamos** con responsable, formato y registro de plazos (10 y 15 días hábiles) | Jurídica / Atención al ciudadano | Pendiente |
-| P6 | **Contratos o términos con los encargados**: Supabase, GitHub y el proveedor de correo. Incluye la **transmisión/transferencia internacional**, porque la base está en East US | Jurídica / DATIC | Por verificar |
-| P7 | **Procedimiento de incidentes de seguridad**: quién decide, a quién se avisa y cuándo se informa a la SIC | DATIC / Jurídica | Pendiente |
+| P1 | **Política de Tratamiento de Datos Personales** de la Alcaldía: confirmar si ya existe una general y si cubre esta app, o si hay que hacer un anexo | DATIC | Por verificar |
+| P2 | **Aviso de privacidad** visible en la pantalla de ingreso y donde se pidan datos (cuentas, directorio) | DATIC revisa el borrador; Claude lo agrega a la app | Pendiente |
+| P3 | **Base legal por grupo de titulares**: funcionarios con cuenta, gabinete en el directorio, particulares citados en los asuntos. Definir en cada caso si se trata por función legal (excepción del art. 10) o si se necesita autorización | DATIC, con concepto jurídico si lo considera necesario | Pendiente |
+| P4 | **Registro Nacional de Bases de Datos**: confirmar si la Alcaldía ya lo hizo, qué bases inscribió y si esta app es una base nueva o parte de una ya inscrita | DATIC | Por verificar |
+| P5 | **Canal de consultas y reclamos** con responsable, formato y registro de plazos (10 y 15 días hábiles) | DATIC / Atención al ciudadano | Pendiente |
+| P6 | **Contratos o términos con los encargados**: Supabase, GitHub y el proveedor de correo. Incluye la **transmisión/transferencia internacional**, porque la base está en East US | DATIC | Por verificar |
+| P7 | **Procedimiento de incidentes de seguridad**: quién decide, a quién se avisa y cuándo se informa a la SIC | DATIC | Pendiente |
 
 ### B. Ajustes técnicos (los hace Claude con aprobación de Erika; todo lo de Supabase lo ejecuta ella)
 
@@ -182,7 +182,7 @@ Al cerrar un punto, cambiar su estado y anotar la fecha en la sección 9.
 |---|---|---|---|
 | P8 | **Cifrar el celular** (`directorio.telefono`, `notificaciones.telefono`, `dependencias.telefono`) con `pgcrypto` y la clave en Vault; y decidir sobre los correos. Qué se cifra y qué no: ver Resumen sencillo, parte A. Hay que cuidar el índice único del teléfono y el envío de WhatsApp | Seguridad (art. 4 g y art. 17 d) | Pendiente de decisión |
 | P9 | **Guardar fuera de Supabase la huella del último eslabón de la auditoría** (por ejemplo cada lunes, junto con la copia externa) | Detectar una cadena reconstruida por un administrador. La fórmula no usa clave secreta | Pendiente de decisión |
-| P10 | **Decidir qué pasa con `audit_log` ante una rectificación o supresión.** Es inmutable por diseño y guarda copia completa del registro en `payload` | Choque entre auditoría inmutable y derecho de supresión; se resuelve con Jurídica y con la TRD | Pendiente de decisión |
+| P10 | **Decidir qué pasa con `audit_log` ante una rectificación o supresión.** Es inmutable por diseño y guarda copia completa del registro en `payload` | Choque entre auditoría inmutable y derecho de supresión; se resuelve con DATIC y con la TRD | Pendiente de decisión |
 | P11 | **Plazos de conservación y borrado**: accesos, notificaciones, auditoría, copias (12 semanales; 90 días la externa). Hoy no hay borrado por antigüedad | Principio de finalidad y supresión | Pendiente (depende de la TRD) |
 | P12 | **Minimizar lo que se guarda**: revisar si `notificaciones.mensaje` debe conservar el texto completo y si `asunto` necesita poder traer datos de particulares | Principio de finalidad | Pendiente |
 | P13 | **Enmascarar en el servidor y no solo en el navegador** (vista o función que devuelva el asunto ya oculto a quien no necesita el dato completo) | Hoy lo hace `maskPII` en el navegador | Pendiente de decisión |
@@ -211,13 +211,13 @@ Todo lo de esta tabla toca Supabase: se entrega como script numerado nuevo, se e
 | P24 | **Cambiar la carga de Excel del histórico** de «borrar y reinsertar» ([16_carga_excel.sql:63](../supabase/16_carga_excel.sql#L63)) a «actualizar o insertar» | Mientras los `id` cambien en cada carga, `hist_key`, `tema_manual` y `cruce_revision` no pueden apuntar por id | Pendiente de decisión |
 | P25 | **Auditoría y escala:** el candado global (`01_schema.sql:188`) y la verificación completa (`:260`). Evaluar verificar por tramos y medir cuánto espera cada escritura | Muchas personas escribiendo a la vez | Pendiente (medir primero) |
 | P26 | **RLS:** envolver `current_rol()` en `(select …)` en las políticas, **después de medir** | Rendimiento en tablas grandes | Pendiente (medir primero) |
-| P27 | **Cifrar las copias de Supabase** (diarias desde el 5-dic-2026) (hoy solo se cifra la externa de GitHub) | Contienen toda la base (art. 17 d) | Pendiente de decisión |
+| P27 | **Cifrar las copias de Supabase** (diarias desde el 5-dic-2026) | Contienen toda la base (art. 17 d) | Hecho: AES-256-GCM desde el 11-dic-2026 (`RESPALDOS.md`) |
 | P28 | **Prueba de carga con datos ficticios** (10 y 100 veces el volumen actual) en el proyecto de prueba, antes de decidir P25 y P26 | No cambiar nada «a ciegas» | Pendiente |
 | P29 | **El plan del backend FastAPI no menciona la Ley 1581.** El plan ([docs/migracion/README.md](migracion/README.md) §9 y fases F5 a F8) no trae cifrado de columnas, enmascarado en el servidor ni llaves foráneas (busqué «1581», «cifr», «pgcrypto», «datos personales», «llave foránea» y «normaliz»: solo aparece la cookie cifrada y `maskPII` en el navegador). Hay que agregar estos requisitos (P8, P13, P21) a la F5 y a la entrega a DATIC | El backend es donde DATIC cifraría, enmascararía y fijaría el usuario por transacción | Pendiente (anotar en [ENTREGA_DATIC.md](ENTREGA_DATIC.md)) |
 | P30 | **Normalizar la base (P20 y P21) antes de que DATIC arme el backend.** Los repositorios y modelos del backend se escriben sobre las tablas; si las llaves por texto siguen, quedan escritas en el código | Es más barato corregir el esquema antes de la F5 que después | Pendiente de decisión |
 | P31 | **Aclarar el alcance:** el FastAPI (F5 y F6) **no** se construye en este trabajo (decisión del 11-nov-2026: hasta F4 y entrega a DATIC). Alojamiento (D-19) lo decide DATIC | Evitar que se dé por hecho que ya existe | Hecho (verificado el 1-dic-2026: no hay código de backend en el repositorio) |
 
-## 7. Preguntas abiertas para Jurídica y DATIC
+## 7. Preguntas abiertas para DATIC
 
 1. ¿La Alcaldía ya tiene Política de Tratamiento de Datos y un Oficial o área responsable? ¿Cuál es?
 2. ¿Quién figura como Responsable del tratamiento para esta aplicación?
@@ -233,8 +233,8 @@ Todo lo de esta tabla toca Supabase: se entrega como script numerado nuevo, se e
 
 - Un punto nuevo se agrega al final de su tabla, con el siguiente número «P» libre. No se renumera lo existente.
 - Un punto cerrado no se borra: cambia a **Hecho** y se anota en la sección 9 con la fecha y la evidencia (commit, correo,
-  concepto de Jurídica).
-- Lo que dependa de un concepto jurídico se escribe tal cual lo dé Jurídica, con el nombre de quien lo emitió y la fecha.
+  concepto jurídico).
+- Lo que dependa de un concepto jurídico se escribe tal cual se emita, con el nombre de quien lo emitió y la fecha.
 - Nada de lo que toque Supabase se ejecuta sin que Erika lo apruebe (regla del [CLAUDE.md](../CLAUDE.md)).
 
 ## 9. Bitácora de cambios del documento

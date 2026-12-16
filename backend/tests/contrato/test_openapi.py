@@ -105,6 +105,7 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/planes/hallazgos/{hallazgo_id}/envio": {"post"},
     "/api/v1/planes/hallazgos/{hallazgo_id}/revision": {"post"},
     "/api/v1/planes/{plan_id}/sia": {"post"},
+    "/api/v1/planes/{plan_id}/plan-firmado": {"post"},
 }
 
 

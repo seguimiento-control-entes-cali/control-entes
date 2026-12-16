@@ -20,6 +20,7 @@ import {
 } from '../../dominio/planes-memoria';
 import type { ArchivoInventario } from '../../dominio/respaldo-archivos';
 import { rutaSoporte } from '../../dominio/requerimientos';
+import { rutaPlanFirmado } from '../../dominio/plan-firmado';
 import { rutaPlantilla } from '../../dominio/oficio-respuesta';
 import type {
   Accion,
@@ -113,6 +114,28 @@ export function errorRequerimiento(error: { message: string }): ErrorDatos {
   if (/duplicate key/i.test(m)) return new ErrorDatos('otro', 'Ya existe un registro con esos datos');
   return new ErrorDatos('otro', m);
 }
+
+/** 42501 de registrar_descarga cuando el archivo no existe o la persona no lo puede ver (script 53). */
+const sinAccesoAlArchivo = (e: { message: string; code?: string }) =>
+  e.code === '42501' && /No tiene acceso a ese archivo/i.test(e.message);
+
+/**
+ * Deja en la base quién descarga qué archivo (registrar_descarga, script 53). Se llama ANTES de descargar o de pedir
+ * la URL firmada de todo archivo guardado que sale al equipo de la persona. Devuelve el error, o null si quedó.
+ */
+async function registrarDescarga(sb: ClienteSupabase, deposito: string, ruta: string) {
+  const { error } = await sb.rpc('registrar_descarga', { p_deposito: deposito, p_ruta: ruta });
+  return error;
+}
+
+/** Sin registro no hay descarga: los mensajes 42501 de la base ya vienen en español; el resto se explica. */
+const errorDescarga = (error: { message: string; code?: string }) =>
+  error.code === '42501' && !/permission denied|row-level security/i.test(error.message)
+    ? new ErrorDatos('sin_permiso', error.message)
+    : new ErrorDatos(
+        'otro',
+        'No se pudo registrar la descarga y por eso no se entregó el archivo: ' + error.message
+      );
 
 const TABLA_PLANES = {
   plan: 'pm_planes',
@@ -358,6 +381,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           cargoRemitente: d.cargo_remitente ?? ''
         }));
       },
+      // Lectura interna, sin registrar_descarga: la plantilla se llena en el navegador y lo que sale es el oficio
+      // nuevo (proyectarRespuesta, PantallaRequerimientos.tsx). Sin plantilla sigue devolviendo null.
       async plantillaOficio(dependenciaId) {
         const { data, error } = await sb.storage.from('plantillas').download(rutaPlantilla(dependenciaId));
         if (error || !data) return null;
@@ -622,6 +647,10 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const v28 = !(await sb.from('pm_hallazgos').select('formulacion_estado').limit(1)).error;
         // Script 31 (seguimiento del DACI): si falta, no se muestra el bloque
         const v31 = !(await sb.from('pm_acciones').select('daci_verificacion').limit(1)).error;
+        // Script 43 (registrar la suscripción con nombre y cargo de quien firmó): si falta, se suscribe como antes
+        const v43 = !(await sb.from('pm_planes').select('suscrito_nombre').limit(1)).error;
+        // Script 51 (suscripción de un PM_01 con las dos firmas y el plan firmado): si falta, se registra como con el 43
+        const v51 = v43 && !(await sb.from('pm_planes').select('plan_firmado_doc_id').limit(1)).error;
         return {
           planes,
           hallazgos,
@@ -632,6 +661,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           v20,
           v28,
           v31,
+          v43,
+          v51,
           prorrogas,
           informes,
           documentos
@@ -715,6 +746,29 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         if (error) throw errorPlanes(error);
         return Number(data ?? 0);
       },
+      // Script 51: el PDF va al depósito «archivo» en <plan>/plan_firmado_<hora>.pdf con la sesión de quien carga
+      // (la base exige que sea suyo y sin usar, como el 47); si el registro falla, se borra
+      async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
+        const buf = await archivo.arrayBuffer();
+        const sha = await huellaArchivo({ arrayBuffer: () => Promise.resolve(buf) });
+        const path = rutaPlanFirmado(planId, Date.now());
+        const up = await sb.storage
+          .from('archivo')
+          .upload(path, buf, { contentType: 'application/pdf', upsert: false });
+        if (up.error) throw new ErrorDatos('otro', 'No se pudo subir el PDF: ' + up.error.message);
+        const { data, error } = await sb.rpc('pm_cargar_plan_firmado', {
+          p_plan: planId,
+          p_path: path,
+          p_sha256: sha,
+          p_tamano: buf.byteLength,
+          p_ordenador_gasto: ordenadorGasto
+        });
+        if (error) {
+          await sb.storage.from('archivo').remove([path]);
+          throw errorPlanes(error);
+        }
+        return String(data);
+      },
       async buscarInforme(contraloria, numero) {
         const { data, error } = await sb.rpc('pm_buscar_informe', {
           p_contraloria: contraloria,
@@ -764,6 +818,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return String((data as { id: string }).id);
       },
       async contenidoDocumento(d) {
+        const registro = await registrarDescarga(sb, 'archivo', d.path);
+        if (registro) throw errorDescarga(registro);
         const { data, error } = await sb.storage.from('archivo').download(d.path);
         if (error || !data) throw new ErrorDatos('otro', 'No se pudo descargar: ' + (error?.message ?? ''));
         return data.arrayBuffer();
@@ -855,7 +911,13 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         );
         return out;
       },
-      async descargarArchivo(it) {
+      async descargarArchivo(it, uso = 'descarga') {
+        if (uso === 'descarga') {
+          const registro = await registrarDescarga(sb, it.deposito, it.path);
+          // Un archivo que no está sigue saliendo como FALTA en el manifiesto del ZIP; otro error detiene el ZIP
+          if (registro && sinAccesoAlArchivo(registro)) return null;
+          if (registro) throw errorDescarga(registro);
+        }
         const { data, error } = await sb.storage.from(it.deposito).download(it.path);
         return error || !data ? null : data.arrayBuffer();
       },
@@ -928,6 +990,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return { registros: Number(r.registros ?? 0), kb: Number(r.kb ?? 0) };
       },
       async urlRespaldo(nombre) {
+        const registro = await registrarDescarga(sb, 'respaldos', nombre);
+        if (registro) throw errorDescarga(registro);
         const { data, error } = await sb.storage
           .from('respaldos')
           .createSignedUrl(nombre, 120, { download: nombre });
@@ -1070,6 +1134,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         if (error) throw errorRequerimiento(error);
       },
       async urlSoporte(path) {
+        const registro = await registrarDescarga(sb, 'soportes', path);
+        if (registro) throw errorDescarga(registro);
         const { data, error } = await sb.storage.from('soportes').createSignedUrl(path, 300);
         if (error) throw new ErrorDatos('otro', error.message);
         return data.signedUrl;

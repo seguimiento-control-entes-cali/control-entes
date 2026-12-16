@@ -29,6 +29,23 @@ const ESTILO_FILA: Record<number, number> = {
 };
 /** Anchos de la plantilla (A … S), para calcular el alto de cada fila. */
 const ANCHO = [1, 13, 53, 25, 34, 34, 11, 18, 15, 15, 32, 38, 16, 16, 23, 21, 42, 30, 12];
+/**
+ * Bloque oficial de firmas de la plantilla (versión del 24-feb-2025), filas 41 a 46:
+ * 41 espacio para la firma · 42 raya (B42) donde va el NOMBRE del representante legal · 43 rótulo B43:C43
+ * 44 espacio · 45 raya B45:C45 donde va el NOMBRE del ordenador del gasto · 46 rótulo B46:C46.
+ * Se conserva tal cual (estilos, alturas y uniones) y se baja debajo de la última fila del plan.
+ */
+export const FILAS_FIRMAS = { desde: 41, hasta: 46, nombreRepresentante: 42, nombreOrdenador: 45 } as const;
+/** Rótulos oficiales de las dos firmas (celdas B43 y B46 de la plantilla), sin el salto de línea final de B43. */
+export const ROTULO_FIRMA_REPRESENTANTE =
+  'Nombre y firma del representante legal del sujeto de la Vigilancia y Control Fiscal';
+export const ROTULO_FIRMA_ORDENADOR =
+  'Nombre y firma del ordenador del gasto del organismo, secretaría, unidad, departamento, entidad o Anexidad';
+/** Nombres que se escriben encima de cada rótulo de firma. */
+export interface FirmantesPM01 {
+  representante?: string | null;
+  ordenador?: string | null;
+}
 /** Celdas de la cabecera que llevan datos del plan. */
 const CABECERA = ['D5', 'B6', 'D7', 'B8', 'E8'];
 /** Fórmulas de la plantilla: se deja la fórmula y se guarda el valor calculado (Excel recalcula al abrir). */
@@ -56,6 +73,12 @@ function celdaXml(ref: string, s: number | null, c: XLSX.CellObject | undefined)
   return `<c r="${ref}"${est} t="inlineStr"><is><t xml:space="preserve">${esc(String(c.v))}</t></is></c>`;
 }
 
+/** Mueve una fila de la plantilla a otra posición (número de la fila y referencia de cada celda). */
+function moverFila(fila: string, desde: number, hasta: number): string {
+  return fila
+    .replace(new RegExp(`<row r="${desde}"`), `<row r="${hasta}"`)
+    .replace(new RegExp(`(<c r="[A-Z]+)${desde}"`, 'g'), (_t, inicio: string) => `${inicio}${hasta}"`);
+}
 /** Reemplaza una celda existente de la plantilla conservando su estilo. */
 function ponerCelda(xml: string, ref: string, c: XLSX.CellObject | undefined): string {
   const re = new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>.*?</c>)`, 's');
@@ -94,9 +117,16 @@ function estiloConFormato(estilos: string, base: number, numFmtId: number): { xm
 
 /**
  * Llena la plantilla oficial con la hoja que arma hojaPM01 y devuelve el .xlsx listo para descargar.
+ * Las firmas son las de la plantilla (FILAS_FIRMAS), una debajo de la otra, con el nombre de cada firmante encima
+ * de su rótulo: arriba el representante legal (el Alcalde) y abajo el ordenador del gasto (el secretario).
  * @param base bytes de plantillas/FORMATO_202001_PM_CGSC_base.xlsx
  */
-export function llenarPlantillaPM01(X: SheetJS, base: Uint8Array, ws: Hoja): Uint8Array {
+export function llenarPlantillaPM01(
+  X: SheetJS,
+  base: Uint8Array,
+  ws: Hoja,
+  firmantes: FirmantesPM01 = {}
+): Uint8Array {
   const z = X.CFB.read(base, { type: 'array' });
   const indice = (p: string) => z.FullPaths.findIndex((x: string) => x.endsWith('/' + p));
   const entrada = (p: string) => {
@@ -119,10 +149,13 @@ export function llenarPlantillaPM01(X: SheetJS, base: Uint8Array, ws: Hoja): Uin
   for (const ref of [...CABECERA, ...FORMULAS]) hoja = ponerCelda(hoja, ref, ws[ref] as XLSX.CellObject);
 
   // Filas 12 en adelante: fuera las de la plantilla, salvo el cuadro «Rangos de calificación» (T a Y, filas 12-14)
+  // y el bloque oficial de firmas (filas 41 a 46), que se baja debajo del plan
   const conservar = new Map<number, string[]>();
+  const firmasPlantilla = new Map<number, string>();
   hoja = hoja.replace(/<row r="(\d+)"[^>]*?(?:\/>|>(.*?)<\/row>)/gs, (fila, n: string, cuerpo?: string) => {
     const r = Number(n);
     if (r < 12) return fila;
+    if (r >= FILAS_FIRMAS.desde && r <= FILAS_FIRMAS.hasta) firmasPlantilla.set(r, fila);
     if (r <= 14 && cuerpo)
       conservar.set(
         r,
@@ -133,52 +166,68 @@ export function llenarPlantillaPM01(X: SheetJS, base: Uint8Array, ws: Hoja): Uin
     return '';
   });
 
-  // Filas nuevas con los datos (de la hoja que arma hojaPM01). Las firmas empiezan en la fila de la raya.
+  for (let r = FILAS_FIRMAS.desde; r <= FILAS_FIRMAS.hasta; r++)
+    if (!firmasPlantilla.has(r))
+      throw new Error('La plantilla del Formato PM_01 no trae el bloque de firmas.');
+
+  // Filas nuevas con los datos del plan (de la hoja que arma hojaPM01; las firmas no vienen en ella)
   const rango = X.utils.decode_range(ws['!ref'] ?? 'A1:A1');
-  const valor = (r: number, c: number) =>
-    (ws[X.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined)?.v;
-  let firmas = rango.e.r + 1;
-  for (let r = 11; r <= rango.e.r; r++)
-    if (typeof valor(r, 1) === 'string' && /^_{5,}/.test(valor(r, 1) as string)) {
-      firmas = r;
-      break;
-    }
   const filas: string[] = [];
-  for (let r = 11; r <= rango.e.r; r++) {
-    const delPlan = r < firmas;
+  // Filas del plan: de la 12 a la última de la hoja (al menos la 14: las filas 12 a 14 llevan el cuadro
+  // «Rangos de calificación»); las vacías quedan con la cuadrícula de la plantilla
+  const ultimaDelPlan = Math.max(14, rango.e.r + 1);
+  for (let r = 11; r < ultimaDelPlan; r++) {
     const celdas: string[] = [];
     const textos: { c: number; t: string }[] = [];
     for (let c = 1; c <= 18; c++) {
       const ref = X.utils.encode_cell({ r, c });
       const cel = ws[ref] as XLSX.CellObject | undefined;
-      if (!delPlan && (cel?.v == null || cel.v === '')) continue;
-      celdas.push(celdaXml(ref, delPlan ? (c === 18 ? est.id : (ESTILO_FILA[c] ?? 16)) : null, cel));
+      celdas.push(celdaXml(ref, c === 18 ? est.id : (ESTILO_FILA[c] ?? 16), cel));
       if (typeof cel?.v === 'string') textos.push({ c, t: cel.v });
     }
     const n = r + 1;
     const extra = conservar.get(n) ?? [];
-    if (!celdas.length && !extra.length) continue;
     filas.push(
-      `<row r="${n}" spans="1:25" ht="${delPlan ? alto(textos) : 18}" customHeight="1">${celdas.join('')}${extra.join('')}</row>`
+      `<row r="${n}" spans="1:25" ht="${alto(textos)}" customHeight="1">${celdas.join('')}${extra.join('')}</row>`
     );
   }
-  for (const n of [12, 13, 14])
-    if (!filas.some(f => f.startsWith(`<row r="${n}"`)) && conservar.get(n)?.length)
-      filas.push(
-        `<row r="${n}" spans="1:25" ht="18" customHeight="1">${(conservar.get(n) ?? []).join('')}</row>`
-      );
+  // Bloque oficial de firmas, justo debajo del plan (en la plantilla empieza en la fila siguiente a la última de datos)
+  const desplazar = ultimaDelPlan + 1 - FILAS_FIRMAS.desde;
+  const nombres: Record<number, string> = {
+    [FILAS_FIRMAS.nombreRepresentante]: (firmantes.representante ?? '').trim(),
+    [FILAS_FIRMAS.nombreOrdenador]: (firmantes.ordenador ?? '').trim()
+  };
+  for (let r = FILAS_FIRMAS.desde; r <= FILAS_FIRMAS.hasta; r++) {
+    const n = r + desplazar;
+    let fila = moverFila(firmasPlantilla.get(r) as string, r, n);
+    if (nombres[r]) fila = ponerCelda(fila, `B${n}`, { t: 's', v: nombres[r] });
+    filas.push(fila);
+  }
+  const finHoja = FILAS_FIRMAS.hasta + desplazar;
   filas.sort((a, b) => Number(grupo(/r="(\d+)"/, a)) - Number(grupo(/r="(\d+)"/, b)));
   hoja = hoja.replace('</sheetData>', filas.join('') + '</sheetData>');
 
-  // Uniones: las de la cabecera de la plantilla + rangos de calificación + las de cada hallazgo
+  // Uniones: las de la cabecera de la plantilla + rangos de calificación + las de las firmas (bajadas) + las de
+  // cada hallazgo. Sin repetidas: Excel ofrece «reparar» un libro con uniones repetidas (hallazgo V-2).
   const propias = (ws['!merges'] ?? []).filter(m => m.s.r >= 11).map(m => X.utils.encode_range(m));
   hoja = hoja.replace(/<mergeCells count="\d+">(.*?)<\/mergeCells>/s, (_t, cuerpo: string) => {
-    const deLaPlantilla = (cuerpo.match(/<mergeCell ref="([^"]+)"\/>/g) ?? [])
-      .map(m => grupo(/ref="([^"]+)"/, m))
-      .filter(
-        ref => numFila(ref.split(':')[0] ?? '') < 12 || ['U12:V12', 'U13:V13', 'U14:V14'].includes(ref)
+    const deLaPlantilla = (cuerpo.match(/<mergeCell ref="([^"]+)"\/>/g) ?? []).map(m =>
+      grupo(/ref="([^"]+)"/, m)
+    );
+    const cabecera = deLaPlantilla.filter(
+      ref => numFila(ref.split(':')[0] ?? '') < 12 || ['U12:V12', 'U13:V13', 'U14:V14'].includes(ref)
+    );
+    const deFirmas = deLaPlantilla
+      .filter(ref =>
+        ref.split(':').every(x => numFila(x) >= FILAS_FIRMAS.desde && numFila(x) <= FILAS_FIRMAS.hasta)
+      )
+      .map(ref =>
+        ref
+          .split(':')
+          .map(x => grupo(/^([A-Z]+)/, x) + (numFila(x) + desplazar))
+          .join(':')
       );
-    const todas = [...deLaPlantilla, ...propias];
+    const todas = [...new Set([...cabecera, ...deFirmas, ...propias])];
     return `<mergeCells count="${todas.length}">${todas.map(r => `<mergeCell ref="${r}"/>`).join('')}</mergeCells>`;
   });
   // Formatos condicionales sobrantes de la plantilla (filas 12 en adelante)
@@ -186,7 +235,7 @@ export function llenarPlantillaPM01(X: SheetJS, base: Uint8Array, ws: Hoja): Uin
     /<conditionalFormatting sqref="([A-Z]+)(\d+)[^"]*">.*?<\/conditionalFormatting>/gs,
     (cf, _c, f: string) => (Number(f) >= 12 ? '' : cf)
   );
-  hoja = hoja.replace(/<dimension ref="[^"]+"\/>/, `<dimension ref="A1:Y${Math.max(14, rango.e.r + 1)}"/>`);
+  hoja = hoja.replace(/<dimension ref="[^"]+"\/>/, `<dimension ref="A1:Y${finHoja}"/>`);
   escribir('xl/worksheets/sheet1.xml', hoja);
 
   const salida = X.CFB.write(z, { type: 'array', fileType: 'zip', compression: true }) as unknown;

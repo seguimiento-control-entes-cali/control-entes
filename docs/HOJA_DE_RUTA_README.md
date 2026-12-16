@@ -79,7 +79,7 @@ Mientras tanto: **cifrar la copia de Supabase** (diaria) (P27), **no guardar el 
 personales innecesarios (P12) y **revisar si hay datos sensibles** en el texto libre y en los PDF de esta aplicación (P16).
 
 ### 1.4 Documentos de la Fase 1
-Política de tratamiento, aviso de privacidad, RNBD, contratos con encargados (P1 a P7): los lleva Jurídica y avanzan **en
+Política de tratamiento, aviso de privacidad, RNBD, contratos con encargados (P1 a P7): los revisa DATIC y avanzan **en
 paralelo**; no dependen del código.
 
 ### Fase 1 termina cuando
@@ -174,7 +174,7 @@ la base y se rotan las claves.
 1. ~~¿La Fase 2 la construimos nosotros o sigue para DATIC?~~ **Respondida 1-dic-2026: la construimos nosotros.**
 2. ~~¿Cuántos usuarios simultáneos?~~ **Respondida 1-dic-2026: unos 80 hoy.** **Meta decidida el 8-dic-2026: 240 simultáneos** (Erika).
 3. ¿Estás de acuerdo con que la base conserve llaves, restricciones, RLS y auditoría (sección 2.1)?
-4. ¿Quién aprueba el cifrado y el criterio de seguridad por parte de la Alcaldía (Jurídica, DATIC)?
+4. ¿Quién aprueba el cifrado y el criterio de seguridad por parte de la Alcaldía (DATIC)?
 5. ¿Dónde se instala el backend? El definitivo lo decide DATIC (D-19). **Mientras tanto (Erika, 8-dic-2026): en un alojamiento nuestro** (P-15 de `backend/PREGUNTAS_ABIERTAS.md`).
 6. ~~¿Se actualiza `CLAUDE.md`?~~ **Respondida 1-dic-2026: actualizado** (secciones «Backend» y «NO ALUCINAR»).
 

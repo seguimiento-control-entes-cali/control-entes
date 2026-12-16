@@ -52,6 +52,8 @@ _SQL_CORREO_DISCIPLINARIO: Final = "update public.config set correo_disciplinari
 _SQL_RESUMEN_ACTIVO: Final = "update public.config set resumen_activo = $1 where id = 1 returning id"
 _SQL_AVISOS_ACTIVO: Final = "update public.config set avisos_activo = $1 where id = 1 returning id"
 _SQL_AVISOS_COPIA: Final = "update public.config set avisos_copia_correo = $1 where id = 1 returning id"
+_SQL_FIRMANTE_NOMBRE: Final = "update public.config set firmante_planes_nombre = $1 where id = 1 returning id"
+_SQL_FIRMANTE_CARGO: Final = "update public.config set firmante_planes_cargo = $1 where id = 1 returning id"
 _SQL_REGISTRAR_ERROR: Final = "select public.registrar_error_app($1, $2::jsonb)"
 _SQL_EVENTOS: Final = (
     "select e.id, e.created_at, e.origen, e.nivel, e.mensaje, e.detalle::text as detalle, e.usuario"
@@ -114,6 +116,10 @@ class RepositorioSistemaBd:
                     hechos.append(await bd.fetchval(_SQL_AVISOS_ACTIVO, cambios.avisos_activo))
                 if cambios.avisos_copia_correo is not None:
                     hechos.append(await bd.fetchval(_SQL_AVISOS_COPIA, cambios.avisos_copia_correo))
+                if cambios.firmante_planes_nombre is not None:
+                    hechos.append(await bd.fetchval(_SQL_FIRMANTE_NOMBRE, cambios.firmante_planes_nombre))
+                if cambios.firmante_planes_cargo is not None:
+                    hechos.append(await bd.fetchval(_SQL_FIRMANTE_CARGO, cambios.firmante_planes_cargo))
                 if any(h is None for h in hechos):
                     # La política no dejó actualizar la fila: se deshace todo lo de esta petición.
                     raise SinPermiso(MENSAJE_SIN_PERMISO_CONFIG)

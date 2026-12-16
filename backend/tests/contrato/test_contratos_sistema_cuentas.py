@@ -92,6 +92,8 @@ def test_entrada_de_configuracion_es_lo_que_edita_la_3_0() -> None:
         "resumen_activo",
         "avisos_activo",
         "avisos_copia_correo",
+        "firmante_planes_nombre",  # script 43 (FirmantePlanes, PantallaConfiguracion.tsx)
+        "firmante_planes_cargo",
     }
     assert not modelo.get("required")
     assert modelo.get("additionalProperties") is False

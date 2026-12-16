@@ -18,7 +18,14 @@ PRUEBAS.push('soporte-path-propio-47.test.mjs'); // script 47: el PDF que se reg
 PRUEBAS.push('activar-solo-por-funcion-48.test.mjs'); // script 48: una cuenta inactiva solo se activa por la función gestion-cuentas (O1, PGlite)
 PRUEBAS.push('politicas-rls-rapidas-49.test.mjs'); // script 49: políticas RLS con (select …), una llamada por consulta y no por fila (B-44, PGlite)
 PRUEBAS.push('cifrado-celular-42.test.mjs'); // script 42: cifrado del celular en modo compatible (clave en Vault, telefono_de, disparadores; PGlite)
+PRUEBAS.push('registrar-suscripcion-43.test.mjs'); // script 43: registrar la suscripción con nombre y cargo de quien firmó (PGlite)
+PRUEBAS.push('integridad-planes-50.test.mjs'); // script 50: integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2; PGlite)
+PRUEBAS.push('suscripcion-dos-firmas-51.test.mjs'); // script 51: suscripción de un PM_01 con las dos firmas y el plan firmado (PGlite)
+PRUEBAS.push('auditoria-configuracion-52.test.mjs'); // script 52: los cambios de Configuración quedan en la auditoría encadenada (S-3, PGlite)
+PRUEBAS.push('registro-descargas-53.test.mjs'); // script 53: registro auditado de descargas con las reglas de lectura de cada depósito (S-3, PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
+PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
+PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
 
 let fallas = 0;
 for (const TZ of ZONAS) {

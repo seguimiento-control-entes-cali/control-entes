@@ -54,6 +54,7 @@ router = APIRouter(prefix="/api/v1/sistema", tags=["sistema"])
 LARGO_MENSAJE_ERROR: Final = 2000
 TAMANO_DETALLE_ERROR: Final = 8 * 1024
 LARGO_CORREO: Final = 254
+LARGO_FIRMANTE: Final = 200  # config_firmante_planes_largo (supabase/43_registrar_suscripcion.sql)
 # Límites de frecuencia por usuario, en esta copia del backend (P-10, como core/limite_frecuencia.py).
 INTERVALO_RESPALDO_S: Final = 60.0
 INTERVALO_RESUMEN_S: Final = 30.0
@@ -75,6 +76,8 @@ class ConfiguracionGeneralRespuesta(BaseModel):
     avisos_copia_correo: str | None = None
     avisos_ultimo: str | None = None
     avisos_ultimo_detalle: str | None = None
+    firmante_planes_nombre: str | None = None
+    firmante_planes_cargo: str | None = None
 
 
 class CambiosConfiguracionEntrada(BaseModel):
@@ -87,6 +90,9 @@ class CambiosConfiguracionEntrada(BaseModel):
     resumen_activo: bool | None = None
     avisos_activo: bool | None = None
     avisos_copia_correo: Annotated[str, Field(max_length=LARGO_CORREO)] | None = None
+    # Script 43: firmante por defecto de los planes (mismos topes que la base: 200 caracteres)
+    firmante_planes_nombre: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
+    firmante_planes_cargo: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
 
 
 class ErrorAppEntrada(BaseModel):
@@ -239,6 +245,8 @@ async def guardar_configuracion(
         resumen_activo=cuerpo.resumen_activo,
         avisos_activo=cuerpo.avisos_activo,
         avisos_copia_correo=cuerpo.avisos_copia_correo,
+        firmante_planes_nombre=cuerpo.firmante_planes_nombre,
+        firmante_planes_cargo=cuerpo.firmante_planes_cargo,
     )
     limpio = casos.revisar_configuracion(cambios)  # antes de abrir la base: un dato malo es 422 siempre
     await casos.guardar_configuracion(_repositorio(request, contexto), limpio)

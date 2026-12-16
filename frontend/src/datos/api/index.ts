@@ -53,6 +53,7 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
     'enviarFormulacion',
     'revisarFormulacion',
     'marcarSia',
+    'cargarPlanFirmado',
     'restaurar'
   ],
   sistema: ['registrarError', 'guardar', 'probarResumen', 'crearRespaldo', 'marcarRevisado'],
@@ -384,6 +385,15 @@ export function datosApi(c: ClienteApi): DatosApi {
           json: { fecha }
         });
         return Number(r.hallazgos ?? 0);
+      },
+      // Script 51: el PDF firmado viaja como cuerpo y el ordenador del gasto en la dirección; la ruta y la huella las
+      // pone el backend (aplicacion/plan_firmado.py), que llama a pm_cargar_plan_firmado
+      async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
+        const r = await c.pedir<{ id: string }>('POST', `/planes/${id(planId)}/plan-firmado`, {
+          consulta: { ordenador_gasto: ordenadorGasto },
+          binario: { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' }
+        });
+        return String(r.id);
       },
       async buscarInforme(contraloria, numero) {
         const filas = await oVacio(

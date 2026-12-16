@@ -98,6 +98,7 @@ describe('inventario de archivos', () => {
         const q = { select: () => q, range: () => Promise.resolve({ data: filas[t] ?? [], error: null }) };
         return q;
       },
+      rpc: () => Promise.resolve({ data: 1, error: null }),
       storage: {
         from: (b: string) => ({
           download: (p: string) =>
