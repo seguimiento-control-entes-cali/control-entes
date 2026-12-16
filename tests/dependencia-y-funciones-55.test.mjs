@@ -41,7 +41,8 @@ const U = {
   alcalde: ['00000000-0000-4000-8000-000000005503', 'alcalde', null],
   secA: ['00000000-0000-4000-8000-000000005504', 'secretario', 'A'],
   enlA: ['00000000-0000-4000-8000-000000005505', 'enlace', 'A'],
-  secB: ['00000000-0000-4000-8000-000000005506', 'secretario', 'B']
+  secB: ['00000000-0000-4000-8000-000000005506', 'secretario', 'B'],
+  secC: ['00000000-0000-4000-8000-000000005507', 'secretario', 'C']
 };
 const correo = uid => `${uid.slice(-4)}.ficticio@ficticio.test`;
 const id = s => `00000000-0000-4000-8000-${String(s).padStart(12, '0')}`;
@@ -110,7 +111,7 @@ async function como(d, quien, sql, guardar = false) {
   await d.exec('begin');
   try {
     if (quien !== 'sql') {
-      await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U[quien][0]]);
+      await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [U[quien === 'adminSinMfa' ? 'admin' : quien][0]]);
       await d.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ aal: quien === 'admin' ? 'aal2' : 'aal1' })]);
       await d.exec('set local role authenticated');
     }
@@ -167,6 +168,25 @@ async function parteA(d, con55) {
     eq(await como(d, quien, poner(V1, `descripcion = 'corregida'`)), 1, `${quien} sigue corrigiendo el texto de un hallazgo validado`);
     for (const h of [BO, DE]) eq(await como(d, quien, poner(h, `dependencia_id = ${C}, descripcion = 'corregida'`)), 1, `${quien} la asigna en borrador o devuelto, como antes`);
   }
+  // Ninguna otra columna de la tabla se puede cambiar de paso (recorre todas: si se agrega una, también queda cubierta)
+  const columnas = (
+    await d.query(`select attname as c, format_type(atttypid, null) as t from pg_attribute where attrelid = 'public.pm_hallazgos'::regclass
+      and attnum > 0 and not attisdropped and attname not in ('dependencia_id', 'updated_at') order by attnum`)
+  ).rows;
+  const otro = { uuid: 'gen_random_uuid()', text: `'otro valor'`, 'text[]': `'{otro}'`, jsonb: `'{"otro": 1}'`, date: `'2001-01-01'`, numeric: '77', integer: '77',
+    'timestamp with time zone': `'2001-01-01'` };
+  for (const { c, t } of columnas) {
+    ok(t in otro, `tipo conocido: ${c} (${t})`);
+    const r = await como(d, 'ci', poner(V1, `dependencia_id = ${A}, ${c} = ${otro[t]}`));
+    ok(typeof r === 'string' && (c === 'plan_id' || !con55 || r === M.solo || /^El (estado de la formulación|análisis de causa)/.test(r)), `completar y cambiar ${c} de paso se rechaza: ${r}`);
+  }
+  // «Insertar o actualizar» (upsert de la API) pasa por la misma regla
+  const upsert = texto => `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id) values ('${V1}', '${PLAN}', '1', '${texto}', ${A})
+    on conflict (id) do update set numero = excluded.numero, descripcion = excluded.descripcion, dependencia_id = excluded.dependencia_id returning 1`;
+  eq(await como(d, 'ci', upsert('ficticio')), si(1), 'upsert que solo completa');
+  eq(await como(d, 'ci', upsert('otro texto')), si(M.solo), 'upsert que además cambia el texto');
+  eq(await como(d, 'ci', poner(V1, `dependencia_id = ${A}, created_at = now() + interval '1 day'`)), si(M.solo), 'tampoco cambia la fecha de creación');
+  eq(await como(d, 'adminSinMfa', poner(V1, `dependencia_id = ${A}`)), 0, 'el Super administrador sin segundo factor no la completa');
   // Nadie más, ni con acciones propias en el hallazgo
   for (const quien of ['secA', 'enlA', 'secB', 'alcalde']) eq(await como(d, quien, poner(V1, `dependencia_id = ${A}`)), 0, `${quien} no la completa (RLS)`);
   // La guarda por sí sola, sin la RLS de por medio
@@ -197,6 +217,22 @@ async function guardadoA(d) {
   eq(await uno(d, 'select count(*)::int as v from public.audit_log'), aud + 1, 'una sola fila de auditoría');
   eq(await como(d, 'ci', poner(V1, `dependencia_id = ${B}`)), M.dep, 'una vez puesta, ya no se cambia');
   ok([0, M.texto].includes(await como(d, 'secA', poner(V1, `causa_raiz = 'x'`))), 'la dependencia sigue sin poder cambiar un hallazgo validado');
+  // Lo único que gana una dependencia sin acciones es VER el plan y su hallazgo: no puede cambiar nada
+  const intentos = [
+    `select 1 from public.pm_planes where id = '${PLAN}'`, `select 1 from public.pm_hallazgos where plan_id = '${PLAN}'`, `select 1 from public.pm_acciones where plan_id = '${PLAN}'`,
+    poner(V3, `causa_raiz = 'x'`), poner(V3, 'dependencia_id = null'), `delete from public.pm_hallazgos where id = '${V3}' returning 1`,
+    `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+       values ('${PLAN}', '${V3}', ${d.DEP.C}, 'x', '2026-02-01', '2026-12-31') returning 1`,
+    `select public.pm_enviar_formulacion('${V3}') as v`, `update public.pm_planes set observaciones = 'x' where id = '${PLAN}' returning 1`
+  ];
+  const puede = async () => {
+    const r = [];
+    for (const sql of intentos) r.push(await como(d, 'secC', sql));
+    return r.map(x => (typeof x === 'number' ? x : 'rechazado'));
+  };
+  eq(await puede(), [0, 0, 0, 0, 0, 0, 'rechazado', 'rechazado', 0], 'antes de completarla no ve ni cambia nada');
+  eq(await como(d, 'admin', poner(V3, `dependencia_id = ${d.DEP.C}`), true), 1, 'el Super administrador la completa en un hallazgo sin acciones');
+  eq(await puede(), [1, 1, 0, 'rechazado', 'rechazado', 0, 'rechazado', 'rechazado', 0], 'después solo ve el plan y su hallazgo');
   eq(await como(d, 'admin', 'select ok as v from public.verificar_cadena_auditoria()'), true, 'la cadena de auditoría sigue íntegra');
 }
 
