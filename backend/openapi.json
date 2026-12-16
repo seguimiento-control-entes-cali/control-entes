@@ -2964,7 +2964,7 @@
       },
       "HallazgoNuevo": {
         "additionalProperties": false,
-        "description": "``VentanaHallazgo`` al crear (``Formularios.tsx``). ``dependencia_id``: la dependencia que lo formula; la base admite\nnulo (``18:11``) y la ventana la pide siempre.",
+        "description": "``VentanaHallazgo`` al crear (``Formularios.tsx``). ``dependencia_id``: la dependencia que lo formula; la base\nadmite nulo (``18:11``) y la ventana la pide siempre.",
         "properties": {
           "causa": {
             "maxLength": 50000,
