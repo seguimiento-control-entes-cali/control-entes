@@ -621,9 +621,10 @@ export function VentanaHallazgo({
             <div key={x}>{x}</div>
           ))}
           {siguen.length > 0 && depNueva != null && (
-            <label style={{ display: 'block', marginTop: 4 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <input
                 type="checkbox"
+                style={{ width: 'auto', flex: 'none' }}
                 checked={pasarAcciones}
                 onChange={e => setPasarAcciones(e.target.checked)}
               />{' '}
