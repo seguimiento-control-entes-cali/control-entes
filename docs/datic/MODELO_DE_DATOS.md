@@ -6,20 +6,22 @@ diciembre de 2026.
 Este documento describe la base de datos tal como la dejan los scripts del repositorio. Reemplaza, para DATIC, a
 `docs/MODELO_DE_DATOS.md` (más antiguo y sin diagrama). **Estado al 16 de diciembre de 2026.**
 
-**Alcance.** La huella vigente del esquema (scripts 01 a 53) cuenta 28 tablas, 3 vistas, 83 índices, 339 columnas,
-62 funciones, 54 disparadores, 62 políticas, 127 restricciones, 71 permisos sobre tablas y 96 de ejecución de
+**Alcance.** La huella vigente del esquema (scripts 01 a 54, sin el 42) cuenta 28 tablas, 3 vistas, 83 índices, 339 columnas,
+62 funciones, 54 disparadores, 62 políticas, 127 restricciones, 71 permisos sobre tablas y 74 de ejecución de
 funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
-tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 53 está
+tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 54 está
 resumido en la sección 2.1.
 
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen 50 scripts, del `01` al `53`, sin el
-  `11` (datos reales), el `35` (reservado) ni el `42`. Listado: `ls supabase/`.
+  idempotente y con verificación al final. Existen 52 scripts, del `01` al `54`, sin el
+  `11` (datos reales) ni el `35` (reservado). El `42` (cifrado del celular) agrega a `dependencias`, `directorio` y
+  `notificaciones` las columnas `telefono_cifrado` y `telefono_huella`, pero no va en el instalador ni en la huella del
+  esquema, porque necesita el secreto de Vault: ver `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`. Listado: `ls supabase/`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts (`scripts/generar-instalador.mjs`; no se edita
-  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41, 43-53; no contiene el 11 (datos reales), el 15
-  (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`) (`supabase/00_instalar_todo.sql`).
+  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41 y 43-54; no contiene el 11 (datos reales), el 15
+  (ya no hace nada), el 21, 25 y 38 (programan tareas con `pg_cron`) ni el 42 (necesita el secreto de Vault) (`supabase/00_instalar_todo.sql`).
 - **Los nombres, tipos, llaves, índices, disparadores, funciones y políticas de las tablas de abajo se tomaron de
   `supabase/huella_esquema.json`**, la «huella» del esquema `public`: `npm run bd:huella` instala el `00` en un
   PostgreSQL local en memoria (PGlite) y corre la consulta de solo lectura `supabase/consultas/huella_esquema.sql`
@@ -45,14 +47,14 @@ resumido en la sección 2.1.
 | Disparadores (`triggers`)                                       | 54       | Más 1 sobre `auth.users` (`on_auth_user_created`, `supabase/01_schema.sql`), fuera de `public`. |
 | Políticas RLS                                                   | 62       | Más 13 políticas sobre `storage.objects` (archivos), ver §7.                                       |
 | Permisos sobre tablas (`anon`, `authenticated`, `service_role`) | 71       | Detalle en la huella (`permisos_tablas`).                                                          |
-| Permisos de ejecución de funciones                              | 96       | Detalle en la huella (`permisos_funciones`).                                                       |
+| Permisos de ejecución de funciones                              | 74       | Detalle en la huella (`permisos_funciones`).                                                       |
 
 Comando con el que se contaron (desde la raíz del repositorio):
 
 ```bash
 node -e "const h=require('./supabase/huella_esquema.json');for(const k of Object.keys(h))console.log(k,h[k].length)"
 # tablas 28 · vistas 3 · indices 83 · columnas 339 · funciones 62 · politicas 62 · disparadores 54
-# restricciones 127 · permisos_tablas 71 · permisos_funciones 96
+# restricciones 127 · permisos_tablas 71 · permisos_funciones 74
 node -e "const h=require('./supabase/huella_esquema.json');console.log(h.funciones.filter(f=>f.seguridad_definidor).length, h.restricciones.filter(r=>r.definicion.startsWith('FOREIGN KEY')).length)"
 # 36 33
 grep -c "policy [a-z_]* on storage.objects" supabase/00_instalar_todo.sql   # 15 líneas: 13 create + 2 alter
@@ -62,7 +64,7 @@ Cifra de `tipos.generados.ts`: el archivo de tipos de la 3.0 (`frontend/src/dato
 genera de los mismos scripts con PGlite y la integración continua revisa que esté
 al día (`tipos:bd:revisar`); por eso coincide con la huella. No se contó por separado.
 
-### 2.1 Qué agregan los scripts 43 y 45 a 53
+### 2.1 Qué agregan los scripts 43 y 45 a 54
 
 Cambios respecto del estado del script 44, tomados de la comparación de `supabase/huella_esquema.json` con la huella de ese
 estado (tablas 27→28, indices 77→83, columnas 327→339, funciones 53→62, disparadores 44→54, restricciones 122→127, políticas 60→62) y de la
@@ -80,6 +82,7 @@ lectura de cada script. No hay script 42.
 | 50 · integridad de los planes (`50_integridad_planes.sql`) | La dependencia solo cambia su análisis de causa y sus acciones; ningún hallazgo ni acción pasa a otro plan; la base pone la firma y la fecha de Control Interno; el documento que registra la dependencia debe ser un archivo suyo. | Ninguna. | `pm_hallazgos_integridad_guard()`, `pm_acciones_integridad_guard()` y `archivo_doc_integridad_guard()` (sin EXECUTE para PUBLIC, anon ni authenticated); reemplaza `pm_importar`. | `trg_pm_hallazgos_z50_integridad`, `trg_pm_acciones_z50_integridad` y `trg_archivo_doc_z50_integridad`. | Ninguno. |
 | 52 · auditoría de la configuración (`52_auditoria_configuracion.sql`) | Cada cambio de un ajuste de `config` queda en la auditoría; las marcas de las tareas automáticas no. | Ninguna. | Ninguna. | `trg_audit_config` y `trg_audit_config_upd` en `config`. | Ninguno. |
 | 53 · registro de descargas (`53_registro_descargas.sql`) | Quién descargó qué archivo y cuándo, solo si tiene permiso de leerlo. | Tabla `descargas`: `id`, `deposito`, `ruta`, `usuario`, `creado`. | `registrar_descarga(p_deposito, p_ruta)` y `descargas_sellar()`. | `trg_descargas_sellar` y `trg_audit_descargas` en `descargas`. | Políticas `descargas_leer` y `descargas_registrar`; índices `descargas_pkey`, `idx_descargas_objeto` e `idx_descargas_usuario_creado`. |
+| 54 · permisos mínimos (`54_permisos_minimos.sql`) | La sesión anónima no tiene permisos sobre tablas, vistas ni secuencias; las cuentas solo conservan los de datos, gobernados por la RLS. | Ninguna. | Ninguna nueva; 11 funciones de disparador quedan con `search_path` fijo y sin EXECUTE para PUBLIC, anon ni authenticated. | Ninguno. | Permisos por defecto de lo que cree `postgres`. |
 
 Las tablas, columnas, funciones y disparadores nuevos están en `supabase/huella_esquema.json`; los textos completos, en el
 script indicado de cada fila.
@@ -1482,7 +1485,7 @@ La tabla detalla las 53 funciones del estado del script 44; las 9 que agregan lo
 (las anteriores quedaron reemplazadas). Una función `security definer` se ejecuta con los permisos de su dueño; por eso
 las 33 fijan `search_path` (columna 4; verificado: 0 sin él) y las RPC revisadas (`cerrar_requerimiento`, `escalar_requerimiento`) revisan el rol con `current_rol()` antes de actuar (qué rol puede ejecutar cada una: `docs/datic/MATRIZ_PERMISOS_ROLES.md`). Las marcadas «RPC» son
 las que la app llama directamente (`sb.rpc(...)`); los permisos de ejecución por rol están en la huella
-(`permisos_funciones`, 96 filas).
+(`permisos_funciones`, 74 filas).
 
 | Función                                                                                                                                                  | Devuelve                                                                                                                                                              | `security definer` | `search_path` fijo             | Definición vigente (último script)               | Qué hace                                                                                                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
