@@ -1,6 +1,6 @@
 # Modelo de datos · Control de Entes
 
-Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
+Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
 del repositorio (`supabase/`). La versión detallada (tabla por tabla, columna por columna, con el script de origen de cada
 objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
@@ -20,7 +20,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 | Objeto                                  | Cantidad | Nota                                                                    |
 | --------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| Tablas                                  | **27**   | Todas con RLS activo (producción: 26, sin `pm_avisos`, a propósito)     |
+| Tablas                                  | **27**   | Todas con RLS activo. Producción: 27, con `descargas` y sin `pm_avisos`  |
 | Columnas                                | 334      |                                                                         |
 | Restricciones (PK, FK, únicas, `check`) | 124      | 27 llaves primarias y 33 llaves foráneas                                |
 | Índices                                 | 80       | Incluye los de llaves primarias y restricciones únicas                  |

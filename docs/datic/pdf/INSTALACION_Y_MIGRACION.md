@@ -1,6 +1,6 @@
 # Instalación y migración · Control de Entes
 
-Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
+Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
 variables y secretos necesita (solo nombres), las opciones de alojamiento, cómo trasladar los datos sin perder nada, y los
 respaldos.
 

@@ -1,6 +1,6 @@
 # Calidad y pruebas · Control de Entes
 
-Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
+Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Qué pruebas automáticas existen, cuántas son, cómo se
 controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDAD_Y_PRUEBAS.md` del repositorio.
 
 ## 1. Resumen

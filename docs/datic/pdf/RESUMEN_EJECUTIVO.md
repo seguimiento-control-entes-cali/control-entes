@@ -1,6 +1,6 @@
 # Resumen ejecutivo · Control de Entes
 
-Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 10 de diciembre de 2026**.
+Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 16 de diciembre de 2026**.
 
 Versión ejecutiva. La versión detallada y las evidencias están en el repositorio
 `seguimiento-control-entes-cali/control-entes` (GitHub, sin datos reales ni secretos), carpeta `docs/datic/` (incluye `ANEXO_EVIDENCIAS.md`).

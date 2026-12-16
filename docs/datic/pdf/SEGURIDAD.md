@@ -1,11 +1,11 @@
 # Seguridad · Control de Entes
 
-Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
+Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Cubre autenticación, roles y permisos, políticas RLS,
 archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 2012.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
 sus catálogos: 27 tablas en `public` con RLS activo, 73 políticas (60 de tablas y 13 de archivos), 4 depósitos y 47
-disparadores en `public` más 1 sobre `auth.users`. Producción tiene 26 tablas (sin `pm_avisos`, a propósito) y no tiene el
+disparadores en `public` más 1 sobre `auth.users`. Producción tiene 27 tablas (con `descargas` y sin `pm_avisos`, a propósito) y no tiene el
 rol `ce_app` del backend.
 
 ## 0. Resumen en una página
@@ -133,7 +133,7 @@ huella SHA-256.
 | ------------------------------------------------------ | ------------------------------------------------------- | ------------------------- |
 | Dirección y **clave publicable** (`sb_publishable_…`)  | Construcción de la 3.0                                  | Sí: es pública por diseño |
 | `SUPABASE_SERVICE_ROLE_KEY` (salta la RLS)             | Secretos de las funciones y de GitHub Actions           | No                        |
-| `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones                               | No                        |
+| `RESUMEN_CLAVE`, `RESPALDO_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS` | Secretos de las funciones                               | No                        |
 | `ce_proyecto_url`, `ce_resumen_clave`                  | Bóveda (Vault) de Supabase, para las tareas programadas | No                        |
 | `RESPALDO_CLAVE_CIFRADO`                               | Secreto de GitHub Actions (cifra la copia externa)      | No                        |
 | `CE_BD_URL` (backend, rol `ce_app`)                    | Entorno del servidor del backend                        | No; solo el nombre        |
@@ -147,12 +147,12 @@ entre al repositorio.
 
 `audit_log` guarda tabla, registro, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a». Cada
 eslabón incluye la huella SHA-256 del anterior; un candado serializa las escrituras. Disparadores impiden `UPDATE`, `DELETE`
-y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción: 513 filas y 0
+y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción: 515 filas y 0
 eslabones rotos.
 
 ### 6.2 Qué se audita
 
-21 tablas tienen disparador de auditoría.
+23 tablas tienen disparador de auditoría, entre ellas la configuración y el registro de descargas.
 
 ### 6.3 El celular, oculto
 

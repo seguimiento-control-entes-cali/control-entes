@@ -1,7 +1,6 @@
 # Arquitectura · Control de Entes
 
-Expediente técnico para DATIC · Estado al 10 de diciembre de 2026. Describe la aplicación tal como está en el repositorio
-(rama del expediente).
+Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
 
 ## 1. Vista general
 
