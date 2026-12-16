@@ -68,6 +68,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     sin_espacios,
     txt,
 )
+from control_entes.modules.planes.dominio.escrituras import MENSAJE_SIN_PERMISO
 from control_entes.modules.planes.infraestructura.archivos_almacen import ArchivosDePlanes
 from control_entes.modules.planes.infraestructura.avances_documentos_bd import RepositorioAvancesDocumentosBd
 
@@ -346,6 +347,9 @@ async def descargar_archivo(
 ) -> Response:
     if not ruta_valida(path):
         raise ErrorApi(422, MENSAJE_RUTA_INVALIDA, Codigo.DATOS_INVALIDOS)
+    if uso == "verificacion" and contexto.rol is not Rol.ADMIN:
+        # Entrega el archivo sin registrar la descarga: solo para quien tiene la pantalla que verifica las huellas
+        raise ErrorApi(403, MENSAJE_SIN_PERMISO, Codigo.SIN_PERMISO)
     contenido = await casos.descargar_archivo(
         _descargas(request, contexto), _archivos(request, contexto), deposito, path, uso
     )

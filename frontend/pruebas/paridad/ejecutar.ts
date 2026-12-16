@@ -5,6 +5,7 @@ import { crearClienteApi, FalloBackend } from '../../src/datos/api/cliente';
 import { datosApi, ESCRITURAS, type DatosApi } from '../../src/datos/api';
 import { ErrorDatos } from '../../src/datos/contratos';
 import { crearClienteSupabase, datosSupabase, tokenDeAcceso } from '../../src/datos/supabase';
+import aceptadas from './aceptadas.json';
 import { Comparador, ordenarFilas, type Diferencia, type Ordenar } from './comparar';
 import { escenario, type Entrada, type Grupo, type Memoria, type Paso } from './escenario';
 import { REGLAS, SOLO_RECHAZOS, type Regla } from './tolerancias';
@@ -212,8 +213,43 @@ function reglaDe(c: Omit<Comparacion, 'regla'>): Regla | undefined {
       (!r.directo || r.directo.test(c.directo)) &&
       (!r.api || r.api.test(c.api)) &&
       (!r.ruta || c.diferencias.every(x => r.ruta?.test(x.ruta))) &&
-      (!r.porque || c.diferencias.every(x => r.porque?.test(x.motivo)))
+      (!r.porque || c.diferencias.every(x => r.porque?.test(x.motivo))) &&
+      (!r.valores || c.diferencias.every(x => r.valores?.(x.directo, x.api)))
   );
+}
+
+/** Regla → «operación: detalle» → perfiles en los que se dio, en el orden del escenario. */
+export type Inventario = Readonly<Record<string, Readonly<Record<string, string>>>>;
+export function inventario(
+  cs: readonly Pick<Comparacion, 'regla' | 'operacion' | 'detalle' | 'perfil'>[]
+): Inventario {
+  const salida: Record<string, Record<string, string>> = {};
+  for (const r of [...new Set(REGLAS.map(x => x.id))]) {
+    const casos: Record<string, string> = {};
+    for (const c of cs.filter(x => x.regla === r)) {
+      const k = `${c.operacion}: ${c.detalle}`;
+      casos[k] = casos[k] ? `${casos[k]} ${c.perfil}` : c.perfil;
+    }
+    salida[r] = casos;
+  }
+  return salida;
+}
+/**
+ * Casos que una regla cubre de más o de menos frente a aceptadas.json. De más: un defecto nuevo que cabe en una regla
+ * vieja. De menos: el backend dejó de hacer algo que se decidió (p. ej. ocultar el celular) y quedó «igual» al directo.
+ */
+export function fueraDeInventario(real: Inventario, esperado: Inventario): string[] {
+  const salida: string[] = [];
+  for (const r of new Set([...Object.keys(real), ...Object.keys(esperado)]))
+    for (const k of new Set([...Object.keys(real[r] ?? {}), ...Object.keys(esperado[r] ?? {})])) {
+      const hay = (real[r]?.[k] ?? '').split(' ').filter(Boolean),
+        van = (esperado[r]?.[k] ?? '').split(' ').filter(Boolean);
+      const mas = hay.filter(p => !van.includes(p)),
+        menos = van.filter(p => !hay.includes(p));
+      if (mas.length) salida.push(`${r} cubre de más ${k} · ${mas.join(', ')}`);
+      if (menos.length) salida.push(`${r} ya no se da en ${k} · ${menos.join(', ')}`);
+    }
+  return salida;
 }
 
 /**
@@ -249,6 +285,8 @@ export interface Informe {
   markdown: string;
   sinProbar: string[];
   comparaciones: Comparacion[];
+  /** Lo que habría que guardar en aceptadas.json si el cambio es intencional. */
+  aceptadas: Inventario;
 }
 
 export async function correr(e: Entrada, avisar: (t: string) => void): Promise<Informe> {
@@ -315,11 +353,15 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
   const nuevas = comparaciones.filter(c => c.resultado !== 'igual' && !c.regla);
   const huecos = sinLograr(comparaciones).filter(x => !SOLO_RECHAZOS.some(r => r.test(x)));
   for (const h of huecos) avisar('SIN LOGRAR ' + h);
+  const reales = inventario(comparaciones);
+  const fuera = fueraDeInventario(reales, aceptadas);
+  for (const f of fuera) avisar('FUERA DE INVENTARIO ' + f);
   return {
-    aprobado: nuevas.length === 0 && faltan.length === 0 && huecos.length === 0,
-    markdown: resumen(comparaciones, faltan, huecos),
+    aprobado: nuevas.length === 0 && faltan.length === 0 && huecos.length === 0 && fuera.length === 0,
+    markdown: resumen(comparaciones, faltan, huecos, fuera),
     sinProbar: faltan,
-    comparaciones
+    comparaciones,
+    aceptadas: reales
   };
 }
 
@@ -329,7 +371,8 @@ const claseDe = (id: string | undefined) => REGLAS.find(r => r.id === id)?.clase
 export function resumen(
   cs: readonly Comparacion[],
   faltan: readonly string[],
-  huecos: readonly string[] = []
+  huecos: readonly string[] = [],
+  fuera: readonly string[] = []
 ): string {
   const cuantas = (f: (c: Comparacion) => boolean) => cs.filter(f).length;
   const celda = (s: string) => recortar(s).replace(/\|/g, '\\|').replace(/\s+/g, ' ');
@@ -338,12 +381,15 @@ export function resumen(
     const n = (f: (c: Comparacion) => boolean) => de.filter(f).length;
     return `| ${g} | ${de.length} | ${n(c => c.conEfecto)} | ${n(c => c.resultado === 'igual')} | ${n(c => claseDe(c.regla) === 'tolerada')} | ${n(c => claseDe(c.regla) === 'directo')} | ${n(c => claseDe(c.regla) === 'abierta')} | ${n(c => c.resultado !== 'igual' && !c.regla)} |`;
   });
-  const usadas = REGLAS.map(r => ({ r, n: cuantas(c => c.regla === r.id) }));
+  const usadas = REGLAS.filter((r, i) => REGLAS.findIndex(x => x.id === r.id) === i).map(r => ({
+    r,
+    n: cuantas(c => c.regla === r.id)
+  }));
   const nuevas = cs.filter(c => c.resultado !== 'igual' && !c.regla);
   return [
     '## B-51 · Paridad de los dos caminos de la 3.0',
     '',
-    `${cs.length} comparaciones; ${cuantas(c => c.resultado === 'igual')} iguales (respuesta y efecto); **${nuevas.length} diferencias sin explicar**. Métodos de datos/api sin probar: ${faltan.length ? faltan.join(', ') : 'ninguno'}. Pasos que nadie logró: ${huecos.length ? huecos.join('; ') : 'ninguno'}.`,
+    `${cs.length} comparaciones; ${cuantas(c => c.resultado === 'igual')} iguales (respuesta y efecto); **${nuevas.length} diferencias sin explicar**. Métodos de datos/api sin probar: ${faltan.length ? faltan.join(', ') : 'ninguno'}. Pasos que nadie logró: ${huecos.length ? huecos.join('; ') : 'ninguno'}. Casos aceptados de más o de menos (aceptadas.json): ${fuera.length ? fuera.length : 'ninguno'}.`,
     '',
     '| Grupo | Comparaciones | Cambiaron la base | Iguales | Toleradas | Defecto del directo | Abiertas | Sin explicar |',
     '|---|---|---|---|---|---|---|---|',
@@ -353,6 +399,7 @@ export function resumen(
     '|---|---|---|---|',
     ...usadas.map(({ r, n }) => `| ${r.id} | ${r.clase} | ${n} | ${r.motivo} |`),
     '',
+    ...(fuera.length ? [...fuera.map(f => '- ' + celda(f)), ''] : []),
     ...(nuevas.length
       ? [
           '| Resultado | Operación | Perfil | Directo | Backend | Dónde |',

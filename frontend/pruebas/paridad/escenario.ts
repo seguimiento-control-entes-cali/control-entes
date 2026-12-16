@@ -236,7 +236,9 @@ export function escenario(e: Entrada): Paso[] {
     d.directorio.guardar(responsable(0, { cargo: 'Repetido' }))
   );
   paso('alcalde', 'directorio.guardar', 'celular que la base no acepta', d =>
-    d.directorio.guardar(responsable(0, { cargo: 'Malo', telefono: '3001112233' }))
+    d.directorio.guardar(
+      responsable(0, { cargo: 'Malo', telefono: '3001112233', correo: 'malo@cali.gov.co' })
+    )
   );
   paso('alcalde', 'directorio.guardar', 'correo que la base no acepta', d =>
     d.directorio.guardar(responsable(0, { cargo: 'Malo', correo: 'persona@gmail.com' }))
@@ -819,6 +821,12 @@ export function escenario(e: Entrada): Paso[] {
       sha256: '',
       origen: ''
     })
+  );
+  cada('planes.descargarArchivo', 'solo comprobar la huella', (d, m) =>
+    d.planes.descargarArchivo(
+      { deposito: 'soportes', path: de(m, 'soporteAvance'), nombre: '', sha256: '', origen: '' },
+      'verificacion'
+    )
   );
   paso('admin', 'planes.descargarArchivo', 'uno que no existe', d =>
     d.planes.descargarArchivo({

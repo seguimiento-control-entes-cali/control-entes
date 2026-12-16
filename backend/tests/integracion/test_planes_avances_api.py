@@ -577,6 +577,12 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
     assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
     r = await e.cliente.get(f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h("admin"))
     assert (r.status_code, r.content) == (200, PDF)
+    # Entregar sin registrar es solo para el Super administrador (Configuración): nadie más se salta el registro
+    for quien in ("secA", "enlA", "ci", "alcalde"):
+        r = await e.cliente.get(
+            f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h(quien)
+        )
+        _error(r, 403)
     assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
     r = await e.cliente.get(
         f"{API}/archivos/contenido", params={"deposito": "soportes", "path": "../x.pdf"}, headers=e.h("admin")

@@ -1,6 +1,7 @@
 // B-51: lo ÚNICO que se acepta distinto entre los dos caminos, con su motivo (docs/backend/B51_PARIDAD.md §4 y §5). Cada
 // regla dice la operación, el tipo de diferencia y lo que debe responder cada camino; si algo cambia, deja de aplicar y
-// la comparación falla. Lo que no esté aquí hace fallar la comparación.
+// la comparación falla. Lo que no esté aquí hace fallar la comparación. Además, los casos EXACTOS (operación, detalle y
+// perfil) que cubre cada regla están en aceptadas.json: un caso de más o de menos también falla.
 import { SOLO_API, SOLO_DIRECTO } from './comparar';
 import type { Resultado } from './ejecutar';
 
@@ -25,6 +26,8 @@ export interface Regla {
   /** La ruta y el motivo de CADA diferencia deben cumplirlas. */
   ruta?: RegExp;
   porque?: RegExp;
+  /** Lo que deben cumplir los dos valores de CADA diferencia. */
+  valores?: (directo: unknown, api: unknown) => boolean;
   motivo: string;
 }
 
@@ -161,11 +164,38 @@ export const REGLAS: readonly Regla[] = [
   {
     id: 'T-10',
     clase: 'tolerada',
-    operacion: /^(requerimientos\.lista|sistema\.(eventos|ultimasCargas|vistaPreviaAvisos))$/,
+    operacion: /^requerimientos\.lista$/,
     resultado: 'valor',
-    ruta: /^(\[\d+\]\.)?(created_by|created_at|dias_restantes|semaforo|hist_key|revisado|id|archivos|corte|resultado|ok|vista_previa)$/,
+    ruta: /^(\[\d+\]\.)?(created_by|created_at|dias_restantes|semaforo)$/,
     porque: new RegExp('^' + SOLO_DIRECTO + '$'),
     motivo: 'select * del directo: campos que el contrato de la 3.0 no declara y ninguna pantalla usa'
+  },
+  {
+    id: 'T-10',
+    clase: 'tolerada',
+    operacion: /^sistema\.eventos$/,
+    resultado: 'valor',
+    ruta: /^(\[\d+\]\.)?revisado$/,
+    porque: new RegExp('^' + SOLO_DIRECTO + '$'),
+    motivo: 'Lo mismo, en la salud del sistema'
+  },
+  {
+    id: 'T-10',
+    clase: 'tolerada',
+    operacion: /^sistema\.ultimasCargas$/,
+    resultado: 'valor',
+    ruta: /^\[\d+\]\.(id|archivos|corte|resultado)$/,
+    porque: new RegExp('^' + SOLO_DIRECTO + '$'),
+    motivo: 'Lo mismo, en las últimas cargas'
+  },
+  {
+    id: 'T-10',
+    clase: 'tolerada',
+    operacion: /^sistema\.vistaPreviaAvisos$/,
+    resultado: 'valor',
+    ruta: /^(ok|vista_previa)$/,
+    porque: new RegExp('^' + SOLO_DIRECTO + '$'),
+    motivo: 'Lo mismo, en la vista previa de los avisos'
   },
   {
     id: 'T-11',
@@ -174,7 +204,20 @@ export const REGLAS: readonly Regla[] = [
     resultado: 'valor',
     ruta: /^filas\[\d+\]\.cerradaApp$/,
     porque: new RegExp('^' + SOLO_API + '$'),
+    valores: (_d, a) => a === false,
     motivo: 'El backend manda cerradaApp=false y el directo no lo manda: es opcional y se lee como falso'
+  },
+  {
+    id: 'T-12',
+    clase: 'tolerada',
+    operacion: /^planes\.descargarArchivo$/,
+    detalle: /^solo comprobar la huella$/,
+    perfil: SIN_PANTALLA,
+    resultado: 'valor',
+    directo: /^responde$/,
+    api: /^vacío$/,
+    motivo:
+      'Leer un archivo sin registrar la descarga: el backend solo se lo permite al Super administrador, el único que tiene esa pantalla (Configuración)'
   },
   // ---------- Defectos del camino de hoy que el backend no tiene ----------
   {
@@ -225,6 +268,7 @@ export const REGLAS: readonly Regla[] = [
     resultado: 'valor',
     ruta: /^\[\d+\]\.(telefono|tel)$/,
     porque: /^texto distinto$/,
+    valores: (d, a) => typeof d === 'string' && d.length > 4 && a === '*'.repeat(d.length - 4) + d.slice(-4),
     motivo:
       'Celular oculto (últimos 4) para secretario y enlace, por decisión de la entidad: la 3.0 debe mostrarlo así (hoy lo vacía y quita el botón)'
   }

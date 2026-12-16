@@ -1,7 +1,8 @@
 // B-51 (docs/backend/B51_PARIDAD.md): comparador de lo que devuelven los dos caminos de la 3.0.
 // Compara EXACTO, salvo los valores que cada camino genera por su cuenta al escribir (no pueden ser iguales: son dos
 // escrituras en dos bases): identificadores uuid, huellas, horas de la corrida, la hora en milisegundos de los nombres de
-// archivo, el número de transacción de la auditoría y la firma de los enlaces temporales. Esos no se ignoran: deben ser del mismo tipo y formato, la pareja
+// archivo, el número de transacción de la auditoría y la firma de los enlaces temporales. Las huellas solo pueden variar
+// en la cadena de auditoría (llevan la hora): la del MISMO archivo debe ser idéntica en los dos caminos. Esos no se ignoran: deben ser del mismo tipo y formato, la pareja
 // (valor del directo, valor del backend) debe ser siempre la misma y las horas deben caer dentro de la corrida.
 
 export interface Diferencia {
@@ -115,7 +116,7 @@ export class Comparador {
     return salida;
   }
 
-  private recorrer(ruta: string, d: unknown, a: unknown, salida: Diferencia[]): void {
+  private recorrer(ruta: string, d: unknown, a: unknown, salida: Diferencia[], encadenada = false): void {
     const anotar = (motivo: string) => salida.push({ ruta: ruta || '(valor)', directo: d, api: a, motivo });
     const bd = aBytes(d),
       ba = aBytes(a);
@@ -126,7 +127,8 @@ export class Comparador {
     if (typeof d === 'string' && typeof a === 'string') {
       const motivo = this.textos(
         d.replaceAll(this.servidores.directo, '{servidor}'),
-        a.replaceAll(this.servidores.api, '{servidor}')
+        a.replaceAll(this.servidores.api, '{servidor}'),
+        encadenada
       );
       if (motivo) anotar(motivo);
       return;
@@ -160,7 +162,7 @@ export class Comparador {
             });
           continue;
         }
-        this.recorrer(donde, x, y, salida);
+        this.recorrer(donde, x, y, salida, 'prev_hash' in d && (k === 'hash' || k === 'prev_hash'));
       }
       return;
     }
@@ -168,22 +170,24 @@ export class Comparador {
   }
 
   /** null si son equivalentes; si no, por qué no. */
-  private textos(d: string, a: string): string | null {
+  private textos(d: string, a: string, encadenada: boolean): string | null {
     const x = trocear(d),
       y = trocear(a);
     if (x.fijo !== y.fijo) return 'texto distinto';
     for (let i = 0; i < x.piezas.length; i++) {
-      const motivo = this.pieza(x.piezas[i] as Pieza, y.piezas[i] as Pieza);
+      const motivo = this.pieza(x.piezas[i] as Pieza, y.piezas[i] as Pieza, encadenada);
       if (motivo) return motivo;
     }
     return null;
   }
 
-  private pieza(d: Pieza, a: Pieza): string | null {
+  private pieza(d: Pieza, a: Pieza, encadenada: boolean): string | null {
     switch (d.tipo) {
-      case 'uuid':
       case 'huella':
-        return this.pareja(d.valor, a.valor) ? null : `${d.tipo} que no corresponde a su pareja`;
+        if (!encadenada) return d.valor === a.valor ? null : 'huella distinta';
+        return this.pareja(d.valor, a.valor) ? null : 'huella que no corresponde a su pareja';
+      case 'uuid':
+        return this.pareja(d.valor, a.valor) ? null : 'uuid que no corresponde a su pareja';
       case 'hora':
         return this.hora(d.valor, a.valor);
       case 'ms':

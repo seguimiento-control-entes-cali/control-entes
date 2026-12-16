@@ -2,7 +2,15 @@
 // cuenta (docs/backend/B51_PARIDAD.md §3). Si esta prueba se relaja, «0 diferencias» deja de significar algo.
 import { describe, expect, it } from 'vitest';
 import { Comparador, ordenarFilas, SOLO_API, SOLO_DIRECTO } from './paridad/comparar';
-import { desempatar, estaVacio, resolver, type Desenlace } from './paridad/ejecutar';
+import {
+  desempatar,
+  estaVacio,
+  fueraDeInventario,
+  inventario,
+  resolver,
+  type Desenlace
+} from './paridad/ejecutar';
+import { REGLAS } from './paridad/tolerancias';
 
 const INICIO = Date.parse('2026-12-16T12:00:00Z');
 const nuevo = () =>
@@ -36,6 +44,8 @@ describe('Comparador: lo que NO deja pasar', () => {
     ['hora fuera de la corrida', '2026-11-01T12:00:01Z', '2026-11-01T12:00:02Z'],
     ['otro instante, con la misma forma', '2026-11-01T12:00:01.5+00:00', '2026-11-01T12:00:01.500001+00:00'],
     ['otra hora en el nombre de un documento', 'x/2026/mxpr2ks2-a.pdf', 'x/2026/aaaaaaaa-a.pdf'],
+    ['huella de un archivo', { soporte_hash: 'a'.repeat(64) }, { soporte_hash: 'b'.repeat(64) }],
+    ['huella que devuelve un cierre', { hash: 'a'.repeat(64) }, { hash: 'b'.repeat(64) }],
     ['id sembrado cambiado', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
   ])('%s', (_n, d, a) => {
     expect(nuevo().comparar(d, a).length).toBeGreaterThan(0);
@@ -57,11 +67,12 @@ describe('Comparador: lo que NO deja pasar', () => {
 });
 
 describe('Comparador: lo que cada camino genera', () => {
-  it('ids, huellas, horas de la corrida y nombres de archivo con la hora', () => {
+  it('ids, huellas de la auditoría, horas de la corrida y nombres de archivo con la hora', () => {
     const c = nuevo();
     const de = (u: string, h: string, ms: number, hora: string) => ({
       id: u,
       hash: h.repeat(64),
+      prev_hash: '0',
       path: `pm/${u}/a_${ms}.pdf`,
       hora
     });
@@ -84,7 +95,7 @@ describe('Comparador: lo que cada camino genera', () => {
   it('la cadena de auditoría sigue de la última huella de SU base, no de otra', () => {
     const [h1, h2, h3] = ['a', 'b', 'c'].map(x => x.repeat(64));
     const c = nuevo();
-    expect(c.comparar({ hash: h1 }, { hash: h2 })).toEqual([]);
+    expect(c.comparar({ prev_hash: '', hash: h1 }, { prev_hash: '', hash: h2 })).toEqual([]);
     c.avanzarCadena(h1, h2);
     expect(c.comparar({ prev_hash: h1 }, { prev_hash: h2 })).toEqual([]);
     c.avanzarCadena(h3, undefined); // un paso que solo auditó el directo
@@ -126,6 +137,40 @@ describe('Comparador: lo que cada camino genera', () => {
       { id: U3, n: 1 },
       { id: U1, n: 2 }
     ]);
+  });
+});
+
+describe('reglas: cada una acepta solo lo suyo', () => {
+  const caso = (operacion: string, perfil: string, regla = 'A-01') => ({
+    regla,
+    operacion,
+    perfil,
+    detalle: 'x'
+  });
+  it('un caso de más o de menos se ve', () => {
+    const esperado = inventario([caso('a.b', 'enlA'), caso('a.b', 'secA')]);
+    expect(esperado['A-01']).toEqual({ 'a.b: x': 'enlA secA' });
+    expect(fueraDeInventario(esperado, esperado)).toEqual([]);
+    expect(fueraDeInventario(inventario([caso('a.b', 'enlA')]), esperado)).toEqual([
+      'A-01 ya no se da en a.b: x · secA'
+    ]);
+    expect(
+      fueraDeInventario(
+        inventario([caso('a.b', 'enlA'), caso('a.b', 'secA'), caso('a.b', 'admin')]),
+        esperado
+      )
+    ).toEqual(['A-01 cubre de más a.b: x · admin']);
+  });
+  it('el celular oculto son los últimos 4 del mismo número', () => {
+    const v = REGLAS.find(r => r.id === 'A-01')?.valores;
+    expect(v?.('573001112233', '********2233')).toBe(true);
+    for (const a of ['********9999', '', null, '*******12233']) expect(v?.('573001112233', a)).toBe(false);
+  });
+  it('los campos de más son los que el contrato no declara, por operación', () => {
+    const de = (op: string) => REGLAS.filter(r => r.id === 'T-10' && r.operacion.test(op));
+    expect(de('sistema.eventos').some(r => r.ruta?.test('[0].created_at'))).toBe(false);
+    expect(de('requerimientos.lista').some(r => r.ruta?.test('[0].id'))).toBe(false);
+    expect(de('requerimientos.lista')[0]?.ruta?.test('[0].semaforo')).toBe(true);
   });
 });
 
