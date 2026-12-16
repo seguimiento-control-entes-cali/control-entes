@@ -308,6 +308,7 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | B-53 y B-55: monitor con apagado por grupo, vuelta atrás ensayada (dos procesos, reinicio, pestaña abierta) y corrección de dos casos de doble ejecución (funciones sin respuesta y 503 de un intermediario) | `feat/b53-monitor` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #191 (B-53 y B-55): caminos de doble escritura, carreras, disco lleno, abuso y costo de la cadena; corrigió que cualquier cuenta pudiera apagar un grupo con un carácter nulo, el reencendido con el disco lleno y el conteo que crecía sin fin | `feat/b53-monitor`, PR #191 |
 | 16-dic-2026 | Implementador | Opus | AD-43, AD-44, AD-50 y AD-55: tabla `descargas` en la copia y en la restauración (script 56), número de procesos del servidor (`CE_PROCESOS`) con su memoria medida, instalador como producción y versión de uv única | `fix/copia-descargas-y-procesos`, PR #195 |
+| 16-dic-2026 | Validador | Opus | Validar el PR #195 (script 56, función respaldo, `CE_PROCESOS`, instalador como producción): corrigió que una copia de producción no se podía restaurar en una instalación completa, la pérdida silenciosa de columnas, el servidor que reponía procesos sin fin y la opción mal escrita del instalador; 20 mutaciones | `fix/copia-descargas-y-procesos`, PR #195 |
 
 ## Excluido (no es de este proyecto)
 

@@ -123,8 +123,8 @@ const V3 = {
   assert.deepStrictEqual(enGen, enFuncion); ok();
   // respaldo_lote: solo lectura, solo service_role, y la función cae al formato 2 si falta el 23
   assert.ok(/stable security definer set search_path = ''/.test(s23)); ok();
-  assert.ok(/revoke all on function public\.respaldo_lote\(text, text, integer, integer\) from public, anon, authenticated;/.test(s23)); ok();
-  assert.ok(/grant execute on function public\.respaldo_lote\(text, text, integer, integer\) to service_role;/.test(s23)); ok();
+  assert.ok(/^revoke all on function public\.respaldo_lote\(text, text, integer, integer\) from public, anon, authenticated;/m.test(s23)); ok();
+  assert.ok(/^grant execute on function public\.respaldo_lote\(text, text, integer, integer\) to service_role;/m.test(s23)); ok();
   // Función desplegada antes que el script: la copia se hace sin esa tabla y deja aviso (no se pierde la copia diaria)
   assert.ok(funcion.includes("if (error && /no hace parte de la copia/.test(error.message)) { existe = false; omitidas.push(t); break; }")); ok();
   assert.ok(/raise exception 'La tabla % no hace parte de la copia de seguridad'/.test(s23)); ok();

@@ -193,7 +193,8 @@ await descargar(db, ENLACE, 'soportes', 'prueba/despues.pdf');
 const previa = d => ejecutarYVerificar(d, leerConsulta('lectura_previa_56.sql'));
 const TODO = { lote_del_56: true, service_role_puede: true, usuarios_no_pueden: true, ninguna_tabla_fuera: true };
 eq(await previa(db), { estado_lote: 'con el 56', descargas_existe: true, fuera_de_la_copia: null }, 'lectura previa con el 56 puesto');
-eq(await ejecutarYVerificar(db, S56), TODO, 'el 56 se puede repetir');
+await db.exec('grant execute on function public.respaldo_lote(text, text, integer, integer) to public, anon, authenticated; revoke execute on function public.respaldo_lote(text, text, integer, integer) from service_role;');
+eq(await ejecutarYVerificar(db, S56), TODO, 'el 56 se puede repetir y deja los permisos correctos aunque alguien los hubiera cambiado');
 for (let i = 0; i < 2; i++)
   eq(await ejecutarYVerificar(db, leerConsulta('deshacer_56.sql')), { lote_del_23: true, service_role_puede: true, usuarios_no_pueden: true }, 'la reversa deja la del 23 (y se puede repetir)');
 eq(await previa(db), { estado_lote: 'antes del 56', descargas_existe: true, fuera_de_la_copia: 'descargas' }, 'lectura previa sin el 56: falta descargas');

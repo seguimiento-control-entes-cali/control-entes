@@ -117,6 +117,7 @@ def test_atienden_tantos_procesos_como_se_piden(tmp_path: Path, procesos: int) -
                 assert r.status == 200
                 assert r.headers.get("server") is None  # AD-37
             assert len(listos) == procesos
+            assert ("Started parent process" in registro.read_text("utf-8")) == (procesos > 1)
         finally:
             if sys.platform == "win32":  # terminate() dejaría vivos los demás procesos
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, check=False)  # noqa: S607

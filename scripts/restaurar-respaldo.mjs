@@ -144,10 +144,10 @@ begin
   if v is not null then
     raise exception 'A esta base le faltan tablas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean. No se cambió nada.', v;
   end if;
-  select string_agg(c, ', ') into v from unnest(array[${orden.flatMap(t => columnas[t].map(c => literal(`${t}.${c}`))).join(', ')}]::text[]) as c
+  select string_agg(c, ',' order by c) into v from unnest(array[${orden.flatMap(t => columnas[t].map(c => literal(`${t}.${c}`))).join(', ')}]::text[]) as c
    where not exists (select 1 from information_schema.columns i where i.table_schema = 'public' and i.table_name || '.' || i.column_name = c);
   if v is not null then
-    raise exception 'A esta base le faltan columnas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean (o genere de nuevo este archivo con --sin-columnas para descartarlas). No se cambió nada.', v;
+    raise exception 'A esta base le faltan columnas que vienen en la copia: %. Instale antes los scripts de supabase/ que las crean (o, para descartarlas a propósito, genere de nuevo este archivo agregando --sin-columnas y esa misma lista). No se cambió nada.', v;
   end if;
 ${pedidas ? '' : `  select string_agg(relname, ', ' order by relname) into v from pg_class
    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and relname <> all (array[${lista}]::text[]);
