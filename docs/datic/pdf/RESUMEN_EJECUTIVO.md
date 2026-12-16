@@ -38,7 +38,7 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; 
 | Permisos por rol     | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                             |
 | Auditoría encadenada | Encadenada con SHA-256, inalterable desde la aplicación y verificable                                                                    |
 | Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada dependencia lee solo sus propios PDF               |
-| Pruebas automáticas  | 3.851 pruebas del backend y 485 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
+| Pruebas automáticas  | 3.885 pruebas del backend y 597 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
 
 ## 4. Rendimiento
 

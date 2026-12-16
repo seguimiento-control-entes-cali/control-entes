@@ -1,6 +1,6 @@
 # Instalación y migración · Control de Entes
 
-Documento del expediente técnico para DATIC (**estado al 9 de diciembre de 2026**). Explica **cómo instalar la aplicación desde cero**,
+Documento del expediente técnico para DATIC (**estado al 16 de diciembre de 2026**). Explica **cómo instalar la aplicación desde cero**,
 qué variables y secretos necesita (solo nombres), las **opciones de alojamiento**, cómo **trasladar los datos del piloto**
 sin perder nada, cómo funcionan los **respaldos** y qué **llaves rotar** después del traslado.
 
@@ -48,7 +48,7 @@ Las tres opciones ya están descritas en `docs/ENTREGA_DATIC.md`; aquí se agreg
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A · Supabase en la nube** (como hoy)                      | Ninguno propio. Recomendable pasar del plan gratuito a uno de pago (copias del proveedor, sin pausa por inactividad); costo: **por verificar**.                                                                                                                                                                                                                                                                               | **En uso** desde octubre de 2026 (`docs/ENTREGA_DATIC.md`)                                                                                                                                                                                                                                                                                                                                                                            |
 | **B1 · Supabase autoalojado** en un servidor de la Alcaldía | Servidor con Docker; certificado TLS y dominio; PostgreSQL de la misma versión mayor que producción (17; `ARQUITECTURA.md` §2.3); los componentes de Supabase que usa la app (§2.1); correo SMTP; salida a internet solo si se usan GitHub Actions o `ghcr.io`. CPU, memoria y disco: **por verificar** (no hay prueba de carga; hoy los datos son pequeños: una copia completa pesa unos 352 a 414 KB, `docs/RESPALDOS.md`). | **No probado** y **no ejecutable sin desarrollo:** la 3.0 rechaza direcciones que no sean `*.supabase.co` (§2.2, L-54). Nunca se instaló Supabase autoalojado en este proyecto.                                                                                                                                                                                                                                                       |
-| **B2 · PostgreSQL propio + backend propio**                 | Servidor Linux x86_64 con Docker (o Python 3.12 + `uv` 0.13.12), proxy HTTPS, PostgreSQL; para 240 usuarios a la vez (meta; el triple de las unas 80 personas de hoy): la prueba de carga B-44 (8-dic-2026) cumplió con 2 procesos del backend y 20 conexiones por proceso con los datos de hoy (4 de 5 corridas) y con ×10 el volumen; con ×100 aún no (`docs/backend/PRUEBA_CARGA_B44.md` §8).                              | **No disponible todavía**: el backend tiene sus módulos de negocio construidos y probados con datos ficticios, contra la base de prueba (B-43) y con carga (B-44, §8 de `docs/backend/PRUEBA_CARGA_B44.md`), y corre en preproducción en un servidor propio provisional (Render, Virginia; `ARQUITECTURA.md` §1), pero la 3.0 no está conectada y el alojamiento definitivo no está decidido (`docs/backend/INSTALACION_SERVIDOR.md`) |
+| **B2 · PostgreSQL propio + backend propio**                 | Servidor Linux x86_64 con Docker (o Python 3.12 + `uv` 0.13.14), proxy HTTPS, PostgreSQL; para 240 usuarios a la vez (meta; el triple de las unas 80 personas de hoy): la prueba de carga B-44 (8-dic-2026) cumplió con 2 procesos del backend y 20 conexiones por proceso con los datos de hoy (4 de 5 corridas) y con ×10 el volumen; con ×100 aún no (`docs/backend/PRUEBA_CARGA_B44.md` §8).                              | **No disponible todavía**: el backend tiene sus módulos de negocio construidos y probados con datos ficticios, contra la base de prueba (B-43) y con carga (B-44, §8 de `docs/backend/PRUEBA_CARGA_B44.md`), y corre en preproducción en un servidor propio provisional (Render, Virginia; `ARQUITECTURA.md` §1), pero la 3.0 no está conectada y el alojamiento definitivo no está decidido (`docs/backend/INSTALACION_SERVIDOR.md`) |
 
 ### 2.1 Componentes de Supabase que la aplicación usa de verdad
 
@@ -143,7 +143,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    datos reales vienen de la migración (sección 5), nunca del repositorio.
 
 Antecedente probado: en `control-entes-prueba` se instaló el `00` (versión de entonces, 01 a 24) con 0 tablas faltantes
-y `funciones_ok` en verdadero (resumido en `docs/datic/DOCUMENTO_DATIC.md`). Con los scripts 25 a 44 incluidos **no se ha repetido** la
+y `funciones_ok` en verdadero (resumido en `docs/datic/DOCUMENTO_DATIC.md`). Con los scripts 25 a 54 incluidos **no se ha repetido** la
 instalación desde cero en Supabase; las pruebas automáticas sí instalan el `00` en PGlite (`tests/instalador.test.cjs`;
 ver `CALIDAD_Y_PRUEBAS.md`).
 
@@ -194,12 +194,13 @@ Las 13 políticas de `storage.objects` vienen en los scripts (evidencia de produ
 | Función           | Verificación JWT del panel                                         | Secretos que lee (además de `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, que pone Supabase) | Fuente                                                              |
 | ----------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `respaldo`        | **Apagada** (valida por su cuenta)                                 | `RESUMEN_CLAVE`, `RESPALDO_CLAVE` (opcional: cifra la copia)                                 | `docs/RESPALDOS.md`; `supabase/functions/respaldo/index.ts`         |
-| `gestion-cuentas` | **Por verificar** (la función valida la sesión con `auth.getUser`) | `SITIO_URL`                                                                                  | `supabase/functions/gestion-cuentas/index.ts`                       |
+| `gestion-cuentas` | **Apagada** (la función valida la sesión con `auth.getUser`) | `SITIO_URL`                                                                                  | `supabase/functions/gestion-cuentas/index.ts`                       |
 | `resumen-semanal` | **Apagada**                                                        | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL`                                       | `docs/DESPLIEGUE.md`; `supabase/functions/resumen-semanal/index.ts` |
 | `avisos-planes`   | **Apagada**                                                        | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL`                                       | `docs/DESPLIEGUE.md`; `supabase/functions/avisos-planes/index.ts`   |
 
-Despliegue: con la CLI (`supabase functions deploy <nombre>`) o pegando el código en el editor del panel; para
-`avisos-planes`, que tiene dos archivos, `node scripts/funcion-para-pegar.mjs avisos-planes` genera uno solo
+Despliegue: con la CLI (`supabase functions deploy <nombre>`) o pegando el código en el editor del panel; las que tienen dos archivos
+(`gestion-cuentas`, `respaldo` y `avisos-planes`) se unen antes en uno solo con
+`node scripts/funcion-para-pegar.mjs <función>` (queda en `build/funciones/<función>/index.ts`)
 (`docs/DESPLIEGUE.md`). **[Recomendación]** descargar antes la versión desplegada, como se hizo en
 producción.
 
@@ -211,9 +212,11 @@ producción.
    (`0 4 * * *` UTC, activa) y el resumen semanal **desactivado**; si falta un secreto, se detiene sin cambiar nada
    (`supabase/21_programar_tareas_boveda.sql`). En un proyecto donde la tarea ya existe como
    semanal se usa el 38.
-3. Opcional y apagado: `24` + `25` para el aviso diario de planes (`docs/DESPLIEGUE.md`). Activarlo exige la
+3. Cifrado del celular (opcional hoy; producción aún no lo tiene): crear en Vault `ce_clave_celular` y ejecutar
+   `supabase/42_cifrado_celular.sql` (`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
+4. Opcional y apagado: `24` + `25` para el aviso diario de planes (`docs/DESPLIEGUE.md`). Activarlo exige la
    autorización del piloto y los secretos SMTP.
-4. En la app (admin): Configuración → «Crear copia ahora» y comprobar que aparece (`docs/RESPALDOS.md`).
+5. En la app (admin): Configuración → «Crear copia ahora» y comprobar que aparece (`docs/RESPALDOS.md`).
 
 ### 3.7 Construir y publicar las interfaces
 
@@ -241,11 +244,12 @@ celulares la descarguen (`docs/DESPLIEGUE.md`).
 Docker: `docker pull ghcr.io/seguimiento-control-entes-cali/control-entes/backend:sha-XXXXXXX` y `docker run` con un
 archivo de variables fuera del repositorio (`docs/backend/INSTALACION_SERVIDOR.md`). La imagen usa bases fijadas
 por **digest**, corre como usuario sin privilegios `ce`,
-expone el puerto 8000 con chequeo `/salud` y se publica en `ghcr.io` solo en envíos a `main`. Por verificar: que el paquete ya esté publicado y visible para el
-servidor.
+expone el puerto 8000 con chequeo `/salud` y se publica en `ghcr.io` solo en envíos a `main`. El paquete está publicado y
+**pide credencial para descargarse** (token de solo lectura o volverlo público, a elegir con DATIC). Arranca un solo proceso: para
+240 usuarios a la vez se usan `--workers 2` y `CE_BD_POOL_MAX=20` (`docs/backend/INSTALACION_SERVIDOR.md` §4).
 
 **No hay `docker-compose`** en el repositorio (búsqueda de archivos `*compose*`, sin resultados).
-**[Recomendación]** cuando el backend tenga módulos, agregar un `compose.yaml` con el backend, un proxy HTTPS y, solo
+**[Recomendación]** agregar un `compose.yaml` con el backend, un proxy HTTPS y, solo
 para ensayos, un PostgreSQL de prueba; para Supabase autoalojado, usar la distribución oficial de Supabase con Docker
 (no está en este repositorio; **no probado**).
 
@@ -367,7 +371,7 @@ servidor propio sin Supabase (§5.2); el ensayo contra un proyecto real se hace 
 
 | Qué                                                         | Herramienta del repositorio                                                                                                                                                                                                                                                                                 | Probado                                                                                                                                      | Fuente                                                                                            |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Datos de las 27 tablas (26 en producción, sin `pm_avisos`)  | Copia formato 3 de la función `respaldo` → `node scripts/restaurar-respaldo.mjs <copia>` → `restaurar.sql` (una transacción; borra y vuelve a insertar; reajusta los contadores; compara conteos al final)                                                                                                  | Sí, en el **mismo** proyecto de prueba: huellas de datos y de auditoría idénticas antes y después                                            | `scripts/restaurar-respaldo.mjs`; `docs/datic/DOCUMENTO_DATIC.md`; `docs/RESPALDOS.md`            |
+| Datos de las 28 tablas (27 en producción, sin `pm_avisos`), **salvo `descargas`**, que la copia diaria todavía no incluye (sus registros quedan en `audit_log`)  | Copia formato 3 de la función `respaldo` → `node scripts/restaurar-respaldo.mjs <copia>` → `restaurar.sql` (una transacción; borra y vuelve a insertar; reajusta los contadores; compara conteos al final)                                                                                                  | Sí, en el **mismo** proyecto de prueba: huellas de datos y de auditoría idénticas antes y después                                            | `scripts/restaurar-respaldo.mjs`; `docs/datic/DOCUMENTO_DATIC.md`; `docs/RESPALDOS.md`            |
 | Archivos de `soportes` y `archivo`                          | ZIP de Configuración («Descargar archivos») o la copia externa → `node scripts/restaurar-archivos.mjs <carpeta> --url … ` (comprueba la huella SHA-256 de cada archivo antes de subirlo)                                                                                                                    | Por verificar (no hay registro de una restauración real de archivos)                                                                         | `scripts/restaurar-archivos.mjs`; `docs/RESPALDOS.md`                                             |
 | Plantillas de oficio (`plantillas`)                         | **Ninguna**: no están en la copia de datos, ni en el ZIP, ni en la copia externa (solo `soportes` y `archivo`)                                                                                                                                                                                              | —                                                                                                                                            | `scripts/copia-externa.mjs`; `frontend/src/dominio/respaldo-archivos.ts`                          |
 | Cuentas de acceso (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: `exportar.sql` (origen) → `armar-importar.mjs` → `importar.sql` (destino, **antes** de los datos) → `verificar.sql` (origen y destino). Conserva `uuid`, huella bcrypt de la contraseña y segundo factor (§5.2). La copia de datos no incluye contraseñas ni usuarios de Auth | Sí, en PostgreSQL (PGlite) con cuentas ficticias, hacia Supabase y hacia un servidor propio; contra un proyecto real: en el ensayo con DATIC | `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md` |

@@ -1,6 +1,6 @@
 # Resumen ejecutivo · Control de Entes
 
-Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 9 de diciembre de 2026**. Fuentes: «Anexo: evidencias».
+Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 16 de diciembre de 2026**. Fuentes: «Anexo: evidencias».
 
 ## 1. Qué es
 
@@ -21,7 +21,7 @@ auditoría encadenada (`FUNCIONALIDADES.md`).
 | Pieza                                  | Estado                                                                                                                                                                              |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App 3.0 (React + TypeScript)           | **Única en uso**, publicada en `/v3/` de GitHub Pages (no se usa Vercel) y conectada directo a Supabase de producción. La 2.6.2 está **retirada** y redirige a `/v3/`                  |
-| Base de datos y servicios              | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor): PostgreSQL 17.11 con RLS en las 27 tablas, Auth con contraseña y TOTP, Storage privado, 4 Edge Functions en el repositorio (3 en producción, sin `avisos-planes`); 52 scripts numerados (01 a 54, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada en GitHub |
+| Base de datos y servicios              | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor): PostgreSQL 17.11 con RLS en todas las tablas (28 en el repositorio, 27 en producción), Auth con contraseña y TOTP, Storage privado, 4 Edge Functions en el repositorio (3 en producción, sin `avisos-planes`); 52 scripts numerados (01 a 54, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada en GitHub |
 | Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 72 rutas y 88 operaciones (`backend/openapi.json`), en contenedor. Corre en preproducción en un servidor provisional de Render (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (`GOBIERNO_Y_OPERACION.md` §11); la hicieron
@@ -34,10 +34,11 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (
 | Permisos por rol      | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                              |
 | Auditoría encadenada  | Encadenada con SHA-256, inalterable desde la aplicación y verificable (el dueño de la base podría alterarla; por eso se verifica la cadena) |
 | Cuentas y archivos PDF | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva y la activa un administrador; cada cuenta lee solo los PDF de su dependencia (scripts 45 a 47) |
-| Pruebas automáticas   | En GitHub en cada cambio (reglas, base con PGlite, 3.0, backend); cuatro comprobaciones obligatorias, entre ellas `backend-puerta`. Cada cambio lo hace un agente y lo valida otro distinto (`CALIDAD_Y_PRUEBAS.md`). Cobertura: **no medida** |
+| Pruebas automáticas   | En GitHub en cada cambio (reglas, base con PGlite, 3.0, backend); cuatro comprobaciones obligatorias, entre ellas `backend-puerta`. Cada cambio lo hace un agente y lo valida otro distinto (`CALIDAD_Y_PRUEBAS.md`). La 3.0 tiene 597 pruebas y el backend 3.885, en verde. Cobertura: **no medida** |
 
-**Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado
-decidido, pendiente); restauración en otro servidor y traslado de cuentas nunca probados; riesgo de `pg_net` al llevar el rol
+**Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado construido en el
+script 42, sin ejecutar; el dato queda oculto solo cuando se retire la columna en claro); restauración y traslado de cuentas a otro servidor
+probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo de `pg_net` al llevar el rol
 `ce_app` del backend a producción (L-59).
 
 ## 4. Rendimiento
@@ -59,9 +60,8 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repe
 2. **Decidir dónde queda el backend:** hoy corre en el servidor provisional de Render, que paga la responsable del proyecto.
 3. Servidor (si B1 o B2), dominio con TLS, cuenta **SMTP** institucional (hoy los correos automáticos están apagados),
    custodio de secretos, RTO/RPO, monitoreo y soporte.
-4. Revisión de los borradores de Ley 1581, directorio
-   activo (hoy **no integrado**) y, con Jurídica, quién ve el asunto completo de un requerimiento (P-09).
+4. Revisión de los borradores de Ley 1581, directorio activo (hoy **no integrado**) y quién ve el asunto completo de un requerimiento (P-09).
 
-**Siguientes pasos:** definir con DATIC, en la reunión del 11-dic-2026, dónde vive la producción y el backend y las fechas del
+**Siguientes pasos:** definir con DATIC dónde vive la producción y el backend y las fechas del
 piloto con Control Interno; después de la decisión de alojamiento, conectar la 3.0 al backend por grupos, con interruptor y
 vuelta atrás (8 días hábiles). En curso: cerrar la prueba de carga con 100 veces el volumen y repetirla con el backend en Render.

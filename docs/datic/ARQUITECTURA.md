@@ -1,7 +1,7 @@
 # Arquitectura · Control de Entes
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
-Estado al 9 de diciembre de 2026.
+Estado al 16 de diciembre de 2026.
 
 Describe la aplicación tal como está en el repositorio (rama `main`). Cada afirmación lleva al lado el archivo de donde se
 tomó; el detalle de líneas está en el «Anexo: evidencias». Lo que no se pudo comprobar dice «por verificar». Sustituye, para
@@ -56,7 +56,7 @@ flowchart TB
     subgraph SB["Supabase · plan gratuito · proyecto de producción (East US)"]
         AUTH["Supabase Auth<br/>correo + contraseña + TOTP (aal2)"]
         API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
-        PG[("PostgreSQL 17.11<br/>26 tablas con RLS · 53 funciones<br/>43 disparadores en public · auditoría SHA-256<br/>(repositorio: 27 y 44; falta el script 24)")]
+        PG[("PostgreSQL 17.11<br/>27 tablas con RLS · auditoría SHA-256<br/>(repositorio: 28, con la tabla pm_avisos del script 24)")]
         ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
         EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal · avisos-planes"]
         CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
@@ -187,7 +187,7 @@ Previsto en el plan pero **no usado** hoy: React Hook Form y Zod (`docs/migracio
 | uvicorn (servidor ASGI)                                  | 0.55.0                                                                                                                                                 | Arranque del contenedor (`backend/Dockerfile`).                                                                                                                                 |
 | asyncpg (conexión a PostgreSQL)                          | 0.32.0                                                                                                                                                 | SQL explícito, sin ORM, porque las reglas ya están en la base (`docs/backend/DISENO_BACKEND.md`). El plan nombraba SQLAlchemy (`docs/migracion/README.md`); no se usa. |
 | PyJWT con `cryptography`                                 | 2.15.1 · 51.0.1                                                                                                                                        | Verificar la firma del token con las claves públicas JWKS; librería aprobada por la responsable.                                                       |
-| uv (gestor de paquetes)                                  | 0.13.12 (imagen fijada por huella, `backend/Dockerfile`)                                                                                            | Plan §5 Etapa 2 (`docs/migracion/README.md`).                                                                                                                                  |
+| uv (gestor de paquetes)                                  | 0.13.14 (imagen fijada por huella, `backend/Dockerfile`)                                                                                            | Plan §5 Etapa 2 (`docs/migracion/README.md`).                                                                                                                                  |
 | Calidad: ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                                                                                          | `backend/pyproject.toml` (`[dependency-groups] dev`); capas vigiladas con import-linter (`backend/pyproject.toml`, `[tool.importlinter]`).                                         |
 | Contenedor                                               | Docker multi-etapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud`                                                                        | `backend/Dockerfile`                                                                                                                                                         |
 
@@ -211,6 +211,9 @@ Comprobaciones obligatorias de `main`: `pruebas`, `frontend (America/Bogota)`, `
 | ETL en Python (`etl/`)       | `openpyxl>=3.1`, `pandas>=2.0`, `numpy`, `holidays>=0.106` | Versiones **sin fijar** (`etl/requirements.txt`); es herramienta de la 2.x (hallazgo AD-26, abierto).                                                                                                   |
 | Pruebas de extremo a extremo | `tests/e2e/recorrido.py` con Playwright para Python        | Recorre las pantallas de la **2.6.2** por rol; Playwright se instala aparte y su versión no está fijada en el repositorio (`tests/e2e/recorrido.py`); se corre a mano, no en CI. Para la 3.0 no hay E2E (`CALIDAD_Y_PRUEBAS.md` §3.4). |
 
+Otros cinco flujos: `secretos.yml` (gitleaks), `vulnerabilidades.yml` (`npm audit`, `pip-audit`, Trivy), `backend-paridad.yml`
+(los dos caminos de la 3.0), `backend-prueba-real.yml` y `backend-carga.yml` (a mano). Detalle en `CALIDAD_Y_PRUEBAS.md` §5.1.
+
 ## 3. Estructura de carpetas
 
 ```
@@ -220,7 +223,7 @@ control-entes/
 ├── src/                 interfaz 2.6.2
 ├── public/              service worker, manifiesto e íconos de la 2.6.2
 ├── frontend/            interfaz 3.0 (React + TypeScript)
-├── backend/             backend FastAPI (en construcción, no conectado)
+├── backend/             backend FastAPI (construido, no conectado)
 ├── supabase/            base de datos: 52 scripts 01-54, instalador 00, consultas, Edge Functions, huella
 ├── scripts/             construcción, servidor local, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la 2.6.2 y de la base (PGlite); e2e
@@ -254,7 +257,7 @@ control-entes/
 | `datos/demo/`                                | Datos ficticios de la demostración (revisados: 0 de 5.135 radicados coinciden con los Excel reales)                                                                                                                                                                                                                                                                              | Revisión de la carpeta `datos/demo/`        |
 | `etl/`                                       | `run_etl.py`, `clean.py`, `extract_directorio.py`, `load.py`                                                                                                                                                                                                                                                                                                                     | `ls etl`                                                  |
 | `docs/`                                      | `datic/` (este expediente), `backend/`, `migracion/` (plan y ADR), `manuales/` (5 manuales en Word y PDF), `traslado/`, `diseno/`, `imagenes/`, y guías sueltas (`DESPLIEGUE.md`, `RESPALDOS.md`, `SEGURIDAD.md`, `LEY_1581_README.md`, …)                                                                                                                                       | `ls docs`                                                 |
-| `.github/workflows/`                         | 6 flujos (ver §2.5)                                                                                                                                                                                                                                                                                                                                                              | `ls .github/workflows`                                    |
+| `.github/workflows/`                         | 11 flujos (ver §2.5) | `ls .github/workflows`                                    |
 
 ### 3.1 Capas de la 3.0
 

@@ -2,10 +2,10 @@
 
 ## Qué se respalda
 La función `respaldo` (supabase/functions/respaldo) guarda en el bucket privado `respaldos` un archivo
-`respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (27 tablas: requerimientos, histórico,
+`respaldo_AAAA-MM-DD_HHMM.json.gz` con **las tablas de la app** (27; falta
+`descargas`, cuyos registros también quedan en la auditoría: requerimientos, histórico,
 planes de mejoramiento, directorio, notificaciones, cuentas, configuración, auditoría, etc.) y la lista de
-carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`, decisión de Erika del
-5-dic-2026; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
+carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
 
 **Formato 3 (desde la versión 2.6.1, requiere `supabase/23_respaldo_texto.sql`).** Cada tabla se guarda como el
 texto JSON que genera PostgreSQL (función `respaldo_lote`), sin pasar por números de JavaScript. Así los decimales

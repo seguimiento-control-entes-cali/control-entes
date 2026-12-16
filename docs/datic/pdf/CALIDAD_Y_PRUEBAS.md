@@ -7,9 +7,9 @@ controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDA
 
 | Capa                            | Herramienta                          | Cantidad y resultado                                                                    | Corre en GitHub              |
 | ------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------- |
-| Base de datos, reglas y scripts | Node y **PostgreSQL real** (PGlite)  | 33 archivos de prueba, cada uno con sus verificaciones; en verde                        | Sí, en cada cambio           |
-| App 3.0 (`frontend/`)           | Vitest                               | **485 pruebas** en 105 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
-| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **3.851 pruebas**; en verde                                                             | Sí, cuando cambia el backend |
+| Base de datos, reglas y scripts | Node y **PostgreSQL real** (PGlite)  | 40 archivos de prueba, cada uno con sus verificaciones; en verde                        | Sí, en cada cambio           |
+| App 3.0 (`frontend/`)           | Vitest                               | **597 pruebas** en 113 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
+| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **3.885 pruebas**; en verde                                                             | Sí, cuando cambia el backend |
 | Prueba de carga                 | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy; 240 cumplen con 10 veces más datos | A pedido                     |
 
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de
@@ -40,7 +40,11 @@ la base aparece fuera de su único lugar permitido, o si una ruta queda sin regl
 | Backend                  | Siempre (`backend-puerta`)        | ruff, mypy estricto, import-linter, pytest con PostgreSQL 17, contenedor sin privilegios e imagen en `ghcr.io` |
 | Publicar en GitHub Pages | A pedido                          | Corre todas las pruebas y publica                                                                              |
 | Mantener activo          | Dos veces al día                  | Evita que el proyecto gratuito de Supabase se pause                                                            |
-| Copia externa cifrada    | Lunes 7:00 a. m.                  | Copia cifrada fuera de Supabase                                                                                |
+| Copia externa cifrada | Lunes 7:00 a. m. | Copia cifrada fuera de Supabase |
+| Secretos | Cada envío, cada solicitud de cambios y cada lunes | gitleaks sobre todo el historial: ningún secreto entra al repositorio |
+| Vulnerabilidades | Cada envío a `main`, cada solicitud de cambios y cada lunes | `npm audit`, `pip-audit` y Trivy (repositorio e imagen del backend) |
+| Backend · paridad de caminos | Cuando cambia el backend, la base o la capa de datos | Compara la 3.0 directa a Supabase con la 3.0 por el backend: respuesta, rechazos, filas y auditoría |
+| Backend · prueba real y prueba de carga | A pedido | Conexión a la base de prueba y medición con 80, 150 y 240 usuarios |
 
 ### 3.2 Comprobaciones obligatorias para unir a `main`
 

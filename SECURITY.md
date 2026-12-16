@@ -8,8 +8,8 @@ planes de mejoramiento. Responsable: Oficina de la Secretaría Privada y Despach
 | Versión                  | Carpeta     | Estado                                                                      |
 | ------------------------ | ----------- | --------------------------------------------------------------------------- |
 | 3.0 (React + TypeScript) | `frontend/` | En uso (publicada en `/v3/`). Recibe correcciones.                          |
-| 2.6.2                    | `src/`      | En uso mientras dura el traslado a la 3.0. Recibe solo correcciones graves. |
-| Backend 0.1.0 (FastAPI)  | `backend/`  | En construcción; no está conectado a ninguna app ni expuesto en producción. |
+| 2.6.2                    | `src/`      | Retirada: su dirección redirige a `/v3/`. Recibe solo correcciones graves. |
+| Backend 0.1.0 (FastAPI)  | `backend/`  | Construido y en preproducción con datos ficticios; no está conectado a ninguna app. Recibe correcciones. |
 | 2.6.0 y anteriores       | —           | Sin soporte. La dirección vieja muestra solo el aviso de traslado.          |
 
 ## Cómo reportar una vulnerabilidad

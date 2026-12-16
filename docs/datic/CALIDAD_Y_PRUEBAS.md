@@ -1,6 +1,6 @@
 # Calidad y pruebas · Control de Entes (expediente técnico para DATIC)
 
-- **Para quién:** DATIC, que recibe la aplicación para revisarla y migrarla. **Estado al 9 de diciembre de 2026.**
+- **Para quién:** DATIC, que recibe la aplicación para revisarla y migrarla. **Estado al 16 de diciembre de 2026.**
 - **Qué cubre:** qué pruebas automáticas existen en cada capa, cuántas son y cómo se contaron, qué cubren, qué no se ha
   medido (cobertura), las herramientas de calidad, la integración continua en GitHub Actions y los comandos exactos para
   ejecutar cada batería.
@@ -8,7 +8,7 @@
   dice **«por verificar»**.
 - **Alcance de las cifras:** las baterías completas no se corrieron para este documento (el equipo de desarrollo tiene poca
   memoria: 5,9 GB). Como evidencia de que pasan se citan las **últimas ejecuciones de GitHub Actions sobre `main`**,
-  consultadas en la API pública de GitHub el 7-dic-2026 (§5.3). Los conteos son **conteos de archivos y de casos escritos**
+  consultadas en GitHub (§5.3). Los conteos son **conteos de archivos y de casos escritos**
   hechos con `git ls-files` y `grep` (§2), no resultados de una ejecución.
 
 ---
@@ -17,44 +17,42 @@
 
 | Capa                                                                  | Herramienta                                  | Archivos de prueba           | Casos escritos (conteo por búsqueda)                                 | Corre en GitHub                                                                                              |
 | --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 25 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
-| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 99                           | 416 (`it(` / `test(`)                                                | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
-| Backend (`backend/`)                                                  | pytest                                       | 50                           | 575 funciones `def test_` (más 130 `parametrize`)                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
+| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 40 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
+| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 113 | 554 (`it(` / `test(`); **597 pruebas ejecutadas, en verde** | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
+| Backend (`backend/`)                                                  | pytest                                       | 90 | 1.099 funciones `def test_`; **3.885 pruebas ejecutadas, en verde**, 6 omitidas y 9 fallos esperados marcados                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
 | Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                        | **No** (se corre a mano)                                                                                     |
 
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa (§4).
 - **Lo más fuerte para DATIC:** las reglas de permisos se prueban **en PostgreSQL real, rol por rol**, en cada cambio, y
   cada script de base que cambia permisos trae una prueba que **falla sin la corrección** (por ejemplo el 44:
   `docs/backend/VALIDACION_SCRIPT_44.md`).
-- **Lo más débil:** sin cobertura medida, sin recorrido de pantallas en CI para la 3.0, sin revisión automática de
-  dependencias vulnerables en CI (ver `docs/datic/SEGURIDAD.md` §8).
+- **Lo más débil:** sin cobertura medida, sin recorrido de pantallas en CI para la 3.0.
 
 ---
 
 ## 2. Cómo se contó
 
-Comandos de conteo (solo lectura), con el resultado del backend en la columna final:
+Comandos de conteo (solo lectura), con su resultado al final:
 
 ```bash
 # Raíz: archivos de prueba
-git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l                       # 25
+git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l   # 40
 # Frontend: archivos y casos escritos
-git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l                       # 99
+git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l   # 113
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l                # 416
+  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 554
 # Backend: archivos y funciones de prueba
-git ls-files backend | grep -E "test_.*\.py$" | wc -l                             # 45
+git ls-files backend | grep -E "test_.*\.py$" | wc -l   # 90
 git ls-files backend | grep -E "test_.*\.py$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l                           # 524
+  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l   # 1099
 ```
 
-Conteo vigente: raíz 25, frontend 99, backend **50 archivos y 575 funciones `def test_`** (130 líneas con `parametrize`).
-La validación del backend anota «1418 y 600 passed» en su ejecución; no se volvió a correr para este documento.
+Conteo vigente: raíz 40, frontend 113, backend **90 archivos y 1.099 funciones `def test_`**.
 
 **Límites del conteo:** un caso con `it.each` o `@pytest.mark.parametrize` se ejecuta varias veces y aquí cuenta una
 sola; un caso escrito en una línea que no empieza por `it(` o `test(` no se cuenta. El número real de ejecuciones es mayor:
-por ejemplo, la última corrida registrada del backend dio **1348 passed y 9 xfailed** (`docs/backend/PLAN_CONSTRUCCION.md`),
-con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
+el flujo `Backend` de `main` (commit `d0272af`) registra
+**3.885 passed, 6 skipped y 9 xfailed**, y `Frontend 3.0`, **597 pruebas en 113 archivos**, en cada zona horaria.
 
 ---
 
@@ -69,7 +67,8 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
   variable `CE_PGLITE`; si falta, **se omiten y lo dicen** (`tests/rls.test.mjs`). En GitHub no se omiten:
   el flujo instala PGlite 0.5.15 y fija `CE_PGLITE`. Simulan de Supabase los roles
   `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid()` y `storage`.
-- **Los 25 archivos de la batería** (`tests/ejecutar-pruebas.cjs`):
+- **La batería son 40 archivos** (`tests/ejecutar-pruebas.cjs`); la tabla muestra los principales, y cada script desde el 39 trae
+  además el suyo (`…-NN.test.mjs`):
 
 | Grupo                        | Archivos                                                                                                                                                               | Qué cubren                                                                                                                                                                              |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -93,7 +92,7 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 - **Configuración:** Vitest incluye `src/**/*.test.{ts,tsx}` y `pruebas/**/*.test.ts`, entorno `node`
   (`frontend/vite.config.ts`).
-- **99 archivos:** 50 en `frontend/pruebas/` (235 casos escritos) y 49 junto al código en `frontend/src/` (181 casos).
+- **113 archivos:** 56 en `frontend/pruebas/` y 57 junto al código en `frontend/src/`.
 - **Qué cubren (por nombre de archivo en `frontend/pruebas/`):** paridad con la 2.x (`paridad-*`, 22 archivos: misma salida
   que la 2.6.2 para las mismas entradas), capa de datos (`datos-*`), planes, Excel, respaldos, permisos de planes (39),
   modo sin conexión (`pwa.test.ts`), fronteras entre capas (`fronteras.test.ts`), auditoría, tipos y arranque.
@@ -107,10 +106,10 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 | Carpeta                     | Archivos | Funciones `def test_` | Qué cubren                                                                                                                                                                                                                                                                |
 | --------------------------- | -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend/tests/unit`        | 23       | 321                   | Configuración y rechazo de claves secretas, CORS, errores RFC 9457, registro sin datos sensibles, verificación del token (JWKS, firmas, HTTP), sesión, límite de frecuencia, **candados del código y del SQL** (`test_candados_sql.py`, `test_candados_codigo.py`), capas |
-| `backend/tests/contrato`    | 3        | 15                    | `openapi.json`, `/salud`, contratos de catálogos y directorio                                                                                                                                                                                                             |
+| `backend/tests/unit` | 42 | 634 | Configuración y rechazo de claves secretas, CORS, errores RFC 9457, registro sin datos sensibles, verificación del token (JWKS, firmas, HTTP), sesión, límite de frecuencia, **candados del código y del SQL** (`test_candados_sql.py`, `test_candados_codigo.py`), capas |
+| `backend/tests/contrato` | 16 | 120 | `openapi.json`, `/salud`, contratos de catálogos y directorio                                                                                                                                                                                                             |
 | `backend/tests/permisos`    | 3        | 24                    | Matriz ruta × rol esperada; negar por defecto toda ruta sin regla; guardia de conexiones                                                                                                                                                                                  |
-| `backend/tests/integracion` | 16       | 164                   | Contra PostgreSQL 17 real: RLS aplicada a través del backend, rol `ce_app`, token a base, auditoría, catálogos, directorio, identidad, SQL en ejecución                                                                                                                   |
+| `backend/tests/integracion` | 28 | 315 | Contra PostgreSQL 17 real: RLS aplicada a través del backend, rol `ce_app`, token a base, auditoría, catálogos, directorio, identidad, SQL en ejecución                                                                                                                   |
 
 - Las de integración necesitan una base: sin `CE_PG_ADMIN_URL` se omiten; con `CE_EXIGIR_BD=1` (lo pone GitHub) la falta de
   base es un error y no una omisión (`backend/tests/integracion/conftest.py`; `backend/README.md`).
@@ -159,6 +158,8 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 | `Mantener activo`                                                                                                               | Dos veces al día y a mano                                           | Consulta diaria para que el proyecto gratuito de Supabase no se pause                                                                                                                                                                                                                                                            | `.github/workflows/mantener-activo.yml`                                                      |
 | `Copia externa cifrada`                                                                                                         | Lunes 7:00 a. m. de Colombia y a mano                               | Copia cifrada fuera de Supabase                                                                                                                                                                                                                                                                                                  | `.github/workflows/copia-externa.yml`                                                        |
 | `Secretos` (trabajo `gitleaks`)                                                                                                 | Cada PR, cada envío a `main`, lunes 7:00 a. m. de Colombia y a mano | gitleaks 8.30.1 (binario con SHA-256 fijado) sobre el historial completo de todas las ramas, con `--redact`; excepciones documentadas en `.gitleaks.toml` y `.gitleaksignore`                                                                                                                                                    | `.github/workflows/secretos.yml`                                                             |
+| `Backend · paridad de los dos caminos` | Solicitudes que cambian el backend, la base o la capa de datos, y a mano | Compara la 3.0 directa a Supabase con la 3.0 por el backend sobre bases gemelas desechables | `.github/workflows/backend-paridad.yml` |
+| `Backend · prueba real` y `Backend · prueba de carga` | Solo a mano | Seis pruebas de conexión contra `control-entes-prueba`; medición con 80, 150 y 240 usuarios | `.github/workflows/backend-prueba-real.yml`; `.github/workflows/backend-carga.yml` |
 | `Vulnerabilidades` (`npm audit (.)`, `npm audit (frontend)`, `pip-audit (backend)`, `Trivy (repositorio e imagen del backend)`) | Cada PR, cada envío a `main`, lunes 7:00 a. m. de Colombia y a mano | `npm audit` con dependencias de desarrollo, `pip-audit` de `backend/uv.lock` y Trivy 0.77.0 sobre el repositorio y la imagen del backend; fallan con altas o críticas que tengan arreglo (en Python, con cualquiera que tenga arreglo)                                                                                           | `.github/workflows/vulnerabilidades.yml`; política en `scripts/revisar-vulnerabilidades.mjs` |
 
 - **Permisos mínimos:** `backend.yml` declara `permissions: contents: read` y solo el trabajo `publicar` escribe paquetes

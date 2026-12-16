@@ -97,7 +97,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | FastAPI · Starlette · Pydantic · uvicorn        | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
 | asyncpg                                         | 0.32.0                                                                         | SQL explícito y parametrizado, sin ORM                   |
 | PyJWT con `cryptography`                        | 2.15.1 · 51.0.1                                                                | Verifica la firma del token con las claves públicas JWKS |
-| uv                                              | 0.13.12                                                                        | Gestor de paquetes                                       |
+| uv | 0.13.14 | Gestor de paquetes                                       |
 | ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
 | Contenedor                                      | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                                        |
 
@@ -110,7 +110,10 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `backend.yml`         | Siempre (trabajo `backend-puerta`)   | Calidad, PostgreSQL 17, contenedor y, solo en `main`, imagen en `ghcr.io` |
 | `publicar.yml`        | A pedido, con verificación del sitio | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)  |
 | `mantener-activo.yml` | 2 veces al día                       | Consulta `hoy_colombia()` para que el proyecto gratuito no se pause       |
-| `copia-externa.yml`   | Lunes 7:00 a. m.                     | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días           |
+| `copia-externa.yml` | Lunes 7:00 a. m. | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días |
+| `secretos.yml` · `vulnerabilidades.yml` | Cada solicitud de cambios, cada envío a `main` y cada lunes | gitleaks; `npm audit`, `pip-audit` y Trivy |
+| `backend-paridad.yml` | Cuando cambia el backend, la base o la capa de datos | Compara los dos caminos de la 3.0 (directo y por el backend) |
+| `backend-prueba-real.yml` · `backend-carga.yml` | A pedido | Prueba contra la base de prueba; prueba de carga |
 
 Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bogota)`, `frontend (UTC)` y `backend-puerta`.
 

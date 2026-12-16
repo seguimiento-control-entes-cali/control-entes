@@ -3,7 +3,7 @@
 > 15 diapositivas, unos 25 minutos de exposición más la demostración y las preguntas. Cada diapositiva dice su **mensaje
 > clave**, el **contenido** y el **diagrama** que lleva. Todo sale de `docs/datic/DOCUMENTO_DATIC.md` (mismas fuentes y mismos
 > «por verificar»); los diagramas se reutilizan de ese documento. Sin claves, correos, identificadores de proyectos ni datos
-> reales. **Estado al 9 de diciembre de 2026.** La versión en PowerPoint con diseño institucional es la fase 2.
+> reales. **Estado al 16 de diciembre de 2026.** La versión en PowerPoint con diseño institucional es la fase 2.
 > La diapositiva 11 (agentes) se actualiza cada 2 días desde `docs/datic/REGISTRO_AGENTES.md`.
 
 ---
@@ -84,7 +84,7 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  **estado al 9-dic-2026:** 72 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
+  **estado al 16-dic-2026:** 72 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
   catálogos, directorio, histórico, actividad, cruces, requerimientos, adaptador de archivos, planes completo, celular oculto
   según el rol en el servidor y sistema y cuentas (reenvío a las funciones de Supabase con el token del usuario, apagado por
   defecto); P-09 (quién ve el asunto completo) sigue abierta. De la auditoría DATIC del bloque C están cerrados: tope de
@@ -115,7 +115,7 @@
   Alcaldía (`ARQUITECTURA.md` §1).
 - **Contenido:** resumen por grupo (§5): navegador (supabase-js 2.45.4 y 2.118.0, React 18.3.1, SheetJS 0.20.3, pdf.js 3.11.174),
   backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
-  pg_cron, pg_net, Vault, pgcrypto), GitHub (6 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
+  pg_cron, pg_net, Vault, pgcrypto), GitHub (11 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
   Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento). Render
   Starter: 7 USD al mes según su página de precios del 8-dic-2026 (por reconfirmar en la factura).
 - **Diagrama:** tabla resumida por grupo.
@@ -136,7 +136,7 @@
 ### 12. Datos y continuidad
 
 - **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria.
-- **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
+- **Contenido:** 28 tablas en el repositorio (27 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
   scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 

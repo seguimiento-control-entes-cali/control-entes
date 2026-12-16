@@ -1,8 +1,10 @@
 # Backend · Control de Entes
 
-API (FastAPI, Python 3.12) del backend. **Bloques A, B y C construidos y probados con datos ficticios** (salvo la validación de B-22c por otro agente, que el plan aún marca pendiente: `PLAN_CONSTRUCCION.md:79`; 11 módulos;
-70 rutas y 86 operaciones en `openapi.json` (contadas con node en main `156b004`, 8-dic-2026); ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
-Todo lo que habla con Supabase viene apagado por defecto y aún no se probó contra un Supabase real (bloque D). La 3.0 en
+API (FastAPI, Python 3.12) del backend. **Construido y probado con datos ficticios** (la validación de B-22c por
+otro agente sigue marcada pendiente en el plan): 11 módulos; 72 rutas y 88 operaciones en `openapi.json` (ver [`docs/backend/PLAN_CONSTRUCCION.md`](../docs/backend/PLAN_CONSTRUCCION.md)).
+Todo lo que habla con Supabase viene apagado por defecto. La conexión a la base se probó contra `control-entes-prueba`
+(flujo «Backend · prueba real») y corre en preproducción; el ingreso, los archivos y las
+funciones del Supabase real, por verificar. La 3.0 en
 uso no depende de él (su conexión es el bloque E).
 
 ## Comandos (desde esta carpeta)
@@ -38,11 +40,11 @@ CE_ENTORNO=desarrollo CE_ORIGENES_PERMITIDOS=http://localhost:5173 \
 | Carpeta / archivo | Qué es |
 |---|---|
 | `src/control_entes/main.py` | `crear_app` (monta los routers y no arranca si una ruta no declara su acceso), `GET /salud` y `app_desde_entorno` (lee las variables `CE_*`) |
-| `src/control_entes/core/` | `config` y `auth_config` (las 19 variables `CE_*`), `errores` y `errores_bd` (RFC 9457), `registro` (JSON + id de petición), `permisos` (niega por defecto), `sesion` y `supabase_auth` (verificación del token por JWKS, apagada por defecto), `bd` (pool asyncpg con el rol `ce_app`), `contexto_bd` (**la única puerta** para actuar como un usuario: transacción explícita, claims locales, `set local role authenticated`), `transacciones`, `perfiles_bd`, `sql_permitido`, `esquema_conocido`, `limite_frecuencia`, `almacen` y `almacen_supabase` (Storage, `CE_ALMACEN_MODO`), `funciones` y `funciones_supabase` (Edge Functions, `CE_FUNCIONES_MODO`) |
+| `src/control_entes/core/` | `config` y `auth_config` (las 22 variables `CE_*`), `errores` y `errores_bd` (RFC 9457), `registro` (JSON + id de petición), `permisos` (niega por defecto), `sesion` y `supabase_auth` (verificación del token por JWKS, apagada por defecto), `bd` (pool asyncpg con el rol `ce_app`), `contexto_bd` (**la única puerta** para actuar como un usuario: transacción explícita, claims locales, `set local role authenticated`), `transacciones`, `perfiles_bd`, `sql_permitido`, `esquema_conocido`, `limite_frecuencia`, `almacen` y `almacen_supabase` (Storage, `CE_ALMACEN_MODO`), `funciones` y `funciones_supabase` (Edge Functions, `CE_FUNCIONES_MODO`) |
 | `src/control_entes/shared/` | `enmascarado` (enmascarado en el servidor, B-38) y `errores` |
 | `src/control_entes/herramientas/` | `openapi` (regenera o revisa `openapi.json`) y `esquema_conocido` |
 | `src/control_entes/modules/` | 11 módulos: `identidad`, `auditoria`, `catalogos`, `directorio`, `actividad`, `cruces`, `historico`, `requerimientos`, `sistema`, `cuentas` y `planes`; cada uno con las capas `api` (rutas y esquemas), `aplicacion` (casos de uso), `dominio` e `infraestructura` |
-| `tests/` | `unit/` (incluye los candados de código `test_candados_sql.py` y `test_candados_codigo.py`), `contrato/`, `permisos/`, `integracion/` (PostgreSQL real) y `prueba_real/` (solo lectura contra `control-entes-prueba`, solo con el flujo manual `backend-prueba-real.yml`; aún sin correr). `carga/` llega después |
+| `tests/` | `unit/` (incluye los candados de código `test_candados_sql.py` y `test_candados_codigo.py`), `contrato/`, `permisos/`, `integracion/` (PostgreSQL real) y `prueba_real/` (solo lectura contra `control-entes-prueba`, solo con el flujo manual `backend-prueba-real.yml`). La prueba de carga está en `carga/` |
 | `openapi.json` | contrato versionado; una prueba falla si no coincide con la app |
 | `Dockerfile` | imagen (usuario no root); se construye en GitHub Actions |
 | `.env.example` | solo nombres de variables, sin secretos |
