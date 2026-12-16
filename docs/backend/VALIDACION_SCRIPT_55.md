@@ -75,3 +75,12 @@ además las reglas nuevas.
 - Regla nueva: todo script que cree una función para la app le da `grant execute … to authenticated`.
 
 **Por verificar:** el paso real en Supabase y, en la 3.0, la pantalla para completar la dependencia (no está hecha).
+
+## Hallazgo ajeno al 55: una prueba del monitor falla a veces
+
+En GitHub (commit `185bef6`) falló una vez `test_monitor_cadena_bd.py::test_cadena_integra_no_apaga_y_cadena_alterada_apaga_el_grupo_que_escribio`,
+de B-53. La causa está en `Monitor.revisar` (`backend/src/control_entes/core/monitor.py:311-331`): si dos revisiones esperan la misma
+lectura del disco, la primera deja `_disco_en_curso` en nulo y la segunda falla con `AttributeError`, que se trata como «estado
+ilegible» y apaga todos los grupos hasta la revisión siguiente. La prueba lo provoca al llamar `revisar()` mientras corre la
+revisión periódica. En el servidor solo revisa esa tarea, así que hoy no ocurre. No se corrigió aquí: conviene un cambio aparte, con
+su prueba, en el que cada revisión conserve su propia referencia a la lectura.
