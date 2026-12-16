@@ -208,7 +208,7 @@ Claude los instaló** (ver B9 y la bitácora).
   dependencias; funciones de cifrar y huella que leen la clave de Vault (nunca en el repositorio).
 - [~] C2. Hecho en el repositorio, sin validar (42, secciones 5 y 6). Script 42: llenado desde la columna actual y disparador que mantiene las nuevas al día.
 - [~] C3. Hecho en el repositorio, sin validar (`telefono_de(tabla, id)`). Función `telefono_de(...)` que devuelve el número solo a los roles autorizados.
-- [~] C4. Hecho en el repositorio, sin validar (`tests/cifrado-celular-42.test.mjs`, 152 verificaciones, 10 mutaciones detectadas). Pruebas (PGlite, con clave ficticia de prueba): cifra, descifra solo con rol autorizado, unicidad por huella.
+- [~] C4. Hecho en el repositorio, sin validar (`tests/cifrado-celular-42.test.mjs`, 314 verificaciones, 14 mutaciones detectadas; puesta al día con los scripts 43 a 53 el 16-dic-2026, por validar). Pruebas (PGlite, con clave ficticia de prueba): cifra, descifra solo con rol autorizado, unicidad por huella.
 - [~] C9. **Decidido por Erika el 5-dic-2026:** (a) sí, desde ahora la auditoría no guarda el celular en claro. HECHO
   Y EJECUTADO (5-dic-2026): `supabase/41_auditoria_oculta_celular.sql` (rama `feat/auditoria-sin-celular`, PR #98),
   validado por otro agente (f06ed98), con su prueba `tests/auditoria-oculta-celular.test.mjs` (54 verificaciones en PGlite) y
