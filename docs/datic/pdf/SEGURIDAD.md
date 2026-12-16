@@ -152,7 +152,8 @@ eslabones rotos.
 
 ### 6.2 Qué se audita
 
-23 tablas tienen disparador de auditoría (22 en producción, sin `pm_avisos`), entre ellas la configuración y el registro de descargas.
+23 tablas tienen disparador de auditoría (22 en producción, sin `pm_avisos`), entre ellas la configuración y el registro de descargas. Este
+último empieza a llenarse cuando la app llame a la función de la base (pendiente).
 
 ### 6.3 El celular, oculto
 

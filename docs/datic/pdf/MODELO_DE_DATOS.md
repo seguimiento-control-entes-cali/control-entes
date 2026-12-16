@@ -42,7 +42,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 49 · políticas RLS rápidas          | Cada política evalúa el rol y la dependencia una vez por consulta, no por fila; quién ve qué no cambia.                                          |
 | 51 · suscripción con **dos firmas** | El PM_01 exige el ordenador del gasto y el PDF del plan firmado antes de pasar a «en ejecución»; quien cargó el PDF no registra la suscripción.  |
 | 52 · auditoría de la configuración  | Cada cambio de un ajuste de Configuración queda en la auditoría; las marcas de las tareas automáticas no.                                        |
-| 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo.                           |
+| 53 · registro de descargas          | Tabla `descargas` y función `registrar_descarga`: quién descargó qué archivo y cuándo, solo si tiene permiso de verlo. Se llena cuando la app llame a la función (pendiente).                           |
 
 ## 3. Convenciones del modelo
 
