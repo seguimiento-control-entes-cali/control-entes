@@ -131,8 +131,8 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
 SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
 (`supabase/01_schema.sql`). En producción: 513 filas y 0 eslabones rotos tras el script 44. Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
-cambios de `config` se auditan desde el script 52; las descargas de PDF aún no quedan registradas, hasta que la 3.0 llame a
-`registrar_descarga` (script 53) (`SEGURIDAD.md` §6).
+cambios de `config` se auditan desde el script 52; las descargas de archivos desde la 3.0 quedan registradas con
+`registrar_descarga` (script 53); una lectura directa por la API de Storage no (`SEGURIDAD.md` §6).
 
 ### 15. ¿Qué datos personales guarda y cómo cumple la Ley 1581 de 2012?
 
@@ -203,7 +203,7 @@ plataforma de monitoreo se define con DATIC (`INSTALACION_Y_MIGRACION.md` §8).
 
 Las apps se publican **solo a mano** (`publicar.yml` o `node scripts/publicar-pages.mjs`), después de correr todas las pruebas
 en dos zonas horarias (`INSTALACION_Y_MIGRACION.md` §3.7). Cada cambio de base es un **script numerado, idempotente y con
-verificación al final** (hoy **49 scripts** numerados del 01 al 53, sin 11, 35, 42 ni 50); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
+verificación al final** (hoy **50 scripts** numerados del 01 al 53, sin 11, 35 ni 42); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
 esquema coincida (`MODELO_DE_DATOS.md` §1). Se ejecutan primero en el proyecto de prueba y después en producción, con lectura
 previa. Hay guiones de vuelta atrás para los scripts 28, 37, 39, 40, 43 a 49, 51, 52 y 53
 (`AUDITORIA_COMPLETA_7DIC.md` §2).
