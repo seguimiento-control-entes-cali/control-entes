@@ -9,12 +9,13 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
   (``cerrar_requerimiento``, ``22:99-101``; soportes_ins, ``01:395-396``);
 * ``POST /{id}/escalamientos`` → ``escalar`` (:259) → admin, alcalde, control interno y enlace
   (``escalar_requerimiento``, ``44_prorrogas_y_escalar.sql:137-139``);
-* ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``, ``46:81-91``).
+* ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``,
+  ``46:81-91``).
 
 Diferencias a propósito con la 3.0: los datos y el PDF viajan juntos en el cuerpo (``core/datos_y_archivo.py``)
-y la ruta del PDF, que lleva el radicado, en el JSON de un ``POST``: nada de eso va en la dirección (AD-34); la huella la calcula el servidor; la ruta del PDF
-sale del radicado y la vigencia LEÍDOS DE LA BASE (no los manda el cliente). Crear responde 201 con el id; el cierre,
-``{"hash": …}``; el enlace, ``{"url": …}``; escalar, 204.
+y la ruta del PDF, que lleva el radicado, en el JSON de un ``POST``: nada de eso va en la dirección (AD-34); la huella
+la calcula el servidor; la ruta del PDF sale del radicado y la vigencia LEÍDOS DE LA BASE (no los manda el
+cliente). Crear responde 201 con el id; el cierre, ``{"hash": …}``; el enlace, ``{"url": …}``; escalar, 204.
 
 B-38: el ``asunto`` de ``GET ?vigencia=`` pasa por la política del asunto (``shared/enmascarado``, ruta
 ``requerimientos.lista``). Mientras Erika no decida P-09 es la PARIDAD de hoy: todos los roles lo reciben completo.

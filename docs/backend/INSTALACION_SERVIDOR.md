@@ -287,6 +287,41 @@ la única es `/docs`, apagada en producción, que carga Swagger desde un CDN
   ese número se rastrea un problema.
 - Rotación y conservación de los registros: por verificar con DATIC.
 
+### 8.1 Archivos que quedan sin registro en Storage (AD-39)
+
+Un archivo se sube ANTES de escribir en la base (la base exige que ya exista). Si la base rechaza la operación (por
+ejemplo, un ORFEO que ya se usó) o se corta la red a mitad, el archivo queda en el depósito sin que ningún registro lo
+use. No daña nada: nadie lo ve en la aplicación (script 46: solo el administrador y quien lo subió) y ocupa espacio.
+
+**Cómo se detectan.** (1) En los registros, los eventos `soporte_sin_borrar` y `archivo_de_planes_sin_borrar`. (2) Una
+vez al mes, con esta consulta en el SQL Editor; solo lee:
+
+```sql
+select o.bucket_id as deposito, o.name as ruta, o.created_at as subido, o.owner as cuenta,
+       exists (select 1 from public.audit_log a
+                where a.accion = 'DELETE' and a.payload->>'soporte_path' = o.name) as en_papelera
+  from storage.objects o
+ where o.bucket_id in ('soportes', 'archivo')
+   and o.created_at < now() - interval '1 day'
+   and not exists (select 1 from public.requerimientos r
+                    where o.bucket_id = 'soportes' and r.soporte_path = o.name)
+   and not exists (select 1 from public.pm_avances v
+                    where o.bucket_id = 'soportes' and v.soporte_path = o.name)
+   and not exists (select 1 from public.archivo_documentos d
+                    where o.bucket_id = 'archivo' and d.path = o.name)
+ order by o.created_at;
+```
+
+Los de menos de un día no salen: pueden ser de una operación en curso. `en_papelera = true` es el soporte de un avance
+eliminado que todavía se puede restaurar: **no se borra**. La consulta la prueba
+`backend/tests/integracion/test_planes_avances_api.py` tal como está escrita aquí.
+
+**Qué hacer con ellos: decisión pendiente de Erika y DATIC.** Recomendación: dejarlos (son pocos, y borrar un PDF no se
+puede deshacer) y revisar la lista cada mes; si se decide limpiar, lo hace el administrador uno por uno desde el panel
+de Storage, con la lista guardada como constancia y solo los de `en_papelera = false`. Nunca con un `delete` sobre
+`storage.objects`: quita el registro y deja el archivo. No se propone una política que deje borrar soportes a las
+cuentas de la aplicación: hoy ninguna puede, y eso protege la evidencia de las respuestas.
+
 ## 9. Actualizar y volver a la versión anterior
 
 **Con Docker**

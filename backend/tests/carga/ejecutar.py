@@ -122,6 +122,14 @@ def _numero(cifras: int) -> str:
     return "".join(str(secrets.randbelow(10)) for _ in range(cifras))
 
 
+def _subida(datos: dict[str, str], archivo: bytes = b"") -> dict[str, Any]:
+    """Datos y archivo juntos en el cuerpo, como la 3.0 (``core/datos_y_archivo.py``, AD-34)."""
+    return {
+        "content": json.dumps(datos).encode() + b"\n" + archivo,
+        "headers": {"Content-Type": "application/vnd.control-entes.datos-y-archivo"},
+    }
+
+
 async def _crear_y_cerrar(ctx: Contexto, cuenta: CuentaViva) -> list[int]:
     hoy = _hoy()
     cuerpo = {
@@ -145,9 +153,10 @@ async def _crear_y_cerrar(ctx: Contexto, cuenta: CuentaViva) -> list[int]:
         "POST",
         f"{escenario.API}/requerimientos/{req}/cierre",
         cuenta.token,
-        params={"orfeo": f"{hoy.year}{_numero(10)}", "fecha": hoy.isoformat()},
-        headers={"Content-Type": "application/pdf"},
-        content=PDF_FICTICIO + secrets.token_bytes(16),
+        **_subida(
+            {"orfeo": f"{hoy.year}{_numero(10)}", "fecha": hoy.isoformat(), "tipo_archivo": "application/pdf"},
+            PDF_FICTICIO + secrets.token_bytes(16),
+        ),
     )
     return [201, c.status_code if c is not None else 0]
 
@@ -163,13 +172,14 @@ async def _reportar_avance(ctx: Contexto, cuenta: CuentaViva) -> list[int]:
         "POST",
         f"{escenario.API}/planes/acciones/{random.choice(acciones)}/avances",  # noqa: S311
         cuenta.token,
-        params={
-            "fecha_corte": hoy.isoformat(),
-            "cantidad": "1",
-            "descripcion": "PRUEBA · avance de la prueba de carga",
-            "radicado_orfeo": f"{hoy.year}{_numero(10)}",
-        },
-        content=b"",
+        **_subida(
+            {
+                "fecha_corte": hoy.isoformat(),
+                "cantidad": "1",
+                "descripcion": "PRUEBA · avance de la prueba de carga",
+                "radicado_orfeo": f"{hoy.year}{_numero(10)}",
+            }
+        ),
     )
     return [r.status_code if r is not None else 0]
 
@@ -223,6 +233,12 @@ def _entorno_backend(args: argparse.Namespace, url_bd: str, jwks_url: str, base:
             "CE_BD_POOL_MIN": "1",
             "CE_BD_POOL_MAX": str(args.pool_max),
             "CE_NIVEL_REGISTRO": "WARNING",
+            # AD-36: todos los usuarios virtuales comparten pocas cuentas y una dirección; aquí se mide el servidor, no
+            # el tope por persona (ese cálculo está en DISENO_BACKEND §27.2).
+            "CE_LIMITE_USUARIO_MINUTO": "1000000",
+            "CE_LIMITE_USUARIO_RAFAGA": "1000000",
+            "CE_LIMITE_IP_MINUTO": "1000000",
+            "CE_LIMITE_IP_RAFAGA": "1000000",
         }
     )
     if base is not None:

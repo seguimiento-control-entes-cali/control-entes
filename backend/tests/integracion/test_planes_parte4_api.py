@@ -296,8 +296,8 @@ async def test_sin_sesion_401_e_inactivo_403(e: Entorno) -> None:
     assert (await e.cliente.post(f"{API}/hallazgos/{HB1}/envio")).status_code == 401
     r = await e.cliente.post(f"{API}/hallazgos/{HB1}/envio", headers=e.h("inactivo"))
     assert r.status_code == 403
-    r = await e.cliente.get(
-        f"{API}/informes/buscar", params={"contraloria": "x", "numero": "1"}, headers=e.h("inactivo")
+    r = await e.cliente.post(
+        f"{API}/informes/buscar", json={"contraloria": "x", "numero": "1"}, headers=e.h("inactivo")
     )
     assert r.status_code == 403
     assert (await e.fila("pm_hallazgos", HB1) or {})["formulacion_estado"] == "borrador"
@@ -378,15 +378,15 @@ async def test_la_dependencia_importa_solo_en_formulacion_sus_acciones_y_sin_ava
     assert r.status_code == 422, r.text
     assert r.json()["detail"].startswith("Este informe ya fue cargado (plan «Auditoría ficticia de importación», por ")
     # y la búsqueda (pm_buscar_informe) lo encuentra para cualquier rol, sin correos
-    r = await e.cliente.get(
+    r = await e.cliente.post(
         f"{API}/informes/buscar",
-        params={"contraloria": "  contraloría general de santiago de cali ", "numero": "inf-p4-1"},
+        json={"contraloria": "  contraloría general de santiago de cali ", "numero": "inf-p4-1"},
         headers=e.h("enlA"),
     )
     assert r.status_code == 200, r.text
     assert [(x["plan_id"], x["ejercicio"]) for x in r.json()] == [(plan_id, "Auditoría ficticia de importación")]
     assert "@" not in r.json()[0]["creado_por"]
-    r = await e.cliente.get(f"{API}/informes/buscar", params={"contraloria": "x", "numero": ""}, headers=e.h("ci"))
+    r = await e.cliente.post(f"{API}/informes/buscar", json={"contraloria": "x", "numero": ""}, headers=e.h("ci"))
     assert (r.status_code, r.json()) == (200, [])
 
 

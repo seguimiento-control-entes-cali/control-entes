@@ -4,14 +4,13 @@ usan: ``GET /{plan_id}`` de la parte 1 las atraparía; por eso el inventario es 
 
 Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:320-353``) → roles de la ruta (= quien la base deja):
 
-* ``POST /acciones/{id}/avances`` (datos y PDF, este opcional) →
-  ``reportar`` → secretario y enlace (``pm_reportar_avance``, 47:175-177: el Super administrador ya no reporta,
-  decisión de Erika del 5-dic-2026; Control Interno revisa);
+* ``POST /acciones/{id}/avances`` (datos y PDF, este opcional) → ``reportar`` → secretario y enlace
+  (``pm_reportar_avance``, 47:175-177: el Super administrador ya no reporta, decisión de Erika del 5-dic-2026;
+  Control Interno revisa);
 * ``POST /avances/{id}/revision`` ``{estado, observacion}`` → ``revisar`` → admin y control interno
   (``pm_revisar_avance``, 40:291-293; nadie valida lo que él mismo reportó, 40:298-300);
-* ``POST /documentos`` (datos y archivo)
-  → ``subirDocumento`` → admin, control interno, secretario y enlace (``archivo_doc_subir``, 20:196-197;
-  ``archivo_doc_subir_dep``, 29:119-122);
+* ``POST /documentos`` (datos y archivo) → ``subirDocumento`` → admin, control interno, secretario y enlace
+  (``archivo_doc_subir``, 20:196-197; ``archivo_doc_subir_dep``, 29:119-122);
 * ``GET /documentos/{id}/contenido`` → ``contenidoDocumento`` → cualquier rol (``archivo_doc_leer*`` y
   ``archivo_leer*`` recortan);
 * ``PATCH /documentos/{id}`` ``{papelera}`` → ``moverDocumento`` → admin y control interno (``archivo_doc_papelera``,
@@ -22,7 +21,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:320-353``) 
   secretario y enlace (``pm_cargar_plan_firmado``, script 51: la dependencia del plan o el Super administrador como
   respaldo; Control Interno no lo carga, lo revisa y registra la suscripción);
 * ``GET /archivos/inventario`` → ``inventarioArchivos`` → cualquier rol (la RLS de cada tabla recorta);
-* ``POST /archivos/contenido`` ``{deposito, path, uso}`` (solo lee) → ``descargarArchivo`` → cualquier rol (las políticas del depósito).
+* ``POST /archivos/contenido`` ``{deposito, path, uso}`` (solo lee) → ``descargarArchivo`` → cualquier rol
+  (las políticas del depósito).
 
 NADA DE TEXTO EN LA DIRECCIÓN (AD-34): los datos viajan con el archivo en el cuerpo (``core/datos_y_archivo.py``) y la
 ruta de un archivo, que lleva el nombre que le puso la persona, va en el JSON de un ``POST`` que solo lee.

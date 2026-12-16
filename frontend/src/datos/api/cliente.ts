@@ -6,9 +6,24 @@
 //    inexistente, contrato distinto). Quien lo recibe (combinar.ts) apaga el módulo y vuelve a Supabase directo.
 //    `seguroReintentar` dice si la operación se puede repetir en Supabase sin riesgo de hacerla dos veces.
 import { ErrorDatos, type CodigoError } from '../contratos';
-import { conTiempo, consultaUrl, pedidorDelNavegador, type Pedidor, type RespuestaHttp } from './http';
+import {
+  conTiempo,
+  consultaUrl,
+  datosYArchivo,
+  pedidorDelNavegador,
+  TIPO_DATOS_Y_ARCHIVO,
+  type Pedidor,
+  type RespuestaHttp
+} from './http';
 
 export type { Pedidor } from './http';
+
+/**
+ * El backend frenó la petición por exceso de solicitudes (429; AD-36, core/limite_peticiones.py) y NO la ejecutó. Es un
+ * ErrorDatos: se muestra su texto («espere N segundos…») y ni se repite en Supabase ni apaga el módulo. Se distingue para
+ * que ninguna lectura lo convierta en una lista vacía o en un archivo que «falta».
+ */
+export class ErrorDemasiadas extends ErrorDatos {}
 
 export class FalloBackend extends Error {
   /** true: el backend con seguridad NO hizo la operación (o es una lectura): se puede repetir en Supabase. */
@@ -29,12 +44,17 @@ export class FalloBackend extends Error {
 export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface OpcionesPedido {
-  /** Parámetros de la dirección (?a=1&b=2); los null o undefined se omiten. */
+  /**
+   * Parámetros de la dirección (?a=1&b=2); los null o undefined se omiten. Solo números, fechas o identificadores: un
+   * texto (nombre, radicado, búsqueda, ruta de un archivo) va en el cuerpo (AD-34).
+   */
   consulta?: Record<string, string | number | null | undefined>;
   /** Cuerpo JSON. */
   json?: unknown;
   /** Cuerpo binario (PDF, Word, documento del archivo) y su tipo. */
   binario?: { datos: ArrayBuffer; tipo: string };
+  /** Datos y, si hay, un archivo, juntos en el cuerpo (http.ts, datosYArchivo). */
+  sobre?: { datos: Record<string, unknown>; archivo?: ArrayBuffer };
   /** Qué se espera de vuelta (por defecto JSON). */
   respuesta?: 'json' | 'binario' | 'nada';
   /**
@@ -42,6 +62,8 @@ export interface OpcionesPedido {
    * del navegador). Las lecturas (GET) siempre lo son.
    */
   repetible?: boolean;
+  /** Un POST que solo LEE (lleva la búsqueda o la ruta en el cuerpo): se trata como un GET. */
+  lectura?: boolean;
 }
 
 export interface ClienteApi {
@@ -89,6 +111,7 @@ export function clasificar(
   // 502 «otro» con texto: el backend está bien; la función de Supabase que llamó se ejecutó y falló (p. ej. el correo del
   // resumen; core/funciones_supabase.py). Se muestra ese texto, como hoy, sin apagar el módulo ni repetir (B-51)
   if (estado === 502 && cuerpo?.codigo === 'otro' && detalle) return new ErrorDatos('otro', detalle);
+  if (estado === 429 && detalle) return new ErrorDemasiadas('otro', detalle);
   if (estado >= 500 || estado < 400 || !cuerpo || !detalle)
     return new FalloBackend(`estado ${estado}`, estado, lectura);
   return new ErrorDatos(codigoDe(cuerpo.codigo), detalle);
@@ -102,7 +125,8 @@ export function crearClienteApi(
   const raiz = base.replace(/\/+$/, '') + '/api/v1';
   return {
     async pedir<T>(metodo: MetodoHttp, ruta: string, o: OpcionesPedido = {}): Promise<T> {
-      const lectura = metodo === 'GET' || !!o.repetible;
+      const soloLee = metodo === 'GET' || !!o.lectura;
+      const lectura = soloLee || !!o.repetible;
       const url = raiz + ruta + consultaUrl(o.consulta);
       const t = await token();
       // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
@@ -115,11 +139,14 @@ export function crearClienteApi(
       } else if (o.binario) {
         cabeceras['Content-Type'] = o.binario.tipo;
         cuerpo = o.binario.datos;
+      } else if (o.sobre) {
+        cabeceras['Content-Type'] = TIPO_DATOS_Y_ARCHIVO;
+        cuerpo = datosYArchivo(o.sobre.datos, o.sobre.archivo);
       }
       let r: RespuestaHttp;
       try {
         // no-store: ni el navegador ni el service worker guardan respuestas del backend (igual que con Supabase)
-        r = await conTiempo(metodo === 'GET' ? TIEMPO_LECTURA_MS : TIEMPO_ESCRITURA_MS, signal =>
+        r = await conTiempo(soloLee ? TIEMPO_LECTURA_MS : TIEMPO_ESCRITURA_MS, signal =>
           pedidor(url, {
             method: metodo,
             headers: cabeceras,

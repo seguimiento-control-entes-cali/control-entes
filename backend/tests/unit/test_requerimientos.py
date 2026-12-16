@@ -56,7 +56,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
 from control_entes.modules.requerimientos.infraestructura.repositorio_bd import errores_de_requerimientos
 from control_entes.modules.requerimientos.infraestructura.soportes_almacen import SoportesEnAlmacen
 from control_entes.shared.errores import Conflicto, DatosRechazados, NoEncontrado, SinPermiso
-from tests.ayudas import PerfilesSimulados, RegistroDescargasFalso, VerificadorSimulado, cabecera, token_de
+from tests.ayudas import PerfilesSimulados, RegistroDescargasFalso, VerificadorSimulado, cabecera, subida, token_de
 from tests.conftest import RAIZ_REPOSITORIO, config_de_prueba
 
 PARIDAD = Path(__file__).with_name("paridad_requerimientos.json")
@@ -435,21 +435,23 @@ def test_rutas_sin_base_enlace_y_limites_del_pdf(monkeypatch: pytest.MonkeyPatch
     asyncio.run(SoportesEnAlmacen(almacen, _usuario(Rol.ENLACE, sub_enlace)).subir("2026/X_1.pdf", PDF))
     app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=perfiles, almacen=almacen)
     with TestClient(app) as cliente:
-        r = cliente.get(f"{API}/soportes/enlace", params={"path": "2026/X_1.pdf"}, headers=enlace)
+        r = cliente.post(f"{API}/soportes/enlace", json={"path": "2026/X_1.pdf"}, headers=enlace)
         assert r.status_code == 200
         assert r.json()["url"] == "memoria://soportes/2026/X_1.pdf?vence_en=300"
-        r = cliente.get(f"{API}/soportes/enlace", params={"path": "../secreto.pdf"}, headers=enlace)
+        r = cliente.post(f"{API}/soportes/enlace", json={"path": "../secreto.pdf"}, headers=enlace)
         assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")
-        r = cliente.get(f"{API}/soportes/enlace", params={"path": "2026/otro_1.pdf"}, headers=enlace)
+        r = cliente.post(f"{API}/soportes/enlace", json={"path": "2026/otro_1.pdf"}, headers=enlace)
         assert r.status_code == 404
         r = cliente.post(
             f"{API}/00000000-0000-4000-8000-00000000ffff/cierre",
-            params={"orfeo": "20261100012345", "fecha": "2026-11-10"},
-            headers={**enlace, "Content-Type": TIPO_PDF},
-            content=b"%PDF-" + b"x" * TAMANO_MAXIMO_SOPORTE,
+            **subida(
+                {"orfeo": "20261100012345", "fecha": "2026-11-10", "tipo_archivo": TIPO_PDF},
+                b"%PDF-" + b"x" * TAMANO_MAXIMO_SOPORTE,
+                enlace,
+            ),
         )
         assert (r.status_code, r.json()["detail"]) == (413, "El PDF supera los 10 MB")
-        r = cliente.post(f"{API}/no-es-uuid/cierre", headers={**enlace, "Content-Type": TIPO_PDF}, content=PDF)
+        r = cliente.post(f"{API}/no-es-uuid/cierre", **subida({}, PDF, enlace))
         assert r.status_code == 422
         r = cliente.post(f"{API}", headers=enlace, json={"radicado": "2026EE004812", "extra": 1})
         assert r.status_code == 422

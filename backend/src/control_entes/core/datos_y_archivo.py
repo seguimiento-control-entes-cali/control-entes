@@ -36,7 +36,7 @@ def documentar_subida(datos: type[BaseModel], tope_archivo: int, mensaje: str) -
     cuerpo = {
         "type": "string",
         "format": "binary",
-        "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, los bytes del archivo.",
+        "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, el archivo.",
         "x-datos": datos.model_json_schema(),
     }
     return {

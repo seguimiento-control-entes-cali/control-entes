@@ -139,8 +139,8 @@ def test_las_columnas_que_la_3_0_pregunta_para_v19_v28_y_v31_existen_en_la_huell
 def test_rutas_de_lectura_y_detalle() -> None:
     rutas = _openapi()["paths"]
     assert set(rutas["/api/v1/planes/datos"]) == {"get"}
-    assert set(rutas["/api/v1/planes"]) == {"get"}
-    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"get", "delete"}  # delete: parte 2 (pm_eliminar_plan)
+    assert set(rutas["/api/v1/planes"]) == {"get", "post"}
+    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"get", "put", "delete"}  # delete: parte 2 (pm_eliminar_plan)
     parametro = rutas["/api/v1/planes/{plan_id}"]["get"]["parameters"][0]
     assert (parametro["name"], parametro["in"], parametro["schema"]["format"]) == ("plan_id", "path", "uuid")
     detalle = _openapi()["components"]["schemas"]["PlanDetalleRespuesta"]

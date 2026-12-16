@@ -14,8 +14,8 @@ Ruta → contrato de la 3.0 → roles de la ruta (= quién deja la BASE; defensa
   44:100-102: Control Interno registra; el Super administrador, de respaldo);
 * ``POST /informes`` y ``PUT /informes/{id}`` → ``guardar('inf', …)`` → admin, control interno (``pm_inf_write``,
   20:243-245);
-* ``POST /informes/buscar`` ``{contraloria, numero}`` (solo lee; el texto no va en la dirección, AD-34) → ``buscarInforme`` → cualquier rol activo (``pm_buscar_informe``,
-  39:263);
+* ``POST /informes/buscar`` ``{contraloria, numero}`` (solo lee; el texto no va en la dirección, AD-34) →
+  ``buscarInforme`` → cualquier rol activo (``pm_buscar_informe``, 39:263);
 * ``POST /hallazgos/{id}/envio`` → ``enviarFormulacion`` → admin, secretario, enlace (``pm_enviar_formulacion``,
   36:113-115; la dependencia solo el suyo);
 * ``POST /hallazgos/{id}/revision`` → ``revisarFormulacion`` → admin, control interno (``pm_revisar_formulacion``,

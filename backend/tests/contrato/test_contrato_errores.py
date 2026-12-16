@@ -159,7 +159,8 @@ def test_cada_estado_de_la_tabla_queda_declarado_en_su_operacion() -> None:
 
 def test_una_ruta_con_sesion_sin_clasificar_recibe_igual_los_errores_generales(monkeypatch: pytest.MonkeyPatch) -> None:
     """Si falta en la tabla, la generación no se rompe (``/openapi.json`` en desarrollo sigue sirviendo): la ruta queda
-    con 401/403/429/503 y Bearer, y ``test_la_tabla_de_errores_cubre_exactamente_las_rutas_con_sesion`` es la que falla."""
+    con 401/403/429/503 y Bearer, y
+    ``test_la_tabla_de_errores_cubre_exactamente_las_rutas_con_sesion`` es la que falla."""
     incompleta = dict(ERRORES_DE_LA_RUTA)
     del incompleta["POST /api/v1/historico/cargas"]
     monkeypatch.setattr(contrato_openapi, "ERRORES_DE_LA_RUTA", incompleta)

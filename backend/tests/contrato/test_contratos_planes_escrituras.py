@@ -95,12 +95,11 @@ def test_el_contrato_de_la_3_0_tiene_guardar_eliminar_y_eliminar_plan() -> None:
 
 def test_rutas_de_escritura_en_openapi() -> None:
     rutas = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))["paths"]
-    for tipo in TIPOS:
-        assert "post" in rutas[f"/api/v1/planes/{tipo}"], tipo
-    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"put"}
+    ruta_de = {"plan": "", "hall": "/hallazgos", "acc": "/acciones", "tras": "/traslados"}  # AD-40
+    assert set(ruta_de) == set(TIPOS)
+    assert set(rutas["/api/v1/planes/{plan_id}"]) == {"get", "put", "delete"}
     for tipo, parametro in (("hall", "hallazgo_id"), ("acc", "accion_id"), ("tras", "traslado_id")):
-        assert set(rutas[f"/api/v1/planes/{tipo}/{{{parametro}}}"]) == {"put", "delete"}, tipo
-    assert "delete" in rutas["/api/v1/planes/{plan_id}"]
+        assert set(rutas[f"/api/v1/planes{ruta_de[tipo]}/{{{parametro}}}"]) == {"put", "delete"}, tipo
     for tipo in TIPOS:
-        cuerpo = rutas[f"/api/v1/planes/{tipo}"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        cuerpo = rutas[f"/api/v1/planes{ruta_de[tipo]}"]["post"]["requestBody"]["content"]["application/json"]["schema"]
         assert cuerpo["$ref"].endswith(MODELOS[tipo][0].__name__)

@@ -16,6 +16,7 @@ from typing import Any, Final
 import pytest
 
 from control_entes.core.config import TOPE_CUERPO_POR_DEFECTO
+from control_entes.core.datos_y_archivo import TOPE_LINEA_DE_DATOS
 from control_entes.core.tope_cuerpo import LLAVE_BYTES
 from control_entes.main import crear_app
 from control_entes.modules.catalogos.dominio.modelos import TAMANO_MAXIMO_PLANTILLA
@@ -44,16 +45,18 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("POST", "/api/v1/historico/cargas"): TOPE_BYTES_CARGA,
     ("POST", "/api/v1/planes/acciones"): D,
     ("PUT", "/api/v1/planes/acciones/{accion_id}"): D,
-    ("POST", "/api/v1/planes/acciones/{accion_id}/avances"): TAMANO_MAXIMO_SOPORTE,
-    ("POST", "/api/v1/planes/{plan_id}/plan-firmado"): TAMANO_MAXIMO_SOPORTE,  # script 51
+    ("POST", "/api/v1/planes/acciones/{accion_id}/avances"): TAMANO_MAXIMO_SOPORTE + TOPE_LINEA_DE_DATOS,
+    ("POST", "/api/v1/planes/{plan_id}/plan-firmado"): TAMANO_MAXIMO_SOPORTE + TOPE_LINEA_DE_DATOS,  # script 51
     ("POST", "/api/v1/planes/avances/{avance_id}/revision"): D,
-    ("POST", "/api/v1/planes/documentos"): TAMANO_MAXIMO_DOCUMENTO,
+    ("POST", "/api/v1/planes/documentos"): TAMANO_MAXIMO_DOCUMENTO + TOPE_LINEA_DE_DATOS,
     ("PATCH", "/api/v1/planes/documentos/{documento_id}"): D,
     ("POST", "/api/v1/planes/hallazgos"): D,
     ("PUT", "/api/v1/planes/hallazgos/{hallazgo_id}"): D,
     ("POST", "/api/v1/planes/hallazgos/{hallazgo_id}/revision"): D,
     ("POST", "/api/v1/planes/importaciones"): TOPE_BYTES_IMPORTACION,
+    ("POST", "/api/v1/planes/archivos/contenido"): D,  # AD-34: la ruta del archivo va en el cuerpo
     ("POST", "/api/v1/planes/informes"): D,
+    ("POST", "/api/v1/planes/informes/buscar"): D,  # AD-34
     ("PUT", "/api/v1/planes/informes/{informe_id}"): D,
     ("POST", "/api/v1/planes"): D,
     ("PUT", "/api/v1/planes/{plan_id}"): D,
@@ -64,7 +67,8 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("PUT", "/api/v1/planes/traslados/{traslado_id}"): D,
     ("POST", "/api/v1/planes/{plan_id}/sia"): D,
     ("POST", "/api/v1/requerimientos"): D,
-    ("POST", "/api/v1/requerimientos/{requerimiento_id}/cierre"): PDF_REQUERIMIENTO,
+    ("POST", "/api/v1/requerimientos/soportes/enlace"): D,  # AD-34
+    ("POST", "/api/v1/requerimientos/{requerimiento_id}/cierre"): PDF_REQUERIMIENTO + TOPE_LINEA_DE_DATOS,
     ("POST", "/api/v1/requerimientos/{requerimiento_id}/escalamientos"): D,
     ("PATCH", "/api/v1/sistema/configuracion"): D,
     ("POST", "/api/v1/sistema/errores"): D,
