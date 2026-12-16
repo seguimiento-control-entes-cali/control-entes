@@ -1,8 +1,8 @@
 # Aviso de privacidad · Control de Entes
 
-> **Borrador para revisión de Jurídica.** La parte técnica (qué datos, dónde se guardan y cómo se protegen) la revisa
-> DATIC. Ningún texto de este borrador se muestra en la aplicación hasta que Jurídica lo apruebe. Lo que aparece como
-> «por verificar» no se debe publicar sin completarlo.
+> **Borrador para revisión de DATIC.** Se apoya en la política de tratamiento que la Alcaldía ya tiene. Ningún texto de
+> este borrador se muestra en la aplicación hasta que DATIC termine su revisión. Lo que aparece como «por verificar» no
+> se debe publicar sin completarlo.
 
 ## 1. Para qué sirve este aviso y qué norma lo pide
 
@@ -29,7 +29,7 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 > **Responsable del tratamiento.** Alcaldía Distrital de Santiago de Cali, Centro Administrativo Municipal (CAM),
 > Avenida 2 Norte # 10-70, Santiago de Cali. Teléfono 195 y +57 (602) 885 6173. Dependencia que administra esta
 > aplicación: Oficina de la Secretaría Privada y Despacho del Alcalde. Correo para asuntos de datos personales:
-> [POR DEFINIR: buzón institucional que Jurídica y la Oficina designen].
+> [POR DEFINIR: buzón institucional que DATIC y la Oficina designen].
 >
 > **Qué datos tratamos.** De los servidores públicos y contratistas que usan la aplicación: nombre, correo institucional
 > (@cali.gov.co), rol, dependencia y el registro de sus ingresos y de las acciones que realizan (auditoría). De los
@@ -52,7 +52,7 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 > hábiles, prorrogables en los términos de la Ley 1581 de 2012 (arts. 14 y 15).
 >
 > **Política de tratamiento.** Puede consultar la Política de Tratamiento de Datos Personales de la Alcaldía de
-> Santiago de Cali en [POR DEFINIR: enlace público que Jurídica confirme; hoy se publica en
+> Santiago de Cali en [POR DEFINIR: enlace público que DATIC confirme; hoy se publica en
 > https://www.cali.gov.co/tic/publicaciones/1344/polticas-seguridad-de-la-informacin/]. Los cambios sustanciales de la
 > política o de este aviso se informan en esta misma pantalla.
 >
@@ -75,7 +75,7 @@ Variante de 2 líneas, si el espacio no alcanza:
 | Elemento | Dónde está en el texto del §2 | Estado |
 | --- | --- | --- |
 | 1. Responsable y datos de contacto | «Responsable del tratamiento» | Falta el buzón de datos personales (por definir) |
-| 2. Tratamiento y finalidad | «Qué datos tratamos» y «Para qué» | Completo; finalidades por confirmar con Jurídica |
+| 2. Tratamiento y finalidad | «Qué datos tratamos» y «Para qué» | Completo; finalidades por confirmar con DATIC |
 | 3. Derechos del titular | «Sus derechos» | Completo (Ley 1581, art. 8) |
 | 4. Mecanismos para conocer la política | «Política de tratamiento» | Falta confirmar el enlace oficial vigente |
 | Datos sensibles (facultativo) | «Datos sensibles» | La app no los pide; por verificar si aparecen en PDF o textos libres (`docs/LEY_1581_README.md`, punto P16) |
@@ -104,9 +104,10 @@ Variante de 2 líneas, si el espacio no alcanza:
   poder demostrar qué texto estaba vigente en cada momento.
 - **Autorización:** según el art. 10, literal a, de la Ley 1581, no se requiere autorización para información requerida
   por una entidad pública en ejercicio de sus funciones legales. Si esa excepción cubre a cada grupo de titulares
-  (usuarios, gabinete, titulares de entes, particulares citados) lo decide Jurídica (`docs/LEY_1581_README.md`, punto
-  P3). Si Jurídica concluye que se necesita autorización para algún grupo, la app tendría que guardar la prueba (quién
-  aceptó, qué versión y cuándo), lo que es un cambio de base de datos con script nuevo.
+  (usuarios, gabinete, titulares de entes, particulares citados) está por verificar (`docs/LEY_1581_README.md`, punto
+  P3): lo define DATIC, que pide concepto jurídico si lo considera necesario. Si se concluye que se necesita
+  autorización para algún grupo, la app tendría que guardar la prueba (quién aceptó, qué versión y cuándo), lo que es
+  un cambio de base de datos con script nuevo.
 
 ## 7. Por verificar
 
@@ -114,5 +115,6 @@ Variante de 2 líneas, si el espacio no alcanza:
   «temporalmente fuera de servicio»).
 - Enlace oficial vigente de la Política de Tratamiento de Datos Personales y número del decreto que la adopta (ver
   `POLITICA_APLICADA_A_LA_APP.md` §1).
-- Si la excepción del art. 10, literal a, cubre a todos los grupos de titulares (Jurídica).
-- Si la aplicación debe nombrar a WhatsApp y a Gmail en el aviso (Jurídica, con `ENCARGADOS_Y_TRANSFERENCIA.md`).
+- Si la excepción del art. 10, literal a, cubre a todos los grupos de titulares (DATIC, con concepto jurídico si lo considera
+  necesario).
+- Si la aplicación debe nombrar a WhatsApp y a Gmail en el aviso (DATIC, con `ENCARGADOS_Y_TRANSFERENCIA.md`).

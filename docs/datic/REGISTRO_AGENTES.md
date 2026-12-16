@@ -293,6 +293,7 @@ este agente).
 | 11-dic-2026 | Implementador | Opus | Resolver los choques del expediente con main f023549 (seguridad, instalación y calidad) conservando lo de ambos y llevando las citas al anexo | `docs/expediente-al-dia-9dic` |
 | 11-dic-2026 | Validador | Sonnet | Validar la unión del expediente con main: 25 afirmaciones leídas en su fuente, 31 citas corridas corregidas y cifra de scripts (49); commit 4b0e915 | `docs/expediente-al-dia-9dic` |
 | 16-dic-2026 | Validador | Opus | Validar 4b0e915..b868e5b del expediente (PR #180): copia diaria cifrada, scripts 52 y 53 ejecutados, texto del PDF contra `docs/datic/pdf`; corrigió documentos que aún decían «sin cifrar» o «config sin auditoría» y aclaró el alcance de los informes del PR #179 | `docs/expediente-al-dia-9dic`, PR #180 |
+| 16-dic-2026 | Implementador | Opus | Ley 1581: dejar a DATIC como único revisor en los documentos vigentes (borradores de `ley1581/`, agenda, expediente y presentación), sin tocar P-09, C9-b, licencia ni delegación | `docs/ley1581-solo-datic` |
 
 ## Excluido (no es de este proyecto)
 

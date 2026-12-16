@@ -140,8 +140,8 @@ Nombre y correo de funcionarios; nombre, celular y correo de titulares de depend
 texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay columnas de cédula (`SEGURIDAD.md` §10.1).
 Protección hoy: acceso por rol, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva (script 41), copia
 diaria y copia externa cifradas. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
-de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención (`SEGURIDAD.md` §10.3). Revisores: DATIC
-(técnico) y Jurídica (legal).
+de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención (`SEGURIDAD.md` §10.3). Revisa:
+DATIC, que pide concepto jurídico si lo considera necesario.
 
 ### 16. ¿Dónde están físicamente los datos?
 

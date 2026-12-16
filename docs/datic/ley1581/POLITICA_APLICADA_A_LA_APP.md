@@ -1,7 +1,7 @@
 # Política de tratamiento aplicada a Control de Entes
 
-> **Borrador para revisión de Jurídica.** DATIC revisa la parte técnica (medidas de seguridad, encargados y ubicación
-> de los datos). Este documento no reemplaza la Política de Tratamiento de Datos Personales de la Alcaldía: explica cómo
+> **Borrador para revisión de DATIC.** Incluye la parte técnica (medidas de seguridad, encargados y ubicación de
+> los datos). Este documento no reemplaza la Política de Tratamiento de Datos Personales de la Alcaldía: explica cómo
 > se aplica a la base de datos de esta aplicación. Donde la política de la Alcaldía diga algo distinto, prevalece la
 > política.
 
@@ -15,7 +15,7 @@
 | La Administración aplica NTC ISO/IEC 27001 | La página de políticas dice que la Administración Central implementa la NTC ISO/IEC 27001 dentro de su sistema de gestión | página de políticas (arriba) |
 | Canales de atención a la ciudadanía | Virtual, telefónico (195; +57 602 885 6173, 885 6174, 885 6178; 01 8000 222 195), presencial (CAM, Avenida 2 Norte # 10-70) y chat. El correo `contactenos@cali.gov.co` figura como «temporalmente fuera de servicio» | https://www.cali.gov.co/participacion/publicaciones/136949/ |
 
-Contenido de la política que Jurídica debe confirmar contra el texto del decreto (por verificar, no se pudo leer el
+Contenido de la política que falta confirmar contra el texto del decreto (por verificar con DATIC, no se pudo leer el
 PDF): área que atiende consultas y reclamos de datos personales, finalidades generales, transferencia internacional y
 vigencia de las bases de datos.
 
@@ -37,9 +37,9 @@ vigencia de las bases de datos.
 | Decreto 1074 de 2015, arts. 2.2.2.25.5.1 y 2.2.2.25.5.2 | Transmisión a Encargados: no requiere informar ni consentimiento si hay contrato de transmisión con las cláusulas mínimas | https://cancilleria.gov.co/sites/default/files/Normograma/docs/decreto_1074_2015_pr026.htm |
 | Ley 1712 de 2014, arts. 9 lit. c, 6 lit. c y 18 lit. a | Publicar directorio con cargo, correo y teléfono del despacho; información clasificada; intimidad «bajo las limitaciones propias que impone la condición de servidor público» | https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=56882 |
 
-Nota: el portal de Función Pública advierte que no garantiza la vigencia de los textos; Jurídica confirma la vigencia
-con el Diario Oficial o SUIN-Juriscol. En particular, la misma página indica que la Ley 1712 de 2014 fue modificada por la
-Ley 2195 de 2022: Jurídica confirma que los literales citados (arts. 6 lit. c, 9 lit. c y 18 lit. a) siguen vigentes.
+Nota: el portal de Función Pública advierte que no garantiza la vigencia de los textos; está por verificar con el
+Diario Oficial o SUIN-Juriscol. En particular, la misma página indica que la Ley 1712 de 2014 fue modificada por la Ley
+2195 de 2022: por verificar que los literales citados (arts. 6 lit. c, 9 lit. c y 18 lit. a) sigan vigentes.
 
 ## 3. Identificación de la base de datos
 
@@ -53,7 +53,7 @@ Ley 2195 de 2022: Jurídica confirma que los literales citados (arts. 6 lit. c, 
 
 ## 4. Titulares, datos y finalidad
 
-| Titulares | Datos | Finalidad | Base legal propuesta (decide Jurídica) | Fuente en el código |
+| Titulares | Datos | Finalidad | Base legal propuesta (por confirmar con DATIC) | Fuente en el código |
 | --- | --- | --- | --- | --- |
 | Servidores y contratistas con cuenta | Correo @cali.gov.co, nombre, rol, dependencia, estado de la cuenta | Dar acceso por rol y dependencia | Función legal (art. 10 lit. a) y relación con la entidad | `supabase/01_schema.sql:45-53` |
 | Los mismos | Fecha y hora de cada ingreso | Seguridad y trazabilidad | Principio de seguridad (art. 4 lit. g) | `supabase/05_actividad_informes.sql:6-10` |
@@ -73,7 +73,7 @@ llegar dentro de textos libres o PDF (`docs/datic/SEGURIDAD.md` §10.1).
 | --- | --- | --- |
 | Responsable del tratamiento | Alcaldía Distrital de Santiago de Cali | Decide para qué y cómo se tratan los datos |
 | Dependencia que administra la aplicación | Oficina de la Secretaría Privada y Despacho del Alcalde | Gestiona cuentas, atiende con el canal institucional las solicitudes sobre esta base, lleva el registro de incidentes |
-| Revisión legal | Oficina Jurídica | Aprueba aviso, base legal, plazos y contratos |
+| Revisión de los borradores | DATIC | Revisa aviso, base legal propuesta, plazos y contratos; pide concepto jurídico si lo considera necesario |
 | Revisión técnica | DATIC | Seguridad de la información (NTC ISO/IEC 27001), alojamiento, encargados tecnológicos |
 | Encargados | Supabase, GitHub, Render (solo preproducción con datos ficticios), proveedor de correo | Tratan datos por cuenta de la Alcaldía (ver `ENCARGADOS_Y_TRANSFERENCIA.md`) |
 
@@ -112,6 +112,7 @@ Retención Documental.
 
 - Número del decreto que adopta la política y texto vigente (abrir el PDF de la ficha del §1 en un navegador).
 - Área de la Alcaldía que atiende consultas y reclamos de datos personales según la política.
-- Si la excepción del art. 10 lit. a cubre a todos los grupos de titulares del §4 (Jurídica).
+- Si la excepción del art. 10 lit. a cubre a todos los grupos de titulares del §4 (DATIC, con concepto jurídico si lo
+  considera necesario).
 - Si el celular de los secretarios es dato de contacto del cargo (Ley 1712, art. 9 lit. c) o dato personal privado
-  (Jurídica).
+  (DATIC, con concepto jurídico si lo considera necesario).
