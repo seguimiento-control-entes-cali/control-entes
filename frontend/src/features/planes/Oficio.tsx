@@ -6,7 +6,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { textoCorto } from '../../dominio/actividad';
-import { claveOrganismo, nombreCorto, normalizarCelular, normalizarCorreo } from '../../dominio/directorio';
+import {
+  celularOculto,
+  claveOrganismo,
+  nombreCorto,
+  normalizarCelular,
+  normalizarCorreo
+} from '../../dominio/directorio';
 import { diasEntre, fechaColombia, formatoCorto } from '../../dominio/fechas';
 import { firmantePorDefecto } from '../../dominio/configuracion';
 import { enlaceGmail, enlaceWhatsApp } from '../../dominio/notificaciones';
@@ -588,6 +594,12 @@ export function VentanaNotificarPlanes({
         <div className="field">
           <label htmlFor="pmNTel">Celular (WhatsApp)</label>
           <input id="pmNTel" inputMode="tel" value={telV} onChange={e => setTel(e.target.value)} />
+          {c && celularOculto(c.telefono) && !normalizarCelular(telV) && (
+            <div className="hint">
+              El celular registrado ({c.telefono}) está oculto para su rol. Escriba el número completo para
+              usar WhatsApp
+            </div>
+          )}
         </div>
         <div className="field">
           <label htmlFor="pmNMail">Correo institucional</label>

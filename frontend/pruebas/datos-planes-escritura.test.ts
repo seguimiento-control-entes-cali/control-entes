@@ -194,15 +194,32 @@ describe('planes · escritura en la demostración', () => {
 function simulado(fallaRpc?: { message: string; code?: string }) {
   const log: string[] = [];
   const respuesta = (r: unknown) => Promise.resolve({ data: r, error: null });
+  // Lectura del estado antes de subir un PDF: una acción de un plan en ejecución, sin avances pendientes
+  const lectura = (t: string) => {
+    const l = {
+      eq: () => l,
+      limit: () =>
+        respuesta(
+          t === 'pm_acciones'
+            ? [{ plan_id: 'pm-9', hallazgo_id: 'h-9' }]
+            : t === 'pm_avances'
+              ? []
+              : [{ estado: 'en_ejecucion', formulacion_estado: 'validado' }]
+        )
+    };
+    return l;
+  };
   const sb = {
     from: (t: string) => {
       const q = {
-        insert: (o: unknown) => (log.push(`insert ${t} ${JSON.stringify(o)}`), q),
+        insert: (o: unknown) => (
+          log.push(`insert ${t} ${JSON.stringify(o)}`), { select: () => ({ single: q.single }) }
+        ),
         update: (o: unknown) => (log.push(`update ${t} ${JSON.stringify(o)}`), q),
         delete: () => (log.push(`delete ${t}`), q),
-        select: () => q,
+        select: () => lectura(t),
         single: () => respuesta({ id: 'nuevo-1' }),
-        eq: (c: string, v: string) => (log.push(`eq ${c}=${v}`), respuesta(null))
+        eq: (c: string, v: string) => (log.push(`eq ${c}=${v}`), { select: () => respuesta([{ id: v }]) })
       };
       return q;
     },
@@ -272,7 +289,7 @@ describe('planes · escritura con Supabase simulado', () => {
   });
 
   it('si el registro falla, borra el PDF subido', async () => {
-    const s = simulado({ message: 'Esta acción ya tiene un avance pendiente de validar' });
+    const s = simulado({ message: 'Esta acción ya tiene un avance pendiente de validar', code: 'P0001' });
     await expect(s.p.reportar({ id: 'a-9', plan_id: 'pm-9' }, avance(1), pdf('%PDF'))).rejects.toThrow();
     expect(s.log.at(-1)).toMatch(/^remove soportes\/pm\/pm-9\/a-9_\d+\.pdf$/);
   });

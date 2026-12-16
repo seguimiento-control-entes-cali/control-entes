@@ -398,5 +398,79 @@ async function flujo(pasos) {
     values ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000c1', ${DEP.A.id}, 'x', '2026-12-31', 'verificada')`)).error, 'la dependencia no crea una acción ya verificada'); ok();
 }
 
+// ---- 8. Lo que supone el camino directo de la 3.0 (hallazgos D-01 a D-03, frontend/src/datos/supabase/index.ts)
+{
+  const uuid = x => '00000000-0000-4000-8000-0000000000' + x;
+  await db.exec(`insert into public.archivo_documentos (id, plan_id, tipo, nombre, path, sha256, eliminado_at) values
+      ('${uuid('f1')}', '${uuid('b1')}', 'otro', 'fuera.pdf', 'x/fuera.pdf', repeat('a', 64), null),
+      ('${uuid('f2')}', '${uuid('b1')}', 'otro', 'papelera.pdf', 'x/papelera.pdf', repeat('b', 64), now());
+    insert into public.eventos_sistema (origen, nivel, mensaje) values ('app', 'error', 'PRUEBA');
+    insert into storage.objects (bucket_id, name, owner) values ('soportes', '2026/suelto_1.pdf', '${U.secA[0]}'),
+      ('archivo', 'x/suelto_1.pdf', '${U.secA[0]}');`);
+  // Un cambio por id devuelve la fila a quien sí lo puede hacer, y 0 filas SIN error a quien no
+  const uno = async (quien, sql, filas) => {
+    const x = await como(quien, sql);
+    assert.ok(!x.error && x.filas.length === filas && x.cambiadas === filas, `${quien}: ${filas} fila(s) en «${sql}»: ${JSON.stringify(x)}`); ok();
+  };
+  for (const [sql, si, no] of [
+    [`update public.entes set sigla = 'X' where id = ${ente} returning id`, 'admin', 'ci'],
+    [`update public.dependencias set correo = '' where id = ${DEP.A.id} returning id`, 'admin', 'secA'],
+    [`update public.config set dias_rojo = 4 where id = 1 returning id`, 'admin', 'alcalde'],
+    [`update public.profiles set activo = false where id = '${U.enlA[0]}' returning id`, 'admin', 'ci'],
+    [`update public.eventos_sistema set revisado = true where mensaje = 'PRUEBA' returning id`, 'admin', 'ci'],
+    [`update public.pm_planes set observaciones = 'x' where id = '${uuid('b1')}' returning id`, 'ci', 'secA'],
+    [`update public.pm_hallazgos set eval_cgsc_obs = 'x' where id = '${uuid('c1')}' returning id`, 'ci', 'alcalde'],
+    [`update public.pm_acciones set obs_ci = 'x' where id = '${uuid('d1')}' returning id`, 'ci', 'secB'],
+    [`update public.archivo_documentos set eliminado_at = now() where id = '${uuid('f1')}' returning id`, 'ci', 'secA'],
+    [`delete from public.archivo_documentos where id = '${uuid('f2')}' returning id`, 'admin', 'ci']
+  ]) { await uno(si, sql, 1); await uno(no, sql, 0); }
+  await uno('admin', `delete from public.archivo_documentos where id = '${uuid('f1')}' returning id`, 0); // no está en la papelera
+  // Con un filtro por id, si la fila dejara de ser visible después del cambio, PostgreSQL da ERROR: no son 0 filas ni un
+  // cambio hecho que no se pueda devolver. Por eso pedir las filas (returning) no puede esconder un cambio que sí se hizo.
+  await db.exec(`create table public.zz_visible (id int primary key, ve boolean); insert into public.zz_visible values (1, true);
+    alter table public.zz_visible enable row level security; grant select, update on public.zz_visible to authenticated;
+    create policy l on public.zz_visible for select to authenticated using (ve);
+    create policy a on public.zz_visible for update to authenticated using (true) with check (true);`);
+  const deja = await como('admin', `update public.zz_visible set ve = false where id = 1`);
+  assert.ok(deja.error && /row-level security/.test(deja.error), 'la fila nueva también debe ser visible: ' + JSON.stringify(deja)); ok();
+  await db.exec('drop table public.zz_visible');
+  // La dependencia que formula recibe su fila en cada paso permitido; después de enviar, su acción no se toca y son 0 filas
+  // sin error (antes la 3.0 decía «guardado»)
+  {
+    const P = uuid('91'), H = uuid('92'), A = uuid('93');
+    const meta = ['secA', `update public.pm_acciones set meta = 'Meta' where id = $1 returning id`, [A]];
+    const f = await flujo([
+      ['ci', `insert into public.pm_planes (id, formato, contraloria, ejercicio, fecha_suscripcion, estado)
+        values ($1, 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · D-01', '2026-11-01', 'formulacion') returning id`, [P]],
+      ['ci', `insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id)
+        values ($1, $2, '1', 'PRUEBA · hallazgo de A', $3) returning id`, [H, P, DEP.A.id]],
+      ['secA', `update public.pm_hallazgos set causa_metodo = 'cinco_porques', causa_raiz = 'Falta de lista de chequeo',
+        causa_detalle = '{"cinco_porques":[{"problema":"Tardanza","porques":["a","b","c","d","e"],"resultado":"Falta lista"}]}'
+        where id = $1 returning id`, [H]],
+      ['secA', `insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+        values ($1, $2, $3, $4, 'PRUEBA · acción', '2026-12-01', '2027-06-30') returning id`, [A, P, H, DEP.A.id]],
+      meta,
+      ['secA', 'select public.pm_enviar_formulacion($1)', [H]],
+      meta
+    ]);
+    assert.deepStrictEqual(f.map(x => x.error ?? x.filas.length), [1, 1, 1, 1, 1, 1, 0], JSON.stringify(f)); ok();
+  }
+  // Celular oculto: la 3.0 guarda el directorio sin el campo «telefono»; la base conserva el que había
+  const org = (await db.query(`update public.directorio set telefono = '573001115566' where organismo = $1 returning organismo`, [DEP.A.nombre])).rows;
+  assert.strictEqual(org.length, 1); ok();
+  const sinCel = await como('admin', `insert into public.directorio (organismo, cargo, nombre, correo) values ($1, 'Secretario(a)', 'Otra Persona', '')
+    on conflict (organismo, cargo) do update set nombre = excluded.nombre, correo = excluded.correo returning nombre, telefono`, [DEP.A.nombre]);
+  assert.deepStrictEqual(sinCel.filas, [{ nombre: 'Otra Persona', telefono: '573001115566' }], JSON.stringify(sinCel)); ok();
+  // D-02: en «soportes» nadie borra (ni quien subió el archivo); en «archivo», solo el Super administrador
+  for (const q of ['admin', 'ci', 'alcalde', 'secA', 'enlA']) {
+    await uno(q, `delete from storage.objects where bucket_id = 'soportes' and name = '2026/suelto_1.pdf' returning name`, 0);
+    await uno(q, `delete from storage.objects where bucket_id = 'archivo' and name = 'x/suelto_1.pdf' returning name`, q === 'admin' ? 1 : 0);
+  }
+  // QA-4: el mensaje de la base que la 3.0 cambia por una frase clara
+  const ajena = await como('secB', `insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+    values ('${uuid('b1')}', '${uuid('c1')}', ${DEP.B.id}, 'PRUEBA', '2026-02-01', '2026-12-31')`);
+  assert.ok(ajena.error && /La acción no corresponde al plan de su hallazgo/.test(ajena.error), 'acción en un hallazgo ajeno: ' + JSON.stringify(ajena)); ok();
+}
+
 await db.close();
 console.log(`OK: ${n} verificaciones de permisos (RLS) rol por rol en PostgreSQL`);

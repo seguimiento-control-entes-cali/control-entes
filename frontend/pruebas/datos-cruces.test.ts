@@ -49,9 +49,12 @@ function cliente(error?: string) {
     from: (tabla: string) => ({
       select: (c: string) => {
         llamadas.push(`select ${tabla} ${c}`);
-        return Promise.resolve(
-          error ? { data: null, error: { message: error } } : { data: filas[tabla], error: null }
-        );
+        const r = error ? { data: null, error: { message: error } } : { data: filas[tabla], error: null };
+        // Con order y range se lee la lista; con eq y limit se mira si la decisión sigue guardada (ya no está)
+        return {
+          order: () => ({ range: () => Promise.resolve(r) }),
+          eq: () => ({ limit: () => Promise.resolve({ data: [], error: null }) })
+        };
       },
       upsert: (fila: unknown, o: unknown) => {
         llamadas.push(`upsert ${tabla} ${JSON.stringify(fila)} ${JSON.stringify(o)}`);
@@ -86,7 +89,7 @@ describe('cruces · Supabase simulado', () => {
     await x.c.guardarTema('k', '');
     await x.c.guardarRevision('c', 'confirmado');
     await x.c.guardarRevision('c', '');
-    expect(x.llamadas).toEqual([
+    expect(x.llamadas.filter(l => !l.startsWith('select'))).toEqual([
       'upsert tema_manual {"row_key":"k","tema":"fiscal"} {"onConflict":"row_key"}',
       'delete tema_manual row_key=k',
       'upsert cruce_revision {"clave":"c","estado":"confirmado","nota":""} {"onConflict":"clave"}',

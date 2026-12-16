@@ -77,7 +77,7 @@ describe('traslados de hallazgos', () => {
           delete: () => (log.push('delete ' + tb), q),
           select: () => q,
           single: () => Promise.resolve({ data: { id: 't1' }, error: null }),
-          eq: () => Promise.resolve({ data: null, error: null })
+          eq: () => ({ select: () => Promise.resolve({ data: [{ id: 't1' }], error: null }) })
         };
         return q;
       }

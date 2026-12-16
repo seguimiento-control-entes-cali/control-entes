@@ -18,9 +18,10 @@ import {
   rutaDocumento,
   type ElementoPapelera
 } from '../../dominio/planes-memoria';
+import { celularOculto } from '../../dominio/directorio';
 import type { ArchivoInventario } from '../../dominio/respaldo-archivos';
 import { rutaSoporte } from '../../dominio/requerimientos';
-import { rutaPlanFirmado } from '../../dominio/plan-firmado';
+import { errorOrdenador, exigeDosFirmas, rutaPlanFirmado } from '../../dominio/plan-firmado';
 import { rutaPlantilla } from '../../dominio/oficio-respuesta';
 import type {
   Accion,
@@ -102,6 +103,51 @@ const errorGuardar = (error: { message: string }, que: string) =>
     ? new ErrorDatos('sin_permiso', 'No tiene permiso para editar ' + que + '.')
     : new ErrorDatos('otro', 'No se pudo guardar: ' + error.message);
 
+interface RespuestaBase {
+  data: unknown;
+  error: { message: string; code?: string } | null;
+}
+
+/**
+ * D-01 · Un `update` o un `delete` que la RLS no deja hacer NO da error: responde bien con 0 filas. Por eso los cambios
+ * por id piden de vuelta las filas tocadas (`.select('id')`) y aquí se comprueba que haya alguna.
+ * Pedirlas no esconde un cambio que sí se hizo: cuando la consulta filtra por una columna (`.eq('id', …)`), PostgreSQL ya
+ * exige que la fila se pueda LEER antes y después del cambio (política de SELECT); si la fila nueva dejara de ser visible,
+ * el cambio falla con error, no con 0 filas (comprobado en tests/rls.test.mjs, sección 8).
+ */
+function exigirFila(
+  r: RespuestaBase,
+  traducir: (e: { message: string }) => ErrorDatos,
+  accion: 'guardó' | 'eliminó' = 'guardó'
+): void {
+  if (r.error) throw traducir(r.error);
+  if (!Array.isArray(r.data) || r.data.length === 0)
+    throw new ErrorDatos(
+      'sin_permiso',
+      `No se ${accion}: el registro ya no existe o no tiene permiso para cambiarlo. Actualice la página y revise.`
+    );
+}
+
+/**
+ * Un celular oculto (`********5566`) NUNCA se escribe: se quita el campo y la base conserva el número real (en un registro
+ * nuevo, queda vacío).
+ */
+function sinCelularOculto<T extends { telefono: string }>(
+  fila: T
+): Omit<T, 'telefono'> & { telefono?: string } {
+  if (!celularOculto(fila.telefono)) return fila;
+  const { telefono: _oculto, ...resto } = fila;
+  void _oculto;
+  return resto;
+}
+
+/**
+ * ¿La base rechazó la operación con seguridad (y por eso no quedó nada guardado)? Solo si respondió con su propio código:
+ * uno de PostgreSQL (P0001, 23505, 42501…) o uno de la API sobre la petición (PGRST1xx a PGRST3xx). Sin código (se cayó la
+ * red, el servidor intermedio cortó la espera) o con uno de conexión (clases 08 y 57P, PGRST0xx) no se sabe si alcanzó.
+ */
+const rechazoSeguro = (e: { code?: string }) => /^(?!08|57P)[0-9A-Z]{5}$|^PGRST[1-3]\d\d$/.test(e.code ?? '');
+
 /** Errores de requerimientos con los mismos textos de la 2.x (dbErr de src/js/04-capa-de-datos.js). */
 export function errorRequerimiento(error: { message: string }): ErrorDatos {
   const m = error.message;
@@ -149,6 +195,12 @@ const TABLA_PLANES = {
 export function errorPlanes(error: { message: string }): ErrorDatos {
   if (/pm_hallazgos_numero_unq/.test(error.message))
     return new ErrorDatos('otro', 'Ya existe un hallazgo con ese número en el plan');
+  // QA-4: la guarda de la base (13_planes_mejoramiento.sql:130) no ve un hallazgo ajeno y responde como si el plan no cuadrara
+  if (/La acción no corresponde al plan de su hallazgo/.test(error.message))
+    return new ErrorDatos(
+      'sin_permiso',
+      'No se guardó la acción: no tiene permiso para agregarla a ese hallazgo, porque es de otra dependencia o no pertenece a este plan.'
+    );
   if (/pm_acciones_fechas_ok/.test(error.message))
     return new ErrorDatos('otro', 'La fecha de terminación no puede ser anterior a la de inicio');
   return errorRequerimiento(error);
@@ -172,6 +224,95 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
     if (d.error) throw new ErrorDatos('otro', String(d.error));
     return d;
   }
+  /**
+   * D-02 · Si la operación se rechaza después de subir el PDF, se intenta borrar el archivo. La base solo deja borrar en
+   * «archivo» y solo al Super administrador (archivo_borrar, 20_norma_cgsc_y_memoria.sql:169); en «soportes» no hay
+   * política de DELETE: nadie puede, y el borrado responde bien sin borrar nada. Por eso, ANTES de subir, se revisa el
+   * estado que la base va a exigir (revisarCierre, revisarAvance, revisarPlanFirmado y revisarDocumentoNuevo).
+   * Si no es seguro que la base la rechazó, no se borra: pudo alcanzar a registrar el archivo y quedaría sin su PDF.
+   */
+  async function borrarSubida(deposito: 'soportes' | 'archivo', path: string, error: { code?: string }) {
+    if (!rechazoSeguro(error)) return;
+    await sb.storage.from(deposito).remove([path]);
+  }
+
+  // Revisiones antes de subir un PDF. Leen el estado de AHORA (la pantalla pudo quedar vieja) y usan los textos de la base.
+  // Solo rechazan lo que es seguro que la base rechazaría: si una lectura falla, se sigue y decide la base, como siempre.
+  async function revisarCierre(id: string, orfeo: string) {
+    const [r, o] = await Promise.all([
+      sb.from('requerimientos').select('estado').eq('id', id).limit(1),
+      sb.from('requerimientos').select('id').eq('orfeo_salida', orfeo).limit(1)
+    ]);
+    if (!r.error && !r.data.length)
+      throw new ErrorDatos('sin_permiso', 'El requerimiento no existe o no tiene permiso para responderlo');
+    if (r.data?.[0]?.estado === 'cerrado') throw new ErrorDatos('otro', 'El requerimiento ya está cerrado');
+    if (o.data?.length)
+      throw new ErrorDatos('otro', `El radicado ORFEO ${orfeo} ya fue registrado en otro requerimiento`);
+  }
+  async function revisarAvance(accionId: string) {
+    const a = await sb.from('pm_acciones').select('plan_id, hallazgo_id').eq('id', accionId).limit(1);
+    if (a.error) return;
+    const acc = a.data[0];
+    if (!acc)
+      throw new ErrorDatos('sin_permiso', 'La acción no existe o no tiene permiso para reportar sus avances');
+    const [p, h, v] = await Promise.all([
+      sb.from('pm_planes').select('estado').eq('id', acc.plan_id).limit(1),
+      sb.from('pm_hallazgos').select('formulacion_estado').eq('id', acc.hallazgo_id).limit(1),
+      sb.from('pm_avances').select('id').eq('accion_id', accionId).eq('estado', 'reportado').limit(1)
+    ]);
+    if (p.data?.[0]?.estado === 'formulacion')
+      throw new ErrorDatos(
+        'otro',
+        'El plan aún no está suscrito: los avances se reportan cuando esté en ejecución'
+      );
+    if ((h.data?.[0]?.formulacion_estado ?? 'validado') !== 'validado')
+      throw new ErrorDatos(
+        'otro',
+        'Podrá reportar avances cuando Control Interno valide la formulación de este hallazgo'
+      );
+    if (v.data?.length) throw new ErrorDatos('otro', 'Esta acción ya tiene un avance pendiente de validar');
+  }
+  async function revisarPlanFirmado(planId: string, ordenador: string) {
+    const r = await sb.from('pm_planes').select('estado, formato').eq('id', planId).limit(1);
+    if (r.error) return;
+    const p = r.data[0];
+    if (!p)
+      throw new ErrorDatos('sin_permiso', 'El plan no existe o no tiene permiso para cargar el plan firmado');
+    if (p.estado !== 'formulacion')
+      throw new ErrorDatos(
+        'otro',
+        'El plan ya no está en formulación: el plan firmado se carga antes de registrar la suscripción'
+      );
+    const falta = exigeDosFirmas(p as Pick<Plan, 'formato'>) ? errorOrdenador(ordenador) : null;
+    if (falta) throw new ErrorDatos('otro', falta);
+    // La dependencia solo ve los hallazgos en que participa: los que no ve los revisa la base
+    const h = await sb
+      .from('pm_hallazgos')
+      .select('id')
+      .eq('plan_id', planId)
+      .neq('formulacion_estado', 'validado')
+      .limit(1);
+    if (h.data?.length)
+      throw new ErrorDatos(
+        'otro',
+        'El plan se imprime y se firma cuando Control Interno haya validado todos los hallazgos'
+      );
+  }
+  async function revisarDocumentoNuevo(meta: { plan_id?: string | null; requerimiento_id?: string | null }) {
+    for (const [tabla, id, que] of [
+      ['pm_planes', meta.plan_id, 'El plan'],
+      ['requerimientos', meta.requerimiento_id, 'El requerimiento']
+    ] as const) {
+      if (!id) continue;
+      const { data, error } = await sb.from(tabla).select('id').eq('id', id).limit(1);
+      if (!error && !data.length)
+        throw new ErrorDatos(
+          'sin_permiso',
+          que + ' del documento no existe o no tiene permiso para guardarle documentos'
+        );
+    }
+  }
+
   async function perfilDe(usuarioId: string): Promise<Perfil | null> {
     const { data, error } = await sb.from('profiles').select('*').eq('id', usuarioId).maybeSingle();
     if (error) throw red();
@@ -422,30 +563,36 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       async guardarEnte({ id, ...e }) {
         const base = { nombre: e.nombre, sigla: e.sigla, tipo: e.tipo, activo: e.activo };
         const guardar = (fila: typeof base & { titular_nombre?: string; titular_cargo?: string }) =>
-          id === undefined ? sb.from('entes').insert(fila) : sb.from('entes').update(fila).eq('id', id);
-        let { error } = await guardar({
+          id === undefined
+            ? sb.from('entes').insert(fila)
+            : sb.from('entes').update(fila).eq('id', id).select('id');
+        let r: RespuestaBase = await guardar({
           ...base,
           titular_nombre: e.titularNombre ?? '',
           titular_cargo: e.titularCargo ?? ''
         });
-        if (error && faltaColumna(error)) ({ error } = await guardar(base));
-        if (error) throw errorGuardar(error, 'los catálogos');
+        if (r.error && faltaColumna(r.error)) r = await guardar(base);
+        // Un registro nuevo rechazado por la RLS sí da error; solo el cambio por id puede quedar en 0 filas
+        if (r.error) throw errorGuardar(r.error, 'los catálogos');
+        if (id !== undefined) exigirFila(r, x => errorGuardar(x, 'los catálogos'));
       },
       async guardarDependencia({ id, ...d }) {
-        const base = {
+        const base = sinCelularOculto({
           nombre: d.nombre,
           secretario_nombre: d.secretarioNombre,
           correo: d.correo,
           telefono: d.telefono,
           activo: d.activo
-        };
+        });
         const guardar = (fila: typeof base & { cargo_remitente?: string }) =>
           id === undefined
             ? sb.from('dependencias').insert(fila)
-            : sb.from('dependencias').update(fila).eq('id', id);
-        let { error } = await guardar({ ...base, cargo_remitente: d.cargoRemitente ?? '' });
-        if (error && faltaColumna(error)) ({ error } = await guardar(base));
-        if (error) throw errorGuardar(error, 'los catálogos');
+            : sb.from('dependencias').update(fila).eq('id', id).select('id');
+        let r: RespuestaBase = await guardar({ ...base, cargo_remitente: d.cargoRemitente ?? '' });
+        if (r.error && faltaColumna(r.error)) r = await guardar(base);
+        // Un registro nuevo rechazado por la RLS sí da error; solo el cambio por id puede quedar en 0 filas
+        if (r.error) throw errorGuardar(r.error, 'los catálogos');
+        if (id !== undefined) exigirFila(r, x => errorGuardar(x, 'los catálogos'));
       }
     },
     actividad: {
@@ -510,7 +657,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const { error } = await sb.from('notificaciones').insert({
           organismo: n.org,
           destinatario: n.nombre || '',
-          telefono: n.tel || '',
+          telefono: celularOculto(n.tel) ? '' : n.tel || '',
           correo: n.correo || '',
           plantilla: n.tpl ?? '',
           n_items: n.n,
@@ -671,11 +818,12 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       async guardar(tipo, o, id) {
         const tabla = TABLA_PLANES[tipo];
         if (id) {
-          const { error } = await sb
+          const r = await sb
             .from(tabla)
             .update(o as never)
-            .eq('id', id);
-          if (error) throw errorPlanes(error);
+            .eq('id', id)
+            .select('id');
+          exigirFila(r, errorPlanes);
           return id;
         }
         const { data, error } = await sb
@@ -687,8 +835,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return String((data as { id: string }).id);
       },
       async eliminar(tipo, id) {
-        const { error } = await sb.from(TABLA_PLANES[tipo]).delete().eq('id', id);
-        if (error) throw errorPlanes(error);
+        const r = await sb.from(TABLA_PLANES[tipo]).delete().eq('id', id).select('id');
+        exigirFila(r, errorPlanes, 'eliminó');
       },
       async eliminarPlan(id) {
         const { error } = await sb.rpc('pm_eliminar_plan', { p_id: id });
@@ -699,6 +847,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         let path: string | null = null;
         const hash = archivo ? await huellaArchivo(archivo) : null;
         if (archivo) {
+          await revisarAvance(a.id);
           path = `pm/${a.plan_id}/${a.id}_${Date.now()}.pdf`;
           const up = await sb.storage.from('soportes').upload(path, archivo as unknown as ArrayBuffer, {
             contentType: 'application/pdf',
@@ -716,7 +865,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           p_hash: hash as string
         } as never);
         if (error) {
-          if (path) await sb.storage.from('soportes').remove([path]);
+          if (path) await borrarSubida('soportes', path, error);
           throw errorPlanes(error);
         }
         return { hash };
@@ -751,6 +900,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
         const buf = await archivo.arrayBuffer();
         const sha = await huellaArchivo({ arrayBuffer: () => Promise.resolve(buf) });
+        await revisarPlanFirmado(planId, ordenadorGasto);
         const path = rutaPlanFirmado(planId, Date.now());
         const up = await sb.storage
           .from('archivo')
@@ -764,7 +914,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           p_ordenador_gasto: ordenadorGasto
         });
         if (error) {
-          await sb.storage.from('archivo').remove([path]);
+          await borrarSubida('archivo', path, error);
           throw errorPlanes(error);
         }
         return String(data);
@@ -790,6 +940,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const malo = contenidoNoCoincide(nombre, new Uint8Array(buf.slice(0, 4096)));
         if (malo) throw new ErrorDatos('otro', malo);
         const sha = await huellaArchivo({ arrayBuffer: () => Promise.resolve(buf) });
+        await revisarDocumentoNuevo(meta);
         const path = rutaDocumento(meta.plan_id, fechaColombia(new Date()), Date.now(), nombre);
         const up = await sb.storage.from('archivo').upload(path, buf, { contentType: r.mime, upsert: false });
         if (up.error) throw new ErrorDatos('otro', 'No se pudo guardar el archivo: ' + up.error.message);
@@ -812,7 +963,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           .select('id')
           .single();
         if (error) {
-          await sb.storage.from('archivo').remove([path]);
+          await borrarSubida('archivo', path, error);
           throw errorPlanes(error);
         }
         return String((data as { id: string }).id);
@@ -825,16 +976,44 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return data.arrayBuffer();
       },
       async moverDocumento(id, aPapelera) {
-        const { error } = await sb
+        const r = await sb
           .from('archivo_documentos')
           .update({ eliminado_at: aPapelera ? new Date().toISOString() : null } as never)
-          .eq('id', id);
-        if (error) throw errorPlanes(error);
+          .eq('id', id)
+          .select('id');
+        exigirFila(r, errorPlanes);
       },
+      // D-03 · Primero la ficha; el archivo, solo si la ficha ya no está. La base solo deja borrar la ficha al Super
+      // administrador y desde la papelera (archivo_doc_purgar, 20_norma_cgsc_y_memoria.sql:204).
+      // Si se borra la ficha y falla el archivo, se dice y se puede repetir: con la ficha ya borrada (0 filas y ya no
+      // existe) el segundo intento solo termina de borrar el archivo. Su ruta queda además en la auditoría del borrado.
       async purgarDocumento(d) {
-        const { error } = await sb.from('archivo_documentos').delete().eq('id', d.id);
-        if (error) throw errorPlanes(error);
-        await sb.storage.from('archivo').remove([d.path]);
+        const r = await sb.from('archivo_documentos').delete().eq('id', d.id).select('id');
+        if (r.error) throw errorPlanes(r.error);
+        if (!r.data?.length) {
+          const queda = await sb
+            .from('archivo_documentos')
+            .select('id, eliminado_at')
+            .eq('id', d.id)
+            .limit(1);
+          if (queda.error) throw errorPlanes(queda.error);
+          const ficha = queda.data[0];
+          if (ficha)
+            throw ficha.eliminado_at
+              ? new ErrorDatos(
+                  'sin_permiso',
+                  'Solo el Super administrador elimina documentos definitivamente'
+                )
+              : new ErrorDatos('otro', 'Solo se borra definitivamente un documento que está en la papelera');
+        }
+        const { data: borrados, error } = await sb.storage.from('archivo').remove([d.path]);
+        if (error)
+          throw new ErrorDatos(
+            'otro',
+            'El documento se quitó de la lista, pero no se pudo borrar su archivo. Pulse de nuevo «Eliminar definitivamente» para terminar.'
+          );
+        // Ni ficha ni archivo: ya no existía o la cuenta dejó de tener permiso (el depósito tampoco da error). No se hizo nada
+        if (!r.data?.length && !borrados?.length) exigirFila(r, errorPlanes, 'eliminó');
       },
       async resolverProrroga(id, estado, radicado, fecha) {
         const { error } = await sb.rpc(
@@ -857,6 +1036,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
             const { data, error } = await sb
               .from(tabla as never)
               .select(cols)
+              .order('id') // sin un orden fijo, una página puede repetir o saltarse filas
               .range(desde, desde + 999);
             if (error) return todo;
             todo = todo.concat((data ?? []) as T[]);
@@ -960,8 +1140,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return c as unknown as ConfiguracionGeneral;
       },
       async guardar(c) {
-        const { error } = await sb.from('config').update(c).eq('id', 1);
-        if (error) throw errorRequerimiento(error);
+        exigirFila(await sb.from('config').update(c).eq('id', 1).select('id'), errorRequerimiento);
       },
       async probarResumen() {
         const r = await funcion('resumen-semanal', { prueba: true });
@@ -1010,8 +1189,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return (data ?? []) as EventoSistema[];
       },
       async marcarRevisado(id) {
-        const { error } = await sb.from('eventos_sistema').update({ revisado: true }).eq('id', id);
-        if (error) throw new ErrorDatos('otro', error.message);
+        const r = await sb.from('eventos_sistema').update({ revisado: true }).eq('id', id).select('id');
+        exigirFila(r, e => new ErrorDatos('otro', e.message));
       },
       async ultimasCargas() {
         const { data, error } = await sb
@@ -1080,8 +1259,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return { clave: r.clave, mensaje: r.mensaje ?? '' };
       },
       async guardar({ id, ...c }) {
-        const { error } = await sb.from('profiles').update(c).eq('id', id);
-        if (error) throw errorRequerimiento(error);
+        exigirFila(await sb.from('profiles').update(c).eq('id', id).select('id'), errorRequerimiento);
       }
     },
     requerimientos: {
@@ -1110,6 +1288,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       },
       async cerrar(r, orfeo, fecha, archivo) {
         const hash = await huellaArchivo(archivo);
+        await revisarCierre(r.id, orfeo);
         const path = rutaSoporte(r, Date.now());
         const up = await sb.storage
           .from('soportes')
@@ -1123,8 +1302,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           p_hash: hash
         });
         if (error) {
-          // Igual que la 2.x: si el cierre no queda, el PDF subido se borra
-          await sb.storage.from('soportes').remove([path]);
+          await borrarSubida('soportes', path, error);
           throw errorRequerimiento(error);
         }
         return { hash };
@@ -1144,18 +1322,28 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
     cruces: {
       // Igual que loadCruceMeta de la 2.x: si no se pueden leer, se trabaja sin decisiones guardadas
       async temasManuales() {
-        const { data, error } = await sb.from('tema_manual').select('row_key, tema, usuario, updated_at');
+        // D-04: por páginas de 1000 en el orden de la llave (única); en una sola consulta la API corta la lista
         const r: Record<string, TemaManual> = {};
-        if (!error)
+        for (let desde = 0; ; desde += 1000) {
+          const { data, error } = await sb
+            .from('tema_manual')
+            .select('row_key, tema, usuario, updated_at')
+            .order('row_key')
+            .range(desde, desde + 999);
+          if (error) return {};
           for (const x of data ?? []) r[x.row_key] = { tema: x.tema, usuario: x.usuario, ts: x.updated_at };
-        return r;
+          if (!data || data.length < 1000) return r;
+        }
       },
       async revisiones() {
-        const { data, error } = await sb
-          .from('cruce_revision')
-          .select('clave, estado, nota, usuario, updated_at');
         const r: Record<string, RevisionCruce> = {};
-        if (!error)
+        for (let desde = 0; ; desde += 1000) {
+          const { data, error } = await sb
+            .from('cruce_revision')
+            .select('clave, estado, nota, usuario, updated_at')
+            .order('clave')
+            .range(desde, desde + 999);
+          if (error) return {};
           for (const x of data ?? [])
             r[x.clave] = {
               estado: x.estado as RevisionCruce['estado'],
@@ -1163,7 +1351,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
               usuario: x.usuario,
               ts: x.updated_at
             };
-        return r;
+          if (!data || data.length < 1000) return r;
+        }
       },
       // Quién y cuándo los pone el servidor (firmar_decision); la auditoría la lleva audit_trigger
       async guardarTema(llave, tema) {
@@ -1171,12 +1360,22 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           ? await sb.from('tema_manual').upsert({ row_key: llave, tema }, { onConflict: 'row_key' })
           : await sb.from('tema_manual').delete().eq('row_key', llave);
         if (error) throw errorGuardar(error, 'los temas');
+        // D-01: quitar una decisión que no estaba guardada es normal (0 filas); es un error solo si sigue ahí
+        if (tema) return;
+        const queda = await sb.from('tema_manual').select('row_key').eq('row_key', llave).limit(1);
+        if (queda.error) throw errorGuardar(queda.error, 'los temas');
+        if (queda.data.length) throw new ErrorDatos('sin_permiso', 'No tiene permiso para editar los temas.');
       },
       async guardarRevision(clave, estado, nota = '') {
         const { error } = estado
           ? await sb.from('cruce_revision').upsert({ clave, estado, nota }, { onConflict: 'clave' })
           : await sb.from('cruce_revision').delete().eq('clave', clave);
         if (error) throw errorGuardar(error, 'los cruces');
+        if (estado) return; // D-01: igual que en guardarTema
+        const queda = await sb.from('cruce_revision').select('clave').eq('clave', clave).limit(1);
+        if (queda.error) throw errorGuardar(queda.error, 'los cruces');
+        if (queda.data.length)
+          throw new ErrorDatos('sin_permiso', 'No tiene permiso para editar los cruces.');
       }
     },
     directorio: {
@@ -1206,13 +1405,13 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       },
       async guardar(r) {
         const { error } = await sb.from('directorio').upsert(
-          {
+          sinCelularOculto({
             organismo: r.organismo,
             cargo: r.cargo,
             nombre: r.nombre,
             telefono: r.telefono,
             correo: r.correo
-          },
+          }),
           { onConflict: 'organismo,cargo' }
         );
         if (error)

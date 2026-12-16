@@ -14,6 +14,7 @@ import {
   formatoCelular,
   nombreCorto,
   normalizarCelular,
+  textoCelular,
   organismosPrincipales,
   puedeEditarDirectorio,
   resumirDirectorio,
@@ -251,7 +252,7 @@ function FilaResponsable({
         />
       ) : (
         <div id={id(k)} className={'ro' + (extra.mono ? ' mono' : '')}>
-          {k === 'telefono' ? formatoCelular(celular) : r[k] || '—'}
+          {(k === 'telefono' ? textoCelular(r.telefono) : r[k]) || '—'}
         </div>
       )}
       {k === 'correo' && !r.correo && (
