@@ -1,7 +1,7 @@
 # Monitor con apagado automático y vuelta atrás (B-53 y B-55)
 
-> **Estado:** construido y probado en el repositorio, **sin validar** por otro agente y **apagado por defecto**. No se ha
-> encendido en ningún servidor. Los límites son **propuestos**: los decide Erika (P-23).
+> **Estado:** construido, validado por otro agente con correcciones (§10) y **apagado por defecto**. No se ha encendido en
+> ningún servidor ni probado contra Supabase. Los límites son **propuestos**: los decide Erika (P-23).
 
 ## 1. Qué es, en pocas palabras
 
@@ -23,7 +23,7 @@ Tres reglas que no cambian:
 
 | Señal | Cuenta | No cuenta |
 |---|---|---|
-| Errores | Respuestas 500 o más; una lectura que pasa de 15 s o una escritura que pasa de 120 s (lo que espera la 3.0 antes de rendirse), aunque nunca termine | Los 4xx esperados: sin sesión, sin permiso, dato inválido, repetido (409), muy grande (413), demasiadas solicitudes (429). Tampoco una pestaña que se cierra |
+| Errores | Respuestas 500 o más, menos la 502; una lectura que pasa de 15 s o una escritura que pasa de 120 s (lo que espera la 3.0 antes de rendirse), aunque nunca termine | Los 4xx esperados: sin sesión, sin permiso, dato inválido, repetido (409), muy grande (413), demasiadas solicitudes (429). Tampoco una pestaña que se cierra, ni el 502: la función de Supabase contestó que falló, y directo a Supabase fallaría igual |
 | Lentitud | Lecturas y escrituras que pasan de su límite de tiempo | El tiempo que tarda el usuario en subir su archivo |
 | Auditoría | `verificar_cadena_auditoria()` responde que la cadena está rota después de una escritura | No haber podido verificar: se avisa y se reintenta |
 
@@ -53,14 +53,16 @@ carpeta: **por verificar**.
 **La auditoría.** La base solo deja verificar la cadena a un usuario con rol, y el backend no inventa usuarios. Por eso se
 verifica en segundo plano, justo después de responder, con la sesión de la persona que hizo esa petición y en solo lectura.
 Es una verificación a la vez por proceso, como mucho una por minuto, y nunca ocupa más de la veinteava parte del tiempo de
-una conexión. Si la cadena está rota, se apagan los grupos que escribieron desde la última verificación de ese proceso.
+una conexión. Verificar no toma el candado de la auditoría, así que no frena a quien escribe
+(`supabase/01_schema.sql:248-268`; el candado lo toma la escritura, `:188`). Con 32.767 registros tardó 0,3 s como máximo
+(`PRUEBA_CARGA_B44.md` §8.3). Si la cadena está rota, se apagan los grupos que escribieron desde la última verificación de ese proceso.
 
 ## 3. Cuánto tarda en notarse
 
 | Momento | Tiempo | De dónde sale |
 |---|---|---|
 | El proceso que detectó la falla deja de atender ese grupo | Inmediato, en el error número 5 | `tests/contrato/test_monitor_apagado.py` |
-| El otro proceso del servidor se entera | 0,66 s medido; cerca de 1 s por diseño | `tests/contrato/test_monitor_procesos.py`, dos procesos reales |
+| El otro proceso del servidor se entera | Entre 0,2 y 0,5 s en las medidas de la validación; cerca de 1 s por diseño | `tests/contrato/test_monitor_procesos.py`, dos procesos reales |
 | Orden de una persona, para apagar o encender | 1,00 s y 0,99 s medidos | `tests/contrato/test_monitor_apagado.py` |
 | Una pestaña abierta que está trabajando | En su siguiente operación: el backend responde «no la hice» y la 3.0 la hace en Supabase, sin error para el usuario | `frontend/pruebas/monitor-apagado.test.ts` |
 | Una pestaña abierta y quieta | Como mucho 60 s, o en su siguiente operación | igual |
@@ -73,6 +75,10 @@ Las mediciones son del equipo de desarrollo, sin red de por medio. Con el servid
 - **Se apaga mientras una escritura está en curso:** esa escritura termina en el backend y responde normal. No se repite.
 - **La respuesta se perdió** (se cayó la red o se agotó el tiempo): no se sabe si quedó guardada, así que la 3.0 **no la
   repite**. Muestra «No se pudo confirmar… revise si el cambio aparece antes de repetirlo».
+
+Cada operación del backend guarda en la base **una sola vez por petición**; por eso un 503 de «no hay conexión» nunca llega
+después de haber guardado. Lo único que puede quedar de más es un **PDF suelto**: si el archivo alcanzó a subir y luego
+faltó la base, la 3.0 repite todo en Supabase con otro nombre de archivo. El registro queda una vez; el PDF, dos.
 
 Al ensayar esto aparecieron **dos casos en los que sí se podía hacer doble**, y se corrigieron con prueba:
 
@@ -103,6 +109,10 @@ Todas son opcionales. Sin `CE_MONITOR_MODO=encendido` no se instala nada y el ba
 
 De las cinco corridas de esa prueba con dos procesos, una no cumplió (150 usuarios, la mitad de las respuestas cerca de
 10 segundos y 99 errores 503): con estos límites, el monitor habría apagado el grupo.
+
+**Con pocos usuarios casi nunca se llegará a 5 errores.** Cuando una operación falla, esa pestaña deja de usar el módulo por
+5 minutos; en un grupo de un solo módulo (planes, requerimientos) los 5 errores tienen que venir de varias pestañas. Para un
+piloto de pocas personas conviene pensar en 3. La lentitud sí se acumula, porque una respuesta lenta no saca a la pestaña.
 
 Son límites estrictos a propósito: apagar de más cuesta poco, porque el usuario sigue trabajando con Supabase.
 
@@ -144,7 +154,8 @@ servidor, sirve quitar el grupo de `CE_GRUPOS_API` y reiniciar, o detener el bac
 
 `monitor_grupo_apagado`, `monitor_grupo_fuera` (otro proceso se enteró), `monitor_grupo_encendido`,
 `monitor_grupo_sin_encender`, `monitor_estado_ilegible`, `monitor_no_pudo_anotar_el_apagado`,
-`monitor_cadena_sin_verificar` y `monitor_error`. Ninguno lleva nombres, correos, direcciones completas ni sesiones. En la
+`monitor_cadena_sin_verificar` y `monitor_error`. Ninguno lleva nombres, correos, direcciones completas ni sesiones. La única
+excepción posible es el **motivo** que escribe la persona al encender o apagar: se copia tal cual. En la
 3.0, «Salud del sistema» recibe además el aviso de que un módulo volvió a Supabase, como desde B-50.
 
 ## 8. Límites conocidos
@@ -154,12 +165,23 @@ servidor, sirve quitar el grupo de `CE_GRUPOS_API` y reiniciar, o detener el bac
 - **Si el servidor se cae entero y vuelve,** los grupos encendidos siguen encendidos: no los apagó el monitor. Mientras
   estuvo caído, la 3.0 usó Supabase.
 - **La última escritura del día** se verifica cuando llega otra petición a ese proceso, no antes.
-- **No poder escribir en la carpeta** en el momento de apagar (por ejemplo, disco lleno): ese proceso apaga igual y
-  reintenta cada segundo, pero los demás no se enteran hasta que lo logre. Si la carpeta no tiene permiso de escritura, todo
-  queda apagado.
+- **Disco lleno en el momento de apagar:** se borra el archivo de estado, que no pide espacio. Sin archivo el grupo queda
+  apagado para todos, también después de un reinicio; solo se pierde el motivo, que sigue en el registro.
+- **Si tampoco se puede borrar** (la carpeta se desconectó justo entonces): ese proceso apaga y reintenta cada segundo, pero
+  si el servidor se reinicia antes de lograrlo, o se corta la energía, manda lo último que quedó escrito: es el único caso
+  conocido en que un grupo apagado por falla podría volver encendido. Si la carpeta no tiene permiso de escritura, todo queda
+  apagado.
 - **Un archivo ilegible por un instante** apaga el grupo por ese instante. Vuelve al leerse bien, porque nadie lo apagó.
-- **Los fallos de las funciones de Supabase cuentan** en el grupo de sistema y cuentas, aunque por el camino directo también
-  fallarían. Por ejemplo, probar el resumen cinco veces sin el correo configurado apagaría ese grupo.
+- **Las funciones de Supabase que no contestan (504) cuentan** en el grupo de sistema y cuentas, porque puede ser la red del
+  servidor.
+- **Lo que falte configurar también cuenta.** Con `CE_ALMACEN_MODO=apagado`, cinco intentos de usar un archivo dan 503 y
+  apagan el grupo. Antes de encender uno, dejar configurados el almacén y las funciones que usa.
+- **Alguien con cuenta activa podría apagar un grupo a propósito** si logra volver lento el servidor con cientos de peticiones
+  pesadas: el backend no tiene un tope general de peticiones por usuario (AD-36). No hay pérdida de datos: todos vuelven a
+  Supabase hasta que una persona encienda. Las peticiones sin sesión no cuentan (401), pero una avalancha podría volver lento
+  el servidor igual: frenarla le toca al intermediario de red.
+- **Reintentos por debajo de la aplicación:** el backend no reintenta nada. Si el navegador o el intermediario del servidor
+  (Render o el de DATIC) reenvían por su cuenta una petición cortada: **por verificar** en el ensayo.
 - **Al subir un archivo grande con el grupo recién apagado,** el navegador podría ver la conexión cortada en vez del 503, y
   mostrar «No se pudo confirmar». No hay doble guardado, pero el usuario tendría que repetir. **Por verificar** con un
   navegador y el servidor real.
@@ -171,3 +193,22 @@ servidor, sirve quitar el grupo de `CE_GRUPOS_API` y reiniciar, o detener el bac
 2. **Quién recibe el aviso y por qué medio** (P-23). Hoy queda en el registro del servidor, que alguien tiene que mirar.
 3. **Dónde vivirá la carpeta** en el servidor definitivo, y si habrá más de una copia (DATIC).
 4. **El ensayo con el servidor real** contra `control-entes-prueba`. Encenderlo requiere el «sí» de Erika.
+
+## 10. Validación independiente (16-dic-2026)
+
+Otro agente buscó errores en lo construido. Esto encontró y corrigió, cada cosa con su prueba:
+
+| Hallazgo | Corrección |
+|---|---|
+| **Cualquier cuenta podía apagar los cuatro grupos:** un texto con el carácter nulo hacía responder 500, y con 5 bastaba. Comprobado con la cuenta de enlace contra PostgreSQL | Responde 422 «un dato tiene caracteres… que no se pueden guardar» (`core/bd.py`). Vale también sin el monitor |
+| Con el disco lleno y un reinicio, el grupo apagado por falla **volvía a encenderse** | Se borra el archivo de estado |
+| Una falla imprevista al leer la carpeta dejaba el último estado conocido, y al arrancar impedía iniciar | Todo apagado y el servidor arranca |
+| El conteo no soltaba memoria mientras nada fallara | Se limpia en cada casilla nueva |
+| Un disco lleno escribía una línea de error por segundo | Una sola línea por falla |
+| El 502 de una función (p. ej. resumen sin correo configurado) contaba como falla del backend | No cuenta |
+| La herramienta aceptaba un motivo vacío, lo cortaba sin avisar y admitía una ruta relativa | Lo rechaza con un mensaje |
+
+Se alteró el código a propósito para ver si las pruebas lo notaban: 25 cambios (23 en el
+servidor y 2 en la 3.0). Las pruebas dejaban pasar 7 (entre ellos, reencender solo un grupo apagado mientras la carpeta no
+respondía); se agregaron los casos y ahora los notan todos. Además, la prueba de los dos procesos fallaba a veces sin razón y
+en Windows dejaba procesos abiertos.

@@ -72,6 +72,8 @@ def _servidor(directorio: Path, registro: Path, procesos: int) -> Iterator[str]:
                     time.sleep(0.2)
             yield base
         finally:
+            if sys.platform == "win32":  # terminate() mataría solo al principal y dejaría vivos los demás procesos
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proceso.pid)], capture_output=True)  # noqa: S607
             proceso.terminate()
             proceso.wait(30)
 
@@ -89,16 +91,13 @@ def test_dos_procesos_se_apagan_juntos_y_el_reinicio_no_reenciende(tmp_path: Pat
         estados = [_pedir(base, RUTA_QUE_FALLA) for _ in range(9)]
         inicio = time.monotonic()
         assert {e for e, _ in estados} <= {500, 503}
-        # «Visto» por los dos: 20 lecturas seguidas (en conexiones distintas) sin que aparezca el grupo
-        seguidas = 0
+        # «Visto» por los dos: 3 s seguidos sin que aparezca el grupo. Contar lecturas no basta: 20 seguidas las puede
+        # atender el mismo proceso en un instante, antes de que el otro lea la carpeta (pasaba 1 de cada 6 veces)
         visto = inicio
-        while seguidas < 20:
-            assert time.monotonic() - inicio < 10, "un proceso siguió anunciando el grupo"
+        while time.monotonic() - visto < 3:
+            assert time.monotonic() - inicio < 15, "un proceso siguió anunciando el grupo"
             if "planes" in _anunciados(base):
-                seguidas = 0
-            else:
-                visto = time.monotonic() if seguidas == 0 else visto
-                seguidas += 1
+                visto = time.monotonic()
         print(f"\nB-55: los dos procesos dejaron de anunciar el grupo en {visto - inicio:.2f} s")  # noqa: T201 (medida de B-55)
         assert visto - inicio < 5
         assert _anunciados(base) == {"lectura": "completo"}  # el otro grupo sigue

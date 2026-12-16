@@ -195,6 +195,20 @@ def test_una_lectura_colgada_cuenta_una_sola_vez_aunque_nunca_termine(tmp_path: 
     asyncio.run(caso())
 
 
+def test_lo_que_quedo_colgado_antes_de_reencender_no_apaga_de_nuevo(tmp_path: Path) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            for _ in range(5):
+                b.monitor.empezar("lectura", False)
+            monitor_estado.encender(tmp_path, "lectura", "corregido")
+            await b.monitor.revisar()
+            b.reloj.t += 16
+            await b.monitor.revisar()
+            assert b.monitor.activo("lectura")
+
+    asyncio.run(caso())
+
+
 def test_la_subida_lenta_del_usuario_no_cuenta_como_lentitud(tmp_path: Path) -> None:
     async def caso() -> None:
         async with banco(tmp_path) as b:
@@ -338,6 +352,35 @@ def test_con_el_disco_lleno_el_apagado_vale_para_todos_y_sobrevive_al_reinicio(
     asyncio.run(caso())
 
 
+def test_una_carpeta_sin_permiso_apaga_todo_y_al_volver_respeta_el_apagado_por_falla(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            with monkeypatch.context() as m:
+                m.setattr("os.access", lambda *_: False)
+                for _ in range(5):
+                    b.pedir("planes", 500)
+                await b.monitor.revisar()
+                assert b.activos() == set()
+            await b.monitor.revisar()
+            await b.monitor.revisar()
+            assert b.activos() == TODOS - {"planes"}  # no reencendió: se anotó en cuanto se pudo
+            estado = monitor_estado.leer(tmp_path, "planes")
+            assert estado is not None
+            assert (estado.estado, estado.motivo) == ("apagado", "errores")
+
+    asyncio.run(caso())
+
+
+def test_el_monitor_no_borra_el_motivo_de_quien_apago_a_mano(tmp_path: Path) -> None:
+    encendido = monitor_estado.encender(tmp_path, "planes", "día 1")
+    monitor_estado.apagar(tmp_path, "planes", "pausa", "persona")
+    quedo = monitor_estado.apagar(tmp_path, "planes", "errores", "monitor", encendido.marca)
+    assert (quedo.origen, quedo.motivo) == ("persona", "pausa")
+    assert monitor_estado.leer(tmp_path, "planes") == quedo
+
+
 def test_una_falla_imprevista_al_leer_apaga_y_no_impide_arrancar(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -469,6 +512,63 @@ def test_no_poder_verificar_no_apaga_y_se_reintenta(tmp_path: Path) -> None:
             b.cadena.resultado = False
             await _verificacion(b)
             assert b.activos() == TODOS - {"planes"}
+
+    asyncio.run(caso())
+
+
+def test_una_escritura_que_termino_en_500_tambien_obliga_a_verificar(tmp_path: Path) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            b.pedir("planes", 500, escribe=True)  # pudo alcanzar a guardar
+            await _verificacion(b)
+            assert len(b.cadena.sesiones) == 1
+
+    asyncio.run(caso())
+
+
+def test_una_verificacion_lenta_descansa_veinte_veces_lo_que_tardo(tmp_path: Path) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+
+            async def lenta(sesion: Sesion) -> bool:
+                b.reloj.t += 10
+                return await b.cadena(sesion)
+
+            b.monitor._verificar_cadena = lenta
+            for espera, veces in ((0, 1), (199, 1), (2, 2)):
+                b.reloj.t += espera
+                b.pedir("planes", 200, escribe=True, segundos=0)
+                await _verificacion(b)
+                assert len(b.cadena.sesiones) == veces
+
+    asyncio.run(caso())
+
+
+@pytest.mark.parametrize(
+    ("metodo", "ruta", "escribe"),
+    [
+        ("POST", "/api/v1/auditoria/verificar", False),
+        ("POST", "/x/api/v1/auditoria/verificar", False),
+        ("GET", "/api/v1/catalogos/entes", False),
+        ("PUT", "/api/v1/cruces/temas", True),
+    ],
+)
+def test_que_peticiones_obligan_a_verificar(tmp_path: Path, metodo: str, ruta: str, escribe: bool) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+
+            async def app(_: Scope, __: Receive, send: Send) -> None:
+                await send({"type": "http.response.start", "status": 200, "headers": []})
+
+            async def recibir() -> Message:
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def enviar(_: Message) -> None: ...
+
+            raiz = "/x" if ruta.startswith("/x") else ""
+            scope = {"type": "http", "method": metodo, "path": ruta, "root_path": raiz}
+            await MiddlewareMonitor(app, b.monitor)(scope, recibir, enviar)
+            assert b.monitor._grupos["lectura"].sin_verificar is escribe
 
     asyncio.run(caso())
 
