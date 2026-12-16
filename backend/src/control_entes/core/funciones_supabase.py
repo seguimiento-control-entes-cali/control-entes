@@ -18,9 +18,10 @@ cuerpo y estas tres cabeceras con lo que GRABA la 3.0 real (``tests/unit/paridad
 Respuestas (las funciones responden ``{ error }`` con 400/401/403/404/405/409/500, o el JSON del resultado con 200;
 ``gestion-cuentas/index.ts:30-31``, ``respaldo/index.ts:25-26``): ver ``traducir_respuesta``. El texto ``error`` de la
 función se pasa al usuario tal cual (como hace hoy la 3.0 con ``gestion-cuentas``, ``index.ts:968-982``), cortado a
-500 caracteres. Una respuesta sin ese texto, con otra forma, una red caída o un tiempo agotado → 503 y una línea en el
-registro técnico con la función y el estado (NUNCA el token, el cuerpo enviado ni el recibido: la clave temporal de
-``gestion-cuentas`` viaja en la respuesta, ``:290-294``).
+500 caracteres. Una respuesta sin ese texto, con otra forma, una red caída o un tiempo agotado → 504 (B-55: la función
+pudo alcanzar a ejecutarse; con 503 la 3.0 repetía la operación en Supabase y salían dos invitaciones, dos copias o dos
+correos) y una línea en el registro técnico con la función y el estado (NUNCA el token, el
+cuerpo enviado ni el recibido: la clave temporal de ``gestion-cuentas`` viaja en la respuesta, ``:290-294``).
 
 **Por verificar en ``control-entes-prueba`` (B-43)**: qué responde la pasarela de Supabase cuando la función no está
 desplegada (se espera 404 sin ``error``) o falla antes de responder (``x-relay-error``), y el tiempo real de la copia de
@@ -87,7 +88,7 @@ def _mensaje_de(datos: Any) -> str | None:
 
 def _sin_respuesta(nombre: str, estado: int, motivo: str) -> ErrorApi:
     registrar(logging.WARNING, "funcion_respuesta_inesperada", funcion=nombre, estado=estado, motivo=motivo)
-    return ErrorApi(503, MENSAJE_SIN_RESPUESTA, Codigo.RED, {"Retry-After": "5"})
+    return ErrorApi(504, MENSAJE_SIN_RESPUESTA, Codigo.RED)
 
 
 def traducir_respuesta(nombre: str, respuesta: RespuestaHttp) -> dict[str, Any]:
@@ -107,7 +108,7 @@ def traducir_respuesta(nombre: str, respuesta: RespuestaHttp) -> dict[str, Any]:
     409 con ``{ error }``                     409 ``conflicto`` con ese texto
     500 con ``{ error }``                     502 ``otro`` con ese texto (la función se ejecutó y falló, p. ej.
                                               «Faltan los secretos SMTP_USER y SMTP_PASS de la función.»)
-    otra cosa (5xx sin texto, 3xx, no JSON)   503 ``red`` y una línea en el registro técnico
+    otra cosa (5xx sin texto, 3xx, no JSON)   504 ``red`` y una línea en el registro técnico
     ========================================  ===================================================================
     """
     datos = _json(respuesta.cuerpo)
@@ -175,5 +176,5 @@ class FuncionesSupabase:
             respuesta = await self._transporte(peticion, TIEMPO_POR_FUNCION_S[nombre], MAXIMO_RESPUESTA)
         except ErrorDeRed as exc:
             registrar(logging.WARNING, "funcion_sin_respuesta", funcion=nombre, motivo=str(exc)[:40])
-            raise ErrorApi(503, MENSAJE_SIN_RESPUESTA, Codigo.RED, {"Retry-After": "5"}) from exc
+            raise ErrorApi(504, MENSAJE_SIN_RESPUESTA, Codigo.RED) from exc
         return traducir_respuesta(nombre, respuesta)
