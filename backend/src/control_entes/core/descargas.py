@@ -1,9 +1,9 @@
 """Registro de descargas en la base (B-51): ``public.registrar_descarga`` (``supabase/53_registro_descargas.sql:136``).
 
 La función corre con los permisos de quien llama (``security invoker``): comprueba en ``storage.objects`` que la
-cuenta puede ver el archivo y deja la fila en ``public.descargas`` (auditada). Va en su propia transacción corta, ANTES de
-pedir el archivo a Storage (sin llamadas de red dentro de una transacción, DISENO_BACKEND §6). Si el registro falla, no
-se entrega el archivo, igual que en la 3.0.
+cuenta puede ver el archivo y deja la fila en ``public.descargas`` (auditada). Va en su propia transacción corta, ANTES
+de pedir el archivo a Storage (sin llamadas de red dentro de una transacción, DISENO_BACKEND §6). Si el registro
+falla, no se entrega el archivo, igual que en la 3.0.
 """
 
 from __future__ import annotations

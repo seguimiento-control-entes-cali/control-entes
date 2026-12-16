@@ -186,15 +186,16 @@ export function escenario(e: Entrada): Paso[] {
     ...cambios
   });
   cada('catalogos.guardarDependencia', 'crear', (d, _m, x) => d.catalogos.guardarDependencia(dependencia(x)));
+  // La busca el administrador: cada camino guarda el id de SU base
+  paso('admin', 'catalogos.dependencias', 'buscar la creada', async (d, m) => {
+    const x = (await d.catalogos.dependencias()).find(y => /paridad/.test(y.nombre));
+    m.dep = String(x?.id ?? falta('la dependencia creada'));
+    return x;
+  });
   cada(
     'catalogos.guardarDependencia',
     'actualizar la creada por el administrador',
-    async (d, m, x) => {
-      const id = Number(
-        (m.dep ??= String((await d.catalogos.dependencias()).find(y => /paridad/.test(y.nombre))?.id ?? 0))
-      );
-      return d.catalogos.guardarDependencia({ id: id || B, ...dependencia(x) });
-    },
+    (d, m, x) => d.catalogos.guardarDependencia({ id: Number(de(m, 'dep')), ...dependencia(x) }),
     ['inactivo', 'enlA', 'secA', 'alcalde', 'ci', 'admin']
   );
   paso('admin', 'catalogos.guardarDependencia', 'nombre repetido', async d => {
