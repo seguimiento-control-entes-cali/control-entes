@@ -262,18 +262,20 @@ la lectura previa da lo esperado; el 42 se ejecuta dos veces con las 10 comproba
 disparadores quedan idénticos; la app guarda y lee el celular como hoy; Configuración se sigue auditando; la auditoría no guarda el
 número, el cifrado ni la huella y la cadena queda íntegra; la copia cifrada se abre y se restaura.
 
-**Con el script 54** (permisos mínimos, rama `feat/script-54-endurecimiento`, sin unir): no se estorban en ningún orden
+**Con el script 54** (permisos mínimos, `supabase/54_permisos_minimos.sql`): no se estorban en ningún orden
 (`VALIDACION_SCRIPT_42.md` §8).
 
 **Observación para la 3.0:** Actividad mostraría los dos campos nuevos con su nombre técnico («telefono_cifrado: [protegido] → [protegido]»;
 `frontend/src/dominio/actividad.ts:90-107`). No daña nada; conviene ocultarlos ahí antes de C5.
 
-**Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` desde una función, y que la huella
-de `audit_ocultar_celular` sea la del 41 en los dos proyectos (lectura previa, bloques 4 y 8).
+**Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` **desde una función**. Lo demás ya se
+leyó en las dos bases (sección siguiente).
 
 ## Lectura previa en las dos bases (16-dic-2026, 2:40 a. m., solo lectura)
 
-Claude ejecutó lo mismo que pide `supabase/consultas/lectura_previa_42.sql`. El script **no** se ha ejecutado.
+Cifras **leídas por el coordinador** con las consultas de `supabase/consultas/lectura_previa_42.sql`, más dos comprobaciones que no
+están en ese archivo: quién entra al esquema `vault` y qué responde la API. El validador del documento no las repitió. El script **no** se
+ha ejecutado. La tabla solo trae conteos y sí o no: ningún celular ni valor de secreto.
 
 | Qué se miró | control-entes-prueba | Producción |
 |---|---|---|
