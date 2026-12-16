@@ -1,6 +1,6 @@
 # Ficha para el Registro Nacional de Bases de Datos (RNBD) · Control de Entes
 
-> **Borrador para revisión de Jurídica.** DATIC revisa los campos técnicos (encargados, medidas de seguridad, forma de
+> **Borrador para revisión de DATIC.** Incluye los campos técnicos (encargados, medidas de seguridad, forma de
 > tratamiento). La inscripción la hace quien tenga el usuario de la Alcaldía en el RNBD.
 
 ## 1. ¿La Alcaldía está obligada a inscribir esta base?
@@ -20,7 +20,7 @@
   bases creadas después **deben inscribirse dentro de los dos meses siguientes a su creación** (Decreto 1074 de 2015, art.
   2.2.2.26.3.1, modificado por el Decreto 90 de 2018).
 
-**Por verificar con Jurídica:** si la Alcaldía ya inscribió una base que cubra esta aplicación (por ejemplo, una base de
+**Por verificar con DATIC:** si la Alcaldía ya inscribió una base que cubra esta aplicación (por ejemplo, una base de
 «funcionarios» o de «gestión documental») o si Control de Entes se inscribe como base nueva. Como la aplicación ya está
 en uso, si se trata como base nueva el plazo de dos meses estaría vencido: conviene inscribirla cuanto antes.
 
@@ -49,7 +49,7 @@ de novedades (reclamos e incidentes).
 | Cantidad aproximada de titulares | Cuentas de usuario (perfiles) más registros del directorio | Por completar con una consulta de conteo de solo lectura en producción |
 | Datos sensibles / de menores | No se recolectan de forma directa | Por verificar en textos libres y PDF |
 | **Encargados** | Supabase, Inc. (base, autenticación, archivos y funciones; Estados Unidos); GitHub, Inc. (código y copia externa cifrada; Estados Unidos y otros); proveedor del correo (por verificar). Render solo si se conecta a datos reales | Ver `ENCARGADOS_Y_TRANSFERENCIA.md` (domicilios y datos de contacto: por completar) |
-| **Transmisión internacional** | Sí, a Estados Unidos (país incluido en el numeral 3.2 del Título V de la Circular Única, versión leída) | Contrato de transmisión o DPA: decisión de Jurídica |
+| **Transmisión internacional** | Sí, a Estados Unidos (país incluido en el numeral 3.2 del Título V de la Circular Única, versión leída) | Contrato de transmisión o DPA: por definir con DATIC |
 | **Canales para titulares** | Canales oficiales de atención de la Alcaldía | Ver `CANAL_DE_TITULARES.md` |
 | **Política de tratamiento** | Decreto de la Alcaldía que adopta la política (expedido el 23/08/2021 según cali.gov.co; número por verificar) | Por verificar |
 | **Medidas de seguridad** | Control de acceso por rol (RLS en todas las tablas), cuentas solo por invitación, segundo factor del administrador, auditoría encadenada SHA-256, copias diarias y copia externa cifrada AES-256, transporte HTTPS | Detalle en `docs/datic/SEGURIDAD.md` |

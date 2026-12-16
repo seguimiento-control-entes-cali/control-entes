@@ -1,6 +1,6 @@
 # Retención y borrado de datos · Control de Entes
 
-> **Borrador para revisión de Jurídica.** DATIC revisa la parte técnica del §5. Los plazos de este documento son una
+> **Borrador para revisión de DATIC.** Incluye la parte técnica del §5. Los plazos de este documento son una
 > **propuesta**: los fija la Tabla de Retención Documental (TRD) de la dependencia, que se verifica con Gestión
 > Documental de la Alcaldía. Nada de lo propuesto está implementado.
 
@@ -40,21 +40,22 @@ una copia de seguridad) se suprimen cuando dejan de ser necesarios.
 
 | Tipo | Propuesta | Motivo | Quién confirma |
 | --- | --- | --- | --- |
-| Requerimientos, respuestas y soportes | Lo que fije la TRD para la serie documental correspondiente (por ejemplo, «Requerimientos de entes de control»); luego transferencia al archivo central o eliminación según la TRD | Son documentos de archivo (Ley 594, arts. 11 y 24) | Gestión Documental y Jurídica |
+| Requerimientos, respuestas y soportes | Lo que fije la TRD para la serie documental correspondiente (por ejemplo, «Requerimientos de entes de control»); luego transferencia al archivo central o eliminación según la TRD | Son documentos de archivo (Ley 594, arts. 11 y 24) | Gestión Documental y DATIC |
 | Planes de mejoramiento, avances y evidencias | Igual: serie documental de la TRD | Documentos de archivo; soporte ante la Contraloría | Gestión Documental |
-| Auditoría (`audit_log`) | Mientras se conserven los registros que audita | Es la prueba de integridad de esos documentos; borrar filas rompe la cadena | Jurídica y DATIC |
-| Cuentas inactivas | Conservar nombre y correo mientras la auditoría los cite; no reactivar sin invitación | Trazabilidad de quién hizo qué | Jurídica |
+| Auditoría (`audit_log`) | Mientras se conserven los registros que audita | Es la prueba de integridad de esos documentos; borrar filas rompe la cadena | DATIC |
+| Cuentas inactivas | Conservar nombre y correo mientras la auditoría los cite; no reactivar sin invitación | Trazabilidad de quién hizo qué | DATIC |
 | Registro de ingresos (`accesos`) | Propuesta: 2 años, luego suprimir | Seguridad; no es documento de archivo | DATIC (según su política de registros) |
 | Eventos del sistema | Propuesta: 1 año | Monitoreo | DATIC |
-| Avisos enviados (`notificaciones`) | Propuesta: 1 año, o conservar solo fecha, destinatario y requerimiento, sin el texto completo | Minimización: el texto completo y el celular no son necesarios después del aviso | Jurídica |
+| Avisos enviados (`notificaciones`) | Propuesta: 1 año, o conservar solo fecha, destinatario y requerimiento, sin el texto completo | Minimización: el texto completo y el celular no son necesarios después del aviso | DATIC |
 | Directorio | Mientras la persona ocupe el cargo; al cambiar, se reemplaza | Calidad del dato (Ley 1581, art. 4 lit. d) | La dependencia administradora |
 | Copias de seguridad | Como hoy: 14 diarias y externa de 90 días | Recuperación ante incidentes | DATIC |
 
-**Choque entre supresión y auditoría inmutable:** si un titular pide suprimir un dato que está copiado en la auditoría o
-en una copia de seguridad, se propone: (a) suprimir o corregir el dato en la tabla de trabajo; (b) dejar la copia en la
-auditoría por el deber legal de conservar la prueba (art. 2.2.2.25.2.6), con acceso restringido a supervisión; (c) las
-copias de seguridad lo pierden solas al rotar (14 días y 90 días). Decide Jurídica (ya planteado como punto P10 en
-`docs/LEY_1581_README.md`). Las filas antiguas de auditoría con celular completo siguen la misma decisión.
+**Choque entre supresión y auditoría inmutable:** si un titular pide suprimir un dato que está copiado en la auditoría
+o en una copia de seguridad, se propone: (a) suprimir o corregir el dato en la tabla de trabajo; (b) dejar la copia en
+la auditoría por el deber legal de conservar la prueba (art. 2.2.2.25.2.6), con acceso restringido a supervisión; (c)
+las copias de seguridad lo pierden solas al rotar (14 días y 90 días). Es una pregunta abierta (punto P10 de
+`docs/LEY_1581_README.md`): lo define DATIC, que pide concepto jurídico si lo considera necesario. Las filas antiguas
+de auditoría con celular completo se deciden aparte, con Jurídica y DATIC (C9-b).
 
 ## 4. Datos que conviene no guardar (minimización)
 
@@ -69,13 +70,13 @@ Cada punto es un script numerado nuevo, ensayado primero en `control-entes-prueb
 por otro agente. Ningún borrado de datos reales se ejecuta sin aprobación expresa.
 
 1. **Tabla de plazos** (`retencion_plazos`): tipo de dato, plazo, acción (suprimir, anonimizar o transferir) y norma o
-   código de la TRD que la sustenta. La llenan Gestión Documental y Jurídica.
+   código de la TRD que la sustenta. La llenan Gestión Documental y DATIC.
 2. **Tarea programada de depuración** (desactivada hasta aprobar): borra o anonimiza solo lo que la tabla autoriza
    (`accesos`, `eventos_sistema`, texto de `notificaciones`), deja un evento en `eventos_sistema` y pasa por la
    auditoría.
 3. **Reporte de vencimientos de retención** para Gestión Documental: qué expedientes cumplieron su tiempo en la gestión y
    deben transferirse al archivo central (exportación con huella SHA-256, como los informes de hoy).
-4. **Auditoría:** no se borra. Si Jurídica decide ocultar datos de filas antiguas, se haría con una vista o con el
+4. **Auditoría:** no se borra. Si se decide ocultar datos de filas antiguas, se haría con una vista o con el
    enmascarado ya existente para el celular, sin tocar las filas, para no romper la cadena.
 5. **Copias:** sin cambio (14 y 90 días).
 
@@ -84,4 +85,4 @@ por otro agente. Ningún borrado de datos reales se ejecuta sin aprobación expr
 - TRD vigente de la Oficina de la Secretaría Privada y Despacho del Alcalde y las series que cubren requerimientos de
   entes de control y planes de mejoramiento (Gestión Documental).
 - Política de DATIC sobre retención de registros de acceso y de eventos.
-- Decisión de Jurídica sobre la supresión frente a la auditoría (P10).
+- Decisión sobre la supresión frente a la auditoría (P10): DATIC, con concepto jurídico si lo considera necesario.

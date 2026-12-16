@@ -1,8 +1,9 @@
 # Protección de datos personales (Ley 1581 de 2012) · Borradores para revisión
 
-> **Borradores para revisión de Jurídica.** La parte legal la revisa la Oficina Jurídica y la parte técnica DATIC
-> (política de seguridad de la información de la Alcaldía, NTC ISO/IEC 27001). Ninguno es un concepto jurídico ni está
-> aprobado. Lo marcado «por verificar» o «por definir» se completa antes de usar el texto.
+> **Borradores para revisión de DATIC** (política de seguridad de la información de la Alcaldía, NTC ISO/IEC 27001). El
+> aviso se apoya en la política de tratamiento que la Alcaldía ya tiene; DATIC pide concepto jurídico si lo considera
+> necesario. Ninguno es un concepto jurídico ni está aprobado. Lo marcado «por verificar» o «por definir» se completa
+> antes de usar el texto.
 
 Estos borradores aterrizan, para la aplicación Control de Entes, la Política de Tratamiento de Datos Personales que la
 Alcaldía de Santiago de Cali tiene publicada. Desarrollan los puntos P1 a P7 y P10-P11 de la agenda general
@@ -24,8 +25,8 @@ Alcaldía de Santiago de Cali tiene publicada. Desarrollan los puntos P1 a P7 y 
 
 | Quién | Decide | Documentos |
 | --- | --- | --- |
-| **Oficina Jurídica** | Texto del aviso; base legal por grupo de titulares (art. 10 lit. a); si los DPA bastan como contrato de transmisión; reporte a la SIC y comunicación a titulares ante un incidente; supresión frente a la auditoría; si el celular del gabinete es dato del cargo | 1, 2, 3, 4, 5, 7 |
-| **DATIC** | Medidas de seguridad y su encaje con la NTC ISO/IEC 27001; proveedor de correo; región y configuración de Supabase; integración con su procedimiento de incidentes; retención de registros técnicos; alojamiento definitivo (que cambia los encargados) | 2, 4, 5, 6, 7 |
+| **DATIC** (revisa los siete borradores) | Texto del aviso y, con concepto jurídico si lo considera necesario, las preguntas legales abiertas: base legal por grupo de titulares (art. 10 lit. a); si los DPA bastan como contrato de transmisión; reporte a la SIC y comunicación a titulares ante un incidente; supresión frente a la auditoría; si el celular del gabinete es dato del cargo | 1, 2, 3, 4, 5, 7 |
+| **DATIC** (parte técnica) | Medidas de seguridad y su encaje con la NTC ISO/IEC 27001; proveedor de correo; región y configuración de Supabase; integración con su procedimiento de incidentes; retención de registros técnicos; alojamiento definitivo (que cambia los encargados) | 2, 4, 5, 6, 7 |
 | **Gestión Documental** | TRD de las series de requerimientos y planes de mejoramiento | 7 |
 | **La responsable de la aplicación** (Oficina de la Secretaría Privada y Despacho del Alcalde) | Lleva los borradores a revisión; designa el canal y el buzón; pide la inscripción en el RNBD; aplica en la app lo aprobado; lleva los registros de solicitudes e incidentes | Todos |
 
@@ -34,7 +35,7 @@ Alcaldía de Santiago de Cali tiene publicada. Desarrollan los puntos P1 a P7 y 
 | Punto | Estado | Lo que falta |
 | --- | --- | --- |
 | Política de la Alcaldía | Existe y está publicada en cali.gov.co (decreto expedido el 23/08/2021 según la ficha del portal) | **Número del decreto: por verificar** (el PDF no se pudo descargar de forma automática); leer el texto y ajustar los borradores |
-| Aviso de privacidad | Borrador listo | Buzón o canal, enlace oficial a la política, aprobación de Jurídica; luego, implementarlo en la 3.0 con su prueba |
+| Aviso de privacidad | Borrador listo | Buzón o canal, enlace oficial a la política, revisión de DATIC; luego, implementarlo en la 3.0 con su prueba |
 | Canal de consultas y reclamos | Procedimiento en borrador | Canal oficial; registro (sistema de PQRSD existente o tabla nueva) |
 | Encargados y transmisión | Análisis en borrador; Estados Unidos figura con nivel adecuado en la Circular Única (versión leída 29-09-2022) | Decisión sobre DPA (E1-E8 del documento 4); vigencia de la lista |
 | Incidentes | Procedimiento en borrador | Integrarlo con el de DATIC; quién reporta en el RNBD |
@@ -62,5 +63,5 @@ Alcaldía de Santiago de Cali tiene publicada. Desarrollan los puntos P1 a P7 y 
   https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement, https://render.com/dpa,
   https://cloud.google.com/terms/data-processing-addendum/
 
-El gestor normativo de Función Pública advierte que no garantiza la vigencia de los textos: Jurídica confirma la
-vigencia con el Diario Oficial o SUIN-Juriscol.
+El gestor normativo de Función Pública advierte que no garantiza la vigencia de los textos: está por
+verificar con el Diario Oficial o SUIN-Juriscol.

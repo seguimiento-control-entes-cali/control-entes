@@ -1,6 +1,6 @@
 # Propuesta de minimización de datos · P12 y P16
 
-> **Qué es:** una propuesta, **para que Erika y Jurídica decidan**. No cambia ningún dato, ningún script numerado ni la app.
+> **Qué es:** una propuesta, **para que Erika decida con la revisión de DATIC**. No cambia ningún dato, ningún script numerado ni la app.
 > Atiende dos puntos del [documento de la Ley 1581](LEY_1581_README.md) y la tarea **C8** del
 > [plan de ejecución](PLAN_EJECUCION_HOJA_DE_RUTA.md):
 > **P12** (no guardar el texto completo del WhatsApp en `notificaciones.mensaje`) y
@@ -98,7 +98,7 @@ de cada PDF y de cada informe»).
 - **Lo ya guardado.** Las filas actuales de `notificaciones` tienen el texto completo. Se podrían reducir con un `update`
   (la tabla solo se audita al insertar, `04:56`, así que no queda rastro del cambio), **pero** el texto original **seguiría**
   en `audit_log` (inmutable, A.1) y en las copias de seguridad. Para eliminarlo de la cadena habría que reconstruirla, y eso
-  rompe la verificación de integridad que justifica la auditoría. **Es una decisión de Jurídica**: aceptar que lo histórico
+  rompe la verificación de integridad que justifica la auditoría. **Lo define DATIC, con concepto jurídico si lo considera necesario**: aceptar que lo histórico
   queda (con acceso limitado: el `audit_log` lo leen solo A, L y C, `docs/migracion/MATRIZ_PERMISOS.md`) o definir un
   procedimiento de retención de las copias. No se propone ninguna acción sobre lo existente.
 - **El mensaje que se envía por WhatsApp.** El texto viaja en el enlace `wa.me` y queda en el WhatsApp de quien lo envía y de
@@ -108,7 +108,7 @@ de cada PDF y de cada informe»).
 
 1. ¿Se adopta la opción B (resumen y huella) para lo nuevo? ¿O se prefiere C (vacío)?
 2. ¿Se hace desde la base (disparador, cubre también la 2.x publicada) o desde las apps (versión nueva), o ambas?
-3. ¿Qué se hace con lo histórico (A.4)? Pregunta para Jurídica.
+3. ¿Qué se hace con lo histórico (A.4)? Pregunta para DATIC.
 4. ¿El texto del resumen es suficiente como constancia de que se avisó, o Control Interno necesita algo más?
 
 ---
@@ -181,7 +181,7 @@ elegir uno (o ambos):
 1. **Muestreo manual con lista de verificación (recomendado para empezar).** Control Interno o Erika abren una **muestra** por
    depósito (`soportes`: respuestas y soportes de avances; `archivo`: informes finales, planes, oficios) y, con una lista de
    preguntas (¿hay datos de salud?, ¿de menores?, ¿cédulas o direcciones de particulares?, ¿datos de víctimas?), anotan **solo sí
-   o no por tipo de dato, sin copiar ni fotografiar el contenido**. El tamaño de la muestra se acuerda con Jurídica (por
+   o no por tipo de dato, sin copiar ni fotografiar el contenido**. El tamaño de la muestra se acuerda con DATIC (por
    ejemplo, un número fijo por depósito y por vigencia). Sirve también para los PDF escaneados como imagen, que ningún
    buscador de texto detecta.
 2. **Revisión automática en un equipo institucional (por construir; no se crea ahora).** Descargar el ZIP de archivos
@@ -197,9 +197,9 @@ Los Excel (`archivo_documentos.tipo = 'plan_excel'`) se revisan con el mismo mue
 | Qué | Quién | Cuándo |
 |---|---|---|
 | Ejecutar la consulta y pegar el resultado | Erika | Cuando decida; es de solo lectura |
-| Decidir el muestreo de los PDF y la lista de verificación | Erika con Jurídica y Control Interno | Después de ver el resultado de B.1 |
+| Decidir el muestreo de los PDF y la lista de verificación | Erika con DATIC y Control Interno | Después de ver el resultado de B.1 |
 | Revisar a mano las filas con señales | Erika o Control Interno | Después de B.1 |
-| Definir qué hacer con lo que se encuentre (base legal, enmascarado, retención) | Jurídica (P3, P13) | Con el resultado en la mano |
+| Definir qué hacer con lo que se encuentre (base legal, enmascarado, retención) | DATIC (P3, P13) | Con el resultado en la mano |
 
 ---
 
@@ -278,7 +278,7 @@ soportes 1. (La base no lee el contenido de los PDF: B.2.)
   de número con puntos entre 34 filas: apoya la parte A, pero con 34 filas la muestra es pequeña.
 - **Archivos:** hay pocos (en total 4+1+2 documentos del archivo, 1 soporte de avance y 0 de requerimientos); el contenido de
   los PDF **no se midió** y sigue por verificar con el muestreo de B.2.
-- **Lo que sigue (decisión de Erika con Jurídica y Control Interno, B.3 y A.5):** revisar a mano, en la aplicación y sin
+- **Lo que sigue (decisión de Erika con DATIC y Control Interno, B.3 y A.5):** revisar a mano, en la aplicación y sin
   copiar el texto fuera, las filas con `salud`, `menor_de_edad` y `otros_sensibles` del histórico; decidir si se pide la
   variante que devuelva solo identificadores de fila (B.1, «Para ubicar las filas»); y definir el enmascarado en el servidor
   (P13) para los asuntos con documento. Nada de esto se ha hecho.
@@ -289,7 +289,7 @@ soportes 1. (La base no lee el contenido de los PDF: B.2.)
 
 - No cambia datos, scripts numerados, `src/`, `frontend/` ni funciones desplegadas.
 - No ejecuta nada contra Supabase. La única acción pedida a Erika es correr una consulta de solo lectura (B.1).
-- No decide por Jurídica lo que se hace con lo ya guardado (A.4) ni con lo que aparezca en la medición.
+- No decide por DATIC lo que se hace con lo ya guardado (A.4) ni con lo que aparezca en la medición.
 
 ## Bitácora
 
