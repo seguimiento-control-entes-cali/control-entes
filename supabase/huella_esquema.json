@@ -5571,6 +5571,11 @@
       "argumentos": ""
     },
     {
+      "rol": "service_role",
+      "funcion": "audit_block_changes",
+      "argumentos": ""
+    },
+    {
       "rol": "anon",
       "funcion": "audit_hash",
       "argumentos": "p_prev text, p_tabla text, p_accion text, p_registro text, p_usuario text, p_ts timestamp with time zone, p_payload jsonb, p_cambios jsonb"
@@ -5712,13 +5717,33 @@
     },
     {
       "rol": "service_role",
+      "funcion": "pm_acciones_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
       "funcion": "pm_acciones_integridad_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_acciones_rol_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_borrado_guard",
       "argumentos": ""
     },
     {
       "rol": "authenticated",
       "funcion": "pm_buscar_informe",
       "argumentos": "p_contraloria text, p_numero text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_calificacion_guard",
+      "argumentos": ""
     },
     {
       "rol": "authenticated",
@@ -5743,6 +5768,11 @@
     {
       "rol": "service_role",
       "funcion": "pm_hallazgos_integridad_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_hallazgos_rol_guard",
       "argumentos": ""
     },
     {
@@ -5797,7 +5827,22 @@
     },
     {
       "rol": "service_role",
+      "funcion": "pm_planes_rol_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_suscribir_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
       "funcion": "pm_planes_suscripcion_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_prorrogas_guard",
       "argumentos": ""
     },
     {
@@ -5842,6 +5887,11 @@
     },
     {
       "rol": "service_role",
+      "funcion": "pm_touch",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
       "funcion": "profiles_activar_guard",
       "argumentos": ""
     },
@@ -5854,6 +5904,11 @@
       "rol": "authenticated",
       "funcion": "registrar_error_app",
       "argumentos": "p_mensaje text, p_detalle jsonb"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "req_cierre_guard",
+      "argumentos": ""
     },
     {
       "rol": "service_role",

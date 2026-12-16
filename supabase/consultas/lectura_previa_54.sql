@@ -5,6 +5,8 @@
 --       TRUNCATE, REFERENCES, TRIGGER y MAINTAIN en casi todas. Después del 54: ninguna fila.
 --   (2) permisos de datos de authenticated: la huella debe ser la MISMA antes y después del 54.
 --   (3) las 11 funciones de disparador: antes sin configuración; después, search_path=public. La huella no cambia.
+--   (4) objetos que postgres no podría limitar (de otro dueño, o con permisos dados por otro rol): debe salir SIN filas. Con
+--       alguna fila, el 54 se detiene y deshace todo.
 -- =====================================================================
 select a.grantee::regrole::text as rol, c.relkind, c.relname, string_agg(a.privilege_type, ',' order by a.privilege_type) as permisos
   from pg_class c, lateral aclexplode(c.relacl) a
@@ -27,3 +29,10 @@ select p.proname, p.prosecdef, p.proconfig, md5(replace(p.prosrc, E'\r', '')) as
   from pg_proc p
  where p.pronamespace = 'public'::regnamespace and p.prorettype = 'trigger'::regtype
  order by p.proname;
+
+-- (4)
+select c.relkind::text as tipo, c.relname, c.relowner::regrole::text as dueno, a.grantor::regrole::text as lo_dio, a.grantee::regrole::text as a_quien
+  from pg_class c left join lateral aclexplode(c.relacl) a on a.grantee in ('anon'::regrole, 'authenticated'::regrole)
+ where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'S')
+   and (c.relowner <> current_user::regrole or a.grantor <> c.relowner)
+ group by 1, 2, 3, 4, 5 order by 1, 2;

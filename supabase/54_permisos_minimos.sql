@@ -18,7 +18,7 @@
 --      Conserva SELECT, INSERT, UPDATE y DELETE tal como los tenga cada tabla: los gobierna la RLS.
 --   3. Lo mismo para las tablas y secuencias que cree postgres en adelante (permisos por defecto).
 --   4. Las 11 funciones de disparador: search_path = public y sin EXECUTE de public, anon ni authenticated (un disparador no
---      revisa EXECUTE de quien hace el cambio). service_role no se toca.
+--      revisa EXECUTE de quien hace el cambio). service_role conserva el suyo, escrito de forma expresa.
 --
 -- Qué NO cambia: las políticas, el código de las funciones (sus huellas md5 quedan iguales), los datos, los permisos de
 -- service_role, ni hoy_colombia() y fecha_colombia() para anon (las usa la consulta diaria, scripts/mantener-activo.mjs:19).
@@ -28,8 +28,11 @@
 --
 -- Protección: revisa que las 11 funciones existan, una sola de cada una, de tipo disparador y sin security definer, y que
 -- authenticated tenga SELECT en requerimientos. Si algo no coincide, se detiene sin cambiar nada (una sola transacción).
--- Al final, dentro de la transacción, comprueba que authenticated conserva exactamente los SELECT, INSERT, UPDATE y DELETE
--- que tenía; si no, se deshace todo. Se puede repetir. No cambia datos.
+-- Al final, dentro de la transacción, comprueba que no quedó ningún permiso sobrante (postgres solo puede quitar los que dio
+-- el dueño de cada objeto: si alguno viniera de otro rol, REVOKE avisaría sin quitarlo) y que authenticated conserva
+-- exactamente los SELECT, INSERT, UPDATE y DELETE que tenía; si no, se deshace todo. Se puede repetir. No cambia datos.
+-- Si después se vuelve a ejecutar un script que reemplaza alguna de las 11 funciones (01, 13, 20, 28, 31, 39, 40 o 44, o las
+-- reversas del 39 y del 40), esa función pierde el search_path fijo: hay que repetir el 54.
 -- Requiere: 01 a 51. Lectura previa: supabase/consultas/lectura_previa_54.sql. Reversa: supabase/consultas/deshacer_54.sql.
 -- NO ejecutar en producción sin pasar antes por control-entes-prueba.
 -- =====================================================================
@@ -82,9 +85,20 @@ begin
   foreach f in array v_funciones loop
     execute format('alter function public.%I() set search_path = public', f);
     execute format('revoke execute on function public.%I() from public, anon, authenticated', f);
+    execute format('grant execute on function public.%I() to service_role', f);
   end loop;
 
   -- 5. Comprobación antes de confirmar
+  select string_agg(distinct c.relname || ' (' || a.grantee::regrole || ')', ', ') into v_lista
+    from pg_class c, lateral aclexplode(c.relacl) a
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'S')
+     and (a.grantee = 'anon'::regrole
+          or (a.grantee = 'authenticated'::regrole
+              and (case when c.relkind = 'S' then a.privilege_type = 'UPDATE'
+                        else a.privilege_type not in ('SELECT', 'INSERT', 'UPDATE', 'DELETE') end)));
+  if v_lista is not null then
+    raise exception 'Quedaron permisos sin quitar en: %. Se deshace todo.', v_lista;
+  end if;
   select string_agg(c.relname || ':' || a.privilege_type, ',' order by c.relname, a.privilege_type) into v_despues
     from pg_class c, lateral aclexplode(c.relacl) a
    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm') and a.grantee = 'authenticated'::regrole

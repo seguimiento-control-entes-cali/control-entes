@@ -1,7 +1,7 @@
 -- =====================================================================
 -- REVERSA del script 54 (permisos mínimos). SOLO si algo sale mal después de aplicarlo. Devuelve las 11 funciones de
 -- disparador a como estaban (sin search_path fijo, ejecutables) y los permisos que Supabase da por defecto a authenticated y,
--- en las 5 tablas y la vista que los tenían, a anon. Reabre QA-2 y QA-5. Requiere la aprobación expresa de Erika. No cambia
+-- en las 5 tablas y la vista que los tenían, a anon. La prueba compara los permisos con los de antes del 54: quedan iguales. Reabre QA-2 y QA-5. Requiere la aprobación expresa de Erika. No cambia
 -- datos. Se puede ejecutar más de una vez. Volver a aplicar el 54 los quita de nuevo.
 -- =====================================================================
 begin;
@@ -22,12 +22,15 @@ begin
     execute format('grant all on public.%I to anon', t);
   end loop;
   grant all on all sequences in schema public to anon, authenticated;
-  -- las tablas de solo lectura (audit_log, alertas_log, descargas) y las vistas limitadas por el 26 no los tenían
+  -- las tablas de solo lectura (audit_log, alertas_log, descargas, pm_avisos) no los tenían
   for t in select c.relname from pg_class c
-            where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+            where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
               and has_table_privilege('authenticated', c.oid, 'insert') loop
     execute format('grant truncate, references, trigger' || v_mantener || ' on public.%I to authenticated', t);
   end loop;
+  if v_mantener <> '' then
+    execute 'grant maintain on public.v_requerimientos to authenticated';  -- el 26 le quitó los demás y dejó este
+  end if;
   alter default privileges for role postgres in schema public grant all on tables to anon, authenticated;
   alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated;
 end $$;

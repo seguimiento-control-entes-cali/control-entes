@@ -35,10 +35,10 @@ const DEFECTO_SUPABASE = `
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`;
 
-async function baseSin54() {
+async function baseSin54(sin = []) {
   const d = await abrirPglite('script 54');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['54']));
+  await d.exec(instaladorSin([...sin, '54']));
   const dep = (await d.query('select min(id) as id from public.dependencias')).rows[0].id;
   for (const [uid, rol, depId] of [[ADMIN, 'admin', null], [ENLACE, 'enlace', dep], [CI, 'control_interno', null]]) {
     await d.query('insert into auth.users (id, email) values ($1, $2)', [uid, `${rol}.ficticio@ficticio.test`]);
@@ -52,6 +52,8 @@ async function como(d, quien, sql, confirmar = false) {
   await d.exec('begin');
   try {
     if (quien === 'anon') await d.exec('set local role anon');
+    else if (quien === 'servicio') await d.exec('set local role service_role');
+    else if (quien === 'backend') await d.exec('set session authorization ce_app; set role authenticated');
     else if (quien !== 'sql') {
       await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [quien]);
       await d.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ aal: 'aal2' })]);
@@ -63,6 +65,8 @@ async function como(d, quien, sql, confirmar = false) {
   } catch (e) {
     await d.exec('rollback');
     return { error: e.message };
+  } finally {
+    if (quien === 'backend') await d.exec('set session authorization postgres'); // en PGlite, rollback no la devuelve
   }
 }
 const negado = r => /permission denied/.test(r.error ?? '');
@@ -79,6 +83,18 @@ const CODIGO = `select md5(string_agg(oid::regprocedure::text || md5(prosrc), ',
   from pg_proc where pronamespace = 'public'::regnamespace`;
 const POLITICAS = `select md5(string_agg(tablename || policyname || coalesce(qual, '') || coalesce(with_check, ''), ',' order by tablename, policyname)) as x
   from pg_policies where schemaname = 'public'`;
+// Todos los permisos de anon, authenticated, service_role y PUBLIC sobre tablas, vistas, columnas y secuencias de public, los
+// permisos por defecto, y quién puede ejecutar cada función (permiso efectivo) con su configuración
+const PERMISOS_TODOS = `
+  select c.relname || ' ' || a.grantee || ' ' || a.privilege_type as x from pg_class c, lateral aclexplode(c.relacl) a
+   where c.relnamespace = 'public'::regnamespace
+  union all select c.relname || '.' || t.attname || ' ' || a.grantee || ' ' || a.privilege_type
+    from pg_class c join pg_attribute t on t.attrelid = c.oid, lateral aclexplode(t.attacl) a where c.relnamespace = 'public'::regnamespace
+  union all select 'defecto ' || d.defaclobjtype::text || ' ' || a.grantee || ' ' || a.privilege_type from pg_default_acl d, lateral aclexplode(d.defaclacl) a
+  union all select p.oid::regprocedure::text || ' ' || r || ' ' || has_function_privilege(r, p.oid, 'execute') || ' ' || coalesce(p.proconfig::text, '-')
+    from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r where p.pronamespace = 'public'::regnamespace
+  order by 1`;
+const permisosTodos = async d => (await d.query(PERMISOS_TODOS)).rows.map(r => r.x);
 const todoVerdadero = (v, msg) => ok(Object.values(v).length > 0 && Object.values(v).every(x => x === true), `${msg}: ${JSON.stringify(v)}`);
 
 /* Lo que debe pasar con el 54 puesto */
@@ -92,7 +108,7 @@ async function expectativas(d, dep) {
 
   // Con sesión, ni siquiera el Super administrador: nadie vacía tablas ni mueve secuencias
   const tablas = (await d.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`)).rows;
-  ok(tablas.length >= 28, 'se revisan todas las tablas');
+  ok(tablas.length >= 27, 'se revisan todas las tablas');
   for (const { relname } of tablas) {
     ok(negado(await como(d, ADMIN, `truncate public.${relname} cascade`)), `el Super administrador no vacía ${relname}`);
   }
@@ -118,11 +134,35 @@ async function expectativas(d, dep) {
   eq((await como(d, CI, `update public.pm_acciones set obs_ci = 'revisar', obs_ci_estado = 'pendiente' where id = '${acc}' returning obs_ci as x`)).filas, [{ x: 'revisar' }], 'Control Interno observa');
   ok(/(no se puede|inmutable|no permitid|bloquead|auditor)/i.test((await como(d, 'sql', 'delete from public.audit_log')).error ?? ''), 'la auditoría sigue sin poderse borrar');
 
+  // Cada tabla y vista que una cuenta podía consultar se sigue pudiendo consultar (todas tienen SELECT para authenticated)
+  for (const { relname } of (await d.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v') order by 1`)).rows) {
+    eq((await como(d, ADMIN, `select count(*) from public.${relname}`)).error, undefined, `con sesión se consulta ${relname}`);
+  }
+  // Secuencias: las columnas con nextval (bigserial) y las de identidad siguen dando número con solo USAGE
+  eq((await como(d, ADMIN, `select nextval('public.entes_id_seq') is not null as x`)).filas, [{ x: true }], 'con sesión se conserva USAGE de las secuencias');
+  // El permiso por columna del registro de descargas no se toca
+  eq(await uno(d, `select has_column_privilege('authenticated', 'public.descargas', 'ruta', 'insert') as x`), true, 'descargas conserva INSERT por columna');
+
+  // service_role (las funciones del servidor): escribe, numera y ejecuta como antes
+  eq((await como(d, 'servicio', `insert into public.eventos_sistema (origen, nivel, mensaje) values ('prueba', 'info', 'ficticio') returning id is not null as x`)).filas, [{ x: true }], 'service_role registra eventos');
+  eq((await como(d, 'servicio', 'update public.config set respaldo_ultimo = now() where id = 1 returning true as x')).filas, [{ x: true }], 'service_role anota el último respaldo');
+  eq(await uno(d, `select count(*)::int as x from pg_proc where pronamespace = 'public'::regnamespace and prorettype = 'trigger'::regtype
+    and not has_function_privilege('service_role', oid, 'execute')`), 0, 'service_role conserva la ejecución de las funciones de disparador');
+
+  // El rol del backend (ce_app, si el 37 está puesto) actúa como authenticated: lee, pero no vacía
+  if (await uno(d, `select exists (select 1 from pg_roles where rolname = 'ce_app') as x`)) {
+    eq((await como(d, 'backend', 'select count(*) from public.entes')).error, undefined, 'ce_app como authenticated consulta');
+    ok(negado(await como(d, 'backend', 'truncate public.tema_manual')), 'ce_app como authenticated no vacía tablas');
+  }
+
   // Lo que se cree después nace con permisos mínimos
   await d.exec('create table public.nueva_54 (id bigint generated always as identity primary key)');
   eq(await uno(d, `select string_agg(a.grantee::regrole::text || ':' || a.privilege_type, ',' order by a.grantee::regrole::text, a.privilege_type) as x
     from pg_class c, lateral aclexplode(c.relacl) a where c.oid = 'public.nueva_54'::regclass and a.grantee in ('anon'::regrole, 'authenticated'::regrole)`),
   'authenticated:DELETE,authenticated:INSERT,authenticated:SELECT,authenticated:UPDATE', 'una tabla nueva nace sin permisos de anon ni de vaciado');
+  eq(await uno(d, `select string_agg(a.grantee::regrole::text || ':' || a.privilege_type, ',' order by a.grantee::regrole::text, a.privilege_type) as x
+    from pg_class c, lateral aclexplode(c.relacl) a where c.oid = 'public.nueva_54_id_seq'::regclass and a.grantee in ('anon'::regrole, 'authenticated'::regrole)`),
+  'authenticated:SELECT,authenticated:USAGE', 'una secuencia nueva nace sin permisos de anon ni de mover el número');
   await d.exec('drop table public.nueva_54');
 }
 
@@ -141,6 +181,7 @@ if (process.env.CE_PROBAR_COMO === 'antes') {
   await d.exec(LECTURA);
 
   // 2. Aplicar: verificación, y nada más cambia
+  const todosAntes = await permisosTodos(d);
   const antes = { datos: await uno(d, PERMISOS_DATOS), servicio: await uno(d, PERMISOS_SERVICIO), codigo: await uno(d, CODIGO), politicas: await uno(d, POLITICAS) };
   const foto = async () => ({ datos: await uno(d, PERMISOS_DATOS), servicio: await uno(d, PERMISOS_SERVICIO), codigo: await uno(d, CODIGO), politicas: await uno(d, POLITICAS) });
   todoVerdadero(await ejecutarYVerificar(d, SCRIPT), 'verificación del 54');
@@ -155,7 +196,13 @@ if (process.env.CE_PROBAR_COMO === 'antes') {
   todoVerdadero(await ejecutarYVerificar(d, DESHACER), 'verificación de la reversa');
   eq((await como(d, ENLACE, 'truncate public.tema_manual')).error, undefined, 'la reversa devuelve el estado anterior');
   eq(await foto(), antes, 'la reversa no altera los permisos de datos');
+  eq(await permisosTodos(d), todosAntes, 'la reversa devuelve TODOS los permisos como estaban antes del 54');
   todoVerdadero(await ejecutarYVerificar(d, SCRIPT), 'volver a aplicar el 54 tras la reversa');
+
+  // Repetir después un script anterior que reemplaza una de las 11 funciones le quita el search_path; el 54 lo repone
+  await d.exec(leerScript('13_planes_mejoramiento.sql'));
+  eq((await d.exec(LECTURA))[2].rows.filter(x => x.proconfig === null).map(x => x.proname), ['pm_acciones_guard', 'pm_borrado_guard', 'pm_touch'], 'repetir el 13 quita el search_path de 3 funciones');
+  todoVerdadero(await ejecutarYVerificar(d, SCRIPT), 'el 54 se repite y las deja bien');
 
   // 4. Protección: si una función no es la esperada, se detiene sin cambiar nada
   await d.exec(DESHACER);
@@ -169,9 +216,34 @@ if (process.env.CE_PROBAR_COMO === 'antes') {
   await d.exec('rollback').catch(() => {});
   ok(/pm_touch no está como se esperaba/.test(error), `el 54 se detiene ante una función inesperada: ${error}`);
   eq(await uno(d, `select has_table_privilege('authenticated', 'public.requerimientos', 'truncate') as x`), true, 'y no cambió nada');
+
+  // Protección: si otro rol dio un permiso, postgres no lo puede quitar con REVOKE: se detiene y deshace todo
+  await d.exec(`alter function public.pm_touch() security invoker; create role ajeno_54 nologin;
+    grant usage on schema public to ajeno_54; grant select on public.config to ajeno_54 with grant option;
+    set role ajeno_54; grant select on public.config to anon; reset role;`);
+  eq((await d.exec(LECTURA))[3].rows.map(x => [x.relname, x.lo_dio, x.a_quien]), [['config', 'ajeno_54', 'anon']], 'la lectura previa (4) lo muestra');
+  error = '';
+  try {
+    await d.exec(SCRIPT);
+  } catch (e) {
+    error = e.message;
+  }
+  await d.exec('rollback').catch(() => {});
+  ok(/Quedaron permisos sin quitar en: config \(anon\)/.test(error), `el 54 se detiene si no pudo quitar un permiso: ${error}`);
+  eq(await uno(d, `select has_table_privilege('authenticated', 'public.requerimientos', 'truncate') as x`), true, 'y deshizo todo lo demás');
   await d.close();
 
-  // 5. El instalador completo (con el 54 dentro) deja lo mismo en un proyecto nuevo
+  // 5. Como producción: sin pm_avisos (24) y sin el rol del backend (37)
+  const p = await baseSin54(['24', '37']);
+  const prodAntes = await permisosTodos(p.d);
+  eq((await p.d.exec(LECTURA))[3].rows, [], 'lectura previa (4): nada ajeno a postgres');
+  todoVerdadero(await ejecutarYVerificar(p.d, SCRIPT), 'verificación del 54 en una base como producción');
+  await expectativas(p.d, p.dep);
+  await p.d.exec(DESHACER);
+  eq(await permisosTodos(p.d), prodAntes, 'la reversa devuelve todos los permisos en una base como producción');
+  await p.d.close();
+
+  // 6. El instalador completo (con el 54 dentro) deja lo mismo en un proyecto nuevo
   const i = await abrirPglite('script 54');
   await i.exec(DEFECTO_SUPABASE);
   await i.exec(leerScript('00_instalar_todo.sql'));
