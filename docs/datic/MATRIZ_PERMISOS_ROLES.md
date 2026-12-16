@@ -139,7 +139,7 @@ por ejemplo `40:123`, `40:157`, `40:339`); por eso van juntos como **D** (depend
 | P2 | Cargar el informe de la Contraloría (importar) | Sí | No | Sí | Sí (entra «en formulación», solo sus acciones, número de informe obligatorio) | `39:281-312`, `:325`, `:342-344` |
 | P3 | Importar un plan **ya suscrito** con avances validados («Importar Excel») | Sí | No | Sí | No | `39:325`, `:359-365` (excepción aprobada por Erika) |
 | P4 | Crear un plan o un hallazgo a mano | Sí | No | Sí | No | `39:105-111`; el plan nace en formulación (`40:397-400`); el hallazgo nace en borrador y con la causa vacía (`40:119-127`) |
-| P5 | Asignar o trasladar el hallazgo a otra dependencia | Sí | No | Sí | No | `pm_hall_upd` `28:230-234` con la guarda `40:149-171` (A y C pueden cambiar `dependencia_id`); traslados `supabase/18_planes_pdf_y_traslados.sql:35-37` |
+| P5 | Asignar el hallazgo a una dependencia o cambiarla | Sí | No | Sí | No | `pm_hall_upd` `28:230-234` con la guarda `40:149-171` (A y C pueden cambiar `dependencia_id`); los traslados a autoridades (Fiscalía, Procuraduría y otras) son otra cosa: `supabase/18_planes_pdf_y_traslados.sql:35-37` |
 | P6 | Escribir el **análisis de causa** | **No** | No | **No** | Propia, en borrador o devuelto | `40:149-156` (A), `40:165-170` (C), `40:157-160` (D) |
 | P7 | Crear, cambiar o borrar **acciones** (columnas de formulación) | **No** | No | **No** | Propia, en borrador o devuelto | `40:192-210` (A), `40:215-229` (C), `28:244-262` y `39:96-100` (D) |
 | P8 | Enviar la formulación a Control Interno | Sí ⚠ | No | No | Propia | `supabase/36_rol_nulo_niega.sql:113-118`; pantalla `frontend/src/dominio/formulacion.ts:93-97` |
