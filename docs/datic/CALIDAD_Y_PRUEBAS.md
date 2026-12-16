@@ -159,6 +159,8 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 | `Publicar en GitHub Pages`                                                      | Solo a mano                                     | Publica la app                                                                                                                                                                                                                                                                                                                   | `.github/workflows/publicar.yml:6-7`                                     |
 | `Mantener activo`                                                               | Dos veces al día y a mano                       | Consulta diaria para que el proyecto gratuito de Supabase no se pause                                                                                                                                                                                                                                                            | `.github/workflows/mantener-activo.yml:18-22`                            |
 | `Copia externa cifrada`                                                         | Lunes 7:00 a. m. de Colombia y a mano           | Copia cifrada fuera de Supabase                                                                                                                                                                                                                                                                                                  | `.github/workflows/copia-externa.yml:15-18`                              |
+| `Secretos` (trabajo `gitleaks`) | Cada PR, cada envío a `main`, lunes 7:00 a. m. de Colombia y a mano | gitleaks 8.30.1 (binario con SHA-256 fijado) sobre el historial completo de todas las ramas, con `--redact`; excepciones documentadas en `.gitleaks.toml` y `.gitleaksignore` | `.github/workflows/secretos.yml` |
+| `Vulnerabilidades` (`npm audit (.)`, `npm audit (frontend)`, `pip-audit (backend)`, `Trivy (repositorio e imagen del backend)`) | Cada PR, cada envío a `main`, lunes 7:00 a. m. de Colombia y a mano | `npm audit` con dependencias de desarrollo, `pip-audit` de `backend/uv.lock` y Trivy 0.77.0 sobre el repositorio y la imagen del backend; fallan con altas o críticas que tengan arreglo (en Python, con cualquiera que tenga arreglo) | `.github/workflows/vulnerabilidades.yml`; política en `scripts/revisar-vulnerabilidades.mjs` |
 
 - **Permisos mínimos:** `backend.yml` declara `permissions: contents: read` y solo el trabajo `publicar` escribe paquetes
   (`.github/workflows/backend.yml:15-17`, `:141-143`). `pruebas.yml` y `frontend.yml` **no declaran `permissions`**
@@ -169,12 +171,18 @@ con menos módulos que hoy; la de hoy: **por verificar** (no se ejecutó).
 
 ### 5.2 Comprobaciones obligatorias para unir a `main`
 
-Según el CLAUDE.md del proyecto (línea 105: «Verificado por Claude con la API (regla 86019955): pruebas, frontend
-(America/Bogota), frontend (UTC) y backend-puerta»), las cuatro comprobaciones obligatorias son **`pruebas`**,
-**`frontend (UTC)`**, **`frontend (America/Bogota)`** y **`backend-puerta`**. El 7-dic-2026 la consulta **sin
-autenticación** a `GET /repos/…/rules/branches/main` devolvió `[]`; confirmar la regla con una cuenta administradora:
-**por verificar**. Además, por decisión de Erika, mientras trabajan los agentes no se exige aprobación humana y los
-administradores pueden saltarse las reglas; se corrige al final (hallazgo F-2, CLAUDE.md del proyecto, línea 118).
+La protección de `main` (consulta autenticada a `GET /repos/…/branches/main/protection/required_status_checks`) exige
+cuatro comprobaciones, con la rama al día (`strict: true`): **`pruebas`**, **`frontend (UTC)`**,
+**`frontend (America/Bogota)`** y **`backend-puerta`**.
+
+- `backend-puerta` corre siempre y no bloquea los PR que no tocan el backend: el trabajo `cambios`
+  (`scripts/detectar-cambios-backend.mjs`) decide si se tocó `backend/**` o lo que sus pruebas leen; si no, `calidad`,
+  `contenedor` y `publicar` se omiten y la puerta pasa; si sí, exige que terminen en éxito
+  (`.github/workflows/backend.yml`, trabajo `backend-puerta`).
+- `Secretos` y `Vulnerabilidades` todavía no son obligatorias. Corren en todos los PR sin filtro de rutas, así que pueden
+  volverse obligatorias sin dejar PR «pendientes»; la decisión se toma con DATIC.
+- Mientras trabajan los agentes no se exige aprobación humana y los administradores pueden saltarse las reglas; se
+  corrige al final (hallazgo F-2).
 
 ### 5.3 Última corrida verde en `main` (evidencia de GitHub, no ejecutada aquí)
 
@@ -211,7 +219,9 @@ pruebas de cada ejecución está en sus registros, que piden iniciar sesión: **
 | mypy estricto                          | `backend/`         | `strict = true`                                                                                                                                     | `backend/pyproject.toml:65-66`                                              |
 | import-linter                          | `backend/`         | 4 contratos: capas `api > aplicacion \| infraestructura > dominio`; dominio sin web ni base; dominio y shared sin core; core sin módulos de negocio | `backend/pyproject.toml:76-106`                                             |
 | Candados SQL y de código               | `backend/`         | Ver §3.3                                                                                                                                            | `backend/tests/unit/test_candados_sql.py`                                   |
-| `npm audit` / `pip-audit` / Dependabot | —                  | **No están en CI**                                                                                                                                  | `docs/datic/SEGURIDAD.md` §8                                                |
+| `npm audit` / `pip-audit` / Trivy | CI (`Vulnerabilidades`) | Sin vulnerabilidades altas o críticas con arreglo en JavaScript (con dependencias de desarrollo) ni en la imagen y el repositorio (Trivy); en Python, ninguna con arreglo | `.github/workflows/vulnerabilidades.yml`; `docs/datic/SEGURIDAD.md` §8 |
+| gitleaks | CI (`Secretos`) | Ningún secreto en el historial completo de todas las ramas, salvo las excepciones documentadas | `.github/workflows/secretos.yml`; `.gitleaks.toml`; `.gitleaksignore` |
+| Dependabot | GitHub | PR semanales con versiones nuevas para npm, uv, Docker y acciones | `.github/dependabot.yml` |
 | Detección de código muerto             | —                  | **No implementada** (`noUnusedLocals` cubre variables, no archivos)                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md:147`                                 |
 | Accesibilidad automática               | —                  | **No implementada**                                                                                                                                 | `docs/datic/AUDITORIA_COMPLETA_7DIC.md:125`                                 |
 
@@ -280,7 +290,8 @@ python tests/e2e/recorrido.py build/e2e/index.html
 | ---------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Cobertura no medida                                                          | Media                          | §4; empezar informativa en CI                                                                  |
 | Sin recorrido de pantallas para la 3.0 ni en CI                              | Media                          | Llevar `recorrido.py` a CI y crear uno para la 3.0 (AD-20)                                     |
-| Sin `npm audit`, `pip-audit` ni Dependabot en CI                             | Media                          | Unir el PR #84 y agregar `pip-audit` al flujo del backend                                      |
+| `Secretos` y `Vulnerabilidades` aún no son comprobaciones obligatorias de `main` | Baja | Hacerlas obligatorias tras acordarlo con DATIC |
+| Moderadas en herramientas de desarrollo con arreglo de cambio mayor (`eslint` 10, `vite-plugin-pwa`, `typescript-eslint`) | Baja | Actualizar en una tarea aparte, con todas las pruebas |
 | `pruebas.yml` y `frontend.yml` sin `permissions` y con acciones por etiqueta | Media                          | Igualar a `backend.yml` (F-3, F-4)                                                             |
 | Pruebas manuales fuera de la batería (Excel reales, ETL)                     | Baja                           | Documentar cuándo repetirlas (cambio de SheetJS: CLAUDE.md del proyecto, «Pendientes menores») |
 | Protección de `main` sin aprobación humana                                   | Media (decidido así por ahora) | Exigir aprobación al terminar el trabajo con agentes (F-2)                                     |
@@ -288,6 +299,6 @@ python tests/e2e/recorrido.py build/e2e/index.html
 ## 9. Por verificar
 
 1. Número de pruebas ejecutadas en las corridas de GitHub de a772665 y 8beb69d (registros con inicio de sesión).
-2. Regla de protección de `main` con una cuenta administradora (la consulta pública devolvió `[]`).
+2. Que Dependabot lea el `backend/uv.lock` (se confirma con su primer PR de `uv`).
 3. Que la demo de la 3.0 aplique exactamente las mismas reglas que la base en todos los casos (se prueba por muestras).
 4. Resultado actual de `pytest` completo del backend (la última cifra escrita es de una ronda anterior).

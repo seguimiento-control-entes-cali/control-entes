@@ -8,13 +8,13 @@ import { textoCorto } from '../../dominio/actividad';
 import { formatoFechaHora } from '../../dominio/auditoria';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
+import { SUJETOS_CONTROL_LISTA } from '../../dominio/planes-exportar';
 import {
   CONNOTACIONES,
   ESTADO_PLAN,
   FORMATOS,
   RESOLUCIONES,
   TEXTO_CALIFICACION,
-  TIPOS_EJERCICIO,
   calificacionAccion,
   columnasInstaladas,
   fechaPlan,
@@ -27,6 +27,7 @@ import {
   pctTxt,
   problemasAccion,
   resolucionInfo,
+  tiposEjercicioDe,
   txt,
   ultimo,
   validarAccion,
@@ -40,7 +41,8 @@ import {
   type Hallazgo,
   type Plan
 } from '../../dominio/planes';
-import { revisionAprobacion } from '../../dominio/planes-oficio';
+import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
+import { bloqueosDosFirmas } from '../../dominio/plan-firmado';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
@@ -140,13 +142,26 @@ export function VentanaPlan({
     entidad: e.entidad ?? '',
     representante_legal: e.representante_legal ?? '',
     ordenador_gasto: e.ordenador_gasto ?? '',
-    observaciones: e.observaciones ?? ''
+    observaciones: e.observaciones ?? '',
+    // Script 43: quién firmó el plan (solo se envía si el 43 está instalado: columnasInstaladas)
+    suscrito_nombre: e.suscrito_nombre ?? '',
+    suscrito_cargo: e.suscrito_cargo ?? ''
   });
   const [ocupado, setOcupado] = useState(false);
   // H1: toda ENTRADA a «En ejecución» (al crear, desde formulación o desde cerrado) pide los mismos requisitos que
-  // «Aprobar y suscribir»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
+  // «Registrar la suscripción»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
+  // Script 51: desde formulación, un PM_01 pide además el ordenador del gasto (el del formulario) y el plan firmado que
+  // cargó la dependencia (reabrir un plan cerrado no los pide, igual que la base).
   const entraAEjecucion = !p || p.estado !== 'en_ejecucion';
-  const bloqueosEjecucion = p && entraAEjecucion ? revisionAprobacion(p, d).bloqueos : [];
+  const bloqueosEjecucion =
+    p && entraAEjecucion
+      ? [
+          ...revisionAprobacion(p, d).bloqueos,
+          ...(d.v43 && p.estado === 'formulacion'
+            ? bloqueosDosFirmas({ ...p, formato: f.formato, ordenador_gasto: f.ordenador_gasto }, d)
+            : [])
+        ]
+      : [];
   const ofrecerEjecucion = !entraAEjecucion || (!!p && bloqueosEjecucion.length === 0);
   const cambiar = (k: keyof typeof f) => (ev: { target: { value: string } }) =>
     setF({ ...f, [k]: ev.target.value });
@@ -156,6 +171,11 @@ export function VentanaPlan({
     // pmSavePlan: las columnas de los scripts 19 y 20 solo se envían si están instalados
     o.requerimiento_id = o.requerimiento_id || null;
     columnasInstaladas(o, d);
+    // Script 43: un plan nuevo nace en formulación (regla H1); quién firmó se registra al entrar a ejecución, no al crearlo
+    if (!p) {
+      delete o.suscrito_nombre;
+      delete o.suscrito_cargo;
+    }
     if (o.fecha_radicacion_informe && !fechaPlan(o.fecha_radicacion_informe))
       return avisar('La fecha de radicación del informe no es válida', 'error');
     o.entidad = o.entidad || 'Distrito Especial de Santiago de Cali';
@@ -163,6 +183,17 @@ export function VentanaPlan({
       o as Pick<Plan, 'contraloria' | 'ejercicio' | 'fecha_suscripcion'> & { fecha_informe?: string | null }
     );
     if (err) return avisar(err, 'error');
+    // Script 43: al entrar a «En ejecución», o al corregir quién firmó un plan suscrito o cerrado, se exigen nombre y
+    // cargo (mismas reglas que la base); los planes de antes sin firmante se siguen editando si no se toca ese dato
+    if (d.v43 && p && o.estado !== 'formulacion') {
+      const entra = o.estado === 'en_ejecucion' && entraAEjecucion;
+      const cambiaFirmante =
+        String(o.suscrito_nombre) !== (p?.suscrito_nombre ?? '') ||
+        String(o.suscrito_cargo) !== (p?.suscrito_cargo ?? '');
+      const errF =
+        entra || cambiaFirmante ? errorFirmante(String(o.suscrito_nombre), String(o.suscrito_cargo)) : null;
+      if (errF) return avisar(errF, 'error');
+    }
     if (p) {
       const fuera = d.acciones.filter(
         a => a.plan_id === p.id && a.fecha_fin < String(o.fecha_suscripcion)
@@ -186,10 +217,9 @@ export function VentanaPlan({
       setOcupado(false);
     }
   };
-  const tipos =
-    f.tipo_ejercicio && !TIPOS_EJERCICIO.includes(f.tipo_ejercicio)
-      ? [...TIPOS_EJERCICIO, f.tipo_ejercicio]
-      : TIPOS_EJERCICIO;
+  // PM_01 CGSC: la lista oficial de la plantilla (GAT 4.0); un nombre guardado antes se conserva y se traduce al exportar
+  const lista = tiposEjercicioDe(f.formato);
+  const tipos = f.tipo_ejercicio && !lista.includes(f.tipo_ejercicio) ? [...lista, f.tipo_ejercicio] : lista;
   return (
     <Modal
       abierto
@@ -294,6 +324,30 @@ export function VentanaPlan({
           ))}
         </div>
       )}
+      {d.v43 && p && f.estado !== 'formulacion' && (
+        <div className="row2">
+          <Campo
+            id="pmPSNom"
+            label="Nombre de quien firmó el plan *"
+            hint="Representante legal o su delegado"
+          >
+            <input
+              id="pmPSNom"
+              maxLength={200}
+              value={f.suscrito_nombre}
+              onChange={cambiar('suscrito_nombre')}
+            />
+          </Campo>
+          <Campo id="pmPSCar" label="Cargo de quien firmó el plan *">
+            <input
+              id="pmPSCar"
+              maxLength={200}
+              value={f.suscrito_cargo}
+              onChange={cambiar('suscrito_cargo')}
+            />
+          </Campo>
+        </div>
+      )}
       {d.v19 && (
         <div className="row2">
           <Campo
@@ -357,13 +411,18 @@ export function VentanaPlan({
         </div>
       )}
       <Campo id="pmPEnt" label="Entidad auditada">
-        <input id="pmPEnt" value={f.entidad} onChange={cambiar('entidad')} />
+        <input id="pmPEnt" list="pmPEntLista" value={f.entidad} onChange={cambiar('entidad')} />
+        <datalist id="pmPEntLista">
+          {SUJETOS_CONTROL_LISTA.map(t => (
+            <option key={t} value={t.trim()} />
+          ))}
+        </datalist>
       </Campo>
       <div className="row2">
         <Campo id="pmPRep" label="Representante legal (firma)">
           <input id="pmPRep" value={f.representante_legal} onChange={cambiar('representante_legal')} />
         </Campo>
-        <Campo id="pmPOrd" label="Ordenador del gasto del punto de control (firma PM_01)">
+        <Campo id="pmPOrd" label="Ordenador del gasto del organismo, secretaría o dependencia (firma PM_01)">
           <input id="pmPOrd" value={f.ordenador_gasto} onChange={cambiar('ordenador_gasto')} />
         </Campo>
       </div>

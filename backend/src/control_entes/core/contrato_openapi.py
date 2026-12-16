@@ -136,6 +136,7 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "DELETE /api/v1/planes/tras/{traslado_id}": frozenset({404, 409, 422}),
     # planes, avances y documentos (suben el PDF sin reemplazar)
     "POST /api/v1/planes/acciones/{accion_id}/avances": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
+    "POST /api/v1/planes/{plan_id}/plan-firmado": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
     "POST /api/v1/planes/avances/{avance_id}/revision": frozenset({404, 409, 422}),
     "POST /api/v1/planes/documentos": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
     "GET /api/v1/planes/documentos/{documento_id}/contenido": frozenset({404}),

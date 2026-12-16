@@ -160,6 +160,8 @@ export interface Database {
           avisos_copia_correo: string;
           avisos_ultimo: string | null;
           avisos_ultimo_detalle: string;
+          firmante_planes_nombre: string;
+          firmante_planes_cargo: string;
         };
         Insert: {
           id?: number;
@@ -174,6 +176,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Update: {
           id?: number;
@@ -188,6 +192,8 @@ export interface Database {
           avisos_copia_correo?: string;
           avisos_ultimo?: string | null;
           avisos_ultimo_detalle?: string;
+          firmante_planes_nombre?: string;
+          firmante_planes_cargo?: string;
         };
         Relationships: [];
       };
@@ -272,6 +278,30 @@ export interface Database {
           activo?: boolean;
           created_at?: string;
           cargo_remitente?: string;
+        };
+        Relationships: [];
+      };
+      descargas: {
+        Row: {
+          id: number;
+          deposito: string;
+          ruta: string;
+          usuario: string;
+          creado: string;
+        };
+        Insert: {
+          id?: never;
+          deposito: string;
+          ruta: string;
+          usuario: string;
+          creado?: string;
+        };
+        Update: {
+          id?: never;
+          deposito?: string;
+          ruta?: string;
+          usuario?: string;
+          creado?: string;
         };
         Relationships: [];
       };
@@ -930,6 +960,11 @@ export interface Database {
           plan_origen_id: string | null;
           puntaje_cgsc: number | null;
           eval_cgsc_fecha: string | null;
+          suscrito_nombre: string;
+          suscrito_cargo: string;
+          suscripcion_registrada_uid: string | null;
+          suscripcion_registrada_at: string | null;
+          plan_firmado_doc_id: string | null;
         };
         Insert: {
           id?: string;
@@ -961,6 +996,11 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
+          plan_firmado_doc_id?: string | null;
         };
         Update: {
           id?: string;
@@ -992,6 +1032,11 @@ export interface Database {
           plan_origen_id?: string | null;
           puntaje_cgsc?: number | null;
           eval_cgsc_fecha?: string | null;
+          suscrito_nombre?: string;
+          suscrito_cargo?: string;
+          suscripcion_registrada_uid?: string | null;
+          suscripcion_registrada_at?: string | null;
+          plan_firmado_doc_id?: string | null;
         };
         Relationships: [];
       };
@@ -1382,6 +1427,16 @@ export interface Database {
         };
         Returns: { plan_id: string; ejercicio: string; creado_por: string; fecha_suscripcion: string }[];
       };
+      pm_cargar_plan_firmado: {
+        Args: {
+          p_plan: string;
+          p_path: string;
+          p_sha256: string;
+          p_tamano: number;
+          p_ordenador_gasto: string;
+        };
+        Returns: string;
+      };
       pm_eliminar_plan: {
         Args: {
           p_id: string;
@@ -1489,6 +1544,13 @@ export interface Database {
           p_observacion: string;
         };
         Returns: undefined;
+      };
+      registrar_descarga: {
+        Args: {
+          p_deposito: string;
+          p_ruta: string;
+        };
+        Returns: number;
       };
       registrar_error_app: {
         Args: {

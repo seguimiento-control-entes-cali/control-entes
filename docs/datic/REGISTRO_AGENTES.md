@@ -275,6 +275,16 @@ este agente).
 | 8-dic-2026 | Validador | Opus | Validar script 49 políticas RLS rápidas | PR #149 |
 | 8-dic-2026 | Implementador | Opus | Script 50 integridad del hallazgo y de la acción (A-1, A-2, A-3, M-1, M-2, B-1, B-2) | PR #158 (`feat/script-50-integridad-planes`) |
 | 8-dic-2026 | Validador | Opus | Validar script 50 integridad del hallazgo y de la acción (mutaciones propias, deshacer, convivencia con el 43) | PR #158 (`docs/backend/VALIDACION_SCRIPT_50.md`) |
+| 8-dic-2026 | Validador | Sonnet | Validar PR #159 resultados B-44 (cifras contra las corridas de Actions) | PR #159 |
+| 8-dic-2026 | Implementador | Opus | Script 43, registrar la suscripción (nombre y cargo de quien firmó) | `feat/script-43-registrar-suscripcion` |
+| 8-dic-2026 | Validador | Opus | Validar script 43 (registrar la suscripción) y firmante por defecto: el Alcalde | PR #154 |
+| 8-dic-2026 | Validador | Opus | 2.º validador del 43: revisar las correcciones del primer validador (puesta al día con el 49, firmante por defecto, backend) | PR #154 |
+| 8-dic-2026 | Análisis, documentos y auditoría | Opus | Actualizar los 5 manuales (Word y PDF) al 8-dic-2026, con el flujo de firma corregido | `docs/manuales-al-dia-8dic` |
+| 8-dic-2026 | Validador | Opus | Validar los 5 manuales (cifras de B-44, flujo de firma según el dictamen, estado del 43, formato) y corregir en la misma rama | PR #160 |
+| 8-dic-2026 | Implementador | Opus | Plantilla oficial PM_01: firmas oficiales (representante legal y ordenador del gasto), listas oficiales, semestral sobre la plantilla, sin uniones repetidas, hoja de trabajo para SIRECI | `fix/plantilla-oficial-pm01` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #161 (PM_01 oficial): diff contra el dictamen, Excel propios comparados celda por celda con la plantilla, 13 mutaciones, pruebas en UTC y Bogotá; corrigió la paridad del backend (huella de planes.ts) y agregó la prueba del formulario | PR #161 |
+| 8-dic-2026 | Implementador | Opus | Rediseñar el registro de la suscripción con las dos firmas del PM_01 (ordenador del gasto y Alcalde) y el plan firmado que carga la dependencia: script 51, 3.0, pruebas y documentos | `feat/suscripcion-dos-firmas` |
+| 9-dic-2026 | Validador | Opus | Validar el PR #162 (script 51, dos firmas del PM_01 y plan firmado): puesta al día con main, 26 mutaciones en PGlite, regla H3 agregada al 51, 3.0 sin el 51 y formulario «Editar plan», backend; informe en VALIDACION_PR_162.md | PR #162 |
 
 ## Excluido (no es de este proyecto)
 

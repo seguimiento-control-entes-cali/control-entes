@@ -44,7 +44,7 @@ export function useCopiaDocumento() {
 }
 
 /** pmDocDescargar: descarga y avisa si la huella no coincide con la registrada. */
-function useDescargar() {
+export function useDescargar() {
   const { planes } = useDatos();
   const avisar = useAvisos();
   return async (d: DocumentoArchivo) => {

@@ -69,6 +69,15 @@ export interface Plan {
   /** Script 28: evaluación oficial de la Contraloría (la registra Control Interno). */
   puntaje_cgsc?: number | null;
   eval_cgsc_fecha?: string | null;
+  /** Script 43: nombre y cargo de quien FIRMÓ el plan (representante legal o su delegado). */
+  suscrito_nombre?: string;
+  suscrito_cargo?: string;
+  /** Script 43: quién registró la suscripción en la app y cuándo (los llena la base). */
+  suscripcion_registrada_uid?: string | null;
+  suscripcion_registrada_at?: string | null;
+  /** Script 51: documento del archivo con el plan firmado (PDF con las dos firmas del PM_01); lo enlaza la base al
+   *  cargarlo la dependencia (pm_cargar_plan_firmado), nunca el formulario del plan. */
+  plan_firmado_doc_id?: string | null;
 }
 export interface Hallazgo {
   id: string;
@@ -179,6 +188,10 @@ export interface DatosPlanes {
   v28?: boolean;
   /** Script 31 instalado (seguimiento del DACI a las metas cumplidas). */
   v31?: boolean;
+  /** Script 43 instalado (registrar la suscripción con nombre y cargo de quien firmó). */
+  v43?: boolean;
+  /** Script 51 instalado (suscripción de un PM_01 con las dos firmas y el plan firmado que carga la dependencia). */
+  v51?: boolean;
   prorrogas?: Prorroga[];
   informes?: InformeAvance[];
   documentos?: DocumentoArchivo[];
@@ -245,6 +258,18 @@ export const pctTxt = (v: number | null | undefined) =>
   v == null ? '—' : (Math.round(v * 1000) / 10).toLocaleString('es-CO') + '%';
 /** pmNumTxt. */
 export const numTxt = (v: unknown) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 });
+/** Columna (7) del PM_01: descripción del hallazgo con la causa, si la causa no está ya dentro del texto. */
+export const descripcionConCausa = (h: Pick<Hallazgo, 'descripcion' | 'causa'>) =>
+  [
+    txt(h.descripcion),
+    h.causa && !llave(h.descripcion).includes(llave(h.causa).slice(0, 40)) ? 'Causa: ' + h.causa : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+/** Tope de la columna (7) del PM_01: comentario de la celda C11 de la plantilla oficial («No más de 40 palabras»). */
+export const MAX_PALABRAS_DESCRIPCION_PM01 = 40;
+/** Número de palabras de un texto (separadas por espacios o saltos de línea). */
+export const contarPalabras = (t: string) => txt(t).split(/\s+/).filter(Boolean).length;
 /** pmMetaTxt: meta en palabras + cantidad ("100% de supervisores capacitados" o "6 Conciliaciones"). */
 export function metaTxt(a: Pick<Accion, 'unidad_medida' | 'cantidad' | 'meta'>): string {
   const pct = llave(a.unidad_medida).startsWith('porcent'),
@@ -555,6 +580,15 @@ export function calidadPlan(
     }
     if (!(h.connotaciones ?? []).length && p.formato === 'PM_01_CGSC')
       add('y', `El hallazgo ${h.numero} no tiene connotación`, 'pmEditHall', h.id);
+    // Comentario C11 de la plantilla oficial: la columna (7) lleva «No más de 40 palabras» (descripción y causa)
+    const palabras = p.formato === 'PM_01_CGSC' ? contarPalabras(descripcionConCausa(h)) : 0;
+    if (palabras > MAX_PALABRAS_DESCRIPCION_PM01)
+      add(
+        'y',
+        `El hallazgo ${h.numero}: la descripción con la causa tiene ${palabras} palabras; el PM_01 pide no más de ${MAX_PALABRAS_DESCRIPCION_PM01} (columna 7)`,
+        'pmEditHall',
+        h.id
+      );
   }
   for (const a of acc) {
     const h = hall.find(x => x.id === a.hallazgo_id),
@@ -721,6 +755,7 @@ export function accionesEnEjecucion<A extends Pick<Accion, 'plan_id'>>(
   const enFormulacion = new Set(planes.filter(p => p.estado === 'formulacion').map(p => p.id));
   return acciones.filter(a => !enFormulacion.has(a.plan_id));
 }
+/** Tipos de ejercicio para los planes de la CGR y otros formatos (nombres de siempre). */
 export const TIPOS_EJERCICIO = [
   'Auditoría financiera y de gestión',
   'Auditoría de cumplimiento',
@@ -728,6 +763,22 @@ export const TIPOS_EJERCICIO = [
   'Actuación especial de fiscalización',
   'Otra'
 ];
+/**
+ * Tipo de actuación de control fiscal (3) del Formato PM_01 CGSC: la lista oficial de la plantilla (hoja LISTA,
+ * columna C, versión del 24-feb-2025 con los nombres de la GAT 4.0), sin los espacios finales que trae la hoja.
+ * Al exportar se escribe el texto exacto de la lista (tipoActuacionPM01, planes-exportar.ts).
+ */
+export const TIPOS_ACTUACION_CGSC = [
+  'Auditoría Financiera de Gestión y Resultados - AFGR',
+  'Auditoría de Desempeño - AD',
+  'Auditoría de Cumplimiento - AC',
+  'Actuación Especial de Fiscalización - AEF',
+  'Informe de Cierre Fiscal',
+  'Otro'
+];
+/** Tipos que ofrece el formulario según el formato del plan. */
+export const tiposEjercicioDe = (formato: string | null | undefined) =>
+  formato === 'PM_01_CGSC' ? TIPOS_ACTUACION_CGSC : TIPOS_EJERCICIO;
 
 /** pmSavePlan: las columnas de los scripts 19 y 20 solo se envían si están instalados (si no, guardar fallaría). */
 /** Columnas del script 28 (quién hace qué): no se envían si la base aún no lo tiene. */
@@ -741,7 +792,17 @@ export const COLUMNAS_V28 = [
   'eval_cgsc_fecha',
   'puntaje_cgsc'
 ] as const;
-export function columnasInstaladas(o: Record<string, unknown>, v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28'>) {
+export function columnasInstaladas(
+  o: Record<string, unknown>,
+  v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28' | 'v43'>
+) {
+  // Script 51: el plan firmado solo lo enlaza la base (pm_cargar_plan_firmado); el formulario nunca lo manda
+  delete o.plan_firmado_doc_id;
+  // Script 43: sin él, la base no tiene dónde guardar quién firmó (se envía como antes)
+  if (!v.v43) {
+    delete o.suscrito_nombre;
+    delete o.suscrito_cargo;
+  }
   if (!v.v28) {
     delete o.causa_metodo;
     delete o.causa_raiz;

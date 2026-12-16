@@ -29,7 +29,15 @@ import {
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
 import { enviar, estadoDe, puedeFormular, revisar } from '../../dominio/formulacion';
-import { revisionAprobacion } from '../../dominio/planes-oficio';
+import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
+import {
+  bloqueosDosFirmas,
+  enFirmas,
+  errorOrdenador,
+  exigeDosFirmas,
+  puedeCargarPlanFirmado,
+  rutaPlanFirmado
+} from '../../dominio/plan-firmado';
 import {
   contenidoNoCoincide,
   revisarDocumento,
@@ -285,6 +293,17 @@ export function datosDemo(): Datos {
       if (plan && o.estado === 'en_ejecucion' && plan.estado !== 'en_ejecucion') {
         const { bloqueos } = revisionAprobacion(plan, { ...planes, v28: true } as unknown as DatosPlanes);
         if (bloqueos.length) throw new ErrorDatos('otro', bloqueos[0] as string);
+        // Script 43: nombre y cargo de quien firmó (después de H1, como la base)
+        const errF = errorFirmante(
+          String(o.suscrito_nombre ?? plan.suscrito_nombre ?? ''),
+          String(o.suscrito_cargo ?? plan.suscrito_cargo ?? '')
+        );
+        if (errF) throw new ErrorDatos('otro', errF);
+        // Script 51: un PM_01 que pasa de formulación a ejecución pide el ordenador del gasto y el plan firmado
+        if (plan.estado === 'formulacion') {
+          const b = bloqueosDosFirmas({ ...plan, ...o } as Plan, { documentos, v51: true });
+          if (b.length) throw new ErrorDatos('otro', b[0] as string);
+        }
       }
     }
     if (tipo === 'hall') {
@@ -456,7 +475,10 @@ export function datosDemo(): Datos {
     avisos_activo: false,
     avisos_copia_correo: '',
     avisos_ultimo: null,
-    avisos_ultimo_detalle: ''
+    avisos_ultimo_detalle: '',
+    // Script 43: firmante por defecto de los planes (nombre ficticio en la demostración)
+    firmante_planes_nombre: 'Nombre Ficticio del Alcalde',
+    firmante_planes_cargo: 'Alcalde Distrital de Santiago de Cali'
   };
   const soloEnDemo = (que: string) => new ErrorDatos('otro', 'En modo demostración ' + que);
   // Cuentas de la pantalla Cuentas y roles (copia editable; el ingreso de la demo sigue usando PERFILES_DEMO)
@@ -756,6 +778,8 @@ export function datosDemo(): Datos {
             v20: true,
             v28: true,
             v31: true,
+            v43: true,
+            v51: true,
             prorrogas: [],
             informes: [],
             // Script 29: la dependencia ve los documentos que ella misma subió
@@ -771,6 +795,8 @@ export function datosDemo(): Datos {
           v20: true,
           v28: true,
           v31: true,
+          v43: true,
+          v51: true,
           prorrogas: JSON.parse(JSON.stringify(prorrogas)) as Prorroga[],
           informes: JSON.parse(JSON.stringify(informesAvance)) as InformeAvance[],
           documentos: JSON.parse(JSON.stringify(documentos)) as DocumentoArchivo[]
@@ -994,6 +1020,80 @@ export function datosDemo(): Datos {
           throw new ErrorDatos('otro', 'No hay hallazgos validados de su dependencia en este plan');
         for (const h of hs) h.sia_cargado_at = fecha;
         return hs.length;
+      },
+      // Script 51 en la demostración: las mismas reglas de pm_cargar_plan_firmado (quién, cuándo, ordenador y PDF)
+      async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
+        const yo = actual?.perfil;
+        const plan = planes.planes.find(x => x.id === planId);
+        const conCreador = plan
+          ? {
+              ...plan,
+              created_by: (plan as { creado_por?: string }).creado_por === yo?.correo ? yo?.id : null
+            }
+          : null;
+        if (
+          !yo ||
+          !conCreador ||
+          !(
+            yo.rol === 'admin' ||
+            puedeCargarPlanFirmado(
+              { ...conCreador, estado: 'formulacion' },
+              { ...planes, v28: true, v51: true },
+              yo.rol,
+              yo.dependenciaId,
+              yo.id
+            )
+          )
+        )
+          throw new ErrorDatos('sin_permiso', 'Solo la dependencia del plan carga el plan firmado');
+        if (conCreador.estado !== 'formulacion')
+          throw new ErrorDatos(
+            'otro',
+            'El plan ya no está en formulación: el plan firmado se carga antes de registrar la suscripción'
+          );
+        if (!enFirmas(conCreador, { ...planes, v28: true }))
+          throw new ErrorDatos(
+            'otro',
+            'El plan se imprime y se firma cuando Control Interno haya validado todos los hallazgos'
+          );
+        const ord = ordenadorGasto.trim();
+        const errO = exigeDosFirmas(conCreador)
+          ? errorOrdenador(ord)
+          : ord.length > 200
+            ? 'El nombre del ordenador del gasto admite hasta 200 caracteres'
+            : null;
+        if (errO) throw new ErrorDatos('otro', errO);
+        const buf = await archivo.arrayBuffer();
+        if (String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) !== '%PDF-')
+          throw new ErrorDatos('otro', 'El archivo no parece ser un PDF válido');
+        const sha256 = await huellaArchivo({ arrayBuffer: () => Promise.resolve(buf) });
+        const path = rutaPlanFirmado(planId, Date.now());
+        archivos.set(path, buf);
+        const doc: DocumentoArchivo = {
+          id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          plan_id: planId,
+          requerimiento_id: null,
+          tipo: 'soporte',
+          nombre: 'Plan de mejoramiento firmado.pdf',
+          path,
+          mime: 'application/pdf',
+          tamano: buf.byteLength,
+          sha256,
+          radicado_orfeo: '',
+          observaciones: 'Plan firmado por el representante legal y el ordenador del gasto (script 51)',
+          subido_email: yo.correo,
+          created_at: new Date().toISOString(),
+          eliminado_at: null
+        };
+        documentos.push(doc);
+        auditar('archivo_documentos', 'INSERT', doc.id, doc, yo.correo);
+        const antes = { ...plan };
+        Object.assign(plan as Plan, {
+          plan_firmado_doc_id: doc.id,
+          ...(ord ? { ordenador_gasto: ord } : {})
+        });
+        auditar('pm_planes', 'UPDATE', planId, plan, yo.correo, diferencias(antes, { ...plan }));
+        return doc.id;
       },
       async buscarInforme(contraloria, numero) {
         const n = txt(numero).toLowerCase();
