@@ -306,6 +306,10 @@ def inventario_documento(path: str, nombre: str, huella: str, en_papelera: bool)
 # --- Lo que el caso de uso pide a la base y al almacén -----------------------------------------------------------
 
 
+# «descarga»: el archivo sale al equipo de la persona (se registra, script 53); «verificacion»: solo su huella.
+UsoArchivo = Literal["descarga", "verificacion"]
+
+
 @dataclass(frozen=True, slots=True)
 class DatosParaReportar:
     """Lo que el backend lee de la base, COMO EL USUARIO, antes de subir el PDF (si no ve la acción, no hay datos)."""

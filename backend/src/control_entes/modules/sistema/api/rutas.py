@@ -30,6 +30,7 @@ from fastapi import APIRouter, Path, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from control_entes.core.almacen import almacen_de_la_app, usuario_almacen
+from control_entes.core.descargas import RegistroDescargasBd
 from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.funciones import funciones_de_la_app, usuario_funciones
 from control_entes.core.limite_frecuencia import Limitado, LimitadorFrecuencia, RegistroDeLimitadores
@@ -198,6 +199,10 @@ def _respaldos(request: Request, contexto: ContextoAcceso) -> RespaldosEnAlmacen
     return RespaldosEnAlmacen(almacen_de_la_app(request), usuario_almacen(contexto))
 
 
+def _descargas(request: Request, contexto: ContextoAcceso) -> RegistroDescargasBd:
+    return RegistroDescargasBd(transacciones_de(request, sesion_de(contexto)))
+
+
 def _limitador(request: Request, nombre: str, intervalo_s: float) -> LimitadorFrecuencia:
     registro: RegistroDeLimitadores = request.app.state.limitadores
     return registro.obtener(nombre, intervalo_s, 1)
@@ -352,7 +357,7 @@ async def enlace_respaldo(
     nombre: NombreRespaldo,
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
 ) -> EnlaceRespaldo:
-    url = await casos.enlace_respaldo(_respaldos(request, contexto), nombre)
+    url = await casos.enlace_respaldo(_descargas(request, contexto), _respaldos(request, contexto), nombre)
     response.headers.update(SIN_CACHE)  # el enlace firmado da acceso a la copia completa durante 2 minutos
     return EnlaceRespaldo(url=url)
 

@@ -312,7 +312,9 @@ def main() -> int:
                     "directo": directa.url,
                     "backend": f"{local}{puerto + 4}",
                     "clave": CLAVE_PUBLICABLE_FICTICIA,
+                    "servidorApi": api.url,
                     "dependencias": g.dependencias,
+                    "nombres": g.nombres,
                     "ente": g.ente,
                     "ids": {k: c.id for k, c in g.cuentas.items()},
                     "sesiones": {

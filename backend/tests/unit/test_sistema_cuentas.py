@@ -32,6 +32,7 @@ from control_entes.modules.cuentas.dominio.modelos import (
     mensaje_de_gestion,
     revisar_cambio,
 )
+from control_entes.modules.sistema.api import rutas as rutas_sistema
 from control_entes.modules.sistema.dominio.modelos import (
     MENSAJE_COPIA,
     MENSAJE_DIAS,
@@ -49,7 +50,7 @@ from control_entes.modules.sistema.dominio.modelos import (
     resultado_resumen,
     vista_previa_de,
 )
-from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
+from tests.ayudas import PerfilesSimulados, RegistroDescargasFalso, VerificadorSimulado, cabecera, token_de
 from tests.ayudas_funciones import RESPUESTAS_SIMULADAS, FuncionesSimuladas
 from tests.conftest import config_de_prueba
 
@@ -461,7 +462,9 @@ def test_patch_cuenta_entradas_invalidas(entorno: _Entorno, cliente: TestClient)
 # --- Copias guardadas ------------------------------------------------------------------------------------------------
 
 
-def test_respaldos_listado_y_enlace() -> None:
+def test_respaldos_listado_y_enlace(monkeypatch: pytest.MonkeyPatch) -> None:
+    registro = RegistroDescargasFalso()
+    monkeypatch.setattr(rutas_sistema, "_descargas", lambda *_: registro)
     almacen = AlmacenEnMemoria()
     almacen.sembrar("respaldos", "respaldo_2026-11-29_2300.json.gz", b"a" * 2048, "application/gzip")
     almacen.sembrar("respaldos", "respaldo_2026-12-05_2300.json.gz", b"b" * 423_936, "application/gzip")
@@ -484,6 +487,7 @@ def test_respaldos_listado_y_enlace() -> None:
             "&download=respaldo_2026-12-05_2300.json.gz"
         )
         assert r.headers["Cache-Control"] == "no-store"
+        assert registro.registradas == [("respaldos", "respaldo_2026-12-05_2300.json.gz")]  # script 53
         for nombre in ("respaldo_2001-01-01_0000.json.gz", "notas.txt", "respaldo_..%2Fx.json.gz"):
             assert c.get(f"{SISTEMA}/respaldos/{nombre}/enlace", headers=admin).status_code == 404, nombre
         assert c.get(f"{SISTEMA}/respaldos", headers=e.h(Rol.CONTROL_INTERNO)).status_code == 403

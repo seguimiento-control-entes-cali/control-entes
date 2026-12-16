@@ -128,3 +128,16 @@ def agregar_rutas_de_prueba(app: FastAPI) -> None:
     app.add_api_route("/prueba/explota", _ruta_explota, methods=["GET"], dependencies=[acceso_publico()])
     app.add_api_route("/prueba/con-id/{id_}", _ruta_con_id, methods=["GET"], dependencies=[acceso_publico()])
     app.add_api_route("/prueba/sin-regla", _ruta_ok, methods=["GET"])
+
+
+class RegistroDescargasFalso:
+    """Doble de ``shared/descargas.RegistroDescargas``: anota lo registrado; ``visibles=False``: sin acceso."""
+
+    def __init__(self, visibles: bool = True) -> None:
+        self.visibles = visibles
+        self.registradas: list[tuple[str, str]] = []
+
+    async def registrar(self, deposito: str, ruta: str) -> bool:
+        if self.visibles:
+            self.registradas.append((deposito, ruta))
+        return self.visibles

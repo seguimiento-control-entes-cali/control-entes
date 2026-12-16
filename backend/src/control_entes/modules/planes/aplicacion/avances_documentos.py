@@ -56,6 +56,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     RepositorioAvancesDocumentos,
     ResultadoDocumento,
     TipoDocumento,
+    UsoArchivo,
     contenido_no_coincide,
     fecha_colombia,
     huella_sha256,
@@ -68,6 +69,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
 )
 from control_entes.modules.planes.dominio.escrituras import MENSAJE_SIN_PERMISO
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
+from control_entes.shared.descargas import RegistroDescargas
 from control_entes.shared.errores import DatosRechazados, ErrorDeNegocio, NoEncontrado, SinPermiso
 
 
@@ -170,12 +172,15 @@ async def subir_documento(
 
 
 async def contenido_documento(
-    repositorio: RepositorioAvancesDocumentos, almacen: AlmacenPlanes, documento_id: str
+    repositorio: RepositorioAvancesDocumentos, registro: RegistroDescargas, almacen: AlmacenPlanes, documento_id: str
 ) -> tuple[DocumentoGuardado, bytes]:
-    """El documento (si la RLS lo deja ver) y su contenido en «archivo» (si la política del depósito lo deja leer)."""
+    """El documento (si la RLS lo deja ver) y su contenido en «archivo» (si la política del depósito lo deja leer).
+    Antes de pedirlo queda registrada la descarga (script 53), como ``contenidoDocumento`` de la 3.0."""
     documento = await repositorio.documento(documento_id)
     if documento is None:
         raise NoEncontrado(MENSAJE_DOCUMENTO_NO_EXISTE)
+    if not await registro.registrar(DEPOSITO_ARCHIVO, documento.path):
+        raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)
     contenido = await almacen.descargar(DEPOSITO_ARCHIVO, documento.path)
     if contenido is None:
         raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)
@@ -211,8 +216,13 @@ async def inventario(repositorio: RepositorioAvancesDocumentos) -> list[ArchivoI
     return await repositorio.inventario()
 
 
-async def descargar_archivo(almacen: AlmacenPlanes, deposito: Deposito, ruta: str) -> bytes:
-    """Contenido de un archivo del inventario (``descargarArchivo``); si no está o no se deja leer, 404."""
+async def descargar_archivo(
+    registro: RegistroDescargas, almacen: AlmacenPlanes, deposito: Deposito, ruta: str, uso: UsoArchivo
+) -> bytes:
+    """Contenido de un archivo del inventario (``descargarArchivo``); si no está o no se deja leer, 404. Con ``uso``
+    «verificacion» solo se comprueba la huella y no se registra como descarga (contratos de la 3.0, :352-356)."""
+    if uso == "descarga" and not await registro.registrar(deposito, ruta):
+        raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)
     contenido = await almacen.descargar(deposito, ruta)
     if contenido is None:
         raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)

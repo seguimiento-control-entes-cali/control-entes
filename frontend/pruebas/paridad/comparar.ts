@@ -1,7 +1,7 @@
 // B-51 (docs/backend/B51_PARIDAD.md): comparador de lo que devuelven los dos caminos de la 3.0.
 // Compara EXACTO, salvo los valores que cada camino genera por su cuenta al escribir (no pueden ser iguales: son dos
 // escrituras en dos bases): identificadores uuid, huellas, horas de la corrida, la hora en milisegundos de los nombres de
-// archivo y la firma de los enlaces temporales. Esos no se ignoran: deben ser del mismo tipo y formato, la pareja
+// archivo, el número de transacción de la auditoría y la firma de los enlaces temporales. Esos no se ignoran: deben ser del mismo tipo y formato, la pareja
 // (valor del directo, valor del backend) debe ser siempre la misma y las horas deben caer dentro de la corrida.
 
 export interface Diferencia {
@@ -17,7 +17,9 @@ const PIEZAS: readonly [tipo: string, re: string][] = [
   ['hora', '\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d(?::?\\d\\d)?)?'],
   ['uuid', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'],
   ['huella', '(?<![0-9a-f])(?:[0-9a-f]{64}|[0-9a-f]{32})(?![0-9a-f])'],
-  ['ms', '(?<!\\d)\\d{13}(?!\\d)']
+  ['ms', '(?<!\\d)\\d{13}(?!\\d)'],
+  // rutaDocumento (dominio/planes-memoria.ts): <plan>/<año>/<hora en base 36>-<nombre>
+  ['ms36', '(?<=\\/\\d{4}\\/)[0-9a-z]{8}(?=-)']
 ];
 const RE = new RegExp(PIEZAS.map(([t, re]) => `(?<${t}>${re})`).join('|'), 'g');
 
@@ -74,11 +76,19 @@ export class Comparador {
   /** Parejas de valores generados ya vistas (uuid y huellas), en los dos sentidos. */
   private readonly deDirecto = new Map<string, string>();
   private readonly deApi = new Map<string, string>();
+  /** Última huella de la auditoría en cada base: de ahí debe seguir la cadena del paso siguiente. */
+  private cadena: { directo: string; api: string } | null = null;
   constructor(
     private readonly servidores: { directo: string; api: string },
     private readonly inicio: number,
     private readonly ahora: () => number = Date.now
   ) {}
+
+  /** Se llama tras cada paso con la última huella de auditoría de cada base (si ese lado escribió). */
+  avanzarCadena(directo: string | undefined, api: string | undefined): void {
+    if (!directo && !api) return;
+    this.cadena = { directo: directo ?? this.cadena?.directo ?? '', api: api ?? this.cadena?.api ?? '' };
+  }
 
   comparar(directo: unknown, api: unknown): Diferencia[] {
     const salida: Diferencia[] = [];
@@ -111,8 +121,17 @@ export class Comparador {
       return;
     }
     if (esObjeto(d) && esObjeto(a)) {
-      for (const k of new Set([...Object.keys(d), ...Object.keys(a)]))
-        this.recorrer(ruta ? `${ruta}.${k}` : k, d[k], a[k], salida);
+      for (const k of new Set([...Object.keys(d), ...Object.keys(a)])) {
+        const x = d[k],
+          y = a[k];
+        // Número de transacción (audit_log.txid): lo pone cada PostgreSQL; las filas de una misma transacción en un lado
+        // deben ser de una misma transacción en el otro
+        if (k === 'txid' && typeof x === 'number' && typeof y === 'number' && this.pareja('tx' + x, 'tx' + y))
+          continue;
+        // La cadena sigue, en cada base, de la última huella de ESA base (un paso con otra auditoría ya se contó)
+        if (k === 'prev_hash' && this.cadena && x === this.cadena.directo && y === this.cadena.api) continue;
+        this.recorrer(ruta ? `${ruta}.${k}` : k, x, y, salida);
+      }
       return;
     }
     if (!Object.is(d, a)) anotar(typeof d === typeof a ? 'valor distinto' : 'tipo distinto');
@@ -141,6 +160,11 @@ export class Comparador {
         return d.valor === a.valor || (this.reciente(Number(d.valor)) && this.reciente(Number(a.valor)))
           ? null
           : 'número distinto';
+      case 'ms36':
+        return d.valor === a.valor ||
+          (this.reciente(parseInt(d.valor, 36)) && this.reciente(parseInt(a.valor, 36)))
+          ? null
+          : 'texto distinto';
       default:
         return this.enlace(d.valor, a.valor);
     }
@@ -165,9 +189,12 @@ export class Comparador {
 
   private hora(d: string, a: string): string | null {
     if (d === a) return null;
-    const forma = (s: string) => s.replace(/\.\d+/, '.f').replace(/\d/g, '0');
+    // PostgREST escribe «.5» y el backend «.500000»: es el mismo instante; solo se quitan los ceros de la derecha
+    const sinCeros = (s: string) => s.replace(/(\.\d*?)0+(?=$|Z|[+-])/, '$1').replace(/\.(?=$|Z|[+-])/, '');
+    const forma = (s: string) => s.replace(/\.\d+/, '').replace(/\d/g, '0');
     const zona = (s: string) => /(Z|[+-]\d\d(:?\d\d)?)$/.exec(s.slice(19))?.[0] ?? '';
     if (forma(d) !== forma(a) || zona(d) !== zona(a)) return 'formato de hora distinto';
+    if (sinCeros(d) === sinCeros(a)) return null;
     const leer = (s: string) =>
       Date.parse(s.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00') + (zona(s) ? '' : 'Z'));
     return this.reciente(leer(d)) && this.reciente(leer(a)) ? null : 'hora distinta';

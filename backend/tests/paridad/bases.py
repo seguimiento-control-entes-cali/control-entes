@@ -78,6 +78,7 @@ class Gemelas:
     b: str
     cuentas: dict[str, Cuenta] = field(default_factory=dict)
     dependencias: dict[str, int] = field(default_factory=dict)
+    nombres: dict[str, str] = field(default_factory=dict)
     ente: int = 0
     url_app_b: str = field(default="", repr=False)
 
@@ -123,8 +124,9 @@ async def llenar(g: Gemelas) -> None:
         await con.execute("select set_config('ce_carga.factor', '1', false)")
         await con.execute(VOLUMEN_SQL.read_text(encoding="utf-8"))
         g.cuentas = await _datos_ficticios(con)
-        deps = [int(f["id"]) for f in await con.fetch("select id from public.dependencias order by id limit 2")]
-        g.dependencias = {"A": deps[0], "B": deps[1]}
+        deps = await con.fetch("select id, nombre from public.dependencias order by id limit 2")
+        g.dependencias = {letra: int(f["id"]) for letra, f in zip("AB", deps, strict=True)}
+        g.nombres = {letra: str(f["nombre"]) for letra, f in zip("AB", deps, strict=True)}
         g.ente = int(await con.fetchval("select min(id) from public.entes"))
         for clave, (uid, rol, letra, activo, factor) in CUENTAS_EXTRA.items():
             dep = g.dependencias[letra] if letra else None

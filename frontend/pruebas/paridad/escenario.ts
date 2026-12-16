@@ -12,6 +12,10 @@ export interface Entrada {
   backend: string;
   clave: string;
   dependencias: { A: number; B: number };
+  /** Nombres oficiales de esas dos dependencias (el directorio solo acepta esos). */
+  nombres: { A: string; B: string };
+  /** Dirección del Storage del lado del backend (la que sale en sus enlaces firmados). */
+  servidorApi: string;
   ente: number;
   ids: Record<string, string>;
   sesiones: Record<string, { token: string; cuenta: string }>;
@@ -25,6 +29,8 @@ export interface Paso {
   detalle: string;
   perfil: string;
   hacer(d: DatosApi, m: Memoria): Promise<unknown>;
+  /** La consulta de la 3.0 ordena solo por este campo: entre filas empatadas el orden no significa nada. */
+  empates?: string;
   /** Preparación igual en las dos bases antes del paso (no es de ningún camino). */
   sql?: string;
 }
@@ -74,8 +80,13 @@ export function escenario(e: Entrada): Paso[] {
   const { A, B } = e.dependencias;
   const pasos: Paso[] = [];
   let grupo: Grupo = 'lectura';
+  const EMPATES: Readonly<Record<string, string>> = {
+    'directorio.responsables': 'organismo',
+    'actividad.notificaciones': 'ts',
+    'actividad.informes': 'ts'
+  };
   const paso = (perfil: string, operacion: string, detalle: string, hacer: Paso['hacer'], sql?: string) =>
-    pasos.push({ grupo, perfil, operacion, detalle, hacer, sql });
+    pasos.push({ grupo, perfil, operacion, detalle, hacer, sql, empates: EMPATES[operacion] });
   /** La misma operación con cada perfil; `n` es un número propio de cada intento (igual en los dos lados). */
   let n = 0;
   const cada = (
@@ -190,7 +201,7 @@ export function escenario(e: Entrada): Paso[] {
   cada('catalogos.dependenciasConPlantilla', 'ya subida', d => d.catalogos.dependenciasConPlantilla());
 
   const responsable = (x: number, cambios: Record<string, unknown> = {}) => ({
-    organismo: 'Organismo ficticio de paridad',
+    organismo: e.nombres.A,
     cargo: 'Cargo ' + x,
     nombre: 'Persona Ficticia Ñ',
     telefono: '5730099' + String(10000 + x),
@@ -384,9 +395,7 @@ export function escenario(e: Entrada): Paso[] {
   paso('admin2', 'historico.cargarVigencias', 'filas de otra vigencia', d => cargar(d, [2025]));
   paso('admin3', 'historico.cargarVigencias', 'otra vez la misma vigencia', d => cargar(d));
   paso('admin', 'requerimientos.lista', 'buscar un caso que vino del Excel', async (d, m) => {
-    const r = (await d.requerimientos.lista(2026)).find(
-      x => 'hist_key' in x && !!x.hist_key && x.estado !== 'cerrado'
-    );
+    const r = (await d.requerimientos.lista(2026)).find(x => x.radicado === 'CARGA-1');
     m.reqExcel = r?.id ?? falta('un caso abierto del Excel');
     m.radExcel = r?.radicado ?? '';
     return r;
@@ -537,7 +546,8 @@ export function escenario(e: Entrada): Paso[] {
     guardarEn('-', 'acc', () => accion(0, { hallazgo_id: SEM + 'c4' }))
   );
   cada('planes.guardar', 'acción: actualizar', (d, m, x) =>
-    d.planes.guardar('acc', accion(x, { cantidad: 100 }), de(m, 'acc'))
+    // Al editar, la pantalla no manda el orden (Formularios.tsx:629)
+    d.planes.guardar('acc', { ...accion(x, { cantidad: 100 }), orden: undefined }, de(m, 'acc'))
   );
   cada('planes.eliminar', 'acción', (d, m) => d.planes.eliminar('acc', de(m, 'acc')));
   paso('secA', 'planes.eliminar', 'acción que no existe', d => d.planes.eliminar('acc', NO_EXISTE));
@@ -799,9 +809,6 @@ export function escenario(e: Entrada): Paso[] {
       origen: ''
     })
   );
-  paso('admin', 'planes.purgarDocumento', 'sin pasar por la papelera', (d, m) =>
-    d.planes.purgarDocumento(documento(m))
-  );
   cada('planes.moverDocumento', 'a la papelera', (d, m) => d.planes.moverDocumento(de(m, 'doc'), true));
   cada('planes.contenidoDocumento', 'en la papelera', (d, m) => d.planes.contenidoDocumento(documento(m)));
   paso('ci', 'planes.moverDocumento', 'restaurar', (d, m) => d.planes.moverDocumento(de(m, 'doc'), false));
@@ -809,6 +816,16 @@ export function escenario(e: Entrada): Paso[] {
     d.planes.moverDocumento(de(m, 'doc'), true)
   );
   cada('planes.purgarDocumento', 'desde la papelera', (d, m) => d.planes.purgarDocumento(documento(m)));
+  // La pantalla solo ofrece borrar lo que está en la papelera; aquí se llama directo con un documento aparte
+  paso('admin', 'planes.subirDocumento', 'otro PDF del plan', async (d, m) => {
+    m.doc = await d.planes.subirDocumento(archivo('%PDF-1.4 otro', 'otro.pdf'), meta());
+    m.docPath =
+      ((await d.planes.datos()).documentos ?? []).find(y => y.id === m.doc)?.path ?? falta('el documento');
+    return m.doc;
+  });
+  paso('admin', 'planes.purgarDocumento', 'sin pasar por la papelera', (d, m) =>
+    d.planes.purgarDocumento(documento(m))
+  );
 
   // Importar, eliminar un plan y restaurarlo
   const carga = (x: number, hallazgos = true) => ({
@@ -889,16 +906,22 @@ export function escenario(e: Entrada): Paso[] {
   // ---------- Grupo 4: configuración, sistema y cuentas ----------
   grupo = 'sistema_cuentas';
   cada('sistema.guardar', 'días en rojo', (d, _m, x) => d.sistema.guardar({ dias_rojo: 1 + (x % 9) }));
-  paso('admin', 'sistema.guardar', 'todo lo de la pantalla', d =>
+  // Las cuatro tarjetas de PantallaConfiguracion.tsx (:49, :109, :146 y :219), cada una con sus campos
+  paso('admin', 'sistema.guardar', 'parámetros', d =>
+    d.sistema.guardar({ dias_rojo: 7, correo_disciplinario: 'disciplinario@cali.gov.co' })
+  );
+  paso('admin', 'sistema.guardar', 'quién firma los planes', d =>
     d.sistema.guardar({
-      dias_rojo: 5,
-      correo_disciplinario: 'disciplinario@cali.gov.co',
-      resumen_activo: false,
-      avisos_activo: false,
-      avisos_copia_correo: 'copia@cali.gov.co',
       firmante_planes_nombre: 'Alcalde Ficticio',
-      firmante_planes_cargo: 'Alcalde Distrital de Santiago de Cali'
+      firmante_planes_cargo: 'Alcalde Distrital'
     })
+  );
+  paso('admin', 'sistema.guardar', 'resumen semanal', d => d.sistema.guardar({ resumen_activo: true }));
+  paso('admin', 'sistema.guardar', 'aviso diario', d =>
+    d.sistema.guardar({ avisos_activo: true, avisos_copia_correo: 'copia@cali.gov.co' })
+  );
+  paso('admin', 'sistema.guardar', 'lo mismo otra vez (sin cambios)', d =>
+    d.sistema.guardar({ avisos_activo: true, avisos_copia_correo: 'copia@cali.gov.co' })
   );
   paso('admin', 'sistema.guardar', 'valor que la base no acepta', d => d.sistema.guardar({ dias_rojo: 0 }));
   cada('sistema.registrarError', 'error del navegador', (d, _m, x) =>
@@ -926,7 +949,7 @@ export function escenario(e: Entrada): Paso[] {
       correo: `ficticia${x}@cali.gov.co`,
       nombre: 'Persona Ficticia',
       rol: 'enlace',
-      dependencia_id: A
+      dependencia: e.nombres.A // el nombre, como PantallaCuentas.tsx:179-184
     })
   );
   paso('admin', 'cuentas.gestionar', 'invitar con otro dominio (doble)', d =>
@@ -934,7 +957,7 @@ export function escenario(e: Entrada): Paso[] {
       correo: 'alguien@gmail.com',
       nombre: 'X',
       rol: 'enlace',
-      dependencia_id: A
+      dependencia: e.nombres.A
     })
   );
   for (const a of ['preparar', 'activar_invitar', 'enlace_clave', 'activar', 'desactivar'] as const)

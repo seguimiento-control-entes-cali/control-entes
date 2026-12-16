@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from control_entes.modules.sistema.dominio.modelos import (
+    DEPOSITO_RESPALDOS,
     LIMITE_RESPALDOS,
     MENSAJE_RESPALDO_NO_EXISTE,
     ArchivoRespaldo,
@@ -25,6 +26,7 @@ from control_entes.modules.sistema.dominio.modelos import (
     limpiar_cambios,
     nombre_respaldo_valido,
 )
+from control_entes.shared.descargas import RegistroDescargas
 from control_entes.shared.errores import DatosRechazados, NoEncontrado
 
 
@@ -71,9 +73,10 @@ async def respaldos(guardados: RespaldosGuardados) -> list[ArchivoRespaldo]:
     return [ArchivoRespaldo(o.nombre, kb_de(o.tamano)) for o in objetos if es_respaldo(o.nombre)]
 
 
-async def enlace_respaldo(guardados: RespaldosGuardados, nombre: str) -> str:
-    """``urlRespaldo`` (index.ts:924-929): enlace de 2 minutos que descarga con el nombre de la copia."""
-    if not nombre_respaldo_valido(nombre):
+async def enlace_respaldo(registro: RegistroDescargas, guardados: RespaldosGuardados, nombre: str) -> str:
+    """``urlRespaldo`` (index.ts:924-929): enlace de 2 minutos que descarga con el nombre de la copia. Primero queda
+    registrada la descarga (script 53): sin registro no hay enlace."""
+    if not nombre_respaldo_valido(nombre) or not await registro.registrar(DEPOSITO_RESPALDOS, nombre):
         raise NoEncontrado(MENSAJE_RESPALDO_NO_EXISTE)
     return await guardados.enlace(nombre)
 

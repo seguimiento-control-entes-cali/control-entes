@@ -2,7 +2,7 @@
 // cuenta (docs/backend/B51_PARIDAD.md §3). Si esta prueba se relaja, «0 diferencias» deja de significar algo.
 import { describe, expect, it } from 'vitest';
 import { Comparador, ordenarFilas } from './paridad/comparar';
-import { estaVacio, resolver, type Desenlace } from './paridad/ejecutar';
+import { desempatar, estaVacio, resolver, type Desenlace } from './paridad/ejecutar';
 
 const INICIO = Date.parse('2026-12-16T12:00:00Z');
 const nuevo = () =>
@@ -34,7 +34,8 @@ describe('Comparador: lo que NO deja pasar', () => {
     ['fecha sin hora', '2026-12-16', '2026-12-17'],
     ['zona de la hora', '2026-12-16T12:00:01+00:00', '2026-12-16T12:00:01Z'],
     ['hora fuera de la corrida', '2026-11-01T12:00:01Z', '2026-11-01T12:00:02Z'],
-    ['una hora con fracción y otra sin ella', '2026-12-16T12:00:01.5Z', '2026-12-16T12:00:01Z'],
+    ['otro instante, con la misma forma', '2026-11-01T12:00:01.5+00:00', '2026-11-01T12:00:01.500001+00:00'],
+    ['otra hora en el nombre de un documento', 'x/2026/mxpr2ks2-a.pdf', 'x/2026/aaaaaaaa-a.pdf'],
     ['id sembrado cambiado', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']
   ])('%s', (_n, d, a) => {
     expect(nuevo().comparar(d, a).length).toBeGreaterThan(0);
@@ -71,6 +72,30 @@ describe('Comparador: lo que cada camino genera', () => {
       )
     ).toEqual([]);
   });
+  it('el mismo instante con otra cantidad de ceros (PostgREST «.5», backend «.500000»)', () => {
+    expect(nuevo().comparar('2026-11-01T12:00:01.5+00:00', '2026-11-01T12:00:01.500000+00:00')).toEqual([]);
+    expect(nuevo().comparar('2026-11-01T12:00:01+00:00', '2026-11-01T12:00:01.000000+00:00')).toEqual([]);
+  });
+  it('la transacción de la auditoría: parejas fijas, no cualquier número', () => {
+    const c = nuevo();
+    expect(c.comparar([{ txid: 5 }, { txid: 5 }], [{ txid: 9 }, { txid: 9 }])).toEqual([]);
+    expect(c.comparar([{ txid: 6 }, { txid: 6 }], [{ txid: 10 }, { txid: 11 }])).toHaveLength(1);
+  });
+  it('la cadena de auditoría sigue de la última huella de SU base, no de otra', () => {
+    const [h1, h2, h3] = ['a', 'b', 'c'].map(x => x.repeat(64));
+    const c = nuevo();
+    expect(c.comparar({ hash: h1 }, { hash: h2 })).toEqual([]);
+    c.avanzarCadena(h1, h2);
+    expect(c.comparar({ prev_hash: h1 }, { prev_hash: h2 })).toEqual([]);
+    c.avanzarCadena(h3, undefined); // un paso que solo auditó el directo
+    expect(c.comparar({ prev_hash: h3 }, { prev_hash: h2 })).toEqual([]);
+    expect(c.comparar({ prev_hash: h1 }, { prev_hash: h3 })).toHaveLength(1);
+  });
+  it('desempata solo las filas seguidas con el mismo valor de orden', () => {
+    const f = (o: string, n: number) => ({ o, n });
+    expect(desempatar([f('a', 2), f('a', 1), f('b', 1)], 'o')).toEqual([f('a', 1), f('a', 2), f('b', 1)]);
+    expect(desempatar([f('b', 1), f('a', 2)], 'o')).toEqual([f('b', 1), f('a', 2)]);
+  });
   it('ordena las filas nuevas sin mirar lo generado', () => {
     expect(
       ordenarFilas([
@@ -95,9 +120,22 @@ describe('resolver: respuesta y efecto en la base', () => {
     expect(r(no('a'), no('a'))).toBe('igual');
     expect(r(no('a'), no('b'))).toBe('mensaje');
     expect(r(ok([]), no('sin permiso'))).toBe('negacion');
-    expect(r(ok([1]), no('sin permiso'))).toBe('grave');
+    expect(r(ok([1]), no('otra cosa'))).toBe('grave');
+    expect(r(ok([1]), { tipo: 'rechazo', codigo: 'sin_permiso', mensaje: 'x' })).toBe('recorte');
+    expect(r(no('a'), { tipo: 'fallo', mensaje: 'estado 422', contrato: true })).toBe('contrato');
+    expect(r(ok([1]), { tipo: 'fallo', mensaje: 'estado 422', contrato: true })).toBe('grave');
     expect(r(no('sin permiso'), ok([]))).toBe('grave');
     expect(r(ok(), { tipo: 'fallo', mensaje: 'estado 500' })).toBe('grave');
+  });
+  it('una escritura que el directo da por hecha y no guardó nada, y un archivo suelto', () => {
+    const escribe = (d: Desenlace, a: Desenlace, efecto: Parameters<typeof resolver>[2]) =>
+      resolver(d, a, efecto, nuevo(), { escritura: true }).resultado;
+    expect(escribe(ok('id'), no('no existe'), SIN_EFECTO)).toBe('silencio');
+    expect(escribe(ok('id'), no('no existe'), { ...SIN_EFECTO, directo: fila({ n: 1 }) })).toBe('grave');
+    const suelto = { 'storage.objects': { nuevas: [{ name: 'x' }], cambiadas: [], borradas: [] } };
+    expect(escribe(no('a'), no('a'), { ...SIN_EFECTO, directo: suelto })).toBe('huerfano');
+    expect(escribe(no('a'), no('a'), { ...SIN_EFECTO, api: suelto })).toBe('grave');
+    expect(escribe(no('a'), no('a'), { ...SIN_EFECTO, directo: { ...suelto, ...fila(1) } })).toBe('grave');
   });
   it('la misma respuesta con otro efecto en la base es grave', () => {
     const efecto = (d: unknown, a: unknown) => ({ ...SIN_EFECTO, directo: fila(d), api: fila(a) });

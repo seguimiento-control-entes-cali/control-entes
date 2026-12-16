@@ -2,17 +2,18 @@
 // cambiadas y borradas de todas las tablas, auditoría y fichas del Storage incluidas). Una diferencia se acepta solo si
 // la explica una regla escrita (tolerancias.ts). Lo corre scripts/paridad.mjs.
 import { crearClienteApi, FalloBackend } from '../../src/datos/api/cliente';
-import { datosApi, type DatosApi } from '../../src/datos/api';
+import { datosApi, ESCRITURAS, type DatosApi } from '../../src/datos/api';
 import { ErrorDatos } from '../../src/datos/contratos';
 import { crearClienteSupabase, datosSupabase, tokenDeAcceso } from '../../src/datos/supabase';
 import { Comparador, ordenarFilas, type Diferencia } from './comparar';
 import { escenario, type Entrada, type Grupo, type Memoria, type Paso } from './escenario';
-import { REGLAS, type Regla } from './tolerancias';
+import { REGLAS, SOLO_RECHAZOS, type Regla } from './tolerancias';
 
 export type Desenlace =
   | { tipo: 'valor'; valor: unknown }
   | { tipo: 'rechazo'; codigo: string; mensaje: string }
-  | { tipo: 'fallo'; mensaje: string };
+  /** `contrato`: el backend rechazó el cuerpo por su forma (422) sin hacer nada; la app repite en Supabase. */
+  | { tipo: 'fallo'; mensaje: string; contrato?: boolean };
 export type Resultado =
   /** Misma respuesta (o mismo rechazo con el mismo texto) y mismo efecto. */
   | 'igual'
@@ -20,6 +21,14 @@ export type Resultado =
   | 'mensaje'
   /** El directo responde vacío o no hace nada (RLS) y el backend dice que no; ninguno cambió la base. */
   | 'negacion'
+  /** El directo responde con datos y el backend dice que no hay permiso; nada cambió en la base. */
+  | 'recorte'
+  /** Escritura: el directo dice que sí, pero la RLS no guardó nada; el backend sí avisa que no se pudo. */
+  | 'silencio'
+  /** Los dos rechazan, y el directo deja además el archivo subido sin dueño en el depósito. */
+  | 'huerfano'
+  /** El directo rechaza con el texto de la base y el backend rechaza la forma del cuerpo (422 del contrato). */
+  | 'contrato'
   /** Los dos responden, con otro valor. */
   | 'valor'
   /** Uno hace algo y el otro no, el efecto en la base es distinto o el backend falló. */
@@ -35,6 +44,8 @@ export interface Comparacion {
   api: string;
   diferencias: Diferencia[];
   conEfecto: boolean;
+  /** Los dos caminos hicieron la operación (no fue un rechazo ni una escritura sin efecto). */
+  logrado: boolean;
 }
 
 interface CambiosTabla {
@@ -58,7 +69,12 @@ async function intentar(f: () => Promise<unknown>): Promise<Desenlace> {
     return { tipo: 'valor', valor: await f() };
   } catch (e) {
     if (e instanceof ErrorDatos) return { tipo: 'rechazo', codigo: e.codigo, mensaje: e.message };
-    if (e instanceof FalloBackend) return { tipo: 'fallo', mensaje: `FalloBackend: ${e.message}` };
+    if (e instanceof FalloBackend)
+      return {
+        tipo: 'fallo',
+        mensaje: `FalloBackend: ${e.message}`,
+        contrato: e.estado === 422 && e.seguroReintentar
+      };
     return { tipo: 'fallo', mensaje: String((e as Error)?.stack ?? e).slice(0, 600) };
   }
 }
@@ -70,6 +86,32 @@ export function estaVacio(v: unknown): boolean {
   if (typeof v !== 'object') return false;
   return Object.values(v as Record<string, unknown>).every(x => typeof x === 'boolean' || estaVacio(x));
 }
+
+/** Pone en un orden fijo las filas SEGUIDAS que empatan en `campo` (lo único que ordena la consulta de la 3.0). */
+export function desempatar(v: unknown, campo: string): unknown {
+  if (!Array.isArray(v)) return v;
+  const clave = (f: unknown) => JSON.stringify((f as Record<string, unknown> | null)?.[campo]);
+  const salida: unknown[] = [];
+  for (let i = 0; i < v.length; ) {
+    let j = i + 1;
+    while (j < v.length && clave(v[j]) === clave(v[i])) j++;
+    salida.push(...ordenarFilas(v.slice(i, j)));
+    i = j;
+  }
+  return salida;
+}
+
+/** ¿La única diferencia de efecto son archivos nuevos que solo dejó el directo en el depósito? */
+const soloHuerfanos = (ed: Record<string, CambiosTabla>, ea: Record<string, CambiosTabla>) => {
+  const x = ed['storage.objects'];
+  return (
+    Object.keys(ea).length === 0 &&
+    Object.keys(ed).length === 1 &&
+    !!x &&
+    x.nuevas.length > 0 &&
+    x.cambiadas.length + x.borradas.length === 0
+  );
+};
 
 const ordenar = (x: Record<string, CambiosTabla>) =>
   Object.fromEntries(
@@ -89,12 +131,15 @@ export function resolver(
   d: Desenlace,
   a: Desenlace,
   efecto: Efecto,
-  comparador: Comparador
+  comparador: Comparador,
+  o: { escritura?: boolean; empates?: string } = {}
 ): { resultado: Resultado; diferencias: Diferencia[]; conEfecto: boolean } {
   const ed = ordenar(efecto.directo),
     ea = ordenar(efecto.api);
   const conEfecto = Object.keys(ed).length + Object.keys(ea).length > 0;
-  const respuesta = d.tipo === 'valor' && a.tipo === 'valor' ? comparador.comparar(d.valor, a.valor) : [];
+  const preparar = (v: unknown) => (o.empates ? desempatar(v, o.empates) : v);
+  const respuesta =
+    d.tipo === 'valor' && a.tipo === 'valor' ? comparador.comparar(preparar(d.valor), preparar(a.valor)) : [];
   const enBase = [
     ...comparador.comparar(ed, ea).map(x => ({ ...x, ruta: 'base: ' + x.ruta })),
     ...comparador
@@ -103,13 +148,30 @@ export function resolver(
   ];
   const diferencias = [...respuesta, ...enBase];
   const con = (resultado: Resultado) => ({ resultado, diferencias, conEfecto });
+  const limpio = !conEfecto && !enBase.length;
+  if (d.tipo === 'rechazo' && a.tipo === 'fallo' && a.contrato)
+    return con(limpio || soloHuerfanos(ed, ea) ? 'contrato' : 'grave');
   if (d.tipo === 'fallo' || a.tipo === 'fallo') return con('grave');
-  if (d.tipo === 'valor' && a.tipo === 'rechazo')
-    return con(estaVacio(d.valor) && !conEfecto && !enBase.length ? 'negacion' : 'grave');
+  if (d.tipo === 'valor' && a.tipo === 'rechazo') {
+    if (!limpio) return con('grave');
+    if (o.escritura) return con('silencio');
+    if (estaVacio(d.valor)) return con('negacion');
+    return con(a.codigo === 'sin_permiso' || a.codigo === 'cuenta_inactiva' ? 'recorte' : 'grave');
+  }
+  if (d.tipo === 'rechazo' && a.tipo === 'rechazo' && soloHuerfanos(ed, ea)) return con('huerfano');
   if (d.tipo !== a.tipo || enBase.length) return con('grave');
   if (d.tipo === 'rechazo' && a.tipo === 'rechazo')
     return con(d.codigo === a.codigo && d.mensaje === a.mensaje ? 'igual' : 'mensaje');
   return con(respuesta.length ? 'valor' : 'igual');
+}
+
+/** Huella de la última fila de auditoría que dejó el paso en esa base. */
+function ultimaHuella(x: Record<string, CambiosTabla>): string | undefined {
+  const filas = (x['public.audit_log']?.nuevas ?? []) as { id: number; hash: string }[];
+  return filas.reduce<{ id: number; hash: string } | undefined>(
+    (m, f) => (!m || f.id > m.id ? f : m),
+    undefined
+  )?.hash;
 }
 
 const corto = (d: Desenlace): string =>
@@ -124,7 +186,7 @@ const corto = (d: Desenlace): string =>
 function reglaDe(c: Omit<Comparacion, 'regla'>): Regla | undefined {
   return REGLAS.find(
     r =>
-      r.resultado === c.resultado &&
+      [r.resultado].flat().includes(c.resultado) &&
       r.operacion.test(c.operacion) &&
       (!r.detalle || r.detalle.test(c.detalle)) &&
       (!r.perfil || r.perfil.test(c.perfil)) &&
@@ -132,6 +194,21 @@ function reglaDe(c: Omit<Comparacion, 'regla'>): Regla | undefined {
       (!r.api || r.api.test(c.api)) &&
       (!r.ruta || c.diferencias.every(x => r.ruta?.test(x.ruta)))
   );
+}
+
+/**
+ * Pasos que se intentan con varios perfiles y que NINGUNO logró por los dos caminos: ahí solo se compararon rechazos y
+ * el escenario no probó la operación. Deben ser cero.
+ */
+function sinLograr(cs: readonly Comparacion[]): string[] {
+  const bloques = new Map<string, Comparacion[]>();
+  for (const c of cs) {
+    const k = `${c.operacion}: ${c.detalle}`;
+    bloques.set(k, [...(bloques.get(k) ?? []), c]);
+  }
+  return [...bloques]
+    .filter(([, xs]) => xs.length > 1 && !xs.some(x => x.logrado))
+    .map(([k, xs]) => `${k} → ${xs[xs.length - 1]?.directo}`);
 }
 
 /** Métodos de datos/api que el escenario no llamó: deben ser cero. */
@@ -155,7 +232,7 @@ export interface Informe {
 }
 
 export async function correr(e: Entrada, avisar: (t: string) => void): Promise<Informe> {
-  const comparador = new Comparador({ directo: e.directo, api: '{sin servidor}' }, Date.now());
+  const comparador = new Comparador({ directo: e.directo, api: e.servidorApi }, Date.now());
   const clientes = new Map<string, { directo: DatosApi; api: DatosApi }>();
   for (const [perfil, s] of Object.entries(e.sesiones)) {
     const sb = crearClienteSupabase(e.directo, e.clave);
@@ -184,6 +261,10 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
       intentar(() => p.hacer(c.api, memoria.api))
     ]);
     const efecto = (await control('efecto')) as Efecto;
+    const [modulo, metodo] = p.operacion.split('.') as [keyof typeof ESCRITURAS, string];
+    const escritura = ESCRITURAS[modulo].includes(metodo);
+    const resuelto = resolver(d, a, efecto, comparador, { escritura, empates: p.empates });
+    comparador.avanzarCadena(ultimaHuella(efecto.directo), ultimaHuella(efecto.api));
     const base = {
       grupo: p.grupo,
       operacion: p.operacion,
@@ -191,7 +272,8 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
       perfil: p.perfil,
       directo: corto(d),
       api: corto(a),
-      ...resolver(d, a, efecto, comparador)
+      ...resuelto,
+      logrado: d.tipo === 'valor' && a.tipo === 'valor'
     };
     const regla = base.resultado === 'igual' ? undefined : reglaDe(base);
     comparaciones.push({ ...base, regla: regla?.id });
@@ -211,9 +293,11 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
   const clientesAdmin = clientes.get('admin');
   const faltan = clientesAdmin ? sinProbar(clientesAdmin.api, pasos) : ['(sin cliente)'];
   const nuevas = comparaciones.filter(c => c.resultado !== 'igual' && !c.regla);
+  const huecos = sinLograr(comparaciones).filter(x => !SOLO_RECHAZOS.some(r => r.test(x)));
+  for (const h of huecos) avisar('SIN LOGRAR ' + h);
   return {
-    aprobado: nuevas.length === 0 && faltan.length === 0,
-    markdown: resumen(comparaciones, faltan),
+    aprobado: nuevas.length === 0 && faltan.length === 0 && huecos.length === 0,
+    markdown: resumen(comparaciones, faltan, huecos),
     sinProbar: faltan,
     comparaciones
   };
@@ -222,7 +306,11 @@ export async function correr(e: Entrada, avisar: (t: string) => void): Promise<I
 const GRUPOS: readonly Grupo[] = ['lectura', 'requerimientos', 'planes', 'sistema_cuentas'];
 const clase = (id: string | undefined) => REGLAS.find(r => r.id === id)?.clase;
 
-export function resumen(cs: readonly Comparacion[], faltan: readonly string[]): string {
+export function resumen(
+  cs: readonly Comparacion[],
+  faltan: readonly string[],
+  huecos: readonly string[] = []
+): string {
   const cuantas = (f: (c: Comparacion) => boolean) => cs.filter(f).length;
   const celda = (s: string) => recortar(s).replace(/\|/g, '\\|').replace(/\s+/g, ' ');
   const filas = GRUPOS.map(g => {
@@ -235,7 +323,7 @@ export function resumen(cs: readonly Comparacion[], faltan: readonly string[]): 
   return [
     '## B-51 · Paridad de los dos caminos de la 3.0',
     '',
-    `${cs.length} comparaciones; ${cuantas(c => c.resultado === 'igual')} iguales (respuesta y efecto); **${nuevas.length} diferencias sin explicar**. Métodos de datos/api sin probar: ${faltan.length ? faltan.join(', ') : 'ninguno'}.`,
+    `${cs.length} comparaciones; ${cuantas(c => c.resultado === 'igual')} iguales (respuesta y efecto); **${nuevas.length} diferencias sin explicar**. Métodos de datos/api sin probar: ${faltan.length ? faltan.join(', ') : 'ninguno'}. Pasos que nadie logró: ${huecos.length ? huecos.join('; ') : 'ninguno'}.`,
     '',
     '| Grupo | Comparaciones | Cambiaron la base | Iguales | Toleradas | Abiertas | Sin explicar |',
     '|---|---|---|---|---|---|---|',

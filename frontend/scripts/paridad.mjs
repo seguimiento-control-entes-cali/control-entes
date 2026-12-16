@@ -21,6 +21,7 @@ const { correr } = await vite.ssrLoadModule('/pruebas/paridad/ejecutar.ts');
 const informe = await correr(JSON.parse(fs.readFileSync(entrada, 'utf8')), t => console.log(t));
 fs.writeFileSync(salida, JSON.stringify(informe, null, 1));
 if (resumen) fs.appendFileSync(resumen, informe.markdown);
-console.log(informe.markdown);
+// Se espera a que salga todo: process.exit corta lo que quede en la tubería
+await new Promise(listo => process.stdout.write(informe.markdown + '\n', listo));
 await vite.close();
 process.exit(informe.aprobado ? 0 : 1); // los clientes de supabase-js dejan relojes activos
