@@ -81,6 +81,7 @@ MENSAJE_AVANCE_NO_EXISTE: Final = "El avance no existe"
 # Textos propios del backend
 MENSAJE_DOCUMENTO_NO_EXISTE: Final = "El documento no existe"
 MENSAJE_SOLO_EN_PAPELERA: Final = "Solo se borra definitivamente un documento que está en la papelera"
+MENSAJE_PURGA_INCOMPLETA: Final = "El documento se quitó de la lista, pero no se pudo borrar su archivo."
 MENSAJE_RUTA_INVALIDA: Final = "La ruta del archivo no es válida"
 MENSAJE_ARCHIVO_NO_EXISTE: Final = "El archivo no existe o no tiene permiso para verlo"
 
@@ -383,7 +384,11 @@ class AlmacenPlanes(Protocol):
         ...
 
     async def descartar(self, deposito: Deposito, ruta: str) -> bool:
-        """Intenta borrar un archivo que no quedó registrado o se purgó. Nunca falla: si no pudo, lo anota."""
+        """Intenta borrar un archivo que no quedó registrado. Nunca falla: si no pudo, lo anota."""
+        ...
+
+    async def borrar_purgado(self, deposito: Deposito, ruta: str) -> None:
+        """Borra el archivo de una ficha YA purgada. Si el depósito falla, lo anota y responde 503 (no se calla)."""
         ...
 
     async def descargar(self, deposito: Deposito, ruta: str) -> bytes | None: ...

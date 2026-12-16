@@ -233,46 +233,6 @@ export const REGLAS: readonly Regla[] = [
     motivo:
       'Leer un archivo sin registrar la descarga: el backend solo se lo permite al Super administrador, el único que tiene esa pantalla (Configuración)'
   },
-  // ---------- Defectos del camino de hoy que el backend no tiene ----------
-  {
-    id: 'D-01',
-    clase: 'directo',
-    operacion: TODAS,
-    resultado: 'silencio',
-    api: /^\[(sin_permiso|cuenta_inactiva|otro)\] /,
-    motivo:
-      'El directo da por guardado o borrado lo que la RLS no dejó tocar; el backend avisa que no se pudo'
-  },
-  {
-    id: 'D-02',
-    clase: 'directo',
-    operacion: /^(requerimientos\.cerrar|planes\.(reportar|cargarPlanFirmado|subirDocumento))$/,
-    resultado: ['huerfano', 'contrato'],
-    ruta: ARCHIVO_SUELTO,
-    motivo:
-      'Al rechazarse la operación, el directo deja el PDF suelto en el depósito; el backend no lo sube o lo borra'
-  },
-  {
-    id: 'D-03',
-    clase: 'directo',
-    operacion: /^planes\.purgarDocumento$/,
-    detalle: /^sin pasar por la papelera$/,
-    resultado: 'grave',
-    directo: /^vacío$/,
-    api: solo('[otro] Solo se borra definitivamente un documento que está en la papelera'),
-    ruta: ARCHIVO_SUELTO,
-    motivo: 'El directo borra el archivo aunque la base no borre la ficha; el backend lo rechaza'
-  },
-  {
-    id: 'D-04',
-    clase: 'directo',
-    operacion: /^cruces\.(temasManuales|revisiones)$/,
-    detalle: /^con más de 1000 /,
-    resultado: 'valor',
-    directo: /^responde 1000$/,
-    api: /^responde 11\d\d$/, // el escenario agrega 1100
-    motivo: 'El directo se corta en 1000 filas (tope de la API de Supabase); el backend las trae todas'
-  },
   // ---------- Abiertas: hay que resolverlas antes de encender el grupo ----------
   {
     id: 'A-01',

@@ -51,6 +51,9 @@ class AlmacenFalso:
     async def subir(self, deposito: Deposito, ruta: str, contenido: bytes, tipo: str) -> None:
         self.subidos[(deposito, ruta)] = contenido
 
+    async def borrar_purgado(self, deposito: Deposito, ruta: str) -> None:
+        raise AssertionError("cargar el plan firmado no purga")
+
     async def descartar(self, deposito: Deposito, ruta: str) -> bool:
         self.descartados.append((deposito, ruta))
         return True

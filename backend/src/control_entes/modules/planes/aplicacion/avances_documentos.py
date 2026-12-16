@@ -23,8 +23,8 @@ dependencia, 29:119-129; al admin y a control interno no les cambia nada porque 
 borrar el archivo (solo el admin puede: ``archivo_borrar``, 20:169-170; si no, queda anotado).
 
 **Purgar** (como ``index.ts:769-773`` pero en orden seguro): primero se borra la fila (solo admin y solo en la papelera,
-``archivo_doc_purgar``); SOLO si se borró, se borra el archivo. La 3.0 borra el archivo del depósito aunque la fila no
-se haya borrado (``remove`` va después sin revisar cuántas filas cambió): hallazgo anotado en B36_PLANES §4.
+``archivo_doc_purgar``); SOLO si se borró, se borra el archivo. Si el depósito falla, se responde 503: la 3.0 repite la
+purga por Supabase directo, donde la ficha ya no está y solo termina de borrar el archivo.
 """
 
 from __future__ import annotations
@@ -204,11 +204,11 @@ async def mover_documento(repositorio: RepositorioAvancesDocumentos, documento_i
 async def purgar_documento(
     repositorio: RepositorioAvancesDocumentos, almacen: AlmacenPlanes, documento_id: str
 ) -> None:
-    """Borra la fila y, SOLO si se borró, el archivo (ver el docstring del módulo)."""
+    """Borra la fila y, SOLO si se borró, el archivo; 503 si el depósito falla (ver el docstring del módulo)."""
     resultado, ruta = await repositorio.purgar_documento(documento_id)
     _segun(resultado)
     if ruta is not None:
-        await almacen.descartar(DEPOSITO_ARCHIVO, ruta)
+        await almacen.borrar_purgado(DEPOSITO_ARCHIVO, ruta)
 
 
 async def inventario(repositorio: RepositorioAvancesDocumentos) -> list[ArchivoInventario]:

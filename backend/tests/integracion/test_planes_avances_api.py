@@ -29,6 +29,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from control_entes.core.almacen import AlmacenNoDisponible
 from control_entes.core.bd import crear_pool
 from control_entes.core.transacciones import TransaccionesDeUsuario
 from control_entes.main import crear_app
@@ -43,6 +44,7 @@ from control_entes.modules.planes.dominio.avances_documentos import (
     MENSAJE_PDF_GRANDE,
     MENSAJE_PDF_INVALIDO,
     MENSAJE_PLAN_EN_FORMULACION,
+    MENSAJE_PURGA_INCOMPLETA,
     MENSAJE_SOLO_EN_PAPELERA,
     AvanceRecibido,
 )
@@ -540,6 +542,31 @@ async def test_papelera_y_purgar_solo_admin_y_solo_en_papelera(e: Entorno) -> No
     assert not e.storage.contiene("archivo", ruta)
     _error(await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin")), 404, MENSAJE_DOCUMENTO_NO_EXISTE)
     _error(await e.cliente.patch(f"{API}/documentos/{doc}", json={"papelera": True}, headers=e.h("ci")), 404)
+
+
+async def test_purgar_avisa_si_el_deposito_falla_y_no_da_error_si_el_archivo_ya_no_estaba(
+    e: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Con 503 la 3.0 repite por Supabase directo y termina de borrar el archivo (datos/api/combinar.ts)."""
+
+    async def _caido(*_a: object, **_k: object) -> bool:
+        raise AlmacenNoDisponible("El depósito no responde.")
+
+    async def _no_estaba(*_a: object, **_k: object) -> bool:
+        return False
+
+    for borrar, estado in ((_caido, 503), (_no_estaba, 204)):
+        r = await _subir(e, "ci", PE, "Oficio ficticio.pdf")
+        assert r.status_code == 201, r.text
+        doc = r.json()["id"]
+        await e.cliente.patch(f"{API}/documentos/{doc}", json={"papelera": True}, headers=e.h("admin"))
+        monkeypatch.setattr(e.storage, "borrar", borrar)
+        r = await e.cliente.delete(f"{API}/documentos/{doc}", headers=e.h("admin"))
+        assert r.status_code == estado, r.text
+        if estado == 503:
+            assert r.json()["detail"] == MENSAJE_PURGA_INCOMPLETA
+        assert await _documento(e, doc) is None
+        monkeypatch.undo()
 
 
 # --- inventario y descarga -----------------------------------------------------------------------------------------
