@@ -28,11 +28,16 @@ podía escribir su causa ni sus acciones.
 - **Editar hallazgo:** se asigna o cambia en borrador o devuelto. Enviado o validado, el campo se ve bloqueado y explica por qué.
 - **Cambio con trabajo hecho:** antes de guardar se muestra qué pasa con el análisis y las acciones, y se pide confirmación.
   Control Interno decide con una casilla (marcada) si las acciones de la dependencia anterior pasan a la nueva. Las de otras
-  dependencias no se tocan. Las acciones se guardan primero: si una falla, el hallazgo no cambia y se puede repetir.
+  dependencias no se tocan. Son varias escrituras seguidas, no una sola transacción: van primero las acciones y al final el
+  hallazgo. Si algo falla, el hallazgo no cambió y la aplicación devuelve las acciones a su dependencia; si tampoco puede
+  (sin conexión), avisa que quedó a medias y que al guardar otra vez termina el cambio. Los avances ya reportados no se
+  tocan: conservan la dependencia que los reportó (`13:218`), y solo hay avances en hallazgos validados, donde la
+  dependencia ya no cambia.
 - **Encontrar los pendientes:** cada hallazgo sin dependencia muestra «Sin dependencia asignada», la cabecera del plan dice
   cuántos hay y el filtro «Sin dependencia asignada» los encuentra aunque no tengan acciones.
 - **Importar Excel:** el formato trae la dependencia en cada acción. Si todas las de un hallazgo son de la misma, el hallazgo
-  queda a su nombre. Si son de varias, queda vacío. En el PDF se elige por hallazgo, como siempre.
+  queda a su nombre. Si son de varias, o alguna no tiene, queda vacío. La ventana lo avisa, porque en un
+  plan ya suscrito no se puede corregir después. En el PDF se elige por hallazgo, como siempre.
 - **Dependencia y alcalde:** ven el nombre de la dependencia; no tienen la ventana para cambiarlo.
 
 El backend acepta `dependencia_id` en `POST /planes/hall` (obligatorio en el cuerpo; admite nulo, como la base) y en
@@ -47,8 +52,10 @@ importado en un plan ya suscrito. Además, en ese estado la dependencia tampoco 
 En un plan en ejecución lo que cuenta para trabajar es la dependencia de cada **acción**: con ella la dependencia ve el
 hallazgo y reporta avances.
 
-Los 5 hallazgos de producción están en planes en ejecución. Su estado de formulación está **por verificar** con esta consulta
-(solo lectura):
+Los 5 hallazgos de producción sin dependencia están **validados** y sus 7 acciones sí tienen dependencia, una sola por
+hallazgo (lectura del coordinador en producción, 16-dic-2026). Nadie está bloqueado: cada dependencia ve su hallazgo y reporta
+sus avances. Lo que falta es solo el dato del hallazgo, y completarlo exige el cambio propuesto abajo. Consulta de solo
+lectura para repetir la comprobación:
 
 ```sql
 select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, h.dependencia_id, h.dependencia_texto,
@@ -61,9 +68,6 @@ select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, h.dependen
  group by p.ejercicio, p.estado, h.id
  order by 1, 3;
 ```
-
-- En **borrador** o **devuelto**: Control Interno los asigna con la ventana del hallazgo.
-- En **validado**: hace falta el cambio propuesto abajo.
 
 ### Propuesta de script (sin hacer ni probar)
 

@@ -475,6 +475,8 @@ export function VentanaHallazgo({
     .sort((x, y) => x.nombre.localeCompare(y.nombre));
   const accionesH = h ? d.acciones.filter(a => a.hallazgo_id === h.id) : [];
   const siguen = h ? accionesDeLaDependencia(h, accionesH) : [];
+  // Las que ya están a nombre de la nueva dependencia no son «de otras»
+  const deOtras = accionesH.filter(a => !siguen.includes(a) && a.dependencia_id !== depNueva).length;
   const tieneAnalisis = !!h && !!(h.causa_metodo || txt(h.causa_raiz));
   // Lo que pasa con lo ya trabajado si se cambia la dependencia (se muestra antes de guardar y se confirma)
   const efectos: string[] = [];
@@ -486,16 +488,29 @@ export function VentanaHallazgo({
       efectos.push(`${nombreDep(depAntes)} ya no podrá formular este hallazgo.`);
     if (siguen.length && (depNueva == null || !pasarAcciones))
       efectos.push(
-        `Las acciones ya escritas (${siguen.length}) se quedan como están: solo su dependencia actual las puede cambiar.`
+        depAntes == null
+          ? `Las acciones ya escritas (${siguen.length}) siguen sin dependencia: ninguna las podrá cambiar.`
+          : `Las acciones ya escritas (${siguen.length}) se quedan como están: solo su dependencia actual las puede cambiar.`
       );
     if (siguen.length && depNueva != null && pasarAcciones)
       efectos.push(`Las acciones ya escritas (${siguen.length}) pasan a ${nombreDep(depNueva)}.`);
-    if (accionesH.length > siguen.length)
-      efectos.push(
-        `Las acciones de otras dependencias (${accionesH.length - siguen.length}) siguen a nombre de ellas.`
-      );
+    if (deOtras) efectos.push(`Las acciones de otras dependencias (${deOtras}) siguen a nombre de ellas.`);
   }
-  const hayTrabajo = tieneAnalisis || accionesH.length > 0;
+  const advertir = efectos.length > 0 && (tieneAnalisis || accionesH.length > 0 || depNueva == null);
+  /** Si el hallazgo no alcanzó a cambiar, las acciones vuelven a su dependencia. Devuelve false si no se pudo. */
+  const devolverAcciones = async (pasadas: readonly Accion[]) => {
+    if (!h || !pasadas.length) return true;
+    try {
+      // Con la respuesta perdida el cambio pudo quedar guardado: se mira antes de devolver nada
+      const real = (await planes.datos()).hallazgos.find(x => x.id === h.id);
+      if (real && real.dependencia_id !== depNueva)
+        for (const a of pasadas)
+          await planes.guardar('acc', { dependencia_id: a.dependencia_id ?? null }, a.id);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const guardar = async () => {
     const cu = txt(cuantia);
     const o: Record<string, unknown> = {
@@ -521,10 +536,9 @@ export function VentanaHallazgo({
         'error'
       );
     if (
-      cambiaDep &&
-      (hayTrabajo || depNueva == null) &&
+      advertir &&
       !window.confirm(
-        `¿Cambiar la dependencia responsable del hallazgo ${h.numero}?\n\n• ${efectos.join('\n• ')}`
+        `¿Cambiar la dependencia responsable del hallazgo ${h?.numero}?\n\n• ${efectos.join('\n• ')}`
       )
     )
       return;
@@ -532,16 +546,27 @@ export function VentanaHallazgo({
     if (!h || cambiaDep) o.dependencia_id = depNueva;
     if (!h) o.orden = d.hallazgos.filter(x => x.plan_id === planId).length + 1;
     setOcupado(true);
+    const pasadas: Accion[] = [];
     try {
-      // Primero las acciones: si una falla, el hallazgo no cambia y se puede guardar otra vez
+      // Son varias escrituras seguidas (no una sola transacción). Primero las acciones: si algo falla, el hallazgo no
+      // cambió, las acciones vuelven a su dependencia y se puede guardar otra vez
       if (cambiaDep && depNueva != null && pasarAcciones)
-        for (const a of siguen) await planes.guardar('acc', { dependencia_id: depNueva }, a.id);
+        for (const a of siguen) {
+          pasadas.push(a);
+          await planes.guardar('acc', { dependencia_id: depNueva }, a.id);
+        }
       await planes.guardar('hall', o, h?.id ?? null);
       avisar(h ? 'Hallazgo actualizado' : 'Hallazgo agregado', 'ok');
       await refrescar();
       alCerrar();
     } catch (er) {
-      avisar((er as Error).message, 'error');
+      const aviso = (er as Error).message;
+      avisar(
+        (await devolverAcciones(pasadas))
+          ? aviso
+          : `Algunas acciones pudieron quedar a nombre de ${nombreDep(depNueva)}: guarde otra vez para terminar el cambio. ${aviso}`,
+        'error'
+      );
       setOcupado(false);
       if (cambiaDep) await refrescar();
     }
@@ -589,8 +614,8 @@ export function VentanaHallazgo({
       {h && depAntes == null && h.dependencia_texto && (
         <div className="hint">En el informe figura: {h.dependencia_texto}</div>
       )}
-      {cambiaDep && (hayTrabajo || depNueva == null) && (
-        <div className="pm-note y" role="note" style={{ marginBottom: 8 }}>
+      {advertir && (
+        <div className="pm-note y" role="status" style={{ marginBottom: 8 }}>
           <b>Antes de cambiar la dependencia:</b>
           {efectos.map(x => (
             <div key={x}>{x}</div>

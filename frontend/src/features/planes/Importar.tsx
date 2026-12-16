@@ -463,6 +463,12 @@ export function VentanaImportar({
           )}
           <div className="field" hidden={!!imp.desdePdf}>
             <label>Dependencia responsable de cada acción</label>
+            {depPropia == null && !imp.desdePdf && (
+              <div className="hint">
+                Si todas las acciones de un hallazgo son de la misma dependencia, el hallazgo también queda a
+                su nombre. Revíselo antes de importar: en un plan ya suscrito no se puede cambiar después.
+              </div>
+            )}
             <div className="pm-imp-all">
               <span className="muted" style={{ fontSize: '.78rem' }}>
                 Asignar a todas las que están sin asignar:

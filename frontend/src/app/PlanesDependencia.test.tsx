@@ -82,13 +82,16 @@ describe.each(['control.interno.demo@cali.gov.co', 'admin.demo@cali.gov.co'])('%
     expect([dep.value, dep.disabled]).toEqual([SALUD, true]);
     expect(v.getByText(/ya está enviado a Control Interno/)).toBeTruthy();
     cleanup();
-    await entrar(correo, EN_EJECUCION);
+    const otros = await entrar(correo, EN_EJECUCION);
+    const espia = vi.spyOn(otros.planes, 'guardar');
     ({ v, dep } = await editar('1'));
     expect(dep.disabled).toBe(true);
     expect(v.getByText(/ya está validado/)).toBeTruthy();
     poner(v.getByLabelText('Efecto'), 'Efecto corregido');
     guardar(v);
     expect(await screen.findByText('Hallazgo actualizado')).toBeTruthy();
+    // Sin cambiarla no se envía: una ventana abierta hace rato no pisa la que haya puesto otra persona
+    expect(espia.mock.calls.map(c => 'dependencia_id' in c[1])).toEqual([false]);
   });
 });
 
@@ -124,6 +127,57 @@ describe('cambio con trabajo de otra dependencia', () => {
     confirmar.mockReturnValue(true);
     guardar(v);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await estado(datos)).toEqual([OTRA, OTRA]);
+  });
+  it('si la base rechaza el hallazgo, las acciones vuelven a su dependencia y se puede guardar otra vez', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await devuelto();
+    const { v, dep } = await editar('2');
+    poner(dep, OTRA);
+    const real = datos.planes.guardar.bind(datos.planes);
+    const espia = vi.spyOn(datos.planes, 'guardar').mockImplementation(async (tipo, o, id) => {
+      if (tipo === 'hall') throw new Error('RECHAZO DE PRUEBA');
+      return real(tipo, o, id);
+    });
+    guardar(v);
+    expect(await screen.findByText('RECHAZO DE PRUEBA')).toBeTruthy();
+    expect(await estado(datos)).toEqual([SALUD, SALUD]);
+    // Sin poder devolverlas, se avisa que quedó a medias y al repetir termina el cambio
+    let n = 0;
+    espia.mockImplementation(async (tipo, o, id) => {
+      if (++n > 1) throw new Error('SIN RED');
+      return real(tipo, o, id);
+    });
+    await waitFor(() =>
+      expect((v.getByRole('button', { name: /Guardar/ }) as HTMLButtonElement).disabled).toBe(false)
+    );
+    guardar(v);
+    expect(await screen.findByText(/guarde otra vez para terminar el cambio/)).toBeTruthy();
+    expect(await estado(datos)).toEqual([SALUD, OTRA]);
+    espia.mockRestore();
+    await waitFor(() =>
+      expect((v.getByRole('button', { name: /Guardar/ }) as HTMLButtonElement).disabled).toBe(false)
+    );
+    // Las que ya pasaron son de la nueva dependencia: no se anuncian como «de otras»
+    await waitFor(() => expect(v.queryByText(/Las acciones ya escritas/)).toBeNull());
+    expect(v.queryByText(/de otras dependencias/)).toBeNull();
+    guardar(v);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await estado(datos)).toEqual([OTRA, OTRA]);
+  });
+  it('si el hallazgo sí quedó guardado y se perdió la respuesta, las acciones no se devuelven', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await devuelto();
+    const { v, dep } = await editar('2');
+    poner(dep, OTRA);
+    const real = datos.planes.guardar.bind(datos.planes);
+    vi.spyOn(datos.planes, 'guardar').mockImplementation(async (tipo, o, id) => {
+      const r = await real(tipo, o, id);
+      if (tipo === 'hall') throw new Error('RESPUESTA PERDIDA');
+      return r;
+    });
+    guardar(v);
+    expect(await screen.findByText('RESPUESTA PERDIDA')).toBeTruthy();
     expect(await estado(datos)).toEqual([OTRA, OTRA]);
   });
   it('se puede dejar las acciones a nombre de la dependencia anterior', async () => {
