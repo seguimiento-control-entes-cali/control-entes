@@ -32,6 +32,7 @@ El script 42 está en el repositorio pero no en `supabase/00_instalar_todo.sql`:
 | 11 | **Backend:** el borrado definitivo respondía 204 aunque el depósito fallara | Responde 503; la 3.0 repite por Supabase y termina de borrar el archivo. Con prueba |
 | 12 | **Backend:** quitar un tema o una revisión no miraba si se quitó | Si sigue ahí, 403. Con prueba. Por la API no se alcanzaba: la ruta ya niega esos roles |
 | 13 | **Backend:** crear una acción en un hallazgo ajeno daba un texto engañoso | La misma frase de la 3.0 |
+| 14 | La comparación fallaba a veces sin defecto: Storage lee el reloj dos veces y un enlace de 300 s podía salir de 301 | Se admite 1 segundo exacto; 2 ya fallan, con prueba |
 
 Sobre el cierre: el backend **sí** revisa el estado antes de subir el PDF (`modules/requerimientos/aplicacion/casos.py:84-97`: existe, no está
 cerrado, ORFEO, fechas y PDF). Solo queda la carrera entre dos personas a la vez, igual que en el directo.

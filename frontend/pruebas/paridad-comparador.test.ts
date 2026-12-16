@@ -64,6 +64,10 @@ describe('Comparador: lo que NO deja pasar', () => {
     expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', 300, 107))).toEqual([]);
     expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'b.pdf', 300))).toHaveLength(1);
     expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', 120))).toHaveLength(1);
+    // Storage lee el reloj dos veces: 1 s de más es el cambio de segundo; 2 s, otra duración
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 301), enlace(2, 'a.pdf', 300))).toEqual([]);
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', 302))).toHaveLength(1);
+    expect(nuevo().comparar(enlace(1, 'a.pdf', 300), enlace(2, 'a.pdf', NaN))).toHaveLength(1);
   });
 });
 

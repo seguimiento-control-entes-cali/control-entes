@@ -244,15 +244,22 @@ export class Comparador {
     return this.reciente(leer(d)) && this.reciente(leer(a)) ? null : 'hora distinta';
   }
 
-  /** Enlaces firmados: mismo archivo y misma duración (la firma y la hora dependen de cada servidor). */
+  /**
+   * Enlaces firmados: mismo archivo y misma duración (la firma y la hora dependen de cada servidor). Storage lee el reloj
+   * dos veces (inicio y vencimiento): si en medio cambia el segundo, dura 1 s más. Se admite ese segundo y nada más.
+   */
   private enlace(d: string, a: string): string | null {
     try {
       const leer = (t: string) => {
         const { iat, exp, ...resto } = JSON.parse(base64(t.split('.')[1] ?? '')) as Record<string, unknown>;
-        return { ...resto, dura: Number(exp) - Number(iat) };
+        return { resto, dura: Number(exp) - Number(iat) };
       };
+      const x = leer(d),
+        y = leer(a);
       const salida: Diferencia[] = [];
-      this.recorrer('', leer(d), leer(a), salida);
+      this.recorrer('', x.resto, y.resto, salida);
+      if (!(Math.abs(x.dura - y.dura) <= 1))
+        salida.push({ ruta: 'dura', directo: x.dura, api: y.dura, motivo: '' });
       return salida.length ? `enlace firmado distinto: ${salida.map(x => x.ruta).join(', ')}` : null;
     } catch {
       return 'enlace firmado ilegible';
