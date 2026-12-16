@@ -10,7 +10,8 @@ No enciende nada: no toca Supabase, Render ni `configuracion.json`, y no usa sec
 
 Corrida de referencia: [Actions 49744489426](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/49744489426), 16-dic-2026.
 
-**1.496 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos.
+**1.496 comparaciones: 0 diferencias sin explicar.** Todos los métodos de `datos/api` probados; ningún paso se quedó solo en rechazos
+(salvo `probarResumen`, cuyo doble simula a propósito el fallo del correo).
 
 | Grupo | Comparaciones | Cambiaron la base | Iguales | Aceptadas (§4) | Defecto del camino de hoy (§4) | Abiertas (§5) |
 |---|---|---|---|---|---|---|
