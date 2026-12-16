@@ -458,7 +458,7 @@ for (const [nombre, sin] of [
   await d.exec(`alter table storage.objects add column created_at timestamptz not null default now() - interval '3 days',
     add column metadata jsonb default '{"size": 2048}'`);
   const objeto = (dep, ruta, quien) => d.query('insert into storage.objects (bucket_id, name, owner) values ($1, $2, $3)', [dep, ruta, U[quien][0]]);
-  for (const r of ['2026/cerrado_1.pdf', '2026/suelto_2.pdf', '2026/reciente_3.pdf', '2026/descargado_4.pdf', `pm/${PLAN}/avance_5.pdf`, `pm/${OTRO}/eliminado_6.pdf`]) {
+  for (const r of ['2026/cerrado_1.pdf', '2026/suelto_2.pdf', '2026/reciente_3.pdf', '2026/descargado_4.pdf', '2026/cambiado_8.pdf', `pm/${PLAN}/avance_5.pdf`, `pm/${OTRO}/eliminado_6.pdf`]) {
     await objeto('soportes', r, 'secA');
   }
   for (const r of ['vigente', 'papelera', 'plan_firmado_7', 'borrado', 'suelto']) await objeto('archivo', `${PLAN}/${r}.pdf`, 'ci');
@@ -477,6 +477,11 @@ for (const [nombre, sin] of [
         from unnest(array['vigente', 'papelera', 'plan_firmado_7', 'borrado']) x;
     delete from public.pm_avances where plan_id = '${OTRO}'; delete from public.pm_planes where id = '${OTRO}';
     delete from public.archivo_documentos where path = '${PLAN}/borrado.pdf';
+    -- una ruta reemplazada cuyo registro inicial no quedó en la auditoría: solo se ve en el «de» del cambio
+    alter table public.requerimientos disable trigger user;
+    update public.requerimientos set soporte_path = '2026/cambiado_8.pdf' where id = '${REQ}';
+    alter table public.requerimientos enable trigger user;
+    update public.requerimientos set soporte_path = '2026/cerrado_1.pdf' where id = '${REQ}';
     select set_config('pm.interno', '', false), set_config('req.interno', '', false);
     begin; select set_config('request.jwt.claim.sub', '${U.secA[0]}', true);
     insert into public.descargas (deposito, ruta) values ('soportes', '2026/descargado_4.pdf'); commit;`);
@@ -489,7 +494,8 @@ for (const [nombre, sin] of [
       'suelto_2.pdf': 'suelto',
       'reciente_3.pdf': 'reciente: esperar',
       'descargado_4.pdf': 'conservar: lo descargaron',
-      'eliminado_6.pdf': 'conservar: tuvo registro'
+      'eliminado_6.pdf': 'conservar: tuvo registro',
+      'cambiado_8.pdf': 'conservar: tuvo registro'
     },
     'clasifica cada archivo sin registro y no lista los registrados, los de la papelera ni los de otros depósitos'
   );
