@@ -390,7 +390,7 @@ instructivo de SIRECI (por verificar).
 | PM_01 dirección técnica responsable | `pm_planes.direccion_tecnica` (19:16) | Sí |
 | PM_01 firmas (rep. legal, ordenador del gasto) | `representante_legal`, `ordenador_gasto` (13:26-27); 43: `suscrito_nombre`, `suscrito_cargo` | Sí con el 43 |
 | F14 propósito, actividades, unidad, cantidad, fecha inicio, plazo en semanas, área | `proposito`, `actividad`, `unidad_medida`, `cantidad`, `fecha_inicio` (13:68-75); semanas calculadas | Sí |
-| F14.1 avance físico, % avance, PLAI, PLAVI, PAAVI, observaciones | Calculados de `pm_avances` (`planes-exportar.ts:560-610`) | Sí |
+| F14.1 avance físico, % avance, PLAI, PLAVI, PAAVI, observaciones | Calculados de `pm_avances` (`planes-exportar.ts:560-597`) | Sí |
 | F14 correo del representante legal | No existe columna (la exportación deja «Correo electrónico:» vacío, `planes-exportar.ts:540-543`) | **Falta** (bajo) |
 | Evaluación de la Contraloría por hallazgo y puntaje del plan | `eval_cgsc*` (28:42-46), `puntaje_cgsc` (28:45) | Sí |
 | Prórrogas e informes semestrales | `pm_prorrogas` (20:76-96), `pm_informes_avance` (20:226-245) | Sí (CGSC); CGR ver M-6 |

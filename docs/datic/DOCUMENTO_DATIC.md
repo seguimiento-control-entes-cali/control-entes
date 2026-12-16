@@ -482,7 +482,7 @@ Dependencias de **desarrollo** (no van en la app):
 **Dependencias indirectas que también van dentro del contenedor** (las traen FastAPI, Pydantic, Starlette y uvicorn, según el
 árbol de `backend/uv.lock`): anyio 4.16.0, idna 3.20, typing-extensions 4.16.0, typing-inspection 0.4.5, annotated-types 0.8.0,
 annotated-doc 0.0.7, click 8.5.1, h11 0.16.0 y **opentelemetry-api 1.45.3** (la declara FastAPI 0.165.0) (`backend/uv.lock:172-190`,
-`:410-425`, `:545-558`, `:610-612`). Licencias según sus metadatos: MIT (anyio, typing-inspection, annotated-types,
+`:410-425`, `:545-558`, `:597-612`). Licencias según sus metadatos: MIT (anyio, typing-inspection, annotated-types,
 annotated-doc, h11), BSD-3-Clause (idna, click), PSF-2.0 (typing-extensions) y Apache-2.0 (opentelemetry-api).
 
 Solo de desarrollo y pruebas (`backend/pyproject.toml:12-23`): pytest 9.2.0 (MIT), PyJWT 2.15.1 (MIT), ruff 0.17.6 (MIT),

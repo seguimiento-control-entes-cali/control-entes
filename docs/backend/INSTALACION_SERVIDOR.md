@@ -59,7 +59,7 @@
 ## 3. Variables de entorno
 
 El backend lee el entorno en un solo lugar: `main.py:291-292` (`Config.desde_entorno` y `ConfigAuth.desde_entorno`).
-Son **22 variables `CE_*`**: 12 en `backend/src/control_entes/core/config.py:27-63` y 10 en
+Son **32 variables `CE_*`** (9 son del monitor, [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) §5): 22 en `backend/src/control_entes/core/config.py:27-63` y 10 en
 `backend/src/control_entes/core/auth_config.py:26-35`. Todas están en `backend/.env.example` con su explicación.
 **Nunca** se escriben valores secretos en el repositorio.
 

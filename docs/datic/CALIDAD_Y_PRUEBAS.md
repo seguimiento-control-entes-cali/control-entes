@@ -38,7 +38,7 @@ Comandos de conteo (solo lectura), con su resultado al final:
 # Raíz: archivos de prueba
 git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l   # 40
 # Frontend: archivos y casos escritos
-git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l   # 113
+git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l   # 114
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | tr '\n' '\0' \
   | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 563
 # Backend: archivos y funciones de prueba
