@@ -314,6 +314,7 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | AD-33, AD-34, AD-36, AD-39 y AD-40: un solo formato de fecha, datos de las subidas en el cuerpo, tope general de peticiones por persona, manual de archivos sin registro y nombres de rutas de planes | `fix/backend-ad33-40` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #194 (AD-33, AD-34, AD-36 y AD-40): evasión y bloqueo del tope, subidas en el cuerpo, formas anteriores de la 3.0 y mutaciones propias | `fix/backend-ad33-40` (PR #194) |
 | 16-dic-2026 | Implementador | Opus | Pantalla para completar la dependencia de un hallazgo validado que no la tiene (script 55) | `feat/completar-dependencia-validado` |
+| 16-dic-2026 | Validador | Opus | Validar el PR #197 (completar la dependencia de un hallazgo validado): roles, opciones frente a la regla de la base, comprobación de lo guardado, confirmación, celular y mutaciones propias; corrigió los casos sin conexión, ventana cerrada a medias y lista sin cargar | `feat/completar-dependencia-validado` (PR #197) |
 
 ## Excluido (no es de este proyecto)
 

@@ -3,7 +3,7 @@
 // src/js/19-planes-de-mejoramiento.js). Mismos campos, validaciones y mensajes. Mismo HTML y clases (row2, field,
 // pm-ctx, pm-info, pm-quote, pm-checks, pm-note).
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { textoCorto } from '../../dominio/actividad';
 import { formatoFechaHora } from '../../dominio/auditoria';
 import { fechaColombia } from '../../dominio/fechas';
@@ -695,6 +695,14 @@ export function VentanaCompletarDependencia({
   const avisar = useAvisos();
   const [elegida, setElegida] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Si la persona cierra esta ventana mientras se guarda y abre otra, al terminar no se le cierra la nueva
+  const abierta = useRef(false);
+  useEffect(() => {
+    abierta.current = true;
+    return () => {
+      abierta.current = false;
+    };
+  }, []);
   // Lo que hay ahora, no lo que había al abrir: otra persona pudo completarla mientras tanto
   const h = d.hallazgos.find(x => x.id === hallazgo.id) ?? hallazgo;
   const conAcciones = d.acciones.some(a => a.hallazgo_id === h.id);
@@ -707,7 +715,7 @@ export function VentanaCompletarDependencia({
     if (!nueva) return avisar('Elija la dependencia responsable del hallazgo', 'error');
     if (
       !window.confirm(
-        `¿Asignar el hallazgo ${h.numero} a ${nueva.nombre}?\n\nEs definitivo: después nadie podrá cambiar la dependencia desde la aplicación.`
+        `¿Asignar el hallazgo ${h.numero} a ${nueva.nombre}?\n\n«${textoCorto(h.descripcion, 120)}»\n\nEs definitivo: después nadie podrá cambiar la dependencia desde la aplicación.`
       )
     )
       return;
@@ -722,18 +730,22 @@ export function VentanaCompletarDependencia({
     // Se mira lo que quedó en la base: con la respuesta perdida pudo guardarse, y sin error pudo no guardarse
     await refrescar();
     const q = cliente.getQueryState<DatosPlanes>(['planes']);
-    const real = q?.status === 'success' ? q.data?.hallazgos.find(x => x.id === h.id) : undefined;
+    // Sin conexión, o si ya se pasó a otra pantalla, los planes no se vuelven a leer: siguen los de antes, por renovar
+    const leido = q?.status === 'success' && !q.isInvalidated;
+    const real = leido ? q.data?.hallazgos.find(x => x.id === h.id) : undefined;
     if (real && real.dependencia_id === nueva.id) {
       avisar(`Hallazgo ${h.numero} asignado a ${nueva.nombre}`, 'ok');
-      return alCerrar();
+      if (abierta.current) alCerrar();
+      return;
     }
-    avisar(
-      error ||
-        (real
-          ? 'La dependencia no quedó guardada. Intente de nuevo.'
-          : 'No se pudo comprobar si la dependencia quedó guardada. Vuelva a cargar los planes y revise el hallazgo.'),
-      'error'
-    );
+    if (leido) avisar(error || 'La dependencia no quedó guardada. Intente de nuevo.', 'error');
+    else {
+      if (error) avisar(error, 'error');
+      avisar(
+        'No se pudo comprobar si la dependencia quedó guardada. Vuelva a cargar los planes y revise el hallazgo.',
+        'error'
+      );
+    }
     setOcupado(false);
   };
   return (
@@ -742,7 +754,7 @@ export function VentanaCompletarDependencia({
       titulo="Asignar dependencia responsable"
       alCerrar={alCerrar}
       pie={
-        puede && opciones.length ? (
+        puede && deps.length && opciones.length ? (
           <Pie alCerrar={alCerrar} guardar={() => void guardar()} ocupado={ocupado} texto="Asignar" />
         ) : undefined
       }
@@ -758,10 +770,16 @@ export function VentanaCompletarDependencia({
           {h.dependencia_id != null && `: ${deps.find(x => x.id === h.dependencia_id)?.nombre ?? ''}`}. No hay
           nada por asignar.
         </div>
+      ) : !deps.length ? (
+        <div className="pm-note y" role="status">
+          No se pudo cargar la lista de dependencias. Cierre esta ventana, actualice la página e intente de
+          nuevo.
+        </div>
       ) : !opciones.length ? (
         <div className="pm-note y" role="status">
           Las acciones de este hallazgo no tienen dependencia, y la del hallazgo debe ser la de alguna de
-          ellas. Pida a quien administra la aplicación que asigne primero la de las acciones.
+          ellas. Primero hay que asignar la de las acciones, y eso todavía no se hace desde la aplicación:
+          pídalo a quien le da soporte.
         </div>
       ) : (
         <>

@@ -83,10 +83,11 @@ asignada» está el botón **Asignar dependencia**. La ventana:
 
 - ofrece solo las dependencias que tienen acciones en el hallazgo (si hay una, la propone); si no tiene acciones, todas las
   activas. Si las acciones existen pero ninguna tiene dependencia, lo explica y no deja asignar;
-- avisa que es definitivo y pide confirmación;
+- avisa que es definitivo y pide una confirmación que nombra el número y el texto del hallazgo y la dependencia;
 - envía solo la dependencia, igual por Supabase directo que por el backend;
 - vuelve a leer los planes y solo dice «asignado» si el dato quedó en la base. Si la base lo rechaza, muestra su mensaje; si no
-  se pudo leer, dice que no se pudo comprobar; si otra persona la puso mientras tanto, lo muestra y quita el botón.
+  se pudo leer (sin conexión, o si ya se pasó a otra pantalla), dice que no se pudo comprobar; si otra persona la puso mientras tanto, lo muestra y quita el botón;
+- si la lista de dependencias no cargó, lo dice y no deja asignar: no se confirma una dependencia sin ver su nombre.
 
 La lectura posterior repite todos los planes, como después de cualquier guardado.
 

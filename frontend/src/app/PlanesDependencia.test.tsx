@@ -3,7 +3,7 @@
 // Datos ficticios de la demostración.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
 
@@ -12,6 +12,7 @@ const OTRA = '7';
 const EN_FORMULACION = /Abrir Actuación especial de fiscalización a la contratación en salud/;
 const EN_EJECUCION = /Abrir Auditoría de cumplimiento a la contratación/;
 afterEach(() => {
+  onlineManager.setOnline(true);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -66,6 +67,8 @@ describe.each(['control.interno.demo@cali.gov.co', 'admin.demo@cali.gov.co'])('%
     expect(confirmar).toHaveBeenCalledTimes(1);
     expect(await (await seccion('1')).findByText('Sin dependencia asignada')).toBeTruthy();
     expect(screen.getByText('1 hallazgo sin dependencia')).toBeTruthy();
+    // En borrador se asigna con «Editar hallazgo»: el botón de completar es solo para uno validado
+    expect((await seccion('1')).queryByRole('button', { name: /Asignar dependencia/ })).toBeNull();
     // El filtro que ya existía lo encuentra, aunque no tenga acciones
     poner(screen.getByLabelText('Estado'), 'sindep');
     expect(screen.getByText('Hallazgo 1')).toBeTruthy();
@@ -209,7 +212,7 @@ it('la dependencia ve a quién le corresponde, sin poder cambiarlo', async () =>
 // Script 55: lo importado en un plan ya suscrito entra validado; si quedó sin dependencia, se completa una sola vez
 describe('completar la dependencia de un hallazgo validado', () => {
   const PLAN = /Abrir Auditoría ficticia sin dependencias/;
-  const accion = (dependencia_id: number) => ({
+  const accion = (dependencia_id: number | null) => ({
     accion: 'Acción ficticia',
     meta: 'Meta ficticia',
     unidad_medida: 'Porcentaje',
@@ -232,8 +235,15 @@ describe('completar la dependencia de un hallazgo validado', () => {
     hallazgos: [
       { numero: '1', acciones: [accion(21), accion(21)] },
       { numero: '2', acciones: [accion(21), accion(7)] },
-      { numero: '3', acciones: [] }
-    ].map(h => ({ ...h, descripcion: TEXTO, connotaciones: ['administrativa'], dependencia_id: null }))
+      { numero: '3', acciones: [] },
+      { numero: '4', acciones: [accion(null)] }
+    ].map(h => ({
+      ...h,
+      descripcion: TEXTO,
+      connotaciones: ['administrativa'],
+      dependencia_texto: 'Organismo ficticio del informe',
+      dependencia_id: null
+    }))
   };
   const CI = 'control.interno.demo@cali.gov.co';
   const importar = async (datos: ReturnType<typeof arrancar>) => {
@@ -265,7 +275,14 @@ describe('completar la dependencia de un hallazgo validado', () => {
       expect([campo.value, opciones]).toEqual([SALUD, [SALUD]]);
       expect(v.getByText('Es definitivo.')).toBeTruthy();
       asignar(v);
-      expect(confirmar.mock.calls[0]?.[0]).toMatch(/Es definitivo: después nadie podrá cambiar/);
+      // Nombra el hallazgo, su texto y la dependencia
+      const nombre = campo.options[0]?.text ?? '';
+      expect(nombre).not.toBe('');
+      expect(confirmar.mock.calls[0]?.[0]).toMatch(
+        new RegExp(
+          `^¿Asignar el hallazgo 1 a ${nombre}\\?\\s+«Hallazgo ficticio importado\\.»\\s+Es definitivo: después nadie`
+        )
+      );
       expect(espia).not.toHaveBeenCalled();
       confirmar.mockReturnValue(true);
       asignar(v);
@@ -330,6 +347,58 @@ describe('completar la dependencia de un hallazgo validado', () => {
     asignar(v);
     expect(await screen.findByText(/^No se pudo comprobar si la dependencia quedó guardada/)).toBeTruthy();
   });
+  it('si se cae la red o se pasa a otra pantalla después de guardar, no dice que no quedó guardada', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const real = datos.planes.guardar.bind(datos.planes);
+    const { v } = await abrir('1');
+    vi.spyOn(datos.planes, 'guardar').mockImplementation(async (tipo, o, id) => {
+      const r = await real(tipo, o, id);
+      onlineManager.setOnline(false);
+      return r;
+    });
+    asignar(v);
+    expect(await screen.findByText(/^No se pudo comprobar si la dependencia quedó guardada/)).toBeTruthy();
+    expect(screen.queryByText(/no quedó guardada/)).toBeNull();
+  });
+  it('si se cierra mientras guarda y se abre otra ventana, al terminar no se cierra la nueva', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const datos = await entrar(CI, PLAN, importar);
+    const real = datos.planes.guardar.bind(datos.planes);
+    let seguir = () => {};
+    const espia = vi.spyOn(datos.planes, 'guardar').mockImplementation(async (tipo, o, id) => {
+      await new Promise<void>(r => (seguir = r));
+      return real(tipo, o, id);
+    });
+    const { v } = await abrir('1');
+    asignar(v);
+    asignar(v); // doble clic
+    expect(espia).toHaveBeenCalledTimes(1);
+    fireEvent.click(v.getByRole('button', { name: 'Cancelar' }));
+    await abrir('2');
+    seguir();
+    expect(await screen.findByText(/^Hallazgo 1 asignado a /)).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText(/^Hallazgo 2 ·/)).toBeTruthy();
+  });
+  it('sin opciones lo explica y no deja asignar: acciones sin dependencia, o lista que no cargó', async () => {
+    await entrar(CI, PLAN, importar);
+    const ventana = async (n: string) => {
+      fireEvent.click(
+        (await seccion(n)).getByRole('button', { name: 'Asignar dependencia al hallazgo ' + n })
+      );
+      const v = within(await screen.findByRole('dialog'));
+      expect(v.queryByRole('button', { name: /^\s*Asignar$/ })).toBeNull();
+      expect(v.queryByRole('combobox')).toBeNull();
+      return v;
+    };
+    expect((await ventana('4')).getByText(/no tienen dependencia/)).toBeTruthy();
+    cleanup();
+    await entrar(CI, PLAN, async datos => {
+      await importar(datos);
+      vi.spyOn(datos.catalogos, 'dependencias').mockRejectedValue(new Error('SIN RED'));
+    });
+    expect((await ventana('1')).getByText(/No se pudo cargar la lista de dependencias/)).toBeTruthy();
+  });
   it('si otra persona la completó mientras tanto, lo dice y no deja asignar', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const datos = await entrar(CI, PLAN, importar);
@@ -347,7 +416,8 @@ describe('completar la dependencia de un hallazgo validado', () => {
   });
   it('el alcalde ve el hallazgo, pero no el botón (a la dependencia tampoco: puedeCompletarDependencia)', async () => {
     await entrar('despacho.demo@cali.gov.co', PLAN, importar);
-    expect(await screen.findByText('Hallazgo 1')).toBeTruthy();
+    // Ve el renglón de la dependencia (el texto del informe), sin el botón
+    expect((await seccion('1')).getByText(/Organismo ficticio del informe/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Asignar dependencia/ })).toBeNull();
   });
 });
