@@ -494,6 +494,7 @@ export function escenario(e: Entrada): Paso[] {
     connotaciones: ['administrativa', 'fiscal'],
     cuantia: 1234567.5,
     macroproceso: '',
+    dependencia_id: A, // la ventana la pide siempre
     orden: x,
     ...cambios
   });
@@ -517,6 +518,18 @@ export function escenario(e: Entrada): Paso[] {
     'planes.guardar',
     'hallazgo: plan que no existe',
     guardarEn('-', 'hall', m => hallazgo(m, 902, { plan_id: NO_EXISTE }))
+  );
+  cada('planes.guardar', 'hallazgo: cambiar la dependencia', (d, m, x) =>
+    d.planes.guardar('hall', { dependencia_id: x % 2 ? A : B, macroproceso: 'cambio ' + x }, de(m, 'hall'))
+  );
+  paso('ci', 'planes.guardar', 'hallazgo: dependencia que no existe', (d, m) =>
+    d.planes.guardar('hall', { dependencia_id: 999999 }, de(m, 'hall'))
+  );
+  paso(
+    'ci',
+    'planes.guardar',
+    'hallazgo: sin dependencia',
+    guardarEn('-', 'hall', m => hallazgo(m, 903, { dependencia_id: null }))
   );
   // Lo que manda la pantalla (Formulacion.tsx:323); `causa` es el texto del informe y no lo toca la dependencia (script 50)
   const analisis = (x: number) => ({
