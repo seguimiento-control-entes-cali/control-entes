@@ -164,6 +164,7 @@ await origen.exec(`
   insert into public.notificaciones (organismo, destinatario, plantilla, mensaje) values ('Secretaría de Cultura', 'Persona Inventada', 'prueba', 'PRUEBA');
   insert into public.alertas_log (requerimiento_id, canal) select id, 'correo' from public.requerimientos;
   insert into public.directorio (organismo, cargo, nombre) values ('Secretaría de Cultura', 'Secretario(a)', 'Persona Inventada Uno');`);
+await origen.exec(`insert into public.descargas (deposito, ruta) values ('soportes', 'prueba/traslado.pdf')`); // usuario: el enlace (descargas_sellar, 53)
 await sesion(origen, C.ci.id);
 await origen.exec(`begin; select set_config('pm.interno', '1', true);
   update public.pm_avances set reportado_por = '${C.enl.id}', revisado_por = '${C.ci.id}';
@@ -194,6 +195,12 @@ eq(num(vOrigen.factores_verificados), 2, 'ORIGEN: 2 factores verificados');
   eq(conUid.filter(c => !listadas.includes(c)), [], 'verificar.sql incluye todas las columnas con valor por defecto auth.uid() (huella_esquema.json)');
   const uuidSinLlave = ['archivo_documentos.eliminado_por', 'pm_avances.revisado_por', 'pm_hallazgos.formulacion_enviado_uid', 'pm_planes.suscripcion_registrada_uid'];
   for (const c of uuidSinLlave) ok(listadas.includes(c) && huella.columnas.some(x => `${x.tabla}.${x.columna}` === c && x.tipo === 'uuid'), `verificar.sql incluye ${c} (uuid de persona sin valor por defecto)`);
+  // Y toda columna uuid que no es llave propia ni apunta a una tabla de la app (p. ej. descargas.usuario, que la pone un disparador)
+  const conLlave = new Set(huella.restricciones.filter(r => /^(FOREIGN|PRIMARY) KEY/.test(r.definicion))
+    .flatMap(r => r.definicion.match(/KEY \(([^)]*)\)/)[1].split(/,\s*/).map(c => `${r.tabla}.${c}`)));
+  const NO_SON_PERSONAS = [];
+  eq(huella.columnas.filter(c => c.tipo === 'uuid' && huella.tablas.some(t => t.tabla === c.tabla)).map(c => `${c.tabla}.${c.columna}`)
+    .filter(c => !conLlave.has(c) && !listadas.includes(c) && !NO_SON_PERSONAS.includes(c)), [], 'verificar.sql incluye toda columna uuid sin llave (huella_esquema.json)');
   ok(listadas.includes('audit_log.usuario'), 'verificar.sql incluye audit_log.usuario');
 }
 

@@ -33,7 +33,7 @@ const RESTAURAR = path.join(RAIZ, 'scripts', 'restaurar-respaldo.mjs');
 const funcionTs = fs.readFileSync(path.join(RAIZ, 'supabase', 'functions', 'respaldo', 'index.ts'), 'utf8');
 const TABLAS = [...funcionTs.slice(funcionTs.indexOf('const TABLAS'), funcionTs.indexOf('];', funcionTs.indexOf('const TABLAS')))
   .matchAll(/\['(\w+)', '(\w+)'\]/g)].map(m => [m[1], m[2]]);
-eq(TABLAS.length, 27, 'la función de copia lista 27 tablas');
+eq(TABLAS.length, 28, 'la función de copia lista 28 tablas');
 
 // La reproducción del bucle de la función solo vale mientras estas líneas sigan así en el archivo
 for (const linea of ["const prueba = await db.rpc('respaldo_lote'", "partes.push((data as string).trim().slice(1, -1))",
@@ -92,6 +92,11 @@ async function poblar(db) {
     insert into public.eventos_sistema (origen, nivel, mensaje, detalle, usuario) values
       ('respaldo', 'info', 'PRUEBA evento ficticio', '{"filas": 100.00}'::jsonb, 'sistema'),
       ('respaldo', 'aviso', 'PRUEBA evento ficticio dos', '{"filas": 7.50}'::jsonb, 'sistema');`);
+  // descargas (script 53): el disparador descargas_sellar pone usuario y fecha de la sesión, por eso se registra con sesión
+  await db.exec(`select set_config('request.jwt.claim.sub', '${U[0]}', false);
+    insert into public.descargas (deposito, ruta) values ('soportes', 'prueba/uno.pdf');
+    insert into public.descargas (deposito, ruta) values ('archivo', 'prueba/dos, con coma.pdf');
+    select set_config('request.jwt.claim.sub', '', false);`);
   // pm_restauraciones: una fila REAL de la papelera (supabase/20). Como administrador, la app crea un traslado, lo elimina (el
   // disparador de auditoría anota un DELETE en audit_log) y pm_restaurar() lo repone y anota en pm_restauraciones el audit_id de
   // ese DELETE. Cada paso va en su propia orden, como en la app (una orden = una transacción = un txid distinto).
@@ -271,7 +276,7 @@ await db1.exec(`update public.directorio set organismo = 'Secretaría de Salud P
   eq(num((await db1.query(`select dependencia_id as c from public.historico_requerimientos where asunto like '%app nueva'`)).rows[0].c), D1.gobierno, 'A: el id escrito por la app nueva se respeta');
 }
 const antesA = await huellaTablas(db1);
-eq(sinFilas(antesA, TABLAS.map(([t]) => t)), [], 'A: ANTES del daño las 27 tablas de la copia tienen al menos una fila (ninguna vacía)');
+eq(sinFilas(antesA, TABLAS.map(([t]) => t)), [], 'A: ANTES del daño las 28 tablas de la copia tienen al menos una fila (ninguna vacía)');
 eq(await conDosFilas(db1), [], 'A: ANTES del daño toda tabla con contador de id tiene al menos 2 filas y un mayor id de 2 o más (un contador un valor atrás se notaría en todas)');
 const PAPELERA = [{ accion: 'DELETE', tabla: 'pm_traslados', registro_id: T_TRASLADO }];
 eq(await restauraciones(db1), PAPELERA, 'A: ANTES del daño pm_restauraciones apunta a un DELETE real de audit_log (el del traslado eliminado y restaurado)');
@@ -288,12 +293,12 @@ const copiaA = await hacerCopia(db1, 'con 32');
     ok(JSON.parse(copiaA.tablas_texto[t]).every(f => 'dependencia_id' in f), `A: la copia de ${t} trae dependencia_id en cada fila`);
   eq(JSON.parse(copiaA.tablas_texto.informes).map(f => f.dependencia_id === null), [true, false, true], 'A: «Todas las dependencias» y «Otra cosa» van con id null; «Secretaría de Gobierno» con id');
   ok(copiaA.tablas_texto.pm_hallazgos.includes('"cuantia":9876543210987654.32') && copiaA.tablas_texto.pm_hallazgos.includes('"cuantia":100.00'), 'A: los decimales exactos siguen en la copia');
-  eq(Object.keys(copiaA.tablas_texto).length, 27, 'A: la copia trae las 27 tablas (la base tiene el script 24)');
+  eq(Object.keys(copiaA.tablas_texto).length, 28, 'A: la copia trae las 28 tablas (la base tiene el script 24)');
 }
 const sqlA = restaurarSql(copiaA);
 ok(sqlA.includes('set local session_replication_role = replica'), 'A: la restauración apaga los disparadores solo dentro de su transacción');
 const tablasA = await danar(db1);
-eq(tablasA.length, 27, 'A: el daño recorre las 27 tablas de la copia');
+eq(tablasA.length, 28, 'A: el daño recorre las 28 tablas de la copia');
 eq(await sinTocar(db1, antesA, tablasA), [], 'A: el daño cambia TODAS las tablas que tenían filas (ninguna queda igual)');
 await db1.exec(sqlA); // sin error: ni las llaves ni los disparadores lo impiden
 eq(distintas(await huellaTablas(db1), antesA), [], 'A: después de restaurar, TODAS las tablas son idénticas (columna por columna, incluidos los ids)');
@@ -344,8 +349,8 @@ eq(num((await db2.query(`select count(*) as c from information_schema.columns wh
   and table_name in ('historico_requerimientos', 'directorio', 'notificaciones', 'informes')`)).rows[0].c), 0, 'B: sin las columnas del 32');
 await poblar(db2);
 const copiaB = await hacerCopia(db2, 'antes del 32');
-eq(copiaB.orden_restauracion.length, 27, 'B: la lista de restauración sigue con las 27 tablas');
-ok(!('pm_avisos' in copiaB.tablas_texto) && Object.keys(copiaB.tablas_texto).length === 26, 'B: la copia omite pm_avisos (la tabla no existe) y trae las 26 restantes');
+eq(copiaB.orden_restauracion.length, 28, 'B: la lista de restauración sigue con las 28 tablas');
+ok(!('pm_avisos' in copiaB.tablas_texto) && Object.keys(copiaB.tablas_texto).length === 27, 'B: la copia omite pm_avisos (la tabla no existe) y trae las 27 restantes');
 ok(JSON.parse(copiaB.tablas_texto.historico_requerimientos).every(f => !('dependencia_id' in f) && !('ente_id' in f)), 'B: la copia anterior al 32 no trae las columnas nuevas');
 // Se instalan 32, 33 y 34 (como se hizo en producción) y se guarda cómo quedan los ids
 const s32 = leerScript('32_ids_dependencia_ente.sql');
@@ -356,7 +361,7 @@ eq(v34.ninguna_llave_sin_indice, true, 'B: el 34 se ejecuta sin pm_avisos');
 const conIds = await huellaTablas(db2);
 eq(await conDosFilas(db2), [], 'B: ANTES del daño toda tabla con contador de id tiene al menos 2 filas y un mayor id de 2 o más');
 eq(await restauraciones(db2), [{ accion: 'DELETE', tabla: 'pm_traslados', registro_id: T_TRASLADO }], 'B: ANTES del daño pm_restauraciones apunta a un DELETE real de audit_log');
-eq(sinFilas(conIds, TABLAS.map(([t]) => t).filter(t => t !== 'pm_avisos')), [], 'B: ANTES del daño las 26 tablas que existen (todas menos pm_avisos) tienen al menos una fila');
+eq(sinFilas(conIds, TABLAS.map(([t]) => t).filter(t => t !== 'pm_avisos')), [], 'B: ANTES del daño las 27 tablas que existen (todas menos pm_avisos) tienen al menos una fila');
 const nulosConIds = await nulos(db2);
 const sqlB = restaurarSql(copiaB);
 ok(!sqlB.includes('pm_avisos'), 'B: el SQL de restauración no nombra pm_avisos');

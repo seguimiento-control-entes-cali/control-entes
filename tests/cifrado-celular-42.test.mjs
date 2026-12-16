@@ -433,10 +433,10 @@ async function hacerCopia(d) {
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ce-42-'));
 let nCopia = 0;
-function restaurarSql(copia) {
+function restaurarSql(copia, ...opciones) {
   const archivo = path.join(tmp, `copia-${++nCopia}.json`), salida = path.join(tmp, `restaurar-${nCopia}.sql`);
   fs.writeFileSync(archivo, JSON.stringify(copia));
-  const rr = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'restaurar-respaldo.mjs'), archivo, '--salida', salida], { encoding: 'utf8' });
+  const rr = spawnSync(process.execPath, [path.join(RAIZ, 'scripts', 'restaurar-respaldo.mjs'), archivo, '--salida', salida, ...opciones], { encoding: 'utf8' });
   assert.strictEqual(rr.status, 0, rr.stderr); n++;
   return fs.readFileSync(salida, 'utf8');
 }
@@ -608,10 +608,14 @@ for (const [nombre, faltan] of [['producción (sin 24 ni 37)', ['24', '37']], ['
   await ejecutarYVerificar(b, SCRIPT_42);
   ok((await estado(b)).dir.every(([, tel, c, h]) => (tel ? c && h === huellaJs(tel) : !c && !h)), `7n. ${nombre}: una copia anterior al 42 se restaura y se vuelve a cifrar`);
   await b.close();
-  // Una copia CON el 42 también se restaura en una base que no lo tiene (las columnas de más se ignoran)
+  // Una copia CON el 42 también se restaura en una base que no lo tiene (se detiene y nombra las columnas de más; se descartan con --sin-columnas)
   if (!faltan.length) {
     const c = await nuevaBase();
-    await c.exec(restaurarSql(con42));
+    const falla = await c.exec(restaurarSql(con42)).then(() => '', e => e.message);
+    await c.exec('rollback');
+    const deMas = falla.match(/le faltan columnas que vienen en la copia: ([\w.,]+)\. Instale/)?.[1] ?? '';
+    eq(deMas.split(',').length, 6, '7o. en una base sin el 42 la restauración se detiene y nombra las 6 columnas del 42');
+    await c.exec(restaurarSql(con42, '--sin-columnas', deMas));
     eq((await c.query('select telefono from public.directorio order by id')).rows.map(x => x.telefono), E.dir.map(x => x[1]), '7o. la copia con 42 se restaura en una base sin el 42');
     await c.close();
   }
