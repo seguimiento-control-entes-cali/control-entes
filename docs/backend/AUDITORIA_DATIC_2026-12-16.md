@@ -99,7 +99,7 @@ Los textos detallados son francos. Los de resumen tenían el problema contrario:
 | `INSTALACION_Y_MIGRACION.md` | Verificación JWT de `gestion-cuentas` por verificar; solo `avisos-planes` tiene dos archivos | **Apagada**; son **tres** funciones |
 | `SECURITY.md` | 2.6.2 en uso; backend en construcción | Retirada; construido, en preproducción |
 | `PLAN_CONSTRUCCION.md` | B-40, B-41, B-43, B-44, B-50 y RS-1 sin hacer o sin validar | Estado real |
-| Siete documentos del expediente | «Estado al 9 de diciembre»; «por definir en la reunión del 11-dic» | 16 de diciembre; «por definir con DATIC» |
+| Diez documentos del expediente | «Estado al 9 de diciembre»; «por definir en la reunión del 11-dic» | 16 de diciembre; «por definir con DATIC» |
 
 **Sin tocar:** las cifras con fecha propia (conteo de producción del 7-dic, informes de validación, registro de agentes) y las citas de
 línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
