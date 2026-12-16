@@ -2,7 +2,8 @@
 -- Lectura previa del script 50 (SOLO LECTURA: no cambia nada). Se ejecuta ANTES del 50, primero en control-entes-prueba
 -- y luego en producción, y se compara con lo esperado (docs/backend/SCRIPT_50.md §4).
 -- Qué mirar:
---   (1) version_postgres: dato informativo.
+--   (1) version_postgres: dato informativo. El 43, el 49, el 51, el 52 y el 53 no cambian nada de lo que se mira en (2), (3) y
+--       (4): sus disparadores están en pm_planes, config y descargas. Con ellos o sin ellos el estado es «antes del 50».
 --   (2) funciones que el 50 reemplaza o en las que se apoya: pm_importar debe salir «del 39» (o «del 50» si ya se aplicó)
 --       y security definer con search_path=public; pm_hallazgos_rol_guard y pm_acciones_rol_guard, «del 40». Si alguna sale
 --       «DESCONOCIDA», NO ejecutar: el 50 se detendría.

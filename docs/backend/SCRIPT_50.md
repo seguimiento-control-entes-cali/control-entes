@@ -1,7 +1,8 @@
 # Script 50 · Integridad del hallazgo y de la acción (planes de mejoramiento)
 
-Fecha: 8-dic-2026. Rama `feat/script-50-integridad-planes` (desde main ccf4d49). Estado: implementado y probado en
-PGlite; **SIN VALIDAR** por otro agente; **sin ejecutar** en Supabase (ni `control-entes-prueba` ni producción).
+Fecha: 8-dic-2026; puesto al día con main f023549 (scripts 43, 49, 51, 52 y 53) el 16-dic-2026. Rama
+`feat/script-50-integridad-planes`. Estado: validado por otro agente sobre ccf4d49 (`VALIDACION_SCRIPT_50.md`); la puesta
+al día (§9) está **SIN VALIDAR**; **sin ejecutar** en Supabase (ni `control-entes-prueba` ni producción).
 
 Archivos:
 
@@ -116,3 +117,28 @@ huella original al terminar. **12 de 12 detectadas**:
 - Hallazgo sin dependencia (creado a mano o por B-2): nadie le puede crear acciones hasta que Control Interno le asigne
   dependencia (hallazgo ya reportado en `VALIDACION_B36_PARTE2.md`).
 - Comportamiento en Supabase real (owner de `storage.objects`, mensajes en la 3.0): al ejecutar en prueba.
+
+## 9. Convivencia con 43, 49, 51, 52 y 53 (puesta al día con main f023549)
+
+En producción están el 43, el 49 y el 51; faltan el 50, el 52 y el 53. Por eso el 50 se ejecuta **después** del 51. El cuerpo
+del 50 no cambió (solo una frase de su encabezado): ningún otro script toca lo que él cambia ni las guardas que reconoce.
+
+| Script | Qué toca | Cruce con el 50 |
+| --- | --- | --- |
+| 43 | `pm_planes` (columnas, `trg_pm_suscripcion_registro`), `config` | Ninguno |
+| 49 | Texto de 71 políticas (`alter policy`) | Ninguno: el 50 no cambia políticas |
+| 51 | `pm_planes` (`trg_pm_suscripcion_registro_firmas`) y `pm_cargar_plan_firmado` | **Sí:** esa función inserta en `archivo_documentos` antes de poner `pm.interno`, así que pasa por `trg_archivo_doc_z50_integridad`. Es compatible: mismo criterio de participación, ruta `<plan>/plan_firmado_<ms>.pdf` dentro de la carpeta del plan y mismo dueño |
+| 52 | `config` (dos disparadores de auditoría) | Ninguno |
+| 53 | Tabla `descargas` y `registrar_descarga` | Ninguno |
+
+Lo comprueba la última sección de `tests/integridad-planes-50.test.mjs`, que parte de la base de producción (instalador sin
+50, 52 ni 53): lectura previa «antes del 50», 50 en true, huellas de las demás funciones, políticas y disparadores iguales,
+la batería completa, el flujo del 51 (carga el secretario, el enlace o el Super administrador; registra Control Interno),
+52 y 53 encima, repetición de 49, 51 y 50, y `deshacer_50`.
+
+Si en el futuro se endurece la regla de la ruta (por ejemplo, exigir la carpeta del año), el 51 dejaría de poder cargar el
+plan firmado: la prueba lo detecta.
+
+Observación ajena al 50: el **43 no se puede repetir con el 51 puesto** (con o sin el 50). Su autoprueba (e) suscribe un
+PM_01 sin la segunda firma y el 51 la rechaza: la transacción se deshace y no cambia nada. Si hiciera falta, primero
+`deshacer_51`, luego el 43 y después el 51.

@@ -56,7 +56,7 @@
 -- existen las funciones y los disparadores nuevos, sean los de este script; y que storage.objects tenga la columna owner.
 -- Si algo no coincide, se detiene sin cambiar nada (una sola transacción). Al final prueba, dentro de la misma transacción
 -- y deshaciéndolo todo, las reglas que valen para cualquier sesión con usuario; si alguna falla, se deshace todo.
--- Requiere: scripts 01 a 40 (el 41 a 49 no son requisito; el 49 no se toca). Se puede ejecutar más de una vez. No cambia
+-- Requiere: scripts 01 a 40. Va bien sobre producción (43, 49 y 51 puestos) y con o sin 52 y 53. Se puede repetir. No cambia
 -- datos. NO ejecutar en producción sin pasar antes por control-entes-prueba.
 -- Lectura previa: supabase/consultas/lectura_previa_50.sql. Reversa: supabase/consultas/deshacer_50.sql (desactiva los
 -- disparadores y devuelve pm_importar a la versión del 39).
