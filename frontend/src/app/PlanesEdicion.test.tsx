@@ -75,6 +75,10 @@ describe('3.0 · Planes de mejoramiento (demo, edición)', () => {
     escribir(v, /N\.º o código del hallazgo/, '1');
     escribir(v, /Descripción de la condición del hallazgo/, 'Los expedientes no tienen tabla de retención');
     fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
+    // La dependencia responsable es obligatoria al crear: sin ella nadie podría formular el hallazgo
+    expect(await screen.findByText(/^Elija la dependencia responsable/)).toBeTruthy();
+    escribir(v, /^Dependencia responsable/, '21');
+    fireEvent.click(within(v).getByRole('button', { name: /Guardar/ }));
     expect(await screen.findByText('Hallazgo agregado')).toBeTruthy();
     expect(await screen.findByText('Hallazgo 1')).toBeTruthy();
     // Decisión de Erika (5-dic-2026): las acciones las formula la dependencia; el Super administrador no ve esos botones

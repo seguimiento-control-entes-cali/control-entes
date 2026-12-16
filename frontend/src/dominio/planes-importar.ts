@@ -1102,6 +1102,19 @@ export function cargaImportacion(
     }))
   };
 }
+/**
+ * El Excel trae la dependencia en cada acción, no en el hallazgo. Si todas las acciones de un hallazgo son de la misma
+ * dependencia, el hallazgo también es suyo. Importa porque lo importado en un plan ya suscrito entra validado y ahí la base
+ * ya no deja asignarla (scripts 40 y 50). Con acciones de varias dependencias queda sin asignar.
+ */
+export const conDependenciaDeSusAcciones = (carga: CargaPlan): CargaPlan => ({
+  ...carga,
+  hallazgos: carga.hallazgos.map(h => {
+    const deps = new Set(h.acciones.map(a => a.dependencia_id));
+    const unica = deps.size === 1 ? ([...deps][0] ?? null) : null;
+    return { ...h, dependencia_id: h.dependencia_id ?? unica };
+  })
+});
 /** Avance en % para la tabla de la ventana de importación. */
 export const avanceImpTxt = (a: Pick<AccionImp, 'avance' | 'cantidad'>) =>
   a.avance == null ? '—' : pctTxt(Math.min(1, a.avance / (a.cantidad || 1)));

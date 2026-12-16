@@ -111,6 +111,9 @@ describe('3.0 · Planes de mejoramiento (demo, importar)', () => {
       await screen.findByText('Actualizar la tabla de retención', undefined, { timeout: 8000 })
     ).toBeTruthy();
     expect(screen.getAllByText(/^Hallazgo \d$/)).toHaveLength(2);
+    // Cada hallazgo queda a nombre de la dependencia de sus acciones: entra validado y después no se puede asignar
+    expect(screen.queryByText('Sin dependencia asignada', { selector: 'span' })).toBeNull();
+    expect(screen.queryByText(/hallazgos? sin dependencia$/)).toBeNull();
   });
 
   it('sin fecha de suscripción no deja importar hasta escribirla', async () => {

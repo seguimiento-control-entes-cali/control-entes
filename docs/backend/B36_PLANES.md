@@ -196,7 +196,8 @@ RLS y los disparadores `pm_acciones_rol_guard` y `pm_hallazgos_rol_guard` (40), 
 1. **Hallazgo creado a mano sin dependencia**: el formulario de hallazgo de la 3.0 no envía `dependencia_id`
    (`Formularios.tsx:401-410`) y solo el cargue del informe lo llena (18, 29). Sin él, la dependencia no puede crear
    acciones (`pm_acc_ins` exige `h.dependencia_id = current_dep()`, 28:244-248) y el Super administrador tampoco
-   (40, «Las acciones las formula la dependencia…»). Por verificar con Erika y Control Interno si es intencional.
+   (40, «Las acciones las formula la dependencia…»). Resuelto el 16-dic-2026: la ventana pide la dependencia y el
+   backend la acepta (`DEPENDENCIA_DEL_HALLAZGO.md`).
 2. **Texto engañoso para otra dependencia**: si una dependencia intenta crear una acción en un hallazgo ajeno, la
    frena primero `pm_acciones_guard` (13:126-131), cuya consulta corre con el RLS del usuario, no ve el hallazgo y
    responde «La acción no corresponde al plan de su hallazgo» (422) en vez de «sin permiso». No escribe nada.

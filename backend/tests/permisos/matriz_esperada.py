@@ -221,6 +221,7 @@ _HALLAZGO_SIN_PLAN = {
     "connotaciones": ["administrativa"],
     "cuantia": None,
     "macroproceso": "",
+    "dependencia_id": None,
     "orden": 1,
 }
 _ACCION_SIN_HALLAZGO = {

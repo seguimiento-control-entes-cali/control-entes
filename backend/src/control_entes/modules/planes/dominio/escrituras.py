@@ -12,9 +12,9 @@ las pantallas de la 3.0 escriben (leídas el 7-dic-2026):
 * plan: ``VentanaPlan`` (``features/planes/Formularios.tsx:122-181``, el formulario completo al crear y al editar),
   ``Evaluacion.tsx:120`` (``puntaje_cgsc``, ``eval_cgsc_fecha``), ``Oficio.tsx:60`` (``requerimiento_id``) y
   ``Oficio.tsx:136-140`` (``estado``, ``fecha_suscripcion``, ``radicado_orfeo``);
-* hallazgo: ``VentanaHallazgo`` (``Formularios.tsx:398-420``; ``orden`` solo al crear), ``Evaluacion.tsx:126-134``
-  (``eval_cgsc*``) y ``Formulacion.tsx:241`` con ``VentanaAnalisis`` (:295, ``causa_metodo``, ``causa_raiz``,
-  ``causa_detalle``);
+* hallazgo: ``VentanaHallazgo`` (``Formularios.tsx``; ``orden`` solo al crear; ``dependencia_id``, al crear o al
+  cambiarla), ``Evaluacion.tsx:126-134`` (``eval_cgsc*``) y ``Formulacion.tsx:241`` con ``VentanaAnalisis`` (:295,
+  ``causa_metodo``, ``causa_raiz``, ``causa_detalle``);
 * acción: ``VentanaAccion`` (``Formularios.tsx:523-572``; ``orden`` solo al crear), calificación (:979), observación
   de Control Interno (:1043-1049 y :1104) y verificación del DACI (``SeguimientoDaci.tsx:127``,
   ``dominio/seguimiento-daci.ts:47-60``);
@@ -120,6 +120,7 @@ CREAR_HALLAZGO: Final[tuple[str, ...]] = (
     "connotaciones",
     "cuantia",
     "macroproceso",
+    "dependencia_id",
     "orden",
 )
 ACTUALIZAR_HALLAZGO: Final[tuple[str, ...]] = (

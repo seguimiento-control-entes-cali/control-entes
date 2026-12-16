@@ -56,6 +56,36 @@ export function puedeFormular(
   );
 }
 
+const SUPERVISA = ['admin', 'control_interno'];
+
+/** Mismo texto de la base (pm_hallazgos_integridad_guard, script 50). */
+export const MENSAJE_DEPENDENCIA_FIJA =
+  'La dependencia del hallazgo la asignan Control Interno o el Super administrador, con el hallazgo en borrador o devuelto';
+
+/**
+ * ¿Puede asignar o cambiar la dependencia responsable del hallazgo? Igual que la base (script 50, A-1): Control Interno
+ * o el Super administrador, al crearlo (h nulo) o mientras está en borrador o devuelto. Con el hallazgo enviado o validado
+ * la base lo rechaza, aunque no tenga dependencia.
+ */
+export const puedeAsignarDependencia = (
+  h: Pick<Hallazgo, 'formulacion_estado'> | null | undefined,
+  rol: string
+) => SUPERVISA.includes(rol) && (!h || ['borrador', 'devuelto'].includes(estadoDe(h)));
+
+/**
+ * Acciones que siguen a la dependencia del hallazgo cuando esta cambia: las que están a nombre de la dependencia anterior
+ * o sin dependencia. Las de otras dependencias no se tocan. La base no las mueve sola: si se quedan con la anterior, la
+ * nueva no las puede cambiar (política pm_acc_upd: la acción debe ser de su dependencia).
+ */
+export const accionesDeLaDependencia = <A extends Pick<Accion, 'hallazgo_id' | 'dependencia_id'>>(
+  h: Pick<Hallazgo, 'id' | 'dependencia_id'>,
+  acciones: readonly A[]
+): A[] =>
+  acciones.filter(
+    a =>
+      a.hallazgo_id === h.id && (a.dependencia_id == null || a.dependencia_id === (h.dependencia_id ?? null))
+  );
+
 /** Quién tiene la sesión (id y correo), para comparar con quien envió o reportó (H3-A, script 40). */
 export interface Quien {
   id: string;

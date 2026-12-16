@@ -1,8 +1,8 @@
 {
   "fuentes": {
-    "frontend/src/dominio/planes-importar.ts": "eed57245fc50a6e8f0cab13ebf9bfc859288f2f4ea15805a434f048f8357c518",
+    "frontend/src/dominio/planes-importar.ts": "393df353d99a04cd90cb497971ffe0fa14a2c6cbd8e1c319bb823625bf1f4532",
     "frontend/src/dominio/planes-norma.ts": "bf9aa01f9efb2d3c1b45404c2717dc34074cd3dc303a63bd4787f976ac1f9bfc",
-    "frontend/src/datos/demo/planes-semilla.ts": "e24c4cd102778b1dab5121bcc3ced0603b6e597054bc4467684be487bce28439"
+    "frontend/src/datos/demo/planes-semilla.ts": "a35f60d417ed05d181f0cf31411dd847d3408bcaec6451743ac24fa5c9e6ee83"
   },
   "hoy": "2026-11-15",
   "cargas": [
@@ -41,7 +41,7 @@
             ],
             "cuantia": null,
             "macroproceso": "",
-            "dependencia_id": null,
+            "dependencia_id": 21,
             "dependencia_texto": "",
             "acciones": [
               {
@@ -138,7 +138,7 @@
             ],
             "cuantia": null,
             "macroproceso": "",
-            "dependencia_id": null,
+            "dependencia_id": 21,
             "dependencia_texto": "",
             "acciones": [
               {
@@ -237,7 +237,7 @@
             ],
             "cuantia": null,
             "macroproceso": "Gestión contractual",
-            "dependencia_id": null,
+            "dependencia_id": 21,
             "dependencia_texto": "",
             "acciones": [
               {

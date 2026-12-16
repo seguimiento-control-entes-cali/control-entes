@@ -35,6 +35,12 @@ a.btn {
   text-decoration: none;
 }
 
+/* Celular: con una ventana abierta, la barra inferior queda detrás, como en la 2.x. Aquí la ventana vive dentro de .app
+   (z-index 1) y la barra (z-index 50) está fuera: sin esto tapaba los botones «Cancelar» y «Guardar» */
+.app:has(.overlay) {
+  z-index: 60;
+}
+
 /* Seguimiento del DACI a las metas cumplidas (script 31) */
 .pm-daci-l {
   display: flex;
