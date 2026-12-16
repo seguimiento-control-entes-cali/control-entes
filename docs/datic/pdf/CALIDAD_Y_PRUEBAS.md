@@ -8,8 +8,8 @@ controla cada cambio. El detalle archivo por archivo está en `docs/datic/CALIDA
 | Capa                            | Herramienta                          | Cantidad y resultado                                                                    | Corre en GitHub              |
 | ------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------- |
 | Base de datos, reglas y scripts | Node y **PostgreSQL real** (PGlite)  | 40 archivos de prueba, cada uno con sus verificaciones; en verde                        | Sí, en cada cambio           |
-| App 3.0 (`frontend/`)           | Vitest                               | **597 pruebas** en 113 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
-| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **3.885 pruebas**; en verde                                                             | Sí, cuando cambia el backend |
+| App 3.0 (`frontend/`)           | Vitest                               | **610 pruebas** en 114 archivos; en verde en UTC y America/Bogota                       | Sí, en cada cambio           |
+| Backend (`backend/`)            | pytest con PostgreSQL 17 real        | **3.949 pruebas**; en verde                                                             | Sí, cuando cambia el backend |
 | Prueba de carga                 | Generador de carga en GitHub Actions | 80, 150 y 240 usuarios cumplen con los datos de hoy; 240 cumplen con 10 veces más datos | A pedido                     |
 
 - **Lo más fuerte:** las reglas de permisos se prueban en PostgreSQL real, **rol por rol**, en cada cambio, y cada script de

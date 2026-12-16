@@ -34,7 +34,7 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (
 | Permisos por rol      | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                              |
 | Auditoría encadenada  | Encadenada con SHA-256, inalterable desde la aplicación y verificable (el dueño de la base podría alterarla; por eso se verifica la cadena) |
 | Cuentas y archivos PDF | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva y la activa un administrador; cada cuenta lee solo los PDF de su dependencia (scripts 45 a 47) |
-| Pruebas automáticas   | En GitHub en cada cambio (reglas, base con PGlite, 3.0, backend); cuatro comprobaciones obligatorias, entre ellas `backend-puerta`. Cada cambio lo hace un agente y lo valida otro distinto (`CALIDAD_Y_PRUEBAS.md`). La 3.0 tiene 597 pruebas y el backend 3.885, en verde. Cobertura: **no medida** |
+| Pruebas automáticas   | En GitHub en cada cambio (reglas, base con PGlite, 3.0, backend); cuatro comprobaciones obligatorias, entre ellas `backend-puerta`. Cada cambio lo hace un agente y lo valida otro distinto (`CALIDAD_Y_PRUEBAS.md`). La 3.0 tiene 610 pruebas y el backend 3.949, en verde. Cobertura: **no medida** |
 
 **Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado construido en el
 script 42, sin ejecutar; el dato queda oculto solo cuando se retire la columna en claro); restauración y traslado de cuentas a otro servidor

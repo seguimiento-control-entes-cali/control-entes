@@ -64,6 +64,7 @@ _CODIGO_POR_ESTADO: dict[int, Codigo] = {
     429: Codigo.DEMASIADAS_SOLICITUDES,
     500: Codigo.ERROR_INTERNO,
     503: Codigo.RED,
+    504: Codigo.RED,
 }
 
 _TITULOS: dict[int, str] = {
@@ -78,6 +79,7 @@ _TITULOS: dict[int, str] = {
     429: "Demasiadas solicitudes",
     500: "Error interno",
     503: "Servicio no disponible",
+    504: "Función del servidor sin respuesta",
 }
 
 # AD-41: el enrutador de Starlette responde 404 y 405 con el texto en inglés de HTTPStatus ("Not Found", "Method Not

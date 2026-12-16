@@ -1,6 +1,6 @@
 # Auditoría DATIC del 16 de diciembre de 2026
 
-Revisión como si DATIC fuera a recibir la aplicación y a conectar la 3.0 al backend. Base revisada: `main` en `d0272af`. Solo
+Revisión como si DATIC fuera a recibir la aplicación y a conectar la 3.0 al backend. Base revisada: `main` en `f8a651b`. Solo
 lectura de archivos, de GitHub y de direcciones públicas; no se consultó Supabase ni Render y no se corrieron baterías (las cifras
 de pruebas salen de los registros de GitHub Actions de ese commit). Sigue la serie `AD-` de
 [AUDITORIA_DATIC.md](AUDITORIA_DATIC.md) y [AUDITORIA_DATIC_BLOQUE_C.md](AUDITORIA_DATIC_BLOQUE_C.md). **Sin validar por otro
@@ -13,8 +13,9 @@ agente.**
 - **La aplicación en uso (3.0 sobre Supabase en la nube): se puede recibir, con condiciones.** Las reglas las aplica la base, hay
   pruebas rol por rol, auditoría encadenada, copia diaria cifrada y vuelta atrás por script. Las condiciones: plan de Supabase con
   garantía (F-1), copia completa (AD-43), custodia de claves (AD-47), CSP y cierre por inactividad (AD-48) y soporte con nombre (AD-22).
-- **Conectar la 3.0 al backend: todavía no.** El backend está construido y bien probado, pero faltan el ensayo previo, el monitor, la
-  vuelta atrás ensayada, el ingreso real con segundo factor y la decisión de alojamiento (AD-45, AD-46).
+- **Conectar la 3.0 al backend: todavía no.** El backend está construido y bien probado, pero el monitor con apagado y la vuelta atrás
+  tienen pruebas automáticas, pero faltan el ensayo previo, el monitor en el servidor real, el ingreso real con segundo factor y la
+  decisión de alojamiento (AD-45, AD-46).
 - **Instalar en un servidor de la Alcaldía (B1 o B2): hoy no es posible sin desarrollo** (L-54) y no se ha ensayado (AD-50).
 
 ## 2. Hallazgos nuevos
@@ -23,7 +24,7 @@ agente.**
 |---|---|---|---|---|
 | AD-43 | Alta | **La tabla `descargas` no entra en la copia de seguridad.** No está en `TABLAS` (`supabase/functions/respaldo/index.ts:35`) ni en la lista que admite `respaldo_lote` (`supabase/23_respaldo_texto.sql:18`). Al restaurar queda vacía; sus registros sí están en `audit_log` (`EJECUCION_SCRIPTS_52_53.md:40`). De fondo: nada obliga a que una tabla nueva entre en la copia | Script nuevo que reemplace `respaldo_lote`, función `respaldo` al día, y una prueba que falle si una tabla de `huella_esquema.json` no está en la copia ni en una lista de excepciones | a |
 | AD-44 | Alta | **La guía del backend llevaba a una instalación que no cumple la meta.** La imagen arranca un solo proceso (`backend/Dockerfile:47`) y el pool por defecto es 10; la carga se cumplió con 2 procesos y 20 conexiones (`PRUEBA_CARGA_B44.md:223`). La guía ya lo dice (§5); la imagen sigue igual | Variable propia para el número de procesos en la imagen, con prueba en CI; comprobar cuántos usa la preproducción (por verificar) | a |
-| AD-45 | Alta | **Condiciones para conectar la 3.0 sin cumplir:** B-52 (ensayo de procesos poco frecuentes), B-53 (monitor con apagado, en otra rama), B-53b (rol del backend en producción), B-54 (modo sombra), B-55 (vuelta atrás ensayada): `PLAN_CONSTRUCCION.md:313-317`. Umbrales, fechas y vigilancia sin definir: P-23 a P-25 (`PREGUNTAS_ABIERTAS.md:31-33`) | B-52 y B-55 contra la base de prueba; proponer valores para P-23 a P-25 y llevarlos a una sola aprobación | a, b |
+| AD-45 | Alta | **Condiciones para conectar la 3.0 sin cumplir:** B-52 (ensayo de procesos poco frecuentes), B-53 y B-55 en el servidor real (hechos y validados solo con pruebas automáticas: `B53_MONITOR_Y_APAGADO.md` §8 y §9), B-53b (rol del backend en producción) y B-54 (modo sombra): `PLAN_CONSTRUCCION.md:313-317`. P-23 tiene umbrales propuestos sin decidir; P-24 y P-25 siguen abiertas (`PREGUNTAS_ABIERTAS.md:31-33`) | B-52 contra la base de prueba; encender el monitor en preproducción y ensayar la vuelta atrás; llevar P-23 a P-25 a una sola aprobación | a, b |
 | AD-46 | Alta | **El camino completo del backend no se ha probado con una sesión real.** Pasó la conexión a la base (6 pruebas); faltan ingreso con `aal2`, Storage y funciones del Supabase real (`PLAN_CONSTRUCCION.md:295`). B-51 usa PostgREST y Storage reales en contenedor, no Auth ni las Edge Functions | Encender `CE_AUTH_MODO=jwks` en preproducción y repetir B-43 con cuentas ficticias; agregar esos pasos a B-51 | b, luego a |
 | AD-47 | Alta | **Claves que solo guarda una persona.** Sin `RESPALDO_CLAVE` las copias diarias no se abren (`docs/RESPALDOS.md:164-182`); sin `RESPALDO_CLAVE_CIFRADO`, tampoco la externa. El riesgo R-13 solo cuenta la segunda (`docs/datic/GOBIERNO_Y_OPERACION.md:60`). Pronto habrá una tercera, `ce_clave_celular` | Nombrar dos custodios, sobre sellado o gestor institucional y prueba semestral de apertura; ampliar R-13 a las tres claves | c, b |
 | AD-48 | Alta | **CSP y cierre por inactividad, sin publicar.** La sesión persiste en el navegador (`frontend/src/datos/supabase/index.ts:54`) y no vence en el servidor. La corrección está en el PR #168 (verde, atrasado frente a `main`), detenida porque en un ensayo la pantalla inicial no terminó de cargar y la causa no se conoce | Ponerlo al día, añadir diagnóstico de la carga y repetir el ensayo con la responsable mirando las conexiones; con DATIC, duración máxima de la sesión (según el plan: por verificar) | a, b, c |
@@ -83,13 +84,13 @@ Los textos detallados son francos. Los de resumen tenían el problema contrario:
 
 | Dónde | Decía | Dice |
 |---|---|---|
-| `pdf/RESUMEN_EJECUTIVO.md`, `pdf/CALIDAD_Y_PRUEBAS.md`, `PREGUNTAS_FRECUENTES_TI.md` | 3.851 pruebas del backend; 485 de la 3.0 en 104 o 105 archivos | **3.885**; **597 en 113 archivos** |
+| `pdf/RESUMEN_EJECUTIVO.md`, `pdf/CALIDAD_Y_PRUEBAS.md`, `PREGUNTAS_FRECUENTES_TI.md` | 3.851 pruebas del backend; 485 de la 3.0 en 104 o 105 archivos | **3.949**; **610 en 114 archivos** |
 | `pdf/CALIDAD_Y_PRUEBAS.md`, `CALIDAD_Y_PRUEBAS.md`, `tests/README.md` | 33, 25 y 20 archivos en la raíz | **40** |
-| `CALIDAD_Y_PRUEBAS.md` | Frontend 99 y 416; backend 50 y 575 | **113 y 554** escritos; **90 y 1.099** |
+| `CALIDAD_Y_PRUEBAS.md` | Frontend 99 y 416; backend 50 y 575 | **114 y 563** escritos; **94 y 1.139** |
 | `pdf/ARQUITECTURA.md`, `ARQUITECTURA.md`, `INSTALACION_Y_MIGRACION.md`, `INSTALACION_SERVIDOR.md` | uv 0.13.12 | **0.13.14** |
 | `pdf/ARQUITECTURA.md`, `pdf/CALIDAD_Y_PRUEBAS.md`, `ARQUITECTURA.md`, `PRESENTACION_DATIC.md` | 6 flujos de GitHub | **11** |
 | `ARQUITECTURA.md`, `SEGURIDAD.md`, `RESUMEN_EJECUTIVO.md`, `PRESENTACION_DATIC.md`, `LIMITACIONES_Y_PENDIENTES.md` | 26 o 27 tablas, 73 políticas, 48 disparadores | **28 tablas (27 en producción), 75 políticas, 55 disparadores** (54 y 1) |
-| `backend/README.md`, `INSTALACION_SERVIDOR.md` | 70 rutas, 86 operaciones, 19 variables; «no se ha probado contra un Supabase real» | **72, 88 y 22**; conexión a la base probada, el resto por verificar |
+| `backend/README.md`, `INSTALACION_SERVIDOR.md` | 70 rutas, 86 operaciones, 19 variables; «no se ha probado contra un Supabase real» | **72, 88 y 32**; conexión a la base probada, el resto por verificar |
 | `README.md`, `docs/DESPLIEGUE.md` | Scripts 01 a 37; cuatro excluidos del `00` | **01 a 54; seis** |
 | `MODELO_DE_DATOS.md`, `FUNCIONALIDADES.md`, `SEGURIDAD.md`, `supabase/README.md` | El script 42 no existe | Existe, validado, **sin ejecutar** |
 | `supabase/README.md`, `DOCUMENTO_DATIC.md` | Registro público abierto | **Cerrado** |
@@ -106,7 +107,7 @@ línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
 
 ## 6. Organización del repositorio (propuestas; no se movió ni se borró nada)
 
-- **Raíz limpia.** Nada suelto. `docs/` tiene 165 archivos, 44 de ellos validaciones.
+- **Raíz limpia.** Nada suelto. `docs/` tiene 167 archivos, 44 de ellos validaciones.
 - **Validaciones entre los entregables** (continúa AD-42): mover los `VALIDACION_*`, `PLAN_REVISION_EDITORIAL`,
   `INFORME_REVISION_EDITORIAL` y `ENCARGO_*` de `docs/datic/` a `docs/datic/historial/`, y las `VALIDACION_*` de `docs/backend/` a
   `docs/backend/validaciones/`. Motivo: DATIC abre la carpeta y no sabe qué leer. Exige ajustar las citas.
@@ -134,7 +135,7 @@ línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
 
 ## 8. Orden recomendado
 
-1. **El equipo, ya:** AD-43, AD-44, AD-55, AD-60, F-3 y F-4, L-06; después B-52, B-55 y AD-33 a AD-40.
+1. **El equipo, ya:** AD-43, AD-44, AD-55, AD-60, F-3 y F-4, L-06; después B-52, B-53 y B-55 en preproducción, y AD-33, AD-34, AD-36, AD-39 y AD-40.
 2. **Con la responsable, en una sola sesión:** `jwks` en preproducción (AD-46), ensayo de CSP (AD-48), clave del celular (AD-51),
    paquete de la imagen (AD-49), comprobaciones obligatorias (AD-54).
 3. **DATIC:** alojamiento y plan (F-1), `pg_net` (L-59), custodia de claves (AD-47), soporte y avisos (AD-22, AD-10), Ley 1581.

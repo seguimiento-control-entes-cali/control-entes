@@ -258,8 +258,8 @@ Starter, despliegue automático desde `main`, base de prueba y datos ficticios; 
 ### 28. ¿Cómo se probó? ¿Hay cobertura?
 
 Tres baterías en GitHub Actions: raíz (reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría, copias,
-instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes: 3.0, **113
-archivos y 597 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **3.885 pruebas** en verde. Cuatro comprobaciones obligatorias
+instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes: 3.0, **114
+archivos y 610 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **3.949 pruebas** en verde. Cuatro comprobaciones obligatorias
 para unir a `main` (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia
 permisos trae una prueba que falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas automático para
 la 3.0 (`CALIDAD_Y_PRUEBAS.md` §3.4, §4).

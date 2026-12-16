@@ -18,8 +18,8 @@
 | Capa                                                                  | Herramienta                                  | Archivos de prueba           | Casos escritos (conteo por búsqueda)                                 | Corre en GitHub                                                                                              |
 | --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 40 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
-| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 113 | 554 (`it(` / `test(`); **597 pruebas ejecutadas, en verde** | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
-| Backend (`backend/`)                                                  | pytest                                       | 90 | 1.099 funciones `def test_`; **3.885 pruebas ejecutadas, en verde**, 6 omitidas y 9 fallos esperados marcados                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
+| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 114 | 563 (`it(` / `test(`); **610 pruebas ejecutadas, en verde** | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
+| Backend (`backend/`)                                                  | pytest                                       | 94 | 1.139 funciones `def test_`; **3.949 pruebas ejecutadas, en verde**, 6 omitidas y 9 fallos esperados marcados                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
 | Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                        | **No** (se corre a mano)                                                                                     |
 
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa (§4).
@@ -40,19 +40,19 @@ git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l   # 40
 # Frontend: archivos y casos escritos
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l   # 113
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 554
+  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 563
 # Backend: archivos y funciones de prueba
-git ls-files backend | grep -E "test_.*\.py$" | wc -l   # 90
+git ls-files backend | grep -E "test_.*\.py$" | wc -l   # 94
 git ls-files backend | grep -E "test_.*\.py$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l   # 1099
+  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l   # 1139
 ```
 
-Conteo vigente: raíz 40, frontend 113, backend **90 archivos y 1.099 funciones `def test_`**.
+Conteo vigente: raíz 40, frontend 114, backend **94 archivos y 1.139 funciones `def test_`**.
 
 **Límites del conteo:** un caso con `it.each` o `@pytest.mark.parametrize` se ejecuta varias veces y aquí cuenta una
 sola; un caso escrito en una línea que no empieza por `it(` o `test(` no se cuenta. El número real de ejecuciones es mayor:
-el flujo `Backend` de `main` (commit `d0272af`) registra
-**3.885 passed, 6 skipped y 9 xfailed**, y `Frontend 3.0`, **597 pruebas en 113 archivos**, en cada zona horaria.
+el flujo `Backend` de `main` (commit `f8a651b`) registra
+**3.949 passed, 6 skipped y 9 xfailed**, y `Frontend 3.0`, **610 pruebas en 114 archivos**, en cada zona horaria.
 
 ---
 
@@ -92,7 +92,7 @@ el flujo `Backend` de `main` (commit `d0272af`) registra
 
 - **Configuración:** Vitest incluye `src/**/*.test.{ts,tsx}` y `pruebas/**/*.test.ts`, entorno `node`
   (`frontend/vite.config.ts`).
-- **113 archivos:** 56 en `frontend/pruebas/` y 57 junto al código en `frontend/src/`.
+- **114 archivos:** 57 en `frontend/pruebas/` y 57 junto al código en `frontend/src/`.
 - **Qué cubren (por nombre de archivo en `frontend/pruebas/`):** paridad con la 2.x (`paridad-*`, 22 archivos: misma salida
   que la 2.6.2 para las mismas entradas), capa de datos (`datos-*`), planes, Excel, respaldos, permisos de planes (39),
   modo sin conexión (`pwa.test.ts`), fronteras entre capas (`fronteras.test.ts`), auditoría, tipos y arranque.
@@ -106,10 +106,10 @@ el flujo `Backend` de `main` (commit `d0272af`) registra
 
 | Carpeta                     | Archivos | Funciones `def test_` | Qué cubren                                                                                                                                                                                                                                                                |
 | --------------------------- | -------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend/tests/unit` | 42 | 634 | Configuración y rechazo de claves secretas, CORS, errores RFC 9457, registro sin datos sensibles, verificación del token (JWKS, firmas, HTTP), sesión, límite de frecuencia, **candados del código y del SQL** (`test_candados_sql.py`, `test_candados_codigo.py`), capas |
-| `backend/tests/contrato` | 16 | 120 | `openapi.json`, `/salud`, contratos de catálogos y directorio                                                                                                                                                                                                             |
+| `backend/tests/unit` | 43 | 664 | Configuración y rechazo de claves secretas, CORS, errores RFC 9457, registro sin datos sensibles, verificación del token (JWKS, firmas, HTTP), sesión, límite de frecuencia, **candados del código y del SQL** (`test_candados_sql.py`, `test_candados_codigo.py`), capas |
+| `backend/tests/contrato` | 18 | 128 | `openapi.json`, `/salud`, contratos de catálogos y directorio                                                                                                                                                                                                             |
 | `backend/tests/permisos`    | 3        | 24                    | Matriz ruta × rol esperada; negar por defecto toda ruta sin regla; guardia de conexiones                                                                                                                                                                                  |
-| `backend/tests/integracion` | 28 | 315 | Contra PostgreSQL 17 real: RLS aplicada a través del backend, rol `ce_app`, token a base, auditoría, catálogos, directorio, identidad, SQL en ejecución                                                                                                                   |
+| `backend/tests/integracion` | 29 | 317 | Contra PostgreSQL 17 real: RLS aplicada a través del backend, rol `ce_app`, token a base, auditoría, catálogos, directorio, identidad, SQL en ejecución                                                                                                                   |
 
 - Las de integración necesitan una base: sin `CE_PG_ADMIN_URL` se omiten; con `CE_EXIGIR_BD=1` (lo pone GitHub) la falta de
   base es un error y no una omisión (`backend/tests/integracion/conftest.py`; `backend/README.md`).
