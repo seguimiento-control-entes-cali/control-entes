@@ -23,6 +23,12 @@ Lo que se importa en un plan ya suscrito entra validado, y ahí la dependencia y
 No cambian el estado de la formulación, el texto del informe ni las acciones; queda en la auditoría. Vale también en un plan
 cerrado. Si las acciones existen pero ninguna tiene dependencia, primero se asigna la de la acción (`40:222-226` lo permite).
 
+**Se completa una sola vez.** Después nadie la cambia desde la aplicación: un hallazgo validado no se devuelve (`40:265`). Si
+hay acciones de varias dependencias, o ninguna, un error solo se corrige en el SQL Editor. La pantalla debe pedir confirmación.
+
+**Qué gana la dependencia:** si tiene acciones en el hallazgo, nada nuevo. Si el hallazgo no tiene acciones, pasa a ver el plan y
+ese hallazgo; no puede cambiar la causa, agregar acciones, enviarlo ni tocar el plan.
+
 Se reemplaza `pm_hallazgos_integridad_guard` y se conserva su disparador. Por eso el 50 y su reversa ya no se repiten encima: no
 reconocen la función y se detienen sin cambiar nada, igual que ya pasa con el 22, 36, 39, 40, 43 y 46. Antes de
 deshacer el 50 se deshace el 55.
@@ -114,11 +120,14 @@ Primero `control-entes-prueba` y luego producción:
    PUBLIC (`=X`).
 4. `hallazgos_sin_dependencia.sql` y `pdf_sueltos.sql` para dejar el dato.
 
-**Por verificar en Supabase:** que las extensiones que se instalen después no dependan de `postgres` como dueño de sus funciones
-(si alguna lo hiciera, sus funciones nacerían cerradas y habría que dar el permiso).
+Cada consulta de la lectura previa se ejecuta por separado: el conector devuelve solo el resultado de la última.
+
+**Extensiones:** no dependen de este cambio. En PostgreSQL 17.12, con `postgres` sin ser superusuario, las funciones de `pgcrypto` y
+`citext` instaladas después del 55 son del superusuario y siguen abiertas como siempre. Supabase crea las suyas de la misma forma
+([supautils](https://github.com/supabase/supautils)). Excepción: una extensión que se cree con el rol `postgres` nacería cerrada.
 
 ## Pruebas
 
-598 verificaciones en PGlite, sobre una base como producción (sin 24 ni 37) y otra como `control-entes-prueba` (con los dos), ambas
+1068 verificaciones en PGlite, sobre una base como producción (sin 24 ni 37) y otra como `control-entes-prueba` (con los dos), ambas
 con 43 a 54 y con los permisos por defecto de Supabase; con y sin el 42; por rol; repetición, reversa exacta y vuelta a aplicar.
-Sin el 55, la prueba falla. Mutaciones propias: 23 de 23 detectadas (guarda, permisos por defecto, ensayo, reversa y consultas).
+Sin el 55, la prueba falla. Mutaciones del implementador: 23 de 23 detectadas; las del validador, en `VALIDACION_SCRIPT_55.md`.

@@ -406,13 +406,16 @@ for (const [nombre, sin] of [
 // 6. Consulta de hallazgos sin dependencia
 {
   const d = await base(['24', '37']);
+  // el hallazgo 3 queda con una acción de A y otra sin dependencia: no hay propuesta
+  await d.exec(`insert into public.pm_acciones (plan_id, hallazgo_id, dependencia_id, accion, fecha_inicio, fecha_fin)
+    values ('${PLAN}', '${V3}', ${d.DEP.A}, 'ficticia', '2026-02-01', '2026-12-31'), ('${PLAN}', '${V3}', null, 'ficticia', '2026-02-01', '2026-12-31')`);
   const r = (await d.exec(SIN_DEP)).at(-1).rows;
   eq(
     Object.fromEntries(r.map(x => [x.numero, [Number(x.acciones), x.propuesta && x.propuesta === x.dependencias_de_sus_acciones, x.como_se_completa]])),
     {
       1: [2, true, 'se completa con el script 55'],
       2: [2, null, 'se completa con el script 55'],
-      3: [0, null, 'se completa con el script 55'],
+      3: [2, null, 'se completa con el script 55'],
       4: [1, null, 'primero la dependencia de sus acciones'],
       6: [0, null, 'Control Interno lo devuelve y la asigna'],
       7: [0, null, 'se asigna al editar el hallazgo'],
@@ -464,7 +467,7 @@ for (const [nombre, sin] of [
   for (const r of ['vigente', 'papelera', 'plan_firmado_7', 'borrado', 'suelto']) await objeto('archivo', `${PLAN}/${r}.pdf`, 'ci');
   await d.exec(`
     insert into storage.objects (bucket_id, name, owner) values ('respaldos', 'respaldo.json.gz', null), ('plantillas', 'oficio/1.docx', null);
-    update storage.objects set created_at = now() where name = '2026/reciente_3.pdf';
+    update storage.objects set created_at = now() - interval '20 hours' where name = '2026/reciente_3.pdf';
     select set_config('pm.interno', '1', false), set_config('req.interno', '1', false);
     insert into public.requerimientos (id, radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite, soporte_path)
       values ('${REQ}', '2026EE00005501', 2026, (select min(id) from public.entes), ${d.DEP.A}, 'ficticio', '2026-10-01', '2026-10-22', '2026/cerrado_1.pdf');
