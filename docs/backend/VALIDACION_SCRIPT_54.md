@@ -32,6 +32,9 @@ funcionar.
    sobre las 11 funciones. Ahora se le otorga de forma expresa, como en los scripts 43, 50 y 51.
 4. La prueba no cubría `service_role`, `ce_app`, la base de producción, los permisos por columna, las secuencias nuevas ni la
    repetición de un script anterior. Agregados.
+5. **Dos pruebas del backend fallaban con el 54** (`backend/tests/integracion/test_rol_aplicacion.py`): daban por hecho que `ce_app`
+   podía ejecutar las funciones de disparador. Ajustadas al permiso nuevo (ninguna ejecutable, ni como `authenticated`), con un caso más:
+   `ce_app` no vacía ninguna tabla.
 
 ## Pruebas
 
