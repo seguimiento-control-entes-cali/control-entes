@@ -3,11 +3,11 @@
 # Imágenes base fijadas por su resumen criptográfico (digest), consultado el 2-dic-2026 (B-17):
 #   python:3.12.16-slim -> sha256:5b5fe805... (lista multi-arquitectura; coincide en la API pública de Docker Hub
 #     /v2/repositories/library/python/tags/3.12.16-slim y en el registro registry-1.docker.io, cabecera docker-content-digest);
-#   ghcr.io/astral-sh/uv:0.13.12 -> sha256:9a080616... (docker-content-digest del registro ghcr.io).
+#   ghcr.io/astral-sh/uv:0.13.14 -> sha256:c27ad011... (docker-content-digest del registro ghcr.io).
 # La etiqueta se conserva junto al digest para que se lea la versión; el digest es lo que manda. Para actualizar,
 # repetir la consulta, cambiar los dos valores en un PR y dejar que Actions construya la imagen.
 
-FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 FROM python:3.12.16-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS construccion
 COPY --from=uv /uv /bin/uv
