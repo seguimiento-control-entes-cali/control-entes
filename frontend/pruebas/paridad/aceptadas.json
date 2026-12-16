@@ -28,6 +28,7 @@
     "planes.guardar: plan: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.guardar: plan: actualizar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
     "planes.guardar: hallazgo: crear": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde",
+    "planes.guardar: hallazgo: cambiar la dependencia": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.guardar: hallazgo: la causa (dependencia A)": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.guardar: acción: crear en un hallazgo de la A": "inactivo admin_aal1 alcalde_aal1 alcalde",
     "planes.guardar: acción: actualizar": "inactivo admin_aal1 alcalde_aal1 alcalde",
@@ -123,6 +124,7 @@
     "requerimientos.crear: ente que no existe": "admin",
     "planes.guardar: plan: ejercicio muy corto": "ci",
     "planes.guardar: hallazgo: plan que no existe": "ci",
+    "planes.guardar: hallazgo: dependencia que no existe": "ci",
     "planes.guardar: prórroga: fecha nueva anterior": "ci",
     "planes.guardar: informe semestral: corte que no es": "ci",
     "sistema.guardar: valor que la base no acepta": "admin"
@@ -183,6 +185,7 @@
     "requerimientos.cerrar: un requerimiento que no existe": "secA",
     "requerimientos.cerrar: el de la dependencia A": "sinDep enlB secB",
     "planes.guardar: plan: actualizar uno que no existe": "admin",
+    "planes.guardar: hallazgo: cambiar la dependencia": "sinDep enlB secB",
     "planes.guardar: hallazgo: la causa (dependencia A)": "sinDep enlB secB",
     "planes.guardar: acción: actualizar": "sinDep enlB secB",
     "planes.eliminar: acción": "sinDep enlB secB secA admin",
@@ -203,6 +206,10 @@
     "planes.guardar: acción: observación de Control Interno": "enlA secA",
     "planes.guardar: acción: calificación": "enlA secA",
     "planes.guardar: acción: seguimiento del DACI": "enlA secA"
+  },
+  "T-18": {
+    "planes.guardar: acción: crear en un hallazgo de la A": "sinDep enlB secB",
+    "planes.guardar: acción: hallazgo de otra dependencia": "secA"
   },
   "T-15": {
     "requerimientos.cerrar: el de la dependencia A": "alcalde ci",
@@ -230,9 +237,5 @@
     "planes.cargarPlanFirmado: plan firmado": "ci",
     "planes.reportar: fecha futura": "secA",
     "planes.reportar: descripción muy corta": "secA"
-  },
-  "T-18": {
-    "planes.guardar: acción: crear en un hallazgo de la A": "sinDep enlB secB",
-    "planes.guardar: acción: hallazgo de otra dependencia": "secA"
   }
 }
