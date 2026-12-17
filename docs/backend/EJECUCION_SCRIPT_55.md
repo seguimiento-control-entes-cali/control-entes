@@ -32,5 +32,7 @@ dependencia 1:
 ## Qué queda
 
 - El script no llenó ningún dato: los 5 hallazgos de producción siguen sin dependencia hasta que se complete cada uno.
-- La pantalla de la 3.0 para completarla está por hacer ([SCRIPT_55.md](SCRIPT_55.md)).
+- La pantalla de la 3.0 para completarla ya existe: botón «Asignar dependencia», solo para Control Interno y el Super
+  administrador ([DEPENDENCIA_DEL_HALLAZGO.md](DEPENDENCIA_DEL_HALLAZGO.md) §3). La 3.0 se publicó desde `main` `df48850`,
+  que la incluye. Que se haya asignado alguno de los 5: por verificar con la consulta de ese documento.
 - Todo script nuevo que cree una función para la aplicación debe darle `grant execute … to authenticated`.
