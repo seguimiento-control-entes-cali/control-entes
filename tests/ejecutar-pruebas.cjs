@@ -30,6 +30,7 @@ PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la 
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
+PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo de agentes del registro, con registros ficticios (roles, modelos, corte de hora, excluidos)
 
 let fallas = 0;
 for (const TZ of ZONAS) {

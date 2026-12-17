@@ -1,13 +1,47 @@
 # Registro de agentes · Control de Entes
 
 > **Qué es:** cuántos agentes de IA (Claude) se crearon para este proyecto, con qué papel y para qué tarea.
-> **Corte:** 8-dic-2026 (cuarto corte; antes: 5-dic, 5-dic al cierre y 6-dic). **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
+> **Corte:** 17-dic-2026, 10:34 a. m. de Colombia (sexto corte; antes: 5-dic, 5-dic al cierre, 6-dic, 8-dic y 9-dic). **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
 > diapositiva de agentes de `PRESENTACION_DATIC.md` cada 2 días.
 > **Fuente:** los registros de agentes que Claude Code guarda en el equipo de desarrollo (una línea por agente creado, con
 > fecha, modelo y descripción de la tarea), leídos el 5-dic-2026 por el coordinador y entregados a este agente; más el
 > agente que el coordinador lanzó al cierre de ese día. Las descripciones de las tareas se copian **tal cual**.
 
 ## Cifra
+
+**270 agentes del proyecto** al 17-dic-2026 (sexto corte, lectura a las 10:34 a. m. hora de Colombia = 15:34:13 UTC).
+
+| Rol | Modelo | Cantidad |
+|---|---|---|
+| Implementadores | 64 Opus y 31 Sonnet | 95 |
+| Validadores independientes | 103 Opus y 14 Sonnet | 117 |
+| Análisis, diseño, auditoría, documentos y demo | 47 Opus, 4 Sonnet y 7 Haiku (consultas web) | 58 |
+| **Total** | **214 Opus, 49 Sonnet y 7 Haiku** | **270** |
+
+Por fecha de creación (hora de Colombia): 19-nov-2026: 5 · 1-dic: 10 · 2-dic: 9 · 4-dic: 18 · 5-dic: 37 · 6-dic: 5 · 7-dic: 52 ·
+8-dic: 63 · 9-dic: 13 · 10-dic: 14 · 11-dic: 4 · 16-dic: 28 · 17-dic: 12 (hasta las 10:34 a. m.; incluye a los agentes que
+hacen este corte).
+
+**Cómo se contó (reproducible):** el programa `scripts/contar-agentes.mjs` lee todos los archivos `agent-*.meta.json` de
+la carpeta del proyecto (uno por agente, en `subagents/` de cada sesión), toma la hora de creación del primer mensaje «user» (el
+encargo) de su `.jsonl` (las líneas «attachment» que van antes copian horas viejas de la sesión que lo creó), agrupa el modelo (`opus` y `claude-opus-5-5` = Opus; igual con Sonnet y Haiku) y clasifica el rol por la
+descripción. Orden con el que se obtuvo esta cifra, pasando la carpeta del proyecto como argumento:
+`node scripts/contar-agentes.mjs <carpeta> --hasta=2026-12-17T15:34:13Z --excluir=<2 identificadores>`. Resultado: 272 registros
+hallados, 2 excluidos por ser consultas web ajenas al proyecto (una del 26-nov y otra del 16-dic, ambas Haiku) y 0 posteriores al
+corte = **270**. El mismo método reproduce el corte del 9-dic: con `--hasta=2026-12-09T12:22:00Z` da **204** (158 Opus, 39 Sonnet y
+7 Haiku), igual que la cifra de entonces, y con `--hasta=2026-12-08T08:25:30Z` da **141** (107 Opus y 34 Sonnet), igual que el cuarto
+corte. Entre el 9-dic (7:22 a. m.) y este corte se crearon 66 agentes más (204 + 66 = 270). Tipos: 263 `general-purpose` y 7 `web-fetch`.
+Regla de rol (mecánica, por la descripción, no por el modelo): «Validar», «Revalidar» o «Revisar PR» = validador; investigar,
+analizar, auditor, experto, revisión, expediente, guía, manuales, leer o verificar (consultas web) y similares = análisis,
+diseño, auditoría, documentos y demo; el resto (implementar, corregir, terminar, poner al día, scripts, pantallas) = implementador.
+Contrastada con la clasificación manual de las 207 filas de este registro que llevan rol, coincide en 202; las 5 diferencias son
+casos de juicio (documentos que un agente escribió con código, por ejemplo). Con la regla mecánica, el cuarto corte da 49
+implementadores, 67 validadores y 25 de análisis (la clasificación manual de entonces: 50, 67 y 24). Los desgloses por rol de los
+cortes antiguos de este archivo se dejan como estaban.
+
+---
+
+Cortes anteriores (se conservan):
 
 **141 agentes del proyecto** al 8-dic-2026 (cuarto corte, lectura a las 3:25 a. m. hora de Colombia = 08:25 UTC).
 Tercer corte: 84 al 6-dic-2026, 11:10 p. m.
@@ -28,7 +62,7 @@ Por fecha de creación (hora de Colombia, UTC−5, tomada de la primera línea c
 este agente).
 
 **Cómo se contó y límites (dicho con franqueza):**
-- Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
+- Los registros del equipo tenían **61 líneas**. Una consulta web (modelo Haiku, 26-nov-2026) **no es de
   este proyecto** y se excluye: quedan 60. Se suma el agente «Validar guion de la demo DATIC (PR #88)», validador, Opus, lanzado
   por el coordinador el 5-dic-2026 después de esa lectura, y el agente «Plan para alinear base y pantalla (permisos de Planes)», análisis y diseño, Opus, también del 5-dic-2026: **62**.
 - Segundo corte (5-dic-2026, cierre del día, misma fuente: 68 registros menos el excluido = 67, más el implementador de los
@@ -324,9 +358,13 @@ este agente).
 | 17-dic-2026 | Implementador | Opus | Regenerar el PDF del expediente DATIC (versión ejecutiva, `docs/datic/pdf`) con `main` a4f2920 y Mermaid 11.17.2 fuera del repositorio; 49 páginas, diagramas dibujados, cifras de los documentos actuales | `docs/pdf-expediente-17dic` |
 | 17-dic-2026 | Validador | Opus | Validar el PR #208 (PDF del expediente DATIC regenerado con `main` a4f2920): páginas contadas de dos formas frente a `main` y al escritorio, PDF regenerado con texto idéntico, diagramas dibujados, rutas y operaciones contadas en la app en vivo (70/88), HTML intermedio fuera del commit | `docs/pdf-expediente-17dic`, PR #208 |
 | 17-dic-2026 | Validador | Sonnet | Validar el PR #209 (despliegue de la función `respaldo` en producción, v10): diff, lista de funciones de Supabase en solo lectura, 401 con curl sin y con clave falsa, md5 del código en main, copia guardada, conversión de la hora y comprobaciones de GitHub | `docs/respaldo-produccion-17dic`, PR #209 |
+| 17-dic-2026 | Implementador | Sonnet | Corte de agentes del 17-dic-2026, primera parte (agente «Conteo de agentes y diapositiva»): conteo con node de los `agent-*.meta.json`, 269 registros hallados a esa hora (260 general-purpose y 9 web-fetch; 212 Opus, 48 Sonnet y 9 Haiku); lo terminó el agente de la fila siguiente | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Implementador | Sonnet | Terminar el corte de agentes del 17-dic-2026 (agente «Terminar corte de agentes»): reproducir el 204 del 9-dic, contar el corte de hoy (270 al 17-dic-2026, 10:34 a. m.), regla de roles, programa `scripts/contar-agentes.mjs` con su prueba, cifra y diapositiva al día en los documentos de DATIC (sin regenerar el PDF) | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el corte de agentes del 17-dic-2026: conteo propio con node (270 al corte, 204 y 141 reproducidos), excluidos ajenos confirmados, roles por muestra; corrigió la hora de creación en `scripts/contar-agentes.mjs` (tomaba la de una línea «attachment», que puede ser horas anterior al encargo), con prueba que falla sin la corrección, y el reparto por fecha (16-dic: 28 · 17-dic: 12) | `docs/corte-agentes-17dic` |
 
 ## Excluido (no es de este proyecto)
 
 | Fecha | Modelo | Tarea |
 |---|---|---|
-| 26-nov-2026 | Haiku | Leer consolidado CNE declaraciones |
+| 26-nov-2026 | Haiku | Consulta web ajena al proyecto |
+| 16-dic-2026 | Haiku | Consulta web ajena al proyecto |
