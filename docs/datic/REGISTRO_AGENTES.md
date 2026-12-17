@@ -323,6 +323,7 @@ este agente).
 | 17-dic-2026 | Validador | Opus | Validar el PR #199 (vite 6.4.6, AD-63): aviso leído en la API, lock e integridad, npm ci, formato, lint, Vitest, política de npm audit, huellas del paquete con 6.4.5 y 6.4.6 y 3 mutaciones; sin correcciones (docs/backend/VALIDACION_PR_199.md) | `fix/vite-ad63`, PR #199 |
 | 17-dic-2026 | Implementador | Opus | Regenerar el PDF del expediente DATIC (versión ejecutiva, `docs/datic/pdf`) con `main` a4f2920 y Mermaid 11.17.2 fuera del repositorio; 49 páginas, diagramas dibujados, cifras de los documentos actuales | `docs/pdf-expediente-17dic` |
 | 17-dic-2026 | Validador | Opus | Validar el PR #208 (PDF del expediente DATIC regenerado con `main` a4f2920): páginas contadas de dos formas frente a `main` y al escritorio, PDF regenerado con texto idéntico, diagramas dibujados, rutas y operaciones contadas en la app en vivo (70/88), HTML intermedio fuera del commit | `docs/pdf-expediente-17dic`, PR #208 |
+| 17-dic-2026 | Validador | Sonnet | Validar el PR #209 (despliegue de la función `respaldo` en producción, v10): diff, lista de funciones de Supabase en solo lectura, 401 con curl sin y con clave falsa, md5 del código en main, copia guardada, conversión de la hora y comprobaciones de GitHub | `docs/respaldo-produccion-17dic`, PR #209 |
 
 ## Excluido (no es de este proyecto)
 
