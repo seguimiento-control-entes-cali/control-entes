@@ -20,11 +20,21 @@ const eq = (real, esperado, msg) => {
 const ok = (v, msg) => eq(v, true, msg);
 
 const ANTES = process.env.CE_PROBAR_COMO === 'antes';
-const SCRIPT = ANTES ? 'select true as ninguno_resoluble_pendiente;' : leerScript('57_completar_dependencia_hallazgos.sql');
+const SCRIPT = ANTES
+  ? 'select true as ninguno_resoluble_pendiente;'
+  : leerScript('57_completar_dependencia_hallazgos.sql');
 const LECTURA = leerConsulta('lectura_previa_57.sql');
 const DESHACER = leerConsulta('deshacer_57.sql');
-for (const [nombre, texto] of Object.entries({ SCRIPT: leerScript('57_completar_dependencia_hallazgos.sql'), LECTURA, DESHACER })) {
-  eq(/drop|truncate/i.test(texto), false, `${nombre} no debe contener palabras que el conector de Supabase rechaza`);
+for (const [nombre, texto] of Object.entries({
+  SCRIPT: leerScript('57_completar_dependencia_hallazgos.sql'),
+  LECTURA,
+  DESHACER
+})) {
+  eq(
+    /drop|truncate/i.test(texto),
+    false,
+    `${nombre} no debe contener palabras que el conector de Supabase rechaza`
+  );
 }
 
 const DEFECTO_SUPABASE = `
@@ -33,7 +43,8 @@ const DEFECTO_SUPABASE = `
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`;
 
 const id = s => `00000000-0000-4000-8000-${String(s).padStart(12, '0')}`;
-const PLAN = id(1), CERRADO = id(2);
+const PLAN = id(1),
+  CERRADO = id(2);
 const CI = id(5702);
 // H1 validado, 2 acciones de A → se completa con A; H2 validado con acciones de A y B → no; H3 validado sin acciones → no;
 // H4 validado con una acción de A y otra sin dependencia → no; H5 validado que YA tiene dependencia C (acciones de A) → no;
@@ -78,7 +89,11 @@ async function base({ completa = false, extra = 0 } = {}) {
         from generate_series(1, ${extra}) g;
     select set_config('pm.interno', '', false);`);
   eq(
-    (await d.query(`select string_agg(formulacion_estado, ',' order by numero) as x from public.pm_hallazgos where numero !~ '^X'`)).rows[0].x,
+    (
+      await d.query(
+        `select string_agg(formulacion_estado, ',' order by numero) as x from public.pm_hallazgos where numero !~ '^X'`
+      )
+    ).rows[0].x,
     'validado,validado,validado,validado,validado,enviado,validado,borrador',
     'los hallazgos quedan en el estado que la prueba necesita'
   );
@@ -87,11 +102,25 @@ async function base({ completa = false, extra = 0 } = {}) {
 
 const filas = async (d, sql) => (await d.query(sql)).rows;
 const deps = async d =>
-  Object.fromEntries((await filas(d, `select numero, dependencia_id from public.pm_hallazgos where numero !~ '^X' order by numero`)).map(r => [r.numero, r.dependencia_id]));
+  Object.fromEntries(
+    (
+      await filas(
+        d,
+        `select numero, dependencia_id from public.pm_hallazgos where numero !~ '^X' order by numero`
+      )
+    ).map(r => [r.numero, r.dependencia_id])
+  );
 // Todo lo que no debe cambiar: hallazgos sin dependencia_id ni updated_at, acciones completas
 const foto = async d => ({
-  hallazgos: (await filas(d, `select (to_jsonb(h) - 'dependencia_id' - 'updated_at')::text as x from public.pm_hallazgos h order by id`)).map(r => r.x),
-  acciones: (await filas(d, `select to_jsonb(a)::text as x from public.pm_acciones a order by id`)).map(r => r.x)
+  hallazgos: (
+    await filas(
+      d,
+      `select (to_jsonb(h) - 'dependencia_id' - 'updated_at')::text as x from public.pm_hallazgos h order by id`
+    )
+  ).map(r => r.x),
+  acciones: (await filas(d, `select to_jsonb(a)::text as x from public.pm_acciones a order by id`)).map(
+    r => r.x
+  )
 });
 const todo = async d => ({
   deps: await deps(d),
@@ -111,7 +140,8 @@ async function falla(d, sql) {
     await d.exec('rollback').catch(() => {});
   }
 }
-const booleanos = v => Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'boolean' || x === null));
+const booleanos = v =>
+  Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'boolean' || x === null));
 
 for (const completa of [false, true]) {
   const nombre = completa ? 'como control-entes-prueba (00 completo)' : 'como producción (sin 24 ni 37)';
@@ -120,7 +150,11 @@ for (const completa of [false, true]) {
 
   // 1. Lectura previa
   const l0 = await lectura(d);
-  eq([l0.guarda_rol, l0.guarda_integridad, l0.sesion_sin_usuario], ['la del 40', 'la del 55', true], `${nombre}: lectura previa reconoce las guardas`);
+  eq(
+    [l0.guarda_rol, l0.guarda_integridad, l0.sesion_sin_usuario],
+    ['la del 40', 'la del 55', true],
+    `${nombre}: lectura previa reconoce las guardas`
+  );
   eq(
     l0.disparadores,
     'trg_audit_pm_hall:O,trg_pm_hall_del:O,trg_pm_hall_touch:O,trg_pm_hallazgos_rol_guard:O,trg_pm_hallazgos_z50_integridad:O',
@@ -128,7 +162,9 @@ for (const completa of [false, true]) {
   );
   eq(Number(l0.se_completarian), 2, `${nombre}: la lectura previa anuncia 2 (H1 y H7)`);
   eq(
-    Object.fromEntries((await d.exec(LECTURA))[1].rows.map(r => [r.numero, [r.dependencia_que_pone_el_57, r.que_hace_el_57]])),
+    Object.fromEntries(
+      (await d.exec(LECTURA))[1].rows.map(r => [r.numero, [r.dependencia_que_pone_el_57, r.que_hace_el_57]])
+    ),
     {
       1: [A, 'lo completa'],
       2: [null, 'no lo toca: acciones de varias dependencias'],
@@ -163,8 +199,16 @@ for (const completa of [false, true]) {
     `${nombre}: lista lo que queda sin resolver`
   );
   const despues = await todo(d);
-  eq(despues.deps, { ...antes.deps, 1: A, 7: B }, `${nombre}: H1 queda con A y H7 con B; los demás igual (H5 conserva C=${C})`);
-  eq([despues.hallazgos, despues.acciones], [antes.hallazgos, antes.acciones], `${nombre}: ningún otro dato de hallazgos ni acciones cambió`);
+  eq(
+    despues.deps,
+    { ...antes.deps, 1: A, 7: B },
+    `${nombre}: H1 queda con A y H7 con B; los demás igual (H5 conserva C=${C})`
+  );
+  eq(
+    [despues.hallazgos, despues.acciones],
+    [antes.hallazgos, antes.acciones],
+    `${nombre}: ningún otro dato de hallazgos ni acciones cambió`
+  );
   eq(despues.auditoria, antes.auditoria + 2, `${nombre}: dos filas nuevas de auditoría`);
   const nuevas = await filas(
     d,
@@ -191,12 +235,22 @@ for (const completa of [false, true]) {
     `${nombre}: el evento guarda la lista exacta para la reversa`
   );
   const l1 = await lectura(d);
-  eq([Number(l1.se_completarian), l1.huella_estados, l1.huella_acciones], [0, l0.huella_estados, l0.huella_acciones], `${nombre}: después, 0 por completar y estados y acciones iguales`);
+  eq(
+    [Number(l1.se_completarian), l1.huella_estados, l1.huella_acciones],
+    [0, l0.huella_estados, l0.huella_acciones],
+    `${nombre}: después, 0 por completar y estados y acciones iguales`
+  );
 
   // 3. Repetición: no cambia nada
   const v2 = (await d.exec(SCRIPT)).at(-1).rows[0];
   eq(
-    [v2.ninguno_resoluble_pendiente, v2.cadena_auditoria_integra, v2.disparadores_activos, v2.auditoria_de_esta_corrida, v2.completados],
+    [
+      v2.ninguno_resoluble_pendiente,
+      v2.cadena_auditoria_integra,
+      v2.disparadores_activos,
+      v2.auditoria_de_esta_corrida,
+      v2.completados
+    ],
     [true, true, true, null, null],
     `${nombre}: la repetición no encuentra nada (las columnas de la corrida quedan vacías)`
   );
@@ -206,17 +260,31 @@ for (const completa of [false, true]) {
   await d.exec('begin');
   await d.query(`select set_config('request.jwt.claim.sub', $1, true)`, [CI]);
   await d.exec('set local role authenticated');
-  const msg = await d.query(`update public.pm_hallazgos set dependencia_id = ${C} where id = '${H.H1}'`).then(() => 'NO FALLÓ', e => e.message);
+  const msg = await d.query(`update public.pm_hallazgos set dependencia_id = ${C} where id = '${H.H1}'`).then(
+    () => 'NO FALLÓ',
+    e => e.message
+  );
   await d.exec('rollback');
-  ok(/La dependencia del hallazgo la asignan/.test(msg), `${nombre}: con sesión, la dependencia ya puesta no se cambia: ${msg}`);
+  ok(
+    /La dependencia del hallazgo la asignan/.test(msg),
+    `${nombre}: con sesión, la dependencia ya puesta no se cambia: ${msg}`
+  );
 
   // 5. Reversa
   const r = (await d.exec(DESHACER)).at(-1).rows[0];
-  eq(r, { ninguno_con_la_del_57: true, cadena_auditoria_integra: true }, `${nombre}: verificación de la reversa`);
+  eq(
+    r,
+    { ninguno_con_la_del_57: true, cadena_auditoria_integra: true },
+    `${nombre}: verificación de la reversa`
+  );
   const tras = await todo(d);
   eq(tras.deps, antes.deps, `${nombre}: la reversa deja las dependencias como antes`);
   eq([tras.hallazgos, tras.acciones], [antes.hallazgos, antes.acciones], `${nombre}: y nada más`);
-  eq([tras.auditoria, tras.eventos], [despues.auditoria + 2, despues.eventos + 1], `${nombre}: dos filas de auditoría y un evento de la reversa`);
+  eq(
+    [tras.auditoria, tras.eventos],
+    [despues.auditoria + 2, despues.eventos + 1],
+    `${nombre}: dos filas de auditoría y un evento de la reversa`
+  );
   eq(await todo((await d.exec(DESHACER), d)), tras, `${nombre}: la reversa repetida no cambia nada`);
   // 57 otra vez; alguien cambia luego H1 a C (sin usuario): la reversa solo devuelve H7
   await d.exec(SCRIPT);
@@ -232,14 +300,25 @@ for (const completa of [false, true]) {
 {
   const d = await base({ extra: 9 }); // 2 + 9 = 11 resolubles
   const f0 = await todo(d);
-  ok(/Se completarían 11 hallazgos y el máximo esperado es 10/.test(await falla(d, SCRIPT)), 'con más de 10, se detiene');
+  ok(
+    /Se completarían 11 hallazgos y el máximo esperado es 10/.test(await falla(d, SCRIPT)),
+    'con más de 10, se detiene'
+  );
   eq(await todo(d), f0, 'y no cambió nada');
   await d.exec(`select set_config('pm.interno', '1', false); delete from public.pm_acciones where hallazgo_id::text like '%0000000590%';
     delete from public.pm_hallazgos where numero ~ '^X'; select set_config('pm.interno', '', false);`);
   const f1 = await todo(d);
   for (const [romper, mensaje, arreglar] of [
-    [`select set_config('request.jwt.claim.sub', '${CI}', false)`, /sin usuario/, `select set_config('request.jwt.claim.sub', '', false)`],
-    ['alter table public.pm_hallazgos disable trigger trg_audit_pm_hall', /no son los cinco esperados/, 'alter table public.pm_hallazgos enable trigger trg_audit_pm_hall'],
+    [
+      `select set_config('request.jwt.claim.sub', '${CI}', false)`,
+      /sin usuario/,
+      `select set_config('request.jwt.claim.sub', '', false)`
+    ],
+    [
+      'alter table public.pm_hallazgos disable trigger trg_audit_pm_hall',
+      /no son los cinco esperados/,
+      'alter table public.pm_hallazgos enable trigger trg_audit_pm_hall'
+    ],
     [
       'create trigger trg_otro before update on public.pm_hallazgos for each row execute function public.pm_touch()',
       /no son los cinco esperados/,
@@ -264,9 +343,14 @@ for (const completa of [false, true]) {
   await d.exec(`alter table public.audit_log disable trigger user; update public.audit_log set usuario = 'otro' where id = (select max(id) from public.audit_log);
     alter table public.audit_log enable trigger user;`);
   const f = await todo(d);
-  ok(/La cadena de auditoría ya estaba rota/.test(await falla(d, SCRIPT)), 'con la cadena rota antes, se detiene');
+  ok(
+    /La cadena de auditoría ya estaba rota/.test(await falla(d, SCRIPT)),
+    'con la cadena rota antes, se detiene'
+  );
   eq(await todo(d), f, 'y no cambió nada');
-  await d.exec(`create or replace function public.pm_hallazgos_rol_guard() returns trigger language plpgsql as $f$ begin return new; end $f$`);
+  await d.exec(
+    `create or replace function public.pm_hallazgos_rol_guard() returns trigger language plpgsql as $f$ begin return new; end $f$`
+  );
   ok(/no es la del script 40/.test(await falla(d, SCRIPT)), 'con otra guarda de rol, se detiene');
   eq((await lectura(d)).guarda_rol, 'DESCONOCIDA', 'la lectura previa lo muestra');
   await d.close();
