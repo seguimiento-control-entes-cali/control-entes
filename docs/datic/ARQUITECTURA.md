@@ -1,7 +1,7 @@
 # Arquitectura · Control de Entes
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
-Estado al 9 de diciembre de 2026.
+Estado al 16 de diciembre de 2026.
 
 Describe la aplicación tal como está en el repositorio (rama `main`). Cada afirmación lleva al lado el archivo de donde se
 tomó; el detalle de líneas está en el «Anexo: evidencias». Lo que no se pudo comprobar dice «por verificar». Sustituye, para
@@ -28,7 +28,7 @@ reversible y con aprobación de la responsable.
 **Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend
 (P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), corre en un servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
 región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
-**despliegue automático desde `main`** (`docs/backend/SCRIPT_51.md`, `docs/backend/VALIDACION_SCRIPT_43.md`). Está en **preproducción**: apunta a la base
+despliegue automático configurado desde `main`. **Ese despliegue automático hoy no funciona:** el servidor sigue con una versión anterior del backend y solo registra mantenimientos de Render; la causa está por verificar (`LIMITACIONES_Y_PENDIENTES.md` L-63). Hasta corregirlo, lo que se pruebe contra Render no incluye lo nuevo. Está en **preproducción**: apunta a la base
 de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
 dirección del backend). Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
 servidores de la Alcaldía.
@@ -56,7 +56,7 @@ flowchart TB
     subgraph SB["Supabase · plan gratuito · proyecto de producción (East US)"]
         AUTH["Supabase Auth<br/>correo + contraseña + TOTP (aal2)"]
         API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
-        PG[("PostgreSQL 17.11<br/>26 tablas con RLS · 53 funciones<br/>43 disparadores en public · auditoría SHA-256<br/>(repositorio: 27 y 44; falta el script 24)")]
+        PG[("PostgreSQL 17.11<br/>27 tablas con RLS · auditoría SHA-256<br/>(repositorio: 28, con la tabla pm_avisos del script 24)")]
         ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
         EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal · avisos-planes"]
         CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
@@ -70,7 +70,7 @@ flowchart TB
 
     PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]
     FAPI -- "hoy: rol ce_app (preproducción)" --> PRB
-    RENDER["Render · construye el contenedor<br/>desde backend/ en cada envío a main"]
+    RENDER["Render · contenedor desde backend/<br/>(despliegue automático configurado;<br/>hoy no se actualiza solo)"]
     RENDER -- "despliega" --> FAPI
 
     U --> NAV
@@ -119,7 +119,7 @@ Fuentes del diagrama:
 | Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs`)                                                                                                                                                                                                                                                                                     |
 | Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml`                                                                                                                                                                                                                                                                                                                                                                |
 | Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml`                                                                                                                                                                                                                                                                                                                                                               |
-| Backend: rutas existentes                                                            | `backend/openapi.json`: 72 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4) y `/api/v1/planes/*` (35 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
+| Backend: rutas existentes                                                            | `backend/openapi.json`: 70 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4), `/api/v1/interruptor` (1) y `/api/v1/planes/*` (36 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
 | Backend: archivos y funciones del servidor con el token del usuario                  | B-34: `backend/src/control_entes/core/almacen_supabase.py`, `CE_ALMACEN_MODO`; B-37: `core/funciones_supabase.py`, `CE_FUNCIONES_MODO`; ambos apagados por defecto (`backend/.env.example`; `docs/backend/DISENO_BACKEND.md` §18 y §20). Nunca `service_role` ni `x-cron-clave` (`docs/backend/VALIDACION_B37.md` §2)                                                                                 |
 | Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql`; `backend/src/control_entes/core/contexto_bd.py`                                                                                                                                                                                                                                                                                                                     |
 | Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                                                                                                                                                                              |
@@ -211,6 +211,9 @@ Comprobaciones obligatorias de `main`: `pruebas`, `frontend (America/Bogota)`, `
 | ETL en Python (`etl/`)       | `openpyxl>=3.1`, `pandas>=2.0`, `numpy`, `holidays>=0.106` | Versiones **sin fijar** (`etl/requirements.txt`); es herramienta de la 2.x (hallazgo AD-26, abierto).                                                                                                   |
 | Pruebas de extremo a extremo | `tests/e2e/recorrido.py` con Playwright para Python        | Recorre las pantallas de la **2.6.2** por rol; Playwright se instala aparte y su versión no está fijada en el repositorio (`tests/e2e/recorrido.py`); se corre a mano, no en CI. Para la 3.0 no hay E2E (`CALIDAD_Y_PRUEBAS.md` §3.4). |
 
+Otros cinco flujos: `secretos.yml` (gitleaks), `vulnerabilidades.yml` (`npm audit`, `pip-audit`, Trivy), `backend-paridad.yml`
+(los dos caminos de la 3.0), `backend-prueba-real.yml` y `backend-carga.yml` (a mano). Detalle en `CALIDAD_Y_PRUEBAS.md` §5.1.
+
 ## 3. Estructura de carpetas
 
 ```
@@ -220,7 +223,7 @@ control-entes/
 ├── src/                 interfaz 2.6.2
 ├── public/              service worker, manifiesto e íconos de la 2.6.2
 ├── frontend/            interfaz 3.0 (React + TypeScript)
-├── backend/             backend FastAPI (en construcción, no conectado)
+├── backend/             backend FastAPI (construido, no conectado)
 ├── supabase/            base de datos: 54 scripts 01-56, instalador 00, consultas, Edge Functions, huella
 ├── scripts/             construcción, servidor local, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la 2.6.2 y de la base (PGlite); e2e
@@ -254,7 +257,7 @@ control-entes/
 | `datos/demo/`                                | Datos ficticios de la demostración (revisados: 0 de 5.135 radicados coinciden con los Excel reales)                                                                                                                                                                                                                                                                              | Revisión de la carpeta `datos/demo/`        |
 | `etl/`                                       | `run_etl.py`, `clean.py`, `extract_directorio.py`, `load.py`                                                                                                                                                                                                                                                                                                                     | `ls etl`                                                  |
 | `docs/`                                      | `datic/` (este expediente), `backend/`, `migracion/` (plan y ADR), `manuales/` (5 manuales en Word y PDF), `traslado/`, `diseno/`, `imagenes/`, y guías sueltas (`DESPLIEGUE.md`, `RESPALDOS.md`, `SEGURIDAD.md`, `LEY_1581_README.md`, …)                                                                                                                                       | `ls docs`                                                 |
-| `.github/workflows/`                         | 6 flujos (ver §2.5)                                                                                                                                                                                                                                                                                                                                                              | `ls .github/workflows`                                    |
+| `.github/workflows/`                         | 11 flujos (ver §2.5) | `ls .github/workflows`                                    |
 
 ### 3.1 Capas de la 3.0
 
@@ -395,7 +398,9 @@ sequenceDiagram
   abierta). Endurecido tras la auditoría DATIC del bloque C (`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md`): tope de tamaño de
   los cuerpos antes de leerlos (AD-27), `/salud/lista`, cabeceras de seguridad y 404/405 en español (AD-31, AD-37, AD-8 y
   AD-41), contrato de errores y `Bearer` en el OpenAPI, candado de la carga del histórico y tamaño del pool por variable
-  (AD-32, AD-35 y AD-38) y documentación de operación (AD-28). Quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40.
+  (AD-32, AD-35 y AD-38), documentación de operación (AD-28), un solo formato de fecha (AD-33), datos de las subidas en el
+  cuerpo y no en la dirección (AD-34), tope general de peticiones por persona (AD-36), nombres de rutas uniformes (AD-40) y el
+  procedimiento para los PDF sueltos en Storage (AD-39; borrarlos o no, por decidir).
   Probado contra `control-entes-prueba` (B-43, corrida «Backend · prueba real»: 6 pruebas superadas). Prueba de carga B-44
   (`docs/backend/PRUEBA_CARGA_B44.md` §8, 8-dic-2026): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y
   20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100 **todavía no cumple**. En

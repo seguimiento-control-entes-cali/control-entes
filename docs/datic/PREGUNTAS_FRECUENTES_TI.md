@@ -1,12 +1,12 @@
 # Preguntas frecuentes de TI · Control de Entes
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
-Estado al 9 de diciembre de 2026.
+Estado al 16 de diciembre de 2026.
 
 - **Qué es:** las 30 preguntas que con más probabilidad hará un equipo de TI de una entidad pública al recibir esta
   aplicación, con una respuesta técnica corta y su fuente. El detalle está en los demás documentos de esta carpeta.
 - **Fuentes:** el repositorio y las evidencias de producción del 7-dic-2026 (`docs/datic/evidencias/`). Lo no comprobado dice **«por verificar»**; lo que aún debe acordarse dice
-  **«Por definir con DATIC en la reunión del 11-dic-2026»**.
+  **«Por definir con DATIC»**.
 - Sin datos personales, correos reales ni claves.
 
 ---
@@ -27,7 +27,7 @@ Una interfaz web instalable (PWA): la **3.0** (React 18.3.1, TypeScript 5.8.3, V
 en uso y la que se entrega. La **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4) está **retirada** desde el
 20-nov-2026: su dirección redirige a `/v3/` (`src/index.html`); su código sigue en `src/`.
 Servicios de **Supabase**: PostgreSQL 17.11 con RLS, Auth, Storage y 4 Edge Functions en Deno. **Backend propio** en
-Python 3.12 + FastAPI 0.165.0 + asyncpg, en construcción (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
+Python 3.12 + FastAPI 0.165.0 + asyncpg, construido y en preproducción, sin conectar a la 3.0 (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
 usa Vercel (`ARQUITECTURA.md` §1).
 
 ### 3. ¿Funciona en celular y sin internet? ¿Qué navegadores?
@@ -91,15 +91,14 @@ completa por rol y módulo: `MATRIZ_PERMISOS_ROLES.md` y `SEGURIDAD.md` §2.2.
 Las dos más serias **ya están corregidas en producción**. (1) **Cualquier cuenta activa podía
 leer todos los PDF del depósito `soportes`** (S-1): corregido con el script 46 (`supabase/46_soportes_por_dependencia.sql`;
 validación en `docs/backend/VALIDACION_SCRIPT_46.md`), ejecutado en prueba y producción con 5/5 verificaciones; ahora cada
-quien lee solo el PDF de un registro que puede ver o que subió, y el Super administrador todos. Queda un riesgo medio: una
-ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` (corregido con el script 47; L-02). (2) El **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
+quien lee solo el PDF de un registro que puede ver o que subió, y el Super administrador todos. Una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` también se rechaza (script 47; L-02). (2) El **registro público de Supabase Auth abierto** con alta automática de cuentas `@cali.gov.co`
 (S-2), **está cerrado de raíz**: primero el script 45 (`supabase/45_cuentas_nuevas_inactivas.sql`; validación
 en `docs/backend/VALIDACION_SCRIPT_45.md`), ejecutado en prueba y en producción con 8/8 verificaciones, hizo que toda cuenta
 nueva nazca inactiva y sin rol; después, por decisión de la responsable, se **cerró el registro público** en prueba y
 producción (`disable_signup: true`; un registro de prueba responde HTTP 422 `signup_disabled`; la invitación desde el panel
 de Supabase sigue funcionando; desde Gestión de cuentas, por verificar en prueba; `GOBIERNO_Y_OPERACION.md` §6.1). Las cuentas se crean solo por invitación y el 45 queda como segunda barrera.
 El caso de «invitar» o «activar» sobre una cuenta que no nació por invitación (L-53) está corregido y desplegado en prueba y en producción; falta comprobarlo con un caso real. El mismo script 45 quitó a `anon` las 11 funciones `security definer`
-que podía ejecutar sin sesión. Lo que sigue abierto: sin CSP, contraseñas filtradas sin revisar, el `p_path` ajeno (script 47). Lista completa y priorizada:
+que podía ejecutar sin sesión. Lo que sigue abierto: sin CSP y contraseñas filtradas sin revisar. Lista completa y priorizada:
 `LIMITACIONES_Y_PENDIENTES.md` §2-§4 (`SEGURIDAD.md` S-1 y S-2).
 
 ### 11. ¿Está protegida contra inyección SQL, XSS y CSRF?
@@ -116,13 +115,13 @@ Solo la **clave publicable** de Supabase (`sb_publishable_…`), pública por di
 3.0 y el backend se niegan a arrancar con una clave de servicio (`frontend/src/config/entorno.ts`;
 `backend/src/control_entes/core/config.py`); la de la 2.6.2 rechaza `service_role` pero no `sb_secret_` (S-5). Los
 secretos viven en Supabase (funciones y Vault) y en GitHub Actions; en el repositorio solo están sus nombres
-(`SEGURIDAD.md` §5; `INSTALACION_Y_MIGRACION.md` §4). No hay escáner de secretos en CI.
+(`SEGURIDAD.md` §5; `INSTALACION_Y_MIGRACION.md` §4). El escáner gitleaks corre en cada cambio (`.github/workflows/secretos.yml`).
 
 ### 13. ¿Tiene dependencias vulnerables? ¿Se ha hecho prueba de penetración?
 
-`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades** en las dos apps. Fuera de npm, pdf.js 3.11.174 (en `vendor/`) tiene la CVE-2024-4367, mitigada con `isEvalSupported: false` (`frontend/src/features/planes/leer-plan.ts`; `LIMITACIONES_Y_PENDIENTES.md` L-43). Con herramientas de desarrollo: 6
-en la raíz (1 crítica) y 13 en `frontend/` (1 crítica, 1 alta), todas en herramientas que no se publican; medido el
-7-dic-2026 (`SEGURIDAD.md` §8). `pip-audit` del backend: **por verificar** (no instalado). Los avisos de seguridad de Supabase
+`npm audit --omit=dev` (lo que llega al navegador): **0 vulnerabilidades** en las dos apps. Fuera de npm, pdf.js 3.11.174 (en `vendor/`) tiene la CVE-2024-4367, mitigada con `isEvalSupported: false` (`frontend/src/features/planes/leer-plan.ts`; `LIMITACIONES_Y_PENDIENTES.md` L-43). En las herramientas de
+desarrollo: 0 altas y 0 críticas (`SEGURIDAD.md` §8). `npm audit`, `pip-audit` y Trivy corren en cada cambio
+(`.github/workflows/vulnerabilidades.yml`). Los avisos de seguridad de Supabase
 en producción son 54, todos WARN, ninguno ERROR (`evidencias/advisors_seguridad_produccion_2026-12-07.md`). **No se ha hecho
 prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DATIC.md` §9, punto 10).
 
@@ -130,7 +129,7 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
 SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
-(`supabase/01_schema.sql`). En producción: 513 filas y 0 eslabones rotos tras el script 44. Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
+(`supabase/01_schema.sql`). En producción: 515 filas y 0 eslabones rotos (`docs/backend/EJECUCION_SCRIPT_54.md`). Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
 cambios de `config` se auditan desde el script 52; las descargas de archivos desde la 3.0 quedan registradas con
 `registrar_descarga` (script 53); una lectura directa por la API de Storage no (`SEGURIDAD.md` §6).
 
@@ -140,7 +139,7 @@ Nombre y correo de funcionarios; nombre, celular y correo de titulares de depend
 texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay columnas de cédula (`SEGURIDAD.md` §10.1).
 Protección hoy: acceso por rol, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva (script 41), copia
 diaria y copia externa cifradas. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
-de incidentes, cifrado del celular (script 42, decidido sin hacer) y retención (`SEGURIDAD.md` §10.3). Revisa:
+de incidentes, cifrado del celular (script 42, construido y sin ejecutar) y retención (`SEGURIDAD.md` §10.3). Revisa:
 DATIC, que pide concepto jurídico si lo considera necesario.
 
 ### 16. ¿Dónde están físicamente los datos?
@@ -173,7 +172,7 @@ No hay acuerdo de nivel de servicio. Hoy depende de GitHub Pages y del **plan gr
 copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo consulta dos veces al día para evitarlo
 (`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml`). No existe documento de operación y soporte
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
-de la entrega: **Por definir con DATIC en la reunión del 11-dic-2026** (responsable y horario).
+de la entrega: **Por definir con DATIC** (responsable y horario).
 
 ### 20. ¿Soporta 240 usuarios a la vez?
 
@@ -215,7 +214,7 @@ previa. Hay guiones de vuelta atrás para los scripts 28, 37, 39, 40, 43 a 49, 5
 Hoy Supabase está en el **plan gratuito** (`ARQUITECTURA.md` §2.3) y el sitio en GitHub Pages con repositorio público. Costo
 de pasar a un plan de pago de Supabase: **por verificar** (no está en el repositorio; `INSTALACION_Y_MIGRACION.md` §2).
 Servidor propio provisional del backend (preproducción): Render, plan Starter, **7 USD al mes** según la página de precios
-de Render (precio por reconfirmar en la factura; lo paga la responsable). Costo del plan de GitHub de la organización y del servidor definitivo: **Por definir con DATIC en la reunión del 11-dic-2026**. No hay
+de Render (precio por reconfirmar en la factura; lo paga la responsable). Costo del plan de GitHub de la organización y del servidor definitivo: **Por definir con DATIC**. No hay
 licencias de software de pago en la aplicación: sus componentes de terceros son de código abierto (MIT, Apache 2.0, SIL OFL,
 CC BY; `LICENCIAS-TERCEROS.md`).
 
@@ -246,7 +245,7 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). 
-tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 72 rutas con 88 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
+tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 70 rutas con 88 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
 (`evidencias/produccion_conteos_2026-12-07.md`; sí existe en el proyecto de prueba). Ya se hicieron las pruebas reales
 contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y corre en
@@ -259,10 +258,9 @@ Starter, despliegue automático desde `main`, base de prueba y datos ficticios; 
 ### 28. ¿Cómo se probó? ¿Hay cobertura?
 
 Tres baterías en GitHub Actions: raíz (reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría, copias,
-instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes: 3.0, **104
-archivos y 485 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **3851 pruebas** en la corrida de GitHub (una falló
-por una huella desactualizada, se corrigió y la corrida siguiente quedó toda en verde). Cuatro comprobaciones obligatorias
-para unir a `main`; última corrida en verde el 7-dic-2026 (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia
+instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes: 3.0, **114
+archivos y 629 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **4.049 pruebas** en verde. Cuatro comprobaciones obligatorias
+para unir a `main` (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia
 permisos trae una prueba que falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas automático para
 la 3.0 (`CALIDAD_Y_PRUEBAS.md` §3.4, §4).
 

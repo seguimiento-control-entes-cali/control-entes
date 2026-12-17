@@ -1,6 +1,6 @@
 # Funcionalidades · Control de Entes (versión 3.0, con notas de la 2.6.2)
 
-Documento del expediente técnico para DATIC (**estado al 9 de diciembre de 2026**). Describe **cada módulo** de la aplicación, **qué ve
+Documento del expediente técnico para DATIC (**estado al 16 de diciembre de 2026**). Describe **cada módulo** de la aplicación, **qué ve
 y qué hace cada rol** y el **flujo de uso** paso a paso, más lo que hace el servidor sin intervención de nadie.
 
 - Cada afirmación lleva el archivo de donde se tomó (líneas en el «Anexo: evidencias»). Las rutas son relativas a la raíz
@@ -111,8 +111,8 @@ con fecha límite de respuesta.
 | Entes de control y Dependencias | Ver y (solo admin) crear o editar. En Dependencias, el admin sube la **plantilla de oficio** (.docx) de cada una. | Ver: todos · editar: admin | `features/catalogos/PantallaCatalogo.tsx`; `supabase/01_schema.sql`           |
 | Directorio del gabinete         | Un responsable por dependencia: nombre, celular de WhatsApp y correo institucional.                               | Editar: admin y alcalde    | `features/directorio/PantallaDirectorio.tsx`; `supabase/04_directorio_notificaciones.sql` |
 
-Sobre el celular: hoy se guarda en claro; el cifrado (script 42, decidido) **no está implementado**
-(no existe `supabase/42_*.sql`). Desde el script 41 la auditoría deja de guardar el celular completo
+Sobre el celular: hoy se guarda en claro; el cifrado (`supabase/42_cifrado_celular.sql`) está construido y validado, y **no
+se ha ejecutado** en ninguna base. Desde el script 41 la auditoría deja de guardar el celular completo
 (`supabase/41_auditoria_oculta_celular.sql`). Detalle en `SEGURIDAD.md`.
 
 ### 3.4 Analítica

@@ -1,21 +1,27 @@
 # Despliegue
 
+> Guía por versiones, escrita para la 2.x (retirada). **Para instalar la 3.0 desde cero o en otro servidor se sigue
+> [datic/INSTALACION_Y_MIGRACION.md](datic/INSTALACION_Y_MIGRACION.md)**; aquí quedan los detalles de cada pieza.
+
 ## 1. Base de datos (Supabase)
 
 **Instalación nueva:** en SQL Editor ejecutar `supabase/00_instalar_todo.sql` en un proyecto vacío. Contiene
-todos los scripts de `supabase/` (hoy del 01 al 37; el 35 está reservado y todavía no existe) en una sola transacción, **salvo cuatro**: el 11 (datos reales, en
+todos los scripts de `supabase/` (hoy del 01 al 54, sin el 35) en una sola transacción, **salvo seis**: el 11 (datos reales, en
 `datos_privados/`), el 15 (ya no hace nada), el 21 y el 25 (programan las tareas: ejecutarlos aparte después, ver
-"Seguridad y resumen semanal" y "Aviso diario"). Esa lista de exclusiones está en `EXCLUIDOS`
+"Seguridad y resumen semanal" y "Aviso diario"), el 38 (cambia a diaria una tarea semanal ya existente; con el 21 actual no
+hace falta) y el 42 (cifrado del celular: exige crear antes `ce_clave_celular` en Vault, `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`). Esa lista de exclusiones está en `EXCLUIDOS`
 (`scripts/generar-instalador.mjs:24`) y el generador toma todos los archivos `NN_*.sql` que existan, así que cada
 script numerado nuevo entra solo, sin tocar el generador. Lo genera `node scripts/generar-instalador.mjs` a partir de
 los scripts; no se edita a mano.
 **Instalación existente:** ejecutar solo los scripts que falten, en orden (por ejemplo `08_cruces_temas.sql` y `09_hoja_excel.sql`).
 
-Cargar datos (desde `datos_privados/`, nunca desde el repositorio):
+Cargar datos: lo normal es **Histórico de radicados → Cargar Excel de control** en la app (Super administrador). El camino
+manual que sigue solo sirve en una base **nueva y vacía**: en una base con datos, vaciar la tabla borra el histórico sin
+pasar por la auditoría. Desde `datos_privados/`, nunca desde el repositorio:
 
 1. Generar los CSV con el ETL:
    `python etl/run_etl.py --2024 ... --2025 ... --2026 ... --gabinete ... --salida datos_privados --corte AAAA-MM-DD`
-2. Recargar el histórico: en SQL Editor `truncate public.historico_requerimientos;` y luego Table Editor >
+2. Cargar el histórico (base vacía): Table Editor >
    `historico_requerimientos` > Insert > Import data from CSV > `historico_requerimientos.csv`.
 3. Directorio: importar `directorio_gabinete.csv` en `directorio` (después del histórico).
 4. Verificar: `select * from v_directorio_verificacion;` debe devolver cero filas.
@@ -69,14 +75,17 @@ archivos con sus huellas) y `resumen-semanal` (avisa los informes semestrales de
 **`vendor/`** (librerías, fuentes e íconos). Sin `vendor/` la app no carga íconos, fuentes ni los lectores de
 Excel y PDF.
 
-**Cambiar de servidor (por ejemplo, al de la Alcaldía).** Solo se edita `config.js`:
+**Cambiar de servidor.** Esto vale **solo para la 2.x, retirada**: se editaba `config.js`. La 3.0 fija la dirección al
+construirse y hoy solo acepta direcciones `https://<proyecto>.supabase.co`: llevarla a un servidor propio exige cambiar
+código, reconstruir y publicar (`docs/datic/INSTALACION_Y_MIGRACION.md` §2.2; `docs/datic/LIMITACIONES_Y_PENDIENTES.md`
+L-54).
 
 ```js
 window.CE_CONFIG = { supabaseUrl: 'https://servidor.cali.gov.co', supabaseAnonKey: '<clave pública>', remitente: '<correo>' };
 ```
 
-No hay que reconstruir la app. Supabase se puede instalar en un servidor propio con Docker (proyecto de código
-abierto); los scripts 00 a 20 son PostgreSQL estándar. Ver también `docs/RESPALDOS.md` para trasladar los datos
+Supabase se puede instalar en un servidor propio con Docker (proyecto de código
+abierto); esa instalación no se ha probado con esta aplicación. Ver también `docs/RESPALDOS.md` para trasladar los datos
 (`scripts/restaurar-respaldo.mjs`) y los archivos (`scripts/restaurar-archivos.mjs`).
 
 ## Módulo operativo conectado al histórico (versión 2.2)
@@ -169,7 +178,7 @@ Editar `configuracion.json` con la Project URL y la clave pública (anon o publi
 
 Repositorio institucional (decidido el 3-nov-2026): organización de GitHub `seguimiento-control-entes-cali`,
 repositorio `control-entes`. Dirección pública de la app: https://seguimiento-control-entes-cali.github.io/control-entes/
-(antes https://sentisalud.github.io/control-entes/). El plan del traslado y su orden están en el CLAUDE.md.
+(antes https://sentisalud.github.io/control-entes/). El plan del traslado y su orden están en `docs/traslado/RETIRO_SENTISALUD.md`.
 
 1. Subir el repositorio a GitHub (sin `datos_privados/`, ya está en `.gitignore`).
 2. Settings > Pages > Build and deployment > Source: **GitHub Actions**.

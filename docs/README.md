@@ -7,7 +7,11 @@ nombre porque lo citan scripts SQL ya ejecutados (`supabase/32_ids_dependencia_e
 ## Para DATIC
 | Documento | Contenido |
 |---|---|
-| [datic/DOCUMENTO_DATIC.md](datic/DOCUMENTO_DATIC.md) | Documento para la cita con DATIC |
+| [datic/RESUMEN_EJECUTIVO.md](datic/RESUMEN_EJECUTIVO.md) | **Expediente técnico vigente: se empieza aquí.** Lo completan, en la misma carpeta, ARQUITECTURA, MODELO_DE_DATOS, SEGURIDAD, FUNCIONALIDADES, INSTALACION_Y_MIGRACION, CALIDAD_Y_PRUEBAS, GOBIERNO_Y_OPERACION, LIMITACIONES_Y_PENDIENTES, PREGUNTAS_FRECUENTES_TI y ANEXO_EVIDENCIAS |
+| [datic/pdf/](datic/pdf/) | Versión ejecutiva de esos capítulos: el texto del PDF |
+| [datic/ley1581/](datic/ley1581/) | Borradores para revisión de DATIC (Ley 1581) |
+| [datic/evidencias/](datic/evidencias/) | Conteos y avisos leídos en producción, pruebas integrales |
+| [datic/DOCUMENTO_DATIC.md](datic/DOCUMENTO_DATIC.md) | Histórico: documento anterior al expediente; prevalece el expediente |
 | [datic/PRESENTACION_DATIC.md](datic/PRESENTACION_DATIC.md) | Guion de la presentación |
 | [datic/REGISTRO_AGENTES.md](datic/REGISTRO_AGENTES.md) | Registro de los agentes que trabajaron en el proyecto |
 | [datic/demo/](datic/demo/) | Guion, matriz de permisos de planes y plan de la demostración |
@@ -17,13 +21,13 @@ nombre porque lo citan scripts SQL ya ejecutados (`supabase/32_ids_dependencia_e
 ## Funcionamiento de la aplicación
 | Documento | Contenido |
 |---|---|
-| [ARQUITECTURA.md](ARQUITECTURA.md) | Capas, flujo de datos, mapa de archivos de la 2.x |
+| [ARQUITECTURA.md](ARQUITECTURA.md) | Histórico de la 2.x; vigente: [datic/ARQUITECTURA.md](datic/ARQUITECTURA.md) |
 | [GUIA_DESARROLLO.md](GUIA_DESARROLLO.md) | Cómo hacer cambios en la 2.x |
-| [DESPLIEGUE.md](DESPLIEGUE.md) | Supabase, GitHub Pages, actualizaciones |
-| [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md) | Tablas, vistas y funciones |
+| [DESPLIEGUE.md](DESPLIEGUE.md) | Guía por versiones de la 2.x; para instalar: [datic/INSTALACION_Y_MIGRACION.md](datic/INSTALACION_Y_MIGRACION.md) |
+| [MODELO_DE_DATOS.md](MODELO_DE_DATOS.md) | Resumen anterior; vigente: [datic/MODELO_DE_DATOS.md](datic/MODELO_DE_DATOS.md) |
 | [REGLAS_DE_NEGOCIO.md](REGLAS_DE_NEGOCIO.md) | Oportunidad, semáforo, directorio, cruces, permisos |
 | [PLANES_DE_MEJORAMIENTO.md](PLANES_DE_MEJORAMIENTO.md) | Formatos PM_01 y F14, indicadores, flujo de avances |
-| [SEGURIDAD.md](SEGURIDAD.md) | RLS, claves, datos personales, auditoría |
+| [SEGURIDAD.md](SEGURIDAD.md) | Resumen anterior; vigente: [datic/SEGURIDAD.md](datic/SEGURIDAD.md) |
 | [RESPALDOS.md](RESPALDOS.md) | Copias de seguridad y restauración |
 
 ## Plan de trabajo y datos personales

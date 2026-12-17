@@ -52,7 +52,7 @@ En la 3.0 se hace con el botón «Asignar dependencia» del hallazgo (`DEPENDENC
    (`frontend/src/dominio/formulacion.ts`). No mueve acciones.
 3. La demostración aplica la misma regla, con los mismos mensajes.
 
-El backend funciona sin cambios: acepta `dependencia_id` en `PUT /planes/hall/{id}` y devuelve el mensaje de la base
+El backend funciona sin cambios: acepta `dependencia_id` en `PUT /planes/hallazgos/{id}` y devuelve el mensaje de la base
 (`backend/tests/integracion/test_planes_escrituras_api.py`).
 
 ## B · PDF sueltos: por qué no se abre el borrado

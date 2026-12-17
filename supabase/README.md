@@ -10,7 +10,8 @@
 
 Huecos en la numeración: el 11 no se versiona porque lleva datos reales (`docs/DESPLIEGUE.md:6-7`); el 35 está
 reservado para el teléfono cifrado, aún por hacer (`docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`, tareas C1 y C2). El 42 (cifrado del
-celular) está reservado y todavía no existe; el 43, el 44 y el 45 se hicieron antes que él.
+celular) existe y no se ha ejecutado en ninguna base: exige crear antes el secreto `ce_clave_celular` en Vault
+(`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
 El 43 («Registrar la suscripción», decisión de Erika del 5-dic-2026; `docs/backend/SCRIPT_43.md`): `pm_planes` guarda nombre y
 cargo de quien firmó el plan y quién registró la suscripción en la app y cuándo; al pasar el plan a «en ejecución» con sesión
 de usuario se exigen nombre y cargo (disparador `trg_pm_suscripcion_registro`, después de la regla H1 del 40). Requiere el 40.
@@ -46,7 +47,8 @@ producción el 16-dic-2026 (`docs/backend/EJECUCION_SCRIPTS_52_53.md`).
 El 54 (QA-2 y QA-5; `docs/backend/SCRIPT_54.md`): permisos mínimos. `anon` queda sin permisos sobre tablas, vistas y
 secuencias; las cuentas con sesión, solo con leer, insertar, actualizar y borrar (sin vaciar tablas, que no pasa por las
 políticas ni por la auditoría); lo mismo para lo que se cree después. Las 11 funciones de disparador quedan con
-`search_path` fijo y sin ejecución directa. Requiere 01 a 51.
+`search_path` fijo y sin ejecución directa. Requiere 01 a 51. Ejecutado en prueba y en producción
+(`docs/backend/EJECUCION_SCRIPT_54.md`), igual que el 50 (`docs/backend/EJECUCION_SCRIPT_50.md`).
 El 55 (`docs/backend/SCRIPT_55.md`): Control Interno o el Super administrador pueden completar la dependencia que le falta a un
 hallazgo validado (de vacía a una de las que tienen acciones en él, sin cambiar otro dato). Y **toda función nueva nace sin
 ejecución para la app**: el script que la cree debe darla de forma expresa (`grant execute on function … to authenticated`).
@@ -54,11 +56,12 @@ Requiere 01 a 50.
 
 Script 45 (7-dic-2026): toda cuenta nueva nace inactiva (la activa el Super administrador en Gestión de cuentas) y anon
 ya no ejecuta funciones security definer. Recomendaciones que el 45 NO hace:
-- Registro público de Supabase Auth: queda ABIERTO por decisión de Erika (7-dic-2026: «quiero que cualquier persona con
-  un correo de cali.gov.co pueda registrarse sola»). La barrera es el 45: la cuenta nace inactiva hasta que el Super
-  administrador la activa. Ejecutado en prueba y producción el 7-dic-2026 (8/8 true).
-- Fijar `search_path` en las 15 funciones que el asesor marca con «search_path mutable» (no son security definer; varias
-  son SQL inmutables que PostgreSQL expande en línea y fijarles `search_path` lo impide): script aparte con su prueba.
+- Registro público de Supabase Auth: está CERRADO en la configuración de los dos proyectos (`docs/datic/GOBIERNO_Y_OPERACION.md`
+  §6.1). Las cuentas nacen solo por invitación; el 45 es la segunda barrera. En una instalación nueva hay que cerrarlo a mano
+  (`docs/datic/INSTALACION_Y_MIGRACION.md` §3.4).
+- Fijar `search_path`: lo hizo el 54 en las 11 funciones de disparador. Quedan 4 a propósito (`org_key`, `pm_interno`,
+  `pm_misma_operacion` y `pm_resolucion_de`): son SQL que PostgreSQL expande en línea y fijarlo lo impide; ninguna es
+  security definer.
 - Las 21 funciones security definer que authenticated puede ejecutar son las RPC del negocio (revisan el rol por dentro)
   y las 6 que usan las políticas y la app: se dejan; el asesor las marca como aviso.
 
