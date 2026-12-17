@@ -77,4 +77,4 @@ vienen de los `.md` fuente de a4f2920 (PR #193), no se recontaron en esta valida
 
 16 comprobaciones: **13 en verde** (pruebas ×2, frontend (UTC) ×2, frontend (America/Bogota) ×2, backend-puerta, cambios,
 gitleaks, Trivy, npm audit (.), npm audit (frontend), pip-audit (backend)) y 3 omitidas por no aplicar (calidad, contenedor,
-publicar: el PR no toca el backend). 0 fallas. El PR figura «blocked» solo por la revisión/unión pendiente.
+publicar: el PR no toca el backend). 0 fallas. (El «blocked» que mostró la API se leyó con comprobaciones aún en curso; su causa no se averiguó: por verificar.)
