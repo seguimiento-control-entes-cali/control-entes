@@ -1,7 +1,7 @@
 # Script 55 · dependencia del hallazgo validado y funciones nuevas
 
 `supabase/55_dependencia_validado_y_funciones.sql` · lectura previa `supabase/consultas/lectura_previa_55.sql` · reversa
-`supabase/consultas/deshacer_55.sql` · prueba `tests/dependencia-y-funciones-55.test.mjs`. **No se ha ejecutado en Supabase.**
+`supabase/consultas/deshacer_55.sql` · prueba `tests/dependencia-y-funciones-55.test.mjs`. Ejecutado el 16-dic-2026 en prueba y producción ([EJECUCION_SCRIPT_55.md](EJECUCION_SCRIPT_55.md)).
 
 | Parte | Decisión |
 | --- | --- |

@@ -58,7 +58,7 @@ agente.** Puesta al día con `main` en `df48850` (17-dic-2026) por el validador:
 | AD-39 | Procedimiento escrito (PR #194); **borrar o no, por decidir** | `INSTALACION_SERVIDOR.md` §8.1 |
 | AD-46, AD-47, AD-48, AD-49, AD-51, AD-53, AD-54, AD-56 a AD-61 | Abiertos, sin cambio | — |
 | AD-62 | Nuevo, abierto | Sección 2 |
-| AD-63 | **En curso** (PR #199, `fix/vite-ad63` 1ddb7d0, sin validar): `vite` 6.4.5 → 6.4.6; aviso GHSA-p4f5-76q4-ffq7 (CVE-2026-140097), solo afecta al servidor de desarrollo expuesto a la red; build publicado igual salvo `sw.js.map` (carpeta temporal de workbox-build, cambia también entre dos builds iguales). Se cierra al validarse y unirse | `frontend/package.json:49`; descripción del PR #199 |
+| AD-63 | **Cerrado** (PR #199, validado sin correcciones por otro agente, unido en `main` ba5a886 el 17-dic-2026): `vite` 6.4.5 → 6.4.6; aviso GHSA-p4f5-76q4-ffq7 (CVE-2026-140097), solo afecta al servidor de desarrollo expuesto a la red; build publicado igual salvo `sw.js.map` (carpeta temporal de workbox-build, cambia también entre dos builds iguales). Observación del validador: `sw.js.map` se publica en /v3/ con esa ruta temporal (no es secreto) | `frontend/package.json:49`; `docs/backend/VALIDACION_PR_199.md` |
 
 ## 3. Hallazgos anteriores que siguen abiertos
 
@@ -157,7 +157,7 @@ línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
 
 ## 8. Orden recomendado
 
-1. **El equipo, ya:** AD-62 (Render), desplegar la función `respaldo` en producción (AD-43, con aprobación), AD-63, AD-60, F-3 y F-4,
+1. **El equipo, ya:** AD-62 (Render), desplegar la función `respaldo` en producción (AD-43, con aprobación), AD-63 (cerrado el 17-dic), AD-60, F-3 y F-4,
    L-06; después B-52, B-53 y B-55 en preproducción. (AD-33, AD-34, AD-36, AD-40, AD-44 y AD-55: hechos.)
 2. **Con la responsable, en una sola sesión:** `jwks` en preproducción (AD-46), ensayo de CSP (AD-48), clave del celular (AD-51),
    paquete de la imagen (AD-49), comprobaciones obligatorias (AD-54).

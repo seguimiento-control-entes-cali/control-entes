@@ -46,7 +46,7 @@
     "prettier": "3.3.3",
     "typescript": "5.8.3",
     "typescript-eslint": "8.34.1",
-    "vite": "6.4.5",
+    "vite": "6.4.6",
     "vite-plugin-pwa": "2.0.0",
     "vitest": "4.1.12"
   }
