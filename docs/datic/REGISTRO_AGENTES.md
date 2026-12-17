@@ -317,6 +317,8 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | Pantalla para completar la dependencia de un hallazgo validado que no la tiene (script 55) | `feat/completar-dependencia-validado` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #197 (completar la dependencia de un hallazgo validado): roles, opciones frente a la regla de la base, comprobación de lo guardado, confirmación, celular y mutaciones propias; corrigió los casos sin conexión, ventana cerrada a medias y lista sin cargar | `feat/completar-dependencia-validado` (PR #197) |
 | 16-dic-2026 | Validador | Opus | Validar el PR #196 (monitor B-53): carreras entre revisiones, cierre con el disco lento y mutaciones propias; corrigió que con un disco lento el apagado aún se perdía al cerrar y bajó la espera del cierre a 3 s | `fix/monitor-revisiones-simultaneas`, PR #196 |
+| 17-dic-2026 | Implementador | Opus | AD-63: subir `vite` 6.4.5 → 6.4.6 en `frontend/` (GHSA-p4f5-76q4-ffq7, crítica, solo servidor de desarrollo expuesto a la red); paquete publicado comparado por huellas antes y después | `fix/vite-ad63` |
+| 17-dic-2026 | Validador | Opus | Validar el PR #199 (vite 6.4.6, AD-63): aviso leído en la API, lock e integridad, npm ci, formato, lint, Vitest, política de npm audit, huellas del paquete con 6.4.5 y 6.4.6 y 3 mutaciones; sin correcciones (docs/backend/VALIDACION_PR_199.md) | `fix/vite-ad63`, PR #199 |
 
 ## Excluido (no es de este proyecto)
 
