@@ -54,7 +54,7 @@ const SHA = 'c'.repeat(64);
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 51 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['51']) : modo === 'sin43' ? instaladorSin(['43', '51']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(modo === 'antes' ? instaladorSin(['51', '55']) : modo === 'sin43' ? instaladorSin(['43', '51', '55']) : leerScript('00_instalar_todo.sql'));
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0].id, B: deps[1].id };
   for (const [clave, [uid, rol, dep]] of Object.entries(U)) {

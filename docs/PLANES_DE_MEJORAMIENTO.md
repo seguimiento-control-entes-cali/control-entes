@@ -87,7 +87,9 @@ Estado de cada acción hoy: **cumplida** (100 %), **vencida** (pasó la fecha fi
    dependencia que escribe el análisis de causa y las acciones. Se cambia con el lápiz *Editar hallazgo* mientras está en
    formulación o devuelto; enviado o validado se ve, pero no se cambia. Si ya había análisis o acciones de otra
    dependencia, la ventana explica qué pasa con ellos y pide confirmar. Los que faltan se ven como «Sin dependencia
-   asignada» y con el filtro del mismo nombre. Detalle: `docs/backend/DEPENDENCIA_DEL_HALLAZGO.md`.
+   asignada» y con el filtro del mismo nombre. Si el hallazgo ya está validado y no la tiene, se completa con *Asignar
+   dependencia*: una sola vez y solo con una dependencia que tenga acciones en él.
+   Detalle: `docs/backend/DEPENDENCIA_DEL_HALLAZGO.md`.
 2. **Reportar avance** (solo la dependencia: secretario o enlace, desde *Mis acciones de mejora*; ni Control Interno ni el
    Super administrador reportan, Control Interno revisa; decisión de Erika, 5-dic-2026): fecha de corte, avance acumulado, descripción y soporte (PDF o radicado ORFEO de 10 a 20
    dígitos; al menos uno, y la base también lo exige). Solo en planes suscritos y en hallazgos validados por Control

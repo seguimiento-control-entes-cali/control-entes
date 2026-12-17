@@ -46,7 +46,7 @@ const P = {
 
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 53 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['53']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(modo === 'antes' ? instaladorSin(['53', '55']) : leerScript('00_instalar_todo.sql'));
   await d.exec('grant select, insert, update, delete on storage.objects to authenticated');
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0].id, B: deps[1].id };

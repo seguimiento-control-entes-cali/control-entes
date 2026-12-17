@@ -2,8 +2,9 @@
 
 ## Qué se respalda
 La función `respaldo` (supabase/functions/respaldo) guarda en el bucket privado `respaldos` un archivo
-`respaldo_AAAA-MM-DD_HHMM.json.gz` con **las tablas de la app** (27; falta
-`descargas`, cuyos registros también quedan en la auditoría: requerimientos, histórico,
+`respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (28 tablas en el repositorio; producción no tiene
+`pm_avisos`. La versión del repositorio incluye `descargas`; la que está desplegada en producción todavía no, hasta desplegarla
+tras el script 56: mientras tanto esos registros quedan en la auditoría. Tablas: requerimientos, histórico,
 planes de mejoramiento, directorio, notificaciones, cuentas, configuración, auditoría, etc.) y la lista de
 carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
 
@@ -19,6 +20,27 @@ registro de planes de mejoramiento con un decimal así.
 
 No incluye: los archivos PDF de soporte (siguen en el bucket `soportes`) ni las contraseñas de los usuarios
 (las administra Supabase Auth).
+
+### Qué tablas entran y cómo se agrega una nueva
+La lista está en tres sitios que deben decir lo mismo: `TABLAS` de `supabase/functions/respaldo/index.ts` (con el orden de
+restauración), `respaldo_lote()` (la del último script que la define, hoy el 56) y `scripts/generar-instalador.mjs`.
+`tests/respaldo.test.cjs` la compara con **todas** las tablas de `supabase/huella_esquema.json` y falla si una no está ni en la
+copia ni en la lista `EXCLUIDAS` de esa prueba, con su razón (hoy no hay ninguna). Los demás caminos no tienen lista propia: la
+copia externa de GitHub descarga el archivo completo y `scripts/restaurar-respaldo.mjs` usa la lista que trae la copia.
+
+**Registro de descargas (tabla `descargas`, script 53).** Entra en la copia con `supabase/56_copia_incluye_descargas.sql` y la
+función `respaldo` de esa misma versión. Mientras no estén los dos, la copia diaria sigue saliendo sin esa tabla (cada descarga
+queda además en la auditoría, que sí se copia). **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
+
+1. `supabase/consultas/lectura_previa_56.sql`: debe decir `antes del 56`, `true` y `descargas`.
+2. `supabase/56_copia_incluye_descargas.sql`: las cuatro columnas en `true`. Con la función anterior nada cambia todavía.
+3. Guardar la versión actual de la función y desplegar `respaldo` (`index.ts` y `cifrado.js`, *Verify JWT* apagado como hoy).
+4. Sin sesión debe responder 401. Crear una copia desde Configuración: el evento «Copia de seguridad creada» debe decir formato 3,
+   `cifrada: true` y traer `descargas` en el conteo, sin el aviso «Copia SIN descargas».
+
+Al revés (la función antes que el script) tampoco se pierde la copia: sale sin esa tabla y deja ese aviso en *Salud del sistema*.
+**Volver atrás:** desplegar la versión guardada de la función; si hace falta, `supabase/consultas/deshacer_56.sql`. Las copias ya
+hechas con `descargas` se siguen restaurando: el script de restauración no depende de la función.
 
 ## Cuándo se hace
 - **Automática:** **todos los días a las 11:00 p. m.** (hora de Colombia). La tarea la crea
@@ -225,11 +247,19 @@ mensajes.
    ```
 3. Ejecutar `restaurar.sql` con psql (la cadena de conexión está en Supabase → Connect):
    ```
-   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -f restaurar.sql
+   psql "postgresql://postgres:<clave>@<servidor>:5432/postgres" -v ON_ERROR_STOP=1 -f restaurar.sql
    ```
    Todo ocurre en una sola transacción: si algo falla, la base queda exactamente como estaba.
    Al final muestra, por tabla, los registros restaurados frente a los de la copia.
    Con pocos datos (por ejemplo, en un proyecto de prueba) también se puede pegar `restaurar.sql` en el SQL Editor.
+   Antes de borrar nada, el propio `restaurar.sql` revisa la base: si le falta una tabla que sí viene en la copia, se detiene sin
+   cambiar nada y la nombra (hay que instalar antes los scripts que la crean); lo mismo con una columna. Si hay que restaurar sin
+   ella, se genera de nuevo con `--sin-columnas tabla.columna` y ese dato se descarta a propósito. Al revés no hay problema: una
+   columna más nueva que la copia queda con su valor por defecto (así entran las copias de producción, que no tienen las del
+   script 24, en una instalación completa). Si la base tiene una tabla que la copia **no** trae
+   (por ejemplo `descargas` en una copia anterior al 56), esa tabla queda como estaba y sale el aviso «La copia no trae estas
+   tablas…» (psql lo muestra; en el SQL Editor: por verificar). En ese caso la auditoría vuelve a la fecha de la copia, pero las
+   descargas posteriores siguen en su tabla.
 4. Comprobar la restauración con `tests/sql/verificar_respaldo.sql` (solo lectura: muestra conteos y huellas, no
    datos). Ejecutarla antes de crear la copia y después de restaurar: las dos filas deben ser idénticas, con
    `huellas_distintas` y `eslabones_rotos` en 0. El script avisa si la copia es del formato 2.

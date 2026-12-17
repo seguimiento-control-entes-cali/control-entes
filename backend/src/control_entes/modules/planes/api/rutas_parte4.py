@@ -14,8 +14,8 @@ Ruta → contrato de la 3.0 → roles de la ruta (= quién deja la BASE; defensa
   44:100-102: Control Interno registra; el Super administrador, de respaldo);
 * ``POST /informes`` y ``PUT /informes/{id}`` → ``guardar('inf', …)`` → admin, control interno (``pm_inf_write``,
   20:243-245);
-* ``GET /informes/buscar?contraloria=&numero=`` → ``buscarInforme`` → cualquier rol activo (``pm_buscar_informe``,
-  39:263);
+* ``POST /informes/buscar`` ``{contraloria, numero}`` (solo lee; el texto no va en la dirección, AD-34) →
+  ``buscarInforme`` → cualquier rol activo (``pm_buscar_informe``, 39:263);
 * ``POST /hallazgos/{id}/envio`` → ``enviarFormulacion`` → admin, secretario, enlace (``pm_enviar_formulacion``,
   36:113-115; la dependencia solo el suyo);
 * ``POST /hallazgos/{id}/revision`` → ``revisarFormulacion`` → admin, control interno (``pm_revisar_formulacion``,
@@ -30,7 +30,7 @@ from __future__ import annotations
 from typing import Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Query, Request, Response
+from fastapi import APIRouter, Path, Request, Response
 
 from control_entes.core.permisos import ContextoAcceso, acceso_cualquier_rol, acceso_roles, sesion_de
 from control_entes.core.sesion import Rol
@@ -38,7 +38,7 @@ from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.planes.api.esquemas_escritura import Guardado, recibidos
 from control_entes.modules.planes.api.esquemas_parte4 import (
-    LARGO_BUSQUEDA,
+    BusquedaInforme,
     CargaPlanCuerpo,
     CargueSia,
     ElementoPapeleraRespuesta,
@@ -161,18 +161,15 @@ async def crear_informe(
     return Guardado(id=await casos.crear(_repo(request, contexto), "inf", recibidos(cuerpo)))
 
 
-@router.get(
+@router.post(
     "/informes/buscar",
     response_model=list[InformeEncontrado],
     summary="¿Ya se cargó un informe con ese número en esa contraloría? (pm_buscar_informe)",
 )
 async def buscar_informe(
-    request: Request,
-    contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()],
-    contraloria: Annotated[str, Query(max_length=LARGO_BUSQUEDA)] = "",
-    numero: Annotated[str, Query(max_length=LARGO_BUSQUEDA)] = "",
+    request: Request, cuerpo: BusquedaInforme, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
 ) -> list[InformeEncontrado]:
-    filas = await casos.buscar_informe(_repo(request, contexto), contraloria, numero)
+    filas = await casos.buscar_informe(_repo(request, contexto), cuerpo.contraloria, cuerpo.numero)
     return [InformeEncontrado.model_validate(f) for f in filas]
 
 

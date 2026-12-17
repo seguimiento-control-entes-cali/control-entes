@@ -32,6 +32,7 @@ from control_entes.modules.cuentas.infraestructura.repositorio_bd import Reposit
 from control_entes.modules.sistema.dominio.modelos import CAMPOS_CONFIGURACION, CambiosConfiguracion
 from control_entes.modules.sistema.infraestructura.repositorio_bd import RepositorioSistemaBd
 from control_entes.shared.errores import NoEncontrado, SinPermiso
+from control_entes.shared.fechas import marca_como_postgresql
 from tests.ayudas import cabecera, token_de
 from tests.integracion.preparar_bd import BaseDePrueba, verificar_cadena_como_admin
 
@@ -52,7 +53,7 @@ def _sesion(base: BaseDePrueba, clave: str) -> Sesion:
 
 
 def _iso(valor: Any) -> Any:
-    return valor.isoformat() if isinstance(valor, datetime) else valor
+    return marca_como_postgresql(valor) if isinstance(valor, datetime) else valor
 
 
 # --- Configuración -----------------------------------------------------------------------------------------------
@@ -194,7 +195,7 @@ async def test_ultimas_cargas_como_en_la_base(
     assert r.status_code == 200, r.text
     assert r.json() == [
         {
-            "created_at": f["created_at"].isoformat(),
+            "created_at": marca_como_postgresql(f["created_at"]),
             "vigencias": None if f["vigencias"] is None else list(f["vigencias"]),
             "registros": f["registros"],
             "usuario": f["usuario"],

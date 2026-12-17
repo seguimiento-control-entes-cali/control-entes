@@ -22,6 +22,7 @@ from control_entes.modules.actividad.dominio.modelos import FilaInforme, FilaNot
 from control_entes.modules.actividad.infraestructura.repositorio_bd import RepositorioActividadBd
 from control_entes.modules.cruces.infraestructura.repositorio_bd import RepositorioCrucesBd
 from control_entes.shared.errores import SinPermiso
+from control_entes.shared.fechas import marca_como_postgresql
 from tests.ayudas import cabecera, token_de
 from tests.integracion.preparar_bd import BaseDePrueba, verificar_cadena_como_admin
 
@@ -96,7 +97,7 @@ async def test_ultimo_ingreso_de_cada_cuenta_sobre_todas_las_filas(
         base.cuentas["alcalde"].id,
     )
     filas = await conexion_admin.fetch("select user_id::text as u, max(created_at) as m from public.accesos group by 1")
-    esperado = {f["u"]: f["m"].isoformat() for f in filas}
+    esperado = {f["u"]: marca_como_postgresql(f["m"]) for f in filas}
     r = await cliente_api.get(f"{ACT}/accesos", headers=_h(base, "alcalde"))
     assert r.status_code == 200, r.text
     assert r.json() == esperado
@@ -380,7 +381,7 @@ async def test_lecturas_de_cruces_iguales_a_la_base(
             "estado": f["estado"],
             "nota": f["nota"],
             "usuario": f["usuario"],
-            "ts": f["updated_at"].isoformat(),
+            "ts": marca_como_postgresql(f["updated_at"]),
         }
         for f in filas
     }

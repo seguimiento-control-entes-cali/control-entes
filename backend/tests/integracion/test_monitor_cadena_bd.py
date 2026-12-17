@@ -59,8 +59,8 @@ async def test_una_cuenta_cualquiera_no_apaga_un_grupo_con_datos_imposibles(
     c, monitor = vigilada
     como_enlace = cabecera(token_de(base.cuentas["enlA"].id))
     for _ in range(6):
-        r = await c.get(
-            "/api/v1/planes/informes/buscar", params={"contraloria": "a\0", "numero": "1"}, headers=como_enlace
+        r = await c.post(
+            "/api/v1/planes/informes/buscar", json={"contraloria": "a\0", "numero": "1"}, headers=como_enlace
         )
         assert (r.status_code, r.json()["codigo"]) == (422, "datos_invalidos")  # antes: 500
     informe = {"alcance": "\0", "vigencias": "2026", "corte": "2026-01-01", "n": 1, "huella": "a"}

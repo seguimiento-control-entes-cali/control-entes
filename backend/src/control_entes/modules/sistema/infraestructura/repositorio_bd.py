@@ -47,6 +47,7 @@ from control_entes.modules.sistema.dominio.modelos import (
     EventoSistema,
 )
 from control_entes.shared.errores import DatosRechazados, NoEncontrado, SinPermiso
+from control_entes.shared.fechas import marca_como_postgresql
 
 _SQL_CONFIGURACION: Final = "select c.* from public.config c where c.id = 1"
 _SQL_PARAMETROS: Final = (
@@ -79,8 +80,10 @@ _MENSAJES_DE_RESTRICCION: Final = {"config_dias_rojo_check": MENSAJE_DIAS}
 
 
 def _valor(valor: object) -> object:
-    """Fechas y marcas de tiempo en ISO 8601 (como las entrega PostgREST); lo demás tal cual."""
-    if isinstance(valor, datetime | date):
+    """Fechas y marcas de tiempo con el texto que entrega PostgREST; lo demás tal cual."""
+    if isinstance(valor, datetime):
+        return marca_como_postgresql(valor)
+    if isinstance(valor, date):
         return valor.isoformat()
     return valor
 

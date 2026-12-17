@@ -3345,7 +3345,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "69da6547904a7c1eeaaab7d6ce14af78",
+      "md5": "01211c0846f94f1d412a9ac2ccfc0862",
       "nombre": "pm_hallazgos_integridad_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3579,7 +3579,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "0b90e4a456799eeb3f497eae2472946c",
+      "md5": "403362a94bde3c1685d83859b6d5e4c9",
       "nombre": "respaldo_lote",
       "devuelve": "text",
       "argumentos": "p_tabla text, p_orden text, p_desde integer, p_cantidad integer",

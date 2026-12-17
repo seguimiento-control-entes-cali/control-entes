@@ -42,12 +42,12 @@ const S00 = fs.readFileSync(path.join(DIR, '00_instalar_todo.sql'), 'utf8');
   assert.ok(!/@cali\.gov\.co'/.test(S00.replace(/like '%@cali\.gov\.co'/g, '')), 'sin correos reales'); ok();
 }
 
-// --- 4. Termina con la verificación de las 27 tablas y de las funciones clave
+// --- 4. Termina con la verificación de las 28 tablas y de las funciones clave
 {
   assert.ok(/tablas_faltantes/.test(S00) && /funciones_ok/.test(S00)); ok();
   const inicio = S00.lastIndexOf('unnest(array[');
   const tablas = (S00.slice(inicio, S00.indexOf(']', inicio)).match(/'\w+'/g) || []).length;
-  assert.strictEqual(tablas, 27); ok();
+  assert.strictEqual(tablas, 28); ok();
 }
 
 console.log(`OK: ${n} verificaciones del instalador completo (00_instalar_todo.sql)`);

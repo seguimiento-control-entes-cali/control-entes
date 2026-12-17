@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import yaml
 
+from control_entes import servidor
 from tests.conftest import RAIZ_BACKEND, RAIZ_REPOSITORIO
 
 DOCKERFILE = (RAIZ_BACKEND / "Dockerfile").read_text(encoding="utf-8")
@@ -27,6 +28,22 @@ def test_dockerfile_usa_python_3_12_slim_y_usuario_no_root() -> None:
     ultimo_usuario = _instrucciones("USER")[-1]
     assert ultimo_usuario not in {"root", "0", "0:0"}
     assert "useradd --system" in DOCKERFILE
+
+
+def test_todos_los_flujos_usan_la_version_de_uv_de_la_imagen() -> None:
+    """AD-55: la misma versión de uv instala las dependencias en la imagen y en cada flujo de GitHub Actions."""
+    de_la_imagen = re.findall(r"ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)@sha256:", DOCKERFILE)
+    assert len(de_la_imagen) == 1
+    vistos = 0
+    for ruta in sorted(RUTA_FLUJO.parent.glob("*.yml")):
+        flujo = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+        for trabajo in flujo["jobs"].values():
+            for paso in trabajo.get("steps", []):
+                if "setup-uv@" in paso.get("uses", ""):
+                    vistos += 1
+                    version = paso.get("with", {}).get("version")
+                    assert version == de_la_imagen[0], f"{ruta.name}: uv distinto al de la imagen"
+    assert vistos >= 5  # si cambia la forma de instalar uv, esta prueba no debe quedar mirando nada
 
 
 def test_las_imagenes_base_estan_fijadas_por_digest() -> None:
@@ -49,16 +66,17 @@ def test_dockerfile_no_trae_claves_ni_archivos_de_entorno() -> None:
 
 
 def test_dockerfile_arranca_la_fabrica_de_uvicorn_y_usa_el_lock() -> None:
-    assert "uvicorn" in DOCKERFILE
-    assert "control_entes.main:app_desde_entorno" in DOCKERFILE
-    assert "--factory" in DOCKERFILE
+    assert _instrucciones("CMD") == ['["python", "-m", "control_entes.servidor"]']
+    assert servidor.APLICACION == "control_entes.main:app_desde_entorno"
+    assert _instrucciones("EXPOSE") == [str(servidor.PUERTO)]
     assert "uv sync --locked" in DOCKERFILE
 
 
 def test_dockerfile_arranca_uvicorn_sin_la_cabecera_server() -> None:
     """AD-37: la cabecera «server: uvicorn» la agrega uvicorn (no la aplicación); se apaga en el arranque."""
-    cmd = next(linea for linea in DOCKERFILE.splitlines() if linea.startswith("CMD "))
-    assert '"--no-server-header"' in cmd
+    codigo = (RAIZ_BACKEND / "src" / "control_entes" / "servidor.py").read_text(encoding="utf-8")
+    # con un proceso y con varios
+    assert codigo.count("server_header=False,") == 2
 
 
 def test_el_flujo_se_dispara_siempre_y_decide_con_el_trabajo_cambios() -> None:

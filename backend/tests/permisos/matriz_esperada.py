@@ -35,8 +35,11 @@ Agregar una ruta sin agregarla aquí hace fallar la prueba sin base.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal
+
+from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO
 
 # Perfiles de sesión. Los 5 roles con su código de dos pasos (aal2), sin sesión, un token inválido, el admin sin aal2
 # (script 27), el alcalde sin aal2 CON factor verificado (27:35-38) y una cuenta inactiva.
@@ -66,6 +69,13 @@ PERFILES: Final[tuple[Perfil, ...]] = (
 )
 ROLES_ACTIVOS: Final[tuple[Perfil, ...]] = ("admin", "alcalde", "secretario", "enlace", "control_interno")
 SIN_ROL: Final[tuple[Perfil, ...]] = ("admin_sin_aal2", "alcalde_sin_aal2_con_factor", "inactivo")
+
+
+_SUBIDA: Final = {"Content-Type": TIPO_DATOS_Y_ARCHIVO}
+
+
+def _subida(datos: dict[str, str], archivo: bytes = b"") -> bytes:
+    return json.dumps(datos).encode() + b"\n" + archivo
 
 
 @dataclass(frozen=True, slots=True)
@@ -499,9 +509,11 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         "roles: admin, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, CIERRAN),
-        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/cierre?orfeo=2026111000000999&fecha=2026-10-05",
-        contenido=PDF_MINIMO,
-        cabeceras={"Content-Type": "application/pdf"},
+        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/cierre",
+        contenido=_subida(
+            {"orfeo": "2026111000000999", "fecha": "2026-10-05", "tipo_archivo": "application/pdf"}, PDF_MINIMO
+        ),
+        cabeceras=_SUBIDA,
     ),
     FilaMatriz(
         "POST",
@@ -513,12 +525,12 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         json={"canal": "registro"},
     ),
     FilaMatriz(
-        "GET",
+        "POST",
         "/api/v1/requerimientos/soportes/enlace",
         "cualquier_rol",
         usa_base=True,
         esperado=_con_rol(404, ROLES_ACTIVOS),
-        peticion="/api/v1/requerimientos/soportes/enlace?path=2026/inexistente_1765000000000.pdf",
+        json={"path": "2026/inexistente_1765000000000.pdf"},
     ),
     # B-37 · sistema (01_schema.sql:338-339; 16_carga_excel.sql:26-27; 17_respaldos_y_monitoreo.sql:22-23, :40-46 y
     # :50-63) y las funciones resumen-semanal, avisos-planes y respaldo (simuladas en la integración:
@@ -619,7 +631,7 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     # B-36 · planes, parte 2 (escrituras; 39:96-112, 28:226-256, 18:35-37, 19:151-166)
     FilaMatriz(
         "POST",
-        "/api/v1/planes/plan",
+        "/api/v1/planes",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(422, SUPERVISA_PLANES),
@@ -627,11 +639,11 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "PUT",
-        "/api/v1/planes/plan/{plan_id}",
+        "/api/v1/planes/{plan_id}",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
-        peticion=f"/api/v1/planes/plan/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}",
         json={"observaciones": "matriz"},
     ),
     FilaMatriz(
@@ -644,7 +656,7 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "POST",
-        "/api/v1/planes/hall",
+        "/api/v1/planes/hallazgos",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(422, SUPERVISA_PLANES),
@@ -652,24 +664,24 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "PUT",
-        "/api/v1/planes/hall/{hallazgo_id}",
+        "/api/v1/planes/hallazgos/{hallazgo_id}",
         "roles: admin, control_interno, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, FORMULAN_PLANES),
-        peticion=f"/api/v1/planes/hall/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/hallazgos/{UUID_INEXISTENTE}",
         json={"macroproceso": "matriz"},
     ),
     FilaMatriz(
         "DELETE",
-        "/api/v1/planes/hall/{hallazgo_id}",
+        "/api/v1/planes/hallazgos/{hallazgo_id}",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
-        peticion=f"/api/v1/planes/hall/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/hallazgos/{UUID_INEXISTENTE}",
     ),
     FilaMatriz(
         "POST",
-        "/api/v1/planes/acc",
+        "/api/v1/planes/acciones",
         "roles: admin, control_interno, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(422, FORMULAN_PLANES),
@@ -677,24 +689,24 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "PUT",
-        "/api/v1/planes/acc/{accion_id}",
+        "/api/v1/planes/acciones/{accion_id}",
         "roles: admin, control_interno, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, FORMULAN_PLANES),
-        peticion=f"/api/v1/planes/acc/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/acciones/{UUID_INEXISTENTE}",
         json={"obs_ci": "matriz"},
     ),
     FilaMatriz(
         "DELETE",
-        "/api/v1/planes/acc/{accion_id}",
+        "/api/v1/planes/acciones/{accion_id}",
         "roles: admin, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, BORRAN_ACCIONES),
-        peticion=f"/api/v1/planes/acc/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/acciones/{UUID_INEXISTENTE}",
     ),
     FilaMatriz(
         "POST",
-        "/api/v1/planes/tras",
+        "/api/v1/planes/traslados",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(422, SUPERVISA_PLANES),
@@ -702,20 +714,20 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     ),
     FilaMatriz(
         "PUT",
-        "/api/v1/planes/tras/{traslado_id}",
+        "/api/v1/planes/traslados/{traslado_id}",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
-        peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/traslados/{UUID_INEXISTENTE}",
         json={"radicado": "matriz"},
     ),
     FilaMatriz(
         "DELETE",
-        "/api/v1/planes/tras/{traslado_id}",
+        "/api/v1/planes/traslados/{traslado_id}",
         "roles: admin, control_interno",
         usa_base=True,
         esperado=_con_rol(404, SUPERVISA_PLANES),
-        peticion=f"/api/v1/planes/tras/{UUID_INEXISTENTE}",
+        peticion=f"/api/v1/planes/traslados/{UUID_INEXISTENTE}",
     ),
     # B-36 · planes, parte 3 (avances y documentos; 47:161-221, 40:285-321, 20:154-205, 29:119-133). Ninguna petición
     # cambia datos: la acción, el avance, el plan y el documento no existen (404) y el archivo no está en el depósito.
@@ -725,10 +737,16 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         "roles: enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, REPORTAN_AVANCES),
-        peticion=(
-            f"/api/v1/planes/acciones/{UUID_INEXISTENTE}/avances?fecha_corte=2026-10-05&cantidad=1"
-            "&descripcion=Avance+ficticio+de+la+matriz&radicado_orfeo=2026111000000999"
+        peticion=f"/api/v1/planes/acciones/{UUID_INEXISTENTE}/avances",
+        contenido=_subida(
+            {
+                "fecha_corte": "2026-10-05",
+                "cantidad": "1",
+                "descripcion": "Avance ficticio de la matriz",
+                "radicado_orfeo": "2026111000000999",
+            }
         ),
+        cabeceras=_SUBIDA,
     ),
     FilaMatriz(
         "POST",
@@ -736,9 +754,9 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         "roles: admin, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, CARGAN_PLAN_FIRMADO),
-        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}/plan-firmado?ordenador_gasto=Ordenador+ficticio",
-        contenido=PDF_MINIMO,
-        cabeceras={"Content-Type": "application/pdf"},
+        peticion=f"/api/v1/planes/{UUID_INEXISTENTE}/plan-firmado",
+        contenido=_subida({"ordenador_gasto": "Ordenador ficticio", "tipo_archivo": "application/pdf"}, PDF_MINIMO),
+        cabeceras=_SUBIDA,
     ),
     FilaMatriz(
         "POST",
@@ -755,9 +773,8 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         "roles: admin, control_interno, enlace, secretario",
         usa_base=True,
         esperado=_con_rol(404, FORMULAN_PLANES),
-        peticion=f"/api/v1/planes/documentos?nombre=matriz.pdf&tipo=otro&plan_id={UUID_INEXISTENTE}",
-        contenido=PDF_MINIMO,
-        cabeceras={"Content-Type": "application/pdf"},
+        contenido=_subida({"nombre": "matriz.pdf", "tipo": "otro", "plan_id": UUID_INEXISTENTE}, PDF_MINIMO),
+        cabeceras=_SUBIDA,
     ),
     FilaMatriz(
         "GET",
@@ -792,12 +809,12 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         esperado=_con_rol(200, ROLES_ACTIVOS),
     ),
     FilaMatriz(
-        "GET",
+        "POST",
         "/api/v1/planes/archivos/contenido",
         "cualquier_rol",
         usa_base=True,
         esperado=_con_rol(404, ROLES_ACTIVOS),
-        peticion="/api/v1/planes/archivos/contenido?deposito=archivo&path=general/2026/x-inexistente-matriz.pdf",
+        json={"deposito": "archivo", "path": "general/2026/x-inexistente-matriz.pdf"},
     ),
     # B-36 · planes, parte 4 (39:281-283, 20:317 y :341-343, 20:106-108, 44:100-102, 20:243-245, 39:263, 36:113-115,
     # 40:259-261, 28:329-331)
@@ -859,12 +876,12 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         json=_INFORME_SIN_PLAN,
     ),
     FilaMatriz(
-        "GET",
+        "POST",
         "/api/v1/planes/informes/buscar",
         "cualquier_rol",
         usa_base=True,
         esperado=_con_rol(200, ROLES_ACTIVOS),
-        peticion="/api/v1/planes/informes/buscar?contraloria=Contraloria%20ficticia&numero=MATRIZ-B26",
+        json={"contraloria": "Contraloria ficticia", "numero": "MATRIZ-B26"},
     ),
     FilaMatriz(
         "PUT",

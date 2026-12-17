@@ -41,7 +41,7 @@ todos. Con 2 procesos y límite de 5 errores, en el peor caso se necesitan 9 err
 
 **Varias copias del servidor (varias máquinas).** Solo funciona si todas comparten la misma carpeta. Si no la comparten,
 cada copia apaga lo suyo y las otras siguen anunciando el grupo. Mientras no se decida otra cosa, **usar una sola copia con
-2 procesos**. La otra opción es guardar el estado en una tabla de la base, pero eso exige un script nuevo y la decisión de
+2 procesos** (`CE_PROCESOS=2`). La otra opción es guardar el estado en una tabla de la base, pero eso exige un script nuevo y la decisión de
 Erika; no se hizo.
 
 **Si el servidor se reinicia.** Lee la carpeta antes de atender a nadie: lo que estaba apagado sigue apagado. Si el disco
@@ -185,9 +185,9 @@ excepción posible es el **motivo** que escribe la persona al encender o apagar:
 - **Lo que falte configurar también cuenta.** Con `CE_ALMACEN_MODO=apagado`, cinco intentos de usar un archivo dan 503 y
   apagan el grupo. Antes de encender uno, dejar configurados el almacén y las funciones que usa.
 - **Alguien con cuenta activa podría apagar un grupo a propósito** si logra volver lento el servidor con cientos de peticiones
-  pesadas: el backend no tiene un tope general de peticiones por usuario (AD-36). No hay pérdida de datos: todos vuelven a
-  Supabase hasta que una persona encienda. Las peticiones sin sesión no cuentan (401), pero una avalancha podría volver lento
-  el servidor igual: frenarla le toca al intermediario de red.
+  pesadas. El tope general por persona (AD-36, `DISENO_BACKEND.md` §26.3) lo reduce: pasado el tope, la petición recibe 429 sin
+  ejecutarse, y un 429 no cuenta como falla. No hay pérdida de datos: todos vuelven a Supabase hasta que una persona encienda.
+  Una avalancha desde muchas direcciones le toca frenarla al intermediario de red.
 - **Reintentos por debajo de la aplicación:** el backend no reintenta nada. Si el navegador o el intermediario del servidor
   (Render o el de DATIC) reenvían por su cuenta una petición cortada: **por verificar** en el ensayo.
 - **Al subir un archivo grande con el grupo recién apagado,** el navegador podría ver la conexión cortada en vez del 503, y
@@ -220,3 +220,28 @@ Se alteró el código a propósito para ver si las pruebas lo notaban: 25 cambio
 servidor y 2 en la 3.0). Las pruebas dejaban pasar 7 (entre ellos, reencender solo un grupo apagado mientras la carpeta no
 respondía); se agregaron los casos y ahora los notan todos. Además, la prueba de los dos procesos fallaba a veces sin razón y
 en Windows dejaba procesos abiertos.
+
+## 11. Corrección posterior: dos revisiones a la vez (16-dic-2026, validada por otro agente)
+
+Una corrida de GitHub falló porque la prueba pidió una revisión de la carpeta mientras el ciclo de cada segundo tenía otra en
+curso. Se corrigieron tres cosas, cada una con su prueba en `tests/unit/test_monitor.py`:
+
+| Hallazgo | Corrección |
+|---|---|
+| Dos revisiones esperaban la misma lectura; la primera la soltaba, la segunda fallaba por dentro y **apagaba todos los grupos** hasta la revisión siguiente. En el servidor el ciclo hace una revisión a la vez, así que solo se ha visto en las pruebas | Cada revisión guarda su propia referencia a la lectura |
+| La segunda revisión podía olvidar una lectura más nueva que ya estaba en curso | Solo se suelta la lectura propia |
+| **Este sí podía pasar en el servidor:** si se decidía apagar un grupo mientras había una lectura en curso y el servidor se cerraba en ese momento, el apagado no quedaba en el archivo y el grupo volvía encendido al reiniciar | Al cerrar, el apagado se anota siempre en una escritura nueva, sin confiar en la lectura que ya estaba en curso |
+
+Una falla real de la lectura sigue apagando todos los grupos.
+
+La validación encontró que la primera versión del tercer arreglo aún perdía el apagado si la carpeta tardaba más de 3 segundos,
+y que alargaba el cierre a 6. Quedó así:
+
+- El cierre del monitor espera como mucho 3 segundos a la carpeta. Si tarda más, la escritura queda en fila y se hace cuando
+  la carpeta conteste, siempre que el servidor no mate antes el proceso.
+- Plazos para cerrar: Render da 30 segundos (valor por defecto de su documentación; el configurado en el servicio está **por
+  verificar**) y `docker stop`, 10. El repositorio no fija ninguno. El servidor primero termina las peticiones en curso, sin
+  tope de tiempo propio; mientras tanto el monitor sigue anotando los apagados cada segundo. Si el plazo se agota en esa
+  espera, no se pierde un apagado que la carpeta ya haya aceptado.
+- Si la carpeta no contesta nunca, el proceso no termina solo: lo termina el plazo anterior, y ese apagado se pierde (límite
+  ya descrito en la sección 8).

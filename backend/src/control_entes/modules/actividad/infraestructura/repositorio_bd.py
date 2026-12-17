@@ -15,12 +15,11 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   quién (``enviado_por``/``generado_por`` = ``auth.uid()``, que ``inf_ins`` exige, ``05:30``), cuándo, la dependencia y
   la fila de auditoría.
 
-``created_at`` sale en ISO 8601 con zona (``datetime.isoformat``), como en ``modules/auditoria``.
+``created_at`` sale con el mismo texto que entrega PostgREST (``shared/fechas.py``, AD-33).
 """
 
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Final
 
 from control_entes.core.errores_bd import errores_de_escritura
@@ -33,6 +32,7 @@ from control_entes.modules.actividad.dominio.modelos import (
     Notificacion,
     PerfilActividad,
 )
+from control_entes.shared.fechas import marca_de_fila
 
 _SQL_PERFILES: Final = (
     "select p.id, p.email, p.rol, p.dependencia_id, p.activo from public.profiles p order by p.email, p.id"
@@ -55,10 +55,6 @@ _SQL_REGISTRAR_NOTIFICACION: Final = (
 _SQL_REGISTRAR_INFORME: Final = (
     "insert into public.informes (alcance, vigencias, corte, n_registros, huella) values ($1, $2, $3, $4, $5)"
 )
-
-
-def _instante(valor: object) -> str:
-    return valor.isoformat() if isinstance(valor, datetime) else str(valor)
 
 
 def _texto(valor: object) -> str:
@@ -92,14 +88,14 @@ class RepositorioActividadBd:
     async def ultimos_accesos(self) -> dict[str, str]:
         async with self._transacciones.abrir(solo_lectura=True) as bd:
             filas = await bd.fetch(_SQL_ULTIMOS_ACCESOS)
-        return {str(f["user_id"]): _instante(f["ultimo"]) for f in filas}
+        return {str(f["user_id"]): marca_de_fila(f["ultimo"]) for f in filas}
 
     async def notificaciones(self, limite: int) -> list[Notificacion]:
         async with self._transacciones.abrir(solo_lectura=True) as bd:
             filas = await bd.fetch(_SQL_NOTIFICACIONES, limite)
         return [
             Notificacion(
-                ts=_instante(f["created_at"]),
+                ts=marca_de_fila(f["created_at"]),
                 org=str(f["organismo"]),
                 usuario=_opcional(f["enviado_por"]),
                 n=int(f["n_items"]),
@@ -118,7 +114,7 @@ class RepositorioActividadBd:
             filas = await bd.fetch(_SQL_INFORMES, limite)
         return [
             InformeGenerado(
-                ts=_instante(f["created_at"]),
+                ts=marca_de_fila(f["created_at"]),
                 usuario=str(f["generado_por"]),
                 alcance=str(f["alcance"]),
                 vigencias=str(f["vigencias"]),

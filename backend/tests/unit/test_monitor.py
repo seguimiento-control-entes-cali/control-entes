@@ -456,6 +456,153 @@ def test_un_disco_que_no_responde_apaga_sin_frenar_el_servidor(tmp_path: Path, m
     asyncio.run(caso())
 
 
+class DiscoConPuerta:
+    """La lectura del disco se queda esperando hasta ``liberar``; cuenta cuántas veces se leyó la carpeta."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.entro = threading.Event()
+        self.liberar = threading.Event()
+        self.lecturas = 0
+        original = monitor_estado.revisar_directorio
+
+        def revisar_directorio(directorio: Path) -> None:
+            self.lecturas += 1
+            self.entro.set()
+            assert self.liberar.wait(10)
+            original(directorio)
+
+        monkeypatch.setattr(monitor_estado, "revisar_directorio", revisar_directorio)
+
+    async def esperar_lectura(self) -> None:
+        assert await asyncio.to_thread(self.entro.wait, 10)
+        self.entro.clear()
+
+
+def test_dos_revisiones_a_la_vez_comparten_la_lectura_y_no_apagan_nada(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            disco = DiscoConPuerta(monkeypatch)
+
+            async def dos_seguidas() -> None:
+                await b.monitor.revisar()
+                disco.liberar.clear()  # la segunda lectura empieza antes de que la otra revisión vea la primera
+                await b.monitor.revisar()
+
+            seguidas = asyncio.create_task(dos_seguidas())
+            otra = asyncio.create_task(b.monitor.revisar())
+            await disco.esperar_lectura()
+            disco.liberar.set()
+            await otra
+            assert b.activos() == TODOS
+            await disco.esperar_lectura()
+            tercera = asyncio.create_task(b.monitor.revisar())
+            await asyncio.sleep(0)
+            disco.liberar.set()
+            await asyncio.gather(seguidas, tercera)
+            assert b.activos() == TODOS
+            assert disco.lecturas == 2  # nadie olvidó la lectura en curso: con el disco lento no se amontonan
+
+    asyncio.run(caso())
+
+
+def test_si_la_lectura_compartida_falla_de_verdad_todo_queda_apagado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+
+            def falla(directorio: Path) -> None:
+                raise RuntimeError("imprevista")
+
+            with monkeypatch.context() as m:
+                m.setattr(monitor_estado, "revisar_directorio", falla)
+                await asyncio.gather(b.monitor.revisar(), b.monitor.revisar())
+                assert b.activos() == set()
+            await b.monitor.revisar()
+            assert b.activos() == TODOS
+
+    asyncio.run(caso())
+
+
+def test_cerrar_durante_una_lectura_no_pierde_el_apagado_recien_decidido(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        for g in GRUPOS_API:
+            monitor_estado.encender(tmp_path, g, "prueba")
+        b = Banco(tmp_path)
+        await b.monitor.iniciar()
+        disco = DiscoConPuerta(monkeypatch)
+        await disco.esperar_lectura()  # la del ciclo periódico: ya no lleva lo que se decida desde aquí
+        for _ in range(5):
+            b.pedir("planes", 500)
+        cierre = asyncio.create_task(b.monitor.detener())
+        await asyncio.sleep(0.05)
+        disco.liberar.set()
+        await cierre
+        estado = monitor_estado.leer(tmp_path, "planes")
+        assert estado is not None
+        assert (estado.estado, estado.motivo) == ("apagado", "errores")
+
+    asyncio.run(caso())
+
+
+def test_cerrar_con_el_disco_lento_no_se_queda_esperando_y_anota_el_apagado_cuando_conteste(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        for g in GRUPOS_API:
+            monitor_estado.encender(tmp_path, g, "prueba")
+        b = Banco(tmp_path)
+        await b.monitor.revisar()
+        disco = DiscoConPuerta(monkeypatch)
+        en_curso = asyncio.create_task(b.monitor.revisar())
+        await disco.esperar_lectura()
+        for _ in range(5):
+            b.pedir("planes", 500)
+        monkeypatch.setattr(modulo, "ESPERA_DISCO_S", 0.05)
+        await asyncio.wait_for(b.monitor.detener(), 5)  # el disco sigue sin contestar
+        disco.liberar.set()
+        await en_curso
+        await asyncio.to_thread(b.monitor._hilo.shutdown, wait=True)  # lo mismo que hace Python al terminar
+        estado = monitor_estado.leer(tmp_path, "planes")
+        assert estado is not None
+        assert (estado.estado, estado.motivo) == ("apagado", "errores")
+
+    asyncio.run(caso())
+
+
+def test_una_revision_cancelada_o_tres_a_la_vez_no_cambian_lo_encendido(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def caso() -> None:
+        async with banco(tmp_path) as b:
+            disco = DiscoConPuerta(monkeypatch)
+            varias = [asyncio.create_task(b.monitor.revisar()) for _ in range(4)]
+            await disco.esperar_lectura()
+            varias[0].cancel()  # la que empezó la lectura: las demás la siguen esperando
+            await asyncio.sleep(0)
+            disco.liberar.set()
+            resultados = await asyncio.gather(*varias, return_exceptions=True)
+            assert isinstance(resultados[0], asyncio.CancelledError)
+            assert resultados[1:] == [None] * 3
+            assert b.activos() == TODOS
+            assert disco.lecturas == 1
+
+    asyncio.run(caso())
+
+
+def test_detener_sin_iniciar_o_dos_veces_no_falla(tmp_path: Path) -> None:
+    async def caso() -> None:
+        b = Banco(tmp_path)
+        await b.monitor.detener()
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+
+
 # --- Cadena de auditoría ----------------------------------------------------------------------------------------------
 
 

@@ -171,7 +171,8 @@ descifra los celulares). La copia lleva además la columna `telefono` en claro (
 - **Otro servidor:** primero crear en su Vault el secreto `ce_clave_celular` con el MISMO valor (de la copia fuera de línea). Con otra
   clave, el cifrado no se descifra y la huella no coincide.
 - **Copia anterior al 42** (sin las columnas nuevas): se restaura y las columnas quedan vacías; volver a ejecutar el 42 las llena.
-- **Copia con el 42 en una base que no lo tiene:** se restaura; las columnas de más se ignoran (probado).
+- **Copia con el 42 en una base que no lo tiene:** la restauración se detiene sin cambiar nada y nombra esas
+  columnas; se genera de nuevo el SQL con `--sin-columnas` y la lista que muestra el mensaje, y se restaura sin ellas (probado).
 - Sin el secreto en Vault: restaurar funciona (no usa la clave); lo que no funciona es guardar un celular NUEVO (el disparador
   responde con el mensaje claro). Guardar un registro sin celular o cambiar otros datos sí funciona (probado).
 

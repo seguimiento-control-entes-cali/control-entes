@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
@@ -51,8 +52,8 @@ from control_entes.modules.planes.dominio.avances_documentos import (
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
 from control_entes.modules.planes.infraestructura.avances_documentos_bd import RepositorioAvancesDocumentosBd
 from control_entes.shared.errores import DatosRechazados
-from tests.ayudas import VerificadorSimulado, cabecera, token_de
-from tests.conftest import config_de_prueba
+from tests.ayudas import VerificadorSimulado, cabecera, subida, token_de
+from tests.conftest import RAIZ_REPOSITORIO, config_de_prueba
 from tests.integracion.preparar_bd import (
     INSTALADOR,
     SUPABASE_SIMULADO,
@@ -258,12 +259,8 @@ def _q(**cambios: str) -> dict[str, str]:
 async def _reportar(
     e: Entorno, quien: str, accion: str, pdf: bytes | None = PDF, tipo: str = "application/pdf", **datos: str
 ) -> httpx2.Response:
-    cabeceras = e.h(quien)
-    if pdf is not None:
-        cabeceras["Content-Type"] = tipo
-    return await e.cliente.post(
-        f"{API}/acciones/{accion}/avances", params=_q(**datos), content=pdf or b"", headers=cabeceras
-    )
+    entrada = {**_q(**datos), "tipo_archivo": tipo if pdf is not None else ""}
+    return await e.cliente.post(f"{API}/acciones/{accion}/avances", **subida(entrada, pdf or b"", e.h(quien)))
 
 
 def _error(r: httpx2.Response, estado: int, texto: str | None = None) -> None:
@@ -276,7 +273,7 @@ def _error(r: httpx2.Response, estado: int, texto: str | None = None) -> None:
 
 
 async def test_sin_sesion_401_e_inactivo_403(e: Entorno) -> None:
-    r = await e.cliente.post(f"{API}/acciones/{AV1}/avances", params=_q(), content=PDF)
+    r = await e.cliente.post(f"{API}/acciones/{AV1}/avances", **subida(_q(), PDF))
     assert r.status_code == 401
     _error(await _reportar(e, "inactivo", AV1), 403)
     assert (await e.cliente.get(f"{API}/archivos/inventario")).status_code == 401
@@ -449,10 +446,10 @@ async def test_revisar_un_avance_que_no_existe_es_404(e: Entorno) -> None:
 
 
 async def _subir(e: Entorno, quien: str, plan: str | None, nombre: str = "Informe ficticio.pdf") -> httpx2.Response:
-    params = {"nombre": nombre, "tipo": "informe_final", "observaciones": "PRUEBA"}
+    datos = {"nombre": nombre, "tipo": "informe_final", "observaciones": "PRUEBA"}
     if plan is not None:
-        params["plan_id"] = plan
-    return await e.cliente.post(f"{API}/documentos", params=params, content=PDF, headers=e.h(quien))
+        datos["plan_id"] = plan
+    return await e.cliente.post(f"{API}/documentos", **subida(datos, PDF, e.h(quien)))
 
 
 async def _documento(e: Entorno, doc: str) -> dict[str, Any] | None:
@@ -493,19 +490,15 @@ async def test_documentos_quien_sube_y_quien_ve(e: Entorno) -> None:
         _error(await e.cliente.get(f"{API}/documentos/{doc_a}/contenido", headers=e.h(quien)), 404)
     # Descarga directa del depósito por la ruta (inventario): la dependencia B tampoco
     params = {"deposito": "archivo", "path": fila["path"]}
-    _error(await e.cliente.get(f"{API}/archivos/contenido", params=params, headers=e.h("secB")), 404)
-    assert (await e.cliente.get(f"{API}/archivos/contenido", params=params, headers=e.h("secA"))).content == PDF
+    _error(await e.cliente.post(f"{API}/archivos/contenido", json=params, headers=e.h("secB")), 404)
+    assert (await e.cliente.post(f"{API}/archivos/contenido", json=params, headers=e.h("secA"))).content == PDF
 
 
 async def test_archivo_no_permitido_y_contenido_que_no_coincide(e: Entorno) -> None:
     antes = await e.objetos("archivo")
-    r = await e.cliente.post(
-        f"{API}/documentos", params={"nombre": "virus.exe", "plan_id": PE}, content=PDF, headers=e.h("ci")
-    )
+    r = await e.cliente.post(f"{API}/documentos", **subida({"nombre": "virus.exe", "plan_id": PE}, PDF, e.h("ci")))
     _error(r, 422, "Tipo de archivo no permitido: use PDF, Excel, Word o CSV")
-    r = await e.cliente.post(
-        f"{API}/documentos", params={"nombre": "tabla.xlsx", "plan_id": PE}, content=PDF, headers=e.h("ci")
-    )
+    r = await e.cliente.post(f"{API}/documentos", **subida({"nombre": "tabla.xlsx", "plan_id": PE}, PDF, e.h("ci")))
     _error(r, 422)
     assert "no corresponde a un XLSX" in r.json()["detail"]
     assert await e.objetos("archivo") == antes
@@ -593,7 +586,7 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
     # Descargar el soporte del avance de A: la dependencia A y el admin sí; la B no (46:81-91)
     params = {"deposito": "soportes", "path": ruta_avance}
     for quien, estado in (("secA", 200), ("admin", 200), ("alcalde", 200), ("secB", 404)):
-        r = await e.cliente.get(f"{API}/archivos/contenido", params=params, headers=e.h(quien))
+        r = await e.cliente.post(f"{API}/archivos/contenido", json=params, headers=e.h(quien))
         assert r.status_code == estado, (quien, r.text)
         if estado == 200:
             assert r.content == PDF
@@ -602,17 +595,17 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
     # Script 53 (B-51): las tres entregadas quedan registradas; comprobar la huella («verificacion») no es descargar.
     cuantas = "select count(*) as n from public.descargas where ruta = $1"
     assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
-    r = await e.cliente.get(f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h("admin"))
+    r = await e.cliente.post(f"{API}/archivos/contenido", json={**params, "uso": "verificacion"}, headers=e.h("admin"))
     assert (r.status_code, r.content) == (200, PDF)
     # Entregar sin registrar es solo para el Super administrador (Configuración): nadie más se salta el registro
     for quien in ("secA", "enlA", "ci", "alcalde"):
-        r = await e.cliente.get(
-            f"{API}/archivos/contenido", params={**params, "uso": "verificacion"}, headers=e.h(quien)
+        r = await e.cliente.post(
+            f"{API}/archivos/contenido", json={**params, "uso": "verificacion"}, headers=e.h(quien)
         )
         _error(r, 403)
     assert (await e.consulta(cuantas, ruta_avance))[0]["n"] == 3
-    r = await e.cliente.get(
-        f"{API}/archivos/contenido", params={"deposito": "soportes", "path": "../x.pdf"}, headers=e.h("admin")
+    r = await e.cliente.post(
+        f"{API}/archivos/contenido", json={"deposito": "soportes", "path": "../x.pdf"}, headers=e.h("admin")
     )
     _error(r, 422)
 
@@ -623,7 +616,7 @@ async def test_inventario_recortado_por_la_base(e: Entorno) -> None:
 async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno) -> None:
     """Validador de B-36 p3: la dependencia B no llega al soporte de A ni a un documento de A por ninguna forma de
     escribir la ruta (``..``, barras de más, ``%2F``, mayúsculas, otro depósito, bytes de control); la A sí llega a lo
-    suyo con la ruta exacta, también si la barra viaja codificada como ``%2F``."""
+    suyo con la ruta exacta."""
     (avance_a,) = await e.avances_de(AV1)
     ruta = str(avance_a["soporte_path"])
     url = f"{API}/archivos/contenido"
@@ -641,18 +634,18 @@ async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno)
         "%2E%2E/" + ruta,
         "pm/" + "a" * 1100,
     ):
-        _error(await e.cliente.get(url, params={"deposito": "soportes", "path": path}, headers=e.h("secB")), 422)
+        _error(await e.cliente.post(url, json={"deposito": "soportes", "path": path}, headers=e.h("secB")), 422)
     for deposito in ("respaldos", "plantillas", "Soportes", "SOPORTES", "soportes/..", ""):
-        r = await e.cliente.get(url, params={"deposito": deposito, "path": ruta}, headers=e.h("secB"))
+        r = await e.cliente.post(url, json={"deposito": deposito, "path": ruta}, headers=e.h("secB"))
         _error(r, 422)
     # Con formato válido pero de otra cuenta, en mayúsculas o en el otro depósito: «no existe» (la política decide)
     for deposito, path in (("soportes", ruta), ("soportes", ruta.upper()), ("archivo", ruta)):
-        r = await e.cliente.get(url, params={"deposito": deposito, "path": path}, headers=e.h("secB"))
+        r = await e.cliente.post(url, json={"deposito": deposito, "path": path}, headers=e.h("secB"))
         _error(r, 404, MENSAJE_ARCHIVO_NO_EXISTE)
-    # La barra codificada (%2F) llega decodificada y la decide la política igual que la ruta normal
-    crudo = f"{url}?deposito=soportes&path={ruta.replace('/', '%2F')}"
-    _error(await e.cliente.get(crudo, headers=e.h("secB")), 404, MENSAJE_ARCHIVO_NO_EXISTE)
-    r = await e.cliente.get(crudo, headers=e.h("secA"))
+    # La barra codificada (%2F) en el JSON es texto tal cual: no es una ruta válida para nadie
+    codificada = {"deposito": "soportes", "path": ruta.replace("/", "%2F")}
+    _error(await e.cliente.post(url, json=codificada, headers=e.h("secA")), 422)
+    r = await e.cliente.post(url, json={"deposito": "soportes", "path": ruta}, headers=e.h("secA"))
     assert r.status_code == 200, r.text
     assert r.content == PDF
     assert r.headers["content-disposition"] == "attachment"
@@ -664,7 +657,7 @@ async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno)
     fila = await _documento(e, doc)
     assert fila is not None
     for deposito in ("archivo", "soportes"):
-        r = await e.cliente.get(url, params={"deposito": deposito, "path": fila["path"]}, headers=e.h("secB"))
+        r = await e.cliente.post(url, json={"deposito": deposito, "path": fila["path"]}, headers=e.h("secB"))
         _error(r, 404, MENSAJE_ARCHIVO_NO_EXISTE)
     _error(await e.cliente.get(f"{API}/documentos/{doc}/contenido", headers=e.h("secB")), 404)
     _error(await e.cliente.get(f"{API}/documentos/no-es-un-uuid/contenido", headers=e.h("secB")), 422)
@@ -681,17 +674,58 @@ async def test_validacion_rutas_manipuladas_no_sacan_archivos_ajenos(e: Entorno)
     assert await _documento(e, doc) is not None
 
 
+# --- AD-39: la consulta del manual de operación encuentra los archivos que ningún registro usa ------------------------
+
+
+async def test_ad39_la_consulta_del_manual_encuentra_solo_los_archivos_sueltos(e: Entorno) -> None:
+    """Corre el SQL TAL COMO está en el manual (INSTALACION_SERVIDOR.md §8.1), en una transacción que se deshace."""
+    manual = (RAIZ_REPOSITORIO / "docs" / "backend" / "INSTALACION_SERVIDOR.md").read_text(encoding="utf-8")
+    sql = manual.split("### 8.1 ", 1)[1].split("```sql\n", 1)[1].split("```", 1)[0]
+    assert not re.search(r"\b(insert|update|delete|drop|alter|truncate)\b", re.sub(r"'[^']*'", "''", sql), re.I)
+    assert (await _subir(e, "ci", PE, "AD-39 ficticio.pdf")).status_code == 201
+    con = await asyncpg.connect(e.base.url_admin)
+    transaccion = con.transaction()
+    await transaccion.start()
+    try:
+        await con.execute("update storage.objects set created_at = now() - interval '2 days'")
+        antes = {(f["deposito"], f["ruta"]) for f in await con.fetch(sql)}
+        usados = await con.fetch(
+            "select 'soportes' as deposito, soporte_path as ruta, id from public.pm_avances"
+            " where soporte_path is not null"
+            " union all select 'archivo', path, id from public.archivo_documentos"
+        )
+        assert {f["deposito"] for f in usados} == {"soportes", "archivo"}
+        assert not antes & {(f["deposito"], f["ruta"]) for f in usados}
+        sueltos = [("soportes", "2026/AD39-suelto_1.pdf"), ("archivo", "general/2026/ad39-suelto.pdf")]
+        await con.executemany(
+            "insert into storage.objects (bucket_id, name, created_at) values ($1, $2, now() - interval '2 days')",
+            sueltos,
+        )
+        await con.execute(
+            "insert into storage.objects (bucket_id, name, created_at) values"
+            " ('soportes', '2026/AD39-recien-subido_1.pdf', now()),"
+            " ('plantillas', 'ad39.docx', now() - interval '2 days')"
+        )
+        filas = {(f["deposito"], f["ruta"]): f["en_papelera"] for f in await con.fetch(sql)}
+        assert {k: v for k, v in filas.items() if k not in antes} == dict.fromkeys(sueltos, False)
+        # Un avance borrado se puede restaurar desde la papelera: su PDF sale marcado para NO borrarlo
+        avance = next(f for f in usados if f["deposito"] == "soportes")
+        await con.execute("delete from public.pm_avances where id = $1", avance["id"])
+        filas = {(f["deposito"], f["ruta"]): f["en_papelera"] for f in await con.fetch(sql)}
+        assert filas[("soportes", avance["ruta"])] is True
+    finally:
+        await transaccion.rollback()
+        await con.close()
+
+
 # --- script 51: la dependencia carga el plan firmado (PF está «en firmas»: en formulación con HF validado) -----------
 
 
 async def _cargar_firmado(
     e: Entorno, quien: str, plan: str, ordenador: str = "Ordenador Ficticio de A", pdf: bytes = PDF
 ) -> httpx2.Response:
-    cabeceras = e.h(quien)
-    cabeceras["Content-Type"] = "application/pdf"
-    return await e.cliente.post(
-        f"{API}/{plan}/plan-firmado", params={"ordenador_gasto": ordenador}, content=pdf, headers=cabeceras
-    )
+    datos = {"ordenador_gasto": ordenador, "tipo_archivo": "application/pdf"}
+    return await e.cliente.post(f"{API}/{plan}/plan-firmado", **subida(datos, pdf, e.h(quien)))
 
 
 @pytest.mark.parametrize("quien", ["ci", "alcalde"])

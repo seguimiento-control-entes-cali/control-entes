@@ -29,7 +29,7 @@
             }
           }
         },
-        "description": "Demasiadas solicitudes: límite de frecuencia de la operación",
+        "description": "Demasiadas solicitudes de la misma persona o dirección, o de esta operación; NO se ejecutó",
         "headers": {
           "Retry-After": {
             "description": "Segundos que conviene esperar antes de reintentar",
@@ -1013,6 +1013,39 @@
         "title": "ArchivoInventarioRespuesta",
         "type": "object"
       },
+      "ArchivoPedido": {
+        "additionalProperties": false,
+        "properties": {
+          "deposito": {
+            "enum": [
+              "soportes",
+              "archivo"
+            ],
+            "title": "Deposito",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          },
+          "uso": {
+            "default": "descarga",
+            "enum": [
+              "descarga",
+              "verificacion"
+            ],
+            "title": "Uso",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deposito"
+        ],
+        "title": "ArchivoPedido",
+        "type": "object"
+      },
       "ArchivoRespaldoRespuesta": {
         "properties": {
           "kb": {
@@ -1204,6 +1237,25 @@
           "soporte_path"
         ],
         "title": "AvanceRespuesta",
+        "type": "object"
+      },
+      "BusquedaInforme": {
+        "additionalProperties": false,
+        "properties": {
+          "contraloria": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Contraloria",
+            "type": "string"
+          },
+          "numero": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Numero",
+            "type": "string"
+          }
+        },
+        "title": "BusquedaInforme",
         "type": "object"
       },
       "CambioCuentaEntrada": {
@@ -2687,7 +2739,7 @@
       },
       "HallazgoCambios": {
         "additionalProperties": false,
-        "description": "``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).\n``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto\n(``pm_hallazgos_integridad_guard``, ``50:149-152``).",
+        "description": "``VentanaHallazgo`` al editar, ``Evaluacion.tsx:126-134`` y ``VentanaAnalisis`` (``Formulacion.tsx:241``).\n``dependencia_id``: la base solo la deja cambiar a Control Interno o al Super administrador, en borrador o devuelto,\ny completarla en uno validado que no la tiene (``pm_hallazgos_integridad_guard``, scripts 50 y 55).",
         "properties": {
           "causa": {
             "anyOf": [
@@ -6020,6 +6072,19 @@
         "title": "SiaMarcado",
         "type": "object"
       },
+      "SoportePedido": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "title": "SoportePedido",
+        "type": "object"
+      },
       "TemaEntrada": {
         "additionalProperties": false,
         "description": "``guardarTema(llave, tema)``; ``tema`` vacío = vuelve al automático.",
@@ -6440,6 +6505,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6478,6 +6546,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -6524,6 +6595,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6562,6 +6636,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -6608,6 +6685,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6647,6 +6727,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6685,6 +6768,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -6759,6 +6845,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6797,6 +6886,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -6849,6 +6941,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -6915,6 +7010,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -6971,6 +7069,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7030,6 +7131,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7070,6 +7174,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7122,6 +7229,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7188,6 +7298,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7227,6 +7340,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7265,6 +7381,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7311,6 +7430,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7349,6 +7471,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7395,6 +7520,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7433,6 +7561,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7490,6 +7621,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "502": {
             "$ref": "#/components/responses/FuncionFallo"
@@ -7559,6 +7693,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7615,6 +7752,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "502": {
             "$ref": "#/components/responses/FuncionFallo"
           },
@@ -7660,6 +7800,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7698,6 +7841,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7743,6 +7889,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7838,6 +7987,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7865,6 +8017,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7908,6 +8063,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -7970,6 +8128,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -7983,11 +8144,66 @@
         "tags": [
           "planes"
         ]
+      },
+      "post": {
+        "operationId": "crear_plan_api_v1_planes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanNuevo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Crea un plan (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
       }
     },
-    "/api/v1/planes/acc": {
+    "/api/v1/planes/acciones": {
       "post": {
-        "operationId": "crear_accion_api_v1_planes_acc_post",
+        "operationId": "crear_accion_api_v1_planes_acciones_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8024,6 +8240,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8039,9 +8258,9 @@
         ]
       }
     },
-    "/api/v1/planes/acc/{accion_id}": {
+    "/api/v1/planes/acciones/{accion_id}": {
       "delete": {
-        "operationId": "eliminar_accion_api_v1_planes_acc__accion_id__delete",
+        "operationId": "eliminar_accion_api_v1_planes_acciones__accion_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -8073,6 +8292,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8088,7 +8310,7 @@
         ]
       },
       "put": {
-        "operationId": "actualizar_accion_api_v1_planes_acc__accion_id__put",
+        "operationId": "actualizar_accion_api_v1_planes_acciones__accion_id__put",
         "parameters": [
           {
             "in": "path",
@@ -8140,6 +8362,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8168,62 +8393,56 @@
               "title": "Accion Id",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "fecha_corte",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 40,
-              "title": "Fecha Corte",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cantidad",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 40,
-              "title": "Cantidad",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "descripcion",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 2000,
-              "title": "Descripcion",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "radicado_orfeo",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 60,
-              "title": "Radicado Orfeo",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
-            "application/pdf": {
+            "application/vnd.control-entes.datos-y-archivo": {
               "schema": {
+                "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, el archivo.",
                 "format": "binary",
-                "type": "string"
+                "type": "string",
+                "x-datos": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cantidad": {
+                      "default": "",
+                      "maxLength": 40,
+                      "title": "Cantidad",
+                      "type": "string"
+                    },
+                    "descripcion": {
+                      "default": "",
+                      "maxLength": 2000,
+                      "title": "Descripcion",
+                      "type": "string"
+                    },
+                    "fecha_corte": {
+                      "default": "",
+                      "maxLength": 40,
+                      "title": "Fecha Corte",
+                      "type": "string"
+                    },
+                    "radicado_orfeo": {
+                      "default": "",
+                      "maxLength": 60,
+                      "title": "Radicado Orfeo",
+                      "type": "string"
+                    },
+                    "tipo_archivo": {
+                      "default": "",
+                      "maxLength": 255,
+                      "title": "Tipo Archivo",
+                      "type": "string"
+                    }
+                  },
+                  "title": "AvanceEntrada",
+                  "type": "object"
+                }
               }
             }
           },
-          "required": false
+          "required": true
         },
         "responses": {
           "201": {
@@ -8254,6 +8473,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8263,57 +8485,27 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Reporta un avance con su soporte: PDF (cuerpo) o radicado ORFEO (secretario, enlace)",
+        "summary": "Reporta un avance con su soporte: PDF o radicado ORFEO (secretario, enlace)",
         "tags": [
           "planes"
         ],
-        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-bytes": 10551296,
         "x-tope-cuerpo-mensaje": "El PDF supera 10 MB"
       }
     },
     "/api/v1/planes/archivos/contenido": {
-      "get": {
-        "operationId": "descargar_archivo_api_v1_planes_archivos_contenido_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "deposito",
-            "required": true,
-            "schema": {
-              "enum": [
-                "soportes",
-                "archivo"
-              ],
-              "title": "Deposito",
-              "type": "string"
+      "post": {
+        "operationId": "descargar_archivo_api_v1_planes_archivos_contenido_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivoPedido"
+              }
             }
           },
-          {
-            "in": "query",
-            "name": "path",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 1024,
-              "title": "Path",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "uso",
-            "required": false,
-            "schema": {
-              "default": "descarga",
-              "enum": [
-                "descarga",
-                "verificacion"
-              ],
-              "title": "Uso",
-              "type": "string"
-            }
-          }
-        ],
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -8335,8 +8527,14 @@
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -8376,6 +8574,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -8439,6 +8640,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8474,6 +8678,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8492,100 +8699,77 @@
     "/api/v1/planes/documentos": {
       "post": {
         "operationId": "subir_documento_api_v1_planes_documentos_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "nombre",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 255,
-              "title": "Nombre",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "tipo",
-            "required": false,
-            "schema": {
-              "default": "otro",
-              "enum": [
-                "informe_final",
-                "plan_excel",
-                "formato_exportado",
-                "informe_avance",
-                "oficio",
-                "soporte",
-                "otro"
-              ],
-              "title": "Tipo",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "plan_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Plan Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "requerimiento_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Requerimiento Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "radicado_orfeo",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 60,
-              "title": "Radicado Orfeo",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "observaciones",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 2000,
-              "title": "Observaciones",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
-            "*/*": {
+            "application/vnd.control-entes.datos-y-archivo": {
               "schema": {
+                "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, el archivo.",
                 "format": "binary",
-                "type": "string"
+                "type": "string",
+                "x-datos": {
+                  "additionalProperties": false,
+                  "description": "El tipo del archivo sale de la extensión del nombre y del contenido (``MIME_DOCUMENTO``), no se pide.",
+                  "properties": {
+                    "nombre": {
+                      "default": "",
+                      "maxLength": 255,
+                      "title": "Nombre",
+                      "type": "string"
+                    },
+                    "observaciones": {
+                      "default": "",
+                      "maxLength": 2000,
+                      "title": "Observaciones",
+                      "type": "string"
+                    },
+                    "plan_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Plan Id"
+                    },
+                    "radicado_orfeo": {
+                      "default": "",
+                      "maxLength": 60,
+                      "title": "Radicado Orfeo",
+                      "type": "string"
+                    },
+                    "requerimiento_id": {
+                      "anyOf": [
+                        {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Requerimiento Id"
+                    },
+                    "tipo": {
+                      "default": "otro",
+                      "enum": [
+                        "informe_final",
+                        "plan_excel",
+                        "formato_exportado",
+                        "informe_avance",
+                        "oficio",
+                        "soporte",
+                        "otro"
+                      ],
+                      "title": "Tipo",
+                      "type": "string"
+                    }
+                  },
+                  "title": "DocumentoEntrada",
+                  "type": "object"
+                }
               }
             }
           },
@@ -8620,6 +8804,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8633,7 +8820,7 @@
         "tags": [
           "planes"
         ],
-        "x-tope-cuerpo-bytes": 52428800,
+        "x-tope-cuerpo-bytes": 52494336,
         "x-tope-cuerpo-mensaje": "El archivo supera 50 MB"
       }
     },
@@ -8670,6 +8857,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -8731,6 +8921,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8785,6 +8978,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8800,9 +8996,9 @@
         ]
       }
     },
-    "/api/v1/planes/hall": {
+    "/api/v1/planes/hallazgos": {
       "post": {
-        "operationId": "crear_hallazgo_api_v1_planes_hall_post",
+        "operationId": "crear_hallazgo_api_v1_planes_hallazgos_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8839,6 +9035,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8854,9 +9053,9 @@
         ]
       }
     },
-    "/api/v1/planes/hall/{hallazgo_id}": {
+    "/api/v1/planes/hallazgos/{hallazgo_id}": {
       "delete": {
-        "operationId": "eliminar_hallazgo_api_v1_planes_hall__hallazgo_id__delete",
+        "operationId": "eliminar_hallazgo_api_v1_planes_hallazgos__hallazgo_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -8888,6 +9087,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -8903,7 +9105,7 @@
         ]
       },
       "put": {
-        "operationId": "actualizar_hallazgo_api_v1_planes_hall__hallazgo_id__put",
+        "operationId": "actualizar_hallazgo_api_v1_planes_hallazgos__hallazgo_id__put",
         "parameters": [
           {
             "in": "path",
@@ -8955,6 +9157,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9000,6 +9205,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9061,6 +9269,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9115,6 +9326,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9173,6 +9387,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9190,32 +9407,18 @@
       }
     },
     "/api/v1/planes/informes/buscar": {
-      "get": {
-        "operationId": "buscar_informe_api_v1_planes_informes_buscar_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "contraloria",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 1000,
-              "title": "Contraloria",
-              "type": "string"
+      "post": {
+        "operationId": "buscar_informe_api_v1_planes_informes_buscar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusquedaInforme"
+              }
             }
           },
-          {
-            "in": "query",
-            "name": "numero",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 1000,
-              "title": "Numero",
-              "type": "string"
-            }
-          }
-        ],
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -9224,7 +9427,7 @@
                   "items": {
                     "$ref": "#/components/schemas/InformeEncontrado"
                   },
-                  "title": "Response Buscar Informe Api V1 Planes Informes Buscar Get",
+                  "title": "Response Buscar Informe Api V1 Planes Informes Buscar Post",
                   "type": "array"
                 }
               }
@@ -9237,8 +9440,14 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9310,6 +9519,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9349,6 +9561,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9405,6 +9620,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9417,129 +9635,6 @@
         "summary": "Restaura un elemento con lo que se eliminó junto con él (admin, control interno)",
         "tags": [
           "planes",
-          "planes"
-        ]
-      }
-    },
-    "/api/v1/planes/plan": {
-      "post": {
-        "operationId": "crear_plan_api_v1_planes_plan_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlanNuevo"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Guardado"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflicto"
-          },
-          "413": {
-            "$ref": "#/components/responses/DemasiadoGrande"
-          },
-          "422": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "503": {
-            "$ref": "#/components/responses/NoDisponible"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Crea un plan (admin, control interno)",
-        "tags": [
-          "planes"
-        ]
-      }
-    },
-    "/api/v1/planes/plan/{plan_id}": {
-      "put": {
-        "operationId": "actualizar_plan_api_v1_planes_plan__plan_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "plan_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Plan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlanCambios"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Guardado"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "$ref": "#/components/responses/NoEncontrado"
-          },
-          "409": {
-            "$ref": "#/components/responses/Conflicto"
-          },
-          "413": {
-            "$ref": "#/components/responses/DemasiadoGrande"
-          },
-          "422": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "503": {
-            "$ref": "#/components/responses/NoDisponible"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "summary": "Actualiza un plan (admin, control interno)",
-        "tags": [
           "planes"
         ]
       }
@@ -9582,6 +9677,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9653,6 +9751,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9713,6 +9814,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9729,9 +9833,9 @@
         ]
       }
     },
-    "/api/v1/planes/tras": {
+    "/api/v1/planes/traslados": {
       "post": {
-        "operationId": "crear_traslado_api_v1_planes_tras_post",
+        "operationId": "crear_traslado_api_v1_planes_traslados_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9768,6 +9872,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9783,9 +9890,9 @@
         ]
       }
     },
-    "/api/v1/planes/tras/{traslado_id}": {
+    "/api/v1/planes/traslados/{traslado_id}": {
       "delete": {
-        "operationId": "eliminar_traslado_api_v1_planes_tras__traslado_id__delete",
+        "operationId": "eliminar_traslado_api_v1_planes_traslados__traslado_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -9817,6 +9924,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9832,7 +9942,7 @@
         ]
       },
       "put": {
-        "operationId": "actualizar_traslado_api_v1_planes_tras__traslado_id__put",
+        "operationId": "actualizar_traslado_api_v1_planes_traslados__traslado_id__put",
         "parameters": [
           {
             "in": "path",
@@ -9884,6 +9994,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9932,6 +10045,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -9984,6 +10100,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -9994,6 +10113,76 @@
           }
         ],
         "summary": "Un plan con lo suyo que el usuario puede ver",
+        "tags": [
+          "planes"
+        ]
+      },
+      "put": {
+        "operationId": "actualizar_plan_api_v1_planes__plan_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCambios"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guardado"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Actualiza un plan (admin, control interno)",
         "tags": [
           "planes"
         ]
@@ -10012,25 +10201,34 @@
               "title": "Plan Id",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "ordenador_gasto",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 200,
-              "title": "Ordenador Gasto",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
-            "application/pdf": {
+            "application/vnd.control-entes.datos-y-archivo": {
               "schema": {
+                "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, el archivo.",
                 "format": "binary",
-                "type": "string"
+                "type": "string",
+                "x-datos": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ordenador_gasto": {
+                      "default": "",
+                      "maxLength": 200,
+                      "title": "Ordenador Gasto",
+                      "type": "string"
+                    },
+                    "tipo_archivo": {
+                      "default": "",
+                      "maxLength": 255,
+                      "title": "Tipo Archivo",
+                      "type": "string"
+                    }
+                  },
+                  "title": "PlanFirmadoEntrada",
+                  "type": "object"
+                }
               }
             }
           },
@@ -10065,6 +10263,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10078,7 +10279,7 @@
         "tags": [
           "planes"
         ],
-        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-bytes": 10551296,
         "x-tope-cuerpo-mensaje": "El PDF supera 10 MB"
       }
     },
@@ -10132,6 +10333,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -10191,6 +10395,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10243,6 +10450,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10259,21 +10469,18 @@
       }
     },
     "/api/v1/requerimientos/soportes/enlace": {
-      "get": {
-        "operationId": "enlace_soporte_api_v1_requerimientos_soportes_enlace_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "path",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 1024,
-              "title": "Path",
-              "type": "string"
+      "post": {
+        "operationId": "enlace_soporte_api_v1_requerimientos_soportes_enlace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoportePedido"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -10294,8 +10501,14 @@
           "404": {
             "$ref": "#/components/responses/NoEncontrado"
           },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -10325,36 +10538,40 @@
               "title": "Requerimiento Id",
               "type": "string"
             }
-          },
-          {
-            "in": "query",
-            "name": "orfeo",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 40,
-              "title": "Orfeo",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "fecha",
-            "required": false,
-            "schema": {
-              "default": "",
-              "maxLength": 10,
-              "title": "Fecha",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
           "content": {
-            "application/pdf": {
+            "application/vnd.control-entes.datos-y-archivo": {
               "schema": {
+                "description": "Primera línea: los datos en JSON (x-datos) y un salto de línea. Después, el archivo.",
                 "format": "binary",
-                "type": "string"
+                "type": "string",
+                "x-datos": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "fecha": {
+                      "default": "",
+                      "maxLength": 10,
+                      "title": "Fecha",
+                      "type": "string"
+                    },
+                    "orfeo": {
+                      "default": "",
+                      "maxLength": 40,
+                      "title": "Orfeo",
+                      "type": "string"
+                    },
+                    "tipo_archivo": {
+                      "default": "",
+                      "maxLength": 255,
+                      "title": "Tipo Archivo",
+                      "type": "string"
+                    }
+                  },
+                  "title": "CierreEntrada",
+                  "type": "object"
+                }
               }
             }
           },
@@ -10389,6 +10606,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10402,7 +10622,7 @@
         "tags": [
           "requerimientos"
         ],
-        "x-tope-cuerpo-bytes": 10485760,
+        "x-tope-cuerpo-bytes": 10551296,
         "x-tope-cuerpo-mensaje": "El PDF supera los 10 MB"
       }
     },
@@ -10450,6 +10670,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10493,6 +10716,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "502": {
             "$ref": "#/components/responses/FuncionFallo"
@@ -10546,6 +10772,9 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10580,6 +10809,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -10626,6 +10858,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10670,6 +10905,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10708,6 +10946,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -10769,6 +11010,9 @@
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
           },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
           }
@@ -10807,6 +11051,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
@@ -10911,6 +11158,9 @@
           },
           "422": {
             "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
           "503": {
             "$ref": "#/components/responses/NoDisponible"

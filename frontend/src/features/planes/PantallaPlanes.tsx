@@ -50,6 +50,7 @@ import {
   VentanaAccion,
   VentanaAvance,
   VentanaCalificacion,
+  VentanaCompletarDependencia,
   VentanaHallazgo,
   VentanaObservacion,
   VentanaPlan,
@@ -70,6 +71,7 @@ import {
   ESTADOS_FORMULACION,
   estadoDe,
   pasoDependencia,
+  puedeCompletarDependencia,
   puedeFormular,
   reportarHabilitado
 } from '../../dominio/formulacion';
@@ -147,6 +149,7 @@ const Vacio = ({ icono, children }: { icono: string; children: ReactNode }) => (
 type VentanaPlanes =
   | { t: 'plan'; p: Plan | null }
   | { t: 'hall'; h: Hallazgo | null; planId: string }
+  | { t: 'hallDep'; h: Hallazgo }
   | { t: 'acc'; a: Accion | null; h: Hallazgo }
   | { t: 'avance'; a: Accion }
   | { t: 'revision'; v: Avance }
@@ -1855,6 +1858,17 @@ function SeccionHallazgo({
           )}
           {!h.dependencia_id && ctx.edita && h.dependencia_texto ? ' · en el informe: ' : ''}
           {ctx.dep(h.dependencia_id) || h.dependencia_texto}
+          {puedeCompletarDependencia(h, ctx.rol) && (
+            <button
+              type="button"
+              className="btn sm"
+              style={{ margin: '4px 0 0 8px' }}
+              aria-label={`Asignar dependencia al hallazgo ${h.numero}`}
+              onClick={() => ctx.abrir({ t: 'hallDep', h })}
+            >
+              Asignar dependencia
+            </button>
+          )}
         </div>
       )}
       {ctx.d.v28 && enFlujoFormulacion(h) && (
@@ -1994,6 +2008,14 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
       <VentanaHallazgo
         h={w.h}
         planId={w.planId}
+        deps={deps.data ?? []}
+        rol={perfil.rol}
+        d={datos.data}
+        alCerrar={cerrarVentana}
+      />
+    ) : w?.t === 'hallDep' ? (
+      <VentanaCompletarDependencia
+        hallazgo={w.h}
         deps={deps.data ?? []}
         rol={perfil.rol}
         d={datos.data}

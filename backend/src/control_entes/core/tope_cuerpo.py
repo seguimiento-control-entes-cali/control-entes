@@ -117,7 +117,7 @@ class TablaDeTopes:
         return self.tope_por_defecto, mensaje_por_defecto(self.tope_por_defecto)
 
 
-def _ruta_de(scope: Scope) -> str:
+def ruta_de(scope: Scope) -> str:
     ruta = str(scope.get("path", ""))
     raiz = str(scope.get("root_path", ""))
     if raiz and ruta.startswith(raiz):
@@ -155,7 +155,7 @@ class MiddlewareTopeCuerpo:
             return
         if not self.tabla.cargada:  # negar por defecto: sin tabla no se atiende a nadie
             raise RuntimeError("La tabla de topes de cuerpo no se cargó (main.crear_app)")
-        ruta_de_tope = self.tabla.buscar(str(scope.get("method", "")), _ruta_de(scope))
+        ruta_de_tope = self.tabla.buscar(str(scope.get("method", "")), ruta_de(scope))
         if ruta_de_tope is not None:
             tope, mensaje = ruta_de_tope.tope, ruta_de_tope.mensaje
         else:
