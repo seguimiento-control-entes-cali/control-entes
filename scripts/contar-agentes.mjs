@@ -7,8 +7,10 @@
 //   --hasta   cuenta solo los agentes creados hasta esa hora (ISO 8601, con zona; UTC si termina en Z).
 //   --excluir identificadores (agent-…) de registros que NO son de Control de Entes; se excluyen y se informan aparte.
 //   --lista   imprime una línea por agente (hora, rol, modelo, descripción).
-// La hora de creación es la primera línea con «timestamp» del archivo `.jsonl` del agente (primeros 64 KB); si el
-// archivo no existe o no trae hora, el agente se informa como «sin hora» y NO entra en un corte con --hasta.
+// La hora de creación es la del primer mensaje de tipo «user» (el encargo) del archivo `.jsonl` del agente (primeros
+// 64 KB). Las líneas «attachment» que van antes copian horas viejas de la sesión que lo creó (hasta horas antes), por
+// eso no sirven; si no hay mensaje «user» se usa la primera hora que aparezca. Si el archivo no existe o no trae hora,
+// el agente se informa como «sin hora» y NO entra en un corte con --hasta.
 // Rol (se clasifica por la descripción de la tarea, no por el modelo): «Validar…», «Revalidar…» y «Revisar PR…» =
 // validador; las que empiezan por un verbo o título de análisis (investigar, analizar, asesor, auditor, auditoría,
 // director, estrategia, experto, revisor, revisión, leer, verificar, buscar, conteo, plan para, dictamen, diseñar,
@@ -44,15 +46,26 @@ export function agruparModelo(modelo) {
   return 'Otro';
 }
 
-/** Primera hora (ISO) que aparece en los primeros 64 KB del .jsonl del agente, o null. */
+/** Hora (ISO) del primer mensaje «user» en los primeros 64 KB del .jsonl del agente; si no hay, la primera hora; o null. */
 export function horaDeCreacion(rutaJsonl) {
   if (!fs.existsSync(rutaJsonl)) return null;
   const fd = fs.openSync(rutaJsonl, 'r');
   try {
     const b = Buffer.alloc(65536);
     const n = fs.readSync(fd, b, 0, b.length, 0);
-    const m = b.subarray(0, n).toString('utf8').match(/"timestamp":"([^"]+)"/);
-    return m ? m[1] : null;
+    let primera = null;
+    for (const linea of b.subarray(0, n).toString('utf8').split('\n')) {
+      let o;
+      try {
+        o = JSON.parse(linea);
+      } catch {
+        continue; // línea vacía o cortada al final de los 64 KB
+      }
+      if (!o || typeof o.timestamp !== 'string') continue;
+      if (o.type === 'user') return o.timestamp;
+      if (!primera) primera = o.timestamp;
+    }
+    return primera;
   } finally {
     fs.closeSync(fd);
   }

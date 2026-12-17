@@ -44,28 +44,39 @@ agente('sesionA', 'a2', { agentType: 'general-purpose', model: 'claude-opus-5-5'
 agente('sesionA', 'a3', { agentType: 'general-purpose', model: 'sonnet', description: 'Investigar un tema' }, '2026-12-03T10:00:00.000Z');
 agente('sesionB', 'b1', { agentType: 'web-fetch', model: 'claude-haiku-5-5', description: 'Leer un tema ajeno ficticio' }, '2026-12-02T12:00:00.000Z');
 agente('sesionB', 'b2', { agentType: 'general-purpose', model: 'opus', description: 'Sin archivo de hora' }, null);
+// c1: como los registros reales, líneas «attachment» con horas VIEJAS de la sesión madre antes del encargo («user»)
+{
+  const d = path.join(raiz, 'sesionB', 'subagents');
+  fs.writeFileSync(path.join(d, 'agent-c1.meta.json'), JSON.stringify({ agentType: 'general-purpose', model: 'opus', description: 'Validar PR 2' }));
+  fs.writeFileSync(
+    path.join(d, 'agent-c1.jsonl'),
+    '{"type":"attachment","timestamp":"2026-12-01T09:00:00.000Z"}\n{"type":"attachment","timestamp":"2026-11-30T09:00:00.000Z"}\n' +
+      '{"type":"user","timestamp":"2026-12-04T10:00:00.000Z","message":{}}\n'
+  );
+}
 fs.mkdirSync(path.join(raiz, 'sesionC'), { recursive: true });
 fs.writeFileSync(path.join(raiz, 'sesionA', 'subagents', 'otro.txt'), 'no es un registro');
 try {
   const todos = leerAgentes(raiz);
-  assert.strictEqual(todos.length, 5);
+  assert.strictEqual(todos.length, 6);
+  assert.strictEqual(todos.find((a) => a.id === 'agent-c1').hora, '2026-12-04T10:00:00.000Z'); // la del encargo, no la de los «attachment»
   assert.strictEqual(todos.find((a) => a.id === 'agent-a1').hora, '2026-12-01T10:00:00.000Z'); // la primera hora, no la última
   assert.strictEqual(todos.find((a) => a.id === 'agent-b2').hora, null);
 
   // 4. Sin corte de hora: cuenta todo menos lo excluido
-  const sinCorte = cortar(todos, { excluir: ['agent-b1'] });
+  const sinCorte = cortar(todos, { excluir: ['agent-b1', 'agent-c1'] });
   assert.strictEqual(sinCorte.total, 4);
-  assert.strictEqual(sinCorte.excluidos.length, 1);
+  assert.strictEqual(sinCorte.excluidos.length, 2);
   assert.deepStrictEqual(sinCorte.porModelo, { Opus: 3, Sonnet: 1 });
   assert.deepStrictEqual(sinCorte.porRol, { implementador: 2, validador: 1, analisis: 1 });
 
   // 5. Con corte de hora: lo posterior y lo que no trae hora quedan fuera y se informan aparte
   const conCorte = cortar(todos, { hasta: '2026-12-02T12:00:00Z', excluir: ['agent-b1'] });
   assert.strictEqual(conCorte.total, 2);
-  assert.strictEqual(conCorte.posteriores.length, 1); // a3 (3-dic)
+  assert.strictEqual(conCorte.posteriores.length, 2); // a3 (3-dic) y c1 (encargo el 4-dic aunque sus «attachment» digan 1-dic)
   assert.strictEqual(conCorte.sinHora.length, 1); // b2
   assert.strictEqual(conCorte.excluidos.length, 1);
-  assert.strictEqual(conCorte.registros, 5);
+  assert.strictEqual(conCorte.registros, 6);
   // el límite es inclusivo
   assert.strictEqual(cortar(todos, { hasta: '2026-12-02T10:00:00Z' }).total, 2);
   assert.strictEqual(cortar(todos, { hasta: '2026-12-02T09:59:59Z' }).total, 1);

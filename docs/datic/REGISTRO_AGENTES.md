@@ -19,12 +19,12 @@
 | **Total** | **214 Opus, 49 Sonnet y 7 Haiku** | **270** |
 
 Por fecha de creación (hora de Colombia): 19-nov-2026: 5 · 1-dic: 10 · 2-dic: 9 · 4-dic: 18 · 5-dic: 37 · 6-dic: 5 · 7-dic: 52 ·
-8-dic: 63 · 9-dic: 13 · 10-dic: 14 · 11-dic: 4 · 16-dic: 30 · 17-dic: 10 (hasta las 10:34 a. m.; incluye a los agentes que
+8-dic: 63 · 9-dic: 13 · 10-dic: 14 · 11-dic: 4 · 16-dic: 28 · 17-dic: 12 (hasta las 10:34 a. m.; incluye a los agentes que
 hacen este corte).
 
 **Cómo se contó (reproducible):** el programa `scripts/contar-agentes.mjs` lee todos los archivos `agent-*.meta.json` de
-la carpeta del proyecto (uno por agente, en `subagents/` de cada sesión), toma la hora de creación de la primera línea con
-hora de su `.jsonl`, agrupa el modelo (`opus` y `claude-opus-5-5` = Opus; igual con Sonnet y Haiku) y clasifica el rol por la
+la carpeta del proyecto (uno por agente, en `subagents/` de cada sesión), toma la hora de creación del primer mensaje «user» (el
+encargo) de su `.jsonl` (las líneas «attachment» que van antes copian horas viejas de la sesión que lo creó), agrupa el modelo (`opus` y `claude-opus-5-5` = Opus; igual con Sonnet y Haiku) y clasifica el rol por la
 descripción. Orden con el que se obtuvo esta cifra, pasando la carpeta del proyecto como argumento:
 `node scripts/contar-agentes.mjs <carpeta> --hasta=2026-12-17T15:34:13Z --excluir=<2 identificadores>`. Resultado: 272 registros
 hallados, 2 excluidos por ser consultas web ajenas al proyecto (una del 26-nov y otra del 16-dic, ambas Haiku) y 0 posteriores al
@@ -360,6 +360,7 @@ este agente).
 | 17-dic-2026 | Validador | Sonnet | Validar el PR #209 (despliegue de la función `respaldo` en producción, v10): diff, lista de funciones de Supabase en solo lectura, 401 con curl sin y con clave falsa, md5 del código en main, copia guardada, conversión de la hora y comprobaciones de GitHub | `docs/respaldo-produccion-17dic`, PR #209 |
 | 17-dic-2026 | Implementador | Sonnet | Corte de agentes del 17-dic-2026, primera parte (agente «Conteo de agentes y diapositiva»): conteo con node de los `agent-*.meta.json`, 269 registros hallados a esa hora (260 general-purpose y 9 web-fetch; 212 Opus, 48 Sonnet y 9 Haiku); lo terminó el agente de la fila siguiente | `docs/corte-agentes-17dic` |
 | 17-dic-2026 | Implementador | Sonnet | Terminar el corte de agentes del 17-dic-2026 (agente «Terminar corte de agentes»): reproducir el 204 del 9-dic, contar el corte de hoy (270 al 17-dic-2026, 10:34 a. m.), regla de roles, programa `scripts/contar-agentes.mjs` con su prueba, cifra y diapositiva al día en los documentos de DATIC (sin regenerar el PDF) | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el corte de agentes del 17-dic-2026: conteo propio con node (270 al corte, 204 y 141 reproducidos), excluidos ajenos confirmados, roles por muestra; corrigió la hora de creación en `scripts/contar-agentes.mjs` (tomaba la de una línea «attachment», que puede ser horas anterior al encargo), con prueba que falla sin la corrección, y el reparto por fecha (16-dic: 28 · 17-dic: 12) | `docs/corte-agentes-17dic` |
 
 ## Excluido (no es de este proyecto)
 
