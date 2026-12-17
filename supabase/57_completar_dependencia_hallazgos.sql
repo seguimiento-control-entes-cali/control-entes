@@ -66,7 +66,7 @@ begin
                         in ('d397f40f53ed4bfecef474a8442f9644', '56818cdc2b4c4bd7d88101ba29a95d3a')) then
     raise exception 'La función public.pm_hallazgos_integridad_guard no es la del script 50 ni la del 55. No se cambió nada.';
   end if;
-  if (select string_agg(t.tgname || ':' || t.tgenabled, ',' order by t.tgname) from pg_trigger t
+  if (select string_agg(t.tgname || ':' || t.tgenabled::text, ',' order by t.tgname) from pg_trigger t
        where t.tgrelid = 'public.pm_hallazgos'::regclass and not t.tgisinternal)
      is distinct from 'trg_audit_pm_hall:O,trg_pm_hall_del:O,trg_pm_hall_touch:O,trg_pm_hallazgos_rol_guard:O,trg_pm_hallazgos_z50_integridad:O' then
     raise exception 'Los disparadores de pm_hallazgos no son los cinco esperados, activos. No se cambió nada.';

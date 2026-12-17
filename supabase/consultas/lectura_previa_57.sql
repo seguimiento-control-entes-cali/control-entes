@@ -15,7 +15,7 @@ select (select case md5(regexp_replace(replace(p.prosrc, E'\r', ''), '[ \t]+(\n|
                  when 'd397f40f53ed4bfecef474a8442f9644' then 'la del 50'
                  when '56818cdc2b4c4bd7d88101ba29a95d3a' then 'la del 55' else 'DESCONOCIDA' end
           from pg_proc p where p.oid = to_regprocedure('public.pm_hallazgos_integridad_guard()'))       as guarda_integridad,
-       (select string_agg(t.tgname || ':' || t.tgenabled, ',' order by t.tgname) from pg_trigger t
+       (select string_agg(t.tgname || ':' || t.tgenabled::text, ',' order by t.tgname) from pg_trigger t
          where t.tgrelid = 'public.pm_hallazgos'::regclass and not t.tgisinternal)                       as disparadores,
        auth.uid() is null                                                                               as sesion_sin_usuario,
        (select count(*) from (select h.id from public.pm_hallazgos h join public.pm_acciones a on a.hallazgo_id = h.id
