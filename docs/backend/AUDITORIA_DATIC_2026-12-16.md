@@ -57,7 +57,8 @@ agente.** Puesta al día con `main` en `df48850` (17-dic-2026) por el validador:
 | AD-33, AD-34, AD-36, AD-40 | **Cerrados** (PR #194, validado) | `DISENO_BACKEND.md` §26; tope general en `core/limite_peticiones.py`; rutas `/planes`, `/planes/hallazgos`, `/planes/acciones`, `/planes/traslados` en `openapi.json` (70 rutas, 88 operaciones) |
 | AD-39 | Procedimiento escrito (PR #194); **borrar o no, por decidir** | `INSTALACION_SERVIDOR.md` §8.1 |
 | AD-46, AD-47, AD-48, AD-49, AD-51, AD-53, AD-54, AD-56 a AD-61 | Abiertos, sin cambio | — |
-| AD-62, AD-63 | Nuevos, abiertos | Sección 2 |
+| AD-62 | Nuevo, abierto | Sección 2 |
+| AD-63 | **En curso** (PR #199, `fix/vite-ad63` 1ddb7d0, sin validar): `vite` 6.4.5 → 6.4.6; aviso GHSA-p4f5-76q4-ffq7 (CVE-2026-140097), solo afecta al servidor de desarrollo expuesto a la red; build publicado igual salvo `sw.js.map` (carpeta temporal de workbox-build, cambia también entre dos builds iguales). Se cierra al validarse y unirse | `frontend/package.json:49`; descripción del PR #199 |
 
 ## 3. Hallazgos anteriores que siguen abiertos
 
