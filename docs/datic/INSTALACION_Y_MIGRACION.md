@@ -138,7 +138,7 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    (sin 24 ni 37; evidencia de producción), pero ojo: los encabezados del 39 y del 40 dicen «Requiere: scripts 01 a 37»
    (`supabase/39_alinear_permisos_planes.sql`; `supabase/40_suscribir_y_autovalidacion.sql`) aunque en producción se
    ejecutaron sin el 37 con todas sus verificaciones en verdadero. Una
-   instalación limpia así **no se ha probado**; la opción del generador queda como tarea (`LIMITACIONES_Y_PENDIENTES.md` L-56).
+   instalación limpia así **no se ha probado** en Supabase. El generador tiene la opción `node scripts/generar-instalador.mjs --como-produccion`, que arma el instalador sin el 24 ni el 37 (`scripts/generar-instalador.mjs:9`, `:32-34`; probada en PostgreSQL con `tests/instalar-como-produccion.test.mjs`); el ensayo en un proyecto vacío sigue pendiente (`LIMITACIONES_Y_PENDIENTES.md` L-56).
 5. **Datos iniciales:** el 02 carga solo los catálogos de entes y dependencias (`supabase/00_instalar_todo.sql`). Los
    datos reales vienen de la migración (sección 5), nunca del repositorio.
 
@@ -245,8 +245,8 @@ Docker: `docker pull ghcr.io/seguimiento-control-entes-cali/control-entes/backen
 archivo de variables fuera del repositorio (`docs/backend/INSTALACION_SERVIDOR.md`). La imagen usa bases fijadas
 por **digest**, corre como usuario sin privilegios `ce`,
 expone el puerto 8000 con chequeo `/salud` y se publica en `ghcr.io` solo en envíos a `main`. El paquete está publicado y
-**pide credencial para descargarse** (token de solo lectura o volverlo público, a elegir con DATIC). Arranca un solo proceso: para
-240 usuarios a la vez se usan `--workers 2` y `CE_BD_POOL_MAX=20` (`docs/backend/INSTALACION_SERVIDOR.md` §4).
+**pide credencial para descargarse** (token de solo lectura o volverlo público, a elegir con DATIC). Arranca un proceso por defecto: para
+240 usuarios a la vez se usan `CE_PROCESOS=2` y `CE_BD_POOL_MAX=20` (`docs/backend/INSTALACION_SERVIDOR.md` §4).
 
 **No hay `docker-compose`** en el repositorio (búsqueda de archivos `*compose*`, sin resultados).
 **[Recomendación]** agregar un `compose.yaml` con el backend, un proxy HTTPS y, solo
@@ -588,7 +588,7 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md`; aquí, solo lo de instalación.
 | #   | Necesidad                                                                                                                                                                                                                                                                                           | Para qué                                                                                 |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | 1   | Decisión de **dónde vive la producción** (A, B1 o B2)                                                                                                                                                                                                                                               | Todo lo demás depende de esto (hallazgo F-1)                                             |
-| 1b  | Decisión sobre el **servidor del backend**: hoy corre provisional, en preproducción, en Render (`control-entes-backend-prueba`, Virginia, plan Starter, despliegue automático desde `main`, base de prueba y datos ficticios; `ARQUITECTURA.md` §1). ¿Sigue ahí o pasa a servidores de la Alcaldía? | Pasar a datos reales y conectar la 3.0 (además, aviso de Ley 1581 antes de datos reales) |
+| 1b  | Decisión sobre el **servidor del backend**: hoy corre provisional, en preproducción, en Render (`control-entes-backend-prueba`, Virginia, plan Starter, base de prueba y datos ficticios; despliegue automático configurado desde `main`, pero hoy el servidor no se actualiza solo: sigue con una versión anterior y hay que desplegarlo a mano (causa por verificar); `ARQUITECTURA.md` §1). ¿Sigue ahí o pasa a servidores de la Alcaldía? | Pasar a datos reales y conectar la 3.0 (además, aviso de Ley 1581 antes de datos reales) |
 | 2   | **Servidor** (si B1 o B2): sistema, CPU, memoria, disco, Docker; política de parches                                                                                                                                                                                                                | Alojar Supabase o el backend                                                             |
 | 3   | **Dominio** institucional (por ejemplo un subdominio de `cali.gov.co`) y **certificado TLS**                                                                                                                                                                                                        | Publicar la app y la API con HTTPS                                                       |
 | 4   | **Cuenta SMTP** institucional para envío                                                                                                                                                                                                                                                            | Invitaciones, recuperación de contraseña, resumen y avisos                               |

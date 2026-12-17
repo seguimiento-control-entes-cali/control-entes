@@ -490,7 +490,7 @@ quedan en la bitácora. Las descargas hechas desde la 3.0 también.
 
 ### 7.4 Acceso no autorizado
 
-- **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
+- **Cubierto en la base:** RLS en todas las tablas (28 en el repositorio, 27 en producción; §3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
 - **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
   el script 45. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
@@ -537,8 +537,9 @@ El inicio de sesión y el código de dos pasos van directo de la app a Supabase 
 - **Errores reportados por la app:** máximo 20 por usuario por hora en la base (`17_respaldos_y_monitoreo.sql`).
 - **Backend:** no tiene ruta de inicio de sesión ni recibe contraseñas (valida el token de Supabase). Tiene límite de
   frecuencia POR COPIA del proceso para operaciones caras (`backend/src/control_entes/core/limite_frecuencia.py`), usado
-  en auditoría, histórico y sistema (`modules/*/api/rutas.py`). Límite general por usuario y ruta: no implementado (AD-36,
-  bloque E; o en el proxy de DATIC).
+  en auditoría, histórico y sistema (`modules/*/api/rutas.py`). Además, un tope general de peticiones por persona (por dirección IP si no hay sesión) en todo `/api/v1/`, configurable
+  con `CE_LIMITE_USUARIO_*` y `CE_LIMITE_IP_*` (`backend/src/control_entes/core/limite_peticiones.py`;
+  `backend/src/control_entes/core/config.py:154-158`); con varios procesos, cada uno cuenta lo suyo.
 
 ---
 

@@ -17,9 +17,9 @@
 
 | Capa                                                                  | Herramienta                                  | Archivos de prueba           | Casos escritos (conteo por búsqueda)                                 | Corre en GitHub                                                                                              |
 | --------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 40 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
-| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 114 | 563 (`it(` / `test(`); **610 pruebas ejecutadas, en verde** | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
-| Backend (`backend/`)                                                  | pytest                                       | 94 | 1.139 funciones `def test_`; **3.949 pruebas ejecutadas, en verde**, 6 omitidas y 9 fallos esperados marcados                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
+| Raíz: app 2.6.2, base de datos (SQL), funciones del servidor, scripts | Node (`assert`) y PostgreSQL real con PGlite | 43 en la batería             | Cientos por archivo (cada uno cuenta sus «verificaciones»; ver §3.1) | Sí: `pruebas` y los dos `frontend`                                                                           |
+| Frontend 3.0 (`frontend/`)                                            | Vitest                                       | 114 | 580 (`it(` / `test(`); **629 pruebas ejecutadas, en verde** | Sí: `frontend (UTC)` y `frontend (America/Bogota)`                                                           |
+| Backend (`backend/`)                                                  | pytest                                       | 98 | 1.187 funciones `def test_`; **4.049 pruebas ejecutadas, en verde**, 6 omitidas y 9 fallos esperados marcados                    | Sí: `calidad (UTC)` y `calidad (America/Bogota)`, solo si cambia el backend; puerta `backend-puerta` siempre |
 | Recorrido de pantallas 2.6.2                                          | Playwright (Python)                          | 1 (`tests/e2e/recorrido.py`) | Abre todas las vistas por rol                                        | **No** (se corre a mano)                                                                                     |
 
 - **Cobertura (porcentaje de código probado): no medida** en ninguna capa (§4).
@@ -36,23 +36,23 @@ Comandos de conteo (solo lectura), con su resultado al final:
 
 ```bash
 # Raíz: archivos de prueba
-git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l   # 40
+git ls-files tests | grep -E "\.test\.(cjs|mjs)$" | wc -l   # 43
 # Frontend: archivos y casos escritos
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | wc -l   # 114
 git ls-files frontend | grep -E "\.test\.(ts|tsx)$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 563
+  | xargs -0 grep -hE "^\s*(it|test)(\.each\([^)]*\))?\(" | wc -l   # 580
 # Backend: archivos y funciones de prueba
-git ls-files backend | grep -E "test_.*\.py$" | wc -l   # 94
+git ls-files backend | grep -E "test_.*\.py$" | wc -l   # 98
 git ls-files backend | grep -E "test_.*\.py$" | tr '\n' '\0' \
-  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l   # 1139
+  | xargs -0 grep -hE "^\s*(async )?def test_" | wc -l   # 1187
 ```
 
-Conteo vigente: raíz 40, frontend 114, backend **94 archivos y 1.139 funciones `def test_`**.
+Conteo vigente: raíz 43, frontend 114, backend **98 archivos y 1.187 funciones `def test_`**.
 
 **Límites del conteo:** un caso con `it.each` o `@pytest.mark.parametrize` se ejecuta varias veces y aquí cuenta una
 sola; un caso escrito en una línea que no empieza por `it(` o `test(` no se cuenta. El número real de ejecuciones es mayor:
-el flujo `Backend` de `main` (commit `f8a651b`) registra
-**3.949 passed, 6 skipped y 9 xfailed**, y `Frontend 3.0`, **610 pruebas en 114 archivos**, en cada zona horaria.
+el flujo `Backend` de `main` (commit `df48850`) registra
+**4.049 passed, 6 skipped y 9 xfailed**, y `Frontend 3.0`, **629 pruebas en 114 archivos**, en cada zona horaria.
 
 ---
 
@@ -67,7 +67,7 @@ el flujo `Backend` de `main` (commit `f8a651b`) registra
   variable `CE_PGLITE`; si falta, **se omiten y lo dicen** (`tests/rls.test.mjs`). En GitHub no se omiten:
   el flujo instala PGlite 0.5.15 y fija `CE_PGLITE`. Simulan de Supabase los roles
   `anon`, `authenticated` y `service_role`, `auth.users`, `auth.uid()` y `storage`.
-- **La batería son 40 archivos** (`tests/ejecutar-pruebas.cjs`); la tabla muestra los principales, y cada script desde el 39 trae
+- **La batería son 43 archivos** (`tests/ejecutar-pruebas.cjs`); la tabla muestra los principales, y cada script desde el 39 trae
   además el suyo (`…-NN.test.mjs`):
 
 | Grupo                        | Archivos                                                                                                                                                               | Qué cubren                                                                                                                                                                              |
@@ -93,7 +93,7 @@ el flujo `Backend` de `main` (commit `f8a651b`) registra
 - **Configuración:** Vitest incluye `src/**/*.test.{ts,tsx}` y `pruebas/**/*.test.ts`, entorno `node`
   (`frontend/vite.config.ts`).
 - **114 archivos:** 57 en `frontend/pruebas/` y 57 junto al código en `frontend/src/`.
-- **Qué cubren (por nombre de archivo en `frontend/pruebas/`):** paridad con la 2.x (`paridad-*`, 22 archivos: misma salida
+- **Qué cubren (por nombre de archivo en `frontend/pruebas/`):** paridad con la 2.x (`paridad-*`, 23 archivos: misma salida
   que la 2.6.2 para las mismas entradas), capa de datos (`datos-*`), planes, Excel, respaldos, permisos de planes (39),
   modo sin conexión (`pwa.test.ts`), fronteras entre capas (`fronteras.test.ts`), auditoría, tipos y arranque.
 - **Contra la base:** las pruebas de Vitest **no** usan PostgreSQL (búsqueda de `pglite` en `frontend/pruebas` y

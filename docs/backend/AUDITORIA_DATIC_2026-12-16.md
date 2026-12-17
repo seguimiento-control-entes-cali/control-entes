@@ -4,7 +4,7 @@ Revisión como si DATIC fuera a recibir la aplicación y a conectar la 3.0 al ba
 lectura de archivos, de GitHub y de direcciones públicas; no se consultó Supabase ni Render y no se corrieron baterías (las cifras
 de pruebas salen de los registros de GitHub Actions de ese commit). Sigue la serie `AD-` de
 [AUDITORIA_DATIC.md](AUDITORIA_DATIC.md) y [AUDITORIA_DATIC_BLOQUE_C.md](AUDITORIA_DATIC_BLOQUE_C.md). **Sin validar por otro
-agente.**
+agente.** Puesta al día con `main` en `df48850` (17-dic-2026) por el validador: estado de cada hallazgo en la sección 2b.
 
 **Dueño de cada hallazgo:** (a) el equipo lo hace solo · (b) necesita a la responsable · (c) lo decide DATIC.
 
@@ -40,7 +40,24 @@ agente.**
 | AD-58 | Media | **Guías con dos caminos.** `docs/DESPLIEGUE.md` es una guía por versiones de la 2.x (retirada): decía que cambiar de servidor era solo editar `config.js` y mandaba vaciar el histórico sin advertir. Corregido lo peligroso y puesto un aviso al inicio | Reducirla a lo que no esté en `datic/INSTALACION_Y_MIGRACION.md` | a |
 | AD-59 | Baja | **Documentos de entrega con forma de bitácora:** `docs/RESPALDOS.md` y `MATRIZ_PERMISOS_ROLES.md` citan personas, fechas de corrección y PR | Reescribirlos en presente; la historia queda en git | a |
 | AD-60 | Baja | **Citas a archivos que no existen** en `main` (§6) | Traer los dos dictámenes que faltan o quitar las citas | a |
+| AD-62 | Alta | **El servidor de preproducción en Render no se actualiza solo.** El panel muestra en vivo la versión `3dc16f8` (8-dic-2026) y, después, solo mantenimientos de Render, pese a «Auto-Deploy On Commit». Comprobado también por rutas: `POST /planes/{id}/plan-firmado` (script 51) no existe ahí; `/salud` responde bien y por eso no se notó (lectura del coordinador, 16-dic-2026). Hasta corregirlo, B-44 y los ensayos contra Render **no prueban lo nuevo** | Revisar eventos y configuración del servicio (rama, ruta, gancho de despliegue); desplegar a mano y comprobar la versión con una ruta nueva; agregar al monitor una comprobación de versión | b, luego a |
+| AD-63 | Media | **`npm audit (frontend)` en rojo en `main`:** `vite` 6.4.5 (`frontend/package.json:49`) tiene una vulnerabilidad crítica con arreglo («BLOQUEA: vite (critical, con arreglo) 4.0.0 - 6.4.5», flujo `Vulnerabilidades` sobre `df48850`). Es herramienta de desarrollo y construcción: no llega al navegador. Como la comprobación no es obligatoria (AD-54), los PR se siguen uniendo con ella en rojo | Subir `vite` a la versión corregida con su prueba completa (construcción, Vitest y publicación) en un PR propio | a |
 | AD-61 | Baja | **Actualizaciones de librerías detenidas:** cinco PR de Dependabot abiertos, algunos en rojo por cambio de versión mayor (ESLint 10, PGlite 0.6, `checkout` 7) | Resolver los que pasan; agrupar los mayores en una tarea con pruebas | a |
+
+## 2b. Estado con `main` en `df48850` (17-dic-2026)
+
+| Id | Estado | Evidencia |
+|---|---|---|
+| AD-43 | **Cerrado en el repositorio** (PR #195); en producción, el script 56 ya está ejecutado, pero la función `respaldo` nueva **no está desplegada** (espera aprobación): las copias de producción siguen sin `descargas` | `supabase/functions/respaldo/index.ts:44-45`; `supabase/56_copia_incluye_descargas.sql`; `tests/copia-descargas-56.test.mjs`; toda tabla nueva debe entrar en la copia o en la lista de exclusiones (`supabase/README.md`) |
+| AD-44 | **Cerrado** (PR #195): `CE_PROCESOS` (1 a 8; por defecto 1) | `backend/src/control_entes/servidor.py:36-38`; `backend/Dockerfile:46-48`; `INSTALACION_SERVIDOR.md` §4.1. Cuántos procesos usa la preproducción: por verificar (además, AD-62) |
+| AD-45 | Abierto. El monitor B-53 recibió una corrección (PR #196: dos revisiones a la vez ya no apagan todos los grupos); sigue sin ensayo en el servidor real | `B53_MONITOR_Y_APAGADO.md` §3 («Con el servidor real: por verificar») |
+| AD-50 | **Parcial** (PR #195): existe `--como-produccion` con prueba en PGlite; el ensayo completo en un proyecto vacío sigue pendiente | `scripts/generar-instalador.mjs:9`, `:32-34`; `tests/instalar-como-produccion.test.mjs` |
+| AD-52 | **Parcial**: script 55 (PR #192, ejecutado en prueba y en producción) y botón «Asignar dependencia» (PR #197, validado; 3.0 publicada desde `df48850`, flujo «Publicar en GitHub Pages» en verde). Los 5 hallazgos de producción siguen sin el dato hasta que Control Interno lo asigne o se apruebe completarlo | `DEPENDENCIA_DEL_HALLAZGO.md` §3; asignación real: por verificar |
+| AD-55 | **Cerrado** (PR #195): `uv` 0.13.14 en todos los flujos | `.github/workflows/backend-paridad.yml:49`, `backend.yml:78`, `backend-carga.yml:105`, `backend-prueba-real.yml:66` |
+| AD-33, AD-34, AD-36, AD-40 | **Cerrados** (PR #194, validado) | `DISENO_BACKEND.md` §26; tope general en `core/limite_peticiones.py`; rutas `/planes`, `/planes/hallazgos`, `/planes/acciones`, `/planes/traslados` en `openapi.json` (70 rutas, 88 operaciones) |
+| AD-39 | Procedimiento escrito (PR #194); **borrar o no, por decidir** | `INSTALACION_SERVIDOR.md` §8.1 |
+| AD-46, AD-47, AD-48, AD-49, AD-51, AD-53, AD-54, AD-56 a AD-61 | Abiertos, sin cambio | — |
+| AD-62, AD-63 | Nuevos, abiertos | Sección 2 |
 
 ## 3. Hallazgos anteriores que siguen abiertos
 
@@ -58,7 +75,7 @@ agente.**
 | AD-10 | Los fallos quedan en pantalla; nadie recibe un aviso | a, c |
 | AD-15 | Comparación completa del esquema de producción con el repositorio: por verificar | a |
 | AD-20, AD-21, AD-22 | Cobertura y recorrido de pantallas; licencia; documento de operación y soporte | a; b; c |
-| AD-33, AD-34, AD-36, AD-39, AD-40 | Contrato de fechas, textos en la dirección, límites de frecuencia, archivos sueltos, nombres de rutas: antes de que la 3.0 dependa del contrato | a |
+| AD-39 | Archivos sueltos en Storage: procedimiento escrito; decidir si se borran (AD-33, AD-34, AD-36 y AD-40, cerrados: sección 2b) | b |
 | C9-b | 125 filas antiguas de auditoría con un celular completo | c |
 | Ley 1581 | Borradores listos en `docs/datic/ley1581/`; falta que DATIC los revise y poner el aviso en la app | c, luego a |
 
@@ -102,6 +119,10 @@ Los textos detallados son francos. Los de resumen tenían el problema contrario:
 | `PLAN_CONSTRUCCION.md` | B-40, B-41, B-43, B-44, B-50 y RS-1 sin hacer o sin validar | Estado real |
 | Diez documentos del expediente | «Estado al 9 de diciembre»; «por definir en la reunión del 11-dic» | 16 de diciembre; «por definir con DATIC» |
 
+**Al día con `df48850` (validador, 17-dic-2026):** 70 rutas y 88 operaciones (AD-40 unió nombres; `backend/openapi.json`); 54
+scripts del 01 al 56; batería raíz de 43 archivos; frontend 114 archivos, 580 casos escritos y 629 ejecutados; backend 98
+archivos, 1.187 funciones `def test_` y 4.049 pruebas ejecutadas (flujos `Frontend 3.0` y `Backend` sobre `df48850`).
+
 **Sin tocar:** las cifras con fecha propia (conteo de producción del 7-dic, informes de validación, registro de agentes) y las citas de
 línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
 
@@ -135,7 +156,8 @@ línea de `ANEXO_EVIDENCIAS.md`, que pueden haberse corrido (por verificar).
 
 ## 8. Orden recomendado
 
-1. **El equipo, ya:** AD-43, AD-44, AD-55, AD-60, F-3 y F-4, L-06; después B-52, B-53 y B-55 en preproducción, y AD-33, AD-34, AD-36, AD-39 y AD-40.
+1. **El equipo, ya:** AD-62 (Render), desplegar la función `respaldo` en producción (AD-43, con aprobación), AD-63, AD-60, F-3 y F-4,
+   L-06; después B-52, B-53 y B-55 en preproducción. (AD-33, AD-34, AD-36, AD-40, AD-44 y AD-55: hechos.)
 2. **Con la responsable, en una sola sesión:** `jwks` en preproducción (AD-46), ensayo de CSP (AD-48), clave del celular (AD-51),
    paquete de la imagen (AD-49), comprobaciones obligatorias (AD-54).
 3. **DATIC:** alojamiento y plan (F-1), `pg_net` (L-59), custodia de claves (AD-47), soporte y avisos (AD-22, AD-10), Ley 1581.

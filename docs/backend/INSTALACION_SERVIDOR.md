@@ -1,7 +1,7 @@
 # Instalación del backend en el servidor · guía para DATIC
 
 > **Para quién:** el equipo de DATIC de la Alcaldía. **Estado al 16 de diciembre de 2026:** construido y
-> probado con datos ficticios: 11 módulos de negocio, 72 rutas y 88 operaciones (sección 1). Todo lo que conecta con Supabase
+> probado con datos ficticios: 11 módulos de negocio, 70 rutas y 88 operaciones (sección 1). Todo lo que conecta con Supabase
 > (base, sesión, archivos y funciones) viene **apagado por defecto**. La conexión a la base se probó contra
 > `control-entes-prueba` y corre en preproducción; el ingreso, los archivos y las funciones del Supabase real, **por verificar**
 > (sección 10). Ninguna aplicación en uso depende de él.
@@ -14,7 +14,7 @@
 - Arranque: `python -m control_entes.servidor` (`CMD` de `backend/Dockerfile`), que abre uvicorn sin la cabecera `server` y con los procesos de `CE_PROCESOS` (sección 4.1). Lee las
   variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:288-295`,
   `:265-269`).
-- Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **72 rutas y 88 operaciones**,
+- Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **70 rutas y 88 operaciones**,
   contadas sobre `paths` de ese archivo:
 
 | Módulo (carpeta `backend/src/control_entes/modules/`) | Prefijo                     | Operaciones |
@@ -171,10 +171,9 @@ docker run -d --name control-entes-backend --restart unless-stopped \
 curl -fsS http://127.0.0.1:8000/salud
 ```
 
-**Para uso real, no para ensayo:** la imagen arranca **un solo proceso** (`backend/Dockerfile`, `CMD`) y el pool por defecto es de
-10. Para la meta de 240 usuarios ponga `CE_BD_POOL_MAX=20` en el archivo de variables y agregue al final del `docker run`
-el comando completo con dos procesos: `uvicorn --factory control_entes.main:app_desde_entorno --host 0.0.0.0 --port 8000
---no-server-header --workers 2`. Son hasta 40 conexiones a la base: compruebe el límite del servidor.
+**Para uso real, no para ensayo:** la imagen arranca por defecto **un solo proceso** con un pool de 10 conexiones. Para la meta
+de 240 usuarios ponga `CE_PROCESOS=2` y `CE_BD_POOL_MAX=20` en el archivo de variables (sección 4.1); no hace falta cambiar el
+comando del contenedor. Son hasta 40 conexiones a la base: compruebe el límite del servidor.
 
 `docker ps` debe mostrar `healthy`. Si el contenedor se detiene enseguida, `docker logs control-entes-backend` muestra
 qué variable falta o está mal (sin valores).

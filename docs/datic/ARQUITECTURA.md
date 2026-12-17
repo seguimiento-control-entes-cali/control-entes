@@ -28,7 +28,7 @@ reversible y con aprobación de la responsable.
 **Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend
 (P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), corre en un servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
 región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
-**despliegue automático desde `main`** (`docs/backend/SCRIPT_51.md`, `docs/backend/VALIDACION_SCRIPT_43.md`). Está en **preproducción**: apunta a la base
+despliegue automático configurado desde `main`. **Ese despliegue automático hoy no funciona:** el servidor sigue con una versión anterior del backend y solo registra mantenimientos de Render; la causa está por verificar (`LIMITACIONES_Y_PENDIENTES.md` L-63). Hasta corregirlo, lo que se pruebe contra Render no incluye lo nuevo. Está en **preproducción**: apunta a la base
 de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
 dirección del backend). Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
 servidores de la Alcaldía.
@@ -70,7 +70,7 @@ flowchart TB
 
     PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]
     FAPI -- "hoy: rol ce_app (preproducción)" --> PRB
-    RENDER["Render · construye el contenedor<br/>desde backend/ en cada envío a main"]
+    RENDER["Render · contenedor desde backend/<br/>(despliegue automático configurado;<br/>hoy no se actualiza solo)"]
     RENDER -- "despliega" --> FAPI
 
     U --> NAV
@@ -119,7 +119,7 @@ Fuentes del diagrama:
 | Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs`)                                                                                                                                                                                                                                                                                     |
 | Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml`                                                                                                                                                                                                                                                                                                                                                                |
 | Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml`                                                                                                                                                                                                                                                                                                                                                               |
-| Backend: rutas existentes                                                            | `backend/openapi.json`: 72 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4) y `/api/v1/planes/*` (35 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
+| Backend: rutas existentes                                                            | `backend/openapi.json`: 70 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4), `/api/v1/interruptor` (1) y `/api/v1/planes/*` (36 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
 | Backend: archivos y funciones del servidor con el token del usuario                  | B-34: `backend/src/control_entes/core/almacen_supabase.py`, `CE_ALMACEN_MODO`; B-37: `core/funciones_supabase.py`, `CE_FUNCIONES_MODO`; ambos apagados por defecto (`backend/.env.example`; `docs/backend/DISENO_BACKEND.md` §18 y §20). Nunca `service_role` ni `x-cron-clave` (`docs/backend/VALIDACION_B37.md` §2)                                                                                 |
 | Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql`; `backend/src/control_entes/core/contexto_bd.py`                                                                                                                                                                                                                                                                                                                     |
 | Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                                                                                                                                                                              |
@@ -398,7 +398,9 @@ sequenceDiagram
   abierta). Endurecido tras la auditoría DATIC del bloque C (`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md`): tope de tamaño de
   los cuerpos antes de leerlos (AD-27), `/salud/lista`, cabeceras de seguridad y 404/405 en español (AD-31, AD-37, AD-8 y
   AD-41), contrato de errores y `Bearer` en el OpenAPI, candado de la carga del histórico y tamaño del pool por variable
-  (AD-32, AD-35 y AD-38) y documentación de operación (AD-28). Quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40.
+  (AD-32, AD-35 y AD-38), documentación de operación (AD-28), un solo formato de fecha (AD-33), datos de las subidas en el
+  cuerpo y no en la dirección (AD-34), tope general de peticiones por persona (AD-36), nombres de rutas uniformes (AD-40) y el
+  procedimiento para los PDF sueltos en Storage (AD-39; borrarlos o no, por decidir).
   Probado contra `control-entes-prueba` (B-43, corrida «Backend · prueba real»: 6 pruebas superadas). Prueba de carga B-44
   (`docs/backend/PRUEBA_CARGA_B44.md` §8, 8-dic-2026): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y
   20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100 **todavía no cumple**. En

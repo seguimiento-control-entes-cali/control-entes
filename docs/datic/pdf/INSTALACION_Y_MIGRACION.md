@@ -97,7 +97,7 @@ en `frontend/`, `npm ci`, variables `VITE_VARIANTE=institucional`, `VITE_SUPABAS
 
 Imagen Docker en `ghcr.io` (bases fijadas por huella, usuario sin privilegios, puerto 8000, chequeo `/salud`), con un
 archivo de variables fuera del repositorio. El servidor descarga la imagen con una credencial de solo lectura del paquete. Para
-240 usuarios a la vez se arranca con 2 procesos (`--workers 2`) y `CE_BD_POOL_MAX=20`. Hoy corre en preproducción en Render (`control-entes-backend-prueba`).
+240 usuarios a la vez se arranca con 2 procesos (`CE_PROCESOS=2`) y `CE_BD_POOL_MAX=20`. Hoy corre en preproducción en Render (`control-entes-backend-prueba`).
 
 ### 3.9 Primer ingreso: el primer Super administrador
 

@@ -245,7 +245,7 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). 
-tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 72 rutas con 88 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
+tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 70 rutas con 88 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
 (`evidencias/produccion_conteos_2026-12-07.md`; sí existe en el proyecto de prueba). Ya se hicieron las pruebas reales
 contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y corre en
@@ -259,7 +259,7 @@ Starter, despliegue automático desde `main`, base de prueba y datos ficticios; 
 
 Tres baterías en GitHub Actions: raíz (reglas, permisos en PostgreSQL real con PGlite rol por rol, auditoría, copias,
 instalador), 3.0 y backend (con PostgreSQL 17 real); todo corre en UTC y America/Bogota. Cifras más recientes: 3.0, **114
-archivos y 610 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **3.949 pruebas** en verde. Cuatro comprobaciones obligatorias
+archivos y 629 pruebas** en Vitest, en verde en UTC y Bogotá; backend, **4.049 pruebas** en verde. Cuatro comprobaciones obligatorias
 para unir a `main` (`CALIDAD_Y_PRUEBAS.md` §1, §5). Cada script de base que cambia
 permisos trae una prueba que falla sin él. **La cobertura no se ha medido** y no hay recorrido de pantallas automático para
 la 3.0 (`CALIDAD_Y_PRUEBAS.md` §3.4, §4).

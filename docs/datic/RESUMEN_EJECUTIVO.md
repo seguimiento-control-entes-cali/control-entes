@@ -22,7 +22,7 @@ auditoría encadenada (`FUNCIONALIDADES.md`).
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App 3.0 (React + TypeScript)           | **Única en uso**, publicada en `/v3/` de GitHub Pages (no se usa Vercel) y conectada directo a Supabase de producción. La 2.6.2 está **retirada** y redirige a `/v3/`                  |
 | Base de datos y servicios              | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor): PostgreSQL 17.11 con RLS en todas las tablas (28 en el repositorio, 27 en producción), Auth con contraseña y TOTP, Storage privado, 4 Edge Functions en el repositorio (3 en producción, sin `avisos-planes`); 54 scripts numerados (01 a 56, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada en GitHub |
-| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 72 rutas y 88 operaciones (`backend/openapi.json`), en contenedor. Corre en preproducción en un servidor provisional de Render (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
+| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones (`backend/openapi.json`), en contenedor. Corre en preproducción en un servidor provisional de Render (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (`GOBIERNO_Y_OPERACION.md` §11); la hicieron
 204 agentes al 9-dic-2026 (implementadores, validadores y de análisis).
@@ -44,7 +44,7 @@ probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo 
 ## 4. Rendimiento
 
 Meta: **240 usuarios a la vez** (el triple de los unos 80 de hoy), respuesta menor de 2 s. Prueba de carga del 8-dic-2026
-contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repetirla con el backend en Render (L-14):
+contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repetirla con el backend en Render (L-14), después de corregir que ese servidor no se actualiza solo (L-63):
 
 | Volumen de datos | Usuarios      | Resultado                                                                   |
 | ---------------- | ------------- | --------------------------------------------------------------------------- |
@@ -64,4 +64,5 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repe
 
 **Siguientes pasos:** definir con DATIC dónde vive la producción y el backend y las fechas del
 piloto con Control Interno; después de la decisión de alojamiento, conectar la 3.0 al backend por grupos, con interruptor y
-vuelta atrás (8 días hábiles). En curso: cerrar la prueba de carga con 100 veces el volumen y repetirla con el backend en Render.
+vuelta atrás (8 días hábiles). En curso: cerrar la prueba de carga con 100 veces el volumen y repetirla con el backend en Render, una vez corregido su
+despliegue (L-63).

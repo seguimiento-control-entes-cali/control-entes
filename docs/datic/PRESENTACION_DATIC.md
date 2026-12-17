@@ -84,19 +84,20 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  **estado al 16-dic-2026:** 72 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
+  **estado al 16-dic-2026:** 70 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
   catálogos, directorio, histórico, actividad, cruces, requerimientos, adaptador de archivos, planes completo, celular oculto
   según el rol en el servidor y sistema y cuentas (reenvío a las funciones de Supabase con el token del usuario, apagado por
   defecto); P-09 (quién ve el asunto completo) sigue abierta. De la auditoría DATIC del bloque C están cerrados: tope de
   tamaño de los cuerpos, documentación de operación, `/salud/lista`, cabeceras de seguridad, errores en español, contrato de
-  errores, candado de la carga del histórico y pool por variable; quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40.
-  Pruebas sin base (última corrida completa, `docs/backend/VALIDACION_PR_140.md`): 2951 pasan, 4 omitidas y 9 casos de límites
-  conocidos marcados como
-  fallo esperado (xfail), más 111 de integración con PostgreSQL local en esa misma validación. Pruebas reales contra la base de prueba (B-43) hechas el 8-dic-2026. **Prueba de carga B-44**
+  errores, candado de la carga del histórico, pool por variable, un solo formato de fecha, datos de las subidas en el cuerpo,
+  tope general de peticiones por persona y nombres de rutas uniformes.
+  Pruebas del backend en GitHub (flujo `Backend` sobre el `main` actual): 4.049 pasan, 6 omitidas y 9 casos de límites
+  conocidos marcados como fallo esperado (xfail). Pruebas reales contra la base de prueba (B-43) hechas el 8-dic-2026. **Prueba de carga B-44**
   (`docs/backend/PRUEBA_CARGA_B44.md` §8): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y 20
   conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49 (p95 peor 0,546 s); con ×100 **todavía no
   cumple** (p95 6,5-10,2 s): trabajo en curso. **Preproducción** en un servidor propio provisional de
-  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Script 37 (rol `ce_app`) solo
+  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor hoy **no se
+  actualiza solo** desde `main` (causa por verificar): hasta corregirlo, los ensayos contra Render no prueban lo nuevo. Script 37 (rol `ce_app`) solo
   en el proyecto de prueba; para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
   Nada conectado a la 3.0 todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en

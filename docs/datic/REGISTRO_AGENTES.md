@@ -318,6 +318,7 @@ este agente).
 | 16-dic-2026 | Implementador | Opus | Pantalla para completar la dependencia de un hallazgo validado que no la tiene (script 55) | `feat/completar-dependencia-validado` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #197 (completar la dependencia de un hallazgo validado): roles, opciones frente a la regla de la base, comprobación de lo guardado, confirmación, celular y mutaciones propias; corrigió los casos sin conexión, ventana cerrada a medias y lista sin cargar | `feat/completar-dependencia-validado` (PR #197) |
 | 16-dic-2026 | Validador | Opus | Validar el PR #196 (monitor B-53): carreras entre revisiones, cierre con el disco lento y mutaciones propias; corrigió que con un disco lento el apagado aún se perdía al cerrar y bajó la espera del cierre a 3 s | `fix/monitor-revisiones-simultaneas`, PR #196 |
+| 17-dic-2026 | Validador | Opus | Validar los PR #193 (auditoría DATIC del 16-dic y cifras de los documentos) y #198 (ejecución de los scripts 55 y 56): puesta al día con `main` df48850, estado de cada AD, cifras recontadas (scripts, rutas, pruebas), hallazgo de Render que no se actualiza solo (AD-62/L-63) y `vite` crítico (AD-63) | PR #193 y #198 |
 
 ## Excluido (no es de este proyecto)
 
