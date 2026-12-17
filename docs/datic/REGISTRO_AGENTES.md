@@ -324,6 +324,7 @@ este agente).
 | 17-dic-2026 | Implementador | Opus | Regenerar el PDF del expediente DATIC (versión ejecutiva, `docs/datic/pdf`) con `main` a4f2920 y Mermaid 11.17.2 fuera del repositorio; 49 páginas, diagramas dibujados, cifras de los documentos actuales | `docs/pdf-expediente-17dic` |
 | 17-dic-2026 | Validador | Opus | Validar el PR #208 (PDF del expediente DATIC regenerado con `main` a4f2920): páginas contadas de dos formas frente a `main` y al escritorio, PDF regenerado con texto idéntico, diagramas dibujados, rutas y operaciones contadas en la app en vivo (70/88), HTML intermedio fuera del commit | `docs/pdf-expediente-17dic`, PR #208 |
 | 17-dic-2026 | Validador | Sonnet | Validar el PR #209 (despliegue de la función `respaldo` en producción, v10): diff, lista de funciones de Supabase en solo lectura, 401 con curl sin y con clave falsa, md5 del código en main, copia guardada, conversión de la hora y comprobaciones de GitHub | `docs/respaldo-produccion-17dic`, PR #209 |
+| 17-dic-2026 | Implementador experto | Opus | Terminar AD-62 (Render en verde): `/salud` con el commit desplegado, batería del backend, flujo diario `render-al-dia.yml` con su script y prueba sin red, guía para la responsable («After CI Checks Pass») y estado de AD-62 y L-63 | `feat/render-despliegue-en-verde`, PR por abrir |
 
 ## Excluido (no es de este proyecto)
 

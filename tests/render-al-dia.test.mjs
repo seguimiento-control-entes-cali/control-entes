@@ -1,0 +1,133 @@
+/* Pruebas de scripts/render-al-dia.mjs (AD-62: Render al día con el último backend en verde de main).
+   Sin red: se simulan /salud de Render y la API de GitHub. `node tests/render-al-dia.test.mjs` (lo llama `npm test`). */
+import realAssert from 'node:assert';
+import { commitDeRender, ultimoBackendEnVerde, comprobar, ejecutar, clienteGitHub } from '../scripts/render-al-dia.mjs';
+
+let n = 0;
+const assert = {};
+for (const k of ['strictEqual', 'match', 'doesNotMatch', 'ok', 'rejects', 'deepStrictEqual']) assert[k] = (...a) => { n++; return realAssert[k](...a); };
+
+const A = 'a'.repeat(40); // último commit del backend en verde
+const B = 'b'.repeat(40); // commit del backend más nuevo, con una comprobación en rojo
+const V = 'c'.repeat(40); // commit viejo
+const AHORA = new Date('2026-12-17T12:00:00Z');
+const hace = h => new Date(AHORA - h * 3_600_000).toISOString();
+const sinEspera = async () => {};
+
+/** Servidor simulado: rutas → [status, cuerpo]. Guarda las direcciones y cabeceras pedidas. */
+function simulado(rutas) {
+  const f = async (url, op) => {
+    f.pedidas.push({ url, op });
+    const clave = Object.keys(rutas).find(k => url.endsWith(k) || url.includes(k));
+    if (!clave) return { ok: false, status: 404, text: async () => '{"message":"Not Found"}' };
+    const v = rutas[clave];
+    if (v instanceof Error) throw v;
+    const [status, cuerpo] = typeof v === 'function' ? v() : v;
+    return { ok: status >= 200 && status < 300, status, text: async () => (typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo)) };
+  };
+  f.pedidas = [];
+  return f;
+}
+const run = (conclusion, h = 5, status = 'completed') => ({ status, conclusion, updated_at: hace(h) });
+const baseGitHub = (extra = {}) => ({
+  'commits?sha=main&path=backend&per_page=10': [200, [{ sha: B }, { sha: A }, { sha: V }]],
+  [`head_sha=${B}&event=push`]: [200, { workflow_runs: [run('success'), run('failure')] }],
+  [`head_sha=${A}&event=push`]: [200, { workflow_runs: [run('success', 6), run('skipped', 5), run('neutral', 4)] }],
+  [`head_sha=${V}&event=push`]: [200, { workflow_runs: [run('success', 50)] }],
+  ...extra
+});
+const salud = commit => ({ 'onrender.com/salud': [200, { estado: 'ok', version: '0.1.0', commit }] });
+const correr = async (rutas, env = {}) => {
+  const out = [];
+  const f = simulado(rutas);
+  const codigo = await ejecutar(env, { fetchFn: f, log: (...a) => out.push(a.join(' ')), error: (...a) => out.push(a.join(' ')), ahora: AHORA, esperar: sinEspera });
+  return { codigo, texto: out.join('\n'), f };
+};
+
+// 1. /salud: commit válido se devuelve; «desconocido», sin campo o formato raro fallan con mensaje claro
+assert.strictEqual(await commitDeRender('https://x.onrender.com', { fetchFn: simulado(salud(A)), esperar: sinEspera }), A);
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: simulado(salud('desconocido')), esperar: sinEspera }), /desconocido.*Deploy latest commit/s);
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: simulado({ '/salud': [200, { estado: 'ok', version: '0.1.0' }] }), esperar: sinEspera }), /no dice qué commit/);
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: simulado(salud('<script>')), esperar: sinEspera }), /formato raro/);
+await assert.rejects(commitDeRender('http://x.onrender.com', { fetchFn: simulado(salud(A)), esperar: sinEspera }), /no válida/);
+
+// 2. Render caído: reintenta 3 veces y falla; si se recupera al segundo intento, sigue
+let f = simulado({ '/salud': [503, 'Service Unavailable'] });
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }), /respondió 503/);
+assert.strictEqual(f.pedidas.length, 3);
+f = simulado({ '/salud': new Error('ECONNREFUSED') });
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }), /no respondió/);
+let veces = 0;
+f = simulado({ '/salud': () => (++veces === 1 ? [502, 'x'] : [200, { estado: 'ok', version: '1', commit: A }]) });
+assert.strictEqual(await commitDeRender('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }), A);
+// «desconocido» no se reintenta (no cambia con esperar)
+f = simulado(salud('desconocido'));
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }));
+assert.strictEqual(f.pedidas.length, 1);
+
+// 3. Último backend en verde: salta el commit con una comprobación en rojo, en curso o sin ejecuciones
+let gh = clienteGitHub({ fetchFn: simulado(baseGitHub()) });
+let obj = await ultimoBackendEnVerde(gh);
+assert.strictEqual(obj.sha, A);
+assert.strictEqual(obj.verdeDesde.toISOString(), hace(4)); // la última ejecución en terminar
+gh = clienteGitHub({ fetchFn: simulado(baseGitHub({ [`head_sha=${A}&event=push`]: [200, { workflow_runs: [run(null, 1, 'in_progress'), run('success')] }] })) });
+assert.strictEqual((await ultimoBackendEnVerde(gh)).sha, V);
+gh = clienteGitHub({ fetchFn: simulado(baseGitHub({ [`head_sha=${A}&event=push`]: [200, { workflow_runs: [] }] })) });
+assert.strictEqual((await ultimoBackendEnVerde(gh)).sha, V);
+gh = clienteGitHub({ fetchFn: simulado(baseGitHub({ [`head_sha=${A}&event=push`]: [200, { workflow_runs: [run('cancelled')] }] })) });
+assert.strictEqual((await ultimoBackendEnVerde(gh)).sha, V);
+gh = clienteGitHub({ fetchFn: simulado(baseGitHub({ [`head_sha=${V}&event=push`]: [200, { workflow_runs: [run('timed_out')] }], [`head_sha=${A}&event=push`]: [200, { workflow_runs: [] }] })) });
+assert.strictEqual(await ultimoBackendEnVerde(gh), null);
+// Pide solo commits de main que tocaron backend/ y ejecuciones por push
+f = simulado(baseGitHub());
+await ultimoBackendEnVerde(clienteGitHub({ fetchFn: f, token: 'tok' }));
+assert.ok(f.pedidas[0].url.startsWith('https://api.github.com/repos/seguimiento-control-entes-cali/control-entes/commits?sha=main&path=backend'));
+assert.ok(f.pedidas.slice(1).every(p => p.url.includes('&event=push')));
+assert.strictEqual(f.pedidas[0].op.headers.authorization, 'Bearer tok');
+realAssert.throws(() => clienteGitHub({ repo: 'malo/../x/y' }));
+n++;
+
+// 4. Decisión completa
+let r = await correr({ ...salud(A), ...baseGitHub(), [`compare/${A}...${A}`]: [200, { status: 'identical' }] });
+assert.strictEqual(r.codigo, 0);
+assert.match(r.texto, /Render al día.*el mismo/);
+r = await correr({ ...salud(B), ...baseGitHub(), [`compare/${A}...${B}`]: [200, { status: 'ahead' }] });
+assert.strictEqual(r.codigo, 0);
+assert.match(r.texto, /adelante/);
+// Atrás de un commit en verde de hace más de 3 h: falla
+r = await correr({ ...salud(V), ...baseGitHub(), [`compare/${A}...${V}`]: [200, { status: 'behind' }] });
+assert.strictEqual(r.codigo, 1);
+assert.match(r.texto, /ATRÁS.*NO se actualizó solo/s);
+// Atrás, pero verde hace menos de 3 h: solo aviso
+r = await correr({ ...salud(V), ...baseGitHub({ [`head_sha=${A}&event=push`]: [200, { workflow_runs: [run('success', 1)] }] }), [`compare/${A}...${V}`]: [200, { status: 'behind' }] });
+assert.strictEqual(r.codigo, 0);
+assert.match(r.texto, /Puede estar desplegando/);
+// El límite de horas se puede cambiar
+r = await correr({ ...salud(V), ...baseGitHub(), [`compare/${A}...${V}`]: [200, { status: 'behind' }] }, { CE_RENDER_HORAS_MAX: '10' });
+assert.strictEqual(r.codigo, 0);
+r = await correr({ ...salud(V), ...baseGitHub() }, { CE_RENDER_HORAS_MAX: 'abc' });
+assert.strictEqual(r.codigo, 1);
+// Rama distinta (diverged) y vieja: falla
+r = await correr({ ...salud(V), ...baseGitHub(), [`compare/${A}...${V}`]: [200, { status: 'diverged' }] });
+assert.strictEqual(r.codigo, 1);
+assert.match(r.texto, /rama distinta/);
+// Commit de Render que GitHub no conoce: falla con mensaje
+r = await correr({ ...salud(V), ...baseGitHub() });
+assert.strictEqual(r.codigo, 1);
+assert.match(r.texto, /GitHub \(compare.*404/);
+// Render dice «desconocido»: falla (esperado hasta el primer despliegue con AD-62)
+r = await correr({ ...salud('desconocido'), ...baseGitHub() });
+assert.strictEqual(r.codigo, 1);
+assert.match(r.texto, /desconocido/);
+// Sin commits en verde: no falla, solo avisa
+r = await correr({ ...salud(A), 'commits?sha=main&path=backend&per_page=10': [200, []] });
+assert.strictEqual(r.codigo, 0);
+assert.match(r.texto, /Nada que comparar/);
+// El token nunca aparece en la salida aunque un error lo repita
+r = await correr({ '/salud': new Error('fallo con SECRETO123') }, { GITHUB_TOKEN: 'SECRETO123' });
+assert.strictEqual(r.codigo, 1);
+assert.doesNotMatch(r.texto, /SECRETO123/);
+// comprobar() con estado raro lanza error
+await assert.rejects(comprobar({ gh: async () => ({ status: 'raro' }), commitRender: A, objetivo: { sha: V, verdeDesde: AHORA }, ahora: AHORA }), /inesperado/);
+
+console.log(`render-al-dia: ${n} verificaciones OK`);
