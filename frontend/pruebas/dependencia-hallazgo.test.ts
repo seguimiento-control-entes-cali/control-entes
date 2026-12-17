@@ -4,12 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { crearDatos } from '../src/datos/index';
 import { CLAVE_DEMO, CODIGO_DEMO } from '../src/datos/demo';
 import {
+  MENSAJE_DEPENDENCIA_CON_ACCIONES,
   MENSAJE_DEPENDENCIA_FIJA,
+  MENSAJE_SOLO_LA_DEPENDENCIA,
   accionesDeLaDependencia,
-  puedeAsignarDependencia
+  dependenciasParaCompletar,
+  puedeAsignarDependencia,
+  puedeCompletarDependencia
 } from '../src/dominio/formulacion';
 import { conDependenciaDeSusAcciones, type CargaPlan } from '../src/dominio/planes-importar';
 import S50 from '../../supabase/50_integridad_planes.sql?raw';
+import S55 from '../../supabase/55_dependencia_validado_y_funciones.sql?raw';
 
 const SALUD = 21;
 const OTRA = 7;
@@ -43,6 +48,35 @@ describe('reglas (funciones puras)', () => {
       expect(puedeAsignarDependencia({ formulacion_estado: 'borrador' }, rol), rol).toBe(false);
   });
   it('el texto es el de la base', () => expect(S50).toContain(`'${MENSAJE_DEPENDENCIA_FIJA}'`));
+  it('script 55: la completan los mismos dos roles, solo en un validado que no la tiene', () => {
+    for (const rol of ['admin', 'control_interno', 'secretario', 'enlace', 'alcalde', ''])
+      for (const formulacion_estado of ['borrador', 'devuelto', 'enviado', 'validado'] as const)
+        for (const dependencia_id of [null, SALUD])
+          expect(
+            puedeCompletarDependencia({ formulacion_estado, dependencia_id }, rol),
+            [rol, formulacion_estado, dependencia_id].join()
+          ).toBe(
+            ['admin', 'control_interno'].includes(rol) &&
+              formulacion_estado === 'validado' &&
+              dependencia_id === null
+          );
+    for (const m of [MENSAJE_DEPENDENCIA_FIJA, MENSAJE_SOLO_LA_DEPENDENCIA, MENSAJE_DEPENDENCIA_CON_ACCIONES])
+      expect(S55).toContain(`'${m}'`);
+  });
+  it('script 55: solo se ofrecen las dependencias que la base acepta', () => {
+    const deps = [
+      { id: SALUD, nombre: 'Salud', activo: true },
+      { id: OTRA, nombre: 'Cultura', activo: false },
+      { id: 3, nombre: 'Bienestar', activo: true }
+    ];
+    const a = (dependencia_id: number | null, hallazgo_id = 'h') => ({ hallazgo_id, dependencia_id });
+    const ids = (...l: ReturnType<typeof a>[]) =>
+      dependenciasParaCompletar({ id: 'h' }, l, deps).map(x => x.id);
+    expect(ids(a(SALUD), a(SALUD), a(3, 'otro'))).toEqual([SALUD]);
+    expect(ids(a(SALUD), a(OTRA), a(null)), 'también la inactiva con acciones').toEqual([OTRA, SALUD]);
+    expect(ids(a(3, 'otro')), 'sin acciones, las activas').toEqual([3, SALUD]);
+    expect(ids(a(null)), 'acciones sin dependencia: ninguna sirve').toEqual([]);
+  });
   it('siguen al hallazgo las acciones de su dependencia y las que no tienen; no las de otras', () => {
     const a = (id: string, dependencia_id: number | null, hallazgo_id = 'h') => ({
       id,
@@ -113,4 +147,28 @@ describe('la demostración aplica la regla de la base', () => {
       MENSAJE_DEPENDENCIA_FIJA
     );
   });
+  // Script 55: lo importado en un plan ya suscrito entra validado y pudo quedar sin dependencia
+  it.each(['control.interno.demo@cali.gov.co', 'admin.demo@cali.gov.co'])(
+    '%s completa la que falta: sola, con una que tenga acciones y una sola vez',
+    async correo => {
+      const d = await demo(correo);
+      const acciones = [{ accion: 'Acción ficticia', cantidad: 1, dependencia_id: SALUD }];
+      await d.planes.importar({
+        plan: { ejercicio: 'Plan ficticio', estado: 'en_ejecucion', fecha_suscripcion: '2026-01-15' },
+        hallazgos: [{ numero: 'F-1', descripcion: 'Hallazgo ficticio', dependencia_id: null, acciones }]
+      } as unknown as CargaPlan);
+      const leer = async () => (await d.planes.datos()).hallazgos.find(h => h.numero === 'F-1');
+      const id = String((await leer())?.id);
+      const poner = (o: Record<string, unknown>) => d.planes.guardar('hall', o, id);
+      await expect(poner({ dependencia_id: OTRA })).rejects.toThrow(MENSAJE_DEPENDENCIA_CON_ACCIONES);
+      await expect(poner({ dependencia_id: SALUD, efecto: 'Otro' })).rejects.toThrow(
+        MENSAJE_SOLO_LA_DEPENDENCIA
+      );
+      expect((await leer())?.dependencia_id).toBeNull();
+      await poner({ dependencia_id: SALUD });
+      expect((await leer())?.dependencia_id).toBe(SALUD);
+      for (const otra of [OTRA, null])
+        await expect(poner({ dependencia_id: otra })).rejects.toThrow(MENSAJE_DEPENDENCIA_FIJA);
+    }
+  );
 });

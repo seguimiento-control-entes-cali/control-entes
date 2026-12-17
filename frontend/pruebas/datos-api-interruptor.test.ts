@@ -725,6 +725,27 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     );
   });
 
+  it('completar la dependencia de un hallazgo validado: por el backend viaja solo ese campo y se muestra su mensaje', async () => {
+    const vistas: unknown[] = [];
+    let cuerpo: [number, unknown] = [200, { id: 'h1' }];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async (url, init) => {
+          vistas.push([init.method, url.replace(BACKEND, ''), JSON.parse(String(init.body))]);
+          return respuesta(...cuerpo);
+        }
+      )
+    );
+    await d.planes.guardar('hall', { dependencia_id: 21 }, 'h1');
+    expect(vistas).toEqual([['PUT', '/api/v1/planes/hallazgos/h1', { dependencia_id: 21 }]]);
+    cuerpo = [422, { codigo: 'otro', detail: 'MENSAJE DE LA BASE' }];
+    await expect(d.planes.guardar('hall', { dependencia_id: 21 }, 'h1')).rejects.toThrow(
+      'MENSAJE DE LA BASE'
+    );
+  });
+
   it('AD-36: un 429 se muestra, NO se repite en Supabase, no apaga el módulo y no parece una lista vacía', async () => {
     const s = supabaseGrabador(CON_SESION);
     const texto =

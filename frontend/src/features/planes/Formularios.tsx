@@ -3,7 +3,7 @@
 // src/js/19-planes-de-mejoramiento.js). Mismos campos, validaciones y mensajes. Mismo HTML y clases (row2, field,
 // pm-ctx, pm-info, pm-quote, pm-checks, pm-note).
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { textoCorto } from '../../dominio/actividad';
 import { formatoFechaHora } from '../../dominio/auditoria';
 import { fechaColombia } from '../../dominio/fechas';
@@ -41,7 +41,13 @@ import {
   type Hallazgo,
   type Plan
 } from '../../dominio/planes';
-import { accionesDeLaDependencia, estadoDe, puedeAsignarDependencia } from '../../dominio/formulacion';
+import {
+  accionesDeLaDependencia,
+  dependenciasParaCompletar,
+  estadoDe,
+  puedeAsignarDependencia,
+  puedeCompletarDependencia
+} from '../../dominio/formulacion';
 import { errorFirmante, revisionAprobacion } from '../../dominio/planes-oficio';
 import { bloqueosDosFirmas } from '../../dominio/plan-firmado';
 import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantillas';
@@ -599,7 +605,9 @@ export function VentanaHallazgo({
         hint={
           asigna
             ? 'Es la que escribe el análisis de causa y las acciones, y las envía a Control Interno'
-            : `No se puede cambiar: el hallazgo ya está ${h && estadoDe(h) === 'enviado' ? 'enviado a Control Interno' : 'validado'}. Se asigna mientras está en formulación o devuelto.`
+            : h && puedeCompletarDependencia(h, rol)
+              ? 'El hallazgo ya está validado y no tiene dependencia. Se completa aparte, con el botón «Asignar dependencia» del hallazgo.'
+              : `No se puede cambiar: el hallazgo ya está ${h && estadoDe(h) === 'enviado' ? 'enviado a Control Interno' : 'validado'}. Se asigna mientras está en formulación o devuelto.`
         }
       >
         <select id="pmHDep" value={depId} disabled={!asigna} onChange={e => setDepId(e.target.value)}>
@@ -662,6 +670,150 @@ export function VentanaHallazgo({
       <Campo id="pmHMac" label="Macroproceso, criterio u otro">
         <input id="pmHMac" value={macro} onChange={e => setMacro(e.target.value)} />
       </Campo>
+    </Modal>
+  );
+}
+
+// ---------- completar la dependencia de un hallazgo validado (script 55) ----------
+/** Guarda SOLO la dependencia que falta. Es definitivo: se confirma antes y se comprueba después que la base la guardó. */
+export function VentanaCompletarDependencia({
+  hallazgo,
+  deps,
+  rol,
+  d,
+  alCerrar
+}: {
+  hallazgo: Hallazgo;
+  deps: readonly Dep[];
+  rol: string;
+  d: DatosPlanes;
+  alCerrar: () => void;
+}) {
+  const { planes } = useDatos();
+  const cliente = useQueryClient();
+  const refrescar = useRefrescar();
+  const avisar = useAvisos();
+  const [elegida, setElegida] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  // Si la persona cierra esta ventana mientras se guarda y abre otra, al terminar no se le cierra la nueva
+  const abierta = useRef(false);
+  useEffect(() => {
+    abierta.current = true;
+    return () => {
+      abierta.current = false;
+    };
+  }, []);
+  // Lo que hay ahora, no lo que había al abrir: otra persona pudo completarla mientras tanto
+  const h = d.hallazgos.find(x => x.id === hallazgo.id) ?? hallazgo;
+  const conAcciones = d.acciones.some(a => a.hallazgo_id === h.id);
+  const opciones = dependenciasParaCompletar(h, d.acciones, deps);
+  // Si la base solo acepta una, se propone
+  const nueva =
+    opciones.find(x => String(x.id) === elegida) ?? (opciones.length === 1 ? opciones[0] : undefined);
+  const puede = puedeCompletarDependencia(h, rol);
+  const guardar = async () => {
+    if (!nueva) return avisar('Elija la dependencia responsable del hallazgo', 'error');
+    if (
+      !window.confirm(
+        `¿Asignar el hallazgo ${h.numero} a ${nueva.nombre}?\n\n«${textoCorto(h.descripcion, 120)}»\n\nEs definitivo: después nadie podrá cambiar la dependencia desde la aplicación.`
+      )
+    )
+      return;
+    setOcupado(true);
+    let error = '';
+    try {
+      // Ningún otro campo: la base rechaza el guardado si cambia algo más
+      await planes.guardar('hall', { dependencia_id: nueva.id }, h.id);
+    } catch (er) {
+      error = (er as Error).message;
+    }
+    // Se mira lo que quedó en la base: con la respuesta perdida pudo guardarse, y sin error pudo no guardarse
+    await refrescar();
+    const q = cliente.getQueryState<DatosPlanes>(['planes']);
+    // Sin conexión, o si ya se pasó a otra pantalla, los planes no se vuelven a leer: siguen los de antes, por renovar
+    const leido = q?.status === 'success' && !q.isInvalidated;
+    const real = leido ? q.data?.hallazgos.find(x => x.id === h.id) : undefined;
+    if (real && real.dependencia_id === nueva.id) {
+      avisar(`Hallazgo ${h.numero} asignado a ${nueva.nombre}`, 'ok');
+      if (abierta.current) alCerrar();
+      return;
+    }
+    if (leido) avisar(error || 'La dependencia no quedó guardada. Intente de nuevo.', 'error');
+    else {
+      if (error) avisar(error, 'error');
+      avisar(
+        'No se pudo comprobar si la dependencia quedó guardada. Vuelva a cargar los planes y revise el hallazgo.',
+        'error'
+      );
+    }
+    setOcupado(false);
+  };
+  return (
+    <Modal
+      abierto
+      titulo="Asignar dependencia responsable"
+      alCerrar={alCerrar}
+      pie={
+        puede && deps.length && opciones.length ? (
+          <Pie alCerrar={alCerrar} guardar={() => void guardar()} ocupado={ocupado} texto="Asignar" />
+        ) : undefined
+      }
+    >
+      <div className="pm-ctx">
+        <small>Hallazgo {h.numero} · validado</small>
+        <b>{textoCorto(h.descripcion, 160)}</b>
+        {h.dependencia_texto && <div className="muted">En el informe figura: {h.dependencia_texto}</div>}
+      </div>
+      {!puede ? (
+        <div className="pm-note b" role="status">
+          Este hallazgo ya tiene dependencia responsable
+          {h.dependencia_id != null && `: ${deps.find(x => x.id === h.dependencia_id)?.nombre ?? ''}`}. No hay
+          nada por asignar.
+        </div>
+      ) : !deps.length ? (
+        <div className="pm-note y" role="status">
+          No se pudo cargar la lista de dependencias. Cierre esta ventana, actualice la página e intente de
+          nuevo.
+        </div>
+      ) : !opciones.length ? (
+        <div className="pm-note y" role="status">
+          Las acciones de este hallazgo no tienen dependencia, y la del hallazgo debe ser la de alguna de
+          ellas. Primero hay que asignar la de las acciones, y eso todavía no se hace desde la aplicación:
+          pídalo a quien le da soporte.
+        </div>
+      ) : (
+        <>
+          <Campo
+            id="pmDepCompletar"
+            label="Dependencia responsable *"
+            hint={
+              !conAcciones
+                ? 'El hallazgo no tiene acciones: elija la dependencia que responde por él. Desde ese momento verá el plan y este hallazgo.'
+                : opciones.length === 1
+                  ? 'Es la única que tiene acciones en este hallazgo.'
+                  : 'Solo aparecen las que tienen acciones en este hallazgo.'
+            }
+          >
+            <select
+              id="pmDepCompletar"
+              value={nueva ? String(nueva.id) : ''}
+              disabled={ocupado}
+              onChange={e => setElegida(e.target.value)}
+            >
+              {opciones.length > 1 && <option value="">Seleccione…</option>}
+              {opciones.map(x => (
+                <option key={x.id} value={x.id}>
+                  {x.nombre}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <div className="pm-note y">
+            <b>Es definitivo.</b> Después de asignarla, nadie podrá cambiarla desde la aplicación. El resto
+            del hallazgo y sus acciones quedan igual.
+          </div>
+        </>
+      )}
     </Modal>
   );
 }
