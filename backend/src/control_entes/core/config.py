@@ -113,6 +113,23 @@ def version_de_la_app() -> str:
         return "desconocida"
 
 
+# AD-62: commit desplegado. Render pone RENDER_GIT_COMMIT en tiempo de construcción y de ejecución
+# (https://render.com/docs/environment-variables, «Default environment variables»); otro servidor (p. ej. el de DATIC)
+# puede poner CE_GIT_COMMIT al instalar. Solo se acepta un SHA hexadecimal (7 a 40 caracteres): nunca se refleja otro
+# contenido de una variable en una ruta pública. El repositorio es público, así que el SHA no revela nada nuevo.
+VARS_COMMIT: Final[tuple[str, ...]] = ("RENDER_GIT_COMMIT", "CE_GIT_COMMIT")
+_SHA_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def commit_desplegado(env: Mapping[str, str]) -> str:
+    """SHA del commit desplegado (en minúsculas) o ``"desconocido"`` si ninguna variable trae un SHA válido."""
+    for nombre in VARS_COMMIT:
+        valor = env.get(nombre, "").strip().lower()
+        if _SHA_COMMIT.fullmatch(valor):
+            return valor
+    return "desconocido"
+
+
 @dataclass(frozen=True, slots=True)
 class ConfigMonitor:
     """Umbrales del monitor, por proceso y por grupo (PROPUESTOS, P-23; razones en B53_MONITOR_Y_APAGADO.md)."""
