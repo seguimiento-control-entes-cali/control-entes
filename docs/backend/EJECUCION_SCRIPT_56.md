@@ -16,13 +16,13 @@ de comentarios abreviado y el cuerpo igual.
 | Base | Estado |
 |---|---|
 | `control-entes-prueba` | Desplegada desde main (`index.ts` md5 `4422c38b…`, `cifrado.js` md5 `fd7765fb…`), versión 9, `verify_jwt` apagado como antes. Sin sesión y con una clave falsa responde 401. |
-| Producción | **Sin desplegar.** El control automático de seguridad lo bloqueó por ser un cambio sobre datos reales; queda a la espera de la aprobación de Erika. Sigue la versión del 11-dic (ezbr `bc0138bc…`), que hace la copia sin `descargas`. |
+| Producción | **Desplegada** el 17-dic-2026 a las 6:39 a. m. de Colombia (11:39 UTC), con la aprobación expresa de Erika, desde main (mismos `index.ts` md5 `4422c38b…` y `cifrado.js` md5 `fd7765fb…`): versión 9 → 10, `verify_jwt` apagado como antes, ezbr `900aaa87…`, **igual a la de prueba**. Sin sesión y con una clave falsa responde 401; `/v3/` responde 200. La versión anterior (ezbr `bc0138bc…`, de f023549) está guardada en `datos_privados/funciones-antes-de-desplegar/respaldo_f023549_bc0138bc/`. |
 
 En la base de prueba no se pudo crear una copia real: la clave de la tarea programada no coincide con la de las funciones
 (pendiente conocido desde el 5-dic). La copia anterior está guardada en `datos_privados/funciones-antes-de-desplegar/`.
 
 ## Qué queda
 
-1. Desplegar la función en producción cuando Erika lo apruebe.
-2. Revisar la copia automática siguiente (11:00 p. m.): formato 3, cifrada, con `descargas` y sin el aviso «Copia SIN descargas».
+1. Hecho: función desplegada en producción (17-dic-2026).
+2. Por verificar: revisar la copia automática siguiente (11:00 p. m.): formato 3, cifrada, con `descargas` y sin el aviso «Copia SIN descargas».
 3. Vuelta atrás: desplegar la versión guardada y, si hace falta, `supabase/consultas/deshacer_56.sql`.
