@@ -29,10 +29,13 @@ import {
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
 import {
+  MENSAJE_DEPENDENCIA_CON_ACCIONES,
   MENSAJE_DEPENDENCIA_FIJA,
+  MENSAJE_SOLO_LA_DEPENDENCIA,
   enviar,
   estadoDe,
   puedeAsignarDependencia,
+  puedeCompletarDependencia,
   puedeFormular,
   revisar
 } from '../../dominio/formulacion';
@@ -338,8 +341,17 @@ export function datosDemo(): Datos {
           );
         if (p.rol === 'admin' && CAUSA.some(k => cambia(antes, o, k))) formulaSoloLaDependencia('causa');
         // Script 50 (A-1): la dependencia se asigna con el hallazgo en borrador o devuelto
-        if (cambia(antes, o, 'dependencia_id') && !puedeAsignarDependencia(hallazgoDe(id), p.rol))
-          throw new ErrorDatos('otro', MENSAJE_DEPENDENCIA_FIJA);
+        const h = hallazgoDe(id);
+        if (cambia(antes, o, 'dependencia_id') && !puedeAsignarDependencia(h, p.rol)) {
+          // Script 55: en un hallazgo validado solo se completa la que falta, sin cambiar nada más
+          if (!h || !puedeCompletarDependencia(h, p.rol))
+            throw new ErrorDatos('otro', MENSAJE_DEPENDENCIA_FIJA);
+          if (Object.keys(o).some(k => k !== 'dependencia_id' && cambia(antes, o, k)))
+            throw new ErrorDatos('otro', MENSAJE_SOLO_LA_DEPENDENCIA);
+          const suyas = planes.acciones.filter(a => a.hallazgo_id === id);
+          if (suyas.length && !suyas.some(a => a.dependencia_id === o.dependencia_id))
+            throw new ErrorDatos('otro', MENSAJE_DEPENDENCIA_CON_ACCIONES);
+        }
       }
     }
     if (tipo === 'acc' && p.rol === 'admin') {

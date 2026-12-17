@@ -59,7 +59,7 @@ La comparación es **exacta** (`frontend/pruebas/paridad/comparar.ts`): `null`, 
 | Identificadores y huellas de la cadena de auditoría | Siempre la misma pareja: si un registro apunta a otro, en el otro lado debe apuntar a su pareja |
 | Huella de un archivo (SHA-256) | Idéntica: es el mismo archivo en los dos lados |
 | Cadena de auditoría (`prev_hash`) | Sigue de la última huella de su propia base |
-| Horas de la corrida | Mismo formato y dentro de la corrida; las demás, el mismo instante |
+| Horas de la corrida | Mismo formato y dentro de la corrida; las demás, el mismo texto (AD-33) |
 | Hora en el nombre de los archivos | Dentro de la corrida; el resto del nombre, idéntico |
 | Enlaces firmados | Mismo archivo y misma duración (se admite 1 segundo: Storage lee el reloj dos veces) |
 | Filas empatadas en el campo por el que ordena la consulta | El orden entre ellas no cuenta (lo da un identificador al azar) |

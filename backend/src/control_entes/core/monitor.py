@@ -60,8 +60,16 @@ TIEMPO_ESCRITURA_S: Final = 120.0
 MENSAJE_GRUPO_APAGADO: Final = "Este módulo volvió a la conexión directa; la operación no se ejecutó aquí."
 # La función de Supabase contestó que falló (core/funciones_supabase.py): directo a Supabase fallaría igual
 FUNCION_FALLO: Final = 502
-# POST que no escribe: no obliga a verificar la cadena
-_NO_ESCRIBEN: Final = frozenset({"/api/v1/auditoria/verificar"})
+# POST que no cambian datos (los de AD-34 solo traen la búsqueda o la ruta en el cuerpo): no obligan a verificar la
+# cadena. Los dos de archivos anotan la descarga en la auditoría (script 53), igual que los GET que descargan
+_NO_ESCRIBEN: Final = frozenset(
+    {
+        "/api/v1/auditoria/verificar",
+        "/api/v1/planes/informes/buscar",
+        "/api/v1/planes/archivos/contenido",
+        "/api/v1/requerimientos/soportes/enlace",
+    }
+)
 _METODOS_DE_LECTURA: Final = frozenset({"GET", "HEAD", "OPTIONS"})
 
 INTERVALO_REVISION_S: Final = 1.0
@@ -290,8 +298,11 @@ class Monitor:
                 tarea.cancel()
                 with suppress(asyncio.CancelledError):
                     await tarea
-        if any(g.por_anotar for g in self._grupos.values()):
-            await self.revisar()  # un apagado decidido justo antes de cerrar no se pierde
+        if any(g.por_anotar for g in self._grupos.values()):  # decidido justo antes de cerrar: no se pierde
+            # Una lectura en curso pudo empezar antes de decidirlo y no lo lleva. No se espera: la nueva queda detrás,
+            # en el mismo hilo, y anota el apagado aunque el disco conteste después de ESPERA_DISCO_S.
+            self._disco_en_curso = None
+            await self.revisar()
         self._hilo.shutdown(wait=False)
 
     async def _repetir(self) -> None:
@@ -315,14 +326,18 @@ class Monitor:
             if self._grupos[medida.grupo].marca == medida.marca:
                 self._contar(medida, error=True, lenta=True)
 
-        if self._disco_en_curso is None:
+        # Referencia propia: otra revisión puede estar esperando esta misma lectura y soltarla primero
+        futuro = self._disco_en_curso
+        if futuro is None:
             por_anotar = {n: (g.por_anotar, g.marca) for n, g in self._grupos.items() if g.por_anotar and g.marca}
-            self._disco_en_curso = asyncio.get_running_loop().run_in_executor(self._hilo, self._disco, por_anotar)
-        terminados, _ = await asyncio.wait({self._disco_en_curso}, timeout=ESPERA_DISCO_S)
+            futuro = asyncio.get_running_loop().run_in_executor(self._hilo, self._disco, por_anotar)
+            self._disco_en_curso = futuro
+        terminados, _ = await asyncio.wait({futuro}, timeout=ESPERA_DISCO_S)
         if not terminados:  # el disco no contesta: apagado hasta saber; se sigue esperando la misma lectura
             lectura = _Lectura({n: EstadoIlegible("el disco no respondió a tiempo") for n in self._grupos})
         else:
-            futuro, self._disco_en_curso = self._disco_en_curso, None
+            if self._disco_en_curso is futuro:  # si no, ya hay una lectura más nueva: no olvidarla
+                self._disco_en_curso = None
             try:
                 lectura = futuro.result()
             except Exception as exc:  # falla imprevista: apagado, nunca seguir con lo último que se leyó

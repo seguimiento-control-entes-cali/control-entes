@@ -6,6 +6,7 @@ El verificador de la aplicación real (B-23) todavía no existe; este reproduce 
 
 from __future__ import annotations
 
+import json
 import secrets
 import time
 import uuid
@@ -15,6 +16,7 @@ from typing import Any
 import jwt
 from fastapi import FastAPI
 
+from control_entes.core.datos_y_archivo import TIPO_DATOS_Y_ARCHIVO
 from control_entes.core.errores import ErrorApi
 from control_entes.core.permisos import (
     acceso_cualquier_rol,
@@ -51,6 +53,16 @@ def firmar_token(
     claims.update(extra or {})
     clave_o_vacia = "" if algoritmo == "none" else clave  # para «none» PyJWT acepta "" (NoneAlgorithm.prepare_key)
     return jwt.encode(claims, clave_o_vacia, algorithm=algoritmo)
+
+
+def subida(
+    datos: Mapping[str, Any], archivo: bytes = b"", cabeceras: Mapping[str, str] | None = None
+) -> dict[str, Any]:
+    """``content`` y ``headers`` de una ruta que recibe datos y archivo (AD-34; ``core/datos_y_archivo.py``)."""
+    return {
+        "content": json.dumps(datos, ensure_ascii=False).encode() + b"\n" + archivo,
+        "headers": {**(cabeceras or {}), "Content-Type": TIPO_DATOS_Y_ARCHIVO},
+    }
 
 
 class VerificadorSimulado:

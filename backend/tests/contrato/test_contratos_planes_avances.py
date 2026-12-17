@@ -86,7 +86,7 @@ def test_las_rutas_estan_en_openapi() -> None:
         "/api/v1/planes/documentos/{documento_id}/contenido": {"get"},
         "/api/v1/planes/documentos/{documento_id}": {"patch", "delete"},
         "/api/v1/planes/archivos/inventario": {"get"},
-        "/api/v1/planes/archivos/contenido": {"get"},
+        "/api/v1/planes/archivos/contenido": {"post"},
     }
     for ruta, metodos in esperadas.items():
         assert set(rutas[ruta]) == metodos, ruta

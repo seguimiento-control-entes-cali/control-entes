@@ -478,7 +478,7 @@ EDITAN = {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}
             SUPERVISA,
         ),
         ("PUT", f"/informes/{UUID_X}", {"observaciones": "x"}, SUPERVISA),
-        ("GET", "/informes/buscar?contraloria=x&numero=1", None, set(Rol)),
+        ("POST", "/informes/buscar", {"contraloria": "x", "numero": "1"}, set(Rol)),
         ("POST", f"/hallazgos/{UUID_X}/envio", None, {Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
         ("POST", f"/hallazgos/{UUID_X}/revision", {"estado": "validado", "observacion": ""}, SUPERVISA),
         ("POST", f"/{UUID_X}/sia", {"fecha": "2026-01-15"}, EDITAN),

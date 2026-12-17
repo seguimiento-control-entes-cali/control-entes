@@ -22,7 +22,7 @@ import type {
   EventoSistema,
   VistaPreviaAvisos
 } from '../../dominio/configuracion';
-import type { ClienteApi } from './cliente';
+import { ErrorDemasiadas, type ClienteApi } from './cliente';
 import type { ModuloConectable } from './interruptor';
 
 export type DatosApi = Pick<Datos, ModuloConectable>;
@@ -60,11 +60,14 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
   cuentas: ['gestionar', 'claveTemporal', 'guardar']
 };
 
-/** Ante un error de NEGOCIO devuelve `vacio` (como la implementación de Supabase); un fallo del backend sigue. */
+/**
+ * Ante un error de NEGOCIO devuelve `vacio` (como la implementación de Supabase); un fallo del backend sigue, y también
+ * el aviso de demasiadas solicitudes: los datos existen, solo hay que esperar.
+ */
 async function oVacio<T>(
   p: Promise<T>,
   vacio: T,
-  cuando: (e: ErrorDatos) => boolean = () => true
+  cuando: (e: ErrorDatos) => boolean = e => !(e instanceof ErrorDemasiadas)
 ): Promise<T> {
   try {
     return await p;
@@ -88,14 +91,14 @@ function exigirCelularVisible(telefono: string): void {
 
 const id = (x: string | number) => encodeURIComponent(String(x));
 
-/** Ruta de cada tipo de registro de planes (backend/openapi.json: /planes/plan, /hall, /acc, /prorrogas…). */
+/** Ruta de cada tipo de registro de planes (backend/openapi.json). */
 const RUTA_PLANES = {
-  plan: '/planes/plan',
-  hall: '/planes/hall',
-  acc: '/planes/acc',
+  plan: '/planes',
+  hall: '/planes/hallazgos',
+  acc: '/planes/acciones',
   pror: '/planes/prorrogas',
   inf: '/planes/informes',
-  tras: '/planes/tras'
+  tras: '/planes/traslados'
 } as const;
 
 export function datosApi(c: ClienteApi): DatosApi {
@@ -227,8 +230,10 @@ export function datosApi(c: ClienteApi): DatosApi {
       },
       async cerrar(r, orfeo, fecha, archivo) {
         const x = await c.pedir<{ hash: string }>('POST', `/requerimientos/${id(r.id)}/cierre`, {
-          consulta: { orfeo, fecha },
-          binario: { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' }
+          sobre: {
+            datos: { orfeo, fecha, tipo_archivo: 'application/pdf' },
+            archivo: await archivo.arrayBuffer()
+          }
         });
         return { hash: x.hash };
       },
@@ -240,7 +245,10 @@ export function datosApi(c: ClienteApi): DatosApi {
       },
       async urlSoporte(path) {
         return (
-          await c.pedir<{ url: string }>('GET', '/requerimientos/soportes/enlace', { consulta: { path } })
+          await c.pedir<{ url: string }>('POST', '/requerimientos/soportes/enlace', {
+            json: { path },
+            lectura: true
+          })
         ).url;
       }
     },
@@ -277,7 +285,8 @@ export function datosApi(c: ClienteApi): DatosApi {
             respuesta: 'nada',
             repetible: true
           }),
-          undefined
+          undefined,
+          () => true
         );
       },
       async guardar(cambios) {
@@ -324,13 +333,16 @@ export function datosApi(c: ClienteApi): DatosApi {
           'POST',
           `/planes/acciones/${id(a.id)}/avances`,
           {
-            consulta: {
-              fecha_corte: o.fecha_corte,
-              cantidad: o.cantidad,
-              descripcion: o.descripcion,
-              radicado_orfeo: o.radicado_orfeo || ''
-            },
-            binario: archivo ? { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' } : undefined
+            sobre: {
+              datos: {
+                fecha_corte: o.fecha_corte ?? '',
+                cantidad: String(o.cantidad ?? ''),
+                descripcion: o.descripcion ?? '',
+                radicado_orfeo: o.radicado_orfeo || '',
+                tipo_archivo: archivo ? 'application/pdf' : ''
+              },
+              archivo: archivo ? await archivo.arrayBuffer() : undefined
+            }
           }
         );
         return { hash: r.hash ?? null };
@@ -353,15 +365,17 @@ export function datosApi(c: ClienteApi): DatosApi {
         const malo = contenidoNoCoincide(nombre, new Uint8Array(buf.slice(0, 4096)));
         if (malo) throw new ErrorDatos('otro', malo);
         const x = await c.pedir<{ id: string }>('POST', '/planes/documentos', {
-          consulta: {
-            nombre,
-            tipo: meta.tipo || 'otro',
-            plan_id: meta.plan_id || undefined,
-            requerimiento_id: meta.requerimiento_id || undefined,
-            radicado_orfeo: meta.radicado_orfeo || '',
-            observaciones: meta.observaciones || ''
-          },
-          binario: { datos: buf, tipo: r.mime }
+          sobre: {
+            datos: {
+              nombre,
+              tipo: meta.tipo || 'otro',
+              plan_id: meta.plan_id || undefined,
+              requerimiento_id: meta.requerimiento_id || undefined,
+              radicado_orfeo: meta.radicado_orfeo || '',
+              observaciones: meta.observaciones || ''
+            },
+            archivo: buf
+          }
         });
         return String(x.id);
       },
@@ -387,12 +401,9 @@ export function datosApi(c: ClienteApi): DatosApi {
       // 53), el error detiene el ZIP. Comprobar la huella («verificacion») no se registra y nunca falla.
       descargarArchivo: (it, uso = 'descarga') =>
         oVacio(
-          c.pedir<ArrayBuffer | null>('GET', '/planes/archivos/contenido', {
-            consulta: {
-              deposito: it.deposito,
-              path: it.path,
-              uso: uso === 'verificacion' ? uso : undefined
-            },
+          c.pedir<ArrayBuffer | null>('POST', '/planes/archivos/contenido', {
+            json: { deposito: it.deposito, path: it.path, uso },
+            lectura: true,
             respuesta: 'binario'
           }),
           null,
@@ -413,23 +424,23 @@ export function datosApi(c: ClienteApi): DatosApi {
         });
         return Number(r.hallazgos ?? 0);
       },
-      // Script 51: el PDF firmado viaja como cuerpo y el ordenador del gasto en la dirección; la ruta y la huella las
-      // pone el backend (aplicacion/plan_firmado.py), que llama a pm_cargar_plan_firmado
+      // Script 51: el ordenador del gasto y el PDF firmado viajan en el cuerpo; la ruta y la huella las pone el backend
+      // (aplicacion/plan_firmado.py), que llama a pm_cargar_plan_firmado
       async cargarPlanFirmado(planId, archivo, ordenadorGasto) {
         const r = await c.pedir<{ id: string }>('POST', `/planes/${id(planId)}/plan-firmado`, {
-          consulta: { ordenador_gasto: ordenadorGasto },
-          binario: { datos: await archivo.arrayBuffer(), tipo: 'application/pdf' }
+          sobre: {
+            datos: { ordenador_gasto: ordenadorGasto, tipo_archivo: 'application/pdf' },
+            archivo: await archivo.arrayBuffer()
+          }
         });
         return String(r.id);
       },
       async buscarInforme(contraloria, numero) {
         const filas = await oVacio(
           c.pedir<{ plan_id: string; ejercicio: string; creado_por: string }[]>(
-            'GET',
+            'POST',
             '/planes/informes/buscar',
-            {
-              consulta: { contraloria, numero }
-            }
+            { json: { contraloria, numero }, lectura: true }
           ),
           []
         );
