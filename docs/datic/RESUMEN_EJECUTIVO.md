@@ -25,7 +25,7 @@ auditoría encadenada (`FUNCIONALIDADES.md`).
 | Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones (`backend/openapi.json`), en contenedor. Corre en preproducción en un servidor provisional de Render (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (`GOBIERNO_Y_OPERACION.md` §11); la hicieron
-204 agentes al 9-dic-2026 (implementadores, validadores y de análisis).
+270 agentes al 17-dic-2026 (implementadores, validadores y de análisis).
 
 ## 3. Seguridad, calidad y pruebas
 
