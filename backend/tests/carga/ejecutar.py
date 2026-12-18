@@ -295,6 +295,50 @@ async def _datos_de_apoyo(
     return planes, (int(entes[0]["id"]) if entes else None), acciones, planes_por_dep
 
 
+async def _calibrar(ctx: Contexto, repeticiones: int) -> list[dict[str, Any]]:
+    """Costo EN FRÍO de cada petición de lectura, sin carga: una cuenta de supervisión y una de dependencia piden cada
+    ruta ``repeticiones`` veces, una tras otra. Da el tiempo y el TAMAÑO de cada respuesta antes de la carga, para saber
+    qué ruta pesa (docs/backend/RENDIMIENTO_X100.md)."""
+    elegidas: list[CuentaViva] = []
+    for grupo in (escenario.SUPERVISION, frozenset({"enlace"})):
+        cuenta = next((c for c in ctx.cuentas if c.rol in grupo), None)
+        if cuenta is not None:
+            elegidas.append(cuenta)
+    filas: list[dict[str, Any]] = []
+    for cuenta in elegidas:
+        for pantalla in escenario.LECTURAS:
+            if cuenta.rol not in pantalla.roles:
+                continue
+            for p in pantalla.peticiones:
+                ruta = p.ruta.replace("{vigencia}", str(ctx.vigencia))
+                if "{plan_id}" in ruta:
+                    planes = _planes_de(ctx, cuenta)
+                    if not planes:
+                        continue
+                    ruta = ruta.replace("{plan_id}", planes[0])
+                tiempos: list[float] = []
+                estado, tamano = 0, 0
+                for _ in range(repeticiones):
+                    t0 = time.perf_counter()
+                    try:
+                        r = await ctx.cliente.get(ruta, headers={"Authorization": f"Bearer {cuenta.token}"})
+                        estado, tamano = r.status_code, len(r.content)
+                    except httpx2.HTTPError:
+                        estado, tamano = 0, 0
+                    tiempos.append(time.perf_counter() - t0)
+                filas.append(
+                    {
+                        "rol": cuenta.rol,
+                        "peticion": p.nombre,
+                        "estado": estado,
+                        "bytes": tamano,
+                        "mediana_s": round(sorted(tiempos)[len(tiempos) // 2], 3),
+                        "max_s": round(max(tiempos), 3),
+                    }
+                )
+    return filas
+
+
 async def _medir_jwks_supabase() -> dict[str, Any]:
     """Parte 1: tiempo de bajar el JWKS PÚBLICO de control-entes-prueba (el verificador real lo hace cada 10 min)."""
     url = f"{URL_PRUEBA}/auth/v1/.well-known/jwks.json"
@@ -346,6 +390,18 @@ def _markdown(resultado: dict[str, Any]) -> str:
             f"Volumen después: {json.dumps(loc['conteos_despues'], ensure_ascii=False)}",
             f"Cadena de auditoría antes: {json.dumps(loc['cadena_antes'])}; "
             f"después: {json.dumps(loc['cadena_despues'])}",
+        ]
+    if resultado.get("calibracion"):
+        lineas += [
+            "",
+            "Costo en frío por petición (sin carga, una tras otra; antes de la carga):",
+            "",
+            "| Rol | Petición | Estado | Bytes | Mediana s | Máx s |",
+            "|---|---|---|---|---|---|",
+        ]
+        lineas += [
+            f"| {c['rol']} | {c['peticion']} | {c['estado']} | {c['bytes']} | {c['mediana_s']} | {c['max_s']} |"
+            for c in resultado["calibracion"]
         ]
     if resultado.get("primer_error_por_ruta"):
         lineas += ["", "Primer texto de cada error (ruta y código):"]
@@ -442,9 +498,13 @@ async def _correr_con_base(
                     print("Ninguna cuenta respondió con perfil activo: la prueba no es válida (§5).", file=sys.stderr)
                     return 1
                 planes, ente_id, acciones, planes_por_dep = await _datos_de_apoyo(cliente, cuentas)
-                inicio = time.perf_counter()
-                ctx = Contexto(cliente, cuentas, args.parte == "local", _hoy().year, planes, ente_id, acciones, inicio)
+                ctx = Contexto(cliente, cuentas, args.parte == "local", _hoy().year, planes, ente_id, acciones, 0.0)
                 ctx.planes_por_dep = planes_por_dep
+                if args.calibrar > 0:
+                    print("Costo en frío de cada petición…", flush=True)
+                    resultado["calibracion"] = await _calibrar(ctx, args.calibrar)
+                inicio = time.perf_counter()
+                ctx.inicio = inicio
                 parar = asyncio.Event()
                 muestreador = MuestreadorConexiones(base.url_admin if base is not None else url_bd)
                 tarea_conexiones = asyncio.create_task(muestreador.correr(parar))
@@ -514,12 +574,16 @@ def _argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--cuentas", default="", help="parte real: ids de cuentas ficticias activas, separados por comas")
     p.add_argument("--salida", default="", help="archivo JSON con el resultado completo")
     p.add_argument("--resumen-md", default="", help="archivo donde AGREGAR el resumen en Markdown")
+    p.add_argument(
+        "--calibrar", type=int, default=3, help="veces que se pide cada ruta en frío antes de la carga (0 = no)"
+    )
     p.add_argument("--exigir-criterio", action="store_true", help="salir con 3 si no se cumple el criterio")
     args = p.parse_args(argv)
     if (
         not 1 <= args.usuarios <= 1000
         or args.duracion < 1
         or args.rampa < 0
+        or args.calibrar < 0
         or not 0 <= args.pausa_min <= args.pausa_max
     ):
         p.error("valores fuera de rango (usuarios 1-1000, duración ≥ 1, rampa ≥ 0, 0 ≤ pausa-min ≤ pausa-max)")
