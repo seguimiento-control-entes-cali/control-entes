@@ -331,7 +331,9 @@ Detalle en `docs/backend/RENDIMIENTO_X100.md` §5. `GET /historico/radicados` ac
 (opcionales; sin ellos, la respuesta de siempre). Con supervisión pidiendo solo la vigencia en curso (19,55 MB en vez de
 117,7 MB), ×100, 240 usuarios, 2 copias y 20 conexiones (corrida `50346883174`, opción `historico=por-vigencia`):
 **CUMPLE**: 0 respuestas 5xx de 21 149, 68,97 peticiones/s, p95 peor pantalla 0,599 s (histórico; máx. 1,326 s). Antes
-(`50283925242`, lista completa): histórico p95 2,758 s y máx. 7,756 s. La 3.0 todavía no pide por vigencia (lee de
+(`50283925242`, lista completa): histórico p95 2,758 s y máx. 7,756 s. Repetición del validador (`50354697298`,
+mismo código): CUMPLE, 0 5xx de 21 072, histórico p95 0,681 s; la petición por vigencia de supervisión sola tuvo p95
+1,49 s y máx. 2,138 s (`docs/backend/VALIDACION_PR_228.md` §6). La 3.0 todavía no pide por vigencia (lee de
 Supabase): ese cambio va con la conexión al backend.
 
 ### 8.3 Hallazgos de la parte 2

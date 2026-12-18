@@ -235,6 +235,7 @@ Lo que muestra el plan:
 |---|---|---|---|---|---|---|---|---|
 | 50283925242 | rama `34e15e6` (antes; validador del #226) | lista completa (117,7 MB) | 2,758 s (7,756 s) | 2,758 s (histórico) | 0 de 20 803 | 67,82 | 40 (17; 3,83) | NO |
 | **50346883174** | rama `560b31f` | **por vigencia** (19,55 MB) | **0,599 s (1,326 s)** | **0,599 s (histórico)** | **0 de 21 149** | **68,97** | 40 (9; 2,27) | **SÍ** |
+| 50354697298 | rama `dedfb5b` (repetición del validador; mismo `backend/src` que `560b31f`) | por vigencia (19,55 MB) | 0,681 s (2,138 s) | 0,681 s (histórico) | 0 de 21 072 | 68,69 | 40 (20; 2,72) | SÍ |
 
 p95 / máximo por pantalla en `50346883174`: actividad 0,086 / 0,265 s; auditoría 0,053 / 0,057; crear y cerrar
 0,192 / 0,48; cruces 0,068 / 0,276; directorio 0,226 / 0,668; **histórico 0,599 / 1,326**; inicio 0,102 / 0,351;
@@ -256,5 +257,8 @@ quien la pida (la 3.0 de hoy), con el costo de §4.
   ~390 MB con la lista completa).
 * Que la 3.0 pida por vigencia (o por páginas) al conectarse al backend: cambio de la 3.0, aparte (bloque E).
 * La carga corre dentro del runner: red y navegador no se miden (§4).
-* Una sola corrida: el p95 varía entre corridas (en §4, 2,07-2,76 s con el mismo código); conviene una repetición del
-  validador.
+* Repetición del validador (`50354697298`, `docs/backend/VALIDACION_PR_228.md` §6): vuelve a CUMPLIR (0 5xx de
+  21 072; histórico p95 0,681 s). Pero lo que vive SUPERVISIÓN es más lento que el p95 de la pantalla (que mezcla las
+  1 304 listas completas de las dependencias, p95 0,529 s): su petición por vigencia (74) tuvo p95 **1,49 s** y máx.
+  **2,138 s** (en `50346883174`: 1,062 / 1,326 s). Cumple el criterio por pantalla, con poco margen para supervisión;
+  la variación entre corridas sigue (dos corridas no bastan para fijar el p95 de supervisión).
