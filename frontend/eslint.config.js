@@ -10,6 +10,23 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import boundaries from 'eslint-plugin-boundaries';
 import globals from 'globals';
 
+// Fronteras entre capas: de cada capa (clave) solo se puede importar de las capas de su lista; todo lo
+// demás está prohibido (default: 'disallow').
+const FRONTERAS = {
+  main: ['app', 'styles'],
+  app: ['app', 'features', 'shared', 'config', 'datos-entrada', 'contratos', 'dominio', 'styles'],
+  features: ['features', 'dominio', 'contratos', 'shared'],
+  'datos-entrada': ['contratos', 'datos-supabase', 'datos-demo', 'datos-api', 'config'],
+  'datos-supabase': ['datos-supabase', 'contratos', 'dominio'],
+  'datos-demo': ['datos-demo', 'contratos', 'dominio'],
+  'datos-api': ['datos-api', 'contratos', 'dominio'],
+  contratos: ['contratos', 'dominio'],
+  dominio: ['dominio'],
+  shared: ['shared', 'styles'],
+  config: ['config']
+};
+const capa = type => ({ element: { type } });
+
 const NAVEGADOR = ['window', 'document', 'localStorage', 'sessionStorage', 'navigator', 'location', 'fetch'];
 
 export default tseslint.config(
@@ -20,8 +37,15 @@ export default tseslint.config(
     languageOptions: { ecmaVersion: 2022, globals: globals.browser },
     plugins: { 'react-hooks': reactHooks, boundaries },
     settings: {
-      'import/resolver': { node: { extensions: ['.ts', '.tsx', '.js'] } },
+      // El segundo resolvedor entiende las importaciones de Vite con ?url, ?inline o ?raw (ver el archivo).
+      'import/resolver': {
+        node: { extensions: ['.ts', '.tsx', '.js'] },
+        './scripts/eslint-resolver-vite-consulta.cjs': {}
+      },
       'boundaries/include': ['src/**/*'],
+      // main y datos-entrada son UN archivo cada uno. La 7 depreca `mode` (pide `partialMatch: false`),
+      // pero `partialMatch: false` trata el patrón como carpeta (le agrega /**/*) y no reconoce un archivo
+      // suelto; por eso se conserva `mode: 'full'`, que la 7 mantiene por compatibilidad (avisa al correr).
       'boundaries/elements': [
         { type: 'main', pattern: 'src/main.tsx', mode: 'full' },
         { type: 'datos-entrada', pattern: 'src/datos/index.ts', mode: 'full' },
@@ -40,41 +64,20 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'error',
-      'boundaries/no-unknown': 'error',
-      'boundaries/element-types': [
+      // Nombres y formato de eslint-plugin-boundaries 7 (guía v6→v7: no-unknown → no-unknown-dependencies,
+      // element-types → dependencies, rules → policies, selectores { element: { type } } dentro de from/to,
+      // plantillas {{…}}). Mismas fronteras que antes de la 7.
+      'boundaries/no-unknown-dependencies': 'error',
+      'boundaries/dependencies': [
         'error',
         {
           default: 'disallow',
           message:
-            'La capa "${file.type}" no puede importar de "${dependency.type}" (docs/migracion/README.md §7.1)',
-          rules: [
-            { from: 'main', allow: ['app', 'styles'] },
-            {
-              from: 'app',
-              allow: [
-                'app',
-                'features',
-                'shared',
-                'config',
-                'datos-entrada',
-                'contratos',
-                'dominio',
-                'styles'
-              ]
-            },
-            { from: 'features', allow: ['features', 'dominio', 'contratos', 'shared'] },
-            {
-              from: 'datos-entrada',
-              allow: ['contratos', 'datos-supabase', 'datos-demo', 'datos-api', 'config']
-            },
-            { from: 'datos-supabase', allow: ['datos-supabase', 'contratos', 'dominio'] },
-            { from: 'datos-demo', allow: ['datos-demo', 'contratos', 'dominio'] },
-            { from: 'datos-api', allow: ['datos-api', 'contratos', 'dominio'] },
-            { from: 'contratos', allow: ['contratos', 'dominio'] },
-            { from: 'dominio', allow: ['dominio'] },
-            { from: 'shared', allow: ['shared', 'styles'] },
-            { from: 'config', allow: ['config'] }
-          ]
+            'La capa "{{from.element.types.[0]}}" no puede importar de "{{to.element.types.[0]}}" (docs/migracion/README.md §7.1)',
+          policies: Object.entries(FRONTERAS).map(([desde, hacia]) => ({
+            from: capa(desde),
+            allow: hacia.map(destino => ({ to: capa(destino) }))
+          }))
         }
       ],
       // supabase-js solo dentro de src/datos/supabase/ (D-24)
@@ -115,6 +118,6 @@ export default tseslint.config(
   {
     files: ['vite.config.ts', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
-    rules: { 'boundaries/no-unknown': 'off', 'boundaries/element-types': 'off' }
+    rules: { 'boundaries/no-unknown-dependencies': 'off', 'boundaries/dependencies': 'off' }
   }
 );
