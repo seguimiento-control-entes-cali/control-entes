@@ -97,14 +97,48 @@ no desde la carpeta de trabajo: funciona igual si ESLint se llama desde otra car
 - Usos reales en el código (8, `grep`): `Exportar.tsx:19`, `Formulacion.tsx:39`, `leer-plan.ts:5-6`,
   `datos/demo/index.ts:125` y 3 pruebas; todos apuntan a `plantillas/` o `vendor/`.
 
-## 4. Comandos
+## 4. Comandos (salidas reales, worktree del PR, SHA 909260d)
 
-(en curso: se completa con las salidas reales)
+Frontend (`npm ci` limpio; `npm run verificar`):
+- `tipos:bd:revisar`: «tipos de la base al día (28 tablas, 3 vistas, 36 funciones)».
+- `bd:huella:revisar`: «Huella del esquema al día con los scripts».
+- `formato:revisar`: «All matched files use Prettier code style!».
+- `tipos` (`tsc -b --noEmit`): sin salida (sin errores).
+- `lint` (`eslint .`): sin errores; solo el aviso de la 7 «The 'mode' option in element descriptors is deprecated…»
+  (ver H-2). Corrida aparte con `npx eslint .`: EXIT 0.
+- `test` dentro de `verificar`: 2 pruebas vencieron por tiempo (30 s) con el equipo cargado (otra búsqueda y otro
+  `npm ci` en paralelo): `pruebas/fronteras.test.ts` (primera prueba, 34,4 s) y `src/app/Cruces.test.tsx` (30,1 s).
+  Repetido con el equipo libre: **«Test Files 114 passed (114) · Tests 631 passed (631)»** (158 s).
+  Tiempo de `fronteras.test.ts` solo: main v5 «4 passed», 24,27 s; PR v7 «6 passed», 25,20 s: la 7 no lo vuelve lento.
+- `build`: «precache 21 entries (4149.69 KiB) … files generated dist/sw.js …».
+- `npm audit --json`: main y PR iguales, 11 moderadas en los mismos paquetes (typescript-eslint, glob, minimatch,
+  terser, vite-plugin-pwa, workbox-build); las dependencias nuevas del PR (`@boundaries/*`, handlebars 4.7.10,
+  eslint-module-utils 2.14.0…) no agregan ninguna. Todas las URL nuevas del lock son de registry.npmjs.org.
+
+Raíz (`npm ci` limpio): `formato:revisar` «All matched files use Prettier code style!» EXIT 0; `lint` EXIT 0;
+`npm test` EXIT 0, «Todas las pruebas pasaron en UTC y America/Bogota.» (las pruebas con PGlite se omiten en local sin
+`CE_PGLITE`; en GitHub corren).
+
+GitHub en 909260d (API de check-runs, 16 corridas): `pruebas` ×2, `frontend (UTC)` ×2, `frontend (America/Bogota)` ×2,
+`backend-puerta`, `cambios`, `npm audit (.)`, `npm audit (frontend)`, `pip-audit (backend)`, `gitleaks`, `Trivy`:
+success; `publicar`, `contenedor`, `calidad`: skipped (no aplican sin cambios del backend). El SHA final con este
+documento se revisa aparte (ver el informe del validador).
 
 ## 5. Hallazgos
 
-(en curso)
+| Id | Severidad | Hallazgo | Acción |
+|---|---|---|---|
+| H-1 | Informativo (a favor) | La 5.0.1 NO revisaba import dinámico, `export … from`, `require()` ni `?url`/`?raw` hacia `src/` (V01-V06, V13, V14, V18 sin error en main). La 7 los revisa. La afirmación «15/15 iguales» del implementador es cierta para sus casos, pero la 7 es más estricta, no igual. | Ninguna; el código actual pasa el lint con la 7. |
+| H-2 | Bajo | `mode: 'full'` está obsoleto en la 7 (aviso en cada `eslint`); una versión mayor futura lo quitará. La razón para conservarlo está comprobada (§1) y anotada en `frontend/eslint.config.js:46-48`. | Al subir a la 8: revisar si hay un reemplazo para un archivo suelto (p. ej. patrón de archivo). |
+| H-3 | Bajo | `frontend/scripts/eslint-resolver-vite-consulta.cjs` no lo cubren `formato:revisar` (patrones de `frontend/package.json:21`) ni ESLint (solo `**/*.{ts,tsx}`); igual que los demás archivos de `frontend/scripts/`. | Ninguna ahora; el archivo es corto y lo cubren las pruebas de `fronteras.test.ts`. |
+| H-4 | Bajo | El resolvedor solo atiende `?url`, `?inline` y `?raw` sueltos; `?worker`, `?url&inline` u otras quedan «desconocidas» y el lint falla (falla cerrada, V13-V14). | Si algún día se usan, ampliar la expresión con su prueba. |
+| H-5 | Por verificar | El PDF del expediente se generó antes y puede seguir diciendo 5.0.1 hasta su próxima regeneración (el PR actualiza `docs/datic/pdf/ARQUITECTURA.md`). | Regenerar con el próximo PDF. |
+
+Ningún hallazgo debilita una frontera ni bloquea la unión.
 
 ## 6. Veredicto
 
-(en curso)
+**VALIDADO** (sin correcciones al código del PR). Tabla de fronteras idéntica par por par, 26 mutaciones propias:
+todo lo que la 5 marcaba lo marca la 7, lo permitido sigue permitido y la 7 cierra huecos de la 5; el resolvedor no
+oculta errores ni abre huecos; formato, tipos, lint, 631 pruebas del frontend, build, y formato/lint/pruebas de la
+raíz en verde en local; GitHub en verde en 909260d.
