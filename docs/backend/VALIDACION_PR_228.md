@@ -75,8 +75,8 @@ precisión sobre supervisión a los documentos, §6-§7).
 | `openapi --revisar` | `openapi.json está al día.` |
 | `pytest tests/unit/test_historico_partes.py tests/unit/test_historico.py tests/unit/test_carga_b44.py` | `158 passed in 11.96s` |
 | `pytest tests/integracion/test_historico_api.py -k partes` (PostgreSQL 17.12 portátil, `CE_EXIGIR_BD=1`) | `3 passed, 27 deselected in 83.92s` |
-| `pytest tests/integracion/test_historico_api.py` (archivo completo) | PENDIENTE_INTEG |
-| `pytest tests/unit tests/contrato` | PENDIENTE_UNIT |
+| `pytest tests/integracion/test_historico_api.py` (archivo completo) | `30 passed in 610.71s (0:10:10)` (las 27 de antes + 3 de partes) |
+| `pytest tests/unit tests/contrato` | `3170 passed, 4 skipped, 9 xfailed in 253.26s` |
 
 ### Mutaciones propias (13; todas detectadas)
 
