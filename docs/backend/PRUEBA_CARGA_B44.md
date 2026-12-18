@@ -314,6 +314,15 @@ backend y 20 conexiones por copia**; 240 usuarios; rampa 60 s y meseta 300 s.
   no está disponible» y 500 «Error interno» (en histórico y en crear requerimiento). Siguiente tarea de rendimiento
   (por investigar: consultas sin paginar o sin índice a ese volumen, y la CPU compartida del runner).
 
+### 8.2c Volumen ×100 corregido · MEDIDO el 18-dic-2026
+
+Detalle, causa y corridas en `docs/backend/RENDIMIENTO_X100.md`. Causa: `GET /historico/radicados` de supervisión (lista
+completa, 365 100 filas y 117,7 MB) se armaba fila por fila en Python y bloqueaba el bucle de eventos (6,7 s por
+petición en frío). Ahora la arma PostgreSQL (1,8 s en frío, mismo contenido). Con ×100, 240 usuarios, 2 copias y 20
+conexiones (corrida `50274524130`): 0 respuestas 5xx de 21 119 (antes 1667 de 14 760), 68,88 peticiones/s y p95 < 0,41 s
+en 12 de 13 pantallas; el histórico queda en 2,067 s por las respuestas de 117 MB de supervisión (bajarlo exige cambiar
+el contrato: por decidir). Con ×1 (corrida `50274565408`) cumple: p95 peor 0,051 s.
+
 ### 8.3 Hallazgos de la parte 2
 
 1. **Con el volumen de hoy (×1) el backend cumple la meta de 240 usuarios** con 1 copia y 10 conexiones, en un
