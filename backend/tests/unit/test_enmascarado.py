@@ -32,7 +32,7 @@ from control_entes.modules.catalogos.dominio.modelos import Dependencia
 from control_entes.modules.directorio.api import rutas as rutas_directorio
 from control_entes.modules.directorio.dominio.modelos import Responsable
 from control_entes.modules.historico.api import rutas as rutas_historico
-from control_entes.modules.historico.dominio.modelos import RadicadoHistorico, Radicados, TramoJson, radicados_en_json
+from control_entes.modules.historico.dominio.modelos import ListaJson, RadicadoHistorico, Radicados, radicados_en_json
 from control_entes.modules.requerimientos.api import rutas as rutas_requerimientos
 from control_entes.modules.requerimientos.dominio.modelos import Requerimiento
 from control_entes.shared import enmascarado
@@ -296,7 +296,7 @@ def test_las_rutas_con_asunto_usan_la_politica_vigente(
     _reemplazar(monkeypatch, rutas_historico, "radicados", Radicados(filas=[_radicado(ASUNTO)], corte="2026-12-01"))
     # Sin asunto que ocultar la ruta usa la lista armada en la base (rendimiento ×100): el mismo radicado, en JSON.
     fila = json.dumps(dataclasses.asdict(_radicado(ASUNTO)), ensure_ascii=False, separators=(",", ":"))
-    armada = radicados_en_json([TramoJson(texto=fila, max_recibo=None, max_respuesta="2026-12-01")])
+    armada = radicados_en_json(ListaJson(fila, [], [], None, "2026-12-01"), [])
     _reemplazar(monkeypatch, rutas_historico, "radicados_json", armada)
     _reemplazar(monkeypatch, rutas_requerimientos, "lista", [_requerimiento(ASUNTO)])
     esperado = ASUNTO if politica.completo else ASUNTO_OCULTO

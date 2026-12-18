@@ -24,12 +24,18 @@ from control_entes.main import crear_app
 from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio import dias_habiles
 from control_entes.modules.historico.dominio.modelos import (
+    MARCA_DE_CIERRE,
     Carga,
     CierreApp,
     FilaCarga,
     FilaHistoricoBd,
+    ListaJson,
     ResultadoCarga,
     carga_como_json,
+    desde_base_de_datos,
+    llave_radicado,
+    radicados_con_cierres,
+    radicados_en_json,
     resultado_desde_json,
 )
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
@@ -315,3 +321,83 @@ def test_con_una_carga_en_curso_otra_cuenta_admin_recibe_429(
     finally:
         bucle.run_until_complete(turno.__aexit__(None, None, None))
         bucle.close()
+
+
+# --- Rendimiento ×100: armado del JSON con las filas que llegan de la base (docs/backend/RENDIMIENTO_X100.md) ---------
+
+
+def _bd(rad: str, oportunidad: str, **cambios: Any) -> FilaHistoricoBd:
+    campos: dict[str, Any] = {
+        "vigencia": 2026,
+        "radicacion_ente": rad,
+        "ente": "Ente «ficticio»",
+        "orfeo_entrada": None,
+        "fecha_recibo": "2026-10-01",
+        "organismo": "Dep A",
+        "tipo_organismo": "Secretaría",
+        "asunto": 'PRUEBA "comillas" \\ y salto\n',
+        "termino_dias_habiles": 15,
+        "fecha_maxima": "2026-10-22",
+        "orfeo_respuesta": None,
+        "fecha_respuesta": None,
+        "respondio": "No",
+        "oportunidad": oportunidad,
+        "retraso_dias_habiles": None,
+        "dias_habiles_responder": None,
+    }
+    campos.update(cambios)
+    return FilaHistoricoBd(**campos)
+
+
+def _como_la_base(filas: list[FilaHistoricoBd], cierres: list[CierreApp]) -> ListaJson:
+    """Lo que entrega ``_SQL_HISTORICO_JSON``, armado aquí con las reglas de ``aplicar_cierres``."""
+    llaves = {c.hist_key for c in cierres}
+    textos, con_cierre, de_cierre, recibos, respuestas = [], [], [], [], []
+    for r in desde_base_de_datos(filas).filas:
+        fila = json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":"))
+        aplica = llave_radicado(r) in llaves and r.opo in (2, 3)
+        textos.append(MARCA_DE_CIERRE if aplica else fila)
+        if aplica:
+            con_cierre.append(fila)
+            de_cierre.append(llave_radicado(r))
+        elif r.fresp:
+            respuestas.append(r.fresp)
+        if r.rec:
+            recibos.append(r.rec)
+    return ListaJson(
+        ",".join(textos) if textos else None,
+        con_cierre,
+        de_cierre,
+        max(recibos, default=None),
+        max(respuestas, default=None),
+    )
+
+
+@pytest.mark.parametrize("donde", ["inicio", "medio", "final", "todas", "ninguna"])
+def test_x100_el_json_armado_es_igual_a_radicados_con_cierres(donde: str) -> None:
+    filas = [
+        _bd("A", "Sin respuesta (vencida)"),
+        _bd("B", "A tiempo", fecha_respuesta="2026-10-05", respondio="Sí"),
+        _bd("C", "Pendiente en término"),
+        _bd("D", "Tardía", fecha_respuesta="2026-11-30", respondio="Sí", ente=None, tipo_organismo=None),
+        _bd("E", "Sin respuesta (vencida)", fecha_recibo=None),
+    ]
+    elegidas = {"inicio": "A", "medio": "C", "final": "E", "todas": "ACE", "ninguna": ""}[donde]
+    cierres = [
+        CierreApp(f"2026||{rad}|Dep A", f"20260000003{n:02d}", "2026-12-0" + str(n + 1))
+        for n, rad in enumerate(elegidas)
+    ]
+    cierres.append(CierreApp("2026||B|Dep A", "2026000000399", "2026-12-15"))  # «A tiempo»: no aplica
+    esperado = radicados_con_cierres(filas, cierres)
+    obtenido = json.loads(radicados_en_json(_como_la_base(filas, cierres), cierres))
+    assert obtenido == {"filas": [asdict(r) for r in esperado.filas], "corte": esperado.corte}
+
+
+def test_x100_sin_filas_el_json_armado_es_la_lista_vacia() -> None:
+    assert radicados_en_json(ListaJson(None, [], [], None, None), []) == b'{"filas":[],"corte":""}'
+
+
+def test_x100_si_las_marcas_no_cuadran_con_las_filas_con_cierre_falla_en_vez_de_mezclar() -> None:
+    lista = ListaJson("{}," + MARCA_DE_CIERRE, ["{}", "{}"], ["a", "b"], None, None)
+    with pytest.raises(ValueError, match="no cuadra"):
+        radicados_en_json(lista, [CierreApp("a", "1", "2026-01-01"), CierreApp("b", "2", "2026-01-02")])
