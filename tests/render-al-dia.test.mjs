@@ -91,9 +91,19 @@ n++;
 let r = await correr({ ...salud(A), ...baseGitHub(), [`compare/${A}...${A}`]: [200, { status: 'identical' }] });
 assert.strictEqual(r.codigo, 0);
 assert.match(r.texto, /Render al día.*el mismo/);
-r = await correr({ ...salud(B), ...baseGitHub(), [`compare/${A}...${B}`]: [200, { status: 'ahead' }] });
+// Render adelante con un commit sin comprobaciones en rojo (p. ej. «Deploy latest commit» de un commit que no tocó backend/): bien
+const N = 'd'.repeat(40);
+r = await correr({ ...salud(N), ...baseGitHub(), [`head_sha=${N}&event=push`]: [200, { workflow_runs: [run('success', 1)] }], [`compare/${A}...${N}`]: [200, { status: 'ahead' }] });
 assert.strictEqual(r.codigo, 0);
 assert.match(r.texto, /adelante/);
+// Validación PR #212: Render adelante pero en B, que tiene una comprobación en rojo → desplegó algo que no pasó: falla
+r = await correr({ ...salud(B), ...baseGitHub(), [`compare/${A}...${B}`]: [200, { status: 'ahead' }] });
+assert.strictEqual(r.codigo, 1);
+assert.match(r.texto, /comprobaciones en rojo.*After CI Checks Pass/s);
+// Validación PR #212: tres intentos fallidos esperan solo entre intentos (2 esperas), no después del último
+let esperas = 0;
+await assert.rejects(commitDeRender('https://x.onrender.com', { fetchFn: simulado({ '/salud': [503, 'x'] }), esperar: async () => { esperas++; } }));
+assert.strictEqual(esperas, 2);
 // Atrás de un commit en verde de hace más de 3 h: falla
 r = await correr({ ...salud(V), ...baseGitHub(), [`compare/${A}...${V}`]: [200, { status: 'behind' }] });
 assert.strictEqual(r.codigo, 1);

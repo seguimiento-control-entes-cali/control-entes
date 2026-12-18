@@ -10,7 +10,8 @@
 //      TODAS en success, skipped o neutral (las mismas conclusiones que Render da por buenas en «After CI Checks Pass»,
 //      https://render.com/docs/deploys#integrating-with-ci). Render solo despliega si cambia backend/ porque su Root
 //      Directory es backend (https://render.com/docs/monorepo-support).
-//   3. Compara: bien si Render es ese commit o uno posterior (compare = identical o ahead). Si Render está atrás y ese
+//   3. Compara: bien si Render es ese commit o uno posterior sin comprobaciones en rojo (compare = identical o ahead;
+//      si es posterior y tiene alguna ejecución por push en falla, falla: Render desplegó algo que no pasó). Si Render está atrás y ese
 //      commit lleva más de 3 horas en verde, falla con un mensaje claro; si lleva menos, solo avisa (puede estar
 //      desplegando).
 //
@@ -108,6 +109,23 @@ export async function comprobar({ gh, commitRender, objetivo, ahora = new Date()
   const cmp = await gh(`compare/${objetivo.sha}...${commitRender}`);
   const estado = cmp?.status;
   const corto = s => s.slice(0, 7);
+  if (estado === 'ahead') {
+    // Validación PR #212: «adelante» solo es bueno si lo que corre Render no tiene comprobaciones en rojo. Si Render corre
+    // un commit más nuevo con alguna ejecución por push terminada en falla, desplegó algo que NO pasó las pruebas (p. ej.
+    // Auto-Deploy quedó en «On Commit»): eso es justo lo que AD-62 quiere evitar.
+    const runs = await gh(`actions/runs?head_sha=${commitRender}&event=push&per_page=100`);
+    const lista = Array.isArray(runs?.workflow_runs) ? runs.workflow_runs : [];
+    const rojas = lista.filter(r => r.status === 'completed' && !CONCLUSIONES_BUENAS.has(r.conclusion));
+    if (rojas.length)
+      return {
+        codigo: 1,
+        nivel: 'falla',
+        mensaje:
+          `Render corre ${corto(commitRender)}, más nuevo que el último backend en verde (${corto(objetivo.sha)}), pero ese commit tiene ` +
+          `comprobaciones en rojo (${rojas.map(r => `${r.name ?? 'sin nombre'}: ${r.conclusion}`).join(', ')}). Render desplegó algo que no pasó las ` +
+          'pruebas: revisar en su panel Settings → Auto-Deploy («After CI Checks Pass») (docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md).'
+      };
+  }
   if (estado === 'identical' || estado === 'ahead')
     return { codigo: 0, nivel: 'ok', mensaje: `Render al día: corre ${corto(commitRender)} y el último backend en verde de main es ${corto(objetivo.sha)} (${estado === 'identical' ? 'el mismo' : 'Render va adelante'}).` };
   if (estado !== 'behind' && estado !== 'diverged') throw new FallaRender(`GitHub (compare): estado inesperado «${estado}»`);
