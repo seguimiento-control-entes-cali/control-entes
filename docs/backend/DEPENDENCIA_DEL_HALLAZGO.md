@@ -52,10 +52,10 @@ importado en un plan ya suscrito. Además, en ese estado la dependencia tampoco 
 En un plan en ejecución lo que cuenta para trabajar es la dependencia de cada **acción**: con ella la dependencia ve el
 hallazgo y reporta avances.
 
-Los 5 hallazgos de producción sin dependencia están **validados** y sus 7 acciones sí tienen dependencia, una sola por
-hallazgo (lectura del coordinador en producción, 16-dic-2026). Nadie está bloqueado: cada dependencia ve su hallazgo y reporta
-sus avances. Lo que falta es solo el dato del hallazgo, y completarlo exige el script 55 (abajo). Consulta de solo
-lectura para repetir la comprobación:
+En producción había 5 hallazgos validados sin dependencia, con 7 acciones que sí la tenían, una sola por hallazgo (lectura del
+coordinador, 16-dic-2026). **Ya están completos:** el script 57 les puso la dependencia de sus acciones el 18-dic-2026
+(`EJECUCION_SCRIPT_57.md`); producción ya no tiene hallazgos sin dependencia. Para un caso nuevo sirven el script 55 y el
+botón de abajo. Consulta de solo lectura para repetir la comprobación:
 
 ```sql
 select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, h.dependencia_id, h.dependencia_texto,
@@ -91,7 +91,7 @@ asignada» está el botón **Asignar dependencia**. La ventana:
 
 La lectura posterior repite todos los planes, como después de cualquier guardado.
 
-Completar los 5 hallazgos de producción es aparte: `SCRIPT_55.md` §A trae la consulta y la propuesta.
+Los 5 hallazgos de producción se completaron aparte, con el script 57 (`SCRIPT_57.md`, `EJECUCION_SCRIPT_57.md`).
 
 También falta en la aplicación cómo asignar la dependencia de una **acción** suelta de un hallazgo validado (la base sí lo
 permite, `40:222-226`): el botón de editar la acción solo lo tiene la dependencia, en borrador o devuelto.

@@ -25,4 +25,5 @@ En la base de prueba no se pudo crear una copia real: la clave de la tarea progr
 
 1. Hecho: función desplegada en producción (17-dic-2026).
 2. Por verificar: revisar la copia automática siguiente (11:00 p. m.): formato 3, cifrada, con `descargas` y sin el aviso «Copia SIN descargas».
+   Verificado el 18-dic-2026: la copia del 17-dic 11 p. m. (respaldo_2026-12-17_2300.json.gz, 416 KB) salió cifrada, con descargas (0 filas) y sin aviso; evento 26 info.
 3. Vuelta atrás: desplegar la versión guardada y, si hace falta, `supabase/consultas/deshacer_56.sql`.
