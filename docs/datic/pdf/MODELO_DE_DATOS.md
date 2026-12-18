@@ -7,10 +7,10 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **54 scripts**, del `01` al `56`, sin el `11` (datos reales) ni el `35`
+  idempotente y con verificación al final. Existen **55 scripts**, del `01` al `57`, sin el `11` (datos reales) ni el `35`
   (reservado). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
-  contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave).
+  contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave), ni el 57 (completa datos de una base en uso).
 - **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria
   (PGlite) y lista cada tabla, columna, índice, función, disparador y política del esquema `public`. La integración continua
   falla si la huella no coincide con los scripts. La misma consulta, de solo lectura, se puede correr en producción para
@@ -30,7 +30,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | Políticas RLS                           | 62       | Más 13 políticas sobre `storage.objects` (archivos)                     |
 | Permisos sobre tablas / sobre funciones | 71 / 74  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 56
+### 2.1 Qué agregan los scripts 43 y 45 a 57
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -47,6 +47,7 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 54 · permisos mínimos               | La sesión anónima no tiene permisos sobre tablas, vistas ni secuencias; las cuentas solo conservan los de datos, gobernados por las políticas.    |
 | 55 · dependencia y funciones nuevas | Control Interno o el Super administrador completan la dependencia que le falta a un hallazgo validado; una función nueva no queda ejecutable por todos. |
 | 56 · registro de descargas en la copia | La tabla `descargas` entra en la copia de seguridad. |
+| 57 · dependencia de hallazgos validados | Completa la dependencia de los hallazgos validados que no la tienen con la única dependencia de sus acciones; corrige datos de una base en uso y va fuera del instalador. |
 
 ## 3. Convenciones del modelo
 
