@@ -95,7 +95,25 @@ ESCRITURAS: Final[tuple[Pantalla, ...]] = (
 )
 
 
-def pantallas(rol: str, *, escrituras: bool) -> list[Pantalla]:
-    """Las pantallas que puede abrir ese rol (las de escritura solo si se piden)."""
+# Histórico POR VIGENCIA (docs/backend/RENDIMIENTO_X100.md §5): la misma pantalla «historico», pero supervisión pide
+# solo la vigencia en curso (``?vigencia=``, una parte exacta de la lista completa). Con ×100 una vigencia son ~61 000
+# filas: cabe en una sola página (``LIMITE_MAXIMO`` = 100 000, ``modules/historico/api/rutas.py``). Las dependencias
+# siguen pidiendo su lista completa (4 MB con ×100). Se elige con ``--historico por-vigencia``; por defecto, como antes.
+HISTORICO_POR_VIGENCIA: Final = Pantalla(
+    "historico",
+    10,
+    SUPERVISION,
+    (_g("historico/radicados?vigencia", "/historico/radicados?vigencia={vigencia}"),),
+)
+MODOS_HISTORICO: Final = ("completo", "por-vigencia")
+
+
+def pantallas(rol: str, *, escrituras: bool, historico: str = "completo") -> list[Pantalla]:
+    """Las pantallas que puede abrir ese rol (las de escritura solo si se piden). Con ``historico="por-vigencia"``,
+    supervisión abre el histórico por vigencia."""
+    if historico not in MODOS_HISTORICO:
+        raise ValueError(f"historico debe ser uno de {MODOS_HISTORICO}")
     candidatas = LECTURAS + (ESCRITURAS if escrituras else ())
+    if historico == "por-vigencia" and rol in HISTORICO_POR_VIGENCIA.roles:
+        candidatas = tuple(HISTORICO_POR_VIGENCIA if p.nombre == "historico" else p for p in candidatas)
     return [p for p in candidatas if rol in p.roles]

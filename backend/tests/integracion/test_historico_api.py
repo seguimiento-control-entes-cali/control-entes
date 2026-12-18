@@ -968,3 +968,145 @@ async def test_validador_226_bytes_identicos_entre_los_dos_caminos_para_cada_rol
     assert any(f["rad"] == "Y\x01-1" for f in json.loads(rapidas["secA"])["filas"])
     assert not any(f["rad"] == "Y\x01-1" for f in json.loads(rapidas["secB"])["filas"])
     assert all(f["org"] == e.nombre_b for f in json.loads(rapidas["secB"])["filas"])
+
+
+# --- Histórico por partes (docs/backend/RENDIMIENTO_X100.md §5): unir las partes = la lista completa, BYTE a byte ----
+
+ROLES_PARTES = ("admin", "alcalde", "ci", "secA", "enlA", "secB")
+
+
+async def _cargar_vigencias_intercaladas(e: Entorno) -> None:
+    """Sobre los bordes del validador (todo 2026): filas de 2024 y 2025 de las dos dependencias INTERCALADAS por ``id``
+    con más filas de 2026 (como queda el histórico al recargar una vigencia vieja), con un cierre que aplica en 2025."""
+    await _cargar_bordes_del_validador(e)
+    for n in range(30):
+        vigencia = (2024, 2026, 2025)[n % 3]
+        await e.admin.execute(
+            "insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, organismo, asunto,"
+            " fecha_recibo, fecha_maxima, respondio, oportunidad) values ($1, $2, 'Ente «ficticio»', $3, $4, $5, $6,"
+            " 'No', $7)",
+            vigencia,
+            f"P-{n}",
+            e.nombre_a if n % 2 else e.nombre_b,
+            f'PRUEBA parte {n} "x" \\ é',
+            date(vigencia, 1 + n % 12, 1 + n % 27),
+            date(vigencia, 1 + n % 12, 28),
+            ABIERTO if n % 4 == 0 else "Pendiente en término",
+        )
+    await e.admin.execute(  # un cierre de la app en 2025 (copia de un requerimiento sembrado, solo la prueba)
+        "insert into public.requerimientos (radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion,"
+        " fecha_limite, estado, orfeo_salida, fecha_cierre, hist_key)"
+        " select '2025PA000001', r.vigencia, r.ente_id, r.dependencia_id, r.asunto, r.fecha_radicacion,"
+        " r.fecha_limite, 'cerrado', '2025000000777', $2, $1 from public.requerimientos r where r.hist_key = $3",
+        f"2025||P-8|{e.nombre_b}",
+        date(2025, 12, 30),
+        f"2026||X-2|{e.nombre_a}",
+    )
+
+
+def _filas_crudas(cuerpo: bytes) -> list[tuple[int, int, str]]:
+    """(``i``, ``v``, texto EXACTO de la fila) tomados de los bytes de la respuesta (``raw_decode``, sin reescribir)."""
+    texto = cuerpo.decode("utf-8")
+    assert texto.startswith('{"filas":[')
+    decodificador = json.JSONDecoder()
+    pos, salida = len('{"filas":['), []
+    while texto[pos] != "]":
+        objeto, fin = decodificador.raw_decode(texto, pos)
+        salida.append((int(objeto["i"]), int(objeto["v"]), texto[pos:fin]))
+        pos = fin + (1 if texto[fin] == "," else 0)
+    assert texto[pos:].startswith('],"corte":')
+    return salida
+
+
+async def _pedir(e: Entorno, clave: str, **parametros: int) -> bytes:
+    r = await e.cliente.get(f"{API}/radicados", headers=e.h(clave), params=parametros)
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/json"
+    return r.content
+
+
+async def _todas_las_paginas(e: Entorno, clave: str, limite: int, vigencia: int | None = None) -> list[bytes]:
+    paginas, desde = [], 0
+    while True:
+        extra = {"vigencia": vigencia} if vigencia is not None else {}
+        cuerpo = await _pedir(e, clave, desde=desde, limite=limite, **extra)
+        paginas.append(cuerpo)
+        filas = _filas_crudas(cuerpo)
+        if len(filas) < limite:
+            return paginas
+        desde = filas[-1][0] + 1
+
+
+async def test_partes_unir_las_paginas_y_las_vigencias_da_la_lista_completa_byte_a_byte_por_rol(
+    entorno: Entorno,
+) -> None:
+    e = entorno
+    await _cargar_vigencias_intercaladas(e)
+    for clave in ROLES_PARTES:
+        completa = await _pedir(e, clave)
+        filas = _filas_crudas(completa)
+        corte = json.loads(completa)["corte"]
+        assert filas, clave
+        assert [i for i, _, _ in filas] == list(range(len(filas)))
+        # Por páginas: unir el texto de las filas de cada página con «,» da EXACTAMENTE el de la lista completa
+        texto_filas = completa[len(b'{"filas":[') : completa.rindex(b'],"corte":')]
+        for limite in (1, 2, 7, len(filas) - 1, len(filas), len(filas) + 1):
+            if limite < 1:
+                continue
+            paginas = await _todas_las_paginas(e, clave, limite)
+            unidas = ",".join(f for p in paginas for _, _, f in _filas_crudas(p)).encode("utf-8")
+            assert unidas == texto_filas, (clave, limite)
+            assert max(json.loads(p)["corte"] for p in paginas) == corte, (clave, limite)
+        # Por vigencia: cada una trae exactamente sus filas de la lista completa (misma i, mismos bytes) y juntas
+        # son la lista completa
+        juntas: dict[int, str] = {}
+        cortes = []
+        for vigencia in sorted({v for _, v, _ in filas}):
+            for limite in (3, 100_000):
+                paginas = await _todas_las_paginas(e, clave, limite, vigencia)
+                propias = [(i, f) for p in paginas for i, _, f in _filas_crudas(p)]
+                assert propias == [(i, f) for i, v, f in filas if v == vigencia], (clave, vigencia, limite)
+            juntas.update(propias)
+            cortes.append(json.loads(await _pedir(e, clave, vigencia=vigencia))["corte"])
+        assert juntas == {i: f for i, _, f in filas}, clave
+        assert max(cortes) == corte, clave
+
+
+async def test_partes_los_dos_caminos_dan_los_mismos_bytes_por_rol(
+    entorno: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    e = entorno
+    await _cargar_vigencias_intercaladas(e)
+    pedidos: list[dict[str, int]] = [
+        {"vigencia": 2025},
+        {"vigencia": 2026, "desde": 5, "limite": 4},
+        {"desde": 3, "limite": 11},
+        {"limite": 1},
+        {"desde": 10_000},
+        {"vigencia": 2000},
+    ]
+    rapidas = {(c, n): await _pedir(e, c, **p) for c in ROLES_PARTES for n, p in enumerate(pedidos)}
+    monkeypatch.setattr(enmascarado.PoliticaAsunto, "entrega_completo", lambda *_: False)
+    for (clave, n), rapida in rapidas.items():
+        assert rapida == await _pedir(e, clave, **pedidos[n]), (clave, pedidos[n])
+    assert rapidas[("admin", 4)] == b'{"filas":[],"corte":""}'
+    assert rapidas[("admin", 5)] == b'{"filas":[],"corte":""}'
+
+
+async def test_partes_un_rol_no_ve_mas_filas_que_en_su_lista_completa(entorno: Entorno) -> None:
+    """Una dependencia que pide por vigencia o por posiciones (también las que en la lista de supervisión son de otra
+    dependencia) solo recibe filas de su lista completa: la posición es la de SU lista y la RLS se aplica igual."""
+    e = entorno
+    await _cargar_vigencias_intercaladas(e)
+    supervision = _filas_crudas(await _pedir(e, "admin"))
+    for clave, nombre in (("secA", e.nombre_a), ("enlA", e.nombre_a), ("secB", e.nombre_b)):
+        propias = _filas_crudas(await _pedir(e, clave))
+        assert {json.loads(f)["org"] for _, _, f in propias} == {nombre}
+        assert len(propias) < len(supervision)
+        for desde in range(0, len(supervision) + 2, 5):
+            for vigencia in (None, 2024, 2025, 2026):
+                extra = {"vigencia": vigencia} if vigencia is not None else {}
+                parte = _filas_crudas(await _pedir(e, clave, desde=desde, limite=4, **extra))
+                assert set(parte) <= set(propias), (clave, desde, vigencia)
+                assert all(json.loads(f)["org"] == nombre for _, _, f in parte)
+        assert _filas_crudas(await _pedir(e, clave, desde=len(propias))) == []

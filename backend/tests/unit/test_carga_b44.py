@@ -203,6 +203,31 @@ def test_sin_escrituras_solo_hay_lecturas_get(rol: str) -> None:
         assert all(q.metodo == "GET" for q in p.peticiones)
 
 
+@pytest.mark.parametrize("rol", sorted(escenario.TODOS))
+def test_historico_por_vigencia_solo_cambia_el_historico_de_supervision(rol: str) -> None:
+    """RENDIMIENTO_X100.md §5: con ``por-vigencia`` supervisión pide ``?vigencia={vigencia}`` en la MISMA pantalla
+    «historico» (mismo nombre y peso, para comparar corridas); las dependencias y las demás pantallas no cambian."""
+    for escrituras in (False, True):
+        antes = escenario.pantallas(rol, escrituras=escrituras)
+        assert antes == escenario.pantallas(rol, escrituras=escrituras, historico="completo")
+        despues = escenario.pantallas(rol, escrituras=escrituras, historico="por-vigencia")
+        assert [(p.nombre, p.peso) for p in antes] == [(p.nombre, p.peso) for p in despues]
+        for a, d in zip(antes, despues, strict=True):
+            if a.nombre == "historico" and rol in escenario.SUPERVISION:
+                assert [q.ruta for q in d.peticiones] == ["/api/v1/historico/radicados?vigencia={vigencia}"]
+            else:
+                assert a == d
+    with pytest.raises(ValueError, match="historico"):
+        escenario.pantallas(rol, escrituras=False, historico="otro")
+
+
+def test_el_flujo_pasa_el_modo_del_historico_a_las_dos_partes() -> None:
+    entrada = DISPARADORES["workflow_dispatch"]["inputs"]["historico"]
+    assert entrada["options"] == list(escenario.MODOS_HISTORICO)
+    assert entrada["default"] == "completo"
+    assert TEXTO.count('--historico "$HISTORICO"') == 2
+
+
 def test_el_volumen_ficticio_tiene_su_guarda_y_no_usa_palabras_que_el_conector_rechaza() -> None:
     for nombre in ("volumen_ficticio.sql", "cuentas_carga_prueba.sql"):
         sql = (RAIZ_BACKEND / "tests" / "carga" / "sql" / nombre).read_text(encoding="utf-8")

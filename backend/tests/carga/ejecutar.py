@@ -204,7 +204,7 @@ async def _usuario(ctx: Contexto, n: int, args: argparse.Namespace, fin: float) 
     cuenta = ctx.cuentas[n % len(ctx.cuentas)]
     disponibles = [
         p
-        for p in escenario.pantallas(cuenta.rol, escrituras=ctx.escrituras)
+        for p in escenario.pantallas(cuenta.rol, escrituras=ctx.escrituras, historico=args.historico)
         if (p.nombre != "plan_detalle" or _planes_de(ctx, cuenta))
         and (p.nombre != "reportar_avance" or ctx.acciones_por_dep.get(cuenta.dependencia_id or -1))
         and (p.nombre != "crear_y_cerrar_requerimiento" or (ctx.ente_id and cuenta.dependencia_id))
@@ -306,7 +306,7 @@ async def _calibrar(ctx: Contexto, repeticiones: int) -> list[dict[str, Any]]:
             elegidas.append(cuenta)
     filas: list[dict[str, Any]] = []
     for cuenta in elegidas:
-        for pantalla in escenario.LECTURAS:
+        for pantalla in (*escenario.LECTURAS, escenario.HISTORICO_POR_VIGENCIA):
             if cuenta.rol not in pantalla.roles:
                 continue
             for p in pantalla.peticiones:
@@ -362,7 +362,8 @@ def _markdown(resultado: dict[str, Any]) -> str:
         "",
         f"Fecha (UTC): {resultado['fecha_utc']} · meseta {p['duracion_s']} s tras rampa de {p['rampa_s']} s · pausa "
         f"{p['pausa_min_s']}-{p['pausa_max_s']} s · workers {p['workers']} · pool máx. {p['pool_max']} por copia"
-        + (f" · volumen ×{p['factor']}" if p["parte"] == "local" else ""),
+        + (f" · volumen ×{p['factor']}" if p["parte"] == "local" else "")
+        + f" · histórico de supervisión: {p.get('historico', 'completo')}",
         "",
         f"**Cumple el criterio (p95 < 2 s y 0 % de 5xx por pantalla): {'SÍ' if resultado['cumple'] else 'NO'}**",
         *[f"- {m}" for m in resultado["motivos"]],
@@ -439,6 +440,7 @@ async def correr(args: argparse.Namespace) -> int:
             "workers": args.workers,
             "pool_max": args.pool_max,
             "factor": args.factor if args.parte == "local" else None,
+            "historico": args.historico,
         },
     }
     creadas: list[BaseDeCarga] = []
@@ -576,6 +578,12 @@ def _argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--resumen-md", default="", help="archivo donde AGREGAR el resumen en Markdown")
     p.add_argument(
         "--calibrar", type=int, default=3, help="veces que se pide cada ruta en frío antes de la carga (0 = no)"
+    )
+    p.add_argument(
+        "--historico",
+        choices=escenario.MODOS_HISTORICO,
+        default="completo",
+        help="cómo abre supervisión el histórico: la lista completa o solo la vigencia en curso (RENDIMIENTO_X100 §5)",
     )
     p.add_argument("--exigir-criterio", action="store_true", help="salir con 3 si no se cumple el criterio")
     args = p.parse_args(argv)
