@@ -1,8 +1,7 @@
 # Script 57 · completar la dependencia de los hallazgos validados con la de sus acciones
 
 `supabase/57_completar_dependencia_hallazgos.sql` · lectura previa `supabase/consultas/lectura_previa_57.sql` · reversa
-`supabase/consultas/deshacer_57.sql` · prueba `tests/completar-dependencia-57.test.mjs` (PGlite). **Sin validar y sin ejecutar
-en Supabase.**
+`supabase/consultas/deshacer_57.sql` · prueba `tests/completar-dependencia-57.test.mjs` (PGlite). **Validado ([VALIDACION_PR_210.md](VALIDACION_PR_210.md)) y ejecutado en prueba y producción el 18-dic-2026 ([EJECUCION_SCRIPT_57.md](EJECUCION_SCRIPT_57.md)).**
 
 ## Qué hace
 
