@@ -129,8 +129,8 @@
 - **Contenido:** cadena de control: implementador en una rama → validador distinto (pruebas y mutaciones) → pruebas
   obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **270 agentes al 17-dic-2026**
   (conteo con el método de `REGISTRO_AGENTES.md`: 95 implementadores, 117 validadores y 58 de análisis, diseño, auditoría
-  y documentos; 214 con Opus, 49 con Sonnet y 7 consultas web con Haiku); más el coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 140 PR, 138 unidos, 1 abierto y 1 cerrado
-  sin unir (API de GitHub, 8-dic-2026 14:33 UTC; actualizar antes de la cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2
+  y documentos; 214 con Opus, 49 con Sonnet y 7 consultas web con Haiku); más el coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 213 PR: 185 unidos, 12 abiertos
+  (10 de ellos, actualizaciones automáticas de Dependabot) y 16 cerrados sin unir (API de GitHub, 18-dic-2026 06:08 UTC). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2
   o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
