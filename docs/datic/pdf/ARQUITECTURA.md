@@ -99,7 +99,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | FastAPI · Starlette · Pydantic · uvicorn        | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
 | asyncpg                                         | 0.32.0                                                                         | SQL explícito y parametrizado, sin ORM                   |
 | PyJWT con `cryptography`                        | 2.15.1 · 51.0.1                                                                | Verifica la firma del token con las claves públicas JWKS |
-| uv | 0.13.14 | Gestor de paquetes                                       |
+| uv | 0.13.17 | Gestor de paquetes                                       |
 | ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
 | Contenedor                                      | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                                        |
 
