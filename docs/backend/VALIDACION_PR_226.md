@@ -142,10 +142,12 @@ demostrado por la medición de §4: 12,2 s contra 4,5 s en el mismo equipo).
 | `openapi --revisar` | `openapi.json está al día.` (contrato OpenAPI sin cambios) |
 | `esquema_conocido --revisar` | `core/esquema_conocido.py está al día con supabase/huella_esquema.json.` |
 | `pytest tests/unit tests/contrato tests/permisos tests/paridad` | `3218 passed, 4 skipped, 9 xfailed in 306.08s` |
-| `pytest tests/integracion/test_historico_api.py` (PostgreSQL 17.12, `CE_EXIGIR_BD=1`) | ver §6.1 |
+| `pytest tests/integracion/test_historico_api.py` (PostgreSQL 17.12 portátil, `CE_EXIGIR_BD=1`) | `27 passed in 411.83s (0:06:51)` (las 26 de antes + la del validador) |
 
 GitHub en `34e15e6` (consulta de la API, 18-dic): Pruebas, Backend, Backend · paridad de los dos caminos (B-51),
-Secretos, Vulnerabilidades y Frontend 3.0 en `success`. Las comprobaciones del commit del validador: ver §8.
+Secretos, Vulnerabilidades y Frontend 3.0 en `success`. La batería de integración completa del backend (todas las
+demás pruebas de `tests/integracion`) no se repitió en el portátil por memoria: la corre GitHub («Backend») sobre el
+commit del validador en la rama del PR.
 
 ## 7. Corridas y documentos
 
