@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -654,4 +655,44 @@ async def test_ad35_validador_dos_cargas_reales_por_la_api_la_segunda_recibe_409
     assert espera_b < 2, f"la copia B esperó {espera_b:.2f} s"
     assert r_a.status_code == 200, r_a.text
     assert await _filas_de_vig(e) == 4000
+    assert await _candados_de_la_carga(e) == 0
+
+
+# --- Script 58 (AD-35 para la 3.0): cargar_historico toma el MISMO candado al empezar ----------
+
+
+async def test_script58_la_carga_directa_como_la_3_0_respeta_el_candado_de_otra_sesion(entorno: Entorno) -> None:
+    """La 3.0 llama a ``cargar_historico`` directamente (PostgREST), sin pasar por el backend. Con el 58, si OTRA sesión
+    tiene el candado (7270, 1) (una carga por el backend o por otro navegador), la llamada directa falla AL INSTANTE con
+    el mismo mensaje del 409 y sin tocar nada. Al soltarse el candado, la misma llamada carga. PostgreSQL real, dos
+    sesiones (PGlite tiene una sola: ``tests/candado-historico-58.test.mjs`` prueba el resto)."""
+    e = entorno
+    antes = await _foto(e.admin)
+    filas = [_fila(e.nombre_a, f"D-{n}", fila_excel=n) for n in range(3)]
+    parametro = json.dumps(
+        carga_como_json(
+            Carga(
+                vigencias=[VIG],
+                archivos=["control_2019.xlsx"],
+                corte="2019-12-31",
+                filas=[FilaCarga(**rutas_historico.FilaHistoricoEntrada(**f).model_dump()) for f in filas],
+            )
+        ),
+        ensure_ascii=False,
+    )
+    otra = await asyncpg.connect(e.url_app)
+    try:
+        async with otra.transaction():
+            assert await otra.fetchval("select pg_catalog.pg_try_advisory_xact_lock(7270, 1)")
+            inicio = time.monotonic()
+            with pytest.raises(asyncpg.PostgresError, match=f"^{re.escape(MENSAJE_CARGA_EN_CURSO)}$"):
+                async with TransaccionesDeUsuario(e.pool, e.sesion("admin")).abrir() as bd:  # SIN candado, como la 3.0
+                    await bd.fetchval("select public.cargar_historico($1::jsonb)::text as resultado", parametro)
+            assert time.monotonic() - inicio < 5  # no se queda esperando
+            assert await _foto(e.admin) == antes  # no borró ni insertó nada
+        async with TransaccionesDeUsuario(e.pool, e.sesion("admin")).abrir() as bd:
+            await bd.fetchval("select public.cargar_historico($1::jsonb)::text as resultado", parametro)
+    finally:
+        await otra.close()
+    assert await _filas_de_vig(e) == 3
     assert await _candados_de_la_carga(e) == 0

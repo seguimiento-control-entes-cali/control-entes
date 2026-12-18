@@ -27,6 +27,7 @@ PRUEBAS.push('permisos-minimos-54.test.mjs'); // script 54: permisos mínimos de
 PRUEBAS.push('copia-descargas-56.test.mjs'); // script 56 (AD-43): descargas en la copia de seguridad, con el código real de la función respaldo (PGlite)
 PRUEBAS.push('instalar-como-produccion.test.mjs'); // generar-instalador.mjs --como-produccion: sin el 24 ni el 37 (AD-50, L-56; PGlite)
 PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la dependencia de un hallazgo validado y funciones nuevas sin ejecución para todos (PGlite)
+PRUEBAS.push('candado-historico-58.test.mjs'); // script 58: cargar_historico toma el candado (7270, 1) del backend; una carga a la vez también desde la 3.0 (PGlite)
 PRUEBAS.push('completar-dependencia-57.test.mjs'); // script 57: completa la dependencia de hallazgos validados con la de sus acciones, sin usuario y auditado (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)

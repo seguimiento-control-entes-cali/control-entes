@@ -3057,7 +3057,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "ceb9cf70535193736d33b226be8b2a69",
+      "md5": "89517e4e49a1409fb306a0842b94dad8",
       "nombre": "cargar_historico",
       "devuelve": "jsonb",
       "argumentos": "p jsonb",

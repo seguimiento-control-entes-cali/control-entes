@@ -1896,8 +1896,11 @@ Supabase; ningún objeto nuevo en la base.
   segundos.». Red de seguridad en `core/bd.py`: un `CandadoOcupado` sin traducir es 409 genérico, nunca 500.
 - `core/transacciones.TransaccionesDeUsuario.abrir(candado=...)` lo pasa a la puerta única; la lista blanca de SQL no
   cambia (el texto del candado lo manda `contexto_bd.py`, como sus demás sentencias).
-- Límite: la 3.0 llama a `cargar_historico` desde el navegador y no pasa por este candado; el candado dentro de la
-  función (script nuevo) sigue siendo la opción para cubrirla.
+- La 3.0 llama a `cargar_historico` desde el navegador y no pasa por el backend. Lo cubre el script 58
+  (`supabase/58_candado_cargar_historico.sql`, `docs/backend/SCRIPT_58.md`): la función toma el MISMO candado (7270, 1)
+  con `pg_try_advisory_xact_lock` al empezar y, si otra sesión lo tiene, se detiene al instante con el mismo mensaje del
+  409. Si la sesión ya lo tiene (el backend lo toma antes), PostgreSQL lo concede otra vez. Pendiente: ejecutarlo en
+  `control-entes-prueba` y luego en producción.
 
 ### 24.3 AD-38 · tamaño del pool por variable
 

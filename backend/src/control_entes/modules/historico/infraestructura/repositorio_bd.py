@@ -16,7 +16,8 @@ Candado entre copias (AD-35, DISENO_BACKEND §24): la transacción de la carga t
 de aviso ``CandadoDeAviso.CARGA_HISTORICO`` (``core/contexto_bd.py``). Si otra copia del backend (u otro proceso de
 ``--workers``) está cargando, responde 409 en seguida, sin borrar ni insertar nada; el límite de frecuencia de la ruta
 (429) sigue valiendo dentro de cada copia. Antes, dos cargas simultáneas de la misma vigencia en dos copias dejaban
-las DOS tandas (O1 de §17). La 3.0, que llama a la función desde el navegador, no pasa por este candado.
+las DOS tandas (O1 de §17). La 3.0 llama a la función desde el navegador sin pasar por aquí: con el script 58 la
+función toma el mismo candado al empezar (la misma sesión lo vuelve a obtener, así que esta ruta no cambia).
 
 Errores de la carga (por FUERA de la transacción, que ya se deshizo): ``raise exception`` de la función → 422 con su
 texto (p. ej. «Solo el Super administrador puede cargar el Excel de control», ``16:50``); ``check`` de las columnas
