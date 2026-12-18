@@ -1,6 +1,7 @@
 # Script 42 · Cifrado del celular en modo compatible (C1 a C4)
 
-Estado (16-dic-2026): **NO ejecutado en Supabase** (ni en prueba ni en producción). La versión del 8-dic se validó con correcciones
+Estado (18-dic-2026): **EJECUTADO** en `control-entes-prueba` y en producción, con la clave `ce_clave_celular` creada por Erika
+en cada base; resultados en `docs/backend/EJECUCION_SCRIPT_42.md`. La versión del 8-dic se validó con correcciones
 y la puesta al día del 16-dic (scripts 43 a 53 y repetir el 42 con una clave nueva, §9) la validó otro agente, también con correcciones
 (`docs/backend/VALIDACION_SCRIPT_42.md`, §8). Decisión de origen: Erika, 5-dic-2026 (C0 de `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md`): pgcrypto con la clave en
 Vault; número completo para alcalde, control interno y admin (respaldo); secretario y enlace, solo los últimos 4 dígitos.
@@ -269,14 +270,14 @@ número, el cifrado ni la huella y la cadena queda íntegra; la copia cifrada se
 **Observación para la 3.0:** Actividad mostraría los dos campos nuevos con su nombre técnico («telefono_cifrado: [protegido] → [protegido]»;
 `frontend/src/dominio/actividad.ts:90-107`). No daña nada; conviene ocultarlos ahí antes de C5.
 
-**Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` **desde una función**. Lo demás ya se
-leyó en las dos bases (sección siguiente).
+**Comprobado en Supabase el 18-dic-2026** (la prueba simula Vault): `postgres` lee la clave de Vault **desde una función**; la verificación
+`descifrado_coincide_con_la_columna` salió true en las dos bases (`EJECUCION_SCRIPT_42.md`). Lo demás se leyó antes en las dos bases (sección siguiente).
 
 ## Lectura previa en las dos bases (16-dic-2026, 2:40 a. m., solo lectura)
 
 Cifras **leídas por el coordinador** con las consultas de `supabase/consultas/lectura_previa_42.sql`, más dos comprobaciones que no
-están en ese archivo: quién entra al esquema `vault` y qué responde la API. El validador del documento no las repitió. El script **no** se
-ha ejecutado. La tabla solo trae conteos y sí o no: ningún celular ni valor de secreto.
+están en ese archivo: quién entra al esquema `vault` y qué responde la API. El validador del documento no las repitió. En esa fecha el script
+no se había ejecutado (se ejecutó el 18-dic-2026: `docs/backend/EJECUCION_SCRIPT_42.md`). La tabla solo trae conteos y sí o no: ningún celular ni valor de secreto.
 
 | Qué se miró | control-entes-prueba | Producción |
 |---|---|---|

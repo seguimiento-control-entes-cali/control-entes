@@ -68,7 +68,7 @@ al día (`tipos:bd:revisar`); por eso coincide con la huella. No se contó por s
 
 Cambios respecto del estado del script 44, tomados de la comparación de `supabase/huella_esquema.json` con la huella de ese
 estado (tablas 27→28, indices 77→83, columnas 327→339, funciones 53→62, disparadores 44→54, restricciones 122→127, políticas 60→62) y de la
-lectura de cada script. El script 42 (cifrado del celular) no entra en esa huella: está construido y no se ha ejecutado.
+lectura de cada script. El script 42 (cifrado del celular) no entra en esa huella (queda fuera del instalador); está ejecutado en las dos bases (`docs/backend/EJECUCION_SCRIPT_42.md`).
 
 | Script | Qué agrega | Columnas | Funciones | Disparadores | Políticas e índices |
 | ------ | ---------- | -------- | --------- | ------------ | ------------------- |
