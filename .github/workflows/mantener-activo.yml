@@ -13,7 +13,7 @@
 # las VARIABLES de Actions (no secretos) CE_PRUEBA_URL y CE_PRUEBA_CLAVE_PUBLICABLE (solo clave sb_publishable_...). Si falta alguna,
 # el paso se omite con un aviso y la consulta de producción no se afecta. Cada consulta es independiente: si una falla, la otra
 # se ejecuta igual y el trabajo termina en rojo (GitHub avisa por correo).
-# actions/checkout y actions/setup-node van fijadas por SHA completo de commit (la etiqueta v4 apunta a v4.4.0 en ambas, 4-dic-2026).
+# actions/checkout y actions/setup-node van fijadas por SHA completo de commit (checkout v7.0.1 desde el 18-dic-2026, PR #169; setup-node v4.4.0 desde el 4-dic-2026).
 name: Mantener activo Supabase
 on:
   schedule:
@@ -27,7 +27,7 @@ jobs:
   consulta:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
