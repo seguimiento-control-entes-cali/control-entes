@@ -109,6 +109,9 @@ class _RepositorioEnMemoria:
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]:
         return self.filas, self.cierres
 
+    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]:
+        return _como_la_base(self.filas, self.cierres), self.cierres
+
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         self.cargas.append(carga)
         return resultado_desde_json({"registros": len(carga.filas)})
