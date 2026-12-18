@@ -7974,7 +7974,70 @@
     },
     "/api/v1/historico/radicados": {
       "get": {
+        "description": "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se indica), las primeras `limite` (por defecto y como máximo 100000). Si la parte trae `limite` filas puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte (el de la lista completa es el mayor de los cortes de sus partes).",
         "operationId": "radicados_api_v1_historico_radicados_get",
+        "parameters": [
+          {
+            "description": "Solo las filas de esta vigencia (año), con su `i` de la lista completa",
+            "in": "query",
+            "name": "vigencia",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo las filas de esta vigencia (año), con su `i` de la lista completa",
+              "title": "Vigencia"
+            }
+          },
+          {
+            "description": "Primera posición `i` de la lista completa que se quiere (cursor)",
+            "in": "query",
+            "name": "desde",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Primera posición `i` de la lista completa que se quiere (cursor)",
+              "title": "Desde"
+            }
+          },
+          {
+            "description": "Filas como máximo (1 a 100000)",
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filas como máximo (1 a 100000)",
+              "title": "Limite"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -7991,6 +8054,9 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
           },
           "429": {
             "$ref": "#/components/responses/DemasiadasSolicitudes"

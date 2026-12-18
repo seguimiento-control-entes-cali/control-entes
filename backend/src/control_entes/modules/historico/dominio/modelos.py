@@ -247,6 +247,40 @@ def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
     )
 
 
+# --- Lectura por partes (por vigencia y por páginas; docs/backend/RENDIMIENTO_X100.md §5) ----------------------------
+# Con ×100 la lista completa de supervisión mide 117,7 MB y sube el proceso a ~390 MB (H-2 de VALIDACION_PR_226.md).
+# Una PARTE es un trozo EXACTO de la lista completa del mismo rol: las mismas filas, con el MISMO ``i`` (la posición en
+# la lista completa, que la 3.0 usa como llave: cruces.ts:81-122, ``key={r.i}``) y los mismos bytes. Así:
+#
+# * pedir por páginas (``desde`` = la ``i`` de la siguiente fila, ``limite`` filas) y unir las páginas en orden da la
+#   lista completa; la página está incompleta (hay más) cuando trae ``limite`` filas: la siguiente empieza en la última
+#   ``i`` + 1;
+# * pedir una ``vigencia`` da exactamente las filas de la lista completa con ``v`` = esa vigencia (también por páginas);
+# * el ``corte`` de una parte es el de SUS filas (``fecha_de_corte``): el de la lista completa es el mayor de los cortes
+#   de las partes que la cubren.
+#
+# El cursor es la posición ``i`` sobre un orden total y estable (``id`` del histórico). Vale mientras el histórico no
+# cambie entre una página y la siguiente: solo cambia con una carga del Excel del Super administrador (que reemplaza
+# vigencias); si ocurre a mitad de la lectura, hay que volver a empezar (como hoy, al recargar la pantalla).
+
+
+@dataclass(frozen=True, slots=True)
+class Parte:
+    """Qué trozo de la lista completa se pide: filas con ``i >= desde`` (y ``v == vigencia`` si se indica), las primeras
+    ``limite``."""
+
+    vigencia: int | None
+    desde: int
+    limite: int
+
+
+def recortar(radicados: Radicados, parte: Parte) -> Radicados:
+    """La parte de la lista completa (camino fila por fila; referencia de ``radicados_en_json`` con una parte)."""
+    filas = [r for r in radicados.filas if r.i >= parte.desde and (parte.vigencia is None or r.v == parte.vigencia)]
+    filas = filas[: parte.limite]
+    return Radicados(filas=filas, corte=fecha_de_corte(filas))
+
+
 # --- Carga del Excel de control ---------------------------------------------------------------------------------------
 
 
@@ -368,5 +402,7 @@ class RepositorioHistorico(Protocol):
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
 
     async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]: ...
+
+    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]: ...
 
     async def cargar(self, carga: Carga) -> ResultadoCarga: ...

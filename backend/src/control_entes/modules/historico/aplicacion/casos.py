@@ -6,11 +6,13 @@ from __future__ import annotations
 
 from control_entes.modules.historico.dominio.modelos import (
     Carga,
+    Parte,
     Radicados,
     RepositorioHistorico,
     ResultadoCarga,
     radicados_con_cierres,
     radicados_en_json,
+    recortar,
 )
 
 
@@ -25,6 +27,19 @@ async def radicados_json(repositorio: RepositorioHistorico) -> bytes:
     """Lo mismo que ``radicados`` ya serializado (``{filas, corte}`` en UTF-8), armado en la base: para listas grandes
     (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md). Solo vale cuando no hay asunto que ocultar."""
     lista, cierres = await repositorio.leer_json()
+    return radicados_en_json(lista, cierres)
+
+
+async def radicados_parte(repositorio: RepositorioHistorico, parte: Parte) -> Radicados:
+    """Una parte de ``radicados`` (por vigencia y/o página; ``dominio/modelos.py``, «Lectura por partes»): la lista
+    completa recortada, para el camino fila por fila (cuando hay asunto que ocultar)."""
+    return recortar(await radicados(repositorio), parte)
+
+
+async def radicados_json_parte(repositorio: RepositorioHistorico, parte: Parte) -> bytes:
+    """Lo mismo que ``radicados_parte`` ya serializado, armado en la base solo para las filas de la parte (rendimiento
+    ×100, docs/backend/RENDIMIENTO_X100.md §5). Solo vale cuando no hay asunto que ocultar."""
+    lista, cierres = await repositorio.leer_json_parte(parte)
     return radicados_en_json(lista, cierres)
 
 

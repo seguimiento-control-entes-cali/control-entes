@@ -4,6 +4,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts``) → role
 
 * ``GET /radicados`` → ``radicados()`` (:160) → cualquier rol; filas por ``hist_read`` (``03_historico.sql:44-48``) y
   cierres por ``req_read`` (``01_schema.sql:354-357``);
+  con ``?vigencia=``, ``?desde=`` y ``?limite=`` (opcionales, aditivos): una PARTE exacta de esa lista (por vigencia
+  y/o página; RENDIMIENTO_X100.md §5); sin ellos, la respuesta es la de siempre;
 * ``POST /cargas`` → ``cargarVigencias(c)`` (:165-170) → SOLO admin (``cargar_historico``,
   ``16_carga_excel.sql:49-51``),
   con LÍMITE DE FRECUENCIA por copia: una carga por usuario cada ``INTERVALO_CARGA_S`` y ``SIMULTANEAS_CARGA`` a la vez
@@ -26,7 +28,7 @@ import re
 from datetime import date
 from typing import Annotated, Final
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from control_entes.core.errores import Codigo, ErrorApi
@@ -37,7 +39,7 @@ from control_entes.core.sesion import Rol
 from control_entes.core.tope_cuerpo import tope_de_cuerpo
 from control_entes.core.transacciones import transacciones_de
 from control_entes.modules.historico.aplicacion import casos
-from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga
+from control_entes.modules.historico.dominio.modelos import Carga, FilaCarga, Parte
 from control_entes.modules.historico.infraestructura.repositorio_bd import RepositorioHistoricoBd
 from control_entes.shared import enmascarado
 
@@ -59,6 +61,22 @@ LARGO_LARGO: Final = 20_000
 # FilaHistoricoEntrada, miden 658 bytes por fila en JSON; los 3 Excel reales suman 3568 registros (unos 2,3 MB).
 TOPE_BYTES_CARGA: Final = MAXIMO_FILAS * 1024
 MENSAJE_CARGA_GRANDE: Final = "La carga es demasiado grande para enviarla de una vez: cárguela por vigencias"
+
+# Lectura por partes (docs/backend/RENDIMIENTO_X100.md §5; ``dominio/modelos.py``, «Lectura por partes»). Con ×100
+# (365 100 filas) la lista completa de supervisión mide 117,7 MB; una vigencia ×100 son ~61 000 filas (~20 MB). El tope
+# deja que una vigencia ×100 quepa en una sola página y que una página sin vigencia mida ~1/4 de la lista ×100.
+LIMITE_MAXIMO: Final = 100_000
+VigenciaParte = Annotated[
+    int | None,
+    Query(ge=1, le=9999, description="Solo las filas de esta vigencia (año), con su `i` de la lista completa"),
+]
+DesdeParte = Annotated[
+    int | None,
+    Query(ge=0, le=2_147_483_647, description="Primera posición `i` de la lista completa que se quiere (cursor)"),
+]
+LimiteParte = Annotated[
+    int | None, Query(ge=1, le=LIMITE_MAXIMO, description=f"Filas como máximo (1 a {LIMITE_MAXIMO})")
+]
 
 Corto = Annotated[str, Field(max_length=LARGO_CORTO)]
 Largo = Annotated[str, Field(max_length=LARGO_LARGO)]
@@ -174,17 +192,40 @@ def _limitador(request: Request) -> LimitadorFrecuencia:
     "/radicados",
     response_model=RadicadosRespuesta,
     summary="Radicados del histórico que el usuario puede ver, con los cierres de la app, y la fecha de corte",
+    description=(
+        "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta "
+        "de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se "
+        f"indica), las primeras `limite` (por defecto y como máximo {LIMITE_MAXIMO}). Si la parte trae `limite` filas "
+        "puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte "
+        "(el de la lista completa es el mayor de los cortes de sus partes)."
+    ),
 )
 async def radicados(
-    request: Request, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
+    request: Request,
+    contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()],
+    vigencia: VigenciaParte = None,
+    desde: DesdeParte = None,
+    limite: LimiteParte = None,
 ) -> RadicadosRespuesta | Response:
     ruta_asunto = enmascarado.RutaAsunto.HISTORICO_RADICADOS
+    repositorio = _repositorio(request, contexto)
+    parte = (
+        None
+        if vigencia is None and desde is None and limite is None
+        else Parte(vigencia=vigencia, desde=desde or 0, limite=limite or LIMITE_MAXIMO)
+    )
     if enmascarado.POLITICA_ASUNTO_VIGENTE.entrega_completo(ruta_asunto, contexto.rol):
         # Rendimiento ×100 (docs/backend/RENDIMIENTO_X100.md): sin asunto que ocultar, la base arma el JSON y aquí no
         # se recorre fila por fila (con 365 100 filas eso bloqueaba la copia del backend 6,7 s). Mismo contenido.
-        cuerpo = await casos.radicados_json(_repositorio(request, contexto))
+        if parte is None:
+            cuerpo = await casos.radicados_json(repositorio)
+        else:
+            cuerpo = await casos.radicados_json_parte(repositorio, parte)
         return Response(content=cuerpo, media_type="application/json")
-    resultado = await casos.radicados(_repositorio(request, contexto))
+    if parte is None:
+        resultado = await casos.radicados(repositorio)
+    else:
+        resultado = await casos.radicados_parte(repositorio, parte)
     return RadicadosRespuesta(
         filas=[
             RadicadoRespuesta(
