@@ -36,10 +36,12 @@ import asyncpg
 from control_entes.core.errores_bd import MENSAJE_RESTRICCION, errores_de_escritura
 from control_entes.core.transacciones import CandadoDeAviso, CandadoOcupado, TransaccionesDeUsuario
 from control_entes.modules.historico.dominio.modelos import (
+    MARCA_DE_CIERRE,
     MENSAJES_DE_RESTRICCION,
     Carga,
     CierreApp,
     FilaHistoricoBd,
+    ListaJson,
     ResultadoCarga,
     carga_como_json,
     resultado_desde_json,
@@ -55,6 +57,52 @@ _SQL_HISTORICO: Final = (
 _SQL_CIERRES: Final = (
     "select r.hist_key, r.orfeo_salida, r.fecha_cierre from public.requerimientos r"
     " where r.hist_key is not null and r.estado = 'cerrado' order by r.id"
+)
+# Lectura armada en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md): las MISMAS filas que _SQL_HISTORICO
+# (hist_read, orden por id), pero en UN solo texto JSON hecho por PostgreSQL (``desde_base_de_datos``: i = posición,
+# ente vacío o nulo = «—», niv nulo = vacío, resp y opo como números, fechas AAAA-MM-DD). $1 = las llaves ``hist_key``
+# de los cierres de la app (_SQL_CIERRES, misma transacción); una fila «Sin respuesta (vencida)» o «Pendiente en
+# término» cuya ``llave_radicado`` esté en $1 tiene un cierre que aplica (``aplicar_cierres``): en su lugar va la marca
+# $2 y la fila sale aparte (con su llave) para que Python le aplique ``aplicar_cierre``. Sin JOIN ni ventana sobre
+# filas anchas: la posición sale de ``row_number()`` sobre el índice de la llave primaria y los tres agregados usan el
+# mismo orden (PostgreSQL ordena una sola vez). Las cadenas se escriben con ``to_jsonb(...)::text`` (comillas y escapes
+# de JSON); las fechas y los números no necesitan escapes. ``concat`` arma la fila de una vez (medido con 365 100 filas:
+# 2,0 s contra 3,3 s con ``||`` encadenado, que copia la fila en cada paso).
+_SQL_HISTORICO_JSON: Final = (
+    "select string_agg(case when cierra then $2 else fila end, ',' order by hid) as texto,"
+    " array_agg(fila order by hid) filter (where cierra) as con_cierre,"
+    " array_agg(llave order by hid) filter (where cierra) as llaves,"
+    " to_char(max(fecha_recibo), 'YYYY-MM-DD') as max_recibo,"
+    " to_char(max(fecha_respuesta) filter (where not cierra), 'YYYY-MM-DD') as max_respuesta"
+    " from (select hid, fecha_recibo, fecha_respuesta, llave,"
+    " case when oportunidad in ('Sin respuesta (vencida)', 'Pendiente en término') then llave = any($1::text[])"
+    " else false end as cierra,"
+    " concat('{\"i\":', pos, ',\"v\":', vigencia,"
+    " ',\"rad\":', coalesce(to_jsonb(radicacion_ente)::text, 'null'),"
+    " ',\"ente\":', to_jsonb(coalesce(nullif(ente, ''), '—'))::text,"
+    " ',\"orfE\":', coalesce(to_jsonb(orfeo_entrada)::text, 'null'),"
+    " ',\"rec\":', coalesce('\"' || to_char(fecha_recibo, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"org\":', to_jsonb(organismo)::text,"
+    " ',\"niv\":', to_jsonb(coalesce(tipo_organismo, ''))::text,"
+    " ',\"asu\":', coalesce(to_jsonb(asunto)::text, 'null'),"
+    " ',\"term\":', coalesce(termino_dias_habiles::text, 'null'),"
+    " ',\"fmax\":', coalesce('\"' || to_char(fecha_maxima, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"orfR\":', coalesce(to_jsonb(orfeo_respuesta)::text, 'null'),"
+    " ',\"fresp\":', coalesce('\"' || to_char(fecha_respuesta, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"resp\":', case respondio when 'Sí' then '1' when 'No' then '0' else '2' end,"
+    " ',\"opo\":', case oportunidad when 'Tardía' then '1' when 'Sin respuesta (vencida)' then '2'"
+    " when 'Pendiente en término' then '3' when 'Respondida (sin fecha para medir)' then '4'"
+    " when 'No requiere respuesta' then '5' else '0' end,"
+    " ',\"ret\":', coalesce(retraso_dias_habiles::text, 'null'),"
+    " ',\"tiem\":', coalesce(dias_habiles_responder::text, 'null'),"
+    " ',\"cerradaApp\":false}') as fila"
+    " from (select h.id as hid, row_number() over (order by h.id) - 1 as pos, h.vigencia, h.radicacion_ente, h.ente,"
+    " h.orfeo_entrada, h.fecha_recibo, h.organismo, h.tipo_organismo, h.asunto, h.termino_dias_habiles,"
+    " h.fecha_maxima, h.orfeo_respuesta, h.fecha_respuesta, h.respondio, h.oportunidad, h.retraso_dias_habiles,"
+    " h.dias_habiles_responder,"
+    " h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|'"
+    " || h.organismo as llave"
+    " from public.historico_requerimientos h) b) f"
 )
 _SQL_CARGAR: Final = "select public.cargar_historico($1::jsonb)::text as resultado"
 MENSAJE_CARGA_EN_CURSO: Final = "Hay otra carga del Excel de control en curso; intente de nuevo en unos segundos."
@@ -115,6 +163,31 @@ class RepositorioHistoricoBd:
                 for c in cierres
             ],
         )
+
+    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]:
+        """La misma lectura que ``leer``, armada en la base (ver ``_SQL_HISTORICO_JSON``): dos consultas en UNA
+        transacción de solo lectura, como ``leer``."""
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            cierres = await bd.fetch(_SQL_CIERRES)
+            llaves = [str(c["hist_key"]) for c in cierres]
+            fila = await bd.fetchrow(_SQL_HISTORICO_JSON, llaves, MARCA_DE_CIERRE)
+        lista = ListaJson(texto=None, con_cierre=[], llaves=[], max_recibo=None, max_respuesta=None)
+        if fila is not None:
+            lista = ListaJson(
+                texto=_texto(fila["texto"]),
+                con_cierre=[str(x) for x in fila["con_cierre"] or []],
+                llaves=[str(x) for x in fila["llaves"] or []],
+                max_recibo=_texto(fila["max_recibo"]),
+                max_respuesta=_texto(fila["max_respuesta"]),
+            )
+        return lista, [
+            CierreApp(
+                hist_key=str(c["hist_key"]),
+                orfeo_salida=_texto(c["orfeo_salida"]) or "",  # `?? ''` de la 3.0 (index.ts:556)
+                fecha_cierre=_fecha(c["fecha_cierre"]) or "",  # `?? ''` (index.ts:557)
+            )
+            for c in cierres
+        ]
 
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         parametro = json.dumps(carga_como_json(carga), ensure_ascii=False)

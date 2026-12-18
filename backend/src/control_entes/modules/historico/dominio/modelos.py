@@ -13,7 +13,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import json
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Final, Protocol
 
@@ -190,6 +191,62 @@ def radicados_con_cierres(lista: list[FilaHistoricoBd], cierres: list[CierreApp]
     return Radicados(filas=filas, corte=fecha_de_corte(filas))
 
 
+# --- Lectura armada en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md) ---------------------------------
+# Con 365 100 filas (volumen ×100 de B-44) armar ``RadicadoHistorico`` y el modelo de la respuesta fila por fila en
+# Python costaba 6,7 s por petición de supervisión, con el bucle de eventos bloqueado: toda la copia del backend se
+# detenía. Ahora la base entrega la lista YA en JSON en un solo texto, con ``desde_base_de_datos`` hecho en SQL
+# (``infraestructura/repositorio_bd.py``); en el lugar de cada fila con un cierre de la app que aplica va una MARCA, y
+# esas filas llegan aparte para que aquí se les aplique ``aplicar_cierre`` (días hábiles). El resultado es el MISMO
+# ``{filas, corte}`` (lo comprueba ``tests/integracion/test_historico_api.py`` contra el camino fila por fila).
+
+# Marca de una fila con cierre dentro del texto: U+0001 nunca aparece suelto en un JSON (``to_jsonb`` lo escribe
+# ``\u0001`` dentro de las cadenas y fuera de ellas solo hay sintaxis JSON).
+MARCA_DE_CIERRE: Final = "\x01"
+
+
+@dataclass(frozen=True, slots=True)
+class ListaJson:
+    """Lo que entrega la base: ``texto`` = las filas en JSON separadas por comas (sin corchetes; ``None`` si no hay
+    filas), con ``MARCA_DE_CIERRE`` en lugar de cada fila con cierre; ``con_cierre`` = esas filas en JSON (con
+    ``cerradaApp`` falso) y ``llaves`` = su ``llave_radicado``, en el mismo orden; las fechas más recientes de recibo
+    (de todas) y de respuesta (de las filas sin cierre), en ``AAAA-MM-DD`` o ``None``."""
+
+    texto: str | None
+    con_cierre: list[str]
+    llaves: list[str]
+    max_recibo: str | None
+    max_respuesta: str | None
+
+
+def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
+    """``{"filas": [...], "corte": "..."}`` en UTF-8, igual a ``radicados_con_cierres`` serializado. Con dos cierres de
+    la misma llave gana el último, como ``aplicar_cierres``."""
+    por_llave = {c.hist_key: c for c in cierres}
+    fechas = [d for d in (lista.max_recibo, lista.max_respuesta) if d]
+    texto = lista.texto or ""
+    if lista.con_cierre:
+        tramos = texto.split(MARCA_DE_CIERRE)
+        if len(tramos) != len(lista.con_cierre) + 1 or len(lista.llaves) != len(lista.con_cierre):
+            raise ValueError("La lista del histórico armada en la base no cuadra con sus filas con cierre.")
+        partes = [tramos[0]]
+        for fila, llave, tramo in zip(lista.con_cierre, lista.llaves, tramos[1:], strict=True):
+            c = por_llave[llave]
+            r = aplicar_cierre(RadicadoHistorico(**json.loads(fila)), str(c.fecha_cierre)[:10], c.orfeo_salida)
+            partes += [json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":")), tramo]
+            fechas += [d for d in (r.fresp, r.rec) if d]
+        texto = "".join(partes)
+    corte = max(fechas, default="")[:10]
+    return b"".join(
+        (
+            b'{"filas":[',
+            texto.encode("utf-8"),
+            b'],"corte":',
+            json.dumps(corte, ensure_ascii=False).encode("utf-8"),
+            b"}",
+        )
+    )
+
+
 # --- Carga del Excel de control ---------------------------------------------------------------------------------------
 
 
@@ -309,5 +366,7 @@ class RepositorioHistorico(Protocol):
     """Lo que el caso de uso necesita de la base; la implementación actúa SIEMPRE como el usuario de la sesión."""
 
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
+
+    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]: ...
 
     async def cargar(self, carga: Carga) -> ResultadoCarga: ...

@@ -3,7 +3,8 @@
 Igual que la batería de integración (``tests/integracion/preparar_bd.py``): base con nombre aleatorio, esquemas de
 Supabase simulados, ``supabase/00_instalar_todo.sql``, contraseña ALEATORIA de ``ce_app`` solo en memoria. Además:
 
-* ``tests/carga/sql/volumen_ficticio.sql`` con el factor pedido (×1, ×10 o ×100; P28);
+* ``tests/carga/sql/volumen_ficticio.sql`` con el factor pedido (×1, ×10 o ×100; P28), seguido de ``analyze`` (las
+  estadísticas que el autovacuum mantiene en una base viva);
 * cuentas ficticias: en cada dependencia un secretario y dos enlaces; además 2 administradores, 2 alcaldes y 3 de
   Control Interno (los de alcalde y Control Interno con factor de dos pasos verificado, como en producción);
 * ``authenticated`` recibe select/insert/update/delete sobre ``storage.objects`` (lo que Supabase da por defecto;
@@ -108,6 +109,10 @@ async def crear_base_de_carga(url_servidor: str, factor: int) -> BaseDeCarga:
         await con.execute(INSTALADOR.read_text(encoding="utf-8"))
         await con.execute("select set_config('ce_carga.factor', $1, false)", str(factor))
         await con.execute(VOLUMEN_SQL.read_text(encoding="utf-8"))
+        # Estadísticas del planificador, como las deja el autovacuum en una base viva (producción): sin ellas, justo
+        # después de la carga masiva, PostgreSQL estima mal las filas y elige planes que la base real no usaría
+        # (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md).
+        await con.execute("analyze")
         cuentas = await _crear_cuentas(con)
         await con.execute("grant select, insert, update, delete on storage.objects to authenticated")
         clave = secrets.token_urlsafe(24)  # aleatoria, solo en memoria
