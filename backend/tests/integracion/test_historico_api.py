@@ -822,3 +822,149 @@ async def test_x100_si_hay_asunto_que_ocultar_se_usa_el_camino_fila_por_fila(
     x1 = next(f for f in cuerpo["filas"] if f["rad"] == "X-1" and f["v"] == 2026)
     assert x1["asu"] == enmascarado.ocultar_datos_personales(crudo)
     assert x1["asu"] != crudo
+
+
+# --- Validación del PR #226 (docs/backend/VALIDACION_PR_226.md): BYTES idénticos entre los dos caminos ----------------
+
+
+async def _cargar_bordes_del_validador(e: Entorno) -> None:
+    """Además de ``_cargar_casos_borde``: datos que la carga del Excel no escribe pero la tabla admite (SQL Editor,
+    filas viejas): caracteres de control (incluida la MARCA U+0001 en los textos y en la llave de un cierre que aplica),
+    DEL, separadores de línea Unicode, BOM, «</script>», la secuencia literal ``\\u0001``, enteros negativos y grandes,
+    una fecha con año de 3 cifras y dos filas con la MISMA llave (las dos reciben el cierre)."""
+    await _cargar_casos_borde(e)
+    raro = "a\x01b\x02c\x1fd\x7fe f g﻿h</script>\\u0001 «» \"'\r\n\t\b\f 😀 \U0010fffd"
+    columnas = (
+        "vigencia, radicacion_ente, ente, orfeo_entrada, fecha_recibo, organismo, tipo_organismo, asunto,"
+        " termino_dias_habiles, fecha_maxima, orfeo_respuesta, fecha_respuesta, respondio, tardia, oportunidad,"
+        " retraso_dias_habiles, dias_habiles_responder"
+    )
+    sql = f"insert into public.historico_requerimientos ({columnas}) values" + (
+        " ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)"
+    )
+    filas: list[tuple[Any, ...]] = [
+        # rad, orfeo de entrada y ente con la marca: cierre que aplica sobre una llave con \x01
+        (
+            2026,
+            "Y\x01-1",
+            raro,
+            "OE\x01",
+            date(2026, 10, 1),
+            e.nombre_a,
+            raro,
+            raro,
+            15,
+            date(2026, 10, 22),
+            None,
+            None,
+            "No",
+            "No",
+            ABIERTO,
+            None,
+            None,
+        ),
+        (
+            2026,
+            "Y-2",
+            "\x01",
+            None,
+            date(999, 1, 2),
+            e.nombre_b,
+            "",
+            "\x01",
+            -2147483648,
+            date(999, 1, 3),
+            "\x01",
+            date(999, 1, 4),
+            "Sí",
+            "No",
+            "A tiempo",
+            2147483647,
+            0,
+        ),
+        # dos filas con la MISMA llave, «Pendiente en término»: el cierre se aplica a las dos
+        (
+            2026,
+            "Y-3",
+            None,
+            None,
+            None,
+            e.nombre_a,
+            None,
+            "",
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            "Pendiente en término",
+            None,
+            None,
+        ),
+        (
+            2026,
+            "Y-3",
+            None,
+            None,
+            None,
+            e.nombre_a,
+            None,
+            "",
+            None,
+            None,
+            None,
+            date(2030, 1, 1),  # respuesta del Excel que el cierre de la app reemplaza: NO cuenta para el corte
+            None,
+            None,
+            "Pendiente en término",
+            None,
+            None,
+        ),
+    ]
+    for f in filas:
+        await e.admin.execute(sql, *f)
+    # Cierres de la app de esas llaves (requerimientos que vienen del histórico, como los siembra la carga)
+    for n, (llave, orfeo, cierre) in enumerate(
+        (
+            (f"2026|OE\x01|Y\x01-1|{e.nombre_a}", "2026000000901", date(2026, 11, 3)),
+            (f"2026||Y-3|{e.nombre_a}", "2026000000902", date(2026, 12, 2)),
+        )
+    ):
+        await e.admin.execute(  # copia de un requerimiento sembrado por la carga, con otra llave (solo la prueba)
+            "insert into public.requerimientos (radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion,"
+            " fecha_limite, estado, orfeo_salida, fecha_cierre, hist_key)"
+            " select $5, r.vigencia, r.ente_id, r.dependencia_id, r.asunto, r.fecha_radicacion, r.fecha_limite,"
+            " 'cerrado', $2, $3, $1 from public.requerimientos r where r.hist_key = $4",
+            llave,
+            orfeo,
+            cierre,
+            f"2026||X-2|{e.nombre_a}",
+            f"2026VA00090{n}",
+        )
+
+
+async def test_validador_226_bytes_identicos_entre_los_dos_caminos_para_cada_rol(
+    entorno: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    e = entorno
+    await _cargar_bordes_del_validador(e)
+    rapidas: dict[str, bytes] = {}
+    for clave in ("admin", "alcalde", "ci", "secA", "enlA", "secB"):
+        r = await e.cliente.get(f"{API}/radicados", headers=e.h(clave))
+        assert r.status_code == 200, r.text
+        rapidas[clave] = r.content
+    monkeypatch.setattr(enmascarado.PoliticaAsunto, "entrega_completo", lambda *_: False)
+    for clave, rapida in rapidas.items():
+        lenta = await e.cliente.get(f"{API}/radicados", headers=e.h(clave))
+        assert lenta.status_code == 200, lenta.text
+        assert rapida == lenta.content, clave  # bytes, no solo el contenido
+    filas = [f for f in json.loads(rapidas["admin"])["filas"] if f["v"] == 2026]
+    y1 = next(f for f in filas if f["rad"] == "Y\x01-1")
+    assert (y1["cerradaApp"], y1["orfR"], y1["fresp"]) == (True, "2026000000901", "2026-11-03")
+    assert [f["cerradaApp"] for f in filas if f["rad"] == "Y-3"] == [True, True]
+    assert json.loads(rapidas["admin"])["corte"] == "2026-12-02"  # el cierre de Y-3, no la respuesta de 2030
+    # La dependencia A ve sus filas con la marca y la B no las ve (RLS igual en los dos caminos)
+    assert any(f["rad"] == "Y\x01-1" for f in json.loads(rapidas["secA"])["filas"])
+    assert not any(f["rad"] == "Y\x01-1" for f in json.loads(rapidas["secB"])["filas"])
+    assert all(f["org"] == e.nombre_b for f in json.loads(rapidas["secB"])["filas"])
