@@ -370,6 +370,7 @@ este agente).
 | 17-dic-2026 | Validador | Opus | Validar el corte de agentes del 17-dic-2026: conteo propio con node (270 al corte, 204 y 141 reproducidos), excluidos ajenos confirmados, roles por muestra; corrigió la hora de creación en `scripts/contar-agentes.mjs` (tomaba la de una línea «attachment», que puede ser horas anterior al encargo), con prueba que falla sin la corrección, y el reparto por fecha (16-dic: 28 · 17-dic: 12) | `docs/corte-agentes-17dic` |
 | 17-dic-2026 | Validador | Opus | Validar el PR #212 (AD-62, Render en verde): /salud con valores raros, 14 mutaciones propias, ejecución real contra Render y GitHub, páginas oficiales de Render; corrección: falla si Render va adelante con un commit en rojo | #212 |
 | 18-dic-2026 | Implementador | Opus | Pendientes de documentación: L-60 resuelto (copia del 17-dic con `descargas`), hallazgos con dependencia por el script 57, regla del HTML intermedio del PDF en .gitignore, diapositiva 11 con PR contados el 18-dic y PDF del expediente regenerado (270 agentes) | #214 |
+| 18-dic-2026 | Validador | Opus | Validar el PR #214 (pendientes del 18-dic): diff, conteo de scripts y de PR a la hora de corte, lectura de producción (evento 26 de la copia y hallazgos sin dependencia), PDF (huella, páginas, texto) y .gitignore | #214 |
 
 ## Excluido (no es de este proyecto)
 
