@@ -5,7 +5,7 @@ Reversa: `supabase/consultas/deshacer_58.sql`. Prueba: `tests/candado-historico-
 `test_script58_la_carga_directa_como_la_3_0_respeta_el_candado_de_otra_sesion` en
 `backend/tests/integracion/test_historico_api.py` (PostgreSQL real, dos sesiones; corre en GitHub).
 
-Estado: en el repositorio, **sin ejecutar** en `control-entes-prueba` ni en producción. Validado por otro agente (18-dic-2026): `docs/backend/VALIDACION_SCRIPT_58.md`.
+Estado: validado por otro agente (`docs/backend/VALIDACION_SCRIPT_58.md`) y ejecutado en `control-entes-prueba` y en producción el 18-dic-2026 (`docs/backend/EJECUCION_SCRIPT_58.md`).
 
 ## Qué problema resuelve (hallazgo AD-35)
 

@@ -3,7 +3,7 @@
 # Valores de `package-ecosystem` y claves (`schedule.interval/day/time/timezone`, `open-pull-requests-limit`) tomados de
 # https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference y de
 # https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories
-# (la segunda lista `uv` con versión «v0.11»; el proyecto usa uv 0.13.14: POR VERIFICAR que Dependabot lea ese uv.lock).
+# (la segunda lista `uv` con versión «v0.11»; el proyecto usa uv 0.13.17: POR VERIFICAR que Dependabot lea ese uv.lock).
 # Límite de PR abiertos bajo (2 por carpeta) para no saturar la revisión.
 version: 2
 updates:
