@@ -2,7 +2,8 @@
 
 > Diagnóstico de **solo lectura**, hecho por un agente arquitecto sobre `origin/main` **9243dfd** (18-dic-2026). No se
 > tocó Supabase, Render, secretos ni código. Cada afirmación lleva su fuente leída en esta tarea; lo que no se pudo
-> comprobar en el repositorio dice «por verificar». **Sin validar por otro agente.**
+> comprobar en el repositorio dice «por verificar». **Validado con correcciones por otro agente el 18-dic-2026**
+> (ver «Validación» al final).
 
 ## Resumen en cinco líneas
 
@@ -48,7 +49,7 @@
 ## 2. Contratos de la 3.0 frente al backend
 
 Contratos: `frontend/src/datos/contratos/index.ts:382-394`. Grupos: `interruptor.ts:28-33` (= CONVIVENCIA §4.3).
-Prueba común del frontend: `frontend/pruebas/datos-api-interruptor.test.ts` (28 casos); el caso de `:292` comprueba que
+Prueba común del frontend: `frontend/pruebas/datos-api-interruptor.test.ts` (25 casos en 3 bloques `describe`); el caso de `:292` comprueba que
 **todos los métodos de los 10 módulos** tienen implementación y que su ruta existe en `backend/openapi.json`. Paridad
 B-51: 1.520 comparaciones, 0 diferencias sin explicar, 0 abiertas (`docs/backend/B51_PARIDAD.md:13-20`, `:105-107`).
 
@@ -77,11 +78,11 @@ renovación), Edge Functions reales, Storage S3, red/CORS/pooler y pantallas. Es
 | N.º | Estado según el repositorio | Fuente |
 |---|---|---|
 | P-21 sombra en producción | Aprobada en principio; **forma sin diseñar**; necesita 37 en producción y revisión Ley 1581. Alternativa (e): comparación más larga en prueba | `PREGUNTAS_ABIERTAS.md:29` |
-| P-22 interruptor | **Resuelta e implementada** (`CE_GRUPOS_API` + `GET /api/v1/interruptor`; B-50 unido). El texto de la fila aún dice «sin validar ni unir» (desactualizado) | `:30`; `PLAN_CONSTRUCCION.md:311`; `backend/src/control_entes/main.py:157-170`; `core/config.py:69-80` |
+| P-22 interruptor | **Resuelta e implementada** (`CE_GRUPOS_API` + `GET /api/v1/interruptor`; B-50 unido). El texto de la fila aún dice «sin validar ni unir» (desactualizado) | `:30`; `PLAN_CONSTRUCCION.md:311`; `backend/src/control_entes/main.py:157-170`; `core/config.py:69-78` |
 | P-23 umbrales del monitor | Valores **propuestos**, sin decidir; quién recibe el aviso y por qué canal, sin decidir | `:31` |
 | P-24 calendario | **Abierta**: fechas, grupo de `identidad`, vigilancia del día siguiente al 8, cuál día de planes lleva avances/prórrogas, y si las escrituras del grupo 1 van (A) o se separan (B). El código ya admite ambas: `completo` (A) o `solo_lectura` (B) por grupo (`interruptor.ts:24-26`; `combinar.ts:49-50`) | `:32` |
 | P-25 informe diario | **Abierta**: quién, de dónde lee, formato | `:33` |
-| P-26 (relacionada) | (1), (2), (5) respondidas para prueba; confirmar con un token real al encender `jwks` | `:34` |
+| P-26 (relacionada) | (1), (2), (5) respondidas para prueba. `CE_AUTH_MODO=jwks` ya está puesto en el Render de prueba desde el 18-dic-2026 (con «sí» de Erika; comprobación del coordinador, ver §4); falta la prueba positiva con una sesión real de `control-entes-prueba` | `:34` |
 
 ### 3.2 Tareas B-5x (`docs/backend/PLAN_CONSTRUCCION.md:309-324`)
 
@@ -109,7 +110,7 @@ ni unir»); `PREGUNTAS_ABIERTAS.md:30` (P-22 «sin validar ni unir»); `CONVIVEN
 
 - **CORS.** El backend acepta solo los orígenes de `CE_ORIGENES_PERMITIDOS`, sin comodines, sin credenciales, métodos
   GET/POST/PUT/PATCH/DELETE y cabeceras `Authorization`, `Content-Type` y la del id de petición
-  (`backend/src/control_entes/main.py:300-307`; `core/config.py:383-398`). `http://localhost`/`127.0.0.1` con puerto se
+  (`backend/src/control_entes/main.py:300-307`; `core/config.py:385-400`). `http://localhost`/`127.0.0.1` con puerto se
   admite **solo fuera de producción** (`config.py:96`, `:394`). Que el Render de prueba tenga
   `https://seguimiento-control-entes-cali.github.io`: así lo anota CLAUDE.md (8-dic), **no está en el repositorio: por
   verificar en el panel**. Un ensayo con la 3.0 local exige agregar el origen local a esa variable.
@@ -119,14 +120,24 @@ ni unir»); `PREGUNTAS_ABIERTAS.md:30` (P-22 «sin validar ni unir»); `CONVIVEN
   `<CE_SUPABASE_URL>/auth/v1/.well-known/jwks.json` (`core/auth_config.py:86-99`). Rechaza un `kid` que no esté en ese JWKS
   (`core/supabase_auth.py:312-322`) y un `iss` distinto (`:336-337`). Solo ES256/RS256 (`auth_config.py:25`). Con
   `CE_SUPABASE_URL` = `control-entes-prueba` (CLAUDE.md, 8-dic; «por verificar» en el panel), **solo acepta tokens de
-  prueba**. El modo `jwks` encendido hoy lo informa el coordinador; el repositorio no lo registra: por verificar.
+  prueba**. **Comprobación del coordinador (18-dic-2026):** `CE_AUTH_MODO=jwks` está puesto en el Render de prueba desde
+  el 18-dic-2026 (lo puso Erika con su «sí»); sin token → 401, token basura → 401, firma falsa ES256 con `kid`
+  inexistente → 401. Falta la prueba **positiva** con una sesión real de `control-entes-prueba` (dentro del ensayo a3).
+- **Estado del Render de prueba hoy (comprobación del coordinador del 18-dic-2026, repetida por el validador con una
+  lectura pública el mismo día):** `/salud` responde `commit` `9243dfda8491eb9a06740c89cf5f422879f388e2`, igual a
+  `origin/main`; `/api/v1/interruptor` responde `{"grupos":{}}` (todo apagado). El paso a2 está cumplido para hoy y
+  se repite antes de cada ensayo.
 - **Consecuencia si hoy se encendiera un grupo para la 3.0 de producción** (es decir, si se publicara `backendUrl` =
   Render de prueba y se pusiera `CE_GRUPOS_API`):
   1. Cada pedido del grupo llevaría un token de **producción** → el backend lo rechaza (otra clave `kid` y otro `iss`) →
-     401 (`supabase_auth.py:7`, `:322`, `:337`).
+     401 (`supabase_auth.py:7`, `:322`, `:337`). El `iss` distinto es seguro (en prueba es
+     `https://znyodmfsuqegjhaknggt.supabase.co/auth/v1`, `PREGUNTAS_ABIERTAS.md:34`; el emisor por defecto sale de
+     `CE_SUPABASE_URL`, `auth_config.py:92`); que el `kid` también sea distinto es lo esperable (cada proyecto publica
+     su propia clave, `PREGUNTAS_ABIERTAS.md:34`), pero está **por verificar**: basta el `iss` para el rechazo.
   2. La 3.0 trata el 401 como fallo seguro de repetir (`cliente.ts:109-110`): repite en Supabase, apaga el módulo 5 min
      en esa pestaña y **escribe un evento «el módulo volvió a Supabase» en `eventos_sistema` de producción**, uno por
-     módulo cada 5 min por pestaña (`combinar.ts:49-66`, `:79-98`). Los usuarios verían sus datos correctos, con más
+     módulo cada 5 min por pestaña (`combinar.ts:49-66`, `:79-98`); la base además corta en 20 eventos por usuario
+     por hora (`supabase/17_respaldos_y_monitoreo.sql:48-58`). Los usuarios verían sus datos correctos, con más
      espera y ruido en «Salud del sistema».
   3. Nunca verían datos de la base de prueba: el token se rechaza antes de tocar la base. Aunque se aceptara, el usuario
      de producción no existe en la base de prueba.
@@ -134,6 +145,8 @@ ni unir»); `PREGUNTAS_ABIERTAS.md:30` (P-22 «sin validar ni unir»); `CONVIVEN
   5. El interruptor es **uno por servidor** (`main.py:157-170`): si la 3.0 de producción y un ensayo apuntaran al mismo
      Render, encender un grupo para el ensayo lo encendería también para producción. **Regla propuesta:** el servidor de
      prueba nunca se escribe en `configuracion.json`; producción tendrá su propio servicio.
+  6. La 2.x no entra en esto: está retirada y redirige a `/v3/` (`src/index.html:5-23`) y su código (`src/js/`) no
+     tiene ninguna llamada al backend. **La 2.x nunca se conecta al backend.**
   En resumen: hoy **no hay daño posible** porque `configuracion.json` no trae `backendUrl`; pero conectar producción al
   Render de prueba no funcionaría y solo generaría ruido. Hace falta un backend de producción.
 
@@ -144,12 +157,13 @@ ni unir»); `PREGUNTAS_ABIERTAS.md:30` (P-22 «sin validar ni unir»); `CONVIVEN
 | # | Tarea | Archivos | Riesgo | Prueba de salida |
 |---|---|---|---|---|
 | a1 | PR de documentos: corregir los textos desactualizados de §3.2 (B-50 hecho, P-22 resuelta, Ley 1581 solo DATIC) | `PLAN_CONSTRUCCION.md`, `CONVIVENCIA_SIN_RIESGO.md`, `PREGUNTAS_ABIERTAS.md` | Nulo | Validador con grep de cada cita |
-| a2 | Confirmar que Render corre `main` (`/salud` muestra el commit, PR #212; AD-62) antes de cada ensayo | — (lectura de `/salud`) | Nulo | `commit` de `/salud` = SHA de `main` |
+| a2 | Confirmar que Render corre `main` (`/salud` muestra el commit, `core/config.py:116-120`; AD-62) antes de cada ensayo. **Hoy cumplido** (9243dfd, §4) | — (lectura de `/salud`) | Nulo | `commit` de `/salud` = SHA de `main` |
 | a3 | **Guía y script del ensayo completo**: construir la 3.0 `institucional` con `VITE_SUPABASE_URL`/clave publicable de **prueba** y `VITE_BACKEND_URL` = Render de prueba, servirla en `http://127.0.0.1:<puerto>` (nunca publicarla); lista de casos por grupo y rol con las cuentas ficticias de prueba | nuevo `docs/backend/GUIA_ENSAYO_CONEXION.md` y, si hace falta, un script en `scripts/` (no toca `publicar.yml`) | Bajo: es local; la guarda de `publicar.yml` no se toca | Revisión de otro agente; el build falla si la URL no es de prueba (agregar comprobación: que `VITE_SUPABASE_URL` no contenga `xnerfqmjgunqddpwpoep`) |
 | a4 | Usar las partes del histórico (`vigencia/desde/limite`, PR #228) en `datos/api/index.ts` para ×100 (opcional antes del grupo 1; con 3.651 filas no urge) | `frontend/src/datos/api/index.ts`, contrato | Medio (paridad) | B-51 en verde + caso nuevo |
 | a5 | B-52 y B-55 con servidor real, dentro del ensayo a3 | registros en `docs/backend/` | Bajo (base de prueba, datos ficticios) | `verificar_cadena_auditoria()` ok; apagar un grupo en Render y medir cuándo vuelve la pestaña |
 
-Pasos de a3 que necesitan a Erika (son de prueba, no de producción): agregar el origen local a
+Pasos de a3 que necesitan a Erika (son de prueba, no de producción; los hace ella en el panel y, como encienden la
+conexión de una 3.0 con el backend aunque sea de prueba y local, se le pide su «sí» ese día): agregar el origen local a
 `CE_ORIGENES_PERMITIDOS` y poner `CE_GRUPOS_API=lectura:solo_lectura` (luego `completo`) en el Render de prueba; confirmar
 `CE_ALMACEN_MODO`/`CE_FUNCIONES_MODO` y `CE_MONITOR_MODO` ahí (por verificar). Ingreso con cuenta ficticia y MFA real
 cubre lo que B-51 no cubre (tokens reales).
@@ -168,11 +182,59 @@ cubre lo que B-51 no cubre (tokens reales).
 
 | # | Tarea | Fuente | Por qué bloquea |
 |---|---|---|---|
-| c1 | Alojamiento: P-15 dice «propio mientras DATIC decide»; servicio de producción en Render = un encargado más con datos reales | `PREGUNTAS_ABIERTAS.md:22`; `docs/datic/ley1581/ENCARGADOS_Y_TRANSFERENCIA.md` | Antes de pasar datos reales: revisión Ley 1581 y aviso a DATIC (P-15) |
+| c1 | Alojamiento: P-15 dice «propio mientras DATIC decide»; servicio de producción en Render = un encargado más con datos reales | `PREGUNTAS_ABIERTAS.md:22`; `docs/datic/ley1581/ENCARGADOS_Y_TRANSFERENCIA.md` | Antes de pasar datos reales: revisión Ley 1581 (la hace **solo DATIC**, `docs/datic/ley1581/LEEME.md:3-6`; ni Jurídica ni Planeación) y aviso a DATIC (P-15) |
 | c2 | Aviso de privacidad en la 3.0: borrador listo, **no está en la app** (0 coincidencias de «privacidad» en `frontend/src`) | `docs/datic/ley1581/AVISO_DE_PRIVACIDAD.md`; `docs/LEY_1581_README.md` P2 | Exigido antes de pasar datos reales al backend |
 | c3 | Riesgo pg_net de `ce_app` (puede ejecutar `net.*` por PUBLIC) | `VALIDACION_SCRIPT_37.md` §4 | Decidir con DATIC antes de b2 |
-| c4 | Sombra (B-54) o, en su lugar, comparación larga en prueba | `PREGUNTAS_ABIERTAS.md:29` | Condición (2) de la etapa E (`CONVIVENCIA_SIN_RIESGO.md` §6) |
+| c4 | Sombra (B-54) o, en su lugar, comparación larga en prueba. Condiciones de Erika (P-21): después del bloque D, **solo lectura, nunca escrituras**, con el 37 en producción (b2) y la revisión Ley 1581 de DATIC, y **confirmada por ella el mismo día** de encenderla; si ese día no la confirma, comparación más larga en prueba | `PREGUNTAS_ABIERTAS.md:29`; `PLAN_CONSTRUCCION.md:316` | Condición (2) de la etapa E (`CONVIVENCIA_SIN_RIESGO.md` §6) |
 
 **Orden recomendado:** a1 → a2 → a3 + a5 (ensayo completo en prueba, con los ajustes de Render de prueba) → b1 → c3 →
 b2 → c1 + c2 (aviso de privacidad publicado en la 3.0 con revisión de DATIC) → b3 → b4 → c4 → b5. Ningún paso de (b) se
-hace sin su «sí» de ese día; el grupo 1 no se enciende sin el informe de B-55b.
+hace sin su «sí» de ese día; el grupo 1 no se enciende sin el informe de B-55b. La 2.x queda fuera de todo el orden.
+
+## Validación (otro agente, 18-dic-2026)
+
+Validador distinto del autor, sobre la rama `docs/diagnostico-conexion-18dic` (commit 9c0086a, base `origin/main`
+9243dfd), leyendo cada archivo en esta tarea. Solo lectura: no se tocó Supabase, Render (salvo dos lecturas públicas
+`GET` de `/salud` y `/api/v1/interruptor`), secretos ni código de la app.
+
+**Citas revisadas.** El documento original trae 113 referencias a líneas o secciones (algunas repetidas). Se revisaron
+todas las de código (`frontend/src/datos/api/cliente.ts`, `index.ts`, `interruptor.ts`, `combinar.ts`,
+`frontend/src/datos/index.ts`, `datos/supabase/index.ts`, `config/entorno.ts`, `main.tsx`, `contratos/index.ts`,
+`.github/workflows/publicar.yml`, `configuracion.json`, `backend/src/control_entes/main.py`, `core/config.py`,
+`core/auth_config.py`, `core/supabase_auth.py`, `modules/historico/api/rutas.py`, la prueba
+`frontend/pruebas/datos-api-interruptor.test.ts` y `csp.test.ts` de la rama `fix/seguridad-app-10dic`) y las de
+documentos (`PLAN_CONSTRUCCION.md`, `PREGUNTAS_ABIERTAS.md`, `CONVIVENCIA_SIN_RIESGO.md`, `B51_PARIDAD.md`,
+`VALIDACION_SCRIPT_37.md`, `ley1581/LEEME.md`, `LEY_1581_README.md`). **Todas existen y dicen lo afirmado, salvo 3:**
+
+| # | Decía | Corrección | Fuente |
+|---|---|---|---|
+| 1 | La prueba común tiene «28 casos» | 25 casos `it(` en 3 bloques `describe` (28 era la suma de ambos) | `grep -cE "^\s*it\("` = 25 |
+| 2 | `core/config.py:69-80` para el interruptor | `:69-78` (79-80 ya son del monitor) | `config.py:79-82` |
+| 3 | `core/config.py:383-398` para los orígenes CORS | `:385-400` (`_validar_origenes`) | `config.py:385-400` |
+
+**Puntos clave confirmados.** (1) La 3.0 publicada no llama al backend: `configuracion.json:1-5` no trae `backendUrl`,
+`publicar.yml:79` la arma desde ahí y vacía = desactivado; `datos/index.ts:24` devuelve el objeto de Supabase sin
+cambios. `scripts/publicar-pages.mjs:15` usa ese `publicar.yml`. (2) Vuelta a Supabase: `cliente.ts:109-110` (401 =
+seguro de repetir), `combinar.ts:49-66` (apaga el módulo y repite), `interruptor.ts:99-103` (sin respuesta = todo
+apagado). (3) CORS sin comodines ni credenciales (`main.py:300-307`, `config.py:392-394`). (4) Modo `jwks`: emisor y
+JWKS salen de `CE_SUPABASE_URL` (`auth_config.py:86-99`), `kid` desconocido y `iss` distinto se rechazan
+(`supabase_auth.py:321-322`, `:336-337`). (5) Interruptor uno por servidor: sale de `config.grupos_api` del proceso
+(`main.py:170`). (6) La consecuencia de conectar producción al Render de prueba (401 → vuelta a Supabase + eventos en
+`eventos_sistema` de producción) es correcta; se agregó el tope de 20 por hora de `registrar_error_app`.
+
+**Contra las decisiones de Erika (CLAUDE.md).** El orden no contradice ninguna: conectar la 3.0 (b4, b5) y el 37 en
+producción (b2) están en (b) con «sí» expreso; la Ley 1581 la revisa solo DATIC (§3.2 ya marcaba como desactualizado
+nombrar a Planeación). Se agregó: (a) en c4, las condiciones de la sombra (solo lectura, después del bloque D,
+confirmada por Erika ese día; si no, comparación más larga en prueba); (b) en c1, «solo DATIC»; (c) que la 2.x nunca
+se conecta (`src/index.html:5-23`; sin llamadas al backend en `src/js/`); (d) que el encendido de grupos para el
+ensayo a3 en el Render de prueba se hace con el «sí» de Erika, por prudencia, aunque no toque producción.
+
+**Datos nuevos agregados** (comprobación del coordinador del 18-dic-2026; `/salud` e interruptor repetidos por el
+validador el mismo día con `curl`): Render en `9243dfda…` = `origin/main`; `/api/v1/interruptor` = `{"grupos":{}}`;
+`CE_AUTH_MODO=jwks` puesto desde el 18-dic con sin token / token basura / firma falsa → 401.
+
+**Queda por verificar:** que el `kid` de producción sea distinto del de prueba (no cambia la conclusión: el `iss` ya
+basta); los valores de `CE_ALMACEN_MODO`, `CE_FUNCIONES_MODO`, `CE_MONITOR_MODO` y `CE_ORIGENES_PERMITIDOS` en el
+panel de Render; la prueba positiva de `jwks` con una sesión real de prueba.
+
+**Veredicto: VÁLIDO CON CORRECCIONES** (3 citas corregidas, datos del 18-dic y condiciones de Erika agregados).
