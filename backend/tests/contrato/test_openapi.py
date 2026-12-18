@@ -111,7 +111,7 @@ def test_el_contrato_describe_salud() -> None:
     contrato = json.loads(RUTA_OPENAPI.read_text(encoding="utf-8"))
     assert contrato["openapi"].startswith("3.")
     assert {ruta: set(metodos) for ruta, metodos in contrato["paths"].items()} == RUTAS_ESPERADAS
-    assert set(contrato["components"]["schemas"]["Salud"]["properties"]) == {"estado", "version"}
+    assert set(contrato["components"]["schemas"]["Salud"]["properties"]) == {"estado", "version", "commit"}
 
 
 def test_el_perfil_tiene_los_nombres_del_contrato_de_la_3_0() -> None:

@@ -6011,8 +6011,12 @@
         "type": "object"
       },
       "Salud": {
-        "description": "Respuesta de ``GET /salud``.",
+        "description": "Respuesta de ``GET /salud``. ``commit``: SHA desplegado (AD-62) o ``\"desconocido\"``; repositorio público.",
         "properties": {
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
           "estado": {
             "const": "ok",
             "title": "Estado",
@@ -6025,7 +6029,8 @@
         },
         "required": [
           "estado",
-          "version"
+          "version",
+          "commit"
         ],
         "title": "Salud",
         "type": "object"
@@ -11232,7 +11237,7 @@
     },
     "/salud": {
       "get": {
-        "description": "Responde si el proceso está vivo («vivo»). No consulta la base: eso lo hace ``/salud/lista``.",
+        "description": "Responde si el proceso está vivo («vivo») y qué commit corre (AD-62: el flujo diario ``render-al-dia.yml`` lo\ncompara con ``main``). No consulta la base: eso lo hace ``/salud/lista``.",
         "operationId": "salud_salud_get",
         "responses": {
           "200": {
