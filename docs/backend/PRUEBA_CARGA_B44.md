@@ -321,7 +321,9 @@ completa, 365 100 filas y 117,7 MB) se armaba fila por fila en Python y bloqueab
 petición en frío). Ahora la arma PostgreSQL (1,8 s en frío, mismo contenido). Con ×100, 240 usuarios, 2 copias y 20
 conexiones (corrida `50274524130`): 0 respuestas 5xx de 21 119 (antes 1667 de 14 760), 68,88 peticiones/s y p95 < 0,41 s
 en 12 de 13 pantallas; el histórico queda en 2,067 s por las respuestas de 117 MB de supervisión (bajarlo exige cambiar
-el contrato: por decidir). Con ×1 (corrida `50274565408`) cumple: p95 peor 0,051 s.
+el contrato: por decidir). Con ×1 (corrida `50274565408`) cumple: p95 peor 0,051 s. Repetición del validador (`50283925242`, mismo
+código): 0 5xx de 20 803, histórico p95 2,758 s y máx. 7,756 s (cerca del límite de 8 s por sentencia;
+`docs/backend/VALIDACION_PR_226.md` §7).
 
 ### 8.3 Hallazgos de la parte 2
 

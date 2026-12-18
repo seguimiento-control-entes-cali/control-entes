@@ -92,9 +92,10 @@ Lo que se probó y se descartó (medido en el portátil con 365 100 filas, base 
 | 48196552958 | main `ccf4d49` | ×100 | 10,23 s (crear y cerrar) | 13 de 13 | 1667 de 14 760 | 48,18 | 40 (38; 6,62) | NO |
 | 50265817273 | rama `1c87a8e` (solo medición) | ×100 | 17,20 s (crear y cerrar) | 13 de 13 | 1470 de 11 714 | 38,19 | 40 (27; 10,03) | NO |
 | 50269485479 | rama `17bb12c` (1.ª versión) | ×100 | 5,94 s (histórico) | 4 de 13 | 50 de 18 432 (todas del histórico) | 60,07 | 40 (39; 22,7) | NO |
-| **50274524130** | rama `cf56d9a` | ×100 | **2,067 s (histórico)** | **1 de 13** | **0 de 21 119** | **68,88** | 40 (18; 3,54) | NO (solo histórico, por 0,067 s) |
+| **50274524130** | rama `cf56d9a` | ×100 | **2,067 s (histórico)** | **1 de 13** | **0 de 21 119** | **68,88** | 40 (18; 3,54) | NO (solo histórico) |
 | **50274565408** | rama `cf56d9a` | ×1 | 0,051 s (crear y cerrar) | 0 | 0 de 21 821 | 71,24 | 27 (5; 0,36) | **SÍ** |
 | 50276144688 | main `d740fa9` (comparación) | ×1 | 0,068 s (crear y cerrar) | 0 | 0 de 21 827 | 71,24 | 24 (3; 0,28) | **SÍ** |
+| 50283925242 | rama `34e15e6` (repetición del validador, mismo código que `cf56d9a`) | ×100 | 2,758 s (histórico; máx. 7,756 s) | 1 de 13 | 0 de 20 803 | 67,82 | 40 (17; 3,83) | NO |
 
 Costo en frío de `historico/radicados` (calibración, mediana de 3):
 
@@ -137,6 +138,13 @@ Con ×100, lo único que no cumple es el histórico de supervisión: cada respue
 ejemplo leer por vigencia o por páginas. Eso cambia la 3.0 y la paridad B-51, así que NO se hizo: queda para decisión
 (por la regla del encargo, «si el contrato de alguna respuesta debe cambiar, documéntalo y detente»). Contexto: ×100
 del histórico son 365 100 radicados; la Alcaldía tiene hoy 3651 (los 3 Excel reales suman 3568, CLAUDE.md).
+
+Repetición del validador (`50283925242`, mismo código, `docs/backend/VALIDACION_PR_226.md` §7): de nuevo 0 respuestas
+5xx, pero el p95 del histórico fue 2,758 s y el máximo 7,756 s. El p95 varía entre corridas (2,07-2,76 s) y el máximo
+queda cerca del límite de 8 s por sentencia (`TIMEOUT_SENTENCIA_MS`, `backend/src/control_entes/core/contexto_bd.py:77`):
+con ×100 el histórico de supervisión NO está «casi» resuelto; lo resuelve el cambio de contrato de arriba. Memoria
+(medida por el validador, §4 de su informe): una respuesta de 117 MB sube el proceso a ~390 MB (el camino viejo,
+~940 MB); en Render Starter (512 MB) no caben dos a la vez.
 
 Por verificar: el tamaño de 117 MB también pesa en la red y en el navegador (la 3.0 hoy lee lo mismo desde Supabase);
 la prueba de carga corre todo dentro del runner y no lo mide.
