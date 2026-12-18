@@ -5,7 +5,7 @@
 -- 409 si otra copia lo tiene (backend/src/control_entes/modules/historico/infraestructura/repositorio_bd.py). Pero la 3.0
 -- llama a cargar_historico directamente desde el navegador (frontend/src/datos/supabase/index.ts, cargarVigencias) y no
 -- pasa por ese candado. Dos cargas a la vez (la 3.0 y el backend, o dos navegadores) podían cruzarse: cada una borra y
--- vuelve a insertar las vigencias (16:63-76) y siembra casos abiertos (16:103).
+-- vuelve a insertar las vigencias (16:63-76) y siembra casos abiertos (16:106).
 --
 -- Qué cambia: cargar_historico, justo después de comprobar que quien carga es el Super administrador y antes de leer o
 -- borrar nada, toma pg_try_advisory_xact_lock(7270, 1). Si otra sesión lo tiene, se detiene al instante con el mismo
