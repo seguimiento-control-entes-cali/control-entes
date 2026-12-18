@@ -325,6 +325,15 @@ el contrato: por decidir). Con ×1 (corrida `50274565408`) cumple: p95 peor 0,05
 código): 0 5xx de 20 803, histórico p95 2,758 s y máx. 7,756 s (cerca del límite de 8 s por sentencia;
 `docs/backend/VALIDACION_PR_226.md` §7).
 
+### 8.2d Histórico por vigencia con ×100 · MEDIDO el 18-dic-2026
+
+Detalle en `docs/backend/RENDIMIENTO_X100.md` §5. `GET /historico/radicados` acepta `vigencia`, `desde` y `limite`
+(opcionales; sin ellos, la respuesta de siempre). Con supervisión pidiendo solo la vigencia en curso (19,55 MB en vez de
+117,7 MB), ×100, 240 usuarios, 2 copias y 20 conexiones (corrida `50346883174`, opción `historico=por-vigencia`):
+**CUMPLE**: 0 respuestas 5xx de 21 149, 68,97 peticiones/s, p95 peor pantalla 0,599 s (histórico; máx. 1,326 s). Antes
+(`50283925242`, lista completa): histórico p95 2,758 s y máx. 7,756 s. La 3.0 todavía no pide por vigencia (lee de
+Supabase): ese cambio va con la conexión al backend.
+
 ### 8.3 Hallazgos de la parte 2
 
 1. **Con el volumen de hoy (×1) el backend cumple la meta de 240 usuarios** con 1 copia y 10 conexiones, en un

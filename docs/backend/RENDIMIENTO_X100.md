@@ -131,6 +131,9 @@ histórico de supervisión con ×1 en la rama: 0,026 s (1 162 475 bytes).
 
 ## 4. Lo que queda: el histórico completo de supervisión (contrato)
 
+> Actualización: §5 agrega al backend la lectura por partes (vigencia y páginas, sin cambiar la respuesta sin
+> parámetros). Con supervisión pidiendo por vigencia, ×100 y 240 usuarios cumple (corrida `50346883174`).
+
 Con ×100, lo único que no cumple es el histórico de supervisión: cada respuesta mide **117,7 MB** y la base tarda
 ~1,8 s en armarla sin carga (más con carga). El p95 de la pantalla «histórico» (2,067 s) lo ponen esas respuestas
 (supervisión es el 6 % de los usuarios). Bajarlo de verdad exige **cambiar el contrato** de `GET /historico/radicados`
@@ -148,3 +151,110 @@ con ×100 el histórico de supervisión NO está «casi» resuelto; lo resuelve 
 
 Por verificar: el tamaño de 117 MB también pesa en la red y en el navegador (la 3.0 hoy lee lo mismo desde Supabase);
 la prueba de carga corre todo dentro del runner y no lo mide.
+
+## 5. Histórico por partes: vigencia y páginas (rama `perf/historico-por-vigencia`)
+
+### 5.1 Qué cambia (aditivo; sin parámetros, la respuesta es la de siempre)
+
+`GET /api/v1/historico/radicados` acepta tres parámetros **opcionales**: `vigencia` (año), `desde` (primera posición
+`i` de la lista completa) y `limite` (1 a 100 000; por defecto 100 000). Sin ninguno de los tres la respuesta es la
+lista completa de siempre (contrato de la 3.0, `frontend/src/datos/contratos/index.ts:159-160`), byte a byte. Con
+alguno, la respuesta es una **parte exacta** de esa lista: las mismas filas, con la misma `i` y los mismos bytes; la
+siguiente página empieza en la última `i` + 1; el `corte` es el de las filas de la parte (el de la lista completa es
+el mayor de los cortes de sus partes).
+
+* Ruta y parámetros: `backend/src/control_entes/modules/historico/api/rutas.py` (`LIMITE_MAXIMO`, `VigenciaParte`,
+  `DesdeParte`, `LimiteParte` y la función `radicados`).
+* Camino rápido (sin asunto que ocultar): `_SQL_HISTORICO_JSON_PARTE` en
+  `backend/src/control_entes/modules/historico/infraestructura/repositorio_bd.py`. La fila se arma con el MISMO texto
+  que `_SQL_HISTORICO_JSON` (lo vigila `backend/tests/unit/test_historico_partes.py`); una subconsulta numera todas las
+  filas visibles por `id` (misma RLS, misma `i`) leyendo solo `id` y `vigencia`, se queda con las de la parte y solo
+  esas se leen enteras (por la llave primaria) y se arman en JSON.
+* Camino fila por fila (si algún día hay asunto que ocultar): `recortar` en
+  `backend/src/control_entes/modules/historico/dominio/modelos.py`.
+* Herramienta de carga: `--historico por-vigencia` (`backend/tests/carga/escenario.py`, `HISTORICO_POR_VIGENCIA`:
+  supervisión pide `?vigencia=` del año en curso en la misma pantalla «historico», con el mismo peso; las dependencias
+  siguen pidiendo su lista completa) y entrada `historico` en `.github/workflows/backend-carga.yml`.
+
+**La 3.0 todavía NO usa estos parámetros**: lee el histórico directo de Supabase en páginas de 1000
+(`frontend/src/datos/supabase/index.ts:711-741`). Que la pantalla del histórico de supervisión pida por vigencia es un
+cambio de la 3.0 que va con la conexión al backend (bloque E), con su propia prueba y validación.
+
+### 5.2 Pruebas (salida real, 18-dic-2026)
+
+* Backend, en el equipo: `ruff check` «All checks passed!»; `ruff format --check` «294 files already formatted»;
+  `mypy` «Success: no issues found in 293 source files»; `lint-imports` «Contracts: 4 kept, 0 broken»;
+  `pytest tests/unit tests/contrato`: **3170 passed, 4 skipped, 9 xfailed** (incluye `test_historico_partes.py` y
+  `test_carga_b44.py`).
+* Integración con PostgreSQL 17.12 real (portátil, base desechable):
+  `pytest tests/integracion/test_historico_api.py -k "partes or x100 or validador_226"` → **7 passed**:
+  - `test_partes_unir_las_paginas_y_las_vigencias_da_la_lista_completa_byte_a_byte_por_rol`: para 6 roles (admin,
+    alcalde, control interno, secretario y enlace de una dependencia, secretario de otra), con vigencias intercaladas
+    por `id` y un cierre de la app, unir las páginas (límites 1, 2, 7, n−1, n, n+1) da el texto EXACTO de la lista
+    completa; cada vigencia trae exactamente sus filas (misma `i`, mismos bytes) y juntas son la lista completa;
+  - `test_partes_los_dos_caminos_dan_los_mismos_bytes_por_rol`: camino rápido y fila por fila, mismos bytes en 6
+    pedidos por rol (incluidos `desde` más allá del final y una vigencia sin filas: `{"filas":[],"corte":""}`);
+  - `test_partes_un_rol_no_ve_mas_filas_que_en_su_lista_completa`: una dependencia que pide cualquier posición o
+    vigencia solo recibe filas de SU lista (la RLS se aplica igual);
+  - y las 4 anteriores del PR #226 (`x100` y `validador_226`) siguen pasando.
+
+### 5.3 EXPLAIN (ANALYZE, BUFFERS) con ×100 (base desechable local, 365 100 filas, 60 850 por vigencia 2021-2026)
+
+Como `authenticated` con el usuario fijado igual que el backend (`set local role authenticated` y
+`request.jwt.claims`), tiempos de la consulta sola (sin red):
+
+| Pedido | Rol | Tiempo | Texto armado |
+|---|---|---|---|
+| Lista completa (antes) | alcalde | 4870 ms (EXPLAIN 4296 ms) | 116,54 MB |
+| `desde=0&limite=100000` | alcalde | 1495 ms | 32,99 MB |
+| `desde=300000&limite=100000` (última página) | alcalde | 1200 ms | 21,26 MB |
+| `vigencia=2026` | alcalde | 1078 ms | 19,36 MB |
+| `limite=1000` | alcalde | 166 ms | 0,32 MB |
+| Lista completa | secretario | 315 ms | 3,94 MB |
+| `vigencia=2026` | secretario | 132 ms | 0 filas (ver nota) |
+
+Lo que muestra el plan:
+
+* **El trabajo caro es proporcional a la parte**: el `join` con la llave primaria (`Index Scan using
+  historico_requerimientos_pkey`) se ejecuta una vez por fila de la parte (`loops=1000` con `limite=1000`,
+  `loops=100000` con 100 000) y el armado del JSON solo sobre esas filas. La lista completa ordena 365 100 filas
+  anchas en disco (`external merge Disk: 65424kB`); la parte ordena solo `id` (`Disk: 4296kB`).
+* **Lo que sí recorre entero**: la numeración (`WindowAgg` sobre `Seq Scan` de las ~10 000 páginas de la tabla, con la
+  RLS) para saber la posición `i` de cada fila. Es inevitable con este contrato (la `i` es la posición en la lista
+  completa del rol) y cuesta ~120-180 ms con ×100 (con ×1, por verificar). **No se agregó índice**: un índice no evita
+  contar todas las filas visibles antes de la parte (la posición depende de la RLS de cada rol), y el costo dominante
+  (armar el texto) ya es proporcional a la parte. Por eso NO hay script SQL nuevo (el siguiente libre sigue siendo el 59).
+* Nota de los datos ficticios: `backend/tests/carga/sql/volumen_ficticio.sql` reparte el histórico con `2021 + (n % 6)`
+  para la vigencia y `n % 30` para la dependencia; como 6 divide a 30, cada dependencia queda con UNA sola vigencia
+  (por eso el secretario medido tiene 0 filas en 2026). No afecta la medición de supervisión; para una dependencia, la
+  lista completa ya es pequeña (3,94 MB con ×100).
+
+### 5.4 Medición en GitHub Actions: ×100, 240 usuarios, 2 copias × 20 conexiones, 300 s
+
+| Corrida | Código | Histórico de supervisión | p95 histórico (máx.) | p95 peor pantalla | 5xx (de cuántas) | Peticiones/s | Conexiones del backend máx. (activas máx.; promedio) | ¿Cumple? |
+|---|---|---|---|---|---|---|---|---|
+| 50283925242 | rama `34e15e6` (antes; validador del #226) | lista completa (117,7 MB) | 2,758 s (7,756 s) | 2,758 s (histórico) | 0 de 20 803 | 67,82 | 40 (17; 3,83) | NO |
+| **50346883174** | rama `560b31f` | **por vigencia** (19,55 MB) | **0,599 s (1,326 s)** | **0,599 s (histórico)** | **0 de 21 149** | **68,97** | 40 (9; 2,27) | **SÍ** |
+
+p95 / máximo por pantalla en `50346883174`: actividad 0,086 / 0,265 s; auditoría 0,053 / 0,057; crear y cerrar
+0,192 / 0,48; cruces 0,068 / 0,276; directorio 0,226 / 0,668; **histórico 0,599 / 1,326**; inicio 0,102 / 0,351;
+plan 0,089 / 0,324; planes 0,251 / 0,713; registrar acceso 0,047 / 0,233; reportar avance 0,074 / 0,181;
+requerimientos 0,163 / 0,466; supervisión 0,042 / 0,34. Por petición: el histórico por vigencia de supervisión
+(86 peticiones) p95 1,062 s y máx. 1,326 s; la lista completa de las dependencias (1326) p95 0,375 s. En frío
+(calibración, mediana de 3): admin lista completa 2,104 s (117 705 117 bytes), admin por vigencia **0,464 s**
+(19 550 877 bytes), enlace 0,110 s. Las 89 respuestas 4xx son la regla «Esta acción ya tiene un avance pendiente de
+validar» (esperadas). Cadena de auditoría íntegra antes (32 767) y después (33 831). En la corrida de referencia
+`50283925242`, con la misma configuración, el resto de pantallas tuvo p95 de 0,103 a 0,422 s: no empeoran.
+
+**Conclusión**: con ×100 y 240 usuarios el backend cumple la meta (p95 < 2 s y 0 % de 5xx en las 13 pantallas)
+**si supervisión pide el histórico por vigencia**. La lista completa sigue disponible y con el mismo contenido para
+quien la pida (la 3.0 de hoy), con el costo de §4.
+
+### 5.5 Por verificar
+
+* La memoria del proceso con una parte por vigencia ×100 (~20 MB) no se midió aquí (el validador del #226 midió
+  ~390 MB con la lista completa).
+* Que la 3.0 pida por vigencia (o por páginas) al conectarse al backend: cambio de la 3.0, aparte (bloque E).
+* La carga corre dentro del runner: red y navegador no se miden (§4).
+* Una sola corrida: el p95 varía entre corridas (en §4, 2,07-2,76 s con el mismo código); conviene una repetición del
+  validador.
