@@ -1,0 +1,45 @@
+# AD-62 / L-63: comprobación diaria de que el servidor de preproducción en Render (control-entes-backend-prueba) corre el
+# último backend de main con TODAS las comprobaciones de GitHub en verde. Lógica y pruebas: scripts/render-al-dia.mjs y
+# tests/render-al-dia.test.mjs. Guía para la responsable: docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md.
+#
+# Solo lectura: GET /salud de Render (público) y la API de GitHub con el token automático de Actions. Sin secretos de
+# Render ni Deploy Hook. Si Render no responde, no dice su commit («desconocido») o está atrás de un commit en verde de
+# hace más de 3 horas, el trabajo termina en rojo y GitHub avisa por correo.
+# ESPERADO: hasta que Render despliegue por primera vez una versión con /salud.commit (este PR), el flujo falla con
+# «desconocido». Se arregla con «Deploy latest commit» en Render (paso 3 de la guía).
+#
+# Igual que mantener-activo.yml: un paso aparte vuelve a «encender» este flujo en cada corrida (GitHub apaga las tareas
+# programadas de un repositorio público tras 60 días sin cambios). Ese paso va en un trabajo propio con actions: write;
+# la comprobación solo tiene contents: read y actions: read.
+# actions/checkout y actions/setup-node fijadas por SHA completo (las mismas de mantener-activo.yml: checkout v7.0.1 y setup-node v4.4.0).
+name: Render al día
+on:
+  schedule:
+    - cron: '0 12 * * *' # 7:00 a. m. de Colombia (12:00 UTC)
+  workflow_dispatch:
+permissions: {}
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: ¿Render corre el último backend en verde de main?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/render-al-dia.mjs
+  mantener-encendido:
+    runs-on: ubuntu-latest
+    if: always()
+    permissions:
+      actions: write
+    steps:
+      - name: Mantener encendida esta tarea (evita el apagado de GitHub por inactividad)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/render-al-dia.yml/enable"

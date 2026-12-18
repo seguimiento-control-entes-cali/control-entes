@@ -49,7 +49,7 @@ sistema y eventos de cuentas no tienen borrado automático.
 **La app se desarrolló con inteligencia artificial (Claude, de Anthropic, mediante Claude Code) y al funcionar no usa IA:**
 ni la 3.0, ni el backend, ni la base llaman a un servicio de IA, y no hay librerías de IA en sus dependencias.
 
-**Cómo se controló el desarrollo:** la construyeron **204 agentes al 9-dic-2026** con papeles separados. Cada cambio lo hace
+**Cómo se controló el desarrollo:** la construyeron **270 agentes al 17-dic-2026** con papeles separados. Cada cambio lo hace
 un agente implementador en una rama; lo valida **otro** agente distinto, que repite las pruebas y busca errores; pasa las
 pruebas obligatorias de GitHub; un agente auditor revisa cada bloque; los cambios de base se ejecutan
 primero en la base de prueba y luego en producción; y todo queda en GitHub. Ningún agente da por válido su propio trabajo.

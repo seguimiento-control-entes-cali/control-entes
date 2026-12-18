@@ -157,8 +157,9 @@ assert.strictEqual((flujo.match(/node scripts\/mantener-activo\.mjs/g) || []).le
 const usos = [...flujo.matchAll(/^\s*- uses: (\S+)/gm)].map((m) => m[1]);
 assert.ok(usos.length >= 2);
 for (const u of usos) assert.match(u, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, 'acción sin fijar por SHA: ' + u);
-assert.match(flujo, /actions\/checkout@[0-9a-f]{40} # v4/);
-assert.match(flujo, /actions\/setup-node@[0-9a-f]{40} # v4/);
+// Cualquier versión mayor (# v4, # v7…): Dependabot sube la versión y su comentario (PR #169, checkout 4 → 7); lo que se exige es el SHA completo.
+assert.match(flujo, /actions\/checkout@[0-9a-f]{40} # v\d+/);
+assert.match(flujo, /actions\/setup-node@[0-9a-f]{40} # v\d+/);
 // El paso de producción no recibe CE_URL ni CE_CLAVE (usa configuracion.json) y el de re-encendido sigue con always()
 const pasoProd = flujo.split('- name: ')[1];
 assert.match(pasoProd, /Consulta de solo lectura a Supabase/);
