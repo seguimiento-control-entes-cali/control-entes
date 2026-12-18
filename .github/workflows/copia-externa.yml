@@ -52,7 +52,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/copia" "$RUNNER_TEMP/copia.tar.gz"
           ls -lh "$RUNNER_TEMP"/copia_control_entes_*.enc
           echo "ARCHIVO=$RUNNER_TEMP/copia_control_entes_$FECHA.tar.gz.enc" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: copia-control-entes-cifrada
           path: ${{ env.ARCHIVO }}
