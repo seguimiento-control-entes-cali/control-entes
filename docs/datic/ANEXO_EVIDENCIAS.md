@@ -1259,7 +1259,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - L-53 · «Invitar» activaba sin aviso una cuenta que ya existía por auto-registro (estado).… → `supabase/functions/gestion-cuentas/index.ts:95-121, 12-14, 126-167`; `gestion-cuentas/reglas.js:33`
 - L-55 · Valores de Supabase Auth sin documentar con su valor real: duración del token, mínimo de contraseña… → `frontend/src/dominio/seguridad.ts:8`
 - L-56 · Instalador «como producción» sin ensayar en Supabase (opción `--como-produccion`, sin el 24 ni el 37).… → `scripts/generar-instalador.mjs:9, 32-34`; `tests/instalar-como-produccion.test.mjs`
-- L-60 · La copia de producción todavía no trae `descargas` (función `respaldo` por desplegar).… → `supabase/functions/respaldo/index.ts:44-45`; `supabase/56_copia_incluye_descargas.sql`
+- L-60 · La copia diaria de producción trae `descargas` (resuelto; comprobado en la copia del 17-dic-2026, 11 p. m.).… → `supabase/functions/respaldo/index.ts:44-45`; `supabase/56_copia_incluye_descargas.sql`
 - L-63 · Render no se actualiza solo (preproducción con una versión anterior).… → panel de Render, eventos del servicio `control-entes-backend-prueba` (lectura del 16-dic-2026; causa por verificar)
 - L-57 · Ningún aviso de cuentas pendientes de activar: tras el 45, una cuenta nueva queda inactiva (con el… → `frontend/src/features/cuentas/PantallaCuentas.tsx:643-678`; `frontend/src/dominio/cuentas.ts:95-98`
 

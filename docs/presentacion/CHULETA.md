@@ -45,7 +45,7 @@ Director(a) · Enlace operativo (los dos, solo su dependencia).
 **Piloto con Control Interno** · Preparado el 17-nov-2026: 71 pantallas recorridas con los 5 roles, sin errores; plan
 de 10 pruebas en el Manual 1. Resultados: [COMPLETAR POR ERIKA: fechas, participantes, pruebas, errores, visto bueno].
 
-**Cómo se construyó**: primera versión en julio de 2026 · **141 agentes de IA** al 8-dic (50 escriben, 67 validan, 24
+**Cómo se construyó**: primera versión en julio de 2026 · **270 agentes de IA** al 17-dic (95 escriben, 117 validan, 58
 analizan/auditan) · ningún agente valida su propio trabajo · Erika dirige y aprueba.
 
 **Usuarios de la demostración** (ficticios; contraseña y código salen en la pantalla de ingreso de la app de prueba):
