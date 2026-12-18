@@ -12,8 +12,37 @@ const reglas = async (codigo: string, archivo: string) => {
 describe('fronteras entre capas', () => {
   it('features/ no puede usar datos/supabase', async () => {
     expect(await reglas("import '../datos/supabase/index';\n", 'src/features/ejemplo.ts')).toContain(
-      'boundaries/element-types'
+      'boundaries/dependencies'
     );
+  });
+
+  it('main.tsx y datos/index.ts (un archivo cada uno) siguen siendo capas', async () => {
+    const codigo = "import '../features/actividad/PantallaActividad';\n";
+    expect(await reglas("import './features/actividad/PantallaActividad';\n", 'src/main.tsx')).toContain(
+      'boundaries/dependencies'
+    );
+    expect(await reglas(codigo, 'src/datos/index.ts')).toContain('boundaries/dependencies');
+  });
+
+  it('las importaciones de Vite con ?url o ?inline se revisan por su archivo real', async () => {
+    expect(
+      await reglas(
+        "import u from '../datos/supabase/index.ts?url';\nexport const x = u;\n",
+        'src/features/ejemplo.ts'
+      )
+    ).toContain('boundaries/dependencies');
+    expect(
+      await reglas(
+        "import p from '../../../plantillas/FORMATO_202001_PM_CGSC_base.xlsx?inline';\nexport const x = p;\n",
+        'src/features/planes/ejemplo.ts'
+      )
+    ).toEqual([]);
+    expect(
+      await reglas(
+        "import p from '../../../plantillas/no-existe.xlsx?url';\nexport const x = p;\n",
+        'src/features/planes/ejemplo.ts'
+      )
+    ).toContain('boundaries/no-unknown-dependencies');
   });
 
   it('supabase-js solo se importa dentro de datos/supabase', async () => {
