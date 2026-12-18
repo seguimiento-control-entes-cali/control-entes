@@ -36,8 +36,8 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (
 | Cuentas y archivos PDF | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva y la activa un administrador; cada cuenta lee solo los PDF de su dependencia (scripts 45 a 47) |
 | Pruebas automáticas   | En GitHub en cada cambio (reglas, base con PGlite, 3.0, backend); cuatro comprobaciones obligatorias, entre ellas `backend-puerta`. Cada cambio lo hace un agente y lo valida otro distinto (`CALIDAD_Y_PRUEBAS.md`). La 3.0 tiene 610 pruebas y el backend 3.949, en verde. Cobertura: **no medida** |
 
-**Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado construido en el
-script 42, sin ejecutar; el dato queda oculto solo cuando se retire la columna en claro); restauración y traslado de cuentas a otro servidor
+**Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado del
+script 42 ejecutado en modo compatible; el dato queda oculto solo cuando se retire la columna en claro); restauración y traslado de cuentas a otro servidor
 probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo de `pg_net` al llevar el rol
 `ce_app` del backend a producción (L-59).
 
