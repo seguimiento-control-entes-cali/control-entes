@@ -43,6 +43,10 @@ cuando todas son de la misma. El 16-dic-2026 eran 5, validados, con 7 acciones y
 propone la consulta. Así queda en la auditoría quién lo decidió. No se recomienda llenarlos con una orden en el SQL Editor: ahí
 la guarda no actúa y la auditoría diría «sistema». El script no los llena.
 
+**Cómo se resolvió:** con la autorización de Erika, los 5 se completaron con el script 57 el 18-dic-2026 (`SCRIPT_57.md`, que
+explica la diferencia con esta propuesta, y `EJECUCION_SCRIPT_57.md`). La auditoría dice «sistema» y un evento `script-57`
+guarda la lista exacta.
+
 En la 3.0 se hace con el botón «Asignar dependencia» del hallazgo (`DEPENDENCIA_DEL_HALLAZGO.md` §3):
 
 1. Es una ventana aparte del formulario del hallazgo (`VentanaCompletarDependencia`, `Formularios.tsx`) y envía únicamente

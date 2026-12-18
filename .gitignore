@@ -17,3 +17,6 @@ Thumbs.db
 # y semillas TOTP. SECRETOS: nunca se suben.
 cuentas_*.json
 importar-listo*.sql
+
+# HTML intermedio que deja scripts/expediente-pdf.mjs junto al PDF del expediente (mismo nombre, extensión .html)
+docs/datic/Control de Entes - Documentacion tecnica para DATIC.html
