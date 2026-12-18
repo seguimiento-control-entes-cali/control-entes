@@ -42,6 +42,7 @@ from control_entes.modules.historico.dominio.modelos import (
     CierreApp,
     FilaHistoricoBd,
     ListaJson,
+    Parte,
     ResultadoCarga,
     carga_como_json,
     resultado_desde_json,
@@ -103,6 +104,52 @@ _SQL_HISTORICO_JSON: Final = (
     " h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|'"
     " || h.organismo as llave"
     " from public.historico_requerimientos h) b) f"
+)
+# Una PARTE de la lista (``dominio/modelos.py``, «Lectura por partes»; docs/backend/RENDIMIENTO_X100.md §5). La fila se
+# arma IGUAL que en _SQL_HISTORICO_JSON (lo vigila tests/unit/test_historico_partes.py: el texto desde «select
+# string_agg» hasta «from (select h.id as hid» es idéntico). Lo que cambia es de dónde salen las filas: la subconsulta
+# ``n`` numera TODAS las filas visibles por ``id`` (misma RLS, misma posición ``i`` que la lista completa) leyendo solo
+# ``id`` y ``vigencia``; se queda con las de posición >= $3 y, si $4 no es nulo, de esa vigencia; toma las primeras $5
+# por ``id`` y solo ESAS se leen enteras (``join`` por la llave primaria) y se arman en JSON. Así el costo de armar el
+# texto (casi todo el tiempo de la lista completa, §2) es proporcional a la parte, no al histórico.
+_SQL_HISTORICO_JSON_PARTE: Final = (
+    "select string_agg(case when cierra then $2 else fila end, ',' order by hid) as texto,"
+    " array_agg(fila order by hid) filter (where cierra) as con_cierre,"
+    " array_agg(llave order by hid) filter (where cierra) as llaves,"
+    " to_char(max(fecha_recibo), 'YYYY-MM-DD') as max_recibo,"
+    " to_char(max(fecha_respuesta) filter (where not cierra), 'YYYY-MM-DD') as max_respuesta"
+    " from (select hid, fecha_recibo, fecha_respuesta, llave,"
+    " case when oportunidad in ('Sin respuesta (vencida)', 'Pendiente en término') then llave = any($1::text[])"
+    " else false end as cierra,"
+    " concat('{\"i\":', pos, ',\"v\":', vigencia,"
+    " ',\"rad\":', coalesce(to_jsonb(radicacion_ente)::text, 'null'),"
+    " ',\"ente\":', to_jsonb(coalesce(nullif(ente, ''), '—'))::text,"
+    " ',\"orfE\":', coalesce(to_jsonb(orfeo_entrada)::text, 'null'),"
+    " ',\"rec\":', coalesce('\"' || to_char(fecha_recibo, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"org\":', to_jsonb(organismo)::text,"
+    " ',\"niv\":', to_jsonb(coalesce(tipo_organismo, ''))::text,"
+    " ',\"asu\":', coalesce(to_jsonb(asunto)::text, 'null'),"
+    " ',\"term\":', coalesce(termino_dias_habiles::text, 'null'),"
+    " ',\"fmax\":', coalesce('\"' || to_char(fecha_maxima, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"orfR\":', coalesce(to_jsonb(orfeo_respuesta)::text, 'null'),"
+    " ',\"fresp\":', coalesce('\"' || to_char(fecha_respuesta, 'YYYY-MM-DD') || '\"', 'null'),"
+    " ',\"resp\":', case respondio when 'Sí' then '1' when 'No' then '0' else '2' end,"
+    " ',\"opo\":', case oportunidad when 'Tardía' then '1' when 'Sin respuesta (vencida)' then '2'"
+    " when 'Pendiente en término' then '3' when 'Respondida (sin fecha para medir)' then '4'"
+    " when 'No requiere respuesta' then '5' else '0' end,"
+    " ',\"ret\":', coalesce(retraso_dias_habiles::text, 'null'),"
+    " ',\"tiem\":', coalesce(dias_habiles_responder::text, 'null'),"
+    " ',\"cerradaApp\":false}') as fila"
+    " from (select h.id as hid, pos, h.vigencia, h.radicacion_ente, h.ente,"
+    " h.orfeo_entrada, h.fecha_recibo, h.organismo, h.tipo_organismo, h.asunto, h.termino_dias_habiles,"
+    " h.fecha_maxima, h.orfeo_respuesta, h.fecha_respuesta, h.respondio, h.oportunidad, h.retraso_dias_habiles,"
+    " h.dias_habiles_responder,"
+    " h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|'"
+    " || h.organismo as llave"
+    " from (select nid, pos from (select x.id as nid, x.vigencia as nvig,"
+    " row_number() over (order by x.id) - 1 as pos from public.historico_requerimientos x) w"
+    " where pos >= $3 and ($4::int is null or nvig = $4) order by nid limit $5) n"
+    " join public.historico_requerimientos h on h.id = nid) b) f"
 )
 _SQL_CARGAR: Final = "select public.cargar_historico($1::jsonb)::text as resultado"
 MENSAJE_CARGA_EN_CURSO: Final = "Hay otra carga del Excel de control en curso; intente de nuevo en unos segundos."
@@ -171,6 +218,21 @@ class RepositorioHistoricoBd:
             cierres = await bd.fetch(_SQL_CIERRES)
             llaves = [str(c["hist_key"]) for c in cierres]
             fila = await bd.fetchrow(_SQL_HISTORICO_JSON, llaves, MARCA_DE_CIERRE)
+        return self._lista(fila, cierres)
+
+    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:
+        """Como ``leer_json``, pero solo las filas de la parte (``_SQL_HISTORICO_JSON_PARTE``), en UNA transacción de
+        solo lectura con los cierres."""
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            cierres = await bd.fetch(_SQL_CIERRES)
+            llaves = [str(c["hist_key"]) for c in cierres]
+            fila = await bd.fetchrow(
+                _SQL_HISTORICO_JSON_PARTE, llaves, MARCA_DE_CIERRE, parte.desde, parte.vigencia, parte.limite
+            )
+        return self._lista(fila, cierres)
+
+    @staticmethod
+    def _lista(fila: asyncpg.Record | None, cierres: list[asyncpg.Record]) -> tuple[ListaJson, list[CierreApp]]:
         lista = ListaJson(texto=None, con_cierre=[], llaves=[], max_recibo=None, max_respuesta=None)
         if fila is not None:
             lista = ListaJson(

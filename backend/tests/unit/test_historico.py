@@ -30,6 +30,7 @@ from control_entes.modules.historico.dominio.modelos import (
     FilaCarga,
     FilaHistoricoBd,
     ListaJson,
+    Parte,
     ResultadoCarga,
     carga_como_json,
     desde_base_de_datos,
@@ -111,6 +112,9 @@ class _RepositorioEnMemoria:
 
     async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]:
         return _como_la_base(self.filas, self.cierres), self.cierres
+
+    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:
+        return _como_la_base(self.filas, self.cierres, parte), self.cierres
 
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         self.cargas.append(carga)
@@ -352,11 +356,15 @@ def _bd(rad: str, oportunidad: str, **cambios: Any) -> FilaHistoricoBd:
     return FilaHistoricoBd(**campos)
 
 
-def _como_la_base(filas: list[FilaHistoricoBd], cierres: list[CierreApp]) -> ListaJson:
-    """Lo que entrega ``_SQL_HISTORICO_JSON``, armado aquí con las reglas de ``aplicar_cierres``."""
+def _como_la_base(filas: list[FilaHistoricoBd], cierres: list[CierreApp], parte: Parte | None = None) -> ListaJson:
+    """Lo que entrega ``_SQL_HISTORICO_JSON`` (o ``_SQL_HISTORICO_JSON_PARTE`` con una parte: las filas con
+    ``i >= desde`` y de la vigencia, las primeras ``limite``), armado aquí con las reglas de ``aplicar_cierres``."""
     llaves = {c.hist_key for c in cierres}
     textos, con_cierre, de_cierre, recibos, respuestas = [], [], [], [], []
-    for r in desde_base_de_datos(filas).filas:
+    todas = desde_base_de_datos(filas).filas
+    if parte is not None:
+        todas = [r for r in todas if r.i >= parte.desde and parte.vigencia in (None, r.v)][: parte.limite]
+    for r in todas:
         fila = json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":"))
         aplica = llave_radicado(r) in llaves and r.opo in (2, 3)
         textos.append(MARCA_DE_CIERRE if aplica else fila)

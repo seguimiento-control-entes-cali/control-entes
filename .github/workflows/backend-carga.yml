@@ -42,6 +42,11 @@ on:
         description: 'Conexiones máximas por copia (CE_BD_POOL_MAX)'
         type: string
         default: '10'
+      historico:
+        description: 'Histórico de supervisión: la lista completa o solo la vigencia en curso (RENDIMIENTO_X100.md §5)'
+        type: choice
+        options: [completo, por-vigencia]
+        default: completo
       cuentas:
         description: 'Parte real: ids (uuid) de las cuentas ficticias activas de control-entes-prueba, separados por comas'
         type: string
@@ -93,6 +98,7 @@ jobs:
       DURACION: ${{ github.event_name == 'workflow_dispatch' && inputs.duracion || '300' }}
       WORKERS: ${{ github.event_name == 'workflow_dispatch' && inputs.workers || '1' }}
       POOL_MAX: ${{ github.event_name == 'workflow_dispatch' && inputs.pool_max || '10' }}
+      HISTORICO: ${{ github.event_name == 'workflow_dispatch' && inputs.historico || 'completo' }}
     defaults:
       run:
         working-directory: backend
@@ -114,7 +120,7 @@ jobs:
         run: >-
           uv run python -m tests.carga.ejecutar --parte local
           --usuarios "$USUARIOS" --factor "$FACTOR" --duracion "$DURACION"
-          --workers "$WORKERS" --pool-max "$POOL_MAX"
+          --workers "$WORKERS" --pool-max "$POOL_MAX" --historico "$HISTORICO"
           --salida resultado-local.json --resumen-md "$GITHUB_STEP_SUMMARY"
       - name: Resultado completo (JSON)
         if: always()
@@ -171,10 +177,11 @@ jobs:
           DURACION: ${{ inputs.duracion }}
           WORKERS: ${{ inputs.workers }}
           POOL_MAX: ${{ inputs.pool_max }}
+          HISTORICO: ${{ inputs.historico }}
         run: >-
           uv run python -m tests.carga.ejecutar --parte real
           --usuarios "$USUARIOS" --duracion "$DURACION" --workers "$WORKERS" --pool-max "$POOL_MAX"
-          --salida resultado-real.json --resumen-md "$GITHUB_STEP_SUMMARY"
+          --historico "$HISTORICO" --salida resultado-real.json --resumen-md "$GITHUB_STEP_SUMMARY"
       - name: Resultado completo (JSON)
         if: always()
         run: cat resultado-real.json || true
