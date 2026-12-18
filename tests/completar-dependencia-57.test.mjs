@@ -356,4 +356,21 @@ for (const completa of [false, true]) {
   await d.close();
 }
 
+// Validador del PR #210: si la auditoría no registra el cambio (función audit_trigger alterada, con los mismos cinco
+// disparadores y la cadena íntegra), el 57 debe deshacerlo todo. Sin esta prueba, quitar la comprobación de la auditoría
+// (57, paso 4) no se detectaba.
+{
+  const d = await base();
+  await d.exec(
+    `create or replace function public.audit_trigger() returns trigger language plpgsql as $f$ begin return coalesce(new, old); end $f$`
+  );
+  const f = await todo(d);
+  ok(
+    /La auditoría no registró exactamente un cambio de dependencia/.test(await falla(d, SCRIPT)),
+    'si la auditoría no registra el cambio, se deshace todo'
+  );
+  eq(await todo(d), f, 'y no cambió nada');
+  await d.close();
+}
+
 console.log(`OK script 57 (completar la dependencia de hallazgos validados): ${n} verificaciones`);
