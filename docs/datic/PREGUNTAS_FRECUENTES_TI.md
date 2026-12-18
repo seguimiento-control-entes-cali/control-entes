@@ -274,8 +274,8 @@ llama a ningún servicio de inteligencia artificial (ninguna librería de IA en 
 pruebas, **otro** agente lo valida repitiendo las pruebas y buscando errores, y un auditor revisa cada bloque como lo haría
 DATIC; ningún agente da por válido su propio trabajo. La cadena de control de cada cambio: implementador en una rama → validador
 distinto (repite pruebas y prueba mutaciones) → pruebas obligatorias de GitHub → auditor DATIC → base de prueba antes de
-producción → todo queda en GitHub. Cifra de agentes: **204 agentes al 9-dic-2026** (conteo con el método de
-`REGISTRO_AGENTES.md`: 158 con Opus, 39 con Sonnet y 7 consultas web con Haiku); la cifra es un mínimo. Las decisiones, los
+producción → todo queda en GitHub. Cifra de agentes: **270 agentes al 17-dic-2026** (conteo con el método de
+`REGISTRO_AGENTES.md`: 95 implementadores, 117 validadores y 58 de análisis, diseño, auditoría y documentos; 214 con Opus, 49 con Sonnet y 7 consultas web con Haiku); la cifra es un mínimo. Las decisiones, los
 cambios en Supabase y la publicación los aprueba la responsable. Todo el historial está en el repositorio.
 
 **¿Qué datos de producción vio la herramienta?** Con autorización de la responsable, el conector de

@@ -30,7 +30,9 @@ copia externa de GitHub descarga el archivo completo y `scripts/restaurar-respal
 
 **Registro de descargas (tabla `descargas`, script 53).** Entra en la copia con `supabase/56_copia_incluye_descargas.sql` y la
 función `respaldo` de esa misma versión. Mientras no estén los dos, la copia diaria sigue saliendo sin esa tabla (cada descarga
-queda además en la auditoría, que sí se copia). **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
+queda además en la auditoría, que sí se copia). **Estado:** los dos están en producción (`docs/backend/EJECUCION_SCRIPT_56.md`);
+la copia automática del 17-dic-2026 a las 11 p. m. (`respaldo_2026-12-17_2300.json.gz`, 416 KB) salió cifrada, con `descargas`
+en el conteo (0 filas) y sin el aviso «Copia SIN descargas». **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
 
 1. `supabase/consultas/lectura_previa_56.sql`: debe decir `antes del 56`, `true` y `descargas`.
 2. `supabase/56_copia_incluye_descargas.sql`: las cuatro columnas en `true`. Con la función anterior nada cambia todavía.
