@@ -53,7 +53,7 @@
 | Salida a internet | Para instalar: sí (ghcr.io o PyPI). En funcionamiento: solo si se enciende algún modo `supabase`/`jwks` (llama a `https://<proyecto>.supabase.co`) o si la base está fuera del servidor. Con todo apagado no sale a ninguna parte.              |
 | Base de datos     | PostgreSQL con los scripts de `supabase/` y el rol `ce_app` (`supabase/37_rol_aplicacion.sql`). El pool abre por defecto de 1 a 10 conexiones (`core/bd.py:86-87`), ajustable con `CE_BD_POOL_MIN` y `CE_BD_POOL_MAX` (AD-38, `core/config.py:58-67`; ver la tabla de variables), sin caché de sentencias preparadas (`core/bd.py:104`, para el pooler). |
 | Camino con Docker | Docker Engine o equivalente. Versión mínima: por verificar.                                                                                                                                                                                    |
-| Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.14 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
+| Camino sin Docker | Python 3.12 (`pyproject.toml:5`) y `uv` 0.13.17 (las versiones con las que se probó; `Dockerfile:10`).                                                                                                                                         |
 | Hora del servidor | Con la hora correcta (NTP): la validación del token mira vencimiento y emisión. Los registros salen en UTC.                                                                                                                                   |
 
 ## 3. Variables de entorno

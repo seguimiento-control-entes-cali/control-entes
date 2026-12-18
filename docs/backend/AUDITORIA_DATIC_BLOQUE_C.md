@@ -131,7 +131,7 @@ dice qué pasó después. Cada cierre se comprobó leyendo `main` 156b004 en esa
 | AD-37 y AD-8 | Cerrados (PR #139) | `core/cabeceras_seguridad.py:34` (`Cache-Control: no-store`); `main.py:240-241`; `backend/Dockerfile:41` (`--no-server-header`) |
 | AD-41 | Cerrado (PR #139) | `core/errores.py:83-89` (404 y 405 en español) |
 | AD-32 | Cerrado (PR #140, validado: `VALIDACION_PR_140.md`) | `core/contrato_openapi.py`; `main.py:258`; `backend/openapi.json`: 401 y 403 declarados en 84 de 86 operaciones, esquema `bearerAuth` (conteo con node) |
-| AD-35 | Cerrado (PR #140) | `core/contexto_bd.py:96-97` (`pg_try_advisory_xact_lock`, espacio 7270). Pendiente aparte: el mismo candado dentro de `cargar_historico` para la carga que hace la 3.0 directo → script 58 (`docs/backend/SCRIPT_58.md`; por ejecutar en Supabase) |
+| AD-35 | Cerrado (PR #140) | `core/contexto_bd.py:96-97` (`pg_try_advisory_xact_lock`, espacio 7270). Pendiente aparte: el mismo candado dentro de `cargar_historico` para la carga que hace la 3.0 directo → script 58 (`docs/backend/SCRIPT_58.md`; ejecutado en prueba y producción el 18-dic-2026, `docs/backend/EJECUCION_SCRIPT_58.md`) |
 | AD-38 | Cerrado (PR #140) | `core/config.py:58-67`, `:195-199`; `main.py:140` |
 | AD-33, AD-34, AD-36, AD-40 | Corregidos el 16-dic-2026 (PR #194, validado) | `DISENO_BACKEND.md` §26: `shared/fechas.py`, `core/datos_y_archivo.py`, `core/limite_peticiones.py`, rutas en `backend/openapi.json` |
 | AD-39 | Procedimiento escrito (16-dic-2026, validado en el PR #194); falta decidir si se borra | `INSTALACION_SERVIDOR.md` §8.1 |
