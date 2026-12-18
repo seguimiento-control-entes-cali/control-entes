@@ -3,7 +3,6 @@
 `supabase/57_completar_dependencia_hallazgos.sql` · lectura previa `supabase/consultas/lectura_previa_57.sql` · reversa
 `supabase/consultas/deshacer_57.sql` · prueba `tests/completar-dependencia-57.test.mjs` (PGlite). **Validado ([VALIDACION_PR_210.md](VALIDACION_PR_210.md)) y ejecutado en prueba y producción el 18-dic-2026 ([EJECUCION_SCRIPT_57.md](EJECUCION_SCRIPT_57.md)).**
 
-
 ## Qué hace
 
 Es el primer script que **cambia datos** de la base en uso y no su estructura. A cada hallazgo que cumpla las dos condiciones le
