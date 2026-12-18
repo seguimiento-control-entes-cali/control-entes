@@ -270,8 +270,8 @@ número, el cifrado ni la huella y la cadena queda íntegra; la copia cifrada se
 **Observación para la 3.0:** Actividad mostraría los dos campos nuevos con su nombre técnico («telefono_cifrado: [protegido] → [protegido]»;
 `frontend/src/dominio/actividad.ts:90-107`). No daña nada; conviene ocultarlos ahí antes de C5.
 
-**Por verificar en Supabase** (la prueba simula Vault): que `postgres` pueda leer `vault.decrypted_secrets` **desde una función**. Lo demás ya se
-leyó en las dos bases (sección siguiente).
+**Comprobado en Supabase el 18-dic-2026** (la prueba simula Vault): `postgres` lee la clave de Vault **desde una función**; la verificación
+`descifrado_coincide_con_la_columna` salió true en las dos bases (`EJECUCION_SCRIPT_42.md`). Lo demás se leyó antes en las dos bases (sección siguiente).
 
 ## Lectura previa en las dos bases (16-dic-2026, 2:40 a. m., solo lectura)
 
