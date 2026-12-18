@@ -28,7 +28,7 @@ por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con
 | Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 54 scripts numerados (01 a 56, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada   |
 | Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
-La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **204 agentes al 9-dic-2026**
+La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **270 agentes al 17-dic-2026**
 (implementadores, validadores y de análisis), con cada cambio validado por un agente distinto del que lo hizo.
 
 ## 3. Seguridad, calidad y pruebas

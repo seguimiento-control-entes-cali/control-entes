@@ -127,9 +127,9 @@
   desarrolló con IA, pero al funcionar no usa IA** (búsqueda sin usos en `frontend/src`, `src/js`, `backend/src` y `supabase/`;
   `GOBIERNO_Y_OPERACION.md` §11).
 - **Contenido:** cadena de control: implementador en una rama → validador distinto (pruebas y mutaciones) → pruebas
-  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **204 agentes al 9-dic-2026**
-  (conteo con el método de `REGISTRO_AGENTES.md`: 158 con Opus, 39 con Sonnet y 7 consultas web con Haiku); más el
-  coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 140 PR, 138 unidos, 1 abierto y 1 cerrado
+  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **270 agentes al 17-dic-2026**
+  (conteo con el método de `REGISTRO_AGENTES.md`: 95 implementadores, 117 validadores y 58 de análisis, diseño, auditoría
+  y documentos; 214 con Opus, 49 con Sonnet y 7 consultas web con Haiku); más el coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 140 PR, 138 unidos, 1 abierto y 1 cerrado
   sin unir (API de GitHub, 8-dic-2026 14:33 UTC; actualizar antes de la cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2
   o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
@@ -177,4 +177,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio)                                                                                                    | §8.1                      |
 | ¿Qué pasa si Supabase falla?            | Copia externa cifrada semanal y restauración probada; falta acordar tiempos                                                                                                                                   | §7, §9 punto 5            |
 | ¿Se puede instalar en casa?             | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6          |
-| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 204 agentes al 9-dic-2026. Al funcionar no usa IA                                       | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 270 agentes al 17-dic-2026. Al funcionar no usa IA                                      | §6; `REGISTRO_AGENTES.md` |
