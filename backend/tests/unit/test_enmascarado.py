@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from collections.abc import Iterator
@@ -31,7 +32,7 @@ from control_entes.modules.catalogos.dominio.modelos import Dependencia
 from control_entes.modules.directorio.api import rutas as rutas_directorio
 from control_entes.modules.directorio.dominio.modelos import Responsable
 from control_entes.modules.historico.api import rutas as rutas_historico
-from control_entes.modules.historico.dominio.modelos import RadicadoHistorico, Radicados
+from control_entes.modules.historico.dominio.modelos import RadicadoHistorico, Radicados, TramoJson, radicados_en_json
 from control_entes.modules.requerimientos.api import rutas as rutas_requerimientos
 from control_entes.modules.requerimientos.dominio.modelos import Requerimiento
 from control_entes.shared import enmascarado
@@ -268,6 +269,18 @@ def _requerimiento(asunto: str) -> Requerimiento:
     return Requerimiento(**campos)
 
 
+@pytest.mark.parametrize("rol", [*list(Rol), None])
+@pytest.mark.parametrize("politica", [POLITICA_PARIDAD_HOY, POLITICA_P09_RECOMENDADA, PoliticaAsunto("vacia", {})])
+def test_entrega_completo_es_verdadero_solo_si_asunto_para_no_cambia_nada(
+    politica: PoliticaAsunto, rol: Rol | None
+) -> None:
+    """La lista armada en la base (rendimiento ×100) solo se usa si ``entrega_completo``; debe coincidir con que
+    ``asunto_para`` devuelva el asunto tal cual para ese rol y esa ruta."""
+    for ruta in RutaAsunto:
+        sin_cambios = politica.asunto_para(ruta, rol, ASUNTO) == ASUNTO
+        assert politica.entrega_completo(ruta, rol) is sin_cambios, (ruta, rol)
+
+
 @pytest.mark.parametrize("politica", [POLITICA_PARIDAD_HOY, POLITICA_P09_RECOMENDADA, PoliticaAsunto("vacia", {})])
 @pytest.mark.parametrize("rol", list(Rol))
 def test_las_rutas_con_asunto_usan_la_politica_vigente(
@@ -281,6 +294,10 @@ def test_las_rutas_con_asunto_usan_la_politica_vigente(
     cliente, tokens = cliente_y_tokens
     monkeypatch.setattr(enmascarado, "POLITICA_ASUNTO_VIGENTE", politica)
     _reemplazar(monkeypatch, rutas_historico, "radicados", Radicados(filas=[_radicado(ASUNTO)], corte="2026-12-01"))
+    # Sin asunto que ocultar la ruta usa la lista armada en la base (rendimiento ×100): el mismo radicado, en JSON.
+    fila = json.dumps(dataclasses.asdict(_radicado(ASUNTO)), ensure_ascii=False, separators=(",", ":"))
+    armada = radicados_en_json([TramoJson(texto=fila, max_recibo=None, max_respuesta="2026-12-01")])
+    _reemplazar(monkeypatch, rutas_historico, "radicados_json", armada)
     _reemplazar(monkeypatch, rutas_requerimientos, "lista", [_requerimiento(ASUNTO)])
     esperado = ASUNTO if politica.completo else ASUNTO_OCULTO
     r = cliente.get("/api/v1/historico/radicados", headers=tokens[rol])

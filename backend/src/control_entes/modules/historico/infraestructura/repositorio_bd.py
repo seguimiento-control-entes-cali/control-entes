@@ -39,8 +39,11 @@ from control_entes.modules.historico.dominio.modelos import (
     MENSAJES_DE_RESTRICCION,
     Carga,
     CierreApp,
+    FilaConCierreJson,
     FilaHistoricoBd,
+    PiezaJson,
     ResultadoCarga,
+    TramoJson,
     carga_como_json,
     resultado_desde_json,
 )
@@ -55,6 +58,51 @@ _SQL_HISTORICO: Final = (
 _SQL_CIERRES: Final = (
     "select r.hist_key, r.orfeo_salida, r.fecha_cierre from public.requerimientos r"
     " where r.hist_key is not null and r.estado = 'cerrado' order by r.id"
+)
+# Lectura armada en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md): la MISMA lectura que _SQL_HISTORICO y
+# _SQL_CIERRES (las mismas filas por hist_read y req_read, el mismo orden por id), pero cada fila sale ya como el JSON
+# de RadicadoHistorico (``desde_base_de_datos``: i = posición, ente vacío o nulo = «—», niv nulo = vacío, resp y opo
+# como números) y las filas seguidas sin cierre se unen en un solo texto. Las filas con un cierre de la app que aplica
+# (llave hist_key igual a la de ``llave_radicado`` y oportunidad «Sin respuesta (vencida)» o «Pendiente en término»,
+# como ``aplicar_cierres``) salen sueltas, en su lugar, para que Python les aplique ``aplicar_cierre`` (días hábiles).
+# Orden: tramo k = filas sin cierre después del k-ésimo cierre; el cierre k va antes de su tramo.
+_SQL_HISTORICO_JSON: Final = (
+    "with b as (select h.id as hid, row_number() over (order by h.id) - 1 as pos, h.vigencia, h.radicacion_ente,"
+    " h.ente, h.orfeo_entrada, h.fecha_recibo, h.organismo, h.tipo_organismo, h.asunto, h.termino_dias_habiles,"
+    " h.fecha_maxima, h.orfeo_respuesta, h.fecha_respuesta, h.respondio, h.oportunidad, h.retraso_dias_habiles,"
+    " h.dias_habiles_responder, r.orfeo_salida, r.fecha_cierre,"
+    " (r.hist_key is not null and h.oportunidad in ('Sin respuesta (vencida)', 'Pendiente en término')) as cierra"
+    " from public.historico_requerimientos h left join public.requerimientos r on r.estado = 'cerrado'"
+    " and r.hist_key = h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|'"
+    " || coalesce(h.radicacion_ente, '') || '|' || h.organismo),"
+    " f as (select hid, cierra, orfeo_salida, fecha_cierre, fecha_recibo, fecha_respuesta,"
+    " sum(case when cierra then 1 else 0 end) over (order by hid) as tramo,"
+    " '{\"i\":' || pos || ',\"v\":' || vigencia"
+    " || ',\"rad\":' || coalesce(to_jsonb(radicacion_ente)::text, 'null')"
+    " || ',\"ente\":' || to_jsonb(coalesce(nullif(ente, ''), '—'))::text"
+    " || ',\"orfE\":' || coalesce(to_jsonb(orfeo_entrada)::text, 'null')"
+    " || ',\"rec\":' || coalesce(to_jsonb(to_char(fecha_recibo, 'YYYY-MM-DD'))::text, 'null')"
+    " || ',\"org\":' || to_jsonb(organismo)::text"
+    " || ',\"niv\":' || to_jsonb(coalesce(tipo_organismo, ''))::text"
+    " || ',\"asu\":' || coalesce(to_jsonb(asunto)::text, 'null')"
+    " || ',\"term\":' || coalesce(termino_dias_habiles::text, 'null')"
+    " || ',\"fmax\":' || coalesce(to_jsonb(to_char(fecha_maxima, 'YYYY-MM-DD'))::text, 'null')"
+    " || ',\"orfR\":' || coalesce(to_jsonb(orfeo_respuesta)::text, 'null')"
+    " || ',\"fresp\":' || coalesce(to_jsonb(to_char(fecha_respuesta, 'YYYY-MM-DD'))::text, 'null')"
+    " || ',\"resp\":' || case respondio when 'Sí' then '1' when 'No' then '0' else '2' end"
+    " || ',\"opo\":' || case oportunidad when 'Tardía' then '1' when 'Sin respuesta (vencida)' then '2'"
+    " when 'Pendiente en término' then '3' when 'Respondida (sin fecha para medir)' then '4'"
+    " when 'No requiere respuesta' then '5' else '0' end"
+    " || ',\"ret\":' || coalesce(retraso_dias_habiles::text, 'null')"
+    " || ',\"tiem\":' || coalesce(dias_habiles_responder::text, 'null')"
+    " || ',\"cerradaApp\":false}' as fila from b)"
+    " select tramo, false as es_cierre, string_agg(fila, ',' order by hid) as texto,"
+    " to_char(max(fecha_recibo), 'YYYY-MM-DD') as max_recibo,"
+    " to_char(max(fecha_respuesta), 'YYYY-MM-DD') as max_respuesta,"
+    " null::text as orfeo, null::text as cierre from f where not cierra group by tramo"
+    " union all select tramo, true, fila, null, null, coalesce(orfeo_salida, ''),"
+    " coalesce(to_char(fecha_cierre, 'YYYY-MM-DD'), '') from f where cierra"
+    " order by 1, 2 desc"
 )
 _SQL_CARGAR: Final = "select public.cargar_historico($1::jsonb)::text as resultado"
 MENSAJE_CARGA_EN_CURSO: Final = "Hay otra carga del Excel de control en curso; intente de nuevo en unos segundos."
@@ -115,6 +163,19 @@ class RepositorioHistoricoBd:
                 for c in cierres
             ],
         )
+
+    async def leer_json(self) -> list[PiezaJson]:
+        """La misma lectura que ``leer``, armada en la base (una sola consulta; ver ``_SQL_HISTORICO_JSON``)."""
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            filas = await bd.fetch(_SQL_HISTORICO_JSON)
+        return [
+            FilaConCierreJson(texto=str(f["texto"]), orfeo_salida=str(f["orfeo"]), fecha_cierre=str(f["cierre"]))
+            if f["es_cierre"]
+            else TramoJson(
+                texto=str(f["texto"]), max_recibo=_texto(f["max_recibo"]), max_respuesta=_texto(f["max_respuesta"])
+            )
+            for f in filas
+        ]
 
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         parametro = json.dumps(carga_como_json(carga), ensure_ascii=False)

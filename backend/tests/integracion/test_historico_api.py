@@ -43,6 +43,7 @@ from control_entes.modules.historico.infraestructura.repositorio_bd import (
     MENSAJE_CARGA_EN_CURSO,
     RepositorioHistoricoBd,
 )
+from control_entes.shared import enmascarado
 from control_entes.shared.errores import DatosRechazados
 from tests.ayudas import VerificadorSimulado, cabecera, token_de
 from tests.conftest import config_de_prueba
@@ -696,3 +697,128 @@ async def test_script58_la_carga_directa_como_la_3_0_respeta_el_candado_de_otra_
         await otra.close()
     assert await _filas_de_vig(e) == 3
     assert await _candados_de_la_carga(e) == 0
+
+
+# --- Rendimiento ×100 (docs/backend/RENDIMIENTO_X100.md): la lista armada en la base es IGUAL a la de Python ----------
+
+
+async def _cargar_casos_borde(e: Entorno) -> None:
+    """Filas con todo lo que ``desde_base_de_datos`` transforma (nulos, vacíos, cada oportunidad, «Respondió» nulo,
+    textos con comillas, barras, saltos de línea, tildes y emoji) y cierres de la app que aplican y que no aplican,
+    intercalados (para que la base parta la lista en varios tramos)."""
+    abierto = {
+        "vigencia": 2026,
+        "fecha_recibo": "2026-10-01",
+        "fecha_maxima": "2026-10-22",
+        "oportunidad": ABIERTO,
+        "respondio": "No",
+        "fecha_respuesta": None,
+        "dias_habiles_responder": None,
+    }
+    raro = 'PRUEBA «comillas» "dobles" \\ barra\nsalto\ttab é ñ — 😀 cel 3001234567 cédula 1.234.567'
+    filas = [
+        _fila(e.nombre_a, "X-1", vigencia=2026, asunto=raro),
+        _fila(e.nombre_a, "X-2", **abierto),  # cierre que aplica (sin respuesta)
+        _fila(e.nombre_b, "X-3", vigencia=2026, oportunidad="Tardía", tardia="Sí", retraso_dias_habiles=4),
+        _fila(e.nombre_a, "X-4", **{**abierto, "oportunidad": "Pendiente en término"}),  # cierre que aplica
+        _fila(e.nombre_a, "X-5", vigencia=2026, oportunidad="No requiere respuesta", respondio="No aplica"),
+        _fila(e.nombre_b, "X-6", **abierto),  # cierre que aplica (dependencia B)
+        _fila(e.nombre_a, "X-7", vigencia=2026, oportunidad="Respondida (sin fecha para medir)", asunto=None),
+        _fila(e.nombre_a, "X-8", **abierto),  # queda abierto en la app: no es un cierre
+        _fila(e.nombre_b, "X-9", vigencia=2026, fecha_recibo=None, fecha_maxima=None, fecha_respuesta=None),
+    ]
+    r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas, vigencias=[2026]))
+    assert r.status_code == 200, r.text
+    for rad, orfeo, cierre, organismo in (
+        ("X-2", "2026000000201", date(2026, 10, 20), e.nombre_a),
+        ("X-4", "2026000000202", date(2026, 11, 5), e.nombre_a),
+        ("X-6", "2026000000203", date(2026, 12, 1), e.nombre_b),
+    ):
+        await e.admin.execute(  # como el SQL Editor (sin usuario), solo para la prueba
+            "update public.requerimientos set estado = 'cerrado', orfeo_salida = $2, fecha_cierre = $3"
+            " where hist_key = $1",
+            f"2026||{rad}|{organismo}",
+            orfeo,
+            cierre,
+        )
+    # Lo que la carga no deja escribir pero la tabla admite (filas viejas o editadas a mano): ente vacío y nulo,
+    # tipo de organismo nulo y «Respondió» nulo.
+    await e.admin.execute(
+        "update public.historico_requerimientos set ente = '' where vigencia = 2026 and radicacion_ente = 'X-1'"
+    )
+    await e.admin.execute(
+        "update public.historico_requerimientos set ente = null, tipo_organismo = null, respondio = null"
+        " where vigencia = 2026 and radicacion_ente in ('X-5', 'X-9')"
+    )
+    # Un cierre de la app sobre una fila que ya estaba «A tiempo»: NO se aplica (aplicar_cierres)
+    await e.admin.execute(
+        "update public.requerimientos set estado = 'cerrado', orfeo_salida = '2026000000299', fecha_cierre = $2"
+        " where hist_key = $1",
+        f"2026||X-8|{e.nombre_a}",
+        date(2026, 12, 10),
+    )
+    await e.admin.execute(
+        "update public.historico_requerimientos set oportunidad = 'A tiempo'"
+        " where vigencia = 2026 and radicacion_ente = 'X-8'"
+    )
+
+
+def _pares(cuerpo: bytes) -> Any:
+    """El JSON con el ORDEN de las claves (para comparar también el orden, no solo el contenido)."""
+    return json.loads(cuerpo, object_pairs_hook=list)
+
+
+async def test_x100_la_lista_armada_en_la_base_es_igual_a_la_de_python_para_cada_rol(
+    entorno: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    e = entorno
+    await _cargar_casos_borde(e)
+    rapidas: dict[str, bytes] = {}
+    for clave in ("admin", "alcalde", "ci", "secA", "enlA", "secB"):
+        r = await e.cliente.get(f"{API}/radicados", headers=e.h(clave))
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"] == "application/json"
+        rapidas[clave] = r.content
+    # El camino de antes (fila por fila en Python), con el mismo asunto completo
+    monkeypatch.setattr(enmascarado.PoliticaAsunto, "entrega_completo", lambda *_: False)
+    for clave, rapida in rapidas.items():
+        lenta = await e.cliente.get(f"{API}/radicados", headers=e.h(clave))
+        assert lenta.status_code == 200, lenta.text
+        assert _pares(rapida) == _pares(lenta.content), clave
+    supervision = json.loads(rapidas["admin"])
+    por_rad = {f["rad"]: f for f in supervision["filas"] if f["v"] == 2026}
+    assert {r for r, f in por_rad.items() if f["cerradaApp"]} == {"X-2", "X-4", "X-6"}
+    assert por_rad["X-8"]["cerradaApp"] is False
+    assert por_rad["X-1"]["ente"] == "—"
+    assert por_rad["X-1"]["asu"].startswith('PRUEBA «comillas» "dobles" \\ barra\nsalto\ttab é ñ — 😀')
+    assert (por_rad["X-5"]["ente"], por_rad["X-5"]["niv"], por_rad["X-5"]["resp"]) == ("—", "", 2)
+    assert por_rad["X-7"]["asu"] is None
+    assert supervision["corte"] == "2026-12-01"
+
+
+async def test_x100_sin_filas_visibles_la_lista_armada_es_vacia(entorno: Entorno) -> None:
+    e = entorno
+    await e.admin.execute("delete from public.historico_requerimientos")
+    r = await e.cliente.get(f"{API}/radicados", headers=e.h("admin"))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"filas": [], "corte": ""}
+
+
+async def test_x100_si_hay_asunto_que_ocultar_se_usa_el_camino_fila_por_fila(
+    entorno: Entorno, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """La lista armada en la base solo vale sin asunto que ocultar: con una política que oculta (P-09), la ruta vuelve
+    al camino de Python y el asunto sale con ``ocultar_datos_personales``."""
+    e = entorno
+    await _cargar_casos_borde(e)
+    oculta = enmascarado.PoliticaAsunto(nombre="oculta", completo={})
+    monkeypatch.setattr(enmascarado, "POLITICA_ASUNTO_VIGENTE", oculta)
+    cuerpo = (await e.cliente.get(f"{API}/radicados", headers=e.h("admin"))).json()
+    crudo = str(
+        await e.admin.fetchval(
+            "select asunto from public.historico_requerimientos where vigencia = 2026 and radicacion_ente = 'X-1'"
+        )
+    )
+    x1 = next(f for f in cuerpo["filas"] if f["rad"] == "X-1" and f["v"] == 2026)
+    assert x1["asu"] == enmascarado.ocultar_datos_personales(crudo)
+    assert x1["asu"] != crudo

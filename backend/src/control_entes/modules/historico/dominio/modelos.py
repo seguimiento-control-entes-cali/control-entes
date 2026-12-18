@@ -13,7 +13,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import json
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Final, Protocol
 
@@ -190,6 +191,62 @@ def radicados_con_cierres(lista: list[FilaHistoricoBd], cierres: list[CierreApp]
     return Radicados(filas=filas, corte=fecha_de_corte(filas))
 
 
+# --- Lectura armada en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md) ---------------------------------
+# Con 365 100 filas (volumen ×100 de B-44) armar ``RadicadoHistorico`` y el modelo de la respuesta fila por fila en
+# Python costaba 6,7 s por petición de supervisión, con el bucle de eventos bloqueado: toda la copia del backend se
+# detenía. Ahora la base entrega la lista YA en JSON, en tramos, con ``desde_base_de_datos`` hecho en SQL
+# (``infraestructura/repositorio_bd.py``); aquí solo se aplican los cierres de la app (pocos) con ``aplicar_cierre`` y
+# se calcula la fecha de corte. El resultado es el MISMO ``{filas, corte}`` (lo comprueba
+# ``tests/integracion/test_historico_json_en_bd.py`` contra ``radicados_con_cierres``).
+
+
+@dataclass(frozen=True, slots=True)
+class TramoJson:
+    """Filas seguidas SIN cierre de la app, ya en JSON y separadas por comas (sin corchetes), con las fechas más
+    recientes de recibo y de respuesta del tramo (``AAAA-MM-DD`` o ``None``)."""
+
+    texto: str
+    max_recibo: str | None
+    max_respuesta: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class FilaConCierreJson:
+    """Una fila en JSON (como la armó la base, ``cerradaApp`` falso) a la que se le aplica un cierre de la app."""
+
+    texto: str
+    orfeo_salida: str
+    fecha_cierre: str
+
+
+PiezaJson = TramoJson | FilaConCierreJson
+
+
+def _fila_con_cierre(pieza: FilaConCierreJson) -> RadicadoHistorico:
+    r = RadicadoHistorico(**json.loads(pieza.texto))
+    return aplicar_cierre(r, pieza.fecha_cierre[:10], pieza.orfeo_salida)
+
+
+def radicados_en_json(piezas: list[PiezaJson]) -> bytes:
+    """``{"filas": [...], "corte": "..."}`` en UTF-8, igual a ``radicados_con_cierres`` serializado: las piezas
+    llegan en el orden de ``historico_requerimientos.id``; los tramos van tal cual y cada fila con cierre se rehace
+    con ``aplicar_cierre``. La fecha de corte es la más reciente entre recibos y respuestas (``fecha_de_corte``)."""
+    partes: list[bytes] = []
+    fechas: list[str] = []
+    for pieza in piezas:
+        if isinstance(pieza, TramoJson):
+            partes.append(pieza.texto.encode("utf-8"))
+            fechas += [d for d in (pieza.max_recibo, pieza.max_respuesta) if d]
+        else:
+            r = _fila_con_cierre(pieza)
+            partes.append(json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            fechas += [d for d in (r.fresp, r.rec) if d]
+    corte = max(fechas, default="")[:10]
+    return b"".join(
+        (b'{"filas":[', b",".join(partes), b'],"corte":', json.dumps(corte, ensure_ascii=False).encode("utf-8"), b"}")
+    )
+
+
 # --- Carga del Excel de control ---------------------------------------------------------------------------------------
 
 
@@ -309,5 +366,7 @@ class RepositorioHistorico(Protocol):
     """Lo que el caso de uso necesita de la base; la implementación actúa SIEMPRE como el usuario de la sesión."""
 
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
+
+    async def leer_json(self) -> list[PiezaJson]: ...
 
     async def cargar(self, carga: Carga) -> ResultadoCarga: ...

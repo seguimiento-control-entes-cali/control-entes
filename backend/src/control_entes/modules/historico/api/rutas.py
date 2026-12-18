@@ -26,7 +26,7 @@ import re
 from datetime import date
 from typing import Annotated, Final
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from control_entes.core.errores import Codigo, ErrorApi
@@ -177,7 +177,13 @@ def _limitador(request: Request) -> LimitadorFrecuencia:
 )
 async def radicados(
     request: Request, contexto: Annotated[ContextoAcceso, acceso_cualquier_rol()]
-) -> RadicadosRespuesta:
+) -> RadicadosRespuesta | Response:
+    ruta_asunto = enmascarado.RutaAsunto.HISTORICO_RADICADOS
+    if enmascarado.POLITICA_ASUNTO_VIGENTE.entrega_completo(ruta_asunto, contexto.rol):
+        # Rendimiento ×100 (docs/backend/RENDIMIENTO_X100.md): sin asunto que ocultar, la base arma el JSON y aquí no
+        # se recorre fila por fila (con 365 100 filas eso bloqueaba la copia del backend 6,7 s). Mismo contenido.
+        cuerpo = await casos.radicados_json(_repositorio(request, contexto))
+        return Response(content=cuerpo, media_type="application/json")
     resultado = await casos.radicados(_repositorio(request, contexto))
     return RadicadosRespuesta(
         filas=[
@@ -190,9 +196,7 @@ async def radicados(
                 rec=r.rec,
                 org=r.org,
                 niv=r.niv,
-                asu=enmascarado.POLITICA_ASUNTO_VIGENTE.asunto_para(
-                    enmascarado.RutaAsunto.HISTORICO_RADICADOS, contexto.rol, r.asu
-                ),
+                asu=enmascarado.POLITICA_ASUNTO_VIGENTE.asunto_para(ruta_asunto, contexto.rol, r.asu),
                 term=r.term,
                 fmax=r.fmax,
                 orfR=r.orfR,

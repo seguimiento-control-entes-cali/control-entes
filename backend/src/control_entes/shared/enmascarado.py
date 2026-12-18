@@ -184,6 +184,12 @@ class PoliticaAsunto:
             return valor
         return ocultar_datos_personales(valor)
 
+    def entrega_completo(self, ruta: RutaAsunto, rol: str | None) -> bool:
+        """``True`` si ese rol recibe el asunto SIN cambios en esa ruta (``asunto_para`` sería la identidad). Lo usan
+        las rutas que arman su respuesta en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md): solo cuando
+        no hay nada que ocultar pueden saltarse el paso fila por fila."""
+        return rol is not None and rol in self.completo.get(ruta.value, frozenset())
+
     def asunto_texto_para(self, ruta: RutaAsunto, rol: str | None, valor: str) -> str:
         """Igual que ``asunto_para`` para columnas ``not null``."""
         resultado = self.asunto_para(ruta, rol, valor)

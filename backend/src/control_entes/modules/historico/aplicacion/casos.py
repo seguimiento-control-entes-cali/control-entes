@@ -10,6 +10,7 @@ from control_entes.modules.historico.dominio.modelos import (
     RepositorioHistorico,
     ResultadoCarga,
     radicados_con_cierres,
+    radicados_en_json,
 )
 
 
@@ -18,6 +19,12 @@ async def radicados(repositorio: RepositorioHistorico) -> Radicados:
     (``frontend/src/datos/supabase/index.ts:530-560``)."""
     filas, cierres = await repositorio.leer()
     return radicados_con_cierres(filas, cierres)
+
+
+async def radicados_json(repositorio: RepositorioHistorico) -> bytes:
+    """Lo mismo que ``radicados`` ya serializado (``{filas, corte}`` en UTF-8), armado en la base: para listas grandes
+    (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md). Solo vale cuando no hay asunto que ocultar."""
+    return radicados_en_json(await repositorio.leer_json())
 
 
 async def cargar(repositorio: RepositorioHistorico, carga: Carga) -> ResultadoCarga:
