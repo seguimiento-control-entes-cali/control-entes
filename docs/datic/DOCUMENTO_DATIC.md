@@ -461,7 +461,7 @@ Dependencias de **desarrollo** (no van en la app):
 | Vitest | 4.1.12 | Pruebas | MIT | `frontend/package.json:51` |
 | Testing Library (dom 10.4.0, react 16.3.0) y jsdom 26.1.0 | — | Pruebas de pantallas | MIT | `frontend/package.json:36-37`, `:45` |
 | PGlite | 0.5.15 | PostgreSQL dentro de Node, para pruebas de la base | Apache 2.0 | `frontend/package.json:34` |
-| ESLint 9.29.0 con @eslint/js 9.29.0, typescript-eslint 8.34.1, eslint-plugin-boundaries 5.0.1, eslint-plugin-react-hooks 5.2.0, globals 16.2.0 | — | Revisión de código y de capas | MIT (todos, según `frontend/package-lock.json`) | `frontend/package.json:35`, `:41-44`, `:48` |
+| ESLint 9.29.0 con @eslint/js 9.29.0, typescript-eslint 8.34.1, eslint-plugin-boundaries 7.4.5, eslint-plugin-react-hooks 5.2.0, globals 16.2.0 | — | Revisión de código y de capas | MIT (todos, según `frontend/package-lock.json`) | `frontend/package.json:35`, `:41-44`, `:48` |
 | Prettier | 3.3.3 | Formato | MIT | `frontend/package.json:46` |
 | @types/react 18.3.23, @types/react-dom 18.3.7 | — | Tipos | MIT (según `frontend/package-lock.json`) | `frontend/package.json:38-39` |
 

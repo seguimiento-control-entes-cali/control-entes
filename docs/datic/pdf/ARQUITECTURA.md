@@ -78,7 +78,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `vite-plugin-pwa`                   | 2.0.0                            | App instalable que abre sin conexión                              |
 | SheetJS (`xlsx`) · pdf.js           | 0.20.3 · 3.11.174 (en `vendor/`) | Excel; lectura del informe final en PDF                           |
 | Vitest · PGlite                     | 4.1.12 · 0.5.15                  | Pruebas; PostgreSQL en memoria para tipos y huella                |
-| ESLint + `eslint-plugin-boundaries` | 9.29.0 · 5.0.1                   | Hace cumplir las capas                                            |
+| ESLint + `eslint-plugin-boundaries` | 9.29.0 · 7.4.5                   | Hace cumplir las capas                                            |
 | Node.js                             | ≥ 20 (integración continua: 22)  | —                                                                 |
 
 ### 2.2 Base de datos y servicios (Supabase)
