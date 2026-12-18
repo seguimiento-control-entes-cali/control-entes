@@ -97,7 +97,8 @@ confirma con la lectura previa (se_completarian = 0, huellas de estados y accion
 3. Ejecutar el 57 completo y revisar la verificación.
 4. Repetir el 57: no cambia nada (`completados` null) y la lectura previa da lo mismo.
 5. **Producción**: lectura previa. Debe decir `se_completarian` = 5 y la consulta (2) los 5 con «lo completa» y su dependencia
-   (16-dic: 3, 28, 7, 22 y 22). Anotar `huella_estados`, `huella_acciones` y las filas de auditoría. Si algo difiere, detenerse.
+   (16-dic: 3, 28, 7, 22 y 22), con `dependencia_activa` = true y el plan de cada uno (el 57 también completa hallazgos de
+   planes cerrados; en producción, el 16-dic, los 3 planes estaban en ejecución). Anotar `huella_estados`, `huella_acciones` y las filas de auditoría. Si algo difiere, detenerse.
 6. Ejecutar el 57. Esperado: `completados` = 5; las booleanas en true; `sin_resolver` vacío o con lo que no cumple.
 7. Lectura previa de nuevo: `se_completarian` 0; huellas de estados y acciones iguales; auditoría +5 filas; 0 eslabones rotos;
    `eventos_del_57` 1.
@@ -144,6 +145,9 @@ Comprueba:
 - la repetición sin cambios;
 - que, con sesión, Control Interno ya no puede cambiar la dependencia puesta;
 - la reversa: repetida, y respetando un cambio posterior;
-- las protecciones: más de 10, con usuario, disparador desactivado o de más, guarda desconocida y cadena rota.
+- las protecciones: más de 10, con usuario, disparador desactivado o de más, guarda desconocida y cadena rota;
+- (agregada por el validador) que si la auditoría no registra el cambio, el 57 lo deshace todo.
+
+Validación del PR #210: `docs/backend/VALIDACION_PR_210.md`.
 
 Con `CE_PROBAR_COMO=antes` (sin el 57) la prueba **falla**.

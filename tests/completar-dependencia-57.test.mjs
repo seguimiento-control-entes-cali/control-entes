@@ -176,6 +176,16 @@ for (const completa of [false, true]) {
     },
     `${nombre}: la lectura previa explica uno por uno`
   );
+  eq(
+    (await d.exec(LECTURA))[1].rows
+      .filter(r => r.dependencia_activa !== null)
+      .map(r => [r.numero, r.dependencia_activa]),
+    [
+      ['1', true],
+      ['7', true]
+    ],
+    `${nombre}: la lectura previa muestra si la dependencia que pone el 57 está activa`
+  );
   eq(Number((await cadena(d)).eslabones_rotos), 0, `${nombre}: cadena íntegra antes`);
   const antes = await todo(d);
 

@@ -36,6 +36,10 @@ select p.ejercicio, p.estado as plan, h.numero, h.formulacion_estado, count(a.id
        case when h.formulacion_estado = 'validado' and count(a.id) > 0 and count(a.id) = count(a.dependencia_id)
                  and count(distinct a.dependencia_id) = 1 then min(a.dependencia_id) end as dependencia_que_pone_el_57,
        (select d.nombre from public.dependencias d where d.id = min(a.dependencia_id) and count(distinct a.dependencia_id) = 1) as nombre,
+       -- el 57 no mira si la dependencia está activa (tampoco la regla del 55): si sale false, revisarlo antes de ejecutar
+       case when h.formulacion_estado = 'validado' and count(a.id) > 0 and count(a.id) = count(a.dependencia_id)
+                 and count(distinct a.dependencia_id) = 1
+            then (select d.activo from public.dependencias d where d.id = min(a.dependencia_id)) end as dependencia_activa,
        case when h.formulacion_estado <> 'validado' then 'no lo toca: está ' || h.formulacion_estado
             when count(a.id) = 0 then 'no lo toca: sin acciones'
             when count(a.dependencia_id) < count(a.id) then 'no lo toca: acciones sin dependencia'
