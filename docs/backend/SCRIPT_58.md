@@ -5,7 +5,7 @@ Reversa: `supabase/consultas/deshacer_58.sql`. Prueba: `tests/candado-historico-
 `test_script58_la_carga_directa_como_la_3_0_respeta_el_candado_de_otra_sesion` en
 `backend/tests/integracion/test_historico_api.py` (PostgreSQL real, dos sesiones; corre en GitHub).
 
-Estado: en el repositorio, **sin ejecutar** en `control-entes-prueba` ni en producción. Pendiente: validación por otro agente.
+Estado: en el repositorio, **sin ejecutar** en `control-entes-prueba` ni en producción. Validado por otro agente (18-dic-2026): `docs/backend/VALIDACION_SCRIPT_58.md`.
 
 ## Qué problema resuelve (hallazgo AD-35)
 
@@ -72,7 +72,7 @@ Reversa (solo si algo sale mal, con el «sí» de Erika): `deshacer_58.sql` devu
 
 ## Pruebas (18-dic-2026)
 
-- `tests/candado-historico-58.test.mjs` (PGlite): 37 verificaciones OK en UTC y en America/Bogota. Con
+- `tests/candado-historico-58.test.mjs` (PGlite): 37 verificaciones OK en UTC y en America/Bogota (39 con la prueba agregada por el validador). Con
   `CE_PROBAR_COMO=antes` (base sin el 58) FALLA en «durante la carga, la propia transacción tiene el candado (7270, 1) en
   pg_locks» (0 !== 1). PGlite tiene una sola sesión: no puede simular otra sesión con el candado; eso lo cubre la prueba de
   PostgreSQL real.

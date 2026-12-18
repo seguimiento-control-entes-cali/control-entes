@@ -176,6 +176,11 @@ eq(resultados.con58, resultados.sin58, 'la carga devuelve lo mismo y deja los mi
   await d.exec(`grant execute on function ${FIRMA} to public, anon`);
   eq(await ejecutarYVerificar(d, S58), TODO, 'el 58 deja los permisos del 16 aunque alguien los hubiera cambiado');
   eq(await atributos(d), previa1, 'mismos permisos que antes');
+  // Validador (18-dic-2026): si alguien le hubiera quitado la ejecución a authenticated, el 58 se la devuelve (como el 16).
+  // Sin esta prueba, borrar el «grant ... to authenticated» del 58 no se detectaba (create or replace conserva los permisos).
+  await d.exec(`revoke execute on function ${FIRMA} from authenticated`);
+  eq(await ejecutarYVerificar(d, S58), TODO, 'el 58 devuelve la ejecución a authenticated aunque se la hubieran quitado');
+  eq(await atributos(d), previa1, 'y los permisos quedan iguales a los de antes');
   // Reversa: vuelve a la del 16 letra por letra (y se puede repetir)
   for (let i = 0; i < 2; i++)
     eq(await ejecutarYVerificar(d, DESHACER), { funcion_del_16: true, authenticated_puede: true, anon_no_puede: true, public_no_puede: true },

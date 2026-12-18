@@ -374,6 +374,7 @@ este agente).
 | 18-dic-2026 | Validador | Opus | Validar el PR #214 (pendientes del 18-dic): diff, conteo de scripts y de PR a la hora de corte, lectura de producción (evento 26 de la copia y hallazgos sin dependencia), PDF (huella, páginas, texto) y .gitignore | #214 |
 | 18-dic-2026 | Analista | Sonnet | Revisión de los PR abiertos de Dependabot (#169, #176, #200 a #207, agente «Analista Dependabot»): paquete, versión, alcance, notas de cambios, comprobaciones y causa de cada rojo; informe `docs/backend/DEPENDABOT_18DIC.md`; PR de reemplazo #215 (checkout 7), #216 (uv 0.13.17) y #217 (prettier 3.10.3) en ramas `fix/dependabot-NNN`; sin unir ni cerrar nada. | `docs/dependabot-18dic` · #219 |
 | 18-dic-2026 | Validador | Opus | Validar la revisión de Dependabot (PR #219) y los PR #201, #203, #205, #215, #216 y #217: diffs, notas de versión, uso real en el código, comprobaciones de GitHub, mutaciones de `tests/mantener-activo.test.mjs`, CSS iguales sin espacios; corrigió #215 (render-al-dia.yml con checkout v7.0.1) y el informe | #219, #215 |
+| 18-dic-2026 | Validador | Opus | Validar el PR #218 (script 58, candado de `cargar_historico`): cuerpo igual al 16 salvo el candado, lectura de solo lectura en prueba y producción (huella normalizada `dea00bd6…` en las dos = la que acepta la guarda), mensaje en la 3.0 y reentrada en el backend, 6 mutaciones (5 detectadas; quitar el grant a `authenticated` no se detectaba: prueba nueva), instalador, reversa y comprobaciones de GitHub | #218 |
 
 ## Excluido (no es de este proyecto)
 
