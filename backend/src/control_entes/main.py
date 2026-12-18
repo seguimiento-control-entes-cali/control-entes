@@ -32,7 +32,14 @@ from control_entes.core.almacen_supabase import AlmacenSupabase
 from control_entes.core.auth_config import VAR_AUTH_MODO, ConfigAuth
 from control_entes.core.bd import PruebaDeLaBaseCompartida, crear_pool, registrar_manejadores_bd
 from control_entes.core.cabeceras_seguridad import MiddlewareCabecerasSeguridad
-from control_entes.core.config import Config, ErrorConfiguracion, GrupoApi, ModoGrupo, version_de_la_app
+from control_entes.core.config import (
+    Config,
+    ErrorConfiguracion,
+    GrupoApi,
+    ModoGrupo,
+    commit_desplegado,
+    version_de_la_app,
+)
 from control_entes.core.contexto_bd import configurar_verificacion_por_sentencia
 from control_entes.core.contrato_openapi import instalar_contrato
 from control_entes.core.errores import registrar_manejadores
@@ -69,10 +76,11 @@ from control_entes.modules.sistema.api.rutas import router as router_sistema
 
 
 class Salud(BaseModel):
-    """Respuesta de ``GET /salud``."""
+    """Respuesta de ``GET /salud``. ``commit``: SHA desplegado (AD-62) o ``"desconocido"``; repositorio público."""
 
     estado: Literal["ok"]
     version: str
+    commit: str
 
 
 router_salud = APIRouter(tags=["salud"])
@@ -85,8 +93,9 @@ router_salud = APIRouter(tags=["salud"])
     dependencies=[acceso_publico()],
 )
 async def salud() -> Salud:
-    """Responde si el proceso está vivo («vivo»). No consulta la base: eso lo hace ``/salud/lista``."""
-    return Salud(estado="ok", version=version_de_la_app())
+    """Responde si el proceso está vivo («vivo») y qué commit corre (AD-62: el flujo diario ``render-al-dia.yml`` lo
+    compara con ``main``). No consulta la base: eso lo hace ``/salud/lista``."""
+    return Salud(estado="ok", version=version_de_la_app(), commit=commit_desplegado(os.environ))
 
 
 class SaludLista(BaseModel):
