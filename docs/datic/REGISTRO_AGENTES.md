@@ -371,6 +371,7 @@ este agente).
 | 17-dic-2026 | Validador | Opus | Validar el PR #212 (AD-62, Render en verde): /salud con valores raros, 14 mutaciones propias, ejecución real contra Render y GitHub, páginas oficiales de Render; corrección: falla si Render va adelante con un commit en rojo | #212 |
 | 18-dic-2026 | Implementador | Opus | Pendientes de documentación: L-60 resuelto (copia del 17-dic con `descargas`), hallazgos con dependencia por el script 57, regla del HTML intermedio del PDF en .gitignore, diapositiva 11 con PR contados el 18-dic y PDF del expediente regenerado (270 agentes) | #214 |
 | 18-dic-2026 | Validador | Opus | Validar el PR #214 (pendientes del 18-dic): diff, conteo de scripts y de PR a la hora de corte, lectura de producción (evento 26 de la copia y hallazgos sin dependencia), PDF (huella, páginas, texto) y .gitignore | #214 |
+| 18-dic-2026 | Analista | Sonnet | Revisión de los PR abiertos de Dependabot (#169, #176, #200 a #207, agente «Analista Dependabot»): paquete, versión, alcance, notas de cambios, comprobaciones y causa de cada rojo; informe `docs/backend/DEPENDABOT_18DIC.md`; PR de reemplazo #215 (checkout 7), #216 (uv 0.13.17) y #217 (prettier 3.10.3) en ramas `fix/dependabot-NNN`; sin unir ni cerrar nada. |
 
 ## Excluido (no es de este proyecto)
 
