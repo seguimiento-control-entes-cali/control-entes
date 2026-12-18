@@ -14,9 +14,11 @@ La conexión se hará al final, por módulos, reversible y con aprobación de la
 
 **Servidor propio del backend (preproducción).** Corre en un
 servicio web de **Render** llamado `control-entes-backend-prueba`, región **Virginia (EE. UU.)** (la misma de Supabase),
-plan Starter, contenedor Docker con despliegue automático desde `main`. Apunta a la base de **prueba**
+plan Starter, contenedor Docker con despliegue automático configurado desde `main`. Apunta a la base de **prueba**
 (`control-entes-prueba`) con **datos ficticios**. Comprobación de solo lectura:
-`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`.
+`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. **Limitación abierta:** el despliegue automático hoy no
+actualiza el servidor, que sigue con una versión anterior del backend (causa por verificar); hasta corregirlo, los ensayos
+contra Render no prueban lo nuevo.
 
 ```mermaid
 flowchart TB
@@ -97,7 +99,7 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | FastAPI · Starlette · Pydantic · uvicorn        | 0.165.0 · 1.10.0 · 2.14.4 · 0.55.0                                             | API y servidor ASGI                                      |
 | asyncpg                                         | 0.32.0                                                                         | SQL explícito y parametrizado, sin ORM                   |
 | PyJWT con `cryptography`                        | 2.15.1 · 51.0.1                                                                | Verifica la firma del token con las claves públicas JWKS |
-| uv                                              | 0.13.12                                                                        | Gestor de paquetes                                       |
+| uv | 0.13.14 | Gestor de paquetes                                       |
 | ruff · mypy (estricto) · import-linter · pytest | 0.17.6 · 2.4.1 · 2.17 · 9.2.0                                                  | Calidad y capas                                          |
 | Contenedor                                      | Docker multietapa, usuario sin privilegios `ce`, puerto 8000, chequeo `/salud` | —                                                        |
 
@@ -110,7 +112,10 @@ Versiones leídas de los archivos de dependencias bloqueados (`package-lock.json
 | `backend.yml`         | Siempre (trabajo `backend-puerta`)   | Calidad, PostgreSQL 17, contenedor y, solo en `main`, imagen en `ghcr.io` |
 | `publicar.yml`        | A pedido, con verificación del sitio | Corre todas las pruebas y publica la 3.0 (`/v3/`) y la demo (`/prueba/`)  |
 | `mantener-activo.yml` | 2 veces al día                       | Consulta `hoy_colombia()` para que el proyecto gratuito no se pause       |
-| `copia-externa.yml`   | Lunes 7:00 a. m.                     | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días           |
+| `copia-externa.yml` | Lunes 7:00 a. m. | Descarga la copia y los PDF, cifra con AES-256 y guarda 90 días |
+| `secretos.yml` · `vulnerabilidades.yml` | Cada solicitud de cambios, cada envío a `main` y cada lunes | gitleaks; `npm audit`, `pip-audit` y Trivy |
+| `backend-paridad.yml` | Cuando cambia el backend, la base o la capa de datos | Compara los dos caminos de la 3.0 (directo y por el backend) |
+| `backend-prueba-real.yml` · `backend-carga.yml` | A pedido | Prueba contra la base de prueba; prueba de carga |
 
 Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bogota)`, `frontend (UTC)` y `backend-puerta`.
 
@@ -120,7 +125,7 @@ Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bo
 control-entes/
 ├── frontend/            interfaz 3.0 (React + TypeScript)
 ├── backend/             backend FastAPI (construido, no conectado)
-├── supabase/            54 scripts 01-56, instalador 00, consultas, Edge Functions, huella del esquema
+├── supabase/            55 scripts 01-57, instalador 00, consultas, Edge Functions, huella del esquema
 ├── scripts/             construcción, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la base (PGlite) y de las reglas
 ├── vendor/              librerías, íconos y fuentes servidos sin internet

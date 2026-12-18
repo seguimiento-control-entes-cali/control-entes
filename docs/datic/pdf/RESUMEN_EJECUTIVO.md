@@ -25,10 +25,10 @@ por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con
 | Pieza                                  | Estado                                                                                                                                                                                                                                        |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada directo a Supabase de producción                                                                                                                                                       |
-| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 54 scripts numerados (01 a 56, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada   |
-| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 72 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
+| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 55 scripts numerados (01 a 57, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada   |
+| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
 
-La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **204 agentes al 9-dic-2026**
+La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **270 agentes al 17-dic-2026**
 (implementadores, validadores y de análisis), con cada cambio validado por un agente distinto del que lo hizo.
 
 ## 3. Seguridad, calidad y pruebas
@@ -38,7 +38,7 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; 
 | Permisos por rol     | Aplicados por la base (RLS), no solo por la pantalla; probados rol por rol en PostgreSQL real en cada cambio                             |
 | Auditoría encadenada | Encadenada con SHA-256, inalterable desde la aplicación y verificable                                                                    |
 | Cuentas y PDF        | Solo por invitación (registro público cerrado); toda cuenta nueva nace inactiva; cada dependencia lee solo sus propios PDF               |
-| Pruebas automáticas  | 3.851 pruebas del backend y 485 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
+| Pruebas automáticas  | 4.049 pruebas del backend y 629 de la 3.0, en verde; pruebas de la base en PostgreSQL real; cuatro comprobaciones obligatorias en GitHub |
 
 ## 4. Rendimiento
 

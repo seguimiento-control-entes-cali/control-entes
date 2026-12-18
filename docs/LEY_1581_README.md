@@ -60,7 +60,7 @@ Con unos 4.300 registros y pocos usuarios **hoy no hay problema**. Estos son los
 1. **Índices en las columnas con llave.** PostgreSQL no los crea solo. Según los scripts, no aparecen índices para: `requerimientos.ente_id`, `alertas_log.requerimiento_id`, `profiles.dependencia_id`, `pm_planes.ente_id`, `pm_planes.plan_origen_id`, `pm_avances.plan_id`, `pm_avances.dependencia_id`, `pm_avisos.dependencia_id`, `pm_traslados.plan_id`, `pm_informes_avance.documento_id`, `archivo_documentos.requerimiento_id` (y `pm_prorrogas.plan_id` y `accion_id` solo con índices parciales). Se confirma en producción con una consulta de solo lectura (ver P22).
 2. **La auditoría hace fila.** Cada escritura en una tabla auditada toma el mismo candado global ([01_schema.sql:188](../supabase/01_schema.sql#L188), `pg_advisory_xact_lock(727001)`). Con muchas personas escribiendo a la vez, todas esperan turno. Además `verificar_cadena_auditoria()` recorre toda la tabla ([01_schema.sql:260](../supabase/01_schema.sql#L260)): cuanto más crezca `audit_log`, más tarda.
 3. **Las políticas de seguridad (RLS)** llaman `current_rol()` directamente en cientos de lugares (149 veces en el instalador). Supabase recomienda envolverlo en `(select …)` para que se calcule una vez por consulta y no por fila. Por medir.
-4. **Plan de Supabase.** El proyecto es gratuito (CLAUDE.md, tarea de «mantener activo»). Sus límites de conexiones y almacenamiento: por verificar.
+4. **Plan de Supabase.** El proyecto es gratuito (`.github/workflows/mantener-activo.yml`). Sus límites de conexiones y almacenamiento: por verificar.
 
 ### D. Orden seguro para las llaves foráneas (cuando se apruebe)
 
@@ -108,7 +108,7 @@ Marcas que se usan en todo el documento:
   información en ejercicio de sus funciones legales. Qué datos de la app caen en esa excepción: **Por verificar** con DATIC.
 - **RNBD (art. 25):** inscripción de las bases de datos. Si aplica a la Alcaldía y desde cuándo: **Por verificar**.
 - **Transferencia y transmisión internacional (art. 26 y decreto reglamentario):** relevante porque Supabase aloja la
-  base en East US (ver CLAUDE.md, «Estado verificado»). Qué se necesita para ese caso: **Por verificar** con DATIC.
+  base en East US (`docs/datic/PREGUNTAS_FRECUENTES_TI.md`, pregunta 16). Qué se necesita para ese caso: **Por verificar** con DATIC.
 
 ## 3. Quién es quién (por confirmar con DATIC)
 
@@ -235,7 +235,7 @@ Todo lo de esta tabla toca Supabase: se entrega como script numerado nuevo, se e
 - Un punto cerrado no se borra: cambia a **Hecho** y se anota en la sección 9 con la fecha y la evidencia (commit, correo,
   concepto jurídico).
 - Lo que dependa de un concepto jurídico se escribe tal cual se emita, con el nombre de quien lo emitió y la fecha.
-- Nada de lo que toque Supabase se ejecuta sin que Erika lo apruebe (regla del [CLAUDE.md](../CLAUDE.md)).
+- Nada de lo que toque Supabase se ejecuta sin que Erika lo apruebe (regla del proyecto).
 
 ## 9. Bitácora de cambios del documento
 

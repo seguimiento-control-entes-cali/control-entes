@@ -64,13 +64,47 @@ export const MENSAJE_DEPENDENCIA_FIJA =
 
 /**
  * ¿Puede asignar o cambiar la dependencia responsable del hallazgo? Igual que la base (script 50, A-1): Control Interno
- * o el Super administrador, al crearlo (h nulo) o mientras está en borrador o devuelto. Con el hallazgo enviado o validado
- * la base lo rechaza, aunque no tenga dependencia.
+ * o el Super administrador, al crearlo (h nulo) o mientras está en borrador o devuelto. En un hallazgo validado que no la
+ * tiene solo se completa, aparte y una sola vez: puedeCompletarDependencia.
  */
 export const puedeAsignarDependencia = (
   h: Pick<Hallazgo, 'formulacion_estado'> | null | undefined,
   rol: string
 ) => SUPERVISA.includes(rol) && (!h || ['borrador', 'devuelto'].includes(estadoDe(h)));
+
+/** Mismos textos de la base (pm_hallazgos_integridad_guard, script 55). */
+export const MENSAJE_SOLO_LA_DEPENDENCIA =
+  'El hallazgo ya está validado: complete solo la dependencia, sin cambiar otro dato en el mismo guardado';
+export const MENSAJE_DEPENDENCIA_CON_ACCIONES =
+  'La dependencia del hallazgo validado debe ser una de las que tienen acciones en él';
+
+/**
+ * ¿Puede COMPLETAR la dependencia que le falta a un hallazgo ya validado? (script 55) Control Interno o el Super
+ * administrador, solo si está vacía. Es definitivo: después la base no deja cambiarla ni quitarla desde la aplicación.
+ */
+export const puedeCompletarDependencia = (
+  h: Pick<Hallazgo, 'formulacion_estado' | 'dependencia_id'>,
+  rol: string
+) => SUPERVISA.includes(rol) && estadoDe(h) === 'validado' && h.dependencia_id == null;
+
+/**
+ * Dependencias que la base acepta al completar (script 55): si el hallazgo tiene acciones, solo las que tienen acciones en
+ * él (también una inactiva); si no tiene, cualquiera de las activas. Vacío = hay acciones y ninguna tiene dependencia.
+ */
+export function dependenciasParaCompletar(
+  h: Pick<Hallazgo, 'id'>,
+  acciones: readonly Pick<Accion, 'hallazgo_id' | 'dependencia_id'>[],
+  deps: readonly { id: number; nombre: string; activo?: boolean }[]
+): { id: number; nombre: string }[] {
+  const suyas = acciones.filter(a => a.hallazgo_id === h.id);
+  const lista = suyas.length
+    ? [...new Set(suyas.map(a => a.dependencia_id).filter((x): x is number => x != null))].map(id => ({
+        id,
+        nombre: deps.find(d => d.id === id)?.nombre ?? `Dependencia n.º ${id}`
+      }))
+    : deps.filter(d => d.activo !== false).map(({ id, nombre }) => ({ id, nombre }));
+  return lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
 
 /**
  * Acciones que siguen a la dependencia del hallazgo cuando esta cambia: las que están a nombre de la dependencia anterior

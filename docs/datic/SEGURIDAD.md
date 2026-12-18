@@ -1,7 +1,6 @@
 # Seguridad · Control de Entes (expediente técnico para DATIC)
 
-- **Para quién:** DATIC (TI de la Alcaldía de Santiago de Cali), que recibe la aplicación para revisarla y migrarla. Cita:
-  viernes 11-dic-2026. **Estado al 9 de diciembre de 2026.**
+- **Para quién:** DATIC (TI de la Alcaldía de Santiago de Cali), que recibe la aplicación para revisarla y migrarla. **Estado al 16 de diciembre de 2026.**
 - **Qué cubre:** autenticación, roles y permisos, políticas RLS de cada tabla, almacenamiento de archivos, llaves y
   variables de entorno, auditoría, validaciones y ataques comunes, dependencias vulnerables, avisos de seguridad de
   Supabase y Ley 1581 de 2012.
@@ -11,13 +10,9 @@
 - **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite 0.5.15, la misma
   versión de `frontend/package.json` y de `.github/workflows/pruebas.yml`), con la misma simulación de Supabase que
   `tests/rls.test.mjs`, y se consultaron `pg_policies`, `pg_class`, `pg_trigger`, `pg_proc` y `storage.buckets`.
-  Resultado: 27 tablas en `public` con RLS activo, 73 políticas vigentes (60 de tablas y 13 de archivos), 4 depósitos y 48
-  disparadores (47 en tablas de `public`, la cifra de `supabase/huella_esquema.json` para los scripts 01 a 51, y 1 sobre
-  `auth.users`, `on_auth_user_created`; así los cuenta también `MODELO_DE_DATOS.md`: 47 + 1). Las 60 políticas de tablas
-  y las 13 de archivos (73) siguen siendo las de la huella y de `00_instalar_todo.sql`. Con los scripts 52 y 53, que el
-  instalador ya incluye, la huella sube a 28 tablas y 62 políticas de tablas, y con el script 50 llega a 54 disparadores en tablas de `public`
-  (`supabase/huella_esquema.json`). **Es lo que instalan los scripts del
-  repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
+  Resultado: 28 tablas en `public` con RLS activo, 75 políticas vigentes (62 de tablas y 13 de archivos), 4 depósitos y 55
+  disparadores (54 en tablas de `public` y 1 sobre `auth.users`, `on_auth_user_created`), las cifras de
+  `supabase/huella_esquema.json`. **Es lo que instalan los scripts del repositorio.** Contraste con **producción** (conteos de solo lectura del 7-dic-2026,
   `docs/datic/evidencias/produccion_conteos_2026-12-07.md`): 26 tablas, 59 políticas en `public` y 13 en `storage.objects`,
   53 funciones, 43 disparadores en tablas de `public` (el de `auth.users` no entró en ese conteo) y los mismos 4 depósitos.
   Desde el 16-dic-2026, con el script 53, producción tiene 27 tablas (`docs/backend/EJECUCION_SCRIPTS_52_53.md`).
@@ -39,7 +34,7 @@
 | Tema                           | Estado                                                | En una frase                                                                                                                                                                                                                                                                       |
 | ------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inicio de sesión               | **Cubierto**                                          | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                         |
-| Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (27; 28 con la tabla `descargas` del script 53); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
+| Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (28 en el repositorio, 27 en producción); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
 | Archivos (PDF)                 | **Cubierto**                                          | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Cada cuenta lee solo los PDF de su dependencia (S-1, script 46); una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` se rechaza (script 47) (§4.3).                              |
 | Secretos                       | **Cubierto**                                          | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                      |
 | Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) aplicados en la base de prueba y en producción. La 3.0 la llama antes de cada descarga (§6). |
@@ -64,9 +59,8 @@
   apagado** en prueba y producción (`disable_signup: true`; un intento responde HTTP 422 `signup_disabled`); (2) **script
   45** (`supabase/45_cuentas_nuevas_inactivas.sql`, 8/8 verificaciones): toda cuenta nueva nace **inactiva** y sin rol hasta
   que el Super administrador la active. Las cuentas se crean **solo por invitación** desde Gestión de cuentas.
-- **S-3 · Media · corregido.** Sin los scripts 52 y 53, `config` no tiene disparador de auditoría
-  (lista de disparadores, §6.2): cambios del correo disciplinario, del umbral del semáforo o de las casillas de activación
-  no quedan en la bitácora, y las descargas no se registran. El **script 52** (`supabase/52_auditoria_configuracion.sql`)
+- **S-3 · Media · corregido.** Los cambios de configuración (correo disciplinario, umbral del semáforo, casillas de activación)
+  y las descargas no quedaban en la bitácora. El **script 52** (`supabase/52_auditoria_configuracion.sql`)
   audita cada cambio de ajuste de `config` y el **script 53** (`supabase/53_registro_descargas.sql`) crea el registro
   auditado de descargas (§6.2, §6.4). Están aplicados en `control-entes-prueba` y en producción, y la 3.0 llama a
   `registrar_descarga` antes de cada descarga (`frontend/src/datos/supabase/index.ts`).
@@ -101,8 +95,9 @@
 - Cada petición a la base y a las funciones va con el token en la cabecera `Authorization: Bearer` (lo leen las funciones
   en `supabase/functions/gestion-cuentas/index.ts` y el backend en `backend/src/control_entes/core/permisos.py`).
   **No se usan cookies** (búsqueda de `cookie` en `frontend/src` y `src/js`: sin resultados).
-- **Duración del token y de la sesión:** configuración del panel de Supabase, **por verificar** (no está en el
-  repositorio).
+- **Duración del token y de la sesión:** la del token es configuración del panel de Supabase, **por verificar**. Las sesiones
+  no tienen fecha de cierre en el servidor: se mantienen mientras el equipo siga usando la app. El cierre por inactividad no está
+  implementado; un límite de duración en Supabase Auth depende del plan (**por verificar**) y se define con DATIC.
 - **Consecuencia:** como la sesión vive en `localStorage`, un fallo de XSS permitiría leer el token. Por eso importan §7.2
   (XSS) y §7.6 (CSP, no implementada).
 
@@ -495,7 +490,7 @@ quedan en la bitácora. Las descargas hechas desde la 3.0 también.
 
 ### 7.4 Acceso no autorizado
 
-- **Cubierto en la base:** RLS en las 27 tablas (§3), rol nulo negado (script 36), MFA del Super administrador en la base
+- **Cubierto en la base:** RLS en todas las tablas (28 en el repositorio, 27 en producción; §3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
 - **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
   el script 45. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
@@ -542,8 +537,9 @@ El inicio de sesión y el código de dos pasos van directo de la app a Supabase 
 - **Errores reportados por la app:** máximo 20 por usuario por hora en la base (`17_respaldos_y_monitoreo.sql`).
 - **Backend:** no tiene ruta de inicio de sesión ni recibe contraseñas (valida el token de Supabase). Tiene límite de
   frecuencia POR COPIA del proceso para operaciones caras (`backend/src/control_entes/core/limite_frecuencia.py`), usado
-  en auditoría, histórico y sistema (`modules/*/api/rutas.py`). Límite general por usuario y ruta: no implementado (AD-36,
-  bloque E; o en el proxy de DATIC).
+  en auditoría, histórico y sistema (`modules/*/api/rutas.py`). Además, un tope general de peticiones por persona (por dirección IP si no hay sesión) en todo `/api/v1/`, configurable
+  con `CE_LIMITE_USUARIO_*` y `CE_LIMITE_IP_*` (`backend/src/control_entes/core/limite_peticiones.py`;
+  `backend/src/control_entes/core/config.py:154-158`); con varios procesos, cada uno cuenta lo suyo.
 
 ---
 
@@ -631,13 +627,14 @@ por carpeta. Nunca une nada solo: cada PR pasa por las mismas comprobaciones y s
 Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (consulta de solo lectura del 7-dic-2026,
 06:48 UTC, después del script 44). **54 avisos, todos de nivel WARN; ninguno ERROR.**
 
-### 9.1 `function_search_path_mutable` (15 avisos)
+### 9.1 `function_search_path_mutable` (15 avisos en esa consulta; quedan 4 funciones)
 
-- **Qué dice:** 15 funciones no fijan `search_path`. Son guardas de disparador y utilidades **sin** `security definer`
+- **Qué dice:** 15 funciones no fijaban `search_path`. Son guardas de disparador y utilidades **sin** `security definer`
   (`audit_block_changes`, `org_key`, `pm_touch`, `pm_*_guard`, `req_cierre_guard`, etc.).
 - **En claro:** si alguien pudiera crear objetos en un esquema que la función busca primero, podría engañarla. Como se
   ejecutan con los permisos de quien escribe (no del dueño), el riesgo es bajo.
-- **Qué se hará:** script numerado que agregue `set search_path = public` a las 15, con guarda de huellas y prueba.
+- **Qué se hizo:** el script 54 lo fijó en las 11 de disparador (en prueba y en producción). Quedan 4 a propósito (`org_key`,
+  `pm_interno`, `pm_misma_operacion`, `pm_resolucion_de`): fijarlo impediría que PostgreSQL las expanda en línea.
 
 ### 9.2 `extension_in_public` (1 aviso)
 
@@ -762,7 +759,7 @@ pide concepto jurídico si lo considera necesario. Agenda completa: `docs/LEY_15
 | Procedimiento de incidentes de seguridad                                                          | Alta     | P7 pendiente                                                                                                                                                                                                                                  |
 | Inscripción en el Registro Nacional de Bases de Datos                                             | Media    | P4 por verificar                                                                                                                                                                                                                              |
 | Retención y borrado según la TRD; auditoría frente a supresión                                    | Media    | P10 y P11 pendientes                                                                                                                                                                                                                          |
-| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Decidido por la responsable; script 42 hecho y con validación independiente en la rama `feat/script-42-cifrado-celular`, sin unir a `main` (no existe `supabase/42_*` en `main`); la clave en Vault la crea la responsable                    |
+| **Cifrado del celular** (pgcrypto con la clave en Vault; script 42)                               | Media    | Script 42 construido y validado (`supabase/42_cifrado_celular.sql`), sin ejecutar en ninguna base; la clave en Vault la crea la responsable. Mientras la columna en claro exista, el dato no queda oculto                    |
 | Cifrado de las copias de Supabase                                                                 | Media    | **Hecho:** encendido en prueba y en producción desde el 11-dic-2026 (`functions/respaldo/cifrado.js`, pruebas en `tests/respaldo.test.cjs`). Las copias anteriores que sigan en el depósito están sin cifrar hasta que salgan de las 14 |
 | Enmascarado en el servidor                                                                        | Media    | P13 pendiente; B-38 en el backend: celular con la regla C0 de la responsable; asunto igual que hoy hasta que la responsable decida P-09 con Jurídica; P-27 (contenido de la auditoría) también abierta (`docs/backend/PREGUNTAS_ABIERTAS.md`) |
 | 125 filas antiguas de auditoría con celular completo                                              | Media    | Decisión C9-b de Jurídica y DATIC                                                                                                                                                                                                             |
@@ -786,7 +783,7 @@ pide concepto jurídico si lo considera necesario. Agenda completa: `docs/LEY_15
 | §1.3  | MFA solo obligatorio para el Super administrador                                                                                 | Media                                                                         | P14: obligatorio para Control Interno y Alcalde                                                             | Decisión de la responsable                                             |
 | §1.4  | Mínimo de 10 caracteres solo en pantalla                                                                                         | Media                                                                         | Fijar el mínimo en Supabase Auth                                                                            | Aprobación de la responsable                                           |
 | §4.5  | La huella del PDF la calcula el navegador                                                                                        | Baja                                                                          | Recalcularla en el servidor (backend, módulo `archivo`)                                                     | Backend                                                                |
-| §9.1  | 15 funciones sin `search_path` fijo                                                                                              | Baja                                                                          | Script numerado                                                                                             | Ensayo en prueba                                                       |
+| §9.1 | 4 funciones sin `search_path` fijo, a propósito (las otras 11, hechas con el 54)                                                                                              | Baja                                                                          | Ninguna; revisar si aparece otra | Ninguno |
 | §9.2  | `pg_net` en `public`                                                                                                             | Baja                                                                          | Revisar con las tareas programadas                                                                          | Ensayo en prueba                                                       |
 | S-4   | `frontend/.env.local` no está en `.gitignore`                                                                                    | Baja                                                                          | Agregar `.env.*` (con excepción de `.env.example`); el escáner de secretos (gitleaks) ya corre en CI (§8.3) | Ninguno especial                                                       |
 | S-5   | `build.mjs` no rechaza `sb_secret_`                                                                                              | Baja                                                                          | Una línea más en `scripts/build.mjs` con su prueba                                                          | Ninguno especial                                                       |

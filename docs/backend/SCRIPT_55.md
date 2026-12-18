@@ -1,7 +1,7 @@
 # Script 55 · dependencia del hallazgo validado y funciones nuevas
 
 `supabase/55_dependencia_validado_y_funciones.sql` · lectura previa `supabase/consultas/lectura_previa_55.sql` · reversa
-`supabase/consultas/deshacer_55.sql` · prueba `tests/dependencia-y-funciones-55.test.mjs`. **No se ha ejecutado en Supabase.**
+`supabase/consultas/deshacer_55.sql` · prueba `tests/dependencia-y-funciones-55.test.mjs`. Ejecutado el 16-dic-2026 en prueba y producción ([EJECUCION_SCRIPT_55.md](EJECUCION_SCRIPT_55.md)).
 
 | Parte | Decisión |
 | --- | --- |
@@ -43,15 +43,20 @@ cuando todas son de la misma. El 16-dic-2026 eran 5, validados, con 7 acciones y
 propone la consulta. Así queda en la auditoría quién lo decidió. No se recomienda llenarlos con una orden en el SQL Editor: ahí
 la guarda no actúa y la auditoría diría «sistema». El script no los llena.
 
-Lo que falta en la 3.0 para hacerlo desde la pantalla (no está hecho):
+**Cómo se resolvió:** con la autorización de Erika, los 5 se completaron con el script 57 el 18-dic-2026 (`SCRIPT_57.md`, que
+explica la diferencia con esta propuesta, y `EJECUCION_SCRIPT_57.md`). La auditoría dice «sistema» y un evento `script-57`
+guarda la lista exacta.
 
-1. `puedeAsignarDependencia` (`frontend/src/dominio/formulacion.ts:70-73`) debe aceptar validado **y** sin dependencia.
-2. Ofrecer solo las dependencias con acciones en el hallazgo, si las tiene, y no mover acciones en ese caso.
-3. Enviar únicamente `dependencia_id`. El formulario manda hoy todos los campos recortados (`Formularios.tsx`, `guardar`): un
-   espacio de más en el texto guardado contaría como cambio y la base lo rechazaría.
-4. La misma regla en la demostración.
+En la 3.0 se hace con el botón «Asignar dependencia» del hallazgo (`DEPENDENCIA_DEL_HALLAZGO.md` §3):
 
-El backend funciona sin cambios: acepta `dependencia_id` en `PUT /planes/hall/{id}` y devuelve el mensaje de la base
+1. Es una ventana aparte del formulario del hallazgo (`VentanaCompletarDependencia`, `Formularios.tsx`) y envía únicamente
+   `dependencia_id`. El formulario manda todos los campos recortados: un espacio de más en el texto guardado contaría como
+   cambio y la base lo rechazaría. Por eso ahí el campo sigue bloqueado.
+2. Quién y cuándo: `puedeCompletarDependencia`. Qué se ofrece: `dependenciasParaCompletar`, igual que la base
+   (`frontend/src/dominio/formulacion.ts`). No mueve acciones.
+3. La demostración aplica la misma regla, con los mismos mensajes.
+
+El backend funciona sin cambios: acepta `dependencia_id` en `PUT /planes/hallazgos/{id}` y devuelve el mensaje de la base
 (`backend/tests/integracion/test_planes_escrituras_api.py`).
 
 ## B · PDF sueltos: por qué no se abre el borrado

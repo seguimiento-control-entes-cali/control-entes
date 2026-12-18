@@ -568,11 +568,10 @@ Las funciones `resumen-semanal` y `avisos-planes` envían por SMTP con denomaile
 La aplicación se construyó con **IA generativa (Claude, de Anthropic)** usada como equipo de agentes especialistas, bajo la
 dirección y aprobación de Erika. Las reglas están escritas en `CLAUDE.md` y se copian en cada encargo.
 
-**Cifra:** **141 agentes del proyecto al 8-dic-2026** (cuarto corte): 50 implementadores, 67 validadores independientes
-y 24 de análisis, diseño, auditoría, documentos y demo (107 con el modelo Opus y 34 con Sonnet). Detalle por agente, fecha, método de conteo y límites (por
+**Cifra:** **270 agentes del proyecto al 17-dic-2026**: 95 implementadores, 117 validadores independientes
+y 58 de análisis, diseño, auditoría, documentos y demo (214 con el modelo Opus, 49 con Sonnet y 7 consultas web con Haiku). Detalle por agente, fecha, método de conteo y límites (por
 ejemplo, antes de las sesiones con registro pudo haber otros) en [`REGISTRO_AGENTES.md`](REGISTRO_AGENTES.md). El registro se
-actualiza cada vez que se crea un agente: después del cuarto corte se anotaron 14 más (155 al 8-dic-2026, 9:30 a. m.; por
-validar como quinto corte).
+actualiza cada vez que se crea un agente, y el conteo se puede repetir con `scripts/contar-agentes.mjs`.
 
 | Rol | Qué hace | Qué revisa | Qué NO puede hacer |
 |---|---|---|---|
@@ -647,7 +646,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 |---|---|---|
 | Permisos en la base (RLS) | Secretario y enlace solo reciben su dependencia, aunque usen herramientas del navegador | `docs/SEGURIDAD.md:3-4` |
 | Código de dos pasos | Obligatorio para el Super administrador: sin el código (aal2) la base no le reconoce el rol. Para supervisión, si la cuenta lo activó | `supabase/27_admin_exige_codigo.sql:1-12`; `docs/ENTREGA_DATIC.md:121-122` |
-| Cuentas | Se crean por invitación y solo con correos institucionales, **pero** el registro público de Supabase Auth está abierto y toda cuenta `@cali.gov.co` nace activa como enlace (hallazgo S-2, `docs/datic/SEGURIDAD.md`; corregido el 7-dic-2026); la función verifica en el servidor que quien la llama es Super administrador | `docs/SEGURIDAD.md:15-18` |
+| Cuentas | Se crean por invitación y solo con correos institucionales, el registro público de Supabase Auth está cerrado y toda cuenta nueva nace inactiva (hallazgo S-2, `docs/datic/SEGURIDAD.md`); la función verifica en el servidor que quien la llama es Super administrador | `docs/SEGURIDAD.md:15-18` |
 | Claves en el código | En el código solo la clave pública; la construcción se niega si detecta una clave de servicio; el backend no arranca con claves secretas | `docs/SEGURIDAD.md:5-6`; `docs/backend/PLAN_CONSTRUCCION.md:32` |
 | **Dónde están las claves con privilegio** (solo nombres, nunca valores) | (1) **Secretos de GitHub Actions:** `SUPABASE_SERVICE_ROLE_KEY` (clave de servicio de Supabase, salta la RLS) y `RESPALDO_CLAVE_CIFRADO` (frase de la copia externa), usados por «Copia externa cifrada». (2) **Secretos de las Edge Functions en Supabase:** `SUPABASE_SERVICE_ROLE_KEY`, `RESUMEN_CLAVE`, `SITIO_URL` y, cuando DATIC los entregue, `SMTP_USER` y `SMTP_PASS`. (3) **Vault de Supabase:** la dirección del proyecto y la clave con que las tareas programadas llaman a las funciones. Quién los rota y cada cuánto: **por definir con DATIC** | `.github/workflows/copia-externa.yml:7-10`; `supabase/functions/*/index.ts` (`Deno.env.get`, p. ej. `respaldo/index.ts:64-66`, `resumen-semanal/index.ts:113-118`); `supabase/21_programar_tareas_boveda.sql:25-31` |
 | Auditoría inmutable | Cadena SHA-256; los disparadores impiden modificarla o borrarla | `docs/SEGURIDAD.md:12-13` |

@@ -1,13 +1,47 @@
 # Registro de agentes · Control de Entes
 
 > **Qué es:** cuántos agentes de IA (Claude) se crearon para este proyecto, con qué papel y para qué tarea.
-> **Corte:** 8-dic-2026 (cuarto corte; antes: 5-dic, 5-dic al cierre y 6-dic). **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
+> **Corte:** 17-dic-2026, 10:34 a. m. de Colombia (sexto corte; antes: 5-dic, 5-dic al cierre, 6-dic, 8-dic y 9-dic). **Regla de Erika (5-dic-2026):** este registro se actualiza cada vez que se crea un agente, y la
 > diapositiva de agentes de `PRESENTACION_DATIC.md` cada 2 días.
 > **Fuente:** los registros de agentes que Claude Code guarda en el equipo de desarrollo (una línea por agente creado, con
 > fecha, modelo y descripción de la tarea), leídos el 5-dic-2026 por el coordinador y entregados a este agente; más el
 > agente que el coordinador lanzó al cierre de ese día. Las descripciones de las tareas se copian **tal cual**.
 
 ## Cifra
+
+**270 agentes del proyecto** al 17-dic-2026 (sexto corte, lectura a las 10:34 a. m. hora de Colombia = 15:34:13 UTC).
+
+| Rol | Modelo | Cantidad |
+|---|---|---|
+| Implementadores | 64 Opus y 31 Sonnet | 95 |
+| Validadores independientes | 103 Opus y 14 Sonnet | 117 |
+| Análisis, diseño, auditoría, documentos y demo | 47 Opus, 4 Sonnet y 7 Haiku (consultas web) | 58 |
+| **Total** | **214 Opus, 49 Sonnet y 7 Haiku** | **270** |
+
+Por fecha de creación (hora de Colombia): 19-nov-2026: 5 · 1-dic: 10 · 2-dic: 9 · 4-dic: 18 · 5-dic: 37 · 6-dic: 5 · 7-dic: 52 ·
+8-dic: 63 · 9-dic: 13 · 10-dic: 14 · 11-dic: 4 · 16-dic: 28 · 17-dic: 12 (hasta las 10:34 a. m.; incluye a los agentes que
+hacen este corte).
+
+**Cómo se contó (reproducible):** el programa `scripts/contar-agentes.mjs` lee todos los archivos `agent-*.meta.json` de
+la carpeta del proyecto (uno por agente, en `subagents/` de cada sesión), toma la hora de creación del primer mensaje «user» (el
+encargo) de su `.jsonl` (las líneas «attachment» que van antes copian horas viejas de la sesión que lo creó), agrupa el modelo (`opus` y `claude-opus-5-5` = Opus; igual con Sonnet y Haiku) y clasifica el rol por la
+descripción. Orden con el que se obtuvo esta cifra, pasando la carpeta del proyecto como argumento:
+`node scripts/contar-agentes.mjs <carpeta> --hasta=2026-12-17T15:34:13Z --excluir=<2 identificadores>`. Resultado: 272 registros
+hallados, 2 excluidos por ser consultas web ajenas al proyecto (una del 26-nov y otra del 16-dic, ambas Haiku) y 0 posteriores al
+corte = **270**. El mismo método reproduce el corte del 9-dic: con `--hasta=2026-12-09T12:22:00Z` da **204** (158 Opus, 39 Sonnet y
+7 Haiku), igual que la cifra de entonces, y con `--hasta=2026-12-08T08:25:30Z` da **141** (107 Opus y 34 Sonnet), igual que el cuarto
+corte. Entre el 9-dic (7:22 a. m.) y este corte se crearon 66 agentes más (204 + 66 = 270). Tipos: 263 `general-purpose` y 7 `web-fetch`.
+Regla de rol (mecánica, por la descripción, no por el modelo): «Validar», «Revalidar» o «Revisar PR» = validador; investigar,
+analizar, auditor, experto, revisión, expediente, guía, manuales, leer o verificar (consultas web) y similares = análisis,
+diseño, auditoría, documentos y demo; el resto (implementar, corregir, terminar, poner al día, scripts, pantallas) = implementador.
+Contrastada con la clasificación manual de las 207 filas de este registro que llevan rol, coincide en 202; las 5 diferencias son
+casos de juicio (documentos que un agente escribió con código, por ejemplo). Con la regla mecánica, el cuarto corte da 49
+implementadores, 67 validadores y 25 de análisis (la clasificación manual de entonces: 50, 67 y 24). Los desgloses por rol de los
+cortes antiguos de este archivo se dejan como estaban.
+
+---
+
+Cortes anteriores (se conservan):
 
 **141 agentes del proyecto** al 8-dic-2026 (cuarto corte, lectura a las 3:25 a. m. hora de Colombia = 08:25 UTC).
 Tercer corte: 84 al 6-dic-2026, 11:10 p. m.
@@ -28,7 +62,7 @@ Por fecha de creación (hora de Colombia, UTC−5, tomada de la primera línea c
 este agente).
 
 **Cómo se contó y límites (dicho con franqueza):**
-- Los registros del equipo tenían **61 líneas**. Una («Leer consolidado CNE declaraciones», modelo Haiku, 26-nov-2026) **no es de
+- Los registros del equipo tenían **61 líneas**. Una consulta web (modelo Haiku, 26-nov-2026) **no es de
   este proyecto** y se excluye: quedan 60. Se suma el agente «Validar guion de la demo DATIC (PR #88)», validador, Opus, lanzado
   por el coordinador el 5-dic-2026 después de esa lectura, y el agente «Plan para alinear base y pantalla (permisos de Planes)», análisis y diseño, Opus, también del 5-dic-2026: **62**.
 - Segundo corte (5-dic-2026, cierre del día, misma fuente: 68 registros menos el excluido = 67, más el implementador de los
@@ -305,17 +339,42 @@ este agente).
 | 16-dic-2026 | Validador | Opus | Validar la dependencia responsable del hallazgo: reglas de la base por rol y estado, mutaciones, pruebas del backend sin el cambio, pantalla; corrigió el cambio a medias de las acciones, el aviso de «otras dependencias» y, en celular, la barra inferior que tapaba «Guardar» en todas las ventanas de la 3.0 | PR #190 |
 | 16-dic-2026 | Implementador | Opus | Claude, coordinador: corregir en la 3.0 los defectos del camino directo a Supabase (D-01 a D-04 de B-51), el celular oculto, las columnas del cifrado en Actividad y el mensaje de QA-4, con sus pruebas | `fix/camino-directo-16dic` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #189 (D-01 a D-04, celular oculto, Actividad y QA-4) contra las políticas 28 a 54: 35 mutaciones; corrigió el borrado del PDF cuando no es seguro que la base lo rechazó, el borrado definitivo sin permiso que decía «eliminado» y el inventario de archivos sin orden; huellas del backend al día | `fix/camino-directo-16dic`, PR #189 |
+| 16-dic-2026 | Auditor | Opus | Auditoría DATIC del conjunto tras los scripts 42, 50 y 52 a 54, el comparador B-51 y las correcciones de la 3.0: hallazgos AD-43 a AD-61, cifras de los documentos contra el código y la huella, guías de instalación y riesgos abiertos (`docs/backend/AUDITORIA_DATIC_2026-12-16.md`) | `docs/auditoria-datic-16dic`, PR #193 |
 | 16-dic-2026 | Implementador | Opus | Script 55: completar la dependencia de un hallazgo validado y funciones nuevas sin ejecución para todos; análisis de los PDF sueltos en Storage (solo consulta, con ensayo de la carrera en PostgreSQL 17) | PR #192 |
 | 16-dic-2026 | Implementador | Opus | B-53 y B-55: monitor con apagado por grupo, vuelta atrás ensayada (dos procesos, reinicio, pestaña abierta) y corrección de dos casos de doble ejecución (funciones sin respuesta y 503 de un intermediario) | `feat/b53-monitor` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #191 (B-53 y B-55): caminos de doble escritura, carreras, disco lleno, abuso y costo de la cadena; corrigió que cualquier cuenta pudiera apagar un grupo con un carácter nulo, el reencendido con el disco lleno y el conteo que crecía sin fin | `feat/b53-monitor`, PR #191 |
 | 16-dic-2026 | Implementador | Opus | AD-43, AD-44, AD-50 y AD-55: tabla `descargas` en la copia y en la restauración (script 56), número de procesos del servidor (`CE_PROCESOS`) con su memoria medida, instalador como producción y versión de uv única | `fix/copia-descargas-y-procesos`, PR #195 |
 | 16-dic-2026 | Validador | Opus | Validar el PR #195 (script 56, función respaldo, `CE_PROCESOS`, instalador como producción): corrigió que una copia de producción no se podía restaurar en una instalación completa, la pérdida silenciosa de columnas, el servidor que reponía procesos sin fin y la opción mal escrita del instalador; 20 mutaciones | `fix/copia-descargas-y-procesos`, PR #195 |
 | 16-dic-2026 | Validador | Opus | Validar el script 55 (PR #192): caminos de la API, upsert y `ce_app`, lo que gana la dependencia, permisos por defecto en PostgreSQL 17.12 con extensiones; corrigió siete pruebas que el 55 dejaba ciegas y agregó casos | `feat/script-55`, PR #192 |
+| 16-dic-2026 | Implementador | Opus | Monitor B-53: dos revisiones a la vez ya no apagan todos los grupos, y un apagado decidido mientras el servidor se cierra queda anotado; con pruebas que fallan sin la corrección | `fix/monitor-revisiones-simultaneas` |
 | 16-dic-2026 | Implementador | Opus | AD-33, AD-34, AD-36, AD-39 y AD-40: un solo formato de fecha, datos de las subidas en el cuerpo, tope general de peticiones por persona, manual de archivos sin registro y nombres de rutas de planes | `fix/backend-ad33-40` |
 | 16-dic-2026 | Validador | Opus | Validar el PR #194 (AD-33, AD-34, AD-36 y AD-40): evasión y bloqueo del tope, subidas en el cuerpo, formas anteriores de la 3.0 y mutaciones propias | `fix/backend-ad33-40` (PR #194) |
+| 16-dic-2026 | Implementador | Opus | Pantalla para completar la dependencia de un hallazgo validado que no la tiene (script 55) | `feat/completar-dependencia-validado` |
+| 16-dic-2026 | Validador | Opus | Validar el PR #197 (completar la dependencia de un hallazgo validado): roles, opciones frente a la regla de la base, comprobación de lo guardado, confirmación, celular y mutaciones propias; corrigió los casos sin conexión, ventana cerrada a medias y lista sin cargar | `feat/completar-dependencia-validado` (PR #197) |
+| 16-dic-2026 | Validador | Opus | Validar el PR #196 (monitor B-53): carreras entre revisiones, cierre con el disco lento y mutaciones propias; corrigió que con un disco lento el apagado aún se perdía al cerrar y bajó la espera del cierre a 3 s | `fix/monitor-revisiones-simultaneas`, PR #196 |
+| 17-dic-2026 | Validador | Opus | Validar los PR #193 (auditoría DATIC del 16-dic y cifras de los documentos) y #198 (ejecución de los scripts 55 y 56): puesta al día con `main` df48850, estado de cada AD, cifras recontadas (scripts, rutas, pruebas), hallazgo de Render que no se actualiza solo (AD-62/L-63) y `vite` crítico (AD-63) | PR #193 y #198 |
+| 17-dic-2026 | Implementador | Opus | AD-63: subir `vite` 6.4.5 → 6.4.6 en `frontend/` (GHSA-p4f5-76q4-ffq7, crítica, solo servidor de desarrollo expuesto a la red); paquete publicado comparado por huellas antes y después | `fix/vite-ad63` |
+| 17-dic-2026 | Validador | Opus | Validar el PR #199 (vite 6.4.6, AD-63): aviso leído en la API, lock e integridad, npm ci, formato, lint, Vitest, política de npm audit, huellas del paquete con 6.4.5 y 6.4.6 y 3 mutaciones; sin correcciones (docs/backend/VALIDACION_PR_199.md) | `fix/vite-ad63`, PR #199 |
+| 17-dic-2026 | Implementador | Opus | Regenerar el PDF del expediente DATIC (versión ejecutiva, `docs/datic/pdf`) con `main` a4f2920 y Mermaid 11.17.2 fuera del repositorio; 49 páginas, diagramas dibujados, cifras de los documentos actuales | `docs/pdf-expediente-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el PR #208 (PDF del expediente DATIC regenerado con `main` a4f2920): páginas contadas de dos formas frente a `main` y al escritorio, PDF regenerado con texto idéntico, diagramas dibujados, rutas y operaciones contadas en la app en vivo (70/88), HTML intermedio fuera del commit | `docs/pdf-expediente-17dic`, PR #208 |
+| 17-dic-2026 | Implementador | Opus | Script 57: completar la dependencia de los hallazgos validados sin ella con la de sus acciones (una sola dependencia), sin usuario y auditado; lectura previa, reversa por evento `script-57`, prueba PGlite (falla sin el script), fuera del 00 | `feat/script-57-dependencia-hallazgos`, PR #210 |
+| 17-dic-2026 | Validador | Sonnet | Validar el PR #209 (despliegue de la función `respaldo` en producción, v10): diff, lista de funciones de Supabase en solo lectura, 401 con curl sin y con clave falsa, md5 del código en main, copia guardada, conversión de la hora y comprobaciones de GitHub | `docs/respaldo-produccion-17dic`, PR #209 |
+| 17-dic-2026 | Implementador | Opus | Terminar el PR #210 (script 57): poner la rama al día con `main` (choque solo en este registro, conservadas todas las filas), formato, lint y `npm test` completo en UTC y America/Bogota, push y comprobaciones de GitHub | `feat/script-57-dependencia-hallazgos`, PR #210 |
+| 17-dic-2026 | Implementador | Sonnet | Corte de agentes del 17-dic-2026, primera parte (agente «Conteo de agentes y diapositiva»): conteo con node de los `agent-*.meta.json`, 269 registros hallados a esa hora (260 general-purpose y 9 web-fetch; 212 Opus, 48 Sonnet y 9 Haiku); lo terminó el agente de la fila siguiente | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Implementador | Sonnet | Terminar el corte de agentes del 17-dic-2026 (agente «Terminar corte de agentes»): reproducir el 204 del 9-dic, contar el corte de hoy (270 al 17-dic-2026, 10:34 a. m.), regla de roles, programa `scripts/contar-agentes.mjs` con su prueba, cifra y diapositiva al día en los documentos de DATIC (sin regenerar el PDF) | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el corte de agentes del 17-dic-2026: conteo propio con node (270 al corte, 204 y 141 reproducidos), excluidos ajenos confirmados, roles por muestra; corrigió la hora de creación en `scripts/contar-agentes.mjs` (tomaba la de una línea «attachment», que puede ser horas anterior al encargo), con prueba que falla sin la corrección, y el reparto por fecha (16-dic: 28 · 17-dic: 12) | `docs/corte-agentes-17dic` |
+| 18-dic-2026 | Validador | Opus | Validar el PR #210 (script 57, completar la dependencia de hallazgos validados): huellas de las guardas recalculadas desde 40/50/55, prueba PGlite en UTC y Bogotá, CE_PROBAR_COMO=antes falla, 12 mutaciones (10 detectadas, 1 no detectada corregida con prueba nueva, 1 equivalente), instalador y lint; rama puesta al día con main | #210 |
+| 17-dic-2026 | Implementador experto | Opus | Terminar AD-62 (Render en verde): `/salud` con el commit desplegado, batería del backend, flujo diario `render-al-dia.yml` con su script y prueba sin red, guía para la responsable («After CI Checks Pass») y estado de AD-62 y L-63 | `feat/render-despliegue-en-verde`, PR #212 |
+| 17-dic-2026 | Implementador | Sonnet | Corte de agentes del 17-dic-2026, primera parte (agente «Conteo de agentes y diapositiva»): conteo con node de los `agent-*.meta.json`, 269 registros hallados a esa hora (260 general-purpose y 9 web-fetch; 212 Opus, 48 Sonnet y 9 Haiku); lo terminó el agente de la fila siguiente | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Implementador | Sonnet | Terminar el corte de agentes del 17-dic-2026 (agente «Terminar corte de agentes»): reproducir el 204 del 9-dic, contar el corte de hoy (270 al 17-dic-2026, 10:34 a. m.), regla de roles, programa `scripts/contar-agentes.mjs` con su prueba, cifra y diapositiva al día en los documentos de DATIC (sin regenerar el PDF) | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el corte de agentes del 17-dic-2026: conteo propio con node (270 al corte, 204 y 141 reproducidos), excluidos ajenos confirmados, roles por muestra; corrigió la hora de creación en `scripts/contar-agentes.mjs` (tomaba la de una línea «attachment», que puede ser horas anterior al encargo), con prueba que falla sin la corrección, y el reparto por fecha (16-dic: 28 · 17-dic: 12) | `docs/corte-agentes-17dic` |
+| 17-dic-2026 | Validador | Opus | Validar el PR #212 (AD-62, Render en verde): /salud con valores raros, 14 mutaciones propias, ejecución real contra Render y GitHub, páginas oficiales de Render; corrección: falla si Render va adelante con un commit en rojo | #212 |
+| 18-dic-2026 | Implementador | Opus | Pendientes de documentación: L-60 resuelto (copia del 17-dic con `descargas`), hallazgos con dependencia por el script 57, regla del HTML intermedio del PDF en .gitignore, diapositiva 11 con PR contados el 18-dic y PDF del expediente regenerado (270 agentes) | #214 |
+| 18-dic-2026 | Validador | Opus | Validar el PR #214 (pendientes del 18-dic): diff, conteo de scripts y de PR a la hora de corte, lectura de producción (evento 26 de la copia y hallazgos sin dependencia), PDF (huella, páginas, texto) y .gitignore | #214 |
 
 ## Excluido (no es de este proyecto)
 
 | Fecha | Modelo | Tarea |
 |---|---|---|
-| 26-nov-2026 | Haiku | Leer consolidado CNE declaraciones |
+| 26-nov-2026 | Haiku | Consulta web ajena al proyecto |
+| 16-dic-2026 | Haiku | Consulta web ajena al proyecto |

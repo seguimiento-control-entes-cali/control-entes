@@ -3,7 +3,7 @@
 > 15 diapositivas, unos 25 minutos de exposición más la demostración y las preguntas. Cada diapositiva dice su **mensaje
 > clave**, el **contenido** y el **diagrama** que lleva. Todo sale de `docs/datic/DOCUMENTO_DATIC.md` (mismas fuentes y mismos
 > «por verificar»); los diagramas se reutilizan de ese documento. Sin claves, correos, identificadores de proyectos ni datos
-> reales. **Estado al 9 de diciembre de 2026.** La versión en PowerPoint con diseño institucional es la fase 2.
+> reales. **Estado al 16 de diciembre de 2026.** La versión en PowerPoint con diseño institucional es la fase 2.
 > La diapositiva 11 (agentes) se actualiza cada 2 días desde `docs/datic/REGISTRO_AGENTES.md`.
 
 ---
@@ -84,19 +84,20 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  **estado al 9-dic-2026:** 72 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
+  **estado al 16-dic-2026:** 70 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
   catálogos, directorio, histórico, actividad, cruces, requerimientos, adaptador de archivos, planes completo, celular oculto
   según el rol en el servidor y sistema y cuentas (reenvío a las funciones de Supabase con el token del usuario, apagado por
   defecto); P-09 (quién ve el asunto completo) sigue abierta. De la auditoría DATIC del bloque C están cerrados: tope de
   tamaño de los cuerpos, documentación de operación, `/salud/lista`, cabeceras de seguridad, errores en español, contrato de
-  errores, candado de la carga del histórico y pool por variable; quedan para el bloque E AD-33, AD-34, AD-36, AD-39 y AD-40.
-  Pruebas sin base (última corrida completa, `docs/backend/VALIDACION_PR_140.md`): 2951 pasan, 4 omitidas y 9 casos de límites
-  conocidos marcados como
-  fallo esperado (xfail), más 111 de integración con PostgreSQL local en esa misma validación. Pruebas reales contra la base de prueba (B-43) hechas el 8-dic-2026. **Prueba de carga B-44**
+  errores, candado de la carga del histórico, pool por variable, un solo formato de fecha, datos de las subidas en el cuerpo,
+  tope general de peticiones por persona y nombres de rutas uniformes.
+  Pruebas del backend en GitHub (flujo `Backend` sobre el `main` actual): 4.049 pasan, 6 omitidas y 9 casos de límites
+  conocidos marcados como fallo esperado (xfail). Pruebas reales contra la base de prueba (B-43) hechas el 8-dic-2026. **Prueba de carga B-44**
   (`docs/backend/PRUEBA_CARGA_B44.md` §8): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y 20
   conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49 (p95 peor 0,546 s); con ×100 **todavía no
   cumple** (p95 6,5-10,2 s): trabajo en curso. **Preproducción** en un servidor propio provisional de
-  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Script 37 (rol `ce_app`) solo
+  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor hoy **no se
+  actualiza solo** desde `main` (causa por verificar): hasta corregirlo, los ensayos contra Render no prueban lo nuevo. Script 37 (rol `ce_app`) solo
   en el proyecto de prueba; para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
   Nada conectado a la 3.0 todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en
@@ -115,7 +116,7 @@
   Alcaldía (`ARQUITECTURA.md` §1).
 - **Contenido:** resumen por grupo (§5): navegador (supabase-js 2.45.4 y 2.118.0, React 18.3.1, SheetJS 0.20.3, pdf.js 3.11.174),
   backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
-  pg_cron, pg_net, Vault, pgcrypto), GitHub (6 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
+  pg_cron, pg_net, Vault, pgcrypto), GitHub (11 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
   Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento). Render
   Starter: 7 USD al mes según su página de precios del 8-dic-2026 (por reconfirmar en la factura).
 - **Diagrama:** tabla resumida por grupo.
@@ -126,17 +127,17 @@
   desarrolló con IA, pero al funcionar no usa IA** (búsqueda sin usos en `frontend/src`, `src/js`, `backend/src` y `supabase/`;
   `GOBIERNO_Y_OPERACION.md` §11).
 - **Contenido:** cadena de control: implementador en una rama → validador distinto (pruebas y mutaciones) → pruebas
-  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **204 agentes al 9-dic-2026**
-  (conteo con el método de `REGISTRO_AGENTES.md`: 158 con Opus, 39 con Sonnet y 7 consultas web con Haiku); más el
-  coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 140 PR, 138 unidos, 1 abierto y 1 cerrado
-  sin unir (API de GitHub, 8-dic-2026 14:33 UTC; actualizar antes de la cita). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2
+  obligatorias de GitHub → auditor DATIC → base de prueba antes de producción → todo en GitHub. **270 agentes al 17-dic-2026**
+  (conteo con el método de `REGISTRO_AGENTES.md`: 95 implementadores, 117 validadores y 58 de análisis, diseño, auditoría
+  y documentos; 214 con Opus, 49 con Sonnet y 7 consultas web con Haiku); más el coordinador. Cifra mínima: antes de las sesiones con registro pudo haber otros. 213 PR: 185 unidos, 12 abiertos
+  (10 de ellos, actualizaciones automáticas de Dependabot) y 16 cerrados sin unir (API de GitHub, 18-dic-2026 06:08 UTC). Reglas NO ALUCINAR y NADA SE PIERDE; máximo 2
   o 3 agentes a la vez. Ejemplo: 81 ataques de SQL sembrados por los validadores, ninguno llega a la base.
 - **Diagrama:** §6 flujo «Tarea → rama → PR → pruebas → validador → unión → auditor» y barras con el desglose por rol.
 
 ### 12. Datos y continuidad
 
 - **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria.
-- **Contenido:** 27 tablas en el repositorio (26 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
+- **Contenido:** 28 tablas en el repositorio (27 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
   scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
@@ -176,4 +177,4 @@
 | ¿Dónde están las claves con privilegio? | Secretos de GitHub Actions, secretos de las funciones de Supabase y Vault (solo nombres en el repositorio)                                                                                                    | §8.1                      |
 | ¿Qué pasa si Supabase falla?            | Copia externa cifrada semanal y restauración probada; falta acordar tiempos                                                                                                                                   | §7, §9 punto 5            |
 | ¿Se puede instalar en casa?             | Sí. B1 (Supabase en un servidor propio) pide un cambio mínimo en la app, pero el backend hoy solo acepta Supabase en la nube y habría que adaptarlo (AD-14); B2 (PostgreSQL propio) exige el backend completo | §9 punto 1, §3.6          |
-| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 204 agentes al 9-dic-2026. Al funcionar no usa IA                                       | §6; `REGISTRO_AGENTES.md` |
+| ¿El código lo escribió una IA?          | Se desarrolló con IA (Claude Code), bajo reglas, con validadores independientes, pruebas automáticas y auditoría; 270 agentes al 17-dic-2026. Al funcionar no usa IA                                      | §6; `REGISTRO_AGENTES.md` |

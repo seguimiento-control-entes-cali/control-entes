@@ -1,7 +1,7 @@
 # Gobierno y operación · Control de Entes
 
 Expediente técnico para DATIC · Alcaldía de Santiago de Cali · Oficina de la Secretaría Privada y Despacho del Alcalde ·
-Estado al 9 de diciembre de 2026.
+Estado al 16 de diciembre de 2026.
 
 - **Qué es:** el marco de gobierno y operación de la aplicación (I-1 a I-12 de `AUDITORIA_EXPEDIENTE_DATIC.md`): inventario
   de activos, matriz de riesgos, continuidad, incidentes, cambios, cuentas de usuario, operación diaria, registros,
@@ -197,7 +197,7 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
 
 **Revisión periódica [Propuesta]:**
 
-- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (con el registro público cerrado deberían ser solo invitaciones pendientes). Responsable: **Por definir con DATIC en la reunión del 11-dic-2026**.
+- **Semanal:** cuentas inactivas nuevas en «Otras cuentas» (con el registro público cerrado deberían ser solo invitaciones pendientes). Responsable: **Por definir con DATIC**.
 - **Trimestral:** lista de cuentas activas contra la planta de personal y los secretarios vigentes; desactivar las que
   sobren; anotar la revisión en `docs/`.
 - Cada acción de cuentas queda en `cuentas_eventos` (`gestion-cuentas/index.ts`), tabla auditada.
@@ -242,7 +242,7 @@ La retención de los registros propios se decide con la TRD y DATIC (L-47).
 
 **Situación:** la organización de GitHub `seguimiento-control-entes-cali` se creó con la cuenta de GitHub de la
 responsable, y el conector de Supabase ve la organización de Supabase con los proyectos de producción y prueba a través
-de su cuenta. Otros administradores: **Por definir con DATIC en la reunión del 11-dic-2026**.
+de su cuenta. Otros administradores: **Por definir con DATIC**.
 
 **Pasos [Propuesta, no ejecutados]** (los nombres exactos de las pantallas: **por verificar**):
 

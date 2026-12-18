@@ -2,10 +2,11 @@
 
 ## Qué se respalda
 La función `respaldo` (supabase/functions/respaldo) guarda en el bucket privado `respaldos` un archivo
-`respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (28 tablas: requerimientos, histórico,
+`respaldo_AAAA-MM-DD_HHMM.json.gz` con **todas las tablas de la app** (28 tablas en el repositorio; producción no tiene
+`pm_avisos`. La versión del repositorio incluye `descargas`; la que está desplegada en producción todavía no, hasta desplegarla
+tras el script 56: mientras tanto esos registros quedan en la auditoría. Tablas: requerimientos, histórico,
 planes de mejoramiento, directorio, notificaciones, cuentas, configuración, auditoría, etc.) y la lista de
-carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`, decisión de Erika del
-5-dic-2026; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
+carpetas de soportes PDF. Se conservan las **14 copias más recientes** (desde el despliegue de la función con `CONSERVAR = 14`; antes eran 12, que con la copia diaria del script 38 serían solo 12 días: ver «Copia diaria (script 38)»).
 
 **Formato 3 (desde la versión 2.6.1, requiere `supabase/23_respaldo_texto.sql`).** Cada tabla se guarda como el
 texto JSON que genera PostgreSQL (función `respaldo_lote`), sin pasar por números de JavaScript. Así los decimales
@@ -29,7 +30,9 @@ copia externa de GitHub descarga el archivo completo y `scripts/restaurar-respal
 
 **Registro de descargas (tabla `descargas`, script 53).** Entra en la copia con `supabase/56_copia_incluye_descargas.sql` y la
 función `respaldo` de esa misma versión. Mientras no estén los dos, la copia diaria sigue saliendo sin esa tabla (cada descarga
-queda además en la auditoría, que sí se copia). **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
+queda además en la auditoría, que sí se copia). **Estado:** los dos están en producción (`docs/backend/EJECUCION_SCRIPT_56.md`);
+la copia automática del 17-dic-2026 a las 11 p. m. (`respaldo_2026-12-17_2300.json.gz`, 416 KB) salió cifrada, con `descargas`
+en el conteo (0 filas) y sin el aviso «Copia SIN descargas». **Orden para activarlo**, primero en `control-entes-prueba` y después en producción:
 
 1. `supabase/consultas/lectura_previa_56.sql`: debe decir `antes del 56`, `true` y `descargas`.
 2. `supabase/56_copia_incluye_descargas.sql`: las cuatro columnas en `true`. Con la función anterior nada cambia todavía.

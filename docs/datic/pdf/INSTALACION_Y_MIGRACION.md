@@ -50,7 +50,8 @@ clonado y Node 22.
    `psql "<cadena del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql`. Debe terminar con
    `tablas_faltantes = 0` y `funciones_ok = true`.
 3. El `00` trae el script 24 (avisos de planes) y el 37 (rol del backend), que producción no tiene; para una copia fiel de
-   producción se ejecutan los scripts uno por uno, saltando esos dos.
+   producción se ejecutan los scripts uno por uno, en el orden del `00`, saltando esos dos. El `00` deja fuera a propósito el 15, el 21, el 25 y el 38
+   (tareas programadas, §3.6) y el 42 (cifrado del celular: se ejecuta después de crear `ce_clave_celular` en Vault).
 4. Datos iniciales: el `00` carga solo los catálogos de entes y dependencias. Los datos reales vienen de la migración (§5),
    nunca del repositorio.
 
@@ -76,7 +77,8 @@ Los crea el propio `00`, privados y con sus 13 políticas: `soportes` (PDF, 10 M
 | `gestion-cuentas` | Apagada (valida la sesión por su cuenta) | `SITIO_URL`                                                  |
 | `resumen-semanal` | Apagada                                  | `RESUMEN_CLAVE`, `SMTP_USER`, `SMTP_PASS`, `SITIO_URL`       |
 
-Se despliegan con la CLI de Supabase o pegando el código en el panel.
+Se despliegan con la CLI de Supabase o pegando el código en el panel. `gestion-cuentas` y `respaldo` tienen dos archivos:
+para pegarlas se genera uno solo con `node scripts/funcion-para-pegar.mjs <función>`.
 
 ### 3.6 Tareas programadas
 
@@ -94,7 +96,8 @@ en `frontend/`, `npm ci`, variables `VITE_VARIANTE=institucional`, `VITE_SUPABAS
 ### 3.8 Backend
 
 Imagen Docker en `ghcr.io` (bases fijadas por huella, usuario sin privilegios, puerto 8000, chequeo `/salud`), con un
-archivo de variables fuera del repositorio. Hoy corre en preproducción en Render (`control-entes-backend-prueba`).
+archivo de variables fuera del repositorio. El servidor descarga la imagen con una credencial de solo lectura del paquete. Para
+240 usuarios a la vez se arranca con 2 procesos (`CE_PROCESOS=2`) y `CE_BD_POOL_MAX=20`. Hoy corre en preproducción en Render (`control-entes-backend-prueba`).
 
 ### 3.9 Primer ingreso: el primer Super administrador
 
@@ -116,7 +119,7 @@ En una base recién instalada nadie puede administrar (toda cuenta nace como `en
 | `VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_REMITENTE`          | Construcción de la 3.0                       | No (pública)                |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`                                               | Entorno de las funciones (los pone Supabase) | **Sí**                      |
 | `RESUMEN_CLAVE`, `SITIO_URL`, `SMTP_USER`, `SMTP_PASS`                                    | Secretos de las funciones                    | **Sí** (salvo `SITIO_URL`)  |
-| `ce_proyecto_url`, `ce_resumen_clave`                                                     | Vault de la base                             | **Sí** (`ce_resumen_clave`) |
+| `ce_proyecto_url`, `ce_resumen_clave`, `ce_clave_celular` (script 42) | Vault de la base | **Sí** (salvo `ce_proyecto_url`) |
 | `SUPABASE_SERVICE_ROLE_KEY`, `RESPALDO_CLAVE_CIFRADO`                                     | Secretos de GitHub Actions                   | **Sí**                      |
 | `CE_ENTORNO`, `CE_ORIGENES_PERMITIDOS`, `CE_SUPABASE_URL`, `CE_SUPABASE_CLAVE_PUBLICABLE` | Entorno del backend                          | No                          |
 | `CE_BD_URL` (rol `ce_app`)                                                                | Entorno del backend                          | **Sí**                      |

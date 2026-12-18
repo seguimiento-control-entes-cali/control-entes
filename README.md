@@ -53,8 +53,8 @@ control-entes/
 ├── datos/demo/               ← datos ficticios para la demostración
 ├── datos_privados/           ← datos reales (EXCLUIDOS de git)
 ├── frontend/                 ← versión 3.0 (React + TypeScript), publicada en /v3/
-├── backend/                  ← backend FastAPI (en construcción; ver docs/backend/)
-├── supabase/                 ← base de datos: scripts 01…37, 00 = instalador generado, consultas, funciones
+├── backend/                  ← backend FastAPI (construido, sin conectar a la 3.0; ver docs/backend/)
+├── supabase/                 ← base de datos: scripts 01…54, 00 = instalador generado, consultas, funciones
 ├── etl/                      ← convierte los Excel de control en CSV (Python, 2.x)
 ├── scripts/                  ← construcción, servidor local, publicación, instalador, respaldos
 ├── tests/                    ← pruebas de la 2.6.2 y de la base (PGlite); herramientas manuales; e2e
