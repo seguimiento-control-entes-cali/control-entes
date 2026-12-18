@@ -39,32 +39,52 @@ describe('guarda de la construcción · reglas', () => {
     expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD })).toEqual([]);
     expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: '' })).toEqual([]);
     expect(
-      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: 'https://control-entes-backend.onrender.com' })
+      revisarCombinacion({
+        ...base,
+        VITE_SUPABASE_URL: PROD,
+        VITE_BACKEND_URL: 'https://control-entes-backend.onrender.com'
+      })
     ).toEqual([]);
   });
 
   it('base de prueba con el backend de prueba o uno local: se construye', () => {
-    expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: RENDER_PRUEBA })).toEqual([]);
-    expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: 'http://127.0.0.1:8000' })).toEqual(
-      []
-    );
+    expect(
+      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: RENDER_PRUEBA })
+    ).toEqual([]);
+    expect(
+      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: 'http://127.0.0.1:8000' })
+    ).toEqual([]);
     expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA })).toEqual([]);
   });
 
   it('base de prueba con un backend que no es de prueba, o con la dirección de producción: falla', () => {
     expect(
-      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: 'https://control-entes-backend.onrender.com' })
+      revisarCombinacion({
+        ...base,
+        VITE_SUPABASE_URL: PRUEBA,
+        VITE_BACKEND_URL: 'https://control-entes-backend.onrender.com'
+      })
     ).toHaveLength(1);
     expect(
-      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: `https://x.com/${REF_PRODUCCION}` })
+      revisarCombinacion({
+        ...base,
+        VITE_SUPABASE_URL: PRUEBA,
+        VITE_BACKEND_URL: `https://x.com/${REF_PRODUCCION}`
+      })
     ).toHaveLength(2);
   });
 
   it('mayúsculas y espacios no la burlan; la demo nunca usa backend', () => {
     expect(
-      revisarCombinacion({ ...base, VITE_SUPABASE_URL: ` ${PROD.toUpperCase()} `, VITE_BACKEND_URL: RENDER_PRUEBA.toUpperCase() })
+      revisarCombinacion({
+        ...base,
+        VITE_SUPABASE_URL: ` ${PROD.toUpperCase()} `,
+        VITE_BACKEND_URL: RENDER_PRUEBA.toUpperCase()
+      })
     ).toHaveLength(1);
-    expect(revisarCombinacion({ VITE_VARIANTE: 'demo', VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: RENDER_PRUEBA })).toEqual([]);
+    expect(
+      revisarCombinacion({ VITE_VARIANTE: 'demo', VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: RENDER_PRUEBA })
+    ).toEqual([]);
     expect(usaBasePrueba({ VITE_SUPABASE_URL: PRUEBA })).toBe(false); // sin variante = demo
     expect(usaBasePrueba({ ...base, VITE_SUPABASE_URL: PRUEBA })).toBe(true);
   });
@@ -102,7 +122,9 @@ describe('guarda de la construcción · complemento de Vite', () => {
 
   it('deja construir producción como hoy (sin backend)', () => {
     const p = complemento();
-    expect(() => llamar(p.configResolved, contexto, { env: { ...base, VITE_SUPABASE_URL: PROD } })).not.toThrow();
+    expect(() =>
+      llamar(p.configResolved, contexto, { env: { ...base, VITE_SUPABASE_URL: PROD } })
+    ).not.toThrow();
     // Con la base de producción no revisa el contenido (la dirección de producción es la esperada)
     expect(() =>
       llamar(p.writeBundle, contexto, {}, { 'a.js': { type: 'chunk', fileName: 'a.js', code: PROD } })
@@ -111,12 +133,18 @@ describe('guarda de la construcción · complemento de Vite', () => {
 
   it('con la base de prueba, falla si lo construido trae la dirección de producción', () => {
     const p = complemento();
-    llamar(p.configResolved, contexto, { env: { ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: RENDER_PRUEBA } });
+    llamar(p.configResolved, contexto, {
+      env: { ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: RENDER_PRUEBA }
+    });
     const bueno = { 'a.js': { type: 'chunk', fileName: 'a.js', code: PRUEBA } };
     expect(() => llamar(p.writeBundle, contexto, {}, bueno)).not.toThrow();
     const malo = {
       ...bueno,
-      'index.html': { type: 'asset', fileName: 'index.html', source: Uint8Array.from(`<a href="${PROD}">`, c => c.charCodeAt(0)) }
+      'index.html': {
+        type: 'asset',
+        fileName: 'index.html',
+        source: Uint8Array.from(`<a href="${PROD}">`, c => c.charCodeAt(0))
+      }
     };
     expect(() => llamar(p.writeBundle, contexto, {}, malo)).toThrow(/index\.html/);
   });

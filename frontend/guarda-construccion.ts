@@ -41,8 +41,15 @@ export function revisarCombinacion(env: Variables): string[] {
         'La 3.0 de producción solo puede usar un backend de producción (DIAGNOSTICO_CONEXION_18DIC.md §4).'
     );
   if (supabase.includes(REF_PRUEBA) && backend.includes(REF_PRODUCCION))
-    errores.push('VITE_BACKEND_URL trae la dirección de PRODUCCIÓN en una construcción con la base de PRUEBA.');
-  if (supabase.includes(REF_PRUEBA) && backend && !backend.includes(MARCA_BACKEND_PRUEBA) && !esLocal(backend))
+    errores.push(
+      'VITE_BACKEND_URL trae la dirección de PRODUCCIÓN en una construcción con la base de PRUEBA.'
+    );
+  if (
+    supabase.includes(REF_PRUEBA) &&
+    backend &&
+    !backend.includes(MARCA_BACKEND_PRUEBA) &&
+    !esLocal(backend)
+  )
     errores.push(
       'Con la base de PRUEBA solo se usa el backend de prueba (' +
         MARCA_BACKEND_PRUEBA +
@@ -75,7 +82,12 @@ export function guardaConstruccion(): Plugin {
       const malos = archivosConProduccion(
         Object.values(salida).map(s => ({
           nombre: s.fileName,
-          contenido: s.type === 'chunk' ? s.code : typeof s.source === 'string' ? s.source : new TextDecoder().decode(s.source)
+          contenido:
+            s.type === 'chunk'
+              ? s.code
+              : typeof s.source === 'string'
+                ? s.source
+                : new TextDecoder().decode(s.source)
         }))
       );
       if (malos.length)
