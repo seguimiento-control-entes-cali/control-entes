@@ -1,0 +1,128 @@
+# Pruebas de la APP REAL (3.0) con navegador automático contra control-entes-prueba (docs/backend/PRUEBAS_APP_REAL.md).
+# Construye la 3.0 en el runner contra la base de PRUEBA (sin backend), la sirve en 127.0.0.1 y un robot (Playwright,
+# Chromium) hace los 7 casos con cuentas FICTICIAS @ficticio.test. Nunca toca producción ni Render y no publica nada.
+# Corre a mano (Actions → «Pruebas de la app real (E2E)» → Run workflow) y de lunes a viernes a las 6:30 a. m. de Colombia.
+# Secretos (los crea el coordinador; nombres en tests/e2e/app-real/comun.mjs): CE_E2E_CLAVE_ADMIN, CE_E2E_TOTP_ADMIN,
+# CE_E2E_CLAVE_ALCALDE, CE_E2E_CLAVE_CI, CE_E2E_CLAVE_SECRETARIO, CE_E2E_CLAVE_ENLACE y CE_E2E_CLAVE_OBJETIVO. Variable
+# pública: CE_PRUEBA_CLAVE_PUBLICABLE (la misma de mantener-activo.yml). Si falta alguno, se detiene con la lista.
+name: Pruebas de la app real (E2E)
+on:
+  workflow_dispatch:
+    inputs:
+      solo_preparar:
+        description: 'Solo construir, servir y correr las dos pruebas de humo (sin cuentas ni datos)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '30 11 * * 1-5'
+
+# Permisos mínimos: solo leer el código.
+permissions:
+  contents: read
+
+# Una sola corrida a la vez contra la misma base de prueba.
+concurrency:
+  group: e2e-app-real
+  cancel-in-progress: false
+
+jobs:
+  app-real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CE_PRUEBA_URL: https://znyodmfsuqegjhaknggt.supabase.co
+      CE_PRUEBA_CLAVE_PUBLICABLE: ${{ vars.CE_PRUEBA_CLAVE_PUBLICABLE }}
+      CE_E2E_APP_URL: http://127.0.0.1:5190/
+      CE_E2E_DEMO_URL: http://127.0.0.1:5191/
+      CE_E2E_SALIDA: ${{ github.workspace }}/build/e2e-resultados
+      CE_E2E_CORRIDA: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Secretos y variables (se detiene con la lista si falta alguno)
+        if: ${{ !inputs.solo_preparar }}
+        env:
+          CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
+          CE_E2E_TOTP_ADMIN: ${{ secrets.CE_E2E_TOTP_ADMIN }}
+          CE_E2E_CLAVE_ALCALDE: ${{ secrets.CE_E2E_CLAVE_ALCALDE }}
+          CE_E2E_CLAVE_CI: ${{ secrets.CE_E2E_CLAVE_CI }}
+          CE_E2E_CLAVE_SECRETARIO: ${{ secrets.CE_E2E_CLAVE_SECRETARIO }}
+          CE_E2E_CLAVE_ENLACE: ${{ secrets.CE_E2E_CLAVE_ENLACE }}
+          CE_E2E_CLAVE_OBJETIVO: ${{ secrets.CE_E2E_CLAVE_OBJETIVO }}
+        run: node tests/e2e/app-real/revisar-entorno.mjs
+
+      - name: Revisar la base y la clave (solo control-entes-prueba, clave publicable)
+        run: node tests/e2e/app-real/revisar-entorno.mjs --sin-secretos
+
+      - name: Construir la 3.0 contra control-entes-prueba (sin backend)
+        working-directory: frontend
+        env:
+          VITE_VARIANTE: institucional
+          VITE_SUPABASE_URL: ${{ env.CE_PRUEBA_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.CE_PRUEBA_CLAVE_PUBLICABLE }}
+          VITE_REMITENTE: ''
+        run: |
+          npm ci --no-audit --no-fund
+          node node_modules/vite/bin/vite.js build --outDir ../build/e2e-app --emptyOutDir
+          node ../tests/e2e/app-real/revisar-entorno.mjs --salida ../build/e2e-app
+
+      - name: Construir la 3.0 de demostración (datos ficticios en el navegador, para la prueba de humo)
+        working-directory: frontend
+        env:
+          VITE_VARIANTE: demo
+        run: node node_modules/vite/bin/vite.js build --outDir ../build/e2e-demo --emptyOutDir
+
+      - name: Servir la 3.0 (prueba) en 127.0.0.1:5190 y la demostración en 127.0.0.1:5191
+        working-directory: frontend
+        run: |
+          nohup node node_modules/vite/bin/vite.js preview --outDir ../build/e2e-app --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/servidor.log" 2>&1 &
+          nohup node node_modules/vite/bin/vite.js preview --outDir ../build/e2e-demo --host 127.0.0.1 --port 5191 --strictPort > "$RUNNER_TEMP/servidor-demo.log" 2>&1 &
+          for u in "$CE_E2E_APP_URL" "$CE_E2E_DEMO_URL"; do
+            ok=0; for i in $(seq 1 30); do curl -sf "$u" > /dev/null && { ok=1; break; }; sleep 1; done
+            [ "$ok" = 1 ] || { cat "$RUNNER_TEMP"/servidor*.log; echo "No respondió $u"; exit 1; }
+            echo "Sirviendo en $u"
+          done
+
+      - name: Navegador automático (Playwright, solo en este runner) y LibreOffice
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.49.1
+          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "CE_PLAYWRIGHT=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
+          if ! command -v soffice > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libreoffice-calc > /dev/null
+          fi
+          soffice --version
+
+      - name: Prueba de humo (pantalla de ingreso y LibreOffice con la plantilla PM_01)
+        run: node tests/e2e/app-real/humo.mjs
+
+      - name: Prueba de humo con la demostración (selectores, Excel ficticio y un PM_01 exportado abierto con LibreOffice)
+        run: node tests/e2e/app-real/humo-demo.mjs
+
+      - name: Robot de la app real (7 casos)
+        if: ${{ !inputs.solo_preparar }}
+        env:
+          CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
+          CE_E2E_TOTP_ADMIN: ${{ secrets.CE_E2E_TOTP_ADMIN }}
+          CE_E2E_CLAVE_ALCALDE: ${{ secrets.CE_E2E_CLAVE_ALCALDE }}
+          CE_E2E_CLAVE_CI: ${{ secrets.CE_E2E_CLAVE_CI }}
+          CE_E2E_CLAVE_SECRETARIO: ${{ secrets.CE_E2E_CLAVE_SECRETARIO }}
+          CE_E2E_CLAVE_ENLACE: ${{ secrets.CE_E2E_CLAVE_ENLACE }}
+          CE_E2E_CLAVE_OBJETIVO: ${{ secrets.CE_E2E_CLAVE_OBJETIVO }}
+        run: node tests/e2e/app-real/robot.mjs
+
+      - name: Guardar resultados (capturas de las fallas, resumen y el PM_01 ficticio)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-app-real-${{ github.run_id }}
+          path: build/e2e-resultados
+          retention-days: 14
+          if-no-files-found: ignore
