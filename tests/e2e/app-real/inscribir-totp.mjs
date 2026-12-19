@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CUENTAS, FallaGuarda, codigoTotp, revisarConfiguracion, segundosRestantes } from './comun.mjs';
+import { CUENTAS, FallaGuarda, codigoTotp, fueraDeLaCarpeta, revisarConfiguracion, segundosRestantes } from './comun.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -23,7 +23,7 @@ async function principal() {
   if (!clave) throw new FallaGuarda(`Falta ${admin.secreto} (contraseña de ${admin.correo}).`);
   const salida = path.resolve(process.argv[2] || '');
   if (!process.argv[2]) throw new FallaGuarda('Indique el archivo de salida (fuera del repositorio).');
-  if (!path.relative(RAIZ, salida).startsWith('..')) throw new FallaGuarda('El archivo de salida debe quedar FUERA del repositorio.');
+  if (!fueraDeLaCarpeta(RAIZ, salida)) throw new FallaGuarda('El archivo de salida debe quedar FUERA del repositorio.');
   const llamar = async (ruta, cuerpo, token) => {
     const r = await fetch(cfg.url + ruta, {
       method: 'POST',

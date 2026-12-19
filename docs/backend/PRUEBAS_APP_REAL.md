@@ -22,7 +22,7 @@ El orden es el de `tests/e2e/app-real/robot.mjs` (`PASOS`). Si un caso falla, lo
 |---|---|---|---|
 | Ingreso | las 5 cuentas | Correo y contraseña; el Super administrador, además, el código de 6 dígitos de la app autenticadora | Rol, activa y dependencia de cada perfil |
 | 3. Cargar un Excel | Super administrador | Configuración → «Cargar Excel de control» → archivo ficticio `E2E Control Vigencia 2019.xlsx` (2 radicados «Cerrado») → «Cargar vigencia 2019» → «Excel cargado» | La vigencia 2019 del histórico tiene exactamente los 2 registros de esta corrida |
-| 1. Directorio | Super administrador; luego las 5 | Directorio del gabinete → Secretaría de Turismo → nombre y celular nuevos → Guardar → «Directorio actualizado». Control Interno lo ve en pantalla | El número quedó guardado; `telefono_cifrado` con valor si la API deja leer esa columna (por verificar); `telefono_de` da el número completo a admin, alcalde y Control Interno, y `********1234` a secretario y enlace; la auditoría no guarda el número |
+| 1. Directorio | Super administrador; luego las 5 | Directorio del gabinete → Secretaría de Turismo → nombre y celular nuevos → Guardar → «Directorio actualizado». Control Interno lo ve en pantalla | El número quedó guardado; `telefono_cifrado` y `telefono_huella` con valor (obligatorio: `telefono_de` usa la columna en claro si falta el cifrado, `42_cifrado_celular.sql:221`); `telefono_de` da el número completo a admin, alcalde y Control Interno, y `********1234` a secretario y enlace; la última fila de auditoría es la de este cambio y no guarda el número |
 | 2. Cerrar con PDF | Enlace | Requerimientos → Nuevo (radicado ficticio) → «Cargar respuesta ORFEO» → ORFEO y PDF → «Guardar y marcar en verde» | Cerrado con ese ORFEO y la fecha de hoy; la huella SHA-256 guardada es la del PDF; el PDF del depósito `soportes` es el mismo |
 | Preparar el plan | Control Interno (API) | — | Crea un PM_01 ficticio «E2E …» en formulación, con fecha de radicación del informe = hoy. Antes borra planes «E2E» de corridas que no terminaron |
 | 4. Prórroga | Control Interno | Abre el plan → «Prórroga» (presentación, art. 15) → fecha máxima que muestran los requisitos → «Registrar solicitud» → «Resolver prórroga» → Concedida → Guardar | Una prórroga de presentación, concedida, con la fecha nueva y el radicado de respuesta |
@@ -115,10 +115,17 @@ Todo lo que crea lleva la marca «E2E <fecha> <hora> #<corrida>».
   y la fila de Secretaría de Turismo en el directorio, que cada corrida actualiza.
 - **Queda y crece (1 por corrida):** el requerimiento cerrado con su PDF en `soportes`, el PDF del plan firmado y el
   PM_01 archivado en el depósito `archivo`. Sus fichas en `archivo_documentos` quedan sin plan.
-- **No se borra nunca:** `audit_log`, porque la cadena de auditoría no se rompe.
+- **No se borra nunca:** `audit_log`, porque la cadena de auditoría no se rompe. Crece con cada cambio del robot
+  (directorio, requerimiento, plan, hallazgo, acción, prórroga, perfiles; cuántas filas por corrida: por verificar en
+  la primera corrida real).
+- **Sesiones:** al terminar, el robot cierra la sesión de cada cuenta ficticia (`/auth/v1/logout`), para que no
+  se acumulen sesiones vivas en `auth.sessions`.
 
-Con una corrida por día hábil son unas 250 filas al año. Si estorba, se puede hacer una limpieza aparte de lo que
-lleva la marca «E2E» (por decidir; borrar datos requiere el «sí» de Erika).
+Con una corrida por día hábil son unas 250 filas al año en requerimientos y otras tantas en `archivo_documentos`, más
+los PDF de los depósitos y la auditoría. Propuesta del validador (19-dic-2026), por decidir: (a) bajar la corrida
+programada a una por semana (lunes) mientras no haga falta más, lo que deja ~50 al año; o (b) una limpieza aparte,
+solo de lo que lleva la marca «E2E», con tope (por ejemplo, conservar los últimos 30). Borrar datos requiere el «sí»
+de Erika; la auditoría no se toca.
 
 ## 5. Lo que queda para una persona
 
@@ -135,8 +142,9 @@ lleva la marca «E2E» (por decidir; borrar datos requiere el «sí» de Erika).
 Lo siguiente está escrito a partir del código y de las pruebas con la demo (`frontend/src/app/*.test.tsx`), y con la prueba de humo de la demostración, pero
 todavía no se ha corrido contra `control-entes-prueba` con las cuentas reales:
 
-- Que la API deje (o no) leer `directorio.telefono_cifrado` a la cuenta admin. El robot acepta las dos cosas y lo
-  anota.
+- Que la API deje leer `directorio.telefono_cifrado` a la cuenta admin. El 42 no le quita ese permiso a la columna
+  (`supabase/42_cifrado_celular.sql:232-237` solo cambia permisos de funciones), así que debería; si no, el caso 1
+  falla y hay que revisarlo (antes del 19-dic el robot lo daba por bueno sin comprobarlo).
 - Que la función `gestion-cuentas` desplegada en prueba (v1 del 8-dic, desde `9a55415`) tenga la acción
   «desactivar» igual que el repositorio.
 - Que la carga de la vigencia 2019 la acepte la base de prueba (`cargar_historico`, script 58). La lectura del

@@ -6,6 +6,7 @@
    - Archivos ficticios: PDF mínimo válido y Excel de control de la vigencia de prueba.
    - Lectura de textos de la pantalla (fecha máxima de la prórroga). */
 import crypto from 'node:crypto';
+import path from 'node:path';
 
 /** Proyecto de producción (configuracion.json; frontend/guarda-construccion.ts). El robot NUNCA lo usa. */
 export const REF_PRODUCCION = 'xnerfqmjgunqddpwpoep';
@@ -65,6 +66,16 @@ export function revisarConfiguracion(env) {
   if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(app))
     throw new FallaGuarda(`La app debe servirse en el mismo equipo (http://127.0.0.1:<puerto>/); llegó «${app}».`);
   return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim() };
+}
+
+/**
+ * ¿La ruta `salida` queda FUERA de la carpeta `raiz`? (inscribir-totp.mjs: el secreto TOTP nunca se escribe dentro del
+ * repositorio). `path.relative` da «../x» si está fuera; «..x» es un archivo DENTRO cuyo nombre empieza por dos puntos
+ * (antes se aceptaba por error), y una ruta absoluta (otra unidad de Windows) está fuera.
+ */
+export function fueraDeLaCarpeta(raiz, salida, p = path) {
+  const rel = p.relative(p.resolve(raiz), p.resolve(salida));
+  return rel === '..' || rel.startsWith('..' + p.sep) || p.isAbsolute(rel);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

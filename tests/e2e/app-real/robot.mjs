@@ -249,12 +249,14 @@ async function directorio() {
   const { j: filas } = await api(tAdmin, 'GET', `/rest/v1/directorio?organismo=eq.${q(dep)}&select=id,cargo,telefono&order=id`);
   const fila = filas.find(f => String(f.telefono).endsWith(cel));
   comprobar(fila, `No quedó en el directorio el celular nuevo de «${dep}».`);
-  const cif = await api(tAdmin, 'GET', `/rest/v1/directorio?id=eq.${fila.id}&select=telefono_cifrado`, undefined, { permitirError: true });
-  let notaCifrado = 'la columna telefono_cifrado no es legible por la API (no se comprueba aquí)';
-  if (cif.status === 200) {
-    comprobar(cif.j?.[0]?.telefono_cifrado, 'El celular NO quedó cifrado (telefono_cifrado vacío).');
-    notaCifrado = 'telefono_cifrado con valor';
-  }
+  // Obligatorio: telefono_de usa la columna en claro si telefono_cifrado está vacío (42_cifrado_celular.sql:221), así que
+  // sin esta comprobación el caso pasaría aunque el disparador del cifrado no funcionara (validación del PR #235).
+  const { j: cif } = await api(tAdmin, 'GET', `/rest/v1/directorio?id=eq.${fila.id}&select=telefono_cifrado,telefono_huella`);
+  const cifrado = String(cif?.[0]?.telefono_cifrado || '');
+  comprobar(/^\\x[0-9a-f]{20,}$/i.test(cifrado) && !cifrado.includes(Buffer.from(cel).toString('hex')),
+    'El celular NO quedó cifrado (telefono_cifrado vacío o con el número en claro).');
+  comprobar(cif[0].telefono_huella, 'El celular no tiene huella (telefono_huella vacío).');
+  const notaCifrado = 'telefono_cifrado y telefono_huella con valor';
   const vistos = {};
   for (const k of ['admin', 'alcalde', 'ci', 'secretario', 'enlace']) {
     const { j } = await api(await token(k), 'POST', '/rest/v1/rpc/telefono_de', { p_tabla: 'directorio', p_id: fila.id });
@@ -267,6 +269,8 @@ async function directorio() {
   const { j: aud } = await api(tAdmin, 'GET', `/rest/v1/audit_log?tabla=eq.directorio&registro_id=eq.${fila.id}&select=payload,cambios&order=id.desc&limit=1`);
   comprobar(aud.length === 1, 'No se encontró la fila de auditoría del cambio del directorio.');
   comprobar(!JSON.stringify(aud[0]).includes(cel), 'La auditoría guardó el celular completo.');
+  // …y es la fila de ESTE cambio (trae los últimos 4 del número nuevo), no una de una corrida anterior
+  comprobar(JSON.stringify(aud[0]).includes('*' + cel.slice(-4)), 'La última fila de auditoría del directorio no es la de este cambio.');
   // En pantalla: Control Interno lo ve (sin editar) con el número completo
   const pci = ctx.paginas.ci;
   await ir(pci, 'Directorio del gabinete', 'directorio');
@@ -501,6 +505,19 @@ async function limpieza() {
     const r = await api(await token('ci'), 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: ctx.datos.plan.id }, { permitirError: true });
     notas.push(r.status < 300 ? 'plan ficticio borrado (con su hallazgo, acción y prórroga)' : `el plan ficticio NO se pudo borrar: ${r.j?.message || r.status} (lo borra la próxima corrida)`);
   }
+  // Cerrar la sesión de cada cuenta ficticia (validación del PR #235): las sesiones de Supabase no vencen por tiempo
+  // (en producción, auth.sessions con not_after nulo, lectura del 10-dic-2026; en la prueba, por verificar), así que sin
+  // esto quedarían 5 sesiones vivas más por corrida.
+  let cerradas = 0;
+  for (const clave of Object.keys(ctx.paginas)) {
+    try {
+      await salirApi(await token(clave));
+      cerradas++;
+    } catch {
+      /* sin sesión que cerrar */
+    }
+  }
+  notas.push(`${cerradas} sesiones cerradas`);
   notas.push('quedan con la marca E2E: el requerimiento cerrado y su PDF, la fila del directorio, la vigencia 2019 del histórico, los PDF del depósito archivo y la auditoría (no se borra)');
   return notas.join('; ') + '.';
 }
