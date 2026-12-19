@@ -70,6 +70,39 @@ describe('componentes base', () => {
     vi.useRealTimers();
   });
 
+  // Causa de la falla intermitente «ReferenceError: window is not defined» de GitHub (superpuestos.tsx:87): el
+  // temporizador del aviso seguía vivo tras desmontar y, si vencía cuando Vitest ya había retirado jsdom, React
+  // leía window.event al cambiar el estado. Al desmontar el proveedor no debe quedar ningún temporizador.
+  it('Avisos emergentes: al desmontar no queda ningún temporizador que cambie el estado después', () => {
+    vi.useFakeTimers();
+    try {
+      function Boton() {
+        const avisar = useAvisos();
+        return <button onClick={() => avisar('Guardado', 'ok')}>Guardar</button>;
+      }
+      const { unmount } = render(
+        <ProveedorAvisos duracion={4000}>
+          <Boton />
+        </ProveedorAvisos>
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+      expect(vi.getTimerCount()).toBe(2);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      // Igual que en GitHub: el entorno del navegador ya no existe cuando vencería el temporizador.
+      const ventana = Object.getOwnPropertyDescriptor(globalThis, 'window');
+      Reflect.deleteProperty(globalThis, 'window');
+      try {
+        expect(() => vi.advanceTimersByTime(5000)).not.toThrow();
+      } finally {
+        if (ventana) Object.defineProperty(globalThis, 'window', ventana);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('Límite de errores: una pantalla que falla muestra el mensaje y no deja la app en blanco', () => {
     const silencio = vi.spyOn(console, 'error').mockImplementation(() => {});
     function Falla(): never {
