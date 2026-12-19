@@ -460,3 +460,70 @@ Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la ba
 * Los pesos de la mezcla contra el uso real.
 * Cuerpos en el tope de cada ruta (§7).
 * Validación por otro agente (CLAUDE.md, regla 4): hecha el 8-dic-2026, `docs/backend/VALIDACION_B44.md`.
+
+## 12. Parte 3 · servidor REAL de prueba en Render (solo lectura) · SIN CORRER TODAVÍA
+
+**Para qué.** Las partes 1 y 2 levantan el backend DENTRO del runner de GitHub (el generador y el backend comparten
+CPU, §11). Antes de encender el servidor propio para todos hay que medir el servidor de verdad:
+`https://control-entes-backend-prueba.onrender.com` (Render Starter, 0,5 CPU y 512 MB; lee `control-entes-prueba`;
+`CE_AUTH_MODO=jwks`, verifica la firma ES256 del token de Supabase de prueba). Meta: 240 usuarios a la vez, p95 < 2 s.
+
+**Cómo se lanza.** Actions → «Backend · prueba de carga (B-44)» → Run workflow (el archivo debe estar en `main`):
+
+| Entrada | Valor |
+|---|---|
+| `parte` | `render` |
+| `usuarios` | `80`, luego `150`, luego `240` (una corrida cada vez; revisar cada una antes de la siguiente) |
+| `duracion` | `300` (meseta; la herramienta se niega si la corrida no termina 5 min antes de que venza el token) |
+| `historico` | `completo` o `por-vigencia` |
+| `url_render` | por defecto `https://control-entes-backend-prueba.onrender.com` |
+
+`factor`, `workers`, `pool_max` y `cuentas` no se usan en esta parte (los procesos y conexiones son los del servidor).
+En el equipo: `uv run python -m tests.carga.ejecutar --parte render --usuarios 80 --duracion 300` (con las mismas
+variables que el flujo).
+
+**Qué hace, en orden** (`backend/tests/carga/ejecutar.py`, `_correr_render` y `_carga_render`; reglas en
+`backend/tests/carga/render.py` y `backend/tests/carga/guardas.py`):
+
+1. Guardas, ANTES de cualquier petición: la dirección debe ser `https://<servicio>.onrender.com`, sin usuario, puerto,
+   ruta ni consulta, con «prueba» o «ensayo» en el nombre y sin «prod»; ni la dirección ni ninguna variable `CE_*`
+   puede nombrar el proyecto de producción (también codificado con `%`); la clave debe ser la PUBLICABLE de prueba.
+2. Inicia sesión UNA vez por cuenta ficticia del robot E2E (secretario, enlace, Control Interno, alcalde; el Super
+   administrador solo si está `CE_E2E_TOTP_ADMIN`, con el segundo paso TOTP; si falla, se mide sin él). Solo
+   `@ficticio.test`. Cada token se oculta con `::add-mask::` apenas llega y nunca se imprime. El emisor del token debe
+   ser control-entes-prueba.
+3. Comprueba el servidor: `/salud` con el commit desplegado (si no, se detiene), `/salud/lista` con la base «ok» y un
+   `GET /api/v1/identidad/yo` por cuenta. **Un 401 detiene todo** con el mensaje «no acepta los tokens de
+   control-entes-prueba»: el servidor no verifica con las llaves de prueba (y por eso un servidor de producción, que
+   verifica con las de producción, nunca recibiría la carga).
+4. Reparte los tokens entre los usuarios virtuales (usuario n → cuenta n mod cuentas; cada cuenta con ⌊u/c⌋ o ⌈u/c⌉
+   usuarios) y lanza la mezcla de LECTURAS del §6 (sin escrituras: el cliente que habla con Render rechaza cualquier
+   método que no sea GET antes de enviarlo).
+5. Cierra SOLO las sesiones de esta corrida (`/auth/v1/logout?scope=local`), también si algo falla.
+6. Comparte la cola de GitHub con el robot E2E (`concurrency: e2e-app-real`): usan las mismas cuentas y no corren a
+   la vez. Nunca corre en una solicitud de cambios.
+
+**Ojo con el tope por persona (AD-36).** Con pocas cuentas, muchos usuarios virtuales gastan la MISMA reserva. El tope
+por defecto es 600 peticiones por minuto por persona (`backend/src/control_entes/core/config.py`, `ConfigLimites`);
+las variables de Render no lo cambian (por verificar en el panel). Con la mezcla del §6 (≈ 1,5 peticiones por pantalla
+y una pantalla cada 5 s en promedio): 80 usuarios en 4 cuentas ≈ 360 por minuto por cuenta (cabe); 150 ≈ 684 y 240 ≈
+1.080 (NO caben). La herramienta lo calcula y avisa antes de la carga, y si hubo respuestas 429 marca la corrida como
+**no válida** (midió el tope, no el servidor). Para 150 y 240 hacen falta más cuentas ficticias: el secreto opcional
+`CE_CARGA_RENDER_CUENTAS` (JSON `[{"correo": "…@ficticio.test", "clave": "…"}]`; solo cuentas ficticias activas de
+control-entes-prueba). Con 8 cuentas, 240 usuarios ≈ 540 por minuto por cuenta.
+
+**Riesgos y cómo se recupera.**
+
+* El servidor de prueba tiene 0,5 CPU y 512 MB. Si no tiene `CE_PROCESOS` (por verificar en el panel), corre con UN
+  proceso (`backend/src/control_entes/servidor.py`, `PROCESOS_POR_DEFECTO = 1`); en la parte 1, con 1 copia y 10
+  conexiones, no se cumplió ni con 80 usuarios, y con 2 copias × 20 conexiones sí (§8.1; recomendación
+  `CE_PROCESOS=2` y `CE_BD_POOL_MAX=20`). Con ×100, una respuesta de 117 MB del histórico completo de supervisión sube
+  el proceso a ~390 MB y en Render Starter no caben dos a la vez (RENDIMIENTO_X100.md, líneas 147-150); con el volumen
+  de `control-entes-prueba` (pequeño) no debería pasar, pero si la memoria se agota, Render reinicia el servicio solo (por verificar en sus registros) y la corrida mostrará respuestas 5xx o sin
+  respuesta mientras vuelve.
+* Es el servidor de PRUEBA: la 3.0 publicada no lo usa (sin `backendUrl`), así que una caída no afecta a los usuarios.
+  Si no vuelve solo: panel de Render → Manual Deploy → «Deploy latest commit» o «Restart service».
+* La carga cuenta en el plan de Render (ancho de banda) y en `control-entes-prueba` (Nano, plan gratuito).
+
+**Resultados.** Ninguno todavía: la herramienta se validará primero por otro agente y después el coordinador corre
+80, 150 y 240.

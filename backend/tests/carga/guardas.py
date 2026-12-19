@@ -66,7 +66,7 @@ def validar_entorno(parte: str, env: Mapping[str, str], url_backend: str) -> str
     return url
 
 
-# --- Parte «render»: el servidor REAL de prueba en Render (docs/backend/PRUEBA_CARGA_B44.md §11) ----------------------
+# --- Parte «render»: el servidor REAL de prueba en Render (docs/backend/PRUEBA_CARGA_B44.md §12) ----------------------
 # Solo lecturas, contra un servicio *.onrender.com cuyo nombre dice que es de PRUEBA o de ENSAYOS. El nombre no basta
 # (un servicio puede cambiar de papel sin cambiar de dirección: DIAGNOSTICO_CONEXION_18DIC.md, paso b3); por eso hay
 # una segunda barrera en ``tests/carga/render.py``: los tokens salen SOLO de control-entes-prueba y la carga no empieza

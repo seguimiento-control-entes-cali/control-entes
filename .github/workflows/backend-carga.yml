@@ -8,7 +8,7 @@
 # Parte 2 «local»: base PostgreSQL DESECHABLE del propio runner (servicio de contenedor), instalada con
 #   supabase/00_instalar_todo.sql y volumen ficticio ×1, ×10 o ×100, con escrituras y verificación de la cadena de
 #   auditoría. Nada sale del runner.
-# Parte 3 «render» (docs/backend/PRUEBA_CARGA_B44.md §11): SOLO LECTURA contra el servidor REAL de PRUEBA en Render
+# Parte 3 «render» (docs/backend/PRUEBA_CARGA_B44.md §12): SOLO LECTURA contra el servidor REAL de PRUEBA en Render
 #   (*.onrender.com con «prueba» o «ensayo» en el nombre; nunca producción). Inicia sesión UNA vez por cuenta FICTICIA
 #   del robot E2E (secretos CE_E2E_CLAVE_* y CE_E2E_TOTP_ADMIN; variable CE_PRUEBA_CLAVE_PUBLICABLE) y reparte esos
 #   tokens REALES entre los usuarios virtuales. Antes de la meseta: /salud con commit, /salud/lista ok y un 200 con token

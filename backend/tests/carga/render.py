@@ -1,4 +1,4 @@
-"""Parte «render» de la prueba de carga (docs/backend/PRUEBA_CARGA_B44.md §11): sesiones REALES de control-entes-prueba.
+"""Parte «render» de la prueba de carga (docs/backend/PRUEBA_CARGA_B44.md §12): sesiones REALES de control-entes-prueba.
 
 A diferencia de las partes ``local`` y ``real`` (que firman sus propios tokens con una llave efímera,
 ``tests/carga/sesiones.py``), el servidor de Render verifica la firma ES256 con las llaves PÚBLICAS de Supabase Auth de

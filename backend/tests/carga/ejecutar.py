@@ -17,10 +17,10 @@ Qué hace (docs/backend/PRUEBA_CARGA_B44.md §2 a §4):
 7. Apaga todo; en ``local`` vuelve a verificar la cadena de auditoría (debe dar ok) y borra la base.
 8. Escribe el resultado en JSON (``--salida``) y en Markdown (``--resumen-md``, p. ej. ``$GITHUB_STEP_SUMMARY``).
 
-Parte ``render`` (§11): NO arranca backend ni abre la base. Mide el servidor REAL de prueba en Render con sesiones
-REALES de control-entes-prueba (``tests/carga/render.py``), SOLO lecturas, tras comprobar ``/salud`` (con commit),
-``/salud/lista`` y que el servidor acepta los tokens (un 401 detiene todo: el servidor no verifica con las llaves de
-prueba).
+Parte ``render`` (PRUEBA_CARGA_B44.md §12): NO arranca backend ni abre la base. Mide el servidor REAL de prueba en
+Render con sesiones REALES de control-entes-prueba (``tests/carga/render.py``), SOLO lecturas, tras comprobar
+``/salud`` (con commit), ``/salud/lista`` y que el servidor acepta los tokens (un 401 detiene todo: el servidor no
+verifica con las llaves de prueba).
 
 Código de salida: 0 = medición completa (cumpla o no el criterio; el resumen lo dice); 2 = guardas o datos de entrada;
 1 = la corrida no es válida (backend no arrancó, ninguna cuenta usable o cadena de auditoría rota);
