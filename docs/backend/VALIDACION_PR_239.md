@@ -100,7 +100,9 @@ Mutaciones del implementador (`CE_MUTAR`) repetidas con la versión corregida: `
 - `npm run formato:revisar`: «All matched files use Prettier code style!»; `npm run lint`: salida 0.
 - backend: `uv run ruff check` «All checks passed!»; `uv run ruff format --check` «296 files already formatted»;
   `uv run pytest tests/unit/test_carga_b44.py -q` «33 passed».
-- `npm test` completo con PGlite: ver el informe del validador (resultado anotado al final de este documento).
+- `npm test` completo con PGlite (sobre 042b4c6): «Todas las pruebas pasaron en UTC y America/Bogota.», salida 0, 0
+  pruebas omitidas; la prueba nueva da 83 verificaciones en cada zona.
+- GitHub sobre 042b4c6: todas las comprobaciones en verde (publicar: omitida, como en todo PR).
 
 ## 5. Lectura previa recomendada en control-entes-prueba (solo lectura, antes de la carga)
 
