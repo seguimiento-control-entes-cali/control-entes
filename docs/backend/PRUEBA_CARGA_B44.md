@@ -486,12 +486,17 @@ variables que el flujo).
 `backend/tests/carga/render.py` y `backend/tests/carga/guardas.py`):
 
 1. Guardas, ANTES de cualquier petición: la dirección debe ser `https://<servicio>.onrender.com`, sin usuario, puerto,
-   ruta ni consulta, con «prueba» o «ensayo» en el nombre y sin «prod»; ni la dirección ni ninguna variable `CE_*`
-   puede nombrar el proyecto de producción (también codificado con `%`); la clave debe ser la PUBLICABLE de prueba.
+   ruta ni consulta, con «prueba» o «ensayo» en el nombre y sin «prod», y el servicio debe estar en la lista CERRADA
+   `SERVICIOS_RENDER_PERMITIDOS` de `guardas.py` (hoy solo `control-entes-backend-prueba`; el servicio de ensayos del
+   paso b3 se agrega con su nombre exacto cuando exista). Así ningún servicio ajeno con «prueba» en el nombre recibe los
+   tokens. Ni la dirección ni ninguna variable `CE_*` puede nombrar el proyecto de producción (también codificado con
+   `%`); la clave debe ser la PUBLICABLE de prueba.
 2. Inicia sesión UNA vez por cuenta ficticia del robot E2E (secretario, enlace, Control Interno, alcalde; el Super
    administrador solo si está `CE_E2E_TOTP_ADMIN`, con el segundo paso TOTP; si falla, se mide sin él). Solo
-   `@ficticio.test`. Cada token se oculta con `::add-mask::` apenas llega y nunca se imprime. El emisor del token debe
-   ser control-entes-prueba.
+   `@ficticio.test`. Cada token se oculta con `::add-mask::` apenas llega y nunca se imprime; las claves de
+   `CE_CARGA_RENDER_CUENTAS` también se ocultan una por una (GitHub oculta el JSON entero, no cada clave). El emisor
+   del token debe ser control-entes-prueba. Si el segundo paso o el emisor fallan, la sesión que ya se abrió se cierra
+   antes de detenerse.
 3. Comprueba el servidor: `/salud` con el commit desplegado (si no, se detiene), `/salud/lista` con la base «ok» y un
    `GET /api/v1/identidad/yo` por cuenta. **Un 401 detiene todo** con el mensaje «no acepta los tokens de
    control-entes-prueba»: el servidor no verifica con las llaves de prueba (y por eso un servidor de producción, que

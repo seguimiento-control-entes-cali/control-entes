@@ -44,7 +44,6 @@ TOKEN_PRUEBA = _token(render.EMISOR_PRUEBA)
         (URL_RENDER_PRUEBA, URL_RENDER_PRUEBA),
         (URL_RENDER_PRUEBA + "/", URL_RENDER_PRUEBA),
         ("  HTTPS://Control-Entes-Backend-Prueba.onrender.com  ", URL_RENDER_PRUEBA),
-        ("https://control-entes-ensayos.onrender.com", "https://control-entes-ensayos.onrender.com"),
     ],
 )
 def test_la_direccion_de_prueba_se_acepta(url: str, esperada: str) -> None:
@@ -59,6 +58,11 @@ def test_la_direccion_de_prueba_se_acepta(url: str, esperada: str) -> None:
         f"https://{REF_PRODUCCION}-prueba.onrender.com",  # nombra producción
         "https://control-entes-%78nerfqmjgunqddpwpoep-prueba.onrender.com",  # producción codificada
         "https://control-entes-backend.onrender.com",  # no dice que sea de prueba
+        # Validación del PR #236: lista CERRADA. Un servicio de un tercero con «prueba» o «ensayo» en el nombre no pasa
+        # (recibiría los tokens reales en /identidad/yo); el de ensayos del paso b3 se agrega con su nombre exacto.
+        "https://control-entes-ensayos.onrender.com",
+        "https://ataque-prueba.onrender.com",
+        "https://control-entes-backend-prueba2.onrender.com",
         "https://control-entes-backend-produccion-prueba.onrender.com",  # dice producción
         "https://control-entes-prod-ensayo.onrender.com",
         "https://usuario:clave@control-entes-backend-prueba.onrender.com",
@@ -70,6 +74,7 @@ def test_la_direccion_de_prueba_se_acepta(url: str, esperada: str) -> None:
         "https://a.control-entes-prueba.onrender.com",  # subdominio
         "https://control-entes-prueba.otro-onrender.com",
         "https://control-entes-prueba",  # sin dominio: no es Render
+        "https://control-entes-backend-prueba",  # el nombre permitido, pero sin el dominio de Render
         "https://localhost-prueba",
         "https://seguimiento-control-entes-cali.github.io/control-entes/v3/",
         f"https://{REF_PRUEBA}.supabase.co",
@@ -227,7 +232,21 @@ def test_carga_estimada_por_cuenta_frente_al_tope() -> None:
 class Simulacion:
     """Supabase Auth de prueba y el servidor de Render, en memoria. Registra cada petición."""
 
-    def __init__(self, *, yo_estado: int = 200, commit: str = COMMIT, limitar: bool = False, admin_totp: bool = False):
+    def __init__(
+        self,
+        *,
+        yo_estado: int = 200,
+        commit: str = COMMIT,
+        limitar: bool = False,
+        admin_totp: bool = False,
+        token_aal2: str = TOKEN_PRUEBA,
+        verify_estado: int = 200,
+        token_ingreso: str = TOKEN_PRUEBA,
+    ):
+        self.token_aal2 = token_aal2
+        self.verify_estado = verify_estado
+        self.token_ingreso = token_ingreso
+        self.cierres: list[str] = []
         self.yo_estado = yo_estado
         self.commit = commit
         self.limitar = limitar
@@ -247,7 +266,7 @@ class Simulacion:
             return httpx2.Response(200, json={"estado": "ok", "version": "3.0", "commit": self.commit})
         if ruta == "/salud/lista":
             return httpx2.Response(200, json={"estado": "lista", "base": "ok"})
-        assert req.headers["Authorization"] == f"Bearer {TOKEN_PRUEBA}"
+        assert req.headers["Authorization"] in (f"Bearer {TOKEN_PRUEBA}", f"Bearer {self.token_aal2}")
         if ruta == "/api/v1/identidad/yo":
             if self.yo_estado != 200:
                 return httpx2.Response(self.yo_estado, json={"detail": "x"})
@@ -266,14 +285,17 @@ class Simulacion:
             assert cuerpo["email"].endswith("@ficticio.test")
             factores = [{"id": "f1", "factor_type": "totp", "status": "verified"}] if self.admin_totp else []
             return httpx2.Response(
-                200, json={"access_token": TOKEN_PRUEBA, "expires_in": 3600, "user": {"factors": factores}}
+                200, json={"access_token": self.token_ingreso, "expires_in": 3600, "user": {"factors": factores}}
             )
         if url.endswith("/challenge"):
             return httpx2.Response(200, json={"id": "c1"})
         if url.endswith("/verify"):
             assert len(json.loads(req.content)["code"]) == 6
-            return httpx2.Response(200, json={"access_token": TOKEN_PRUEBA, "expires_in": 3600})
+            if self.verify_estado != 200:
+                return httpx2.Response(self.verify_estado, json={"msg": "x"})
+            return httpx2.Response(200, json={"access_token": self.token_aal2, "expires_in": 3600})
         if "/logout" in url:
+            self.cierres.append(req.headers["Authorization"].removeprefix("Bearer "))
             return httpx2.Response(204)
         raise AssertionError(url)
 
@@ -482,3 +504,97 @@ async def test_en_actions_el_token_solo_aparece_en_la_orden_de_ocultarlo(
     assert all(linea == f"::add-mask::{TOKEN_PRUEBA}" for linea in con_token)
     primera_mascara = salida.out.index("::add-mask::")
     assert primera_mascara < salida.out.index("Servidor de Render")  # se oculta antes de hablar con Render
+
+
+# --- 8. correcciones de la validación del PR #236 ---------------------------------------------------------------------
+
+TOKEN_AAL2 = _token(render.EMISOR_PRUEBA, sub="admin-aal2")
+
+
+@pytest.mark.anyio
+async def test_en_actions_el_token_aal2_del_admin_tambien_se_oculta(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim = Simulacion(admin_totp=True, token_aal2=TOKEN_AAL2)
+    env = _env_e2e(CE_E2E_CLAVE_ADMIN="ca", CE_E2E_TOTP_ADMIN=base64.b32encode(b"12345678901234567890").decode())
+    _simular(monkeypatch, sim, env)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 0
+    salida = capsys.readouterr()
+    con_token = [linea for linea in (salida.out + salida.err).splitlines() if TOKEN_AAL2 in linea]
+    assert con_token == [f"::add-mask::{TOKEN_AAL2}"]
+    assert salida.out.index(f"::add-mask::{TOKEN_AAL2}") < salida.out.index("Servidor de Render")
+    assert TOKEN_AAL2 in sim.cierres  # la sesión aal2 se cierra al final
+
+
+@pytest.mark.anyio
+async def test_si_el_codigo_totp_falla_la_sesion_abierta_se_cierra(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim = Simulacion(admin_totp=True, verify_estado=422)
+    env = _env_e2e(CE_E2E_CLAVE_ADMIN="ca", CE_E2E_TOTP_ADMIN=base64.b32encode(b"12345678901234567890").decode())
+    _simular(monkeypatch, sim, env)
+    resultado = ejecutar._resultado_inicial(_args())
+    assert await ejecutar._correr_render(_args(), resultado) == 0  # se mide sin el admin
+    assert "Se mide sin el Super administrador" in capsys.readouterr().out
+    assert resultado["cuentas"]["pedidas"] == 4
+    assert len(sim.cierres) == 5  # 4 sesiones de la corrida + la del admin que no completó el segundo paso
+
+
+@pytest.mark.anyio
+async def test_secreto_totp_invalido_no_rompe_la_corrida_y_cierra_la_sesion(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim = Simulacion(admin_totp=True)
+    _simular(monkeypatch, sim, _env_e2e(CE_E2E_CLAVE_ADMIN="ca", CE_E2E_TOTP_ADMIN="no-es-base32!"))
+    assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 0
+    salida = capsys.readouterr()
+    assert "secreto TOTP no es base32" in salida.out
+    assert "no-es-base32!" not in salida.out + salida.err
+    assert len(sim.cierres) == 5
+
+
+@pytest.mark.anyio
+async def test_token_de_otro_emisor_cierra_su_sesion_y_no_se_muestra(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ajeno = _token("https://otro.supabase.co/auth/v1")
+    sim = Simulacion(token_ingreso=ajeno)
+    _simular(monkeypatch, sim, _env_e2e())
+    assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 2
+    salida = capsys.readouterr()
+    assert "control-entes-prueba" in salida.err
+    assert ajeno not in salida.out + salida.err
+    assert sim.cierres == [ajeno]  # la sesión que sí se abrió no queda viva
+    assert not any(u.startswith(URL_RENDER_PRUEBA) for _, u in sim.peticiones)
+
+
+def test_en_actions_las_claves_extra_se_ocultan_una_por_una(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    extra = json.dumps([{"correo": "carga.1@ficticio.test", "clave": "x1-secreta"}])
+    render.credenciales_de(_env_e2e(CE_CARGA_RENDER_CUENTAS=extra))
+    assert capsys.readouterr().out == "::add-mask::x1-secreta\n"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"https://{REF_PRODUCCION}-prueba.onrender.com",
+        "https://control-entes-prod-prueba.onrender.com",
+        "https://control-entes-backend-prueba.otro.test",
+        "https://control-entes-backend.onrender.com",
+    ],
+)
+def test_las_demas_barreras_siguen_aunque_alguien_agregue_el_nombre_a_la_lista(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    """La lista cerrada no reemplaza las otras guardas: si por error se agrega a la lista un servicio que nombra
+    producción, dice «prod», no es de Render o no dice «prueba», la dirección se sigue rechazando."""
+    from tests.carga import guardas
+
+    servicio = url.removeprefix("https://").split(".")[0]
+    monkeypatch.setattr(guardas, "SERVICIOS_RENDER_PERMITIDOS", frozenset({servicio, "control-entes-backend-prueba"}))
+    with pytest.raises(CargaNoPermitida):
+        validar_url_render(url)

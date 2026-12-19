@@ -76,6 +76,11 @@ URL_RENDER_PRUEBA: Final = "https://control-entes-backend-prueba.onrender.com"
 _DOMINIO_RENDER: Final = ".onrender.com"
 _PALABRAS_DE_PRUEBA: Final = ("prueba", "ensayo")
 _PALABRAS_DE_PRODUCCION: Final = ("prod",)  # «prod», «produccion», «production»
+# Lista CERRADA de servicios (validación del PR #236): sin ella, cualquier «<algo>-prueba.onrender.com» de un tercero
+# pasaba las guardas y recibía los tokens REALES de las cuentas ficticias en ``/identidad/yo`` (la segunda barrera, el
+# 401, no protege de un servidor ajeno que responde 200). El servicio de ensayos del paso b3 se agrega aquí, con su
+# nombre exacto, el día que exista.
+SERVICIOS_RENDER_PERMITIDOS: Final = frozenset({"control-entes-backend-prueba"})
 
 
 def validar_url_render(url: str) -> str:
@@ -106,6 +111,8 @@ def validar_url_render(url: str) -> str:
         raise CargaNoPermitida("El servicio de Render parece de PRODUCCIÓN: la prueba de carga se detiene.")
     if not any(p in servicio for p in _PALABRAS_DE_PRUEBA):
         raise CargaNoPermitida("El servicio de Render debe ser de prueba o de ensayos (su nombre debe decirlo).")
+    if servicio not in SERVICIOS_RENDER_PERMITIDOS:
+        raise CargaNoPermitida("El servicio de Render no está en la lista de servidores de prueba permitidos.")
     return f"https://{servidor}"
 
 

@@ -113,6 +113,8 @@ def credenciales_de(env: Mapping[str, str]) -> list[Credencial]:
         for i, item in enumerate(extra, start=1):
             if not isinstance(item, dict) or not isinstance(item.get("correo"), str) or not item.get("clave"):
                 raise CargaNoPermitida(f"{VAR_CUENTAS_EXTRA}: el elemento {i} no tiene correo y clave.")
+            # GitHub oculta el JSON completo, no cada clave por separado: se ocultan una por una.
+            ocultar_en_registro(str(item["clave"]))
             creds.append(Credencial(f"extra-{i}", item["correo"].strip(), str(item["clave"])))
     vistos: set[str] = set()
     for c in creds:
@@ -173,7 +175,9 @@ def ocultar_en_registro(valor: str, env: Mapping[str, str] | None = None) -> Non
 
 async def iniciar_sesion(cliente: httpx2.AsyncClient, apikey: str, cred: Credencial) -> SesionReal:
     """Ingreso con contraseña en control-entes-prueba (y segundo paso TOTP si la cuenta lo trae). Los mensajes de error
-    nunca llevan la contraseña ni el token: solo el código HTTP."""
+    nunca llevan la contraseña ni el token: solo el código HTTP. Si algo falla DESPUÉS del ingreso (segundo paso o
+    emisor), la sesión ya abierta se cierra antes de detenerse (validación del PR #236: las sesiones de Supabase no
+    vencen por tiempo y quedarían vivas en control-entes-prueba)."""
     cab = {"apikey": apikey, "Content-Type": "application/json"}
     r = await cliente.post(
         f"{SUPABASE_PRUEBA}/auth/v1/token?grant_type=password",
@@ -186,27 +190,55 @@ async def iniciar_sesion(cliente: httpx2.AsyncClient, apikey: str, cred: Credenc
     token = str(datos.get("access_token", ""))
     ocultar_en_registro(token)
     ocultar_en_registro(str(datos.get("refresh_token", "")))
+    try:
+        return await _completar_sesion(cliente, cab, cred, datos, token)
+    except _FalloTrasIngreso as exc:
+        if exc.vivo:
+            await cerrar_sesion(cliente, apikey, exc.vivo)
+        raise CargaNoPermitida(str(exc)) from None
+
+
+class _FalloTrasIngreso(CargaNoPermitida):
+    """Error después del ingreso. ``vivo`` es el token de la sesión que sigue abierta: va en un atributo, NUNCA en el
+    mensaje (``str(exc)`` solo lleva el texto)."""
+
+    def __init__(self, mensaje: str, vivo: str) -> None:
+        super().__init__(mensaje)
+        self.vivo = vivo
+
+
+async def _completar_sesion(
+    cliente: httpx2.AsyncClient, cab: dict[str, str], cred: Credencial, datos: dict[str, Any], token: str
+) -> SesionReal:
+    """Segundo paso (si hay TOTP) y revisión del emisor. Un error es ``_FalloTrasIngreso`` con el token que sigue vivo
+    (lo usa ``iniciar_sesion`` para cerrarlo; nunca se imprime)."""
     expira = int(datos.get("expires_in") or 0)
     if cred.totp:
+        try:
+            codigo = codigo_totp(cred.totp)
+        except ValueError:
+            raise _FalloTrasIngreso(f"La cuenta «{cred.nombre}»: el secreto TOTP no es base32 válido.", token) from None
         factores = [
             f
             for f in (datos.get("user") or {}).get("factors") or []
             if f.get("factor_type") == "totp" and f.get("status") == "verified"
         ]
         if not factores:
-            raise CargaNoPermitida(f"La cuenta «{cred.nombre}» no tiene la verificación en dos pasos inscrita.")
+            raise _FalloTrasIngreso(f"La cuenta «{cred.nombre}» no tiene la verificación en dos pasos inscrita.", token)
         fid = str(factores[0]["id"])
         cab_sesion = {**cab, "Authorization": f"Bearer {token}"}
         c = await cliente.post(f"{SUPABASE_PRUEBA}/auth/v1/factors/{fid}/challenge", headers=cab_sesion, json={})
         if c.status_code != 200:
-            raise CargaNoPermitida(f"La cuenta «{cred.nombre}»: el segundo paso falló (HTTP {c.status_code}).")
+            raise _FalloTrasIngreso(f"La cuenta «{cred.nombre}»: el segundo paso falló (HTTP {c.status_code}).", token)
         v = await cliente.post(
             f"{SUPABASE_PRUEBA}/auth/v1/factors/{fid}/verify",
             headers=cab_sesion,
-            json={"challenge_id": c.json().get("id"), "code": codigo_totp(cred.totp)},
+            json={"challenge_id": c.json().get("id"), "code": codigo},
         )
         if v.status_code != 200:
-            raise CargaNoPermitida(f"La cuenta «{cred.nombre}»: el código TOTP no se aceptó (HTTP {v.status_code}).")
+            raise _FalloTrasIngreso(
+                f"La cuenta «{cred.nombre}»: el código TOTP no se aceptó (HTTP {v.status_code}).", token
+            )
         datos_v = v.json()
         anterior = token
         token = str(datos_v.get("access_token", ""))
@@ -214,10 +246,13 @@ async def iniciar_sesion(cliente: httpx2.AsyncClient, apikey: str, cred: Credenc
         ocultar_en_registro(str(datos_v.get("refresh_token", "")))
         expira = int(datos_v.get("expires_in") or expira)
         if anterior and anterior != token:
-            await cerrar_sesion(cliente, apikey, anterior)
+            await cerrar_sesion(cliente, cab["apikey"], anterior)
     if not token:
-        raise CargaNoPermitida(f"La cuenta «{cred.nombre}» no recibió token de acceso.")
-    revisar_emisor(token)
+        raise _FalloTrasIngreso(f"La cuenta «{cred.nombre}» no recibió token de acceso.", "")
+    try:
+        revisar_emisor(token)
+    except CargaNoPermitida as exc:
+        raise _FalloTrasIngreso(str(exc), token) from None
     return SesionReal(cred.nombre, token, expira)
 
 
