@@ -18,6 +18,7 @@ import {
   leerPermitidosGitleaks,
   escribirManifiesto,
   verificarManifiesto,
+  verificarZip,
   crearZip,
   leerZip,
   crc32,
@@ -326,6 +327,67 @@ await prueba('buscarSecretos sobre una carpeta: cuenta los binarios sin texto re
   const r = buscarSecretos(dir, { permitidosGitleaks: GITLEAKS });
   assert.deepEqual(r.hallazgos, []);
   assert.deepEqual(r.sinRevisar, ['a.pdf']);
+});
+
+
+/* Casos agregados por el validador del PR #234 (mutaciones y sondas que sobrevivían). */
+await prueba('dirección con contraseña: detecta también con {VAR} en el usuario y con una clave publicable en la consulta', () => {
+  const real = ['Rl7', 'qP2zVt', 'Real'].join('');
+  assert.equal(secretosEnTexto(`postgresql://ce_app.{REF}:${real}@h:6543/postgres`, 'docs/x.md', GITLEAKS).length, 1);
+  assert.equal(secretosEnTexto(`postgresql://ce_app.\${REF}:${real}@h:6543/postgres`, 'docs/x.md', GITLEAKS).length, 1);
+  assert.equal(secretosEnTexto(`postgresql://ce_app:${real}@h/db?k=sb_publishable_${'a'.repeat(12)}`, 'docs/x.md', GITLEAKS).length, 1);
+  assert.deepEqual(secretosEnTexto('f"postgresql://{usuario}:{clave}@{servidor}"', 'docs/x.md', GITLEAKS), []);
+});
+
+await prueba('archivos prohibidos: comprimidos y bases de datos que no se pueden revisar por dentro (salvo los aprobados por huella)', () => {
+  const p = revisarArchivosProhibidos(['a/copia.zip', 'a/x.7z', 'a/x.rar', 'a/x.tar', 'a/x.tgz', 'a/x.sql.zst', 'a/x.xz', 'a/x.bz2', 'a/base.sqlite', 'a/base.db'],
+    () => Buffer.from('cualquier cosa'));
+  assert.equal(p.length, 10, p.join('\n'));
+  const tgz = fs.readFileSync(path.join(RAIZ, 'vendor/npm/xlsx-0.20.3.tgz'));
+  assert.deepEqual(revisarArchivosProhibidos(['vendor/npm/xlsx-0.20.3.tgz'], () => tgz), []);
+});
+
+await prueba('las variables: avisa si DOC_SECRETOS explica una que el código ya no usa', () => {
+  const vars = { funciones: new Map(), boveda: new Map(), github: new Map(), backend: new Map(), frontend: new Map() };
+  for (const g of ['funciones', 'boveda', 'github']) for (const n of Object.keys(DOC_SECRETOS[g])) vars[g].set(n, 'x:1');
+  assert.deepEqual(revisarDocumentacionVariables(vars), []);
+  vars.boveda.delete('ce_clave_celular');
+  assert.match(revisarDocumentacionVariables(vars).join(), /ce_clave_celular está en DOC_SECRETOS pero el código ya no lo usa/);
+});
+await prueba('tokens de GitHub y llaves de AWS se detectan', () => {
+  const gh = ['gh', 'p_'].join('') + 'a1B2'.repeat(9);
+  const pat = ['github', '_pat_'].join('') + 'Z9_'.repeat(18);
+  const aws = ['AK', 'IA'].join('') + 'QWERTYUIOPASDFGH';
+  for (const v of [gh, pat, aws]) assert.equal(secretosEnTexto(`x = ${v}\n`, 'docs/x.md', GITLEAKS).length, 1, v.slice(0, 6));
+});
+
+await prueba('verificarZip: detecta un .zip con una huella distinta, una entrada de más o un CRC dañado', () => {
+  const dir = path.join(TMP, 'verificar-zip');
+  escribir(dir, 'a.txt', 'uno');
+  escribir(dir, 'b/c.txt', 'dos');
+  escribirManifiesto(dir);
+  const fecha = new Date('2026-12-19T00:00:00Z');
+  const entradas = () => ['a.txt', 'b/c.txt', MANIFIESTO].map(r => ({ nombre: `p/${r}`, datos: fs.readFileSync(path.join(dir, r)) }));
+  assert.deepEqual(verificarZip(crearZip(entradas(), fecha), dir, 'p'), []);
+  const cambiada = entradas().map(e => (e.nombre === 'p/a.txt' ? { ...e, datos: Buffer.from('otro') } : e));
+  assert.match(verificarZip(crearZip(cambiada, fecha), dir, 'p').join(), /huella distinta dentro del \.zip: a\.txt/);
+  assert.match(verificarZip(crearZip([...entradas(), { nombre: 'p/extra.txt', datos: Buffer.from('x') }], fecha), dir, 'p').join(), /entradas/);
+  const zip = crearZip(entradas(), fecha);
+  // Se daña el CRC de la primera entrada en el directorio central (el que lee leerZip)
+  const primeraCentral = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  assert.ok(primeraCentral > 0);
+  zip.writeUInt32LE((zip.readUInt32LE(primeraCentral + 16) ^ 1) >>> 0, primeraCentral + 16);
+  assert.match(verificarZip(zip, dir, 'p').join(), /CRC distinto en a\.txt/);
+});
+
+await prueba('se detiene si construir la 3.0 deja cambios en el repositorio', async () => {
+  const raiz = await crearRepo();
+  fs.mkdirSync(path.join(raiz, 'build'), { recursive: true });
+  const appQueEnsucia = async (r, destino) => {
+    escribir(r, 'frontend/generado.txt', 'archivo que la construcción dejó en el repositorio\n');
+    return appFicticia(r, destino);
+  };
+  await assert.rejects(() => empaquetar({ raiz, construirApp: appQueEnsucia, registrar: () => {} }), /Construir la 3\.0 cambió archivos/);
 });
 
 fs.rmSync(TMP, { recursive: true, force: true });

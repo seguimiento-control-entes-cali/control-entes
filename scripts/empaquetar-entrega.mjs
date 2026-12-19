@@ -24,7 +24,8 @@
        llave privada, token de GitHub o de AWS). Reutiliza las excepciones revisadas de .gitleaks.toml (clave publicable
        sb_publishable_ y JWT ficticios de las pruebas);
      - encuentra una copia de seguridad (.json.gz, .gz, .dump, .bak), un .env, datos_privados/, pruebas-ramas/, llaves
-       (.pem, .key, .p12, .pfx) o un Excel/CSV que no sea una de las plantillas vacías aprobadas (por su huella);
+       (.pem, .key, .p12, .pfx), un Excel/CSV que no sea una de las plantillas vacías aprobadas (por su huella) o un
+       comprimido o base de datos suelta (.zip, .7z, .tar, .tgz, .sqlite, .db…) que no esté aprobado por su huella;
      - el 00 regenerado no es idéntico al del repositorio;
      - el código usa una variable o secreto que el LEEME no sabe explicar (o el LEEME explica uno que ya no existe);
      - al final, el manifiesto o el .zip no coinciden con los archivos.
@@ -62,6 +63,10 @@ const EXCLUIR_FUENTE = [/^datos_privados(\/|$)/, /^pruebas-ramas(\/|$)/, /(^|\/)
 /* Plantillas vacías aprobadas (Excel). Se aceptan por su huella SHA-256, estén donde estén (la 3.0 construida las copia
    con otro nombre). Cualquier otro Excel o CSV detiene el empaquetado. Si una plantilla cambia a propósito, se actualiza
    su huella aquí (la prueba tests/empaquetar-entrega.test.mjs compara esta lista con los archivos del repositorio). */
+/* Comprimidos que no se abren para revisarlos (podrían llevar una copia o un Excel con datos): solo se aceptan por huella. */
+export const COMPRIMIDOS_PERMITIDOS = {
+  '8dc73fc3b00203e72d176e85b50938627c7b086e607c682e8d3c22c02bb99fe8': 'vendor/npm/xlsx-0.20.3.tgz (SheetJS para las pruebas en Node; huella en vendor/web/LEEME.md)'
+};
 export const EXCEL_PERMITIDOS = {
   '83102a4854c44038b6cc44dd72d5651ce3c40371570713017d9f58b30b5dc725': 'frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx (plantilla oficial PM_01 vacía)',
   '76481f6dbcd97234cf444a099bd7a10bb21664e70f8e3c927117156f282bce46': 'frontend/plantillas/MEDE01.05.02.P019.F002_base.xlsx (plantilla vacía)',
@@ -182,7 +187,10 @@ export function revisarArchivosProhibidos(rutas, leer, excelPermitidos = EXCEL_P
     else if (/^\.env(\.(?!example$).*)?$/.test(nombre)) problemas.push(`${r}: archivo .env (variables y claves locales)`);
     else if (/\.json\.gz$/i.test(nombre) || /^respaldo_.*\.json/i.test(nombre)) problemas.push(`${r}: copia de seguridad (.json.gz)`);
     else if (/\.(gz|dump|backup|bak)$/i.test(nombre)) problemas.push(`${r}: copia o volcado comprimido`);
-    else if (/\.(pem|key|p12|pfx|jks|keystore)$/i.test(nombre)) problemas.push(`${r}: archivo de llave o certificado privado`);
+    else if (/\.(zip|7z|rar|tar|tgz|tbz2?|txz|xz|bz2|zst|lz4|sqlite3?|db|mdb|accdb)$/i.test(nombre)) {
+      const huella = sha256(leer(r));
+      if (!COMPRIMIDOS_PERMITIDOS[huella]) problemas.push(`${r}: comprimido o base de datos que no se puede revisar por dentro (SHA-256 ${huella.slice(0, 12)}…)`);
+    } else if (/\.(pem|key|p12|pfx|jks|keystore)$/i.test(nombre)) problemas.push(`${r}: archivo de llave o certificado privado`);
     else if (/^cuentas_.*\.json$/i.test(nombre) || /^importar-listo.*\.sql$/i.test(nombre))
       problemas.push(`${r}: archivo del traslado de cuentas (huellas de contraseñas y semillas TOTP)`);
     else if (/\.(xlsx|xlsm|xlsb|xls|ods|csv|tsv)$/i.test(nombre)) {
@@ -198,7 +206,7 @@ export const PATRONES_SECRETOS = [
   { regla: 'clave-secreta-supabase', re: /sb_secret_[A-Za-z0-9_-]{8,}/g },
   { regla: 'jwt', re: /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g },
   // Usuario y contraseña dentro de una dirección: postgresql://usuario:CONTRASEÑA@servidor
-  { regla: 'contrasena-en-direccion', re: /\b[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s:@/'"`<>()[\]{}]+:([^\s@/'"`<>]+)@[^\s'"`<>]+/g },
+  { regla: 'contrasena-en-direccion', re: /\b[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s:@/'"`<>()[\]]+:([^\s@/'"`<>]+)@[^\s'"`<>]+/g },
   { regla: 'llave-privada', re: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/g },
   { regla: 'token-github', re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b/g },
   { regla: 'llave-aws', re: /\bAKIA[0-9A-Z]{16}\b/g }
@@ -225,7 +233,9 @@ export const PERMITIDOS_POR_ARCHIVO = [
   { ruta: 'backend/tests/unit/test_carga_b44.py', texto: 'postgresql://u:c@h/%78nerfqmjgunqddpwpoep' },
   { ruta: 'backend/tests/unit/test_carga_b44.py', texto: 'postgresql://u:c@db.XNERFQMJGUNQDDPWPOEP.supabase.co/postgres' },
   { ruta: 'backend/tests/unit/test_carga_b44.py', texto: 'postgresql://u:c@h/%58NERFQMJGUNQDDPWPOEP' },
-  { ruta: 'backend/tests/unit/test_flujo_prueba_real.py', texto: 'postgresql://ce_app.otro:k@h:6543/postgres' }
+  { ruta: 'backend/tests/unit/test_flujo_prueba_real.py', texto: 'postgresql://ce_app.otro:k@h:6543/postgres' },
+  // Prueba del enmascarado de una clave con %40 (arroba codificada); el usuario lleva {REF_PRUEBA} de Python
+  { ruta: 'backend/tests/unit/test_flujo_prueba_real.py', texto: 'postgresql://ce_app.{REF_PRUEBA}:ab%40cd@aws-0.pooler.supabase.com:6543/postgres?sslmode=require' }
 ];
 const ESTE_PROGRAMA = 'scripts/empaquetar-entrega.mjs';
 /* ¿El archivo revisado (ruta dentro del paquete o de la carpeta; «x.docx → parte.xml» si es interno) es `base`? */
@@ -265,7 +275,9 @@ export function secretosEnTexto(texto, ruta, permitidosGitleaks = []) {
     re.lastIndex = 0;
     for (const m of texto.matchAll(re)) {
       const valor = m[0];
-      if (permitidosGitleaks.some(p => p.test(valor))) continue;
+      // Las excepciones de .gitleaks.toml (publicable, JWT ficticio) comparan TODO el texto hallado: no se aplican a una
+      // dirección con contraseña, porque bastaría con que la dirección llevara «sb_publishable_…» en la consulta.
+      if (regla !== 'contrasena-en-direccion' && permitidosGitleaks.some(p => p.test(valor))) continue;
       // Cada excepción vale en su archivo y en este programa, que la escribe (siempre el valor exacto)
       if (PERMITIDOS_POR_ARCHIVO.some(p => (esDeLaRuta(ruta, p.ruta) || esDeLaRuta(ruta, ESTE_PROGRAMA)) && p.texto === valor)) continue;
       let detalle = '';
@@ -584,6 +596,7 @@ Lo que falta para la opción (b), con su fuente, está en \`${CARPETAS.documento
 ## 4. Variables y secretos (SOLO NOMBRES; los valores nunca van en el paquete)
 
 Leídos del código de este commit por el empaquetador (la columna «Dónde aparece» es la primera línea donde se usa).
+Las rutas que no empiezan por una carpeta numerada (como \`supabase/…\`, \`backend/…\` o \`docs/…\`) están dentro de \`${CARPETAS.fuente}/\`.
 
 ### 4.1 Secretos de las funciones del servidor (Edge Functions)
 
@@ -601,7 +614,8 @@ ${tabla(['Nombre', 'Dónde se pone', 'Para qué', '¿Secreto?', 'Quién lo crea'
 
 ${tabla(['Nombre', 'Dónde se pone', '¿Secreto?', 'Quién lo pone', 'Dónde aparece'], filasLibres('frontend', 'Entorno al construir (\`frontend/.env.example\`)', 'Quien construye la 3.0', () => false))}
 
-La única clave admitida es la publicable (\`sb_publishable_…\`); la 3.0 rechaza al arrancar una clave secreta
+Al publicar solo se admite la clave publicable (\`sb_publishable_…\`; la 3.0 acepta además una clave anónima antigua en
+formato JWT) y la 3.0 rechaza al arrancar una clave secreta
 (\`frontend/src/config/entorno.ts\`). \`publicar.yml\` toma estos valores de \`configuracion.json\`.
 
 ### 4.5 Backend (entorno del contenedor)
@@ -781,7 +795,21 @@ export async function empaquetar({ raiz = RAIZ_REPO, construirApp = construirApp
   const entradas = listarArchivos(dir).map(r => ({ nombre: `${nombre}/${r}`, datos: fs.readFileSync(path.join(dir, r)) }));
   const zip = crearZip(entradas, fechaCommit);
   fs.writeFileSync(archivoZip, zip);
-  const leidas = leerZip(fs.readFileSync(archivoZip));
+  const erroresZip = verificarZip(fs.readFileSync(archivoZip), dir, nombre);
+  if (erroresZip.length) {
+    fs.rmSync(archivoZip, { force: true }); // un .zip que no coincide no se deja para entregar
+    fallar('El .zip no coincide con el manifiesto', erroresZip);
+  }
+  const huellaZip = sha256(zip);
+  registrar(`  manifiesto: ${n} archivos verificados; .zip verificado (${(zip.length / 1048576).toFixed(1)} MB)`);
+  registrar(`Listo: ${aPosix(path.relative(raiz, archivoZip))}\n  SHA-256 del .zip: ${huellaZip}`);
+  return { dir, archivoZip, huellaZip, commit, archivos: n, sinRevisar, excluidos };
+}
+
+/* Compara el .zip con la carpeta y su manifiesto: mismas entradas, CRC bien y cada huella igual. Devuelve la lista de errores. */
+export function verificarZip(bufZip, dir, nombre) {
+  const leidas = leerZip(bufZip);
+  const n = listarArchivos(dir).filter(r => r !== MANIFIESTO).length;
   const manifiesto = new Map(
     fs.readFileSync(path.join(dir, MANIFIESTO), 'utf8').split('\n').filter(Boolean).map(l => [l.slice(66), l.slice(0, 64)])
   );
@@ -794,11 +822,7 @@ export async function empaquetar({ raiz = RAIZ_REPO, construirApp = construirApp
       if (!e.datos.equals(fs.readFileSync(path.join(dir, MANIFIESTO)))) erroresZip.push('el manifiesto del .zip es distinto');
     } else if (manifiesto.get(rel) !== sha256(e.datos)) erroresZip.push(`huella distinta dentro del .zip: ${rel}`);
   }
-  if (erroresZip.length) fallar('El .zip no coincide con el manifiesto', erroresZip);
-  const huellaZip = sha256(zip);
-  registrar(`  manifiesto: ${n} archivos verificados; .zip verificado (${(zip.length / 1048576).toFixed(1)} MB)`);
-  registrar(`Listo: ${aPosix(path.relative(raiz, archivoZip))}\n  SHA-256 del .zip: ${huellaZip}`);
-  return { dir, archivoZip, huellaZip, commit, archivos: n, sinRevisar, excluidos };
+  return erroresZip;
 }
 
 /* ---------------------------------------------------------------- uso por línea de órdenes */

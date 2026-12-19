@@ -47,7 +47,9 @@ de la 3.0 (`npm ci` dentro de `frontend/`). El resultado queda en `build/` (esa 
   (`.gitleaks.toml`: la clave publicable y los JWT ficticios de las pruebas) y una lista corta de valores ficticios de
   las pruebas, uno por uno y por archivo (`PERMITIDOS_POR_ARCHIVO` en el programa).
 - Que no haya copias de seguridad (`.json.gz`), archivos `.env`, carpetas de datos privados, llaves (`.pem`, `.key`…)
-  ni Excel o CSV que no sean las 3 plantillas vacías aprobadas (se reconocen por su huella).
+  ni Excel o CSV que no sean las 3 plantillas vacías aprobadas (se reconocen por su huella). Tampoco comprimidos (`.zip`, `.7z`,
+  `.tar`, `.tgz`…) ni bases de datos sueltas (`.sqlite`, `.db`), que no se pueden revisar por dentro, salvo el paquete de
+  SheetJS de las pruebas (`vendor/npm/xlsx-0.20.3.tgz`), aceptado por su huella.
 - Que el instalador 00 esté al día.
 - Que todas las variables y secretos que usa el código estén explicados en el LEEME (si aparece uno nuevo, se detiene).
 - Al final, que el manifiesto y el `.zip` coincidan archivo por archivo.
@@ -76,7 +78,7 @@ hoy a Supabase en la nube, con su fuente:
 | # | Qué amarra | Dónde está | Qué haría falta |
 |---|---|---|---|
 | 1 | **Dirección solo `https://<20 letras>.supabase.co`** (hallazgo L-54): con otra dirección la 3.0 no abre | `frontend/src/config/entorno.ts:62-63`; `scripts/mantener-activo.mjs:12`; `scripts/copia-externa.mjs:98`; `backend/src/control_entes/core/config.py:92` y `:231-233` | Aceptar una lista de dominios permitidos fijada al construir, con pruebas (`LIMITACIONES_Y_PENDIENTES.md`, L-54; 1-2 días-persona según esa fila). Solo para B1 |
-| 2 | **La clave pública debe ser `sb_publishable_…`** al publicar | `.github/workflows/publicar.yml:73-76`; `frontend/src/config/entorno.ts:64-66` | Por verificar qué formato de clave entrega un Supabase autoalojado (`INSTALACION_Y_MIGRACION.md` §2.2) |
+| 2 | **La clave pública debe ser `sb_publishable_…`** al publicar (la 3.0 acepta además una clave anónima antigua en formato JWT y rechaza la secreta) | `.github/workflows/publicar.yml:73-76`; `frontend/src/config/entorno.ts:64-70` | Por verificar qué formato de clave entrega un Supabase autoalojado (`INSTALACION_Y_MIGRACION.md` §2.2) |
 | 3 | **Ingreso (Supabase Auth)**: contraseña, segundo factor, recuperación y enlaces | `frontend/src/datos/supabase/index.ts:340` (ingreso), `:361-365` (segundo factor), `:377` (recuperación), `:381` (enlaces); la base usa `auth.users` y `auth.uid()` (`supabase/01_schema.sql:46`, `:78`) | B1: lo trae Supabase. B2: hoy nadie valida contraseñas ni emite tokens; el backend solo los verifica (`INSTALACION_Y_MIGRACION.md:477`); diseño propuesto, sin implementar, en §5.2 |
 | 4 | **Archivos (Supabase Storage)**: soportes, archivo y plantillas | `frontend/src/datos/supabase/index.ts:528`, `:852`, `:945`; políticas en `supabase/01_schema.sql:389-395` | B1: lo trae Supabase. B2: el backend tiene un adaptador de Storage apagado por defecto (`CE_ALMACEN_MODO`, `backend/.env.example`); falta un almacenamiento propio |
 | 5 | **Funciones del servidor (Edge Functions, Deno)** | `frontend/src/datos/supabase/index.ts:221` y `:1219` (`functions.invoke`); las 4 funciones cargan `jsr:@supabase/supabase-js` (`supabase/functions/respaldo/index.ts:23`) y dos descargan `denomailer` de deno.land al arrancar (`supabase/functions/resumen-semanal/index.ts:21`; `avisos-planes/index.ts:20`) | B1: un servidor sin salida a internet necesita esas librerías en caché (por verificar, L-36). B2: rehacerlas en el backend |
