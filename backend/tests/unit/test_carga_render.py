@@ -286,6 +286,7 @@ def _simular(monkeypatch: pytest.MonkeyPatch, sim: Simulacion, env: dict[str, st
         return original(*a, transport=httpx2.MockTransport(sim), **kw)
 
     monkeypatch.setattr(httpx2, "AsyncClient", fabrica)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)  # en Actions vale «true»: cada prueba fija el suyo
     for k in list(__import__("os").environ):
         if k.startswith("CE_"):
             monkeypatch.delenv(k)
@@ -465,3 +466,19 @@ async def test_solo_el_admin_y_su_ingreso_falla(
     assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 2
     assert "Ninguna cuenta pudo iniciar sesión" in capsys.readouterr().err
     assert not any(u.startswith(URL_RENDER_PRUEBA) for _, u in sim.peticiones)
+
+
+@pytest.mark.anyio
+async def test_en_actions_el_token_solo_aparece_en_la_orden_de_ocultarlo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim = Simulacion()
+    _simular(monkeypatch, sim, _env_e2e())
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 0
+    salida = capsys.readouterr()
+    con_token = [linea for linea in (salida.out + salida.err).splitlines() if TOKEN_PRUEBA in linea]
+    assert con_token
+    assert all(linea == f"::add-mask::{TOKEN_PRUEBA}" for linea in con_token)
+    primera_mascara = salida.out.index("::add-mask::")
+    assert primera_mascara < salida.out.index("Servidor de Render")  # se oculta antes de hablar con Render
