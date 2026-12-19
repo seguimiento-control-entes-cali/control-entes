@@ -225,7 +225,7 @@ def test_el_flujo_pasa_el_modo_del_historico_a_las_dos_partes() -> None:
     entrada = DISPARADORES["workflow_dispatch"]["inputs"]["historico"]
     assert entrada["options"] == list(escenario.MODOS_HISTORICO)
     assert entrada["default"] == "completo"
-    assert TEXTO.count('--historico "$HISTORICO"') == 2
+    assert TEXTO.count('--historico "$HISTORICO"') == 3  # local, real y render
 
 
 def test_el_volumen_ficticio_tiene_su_guarda_y_no_usa_palabras_que_el_conector_rechaza() -> None:
@@ -252,7 +252,10 @@ def test_flujo_solo_a_mano_o_con_etiqueta_y_permisos_minimos() -> None:
 
 def test_la_parte_real_nunca_corre_en_pull_request_y_es_la_unica_con_el_secreto() -> None:
     real, local = FLUJO["jobs"]["real"], FLUJO["jobs"]["local"]
-    assert real["if"] == "github.event_name == 'workflow_dispatch' && inputs.parte != 'local'"
+    assert (
+        real["if"] == "github.event_name == 'workflow_dispatch' && (inputs.parte == 'real' || inputs.parte == 'ambas')"
+    )
+    assert "CE_PRUEBA_BD_URL" not in yaml.safe_dump(FLUJO["jobs"]["render"])  # la parte render no abre la base
     assert "secrets." not in yaml.safe_dump(local)
     assert "prueba-carga" in local["if"]
     usos = [p for p in real["steps"] if "uses" in p]

@@ -2,6 +2,7 @@
 
     uv run python -m tests.carga.ejecutar --parte local --usuarios 80 --duracion 300 --factor 10
     uv run python -m tests.carga.ejecutar --parte real --usuarios 240 --duracion 300 --cuentas <uuid>,<uuid>,...
+    uv run python -m tests.carga.ejecutar --parte render --usuarios 80 --duracion 300 --url-render https://<prueba>.onrender.com
 
 Qué hace (docs/backend/PRUEBA_CARGA_B44.md §2 a §4):
 
@@ -15,6 +16,11 @@ Qué hace (docs/backend/PRUEBA_CARGA_B44.md §2 a §4):
    entre ``--pausa-min`` y ``--pausa-max`` segundos. Mide cada pantalla y cada petición; cuenta conexiones.
 7. Apaga todo; en ``local`` vuelve a verificar la cadena de auditoría (debe dar ok) y borra la base.
 8. Escribe el resultado en JSON (``--salida``) y en Markdown (``--resumen-md``, p. ej. ``$GITHUB_STEP_SUMMARY``).
+
+Parte ``render`` (PRUEBA_CARGA_B44.md §12): NO arranca backend ni abre la base. Mide el servidor REAL de prueba en
+Render con sesiones REALES de control-entes-prueba (``tests/carga/render.py``), SOLO lecturas, tras comprobar
+``/salud`` (con commit), ``/salud/lista`` y que el servidor acepta los tokens (un 401 detiene todo: el servidor no
+verifica con las llaves de prueba).
 
 Código de salida: 0 = medición completa (cumpla o no el criterio; el resumen lo dice); 2 = guardas o datos de entrada;
 1 = la corrida no es válida (backend no arrancó, ninguna cuenta usable o cadena de auditoría rota);
@@ -39,8 +45,8 @@ from typing import Any, Final
 
 import httpx2
 
-from tests.carga import escenario
-from tests.carga.guardas import CargaNoPermitida, validar_entorno
+from tests.carga import escenario, render
+from tests.carga.guardas import URL_RENDER_PRUEBA, CargaNoPermitida, validar_entorno, validar_entorno_render
 from tests.carga.medicion import Muestra, MuestreadorConexiones, cumple, resumir
 from tests.carga.preparar_local import BaseDeCarga, borrar_base_de_carga, contar, crear_base_de_carga, verificar_cadena
 from tests.carga.sesiones import FirmanteDePrueba, ServidorJwks
@@ -360,8 +366,24 @@ def _markdown(resultado: dict[str, Any]) -> str:
     lineas = [
         f"## B-44 · prueba de carga · parte {p['parte']} · {p['usuarios']} usuarios",
         "",
+        *(
+            [
+                f"Servidor: {resultado['render']['url']} · commit {resultado['render']['commit']} · "
+                f"~{resultado['render']['peticiones_por_minuto_por_cuenta_estimadas']} peticiones/min por cuenta "
+                f"(tope por defecto {resultado['render']['tope_por_persona_por_minuto_por_defecto']}) · "
+                f"respuestas 429: {resultado['render'].get('respuestas_429', 0)} · cuentas {resultado['cuentas']}",
+                "",
+            ]
+            if "render" in resultado
+            else []
+        ),
         f"Fecha (UTC): {resultado['fecha_utc']} · meseta {p['duracion_s']} s tras rampa de {p['rampa_s']} s · pausa "
-        f"{p['pausa_min_s']}-{p['pausa_max_s']} s · workers {p['workers']} · pool máx. {p['pool_max']} por copia"
+        f"{p['pausa_min_s']}-{p['pausa_max_s']} s"
+        + (
+            f" · workers {p['workers']} · pool máx. {p['pool_max']} por copia"
+            if p["parte"] != "render"
+            else " · procesos y conexiones: los del servidor de Render"
+        )
         + (f" · volumen ×{p['factor']}" if p["parte"] == "local" else "")
         + f" · histórico de supervisión: {p.get('historico', 'completo')}",
         "",
@@ -412,7 +434,28 @@ def _markdown(resultado: dict[str, Any]) -> str:
     return "\n".join(lineas) + "\n"
 
 
+def _resultado_inicial(args: argparse.Namespace) -> dict[str, Any]:
+    en_render = args.parte == "render"  # en Render los procesos y conexiones son los del servidor (no se eligen aquí)
+    return {
+        "fecha_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+        "parametros": {
+            "parte": args.parte,
+            "usuarios": args.usuarios,
+            "duracion_s": args.duracion,
+            "rampa_s": args.rampa,
+            "pausa_min_s": args.pausa_min,
+            "pausa_max_s": args.pausa_max,
+            "workers": None if en_render else args.workers,
+            "pool_max": None if en_render else args.pool_max,
+            "factor": args.factor if args.parte == "local" else None,
+            "historico": args.historico,
+        },
+    }
+
+
 async def correr(args: argparse.Namespace) -> int:
+    if args.parte == "render":
+        return await _correr_render(args, _resultado_inicial(args))
     url_backend = f"http://127.0.0.1:{args.puerto}"
     try:
         url_bd = validar_entorno(args.parte, os.environ, url_backend)
@@ -428,21 +471,7 @@ async def correr(args: argparse.Namespace) -> int:
         return 2
     emisor = (URL_PRUEBA if args.parte == "real" else URL_FICTICIA_LOCAL) + "/auth/v1"
     firmante = FirmanteDePrueba(emisor)
-    resultado: dict[str, Any] = {
-        "fecha_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "parametros": {
-            "parte": args.parte,
-            "usuarios": args.usuarios,
-            "duracion_s": args.duracion,
-            "rampa_s": args.rampa,
-            "pausa_min_s": args.pausa_min,
-            "pausa_max_s": args.pausa_max,
-            "workers": args.workers,
-            "pool_max": args.pool_max,
-            "factor": args.factor if args.parte == "local" else None,
-            "historico": args.historico,
-        },
-    }
+    resultado = _resultado_inicial(args)
     creadas: list[BaseDeCarga] = []
     try:
         return await _correr_con_base(args, url_bd, ids, firmante, resultado, creadas.append)
@@ -523,21 +552,8 @@ async def _correr_con_base(
                     await asyncio.wait_for(proceso.wait(), timeout=30)
                 except TimeoutError:
                     proceso.kill()
-        meseta = max(1.0, duracion_real - args.rampa)
-        en_meseta_p = [m for m in ctx.muestras_pantallas if m.inicio >= args.rampa]
-        en_meseta_q = [m for m in ctx.muestras_peticiones if m.inicio >= args.rampa]
-        resultado["pantallas"] = resumir(en_meseta_p, meseta)
-        resultado["peticiones"] = resumir(en_meseta_q, meseta)
-        resultado["totales"] = {
-            "peticiones": len(en_meseta_q),
-            "peticiones_por_s": round(len(en_meseta_q) / meseta, 2),
-            "peticiones_5xx_o_red": sum(1 for m in en_meseta_q if m.estado == 0 or m.estado >= 500),
-            "peticiones_4xx": sum(1 for m in en_meseta_q if 400 <= m.estado < 500),
-            "pantallas_en_rampa": len(ctx.muestras_pantallas) - len(en_meseta_p),
-        }
+        _resumir_corrida(ctx, args, duracion_real, resultado)
         resultado["conexiones"] = muestreador.resumen()
-        resultado["primer_error_por_ruta"] = dict(sorted(ctx.detalles.items()))
-        resultado["cumple"], resultado["motivos"] = cumple(resultado["pantallas"])
         if base is not None:
             resultado["local"]["cadena_despues"] = await verificar_cadena(base)
             resultado["local"]["conteos_despues"] = await contar(base.url_admin)
@@ -548,6 +564,172 @@ async def _correr_con_base(
     if codigo == 0 and args.exigir_criterio and not resultado["cumple"]:
         codigo = 3
     return codigo
+
+
+def _resumir_corrida(ctx: Contexto, args: argparse.Namespace, duracion_real: float, resultado: dict[str, Any]) -> None:
+    """Percentiles por pantalla y por petición de la MESETA (lo de la rampa no cuenta) y el criterio de éxito."""
+    meseta = max(1.0, duracion_real - args.rampa)
+    en_meseta_p = [m for m in ctx.muestras_pantallas if m.inicio >= args.rampa]
+    en_meseta_q = [m for m in ctx.muestras_peticiones if m.inicio >= args.rampa]
+    resultado["pantallas"] = resumir(en_meseta_p, meseta)
+    resultado["peticiones"] = resumir(en_meseta_q, meseta)
+    resultado["totales"] = {
+        "peticiones": len(en_meseta_q),
+        "peticiones_por_s": round(len(en_meseta_q) / meseta, 2),
+        "peticiones_5xx_o_red": sum(1 for m in en_meseta_q if m.estado == 0 or m.estado >= 500),
+        "peticiones_4xx": sum(1 for m in en_meseta_q if 400 <= m.estado < 500),
+        "pantallas_en_rampa": len(ctx.muestras_pantallas) - len(en_meseta_p),
+    }
+    resultado["primer_error_por_ruta"] = dict(sorted(ctx.detalles.items()))
+    resultado["cumple"], resultado["motivos"] = cumple(resultado["pantallas"])
+
+
+def peticiones_por_pantalla(rol: str, historico: str = "completo") -> float:
+    """Peticiones que lanza en promedio una pantalla de lectura de ese rol (pesos de ``escenario.py``)."""
+    lista = escenario.pantallas(rol, escrituras=False, historico=historico)
+    total = sum(p.peso for p in lista)
+    return sum(p.peso * len(p.peticiones) for p in lista) / total if total else 0.0
+
+
+async def _comprobar_render(cliente: httpx2.AsyncClient) -> dict[str, Any]:
+    """Antes de la carga: ``/salud`` con commit y ``/salud/lista`` con la base ok. Si no, ``CargaNoPermitida``."""
+    try:
+        s = await cliente.get("/salud")
+        lista = await cliente.get("/salud/lista")
+    except httpx2.HTTPError as exc:
+        raise CargaNoPermitida(f"El servidor de Render no respondió ({type(exc).__name__}).") from exc
+    datos = s.json() if s.status_code == 200 else {}
+    commit = str(datos.get("commit", "")) if isinstance(datos, dict) else ""
+    if s.status_code != 200 or not commit or not all(c in "0123456789abcdef" for c in commit):
+        raise CargaNoPermitida(f"/salud no respondió con el commit desplegado (HTTP {s.status_code}).")
+    datos_lista = lista.json() if lista.status_code == 200 else {}
+    if not isinstance(datos_lista, dict) or datos_lista.get("estado") != "lista" or datos_lista.get("base") != "ok":
+        raise CargaNoPermitida(f"/salud/lista no dice que la base responde (HTTP {lista.status_code}).")
+    return {"commit": commit, "version": datos.get("version")}
+
+
+async def _cuentas_render(cliente: httpx2.AsyncClient, sesiones: list[render.SesionReal]) -> list[CuentaViva]:
+    """Cada sesión pide ``/identidad/yo`` UNA vez. Un 401 detiene todo: el servidor no acepta tokens de prueba."""
+    vivas = []
+    for s in sesiones:
+        r = await cliente.get(escenario.API + "/identidad/yo", headers={"Authorization": f"Bearer {s.token}"})
+        if r.status_code == 401:
+            raise CargaNoPermitida(
+                f"El servidor respondió 401 al token REAL de «{s.nombre}»: no acepta los tokens de "
+                "control-entes-prueba (revise CE_AUTH_MODO=jwks y CE_SUPABASE_URL del servidor). La carga NO se lanza."
+            )
+        datos = r.json() if r.status_code == 200 else None
+        if isinstance(datos, dict) and datos.get("activo") and datos.get("rol"):
+            vivas.append(
+                CuentaViva(str(datos.get("id", s.nombre)), str(datos["rol"]), datos.get("dependenciaId"), s.token)
+            )
+        else:
+            print(
+                f"La cuenta «{s.nombre}» no está activa o no tiene rol (HTTP {r.status_code}); no se usa.", flush=True
+            )
+    return vivas
+
+
+async def _correr_render(args: argparse.Namespace, resultado: dict[str, Any]) -> int:
+    """Parte ``render``: sesiones reales, comprobación previa y carga de SOLO LECTURA contra el servidor de Render."""
+    try:
+        url = validar_entorno_render(os.environ, args.url_render)
+        apikey = render.clave_publicable(os.environ)
+        credenciales = render.credenciales_de(os.environ)
+    except CargaNoPermitida as exc:
+        print(f"Prueba de carga DETENIDA: {exc}", file=sys.stderr)
+        return 2
+    if not credenciales:
+        print(
+            "Prueba de carga DETENIDA: no hay contraseñas de cuentas ficticias (secretos CE_E2E_CLAVE_*).",
+            file=sys.stderr,
+        )
+        return 2
+    segundos = render.segundos_de_la_prueba(args.rampa, args.duracion, args.calibrar)
+    sesiones: list[render.SesionReal] = []
+    codigo = 0
+    async with httpx2.AsyncClient(timeout=30) as supabase:
+        try:
+            for cred in credenciales:
+                try:
+                    sesiones.append(await render.iniciar_sesion(supabase, apikey, cred))
+                except CargaNoPermitida as exc:
+                    if cred.nombre != "admin":  # el admin es opcional (necesita TOTP); las demás no
+                        raise
+                    print(f"Se mide sin el Super administrador: {exc}", flush=True)
+            if not sesiones:
+                raise CargaNoPermitida("Ninguna cuenta pudo iniciar sesión.")
+            render.revisar_duracion_del_token(min(s.expira_en_s for s in sesiones), segundos)
+            codigo = await _carga_render(args, url, sesiones, resultado)
+        except CargaNoPermitida as exc:
+            print(f"Prueba de carga DETENIDA: {exc}", file=sys.stderr)
+            codigo = 1 if sesiones else 2
+        finally:
+            for s in sesiones:  # cierra SOLO las sesiones de esta corrida
+                await render.cerrar_sesion(supabase, apikey, s.token)
+    if "pantallas" in resultado:
+        await asyncio.to_thread(_escribir, args, resultado)
+        if codigo == 0 and args.exigir_criterio and not resultado["cumple"]:
+            codigo = 3
+    return codigo
+
+
+async def _carga_render(
+    args: argparse.Namespace, url: str, sesiones: list[render.SesionReal], resultado: dict[str, Any]
+) -> int:
+    limites = httpx2.Limits(max_connections=args.usuarios * 4, max_keepalive_connections=args.usuarios * 4)
+    async with httpx2.AsyncClient(
+        base_url=url, timeout=args.timeout, limits=limites, event_hooks={"request": [render.solo_lecturas]}
+    ) as cliente:
+        servidor = await _comprobar_render(cliente)
+        print(f"Servidor de Render: commit {servidor['commit']}", flush=True)
+        cuentas = await _cuentas_render(cliente, sesiones)
+        if not cuentas:
+            raise CargaNoPermitida("Ninguna cuenta respondió con perfil activo: la prueba no es válida.")
+        roles: dict[str, int] = {}
+        for c in cuentas:
+            roles[c.rol] = roles.get(c.rol, 0) + 1
+        por_pantalla = max(peticiones_por_pantalla(c.rol, args.historico) for c in cuentas)
+        estimado = render.peticiones_por_minuto_por_cuenta(
+            args.usuarios, len(cuentas), args.pausa_min, args.pausa_max, por_pantalla
+        )
+        resultado["cuentas"] = {"pedidas": len(sesiones), "usables": len(cuentas), "por_rol": roles}
+        resultado["render"] = {
+            "url": url,
+            **servidor,
+            "peticiones_por_minuto_por_cuenta_estimadas": round(estimado, 1),
+            "tope_por_persona_por_minuto_por_defecto": render.TOPE_USUARIO_MINUTO,
+        }
+        print(f"Cuentas usables: {resultado['cuentas']}", flush=True)
+        if estimado > render.TOPE_USUARIO_MINUTO:
+            print(
+                f"AVISO: ~{estimado:.0f} peticiones por minuto por cuenta superan el tope por persona por defecto "
+                f"({render.TOPE_USUARIO_MINUTO}): habrá 429 y la corrida no será válida. Agregue cuentas ficticias "
+                f"({render.VAR_CUENTAS_EXTRA}) o alargue la pausa.",
+                flush=True,
+            )
+        planes, ente_id, acciones, planes_por_dep = await _datos_de_apoyo(cliente, cuentas)
+        repartidas = render.repartir(args.usuarios, cuentas)
+        ctx = Contexto(cliente, repartidas, False, _hoy().year, planes, ente_id, acciones, 0.0)
+        ctx.planes_por_dep = planes_por_dep
+        if args.calibrar > 0:
+            print("Costo en frío de cada petición…", flush=True)
+            resultado["calibracion"] = await _calibrar(ctx, args.calibrar)
+        ctx.inicio = time.perf_counter()
+        fin = ctx.inicio + args.rampa + args.duracion
+        print(f"Carga: {args.usuarios} usuarios, rampa {args.rampa} s, meseta {args.duracion} s…", flush=True)
+        await asyncio.gather(*(_usuario(ctx, n, args, fin) for n in range(args.usuarios)))
+        duracion_real = time.perf_counter() - ctx.inicio
+    _resumir_corrida(ctx, args, duracion_real, resultado)
+    resultado["conexiones"] = {"muestras": 0, "error": "no se miden: la parte render no abre la base"}
+    frenadas = sum(f["estados"].get(429, 0) for f in resultado["peticiones"].values())
+    resultado["render"]["respuestas_429"] = frenadas
+    if frenadas:
+        resultado["cumple"] = False
+        resultado["motivos"].append(
+            f"{frenadas} respuestas 429 (tope por persona, AD-36): la corrida midió el tope, no el servidor"
+        )
+    return 0
 
 
 def _escribir(args: argparse.Namespace, resultado: dict[str, Any]) -> None:
@@ -562,7 +744,12 @@ def _escribir(args: argparse.Namespace, resultado: dict[str, Any]) -> None:
 
 def _argumentos(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Prueba de carga del backend (B-44). Nunca contra producción.")
-    p.add_argument("--parte", choices=("real", "local"), required=True)
+    p.add_argument("--parte", choices=("real", "local", "render"), required=True)
+    p.add_argument(
+        "--url-render",
+        default=URL_RENDER_PRUEBA,
+        help="parte render: servidor de PRUEBA de Render (https://<servicio>.onrender.com)",
+    )
     p.add_argument("--usuarios", type=int, default=80)
     p.add_argument("--duracion", type=int, default=300, help="segundos de meseta (después de la rampa)")
     p.add_argument("--rampa", type=int, default=60, help="segundos para que entren todos los usuarios")

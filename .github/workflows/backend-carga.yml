@@ -8,7 +8,13 @@
 # Parte 2 «local»: base PostgreSQL DESECHABLE del propio runner (servicio de contenedor), instalada con
 #   supabase/00_instalar_todo.sql y volumen ficticio ×1, ×10 o ×100, con escrituras y verificación de la cadena de
 #   auditoría. Nada sale del runner.
-# Las sesiones son de PRUEBA: una llave EC generada en memoria en cada corrida y publicada como JWKS en 127.0.0.1
+# Parte 3 «render» (docs/backend/PRUEBA_CARGA_B44.md §12): SOLO LECTURA contra el servidor REAL de PRUEBA en Render
+#   (*.onrender.com de la lista cerrada SERVICIOS_RENDER_PERMITIDOS de guardas.py; nunca producción). Inicia sesión UNA vez por cuenta FICTICIA
+#   del robot E2E (secretos CE_E2E_CLAVE_* y CE_E2E_TOTP_ADMIN; variable CE_PRUEBA_CLAVE_PUBLICABLE) y reparte esos
+#   tokens REALES entre los usuarios virtuales. Antes de la meseta: /salud con commit, /salud/lista ok y un 200 con token
+#   (un 401 detiene todo). No arranca backend ni abre la base. Comparte la cola del robot E2E (no corren a la vez).
+#   Nunca en pull_request.
+# Las sesiones de las partes 1 y 2 son de PRUEBA: una llave EC generada en memoria en cada corrida y publicada como JWKS en 127.0.0.1
 # (backend/tests/carga/sesiones.py). El backend se niega a usar un JWKS local con el proyecto de producción
 # (core/auth_config.py) y la herramienta se detiene antes si ve producción (backend/tests/carga/guardas.py).
 name: Backend · prueba de carga (B-44)
@@ -16,9 +22,9 @@ on:
   workflow_dispatch:
     inputs:
       parte:
-        description: 'local = base desechable del runner (con escrituras); real = control-entes-prueba (solo lectura)'
+        description: 'local = base desechable (con escrituras); real = backend del runner con control-entes-prueba; render = servidor de prueba en Render (solo lectura)'
         type: choice
-        options: [local, real, ambas]
+        options: [local, real, ambas, render]
         default: local
       usuarios:
         description: 'Usuarios a la vez'
@@ -51,6 +57,10 @@ on:
         description: 'Parte real: ids (uuid) de las cuentas ficticias activas de control-entes-prueba, separados por comas'
         type: string
         default: ''
+      url_render:
+        description: 'Parte render: servidor de PRUEBA en Render (https://<servicio>.onrender.com)'
+        type: string
+        default: 'https://control-entes-backend-prueba.onrender.com'
   pull_request:
     types: [labeled]
 
@@ -66,7 +76,7 @@ concurrency:
 jobs:
   local:
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.parte != 'real') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.parte == 'local' || inputs.parte == 'ambas')) ||
       (github.event_name == 'pull_request' && github.event.label.name == 'prueba-carga')
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -127,7 +137,7 @@ jobs:
         run: cat resultado-local.json || true
 
   real:
-    if: github.event_name == 'workflow_dispatch' && inputs.parte != 'local'
+    if: github.event_name == 'workflow_dispatch' && (inputs.parte == 'real' || inputs.parte == 'ambas')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -185,3 +195,46 @@ jobs:
       - name: Resultado completo (JSON)
         if: always()
         run: cat resultado-real.json || true
+
+  render:
+    if: github.event_name == 'workflow_dispatch' && inputs.parte == 'render'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # La misma cola que el robot E2E (e2e-app-real.yml): usan las mismas cuentas ficticias y no deben cruzarse.
+    concurrency:
+      group: e2e-app-real
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.13.17'
+          python-version: '3.12'
+      - name: Dependencias (exactas, de uv.lock)
+        run: uv sync --locked
+      - name: Carga de SOLO LECTURA contra el servidor de prueba en Render
+        env:
+          CE_PRUEBA_CLAVE_PUBLICABLE: ${{ vars.CE_PRUEBA_CLAVE_PUBLICABLE }}
+          CE_E2E_CLAVE_SECRETARIO: ${{ secrets.CE_E2E_CLAVE_SECRETARIO }}
+          CE_E2E_CLAVE_ENLACE: ${{ secrets.CE_E2E_CLAVE_ENLACE }}
+          CE_E2E_CLAVE_CI: ${{ secrets.CE_E2E_CLAVE_CI }}
+          CE_E2E_CLAVE_ALCALDE: ${{ secrets.CE_E2E_CLAVE_ALCALDE }}
+          CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
+          CE_E2E_TOTP_ADMIN: ${{ secrets.CE_E2E_TOTP_ADMIN }}
+          CE_CARGA_RENDER_CUENTAS: ${{ secrets.CE_CARGA_RENDER_CUENTAS }}
+          URL_RENDER: ${{ inputs.url_render }}
+          USUARIOS: ${{ inputs.usuarios }}
+          DURACION: ${{ inputs.duracion }}
+          HISTORICO: ${{ inputs.historico }}
+        run: >-
+          uv run python -m tests.carga.ejecutar --parte render --url-render "$URL_RENDER"
+          --usuarios "$USUARIOS" --duracion "$DURACION" --historico "$HISTORICO"
+          --salida resultado-render.json --resumen-md "$GITHUB_STEP_SUMMARY"
+      - name: Resultado completo (JSON)
+        if: always()
+        run: cat resultado-render.json || true
