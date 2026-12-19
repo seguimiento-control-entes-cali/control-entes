@@ -55,7 +55,7 @@ o en una copia de seguridad, se propone: (a) suprimir o corregir el dato en la t
 la auditoría por el deber legal de conservar la prueba (art. 2.2.2.25.2.6), con acceso restringido a supervisión; (c)
 las copias de seguridad lo pierden solas al rotar (14 días y 90 días). Es una pregunta abierta (punto P10 de
 `docs/LEY_1581_README.md`): lo define DATIC, que pide concepto jurídico si lo considera necesario. Las filas antiguas
-de auditoría con celular completo se deciden aparte, con Jurídica y DATIC (C9-b).
+de auditoría con celular completo se deciden aparte (C9-b): las define DATIC, que pide concepto jurídico si lo considera necesario.
 
 ## 4. Datos que conviene no guardar (minimización)
 

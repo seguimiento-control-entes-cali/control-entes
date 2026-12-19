@@ -34,6 +34,7 @@ PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servid
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
 PRUEBAS.push('render-al-dia.test.mjs'); // AD-62: Render corre el último backend de main con todas las comprobaciones en verde (sin red)
 PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo de agentes del registro, con registros ficticios (roles, modelos, corte de hora, excluidos)
+PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
