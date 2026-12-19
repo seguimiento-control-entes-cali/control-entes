@@ -71,6 +71,7 @@ const PG_NET = `
   grant all on all sequences in schema net to public;
   grant execute on function net.http_get(text, jsonb, jsonb, integer), net.http_post(text, jsonb, jsonb, jsonb, integer)
     to supabase_functions_admin, anon, authenticated, service_role;
+  grant execute on function net.http_delete(text, jsonb, jsonb, integer) to authenticated with grant option;
   reset role;
   create schema cron;
   create table cron.job (jobid serial primary key, jobname text, schedule text, command text, username text, active boolean default true);
@@ -280,6 +281,22 @@ if (!ANTES) {
   eq(await eventos(d, 'script-59'), 0, 'sin pg_net no escribe evento');
   eq((await d.query(RESUMEN)).rows[0].conclusion, 'nada que hacer', 'lectura previa sin pg_net');
   todoVerdadero(await verificar(d, DESHACER), 'la reversa sin evento no hace nada');
+  await d.close();
+}
+
+// 7. La verificación del 59 detecta el riesgo: corrida SOLA sobre una base sin el 59 (como control-entes-prueba), sus columnas
+// de alcance salen en false; y si postgres pierde el esquema net, postgres_conserva_net sale en false
+if (!ANTES) {
+  const VERIF59 = TEXTO_59.slice(TEXTO_59.indexOf('\nwith obj as (', TEXTO_59.indexOf('\ncommit;')));
+  const d = await base({ completa: true });
+  const v = (await d.query(VERIF59)).rows[0];
+  eq([v.public_sin_salida, v.cuentas_sin_salida, v.ce_app_sin_salida], [false, false, false], `sin el 59 la verificación lo marca: ${JSON.stringify(v)}`);
+  await verificar(d, SCRIPT);
+  ok((await d.query(VERIF59)).rows[0].postgres_conserva_net, 'con el 59 postgres conserva net');
+  // En PGlite postgres es superusuario (siempre puede): para probar que la columna mira el permiso de verdad, una copia
+  // de la verificación pregunta por anon, que ya no tiene net
+  const comoAnon = VERIF59.replaceAll("rolname = 'postgres'", "rolname = 'anon'").replaceAll("has_table_privilege('postgres'", "has_table_privilege('anon'");
+  eq((await d.query(comoAnon)).rows[0].postgres_conserva_net, false, 'la columna de conservar sale en false para un rol sin net');
   await d.close();
 }
 
