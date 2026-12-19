@@ -103,10 +103,16 @@ export function otrasCuentas(cuentas: readonly Cuenta[], orgs: readonly string[]
 }
 
 /**
- * Guarda una fila de "Otras cuentas" (rol, dependencia y activo). Activar una cuenta inactiva pasa SIEMPRE por la
- * función gestion-cuentas (acción 'activar'), nunca por una escritura directa en profiles: la función asegura la cuenta
- * si no nació por invitación (contraseña aleatoria y enlace al correo; hallazgo L-53, registro público abierto).
- * Primero se guardan rol y dependencia con la cuenta aún inactiva; si la activación falla, la cuenta sigue inactiva.
+ * Guarda una fila de "Otras cuentas" (rol, dependencia y activo). Cambiar el estado pasa SIEMPRE por la función
+ * gestion-cuentas, nunca por una escritura directa de «activo» en profiles:
+ * - activar (acción 'activar'): la función asegura la cuenta si no nació por invitación (contraseña aleatoria y enlace
+ *   al correo; hallazgo L-53, registro público abierto);
+ * - desactivar (acción 'desactivar'; hallazgo del 8-dic-2026): la función bloquea el ingreso en Auth (ban_duration) y
+ *   pone activo = false en profiles (caso 'desactivar' de gestion-cuentas/index.ts). Escribir solo activo = false
+ *   dejaba banned_until nulo y la persona podía seguir iniciando sesión.
+ * Orden: primero se guardan rol y dependencia SIN tocar el estado (la cuenta sigue como estaba) y después se llama a
+ * la función. Si la función falla, la cuenta queda igual en profiles y en Auth (nunca «inactiva en la base pero con
+ * ingreso abierto») y se lanza el error: no se devuelve un mensaje de éxito.
  * Devuelve el mensaje para mostrar.
  */
 export async function guardarOtraCuenta(
@@ -118,14 +124,24 @@ export async function guardarOtraCuenta(
   cambios: Pick<Cuenta, 'rol' | 'dependencia_id' | 'activo'>
 ): Promise<string> {
   const activar = !antes.activo && cambios.activo;
+  const desactivar = antes.activo && !cambios.activo;
   await repo.guardar({
     id: antes.id,
     rol: cambios.rol,
     dependencia_id: cambios.dependencia_id,
-    activo: activar ? false : cambios.activo
+    // El estado no cambia con esta escritura: lo cambia la función (activar o desactivar)
+    activo: activar || desactivar ? antes.activo : cambios.activo
   });
-  if (!activar) return 'Cuenta actualizada';
-  return (await repo.gestionar('activar', { id: antes.id })).mensaje;
+  if (activar) return (await repo.gestionar('activar', { id: antes.id })).mensaje;
+  if (!desactivar) return 'Cuenta actualizada';
+  try {
+    return (await repo.gestionar('desactivar', { id: antes.id })).mensaje;
+  } catch (e) {
+    throw new Error(
+      'La cuenta NO se desactivó: la persona aún puede ingresar (el rol y la dependencia sí se guardaron). ' +
+        (e as Error).message
+    );
+  }
 }
 
 /** Matriz de permisos por rol (se aplica en la base de datos por RLS). */
