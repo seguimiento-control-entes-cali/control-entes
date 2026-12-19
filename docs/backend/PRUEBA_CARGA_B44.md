@@ -461,7 +461,7 @@ Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la ba
 * Cuerpos en el tope de cada ruta (§7).
 * Validación por otro agente (CLAUDE.md, regla 4): hecha el 8-dic-2026, `docs/backend/VALIDACION_B44.md`.
 
-## 12. Parte 3 · servidor REAL de prueba en Render (solo lectura) · SIN CORRER TODAVÍA
+## 12. Parte 3 · servidor REAL de prueba en Render (solo lectura) · MEDIDO el 19-dic-2026
 
 **Para qué.** Las partes 1 y 2 levantan el backend DENTRO del runner de GitHub (el generador y el backend comparten
 CPU, §11). Antes de encender el servidor propio para todos hay que medir el servidor de verdad:
@@ -530,5 +530,24 @@ control-entes-prueba). Con 8 cuentas, 240 usuarios ≈ 540 por minuto por cuenta
   Si no vuelve solo: panel de Render → Manual Deploy → «Deploy latest commit» o «Restart service».
 * La carga cuenta en el plan de Render (ancho de banda) y en `control-entes-prueba` (Nano, plan gratuito).
 
-**Resultados.** Ninguno todavía: la herramienta se validará primero por otro agente y después el coordinador corre
-80, 150 y 240.
+**Resultados (19-dic-2026, main fd05979; servidor con el commit 9243dfd, UN proceso porque el panel no tiene
+`CE_PROCESOS`; 300 s de meseta; histórico completo; 17 cuentas ficticias: las 5 del robot E2E + 12
+`carga.render.NN@ficticio.test` de `CE_CARGA_RENDER_CUENTAS` (6 secretario, 6 enlace); 0 respuestas 429).**
+Las tres CUMPLEN (p95 < 2 s y 0 % de 5xx en todas las pantallas):
+
+| Usuarios | Ejecución | Peticiones (por s) | 5xx / 4xx | p95 peor pantalla | Máximo | Peticiones/min por cuenta |
+|---|---|---|---|---|---|---|
+| 80 | 50489268569 | 7.080 (23,1) | 0 / 0 | 0,337 s (inicio) | 0,491 s | ~90 |
+| 150 | 50489993705 | 13.496 (44,0) | 0 / 0 | 0,143 s (planes) | 0,322 s | ~162 |
+| 240 | 50490712831 | 21.451 (69,9) | 0 / 0 | 0,324 s (plan_detalle) | 1,102 s (requerimientos) | ~270 |
+
+Con 240 usuarios, p50 de 0,086-0,146 s y p99 de 0,345-0,596 s según la pantalla. Con 80 el servidor venía de estar
+quieto (p95 más alto que con 150). Además, la comprobación previa (paso 3) pasó con las 17 cuentas de los 5 roles: el
+servidor con `CE_AUTH_MODO=jwks` ACEPTA tokens reales de control-entes-prueba (prueba positiva de jwks).
+
+**Límites de esta medición (por verificar antes de encender para todos).** (1) `control-entes-prueba` tiene muy pocos
+datos (histórico 2 filas el 19-dic; producción 3.651): las respuestas son más pequeñas que en producción. El volumen de
+producción (×1) se midió en la parte 2 con el backend en el runner, no en Render. Antes de encender en producción
+conviene repetir 240 contra el servidor de producción con datos reales, o cargar en `control-entes-prueba` un histórico
+ficticio del tamaño de producción. (2) La memoria del servidor no se midió (Render la muestra en Metrics). (3) Solo
+lecturas: las escrituras se midieron en la parte 2.
