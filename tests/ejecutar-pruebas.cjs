@@ -37,6 +37,7 @@ PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo d
 PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
 PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)
 PRUEBAS.push('e2e-app-real.test.mjs'); // robot de la app real (E2E): guardas contra producción, secretos, TOTP del RFC 6238, PDF y Excel ficticios (sin red)
+PRUEBAS.push('volumen-produccion-prueba.test.mjs'); // B-44 parte 3: carga y limpieza del volumen ficticio de producción en control-entes-prueba, con guardas contra producción (PGlite)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
