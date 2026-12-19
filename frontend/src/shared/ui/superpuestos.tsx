@@ -80,11 +80,25 @@ const ContextoAvisos = createContext<((texto: string, tono?: TonoAviso) => void)
 export function ProveedorAvisos({ children, duracion = 4000 }: { children: ReactNode; duracion?: number }) {
   const [avisos, setAvisos] = useState<AvisoEmergente[]>([]);
   const siguiente = useRef(1);
+  // Temporizadores pendientes: se cancelan al desmontar, para que ningún aviso cambie el estado de un proveedor
+  // que ya no existe (en las pruebas, eso ocurría con jsdom ya retirado: «window is not defined»).
+  const pendientes = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const temporizadores = pendientes.current;
+    return () => {
+      temporizadores.forEach(clearTimeout);
+      temporizadores.clear();
+    };
+  }, []);
   const avisar = useCallback(
     (texto: string, tono: TonoAviso = 'info') => {
       const id = siguiente.current++;
       setAvisos(a => [...a, { id, texto, tono }]);
-      setTimeout(() => setAvisos(a => a.filter(x => x.id !== id)), duracion);
+      const t = setTimeout(() => {
+        pendientes.current.delete(t);
+        setAvisos(a => a.filter(x => x.id !== id));
+      }, duracion);
+      pendientes.current.add(t);
     },
     [duracion]
   );
