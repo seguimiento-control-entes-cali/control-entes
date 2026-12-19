@@ -229,6 +229,8 @@ export const PERMITIDOS_POR_ARCHIVO = [
   { ruta: 'backend/tests/unit/test_config.py', texto: 'sb_secret_loquesea' },
   // El ensayo de conexión local debe RECHAZAR una clave secreta (armarVariables, tests/ensayo-conexion-local.test.mjs:39)
   { ruta: 'tests/ensayo-conexion-local.test.mjs', texto: 'sb_secret_abcdefghijklmn' },
+  // El robot E2E de la app real debe RECHAZAR una clave secreta (revisarConfiguracion, tests/e2e-app-real.test.mjs:42)
+  { ruta: 'tests/e2e-app-real.test.mjs', texto: 'sb_secret_noDebeUsarseNunca123' },
   // Direcciones ficticias con clave de una letra (c o k) para probar las guardas de la prueba de carga y de la prueba real
   { ruta: 'backend/tests/unit/test_carga_b44.py', texto: 'postgresql://u:c@h/%78nerfqmjgunqddpwpoep' },
   { ruta: 'backend/tests/unit/test_carga_b44.py', texto: 'postgresql://u:c@db.XNERFQMJGUNQDDPWPOEP.supabase.co/postgres' },
@@ -487,6 +489,13 @@ export const DOC_SECRETOS = {
     SUPABASE_SERVICE_ROLE_KEY: ['Copia externa semanal: descargar los datos', 'Sí', 'Administrador del repositorio (Settings → Secrets → Actions)'],
     RESPALDO_CLAVE_CIFRADO: ['Copia externa semanal: frase de cifrado (20 caracteres o más)', 'Sí', 'Administrador del repositorio'],
     CE_PRUEBA_BD_URL: ['Pruebas reales y de carga del backend contra la base de prueba (rol ce_app)', 'Sí', 'Administrador del repositorio'],
+    CE_E2E_CLAVE_ADMIN: ['Robot E2E de la app real: contraseña de la cuenta ficticia e2e.admin (Super administrador)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_TOTP_ADMIN: ['Robot E2E: semilla TOTP del segundo factor de e2e.admin', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_ALCALDE: ['Robot E2E: contraseña de la cuenta ficticia e2e.alcalde', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_CI: ['Robot E2E: contraseña de la cuenta ficticia e2e.ci (Control Interno)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_SECRETARIO: ['Robot E2E: contraseña de la cuenta ficticia e2e.secretario', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_ENLACE: ['Robot E2E: contraseña de la cuenta ficticia e2e.enlace', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_E2E_CLAVE_OBJETIVO: ['Robot E2E: contraseña de la cuenta ficticia e2e.objetivo (la que se desactiva y activa)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
     CE_PRUEBA_URL: ['Variable (no secreta): mantener activo el proyecto de prueba', 'No', 'Administrador del repositorio (Variables)'],
     CE_PRUEBA_CLAVE_PUBLICABLE: ['Variable (no secreta): clave publicable del proyecto de prueba', 'No', 'Administrador del repositorio (Variables)']
   }

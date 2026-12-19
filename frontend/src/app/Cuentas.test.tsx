@@ -93,7 +93,8 @@ describe('3.0 · Cuentas y roles (demo)', () => {
       target: { value: 'false' }
     });
     fireEvent.click(within(fila()).getByRole('button', { name: 'Guardar' }));
-    expect(await screen.findByText('Cuenta actualizada')).toBeTruthy();
+    // PR #232: desactivar también pasa por la función (acción 'desactivar'), que responde su propio mensaje
+    expect(await screen.findByText('Cuenta desactivada.')).toBeTruthy();
     await waitFor(() =>
       expect(
         (within(fila()).getByLabelText('Activo despacho.demo@cali.gov.co') as HTMLSelectElement).value
