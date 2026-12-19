@@ -33,7 +33,15 @@ El orden es el de `tests/e2e/app-real/robot.mjs` (`PASOS`). Si un caso falla, lo
 
 Además, una **prueba de humo** (`humo.mjs`) corre siempre, sin cuentas: la pantalla de ingreso carga sin errores y
 solo habla con `127.0.0.1` y `znyodmfsuqegjhaknggt.supabase.co`, y LibreOffice abre la plantilla oficial
-`frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx`. Con «solo_preparar» activado, el flujo hace solo esto.
+`frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx`.
+
+También corre siempre una **prueba de humo con la demostración** (`humo-demo.mjs`): la 3.0 construida con
+`VITE_VARIANTE=demo` (datos ficticios en el navegador, sin Supabase) en `127.0.0.1:5191`. Ingresa como el Super
+administrador de la demo; pasa el Excel ficticio de la vigencia 2019 por el lector real (lee 2 registros y deja
+cargarlo, pero no se carga); comprueba que «Otras cuentas» tiene «Activo <correo>» y «Guardar» por fila; y exporta el
+PM_01 de un plan de la demo, que pasa por `revisar_xlsx.py` y por LibreOffice. Así los selectores del robot se
+comprueban en cada corrida aunque falten las cuentas. Con «solo_preparar» activado, el flujo hace solo estas dos
+pruebas de humo.
 
 ### Caso 6 y el PR #232
 
@@ -124,15 +132,15 @@ lleva la marca «E2E» (por decidir; borrar datos requiere el «sí» de Erika).
 
 ## 6. Por verificar (antes de dar el robot por bueno)
 
-Lo siguiente está escrito a partir del código y de las pruebas con la demo (`frontend/src/app/*.test.tsx`), pero
+Lo siguiente está escrito a partir del código y de las pruebas con la demo (`frontend/src/app/*.test.tsx`), y con la prueba de humo de la demostración, pero
 todavía no se ha corrido contra `control-entes-prueba` con las cuentas reales:
 
 - Que la API deje (o no) leer `directorio.telefono_cifrado` a la cuenta admin. El robot acepta las dos cosas y lo
   anota.
 - Que la función `gestion-cuentas` desplegada en prueba (v1 del 8-dic, desde `9a55415`) tenga la acción
   «desactivar» igual que el repositorio.
-- Que el Excel de la vigencia 2019 en el formato nuevo de columnas pase la lectura (en las pruebas de la demo se
-  usa 2026).
+- Que la carga de la vigencia 2019 la acepte la base de prueba (`cargar_historico`, script 58). La lectura del
+  archivo ya se comprobó con la demostración: 2 registros de la vigencia 2019.
 - Que la lista de planes muestre un plan en formulación sin filtros que lo oculten, y que Control Interno pueda
   crear el plan y el hallazgo por la API con las guardas de los scripts 40, 50 y 55.
 - Que `pm_eliminar_plan` borre un plan ya suscrito con plan firmado (si no, queda anotado y lo intenta la corrida

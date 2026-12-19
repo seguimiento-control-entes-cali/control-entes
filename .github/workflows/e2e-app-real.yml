@@ -10,11 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       solo_preparar:
-        description: 'Solo construir, servir y comprobar el ingreso y LibreOffice (sin cuentas ni datos)'
+        description: 'Solo construir, servir y correr las dos pruebas de humo (sin cuentas ni datos)'
         type: boolean
         default: false
-  push: # TEMPORAL (depuración en la rama; se quita antes de pedir validación)
-    branches: [test/e2e-app-real]
   schedule:
     - cron: '30 11 * * 1-5'
 
@@ -109,7 +107,7 @@ jobs:
         run: node tests/e2e/app-real/humo-demo.mjs
 
       - name: Robot de la app real (7 casos)
-        if: ${{ !(inputs.solo_preparar || github.event_name == 'push') }}
+        if: ${{ !inputs.solo_preparar }}
         env:
           CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
           CE_E2E_TOTP_ADMIN: ${{ secrets.CE_E2E_TOTP_ADMIN }}
