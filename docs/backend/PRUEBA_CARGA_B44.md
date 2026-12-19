@@ -561,3 +561,84 @@ producción (×1) se midió en la parte 2 con el backend en el runner, no en Ren
 conviene repetir 240 contra el servidor de producción con datos reales, o cargar en `control-entes-prueba` un histórico
 ficticio del tamaño de producción. (2) La memoria del servidor no se midió (Render la muestra en Metrics). (3) Solo
 lecturas: las escrituras se midieron en la parte 2.
+
+### 12.1 Repetir la parte 3 con un volumen FICTICIO igual al de producción, hoy y a 5 años (preparado; sin resultados todavía)
+
+**Para qué.** Quitar el límite (1) de arriba sin tocar producción: `control-entes-prueba` recibe por un rato un volumen
+inventado del tamaño del de producción (o del que tendrá con los años), se repite la carga contra Render y después se
+borra.
+
+**Archivos** (no son cambios de esquema; por eso no están en `supabase/`):
+
+* `backend/tests/carga/sql/volumen_produccion_prueba.sql` · CARGA. Inserta, con una MARCA, los requerimientos y el
+  histórico del tamaño elegido (tabla de abajo), 31 filas del directorio (sin celular), 3 planes en ejecución, 5
+  hallazgos validados con dependencia, 7 acciones y 7 avances validados (las cifras de producción anotadas en
+  CLAUDE.md; la de avances está por verificar en producción). Reparte todo entre las dependencias activas, así cada
+  secretario o enlace ficticio ve su parte por RLS. Al final: `analyze` de esas tablas y una consulta con los años,
+  las filas marcadas, `volumen_ok` y los totales.
+* `backend/tests/carga/sql/limpiar_volumen_produccion_prueba.sql` · LIMPIEZA. Borra SOLO lo marcado (y los hallazgos,
+  acciones, avances y alertas que cuelgan de ello), sea cual sea el tamaño cargado, y termina con `limpio_ok` y los
+  totales. Se puede repetir.
+* `tests/volumen-produccion-prueba.test.mjs` · prueba en PostgreSQL real (PGlite) sobre una base como
+  `control-entes-prueba` (instalador 00 + script 42 + bóveda simulada + filas propias). Corre con `npm test`.
+
+**Tamaños.** Dato de Erika (19-dic-2026): entran unos 1.000 registros al año. El parámetro de sesión `ce_carga.anios`
+(0 a 10; vacío = 0) suma por cada año 1.000 filas al histórico y 56 requerimientos (204 / 3.651 × 1.000 ≈ 56, la
+proporción de hoy). Directorio, planes, hallazgos, acciones y avances no crecen (cómo crecen está por verificar). Las
+fechas de recibo del histórico se reparten en los (3 + años) × 365 días que terminan el 15-nov-2026, así la respuesta
+más tardía (recibo + 30 días) cae a más tardar el 15-dic-2026: ninguna fecha queda en el futuro.
+
+| Tamaño | `ce_carga.anios` | Requerimientos | Histórico | Cómo se elige |
+|---|---|---|---|---|
+| Hoy | `0` (o nada) | 204 | 3.651 | ejecutar el script tal cual |
+| A 5 años | `5` | 484 | 8.651 | en la MISMA ejecución, antes del script: `select set_config('ce_carga.anios', '5', false);` |
+
+**La marca.** Requerimientos: asunto que empieza por «[CARGA B-44 ficticio]» y radicado `AAAAZZnnnnnnnn`. Histórico:
+asunto con la misma marca. Directorio: nombre con la marca y cargo terminado en «· carga B-44». Planes: ejercicio con la
+marca (hallazgos, acciones y avances se identifican por su plan).
+
+**Guardas** (se detienen con su mensaje SIN cambiar nada; todo va en una transacción):
+
+1. La bóveda debe nombrar `control-entes-prueba`: `vault.decrypted_secrets`, secreto `ce_proyecto_url` con
+   `znyodmfsuqegjhaknggt`. Con el de producción (`xnerfqmjgunqddpwpoep`), con otro proyecto, sin ese secreto o sin
+   bóveda, se detiene. El valor no se imprime (es una dirección, no una clave).
+2. Más de 100 requerimientos o más de 500 filas del histórico SIN la marca = base del tamaño de producción → se detiene.
+3. Solo la carga: si ya hay filas marcadas, se detiene («ejecute primero la limpieza»); `ce_carga.anios` fuera de 0-10
+   o que no sea un número entero, también.
+4. Solo la limpieza: si un plan o un documento SIN marca está ligado a una fila marcada (`pm_planes.requerimiento_id`,
+   `pm_planes.plan_origen_id`, `archivo_documentos.plan_id` o `requerimiento_id`, llaves «on delete set null»), se
+   detiene: borrar lo marcado le cambiaría ese dato a una fila sin marca.
+
+Ninguno de los dos archivos contiene las palabras que el conector de Supabase rechaza.
+
+**Lo que no se deshace.** La auditoría (`audit_log`) es una cadena de huellas y NO se borra: la carga le agrega una
+fila por cada requerimiento, fila del directorio, plan, hallazgo, acción y avance, y la limpieza otra por cada borrado
+auditado (el directorio no audita el borrado y el histórico no tiene auditoría). Por vuelta: hoy 257 + 226 = 483 filas;
+a 5 años 537 + 506 = 1.043. La auditoría de `control-entes-prueba` crecerá eso cada vez.
+
+**Orden de uso** (lo ejecuta el coordinador, después de que otro agente valide los archivos; producción NUNCA):
+
+1. Lectura previa en `control-entes-prueba` (solo lectura): conteos de `requerimientos`, `historico_requerimientos`,
+   `directorio`, `pm_planes` y `audit_log`, y que no haya filas con la marca. Anotarlos.
+2. Tamaño HOY: ejecutar `volumen_produccion_prueba.sql`. Debe salir `anios = 0`, `volumen_ok = true` y los totales =
+   lectura previa + 204 / 3.651 / 31 / 3.
+3. Correr el flujo «Backend · prueba de carga (B-44)» con `parte = render`: 80, 150 y 240 usuarios (como arriba, una
+   corrida cada vez y revisarla antes de la siguiente). En 240, una corrida con `historico = completo` y otra con
+   `por-vigencia`. Anotar los resultados en una sección nueva, sin borrar la de arriba.
+4. Ejecutar `limpiar_volumen_produccion_prueba.sql`: `limpio_ok = true` y totales iguales a la lectura previa (salvo
+   `audit_log`).
+5. Tamaño A 5 AÑOS: `select set_config('ce_carga.anios', '5', false);` + el script, en una sola ejecución. Debe salir
+   `anios = 5`, 484 requerimientos y 8.651 filas del histórico marcadas y `volumen_ok = true`. Repetir el paso 3 (como
+   mínimo 240 con `completo` y con `por-vigencia`) y el paso 4.
+6. Si algo falla entre 2 y 5, la limpieza se puede ejecutar en cualquier momento: borra solo lo marcado.
+
+**Probado en PGlite** (`tests/volumen-produccion-prueba.test.mjs`): con los dos tamaños, conteos marcados iguales a
+los esperados, filas propias intactas, cadena de auditoría íntegra antes y después y limpieza que deja cada tabla con el
+mismo conteo y la misma huella de filas que antes; además, con el tamaño de hoy, RLS del histórico por secretario,
+segunda carga detenida y repetición de la limpieza sin cambios; a 5 años, fechas de recibo y de respuesta en el pasado (9
+vigencias, 2018 a 2026); con el tamaño de hoy, ninguna fecha en el futuro, la guarda 4 de la limpieza y filas propias
+de planes (hallazgo, acción y avance) y una alerta propia que la limpieza no toca (validador, VALIDACION_PR_239.md); valores no válidos de `ce_carga.anios` detenidos; y las guardas (producción, otro proyecto, sin secreto,
+sin bóveda, 101 requerimientos, 501 filas del histórico) sin cambiar nada. Con `CE_MUTAR=sin_guarda`,
+`sin_guarda_limpieza`, `sin_tamano`, `sin_produccion`, `sin_crecimiento` o `sin_rango_anios` la prueba falla. No cubre
+lo propio de Supabase (bóveda real, permisos del SQL Editor, que `set_config` y el script vayan en la misma sesión del
+SQL Editor): eso se ve en la lectura previa y en la primera ejecución en `control-entes-prueba` (por verificar).

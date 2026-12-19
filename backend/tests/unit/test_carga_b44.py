@@ -236,6 +236,25 @@ def test_el_volumen_ficticio_tiene_su_guarda_y_no_usa_palabras_que_el_conector_r
         assert "No se cambió nada" in sql, nombre
 
 
+def test_el_volumen_de_produccion_en_prueba_tiene_guarda_de_produccion_y_borra_solo_lo_marcado() -> None:
+    """Parte 3 (§12.1): la carga y la limpieza solo corren si la bóveda nombra control-entes-prueba.
+
+    El comportamiento completo (conteos, limpieza, guardas y mutaciones) lo prueba
+    tests/volumen-produccion-prueba.test.mjs en PGlite; aquí, lo que el texto debe traer siempre.
+    """
+    for nombre in ("volumen_produccion_prueba.sql", "limpiar_volumen_produccion_prueba.sql"):
+        sql = (RAIZ_BACKEND / "tests" / "carga" / "sql" / nombre).read_text(encoding="utf-8")
+        assert "drop" not in sql.lower(), nombre
+        assert "truncate" not in sql.lower(), nombre
+        assert "position('xnerfqmjgunqddpwpoep' in v_url) > 0" in sql, nombre
+        assert "position('znyodmfsuqegjhaknggt' in v_url) = 0" in sql, nombre
+        assert "No se cambió nada" in sql, nombre
+        borrados = [linea for linea in sql.splitlines() if linea.lstrip().lower().startswith("delete from")]
+        siguientes = sql.lower().split("delete from")[1:]
+        assert all("[carga b-44 ficticio]" in trozo.split(";")[0] for trozo in siguientes), nombre
+        assert ("limpiar" in nombre) == bool(borrados), nombre
+
+
 # --- 6. el flujo de Actions -------------------------------------------------------------------------------------------
 
 TEXTO = (RAIZ_REPOSITORIO / ".github" / "workflows" / "backend-carga.yml").read_text(encoding="utf-8")
