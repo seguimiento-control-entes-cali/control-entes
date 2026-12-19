@@ -5,6 +5,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import paquete from './package.json';
+// Guarda de la construcción (DIAGNOSTICO_CONEXION_18DIC.md §5 a3): nunca producción con el backend de prueba, ni la
+// dirección de producción en una construcción con la base de prueba. Va primero; solo actúa al construir.
+import { guardaConstruccion } from './guarda-construccion';
 
 // Fecha de construcción en Colombia (AAAA-MM-DD), como CE_BUILD.construido de la 2.x
 const construido = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
@@ -26,6 +29,7 @@ export default defineConfig({
   // y las pruebas la leen con ?inline
   assetsInclude: ['**/*.xlsx', '**/*.docx'],
   plugins: [
+    guardaConstruccion(),
     react(),
     VitePWA({
       // La versión nueva se instala sola al recargar; no hay datos sin guardar que perder (todo vive en Supabase)

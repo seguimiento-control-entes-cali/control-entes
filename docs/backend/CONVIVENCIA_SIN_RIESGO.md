@@ -68,7 +68,12 @@ aparece** en la huella si esta solo describe `public` y los permisos de `anon`, 
   mismos contratos», `docs/migracion/adr/0003-capa-de-datos-delgada.md:22`).
 - Las pantallas no importan `supabase-js` (regla de lint, ADR 0003 `:17-19`), así que el cambio no toca pantallas.
 
-### 4.2 Lo que falta en el frontend (para la etapa D; no se hace ahora)
+### 4.2 Lo que faltaba en el frontend (HECHO: B-50, PR #143, main 3dc16f8)
+> **Estado al 18-dic-2026:** los tres puntos están hechos. `frontend/src/datos/api/` tiene el cliente HTTP
+> (`cliente.ts`), una implementación por contrato (`index.ts`), el interruptor (`interruptor.ts`) y la vuelta a Supabase
+> (`combinar.ts`); la dirección del backend es `VITE_BACKEND_URL` (`frontend/src/config/entorno.ts:13-16`, `:60`) y la
+> lista de módulos se lee en tiempo de ejecución (§4.7). Sin `backendUrl` la 3.0 queda exactamente como hoy
+> (`configuracion.json` no la trae). Lo de abajo es el texto original.
 1. Carpeta `frontend/src/datos/api/` con un cliente HTTP y una implementación por contrato.
 2. Una variable de entorno nueva, por ejemplo la dirección del backend y la lista de módulos que van por API. Hoy
    `config/entorno.ts` solo conoce `VITE_VARIANTE`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `VITE_REMITENTE`
@@ -157,14 +162,14 @@ backend recibe **una copia de las consultas de LECTURA reales** de los usuarios 
   carga se tolera se deciden antes de encender la sombra (P-21).
 - **Decisión de Erika (5-dic-2026): aprobada EN PRINCIPIO,** con estas condiciones: (a) va **después del bloque D** (backend ya probado en `control-entes-prueba`) y antes de los 8 días de conexión; (b) **solo lectura, nunca escrituras**; (c) el informe diario lee los registros del backend, y si alguna vez necesitara leer Supabase de producción, es solo lectura y bajo la regla de Supabase de CLAUDE.md (4-dic-2026); (d) **el día de encenderla, Claude le muestra el estado y ella lo confirma**; (e) **si ese día no lo confirma, se hace en su lugar una comparación más larga en `control-entes-prueba`** (§4.5). Es decir, la aprobación es de principio: el encendido sigue necesitando su confirmación ese día.
 - **En qué etapa va:** después de D y dentro de E, antes de los 8 días. No contradice la regla de §2 ni el criterio de D: no cambia lo que ve el usuario ni se conecta con escrituras, y solo empieza con la confirmación de Erika del día (d).
-- **Pasos previos que exige la sombra (cada uno con su «sí»):** (1) el **script 37 / rol `ce_app` ejecutado en producción**, que según CLAUDE.md requiere «sí» expreso de Erika aparte (B-53b del plan); (2) **revisión previa de la Ley 1581** por DATIC (parte técnica, seguridad de la información) y por Planeación (política de tratamiento de datos personales), porque el alojamiento de la sombra recibiría copia de consultas con datos reales antes de la conexión: **por verificar con ellos** si lo aceptan y bajo qué condiciones; (3) la confirmación de Erika del día de encenderla.
+- **Pasos previos que exige la sombra (cada uno con su «sí»):** (1) el **script 37 / rol `ce_app` ejecutado en producción**, que según CLAUDE.md requiere «sí» expreso de Erika aparte (B-53b del plan); (2) **revisión previa de la Ley 1581** solo por DATIC (parte técnica, seguridad de la información, y la política de tratamiento que la Alcaldía ya tiene; decisión de Erika del 10 y 11-dic-2026: ni Planeación ni Jurídica; DATIC pide concepto jurídico si lo considera necesario), porque el alojamiento de la sombra recibiría copia de consultas con datos reales antes de la conexión: **por verificar con ellos** si lo aceptan y bajo qué condiciones; (3) la confirmación de Erika del día de encenderla.
 - **Si Erika no lo confirma el día de encenderla:** la sombra no se hace y su lugar lo ocupa una comparación más larga en `control-entes-prueba` (más días de datos ficticios y de operaciones, §4.5), según la condición (e).
 - Necesita el backend leyendo producción, lo que hoy **no está permitido** (CLAUDE.md, «Backend»: «nunca contra producción»
   hasta la conexión final): requiere la confirmación de Erika del día de encenderla (aprobada en principio el 5-dic-2026), y el rol `ce_app` no existe todavía en producción (script 37
   sin ejecutar).
 
 ### 4.7 Interruptor en tiempo de ejecución y monitor con apagado
-> **8-dic-2026 (B-50, sin validar ni unir):** propuesta de P-22 implementada en la rama `feat/frontend-b50-interruptor`: el interruptor vive en la configuración del servidor del backend (`CE_GRUPOS_API`) y la 3.0 lo lee con `GET /api/v1/interruptor`; si no responde, todo apagado; un módulo que falla vuelve solo a Supabase. Detalle: `DISENO_BACKEND.md` §25. Lo de abajo es el texto del 5-dic.
+> **8-dic-2026 (B-50; validado y unido el mismo día, PR #143, main 3dc16f8; apagado porque `configuracion.json` no trae `backendUrl`):** P-22 implementada: el interruptor vive en la configuración del servidor del backend (`CE_GRUPOS_API`) y la 3.0 lo lee con `GET /api/v1/interruptor`; si no responde, todo apagado; un módulo que falla vuelve solo a Supabase. Detalle: `DISENO_BACKEND.md` §25. Lo de abajo es el texto del 5-dic.
 
 - **Interruptor por módulo,** leído **al abrir la app** (o cada cierto tiempo) desde un lugar que no dependa de publicar. Es
   la opción que V-08 dejó pendiente («un archivo que no quede en caché, como el `config.js` de la 2.x, o `config` en la
