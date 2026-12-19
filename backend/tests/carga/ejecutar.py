@@ -657,6 +657,8 @@ async def _correr_render(args: argparse.Namespace, resultado: dict[str, Any]) ->
                     if cred.nombre != "admin":  # el admin es opcional (necesita TOTP); las demás no
                         raise
                     print(f"Se mide sin el Super administrador: {exc}", flush=True)
+            if not sesiones:
+                raise CargaNoPermitida("Ninguna cuenta pudo iniciar sesión.")
             render.revisar_duracion_del_token(min(s.expira_en_s for s in sesiones), segundos)
             codigo = await _carga_render(args, url, sesiones, resultado)
         except CargaNoPermitida as exc:

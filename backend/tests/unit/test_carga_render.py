@@ -452,3 +452,15 @@ async def test_el_cliente_que_usa_la_corrida_tambien_rechaza_escrituras(
     assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 1
     assert "SOLO LECTURA" in capsys.readouterr().err
     assert not any(m != "GET" for m, u in sim.peticiones if u.startswith(URL_RENDER_PRUEBA))
+
+
+@pytest.mark.anyio
+async def test_solo_el_admin_y_su_ingreso_falla(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim = Simulacion(admin_totp=False)  # el admin no tiene el segundo paso inscrito
+    env = {"CE_PRUEBA_CLAVE_PUBLICABLE": CLAVE_PUB, "CE_E2E_CLAVE_ADMIN": "ca", "CE_E2E_TOTP_ADMIN": "JBSWY3DPEHPK3PXP"}
+    _simular(monkeypatch, sim, env)
+    assert await ejecutar._correr_render(_args(), ejecutar._resultado_inicial(_args())) == 2
+    assert "Ninguna cuenta pudo iniciar sesión" in capsys.readouterr().err
+    assert not any(u.startswith(URL_RENDER_PRUEBA) for _, u in sim.peticiones)
