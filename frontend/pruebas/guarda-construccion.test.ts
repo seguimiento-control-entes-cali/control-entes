@@ -72,6 +72,18 @@ describe('guarda de la construcción · reglas', () => {
         VITE_BACKEND_URL: `https://x.com/${REF_PRODUCCION}`
       })
     ).toHaveLength(2);
+    // «local» solo si EMPIEZA por http://127.0.0.1 o http://localhost (validador del PR #231: sin el ^ pasaba)
+    expect(
+      revisarCombinacion({
+        ...base,
+        VITE_SUPABASE_URL: PRUEBA,
+        VITE_BACKEND_URL: 'https://otro.ejemplo.org/?http://127.0.0.1:8000'
+      })
+    ).toHaveLength(1);
+    // Los espacios alrededor no cambian la regla
+    expect(
+      revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: ' http://127.0.0.1:8000 ' })
+    ).toEqual([]);
   });
 
   it('mayúsculas y espacios no la burlan; la demo nunca usa backend', () => {
