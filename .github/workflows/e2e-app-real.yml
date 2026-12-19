@@ -35,6 +35,7 @@ jobs:
       CE_PRUEBA_URL: https://znyodmfsuqegjhaknggt.supabase.co
       CE_PRUEBA_CLAVE_PUBLICABLE: ${{ vars.CE_PRUEBA_CLAVE_PUBLICABLE }}
       CE_E2E_APP_URL: http://127.0.0.1:5190/
+      CE_E2E_DEMO_URL: http://127.0.0.1:5191/
       CE_E2E_SALIDA: ${{ github.workspace }}/build/e2e-resultados
       CE_E2E_CORRIDA: ${{ github.run_id }}
     steps:
@@ -72,12 +73,22 @@ jobs:
           node node_modules/vite/bin/vite.js build --outDir ../build/e2e-app --emptyOutDir
           node ../tests/e2e/app-real/revisar-entorno.mjs --salida ../build/e2e-app
 
-      - name: Servir la 3.0 en 127.0.0.1:5190
+      - name: Construir la 3.0 de demostración (datos ficticios en el navegador, para la prueba de humo)
+        working-directory: frontend
+        env:
+          VITE_VARIANTE: demo
+        run: node node_modules/vite/bin/vite.js build --outDir ../build/e2e-demo --emptyOutDir
+
+      - name: Servir la 3.0 (prueba) en 127.0.0.1:5190 y la demostración en 127.0.0.1:5191
         working-directory: frontend
         run: |
           nohup node node_modules/vite/bin/vite.js preview --outDir ../build/e2e-app --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/servidor.log" 2>&1 &
-          for i in $(seq 1 30); do curl -sf "$CE_E2E_APP_URL" > /dev/null && { echo "Sirviendo en $CE_E2E_APP_URL"; exit 0; }; sleep 1; done
-          cat "$RUNNER_TEMP/servidor.log"; echo "La 3.0 no respondió en $CE_E2E_APP_URL"; exit 1
+          nohup node node_modules/vite/bin/vite.js preview --outDir ../build/e2e-demo --host 127.0.0.1 --port 5191 --strictPort > "$RUNNER_TEMP/servidor-demo.log" 2>&1 &
+          for u in "$CE_E2E_APP_URL" "$CE_E2E_DEMO_URL"; do
+            ok=0; for i in $(seq 1 30); do curl -sf "$u" > /dev/null && { ok=1; break; }; sleep 1; done
+            [ "$ok" = 1 ] || { cat "$RUNNER_TEMP"/servidor*.log; echo "No respondió $u"; exit 1; }
+            echo "Sirviendo en $u"
+          done
 
       - name: Navegador automático (Playwright, solo en este runner) y LibreOffice
         run: |
@@ -93,6 +104,9 @@ jobs:
 
       - name: Prueba de humo (pantalla de ingreso y LibreOffice con la plantilla PM_01)
         run: node tests/e2e/app-real/humo.mjs
+
+      - name: Prueba de humo con la demostración (selectores, Excel ficticio y un PM_01 exportado abierto con LibreOffice)
+        run: node tests/e2e/app-real/humo-demo.mjs
 
       - name: Robot de la app real (7 casos)
         if: ${{ !(inputs.solo_preparar || github.event_name == 'push') }}

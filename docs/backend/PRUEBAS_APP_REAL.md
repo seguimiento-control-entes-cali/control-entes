@@ -1,0 +1,140 @@
+# Pruebas de la app real con navegador automático (E2E)
+
+Un robot abre la 3.0 de verdad en un navegador (Chromium, con Playwright), contra la base de prueba
+`control-entes-prueba` (https://znyodmfsuqegjhaknggt.supabase.co), con cuentas **ficticias** `@ficticio.test`.
+Hace las acciones de punta a punta, como una persona, y revisa el resultado en la pantalla **y** en la base. Para
+revisar la base usa la sesión de cada cuenta, así que las reglas RLS aplican igual que en la app.
+
+- Corre **solo en GitHub Actions**: `.github/workflows/e2e-app-real.yml`, a mano (Actions → «Pruebas de la app real
+  (E2E)» → Run workflow) y de lunes a viernes a las 6:30 a. m. de Colombia. Nada se instala en el portátil.
+- **Nunca** toca producción, Render ni la página publicada. Tiene dos guardas: `revisar-entorno.mjs` y la revisión de
+  la construcción (`scripts/ensayo-conexion-local.mjs`, `revisarSalida`). Si algo trae la dirección de producción, se
+  detiene antes de abrir el navegador.
+- La 3.0 se construye en el runner con `VITE_SUPABASE_URL` de prueba y **sin** `VITE_BACKEND_URL`, así que va
+  directo a Supabase (`frontend/src/config/entorno.ts`). Se sirve en `http://127.0.0.1:5190/` con `vite preview`.
+
+## 1. Qué prueba cada caso
+
+El orden es el de `tests/e2e/app-real/robot.mjs` (`PASOS`). Si un caso falla, los que dependen de él se marcan
+«omitido».
+
+| Caso | Quién | Qué hace en pantalla | Qué comprueba en la base |
+|---|---|---|---|
+| Ingreso | las 5 cuentas | Correo y contraseña; el Super administrador, además, el código de 6 dígitos de la app autenticadora | Rol, activa y dependencia de cada perfil |
+| 3. Cargar un Excel | Super administrador | Configuración → «Cargar Excel de control» → archivo ficticio `E2E Control Vigencia 2019.xlsx` (2 radicados «Cerrado») → «Cargar vigencia 2019» → «Excel cargado» | La vigencia 2019 del histórico tiene exactamente los 2 registros de esta corrida |
+| 1. Directorio | Super administrador; luego las 5 | Directorio del gabinete → Secretaría de Turismo → nombre y celular nuevos → Guardar → «Directorio actualizado». Control Interno lo ve en pantalla | El número quedó guardado; `telefono_cifrado` con valor si la API deja leer esa columna (por verificar); `telefono_de` da el número completo a admin, alcalde y Control Interno, y `********1234` a secretario y enlace; la auditoría no guarda el número |
+| 2. Cerrar con PDF | Enlace | Requerimientos → Nuevo (radicado ficticio) → «Cargar respuesta ORFEO» → ORFEO y PDF → «Guardar y marcar en verde» | Cerrado con ese ORFEO y la fecha de hoy; la huella SHA-256 guardada es la del PDF; el PDF del depósito `soportes` es el mismo |
+| Preparar el plan | Control Interno (API) | — | Crea un PM_01 ficticio «E2E …» en formulación, con fecha de radicación del informe = hoy. Antes borra planes «E2E» de corridas que no terminaron |
+| 4. Prórroga | Control Interno | Abre el plan → «Prórroga» (presentación, art. 15) → fecha máxima que muestran los requisitos → «Registrar solicitud» → «Resolver prórroga» → Concedida → Guardar | Una prórroga de presentación, concedida, con la fecha nueva y el radicado de respuesta |
+| 5. Dos firmas | Enlace y Control Interno (API); luego Secretario y Control Interno (pantalla) | Por la API: Control Interno crea el hallazgo, la dependencia formula la causa y la acción y envía, Control Interno valida. En pantalla: el secretario abre «Mis acciones de mejora» → «En firmas (dependencia)» → «Cargar el plan firmado» (ordenador del gasto + PDF). Control Interno → «Registrar la suscripción» (ve «Firma 2 · Ordenador del gasto»), marca la excepción y escribe un firmante ficticio | Plan con el documento firmado y el ordenador; la huella del documento es la del PDF; después, plan «en ejecución» con el firmante |
+| 7. PM_01 | Control Interno | Abre el plan → «Exportar formato» → PM_01_CGSC → «Descargar Excel» | Nombre del SIA Contralorías; `revisar_xlsx.py` (zip íntegro, XML bien formado, partes y relaciones que existen); **LibreOffice sin pantalla** lo abre y lo convierte a CSV con los datos del plan; SheetJS lo lee |
+| 6. Cuentas | Super administrador | Cuentas y roles → «Otras cuentas» → `e2e.objetivo` → Activo: No → Guardar; luego Activo: Sí → Guardar | Perfil inactivo y **ingreso bloqueado en Auth** (`user_banned`); después, activo y vuelve a ingresar |
+| Errores de JavaScript | todas | — | Ningún error sin capturar en la app durante toda la corrida |
+
+Además, una **prueba de humo** (`humo.mjs`) corre siempre, sin cuentas: la pantalla de ingreso carga sin errores y
+solo habla con `127.0.0.1` y `znyodmfsuqegjhaknggt.supabase.co`, y LibreOffice abre la plantilla oficial
+`frontend/plantillas/FORMATO_202001_PM_CGSC_base.xlsx`. Con «solo_preparar» activado, el flujo hace solo esto.
+
+### Caso 6 y el PR #232
+
+Hoy (main `d780fba`) «Otras cuentas» desactiva escribiendo `activo = false` en `profiles`
+(`frontend/src/dominio/cuentas.ts:115-129`). No llama a la función, por eso `banned_until` queda vacío y la persona
+todavía puede iniciar sesión (hallazgo del 8-dic). El PR #232 hace que desactivar pase por `gestion-cuentas`
+(acción «desactivar», `supabase/functions/gestion-cuentas/index.ts:298-307`). La prueba ya espera ese
+comportamiento: acepta el aviso «Cuenta desactivada» (#232) o «Cuenta actualizada» (hoy), pero exige que el
+ingreso quede bloqueado. **Mientras el #232 no se una y se publique, el caso 6 fallará con ese mensaje.** Siempre
+vuelve a activar la cuenta, así queda como estaba.
+
+## 2. Cómo se corre
+
+1. Actions → «Pruebas de la app real (E2E)» → Run workflow (rama `main`). Con «solo_preparar» activado, no usa
+   cuentas ni toca datos.
+2. El resumen de la corrida trae una tabla con cada caso (OK / FALLA / OMITIDO) y su detalle. El artefacto
+   `e2e-app-real-<corrida>` (14 días) guarda el resumen, una captura de pantalla de cada falla y el PM_01 ficticio
+   exportado.
+3. Si falta un secreto o la variable pública, el paso «Secretos y variables» se detiene con la lista exacta de lo
+   que falta. No se abre el navegador ni se toca la base.
+
+El flujo se instala dentro del runner: Playwright `1.49.1` con Chromium (`npm install --prefix $RUNNER_TEMP/pw`) y,
+si no viene en la imagen, `libreoffice-calc` (apt).
+
+## 3. Cuentas y secretos (los crea el coordinador)
+
+Las cuentas se crean **solo en `control-entes-prueba`**. Las contraseñas van **solo** a los secretos de GitHub del
+repositorio (Settings → Secrets and variables → Actions). Nunca van al repositorio, a documentos ni a mensajes.
+
+| Correo | Rol | Dependencia | Segundo factor | Secreto de la contraseña |
+|---|---|---|---|---|
+| `e2e.admin@ficticio.test` | admin (Super administrador) | — | **Sí (TOTP, obligatorio: aal2)** | `CE_E2E_CLAVE_ADMIN` + `CE_E2E_TOTP_ADMIN` |
+| `e2e.alcalde@ficticio.test` | alcalde | — | No | `CE_E2E_CLAVE_ALCALDE` |
+| `e2e.ci@ficticio.test` | control_interno | — | No | `CE_E2E_CLAVE_CI` |
+| `e2e.secretario@ficticio.test` | secretario | Secretaría de Turismo | No | `CE_E2E_CLAVE_SECRETARIO` |
+| `e2e.enlace@ficticio.test` | enlace | Secretaría de Turismo | No | `CE_E2E_CLAVE_ENLACE` |
+| `e2e.objetivo@ficticio.test` | enlace (la que se desactiva y activa) | Secretaría de Turismo | No | `CE_E2E_CLAVE_OBJETIVO` |
+
+Variable pública (ya existe; la usa `mantener-activo.yml`): `CE_PRUEBA_CLAVE_PUBLICABLE` (`sb_publishable_…` de
+`control-entes-prueba`).
+
+Pasos:
+
+1. Panel de `control-entes-prueba` → Authentication → Users → «Add user» → «Create new user», con «Auto Confirm
+   User», para las 6 cuentas. Cada una con su contraseña (mínimo 10 caracteres, con letras y números).
+2. SQL Editor de `control-entes-prueba`: `tests/e2e/app-real/sql/preparar_cuentas_e2e.sql`. Crea «Secretaría de
+   Turismo» si no existe, da roles y dependencia, activa las cuentas y marca `e2e.objetivo` como cuenta de confianza
+   (`ce_cuenta_segura`). Así, al activarla, la función no le reinicia la contraseña ni le manda correo. Si la base
+   parece producción, se detiene. La consulta final debe dar 6 filas activas.
+3. Segundo factor del Super administrador (una sola vez):
+   `CE_PRUEBA_CLAVE_PUBLICABLE=… CE_E2E_CLAVE_ADMIN=… node tests/e2e/app-real/inscribir-totp.mjs <archivo fuera del repositorio>`.
+   Inscribe la app autenticadora por la API de Auth y guarda el secreto TOTP (base32) **solo** en ese archivo, sin
+   imprimirlo. Ese valor va al secreto `CE_E2E_TOTP_ADMIN`; después se borra el archivo. El robot genera el código de
+   6 dígitos con ese secreto (RFC 6238, `comun.mjs: codigoTotp`, probado con los vectores del RFC en
+   `tests/e2e-app-real.test.mjs`).
+4. Crear los 7 secretos de la tabla y correr el flujo a mano.
+
+Por qué una dependencia oficial: el Directorio solo lista organismos que el lector del Excel reconoce y que son de
+nivel Secretaría, Departamento, UAE o Despacho (`frontend/src/dominio/directorio.ts:5` y `:128-134`). Además,
+`telefono_de` solo le muestra el número oculto al secretario y al enlace de la **misma** dependencia
+(`supabase/42_cifrado_celular.sql`, función `telefono_de`). Se puede cambiar con la variable `CE_E2E_DEPENDENCIA`;
+en ese caso hay que cambiar también el SQL.
+
+## 4. Qué deja en la base de prueba
+
+Todo lo que crea lleva la marca «E2E <fecha> <hora> #<corrida>».
+
+- **Se borra al terminar:** el plan ficticio, con su hallazgo, su acción y su prórroga (`pm_eliminar_plan`, como
+  Control Interno). Si falla, lo borra la corrida siguiente.
+- **Queda y se reutiliza (no crece):** la vigencia 2019 del histórico, que cada corrida reemplaza con sus 2 registros,
+  y la fila de Secretaría de Turismo en el directorio, que cada corrida actualiza.
+- **Queda y crece (1 por corrida):** el requerimiento cerrado con su PDF en `soportes`, el PDF del plan firmado y el
+  PM_01 archivado en el depósito `archivo`. Sus fichas en `archivo_documentos` quedan sin plan.
+- **No se borra nunca:** `audit_log`, porque la cadena de auditoría no se rompe.
+
+Con una corrida por día hábil son unas 250 filas al año. Si estorba, se puede hacer una limpieza aparte de lo que
+lleva la marca «E2E» (por decidir; borrar datos requiere el «sí» de Erika).
+
+## 5. Lo que queda para una persona
+
+- **Abrir el PM_01 en Microsoft Excel** y confirmar que no pide «reparar», y luego imprimirlo. LibreOffice y la
+  revisión de estructura detectan zip dañado, XML mal formado y partes o relaciones faltantes. Excel es más
+  estricto en otras cosas, como estilos, validaciones de datos o nombres definidos. El robot deja el archivo
+  exportado en el artefacto de la corrida para abrirlo.
+- Ver en un celular real las ventanas y la barra del celular.
+- Ver que el correo de recuperación o de invitación llega. El robot no usa correos: la cuenta objetivo es de
+  confianza.
+
+## 6. Por verificar (antes de dar el robot por bueno)
+
+Lo siguiente está escrito a partir del código y de las pruebas con la demo (`frontend/src/app/*.test.tsx`), pero
+todavía no se ha corrido contra `control-entes-prueba` con las cuentas reales:
+
+- Que la API deje (o no) leer `directorio.telefono_cifrado` a la cuenta admin. El robot acepta las dos cosas y lo
+  anota.
+- Que la función `gestion-cuentas` desplegada en prueba (v1 del 8-dic, desde `9a55415`) tenga la acción
+  «desactivar» igual que el repositorio.
+- Que el Excel de la vigencia 2019 en el formato nuevo de columnas pase la lectura (en las pruebas de la demo se
+  usa 2026).
+- Que la lista de planes muestre un plan en formulación sin filtros que lo oculten, y que Control Interno pueda
+  crear el plan y el hallazgo por la API con las guardas de los scripts 40, 50 y 55.
+- Que `pm_eliminar_plan` borre un plan ya suscrito con plan firmado (si no, queda anotado y lo intenta la corrida
+  siguiente).
+- Los textos exactos de los avisos después del PR #232.
