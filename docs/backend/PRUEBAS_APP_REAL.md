@@ -38,9 +38,9 @@ solo habla con `127.0.0.1` y `znyodmfsuqegjhaknggt.supabase.co`, y LibreOffice a
 ### Caso 6 y el PR #232
 
 Hoy (main `d780fba`) «Otras cuentas» desactiva escribiendo `activo = false` en `profiles`
-(`frontend/src/dominio/cuentas.ts:115-129`). No llama a la función, por eso `banned_until` queda vacío y la persona
+(`frontend/src/dominio/cuentas.ts:112-129`). No llama a la función, por eso `banned_until` queda vacío y la persona
 todavía puede iniciar sesión (hallazgo del 8-dic). El PR #232 hace que desactivar pase por `gestion-cuentas`
-(acción «desactivar», `supabase/functions/gestion-cuentas/index.ts:298-307`). La prueba ya espera ese
+(acción «desactivar», `supabase/functions/gestion-cuentas/index.ts:299-308`). La prueba ya espera ese
 comportamiento: acepta el aviso «Cuenta desactivada» (#232) o «Cuenta actualizada» (hoy), pero exige que el
 ingreso quede bloqueado. **Mientras el #232 no se una y se publique, el caso 6 fallará con ese mensaje.** Siempre
 vuelve a activar la cuenta, así queda como estaba.

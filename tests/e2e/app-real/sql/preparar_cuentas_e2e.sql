@@ -17,7 +17,7 @@
 --   2. da a cada cuenta su rol y dependencia y la activa (el 48 permite activar desde el SQL Editor);
 --   3. marca e2e.objetivo como cuenta «de confianza» (app_metadata.ce_cuenta_segura, la misma marca que pone
 --      gestion-cuentas: supabase/functions/gestion-cuentas/reglas.js:27-42). Así, al activarla, la función NO le
---      reinicia la contraseña ni le envía un correo de recuperación (index.ts:106-111 y :312-318).
+--      reinicia la contraseña ni le envía un correo de recuperación (index.ts:108-111 y :316-319).
 -- Se detiene sin cambiar nada si la base parece producción (histórico con más de 500 filas) o si faltan cuentas.
 -- Para deshacer: borrar las 6 cuentas en el panel (la auditoría conserva sus filas) y, si se quiere, la dependencia.
 -- =====================================================================================================================

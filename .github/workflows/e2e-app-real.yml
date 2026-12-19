@@ -47,7 +47,7 @@ jobs:
           node-version: 22
 
       - name: Secretos y variables (se detiene con la lista si falta alguno)
-        if: ${{ !(inputs.solo_preparar || github.event_name == 'push') }}
+        if: ${{ !inputs.solo_preparar }}
         env:
           CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
           CE_E2E_TOTP_ADMIN: ${{ secrets.CE_E2E_TOTP_ADMIN }}
