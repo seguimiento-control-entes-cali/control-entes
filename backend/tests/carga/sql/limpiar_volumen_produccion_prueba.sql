@@ -4,10 +4,12 @@
 --   pm_avances, pm_acciones y pm_hallazgos de los planes marcados (también lo que el robot o una persona les haya
 --   agregado en la prueba), los planes marcados, las alertas_log de los requerimientos marcados (su llave no borra en
 --   cascada, supabase/01_schema.sql:142), los requerimientos marcados, el histórico marcado y el directorio marcado.
---   Lo demás que cuelga de un plan se borra en cascada o queda en nulo por sus llaves (13:46, :63-64, :87-88, 18:16-17,
---   20:28, :78-79, :174-175, :228). Nada sin la marca se toca.
--- GUARDAS: las mismas 1 y 2 de la carga (bóveda de control-entes-prueba; base sin marca de tamaño de producción). Si
--- alguna falla, se detiene sin cambiar nada. Si no hay nada marcado, termina sin cambios (se puede repetir).
+--   Lo demás que cuelga de un plan marcado se borra en cascada por sus llaves (13:46, :63-64, :87-88, 18:16-17,
+--   20:78-79, :228, 24:24). Las llaves que dejarían en nulo una fila sin marca (19:15, 20:28, :174-175) las vigila la
+--   guarda 3: nada sin la marca se modifica.
+-- GUARDAS: las mismas 1 y 2 de la carga (bóveda de control-entes-prueba; base sin marca de tamaño de producción) y una
+-- tercera: si un plan o un documento SIN marca está ligado a una fila marcada (su llave lo dejaría en nulo), se detiene.
+-- Si alguna falla, se detiene sin cambiar nada. Si no hay nada marcado, termina sin cambios (se puede repetir).
 -- La AUDITORÍA NO se borra (cadena de huellas): cada borrado de requerimiento, plan, hallazgo, acción y avance deja
 -- su fila nueva en audit_log; el directorio no audita el borrado (04_directorio_notificaciones.sql:54).
 -- Sin palabras que el conector de Supabase rechaza.
@@ -35,6 +37,20 @@ begin
   if (select count(*) from public.requerimientos where asunto not like v_marca) > 100
      or (select count(*) from public.historico_requerimientos where coalesce(asunto, '') not like v_marca) > 500 then
     raise exception 'La base tiene tantos datos sin marca como producción: esta limpieza no se ejecuta aquí. No se cambió nada.';
+  end if;
+  -- Filas SIN marca que apuntan a lo marcado con llaves «on delete set null» (19:15, 20:28, 20:174-175): borrar lo
+  -- marcado les cambiaría ese dato. Se detiene para que una persona las revise; así nada sin la marca se modifica.
+  if exists (select 1 from public.pm_planes p
+               join public.requerimientos r on r.id = p.requerimiento_id
+              where coalesce(p.ejercicio, '') not like v_marca and r.asunto like v_marca)
+     or exists (select 1 from public.pm_planes p
+                  join public.pm_planes o on o.id = p.plan_origen_id
+                 where coalesce(p.ejercicio, '') not like v_marca and o.ejercicio like v_marca)
+     or exists (select 1 from public.archivo_documentos a
+                  left join public.pm_planes p on p.id = a.plan_id
+                  left join public.requerimientos r on r.id = a.requerimiento_id
+                 where p.ejercicio like v_marca or r.asunto like v_marca) then
+    raise exception 'Hay planes o documentos SIN marca ligados a filas marcadas: revíselos antes de limpiar. No se cambió nada.';
   end if;
 end $$;
 

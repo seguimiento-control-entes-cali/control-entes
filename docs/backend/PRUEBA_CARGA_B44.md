@@ -585,7 +585,8 @@ borra.
 **Tamaños.** Dato de Erika (19-dic-2026): entran unos 1.000 registros al año. El parámetro de sesión `ce_carga.anios`
 (0 a 10; vacío = 0) suma por cada año 1.000 filas al histórico y 56 requerimientos (204 / 3.651 × 1.000 ≈ 56, la
 proporción de hoy). Directorio, planes, hallazgos, acciones y avances no crecen (cómo crecen está por verificar). Las
-fechas de recibo del histórico se reparten en los (3 + años) × 365 días anteriores al 15-dic-2026: nunca en el futuro.
+fechas de recibo del histórico se reparten en los (3 + años) × 365 días que terminan el 15-nov-2026, así la respuesta
+más tardía (recibo + 30 días) cae a más tardar el 15-dic-2026: ninguna fecha queda en el futuro.
 
 | Tamaño | `ce_carga.anios` | Requerimientos | Histórico | Cómo se elige |
 |---|---|---|---|---|
@@ -604,6 +605,9 @@ marca (hallazgos, acciones y avances se identifican por su plan).
 2. Más de 100 requerimientos o más de 500 filas del histórico SIN la marca = base del tamaño de producción → se detiene.
 3. Solo la carga: si ya hay filas marcadas, se detiene («ejecute primero la limpieza»); `ce_carga.anios` fuera de 0-10
    o que no sea un número entero, también.
+4. Solo la limpieza: si un plan o un documento SIN marca está ligado a una fila marcada (`pm_planes.requerimiento_id`,
+   `pm_planes.plan_origen_id`, `archivo_documentos.plan_id` o `requerimiento_id`, llaves «on delete set null»), se
+   detiene: borrar lo marcado le cambiaría ese dato a una fila sin marca.
 
 Ninguno de los dos archivos contiene las palabras que el conector de Supabase rechaza.
 
@@ -631,8 +635,9 @@ a 5 años 537 + 506 = 1.043. La auditoría de `control-entes-prueba` crecerá es
 **Probado en PGlite** (`tests/volumen-produccion-prueba.test.mjs`): con los dos tamaños, conteos marcados iguales a
 los esperados, filas propias intactas, cadena de auditoría íntegra antes y después y limpieza que deja cada tabla con el
 mismo conteo y la misma huella de filas que antes; además, con el tamaño de hoy, RLS del histórico por secretario,
-segunda carga detenida y repetición de la limpieza sin cambios; a 5 años, fechas de recibo en el pasado (9 vigencias,
-2018 a 2026); valores no válidos de `ce_carga.anios` detenidos; y las guardas (producción, otro proyecto, sin secreto,
+segunda carga detenida y repetición de la limpieza sin cambios; a 5 años, fechas de recibo y de respuesta en el pasado (9
+vigencias, 2018 a 2026); con el tamaño de hoy, ninguna fecha en el futuro, la guarda 4 de la limpieza y filas propias
+de planes (hallazgo, acción y avance) y una alerta propia que la limpieza no toca (validador, VALIDACION_PR_239.md); valores no válidos de `ce_carga.anios` detenidos; y las guardas (producción, otro proyecto, sin secreto,
 sin bóveda, 101 requerimientos, 501 filas del histórico) sin cambiar nada. Con `CE_MUTAR=sin_guarda`,
 `sin_guarda_limpieza`, `sin_tamano`, `sin_produccion`, `sin_crecimiento` o `sin_rango_anios` la prueba falla. No cubre
 lo propio de Supabase (bóveda real, permisos del SQL Editor, que `set_config` y el script vayan en la misma sesión del

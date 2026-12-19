@@ -14,8 +14,8 @@
 -- CRECIMIENTO (dato de Erika, 19-dic-2026: «en el año entran unos 1.000» registros). Parámetro de sesión ce_carga.anios
 -- (0 a 10; vacío = 0 = el volumen de HOY). Cada año suma 1.000 filas al histórico y 56 requerimientos (204 / 3.651 ×
 -- 1.000 ≈ 56, la misma proporción de hoy). Directorio, planes, hallazgos, acciones y avances no cambian (por verificar
--- cómo crecen). Las fechas de recibo del histórico se reparten en los (3 + años) × 365 días ANTERIORES al 15-dic-2026,
--- nunca en el futuro.
+-- cómo crecen). Las fechas de recibo del histórico se reparten en los (3 + años) × 365 días que terminan el 15-nov-2026,
+-- así la respuesta más tardía (recibo + 30 días) cae a más tardar el 15-dic-2026: ninguna fecha queda en el futuro.
 --   hoy        (anios = 0):   204 requerimientos,  3.651 filas del histórico
 --   a 5 años   (anios = 5):   484 requerimientos,  8.651 filas del histórico
 -- Para elegirlo, en la MISMA ejecución y antes de este script:  select set_config('ce_carga.anios', '5', false);
@@ -114,13 +114,14 @@ join d on d.i = n % d.nd
 join e on e.i = n % e.ne;
 
 -- Histórico: 3.651 + 1.000 por año de crecimiento, repartidas por dependencia (organismo = nombre, como lo filtra
--- hist_read) y por fecha de recibo en los (3 + años) × 365 días anteriores al 15-dic-2026
+-- hist_read) y por fecha de recibo en los (3 + años) × 365 días que terminan el 15-nov-2026 (respuesta = recibo + 10 o
+-- + 30 días: a más tardar el 15-dic-2026, nunca en el futuro)
 with d as (select row_number() over (order by id) - 1 as i, count(*) over () as nd, id, nombre
              from public.dependencias where activo),
 p as (select coalesce(nullif(current_setting('ce_carga.anios', true), ''), '0')::int as a),
 o as (select n, (array['A tiempo','Tardía','Sin respuesta (vencida)','Pendiente en término',
                        'Respondida (sin fecha para medir)','No requiere respuesta'])[1 + n % 6] as oportunidad,
-             date '2026-12-15' - (n % ((3 + p.a) * 365)) as recibo
+             date '2026-11-15' - (n % ((3 + p.a) * 365)) as recibo
         from p cross join generate_series(1, 3651 + 1000 * p.a) as n)
 insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, orfeo_entrada, fecha_recibo, organismo,
                                              dependencia_id, asunto, termino_dias_habiles, fecha_maxima, fecha_respuesta,

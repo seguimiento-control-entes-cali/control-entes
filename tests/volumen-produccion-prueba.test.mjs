@@ -94,6 +94,21 @@ async function nuevaBase(boveda = 'prueba') {
   await d.query(`insert into public.directorio (organismo, cargo, nombre) values ($1, 'Secretario(a)', 'Persona Propia Ficticia')`, [deps[0].nombre]);
   await d.query(`insert into public.pm_planes (formato, contraloria, ejercicio, fecha_suscripcion, estado)
                  values ('PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan propio', date '2026-03-01', 'formulacion')`);
+  // (validador) hallazgo, acción y avance propios SIN marca y una alerta de un requerimiento propio: la limpieza no
+  // debe tocarlos (sin ellos, borrar TODOS los avances, acciones, hallazgos o alertas pasaba inadvertido)
+  await d.exec(`begin; select set_config('pm.interno', '1', true);
+    insert into public.pm_hallazgos (id, plan_id, numero, descripcion, dependencia_id, formulacion_estado, orden)
+      select '00000000-0000-4000-8000-00000000b4a1', id, '1', 'PRUEBA · hallazgo propio', ${deps[0].id}, 'borrador', 1
+        from public.pm_planes where ejercicio = 'PRUEBA · plan propio';
+    insert into public.pm_acciones (id, plan_id, hallazgo_id, dependencia_id, accion, cantidad, fecha_inicio, fecha_fin, orden)
+      select '00000000-0000-4000-8000-00000000b4a2', plan_id, id, dependencia_id, 'PRUEBA · acción propia', 10,
+             date '2026-04-01', date '2026-10-31', 1 from public.pm_hallazgos where id = '00000000-0000-4000-8000-00000000b4a1';
+    insert into public.pm_avances (accion_id, plan_id, dependencia_id, fecha_corte, cantidad, descripcion, estado)
+      select id, plan_id, dependencia_id, date '2026-06-30', 1, 'PRUEBA · avance propio', 'reportado'
+        from public.pm_acciones where id = '00000000-0000-4000-8000-00000000b4a2';
+    insert into public.alertas_log (requerimiento_id, canal)
+      select id, 'registro' from public.requerimientos where asunto = 'PRUEBA · requerimiento propio 1';
+    commit;`);
   for (const [i, uid] of SEC.entries()) {
     await d.query('insert into auth.users (id, email) values ($1, $2)', [uid, `sec${i}.b44@ficticio.test`]);
     await d.query(`update public.profiles set rol = 'secretario', dependencia_id = $2, activo = true where id = $1`, [uid, deps[i].id]);
@@ -196,13 +211,46 @@ const c2 = await intentar(db, CARGA);
 ok(/ya está cargado/.test(c2.error || ''), `2a. una segunda carga se detiene (${c2.error})`);
 eq(await foto(db), despues, '2b. la segunda carga no cambió nada');
 
+// (validador) Ninguna fecha cargada queda en el futuro: respuesta del histórico a más tardar el 15-dic-2026 y
+// requerimientos con radicación, límite y cierre hasta hoy
+const fh = (await db.query(`select max(fecha_recibo)::text as recibo, max(fecha_respuesta)::text as respuesta, max(fecha_maxima)::text as maxima
+                              from public.historico_requerimientos where asunto like '[CARGA B-44 ficticio]%'`)).rows[0];
+ok(fh.respuesta <= '2026-12-15' && fh.recibo <= '2026-11-15' && fh.maxima <= '2026-12-15',
+  `2c. histórico cargado sin fechas en el futuro (recibo ${fh.recibo}, respuesta ${fh.respuesta}, máxima ${fh.maxima})`);
+eq((await db.query(`select count(*)::int as c from public.requerimientos where asunto like '[CARGA B-44 ficticio]%'
+                     and greatest(fecha_radicacion, fecha_limite, coalesce(fecha_cierre, fecha_radicacion)) > public.hoy_colombia()`)).rows[0].c, 0,
+  '2d. requerimientos cargados sin fechas en el futuro');
+
+// (validador) Guarda 3 de la limpieza: un plan o un documento SIN marca ligado a una fila marcada la detiene sin cambios
+await db.query(`insert into public.pm_planes (formato, contraloria, ejercicio, fecha_suscripcion, estado, requerimiento_id)
+                select 'PM_01_CGSC', 'Contraloría ficticia', 'PRUEBA · plan ligado', date '2026-03-01', 'formulacion', id
+                  from public.requerimientos where asunto like '[CARGA B-44 ficticio]%' order by radicado limit 1`);
+await seDetiene(db, LIMPIEZA, /ligados a filas marcadas/, '2e. limpieza con un plan sin marca ligado a un requerimiento marcado');
+await db.query(`update public.pm_planes set requerimiento_id = null where ejercicio = 'PRUEBA · plan ligado'`);
+await db.query(`update public.pm_planes set plan_origen_id = (select id from public.pm_planes where ejercicio like '[CARGA B-44 ficticio]%' order by ejercicio limit 1)
+                 where ejercicio = 'PRUEBA · plan ligado'`);
+await seDetiene(db, LIMPIEZA, /ligados a filas marcadas/, '2f. limpieza con un plan sin marca cuyo plan de origen está marcado');
+await db.exec(`begin; select set_config('pm.interno', '1', true);
+               delete from public.pm_planes where ejercicio = 'PRUEBA · plan ligado'; commit;`);
+await db.query(`insert into public.archivo_documentos (plan_id, tipo, nombre, path, sha256)
+                select id, 'otro', 'Documento propio', id || '/documento-propio.pdf', repeat('a', 64)
+                  from public.pm_planes where ejercicio like '[CARGA B-44 ficticio]%' order by ejercicio limit 1`);
+await seDetiene(db, LIMPIEZA, /ligados a filas marcadas/, '2g. limpieza con un documento sin marca ligado a un plan marcado');
+await db.exec(`begin; select set_config('pm.interno', '1', true);
+               delete from public.archivo_documentos where nombre = 'Documento propio'; commit;`);
+
+// (validador) Una alerta de un requerimiento marcado (su llave no borra en cascada, 01:142) se borra con él
+await db.query(`insert into public.alertas_log (requerimiento_id, canal)
+                select id, 'registro' from public.requerimientos where asunto like '[CARGA B-44 ficticio]%' order by radicado limit 1`);
+const antesLimpieza = await foto(db);
+
 // Limpieza
 const l1 = await intentar(db, LIMPIEZA);
 eq(l1.error, undefined, `3a. la limpieza termina sin error (${l1.error || ''})`);
 eq(l1.fila.limpio_ok, true, '3b. la verificación de la limpieza dice limpio_ok');
 const limpia = await foto(db);
-eq(sinAuditoria(limpia), sinAuditoria(antes), '3c. todas las tablas vuelven a lo de antes (conteo y huella de cada fila)');
-eq(limpia.auditoria - despues.auditoria, 204 + 3 + 5 + 7 + 7, '3d. la auditoría crece con los borrados auditados (el directorio no audita el borrado) y no se borra');
+eq(sinAuditoria(limpia), sinAuditoria(antes), '3c. todas las tablas vuelven a lo de antes (conteo y huella de cada fila; también la alerta, el hallazgo, la acción y el avance propios)');
+eq(limpia.auditoria - antesLimpieza.auditoria, 204 + 3 + 5 + 7 + 7, '3d. la auditoría crece con los borrados auditados (el directorio no audita el borrado) y no se borra');
 eq((await cadena(db)).ok, true, '3e. la cadena de auditoría sigue íntegra tras la limpieza');
 const l2 = await intentar(db, LIMPIEZA);
 eq([l2.error, l2.fila?.limpio_ok], [undefined, true], '3f. repetir la limpieza no falla');
@@ -232,9 +280,11 @@ await db.close();
   eq([r.fila.anios, r.fila.requerimientos, r.fila.historico, r.fila.directorio, r.fila.planes, r.fila.hallazgos, r.fila.acciones, r.fila.avances],
     [5, 484, 8651, 31, 3, 5, 7, 7], '6d. a 5 años: 484 requerimientos y 8.651 filas del histórico; lo demás igual');
   eq(r.fila.volumen_ok, true, '6e. a 5 años: volumen_ok');
-  const fechas = (await d.query(`select min(fecha_recibo)::text as mn, max(fecha_recibo)::text as mx, count(distinct vigencia)::int as vig
+  const fechas = (await d.query(`select min(fecha_recibo)::text as mn, max(fecha_recibo)::text as mx, count(distinct vigencia)::int as vig,
+                                        max(fecha_respuesta)::text as resp
                                    from public.historico_requerimientos where asunto like '[CARGA B-44 ficticio]%'`)).rows[0];
-  ok(fechas.mx <= '2026-12-15' && fechas.mn >= '2018-12-17', `6f. a 5 años: fechas de recibo en el pasado (${fechas.mn} a ${fechas.mx})`);
+  ok(fechas.mx <= '2026-11-15' && fechas.mn >= '2018-11-17' && fechas.resp <= '2026-12-15',
+    `6f. a 5 años: fechas de recibo y de respuesta en el pasado (${fechas.mn} a ${fechas.mx}; respuesta hasta ${fechas.resp})`);
   eq(fechas.vig, 9, '6g. a 5 años: el histórico cubre 9 vigencias (2018 a 2026)');
   eq((await foto(d)).auditoria - f0.auditoria, 484 + 31 + 3 + 5 + 7 + 7, '6h. a 5 años: una fila de auditoría por fila auditada');
   await d.query(`select set_config('ce_carga.anios', '', false)`);
