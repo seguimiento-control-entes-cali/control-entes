@@ -35,6 +35,7 @@ PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilida
 PRUEBAS.push('render-al-dia.test.mjs'); // AD-62: Render corre el último backend de main con todas las comprobaciones en verde (sin red)
 PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo de agentes del registro, con registros ficticios (roles, modelos, corte de hora, excluidos)
 PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
+PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)
 
 let fallas = 0;
 for (const TZ of ZONAS) {
