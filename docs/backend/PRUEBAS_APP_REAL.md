@@ -50,8 +50,11 @@ Hoy (main `d780fba`) «Otras cuentas» desactiva escribiendo `activo = false` en
 todavía puede iniciar sesión (hallazgo del 8-dic). El PR #232 hace que desactivar pase por `gestion-cuentas`
 (acción «desactivar», `supabase/functions/gestion-cuentas/index.ts:299-308`). La prueba ya espera ese
 comportamiento: acepta el aviso «Cuenta desactivada» (#232) o «Cuenta actualizada» (hoy), pero exige que el
-ingreso quede bloqueado. **Mientras el #232 no se una y se publique, el caso 6 fallará con ese mensaje.** Siempre
-vuelve a activar la cuenta, así queda como estaba.
+ingreso quede bloqueado. Siempre vuelve a activar la cuenta, así queda como estaba.
+
+Actualización (validador, 19-dic-2026): el #232 ya está unido (main `b2b047b`) y esta rama lo trae. Como el robot
+construye la 3.0 desde la rama, el caso 6 ya usa «desactivar» de la función. Falta comprobar en la primera corrida
+real que la función `gestion-cuentas` desplegada en prueba tenga esa acción (ver §6).
 
 ## 2. Cómo se corre
 
