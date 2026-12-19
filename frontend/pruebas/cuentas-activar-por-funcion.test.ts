@@ -116,3 +116,39 @@ describe('guardarOtraCuenta: desactivar', () => {
     ]);
   });
 });
+
+// Validación del PR #232 (19-dic-2026): mutaciones que sobrevivían.
+describe('guardarOtraCuenta: mensajes de error exactos', () => {
+  it('si falla la primera escritura (rol y dependencia), no se llama a la función ni se dice que el rol se guardó', async () => {
+    const llamadas: unknown[] = [];
+    const r = {
+      guardar: async () => {
+        llamadas.push('guardar');
+        throw new Error('Tu rol no tiene permiso para esta operación');
+      },
+      gestionar: async (accion: AccionCuenta) => {
+        llamadas.push(['gestionar', accion]);
+        return { mensaje: 'no debía llamarse' };
+      }
+    };
+    const promesa = guardarOtraCuenta(
+      r,
+      { id: 'u2', activo: true },
+      { rol: 'enlace', dependencia_id: 3, activo: false }
+    );
+    await expect(promesa).rejects.toThrow('Tu rol no tiene permiso para esta operación');
+    await expect(promesa).rejects.not.toThrow(/se guardaron|NO se desactivó/);
+    expect(llamadas).toEqual(['guardar']);
+  });
+
+  it('si falla activar, el error no habla de desactivar', async () => {
+    const r = repo(true);
+    const promesa = guardarOtraCuenta(
+      r,
+      { id: 'u1', activo: false },
+      { rol: 'enlace', dependencia_id: null, activo: true }
+    );
+    await expect(promesa).rejects.toThrow('No se pudo leer la cuenta');
+    await expect(promesa).rejects.not.toThrow(/desactiv/);
+  });
+});
