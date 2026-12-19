@@ -110,7 +110,7 @@ permisos escritos la ejecuta la sesión anónima. Ahora nace solo para su dueño
   para cada función que llame la app o use una política.
 - **Lo que existe no cambia.** El script compara los permisos de todas las funciones antes y después y, si difieren, deshace todo.
 - **Scripts anteriores.** Repetir cada uno del 12 al 54 encima deja los mismos permisos que antes: ninguno borra funciones, y
-  reemplazar una conserva sus permisos. El 42, pendiente, deja los mismos con el 55 antes o después. El instalador 00 termina
+  reemplazar una conserva sus permisos. El 42 (ejecutado después, `EJECUCION_SCRIPT_42.md`) deja los mismos con el 55 antes o después. El instalador 00 termina
   igual.
 - **Fuera de alcance.** Los permisos por defecto de `supabase_admin`: `postgres` no los puede cambiar.
 
