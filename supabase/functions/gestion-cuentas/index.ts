@@ -295,27 +295,41 @@ Deno.serve(async req => {
         if (otro && otro.id !== id) return responder({ error: 'Ese correo ya pertenece a otra cuenta.' }, 409);
         const antes = leido(await admin.from('profiles').select('email, nombre').eq('id', id).maybeSingle(), 'la cuenta');
         if (!antes) return responder({ error: 'La cuenta no existe.' }, 404);
-        // Correo nuevo confirmado y contraseña anterior invalidada: el titular saliente pierde el acceso.
+        const { data: u, error: eU } = await admin.auth.admin.getUserById(id);
+        if (eU || !u?.user) return responder({ error: 'No se pudo leer la cuenta en Supabase: ' + (eU?.message ?? 'no existe') + '. No se cambió nada.' }, 400);
+        const nombre = String(b.nombre).trim();
+        // La 3.0 también llama aquí al corregir solo el celular o el cargo: el mismo titular conserva su segundo factor
+        const mismoTitular = String(antes.email ?? '').toLowerCase() === nuevo && String(antes.nombre ?? '').trim() === nombre;
+        const factores = mismoTitular ? [] : ((u.user.factors ?? []) as { id: string }[]);
+        // 1. Correo nuevo confirmado y contraseña anterior invalidada (cierra sus sesiones): el titular saliente pierde el
+        //    acceso. Sin la marca de confianza: si algo falla después, «Activar» volverá a asegurar la cuenta.
         const { error } = await admin.auth.admin.updateUserById(id, {
-          email: nuevo, email_confirm: true, password: claveAleatoria(), user_metadata: { nombre: String(b.nombre).trim() },
-          app_metadata: { [MARCA_SEGURA]: true }
+          email: nuevo, email_confirm: true, password: claveAleatoria(), user_metadata: { nombre }, app_metadata: { [MARCA_SEGURA]: false }
         });
         if (error) return responder({ error: 'No se pudo cambiar el correo: ' + error.message }, 400);
-        const detalle = { id, de: antes.email, a: nuevo, titular_anterior: antes.nombre, titular_nuevo: b.nombre };
-        const eP = await guardarPerfil(id, { email: nuevo, nombre: String(b.nombre).trim(), activo: true });
-        if (eP) {
-          // Lado seguro: la contraseña ya es aleatoria (el titular saliente no entra) y no se envía el enlace al nuevo.
-          // Repetir la acción la completa: la cuenta se busca por su id y en la base sigue con el correo anterior.
-          const aviso = await registrar('cambiar_correo', { ...detalle, incompleta: eP });
+        const detalle = { id, de: antes.email, a: nuevo, titular_anterior: antes.nombre, titular_nuevo: b.nombre, factores_quitados: factores.length };
+        // Desde aquí, todo fallo deja fuera al saliente y no envía el enlace al nuevo. Repetir la acción la completa.
+        const aMedias = async (que: string, motivo: string) => {
+          const aviso = await registrar('cambiar_correo', { ...detalle, factores_quitados: undefined, incompleta: `${que}: ${motivo}` });
           return responder(
             {
               error:
                 `El cambio de titular quedó a medias: el correo de ingreso ya es ${nuevo} y el titular anterior ya no puede ingresar, pero no se pudo ` +
-                `guardar en la base de datos (${eP}) y no se envió el enlace al nuevo titular. Vuelva a hacer el cambio con los mismos datos.` + aviso
+                `${que} (${motivo}) y no se envió el enlace al nuevo titular. Vuelva a hacer el cambio con los mismos datos.` + aviso
             },
             500
           );
+        };
+        // 2. El segundo factor del saliente: si quedara, al nuevo titular se le pediría un código que no tiene.
+        for (const f of factores) {
+          const { error: eF } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: id });
+          if (eF) return await aMedias('quitar la verificación en dos pasos del anterior', eF.message);
         }
+        // 3. El perfil, y AL FINAL la marca y el desbloqueo (una cuenta preparada o desactivada estaba bloqueada en Auth).
+        const eP = await guardarPerfil(id, { email: nuevo, nombre, activo: true });
+        if (eP) return await aMedias('guardar en la base de datos', eP);
+        const { error: eB } = await admin.auth.admin.updateUserById(id, { app_metadata: { [MARCA_SEGURA]: true }, ban_duration: 'none' });
+        if (eB) return await aMedias('habilitar el ingreso', eB.message);
         const { error: eMail } = await enviarEnlaceClave(nuevo);
         const aviso = await registrar('cambiar_correo', detalle);
         return responder({

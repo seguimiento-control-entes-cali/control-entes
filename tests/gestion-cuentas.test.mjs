@@ -41,6 +41,8 @@ assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:10:00Z', inv
 assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:00:00Z', invited_at: 'basura' }), false); ok();
 assert.strictEqual(R.escaparLike('juan_perez%x\\y@cali.gov.co'), 'juan\\_perez\\%x\\\\y@cali.gov.co'); ok();
 assert.strictEqual(R.cuentaDeConfianza({ app_metadata: { [R.MARCA_SEGURA]: true } }), true); ok();
+// Marca en false: un cambio quedó a medias; ni siquiera haber nacido por invitación la hace confiable
+assert.strictEqual(R.cuentaDeConfianza({ created_at: '2026-11-01T00:00:00Z', invited_at: '2026-11-01T00:00:00Z', app_metadata: { [R.MARCA_SEGURA]: false } }), false); ok();
 // user_metadata lo escribe el propio usuario (signUp options.data): NUNCA cuenta como marca de confianza
 assert.strictEqual(R.cuentaDeConfianza({ user_metadata: { [R.MARCA_SEGURA]: true }, app_metadata: { provider: 'email' } }), false); ok();
 assert.strictEqual(R.cuentaDeConfianza({ app_metadata: { [R.MARCA_SEGURA]: 'true' } }), false); ok(); // solo el booleano
@@ -588,7 +590,7 @@ for (const accion of ['activar', 'desactivar']) {
   assert.ok(r.cuerpo.error.length < 500, 'el backend corta el texto a 500 caracteres (funciones_supabase.py LARGO_MENSAJE)'); ok();
   assert.deepStrictEqual([S.correos.length, S.usuarios.get(id).sesiones], [0, 0]); ok();
   assert.notStrictEqual(S.usuarios.get(id).clave, 'clave-propia'); ok();
-  assert.strictEqual(evento().detalle.incompleta, 'la base no responde'); ok();
+  assert.strictEqual(evento().detalle.incompleta, 'guardar en la base de datos: la base no responde'); ok();
   S.falla = null;
   const r2 = await llamar(datos);
   assert.strictEqual(r2.estado, 200); ok();
@@ -675,6 +677,77 @@ for (const accion of ['activar', 'desactivar']) {
   assert.deepStrictEqual([r.estado, S.llamadas.length], [500, 0]); ok();
   assert.match(r.cuerpo.error, /^No se pudo comprobar su permiso en la base de datos/); ok();
 }
+
+// --- 2x. «Cambiar titular» de una cuenta preparada o desactivada: si el mensaje dice que se envió el enlace, el nuevo
+//         titular debe poder ingresar; y no hereda del anterior ni la contraseña, ni las sesiones, ni el segundo factor
+for (const [caso, marca] of [['marcada', { ce_cuenta_segura: true }], ['sin marca', {}]]) {
+  const datos = { accion: 'cambiar_correo', correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' };
+  const saliente = extra => legitima({ clave: 'clave-saliente', sesiones: 2, factores: ['f-saliente'], ban: '876000h', app_metadata: { provider: 'email', ...marca }, ...extra });
+  reiniciar();
+  const id = saliente();
+  const r = await llamar({ ...datos, id });
+  const u = S.usuarios.get(id);
+  assert.strictEqual(r.estado, 200, caso); ok();
+  assert.match(r.cuerpo.mensaje, /Se envió el enlace para que defina su contraseña/); ok();
+  assert.strictEqual(u.ban, 'none', 'se le dijo que puede ingresar, pero la cuenta sigue bloqueada'); ok();
+  assert.deepStrictEqual(u.factores, [], 'al nuevo titular se le pediría el código del anterior'); ok();
+  assert.deepStrictEqual([u.sesiones, u.email, perfil(id).activo, perfil(id).email], [0, 'entrante@cali.gov.co', true, 'entrante@cali.gov.co']); ok();
+  assert.notStrictEqual(u.clave, 'clave-saliente'); ok();
+  assert.strictEqual(u.app_metadata.ce_cuenta_segura, true); ok();
+  assert.strictEqual(evento().detalle.factores_quitados, 1); ok();
+
+  // Cada paso puede fallar: nunca se dice «hecho», no se envía el enlace, no se desbloquea y repetir lo completa
+  const fallas = {
+    factor: () => (S.fallaFactor = true),
+    perfil: () => (S.falla = sinGuardarPerfil),
+    final: () => (S.fallaActualizar = a => a.ban_duration === 'none')
+  };
+  for (const [paso, romper] of Object.entries(fallas)) {
+    reiniciar();
+    const id2 = saliente();
+    const u2 = S.usuarios.get(id2);
+    romper();
+    const f = await llamar({ ...datos, id: id2 });
+    assert.strictEqual(f.estado, 500, `${caso}/${paso}`); ok();
+    assert.match(f.cuerpo.error, /^El cambio de titular quedó a medias: .*el titular anterior ya no puede ingresar.*Vuelva a hacer el cambio con los mismos datos\.$/); ok();
+    assert.ok(f.cuerpo.error.length < 500); ok();
+    assert.deepStrictEqual([u2.ban, S.correos.length, u2.sesiones], ['876000h', 0, 0], paso); ok();
+    assert.notStrictEqual(u2.clave, 'clave-saliente'); ok();
+    assert.ok(evento().detalle.incompleta); ok();
+    // Si en vez de repetir el cambio se usa «Activar», la cuenta no pasa por confiable: se quita también el factor ajeno
+    S.falla = null; S.fallaFactor = false; S.fallaActualizar = null;
+    const copia = structuredClone(u2);
+    await llamar({ accion: 'activar', id: id2 });
+    assert.deepStrictEqual(u2.factores, [], `${caso}/${paso}: «Activar» dejó el factor del titular anterior`); ok();
+    Object.assign(u2, copia);
+    const s = await llamar({ ...datos, id: id2 });
+    assert.strictEqual(s.estado, 200); ok();
+    assert.deepStrictEqual([u2.ban, u2.factores, perfil(id2).activo, S.correos.at(-1).correo], ['none', [], true, 'entrante@cali.gov.co']); ok();
+  }
+  // No se puede leer la cuenta en Auth, o Auth rechaza el primer paso: no cambió nada
+  for (const romper of [() => (S.fallaLeer = true), () => (S.fallaActualizar = () => true)]) {
+    reiniciar();
+    const id3 = saliente({ activo: true, ban: 'none' });
+    romper();
+    const f = await llamar({ ...datos, id: id3 });
+    const u3 = S.usuarios.get(id3);
+    assert.deepStrictEqual([f.estado, u3.clave, u3.factores, perfil(id3).email, S.correos.length], [400, 'clave-saliente', ['f-saliente'], 'legitima@cali.gov.co', 0]); ok();
+  }
+}
+// El mismo titular (mismo correo y mismo nombre: la 3.0 llama a esta acción también al corregir solo el celular o el
+// cargo, PantallaCuentas.tsx) conserva SU segundo factor
+{
+  reiniciar();
+  const id = legitima({ activo: true, factores: ['f-propio'] });
+  perfil(id).nombre = 'Persona Legítima';
+  const r = await llamar({ accion: 'cambiar_correo', id, correo: 'legitima@cali.gov.co', nombre: ' Persona Legítima ' });
+  assert.deepStrictEqual([r.estado, S.usuarios.get(id).factores], [200, ['f-propio']]); ok();
+  // Mismo buzón con otra persona: sí se quita
+  await llamar({ accion: 'cambiar_correo', id, correo: 'legitima@cali.gov.co', nombre: 'Otra Persona' });
+  assert.deepStrictEqual(S.usuarios.get(id).factores, []); ok();
+}
+// La 3.0 reconoce el «a medias» de desactivar por el comienzo del texto (frontend/src/dominio/cuentas.ts)
+assert.match(fs.readFileSync(path.join(RAIZ, 'frontend', 'src', 'dominio', 'cuentas.ts'), 'utf8'), /'Quedó a medias: el ingreso nuevo ya está bloqueado'/); ok();
 
 // ---------------------------------------------------------------- 3. La versión unida es JavaScript válido
 {

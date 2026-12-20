@@ -39,7 +39,12 @@ export const ACCION_REGISTRO = { preparar: 'invitar', activar_invitar: 'activar'
 export function cuentaDeConfianza(usuario) {
   if (!usuario || typeof usuario !== 'object') return false;
   const meta = usuario.app_metadata;
-  if (meta && typeof meta === 'object' && meta[MARCA_SEGURA] === true) return true;
+  if (meta && typeof meta === 'object') {
+    if (meta[MARCA_SEGURA] === true) return true;
+    // La función la puso en false: una acción quedó a medias (p. ej. un cambio de titular). Aunque naciera por invitación,
+    // hay que asegurarla de nuevo.
+    if (meta[MARCA_SEGURA] === false) return false;
+  }
   const invitada = Date.parse(usuario.invited_at ?? '');
   const creada = Date.parse(usuario.created_at ?? '');
   if (Number.isNaN(invitada) || Number.isNaN(creada)) return false;
