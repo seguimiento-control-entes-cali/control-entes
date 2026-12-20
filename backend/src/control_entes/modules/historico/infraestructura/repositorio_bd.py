@@ -45,6 +45,7 @@ from control_entes.modules.historico.dominio.modelos import (
     Parte,
     ResultadoCarga,
     carga_como_json,
+    huella_de_cierres,
     resultado_desde_json,
 )
 from control_entes.shared.errores import Conflicto, DatosRechazados
@@ -69,7 +70,14 @@ _SQL_CIERRES: Final = (
 # mismo orden (PostgreSQL ordena una sola vez). Las cadenas se escriben con ``to_jsonb(...)::text`` (comillas y escapes
 # de JSON); las fechas y los números no necesitan escapes. ``concat`` arma la fila de una vez (medido con 365 100 filas:
 # 2,0 s contra 3,3 s con ``||`` encadenado, que copia la fila en cada paso).
+# Por fuera va la HUELLA de las filas (lectura condicional, RENDIMIENTO_X100.md §6): si es $3 (la que ya tiene el
+# cliente), el texto NO viaja: ni de la base al backend ni del backend al navegador, que es lo que pesa en un servidor
+# pequeño. ``con_cierre`` entra en la huella porque en ``texto`` esas filas son solo una marca. ``offset 0`` impide que
+# PostgreSQL calcule la huella dos veces (una por cada uso).
 _SQL_HISTORICO_JSON: Final = (
+    "select case when huella = $3::text then null else texto end as texto, con_cierre, llaves, max_recibo,"
+    " max_respuesta, huella from (select texto, con_cierre, llaves, max_recibo, max_respuesta,"
+    " md5(concat_ws('~', texto, con_cierre::text)) as huella from ("
     "select string_agg(case when cierra then $2 else fila end, ',' order by hid) as texto,"
     " array_agg(fila order by hid) filter (where cierra) as con_cierre,"
     " array_agg(llave order by hid) filter (where cierra) as llaves,"
@@ -103,7 +111,7 @@ _SQL_HISTORICO_JSON: Final = (
     " h.dias_habiles_responder,"
     " h.vigencia::text || '|' || coalesce(h.orfeo_entrada, '') || '|' || coalesce(h.radicacion_ente, '') || '|'"
     " || h.organismo as llave"
-    " from public.historico_requerimientos h) b) f"
+    " from public.historico_requerimientos h) b) f) l offset 0) m"
 )
 # Una PARTE de la lista (``dominio/modelos.py``, «Lectura por partes»; docs/backend/RENDIMIENTO_X100.md §5). La fila se
 # arma IGUAL que en _SQL_HISTORICO_JSON (lo vigila tests/unit/test_historico_partes.py: el texto desde «select
@@ -169,6 +177,17 @@ def _entero(valor: object) -> int | None:
     return None if valor is None else int(str(valor))
 
 
+def _cierres(filas: list[asyncpg.Record]) -> list[CierreApp]:
+    return [
+        CierreApp(
+            hist_key=str(c["hist_key"]),
+            orfeo_salida=_texto(c["orfeo_salida"]) or "",  # `?? ''` de la 3.0 (index.ts:556)
+            fecha_cierre=_fecha(c["fecha_cierre"]) or "",  # `?? ''` (index.ts:557)
+        )
+        for c in filas
+    ]
+
+
 class RepositorioHistoricoBd:
     """Una transacción corta por operación, como el usuario de la petición."""
 
@@ -201,24 +220,24 @@ class RepositorioHistoricoBd:
                 )
                 for f in filas
             ],
-            [
-                CierreApp(
-                    hist_key=str(c["hist_key"]),
-                    orfeo_salida=_texto(c["orfeo_salida"]) or "",  # `?? ''` de la 3.0 (index.ts:556)
-                    fecha_cierre=_fecha(c["fecha_cierre"]) or "",  # `?? ''` (index.ts:557)
-                )
-                for c in cierres
-            ],
+            _cierres(cierres),
         )
 
-    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]:
-        """La misma lectura que ``leer``, armada en la base (ver ``_SQL_HISTORICO_JSON``): dos consultas en UNA
-        transacción de solo lectura, como ``leer``."""
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]:
+        """La misma lectura que ``leer``, armada en la base (``_SQL_HISTORICO_JSON``), con su etiqueta: dos
+        consultas en UNA transacción de solo lectura. La lista es ``None`` si la etiqueta actual es ``conocida``."""
         async with self._transacciones.abrir(solo_lectura=True) as bd:
-            cierres = await bd.fetch(_SQL_CIERRES)
-            llaves = [str(c["hist_key"]) for c in cierres]
-            fila = await bd.fetchrow(_SQL_HISTORICO_JSON, llaves, MARCA_DE_CIERRE)
-        return self._lista(fila, cierres)
+            cierres_bd = await bd.fetch(_SQL_CIERRES)
+            cierres = _cierres(cierres_bd)
+            de_cierres = huella_de_cierres(cierres)
+            # Con otros cierres la lista cambió: se pide completa (sin huella conocida)
+            filas, _, resto = (conocida or "").partition("-")
+            conocida_filas = filas if resto == de_cierres else None
+            llaves = [c.hist_key for c in cierres]
+            fila = await bd.fetchrow(_SQL_HISTORICO_JSON, llaves, MARCA_DE_CIERRE, conocida_filas)
+        lista, _ = self._lista(fila, cierres_bd)
+        etiqueta = f"{lista.huella}-{de_cierres}"
+        return (None if etiqueta == conocida else lista), cierres, etiqueta
 
     async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:
         """Como ``leer_json``, pero solo las filas de la parte (``_SQL_HISTORICO_JSON_PARTE``), en UNA transacción de
@@ -241,15 +260,9 @@ class RepositorioHistoricoBd:
                 llaves=[str(x) for x in fila["llaves"] or []],
                 max_recibo=_texto(fila["max_recibo"]),
                 max_respuesta=_texto(fila["max_respuesta"]),
+                huella=_texto(fila.get("huella")) or "",
             )
-        return lista, [
-            CierreApp(
-                hist_key=str(c["hist_key"]),
-                orfeo_salida=_texto(c["orfeo_salida"]) or "",  # `?? ''` de la 3.0 (index.ts:556)
-                fecha_cierre=_fecha(c["fecha_cierre"]) or "",  # `?? ''` (index.ts:557)
-            )
-            for c in cierres
-        ]
+        return lista, _cierres(cierres)
 
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         parametro = json.dumps(carga_como_json(carga), ensure_ascii=False)

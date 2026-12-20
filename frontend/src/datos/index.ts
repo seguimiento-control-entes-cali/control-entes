@@ -22,10 +22,16 @@ export function crearDatos(entorno: Entorno): Datos {
 export function armarDatos(sb: ClienteSupabase, entorno: Entorno, pedidor?: Pedidor): Datos {
   const directo: Datos = { ...datosSupabase(sb), remitente: entorno.remitente ?? '' };
   if (!entorno.backendUrl) return directo;
-  const api = datosApi(crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor));
+  const cliente = crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor);
+  const api = datosApi(cliente);
   const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor });
   const avisar = crearAvisador((m, d) => directo.sistema.registrarError(m, d));
-  return conInterruptor(directo, api, interruptor, avisar);
+  const datos = conInterruptor(directo, api, interruptor, avisar);
+  const salir = () => {
+    cliente.olvidar();
+    return directo.auth.salir();
+  };
+  return { ...datos, auth: { ...directo.auth, salir } };
 }
 
 export type { Datos } from './contratos';

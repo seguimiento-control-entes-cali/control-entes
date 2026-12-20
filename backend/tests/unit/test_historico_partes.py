@@ -29,6 +29,7 @@ from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio.modelos import (
     CierreApp,
     FilaHistoricoBd,
+    LecturaCondicional,
     Parte,
     RadicadoHistorico,
     Radicados,
@@ -102,6 +103,12 @@ def _corte(cuerpo: bytes) -> str:
     return str(json.loads(cuerpo)["corte"])
 
 
+async def _completa(repo: _RepositorioEnMemoria) -> bytes:
+    cuerpo = (await casos.radicados_json(repo)).cuerpo
+    assert cuerpo is not None
+    return cuerpo
+
+
 async def _paginas(repo: _RepositorioEnMemoria, vigencia: int | None, limite: int) -> list[bytes]:
     paginas, desde = [], 0
     while True:
@@ -116,7 +123,7 @@ async def _paginas(repo: _RepositorioEnMemoria, vigencia: int | None, limite: in
 @pytest.mark.parametrize("limite", [1, 2, 5, 7, 22, 23, 24, 1000])
 async def test_unir_las_paginas_da_los_mismos_bytes_que_la_lista_completa(limite: int) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
-    completa = await casos.radicados_json(repo)
+    completa = await _completa(repo)
     paginas = await _paginas(repo, None, limite)
     filas = [f for p in paginas for f in _filas_de(p)]
     assert [f for _, f in filas] == [f for _, f in _filas_de(completa)]
@@ -129,7 +136,7 @@ async def test_unir_las_paginas_da_los_mismos_bytes_que_la_lista_completa(limite
 @pytest.mark.parametrize("limite", [1, 3, 1000])
 async def test_cada_vigencia_trae_exactamente_sus_filas_de_la_lista_completa(limite: int) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
-    completa = await casos.radicados_json(repo)
+    completa = await _completa(repo)
     por_i = dict(_filas_de(completa))
     vigencias = {json.loads(f)["v"] for f in por_i.values()}
     juntas: dict[int, str] = {}
@@ -184,7 +191,8 @@ def test_recortar_filtra_por_vigencia_posicion_y_limite_y_calcula_el_corte_de_la
 def test_la_consulta_de_la_parte_arma_cada_fila_igual_que_la_de_la_lista_completa() -> None:
     """Mismo texto SQL desde ``select string_agg`` hasta la lectura de las columnas: solo cambia de dónde salen las
     filas (la parte numera todas y lee enteras solo las suyas)."""
-    completa = repositorio_bd._SQL_HISTORICO_JSON
+    inicio = "select string_agg("  # antes va la huella de la lectura condicional, que no arma filas
+    completa = inicio + repositorio_bd._SQL_HISTORICO_JSON.split(inicio, 1)[1]
     parte = repositorio_bd._SQL_HISTORICO_JSON_PARTE
     corte = " from (select h.id as hid,"
     assert completa.split(corte)[0] == parte.split(corte)[0]
@@ -223,9 +231,9 @@ class _Llamadas:
         )
         lista = Radicados([fila], "")
 
-        async def completa_json(_repo: object) -> bytes:
+        async def completa_json(_repo: object, _conocida: str | None) -> LecturaCondicional:
             self.hechas.append(("radicados_json", None))
-            return b'{"filas":[],"corte":""}'
+            return LecturaCondicional("a" * 32, b'{"filas":[],"corte":""}')
 
         async def parte_json(_repo: object, parte: Parte) -> bytes:
             self.hechas.append(("radicados_json_parte", parte))

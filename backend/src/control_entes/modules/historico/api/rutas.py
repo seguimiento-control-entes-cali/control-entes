@@ -6,6 +6,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts``) → role
   cierres por ``req_read`` (``01_schema.sql:354-357``);
   con ``?vigencia=``, ``?desde=`` y ``?limite=`` (opcionales, aditivos): una PARTE exacta de esa lista (por vigencia
   y/o página; RENDIMIENTO_X100.md §5); sin ellos, la respuesta es la de siempre;
+  la lista completa lleva ``ETag`` y, si el cliente manda esa etiqueta en ``If-None-Match`` y nada cambió, responde 304
+  sin cuerpo (RENDIMIENTO_X100.md §6);
 * ``POST /cargas`` → ``cargarVigencias(c)`` (:165-170) → SOLO admin (``cargar_historico``,
   ``16_carga_excel.sql:49-51``),
   con LÍMITE DE FRECUENCIA por copia: una carga por usuario cada ``INTERVALO_CARGA_S`` y ``SIMULTANEAS_CARGA`` a la vez
@@ -28,7 +30,7 @@ import re
 from datetime import date
 from typing import Annotated, Final
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from control_entes.core.errores import Codigo, ErrorApi
@@ -76,6 +78,13 @@ DesdeParte = Annotated[
 ]
 LimiteParte = Annotated[
     int | None, Query(ge=1, le=LIMITE_MAXIMO, description=f"Filas como máximo (1 a {LIMITE_MAXIMO})")
+]
+# La etiqueta que esta ruta entrega (``<huella>-<huella>``), también como ``W/"…"``: un intermediario que comprime la
+# respuesta la vuelve «débil». Cualquier otra cosa en ``If-None-Match`` se ignora (respuesta completa).
+_RE_ETIQUETA: Final = re.compile(r'"([0-9a-f]{32}-[0-9a-f]{32})"')
+SiNoCoincide = Annotated[
+    str | None,
+    Header(alias="If-None-Match", description="`ETag` de la lista completa que el cliente ya tiene en memoria"),
 ]
 
 Corto = Annotated[str, Field(max_length=LARGO_CORTO)]
@@ -197,8 +206,10 @@ def _limitador(request: Request) -> LimitadorFrecuencia:
         "de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se "
         f"indica), las primeras `limite` (por defecto y como máximo {LIMITE_MAXIMO}). Si la parte trae `limite` filas "
         "puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte "
-        "(el de la lista completa es el mayor de los cortes de sus partes)."
+        "(el de la lista completa es el mayor de los cortes de sus partes). La lista completa lleva `ETag`: si el "
+        "cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo."
     ),
+    responses={304: {"description": "La lista completa no ha cambiado (`If-None-Match` es su `ETag` actual)"}},
 )
 async def radicados(
     request: Request,
@@ -206,6 +217,7 @@ async def radicados(
     vigencia: VigenciaParte = None,
     desde: DesdeParte = None,
     limite: LimiteParte = None,
+    si_no_coincide: SiNoCoincide = None,
 ) -> RadicadosRespuesta | Response:
     ruta_asunto = enmascarado.RutaAsunto.HISTORICO_RADICADOS
     repositorio = _repositorio(request, contexto)
@@ -218,10 +230,13 @@ async def radicados(
         # Rendimiento ×100 (docs/backend/RENDIMIENTO_X100.md): sin asunto que ocultar, la base arma el JSON y aquí no
         # se recorre fila por fila (con 365 100 filas eso bloqueaba la copia del backend 6,7 s). Mismo contenido.
         if parte is None:
-            cuerpo = await casos.radicados_json(repositorio)
-        else:
-            cuerpo = await casos.radicados_json_parte(repositorio, parte)
-        return Response(content=cuerpo, media_type="application/json")
+            conocida = _RE_ETIQUETA.search(si_no_coincide or "")
+            lectura = await casos.radicados_json(repositorio, conocida[1] if conocida else None)
+            cabeceras = {"ETag": f'"{lectura.etiqueta}"'}
+            if lectura.cuerpo is None:
+                return Response(status_code=304, headers=cabeceras)
+            return Response(content=lectura.cuerpo, media_type="application/json", headers=cabeceras)
+        return Response(content=await casos.radicados_json_parte(repositorio, parte), media_type="application/json")
     if parte is None:
         resultado = await casos.radicados(repositorio)
     else:

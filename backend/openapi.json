@@ -7974,7 +7974,7 @@
     },
     "/api/v1/historico/radicados": {
       "get": {
-        "description": "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se indica), las primeras `limite` (por defecto y como máximo 100000). Si la parte trae `limite` filas puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte (el de la lista completa es el mayor de los cortes de sus partes).",
+        "description": "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se indica), las primeras `limite` (por defecto y como máximo 100000). Si la parte trae `limite` filas puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte (el de la lista completa es el mayor de los cortes de sus partes). La lista completa lleva `ETag`: si el cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo.",
         "operationId": "radicados_api_v1_historico_radicados_get",
         "parameters": [
           {
@@ -8036,6 +8036,24 @@
               "description": "Filas como máximo (1 a 100000)",
               "title": "Limite"
             }
+          },
+          {
+            "description": "`ETag` de la lista completa que el cliente ya tiene en memoria",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`ETag` de la lista completa que el cliente ya tiene en memoria",
+              "title": "If-None-Match"
+            }
           }
         ],
         "responses": {
@@ -8048,6 +8066,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "304": {
+            "description": "La lista completa no ha cambiado (`If-None-Match` es su `ETag` actual)"
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"

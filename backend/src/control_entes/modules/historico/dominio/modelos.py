@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -216,6 +217,7 @@ class ListaJson:
     llaves: list[str]
     max_recibo: str | None
     max_respuesta: str | None
+    huella: str = ""  # de las filas (texto y con_cierre); vacía en una parte
 
 
 def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
@@ -245,6 +247,32 @@ def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
             b"}",
         )
     )
+
+
+# --- Lectura condicional (ETag / 304; docs/backend/RENDIMIENTO_X100.md §6) -------------------------------------------
+# Todas las pantallas de la 3.0 que usan el histórico necesitan todas las vigencias, así que el ahorro no está en pedir
+# una parte sino en no volver a bajar lo que no cambió. La ETIQUETA identifica el contenido EXACTO de la lista completa
+# que ve ESE usuario: ``<huella de las filas>-<huella de los cierres>``. La de las filas la calcula la base sobre el
+# mismo texto que entregaría (con la RLS del usuario); la de los cierres, aquí, sobre lo que ``aplicar_cierre`` usa. No
+# es un «número de versión»: si la respuesta fuera distinta en algo, la etiqueta es otra. Por eso presentar la etiqueta
+# de otra persona no revela ni confunde nada: solo coincide si las dos listas son idénticas.
+
+# Súbala si cambia el resultado de ``aplicar_cierre`` (o los días hábiles) con los MISMOS datos: las etiquetas viejas
+# dejan de valer. Un cambio en la forma de la fila no lo necesita: cambia el texto y con él su huella.
+VERSION_DE_LOS_CIERRES: Final = 1
+
+
+def huella_de_cierres(cierres: list[CierreApp]) -> str:
+    datos = [VERSION_DE_LOS_CIERRES, [[c.hist_key, c.orfeo_salida, c.fecha_cierre] for c in cierres]]
+    return hashlib.sha256(json.dumps(datos, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass(frozen=True, slots=True)
+class LecturaCondicional:
+    """``cuerpo`` es ``None`` cuando el cliente ya tiene exactamente esta lista (``etiqueta`` igual a la suya)."""
+
+    etiqueta: str
+    cuerpo: bytes | None
 
 
 # --- Lectura por partes (por vigencia y por páginas; docs/backend/RENDIMIENTO_X100.md §5) ----------------------------
@@ -401,7 +429,7 @@ class RepositorioHistorico(Protocol):
 
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
 
-    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]: ...
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]: ...
 
     async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]: ...
 
