@@ -168,10 +168,20 @@ try {
     await pedida;
   }
   await page.waitForTimeout(500);
+  // Lo que haga la página mientras muere se anota en ella misma: el navegador no siempre alcanza a contarlo afuera
+  await page.evaluate(() => {
+    const avisar = console.warn;
+    console.warn = (...a) => {
+      sessionStorage.setItem('humo_vueltas', `${sessionStorage.getItem('humo_vueltas') || ''}${a.join(' ')} | `);
+      avisar.apply(console, a);
+    };
+  });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
   enCurso = {};
   exigir(cortadas.includes('/planes/datos') && cortadas.includes('/cuentas'), 'La recarga no cortó las dos peticiones en curso: ' + cortadas.join(', '));
+  const alMorir = await page.evaluate(() => sessionStorage.getItem('humo_vueltas'));
+  exigir(!alMorir, 'La página, al recargarse, dio por caído el backend: ' + alMorir);
   const p1c = problemasDeTrafico([...registros, ...(await porFueraSinTerminar(enVuelo))], opciones);
   exigir(!p1c.length, 'Recargar con peticiones en curso dejó problemas: ' + p1c.join(' · '));
   await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000, pantallas: PANTALLAS.filter(p => ['planes', 'cuentas'].includes(p[1])) });
