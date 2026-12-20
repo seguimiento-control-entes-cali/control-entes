@@ -18,10 +18,7 @@ export const PANTALLAS = [
  * Abre cada pantalla y espera a que cada uno de sus módulos tenga una lectura correcta NUEVA de la `clase` pedida
  * («backend» o «supabase»). Devuelve [{pantalla, modulos, ms}] con lo que tardó cada una desde el clic.
  */
-export async function recorrerPantallas(
-  page,
-  { ir, registros, cuenta, clase, pantallas = PANTALLAS, limiteMs = 60000, ahora = Date.now }
-) {
+export async function recorrerPantallas(page, { ir, registros, cuenta, clase, pantallas = PANTALLAS, limiteMs = 60000, ahora = Date.now }) {
   const tiempos = [];
   for (const [texto, ruta, modulos] of pantallas) {
     const desde = registros.length;
@@ -30,24 +27,12 @@ export async function recorrerPantallas(
     const llegada = m =>
       registros
         .slice(desde)
-        .find(
-          r =>
-            r.cuenta === cuenta &&
-            r.clase === clase &&
-            r.modulo === m &&
-            r.lectura &&
-            r.estado >= 200 &&
-            r.estado < 300
-        );
+        .find(r => r.cuenta === cuenta && r.clase === clase && r.modulo === m && r.lectura && r.estado >= 200 && r.estado < 300);
     while (!modulos.every(llegada)) {
       if (ahora() - t0 > limiteMs) {
-        const vistos =
-          [...new Set(registros.slice(desde).map(r => `${r.clase}:${r.modulo}:${r.estado}`))].join(', ') ||
-          'nada';
+        const vistos = [...new Set(registros.slice(desde).map(r => `${r.clase}:${r.modulo}:${r.estado}`))].join(', ') || 'nada';
         const faltan = modulos.filter(m => !llegada(m)).join(', ');
-        throw new Error(
-          `«${texto}»: en ${limiteMs / 1000} s no hubo lectura por ${clase} de ${faltan} (se vio: ${vistos}).`
-        );
+        throw new Error(`«${texto}»: en ${limiteMs / 1000} s no hubo lectura por ${clase} de ${faltan} (se vio: ${vistos}).`);
       }
       await page.waitForTimeout(50);
     }
@@ -69,7 +54,5 @@ export const tablaTiempos = (antes, despues) =>
   [
     '| Pantalla | Con backend (ms) | Tras apagarlo, por Supabase (ms) |',
     '|---|---|---|',
-    ...antes.map(
-      a => `| ${a.pantalla} | ${a.ms} | ${despues.find(d => d.pantalla === a.pantalla)?.ms ?? '—'} |`
-    )
+    ...antes.map(a => `| ${a.pantalla} | ${a.ms} | ${despues.find(d => d.pantalla === a.pantalla)?.ms ?? '—'} |`)
   ].join('\n');

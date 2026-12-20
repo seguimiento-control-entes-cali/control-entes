@@ -12,14 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  CUENTAS,
-  FallaGuarda,
-  codigoTotp,
-  fueraDeLaCarpeta,
-  revisarConfiguracion,
-  segundosRestantes
-} from './comun.mjs';
+import { CUENTAS, FallaGuarda, codigoTotp, fueraDeLaCarpeta, revisarConfiguracion, segundosRestantes } from './comun.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -30,47 +23,28 @@ async function principal() {
   if (!clave) throw new FallaGuarda(`Falta ${admin.secreto} (contraseña de ${admin.correo}).`);
   const salida = path.resolve(process.argv[2] || '');
   if (!process.argv[2]) throw new FallaGuarda('Indique el archivo de salida (fuera del repositorio).');
-  if (!fueraDeLaCarpeta(RAIZ, salida))
-    throw new FallaGuarda('El archivo de salida debe quedar FUERA del repositorio.');
+  if (!fueraDeLaCarpeta(RAIZ, salida)) throw new FallaGuarda('El archivo de salida debe quedar FUERA del repositorio.');
   const llamar = async (ruta, cuerpo, token) => {
     const r = await fetch(cfg.url + ruta, {
       method: 'POST',
-      headers: {
-        apikey: cfg.clave,
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: 'Bearer ' + token } : {})
-      },
+      headers: { apikey: cfg.clave, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       body: JSON.stringify(cuerpo)
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok)
-      throw new Error(
-        `${ruta.split('?')[0]} → ${r.status}: ${j.msg || j.message || j.error_description || ''}`
-      );
+    if (!r.ok) throw new Error(`${ruta.split('?')[0]} → ${r.status}: ${j.msg || j.message || j.error_description || ''}`);
     return j;
   };
   const s = await llamar('/auth/v1/token?grant_type=password', { email: admin.correo, password: clave });
   const yaTiene = (s.user?.factors ?? []).some(f => f.factor_type === 'totp' && f.status === 'verified');
-  if (yaTiene)
-    return console.log(`${admin.correo} ya tiene la verificación en dos pasos: no se cambió nada.`);
-  const f = await llamar(
-    '/auth/v1/factors',
-    { factor_type: 'totp', friendly_name: 'Robot E2E (ficticio)' },
-    s.access_token
-  );
+  if (yaTiene) return console.log(`${admin.correo} ya tiene la verificación en dos pasos: no se cambió nada.`);
+  const f = await llamar('/auth/v1/factors', { factor_type: 'totp', friendly_name: 'Robot E2E (ficticio)' }, s.access_token);
   const secreto = f.totp?.secret;
   if (!secreto) throw new Error('Supabase no devolvió el secreto del factor.');
   if (segundosRestantes() < 6) await new Promise(ok => setTimeout(ok, (segundosRestantes() + 1) * 1000));
   const c = await llamar(`/auth/v1/factors/${f.id}/challenge`, {}, s.access_token);
-  await llamar(
-    `/auth/v1/factors/${f.id}/verify`,
-    { challenge_id: c.id, code: codigoTotp(secreto) },
-    s.access_token
-  );
+  await llamar(`/auth/v1/factors/${f.id}/verify`, { challenge_id: c.id, code: codigoTotp(secreto) }, s.access_token);
   fs.writeFileSync(salida, secreto + '\n', { mode: 0o600 });
-  console.log(
-    `Verificación en dos pasos activada para ${admin.correo}. Secreto guardado en ${salida} (no se muestra).`
-  );
+  console.log(`Verificación en dos pasos activada para ${admin.correo}. Secreto guardado en ${salida} (no se muestra).`);
   console.log('Siguiente: crear el secreto de GitHub CE_E2E_TOTP_ADMIN con ese valor y borrar el archivo.');
 }
 

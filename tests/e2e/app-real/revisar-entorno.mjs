@@ -9,25 +9,19 @@ import { faltantes, revisarConfiguracion } from './comun.mjs';
 const args = process.argv.slice(2);
 try {
   if (args[0] === '--salida') {
-    console.log(
-      `La 3.0 construida en ${args[1]}: ${revisarSalida(args[1])} archivos, con la base de prueba y sin la de producción.`
-    );
+    console.log(`La 3.0 construida en ${args[1]}: ${revisarSalida(args[1])} archivos, con la base de prueba y sin la de producción.`);
   } else {
     if (args[0] !== '--sin-secretos') {
       const f = faltantes(process.env);
       if (f.length) {
         const lista = f.join(', ');
-        console.log(
-          `::error title=Faltan secretos o variables::No se corre el robot: falta ${lista}. Los crea el coordinador (docs/backend/PRUEBAS_APP_REAL.md §3).`
-        );
+        console.log(`::error title=Faltan secretos o variables::No se corre el robot: falta ${lista}. Los crea el coordinador (docs/backend/PRUEBAS_APP_REAL.md §3).`);
         console.error(`NO SE CORRE el robot de la app real. Falta: ${lista}.`);
         process.exit(1);
       }
     }
     const c = revisarConfiguracion(process.env);
-    console.log(
-      `Base: ${c.url} (control-entes-prueba) · app: ${c.app} · dependencia: ${c.dependencia}${c.backend ? ` · CON BACKEND en ${c.backend}` : ' · sin backend'}${args[0] === '--sin-secretos' ? '' : ' · secretos completos'}.`
-    );
+    console.log(`Base: ${c.url} (control-entes-prueba) · app: ${c.app} · dependencia: ${c.dependencia}${c.backend ? ` · CON BACKEND en ${c.backend}` : ' · sin backend'}${args[0] === '--sin-secretos' ? '' : ' · secretos completos'}.`);
   }
 } catch (e) {
   console.log(`::error title=Detenido::${e.message}`);

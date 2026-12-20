@@ -29,51 +29,14 @@ export class FallaGuarda extends Error {}
  * preparar_cuentas_e2e.sql). La contraseña de cada una va en un SECRETO de GitHub (nunca en el repositorio).
  */
 export const CUENTAS = [
-  {
-    clave: 'admin',
-    correo: 'e2e.admin@ficticio.test',
-    rol: 'admin',
-    dependencia: false,
-    secreto: 'CE_E2E_CLAVE_ADMIN',
-    totp: 'CE_E2E_TOTP_ADMIN'
-  },
-  {
-    clave: 'alcalde',
-    correo: 'e2e.alcalde@ficticio.test',
-    rol: 'alcalde',
-    dependencia: false,
-    secreto: 'CE_E2E_CLAVE_ALCALDE'
-  },
-  {
-    clave: 'ci',
-    correo: 'e2e.ci@ficticio.test',
-    rol: 'control_interno',
-    dependencia: false,
-    secreto: 'CE_E2E_CLAVE_CI'
-  },
-  {
-    clave: 'secretario',
-    correo: 'e2e.secretario@ficticio.test',
-    rol: 'secretario',
-    dependencia: true,
-    secreto: 'CE_E2E_CLAVE_SECRETARIO'
-  },
-  {
-    clave: 'enlace',
-    correo: 'e2e.enlace@ficticio.test',
-    rol: 'enlace',
-    dependencia: true,
-    secreto: 'CE_E2E_CLAVE_ENLACE'
-  },
+  { clave: 'admin', correo: 'e2e.admin@ficticio.test', rol: 'admin', dependencia: false, secreto: 'CE_E2E_CLAVE_ADMIN', totp: 'CE_E2E_TOTP_ADMIN' },
+  { clave: 'alcalde', correo: 'e2e.alcalde@ficticio.test', rol: 'alcalde', dependencia: false, secreto: 'CE_E2E_CLAVE_ALCALDE' },
+  { clave: 'ci', correo: 'e2e.ci@ficticio.test', rol: 'control_interno', dependencia: false, secreto: 'CE_E2E_CLAVE_CI' },
+  { clave: 'secretario', correo: 'e2e.secretario@ficticio.test', rol: 'secretario', dependencia: true, secreto: 'CE_E2E_CLAVE_SECRETARIO' },
+  { clave: 'enlace', correo: 'e2e.enlace@ficticio.test', rol: 'enlace', dependencia: true, secreto: 'CE_E2E_CLAVE_ENLACE' },
   // Cuenta que el Super administrador desactiva y vuelve a activar (caso 6). Rol enlace de la misma dependencia, para que
   // aparezca en «Otras cuentas» (frontend/src/dominio/cuentas.ts:99-103).
-  {
-    clave: 'objetivo',
-    correo: 'e2e.objetivo@ficticio.test',
-    rol: 'enlace',
-    dependencia: true,
-    secreto: 'CE_E2E_CLAVE_OBJETIVO'
-  }
+  { clave: 'objetivo', correo: 'e2e.objetivo@ficticio.test', rol: 'enlace', dependencia: true, secreto: 'CE_E2E_CLAVE_OBJETIVO' }
 ];
 
 /** Nombres de los secretos y variables que el robot exige; lista de los que faltan. */
@@ -98,31 +61,15 @@ export function revisarConfiguracion(env) {
   const app = (env.CE_E2E_APP_URL || 'http://127.0.0.1:5190/').trim();
   const backend = (env.CE_E2E_BACKEND_URL || '').trim();
   const todo = [url, clave, app, backend, env.CE_E2E_DEPENDENCIA || ''].join(' ');
-  if (todo.includes(REF_PRODUCCION))
-    throw new FallaGuarda('DETENIDO: la configuración trae la dirección de PRODUCCIÓN.');
-  if (url !== SUPABASE_PRUEBA)
-    throw new FallaGuarda(
-      `DETENIDO: la base debe ser control-entes-prueba (${SUPABASE_PRUEBA}); llegó «${url}».`
-    );
+  if (todo.includes(REF_PRODUCCION)) throw new FallaGuarda('DETENIDO: la configuración trae la dirección de PRODUCCIÓN.');
+  if (url !== SUPABASE_PRUEBA) throw new FallaGuarda(`DETENIDO: la base debe ser control-entes-prueba (${SUPABASE_PRUEBA}); llegó «${url}».`);
   if (!/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(clave))
-    throw new FallaGuarda(
-      'Falta la clave PUBLICABLE de control-entes-prueba (sb_publishable_…); nunca la secreta.'
-    );
+    throw new FallaGuarda('Falta la clave PUBLICABLE de control-entes-prueba (sb_publishable_…); nunca la secreta.');
   if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(app))
-    throw new FallaGuarda(
-      `La app debe servirse en el mismo equipo (http://127.0.0.1:<puerto>/); llegó «${app}».`
-    );
+    throw new FallaGuarda(`La app debe servirse en el mismo equipo (http://127.0.0.1:<puerto>/); llegó «${app}».`);
   if (backend && !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(backend))
-    throw new FallaGuarda(
-      `El backend del robot debe correr en el mismo equipo (http://127.0.0.1:<puerto>); llegó «${backend}».`
-    );
-  return {
-    url,
-    clave,
-    app,
-    dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim(),
-    ...(backend ? { backend } : {})
-  };
+    throw new FallaGuarda(`El backend del robot debe correr en el mismo equipo (http://127.0.0.1:<puerto>); llegó «${backend}».`);
+  return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim(), ...(backend ? { backend } : {}) };
 }
 
 /**
@@ -140,9 +87,7 @@ export function fueraDeLaCarpeta(raiz, salida, p = path) {
 // ---------------------------------------------------------------------------------------------------------------------
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 export function base32aBytes(texto) {
-  const limpio = String(texto)
-    .toUpperCase()
-    .replace(/[\s=-]/g, '');
+  const limpio = String(texto).toUpperCase().replace(/[\s=-]/g, '');
   if (!limpio || /[^A-Z2-7]/.test(limpio)) throw new Error('El secreto TOTP no es base32 válido.');
   let bits = 0;
   let valor = 0;
@@ -170,15 +115,13 @@ export function codigoTotp(secreto, ahoraMs = Date.now(), { digitos = 6, paso = 
   return String(n % 10 ** digitos).padStart(digitos, '0');
 }
 /** Segundos que le quedan al código actual (si quedan pocos, conviene esperar al siguiente). */
-export const segundosRestantes = (ahoraMs = Date.now(), paso = 30) =>
-  paso - (Math.floor(ahoraMs / 1000) % paso);
+export const segundosRestantes = (ahoraMs = Date.now(), paso = 30) => paso - (Math.floor(ahoraMs / 1000) % paso);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Fechas y marcas
 // ---------------------------------------------------------------------------------------------------------------------
 /** Fecha de hoy en Colombia (UTC-5, sin horario de verano), AAAA-MM-DD. */
-export const hoyColombia = (ahoraMs = Date.now()) =>
-  new Date(ahoraMs - 5 * 3600_000).toISOString().slice(0, 10);
+export const hoyColombia = (ahoraMs = Date.now()) => new Date(ahoraMs - 5 * 3600_000).toISOString().slice(0, 10);
 /** Suma días de calendario a una fecha AAAA-MM-DD. */
 export function sumarDias(iso, n) {
   const d = new Date(iso + 'T00:00:00Z');
@@ -197,8 +140,7 @@ export const radicadoE2E = (anio, sufijo = digitos(8)) => `${anio}EE${sufijo}`;
 /** Celular colombiano válido (10 dígitos que inician en 3; frontend/src/dominio/directorio.ts:231-232). */
 export const celularE2E = (resto = digitos(9)) => '3' + resto;
 /** Formato que devuelve ocultar_celular (supabase/41): asteriscos y los últimos 4 dígitos. */
-export const esCelularOculto = (s, ultimos4) =>
-  /^\*+\d{4}$/.test(String(s || '')) && String(s).endsWith(ultimos4);
+export const esCelularOculto = (s, ultimos4) => /^\*+\d{4}$/.test(String(s || '')) && String(s).endsWith(ultimos4);
 
 /** Lee «hasta DD/MM/AAAA» del requisito de la prórroga (frontend/src/dominio/planes-norma.ts:175-178) → AAAA-MM-DD. */
 export function fechaMaximaProrroga(texto) {
@@ -211,9 +153,7 @@ export function fechaMaximaProrroga(texto) {
 // ---------------------------------------------------------------------------------------------------------------------
 /** PDF mínimo y válido (cabecera %PDF-, tabla xref con desplazamientos exactos) con un texto de prueba. */
 export function pdfFicticio(texto = 'E2E prueba ficticia') {
-  const seguro = String(texto)
-    .replace(/[()\\]/g, ' ')
-    .slice(0, 120);
+  const seguro = String(texto).replace(/[()\\]/g, ' ').slice(0, 120);
   const flujo = `BT /F1 12 Tf 50 750 Td (${seguro}) Tj ET`;
   const objetos = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -237,74 +177,24 @@ export function pdfFicticio(texto = 'E2E prueba ficticia') {
 export const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
 
 /** Filas del Excel de control ficticio: mismas columnas que frontend/src/app/ExcelControl.test.tsx:30-80 (formato nuevo). */
-export function filasExcelControl({
-  vigencia = VIGENCIA_E2E,
-  organismo = DEPENDENCIA_E2E,
-  marca = 'E2E'
-} = {}) {
+export function filasExcelControl({ vigencia = VIGENCIA_E2E, organismo = DEPENDENCIA_E2E, marca = 'E2E' } = {}) {
   const D = (m, d) => new Date(Date.UTC(vigencia, m - 1, d, 12));
-  const cabecera = [
-    'No. Orden',
-    'Radicado ente',
-    'Ente externo',
-    'Radicación en ORFEO',
-    'Fecha radicación',
-    'Clase',
-    'Organismo',
-    'Asunto',
-    'Días hábiles',
-    'Fecha máxima',
-    'ORFEO respuesta',
-    'Fecha de respuesta',
-    'Estado',
-    'Observaciones'
-  ];
+  const cabecera = ['No. Orden', 'Radicado ente', 'Ente externo', 'Radicación en ORFEO', 'Fecha radicación', 'Clase',
+    'Organismo', 'Asunto', 'Días hábiles', 'Fecha máxima', 'ORFEO respuesta', 'Fecha de respuesta', 'Estado', 'Observaciones'];
   const ente = 'Contraloría General de Santiago de Cali';
   return [
     [],
     cabecera,
-    [
-      1,
-      'E2E-1',
-      ente,
-      Number(`${vigencia}4100000001`),
-      D(2, 4),
-      'Requerimiento',
-      organismo,
-      `${marca} · radicado ficticio uno`,
-      10,
-      D(2, 18),
-      Number(`${vigencia}4100000501`),
-      D(2, 11),
-      'Cerrado',
-      'Dato ficticio de la prueba automática'
-    ],
-    [
-      2,
-      'E2E-2',
-      ente,
-      Number(`${vigencia}4100000002`),
-      D(3, 3),
-      'Requerimiento',
-      organismo,
-      `${marca} · radicado ficticio dos`,
-      10,
-      D(3, 17),
-      Number(`${vigencia}4100000502`),
-      D(3, 10),
-      'Cerrado',
-      'Dato ficticio de la prueba automática'
-    ]
+    [1, 'E2E-1', ente, Number(`${vigencia}4100000001`), D(2, 4), 'Requerimiento', organismo, `${marca} · radicado ficticio uno`,
+      10, D(2, 18), Number(`${vigencia}4100000501`), D(2, 11), 'Cerrado', 'Dato ficticio de la prueba automática'],
+    [2, 'E2E-2', ente, Number(`${vigencia}4100000002`), D(3, 3), 'Requerimiento', organismo, `${marca} · radicado ficticio dos`,
+      10, D(3, 17), Number(`${vigencia}4100000502`), D(3, 10), 'Cerrado', 'Dato ficticio de la prueba automática']
   ];
 }
 /** Excel de control (.xlsx) con la hoja CONTROL; XLSX es SheetJS (el de vendor/npm, el mismo que usa la app). */
 export function excelControl(XLSX, opciones = {}) {
   const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(
-    libro,
-    XLSX.utils.aoa_to_sheet(filasExcelControl(opciones), { cellDates: true }),
-    'CONTROL'
-  );
+  XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(filasExcelControl(opciones), { cellDates: true }), 'CONTROL');
   return Buffer.from(XLSX.write(libro, { type: 'buffer', bookType: 'xlsx' }));
 }
 export const nombreExcelControl = (vigencia = VIGENCIA_E2E) => `E2E Control Vigencia ${vigencia}.xlsx`;
