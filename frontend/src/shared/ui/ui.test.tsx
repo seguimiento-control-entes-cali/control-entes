@@ -135,3 +135,46 @@ describe('componentes base', () => {
     silencio.mockRestore();
   });
 });
+
+describe('Modal: ¿Salir sin guardar? (falla 7 de la revisión por roles del 20-dic-2026)', () => {
+  const montar = () => {
+    const alCerrar = vi.fn();
+    render(
+      <Modal abierto titulo="Nuevo requerimiento" alCerrar={alCerrar}>
+        <label htmlFor="asu">Asunto</label>
+        <textarea id="asu" defaultValue="" />
+      </Modal>
+    );
+    return alCerrar;
+  };
+  const escribir = () => fireEvent.change(screen.getByLabelText('Asunto'), { target: { value: 'A medio escribir' } });
+
+  it('sin nada escrito, Escape, la × y tocar afuera cierran de una vez', () => {
+    const alCerrar = montar();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar ventana' }));
+    fireEvent.mouseDown(document.querySelector('.overlay') as HTMLElement);
+    expect(alCerrar).toHaveBeenCalledTimes(3);
+    expect(screen.queryByText('¿Salir sin guardar?')).toBeNull();
+  });
+
+  it('con algo escrito, Escape, la × y tocar afuera preguntan antes de cerrar', () => {
+    const alCerrar = montar();
+    escribir();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(alCerrar).not.toHaveBeenCalled();
+    expect(screen.getByText('¿Salir sin guardar?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
+    expect(screen.queryByText('¿Salir sin guardar?')).toBeNull();
+    expect((screen.getByLabelText('Asunto') as HTMLTextAreaElement).value).toBe('A medio escribir');
+    fireEvent.mouseDown(document.querySelector('.overlay') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar ventana' }));
+    expect(alCerrar).not.toHaveBeenCalled();
+    // Escape con la pregunta a la vista = seguir editando
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('¿Salir sin guardar?')).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Salir sin guardar' }));
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+});

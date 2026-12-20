@@ -77,6 +77,17 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     fireEvent.change(within(nuevo).getByLabelText('Asunto'), {
       target: { value: 'Solicitud de prueba de la demo' }
     });
+    // Las listas empiezan en «Seleccione…»: sin elegir no se guarda (falla 9 de la revisión del 20-dic-2026)
+    const enteSel = within(nuevo).getByLabelText('Ente de control') as HTMLSelectElement;
+    const depSel = within(nuevo).getByLabelText('Dependencia responsable') as HTMLSelectElement;
+    expect(enteSel.value).toBe('');
+    expect(depSel.value).toBe('');
+    fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
+    expect(await within(nuevo).findByText('Elija el ente de control')).toBeTruthy();
+    fireEvent.change(enteSel, { target: { value: enteSel.options[1]?.value } });
+    fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
+    expect(await within(nuevo).findByText('Elija la dependencia responsable')).toBeTruthy();
+    fireEvent.change(depSel, { target: { value: depSel.options[1]?.value } });
     // El término recalcula la fecha límite en días hábiles
     const fl = within(nuevo).getByLabelText('Fecha límite de respuesta') as HTMLInputElement;
     const antes = fl.value;
@@ -113,6 +124,8 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
       target: { value: `${Y}EE777002` }
     });
     fireEvent.change(within(nuevo).getByLabelText('Asunto'), { target: { value: 'Otra dependencia' } });
+    const enteEnlace = within(nuevo).getByLabelText('Ente de control') as HTMLSelectElement;
+    fireEvent.change(enteEnlace, { target: { value: enteEnlace.options[1]?.value } });
     fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
     expect(await within(nuevo).findByText('Tu rol no tiene permiso para esta operación')).toBeTruthy();
   });
