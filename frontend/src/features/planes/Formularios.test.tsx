@@ -122,7 +122,7 @@ it('acción: un número mal escrito avisa antes de guardar y no se envía', asyn
 it('revisar avance: «Ver PDF» abre el soporte con un enlace temporal y el doble clic en Validar revisa una sola vez', async () => {
   const urlSoporte = vi.fn(() => Promise.resolve('https://enlace-temporal/soporte.pdf'));
   const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
-  const p = pendiente<void>();
+  const p = pendiente<undefined>();
   const revisar = vi.fn(() => p.promesa);
   montar(
     { revisar },
@@ -140,7 +140,7 @@ it('revisar avance: «Ver PDF» abre el soporte con un enlace temporal y el dobl
   fireEvent.click(screen.getByRole('button', { name: /Devolver/ }));
   expect(revisar).toHaveBeenCalledTimes(1);
   expect((validar as HTMLButtonElement).disabled).toBe(true);
-  p.resolver();
+  p.resolver(undefined);
   await waitFor(() => expect((validar as HTMLButtonElement).disabled).toBe(false));
 });
 
