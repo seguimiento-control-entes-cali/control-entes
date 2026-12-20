@@ -13,6 +13,7 @@ import {
   REF_PRODUCCION,
   REF_PRUEBA,
   SUPABASE_PRUEBA,
+  problemaEventosCuenta,
   revisarConfiguracion
 } from './e2e/app-real/comun.mjs';
 import { ordenesOcultar, revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
@@ -580,6 +581,31 @@ assert.match(
 );
 const limpiar = /async function limpieza\(\) \{[\s\S]*?\n\}/.exec(robotSC)[0];
 assert.doesNotMatch(limpiar, /cfg\.backend/, 'la limpieza no depende del backend (puede estar detenido)');
+
+// 9b. Caso 6: lo que gestion-cuentas anota (PR #240) y los avisos que busca el robot son los de la función
+{
+  const reglas = await import('../supabase/functions/gestion-cuentas/reglas.js');
+  const funcion = leer('supabase/functions/gestion-cuentas/index.ts');
+  const A = 'e2e.admin@ficticio.test';
+  const ev = (accion, detalle = {}, actor = A) => ({ accion, actor, detalle });
+  const dos = [ev('desactivar'), ev('activar', { clave_reiniciada: false })];
+  assert.strictEqual(problemaEventosCuenta(dos, A), '');
+  assert.match(problemaEventosCuenta([], A), /trae «nada»/);
+  assert.match(problemaEventosCuenta([dos[0]], A), /trae «desactivar»/);
+  assert.match(
+    problemaEventosCuenta([dos[0], ev('activar', { operacion: 'activar_invitar' })], A),
+    /activar \(activar_invitar\)/
+  );
+  assert.match(problemaEventosCuenta([dos[0], ev('activar', {}, 'otro@ficticio.test')], A), /quién/);
+  assert.match(problemaEventosCuenta([ev('desactivar', { incompleta: 'x' }), dos[1]], A), /incompleta/);
+  for (const a of ['activar', 'desactivar'])
+    assert.strictEqual(a in reglas.ACCION_REGISTRO, false, `${a} se anota con su nombre`);
+  assert.match(reglas.mensajeCuenta({ accion: 'activar', correo: A, errorCorreo: '' }), /Cuenta activada/);
+  for (const texto of ['Cuenta desactivada: ya no puede ingresar.', 'esta acción no quedó anotada'])
+    assert.ok(funcion.includes(texto), texto);
+  assert.match(robotSC, /\/no quedó anotada\/\.test\(aviso \+ avisoActivar\)/);
+  assert.match(robotSC, /const malo = problemaEventosCuenta\(ev, [^\n]+\n\s+comprobar\(!malo, malo\);/);
+}
 
 // 10. El flujo: apagado por defecto, sin Render, la cadena solo a los pasos del backend y nunca en «solo preparar»
 const flujo = leer('.github/workflows/e2e-app-real.yml');

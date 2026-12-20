@@ -102,6 +102,9 @@ export function otrasCuentas(cuentas: readonly Cuenta[], orgs: readonly string[]
   return cuentas.filter(p => !(p.rol === 'secretario' && ids.has(p.dependencia_id)));
 }
 
+/** Comienzo del error de gestion-cuentas ('desactivar') cuando el ingreso quedó bloqueado y solo falló el perfil. */
+const DESACTIVAR_A_MEDIAS = 'Quedó a medias: el ingreso nuevo ya está bloqueado';
+
 /**
  * Guarda una fila de "Otras cuentas" (rol, dependencia y activo). Cambiar el estado pasa SIEMPRE por la función
  * gestion-cuentas, nunca por una escritura directa de «activo» en profiles:
@@ -112,7 +115,8 @@ export function otrasCuentas(cuentas: readonly Cuenta[], orgs: readonly string[]
  *   dejaba banned_until nulo y la persona podía seguir iniciando sesión.
  * Orden: primero se guardan rol y dependencia SIN tocar el estado (la cuenta sigue como estaba) y después se llama a
  * la función. Si la función falla, la cuenta queda igual en profiles y en Auth (nunca «inactiva en la base pero con
- * ingreso abierto») y se lanza el error: no se devuelve un mensaje de éxito.
+ * ingreso abierto») y se lanza el error: no se devuelve un mensaje de éxito. Si la función alcanzó a bloquear el ingreso
+ * y solo falló el perfil, el error lo dice así.
  * Devuelve el mensaje para mostrar.
  */
 export async function guardarOtraCuenta(
@@ -137,9 +141,15 @@ export async function guardarOtraCuenta(
   try {
     return (await repo.gestionar('desactivar', { id: antes.id })).mensaje;
   } catch (e) {
+    const motivo = (e as Error).message;
+    // La función ya bloqueó el ingreso y solo falló el perfil: decir «aún puede ingresar» no sería cierto
+    if (motivo.startsWith(DESACTIVAR_A_MEDIAS))
+      throw new Error(
+        'La cuenta NO se terminó de desactivar (el rol y la dependencia sí se guardaron). ' + motivo
+      );
     throw new Error(
       'La cuenta NO se desactivó: la persona aún puede ingresar (el rol y la dependencia sí se guardaron). ' +
-        (e as Error).message
+        motivo
     );
   }
 }

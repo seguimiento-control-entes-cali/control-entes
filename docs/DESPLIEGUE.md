@@ -159,6 +159,13 @@ cambiar correos exige la `service_role` key, que por seguridad vive solo en el s
    dos pasos que tuviera inscrita y envía el enlace al correo. Una cuenta registrada por el registro público y luego
    invitada desde el panel de Supabase («Invite user») tampoco cuenta como nacida por invitación. Por eso, para crear
    cuentas use siempre la app (Cuentas y roles), no el panel.
+   Si la base de datos o Auth fallan a mitad de una acción, la función responde con error y dice en qué estado quedó la
+   cuenta (siempre del lado seguro: bloqueada o sin permisos); basta repetir la acción. En `cuentas_eventos`, las acciones
+   `preparar`, `activar_invitar` y `clave_temporal` se anotan como `invitar`, `activar` y `enlace_clave` (la tabla solo
+   admite cinco nombres), con el nombre real en `detalle.operacion`; un intento a medias lleva `detalle.incompleta`.
+   «Cambiar titular» con el mismo correo y el mismo nombre (al corregir solo el celular o el cargo) no toca la cuenta: ni la
+   abre si estaba cerrada, ni le cambia la contraseña o el segundo factor. Nadie puede usar estas acciones sobre su propia
+   cuenta (para eso está «Mi cuenta y seguridad»).
 3. Edge Functions > Secrets: agregar `SITIO_URL` con la dirección publicada de la app (por ejemplo
    `https://<organizacion>.github.io/control-entes/`). Es a donde llevan los enlaces de los correos.
 4. Authentication > URL Configuration: poner la misma dirección en **Site URL** y en **Redirect URLs**.

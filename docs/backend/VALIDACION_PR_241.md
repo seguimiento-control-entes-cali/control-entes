@@ -65,12 +65,24 @@ requisitos.
 
 ## 4. Salidas
 
-- `node tests/e2e-con-backend.test.mjs`: `403 comprobaciones OK` (antes 374); `e2e-app-real`: `147 comprobaciones OK`
+- `node tests/e2e-con-backend.test.mjs`: `416 comprobaciones OK` (antes 374); `e2e-app-real`: `147 comprobaciones OK`
   (su parte de SQL se omite en local sin PGlite; corre en GitHub).
 - «Pruebas de la app real», `solo_preparar` + `con_backend`: ejecución 50596868159, éxito
   (commit 3e38ba7): «los 10 módulos leen por el backend», «una petición directa en curso y otra a un proyecto ajeno
   quedan señaladas», «las mismas pantallas siguen por Supabase»; backend real sin base encendido y detenido en 78 ms.
 - Batería completa: en GitHub (el equipo tiene poca memoria).
+
+## 4b. Revisión con la función `gestion-cuentas` del PR #240 (main 793019c, unido a esta rama)
+
+- El robot solo usa «activar» y «desactivar». Sus avisos no cambiaron («Cuenta activada…», «Cuenta desactivada: ya no puede
+  ingresar.»), y se anotan con su propio nombre: los que pasan a `invitar`, `activar` o `enlace_clave` con
+  `detalle.operacion` son `preparar`, `activar_invitar` y `clave_temporal` (`reglas.js`, `ACCION_REGISTRO`).
+- Hueco que se cerró: la función responde bien aunque no pueda anotar la acción (agrega «no quedó anotada» al aviso) y el
+  robot no lo miraba. Ahora el caso 6 lo exige y lee las dos filas en `cuentas_eventos`. Aplica también sin backend, es
+  decir, en la corrida programada (único cambio en los casos de siempre).
+- Los avisos de error nuevos («Quedó a medias…», «La cuenta NO quedó activada…») salen como error en la pantalla y
+  `esperarAviso` falla con su texto.
+- Por verificar en la corrida real: que la función desplegada en prueba (versión 3, dato del coordinador) anote así.
 
 ## 5. Por verificar en la corrida real
 

@@ -59,6 +59,11 @@ Actualización (validador, 19-dic-2026): el #232 ya está unido (main `b2b047b`)
 construye la 3.0 desde la rama, el caso 6 ya usa «desactivar» de la función. Falta comprobar en la primera corrida
 real que la función `gestion-cuentas` desplegada en prueba tenga esa acción (ver §6).
 
+Con la función del PR #240, el caso comprueba además que las dos acciones queden en `cuentas_eventos` («desactivar» y
+«activar», hechas por la cuenta del Super administrador) y que el aviso no diga «no quedó anotada». Los nombres que esa
+función guarda distinto (`preparar`, `activar_invitar` y `clave_temporal`, con el real en `detalle.operacion`) no los usa
+el robot.
+
 ## 2. Cómo se corre
 
 1. Actions → «Pruebas de la app real (E2E)» → Run workflow (rama `main`). Con «solo_preparar» activado, no usa

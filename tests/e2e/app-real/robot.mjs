@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CLAVE_SESION, CUENTAS, VIGENCIA_E2E, FallaGuarda, celularE2E, codigoTotp, digitos, esCelularOculto, excelControl,
-  faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreExcelControl, pdfFicticio, radicadoE2E,
+  faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreExcelControl, pdfFicticio, problemaEventosCuenta, radicadoE2E,
   revisarConfiguracion, segundosRestantes, sha256, sumarDias
 } from './comun.mjs';
 import { archivoRegistro, detenerBackend } from './backend-local.mjs';
@@ -496,6 +496,8 @@ async function cuentas() {
     await cambiar('true');
     await esperarAviso(page, /Cuenta activada/);
   }
+  // Lo que la función anote de aquí en adelante (cuentas_eventos la lee la supervisión: 10_cuentas.sql)
+  const { j: ult } = await api(await token('admin'), 'GET', '/rest/v1/cuentas_eventos?select=id&order=id.desc&limit=1');
   // Desactivar: la cuenta queda inactiva en la base Y sin poder ingresar (gestion-cuentas, acción «desactivar»; PR #232)
   await cambiar('false');
   const aviso = await esperarAviso(page, /Cuenta desactivada|Cuenta actualizada/);
@@ -505,13 +507,18 @@ async function cuentas() {
   const bloqueada = !intento.ok && (/banned/i.test(intento.codigo) || /banned/i.test(intento.mensaje));
   // Volver a activar (siempre, para dejarla como estaba)
   await cambiar('true');
-  await esperarAviso(page, /Cuenta activada/);
+  const avisoActivar = await esperarAviso(page, /Cuenta activada/);
   comprobar((await perfil()).activo === true, 'Tras activar, el perfil sigue inactivo.');
   const despues = await ingresoApi(obj.correo, env[obj.secreto]);
   await salirApi(despues.token);
   comprobar(bloqueada, `Tras desactivar, la cuenta ${intento.ok ? 'PUDO INGRESAR' : 'no ingresó por otra causa (' + intento.codigo + ')'}: el aviso fue «${aviso}». La 3.0 debe desactivar por gestion-cuentas (lo corrige el PR #232).`);
   comprobar(despues.ok, `Tras activar, la cuenta no pudo ingresar (${despues.codigo || despues.status}). Si es «invalid_credentials», la función reinició su contraseña: márquela como de confianza (sql/preparar_cuentas_e2e.sql).`);
-  return `Desactivada («${aviso}»): perfil inactivo e ingreso bloqueado en Auth; activada de nuevo: perfil activo e ingresa.`;
+  // Anotado: la función responde bien aunque no pueda anotar, y lo dice en el aviso
+  comprobar(!/no quedó anotada/.test(aviso + avisoActivar), `La acción no quedó en el registro de cuentas: «${aviso}» «${avisoActivar}».`);
+  const { j: ev } = await api(await token('admin'), 'GET', `/rest/v1/cuentas_eventos?id=gt.${ult[0]?.id ?? 0}&detalle->>id=eq.${p0.id}&select=accion,actor,detalle&order=id`);
+  const malo = problemaEventosCuenta(ev, cuenta('admin').correo);
+  comprobar(!malo, malo);
+  return `Desactivada («${aviso}»): perfil inactivo e ingreso bloqueado en Auth; activada de nuevo: perfil activo e ingresa; las dos acciones quedaron en el registro de cuentas.`;
 }
 
 // --- Modo «con backend» ---

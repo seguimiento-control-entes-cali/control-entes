@@ -142,6 +142,20 @@ export const celularE2E = (resto = digitos(9)) => '3' + resto;
 /** Formato que devuelve ocultar_celular (supabase/41): asteriscos y los últimos 4 dígitos. */
 export const esCelularOculto = (s, ultimos4) => /^\*+\d{4}$/.test(String(s || '')) && String(s).endsWith(ultimos4);
 
+/**
+ * Caso 6: ¿quedó anotado en cuentas_eventos lo que hizo gestion-cuentas? `eventos` son las filas nuevas de la cuenta, en
+ * orden. «activar» y «desactivar» se guardan con su nombre; solo preparar, activar_invitar y clave_temporal se guardan con
+ * otro y el real en detalle.operacion (ACCION_REGISTRO, supabase/functions/gestion-cuentas/reglas.js): aquí no debe haber.
+ * Devuelve el problema o ''.
+ */
+export function problemaEventosCuenta(eventos, actor) {
+  const vistos = eventos.map(e => e.accion + (e.detalle?.operacion ? ` (${e.detalle.operacion})` : '')).join(', ');
+  if (vistos !== 'desactivar, activar') return `El registro de cuentas debía traer «desactivar, activar» y trae «${vistos || 'nada'}».`;
+  if (eventos.some(e => e.actor !== actor)) return 'El registro de cuentas no dice quién lo hizo.';
+  if (eventos[0].detalle?.incompleta) return 'La desactivación quedó anotada como incompleta.';
+  return '';
+}
+
 /** Lee «hasta DD/MM/AAAA» del requisito de la prórroga (frontend/src/dominio/planes-norma.ts:175-178) → AAAA-MM-DD. */
 export function fechaMaximaProrroga(texto) {
   const m = /hasta (\d{2})\/(\d{2})\/(\d{4})/.exec(String(texto || ''));

@@ -117,6 +117,28 @@ describe('guardarOtraCuenta: desactivar', () => {
   });
 });
 
+// 19-dic-2026 (PR #240): la función bloqueó el ingreso en Auth y solo falló la escritura del perfil.
+describe('guardarOtraCuenta: desactivar a medias', () => {
+  it('no dice que la persona aún puede ingresar y conserva el estado que informa la función', async () => {
+    const motivo =
+      'Quedó a medias: el ingreso nuevo ya está bloqueado, pero no se pudo guardar como inactiva en la base de datos (la base no responde). Vuelva a desactivarla.';
+    const promesa = guardarOtraCuenta(
+      {
+        guardar: async () => {},
+        gestionar: async () => {
+          throw new Error(motivo);
+        }
+      },
+      { id: 'u2', activo: true },
+      { rol: 'alcalde', dependencia_id: null, activo: false }
+    );
+    await expect(promesa).rejects.toThrow(
+      'La cuenta NO se terminó de desactivar (el rol y la dependencia sí se guardaron). ' + motivo
+    );
+    await expect(promesa).rejects.not.toThrow(/aún puede ingresar/);
+  });
+});
+
 // Validación del PR #232 (19-dic-2026): mutaciones que sobrevivían.
 describe('guardarOtraCuenta: mensajes de error exactos', () => {
   it('si falla la primera escritura (rol y dependencia), no se llama a la función ni se dice que el rol se guardó', async () => {
