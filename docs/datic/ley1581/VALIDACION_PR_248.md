@@ -42,8 +42,9 @@ Leídas en el gestor normativo de Función Pública (Ley 1581, `norma.php?i=4998
   enlace anulados o debilitados, IP retirada, plazo cambiado, enlace del ingreso retirado o sin efecto, cursor que no vuelve,
   ventana sin enlace a la política o sin versión, dato borrado del aviso y botón de «Mi cuenta» sin efecto.
 - **Sin conexión:** con el servidor apagado, la demo construida abre y muestra el texto completo.
-- **Robot E2E:** sus selectores (`#correo`, `#clave`, botón «Ingresar», ventanas por nombre) no chocan con el texto nuevo. Se
-  leyeron; el robot no se corrió.
+- **Robot E2E:** sus selectores (`#correo`, `#clave`, botón «Ingresar», ventanas por nombre) no chocan con el texto nuevo. Además se
+  corrió una vez sobre la rama, con la base local dentro de GitHub (ejecución 50662154987, commit 63086b3): 10 de 10 casos sin
+  el backend y todos en OK con el backend.
 
 ## 5. Revisión visual (Edge, demo)
 
