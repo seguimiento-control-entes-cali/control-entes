@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
+import { anioActual } from '../dominio/vigencias';
 
 const montar = () => {
   window.location.hash = '';
@@ -28,7 +29,9 @@ async function entrar(correo: string) {
   }
   await screen.findByRole('navigation', { name: 'Menú principal' });
 }
-const Y = new Date().getFullYear();
+// Año en curso en Colombia, el mismo que usa la app (con new Date().getFullYear() fallaba en la zona UTC entre las
+// 7 p. m. y la medianoche del 31 de diciembre)
+const Y = anioActual();
 const kpi = (n: string) => Number(screen.getByText(n).nextElementSibling?.textContent ?? 'NaN');
 
 afterEach(cleanup);
