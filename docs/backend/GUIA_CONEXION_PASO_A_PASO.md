@@ -1,78 +1,97 @@
 # Guía paso a paso: conectar la 3.0 al servidor propio
 
-Escrita el 20-dic-2026 sobre `main` `06f353f`. **Sin validar.** Nada de lo que dice se ha ejecutado. Empieza el 26-dic-2026.
-Lo que no se pudo comprobar en el repositorio dice «por verificar».
+Escrita el 20-dic-2026 sobre `main` `06f353f` y validada ese día por otro agente, con correcciones
+([VALIDACION_PR_247.md](VALIDACION_PR_247.md)). Nada de lo que dice se ha ejecutado. Empieza el 26-dic-2026. Lo que no se pudo comprobar
+dice «por verificar».
 
 ---
 
-## Hoja de Erika (una página)
+## Hoja de Erika
 
-**Qué vamos a hacer.** Hoy la aplicación habla directo con Supabase. Va a pasar por nuestro servidor en Render, por partes:
-una parte cada día hábil. La dirección de la aplicación no cambia y las personas no tienen que hacer nada.
+**Qué vamos a hacer.** Hoy la aplicación habla directo con la base de datos (Supabase). Va a pasar por nuestro propio servidor, que está en
+una empresa llamada Render. Lo hacemos por partes, una cada día hábil. La dirección de la aplicación no cambia y las personas no
+tienen que hacer nada.
 
-**Si el servidor falla,** la aplicación vuelve sola a Supabase y se sigue trabajando. Si algo no nos gusta, se apaga.
+**Si el servidor se cae,** la aplicación vuelve sola a la base y se sigue trabajando.
 
-| Cuándo | Lo que te toca a ti | Cuánto te toma (estimado) |
+| Cuándo | Lo que te toca a ti | Tiempo (estimado) |
 |---|---|---|
-| Sábado 26 o lunes 28-dic | Abrir Supabase → *Usage* y mirar conmigo si el consumo volvió a empezar | 5 min |
-| Lunes 28-dic | Decir «sí» a crear el usuario del servidor en la base real (script 37). Después, ponerle contraseña con los pasos que te doy | 20 min |
-| Martes 29-dic | En Render: crear el servicio, escribir las variables de la tabla del paso 5 y pegar **tú** la cadena de conexión | 30 min |
+| Sábado 26 o lunes 28-dic | Abrir Supabase → *Usage* y leer conmigo si el consumo empezó de cero | 5 min |
+| Lunes 28-dic | Decir «sí» a crear en la base real el usuario que usará el servidor. Nace sin contraseña: nadie puede entrar con él | 2 min |
+| Martes 29-dic | En Render: crear el servidor y copiar los valores que te doy. Después, crear la contraseña y pegarla donde te indico | 45 min |
 | Miércoles 30-dic | Decir «sí» a publicar la aplicación con todo apagado. No se debe notar ningún cambio | 5 min |
-| Lunes 4-ene | Leer el informe, decir «sí» y encender **lectura** | 15 min |
+| Lunes 4-ene | Leer el informe, decir «sí» y encender la **lectura** | 15 min |
 | Martes 5-ene | Igual, con **requerimientos** | 15 min |
 | Miércoles 6-ene | Igual, con **planes** | 15 min |
 | Jueves 7-ene | Igual, con **sistema y cuentas** | 15 min |
+| Viernes 8-ene | Leer el informe. Si todo está bien, pasar el servidor de ensayos al plan gratuito | 10 min |
 
-Las fechas son una propuesta: un grupo por día hábil, sin encender nada antes del puente del 1 de enero.
+Son fechas propuestas. Si un día algo sale mal, se repite ese día y lo demás se corre. Nunca se encienden dos partes para recuperar tiempo.
 
-**Tres cosas que solo haces tú**
+**En Render vas a ver dos servidores con nombres parecidos**
 
-1. Escribir la contraseña y la cadena de conexión. Nunca en el chat, en un correo ni en un archivo. Claude no las ve.
-2. Cambiar variables en Render y aceptar costos. La cuenta es tuya.
-3. Dar el «sí» de cada día. Sin informe no hay «sí».
+| Nombre | Para qué es |
+|---|---|
+| `control-entes-backend` | El **de verdad**. Aquí se enciende y se apaga |
+| `control-entes-backend-prueba` | El de **ensayos**, con datos inventados. No se toca |
 
-**Para apagar todo.** Render → el servicio de la base real → *Environment* → dejar **vacía** la variable `CE_GRUPOS_API` →
-*Save and deploy*. Si eso no funciona, en el mismo servicio usa *Suspend*. En los dos casos la aplicación sigue con Supabase.
+Antes de cambiar algo, mira el nombre arriba en la página. Si dice «prueba», estás en el equivocado.
 
-**Cuándo apagar sin preguntarle a nadie:** si varias personas dicen que no pueden trabajar, si alguien ve datos que no son de
-su dependencia, o si la auditoría sale dañada.
+**Cómo apagar todo tú sola**
+
+1. Entra a <https://dashboard.render.com> y abre `control-entes-backend` (sin «prueba»).
+2. En el menú de la izquierda: **Environment**.
+3. Busca `CE_GRUPOS_API` y borra lo que tiene al frente. Déjala vacía.
+4. Botón **Save and deploy**. Espera unos minutos.
+5. Para comprobar, abre la dirección del servidor terminada en `/api/v1/interruptor`. Debe decir `{"grupos":{}}`.
+
+Si no te deja o no entiendes algo: **Settings** → abajo, **Suspend**. Eso para el servidor, y la aplicación sigue con la base, como hoy.
+
+**Apaga sin preguntarle a nadie si:** varias personas no pueden trabajar, alguien ve datos que no son de su dependencia, o la pantalla
+Auditoría dice que la cadena está dañada. Apagar no borra nada. Después me cuentas y buscamos la causa.
+
+**Lo que nunca se hace**
+
+- Escribir la contraseña o la cadena de conexión en un chat, un correo, un archivo, una foto o un documento. Quien la tenga puede
+  entrar a la base como si fuera cualquier persona. Yo no la veo.
+- Prestar tu usuario de Render o dejarlo abierto en otro equipo. Ahí se puede leer esa cadena.
+- Usar el botón **Delete** (borrar) o **Rollback** en `control-entes-backend`. Para parar sirve *Suspend*.
+- Poner o quitar otra variable por tu cuenta.
+
+**Cuando ya esté conectada, una vez por semana (10 minutos):** Configuración → Salud del sistema, sin avisos nuevos de «volvió a
+Supabase»; Auditoría → verificar; que exista la copia de anoche; y el consumo en Supabase (*Usage*) y en Render (*Billing*).
 
 ---
 
 ## 1. Antes de empezar: qué falta corregir
 
-La sección 6 trae todos los huecos del código. **Estos frenan pasos concretos:**
+La sección 6 trae todos los huecos. Estos condicionan pasos concretos. H-3, H-4, H-7, H-8, H-9 y H-12 los corrige otro agente en la
+rama `fix/huecos-conexion`: el día de cada paso se comprueba si ya están unidos y desplegados.
 
-| Hueco | Frena | Si no se corrige |
+| Hueco | Frena | Si no está corregido |
 |---|---|---|
-| H-1 · el nombre `backend-prueba` impide publicar con la base real | Paso 6 (solo camino B) | La publicación falla |
-| H-2 · la prueba de carga tiene permitido ese mismo servidor | Paso 5 (solo camino B) | Una carga podría lanzarse contra el servidor real |
-| H-3 · el servidor no revisa que base, proyecto y entorno coincidan | Paso 5 | Un cruce deja a todos con «La cuenta no tiene perfil», sin vuelta a Supabase |
-| H-4 · en Render no se puede abrir la consola del servidor | El monitor | Con el monitor puesto, ningún grupo llegaría a encenderse. Sin él, no hay apagado automático |
-| H-5 · un cambio en `backend/` se despliega solo | Pasos 7 a 10 | El servidor se actualiza en pleno uso |
+| H-3 · el servidor no revisa que base, proyecto y entorno coincidan | Paso 5 | Es obligatoria la revisión a mano del paso 5 |
+| H-4 · en Render no se puede abrir la consola del servidor | El monitor | Se conecta sin monitor: no hay apagado automático ni aviso |
+| H-9 · publicar no revisa la dirección del servidor | Paso 6 | Es obligatoria la revisión a mano del paso 6 |
+| H-15 · la dirección puede no ser la que uno supone | Pasos 5 y 6 | La sesión de todos llegaría a un servidor ajeno |
 
-### 1.1 Qué servidor sirve la base real (lo confirma el coordinador)
+### 1.1 Qué servidor sirve la base real
 
-La decisión sigue igual: un servicio Starter de pago para la base real y uno gratuito para ensayos. Falta escoger **cómo**
-llegar ahí, porque la dirección de un servicio de Render no cambia al cambiarle el nombre (foro de Render, respuestas antiguas:
-<https://community.render.com/t/how-do-i-change-url-of-a-web-service/11980>; por verificar hoy).
+**Decidido por el coordinador (20-dic-2026):** se crea un servicio Starter **nuevo**, `control-entes-backend`, para la base real. El
+actual, `control-entes-backend-prueba`, queda para ensayos con la base de prueba.
 
-| | Camino A (recomendado) | Camino B |
-|---|---|---|
-| Qué se hace | Crear un servicio Starter **nuevo** para la base real y dejar de pagar el actual, que queda para ensayos | Cambiar la base del servicio actual y crear uno gratuito nuevo |
-| Nombre de la base real | `control-entes-backend` | `control-entes-backend-prueba`, para siempre |
-| Código por cambiar antes | Nada por H-1 ni H-2: las guardas siguen valiendo | Guarda de construcción, carga, vigilancia diaria, ensayo local y sus pruebas |
-| Riesgo | Unos días con dos servicios de pago | El servidor real se llama «prueba»: una guarda olvidada deja pasar algo |
-| Costo final | El mismo: un Starter | El mismo |
+Se descartó cambiar la base del servicio actual: el servidor real se llamaría «prueba» para siempre, y las protecciones del código que
+se guían por ese nombre dejarían de servir.
 
-Para el camino A hay que saber si Render deja pasar un servicio de pago a gratuito: su documentación solo describe el paso
-contrario (<https://render.com/docs/free>), **por verificar en el panel**. Si no deja, se suspende el actual y se crea uno gratuito
-llamado `control-entes-backend-prueba-gratis`. Ese nombre pasa la guarda de construcción y la del ensayo local, pero **hay que
-agregarlo** a la lista de la prueba de carga (`backend/tests/carga/guardas.py:83`) y a `CE_RENDER_URL` de `render-al-dia.yml`.
+**Pasar el de ensayos al plan gratuito (paso 11).** Una respuesta antigua del foro de Render dice que se puede
+(<https://community.render.com/t/subscription-plan-changed/20083>); la documentación oficial solo describe el paso contrario
+(<https://render.com/docs/free>). **Por verificar en el panel.** Si no deja, se suspende el actual y se crea uno gratuito llamado
+`control-entes-backend-prueba-gratis`: pasa la guarda de construcción y la del ensayo local, pero hay que agregarlo a
+`backend/tests/carga/guardas.py:83` y a `CE_RENDER_URL` de `render-al-dia.yml`. Mientras tanto se pagan los dos.
 
-Desde aquí, **SERVIDOR REAL** = `https://control-entes-backend.onrender.com` y **SERVIDOR DE ENSAYOS** =
-`https://control-entes-backend-prueba.onrender.com`. Si el nombre está ocupado, la dirección puede ser otra: se usa la que muestre
-el panel, exacta. La real **no** debe llevar «prueba» ni «ensayo».
+Desde aquí, **SERVIDOR DE ENSAYOS** = `https://control-entes-backend-prueba.onrender.com` y **SERVIDOR REAL** = la dirección que muestre
+el panel al crear `control-entes-backend`. **No se da por hecho que sea** `https://control-entes-backend.onrender.com`: si otra persona ya
+tiene ese nombre, Render agrega letras al final (H-15). El 20-dic-2026 esa dirección respondía 404, sin servidor detrás.
 
 ---
 
@@ -86,11 +105,12 @@ el panel, exacta. La real **no** debe llevar «prueba» ni «ensayo».
 - **Qué se hace:** Supabase → organización → *Usage* → *Egress*. Anotar consumo, fechas del ciclo y si hay un aviso de
   restricción. Abrir la aplicación: debe cargar normal.
 - **Resultado esperado:** ciclo nuevo, consumo cerca de 0 y sin aviso de límite superado.
-- **Después:** Claude activa en GitHub `e2e-app-real.yml`. `backend-carga.yml` se activa solo si se escogió el camino A, o cuando
-  H-2 esté corregido. Conectar no exige lanzar ninguna carga.
+- **Después:** Claude activa en GitHub `e2e-app-real.yml`. Ojo: al activarlo vuelve también su corrida automática de lunes a viernes a
+  las 6:30 a. m. (`e2e-app-real.yml:24-25`), que gasta cuota sin que nadie la pida. `backend-carga.yml` sigue desactivado: conectar
+  no exige lanzar ninguna carga.
 - **Volver atrás:** desactivar el flujo otra vez.
 - **Detiene el avance:** consumo sin reiniciar, aviso de restricción o respuestas 402. En ese caso **no** se conecta: se espera o
-  se decide un plan de pago.
+  se pasa a un plan de pago.
 
 ### Paso 2 · Última corrida del robot
 
@@ -101,22 +121,25 @@ el panel, exacta. La real **no** debe llevar «prueba» ni «ensayo».
 - **Resultado esperado:** 10 de 10 y 13 de 13. Es lo que dio contra la Supabase local (`E2E_SUPABASE_LOCAL.md` §4). Contra
   `control-entes-prueba` con el servidor propio, la única corrida dio 10 de 13, antes de la corrección
   (`GUIA_ENSAYO_CONEXION_LOCAL.md` §9.6).
+- **Después:** leer otra vez *Usage*, anotar cuánto gastó cada corrida y **desactivar el flujo** hasta terminar la conexión. Mientras
+  tanto se usa `e2e-app-real-local.yml`, que no gasta cuota.
 - **Volver atrás:** no cambia nada de la aplicación. Lo que deja en la base de prueba está en `PRUEBAS_APP_REAL.md` §4.
 - **Detiene el avance:** cualquier caso en rojo. Se busca la causa; no se repite «a ver si pasa».
 - **Nota:** aquí el servidor corre dentro de GitHub. Esta prueba no demuestra nada de Render.
 
 ### Paso 3 · Cerrar los huecos que frenan
 
-- **Quién:** Claude, con un agente que corrige y otro que valida. **Cuánto:** por estimar al encargarlo.
-- **Qué se hace:** H-3; con el camino B, también H-1 y H-2; para usar el monitor, H-4.
-- **Resultado esperado:** PR unidos y GitHub en verde. En el servidor de ensayos, `/salud` muestra el commit nuevo.
+- **Quién:** Claude, con un agente que corrige y otro que valida. **Cuándo:** antes del paso 5. **Cuánto:** por estimar.
+- **Qué se hace:** la rama `fix/huecos-conexion` (H-3, H-4, H-7, H-8, H-9 y H-12).
+- **Resultado esperado:** PR unido y GitHub en verde. En el servidor de ensayos, `/salud` muestra el commit nuevo y `/salud/lista` dice
+  «ok».
 - **Volver atrás:** un PR que deshaga el cambio. Nada de esto toca la aplicación publicada.
-- **Detiene el avance:** H-1 y H-2 sin corregir impiden el camino B. Sin H-3, la revisión a mano del paso 5 es obligatoria.
+- **Detiene el avance:** que el servidor de ensayos no arranque con el código nuevo. Sin H-3 se puede seguir solo con la revisión a
+  mano del paso 5.
 
-### Paso 4 · El usuario del servidor en la base real (script 37)
+### Paso 4 · El usuario del servidor en la base real (script 37), sin contraseña
 
-- **Quién:** Claude ejecuta con el «sí» expreso de Erika **de ese día**. Erika pone la contraseña. **Cuánto:** 30 minutos
-  (estimado).
+- **Quién:** Claude ejecuta con el «sí» expreso de Erika **de ese día**. **Cuánto:** 15 minutos (estimado).
 - **Lectura previa:** copia de la noche anterior presente, total de filas de auditoría y 0 eslabones rotos. Y
   `supabase/consultas/lectura_previa_37.sql` en el proyecto `xnerfqmjgunqddpwpoep`; debe salir:
   1. PostgreSQL 17;
@@ -128,30 +151,22 @@ el panel, exacta. La real **no** debe llevar «prueba» ni «ensayo».
   6. ninguna función privilegiada abierta al público;
   7. en las consultas 7 y 8, solo objetos de `net` (riesgo aceptado, L-59). Cualquier otro se revisa antes; si aparece uno de
      `vault` que descifre secretos, no se ejecuta.
-- **Qué se hace:**
-  1. Claude ejecuta `supabase/37_rol_aplicacion.sql`. Huella MD5 leída hoy: `9ed3f85378fb55d2d78d5a8cfaeab683`. Si cambió, se revisa por
-     qué.
-  2. Erika crea la contraseña y su huella con `GUIA_PRUEBA_REAL_B41.md` §1.1 y pega **solo la huella** en el SQL Editor del proyecto
-     **control-entes**. Esa guía está escrita para la base de prueba: aquí cambia el proyecto, y la contraseña tiene que ser
-     **distinta** de la de prueba.
-  3. Erika arma la cadena con el servidor que muestre *Connect* → *Transaction pooler* del proyecto real:
-     `postgresql://ce_app.xnerfqmjgunqddpwpoep:CONTRASEÑA@SERVIDOR:6543/postgres?sslmode=require`
-  4. La cadena va **solo** a Render, en el paso 5. **Nunca** a un secreto de GitHub: los flujos de GitHub son de prueba. Si el paso 5
-     queda para otro día, es mejor crear la contraseña ese día.
-- **Resultado esperado:** las 16 columnas en `true` (así salió en prueba, `VALIDACION_SCRIPT_37.md` §9). La huella responde «Success. No
-  rows returned». Mismas filas de auditoría y 0 rotos. Para las personas no cambia nada.
+- **Qué se hace:** Claude ejecuta `supabase/37_rol_aplicacion.sql`. Huella MD5 leída el 20-dic-2026:
+  `9ed3f85378fb55d2d78d5a8cfaeab683`. Si cambió, se revisa por qué. **La contraseña no se pone hoy:** se crea en el paso 5, cuando ya hay
+  dónde pegarla, para no tener que guardarla en ninguna parte.
+- **Resultado esperado:** las 16 columnas en `true` (así salió en prueba, `VALIDACION_SCRIPT_37.md` §9). Mismas filas de auditoría y 0
+  rotos. Para las personas no cambia nada.
 - **Volver atrás:** `supabase/consultas/deshacer_37.sql`, con el «sí» de Erika: quita ingreso, contraseña y pertenencia de `ce_app`. No
-  borra datos ni el rol.
-- **Detiene el avance:** una columna en `false`, una lectura previa distinta, o la contraseña escrita donde no iba (se cambia antes
-  de seguir).
-- **Cuidado:** quien tenga esa contraseña puede actuar como cualquier persona de la aplicación. Se cuida igual que la llave
-  maestra.
+  borra datos. El rol queda en la lista de la base, sin poder entrar. Si ya hay grupos encendidos, **primero** se apagan.
+- **Detiene el avance:** una columna en `false` o una lectura previa distinta.
 
 ### Paso 5 · El servidor real en Render, apagado
 
-- **Quién:** Erika en el panel; Claude comprueba desde afuera. **Cuánto:** 30 minutos (estimado).
-- **Lectura previa:** pasos 3 y 4 listos, `main` en verde, y en *Billing* la transferencia gastada este mes.
-- **Qué se hace (camino A):** *New* → *Web Service* → repositorio `seguimiento-control-entes-cali/control-entes`.
+- **Quién:** Erika en el panel; Claude comprueba desde afuera. **Cuánto:** 45 minutos (estimado).
+- **Lectura previa:** pasos 3 y 4 listos, `main` en verde, la transferencia gastada este mes en *Billing* y el ingreso a Render protegido
+  con segundo paso de verificación (<https://render.com/docs/login-settings>; si el plan Hobby lo ofrece: por verificar).
+
+**5.1 · Crear el servidor, todavía sin la base.** *New* → *Web Service* → repositorio `seguimiento-control-entes-cali/control-entes`.
 
 | Campo | Valor |
 |---|---|
@@ -169,31 +184,70 @@ Variables. **Ninguna de esta tabla es secreta:**
 | Variable | Valor exacto | Por qué |
 |---|---|---|
 | `CE_ENTORNO` | `produccion` | Cierra `/docs` y exige base en `/salud/lista` |
-| `CE_ORIGENES_PERMITIDOS` | `https://seguimiento-control-entes-cali.github.io` | Solo el sitio publicado; sin `/control-entes` ni barra final |
+| `CE_ORIGENES_PERMITIDOS` | `https://seguimiento-control-entes-cali.github.io` | Solo el sitio publicado; sin `/control-entes` |
 | `CE_SUPABASE_URL` | `https://xnerfqmjgunqddpwpoep.supabase.co` | La base real |
 | `CE_SUPABASE_CLAVE_PUBLICABLE` | El valor de `supabaseAnonKey` en `configuracion.json` (empieza por `sb_publishable_`) | Es pública por diseño |
 | `CE_AUTH_MODO` | `jwks` | Acepta sesiones de ese proyecto y de ningún otro |
-| `CE_ALMACEN_MODO` | `supabase` | Por defecto está apagado: sin esto fallan los PDF y las plantillas |
+| `CE_ALMACEN_MODO` | `supabase` | Por defecto está apagado: sin esto los PDF y las plantillas responden 503 |
 | `CE_FUNCIONES_MODO` | `supabase` | Por defecto está apagado: lo usa el grupo 4 |
 | `CE_PROCESOS` | `1` | Starter tiene 512 MB; dos procesos piden 1 GB (`INSTALACION_SERVIDOR.md` §4.1) |
 | `CE_BD_POOL_MIN` | `1` | Comprueba la conexión al arrancar |
 | `CE_BD_POOL_MAX` | `10` | El valor por defecto, el indicado para 512 MB |
 | `CE_PROXIES_CONFIABLES` | `0` | Cuántos intermediarios pone Render: por verificar (H-12) |
 | `CE_NIVEL_REGISTRO` | `INFO` | El valor por defecto |
-| `PORT` | `8000` | Le dice a Render dónde escucha el servidor |
-| `CE_GRUPOS_API` | **vacía** | Todo apagado |
-| `CE_MONITOR_MODO` | `apagado` | Hasta corregir H-4 |
+| `PORT` | `8000` | Le dice a Render dónde escucha el servidor (si no, espera el 10000) |
+| `CE_GRUPOS_API` | **vacía** | Todo apagado. Si el panel no admite una variable vacía, no se crea: es lo mismo |
+| `CE_MONITOR_MODO` | `apagado` | Hasta corregir y ensayar H-4 |
 
 No escribir `CE_AUTH_EMISOR`, `CE_AUTH_AUDIENCIA` ni `CE_AUTH_JWKS_URL`: los valores por defecto salen de `CE_SUPABASE_URL`
 (`core/auth_config.py:92-99`).
 
-| Secreto | Dónde va | Quién |
-|---|---|---|
-| `CE_BD_URL` | Solo en *Environment* del SERVIDOR REAL | Erika |
+**Alto.** Copiar la dirección que muestra el panel, arriba: es el SERVIDOR REAL. Claude comprueba `/salud` (200, con el commit de
+`main`), `/salud/lista` (**503**, `{"estado":"no_lista","base":"no_configurada"}`: todavía no tiene la base, es lo correcto) y el
+interruptor (`{"grupos":{}}`). Si algo no sale así, no se crea la contraseña.
 
-- **Revisión a mano (por H-3).** Erika confirma, sin mostrar la pantalla ni leer la contraseña, que la cadena dice
-  `ce_app.xnerfqmjgunqddpwpoep`, `:6543` y `sslmode=require`, y que `znyodmfsuqegjhaknggt` (la de prueba) no está en ninguna
-  variable.
+**5.2 · Crear la contraseña y pegarla (Erika sola, todo seguido).**
+
+1. En Supabase, proyecto **control-entes** (la dirección del navegador trae `xnerfqmjgunqddpwpoep`): **Connect** → **Transaction pooler**.
+   Copiar solo el servidor, lo que termina en `.pooler.supabase.com`.
+2. Claude deja este texto en un archivo (no tiene ningún secreto) y le dice a Erika qué escribir en PowerShell para abrirlo
+   (`iex (gc archivo -raw)`). Crea una contraseña nueva y **nunca la muestra**:
+
+   ```powershell
+   & {
+   $servidor = (Read-Host 'Servidor (termina en .pooler.supabase.com)').Trim()
+   if ($servidor -notmatch '^[a-z0-9.-]+\.pooler\.supabase\.com$') { throw 'Ese no es el servidor. Empiece de nuevo.' }
+   $r = [Security.Cryptography.RandomNumberGenerator]::Create()
+   $b = New-Object byte[] 32; $r.GetBytes($b); $clave = -join ($b | ForEach-Object { $_.ToString('x2') })
+   $sal = New-Object byte[] 16; $r.GetBytes($sal)
+   $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($clave, $sal, 4096, [Security.Cryptography.HashAlgorithmName]::SHA256)
+   $h = New-Object Security.Cryptography.HMACSHA256 -ArgumentList (,$kdf.GetBytes(32))
+   $ck = $h.ComputeHash([Text.Encoding]::ASCII.GetBytes('Client Key')); $sk = $h.ComputeHash([Text.Encoding]::ASCII.GetBytes('Server Key'))
+   $st = [Security.Cryptography.SHA256]::Create().ComputeHash($ck)
+   Set-Clipboard ('alter role ce_app password ''SCRAM-SHA-256$4096:' + [Convert]::ToBase64String($sal) + '$' + [Convert]::ToBase64String($st) + ':' + [Convert]::ToBase64String($sk) + ''';')
+   $null = Read-Host 'PASO A copiado. Peguelo en el SQL Editor de control-entes, oprima Run y vuelva. Luego Enter'
+   Set-Clipboard "postgresql://ce_app.xnerfqmjgunqddpwpoep:${clave}@${servidor}:6543/postgres?sslmode=require"
+   $null = Read-Host 'PASO B copiado. Peguelo en Render, control-entes-backend, variable CE_BD_URL, y guarde. Luego Enter'
+   Set-Clipboard 'listo'; 'Terminado. Cierre esta ventana.'
+   }
+   ```
+
+3. **Paso A.** En el SQL Editor del proyecto **control-entes**, consulta nueva, pegar y *Run*. Debe decir «Success. No rows returned». Lo
+   que se pega es la huella, no la contraseña. Borrar el texto y no guardarlo.
+4. **Paso B.** En Render, mirar que arriba diga `control-entes-backend`, **sin «prueba»**. *Environment* → agregar `CE_BD_URL` → pegar →
+   *Save and deploy*.
+5. Volver a PowerShell, Enter, y cerrar la ventana. Si Windows guarda historial del portapapeles (tecla Windows + V), vaciarlo.
+
+La contraseña no queda anotada en ninguna parte, a propósito: si se necesita otra, se repite 5.2 y la anterior deja de servir. La cadena
+**nunca** va a un secreto de GitHub: los flujos de GitHub son de prueba. No usar `GUIA_PRUEBA_REAL_B41.md`, que es la de la base de
+prueba (H-14).
+
+- **Si la cadena se pegó en el servidor de ensayos o en cualquier otro sitio:** borrarla de ahí y repetir 5.2 enseguida. Es grave: ese
+  servidor aceptaría sesiones de prueba sobre la base real (H-3).
+- **Si se canceló a la mitad:** repetir 5.2 desde el principio. Nadie usa todavía el servidor.
+- **Revisión a mano (por H-3).** Erika confirma, sin mostrar la pantalla, que en `control-entes-backend` la cadena dice
+  `ce_app.xnerfqmjgunqddpwpoep`, `:6543` y `sslmode=require`; que `znyodmfsuqegjhaknggt` (la de prueba) no está en ninguna variable; y que
+  en *Events* de `control-entes-backend-prueba` no hay un cambio de variables de hoy.
 - **Resultado esperado** (lo mira Claude, sin sesión):
 
 | Consulta | Respuesta |
@@ -206,23 +260,22 @@ No escribir `CE_AUTH_EMISOR`, `CE_AUTH_AUDIENCIA` ni `CE_AUTH_JWKS_URL`: los val
 | `GET /api/v1/interruptor` con el origen del sitio publicado | Trae `access-control-allow-origin` con ese origen |
 | La misma con otro origen | No lo trae |
 
-- **Qué NO prueba:** que una sesión real funcione. Eso solo se ve al encender el primer grupo (H-6).
+- **Qué NO prueba:** que una sesión real funcione (H-6).
+- **Qué queda abierto desde aquí:** con los grupos apagados la 3.0 no usa el servidor, pero el servidor **sí atiende** a quien le escriba
+  directo con una sesión real válida. No se salta las reglas de la base: son las mismas de hoy. Para cerrarlo del todo hay que suspenderlo.
 - **Volver atrás:** suspender el servicio. Nadie lo usa todavía.
 - **Detiene el avance:** `base` distinto de `ok`, algún grupo encendido o un commit distinto. Si el registro dice «password
-  authentication failed», esperar unos minutos: el pooler puede tardar en tomar la contraseña (`GUIA_PRUEBA_REAL_B41.md` §3).
-
-**Camino B, orden obligatorio:** (1) H-1, H-2 y H-3 unidos; (2) crear el servicio de ensayos y apuntarle la vigilancia; (3) cambiar
-**todas** las variables del servicio actual con *Save only*; (4) desplegar una sola vez. Nunca una variable a la vez con
-despliegue: quedaría un rato con la base de un proyecto y las sesiones del otro. **Para volver atrás,** hay que tener anotados
-los valores anteriores y la cadena de prueba, que Erika tendría que escribir otra vez.
+  authentication failed», esperar unos minutos y *Manual Deploy* → *Deploy latest commit*: el pooler puede tardar en tomar la
+  contraseña (`GUIA_PRUEBA_REAL_B41.md` §3).
 
 ### Paso 6 · Publicar la 3.0 con la dirección del servidor y todo apagado
 
 - **Quién:** Claude, con el «sí» de Erika. **Cuánto:** el programa espera hasta 20 minutos.
 - **Lectura previa:** los resultados del paso 5, otra vez. Anotar el commit que está publicado hoy.
 - **Qué se hace:**
-  1. PR que agrega **una línea** a `configuracion.json`: `"backendUrl": "https://control-entes-backend.onrender.com"`, sin barra final.
-     Lo valida otro agente.
+  1. PR que agrega a `configuracion.json` la línea `"backendUrl": "<SERVIDOR REAL>"`: la dirección **copiada del panel** de Render, no de
+     esta guía, sin barra final. Lo valida otro agente, que comprueba que esa dirección responde `/salud` con el commit del paso 5. Erika
+     confirma que es la misma que ve en su panel. Es la revisión más importante de toda la guía (H-15).
   2. Desde una copia limpia de `main`: `node scripts/publicar-pages.mjs`.
 - **Resultado esperado:** «PUBLICADO Y VERIFICADO». Además, a mano, porque el programa no lo revisa (H-9):
   - lo publicado en `/v3/` contiene la dirección del servidor real y no contiene `backend-prueba`;
@@ -232,6 +285,9 @@ los valores anteriores y la cadena de prueba, que Erika tendría que escribir ot
   con Supabase.
 - **Detiene el avance:** error de CORS en el navegador, la aplicación más lenta al abrir, o peticiones de datos al servidor con
   todo apagado.
+- **Desde aquí el servicio `control-entes-backend` no se borra nunca** mientras la aplicación publicada tenga su dirección: esa
+  dirección no se recupera y no hay garantía de que nadie más la tome (H-15). Para parar se usa *Suspend*. Para retirarlo: quitar la línea,
+  publicar, esperar unos días y solo entonces borrar.
 - **Dejarlo así al menos un día hábil.** Quien no haya recargado sigue con la versión anterior, directo a Supabase.
 
 ---
@@ -244,29 +300,41 @@ los valores anteriores y la cadena de prueba, que Erika tendría que escribir ot
 2. **Erika** da el «sí» de ese día. Sin respuesta no se enciende.
 3. **Erika** cambia `CE_GRUPOS_API` al valor exacto de la tabla → *Save and deploy*. Esa opción no vuelve a construir
    (<https://render.com/docs/configure-environment-variables>).
-4. **Claude** comprueba otra vez las tres direcciones: deben aparecer **solo** los grupos esperados.
-5. **Erika** entra, abre las pantallas del grupo y mira *Configuración → Salud del sistema*. Es la primera prueba con una sesión
-   real: va **antes** de que entre la mayoría.
+4. **Claude** comprueba otra vez las tres direcciones: deben aparecer **solo** los grupos esperados y el
+   commit del paso 5 (con *Auto-Deploy* en Off puede ir detrás de `main`: es lo esperado).
+5. **Erika** recarga la aplicación, abre las pantallas del grupo y mira *Configuración → Salud del sistema*. Va **antes** de que entre la
+   mayoría. Si ve «La cuenta no tiene perfil» o «Su rol no tiene permiso» donde antes entraba, se apaga de inmediato.
 6. Se mira el registro de Render a los 15 minutos, a la hora, al mediodía y a las 5:00 p. m.
 
 Cuánto tarda: unos 15 minutos de Erika (estimado) y el día de uso.
 
 | Paso | Día | `CE_GRUPOS_API` (copiar completo) | Al encender, probar |
 |---|---|---|---|
-| 7 · Lectura | 1 | `lectura:completo` | Directorio, Histórico, Auditoría, Actividad y Cruces; un contacto que de verdad haya que corregir |
-| 8 · Requerimientos | 2 | `lectura:completo,requerimientos:completo` | Abrir la lista; el primer cierre real con PDF queda una vez y el PDF abre |
+| 7 · Lectura | 1 | `lectura:solo_lectura` | Directorio, Histórico, Auditoría, Actividad y Cruces |
+| 8 · Requerimientos | 2 | `lectura:completo,requerimientos:completo` | Un contacto que de verdad haya que corregir; abrir la lista; el primer cierre real con PDF queda una vez y el PDF abre |
 | 9 · Planes | 3 | `lectura:completo,requerimientos:completo,planes:completo` | Abrir un plan; el primer avance real queda una vez; un documento descarga |
 | 10 · Sistema y cuentas | 4 | `lectura:completo,requerimientos:completo,planes:completo,sistema_cuentas:completo` | Abrir Configuración y Gestión de cuentas |
 
-- **Opción más prudente para el paso 7, que decide Erika:** `lectura:solo_lectura`. El servidor solo lee, y lo que se guarda en esas
-  pantallas sigue directo a Supabase. Importa porque el grupo «lectura» también guarda: entes, dependencias, contactos, Excel del
-  histórico, notificaciones, temas y revisiones (P-24). El día 2 pasaría a `lectura:completo,requerimientos:completo`.
+- **Por qué el día 1 es `solo_lectura`.** Es la primera vez que una sesión real pasa por el servidor: ese día solo lee, y lo que se guarda
+  sigue directo a Supabase. El grupo «lectura» también guarda (entes, dependencias, contactos, Excel del histórico, notificaciones,
+  temas y revisiones, P-24); eso se enciende el día 2.
 - **Cuánto tarda en llegar:** la 3.0 vuelve a leer el interruptor cada 60 segundos (`frontend/src/datos/api/interruptor.ts:38`), más lo
   que tarde el despliegue (por medir en el paso 7).
 - **Si la variable queda mal escrita,** el servidor nuevo no arranca y Render mantiene el anterior
   (`GUIA_RENDER_DESPLIEGUE_EN_VERDE.md`): no se cae nada, pero el grupo no enciende.
+- **No hay vuelta atrás para lo que ya se guardó.** Apagar un grupo cambia el camino, no deshace registros, y la auditoría no se borra. Por
+  eso ningún grupo se enciende sin la copia de la noche anterior. Restaurar esa copia reemplaza **toda** la base y pierde lo del día:
+  es el último recurso y pide el «sí» de Erika.
 - **No crear datos falsos en la base real.** Las escrituras se comprueban con el primer caso verdadero del día.
-- **En el paso 10 no probar** con claves temporales, invitaciones ni correos: son acciones reales.
+- **En el paso 10 no probar** con claves temporales, invitaciones ni correos: son acciones reales, y un correo enviado no se recoge.
+
+### Paso 11 · Cerrar (viernes 8-ene)
+
+- **Claude** entrega el informe del día 4, vigila ese día completo y dice si se cierra la conexión.
+- **Erika,** solo si todo está bien: en `control-entes-backend-prueba` (el de ensayos), pasar el plan a gratuito. Si el panel no lo
+  permite, sección 1.1. **Volver atrás:** pasarlo otra vez a Starter.
+- *Auto-Deploy* del SERVIDOR REAL sigue en **Off**: cada versión nueva se prueba primero en el de ensayos y se pasa al real con *Manual
+  Deploy* → *Deploy latest commit*, fuera de las horas de trabajo.
 
 ### Cómo se vuelve atrás
 
@@ -274,31 +342,33 @@ Cuánto tarda: unos 15 minutos de Erika (estimado) y el día de uso.
 |---|---|---|
 | Un grupo falla | Quitarlo de `CE_GRUPOS_API` → *Save and deploy* | El despliegue (por medir) + hasta 60 s por pestaña |
 | Todo va mal | Dejar `CE_GRUPOS_API` vacía, o *Suspend* | Igual. Suspendido, cada pestaña vuelve sola en su siguiente operación |
-| El servidor se cae | Nada: cada pestaña vuelve a Supabase y no reintenta ese módulo en 5 minutos (`interruptor.ts:40`) | Inmediato si rechaza la conexión; hasta 15 s en una lectura si se queda mudo (`cliente.ts:89`) |
+| El servidor se cae | Nada: cada pestaña vuelve a Supabase y no reintenta ese módulo en 5 minutos (`interruptor.ts:40`) | Inmediato si rechaza la conexión; si se queda mudo, hasta 15 s en una lectura y hasta 120 s al guardar (`cliente.ts:89-90`) |
 | Se perdió la respuesta de algo que se estaba guardando | La persona ve «No se pudo confirmar». **Revisar si quedó** antes de repetir | — |
-| La versión nueva del servidor es mala | *Rollback* en Render. Apaga el Auto-Deploy | Por medir |
+| La versión nueva del servidor es mala | Primero dejar `CE_GRUPOS_API` vacía; después, un PR que deshaga el cambio y *Deploy latest commit*. **No usar *Rollback*:** también devuelve las variables de ese día, y un grupo apagado puede volver encendido (<https://render.com/docs/rollbacks>) | El despliegue (por medir) |
+| Alguien pudo ver la contraseña o la cadena | Dejar `CE_GRUPOS_API` vacía y repetir 5.2: la contraseña anterior deja de servir. Si Erika no puede en ese momento o hay sospecha de que alguien ya entró, Claude ejecuta `deshacer_37.sql` con su «sí»: además intenta cerrar las conexiones abiertas | Unos minutos |
 
 **Lo que no vuelve solo:** las respuestas 403, 409, 429 y el 404 de un registro se muestran como error; la 3.0 no las repite en Supabase
 (`frontend/src/datos/api/cliente.ts:117-135`). Es correcto cuando es una regla, y malo si el servidor está mal configurado. Por eso la
-prueba de Erika va temprano.
+prueba de Erika va temprano y el día 1 solo lee.
 
 **Qué detiene el avance al grupo siguiente:** cualquier caso de la columna «apagar» de la sección 5, un error sin explicar, la
 auditoría sin verificar, el informe sin entregar o la falta del «sí». Se repite el día; no se encienden dos juntos para recuperar.
 
 ---
 
-## 4. Los flujos de GitHub: que ninguno toque la base real
+## 4. Los flujos de GitHub: que ninguno use el servidor real
 
 | Flujo | Hoy | Al conectar |
 |---|---|---|
-| `backend-carga.yml`, parte `render` | Lista cerrada con un nombre: `control-entes-backend-prueba` (`backend/tests/carga/guardas.py:83`) | **Camino A:** sin cambios; `control-entes-backend` ya se rechaza (`:112-115`). **Camino B:** quitar ese nombre **antes** de cambiar la base, agregar el de ensayos y cambiar `backend-carga.yml:63` |
+| `backend-carga.yml`, parte `render` | Lista cerrada con un nombre: `control-entes-backend-prueba` (`backend/tests/carga/guardas.py:83`) | Sin cambios: `control-entes-backend` ya se rechaza (`:112-115`) |
 | `backend-carga.yml`, parte `real` | Secreto `CE_PRUEBA_BD_URL`, con guarda contra el proyecto real | No se toca. Nunca poner ahí la cadena real |
-| `e2e-app-real.yml` | Base de prueba fija (`:41`) y servidor dentro de GitHub; no usa Render | No se toca. Gasta cuota: ver sección 7 |
+| `e2e-app-real.yml` | Base de prueba fija (`:41`) y servidor dentro de GitHub; no usa Render. Tiene horario (`:24-25`) | Desactivado entre el paso 2 y el paso 11, por la cuota |
 | `e2e-app-real-local.yml` | Supabase local, con cortafuegos | No se toca. Es el que se usa por defecto |
 | `backend-prueba-real.yml` | Base de prueba, doble guarda | No se toca |
-| `render-al-dia.yml` | Vigila un solo servidor (`scripts/render-al-dia.mjs:23`) | Vigilar los dos (H-8). El gratuito se duerme a los 15 minutos y tarda cerca de uno en despertar (<https://render.com/docs/free>); el programa intenta 3 veces con 30 s de espera: por verificar que alcance |
+| `render-al-dia.yml` | Vigila un solo servidor, el de ensayos (`scripts/render-al-dia.mjs:23`) | Vigilar los dos (H-8). El gratuito se duerme a los 15 minutos y tarda cerca de uno en despertar (<https://render.com/docs/free>); el programa intenta 3 veces con 30 s de espera: por verificar que alcance |
 | `publicar.yml` | Sin servidor propio | Lee `backendUrl` (`:80-87`) y la guarda revisa la combinación |
-| `scripts/ensayo-conexion-local.mjs` (no es un flujo) | Servidor de prueba (`:23`) | Camino A: sin cambios. Camino B: cambiar la dirección (H-11) |
+| `mantener-activo.yml` y `copia-externa.yml` | **Estos sí tocan la base real**, desde antes: una consulta pequeña dos veces al día y la copia de los lunes | No se tocan ni usan el servidor. Gastan algo de cuota |
+| `scripts/ensayo-conexion-local.mjs` (no es un flujo) | Servidor de prueba (`:23`) | Sin cambios |
 
 **Segunda barrera que ya existe:** la carga contra Render usa solo sesiones de `control-entes-prueba`, solo lee, y se detiene con el
 primer 401 (`backend/tests/carga/render.py`). El servidor real no acepta esas sesiones. Es una red de respaldo, no un permiso.
@@ -330,7 +400,8 @@ Umbrales **propuestos** (P-23 sigue abierta). Parten de `B53_MONITOR_Y_APAGADO.m
 | Transferencia de Render | Panel, *Billing* | Según la sección 7 | 4 GB | 5 GB: empieza a cobrar; no apaga la aplicación |
 
 **Quién mira:** sin monitor, **nadie recibe una alerta automática**. Claude lee la base (solo lectura) y lo público del servidor; el
-registro y las métricas de Render los abre Erika, o Claude si el navegador está conectado ese día. Lo que no se pudo leer se
+registro y las métricas de Render los abre Erika, o Claude si el navegador está conectado ese día. Claude **no** abre *Environment* del SERVIDOR REAL:
+ahí está la cadena. Lo que no se pudo leer se
 escribe «por verificar», y con eso no se enciende otro grupo.
 
 Consulta de solo lectura para el informe:
@@ -352,86 +423,97 @@ admite 20 por persona cada hora (`supabase/17_respaldos_y_monitoreo.sql`, `regis
 
 ---
 
-## 6. Huecos del código
+## 6. Huecos
 
-Encontrados leyendo el código hoy. **No se corrigieron.** Ninguno afecta la aplicación publicada: hoy no usa el servidor.
+Encontrados leyendo el código el 20-dic-2026 y revisados uno por uno en la validación. Ninguno afecta la aplicación publicada: hoy no usa
+el servidor. «En corrección» = rama `fix/huecos-conexion`.
 
 ### Gravedad alta
 
-**H-1 · No se puede publicar con la base real si la dirección dice `backend-prueba`.**
-`frontend/guarda-construccion.ts:19` y `:45-49`. Es una protección correcta, pero se apoya en el nombre. Con el camino B la construcción
-se detiene en el paso 6.
-*Propuesta:* camino A, sin tocar nada. Con el camino B: lista explícita «dirección → base» en un solo archivo, usada por la guarda, la
-carga, la vigilancia y el ensayo. No borrar la marca sin reemplazo.
+**H-15 · La dirección del servidor puede terminar siendo de otra persona.** La 3.0 envía la sesión de cada usuario a la dirección de
+`backendUrl` (`frontend/src/datos/api/cliente.ts:167`). Dos formas de llegar ahí: escribir `control-entes-backend.onrender.com` cuando
+Render dio otra porque el nombre estaba tomado, o borrar después el servicio. Según respuestas antiguas
+del foro de Render, una dirección borrada no se vuelve a entregar; la documentación no lo garantiza. A ese servidor ajeno le
+bastaría responder el interruptor para recibir sesiones válidas de la base real. La guarda de construcción no lo detecta: solo busca
+`backend-prueba` (`frontend/guarda-construccion.ts:45-49`).
+*Qué se hace:* copiar la dirección del panel, la revisión del paso 6 y no borrar el servicio. *Propuesta:* escribir la dirección real en
+la guarda, en una lista cerrada, cuando exista.
 
-**H-2 · La prueba de carga seguiría permitida contra el servidor que pase a la base real.**
-`backend/tests/carga/guardas.py:75` y `:83`; `.github/workflows/backend-carga.yml:63`. Solo con el camino B. El 401 detendría la corrida,
-pero la primera barrera quedaría abierta.
-*Propuesta:* quitar el nombre antes del cambio. Además, que `/salud` diga el entorno y la carga exija `prueba`.
+**H-3 · El servidor arranca aunque la base, el proyecto y el entorno no coincidan. En corrección.**
+`backend/src/control_entes/core/config.py:213-258` revisa cada variable por separado. Tres cruces posibles:
 
-**H-3 · El servidor arranca aunque la base, el proyecto y el entorno no coincidan.**
-`backend/src/control_entes/core/config.py:213-258` revisa cada variable por separado. Dos cruces posibles:
-
-- sesiones reales con la base de prueba: las cuentas no existen allí, sale 403 (`core/permisos.py:161-162`) y la 3.0 **no vuelve a
-  Supabase** (`cliente.ts:117-135`). `/salud/lista` diría «ok»;
-- `CE_ENTORNO=prueba` con la base real: arranca, con las reglas menos estrictas.
+- **el peor: sesiones de prueba con la base real** (la cadena real pegada en el servidor de ensayos). Normalmente esas cuentas no existen
+  en la base real y sale 403. Pero el servidor le cree al número de usuario que trae la sesión: quien administre el proyecto de prueba
+  podría crear allí una cuenta con el número de una persona real y entrar como ella;
+- sesiones reales con la base de prueba: sale 403 (`core/permisos.py:161-162`) y la 3.0 **no vuelve a Supabase** (`cliente.ts:117-135`).
+  `/salud/lista` diría «ok»;
+- `CE_ENTORNO=prueba` con la base real: arranca, con reglas menos estrictas.
 
 *Propuesta:* al arrancar, comparar el proyecto del usuario de `CE_BD_URL` (`ce_app.<proyecto>`) con el de `CE_SUPABASE_URL`, y exigir
 `produccion` si y solo si es el proyecto real. Mensaje sin mostrar la cadena.
 
-**H-4 · El monitor no se puede usar en Render.**
-Para encender un grupo hay que correr una orden dentro del servidor (`B53_MONITOR_Y_APAGADO.md` §6). La imagen usa un usuario sin consola ni
-carpeta propia (`backend/Dockerfile`, `--no-create-home --shell /usr/sbin/nologin`), y Render pide las dos cosas
+**H-4 · El monitor no se puede usar en Render. En corrección.**
+Para encender un grupo hay que correr una orden dentro del servidor (`B53_MONITOR_Y_APAGADO.md` §6). La imagen usa un usuario sin consola
+ni carpeta propia (`backend/Dockerfile`, `--no-create-home --shell /usr/sbin/nologin`), y Render pide las dos cosas
 (<https://render.com/docs/ssh>). Con el monitor encendido, todo quedaría apagado sin forma de encenderlo. Sin monitor, no hay apagado
-automático ni alerta. Además, sin disco de pago los archivos se pierden en cada despliegue o reinicio
-(<https://render.com/docs/disks>), y el monitor amanece con todo apagado.
-*Propuesta:* dar consola y carpeta `~/.ssh` (permisos 0700) a ese usuario, y ensayar con `CE_MONITOR_DIRECTORIO=/tmp` (por verificar). Es
-aceptable perderlo: un reinicio deja todo en Supabase. El ensayo va en un servicio **de pago**, porque el gratuito no tiene consola.
-La alternativa, encender por una dirección protegida, abre una puerta nueva y no se recomienda.
+automático ni alerta. Además, sin disco de pago los archivos se pierden en cada despliegue (<https://render.com/docs/disks>).
+*Propuesta:* dar consola y carpeta `~/.ssh` (permisos 0700) a ese usuario, y ensayar con `CE_MONITOR_DIRECTORIO=/tmp` en un servicio **de
+pago**, porque el gratuito no tiene consola. Hay que entrar a la copia que está atendiendo: las consolas «efímeras» de Render abren
+**otra** copia, y una orden dada allí no cambia nada. Que la consola del panel pida lo mismo que SSH: por verificar, la página no lo
+separa.
 
 ### Gravedad media
 
-**H-5 · Un cambio en `backend/` se despliega solo en el servidor real** si se copia la configuración actual («After CI Checks Pass»,
-`GUIA_RENDER_DESPLIEGUE_EN_VERDE.md`). Una unión cualquiera reiniciaría el servidor en horas de trabajo.
-*Propuesta:* *Auto-Deploy: Off* hasta cerrar el grupo 4 y desplegar a mano con *Deploy latest commit*. Si la vigilancia diaria ya mira
-ese servidor, avisará que está atrás: es lo esperado.
+**H-5 · Un cambio en `backend/` se despliega solo** si se copia la configuración del servicio de ensayos («After CI Checks Pass»).
+*Resuelto en la guía* con *Auto-Deploy: Off* en el SERVIDOR REAL. Además protege la cadena: el código nuevo no corre junto a ella hasta
+que alguien lo despliega.
 
-**H-6 · No hay forma de encender para una sola persona.** `core/config.py:69-78` y `main.py:163-170`: el interruptor es igual para todos. Y el
-servidor real no admite una 3.0 local (`core/config.py:391-406`). La primera sesión real se prueba con todos dentro.
-*Propuesta:* encender temprano (sección 3) o agregar un modo de ensayo por pestaña para cuentas escogidas. Lo segundo es trabajo nuevo.
+**H-6 · No hay forma de encender para una sola persona.** `core/config.py:69-78` y `main.py:163-170`: el interruptor es igual para todos.
+Y el servidor real no admite una 3.0 local (`core/config.py:391-406`). Pero **sí** se puede probar antes una sesión real: los grupos
+apagados solo los mira la 3.0, y el servidor responde igual.
+*Propuesta:* un programa pequeño que Erika corra en su equipo entre los pasos 5 y 7: ella escribe su clave y su código, el programa pide
+`/api/v1/identidad/yo`, muestra solo el resultado y cierra la sesión. Trabajo nuevo, por encargar. Sin él, la primera sesión real se ve
+en el paso 7, en `solo_lectura`.
 
-**H-7 · La conexión a la base puede ir sin cifrar y nadie lo nota.** `core/config.py:99` y `:256-258` aceptan la cadena sin `sslmode`, y
-`core/bd.py` (`crear_pool`) no lo exige. El flujo de prueba sí lo hace; el servidor no.
-*Propuesta:* en `produccion`, no arrancar sin `sslmode=require` o más estricto.
+**H-8 · La vigilancia diaria mira un solo servidor y solo el commit. En corrección.** `scripts/render-al-dia.mjs:23` y `:51`. No mira
+`/salud/lista` ni los grupos encendidos. El control de salud de Render tampoco ve la base: `/salud` no la consulta (`main.py:95-98`).
 
-**H-8 · La vigilancia diaria mira un solo servidor y solo el commit.** `scripts/render-al-dia.mjs:23` y `:51`. No mira `/salud/lista` ni los
-grupos encendidos. El control de salud de Render tampoco ve la base: `/salud` no la consulta (`main.py:95-98`), así que Render seguiría
-mostrando «vivo» con la base caída.
-*Propuesta:* revisar los dos servidores, la base y que los grupos encendidos sean los esperados.
-
-**H-9 · Publicar no comprueba la conexión.** `scripts/publicar-pages.mjs:1-10` revisa versión y archivos, no la dirección del servidor, el
-permiso de origen ni el interruptor. Además, una dirección mal escrita deja el servidor desactivado sin avisar
+**H-9 · Publicar no comprueba la conexión. En corrección.** `scripts/publicar-pages.mjs:1-10` revisa versión y archivos, no la dirección
+del servidor, el permiso de origen ni el interruptor. Además, una dirección mal escrita deja el servidor desactivado sin avisar
 (`frontend/src/config/entorno.ts:32-36`); `publicar.yml:80-87` solo mira que empiece por `https://`.
-*Propuesta:* agregar esas tres comprobaciones y rechazar la dirección inválida al construir.
 
-**H-10 · 512 MB puede no alcanzar con el tiempo.** El histórico completo de supervisión es una sola respuesta. Con 100 veces los datos de hoy,
-un proceso llega a unos 390 MB (`RENDIMIENTO_X100.md` §4). La memoria en Render **no se ha medido**.
-*Propuesta:* mirar *Metrics* el primer día; un proceso, no dos.
+**H-16 · La cuenta de Render queda como llave de la base real.** Quien entre a ella lee `CE_BD_URL` en *Environment* y puede actuar como
+cualquier persona de la aplicación. También podría quien logre desplegar código propio desde `main`, que hoy los administradores pueden
+cambiar sin revisión (F-2).
+*Qué se hace:* segundo paso de verificación en Render y en el correo con que se entra, nadie más en esa cuenta, y *Auto-Deploy* en Off.
+
+**H-17 · *Rollback* devuelve también las variables** (<https://render.com/docs/rollbacks>). Encender o apagar un grupo es un despliegue:
+volver a uno anterior trae los grupos **y la cadena** de ese momento. *Resuelto en la guía:* no se usa.
 
 ### Gravedad baja
 
-- **H-11 · El ensayo local apunta por defecto al servidor actual** (`scripts/ensayo-conexion-local.mjs:23`). Con el camino B ensayaría contra
-  el servidor real, que rechazaría la sesión. *Propuesta:* cambiarlo en el mismo PR que H-1.
-- **H-12 · Detrás de Render, quienes no tienen sesión pueden compartir un solo tope** (`CE_PROXIES_CONFIABLES=0`). Con sesión válida se cuenta por
-  persona, y el interruptor no cuenta (`core/limite_peticiones.py:8-15`). *Propuesta:* medir cuántos intermediarios hay antes de
-  cambiarlo; un número de más permite falsear la dirección.
-- **H-13 · Si se une el PR #168 (política de contenido),** tiene que permitir la dirección del servidor. Si no, el navegador bloquea las
-  peticiones y la 3.0 queda en Supabase.
-- **H-14 · La guía de la contraseña dice «solo prueba»** (`GUIA_PRUEBA_REAL_B41.md:3`). *Propuesta:* una versión para la base real, para no cambiar el
-  proyecto de memoria.
+- **H-7 · El servidor acepta la cadena sin `sslmode`. En corrección.** `core/config.py:99` y `:256-258`; `core/bd.py` (`crear_pool`) no lo
+  exige. Sin ese dato la librería intenta cifrar y solo va en claro si el otro lado no cifra, así que no es lo normal. La cadena de 5.2 lo
+  trae. Ojo: `require` cifra, pero no comprueba el certificado.
+- **H-10 · La memoria en Render no se ha medido.** Con 100 veces los datos de hoy un proceso llega a unos 390 MB de 512
+  (`RENDIMIENTO_X100.md` §4): no es un riesgo de estos días. Con los de 5 años el límite fue otro, probablemente la CPU
+  (`PRUEBA_CARGA_B44.md` §12.1). Mirar *Metrics* el primer día.
+- **H-12 · Detrás de Render, quienes no tienen sesión pueden compartir un solo tope. En corrección** (`CE_PROXIES_CONFIABLES=0`). Con sesión
+  válida se cuenta por persona, el interruptor no cuenta (`core/limite_peticiones.py:8-15`) y el ingreso no pasa por el servidor: casi
+  no se notaría. Un número de más permite falsear la dirección; medir antes de cambiarlo.
+- **H-14 · La guía de la contraseña era solo de prueba** (`GUIA_PRUEBA_REAL_B41.md:3`) y terminaba guardando la cadena en GitHub.
+  *Resuelto:* el paso 5.2 la reemplaza.
 
-**Revisado y sin hueco:** origen permitido exacto; las respuestas del servidor no se guardan en el navegador (`cache: 'no-store'`, sin
-reglas de guardado para otros sitios); el interruptor sin respuesta deja todo apagado; L-54 no estorba, porque la base sigue siendo
+### No aplican
+
+- **H-1 y H-2** (la guarda de construcción y la prueba de carga se guían por `backend-prueba`) y **H-11** (el ensayo local apunta a ese
+  servidor): eran ciertos solo si el servicio actual pasaba a la base real. Con el servicio nuevo, esas protecciones trabajan a favor.
+- **H-13** (la política de contenido del PR #168 bloquearía el servidor): no es un hueco. Esa rama ya agrega `backendUrl` a las direcciones
+  permitidas y lo prueba (`frontend/pruebas/csp.test.ts`). Si se une, se repite la revisión del paso 6.
+
+**Revisado y sin hueco:** origen permitido exacto; las respuestas del servidor no se guardan en el navegador (`cache: 'no-store'`); el
+interruptor sin respuesta deja todo apagado; el servidor no arranca si la cadena es de `postgres` o de otro rol con privilegios
+(`core/bd.py:66-71`) ni si alguien pone una clave secreta (`core/config.py:409-431`); L-54 no estorba, porque la base sigue siendo
 `*.supabase.co`.
 
 ---
@@ -473,8 +555,9 @@ externa semanal. No se encontró su medida en los documentos leídos.
 minutos** (cálculo de `PRUEBA_CARGA_B44.md` §4.3). Por eso no se lanza ninguna durante la conexión.
 
 **Render también cobra por esto.** El plan Hobby incluye 5 GB de salida al mes; después, 0,15 USD por GB si hay tarjeta
-(<https://render.com/docs/outbound-bandwidth>, leído hoy). Con 80 personas alcanza; con 240 queda cerca del límite. Ver en *Billing* lo que
-ya gastaron las cargas de diciembre.
+(<https://render.com/docs/outbound-bandwidth>). Sin tarjeta, apaga los servicios hasta el mes siguiente. Es para **toda** la cuenta: el
+servidor real y el de ensayos suman. Render comprime las respuestas (visto el 20-dic-2026: `content-encoding: br`), así que debería salir
+menos que en las tablas; cuánto menos, por medir. Ver en *Billing* lo que ya gastaron las cargas de diciembre.
 
 ---
 
@@ -484,16 +567,17 @@ ya gastaron las cargas de diciembre.
 |---|---|
 | Si la cuota se reinició y si ya se usó el periodo de gracia | Paso 1 |
 | Robot con servidor propio contra `control-entes-prueba`, después de la corrección | Paso 2 |
-| Servidor del pooler de la base real y su límite de conexiones | Pasos 4 y 5 |
-| Si Render deja bajar un servicio de Starter a gratuito; cuánto cobra los días con dos | Antes del paso 5 |
-| Si la dirección de un servicio de Render cambia al renombrarlo (lo que se halló es antiguo) | Antes del paso 5 |
+| Servidor del pooler de la base real y su límite de conexiones | Paso 5 |
+| Si Render deja bajar un servicio de Starter a gratuito | Paso 11 |
+| Cuánto cobra los días con dos servicios de pago | Antes del paso 5 |
+| Si el plan Hobby de Render ofrece el segundo paso de verificación | Antes del paso 5 |
+| Si el panel admite una variable vacía | Paso 5 |
 | Cuántos procesos y cuánta memoria usa hoy el servidor de prueba | *Metrics*, antes del paso 5 |
 | Que el servidor acepte una sesión **de la base real** (con sesiones de prueba ya se vio, `PRUEBA_CARGA_B44.md` §12) | Paso 7 |
 | Cuánto tarda un cambio de `CE_GRUPOS_API` de punta a punta | Paso 7 |
 | Si la consola de Render recibe las variables del servicio | Ensayo del monitor |
-| Si el gratuito despierta a tiempo para la vigilancia diaria | Después del paso 5 |
-| Umbrales y quién recibe el aviso (P-23); lectura completa o solo lectura (P-24); quién hace el informe (P-25) | Erika, antes del paso 7 |
-| Quién vigila el primer día hábil después del grupo 4 | Erika, antes del paso 10 |
+| Si el gratuito despierta a tiempo para la vigilancia diaria | Después del paso 11 |
+| Umbrales y quién recibe el aviso (P-23); quién hace el informe si Claude no está (P-25) | Antes del paso 7 |
 
 ## 9. Registro de la ejecución (se llena ese día)
 
@@ -509,3 +593,4 @@ ya gastaron las cargas de diciembre.
 | 8 | | | | |
 | 9 | | | | |
 | 10 | | | | |
+| 11 | | | | |
