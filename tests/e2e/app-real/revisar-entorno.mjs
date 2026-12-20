@@ -1,6 +1,6 @@
 /* Revisiones del flujo .github/workflows/e2e-app-real.yml antes de abrir el navegador (sin mostrar ningún valor):
      node tests/e2e/app-real/revisar-entorno.mjs                 secretos y variables completos + solo control-entes-prueba
-     node tests/e2e/app-real/revisar-entorno.mjs --sin-secretos  solo la base, la clave publicable y la app local
+     node tests/e2e/app-real/revisar-entorno.mjs --sin-secretos  solo la base, la clave publicable, la app y el backend local
      node tests/e2e/app-real/revisar-entorno.mjs --salida <dir>  la 3.0 construida no trae la dirección de producción
    Sale con 1 y un mensaje claro si algo falta o apunta a producción. */
 import { revisarSalida } from '../../../scripts/ensayo-conexion-local.mjs';
@@ -21,7 +21,7 @@ try {
       }
     }
     const c = revisarConfiguracion(process.env);
-    console.log(`Base: ${c.url} (control-entes-prueba) · app: ${c.app} · dependencia: ${c.dependencia}${args[0] === '--sin-secretos' ? '' : ' · secretos completos'}.`);
+    console.log(`Base: ${c.url} (control-entes-prueba) · app: ${c.app} · dependencia: ${c.dependencia}${c.backend ? ` · CON BACKEND en ${c.backend}` : ' · sin backend'}${args[0] === '--sin-secretos' ? '' : ' · secretos completos'}.`);
   }
 } catch (e) {
   console.log(`::error title=Detenido::${e.message}`);
