@@ -53,10 +53,13 @@ describe('3.0 · Histórico de radicados (demo)', () => {
     expect(pedir.mock.calls.length).toBeGreaterThan(veces);
     // en otra pestaña entró otra persona: esta pasa directo de una cuenta a la otra, sin la pantalla de ingreso
     const otras = pedir.mock.calls.length;
+    escribir(/^Buscar/, 'lo que buscaba la otra persona');
     await datos.auth.salir();
     await datos.auth.ingresar('despacho.demo@cali.gov.co', 'demo');
     await cliente.invalidateQueries({ queryKey: ['perfil'] });
     await vi.waitFor(() => expect(pedir.mock.calls.length).toBeGreaterThan(otras));
+    await screen.findByText(/registros · corte de datos/);
+    expect((screen.getByLabelText(/^Buscar/) as HTMLInputElement).value).toBe('');
   });
 
   it('supervisión: ve los 2.568 radicados de 100 en 100, filtra y abre el detalle', async () => {
