@@ -34,10 +34,10 @@ preparación se detiene (`planDeInstalacion`).
 ## 3. Cómo se garantiza que no toca los proyectos reales
 
 1. **Destino explícito.** Solo con `CE_E2E_DESTINO=local` se acepta una Supabase local, y entonces **todo** (Supabase, la
-   app y el backend) debe estar en `127.0.0.1` o `localhost`. Sin esa variable, el robot acepta lo mismo que antes: solo
+   app y el backend) debe estar en `127.0.0.1`. Sin esa variable, el robot acepta lo mismo que antes: solo
    `control-entes-prueba`. Producción se rechaza siempre.
 2. **No se puede publicar por error.** `frontend/guarda-construccion.ts` exige `VITE_SUPABASE_LOCAL=si` para construir con
-   una dirección local y revisa que lo construido no nombre producción ni prueba. `publicar.yml` no pone esa variable. El
+   una dirección local (`127.0.0.1` o `localhost`) y revisa que lo construido no nombre producción ni prueba. `publicar.yml` no pone esa variable. El
    backend acepta la dirección local solo con `CE_ENTORNO` `desarrollo` o `prueba`.
 3. **Cortafuegos** (`tests/e2e/app-real/cortafuegos.mjs`). Antes de instalar nada se ponen reglas de `iptables` que cortan
    y **cuentan** las consultas DNS y los saludos TLS hacia `*.supabase.co` y `*.onrender.com`, y las consultas DNS del pooler
