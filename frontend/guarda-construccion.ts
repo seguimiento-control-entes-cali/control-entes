@@ -64,9 +64,13 @@ export function revisarCombinacion(env: Variables): string[] {
     );
   if (usaBaseLocal(env)) {
     if (texto(env.VITE_SUPABASE_LOCAL) !== 'si')
-      errores.push('VITE_SUPABASE_URL es local: solo para pruebas, con VITE_SUPABASE_LOCAL=si (nunca se publica).');
+      errores.push(
+        'VITE_SUPABASE_URL es local: solo para pruebas, con VITE_SUPABASE_LOCAL=si (nunca se publica).'
+      );
     if (backend && !esLocal(backend))
-      errores.push('Con una Supabase local, el backend también debe ser local (http://127.0.0.1 o localhost).');
+      errores.push(
+        'Con una Supabase local, el backend también debe ser local (http://127.0.0.1 o localhost).'
+      );
   }
   return errores;
 }

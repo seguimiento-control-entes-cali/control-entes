@@ -234,7 +234,8 @@ class Config:
         local = entorno_txt in ("desarrollo", "prueba") and _URL_SUPABASE_LOCAL.match(supabase_url)
         if supabase_url and not _URL_SUPABASE.match(supabase_url) and not local:
             problemas.append(
-                f"{VAR_SUPABASE_URL} debe ser https://<proyecto>.supabase.co (http://localhost solo fuera de producción)"
+                f"{VAR_SUPABASE_URL} debe ser https://<proyecto>.supabase.co "
+                "(http://localhost solo fuera de producción)"
             )
 
         clave = env.get(VAR_CLAVE_PUBLICABLE, "").strip()

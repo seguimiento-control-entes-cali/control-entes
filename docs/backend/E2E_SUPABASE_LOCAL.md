@@ -50,8 +50,8 @@ escrita a mano si nadie consultó antes el nombre; en el repositorio no hay ning
 
 ## 4. Resultado
 
-Ejecución 50642449108 (20-dic-2026): **10 de 10 sin backend y 13 de 13 con backend**; en las dos, 0 intentos de hablar con
-los servidores reales.
+Ejecuciones 50642449108 y 50643294511 (20-dic-2026; la segunda, con el corte del pooler real): **10 de 10 sin backend y 13
+de 13 con backend**, y 0 intentos de hablar con los servidores reales. Las cifras de la tabla son de la segunda.
 
 | Caso | Sin backend | Con backend |
 |---|---|---|
@@ -66,7 +66,7 @@ los servidores reales.
 | 6. Desactivar y activar una cuenta | OK | OK |
 | 8. Las pantallas leen por el backend | no aplica | OK, 8 pantallas y 10 módulos |
 | 9. Por dónde pasaron los datos | no aplica | OK, 120 lecturas y 13 escrituras por el backend; 0 directas y 0 vueltas |
-| 10. Apagar el backend con la app abierta | no aplica | OK, siguió por Supabase 79 ms después del clic |
+| 10. Apagar el backend con la app abierta | no aplica | OK, siguió por Supabase 104 ms después del clic |
 | Limpieza | OK | OK |
 
 Antes, la ejecución 50641806445 falló por dos defectos **de las pruebas**, no de la app:
