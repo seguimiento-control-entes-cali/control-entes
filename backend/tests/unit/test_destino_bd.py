@@ -4,6 +4,7 @@ base va cifrada. Todas las cadenas son ficticias."""
 from __future__ import annotations
 
 import asyncio
+from itertools import product
 from typing import Any
 
 import asyncpg
@@ -119,6 +120,37 @@ def test_configuraciones_legitimas(env: dict[str, str]) -> None:
 )
 def test_un_cruce_no_arranca(env: dict[str, str], dice: str) -> None:
     assert [p for p in _problemas(env) if dice in p]
+
+
+def test_ninguna_combinacion_cruzada_de_sesiones_base_y_entorno_arranca() -> None:
+    """Las 32 combinaciones de producción y prueba: solo arrancan las dos que no mezclan nada."""
+    arrancan = []
+    refs = (REF_PROYECTO_PRODUCCION, REF_PROYECTO_PRUEBA)
+    for entorno, proyecto, base, emisor, jwks in product(("produccion", "prueba"), refs, refs, refs, refs):
+        env = _env(
+            entorno,
+            _url(proyecto),
+            _bd(base),
+            CE_AUTH_MODO="jwks",
+            CE_AUTH_EMISOR=f"{_url(emisor)}/auth/v1",
+            CE_AUTH_JWKS_URL=f"{_url(jwks)}/auth/v1/.well-known/jwks.json",
+        )
+        if not _problemas(env):
+            arrancan.append((entorno, {proyecto, base, emisor, jwks}))
+    assert arrancan == [("produccion", {REF_PROYECTO_PRODUCCION}), ("prueba", {REF_PROYECTO_PRUEBA})]
+
+
+@pytest.mark.parametrize("variable", ["CE_AUTH_EMISOR", "CE_AUTH_JWKS_URL"])
+def test_el_otro_proyecto_se_reconoce_aunque_se_escriba_distinto(variable: str) -> None:
+    """Con la base de producción, o con una base que no dice de qué proyecto es."""
+    for base in (_bd(REF_PROYECTO_PRODUCCION), "postgresql://ce_app:x@bd.ejemplo.test/ce", ""):
+        for otro in (
+            _url(REF_PROYECTO_PRUEBA).upper(),
+            _url(REF_PROYECTO_PRUEBA).replace("z", "%7a"),
+            f"https://ejemplo.test/{REF_PROYECTO_PRUEBA}.supabase.co",
+        ):
+            env = _env("produccion", _url(REF_PROYECTO_PRODUCCION), base, CE_AUTH_MODO="jwks", **{variable: otro})
+            assert any(variable in p and "distinto" in p for p in _problemas(env)), otro
 
 
 @pytest.mark.parametrize("modo", ["disable", "allow", "prefer", "REQUIRE", "otro"])

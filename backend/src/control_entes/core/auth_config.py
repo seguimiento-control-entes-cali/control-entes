@@ -18,7 +18,7 @@ from typing import Final, Literal
 from urllib.parse import unquote
 
 from control_entes.core.config import Config, ErrorConfiguracion
-from control_entes.core.destino_bd import REF_PROYECTO_PRODUCCION, proyecto_de_url
+from control_entes.core.destino_bd import REF_PROYECTO_PRODUCCION, proyecto_de_url, proyectos_nombrados
 
 ModoAuth = Literal["apagado", "jwks", "jwks_con_respaldo"]
 MODOS: Final[tuple[ModoAuth, ...]] = ("apagado", "jwks", "jwks_con_respaldo")
@@ -106,10 +106,10 @@ class ConfigAuth:
                 "en CE_SUPABASE_URL o CE_BD_URL"
             )
 
-        # H-3: aceptar las sesiones de OTRO proyecto deja a todos sin perfil
+        # H-3: nunca se aceptan sesiones de OTRO proyecto. Como Config ya exige que la base sea del mismo proyecto que
+        # CE_SUPABASE_URL, una sesión de prueba no llega a la base real, ni al revés.
         for nombre, direccion in ((VAR_AUTH_EMISOR, emisor), (VAR_AUTH_JWKS_URL, jwks_url)):
-            de_otro = proyecto_de_url(direccion) if _HTTPS.match(direccion) else ""
-            if de_otro and de_otro != proyecto_de_url(base):
+            if proyectos_nombrados(direccion) - {proyecto_de_url(base)}:
                 problemas.append(f"{nombre} es de un proyecto de Supabase distinto al de CE_SUPABASE_URL")
 
         algoritmos = _algoritmos(env.get(VAR_AUTH_ALGORITMOS, ""), problemas)

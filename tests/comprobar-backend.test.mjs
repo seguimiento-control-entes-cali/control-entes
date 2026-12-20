@@ -19,6 +19,16 @@ const regla = /const BACKEND_URL_VALIDA =\s*\/(.+)\/i;/.exec(leer('frontend/src/
 const { DIRECCION_VALIDA } = await import('../scripts/comprobar-backend.mjs');
 assert.ok(regla[1].replace('(https:', 'https:').replace('|http:\\/\\/(?:localhost|127\\.0\\.0\\.1))', '') === DIRECCION_VALIDA.source, 'la regla de la dirección cambió en entorno.ts');
 
+// H-15: una dirección bien escrita que no está en la lista cerrada no recibe ni una petición
+const PROPIA = 'https://control-entes-backend.onrender.com';
+for (const ajena of [`${PROPIA}.ejemplo.org`, `${PROPIA}/otra`, 'https://control-entes-backend-x1y2.onrender.com'])
+  await assert.rejects(comprobarConfiguracion({ backendUrl: ajena }, { autorizados: [PROPIA], fetchFn: () => assert.fail('no debe pedir nada') }), /backends-autorizados/);
+await assert.rejects(comprobarConfiguracion({ backendUrl: PROPIA }, { autorizados: [], fetchFn: () => assert.fail('no debe pedir nada') }), /backends-autorizados/);
+// Lo que está en configuracion.json y en la lista del repositorio siempre es coherente
+const { leerAutorizados } = await import('../scripts/comprobar-backend.mjs');
+assert.ok(Array.isArray(leerAutorizados()));
+assert.ok(!leerConfiguracion().backendUrl || leerAutorizados().includes(leerDireccion(leerConfiguracion())));
+
 // 2. Sin dirección no se pide nada; configuracion.json se lee de verdad
 assert.strictEqual(await comprobarConfiguracion({}, { fetchFn: () => assert.fail('no debe pedir nada') }), null);
 assert.match(resumen(null), /directo a Supabase/);
@@ -68,6 +78,10 @@ for (const raro of [{}, { grupos: [] }, { grupos: { otro: 'completo' } }, { grup
 // La base caída solo se avisa
 for (const lista of [[503, { estado: 'no_lista', base: 'falla' }], [200, { estado: 'lista', base: 'no_configurada' }]])
   assert.strictEqual((await probar(rutas({ '/salud/lista': lista }))).avisos.length, 1);
+// Autorizada: llega al servidor (aquí se desvía al de este equipo)
+caso = {};
+const pasa = await comprobarConfiguracion({ backendUrl: PROPIA }, { autorizados: [PROPIA], fetchFn: (u, o) => fetch(u.replace(PROPIA, url), o) });
+assert.deepStrictEqual(pasa, { direccion: PROPIA, grupos: {}, avisos: [] });
 await new Promise(r => servidor.close(r));
 await assert.rejects(probar(), /no respondió/);
 

@@ -6,6 +6,8 @@
 | `servidor.mjs` | Servidor local con recarga (`npm run dev`) |
 | `extraer-js.mjs` | Extrae el JavaScript construido para revisarlo con ESLint (`npm run lint`) |
 | `publicar-pages.mjs` | Lanza la publicación de `main` en GitHub Pages y comprueba el sitio (única forma autorizada de publicar) |
+| `comprobar-backend.mjs` | Antes de publicar: si `configuracion.json` trae `backendUrl`, exige que esté en la lista cerrada `frontend/backends-autorizados.json`, que el servidor responda, que dé permiso (CORS) solo al sitio publicado y que tenga interruptor. Sin `backendUrl` no hace nada. Lo usan `publicar-pages.mjs` y `publicar.yml` |
+| `render-al-dia.mjs` | Revisa a diario que los servidores de Render corran el último backend en verde y que su base responda (`.github/workflows/render-al-dia.yml`) |
 | `generar-instalador.mjs` | Genera `supabase/00_instalar_todo.sql` |
 | `funcion-para-pegar.mjs` | Une una función del servidor con sus archivos para pegarla en el panel de Supabase |
 | `restaurar-respaldo.mjs` | Convierte una copia `.json.gz` en un SQL de restauración (ver `docs/RESPALDOS.md`) |

@@ -54,6 +54,11 @@ comprobación diaria en GitHub que avisa si Render se queda atrás.
   `scripts/render-al-dia.mjs`) lee `/salud` y lo compara con el último commit de `main` que cambió `backend/` y tuvo todas sus
   ejecuciones en verde. Termina en rojo (GitHub avisa por correo) si Render no responde, si dice `"commit":"desconocido"` o si
   está atrás de un commit que lleva más de 3 horas en verde. Si lleva menos de 3 horas, solo avisa (puede estar desplegando).
+- También mira `/salud/lista`: si la base no responde, termina en rojo. El control de salud de Render no lo nota, porque `/salud` no mira la base.
+- **Varios servidores (H-8).** Hoy revisa solo `control-entes-backend-prueba`. Cuando exista otro, se agrega a `SERVICIOS` en
+  `scripts/render-al-dia.mjs` o, sin cambiar código, en GitHub: *Settings → Secrets and variables → Actions → Variables*, variable `CE_RENDER_URLS` con
+  la lista **completa** separada por comas. Revisa todos aunque uno falle y dice cuál. Un servidor con *Auto-Deploy: Off* saldrá en rojo cada
+  vez que quede atrás: es lo esperado. A uno gratuito, que se duerme, lo espera hasta 90 segundos, tres veces.
 
 **Esperado al comienzo:** mientras Render no tenga una versión con este cambio, `/salud` no trae `commit` y el flujo
 diario sale en rojo con el mensaje «desconocido». Se corrige con el paso 3 (una sola vez), después de unir este PR.

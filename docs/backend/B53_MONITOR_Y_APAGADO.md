@@ -11,7 +11,7 @@ trabajar directo con Supabase, como hoy. Los demás grupos siguen igual y no hay
 
 Tres reglas que no cambian:
 
-1. **El monitor solo apaga. Nunca enciende.** Si volviera a encender solo, el grupo se prendería y apagaría una y otra vez
+1. **El monitor solo apaga. Nunca enciende por su cuenta.** Si volviera a encender solo, el grupo se prendería y apagaría una y otra vez
    con la causa sin corregir. Encender es siempre una orden de una persona.
 2. **Ante la duda, apagado.** Sin archivo de estado, con el archivo dañado o con el disco sin responder, el grupo queda
    apagado y los usuarios siguen con Supabase.
@@ -47,8 +47,8 @@ Erika; no se hizo.
 **Si el servidor se reinicia.** Lee la carpeta antes de atender a nadie: lo que estaba apagado sigue apagado. Si el disco
 se borra en cada reinicio (por ejemplo, un contenedor sin volumen), la carpeta queda vacía y **todo** amanece apagado hasta
 que una persona encienda. Así, sin base compartida, se garantiza que nunca reenciende solo; el precio es tener que encender
-a mano después de cada reinicio. Con un disco que se conserva, eso no pasa. Si el servicio actual de Render conserva una
-carpeta: **por verificar**.
+después de cada reinicio. Con un disco que se conserva, eso no pasa. Render borra los archivos en cada despliegue o reinicio, salvo los de
+un disco de pago (<https://render.com/docs/disks>). Allí se enciende desde el panel, sin consola: sección 6.1.
 
 **La auditoría.** La base solo deja verificar la cadena a un usuario con rol, y el backend no inventa usuarios. Por eso se
 verifica en segundo plano, justo después de responder, con la sesión de la persona que hizo esa petición y en solo lectura.
@@ -106,7 +106,8 @@ Todas son opcionales. Sin `CE_MONITOR_MODO=encendido` no se instala nada y el ba
 | Variable | Propuesto | Por qué ese valor |
 |---|---|---|
 | `CE_MONITOR_MODO` | `apagado` | `encendido` lo activa |
-| `CE_MONITOR_DIRECTORIO` | (vacía) | Carpeta que ya existe, ruta completa, con permiso de escritura para el usuario del backend. Obligatoria al encender |
+| `CE_MONITOR_DIRECTORIO` | (vacía; la imagen ya trae `/var/lib/control-entes-monitor`) | Carpeta que ya existe, ruta completa, con permiso de escritura para el usuario del backend. Obligatoria al encender |
+| `CE_MONITOR_ENCENDIDO_EL` | (vacía) | Orden de encender sin consola: fecha y hora de Colombia, `2026-12-28 07:30` (sección 6.1) |
 | `CE_MONITOR_VENTANA_S` | 300 | Cinco minutos: con pocos usuarios, en un minuto casi no hay peticiones para decidir |
 | `CE_MONITOR_ERRORES` | 5 | En la prueba de carga que cumplió, con 240 usuarios, hubo 0 errores en 21.286 peticiones: cinco en cinco minutos no es normal. Uno solo puede ser un tropiezo de red |
 | `CE_MONITOR_LENTA_LECTURA_MS` | 2000 | La meta es responder en menos de 2 segundos (P-05) |
@@ -158,10 +159,51 @@ servidor, sirve quitar el grupo de `CE_GRUPOS_API` y reiniciar, o detener el bac
 **Quitar el monitor por completo:** borrar `CE_MONITOR_MODO` y reiniciar. Atención: desde ese momento manda solo
 `CE_GRUPOS_API`, así que un grupo que el monitor había apagado **volvería a quedar encendido**. Quitarlo antes de ahí.
 
+### 6.1 En Render, sin consola (H-4)
+
+**Por qué no se usa la consola.** Render la da solo en servicios de pago y pide que el usuario de la imagen tenga consola y una carpeta
+`~/.ssh` (<https://render.com/docs/ssh>). El de esta imagen no tiene ninguna de las dos, a propósito. Además las consolas «efímeras»
+abren **otra** copia del servidor. Por eso se enciende con una variable del panel.
+
+**Cómo funciona.** `CE_MONITOR_ENCENDIDO_EL` es la fecha y hora de Colombia en que una persona decidió encender **todos** los grupos que están en
+`CE_GRUPOS_API`. Se aplica una sola vez, al arrancar, y solo si el servidor arranca entre 5 minutos antes y 20 después de esa hora. Más tarde no
+enciende nada. Así, un reinicio del día siguiente deja todo apagado y la gente sigue con Supabase.
+
+**Preparar (una sola vez):** `CE_MONITOR_MODO` = `encendido`. La carpeta ya viene en la imagen.
+
+**Encender, o volver a encender**
+
+1. Antes: abrir `<dirección>/api/v1/interruptor`. Si falta un grupo que estaba encendido, lo apagó el monitor (o hubo un reinicio). Buscar
+   `monitor_grupo_apagado` en *Logs*; si aparece, ese grupo no se enciende hasta corregir la causa: quitarlo de `CE_GRUPOS_API`.
+2. En *Environment*: dejar en `CE_GRUPOS_API` **solo** los grupos que deben quedar encendidos y escribir en `CE_MONITOR_ENCENDIDO_EL` la hora
+   de ahora, por ejemplo `2026-12-28 07:30` (de 00 a 23 horas).
+3. *Save and deploy*. No usar *Save only*: si el despliegue llega después de los 20 minutos, la orden ya no vale.
+4. Cuando termine, abrir otra vez `/api/v1/interruptor`: deben aparecer esos grupos.
+
+**Apagar a mano:** quitar el grupo de `CE_GRUPOS_API`, escribir la hora de ahora para que los demás sigan encendidos, y *Save and deploy*. Para
+apagar todo, dejar `CE_GRUPOS_API` vacía.
+
+**Si se escribe mal la fecha,** el servidor nuevo no arranca, dice por qué en *Logs* y Render deja funcionando el anterior. Si la hora es vieja o
+futura, arranca con todo apagado y anota `monitor_orden_no_vigente`.
+
+**Lo que hay que saber**
+
+- **Cualquier despliegue o reinicio apaga todo** hasta una orden nueva: por eso conviene *Auto-Deploy: Off* y desplegar fuera de horas de uso.
+  También un reinicio que haga Render por su cuenta. No se pierde trabajo.
+- **Un *Rollback* devuelve las variables viejas** (<https://render.com/docs/rollbacks>), con su fecha vieja: con el monitor encendido, no enciende
+  nada. Si ese despliegue viejo tenía el monitor apagado, sí manda su `CE_GRUPOS_API`.
+- **El único hueco:** si el monitor apaga un grupo y el servidor se reinicia dentro de los mismos 20 minutos de la orden, con el disco borrado,
+  el grupo vuelve a encenderse una vez. Si sigue fallando, el monitor lo apaga de nuevo. Con un disco de pago no pasa, porque la orden ya
+  usada queda anotada.
+- **Con un disco de pago** montado en esa carpeta, un reinicio conserva lo encendido y lo apagado. Que la imagen, que no corre como
+  administrador, pueda escribir en ese disco: **por verificar**. Si no puede, todo queda apagado. No hace falta para empezar.
+- **Servicio gratuito:** se duerme a los 15 minutos sin uso y pierde sus archivos (<https://render.com/docs/free>); al despertar, todo apagado.
+
 ## 7. Qué queda en el registro
 
 `monitor_grupo_apagado`, `monitor_grupo_fuera` (otro proceso se enteró), `monitor_grupo_encendido`,
-`monitor_grupo_sin_encender`, `monitor_estado_ilegible`, `monitor_no_pudo_anotar_el_apagado`,
+`monitor_grupo_sin_encender`, `monitor_orden_cumplida`, `monitor_orden_no_vigente`, `monitor_orden_sin_cumplir`,
+`monitor_estado_ilegible`, `monitor_no_pudo_anotar_el_apagado`,
 `monitor_cadena_sin_verificar` y `monitor_error`. Ninguno lleva nombres, correos, direcciones completas ni sesiones. La única
 excepción posible es el **motivo** que escribe la persona al encender o apagar: se copia tal cual. En la
 3.0, «Salud del sistema» recibe además el aviso de que un módulo volvió a Supabase, como desde B-50.
@@ -199,7 +241,7 @@ excepción posible es el **motivo** que escribe la persona al encender o apagar:
 
 1. **Los límites de la sección 5** (P-23, Erika). Conviene confirmarlos con los tiempos reales del modo sombra (B-54).
 2. **Quién recibe el aviso y por qué medio** (P-23). Hoy queda en el registro del servidor, que alguien tiene que mirar.
-3. **Dónde vivirá la carpeta** en el servidor definitivo, y si habrá más de una copia (DATIC).
+3. **Dónde vivirá la carpeta** en el servidor definitivo de la Alcaldía (en Render ya no hace falta: sección 6.1), y si habrá más de una copia (DATIC).
 4. **El ensayo con el servidor real** contra `control-entes-prueba`. Encenderlo requiere el «sí» de Erika.
 
 ## 10. Validación independiente (16-dic-2026)

@@ -4,6 +4,8 @@
 //   node scripts/comprobar-backend.mjs
 // Solo lectura, sin sesión ni claves. Revisa:
 //   1. que la dirección esté bien escrita: la 3.0 ignora una mal escrita y seguiría con Supabase sin que nadie lo note;
+//      Además debe estar en la lista cerrada frontend/backends-autorizados.json (H-15): a esa dirección viaja la sesión de
+//      cada usuario, y en Render el nombre que uno espera puede ser de otra persona;
 //   2. que el servidor responda en GET /salud;
 //   3. que el sitio publicado tenga permiso (CORS) para leerlo y otro sitio no;
 //   4. que el interruptor responda con la forma que entiende la 3.0. Muestra qué grupos están encendidos.
@@ -33,6 +35,9 @@ export function leerDireccion(configuracion) {
     throw new FallaBackend('configuracion.json: backendUrl está mal escrita (debe ser https://servidor, sin espacios, claves ni parámetros)');
   return direccion;
 }
+
+/** Servidores propios que la 3.0 publicada puede usar. */
+export const leerAutorizados = () => JSON.parse(fs.readFileSync(path.join(RAIZ, 'frontend', 'backends-autorizados.json'), 'utf8')).produccion;
 
 async function pedir(fetchFn, url, opciones = {}) {
   try {
@@ -99,9 +104,13 @@ export async function comprobarServidor(direccion, { fetchFn = fetch, intentos =
 }
 
 /** Todo junto: null si no hay backendUrl; si la hay, el resultado, o un error que detiene la publicación. */
-export async function comprobarConfiguracion(configuracion, opciones = {}) {
+export async function comprobarConfiguracion(configuracion, { autorizados = leerAutorizados(), ...opciones } = {}) {
   const direccion = leerDireccion(configuracion);
   if (!direccion) return null;
+  if (!autorizados.includes(direccion.toLowerCase()))
+    throw new FallaBackend(
+      `configuracion.json: ${direccion} no está en frontend/backends-autorizados.json. Agréguela solo si es la que muestra el panel del servicio propio`
+    );
   return { direccion, ...(await comprobarServidor(direccion, opciones)) };
 }
 

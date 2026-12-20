@@ -24,6 +24,9 @@ _PROYECTO_EN_SERVIDOR: Final = re.compile(r"(?:^|\.)([a-z0-9]{20})\.supabase\.(?
 _PROYECTO_EN_USUARIO: Final = re.compile(r"\.([a-z0-9]{20})$")  # ce_app.<proyecto>: el pooler de Supabase
 
 
+_PROYECTO_EN_TEXTO: Final = re.compile(r"([a-z0-9]{20})\.supabase\.(?:co|com)\b")
+
+
 class CadenaInvalida(ValueError):
     """La cadena no se puede interpretar (sin el motivo exacto: podría llevar parte de la contraseña)."""
 
@@ -66,6 +69,11 @@ def proyecto_de_url(url: str) -> str:
     """El proyecto de ``https://<proyecto>.supabase.co/…``, o vacío."""
     hallado = _PROYECTO_EN_SERVIDOR.search((urlparse(url).hostname or "").lower())
     return hallado.group(1) if hallado else ""
+
+
+def proyectos_nombrados(texto: str) -> set[str]:
+    """Los proyectos que aparecen en un emisor o una dirección, también escritos con ``%`` o en mayúsculas."""
+    return set(_PROYECTO_EN_TEXTO.findall(unquote(texto).lower()))
 
 
 def _servidor(texto: str) -> str:

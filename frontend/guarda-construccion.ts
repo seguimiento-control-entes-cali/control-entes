@@ -9,9 +9,12 @@
 //   4. Supabase LOCAL (http://127.0.0.1, solo pruebas: docs/backend/E2E_SUPABASE_LOCAL.md) sin VITE_SUPABASE_LOCAL=si, o
 //      con un backend que no sea local → falla; y si el resultado trae la dirección de producción o de prueba, también.
 //   5. VITE_BACKEND_URL mal escrita → falla (H-9): la app la ignoraría y seguiría con Supabase sin que nadie lo note.
+//   6. Supabase de PRODUCCIÓN + backend que no está en backends-autorizados.json → falla (H-15): a esa dirección viaja la
+//      sesión de cada usuario y, si otra persona ya tenía el nombre en Render, la dirección sería de ella.
 // Sin dependencias ni navegador: Vite la lee con Node y las pruebas la importan tal cual.
 import type { Plugin } from 'vite';
 import { leerBackendUrl } from './src/config/entorno';
+import autorizados from './backends-autorizados.json';
 
 /** Proyecto de Supabase de producción (configuracion.json, CLAUDE.md «Estado verificado»). */
 export const REF_PRODUCCION = 'xnerfqmjgunqddpwpoep';
@@ -38,7 +41,10 @@ export function usaBaseLocal(env: Variables): boolean {
 }
 
 /** Errores de la combinación de variables; lista vacía = se puede construir. */
-export function revisarCombinacion(env: Variables): string[] {
+export function revisarCombinacion(
+  env: Variables,
+  propios: readonly string[] = autorizados.produccion
+): string[] {
   // La demostración nunca usa Supabase ni el backend (entorno.ts: leerEntorno devuelve antes de leer el backend)
   if (texto(env.VITE_VARIANTE || 'demo') === 'demo') return [];
   const supabase = texto(env.VITE_SUPABASE_URL);
@@ -52,6 +58,10 @@ export function revisarCombinacion(env: Variables): string[] {
     errores.push(
       'VITE_BACKEND_URL apunta al backend de PRUEBA y VITE_SUPABASE_URL a PRODUCCIÓN: no se construye. ' +
         'La 3.0 de producción solo puede usar un backend de producción (DIAGNOSTICO_CONEXION_18DIC.md §4).'
+    );
+  else if (supabase.includes(REF_PRODUCCION) && backend && !propios.includes(leerBackendUrl(backend)))
+    errores.push(
+      'VITE_BACKEND_URL no está en frontend/backends-autorizados.json: la sesión de los usuarios solo viaja a un servidor propio.'
     );
   if (supabase.includes(REF_PRUEBA) && backend.includes(REF_PRODUCCION))
     errores.push(
