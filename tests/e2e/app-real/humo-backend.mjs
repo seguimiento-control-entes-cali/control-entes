@@ -54,6 +54,8 @@ let grupos = {};
 const ETAG = '"humo-historico"';
 /** Rutas que se quedan en curso: 'callada' = sin responder; 'a medias' = llegan las cabeceras y no termina el cuerpo. */
 let enCurso = {};
+/** Las que el navegador cortó antes de terminar, vistas desde el servidor. */
+const cortadas = [];
 function servidorSimulado() {
   const s = http.createServer((req, res) => {
     const ruta = new URL(req.url, cfg.backend).pathname.replace('/api/v1', '');
@@ -68,6 +70,7 @@ function servidorSimulado() {
     if (req.method === 'OPTIONS') return res.writeHead(204, cabeceras).end();
     if (ruta === '/interruptor') return res.writeHead(200, cabeceras).end(JSON.stringify({ grupos }));
     if (!/^Bearer /.test(req.headers.authorization || '')) return res.writeHead(401, cabeceras).end('{"detail":"sin sesión","codigo":"sin_permiso"}');
+    if (enCurso[ruta]) res.on('close', () => cortadas.push(ruta));
     if (enCurso[ruta] === 'callada') return;
     if (enCurso[ruta] === 'a medias') return res.writeHead(200, cabeceras).write('[');
     if (ruta === '/historico/radicados') {
@@ -159,7 +162,6 @@ try {
 
   // 1c · Recargar con peticiones en curso: las corta el navegador, no el backend
   enCurso = { '/planes/datos': 'callada', '/cuentas': 'a medias' };
-  const cuantas = registros.length;
   for (const [texto, modulo] of [['Planes de mejoramiento', 'planes'], ['Cuentas y roles', 'cuentas']]) {
     const pedida = page.waitForRequest(r => r.url().startsWith(`${cfg.backend}/api/v1/${modulo}`), { timeout: 20000 });
     await ir(page, texto);
@@ -169,8 +171,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
   enCurso = {};
-  const cortadas = registros.slice(cuantas).filter(r => r.clase === 'backend' && r.estado === 0).map(r => r.modulo);
-  exigir(cortadas.includes('planes') && cortadas.includes('cuentas'), 'La recarga no cortó las dos peticiones en curso: ' + cortadas.join(', '));
+  exigir(cortadas.includes('/planes/datos') && cortadas.includes('/cuentas'), 'La recarga no cortó las dos peticiones en curso: ' + cortadas.join(', '));
   const p1c = problemasDeTrafico([...registros, ...(await porFueraSinTerminar(enVuelo))], opciones);
   exigir(!p1c.length, 'Recargar con peticiones en curso dejó problemas: ' + p1c.join(' · '));
   await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000, pantallas: PANTALLAS.filter(p => ['planes', 'cuentas'].includes(p[1])) });
