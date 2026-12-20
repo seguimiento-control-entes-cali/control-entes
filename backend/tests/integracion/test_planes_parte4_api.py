@@ -433,7 +433,10 @@ async def test_tope_de_bytes_de_la_importacion_o2(e: Entorno) -> None:
 
 
 async def test_papelera_y_restauracion_sin_fuga_entre_dependencias(e: Entorno) -> None:
-    assert (await e.cliente.delete(f"{API}/hallazgos/{HPB}", headers=e.h("admin"))).status_code == 204
+    # Script 60: se elimina con motivo; la papelera lo muestra
+    motivo = {"motivo": "Registro ficticio de la prueba de papelera"}
+    r = await e.cliente.post(f"{API}/hallazgos/{HPB}/eliminacion", json=motivo, headers=e.h("admin"))
+    assert r.status_code == 204, r.text
     assert await e.fila("pm_hallazgos", HPB) is None
     assert await e.fila("pm_acciones", APB) is None
     r = await e.cliente.get(f"{API}/papelera", headers=e.h("ci"))
@@ -443,6 +446,7 @@ async def test_papelera_y_restauracion_sin_fuga_entre_dependencias(e: Entorno) -
     x = elementos[0]
     assert (x["tabla"], x["plan_id"], x["dependientes"]) == ("pm_hallazgos", PB, 1)
     assert x["descripcion"] == "Hallazgo PB: PRUEBA · HPB"
+    assert x["motivo"] == "Registro ficticio de la prueba de papelera"
     assert isinstance(x["audit_id"], str)
     audit_id = int(x["audit_id"])
     # ninguna dependencia (ni la dueña, B, ni otra, A) ve la papelera ni restaura: la ruta niega...

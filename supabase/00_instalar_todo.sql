@@ -9446,6 +9446,9 @@ select
 --         que el audit_log guarda juntos qué decía el registro (DELETE) y por qué se borró (INSERT en pm_motivos).
 --     C · La papelera muestra el motivo: función NUEVA public.pm_papelera_con_motivo() = pm_papelera() del 20 más el
 --         motivo y quién lo escribió, leídos de la auditoría (que entra en la copia de seguridad).
+--     D · Copia de seguridad: respaldo_lote (la del 56) admite también pm_motivos, como hizo el 56 con «descargas»
+--         (hallazgo AD-43: ninguna tabla queda fuera de la copia). La función «respaldo» que la pide va DESPUÉS de este
+--         script; al revés no se daña nada (la copia sale sin pm_motivos y deja un aviso en Salud del sistema).
 --   Sin usuario (SQL Editor, tareas del servidor) todo sigue como antes. «Importar Excel» y restaurar de la papelera
 --   (pm.interno) no cierran ni borran por esta vía: un plan restaurado vuelve con su motivo de cierre, si lo tenía.
 --   Una llamada directa a la API (PATCH a cerrado sin motivo, DELETE directo o pm_eliminar_plan sin motivo) se rechaza con
@@ -9458,7 +9461,8 @@ select
 --
 -- Protección: revisa que pm_borrado_guard sea la del 13 o la de este script (huella del texto sin comentarios ni
 -- espacios), que siga con search_path=public y sin security definer, que sus tres disparadores estén activos, que existan
--- pm_eliminar_plan, pm_papelera, pm_interno, audit_trigger y current_rol, y que, si ya existen, las columnas, la tabla y las
+-- pm_eliminar_plan, pm_papelera, pm_interno, audit_trigger y current_rol, que respaldo_lote sea la del 56 o la de este
+-- script, y que, si ya existen, las columnas, la tabla y las
 -- funciones nuevas sean las de este script. Si algo no coincide, se detiene sin cambiar nada (una sola transacción).
 -- Se puede repetir. No cambia datos. Requiere: 01 a 58 (va bien con o sin 24, 37, 42 y 57).
 -- Lectura previa: supabase/consultas/lectura_previa_60.sql. Reversa: supabase/consultas/deshacer_60.sql.
