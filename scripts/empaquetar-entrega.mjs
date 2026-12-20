@@ -496,6 +496,7 @@ export const DOC_SECRETOS = {
     CE_E2E_CLAVE_SECRETARIO: ['Robot E2E: contraseña de la cuenta ficticia e2e.secretario', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
     CE_E2E_CLAVE_ENLACE: ['Robot E2E: contraseña de la cuenta ficticia e2e.enlace', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
     CE_E2E_CLAVE_OBJETIVO: ['Robot E2E: contraseña de la cuenta ficticia e2e.objetivo (la que se desactiva y activa)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
+    CE_RENDER_URLS: ['Servidores de Render que vigila «Render al día»: lista completa, separada por comas; vacía = solo el de prueba', 'No', 'Administrador del repositorio (variable, opcional; docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md)'],
     CE_CARGA_RENDER_CUENTAS: ['Prueba de carga contra el servidor de prueba en Render (opcional): cuentas ficticias extra en JSON [{correo, clave}], solo @ficticio.test', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBA_CARGA_B44.md §12)'],
     CE_PRUEBA_URL: ['Variable (no secreta): mantener activo el proyecto de prueba', 'No', 'Administrador del repositorio (Variables)'],
     CE_PRUEBA_CLAVE_PUBLICABLE: ['Variable (no secreta): clave publicable del proyecto de prueba', 'No', 'Administrador del repositorio (Variables)']
