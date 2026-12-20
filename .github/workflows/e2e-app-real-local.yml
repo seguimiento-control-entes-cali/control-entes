@@ -1,0 +1,41 @@
+# SONDEO TEMPORAL (rama feat/e2e-supabase-local): qué trae la Supabase CLI en el runner.
+name: Pruebas de la app real en Supabase local (E2E)
+on:
+  push:
+    branches: [feat/e2e-supabase-local]
+permissions:
+  contents: read
+env:
+  SUPABASE_CLI_VERSION: '3.7.0'
+  SUPABASE_CLI_SHA256: 'd2e87eaf79f96dce47c3fbfb116e0e83afdd8d4bc8c5ef83261d4eb074e6b3c1'
+  DO_NOT_TRACK: '1'
+jobs:
+  sondeo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          a="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$a" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$a"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$a" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/sb" && tar -xzf "$RUNNER_TEMP/$a" -C "$RUNNER_TEMP/sb"
+          ls -la "$RUNNER_TEMP/sb"; echo "$RUNNER_TEMP/sb" >> "$GITHUB_PATH"
+      - run: |
+          supabase --version; supabase start --help; supabase gen signing-key --help
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && supabase init </dev/null && cat supabase/config.toml
+      - run: |
+          cd "$RUNNER_TEMP/w"
+          mkdir -p supabase/functions && cp -r "$GITHUB_WORKSPACE/supabase/functions/gestion-cuentas" supabase/functions/
+          time supabase start 2>&1 | sed -E 's/(eyJ|sb_secret_)[A-Za-z0-9._-]+/<oculto>/g'
+          supabase status -o env | sed -E 's/=.*(eyJ|sb_secret_).*/=<oculto>/'
+          docker ps --format '{{.Names}} {{.Image}} {{.Ports}}'
+          export PGPASSWORD=postgres; p() { psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -c "$1"; }
+          p "select version()"; p "\du"; p "select extname, extversion, extnamespace::regnamespace from pg_extension"
+          p "select * from pg_db_role_setting"; p "show shared_preload_libraries"
+          p "select relname, relowner::regrole from pg_class where relnamespace='storage'::regnamespace and relkind='r'"
+          curl -s http://127.0.0.1:54321/auth/v1/.well-known/jwks.json; curl -s http://127.0.0.1:54321/functions/v1/gestion-cuentas -X POST -i | head -20
+          nslookup ejemplo.supabase.co | head; cat /etc/resolv.conf; sudo iptables -S | head -40
