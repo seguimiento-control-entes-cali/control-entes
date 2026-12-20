@@ -310,6 +310,10 @@ petición). Comprimir la respuesta en el backend se descartó: 62,5 ms más de C
 en un servidor de 0,5 CPU; si conviene por la red, va en el intermediario. Los datos ficticios de esta medición pesan unos
 460 bytes por fila; los de la carga contra Render, por comparar.
 
+Comprobado en Edge real sin ventana (dos orígenes locales, la misma petición de `cliente.ts`): el permiso previo (CORS)
+acepta `If-None-Match`, la página lee el `ETag` y recibe el `304`. Cuesta un permiso previo más, sin cuerpo, porque la
+petición lleva una cabecera nueva.
+
 ### 6.4 Alcance y lo que falta verificar
 
 * **La primera lectura de cada sesión sigue siendo la lista completa** (y también al recargar la página). El ahorro es de
