@@ -3,8 +3,12 @@ calcula PostgreSQL) se prueba en ``tests/integracion/test_historico_api.py``."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from dataclasses import replace
+import hashlib
+import json
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
+from dataclasses import asdict, replace
+from datetime import date, timedelta
 from typing import Any, cast
 
 import pytest
@@ -14,7 +18,13 @@ from control_entes.core.sesion import Rol
 from control_entes.core.sql_permitido import revisar_sql
 from control_entes.main import crear_app
 from control_entes.modules.historico.api import rutas as rutas_historico
-from control_entes.modules.historico.dominio.modelos import CierreApp, huella_de_cierres
+from control_entes.modules.historico.dominio.modelos import (
+    VERSION_DE_LOS_CIERRES,
+    CierreApp,
+    RadicadoHistorico,
+    aplicar_cierre,
+    huella_de_cierres,
+)
 from control_entes.modules.historico.infraestructura import repositorio_bd
 from control_entes.shared import enmascarado
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
@@ -127,3 +137,49 @@ def test_la_etiqueta_depende_de_la_version_y_de_la_consulta(monkeypatch: pytest.
 
 def test_la_consulta_de_la_huella_pasa_la_lista_blanca() -> None:
     assert not revisar_sql(repositorio_bd._SQL_HUELLA)
+
+
+def test_si_cambia_el_resultado_de_un_cierre_hay_que_subir_la_version() -> None:
+    """``aplicar_cierre`` y los días hábiles (festivos) no están en la consulta: si cambian sin subir la versión, una
+    pestaña abierta seguiría recibiendo 304 con las cifras viejas. Si esta prueba falla: suba VERSION_DE_LOS_CIERRES y
+    copie aquí la pareja nueva."""
+    recibos = [None, "2024-01-02", "2026-03-27", "2026-11-13"]
+    dias = [(date(2024, 1, 1) + timedelta(days=n)).isoformat() for n in range(4 * 366)]
+    filas = [RadicadoHistorico(0, 2026, "R", "E", "O", r, "D", "", "A", 5, r, None, None, 0, 2, 7, 8) for r in recibos]
+    huella = hashlib.sha256()
+    for fila in filas:
+        for dia in dias:
+            huella.update(json.dumps(asdict(aplicar_cierre(fila, dia, "S")), ensure_ascii=False).encode())
+    assert (VERSION_DE_LOS_CIERRES, huella.hexdigest()[:16]) == (1, "d6399e9838844a67")
+
+
+@pytest.mark.anyio
+async def test_la_huella_se_lee_antes_que_las_filas_y_con_la_misma_no_se_arma_la_lista() -> None:
+    """Al revés, un cambio confirmado entre las dos consultas dejaría la lista VIEJA con la etiqueta NUEVA: el cliente
+    recibiría 304 y no vería el cambio hasta recargar la página."""
+    pedidas: list[str] = []
+
+    class _Bd:
+        async def fetch(self, sql: str, *_: object) -> list[Any]:
+            pedidas.append(sql)
+            return []
+
+        async def fetchval(self, sql: str, *_: object) -> str:
+            pedidas.append(sql)
+            return "a" * 32
+
+        async def fetchrow(self, sql: str, *_: object) -> None:
+            pedidas.append(sql)
+
+    class _Transacciones:
+        @asynccontextmanager
+        async def abrir(self, **_: object) -> AsyncIterator[_Bd]:
+            yield _Bd()
+
+    repositorio = repositorio_bd.RepositorioHistoricoBd(cast(Any, _Transacciones()))
+    lista, _, etiqueta = await repositorio.leer_json(None)
+    assert lista is not None
+    assert pedidas == [repositorio_bd._SQL_CIERRES, repositorio_bd._SQL_HUELLA, repositorio_bd._SQL_HISTORICO_JSON]
+    pedidas.clear()
+    assert await repositorio.leer_json(etiqueta) == (None, [], etiqueta)
+    assert pedidas == [repositorio_bd._SQL_CIERRES, repositorio_bd._SQL_HUELLA]

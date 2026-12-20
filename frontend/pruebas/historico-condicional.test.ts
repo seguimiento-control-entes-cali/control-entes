@@ -2,7 +2,7 @@
 // 2.568 radicados ficticios de la demo, que las cifras de cada pantalla son las MISMAS por Supabase directo, por el
 // backend la primera vez (200) y al volver a pedir (304), para cada rol y cada vigencia; y que nunca se muestra algo
 // viejo ni queda nada de una cuenta al salir.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { armarDatos } from '../src/datos/index';
 import type { ClienteSupabase } from '../src/datos/supabase';
 import type { PedidoHttp, Pedidor, RespuestaHttp } from '../src/datos/api/http';
@@ -197,6 +197,67 @@ describe('histórico por el backend con lectura condicional', () => {
     await d.historico.radicados();
     expect(b.pedidos.map(p => p.headers['If-None-Match'])).toEqual([undefined, undefined, undefined]);
     expect(b.estados).toEqual([200, 200, 200]);
+  });
+
+  it('una respuesta que llega DESPUÉS de salir tampoco queda recordada (equipo compartido)', async () => {
+    const b = backend({ filas: visiblesDe('admin') });
+    const sueltas: (() => void)[] = [];
+    let frenar = true;
+    const d = armarDatos(supabase([]).sb, ENTORNO, async (url, init) => {
+      const r = await b.pedidor(url, init);
+      if (frenar && url.endsWith('/radicados')) await new Promise<void>(ok => sueltas.push(ok));
+      return r;
+    });
+    const tardia = d.historico.radicados();
+    await vi.waitFor(() => expect(sueltas).toHaveLength(1));
+    await d.auth.salir();
+    sueltas.forEach(f => f());
+    await tardia;
+    frenar = false;
+    await d.historico.radicados(); // quien entre después empieza sin nada de la cuenta anterior
+    expect(b.pedidos.map(p => p.headers['If-None-Match'])).toEqual([undefined, undefined]);
+  });
+
+  it('lo que se pide mientras se cierra la sesión tampoco queda, ni siquiera si el cierre falla', async () => {
+    const b = backend({ filas: visiblesDe('admin') });
+    const s = supabase([]);
+    const d: Datos = armarDatos(s.sb, ENTORNO, b.pedidor);
+    s.sb.auth.signOut = async () => {
+      await d.historico.radicados();
+      throw new Error('sin red');
+    };
+    await expect(d.auth.salir()).rejects.toThrow('sin red');
+    await d.historico.radicados();
+    expect(b.pedidos.map(p => p.headers['If-None-Match'])).toEqual([undefined, undefined]);
+  });
+
+  it('si el backend falla con la lista en memoria, la trae Supabase (no se muestra la recordada)', async () => {
+    const estado = { filas: visiblesDe('admin') };
+    const b = backend(estado);
+    const nuevas = estado.filas.slice(0, 50);
+    const s = supabase(nuevas);
+    let caido = false;
+    const d = armarDatos(s.sb, ENTORNO, (url, init) =>
+      caido && url.endsWith('/radicados') ? Promise.reject(new TypeError('red')) : b.pedidor(url, init)
+    );
+    await d.historico.radicados();
+    caido = true;
+    expect(await d.historico.radicados()).toEqual(listaDe(nuevas));
+  });
+
+  it('un 304 que nadie pidió (intermediario) no se da por bueno: va a Supabase', async () => {
+    const filas = visiblesDe('enlace');
+    const b = backend({ filas });
+    const d = armarDatos(supabase(filas).sb, ENTORNO, async (url, init) => {
+      const r = await b.pedidor(url, init);
+      return url.endsWith('/radicados') ? { ...r, ok: false, status: 304 } : r;
+    });
+    expect(await d.historico.radicados()).toEqual(listaDe(filas));
+  });
+
+  it('las pantallas comparten el mismo objeto entre lecturas: ningún cálculo lo modifica', () => {
+    const filas = Object.freeze(visiblesDe('admin').map(r => Object.freeze(r))) as RadicadoHistorico[];
+    expect(() => cifras({ filas, corte: fechaDeCorte(filas) }, 'admin')).not.toThrow();
   });
 
   it('con el módulo apagado va directo a Supabase, sin tocar la ruta del backend', async () => {

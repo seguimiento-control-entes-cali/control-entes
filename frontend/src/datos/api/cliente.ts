@@ -135,16 +135,23 @@ export function crearClienteApi(
 ): ClienteConMemoria {
   const raiz = base.replace(/\/+$/, '') + '/api/v1';
   const memoria = new Map<string, { etag: string; datos: unknown }>();
+  // Cambia cada vez que se olvida: una respuesta pedida ANTES de salir que llega después ya no se guarda.
+  let turno = 0;
+  const olvidar = () => {
+    turno++;
+    memoria.clear();
+  };
   return {
-    olvidar: () => memoria.clear(),
+    olvidar,
     async pedir<T>(metodo: MetodoHttp, ruta: string, o: OpcionesPedido = {}): Promise<T> {
       const soloLee = metodo === 'GET' || !!o.lectura;
       const lectura = soloLee || !!o.repetible;
       const url = raiz + ruta + consultaUrl(o.consulta);
+      const miTurno = turno;
       const t = await token();
       // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
       if (!t) {
-        memoria.clear();
+        olvidar();
         throw new FalloBackend('sin sesión', 0, true, false);
       }
       const recordada = o.condicional ? memoria.get(url) : undefined;
@@ -199,7 +206,7 @@ export function crearClienteApi(
         if (espera === 'binario') return (await r.arrayBuffer()) as T;
         const datos = (await r.json()) as T;
         const etag = o.condicional ? r.headers?.get('ETag') : null;
-        if (etag) memoria.set(url, { etag, datos });
+        if (etag && miTurno === turno) memoria.set(url, { etag, datos });
         return datos;
       } catch {
         throw new FalloBackend('respuesta ilegible', r.status, lectura);

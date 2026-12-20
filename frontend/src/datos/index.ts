@@ -27,9 +27,14 @@ export function armarDatos(sb: ClienteSupabase, entorno: Entorno, pedidor?: Pedi
   const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor });
   const avisar = crearAvisador((m, d) => directo.sistema.registrarError(m, d));
   const datos = conInterruptor(directo, api, interruptor, avisar);
-  const salir = () => {
+  // Antes y después: lo que una pantalla alcance a pedir mientras se cierra la sesión tampoco queda en memoria
+  const salir = async () => {
     cliente.olvidar();
-    return directo.auth.salir();
+    try {
+      await directo.auth.salir();
+    } finally {
+      cliente.olvidar();
+    }
   };
   return { ...datos, auth: { ...directo.auth, salir } };
 }
