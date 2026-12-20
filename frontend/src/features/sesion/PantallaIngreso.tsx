@@ -184,7 +184,7 @@ export function PantallaIngreso({
           </Boton>
         )}
         {aviso && (
-          <p className="hint" style={{ marginTop: 14 }}>
+          <p className="hint" style={{ marginTop: 14, fontSize: '.76rem' }}>
             {aviso.corto}{' '}
             <button
               ref={enlaceAviso}
