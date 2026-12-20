@@ -7,7 +7,9 @@
    CE_PROBAR_COMO=antes corre las expectativas del 61 sobre la base SIN el 61: debe FALLAR (demuestra que la prueba detecta
    la falta del script). Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
-import { abrirPglite, instaladorSin, leerScript, leerConsulta, ejecutarYVerificar } from './ayuda-pglite.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { abrirPglite, instaladorSin, leerScript, leerConsulta, ejecutarYVerificar, RAIZ } from './ayuda-pglite.mjs';
 
 const probe = await abrirPglite('script 61 (formatos del radicado)');
 if (!probe) process.exit(0);
@@ -38,7 +40,35 @@ eq(/drop|truncate/i.test(PREVIA), false, 'la lectura previa no contiene palabras
 
 /* Los tres patrones del 61 son, letra por letra, los de FORMATOS_RADICADO (PR #250, rama fix/fallas-revision-20dic). */
 const PATRONES = ['^[0-9]{4}[A-Z]{2}[0-9]{4,10}$', '^E-[0-9]{4}-[0-9]{6}$', '^[0-9]{16}$'];
-for (const p of PATRONES) ok(S61.includes(`radicado ~ '${p}'`), `el 61 usa el patrón ${p}`);
+/* La lista está en el 61 en DOS sitios (c_formatos del bloque y la verificación final), en la lectura previa y en la reversa
+   (como texto de pg_get_constraintdef). Todos deben ser la misma lista, en el mismo orden (validador del PR #252). */
+const listaSql = txt => [...txt.matchAll(/'((?:[^']|'')*)'/g)].map(m => m[1].replace(/''/g, "'"));
+const cFormatos = S61.match(/c_formatos constant text\[\] := array\[([\s\S]*?)\];/);
+ok(cFormatos, 'el 61 declara c_formatos');
+eq(listaSql(cFormatos[1].replace(/--[^\n]*/g, '')), PATRONES, 'c_formatos del 61 = FORMATOS_RADICADO');
+const verif = S61.match(/with f\(formatos\) as \(values \(array\[([^\]]*(?:\][^\]]*)*?)\]\)\)/);
+ok(verif, 'la verificación del 61 declara su lista');
+eq(listaSql(verif[1]), PATRONES, 'la lista de la verificación del 61 = c_formatos');
+const DEF_61 = 'CHECK(((hist_keyISNOTNULL)OR' + PATRONES.map(x => `(radicado~''${x.replace(/'/g, "''''")}''::text)`).join('OR') + '))';
+ok(PREVIA.includes(`'${DEF_61}'`), 'la lectura previa reconoce la del 61 con la misma lista');
+ok(DESHACER.includes(`'${DEF_61}'`), 'la reversa reconoce la del 61 con la misma lista');
+/* Si la rama ya trae FORMATOS_RADICADO (PR #250), la 3.0 y el backend deben tener la misma lista, en el mismo orden. */
+const leerSiHay = r => (fs.existsSync(path.join(RAIZ, r)) ? fs.readFileSync(path.join(RAIZ, r), 'utf8') : '');
+const front = leerSiHay('frontend/src/dominio/requerimientos.ts');
+const back = leerSiHay('backend/src/control_entes/modules/requerimientos/dominio/modelos.py');
+if (/FORMATOS_RADICADO/.test(front)) {
+  const bloque = front.slice(front.indexOf('export const FORMATOS_RADICADO'));
+  eq([...bloque.slice(0, bloque.indexOf('];')).matchAll(/rx: \/(.*?)\/,/g)].map(m => m[1]), PATRONES, 'FORMATOS_RADICADO de la 3.0 = la del 61');
+}
+if (/FORMATOS_RADICADO/.test(back)) {
+  const bloque = back.slice(back.indexOf('FORMATOS_RADICADO: Final'));
+  eq([...bloque.slice(0, bloque.indexOf('\n)')).matchAll(/re\.compile\(r"(.*?)"\)/g)].map(m => m[1]), PATRONES, 'FORMATOS_RADICADO del backend = la del 61');
+}
+/* Espera acotada del candado y comprobación dentro de la transacción (el 61 y la reversa). */
+for (const [nombre, texto] of [['61', S61], ['deshacer_61', DESHACER]]) {
+  ok(/^begin;\nset local lock_timeout = '10s';/m.test(texto), `${nombre}: lock_timeout de 10 s dentro de la transacción`);
+  ok(/and convalidated;\n  if v_def is distinct from/.test(texto), `${nombre}: comprueba antes del commit lo que quedó`);
+}
 
 const ADMIN = '00000000-0000-4000-8000-000000006101';
 const ENLACE = '00000000-0000-4000-8000-000000006102';
@@ -200,6 +230,28 @@ if (MODO === 'antes') {
   n++;
   await d.exec('rollback');
   eq((await previa(d)).estado_restriccion, null, 'sin la restricción, la lectura previa no da estado');
+  await d.close();
+}
+/* ---- 2b. (validador PR #252) Un espacio DENTRO del patrón no es «la del 12»: el 61 y la reversa se detienen. Antes, al
+   quitar todos los espacios, '^[0-9]{4} [A-Z]{2}…' se confundía con la del 12 y el 61 la reemplazaba sin avisar. ---- */
+{
+  const b = await nuevaBase(true);
+  const { d } = b;
+  await d.exec(`alter table public.requerimientos drop constraint requerimientos_radicado_fmt;
+                alter table public.requerimientos add constraint requerimientos_radicado_fmt
+                  check (hist_key is not null or radicado ~ '^[0-9]{4} [A-Z]{2}[0-9]{4,10}$');`);
+  eq((await previa(d)).estado_restriccion, 'DESCONOCIDA', 'lectura previa: un espacio dentro del patrón es DESCONOCIDA');
+  for (const [nombre, texto] of [['61', S61], ['deshacer_61', DESHACER]]) {
+    await assert.rejects(d.exec(texto), /no es la del script 12 ni la del 61/, `${nombre} se detiene ante el espacio dentro del patrón`);
+    n++;
+    await d.exec('rollback');
+  }
+  // La del 12 marcada NOT VALID (con filas buenas): el 61 la reemplaza y la deja validada
+  await d.exec(`alter table public.requerimientos drop constraint requerimientos_radicado_fmt;
+                alter table public.requerimientos add constraint requerimientos_radicado_fmt
+                  check (hist_key is not null or radicado ~ '^[0-9]{4}[A-Z]{2}[0-9]{4,10}$') not valid;`);
+  await crearDirecto(b, '2025EE000009');
+  eq(await ejecutarYVerificar(d, S61), TODO, 'la del 12 NOT VALID: el 61 la reemplaza y queda validada');
   await d.close();
 }
 /* ---- 3. Una fila de la app fuera de los tres formatos (imposible con la regla del 12, pero el 61 lo comprueba) ---- */

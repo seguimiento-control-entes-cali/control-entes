@@ -54,10 +54,23 @@ reversa, igual.
 ## Protección
 
 - Si `requerimientos_radicado_fmt` no existe → se detiene («ejecute antes el script 12»).
-- Si su condición no es la del 12 ni la del 61 (comparada sin espacios con `pg_get_constraintdef`) → se detiene y muestra la
-  que encontró. No cambia nada.
+- Si su condición no es la del 12 ni la del 61 (comparada con `pg_get_constraintdef` quitando los espacios SOLO fuera de los
+  textos entre comillas, para que un patrón con un espacio adentro no pase por otro) → se detiene y muestra la que encontró.
+  No cambia nada.
 - Si ya es la del 61 → no hace nada (se puede repetir; la restricción no se vuelve a crear).
 - Si alguna fila de la app no cumpliera los tres formatos → se detiene (no debería pasar: la regla vieja ya lo impedía).
+- Antes del `commit`, comprueba que la restricción creada es exactamente la esperada y está validada; si no, se deshace todo.
+- Espera como máximo 10 s el candado de la tabla (`set local lock_timeout = '10s'`, como el 42): si otra sesión la tiene
+  ocupada, se detiene sin cambiar nada (en vez de dejar en fila a los usuarios); se repite después. La reversa, igual.
+
+## Cómo cambiar un formato (p. ej., la cantidad de dígitos de «E-2026-123456», por confirmar con Erika)
+
+Antes de ejecutar el 61 en Supabase: cambiar la lista `c_formatos` del 61 (único lugar del bloque; la restricción, la
+comparación y el conteo se arman desde ella) y la misma lista en la verificación del final del 61, en `lectura_previa_61.sql`
+y en `deshacer_61.sql` (como texto de `pg_get_constraintdef`); y `FORMATOS_RADICADO` de la 3.0
+(`frontend/src/dominio/requerimientos.ts`) y del backend (`.../requerimientos/dominio/modelos.py`). La prueba falla si
+alguna de esas listas no coincide (las de la 3.0 y el backend, en cuanto la rama las traiga: PR #250). Si el 61 ya se
+ejecutó, el cambio es un script nuevo.
 
 ## Revisión de todo lo que en la base valida o interpreta el radicado (origin/main ca9662d)
 
@@ -81,7 +94,8 @@ No hay en la base disparadores ni funciones que normalicen el radicado de entrad
 ## Pruebas
 
 `tests/formatos-radicado-61.test.mjs` (PGlite = PostgreSQL real en memoria, sin Supabase; registrada en
-`tests/ejecutar-pruebas.cjs`). Salida local (20-dic-2026): `formatos-radicado-61.test.mjs: 89 verificaciones OK`. Con
+`tests/ejecutar-pruebas.cjs`). Salida local (20-dic-2026): `formatos-radicado-61.test.mjs: 89 verificaciones OK`; tras la validación,
+`100 verificaciones OK` (docs/backend/VALIDACION_SCRIPT_61.md). Con
 `CE_PROBAR_COMO=antes` (base sin el 61) **falla** en la primera expectativa (`admin: E-2026-123456`), como debe.
 
 Cubre:
@@ -115,8 +129,9 @@ Volver atrás: `deshacer_61.sql` (SQL Editor, con el «sí» de Erika). Se detie
 
 ## Por verificar
 
-- Que `pg_get_constraintdef` de producción (PostgreSQL 17.11) dé el mismo texto que PGlite (PostgreSQL 18) para la restricción
-  del 12: lo dice la lectura previa (`estado_restriccion` = «antes del 61»). Si dice «DESCONOCIDA», no ejecutar y revisar.
+- Que `pg_get_constraintdef` de producción (PostgreSQL 17.11) dé el mismo texto: comprobado por el validador en PostgreSQL
+  17.12 real (portátil, datos ficticios), igual al de PGlite para la del 12 y la del 61; la lectura previa lo confirma en cada
+  base (`estado_restriccion` = «antes del 61»). Si dice «DESCONOCIDA», no ejecutar y revisar.
 - Paridad B-51 (PR #250): la tolerancia T-05 (`frontend/pruebas/paridad/tolerancias.ts`) asume que el camino directo a Supabase
   rechaza los formatos nuevos con el error crudo; con el 61 aplicado, ya no los rechaza. Revisarla al unir ambos.
 - Python `re.match` con `$` acepta un salto de línea final; la base no. El backend quita espacios antes (`.strip()`), así que no

@@ -11,7 +11,7 @@
 --   huella_radicados: md5 de los radicados de la app; IGUAL antes y después (el 61 no cambia datos).
 -- =====================================================================
 select
-  (select case regexp_replace(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'), 'NOTVALID$', '')
+  (select case regexp_replace(regexp_replace(pg_get_constraintdef(oid), '\s+(?=([^'']*''[^'']*'')*[^'']*$)', '', 'g'), 'NOTVALID$', '')
             when 'CHECK(((hist_keyISNOTNULL)OR(radicado~''^[0-9]{4}[A-Z]{2}[0-9]{4,10}$''::text)))' then 'antes del 61'
             when 'CHECK(((hist_keyISNOTNULL)OR(radicado~''^[0-9]{4}[A-Z]{2}[0-9]{4,10}$''::text)OR(radicado~''^E-[0-9]{4}-[0-9]{6}$''::text)OR(radicado~''^[0-9]{16}$''::text)))' then 'con el 61'
             else 'DESCONOCIDA' end
