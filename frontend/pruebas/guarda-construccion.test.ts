@@ -145,6 +145,7 @@ describe('guarda de la construcción · reglas', () => {
       LOCAL,
       'https://localhost:54321',
       'https://ajeno.org',
+      PROD.replace('https', 'http'),
       PROD + '.ajeno.org',
       PROD + '\n' + LOCAL
     ])
