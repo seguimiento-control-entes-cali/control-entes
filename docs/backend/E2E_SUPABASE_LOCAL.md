@@ -37,8 +37,8 @@ preparación se detiene (`planDeInstalacion`).
    app y el backend) debe estar en `127.0.0.1`. Sin esa variable, el robot acepta lo mismo que antes: solo
    `control-entes-prueba`. Producción se rechaza siempre.
 2. **No se puede publicar por error.** `frontend/guarda-construccion.ts` exige `VITE_SUPABASE_LOCAL=si` para construir con
-   una dirección local (`127.0.0.1` o `localhost`) y revisa que lo construido no nombre producción ni prueba. `publicar.yml` no pone esa variable. El
-   backend acepta la dirección local solo con `CE_ENTORNO` `desarrollo` o `prueba`.
+   una dirección local (`127.0.0.1` o `localhost`) y revisa que lo construido no nombre producción ni prueba. `publicar.yml` no pone esa variable y
+   además rechaza toda dirección que no sea `https://<proyecto>.supabase.co`. El backend acepta la dirección local solo con `CE_ENTORNO` `desarrollo` o `prueba`.
 3. **Cortafuegos** (`tests/e2e/app-real/cortafuegos.mjs`). Antes de instalar nada se ponen reglas de `iptables` que cortan
    y **cuentan** las consultas DNS y los saludos TLS hacia `*.supabase.co` y `*.onrender.com`, y las consultas DNS del pooler
    real (`*.pooler.supabase.com`). Valen para el runner y para los contenedores. Al ponerlas se demuestra que cortan; al
@@ -88,6 +88,8 @@ Antes, la ejecución 50641806445 falló por dos defectos **de las pruebas**, no 
 | Permisos de la plataforma | `postgres` tampoco es superusuario, pero el dueño y los permisos de objetos internos pueden variar | Los del proyecto |
 | Registro y contraseñas | Los fija `config.jsonc` (registro cerrado, 10 caracteres con letras y números) | Los del panel: aquí no se comprueba que estén así |
 | Correos | Quedan en un buzón local y el robot no los usa | Correo de Supabase, con límite por hora |
+| Rol del backend (`ce_app`, script 37) | Instalado | Está en `control-entes-prueba`; en producción todavía no |
+| Funciones | Solo `gestion-cuentas` | También `respaldo` y `resumen-semanal` |
 | Tareas programadas y copia diaria | No se instalan | `pg_cron` activo en producción |
 | Claves de la CLI | Públicas e iguales en todos los equipos | Propias de cada proyecto |
 | Datos | Base recién instalada, histórico vacío | Años de histórico y datos anteriores a varios scripts |

@@ -91,7 +91,7 @@ _FALSOS: Final = ("", "0", "false", "no")
 # Mismos patrones que frontend/src/config/entorno.ts:43-47.
 _URL_SUPABASE = re.compile(r"^https://[a-z0-9]{20}\.supabase\.co$")
 # Supabase encendida en el mismo equipo (robot E2E, docs/backend/E2E_SUPABASE_LOCAL.md): nunca en producción.
-_URL_SUPABASE_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1):\d{2,5}$")
+_URL_SUPABASE_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1):[0-9]{2,5}$")
 _CLAVE_PUBLICABLE = re.compile(r"^sb_publishable_[A-Za-z0-9_-]{10,}$")
 _JWT = re.compile(r"^eyJ[\w-]+\.([\w-]+)\.[\w-]+$")
 _ORIGEN_HTTPS = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?$")

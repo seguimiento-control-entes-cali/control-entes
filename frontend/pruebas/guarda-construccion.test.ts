@@ -12,6 +12,8 @@ import {
   usaBasePrueba
 } from '../guarda-construccion';
 import scriptEnsayo from '../../scripts/ensayo-conexion-local.mjs?raw';
+import publicar from '../../.github/workflows/publicar.yml?raw';
+import { leerEntorno } from '../src/config/entorno';
 
 const PROD = `https://${REF_PRODUCCION}.supabase.co`;
 const PRUEBA = `https://${REF_PRUEBA}.supabase.co`;
@@ -121,6 +123,34 @@ describe('guarda de la construcción · reglas', () => {
     expect(
       revisarCombinacion({ ...local, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: RENDER_PRUEBA })
     ).toHaveLength(1);
+  });
+
+  it('toda dirección http que la app acepta es local para la guarda: sin la marca, no se construye', () => {
+    for (const u of [LOCAL, LOCAL + '/', `  ${LOCAL} `, 'http://localhost:54321', 'http://localhost:80//']) {
+      const env = { ...base, VITE_SUPABASE_URL: u };
+      expect(leerEntorno(env).supabaseUrl, u).toMatch(/^http:/);
+      for (const marca of [undefined, '', 'no', 'true', '1'])
+        expect(revisarCombinacion({ ...env, VITE_SUPABASE_LOCAL: marca }), `${u} ${marca}`).toHaveLength(1);
+    }
+  });
+
+  it('publicar.yml no pone la marca y rechaza todo lo que no sea https://<proyecto>.supabase.co', () => {
+    expect(publicar).not.toContain('VITE_SUPABASE_LOCAL');
+    const regla = /\[\[ "\$VITE_SUPABASE_URL" =~ (\S+) \]\] \|\| \{ [^\n]*exit 1; \}/.exec(publicar);
+    expect(regla, 'falta la regla').not.toBeNull();
+    const re = new RegExp(regla![1]!);
+    expect(re.test(PROD)).toBe(true);
+    for (const u of [
+      '',
+      LOCAL,
+      'https://localhost:54321',
+      'https://ajeno.org',
+      PROD + '.ajeno.org',
+      PROD + '\n' + LOCAL
+    ])
+      expect(re.test(u), u).toBe(false);
+    // Antes de construir
+    expect(publicar.indexOf(regla![0])).toBeLessThan(publicar.indexOf('npm run build'));
   });
 
   it('el script del ensayo local usa los mismos proyectos que la guarda', () => {

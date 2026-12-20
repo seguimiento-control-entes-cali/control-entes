@@ -30,6 +30,8 @@ export const URL_LOCAL = `http://127.0.0.1:${PUERTOS.api}`;
  * (rol del backend; en producción aún no está, en la prueba sí), el 57 y el 42.
  */
 export const APARTE = ['37', '57', '42'];
+/** Primera columna de la verificación de cada uno: si algo sale en falso, la corrida se detiene. */
+export const VERIFICACION = { '37': 'rol_existe', '57': 'ninguno_resoluble_pendiente', '42': 'columnas_nuevas' };
 /** Los que no se instalan y por qué (la prueba exige que todo script del repositorio esté en uno de los grupos). */
 export const NO_SE_INSTALAN = {
   '11': 'datos reales, fuera del repositorio',
@@ -70,13 +72,16 @@ function psql(sql, que) {
   if (r.status !== 0) throw new Error(`${que}: ${r.stderr.trim().split('\n').slice(0, 6).join(' · ').slice(0, 900)}`);
   return r.stdout.trim();
 }
-/** Columnas en «f» de la primera tabla cuyo encabezado trae `columna` (la verificación del final de cada script). */
-export function enFalso(salida, columna) {
+/**
+ * Columnas que no están en «t» de la primera tabla cuyo encabezado trae `columna` (la verificación del final de cada
+ * script). `vacias`: admite las que salen vacías (el 57 no tiene nada que contar en una base nueva).
+ */
+export function enFalso(salida, columna, { vacias = false } = {}) {
   const lineas = salida.split('\n');
   const i = lineas.findIndex(l => l.split(' | ').includes(columna));
   if (i < 0) return [`no salió la verificación (${columna})`];
   const valores = (lineas[i + 1] || '').split(' | ');
-  return lineas[i].split(' | ').filter((_, k) => valores[k] !== 't');
+  return lineas[i].split(' | ').filter((_, k) => valores[k] !== 't' && !(vacias && valores[k] === ''));
 }
 
 function preparar() {
@@ -98,14 +103,11 @@ function instalar() {
   console.log('Instalador como producción: 0 tablas faltantes, funciones OK.');
   // La clave del celular nace dentro de la base y no sale de ella (igual que en los proyectos reales)
   psql("select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'ce_clave_celular') is not null;", 'clave del celular en Vault');
-  const columna = { '37': 'rol_existe' };
   for (const f of aparte) {
     const salida = psql(fs.readFileSync(path.join(SCRIPTS, f), 'utf8'), f);
-    if (columna[f.slice(0, 2)]) {
-      const mal = enFalso(salida, columna[f.slice(0, 2)]);
-      if (mal.length) throw new Error(`${f}: verificación en falso: ${mal.join(', ')}`);
-      console.log(`${f}: verificación en verde.`);
-    } else console.log(`${f}:\n${salida}`);
+    const mal = enFalso(salida, VERIFICACION[f.slice(0, 2)], { vacias: f.startsWith('57') });
+    if (mal.length) throw new Error(`${f}: verificación en falso: ${mal.join(', ')}`);
+    console.log(`${f}: verificación en verde.`);
   }
   const rls = psql("select count(*) filter (where not relrowsecurity), count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r';", 'RLS').split('\n')[1];
   if (!rls.startsWith('0 | ')) throw new Error('Hay tablas sin RLS: ' + rls);

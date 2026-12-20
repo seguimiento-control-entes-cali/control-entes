@@ -12,7 +12,7 @@ import {
   nombreBase, revisarConfiguracion
 } from './e2e/app-real/comun.mjs';
 import { revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
-import { APARTE, FUNCIONES, NO_SE_INSTALAN, PUERTOS, URL_LOCAL, archivosConSecretos, claveAlAzar, enFalso, planDeInstalacion } from './e2e/app-real/supabase-local.mjs';
+import { APARTE, FUNCIONES, NO_SE_INSTALAN, PUERTOS, URL_LOCAL, VERIFICACION, archivosConSecretos, claveAlAzar, enFalso, planDeInstalacion } from './e2e/app-real/supabase-local.mjs';
 import { CADENA, CORTADOS_EN_DNS, DOMINIOS, contarCortados, enDns, reglas } from './e2e/app-real/cortafuegos.mjs';
 import { clasificar } from './e2e/app-real/trafico.mjs';
 import { revisarSalida } from '../scripts/ensayo-conexion-local.mjs';
@@ -98,6 +98,9 @@ assert.ok(leer('tests/e2e/app-real/supabase-local.mjs').includes('if (sueltos.le
 assert.deepStrictEqual(enFalso('a | b\nt | f\n(1 row)', 'a'), ['b']);
 assert.deepStrictEqual(enFalso('a | b\nt | t\n(1 row)', 'a'), []);
 assert.strictEqual(enFalso('nada', 'a').length, 1);
+assert.deepStrictEqual(enFalso('a | b | c\nt |  | f\n(1 row)', 'a'), ['b', 'c'], 'una casilla vacía no es «t»');
+assert.deepStrictEqual(enFalso('a | b | c\nt |  | f\n(1 row)', 'a', { vacias: true }), ['c']);
+for (const f of plan.aparte) assert.match(leer('supabase/' + f), new RegExp(`\\bas ${VERIFICACION[f.slice(0, 2)]}\\b`));
 
 // 7. Configuración de la Supabase local: puertos, PostgreSQL 17, pooler por transacción, registro cerrado y TOTP
 const config = JSON.parse(leer('tests/e2e/app-real/supabase-local/config.jsonc').replace(/^\s*\/\/.*$/gm, ''));

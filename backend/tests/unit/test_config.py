@@ -121,12 +121,30 @@ def test_supabase_local_solo_fuera_de_produccion() -> None:
         Config.desde_entorno({**local, **produccion})
 
 
+@pytest.mark.parametrize("entorno", ["desarrollo", "prueba", "produccion"])
 @pytest.mark.parametrize(
-    "url", ["http://127.0.0.1:54321.ajeno.test", "http://127.0.0.1:54321" + "@ajeno.test", "http://192.168.1.5:54321"]
+    "url",
+    [
+        "http://127.0.0.1:54321.ajeno.test",
+        "http://127.0.0.1:54321" + "@ajeno.test",
+        "http://usuario" + "@127.0.0.1:54321",
+        "http://localhost.ajeno.test:54321",
+        "http://192.168.1.5:54321",
+        "http://[::1]:54321",
+        "http://127.1:54321",
+        "HTTP://LOCALHOST:54321",
+        "http://127.0.0.1",
+        "http://127.0.0.1:543210",
+        "http://127.0.0.1:54321/otra",
+        "http://127.0.0.1:54321\nhttp://ajeno.test",
+        "http://127.0.0.1:\u0665\u0664\u0663\u0662\u0661",
+        "https://127.0.0.1:54321",
+    ],
 )
-def test_supabase_local_no_admite_otro_servidor(url: str) -> None:
+def test_supabase_local_no_admite_otro_servidor(url: str, entorno: str) -> None:
+    env = {**BASE, "CE_ENTORNO": entorno, "CE_ORIGENES_PERMITIDOS": "https://otro.ejemplo.test", "CE_SUPABASE_URL": url}
     with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):
-        Config.desde_entorno({**BASE, "CE_SUPABASE_URL": url})
+        Config.desde_entorno(env)
 
 
 @pytest.mark.parametrize("origenes", ["*", "https://*.ejemplo.test", "https://a.test,*"])
