@@ -929,6 +929,48 @@ export interface Database {
         };
         Relationships: [];
       };
+      pm_motivos: {
+        Row: {
+          id: number;
+          operacion: string;
+          tabla: string;
+          registro_id: string;
+          plan_id: string | null;
+          descripcion: string;
+          motivo: string;
+          usuario: string | null;
+          usuario_email: string;
+          txid: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          operacion: string;
+          tabla: string;
+          registro_id: string;
+          plan_id?: string | null;
+          descripcion?: string;
+          motivo: string;
+          usuario?: string | null;
+          usuario_email?: string;
+          txid?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          operacion?: string;
+          tabla?: string;
+          registro_id?: string;
+          plan_id?: string | null;
+          descripcion?: string;
+          motivo?: string;
+          usuario?: string | null;
+          usuario_email?: string;
+          txid?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       pm_planes: {
         Row: {
           id: string;
@@ -965,6 +1007,10 @@ export interface Database {
           suscripcion_registrada_uid: string | null;
           suscripcion_registrada_at: string | null;
           plan_firmado_doc_id: string | null;
+          cierre_motivo: string | null;
+          cierre_por: string | null;
+          cierre_por_email: string | null;
+          cierre_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1001,6 +1047,10 @@ export interface Database {
           suscripcion_registrada_uid?: string | null;
           suscripcion_registrada_at?: string | null;
           plan_firmado_doc_id?: string | null;
+          cierre_motivo?: string | null;
+          cierre_por?: string | null;
+          cierre_por_email?: string | null;
+          cierre_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1037,6 +1087,10 @@ export interface Database {
           suscripcion_registrada_uid?: string | null;
           suscripcion_registrada_at?: string | null;
           plan_firmado_doc_id?: string | null;
+          cierre_motivo?: string | null;
+          cierre_por?: string | null;
+          cierre_por_email?: string | null;
+          cierre_at?: string | null;
         };
         Relationships: [];
       };
@@ -1437,6 +1491,14 @@ export interface Database {
         };
         Returns: string;
       };
+      pm_eliminar_con_motivo: {
+        Args: {
+          p_tipo: string;
+          p_id: string;
+          p_motivo: string;
+        };
+        Returns: undefined;
+      };
       pm_eliminar_plan: {
         Args: {
           p_id: string;
@@ -1473,6 +1535,15 @@ export interface Database {
         };
         Returns: boolean;
       };
+      pm_motivo_anotar: {
+        Args: {
+          p_tabla: string;
+          p_registro: string;
+          p_plan: string;
+          p_descripcion: string;
+        };
+        Returns: undefined;
+      };
       pm_papelera: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1484,6 +1555,21 @@ export interface Database {
           eliminado_por: string;
           eliminado_at: string;
           dependientes: number;
+        }[];
+      };
+      pm_papelera_con_motivo: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          audit_id: number;
+          tabla: string;
+          registro_id: string;
+          plan_id: string;
+          descripcion: string;
+          eliminado_por: string;
+          eliminado_at: string;
+          dependientes: number;
+          motivo: string;
+          motivo_por: string;
         }[];
       };
       pm_reinsertar: {
