@@ -12,6 +12,7 @@ import { sumarHabiles } from '../../dominio/dias-habiles';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
 import {
+  ejemplosRadicado,
   filtrarRequerimientos,
   textoDias,
   validarNuevo,
@@ -301,7 +302,7 @@ function Nuevo({
           value={rad}
           onChange={e => setRad(e.target.value)}
         />
-        <div className="hint">Formato: año + 2 letras + consecutivo (ej. {vigencia}EE004812)</div>
+        <div className="hint">Formatos aceptados: {ejemplosRadicado(vigencia)}</div>
       </div>
       <div className="row2">
         <div className="field">

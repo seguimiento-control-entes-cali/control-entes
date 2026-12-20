@@ -70,7 +70,11 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     const nuevo = await screen.findByRole('dialog');
     fireEvent.change(within(nuevo).getByLabelText('Radicado de entrada'), { target: { value: 'abc' } });
     fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
-    expect(await within(nuevo).findByText(`Radicado inválido. Ejemplo: ${Y}EE004812`)).toBeTruthy();
+    expect(
+      await within(nuevo).findByText(
+        `Radicado inválido. Formatos aceptados: ${Y}EE004812, E-${Y}-123456 o 16 dígitos seguidos`
+      )
+    ).toBeTruthy();
     fireEvent.change(within(nuevo).getByLabelText('Radicado de entrada'), {
       target: { value: `${Y}ee777001` }
     });

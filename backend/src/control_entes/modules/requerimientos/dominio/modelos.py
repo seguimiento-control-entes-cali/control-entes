@@ -46,7 +46,27 @@ def estado_de(valor: object) -> Estado:
     raise ValueError(f"estado desconocido: {valor!r}")
 
 
-RX_RADICADO: Final = re.compile(r"^[0-9]{4}[A-Z]{2}[0-9]{4,10}$")  # requerimientos.ts:143 (= 12:22-23)
+# Formatos aceptados del radicado de entrada (decisión de Erika del 20-dic-2026), iguales a FORMATOS_RADICADO de
+# frontend/src/dominio/requerimientos.ts: (patrón, ejemplo con la vigencia). La base los exige además en la restricción
+# requerimientos_radicado_fmt (supabase/12_operativo_desde_historico.sql:24-25), que hoy acepta solo el primero.
+FORMATOS_RADICADO: Final = (
+    (re.compile(r"^[0-9]{4}[A-Z]{2}[0-9]{4,10}$"), "{v}EE004812"),
+    (re.compile(r"^E-[0-9]{4}-[0-9]{6}$"), "E-{v}-123456"),
+    (re.compile(r"^[0-9]{16}$"), "16 dígitos seguidos"),
+)
+
+
+def radicado_valido(radicado: str) -> bool:
+    """``radicadoValido`` de la 3.0: el radicado (ya sin espacios y en mayúsculas) tiene un formato aceptado."""
+    return any(rx.match(radicado) for rx, _ in FORMATOS_RADICADO)
+
+
+def ejemplos_radicado(vigencia: int) -> str:
+    """``ejemplosRadicado`` de la 3.0: «2026EE004812, E-2026-123456 o 16 dígitos seguidos»."""
+    e = [ejemplo.format(v=vigencia) for _, ejemplo in FORMATOS_RADICADO]
+    return e[0] if len(e) < 2 else ", ".join(e[:-1]) + " o " + e[-1]
+
+
 RX_ORFEO: Final = re.compile(r"^[0-9]{10,20}$")  # requerimientos.ts:189 (= cerrar_requerimiento, 22:108)
 # La fecha del cierre llega como texto y ``date.fromisoformat`` también acepta «20250101» y «2025-W01-1»: no se ordenan
 # como texto igual que AAAA-MM-DD y esquivarían las comparaciones de ``validar_cierre`` (con el PDF ya subido).
@@ -196,8 +216,8 @@ def fecha_corta(iso: str) -> str:
 def validar_nuevo(n: NuevoRequerimiento) -> str | None:
     """``validarNuevo`` de la 3.0 en el mismo orden y con los mismos textos (sin la de «ya existe»: la hace la base).
     El ejemplo del radicado usa la vigencia del cuerpo (la 3.0, la vigencia elegida en la pantalla)."""
-    if not RX_RADICADO.match(n.radicado.strip().upper()):
-        return f"Radicado inválido. Ejemplo: {n.vigencia}EE004812"
+    if not radicado_valido(n.radicado.strip().upper()):
+        return f"Radicado inválido. Formatos aceptados: {ejemplos_radicado(n.vigencia)}"
     if len(n.asunto.strip()) < 4:
         return MENSAJE_ASUNTO
     if n.fecha_radicacion is None or n.fecha_limite is None:

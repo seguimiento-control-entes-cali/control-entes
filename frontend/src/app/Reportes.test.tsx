@@ -31,7 +31,7 @@ describe('3.0 · Reportes y exportación (demo)', () => {
     fireEvent.click(menu.getByRole('link', { name: 'Reportes y exportación' }));
     const Y = new Date().getFullYear();
     expect(
-      await screen.findByRole('heading', { name: `Consolidado de cumplimiento — vigencia ${Y}` })
+      await screen.findByRole('heading', { name: `Consolidado de requerimientos — vigencia ${Y}` })
     ).toBeTruthy();
     const tabla = screen.getByRole('table', { name: 'Consolidado por ente de control' });
     expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(2);

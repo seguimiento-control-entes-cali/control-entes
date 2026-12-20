@@ -140,7 +140,26 @@ export function filtrarRequerimientos(
 }
 
 // ---------- Nuevo requerimiento (saveReq) ----------
-export const RX_RADICADO = /^[0-9]{4}[A-Z]{2}[0-9]{4,10}$/;
+/**
+ * Formatos aceptados del radicado de entrada de un requerimiento registrado a mano, en UN solo lugar (decisión de
+ * Erika del 20-dic-2026: además de 2026EE004812 llegan «E-2026-123456» y 16 dígitos seguidos sin letras). Para
+ * aceptar otro formato se agrega aquí y en los otros dos lugares que lo exigen: el backend
+ * (backend/src/control_entes/modules/requerimientos/dominio/modelos.py, FORMATOS_RADICADO) y la base (restricción
+ * requerimientos_radicado_fmt, supabase/12_operativo_desde_historico.sql:24-25). Los casos que vienen del histórico
+ * (con hist_key) aceptan cualquier texto.
+ */
+export const FORMATOS_RADICADO: readonly { rx: RegExp; ejemplo: (vigencia: number) => string }[] = [
+  { rx: /^[0-9]{4}[A-Z]{2}[0-9]{4,10}$/, ejemplo: v => v + 'EE004812' },
+  { rx: /^E-[0-9]{4}-[0-9]{6}$/, ejemplo: v => 'E-' + v + '-123456' },
+  { rx: /^[0-9]{16}$/, ejemplo: () => '16 dígitos seguidos' }
+];
+/** ¿El radicado (ya sin espacios y en mayúsculas) tiene uno de los formatos aceptados? */
+export const radicadoValido = (rad: string) => FORMATOS_RADICADO.some(f => f.rx.test(rad));
+/** «2026EE004812, E-2026-123456 o 16 dígitos seguidos». */
+export const ejemplosRadicado = (vigencia: number) => {
+  const e = FORMATOS_RADICADO.map(f => f.ejemplo(vigencia));
+  return e.length < 2 ? (e[0] ?? '') : e.slice(0, -1).join(', ') + ' o ' + e[e.length - 1];
+};
 export interface NuevoRequerimiento {
   radicado: string;
   asunto: string;
@@ -155,7 +174,7 @@ export function validarNuevo(
 ): string | null {
   const rad = n.radicado.trim().toUpperCase(),
     asu = n.asunto.trim();
-  if (!RX_RADICADO.test(rad)) return 'Radicado inválido. Ejemplo: ' + vigencia + 'EE004812';
+  if (!radicadoValido(rad)) return 'Radicado inválido. Formatos aceptados: ' + ejemplosRadicado(vigencia);
   if (asu.length < 4) return 'Escribe el asunto del requerimiento';
   if (!n.fechaRadicacion || !n.fechaLimite) return 'Completa las fechas';
   if (n.fechaLimite < n.fechaRadicacion) return 'La fecha límite no puede ser anterior a la radicación';
@@ -268,7 +287,10 @@ export const enlaceDisciplinario = (correo: string, r: Pick<Requerimiento, 'radi
   encodeURIComponent(msg);
 
 // ---------- Reportes y exportación (vReportes y exportCsv) ----------
-/** Consolidado por ente (en el orden en que aparecen) y total de la vigencia. */
+/**
+ * Consolidado por ente (en el orden en que aparecen) y total de la vigencia. `pct` es el «% cerrados» (cerrados ÷
+ * total); no es el cumplimiento de «Cumplimiento por secretaría», que mide la respuesta a tiempo.
+ */
 export function consolidado(lista: readonly RequerimientoVivo[]) {
   const k = conteos(lista);
   const byEnte: Record<string, RequerimientoVivo[]> = {};

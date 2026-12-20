@@ -40,7 +40,9 @@ export function PantallaTablero() {
           <b>{nf(k.verde)}</b>
         </div>
         <div className="card kpi g">
-          <small>Cumplimiento</small>
+          {/* «% cerrados» (cerrados ÷ total), no «Cumplimiento», que en «Cumplimiento por secretaría» es responder a
+              tiempo (decisión de Erika del 20-dic-2026) */}
+          <small>% cerrados</small>
           <b>{pct}%</b>
         </div>
       </div>
