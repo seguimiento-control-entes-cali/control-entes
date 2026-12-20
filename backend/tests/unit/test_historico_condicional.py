@@ -46,8 +46,9 @@ def pedir(repo: _RepositorioEnMemoria, monkeypatch: pytest.MonkeyPatch) -> Itera
             extra = {} if etiqueta is None else {"If-None-Match": etiqueta}
             return cliente.get(API + consulta, headers={**sesion, "Origin": ORIGEN, **extra})
 
-        cast(Any, _pedir).cliente = cliente
-        yield _pedir
+        salida: Any = _pedir
+        salida.cliente = cliente
+        yield salida
 
 
 def test_sin_cambios_responde_304_sin_cuerpo_y_con_la_misma_etiqueta(pedir: Any) -> None:
