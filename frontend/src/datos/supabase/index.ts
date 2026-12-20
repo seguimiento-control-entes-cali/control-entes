@@ -843,7 +843,11 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       async eliminar(tipo, id, motivo) {
         // Script 60: con motivo, una sola función que borra con los permisos de la persona y anota el porqué
         if (motivo !== undefined && tipo !== 'tras') {
-          const { error } = await sb.rpc('pm_eliminar_con_motivo', { p_tipo: tipo, p_id: id, p_motivo: motivo });
+          const { error } = await sb.rpc('pm_eliminar_con_motivo', {
+            p_tipo: tipo,
+            p_id: id,
+            p_motivo: motivo
+          });
           if (error) throw errorPlanes(error);
           return;
         }

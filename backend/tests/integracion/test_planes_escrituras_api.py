@@ -54,6 +54,11 @@ pytestmark = pytest.mark.anyio
 API = "/api/v1/planes"
 
 
+def _correo(clave: str) -> str:
+    """El correo de la cuenta ficticia (``preparar_bd.py``, auth.users): lo anota el script 60 con el motivo."""
+    return f"{clave.lower()}.ficticio@ficticio.test"
+
+
 def _id(n: int) -> str:
     return f"00000000-0000-4000-8000-0000000{n:05x}"
 
@@ -75,6 +80,10 @@ PLAN_NUEVO_EN_EJECUCION = (
     "Un plan nuevo empieza en formulación. Para registrar un plan ya suscrito use «Importar Excel»."  # 40:399
 )
 PLAN_CON_AVANCES = "El plan tiene avances reportados por las dependencias: no se puede eliminar"  # 19:159
+# Script 60: el borrado y el cierre con usuario llevan motivo
+MOTIVO_ELIMINAR = "Escriba el motivo de la eliminación (mínimo 10 caracteres)"
+MOTIVO_CIERRE = "Escriba el motivo del cierre del plan (mínimo 10 caracteres)"
+MOTIVO = {"motivo": "Registro ficticio creado por error en la prueba"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +212,18 @@ class Entorno:
         finally:
             await con.close()
         return None if texto is None else dict(json.loads(texto))
+
+    async def motivos(self, registro: str) -> list[tuple[str, str, str]]:
+        """Script 60: (tabla, motivo, correo) de lo anotado en pm_motivos para ese registro (como dueño, sin RLS)."""
+        con = await asyncpg.connect(self.base.url_admin)
+        try:
+            filas = await con.fetch(
+                "select tabla, motivo, usuario_email from public.pm_motivos where registro_id = $1 order by id",
+                registro,
+            )
+        finally:
+            await con.close()
+        return [(f["tabla"], f["motivo"], f["usuario_email"]) for f in filas]
 
     async def auditoria(self) -> int:
         con = await asyncpg.connect(self.base.url_admin)
@@ -716,10 +737,19 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
 
 
 async def test_control_interno_borra_un_hallazgo_con_sus_acciones(e: Entorno) -> None:
-    r = await e.cliente.delete(f"{API}/hallazgos/{HD}", headers=e.h("ci"))
+    # Script 60: sin motivo (DELETE de siempre o motivo corto) la base no lo borra
+    _error(await e.cliente.delete(f"{API}/hallazgos/{HD}", headers=e.h("ci")), 422, MOTIVO_ELIMINAR)
+    r = await e.cliente.post(f"{API}/hallazgos/{HD}/eliminacion", json={"motivo": "  corto  "}, headers=e.h("ci"))
+    _error(r, 422, MOTIVO_ELIMINAR)
+    assert await e.fila("pm_hallazgos", HD) is not None
+    r = await e.cliente.post(f"{API}/hallazgos/{HD}/eliminacion", json=MOTIVO, headers=e.h("ci"))
     assert r.status_code == 204, r.text
     assert await e.fila("pm_hallazgos", HD) is None
     assert await e.fila("pm_acciones", AD) is None
+    # El motivo queda anotado (también para la acción que se fue con su hallazgo), con quién lo escribió
+    correo = _correo("ci")
+    assert await e.motivos(HD) == [("pm_hallazgos", MOTIVO["motivo"], correo)]
+    assert await e.motivos(AD) == [("pm_acciones", MOTIVO["motivo"], correo)]
 
 
 # --- acción -----------------------------------------------------------------------------------------------------------
@@ -739,7 +769,9 @@ async def test_la_dependencia_crea_edita_y_borra_su_accion(e: Entorno) -> None:
         f"{API}/acciones/{nueva}", json={"obs_ci": "La dependencia no observa"}, headers=e.h("secA")
     )
     _error(r, 422, "La observación y la calificación de seguimiento las registra Control Interno")
-    assert (await e.cliente.delete(f"{API}/acciones/{nueva}", headers=e.h("secA"))).status_code == 204
+    _error(await e.cliente.delete(f"{API}/acciones/{nueva}", headers=e.h("secA")), 422, MOTIVO_ELIMINAR)
+    r = await e.cliente.post(f"{API}/acciones/{nueva}/eliminacion", json=MOTIVO, headers=e.h("secA"))
+    assert r.status_code == 204, r.text
     assert await e.fila("pm_acciones", nueva) is None
 
 
@@ -752,6 +784,8 @@ async def test_fechas_de_la_accion_con_el_texto_de_la_3_0(e: Entorno) -> None:
 async def test_control_interno_no_crea_ni_borra_acciones(e: Entorno) -> None:
     _error(await e.cliente.post(f"{API}/acciones", json=_accion(), headers=e.h("ci")), 422, ACCIONES_DE_LA_DEPENDENCIA)
     assert (await e.cliente.delete(f"{API}/acciones/{AA1}", headers=e.h("ci"))).status_code == 403  # ruta (39:96-100)
+    r = await e.cliente.post(f"{API}/acciones/{AA1}/eliminacion", json=MOTIVO, headers=e.h("ci"))
+    assert r.status_code == 403  # script 60: los mismos roles que el DELETE
 
 
 # --- traslado ---------------------------------------------------------------------------------------------------------
@@ -782,9 +816,53 @@ async def test_un_traslado_de_un_plan_que_no_existe_es_422(e: Entorno) -> None:
 
 
 async def test_eliminar_plan_con_la_funcion_del_modulo(e: Entorno) -> None:
-    _error(await e.cliente.delete(f"{API}/{PX}", headers=e.h("ci")), 422, PLAN_CON_AVANCES)
+    _error(await e.cliente.post(f"{API}/{PX}/eliminacion", json=MOTIVO, headers=e.h("ci")), 422, PLAN_CON_AVANCES)
     assert await e.fila("pm_planes", PX) is not None
-    assert (await e.cliente.delete(f"{API}/{PE}", headers=e.h("secA"))).status_code == 403
-    assert (await e.cliente.delete(f"{API}/{PE}", headers=e.h("admin"))).status_code == 204
+    assert (await e.cliente.post(f"{API}/{PE}/eliminacion", json=MOTIVO, headers=e.h("secA"))).status_code == 403
+    # Script 60: el DELETE de siempre (pm_eliminar_plan sin motivo) ya no borra
+    _error(await e.cliente.delete(f"{API}/{PE}", headers=e.h("admin")), 422, MOTIVO_ELIMINAR)
+    assert (await e.cliente.post(f"{API}/{PE}/eliminacion", json=MOTIVO, headers=e.h("admin"))).status_code == 204
     assert await e.fila("pm_planes", PE) is None
-    _error(await e.cliente.delete(f"{API}/{PE}", headers=e.h("admin")), 404, MENSAJE_PLAN_NO_EXISTE)
+    assert await e.motivos(PE) == [("pm_planes", MOTIVO["motivo"], _correo("admin"))]
+    r = await e.cliente.post(f"{API}/{PE}/eliminacion", json=MOTIVO, headers=e.h("admin"))
+    _error(r, 404, MENSAJE_PLAN_NO_EXISTE)
+    # La papelera (admin y Control Interno) muestra el motivo y quién lo escribió
+    r = await e.cliente.get(f"{API}/papelera", headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    fila = next(x for x in r.json() if x["registro_id"] == PE)
+    assert (fila["motivo"], fila["motivo_por"]) == (MOTIVO["motivo"], _correo("admin"))
+
+
+async def test_cerrar_un_plan_exige_el_motivo_y_anota_quien(e: Entorno) -> None:
+    # Script 60: Control Interno cierra (los mismos roles de siempre), pero con el motivo escrito
+    _error(await e.cliente.put(f"{API}/{PF}", json={"estado": "cerrado"}, headers=e.h("ci")), 422, MOTIVO_CIERRE)
+    r = await e.cliente.put(f"{API}/{PF}", json={"estado": "cerrado", "cierre_motivo": "corto"}, headers=e.h("ci"))
+    _error(r, 422, MOTIVO_CIERRE)
+    r = await e.cliente.put(
+        f"{API}/{PF}", json={"estado": "cerrado", "cierre_motivo": " Todas las acciones cumplidas "}, headers=e.h("ci")
+    )
+    assert r.status_code == 200, r.text
+    fila = await e.fila("pm_planes", PF)
+    assert fila is not None
+    assert (fila["estado"], fila["cierre_motivo"], fila["cierre_por_email"]) == (
+        "cerrado",
+        "Todas las acciones cumplidas",
+        _correo("ci"),
+    )
+    assert fila["cierre_por"] == e.base.cuentas["ci"].id
+    assert fila["cierre_at"] is not None
+    # Otra edición del plan cerrado no cambia el motivo
+    r = await e.cliente.put(f"{API}/{PF}", json={"observaciones": "Nota posterior"}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    r = await e.cliente.put(f"{API}/{PF}", json={"cierre_motivo": "Otro motivo distinto"}, headers=e.h("ci"))
+    _error(r, 422, "El motivo del cierre se escribe al cerrar el plan y no se cambia después")
+    # La lectura trae quién cerró y por qué
+    r = await e.cliente.get(f"{API}/{PF}", headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    assert r.json()["plan"]["cierre_motivo"] == "Todas las acciones cumplidas"
+    # Reabrir lo deja como antes: sin motivo, sin quién y sin cuándo (el cierre anterior queda en la auditoría)
+    r = await e.cliente.put(f"{API}/{PF}", json={"estado": "formulacion"}, headers=e.h("ci"))
+    assert r.status_code == 200, r.text
+    fila = await e.fila("pm_planes", PF)
+    assert fila is not None
+    assert (fila["cierre_motivo"], fila["cierre_por"], fila["cierre_at"]) == (None, None, None)

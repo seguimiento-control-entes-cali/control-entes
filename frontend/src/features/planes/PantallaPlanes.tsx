@@ -159,7 +159,14 @@ type VentanaPlanes =
   | { t: 'importar' }
   | { t: 'doc'; planId: string }
   | { t: 'papelera' }
-  | { t: 'eliminar'; tipo: 'plan' | 'hall' | 'acc'; id: string; titulo: string; pregunta: string; boton: string }
+  | {
+      t: 'eliminar';
+      tipo: 'plan' | 'hall' | 'acc';
+      id: string;
+      titulo: string;
+      pregunta: string;
+      boton: string;
+    }
   | VentanaNorma
   | { t: 'tras'; tras: Traslado | null; h: Hallazgo }
   | { t: 'aprobar'; p: Plan }
@@ -2118,7 +2125,11 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
           } else await planes.eliminar(w.tipo, w.id, motivo);
           cerrarVentana();
           avisar(
-            w.tipo === 'plan' ? 'Plan eliminado' : w.tipo === 'hall' ? 'Hallazgo eliminado' : 'Acción eliminada',
+            w.tipo === 'plan'
+              ? 'Plan eliminado'
+              : w.tipo === 'hall'
+                ? 'Hallazgo eliminado'
+                : 'Acción eliminada',
             'ok'
           );
           await cliente.invalidateQueries({ queryKey: ['planes'] });

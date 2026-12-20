@@ -203,8 +203,12 @@ assert.ok(usosAuditoria.length >= 1 && usosAuditoria.length === (robotSC.match(/
 assert.ok(usosAuditoria.every(m => m === 'GET'), 'la auditoría solo se lee');
 assert.ok(robotSC.includes("comprobar(JSON.stringify(aud[0]).includes('*' + cel.slice(-4))"), 'la fila de auditoría es la de este cambio');
 assert.match(robotSC, /async function limpieza\(\)[\s\S]*?for \(const clave of Object\.keys\(ctx\.paginas\)\)[\s\S]*?await salirApi\(await token\(clave\)\);/, 'la limpieza cierra las sesiones');
-assert.strictEqual((robotSC.match(/pm_eliminar_plan/g) || []).length, 2, 'pm_eliminar_plan: restos E2E y el plan de esta corrida');
-assert.ok(robotSC.includes("{ p_id: ctx.datos.plan.id }"));
+// Script 60: el plan ficticio se borra con motivo (pm_eliminar_con_motivo) y, si la base no tiene el 60, con pm_eliminar_plan
+assert.strictEqual((robotSC.match(/pm_eliminar_con_motivo/g) || []).length, 1, 'pm_eliminar_con_motivo: una sola llamada, en eliminarPlanFicticio');
+assert.strictEqual((robotSC.match(/pm_eliminar_plan/g) || []).length, 1, 'pm_eliminar_plan: solo como respaldo sin el 60');
+assert.match(robotSC, /if \(r\.status !== 404\) return r;/, 'el respaldo solo se usa si la función del 60 no existe');
+assert.strictEqual((robotSC.match(/eliminarPlanFicticio\(/g) || []).length, 3, 'eliminarPlanFicticio: restos E2E y el plan de esta corrida');
+assert.ok(robotSC.includes("eliminarPlanFicticio(await token('ci'), ctx.datos.plan.id)"));
 // 9d. El cifrado del Directorio es obligatorio (telefono_de usaría la columna en claro si el cifrado faltara)
 assert.ok(robotSC.includes("select=telefono_cifrado,telefono_huella`);"), 'la lectura del cifrado no admite error');
 assert.ok(robotSC.includes("comprobar(/^\\\\x[0-9a-f]{20,}$/i.test(cifrado)"), 'telefono_cifrado con valor');

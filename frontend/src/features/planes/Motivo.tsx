@@ -87,8 +87,8 @@ export function VentanaMotivo({
         </div>
       ) : (
         <div className="pm-note y">
-          La base de datos todavía no guarda el motivo de las eliminaciones (falta el script 60). La eliminación queda
-          en la auditoría, como hasta hoy.
+          La base de datos todavía no guarda el motivo de las eliminaciones (falta el script 60). La
+          eliminación queda en la auditoría, como hasta hoy.
         </div>
       )}
       {error && (

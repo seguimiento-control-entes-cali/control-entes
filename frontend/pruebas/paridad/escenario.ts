@@ -57,6 +57,8 @@ const SEM = '00000000-0000-4000-8000-0000000001';
 const PLAN_EJEC = SEM + 'b1';
 const PLAN_FORM = SEM + 'b2';
 const NO_EXISTE = '00000000-0000-4000-8000-00000000ffff';
+// Script 60: eliminar un plan, hallazgo o acción lleva motivo (la pantalla lo pide; la base lo exige)
+const MOTIVO = 'Registro ficticio de la paridad, creado por error';
 
 const bytes = (texto: string): ArrayBuffer => {
   const t = unescape(encodeURIComponent(texto));
@@ -585,9 +587,9 @@ export function escenario(e: Entrada): Paso[] {
     // Al editar, la pantalla no manda el orden (Formularios.tsx:629)
     d.planes.guardar('acc', { ...accion(x, { cantidad: 100 }), orden: undefined }, de(m, 'acc'))
   );
-  cada('planes.eliminar', 'acción', (d, m) => d.planes.eliminar('acc', de(m, 'acc')));
-  paso('secA', 'planes.eliminar', 'acción que no existe', d => d.planes.eliminar('acc', NO_EXISTE));
-  cada('planes.eliminar', 'hallazgo', (d, m) => d.planes.eliminar('hall', de(m, 'hall')));
+  cada('planes.eliminar', 'acción', (d, m) => d.planes.eliminar('acc', de(m, 'acc'), MOTIVO));
+  paso('secA', 'planes.eliminar', 'acción que no existe', d => d.planes.eliminar('acc', NO_EXISTE, MOTIVO));
+  cada('planes.eliminar', 'hallazgo', (d, m) => d.planes.eliminar('hall', de(m, 'hall'), MOTIVO));
 
   // El recorrido completo: formular → enviar → devolver → reenviar → validar → plan firmado → suscripción → avance
   cada('planes.enviarFormulacion', 'hallazgo de la A', d => d.planes.enviarFormulacion(SEM + 'c3'));
@@ -937,9 +939,13 @@ export function escenario(e: Entrada): Paso[] {
     return id;
   });
   paso('ci', 'planes.importar', 'sin hallazgos', d => d.planes.importar(carga(0, false)));
-  cada('planes.eliminarPlan', 'el creado en la prueba', (d, m) => d.planes.eliminarPlan(de(m, 'plan')));
-  paso('admin', 'planes.eliminarPlan', 'uno con avances reportados', d => d.planes.eliminarPlan(PLAN_FORM));
-  paso('admin', 'planes.eliminarPlan', 'uno que no existe', d => d.planes.eliminarPlan(NO_EXISTE));
+  cada('planes.eliminarPlan', 'el creado en la prueba', (d, m) =>
+    d.planes.eliminarPlan(de(m, 'plan'), MOTIVO)
+  );
+  paso('admin', 'planes.eliminarPlan', 'uno con avances reportados', d =>
+    d.planes.eliminarPlan(PLAN_FORM, MOTIVO)
+  );
+  paso('admin', 'planes.eliminarPlan', 'uno que no existe', d => d.planes.eliminarPlan(NO_EXISTE, MOTIVO));
   paso('admin', 'planes.papelera', 'buscar el plan eliminado', async (d, m) => {
     const x = (await d.planes.papelera()).find(y => y.tabla === 'pm_planes');
     m.papelera = x?.audit_id ?? falta('el plan en la papelera');

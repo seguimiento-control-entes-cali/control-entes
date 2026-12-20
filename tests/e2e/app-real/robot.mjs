@@ -10,7 +10,7 @@
      5. Dos firmas: la dependencia carga el PDF firmado; CI registra   · Secretario y Control Interno
      7. Exportar el PM_01 y abrirlo con LibreOffice (sin pantalla)     · Control Interno
      6. Desactivar y volver a activar una cuenta (gestion-cuentas)     · Super administrador
-   Al final borra el plan ficticio (pm_eliminar_plan). Lo demás queda con la marca «E2E <fecha> #<corrida>» (ver la guía).
+   Al final borra el plan ficticio (pm_eliminar_con_motivo del 60, o pm_eliminar_plan si la base no lo tiene). Lo demás queda con la marca «E2E <fecha> #<corrida>» (ver la guía).
 
    Variables: CE_PRUEBA_CLAVE_PUBLICABLE (pública), CE_E2E_APP_URL (http://127.0.0.1:<puerto>/), CE_PLAYWRIGHT (carpeta
    donde se instaló playwright), CE_E2E_SALIDA (carpeta de resultados), CE_E2E_CORRIDA (número de la corrida) y los
@@ -334,12 +334,26 @@ async function requerimiento() {
   return `${radicado} cerrado con ORFEO ${orfeo}; PDF en soportes con la misma huella (${sha256(pdf).slice(0, 10)}…).`;
 }
 
+// Script 60: con usuario, eliminar un plan lleva motivo (pm_eliminar_con_motivo). Si la base aún no tiene el 60, la
+// función no existe (PostgREST responde 404) y se borra como antes con pm_eliminar_plan.
+async function eliminarPlanFicticio(t, id) {
+  const r = await api(
+    t,
+    'POST',
+    '/rest/v1/rpc/pm_eliminar_con_motivo',
+    { p_tipo: 'plan', p_id: id, p_motivo: 'Limpieza del plan ficticio de la prueba automática (E2E)' },
+    { permitirError: true }
+  );
+  if (r.status !== 404) return r;
+  return api(t, 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: id }, { permitirError: true });
+}
+
 async function prepararPlan() {
   const tCi = await token('ci');
   // Restos de una corrida anterior que no terminó: se borran (solo planes con ejercicio «E2E …»)
   const { j: viejos } = await api(tCi, 'GET', '/rest/v1/pm_planes?ejercicio=like.E2E*&select=id,ejercicio');
   for (const p of viejos) {
-    const r = await api(tCi, 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: p.id }, { permitirError: true });
+    const r = await eliminarPlanFicticio(tCi, p.id);
     log(`plan anterior «${p.ejercicio}»: ${r.status < 300 ? 'borrado' : 'no se pudo borrar (' + (r.j?.message || r.status) + ')'}`);
   }
   const ejercicio = `${marca} · Plan FICTICIO de la prueba automática`;
@@ -577,7 +591,7 @@ async function vueltaAtras() {
 async function limpieza() {
   const notas = [];
   if (ctx.datos.plan && ctx.paginas.ci) {
-    const r = await api(await token('ci'), 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: ctx.datos.plan.id }, { permitirError: true });
+    const r = await eliminarPlanFicticio(await token('ci'), ctx.datos.plan.id);
     notas.push(r.status < 300 ? 'plan ficticio borrado (con su hallazgo, acción y prórroga)' : `el plan ficticio NO se pudo borrar: ${r.j?.message || r.status} (lo borra la próxima corrida)`);
   }
   // Cerrar la sesión de cada cuenta ficticia (validación del PR #235): las sesiones de Supabase no vencen por tiempo
