@@ -1,7 +1,8 @@
 /* Humo del modo «con backend» (sin cuentas, sin secretos y SIN tocar la base): la 3.0 ya construida con la dirección del
    backend, con un backend y una Supabase SIMULADOS en este equipo. Comprueba con el navegador real las piezas que el robot
    usa contra la base de prueba, también que DETECTEN la falla que buscan:
-     1. con los grupos encendidos, las 8 pantallas leen los 10 módulos por el backend y trafico.mjs no ve problemas;
+     1. con los grupos encendidos, las 8 pantallas leen los 10 módulos por el backend y trafico.mjs no ve problemas; pero sí
+        ve una petición directa que aún no tiene respuesta y otra a un proyecto de Supabase ajeno;
      2. con el interruptor vacío, la 3.0 va directo a Supabase y trafico.mjs lo señala (la app se ve igual de bien);
      3. con la pestaña abierta, se apaga el backend: las mismas pantallas siguen por Supabase y trafico.mjs lo señala.
    Ninguna petición sale del equipo: lo que no sea 127.0.0.1 se responde aquí. Variables: CE_PRUEBA_CLAVE_PUBLICABLE,
@@ -13,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLAVE_SESION, revisarConfiguracion } from './comun.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
-import { GRUPOS, MODULOS, observar, problemasDeTrafico } from './trafico.mjs';
+import { GRUPOS, MODULOS, observar, porFueraSinTerminar, problemasDeTrafico } from './trafico.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const cfg = revisarConfiguracion(process.env);
@@ -79,6 +80,7 @@ async function supabaseSimulada(ruta) {
   const pedido = ruta.request();
   const u = new URL(pedido.url());
   const p = u.pathname;
+  if (u.searchParams.has('lenta')) await new Promise(ok => setTimeout(ok, 1500));
   let cuerpo = [];
   if (p === '/auth/v1/user') cuerpo = USUARIO;
   else if (p.startsWith('/auth/v1/')) cuerpo = {};
@@ -103,9 +105,10 @@ const exigir = (cond, mensaje) => {
 
 async function abrir(nav) {
   const registros = [];
+  const enVuelo = new Map();
   const contexto = await nav.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Bogota' });
   await contexto.route(u => u.hostname !== '127.0.0.1', r => (r.request().url().startsWith(cfg.url) ? supabaseSimulada(r) : r.abort()));
-  observar(contexto, { cuenta: 'admin', caso: () => 'humo', registros, backend: cfg.backend, supabase: cfg.url });
+  observar(contexto, { cuenta: 'admin', caso: () => 'humo', registros, enVuelo, backend: cfg.backend, supabase: cfg.url });
   const page = await contexto.newPage();
   ultima = page; // para la captura, también si falla al abrir
   page.on('pageerror', e => errores.push(String(e.message || e).slice(0, 300)));
@@ -115,7 +118,7 @@ async function abrir(nav) {
   }, [CLAVE_SESION, JSON.stringify(SESION)]);
   await page.goto(cfg.app, { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
-  return { contexto, page, registros };
+  return { contexto, page, registros, enVuelo };
 }
 
 const opciones = { cuentas: ['admin'], escrituras: [] };
@@ -132,11 +135,21 @@ try {
 
   // 1 · Los 4 grupos encendidos: todo por el backend
   grupos = Object.fromEntries(Object.keys(GRUPOS).map(g => [g, 'completo']));
-  const { page, registros, contexto } = await abrir(nav);
+  const { page, registros, contexto, enVuelo } = await abrir(nav);
   const antes = await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000 });
-  const p1 = problemasDeTrafico(registros, opciones);
+  const p1 = problemasDeTrafico([...registros, ...(await porFueraSinTerminar(enVuelo))], opciones);
   exigir(!p1.length, 'Con el backend encendido hay problemas: ' + p1.join(' · '));
   console.log(`OK  backend encendido: los ${MODULOS.length} módulos leen por el backend, sin peticiones directas ni vueltas.`);
+
+  // 1b · Lo que una revisión ingenua no vería: una lectura directa sin respuesta todavía y otro proyecto de Supabase
+  await page.evaluate(u => void fetch(u).catch(() => {}), cfg.url + '/rest/v1/pm_planes?select=id&lenta=1');
+  const enCurso = await porFueraSinTerminar(enVuelo, { limiteMs: 300 });
+  exigir(enCurso.length === 1 && enCurso[0].modulo === 'planes', 'No se vio la petición directa en curso: ' + JSON.stringify(enCurso));
+  await page.evaluate(() => fetch('https://proyectoajeno.supabase.co/rest/v1/x').catch(() => {}));
+  exigir(!(await porFueraSinTerminar(enVuelo)).length, 'La petición en curso nunca se dio por terminada.');
+  const p2 = problemasDeTrafico(registros, opciones);
+  exigir(p2.some(x => x.startsWith('datos pedidos directo')) && p2.some(x => x.startsWith('peticiones a otro servidor')), 'La revisión no señaló las dos: ' + p2.join(' · '));
+  console.log('OK  una petición directa en curso y otra a un proyecto ajeno quedan señaladas.');
 
   // 3 · Se apaga con la pestaña abierta
   await page.evaluate(() => (window.__e2eMismaPestana = true));

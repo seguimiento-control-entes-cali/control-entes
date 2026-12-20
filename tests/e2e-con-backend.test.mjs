@@ -292,6 +292,11 @@ assert.strictEqual(
   'pedir el enlace sí es del módulo'
 );
 assert.strictEqual(clase('GET', '/storage/v1/object/sign/soportes/x.pdf?token=t'), 'enlace_firmado archivos');
+assert.strictEqual(
+  clase('PUT', '/storage/v1/object/sign/soportes/x.pdf?token=t'),
+  'supabase requerimientos',
+  'solo ABRIR un enlace firmado queda por fuera'
+);
 assert.strictEqual(clase('POST', '/rest/v1/rpc/registrar_error_app'), 'vuelta sistema');
 
 // 5. La decisión: una corrida perfecta pasa y CADA forma de ir por fuera del backend la hace fallar
@@ -466,7 +471,8 @@ assert.deepStrictEqual(
   const pedido = (m, u) => ({ method: () => m, url: () => u, failure: () => null });
   const directa = pedido('GET', `${SB}/rest/v1/pm_planes?select=*`);
   const delBackend = pedido('GET', `${BACKEND}/api/v1/cuentas`);
-  for (const r of [directa, delBackend, pedido('GET', 'http://127.0.0.1:5190/app.js')]) contexto.emit('request', r);
+  for (const r of [directa, delBackend, pedido('GET', 'http://127.0.0.1:5190/app.js')])
+    contexto.emit('request', r);
   assert.strictEqual(enVuelo.size, 2);
   let esperas = 0;
   const rapido = { limiteMs: 300, esperar: async () => esperas++ };
@@ -567,6 +573,13 @@ assert.ok(
   'y solo en la vuelta atrás'
 );
 assert.ok(robotSC.indexOf('    ctx.caso = id;') > 0, 'cada petición queda con su caso');
+assert.match(
+  robotSC,
+  /\n {2}\['limpieza', 'Limpieza', limpieza, \[\]\]\n\];/,
+  'la limpieza va al final y corre aunque falle cualquier caso'
+);
+const limpiar = /async function limpieza\(\) \{[\s\S]*?\n\}/.exec(robotSC)[0];
+assert.doesNotMatch(limpiar, /cfg\.backend/, 'la limpieza no depende del backend (puede estar detenido)');
 
 // 10. El flujo: apagado por defecto, sin Render, la cadena solo a los pasos del backend y nunca en «solo preparar»
 const flujo = leer('.github/workflows/e2e-app-real.yml');
@@ -600,6 +613,17 @@ assert.ok(
   flujo.indexOf('run: node tests/e2e/app-real/backend-local.mjs --arrancar\n') <
     flujo.indexOf('run: node tests/e2e/app-real/robot.mjs')
 );
+const apagar = pasos.find(p => p.includes('backend-local.mjs --detener') && !p.includes('--arrancar'));
+assert.ok(
+  apagar.includes('if: ${{ always() && inputs.con_backend }}\n'),
+  'el backend se apaga aunque falle el robot'
+);
+// Lo que se sube: solo la carpeta de resultados, y el registro del backend queda en otra
+assert.deepStrictEqual(
+  [...flujo.matchAll(/\n {10}path: ([^\n]+)/g)].map(m => m[1]),
+  ['build/e2e-resultados']
+);
+assert.ok(flujo.includes('CE_E2E_BACKEND_DIR: ${{ github.workspace }}/build/e2e-backend\n'));
 // Ningún archivo nuevo trae la dirección de producción ni imprime la cadena
 for (const f of ['trafico', 'recorrido-backend', 'backend-local', 'humo-backend']) {
   const texto = leer(`tests/e2e/app-real/${f}.mjs`);
