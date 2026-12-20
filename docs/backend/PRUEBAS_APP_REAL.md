@@ -7,6 +7,7 @@ revisar la base usa la sesión de cada cuenta, así que las reglas RLS aplican i
 
 - Corre **solo en GitHub Actions**: `.github/workflows/e2e-app-real.yml`, a mano (Actions → «Pruebas de la app real
   (E2E)» → Run workflow) y de lunes a viernes a las 6:30 a. m. de Colombia. Nada se instala en el portátil.
+  **Desactivado desde el 20-dic-2026**, también el horario, por la cuota de transferencia de Supabase (§2).
 - **Nunca** toca producción, Render ni la página publicada. Tiene dos guardas: `revisar-entorno.mjs` y la revisión de
   la construcción (`scripts/ensayo-conexion-local.mjs`, `revisarSalida`). Si algo trae la dirección de producción, se
   detiene antes de abrir el navegador.
@@ -65,6 +66,12 @@ función guarda distinto (`preparar`, `activar_invitar` y `clave_temporal`, con 
 el robot.
 
 ## 2. Cómo se corre
+
+**Antes de lanzar, estimar la transferencia.** Cada corrida gasta de los 5 GB por ciclo del plan gratuito de Supabase, que se
+comparten con producción. Mirar en el panel (*Usage* → *Egress*) cuánto queda y no lanzar si no cabe con holgura; no repetir
+corridas sin necesidad y preferir «solo_preparar» cuando baste. Cuánto gasta una corrida completa: por verificar (leer el
+consumo antes y después). El flujo se vuelve a activar desde el 26-dic-2026 y solo si el consumo aparece reiniciado. Regla
+completa: [PRUEBA_CARGA_B44.md](PRUEBA_CARGA_B44.md) §4.3.
 
 1. Actions → «Pruebas de la app real (E2E)» → Run workflow (rama `main`). Con «solo_preparar» activado, no usa
    cuentas ni toca datos.

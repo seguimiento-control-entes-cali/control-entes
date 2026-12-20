@@ -10,7 +10,9 @@
 > (§12), con un volumen ficticio igual al de producción y con el de dentro de 5 años (§12.1). Con 240 usuarios y el volumen
 > de **hoy**, cumple. Con el de **5 años**, pidiendo la lista completa del histórico cada vez, **no cumple** (p95 peor de
 > 2,18 y 2,33 s; meta: menos de 2 s); pidiendo solo la vigencia en curso, o con la lectura condicional que usará la 3.0 al leer
-> del backend (`ETag`/304), cumple. Los datos ficticios de 5 años **siguen cargados** en `control-entes-prueba`: limpieza **pendiente**.
+> del backend (`ETag`/304), cumple. Los datos ficticios ya se **limpiaron** de `control-entes-prueba`.
+> **El flujo está desactivado** y no se lanzan más cargas contra esa base hasta comprobar que la transferencia del plan
+> gratuito se reinició (§4.3).
 >
 > Rama `feat/backend-b44-prueba-carga`. Paso B-44 de [PLAN_CONSTRUCCION.md](PLAN_CONSTRUCCION.md); diseño en
 > [DISENO_BACKEND.md](DISENO_BACKEND.md) §8 («Concurrencia para unos 80 usuarios»); preguntas P28 y P25 de
@@ -144,6 +146,29 @@ Para la parte 1 contra la base de prueba de la Alcaldía, la guarda de hoy solo 
 contra otra base exige ajustar `tests/carga/guardas.py` con su propia regla (no se hace sin decisión).
 `--pausa-min`/`--pausa-max` cambian el ritmo de cada usuario; `--exigir-criterio` hace que el comando termine con
 código 3 si no se cumple §6 (útil para automatizar).
+
+### 4.3 Antes de lanzar: estimar la transferencia
+
+El plan gratuito de Supabase da **5 GB de transferencia de salida por ciclo a toda la organización**: prueba y producción
+la comparten. El 20-dic-2026 iba en 5,288 GB (106 %), de los cuales producción usó solo 0,07 GB; el resto es casi todo de
+`control-entes-prueba`. Por eso `backend-carga.yml` y `e2e-app-real.yml` están desactivados en GitHub. Regla:
+
+1. Leer en el panel de Supabase (*Usage* → *Egress*) cuánto queda y cuándo termina el ciclo. El actual cierra el
+   25-dic-2026: no activar los flujos antes del 26, y solo si el consumo aparece reiniciado.
+2. Calcular **antes** de cada corrida: *lecturas de cada pantalla × tamaño de su respuesta*, y sumar. Ejemplo (cálculo, no
+   medición): con el volumen de 5 años, 240 usuarios y `historico = completo`, unas 1.460 lecturas del histórico × 0,61 MB de
+   promedio ≈ **0,9 GB en una sola corrida de 6 minutos**, sin contar las demás pantallas.
+3. No lanzar si la suma de las corridas previstas no cabe con holgura en lo que queda. Producción va primero.
+4. Para volumen o repeticiones, usar la parte 2 (base desechable del runner): no pasa por Supabase. Mientras el flujo
+   esté desactivado, tampoco corre.
+5. Al terminar, leer otra vez el consumo y anotarlo junto al resultado.
+
+Ojo: según Supabase, quien ya agotó el periodo de gracia y vuelve a pasarse queda restringido sin una nueva espera
+(https://supabase.com/docs/guides/platform/billing-faq, «Fair Use Policy»). Si ese periodo ya empezó o terminó: por
+verificar en el panel.
+
+El ejemplo sale de §12.1: 1.679 lecturas del histórico en 21.237 peticiones, llevadas a las 18.510 de la corrida completa;
+43 usuarios de supervisión con 2.990.782 bytes y 197 de dependencia con 94.194 bytes.
 
 ## 5. Preparación de `control-entes-prueba` para la parte 1 (HECHA el 8-dic-2026; los pasos quedan para repetirla)
 
@@ -459,7 +484,8 @@ Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la ba
 * Parte 1 contra `control-entes-prueba`: HECHA el 8-dic-2026 (§8.1). Repetida con el backend en el servidor de prueba de
   Render, no en el runner: HECHA el 19 y el 20-dic-2026 (§12 y §12.1).
 * CPU y memoria del servidor de Render durante la carga (panel, *Metrics*): sin leer (§12.1).
-* Limpiar de `control-entes-prueba` los datos ficticios de 5 años: pendiente (§12.1).
+* Limpiar de `control-entes-prueba` los datos ficticios de 5 años: HECHO el 20-dic-2026 (§12.1).
+* Cuánta transferencia de Supabase gasta de verdad cada corrida: sin medir (§4.3).
 * El pooler de Supabase SÍ dejó a `ce_app` leer `pg_stat_activity`: las 7 corridas de §8.1 traen conteo de
   conexiones (`error: null`).
 * Que la corrección `(select …)` de `hist_read` (medida por el validador, sin carga) quite también las respuestas 5xx
@@ -476,7 +502,7 @@ CPU, §11). Antes de encender el servidor propio para todos hay que medir el ser
 `https://control-entes-backend-prueba.onrender.com` (Render Starter, 0,5 CPU y 512 MB; lee `control-entes-prueba`;
 `CE_AUTH_MODO=jwks`, verifica la firma ES256 del token de Supabase de prueba). Meta: 240 usuarios a la vez, p95 < 2 s.
 
-**Cómo se lanza.** Actions → «Backend · prueba de carga (B-44)» → Run workflow (el archivo debe estar en `main`):
+**Cómo se lanza.** Primero, la estimación de §4.3 (hoy el flujo está desactivado). Actions → «Backend · prueba de carga (B-44)» → Run workflow (el archivo debe estar en `main`):
 
 | Entrada | Valor |
 |---|---|
@@ -628,11 +654,11 @@ falta mirar la CPU en *Metrics* del panel de Render. La **memoria** tampoco se m
 **Qué no prueban.** Son datos ficticios en `control-entes-prueba`, solo lecturas y sin navegador; nada de esto se midió en
 producción. El tamaño a 5 años supone 1.000 registros al año (dato de Erika) y que directorio y planes no crecen.
 
-**Estado de los datos ficticios.** Según la bitácora del coordinador, el volumen de hoy se cargó y se limpió el 19-dic-2026
-(`volumen_ok` y `limpio_ok` en true) y luego se cargó el de 5 años (`volumen_ok` true). **Los datos de 5 años siguen
-cargados en `control-entes-prueba`: la limpieza está PENDIENTE.** Se hace con
-`backend/tests/carga/sql/limpiar_volumen_produccion_prueba.sql` (paso 4 de «Orden de uso»); al terminar, anotar aquí
-`limpio_ok` y los totales. Mientras tanto, cualquier prueba sobre esa base parte de ese volumen.
+**Estado de los datos ficticios: LIMPIOS.** El volumen de hoy se cargó y se limpió el 19-dic-2026; el de 5 años se limpió el
+20-dic-2026, con la aprobación de la responsable, con `backend/tests/carga/sql/limpiar_volumen_produccion_prueba.sql`.
+Resultado anotado por el coordinador: `limpio_ok = true`; totales de vuelta a los de antes de cargar (2 requerimientos, 2
+filas del histórico, 1 del directorio y 1 plan); auditoría con 1.638 registros y 0 eslabones rotos. La auditoría pasó de
+1.132 a 1.638: los 506 que se esperaban para esa limpieza (ver «Lo que no se deshace»).
 
 #### Cómo se preparó
 

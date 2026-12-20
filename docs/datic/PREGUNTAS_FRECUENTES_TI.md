@@ -170,7 +170,9 @@ probado (`INSTALACION_Y_MIGRACION.md` §5.2, §9).
 
 No hay acuerdo de nivel de servicio. Hoy depende de GitHub Pages y del **plan gratuito** de Supabase, que no da garantía ni
 copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo consulta dos veces al día para evitarlo
-(`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml`). No existe documento de operación y soporte
+(`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml`). La cuota de transferencia es una sola para prueba y
+producción, y las pruebas la superaron en el ciclo que cierra el 25 de diciembre de 2026; por eso están detenidas
+(`LIMITACIONES_Y_PENDIENTES.md` L-64). No existe documento de operación y soporte
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
 de la entrega: **Por definir con DATIC** (responsable y horario).
 
