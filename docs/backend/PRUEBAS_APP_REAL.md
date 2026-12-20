@@ -57,8 +57,8 @@ comportamiento: acepta el aviso «Cuenta desactivada» (#232) o «Cuenta actuali
 ingreso quede bloqueado. Siempre vuelve a activar la cuenta, así queda como estaba.
 
 Actualización (validador, 19-dic-2026): el #232 ya está unido (main `b2b047b`) y esta rama lo trae. Como el robot
-construye la 3.0 desde la rama, el caso 6 ya usa «desactivar» de la función. Falta comprobar en la primera corrida
-real que la función `gestion-cuentas` desplegada en prueba tenga esa acción (ver §6).
+construye la 3.0 desde la rama, el caso 6 ya usa «desactivar» de la función. Comprobado contra la base de prueba con la
+función del PR #240 (ejecución 50624066906): al desactivar, el ingreso queda bloqueado en Auth; al activar, vuelve a entrar.
 
 Con la función del PR #240, el caso comprueba además que las dos acciones queden en `cuentas_eventos` («desactivar» y
 «activar», hechas por la cuenta del Super administrador) y que el aviso no diga «no quedó anotada». Los nombres que esa

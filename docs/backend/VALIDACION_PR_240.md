@@ -3,8 +3,8 @@
 Rama `fix/gestion-cuentas-errores`, partiendo de 21bd53c. Validador distinto del implementador, 20-dic-2026.
 **Veredicto: aprobado con correcciones** (en esta misma rama). Durante esta validación la función no se desplegó ni se ejecutó nada en Supabase.
 
-> Después de la validación, el 20-dic-2026, se desplegó en `control-entes-prueba`, se ejecutó §5 (comprobaciones 1 a 9 y
-> robot, correctas) y se desplegó en producción: [EJECUCION_GESTION_CUENTAS_PR_240.md](EJECUCION_GESTION_CUENTAS_PR_240.md).
+> Después de la validación, el 20-dic-2026, se desplegó en `control-entes-prueba`, se ejecutó §5 (las 10
+> comprobaciones, correctas) y se desplegó en producción: [EJECUCION_GESTION_CUENTAS_PR_240.md](EJECUCION_GESTION_CUENTAS_PR_240.md).
 
 Archivos citados: `index.ts` y `reglas.js` de `supabase/functions/gestion-cuentas/`. El servidor de Auth se consultó en el
 código público de `supabase/auth` (rama master, 20-dic-2026); la versión exacta instalada en el proyecto está por verificar.

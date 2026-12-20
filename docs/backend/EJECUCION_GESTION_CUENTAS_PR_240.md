@@ -33,6 +33,7 @@ comprobaciones con cuentas ficticias) lo hizo y lo anotó el coordinador; quien 
 | Llamada sin sesión y con un token inventado | 401 las dos |
 | Comprobaciones **1 a 9** de [VALIDACION_PR_240.md](VALIDACION_PR_240.md) §5, con cuentas ficticias | Las 9 correctas |
 | Comprobación **10**: robot de la app real completo (sin backend), con la función nueva | Correcto: ejecución 50624066906, `main` 85ac0b8 |
+| Comprobación **10**: cadena de auditoría, leída **después** de las comprobaciones y del robot | 1.713 registros (el último, 20-dic-2026 12:19:30 UTC, durante el robot), 0 eslabones rotos y 0 huellas distintas |
 
 Se usaron tres cuentas ficticias (`pr240.admin`, `pr240.ci` y `prueba.pr240.b`). Quedaron inactivas y bloqueadas, y sus
 claves se borraron.
@@ -43,16 +44,15 @@ claves se borraron.
 |---|---|
 | Llamada sin sesión y con un token inventado | 401 las dos |
 | Dirección de la aplicación (`/v3/`) | 200 |
-| Auditoría y cuentas activas, antes y después | Sin cambio: 550 registros y 4 cuentas activas |
+| Función instalada, leída después de desplegar | Versión 10, `ezbr` `d344b179…`, `verify_jwt` `false` |
+| Auditoría y cuentas activas, antes y después | Sin cambio: 550 registros y 4 cuentas activas; después, 0 eslabones rotos y 0 huellas distintas |
 
 En producción **no** se ensayó ninguna acción sobre cuentas: son cuentas reales.
 
 ## 3. Por verificar
 
-1. La otra parte de la comprobación 10: que la cadena de auditoría de prueba siga sin eslabones rotos **después** de estas
-   comprobaciones. La última lectura anotada (0 rotos) es la de la limpieza de los datos de carga, y no consta cuál fue primero.
-2. Un caso real en producción: invitar, activar o cambiar el titular de una cuenta cuando haga falta.
-3. Por qué el número de versión en producción era 9: el último despliegue anotado antes de este (8-dic-2026) la dejó en 8.
+1. Un caso real en producción: invitar, activar o cambiar el titular de una cuenta cuando haga falta.
+2. Por qué el número de versión en producción era 9: el último despliegue anotado antes de este (8-dic-2026) la dejó en 8.
 
 ## 4. Cómo volver atrás
 

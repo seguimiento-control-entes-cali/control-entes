@@ -129,7 +129,7 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
 SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
-(`supabase/01_schema.sql`). En producción: 515 filas y 0 eslabones rotos (`docs/backend/EJECUCION_SCRIPT_54.md`). Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
+(`supabase/01_schema.sql`). En producción: 550 filas y 0 eslabones rotos (`docs/backend/EJECUCION_GESTION_CUENTAS_PR_240.md`). Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
 cambios de `config` se auditan desde el script 52; las descargas de archivos desde la 3.0 quedan registradas con
 `registrar_descarga` (script 53); una lectura directa por la API de Storage no (`SEGURIDAD.md` §6).
 
