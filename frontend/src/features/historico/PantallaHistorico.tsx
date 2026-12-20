@@ -18,12 +18,15 @@ import {
   type FiltroHistorico,
   type RadicadoHistorico
 } from '../../dominio/historico';
-import { Aviso, Boton, Icono, Modal } from '../../shared/ui';
+import { Aviso, Boton, Icono, Modal, useAvisos } from '../../shared/ui';
 import { descargarCsv } from '../../shared/lib';
+import { descargarExcel } from '../configuracion/descargar-excel';
 import { useDatos } from '../sesion/contexto';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
 const INICIAL: FiltroHistorico = { q: '', vig: 'todas', ente: '', org: '', opo: '' };
+/** Columnas de fecha del CSV del histórico (filasCsvHistorico): en Excel van como fecha de verdad. */
+export const FECHAS_HISTORICO = ['Fecha recibo', 'Fecha máxima', 'Fecha respuesta'] as const;
 
 export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
   const { historico, catalogos } = useDatos();
@@ -36,6 +39,8 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
   const [f, setF] = useState<FiltroHistorico>(INICIAL);
   const [pagina, setPagina] = useState(0);
   const [detalle, setDetalle] = useState<RadicadoHistorico | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const avisar = useAvisos();
 
   const nombreDep = deps.data?.find(d => d.id === perfil.dependenciaId)?.nombre ?? null;
   const propias = useMemo(() => {
@@ -108,6 +113,27 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
           onClick={() => descargarCsv('historico_requerimientos.csv', filasCsvHistorico(lista))}
         >
           Exportar
+        </Boton>
+        <Boton
+          variante="secundario"
+          icono="fa-file-excel"
+          className="no-print"
+          disabled={ocupado}
+          onClick={async () => {
+            setOcupado(true);
+            try {
+              await descargarExcel('historico_requerimientos.csv', filasCsvHistorico(lista), {
+                hoja: 'Histórico',
+                fechas: FECHAS_HISTORICO
+              });
+            } catch (e) {
+              avisar('No se pudo armar el Excel: ' + (e instanceof Error ? e.message : String(e)), 'error');
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        >
+          {ocupado ? 'Preparando…' : 'Excel'}
         </Boton>
       </div>
 
