@@ -7,6 +7,7 @@
    del equipo (OUTPUT) y de los contenedores (FORWARD), en IPv4 e IPv6. Cada regla lleva su contador. */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import dns from 'node:dns/promises';
+import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
@@ -53,9 +54,13 @@ async function cortaDns() {
 }
 const saludoTls = nombre =>
   new Promise(ok => {
-    const s = tls.connect({ host: '127.0.0.1', port: 443, servername: nombre });
+    const tcp = net.connect(443, '127.0.0.1');
+    const s = tls.connect({ socket: tcp, servername: nombre });
     const fin = r => {
       clearTimeout(t);
+      // Cortar con RST: si no, el sistema sigue reenviando el saludo perdido varios minutos y esos reintentos de esta
+      // misma prueba se contarían como intentos de la corrida
+      tcp.resetAndDestroy();
       s.destroy();
       ok(r);
     };
@@ -91,7 +96,8 @@ async function poner() {
   await cortaTls();
   await dns.lookup('github.com'); // lo demás sigue funcionando
   for (const t of tablas) ipt(t, '-Z', CADENA);
-  exigir(cortados() === 0, 'El contador no quedó en cero.');
+  await espera(8000); // más que el siguiente reintento de TCP: si la prueba dejó algo vivo, se ve aquí y no al final
+  exigir(cortados() === 0, 'La prueba del cortafuegos dejó intentos propios en curso: el contador no arranca en cero.');
   console.log(`Cortafuegos puesto y probado: ${DOMINIOS.map(d => '*.' + d).join(' y ')} cortados en DNS y TLS (equipo y contenedores); contador en 0.`);
 }
 
@@ -100,6 +106,7 @@ async function comprobar(contenedor) {
   for (const t of tablas)
     for (const c of ['OUTPUT', 'FORWARD'])
       exigir(ipt(t, '-S', c).split('\n').find(l => l.startsWith('-A')) === `-A ${c} -j ${CADENA}`, `${t}: la cadena ya no es la primera de ${c}.`);
+  if (n) for (const t of tablas) console.log(ipt(t, '-L', CADENA, '-v', '-x', '-n')); // qué regla: DNS o TLS, y qué dominio
   exigir(n === 0, `Hubo ${n} paquetes cortados hacia ${DOMINIOS.join(' u ')}: algo intentó hablar con un servidor real.`);
   // El cero solo vale si la regla sigue viva: se repite el intento, también desde un contenedor
   await cortaDns();
