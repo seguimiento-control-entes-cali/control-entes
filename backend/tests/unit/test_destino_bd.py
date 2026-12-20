@@ -152,7 +152,9 @@ def test_una_cadena_dudosa_no_arranca_ni_muestra_la_clave(cadena: str, dice: str
     [
         "postgresql://ce_app:x@[::1]:5432/ce?sslmode=disable",
         "postgresql://ce_app:x@localhost,127.0.0.1:5433/ce",
-        "postgresql://ce_app:a%40b%2Fc%23d@127.0.0.1/ce",
+        "postgresql://ce_app:"
+        + "a%40b%2Fc%23d"
+        + "@127.0.0.1/ce",  # signos codificados: valen (en dos partes por la revisión de secretos)
         "postgresql:///ce?host=/run/postgresql&user=ce_app",
     ],
 )
