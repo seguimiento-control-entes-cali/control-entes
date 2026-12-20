@@ -10,6 +10,7 @@ import { crearClienteApi, type Pedidor } from './api/cliente';
 import { datosApi } from './api';
 import { conInterruptor, crearAvisador } from './api/combinar';
 import { crearInterruptor } from './api/interruptor';
+import { vigilarPagina, type VentanaConEventos } from './api/pagina';
 
 export function crearDatos(entorno: Entorno): Datos {
   const remitente = entorno.remitente ?? '';
@@ -19,12 +20,18 @@ export function crearDatos(entorno: Entorno): Datos {
 }
 
 /** Separado para probarlo con un cliente simulado: con o sin backend, según la dirección. */
-export function armarDatos(sb: ClienteSupabase, entorno: Entorno, pedidor?: Pedidor): Datos {
+export function armarDatos(
+  sb: ClienteSupabase,
+  entorno: Entorno,
+  pedidor?: Pedidor,
+  ventana?: VentanaConEventos
+): Datos {
   const directo: Datos = { ...datosSupabase(sb), remitente: entorno.remitente ?? '' };
   if (!entorno.backendUrl) return directo;
-  const cliente = crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor);
+  const esperarSiSeVa = vigilarPagina(ventana);
+  const cliente = crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor, esperarSiSeVa);
   const api = datosApi(cliente);
-  const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor });
+  const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor, esperarSiSeVa });
   const avisar = crearAvisador((m, d) => directo.sistema.registrarError(m, d));
   const datos = conInterruptor(directo, api, interruptor, avisar);
   return {

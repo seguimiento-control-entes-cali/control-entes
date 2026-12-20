@@ -28,6 +28,10 @@ export const LECTURAS_POST = [
   '/planes/informes/buscar'
 ];
 
+/** Lecturas que la 3.0 pide con `condicional: true` (frontend/src/datos/api/index.ts): si nada cambió, el backend contesta
+ *  304 sin cuerpo y la 3.0 usa la lista que ya tiene en la memoria de la pestaña (cliente.ts). */
+export const LECTURAS_CONDICIONALES = ['/historico/radicados'];
+
 /** Escrituras que hacen los casos del robot en la pantalla: [caso, método, ruta, veces como mínimo]. */
 export const ESCRITURAS_DEL_ROBOT = [
   ['excel', 'POST', '/historico/cargas', 1],
@@ -134,28 +138,44 @@ export function clasificar(metodo, url, { backend, supabase = SUPABASE_PRUEBA })
   return null;
 }
 
-const bien = r => r.estado >= 200 && r.estado < 300;
-/** Cancelada por el navegador (la página se recargó o se cerró con la petición en curso): no es una respuesta. Una
- *  lectura que la 3.0 cancela por tiempo se ve igual, pero esa sí vuelve a Supabase y la delatan las otras reglas. */
+/** ¿Respuesta correcta? 2xx, o 304 en una lectura condicional cuya lista ya tenía la misma página (`recordada`). */
+export const bien = r => (r.estado >= 200 && r.estado < 300) || (r.estado === 304 && r.recordada === true);
+/** Cancelada por el navegador (la página se recargó o se cerró con la petición en curso): no es una respuesta, y la 3.0
+ *  no debe volver a Supabase por eso (frontend/src/datos/api/pagina.ts). Una lectura que la 3.0 cancela por tiempo se ve igual, pero esa sí vuelve a Supabase y la delatan las otras reglas. */
 const cancelada = r => r.estado === 0 && /ERR_ABORTED/.test(r.error || '');
 
 /**
  * Observa un contexto de Playwright y anota en `registros` cada petición de datos, con el caso en que ocurrió. No
  * intercepta nada (con `route`, Playwright respondería por su cuenta las consultas previas de CORS y no se probarían).
+ * Un 304 solo se marca `recordada` si es de una lectura condicional y esa página ya había recibido ESA dirección exacta
+ * (200, con sus parámetros: así recuerda cliente.ts) desde que se abrió: al recargar, la 3.0 pierde lo recordado.
  * `enVuelo` guarda las que salieron y aún no tienen respuesta: sin eso, la revisión no vería una vuelta en curso.
  */
 export function observar(contexto, { cuenta, caso, registros, enVuelo = new Map(), backend, supabase, ahora = Date.now }) {
+  const listas = new Set();
+  const sinCuerpo = new WeakSet();
   contexto.on('request', req => {
     const c = clasificar(req.method(), req.url(), { backend, supabase });
+    if (!c && req.isNavigationRequest()) listas.clear(); // la app se abre de nuevo (no un enlace firmado en otra pestaña)
     if (c) enVuelo.set(req, { ...c, metodo: req.method(), estado: 0, error: 'sin terminar', cuenta, caso: caso(), t: ahora() });
   });
   const anotar = (req, estado, error) => {
     enVuelo.delete(req);
     const c = clasificar(req.method(), req.url(), { backend, supabase });
-    if (c) registros.push({ ...c, metodo: req.method(), estado, ...(error ? { error } : {}), cuenta, caso: caso(), t: ahora() });
+    const condicional = c?.clase === 'backend' && req.method() === 'GET' && LECTURAS_CONDICIONALES.includes(c.ruta);
+    if (condicional && estado === 200) listas.add(req.url());
+    const recordada = condicional && estado === 304 && listas.has(req.url());
+    if (c) registros.push({ ...c, metodo: req.method(), estado, ...(recordada ? { recordada } : {}), ...(error ? { error } : {}), cuenta, caso: caso(), t: ahora() });
   };
-  contexto.on('response', r => anotar(r.request(), r.status()));
-  contexto.on('requestfailed', req => anotar(req, 0, req.failure()?.errorText || 'sin respuesta'));
+  contexto.on('response', r => {
+    if ([204, 304].includes(r.status())) sinCuerpo.add(r.request());
+    anotar(r.request(), r.status());
+  });
+  // Tras un 204 o un 304, Chromium avisa además ERR_ABORTED de la MISMA petición (no hay cuerpo que leer): no es otra
+  // petición ni una cancelación (ejecución 50623169595: los 5 casos, a 0-1 ms de su respuesta)
+  contexto.on('requestfailed', req => {
+    if (!sinCuerpo.has(req)) anotar(req, 0, req.failure()?.errorText || 'sin respuesta');
+  });
   contexto.on('console', m => {
     const x = /^\[backend\] ([a-z]+)\.(\w+): /.exec(m.text());
     if (x)
@@ -256,7 +276,10 @@ export function contarRegistroServidor(texto) {
     }
     if (j.evento === 'error_no_controlado') errores++;
     const m = /^\/api\/v1\/([a-z]+)/.exec(j.evento === 'peticion' ? j.ruta || '' : '');
-    if (m && j.metodo !== 'OPTIONS' && j.estado >= 200 && j.estado < 300) porModulo[m[1]] = (porModulo[m[1]] || 0) + 1;
+    const correcta =
+      (j.estado >= 200 && j.estado < 300) ||
+      (j.estado === 304 && j.metodo === 'GET' && LECTURAS_CONDICIONALES.includes((j.ruta || '').slice('/api/v1'.length)));
+    if (m && j.metodo !== 'OPTIONS' && correcta) porModulo[m[1]] = (porModulo[m[1]] || 0) + 1;
   }
   return { porModulo, errores };
 }

@@ -1996,7 +1996,7 @@ que se publica hoy (por verificar si la 2.x incrusta claves desconocidas antes d
   tipos DOM (`frontend/tsconfig.node.json`), como ya hacen `src/dominio/huella-archivo.ts` y `src/datos/demo/index.ts`.
 - `cliente.ts`: cliente HTTP con el **token de la sesión de supabase-js** (`tokenDeAcceso`,
   `frontend/src/datos/supabase/index.ts:59-62`; CONVIVENCIA §4.2.3), `cache: 'no-store'`, `credentials: 'omit'`, tiempo
-  máximo 15 s (lecturas) y 120 s (escrituras). `clasificar` (`cliente.ts:77`) separa:
+  máximo 15 s (lecturas) y 120 s (escrituras) hasta las cabeceras; el cuerpo, 15 s sin recibir nada. `clasificar` (`cliente.ts:77`) separa:
   - **error de negocio** (403, 404 de un registro, 409, 422 sin lista `errores`, 429) → `ErrorDatos` con el texto del
     backend: se muestra igual que hoy, **sin** volver a Supabase ni apagar el módulo;
   - **fallo del backend** (`FalloBackend`): sin respuesta, tiempo agotado, 5xx, 401, ruta inexistente (404 con el texto

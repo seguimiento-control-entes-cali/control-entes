@@ -174,7 +174,7 @@ Que los casos salgan bien no lo demuestra: si el backend falla, la 3.0 sigue por
    desactivar y activar una cuenta;
 3. hay **una sola** petición de datos directa a Supabase (también si aún no tiene respuesta), un aviso «vuelve a
    Supabase directo», o una petición a otro proyecto de Supabase (producción, por ejemplo) o a Render;
-4. el backend responde algo distinto de éxito, salvo 403 al **leer** (es la regla de permisos del rol; el resumen dice
+4. el backend responde algo distinto de éxito (2xx, o 304 en el histórico si esa página ya tenía la lista), salvo 403 al **leer** (es la regla de permisos del rol; el resumen dice
    qué cuenta y qué ruta, para revisarlo);
 5. el registro del propio servidor cuenta menos respuestas que el navegador, o trae errores no controlados.
 
@@ -203,3 +203,31 @@ detalle sin datos personales ni identificadores.
 - El service worker: el navegador del robot lo bloquea (`serviceWorkers: 'block'` en `robot.mjs`) para ver todas las
   peticiones. Que no guarde las respuestas del backend no se prueba aquí.
 - Rendimiento: el backend y el navegador comparten un runner; los tiempos no son los de Render.
+
+### 9.6 Primera corrida completa con backend (20-dic-2026, ejecución 50623169595, `main` 85ac0b8)
+
+Resultado: 10 de 13 en verde. Los casos de uso (carga, directorio, cierre, prórroga, firmas, PM_01, cuentas) salieron bien
+por el backend y el registro del servidor no trae errores. Fallaron los casos 8 y 9, y por eso no se corrió el 10. Causas,
+leídas en `trafico.json` del artefacto de esa ejecución:
+
+| Qué se vio | Causa | Corrección |
+|---|---|---|
+| Caso 8: el histórico «sin lectura» | El backend contestó 304 (la lista no cambió) y el robot solo aceptaba 2xx | `trafico.mjs`: 304 vale solo en el histórico y si esa página ya tenía la lista |
+| Caso 9: cuatro vueltas a Supabase (planes, cuentas, directorio y catálogos) | **Falla de la 3.0.** El robot recargó la página con esas cuatro lecturas en curso. El navegador las cortó, la 3.0 lo tomó por caída del backend y, mientras la página moría, apagó el módulo, pidió a Supabase y quiso registrar el error. Cada vuelta ocurre 0 o 1 ms después del corte | `frontend/src/datos/api/pagina.ts` |
+| 5 «canceladas» de más (204 y 304) | El navegador avisa dos veces la misma petición cuando la respuesta no trae cuerpo | `trafico.mjs`: se cuenta una vez |
+
+A una persona le pasaría lo mismo al recargar o cerrar mientras algo carga. La página nueva empieza con todo encendido,
+así que no perdía datos ni quedaba apagada; pero podían quedar errores falsos del backend en «Salud del sistema» (en esa
+corrida no quedó ninguno en `eventos_sistema`, según la lectura del coordinador).
+
+**Cómo decide ahora la 3.0.** Si una petición se corta y la página avisó que se iba (`pagehide` o `beforeunload`), espera
+3 segundos antes de dar por caído el backend. Si la página se fue, esa espera nunca termina y no pasa nada. Si siguió
+viva (una descarga, un enlace de correo, volver con «atrás»), vuelve a Supabase como siempre, una sola vez con esa
+demora. Sin aviso de salida, la vuelta ante una caída real sigue siendo inmediata.
+
+Medido en Edge: al recargar, las peticiones se cortan después de `pagehide`, y desde ahí la página ya no ejecuta
+temporizadores. **Por verificar** en Firefox y Safari; si cortaran las peticiones al empezar a navegar y la página nueva
+tardara más de 3 segundos, podría quedar un aviso falso.
+
+La prueba de humo con servidor simulado cubre ahora el 304 y la recarga con peticiones en curso, sin la base.
+**Por verificar:** repetir la corrida completa contra `control-entes-prueba` con esta corrección.

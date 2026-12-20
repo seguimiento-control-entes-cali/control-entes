@@ -165,8 +165,13 @@ de Erika; la auditoría no se toca.
 cifrado visto según el rol, el cierre con PDF, la prórroga, las dos firmas, el PM_01 abierto con LibreOffice, desactivar y
 activar una cuenta, y el borrado del plan ficticio ya suscrito.
 
+**Repetida el 20-dic-2026** con la función `gestion-cuentas` nueva (v3, PR #240): en verde (ejecución 50624066906, `main`
+85ac0b8; `EJECUCION_GESTION_CUENTAS_PR_240.md`).
+
 Queda por verificar:
 
-- Repetir el robot con la versión de `gestion-cuentas` desplegada en prueba el 20-dic-2026 (v3, PR #240): esa corrida
-  usó la versión previa (`EJECUCION_GESTION_CUENTAS_PR_240.md`).
-- La corrida completa con la opción «con_backend» contra la base de prueba.
+- La opción «con_backend» contra la base de prueba, hasta el final. La primera corrida (20-dic-2026, ejecución 50623169595,
+  `main` 85ac0b8) dio 10 de 13: todos los casos de uso en OK por el backend, pero fallaron el 8 (el robot no aceptaba el 304
+  del histórico) y el 9 (al recargar con lecturas en curso, la 3.0 creía caído el backend), y no se corrió el 10. Causas y
+  correcciones en [GUIA_ENSAYO_CONEXION_LOCAL.md](GUIA_ENSAYO_CONEXION_LOCAL.md) §9.6. Falta repetirla,
+  después de que se reinicie la cuota de transferencia de Supabase (25-dic-2026).

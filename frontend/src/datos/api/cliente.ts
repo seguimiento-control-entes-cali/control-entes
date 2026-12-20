@@ -10,11 +10,15 @@ import {
   conTiempo,
   consultaUrl,
   datosYArchivo,
+  leerCuerpo,
+  leerJson,
   pedidorDelNavegador,
+  RespuestaDetenida,
   TIPO_DATOS_Y_ARCHIVO,
   type Pedidor,
   type RespuestaHttp
 } from './http';
+import { sinEspera, type EsperarSiSeVa } from './pagina';
 
 export type { Pedidor } from './http';
 
@@ -84,6 +88,8 @@ export interface ClienteConMemoria extends ClienteApi {
 /** Tiempo máximo de una lectura y de una escritura (subir un PDF o cargar el Excel del histórico tarda más). */
 export const TIEMPO_LECTURA_MS = 15_000;
 export const TIEMPO_ESCRITURA_MS = 120_000;
+/** Cuánto se espera sin recibir nada cuando la respuesta ya empezó a llegar (no es un tope de la descarga completa). */
+export const TIEMPO_SIN_RECIBIR_MS = 15_000;
 
 /** Texto exacto del 404 del enrutador del backend cuando la RUTA no existe (AD-41, core/errores.py). */
 const RUTA_INEXISTENTE = 'La dirección solicitada no existe.';
@@ -131,7 +137,9 @@ export function clasificar(
 export function crearClienteApi(
   base: string,
   token: () => Promise<string | null>,
-  pedidor: Pedidor = pedidorDelNavegador
+  pedidor: Pedidor = pedidorDelNavegador,
+  /** Si la página se está yendo, el corte no es culpa del backend (pagina.ts). */
+  esperarSiSeVa: EsperarSiSeVa = sinEspera
 ): ClienteConMemoria {
   const raiz = base.replace(/\/+$/, '') + '/api/v1';
   const memoria = new Map<string, { etag: string; datos: unknown }>();
@@ -152,6 +160,7 @@ export function crearClienteApi(
       // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
       if (!t) {
         olvidar();
+        await esperarSiSeVa(); // renovar la sesión también se corta al irse la página
         throw new FalloBackend('sin sesión', 0, true, false);
       }
       const recordada = o.condicional ? memoria.get(url) : undefined;
@@ -182,6 +191,7 @@ export function crearClienteApi(
           })
         );
       } catch (e) {
+        await esperarSiSeVa();
         // Sin respuesta: en una escritura no se sabe si el backend alcanzó a hacerla → no se repite sola
         throw new FalloBackend(
           (e as Error)?.name === 'AbortError' ? 'tiempo agotado' : 'sin respuesta',
@@ -193,9 +203,10 @@ export function crearClienteApi(
       if (!r.ok) {
         let problema: Record<string, unknown> | null = null;
         try {
-          const j = await r.json();
+          const j = await leerJson(r, TIEMPO_SIN_RECIBIR_MS);
           problema = j && typeof j === 'object' ? (j as Record<string, unknown>) : null;
         } catch {
+          await esperarSiSeVa();
           problema = null;
         }
         throw clasificar(r.status, problema, lectura);
@@ -203,13 +214,15 @@ export function crearClienteApi(
       const espera = o.respuesta ?? 'json';
       if (espera === 'nada') return undefined as T;
       try {
-        if (espera === 'binario') return (await r.arrayBuffer()) as T;
-        const datos = (await r.json()) as T;
+        if (espera === 'binario') return (await leerCuerpo(r, TIEMPO_SIN_RECIBIR_MS)) as T;
+        const datos = (await leerJson(r, TIEMPO_SIN_RECIBIR_MS)) as T;
         const etag = o.condicional ? r.headers?.get('ETag') : null;
         if (etag && miTurno === turno) memoria.set(url, { etag, datos });
         return datos;
-      } catch {
-        throw new FalloBackend('respuesta ilegible', r.status, lectura);
+      } catch (e) {
+        await esperarSiSeVa(); // la página pudo irse a mitad de la descarga
+        const motivo = e instanceof RespuestaDetenida ? 'respuesta detenida' : 'respuesta ilegible';
+        throw new FalloBackend(motivo, r.status, lectura);
       }
     }
   };

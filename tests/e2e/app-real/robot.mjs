@@ -32,7 +32,7 @@ import {
 } from './comun.mjs';
 import { archivoRegistro, detenerBackend } from './backend-local.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
-import { MODULOS, contarPorModulo, contarRegistroServidor, observar, porFueraSinTerminar, problemasDeTrafico, sinPermiso, tablaTrafico } from './trafico.mjs';
+import { MODULOS, bien, contarPorModulo, contarRegistroServidor, observar, porFueraSinTerminar, problemasDeTrafico, sinPermiso, tablaTrafico } from './trafico.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..', '..');
@@ -536,7 +536,7 @@ async function trafico() {
   ctx.tablaTrafico = tablaTrafico(ctx.registros);
   fs.writeFileSync(path.join(SALIDA, 'trafico.json'), JSON.stringify({ porModulo: contarPorModulo(ctx.registros), servidor, problemas, pendientes, registros: ctx.registros }, null, 1));
   comprobar(!problemas.length, problemas.join(' · '));
-  const ok = ctx.registros.filter(r => r.clase === 'backend' && r.estado >= 200 && r.estado < 300);
+  const ok = ctx.registros.filter(r => r.clase === 'backend' && bien(r));
   return `${ok.filter(r => r.lectura).length} lecturas y ${ok.filter(r => !r.lectura).length} escrituras correctas por el backend, en los ${MODULOS.length} módulos y con las ${cuentasIngresadas.length} cuentas; 0 peticiones de datos directas a Supabase, 0 vueltas; el registro del servidor coincide. Lecturas sin permiso (403): ${sinPermiso(ctx.registros)}.`;
 }
 
