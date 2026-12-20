@@ -831,7 +831,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
             .from(tabla)
             .update(o as never)
             .eq('id', id);
-          if (conVersion) q = q.eq('updated_at', version);
+          if (conVersion) q = q.filter('updated_at', 'eq', version);
           const r = await q.select('id');
           if (conVersion && !r.error && !(r.data ?? []).length) {
             const actual = await sb.from(tabla).select('updated_at').eq('id', id).limit(1);

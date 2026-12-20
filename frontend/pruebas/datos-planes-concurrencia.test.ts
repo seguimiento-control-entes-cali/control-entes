@@ -25,6 +25,11 @@ function simulado(visible = true) {
           filtros.push([c, v]);
           return q;
         },
+        filter(c: string, op: string, v: string) {
+          if (op !== 'eq') throw new Error('operador no simulado: ' + op);
+          filtros.push([c, v]);
+          return q;
+        },
         select() {
           if (!cambio) return q;
           log.push(`update ${t} ${filtros.map(f => f.join('=')).join(' ')}`);

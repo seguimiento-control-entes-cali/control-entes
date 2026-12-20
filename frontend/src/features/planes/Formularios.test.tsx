@@ -167,7 +167,7 @@ it('calificar: el doble clic guarda una sola vez', async () => {
 
 it('reportar avance: «1.500» con la meta en miles se envía como mil quinientos', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  const reportar = vi.fn(() => Promise.resolve());
+  const reportar = vi.fn<Datos['planes']['reportar']>(() => Promise.resolve({ hash: null }));
   const meta = { ...acc, cantidad: 3000 };
   montar({ reportar }, {}, <VentanaAvance a={meta} d={{ ...d, acciones: [meta] }} alCerrar={() => {}} />);
   fireEvent.change(screen.getByLabelText(/Avance acumulado/), { target: { value: '1.500' } });
