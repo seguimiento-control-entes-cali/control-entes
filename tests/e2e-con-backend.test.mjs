@@ -477,7 +477,7 @@ assert.deepStrictEqual(
   let esperas = 0;
   const rapido = { limiteMs: 300, esperar: async () => esperas++ };
   const pendientes = await porFueraSinTerminar(enVuelo, rapido);
-  assert.strictEqual(esperas, 3, 'espera hasta el límite');
+  assert.strictEqual(esperas, 4, 'medio segundo siempre y después hasta el límite');
   assert.deepStrictEqual(
     pendientes.map(r => [r.clase, r.modulo, r.error]),
     [['supabase', 'planes', 'sin terminar']]
@@ -487,7 +487,7 @@ assert.deepStrictEqual(
   contexto.emit('requestfailed', delBackend);
   assert.strictEqual(enVuelo.size, 0);
   assert.deepStrictEqual(await porFueraSinTerminar(enVuelo, rapido), []);
-  assert.strictEqual(esperas, 3, 'sin peticiones en curso no espera');
+  assert.strictEqual(esperas, 5, 'sin peticiones en curso, solo el medio segundo');
   assert.strictEqual(registros.length, 2);
 }
 

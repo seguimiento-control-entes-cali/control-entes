@@ -167,9 +167,11 @@ export function observar(contexto, { cuenta, caso, registros, enVuelo = new Map(
 
 /**
  * Espera (hasta `limiteMs`) a que no queden peticiones en curso y devuelve las que salieron por fuera del backend y
- * siguen sin terminar. Las del backend sin terminar no demuestran ni desmienten nada: no se cuentan.
+ * siguen sin terminar. Primero da medio segundo: el aviso de una petición recién hecha tarda en llegar del navegador
+ * (visto en el humo, ejecución 50596534107). Las del backend sin terminar no demuestran ni desmienten nada: no se cuentan.
  */
 export async function porFueraSinTerminar(enVuelo, { limiteMs = 10000, esperar = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  await esperar(500);
   for (let t = 0; enVuelo.size && t < limiteMs; t += 100) await esperar(100);
   return [...enVuelo.values()].filter(r => ['supabase', 'vuelta', 'ajena'].includes(r.clase));
 }

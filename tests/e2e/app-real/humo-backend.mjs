@@ -80,7 +80,7 @@ async function supabaseSimulada(ruta) {
   const pedido = ruta.request();
   const u = new URL(pedido.url());
   const p = u.pathname;
-  if (u.searchParams.has('lenta')) await new Promise(ok => setTimeout(ok, 1500));
+  if (u.searchParams.has('lenta')) await new Promise(ok => setTimeout(ok, 3000));
   let cuerpo = [];
   if (p === '/auth/v1/user') cuerpo = USUARIO;
   else if (p.startsWith('/auth/v1/')) cuerpo = {};
