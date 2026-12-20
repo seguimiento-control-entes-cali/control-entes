@@ -45,10 +45,20 @@ Antes de cambiar algo, mira el nombre arriba en la página. Si dice «prueba», 
 4. Botón **Save and deploy**. Espera unos minutos.
 5. Para comprobar, abre la dirección del servidor terminada en `/api/v1/interruptor`. Debe decir `{"grupos":{}}`.
 
+Esto sirve siempre, también con el monitor encendido.
+
 Si no te deja o no entiendes algo: **Settings** → abajo, **Suspend**. Eso para el servidor, y la aplicación sigue con la base, como hoy.
 
 **Apaga sin preguntarle a nadie si:** varias personas no pueden trabajar, alguien ve datos que no son de su dependencia, o la pantalla
 Auditoría dice que la cadena está dañada. Apagar no borra nada. Después me cuentas y buscamos la causa.
+
+**Si el monitor está encendido (desde el paso 7, si su ensayo salió bien)**
+
+- Cada vez que cambies `CE_GRUPOS_API` para **encender**, escribe también en `CE_MONITOR_ENCENDIDO_EL` la fecha y hora de ahora, así:
+  `2026-12-28 07:30`. Luego *Save and deploy*. Si la escribes mal, no pasa nada grave: todo queda apagado y lo repites.
+- **Si un día amanece todo apagado** (`{"grupos":{}}` sin que nadie lo apagara), el servidor se reinició. Nadie perdió trabajo: la gente
+  sigue con la base, como hoy. Me avisas, revisamos el registro y, si no hay nada raro, escribes la hora de ahora y *Save and deploy*.
+- **Si el monitor apagó un grupo,** antes de cualquier otro *Save and deploy* quita ese grupo de `CE_GRUPOS_API`.
 
 **Lo que nunca se hace**
 
@@ -65,8 +75,9 @@ Supabase»; Auditoría → verificar; que exista la copia de anoche; y el consum
 
 ## 1. Antes de empezar: qué falta corregir
 
-La sección 6 trae todos los huecos. Estos condicionan pasos concretos. H-3, H-4, H-7, H-8, H-9 y H-12 los corrige otro agente en la
-rama `fix/huecos-conexion`: el día de cada paso se comprueba si ya están unidos y desplegados.
+La sección 6 trae todos los huecos. Estos condicionan pasos concretos. H-3, H-4, H-7, H-8, H-9, H-12 y H-15 quedaron corregidos en el
+PR #249 (rama `fix/huecos-conexion`, validado con correcciones: `VALIDACION_PR_249.md`): el día de cada paso se comprueba que esté unido y
+que el servidor que se usa corra ese código (`/salud`, campo `commit`).
 
 | Hueco | Frena | Si no está corregido |
 |---|---|---|
@@ -74,6 +85,10 @@ rama `fix/huecos-conexion`: el día de cada paso se comprueba si ya están unido
 | H-4 · en Render no se puede abrir la consola del servidor | El monitor | Se conecta sin monitor: no hay apagado automático ni aviso |
 | H-9 · publicar no revisa la dirección del servidor | Paso 6 | Es obligatoria la revisión a mano del paso 6 |
 | H-15 · la dirección puede no ser la que uno supone | Pasos 5 y 6 | La sesión de todos llegaría a un servidor ajeno |
+
+Con el PR #249 unido: H-3 lo impide el servidor al arrancar; H-4 se resuelve con `CE_MONITOR_ENCENDIDO_EL` (sección 3, monitor); H-9 y
+H-15 los revisan `scripts/comprobar-backend.mjs` y la lista cerrada `frontend/backends-autorizados.json` antes de publicar. Las revisiones a
+mano de los pasos 5 y 6 se hacen igual, como segunda barrera.
 
 ### 1.1 Qué servidor sirve la base real
 
@@ -87,7 +102,8 @@ se guían por ese nombre dejarían de servir.
 (<https://community.render.com/t/subscription-plan-changed/20083>); la documentación oficial solo describe el paso contrario
 (<https://render.com/docs/free>). **Por verificar en el panel.** Si no deja, se suspende el actual y se crea uno gratuito llamado
 `control-entes-backend-prueba-gratis`: pasa la guarda de construcción y la del ensayo local, pero hay que agregarlo a
-`backend/tests/carga/guardas.py:83` y a `CE_RENDER_URL` de `render-al-dia.yml`. Mientras tanto se pagan los dos.
+`backend/tests/carga/guardas.py:83` y a la lista de servidores de «Render al día» (`SERVICIOS` en `scripts/render-al-dia.mjs`, o la
+variable `CE_RENDER_URLS` de GitHub con la lista completa). Mientras tanto se pagan los dos.
 
 Desde aquí, **SERVIDOR DE ENSAYOS** = `https://control-entes-backend-prueba.onrender.com` y **SERVIDOR REAL** = la dirección que muestre
 el panel al crear `control-entes-backend`. **No se da por hecho que sea** `https://control-entes-backend.onrender.com`: si otra persona ya
@@ -130,7 +146,10 @@ tiene ese nombre, Render agrega letras al final (H-15). El 20-dic-2026 esa direc
 ### Paso 3 · Cerrar los huecos que frenan
 
 - **Quién:** Claude, con un agente que corrige y otro que valida. **Cuándo:** antes del paso 5. **Cuánto:** por estimar.
-- **Qué se hace:** la rama `fix/huecos-conexion` (H-3, H-4, H-7, H-8, H-9 y H-12).
+- **Qué se hace:** unir el PR #249, rama `fix/huecos-conexion` (H-3, H-4, H-7, H-8, H-9, H-12 y H-15), validado con correcciones.
+- **Lectura previa:** que el servidor de ensayos siga arrancando con sus variables de hoy. La validación lo comprobó con una copia de
+  ellas, también con espacios, barra final, el pooler en el 6543 y `sslmode=require` (`VALIDACION_PR_249.md` §2); si aun así no
+  arrancara, Render deja funcionando el anterior y lo dice en *Logs*.
 - **Resultado esperado:** PR unido y GitHub en verde. En el servidor de ensayos, `/salud` muestra el commit nuevo y `/salud/lista` dice
   «ok».
 - **Volver atrás:** un PR que deshaga el cambio. Nada de esto toca la aplicación publicada.
@@ -193,11 +212,11 @@ Variables. **Ninguna de esta tabla es secreta:**
 | `CE_PROCESOS` | `1` | Starter tiene 512 MB; dos procesos piden 1 GB (`INSTALACION_SERVIDOR.md` §4.1) |
 | `CE_BD_POOL_MIN` | `1` | Comprueba la conexión al arrancar |
 | `CE_BD_POOL_MAX` | `10` | El valor por defecto, el indicado para 512 MB |
-| `CE_PROXIES_CONFIABLES` | `0` | Cuántos intermediarios pone Render: por verificar (H-12) |
+| `CE_PROXIES_CONFIABLES` | `0` | Así no se puede falsear la dirección de quien se conecta (H-12, `INSTALACION_SERVIDOR.md` §6) |
 | `CE_NIVEL_REGISTRO` | `INFO` | El valor por defecto |
 | `PORT` | `8000` | Le dice a Render dónde escucha el servidor (si no, espera el 10000) |
 | `CE_GRUPOS_API` | **vacía** | Todo apagado. Si el panel no admite una variable vacía, no se crea: es lo mismo |
-| `CE_MONITOR_MODO` | `apagado` | Hasta corregir y ensayar H-4 |
+| `CE_MONITOR_MODO` | `apagado` | Hasta ensayar el monitor en el servidor de ensayos (paso 7) |
 
 No escribir `CE_AUTH_EMISOR`, `CE_AUTH_AUDIENCIA` ni `CE_AUTH_JWKS_URL`: los valores por defecto salen de `CE_SUPABASE_URL`
 (`core/auth_config.py:92-99`).
@@ -245,7 +264,7 @@ prueba (H-14).
 - **Si la cadena se pegó en el servidor de ensayos o en cualquier otro sitio:** borrarla de ahí y repetir 5.2 enseguida. Es grave: ese
   servidor aceptaría sesiones de prueba sobre la base real (H-3).
 - **Si se canceló a la mitad:** repetir 5.2 desde el principio. Nadie usa todavía el servidor.
-- **Revisión a mano (por H-3).** Erika confirma, sin mostrar la pantalla, que en `control-entes-backend` la cadena dice
+- **Revisión a mano (por H-3; el servidor ya se niega a arrancar con un cruce, esto es la segunda barrera).** Erika confirma, sin mostrar la pantalla, que en `control-entes-backend` la cadena dice
   `ce_app.xnerfqmjgunqddpwpoep`, `:6543` y `sslmode=require`; que `znyodmfsuqegjhaknggt` (la de prueba) no está en ninguna variable; y que
   en *Events* de `control-entes-backend-prueba` no hay un cambio de variables de hoy.
 - **Resultado esperado** (lo mira Claude, sin sesión):
@@ -273,11 +292,15 @@ prueba (H-14).
 - **Quién:** Claude, con el «sí» de Erika. **Cuánto:** el programa espera hasta 20 minutos.
 - **Lectura previa:** los resultados del paso 5, otra vez. Anotar el commit que está publicado hoy.
 - **Qué se hace:**
-  1. PR que agrega a `configuracion.json` la línea `"backendUrl": "<SERVIDOR REAL>"`: la dirección **copiada del panel** de Render, no de
-     esta guía, sin barra final. Lo valida otro agente, que comprueba que esa dirección responde `/salud` con el commit del paso 5. Erika
+  1. PR que agrega a `configuracion.json` la línea `"backendUrl": "<SERVIDOR REAL>"` y la **misma** dirección a la lista `"produccion"` de
+     `frontend/backends-autorizados.json` (sin ella no se construye ni se publica, H-15): la dirección **copiada del panel** de Render, no de
+     esta guía, en minúsculas y sin barra final. Lo valida otro agente, que comprueba que esa dirección responde `/salud` con el commit del paso 5. Erika
      confirma que es la misma que ve en su panel. Es la revisión más importante de toda la guía (H-15).
   2. Desde una copia limpia de `main`: `node scripts/publicar-pages.mjs`.
-- **Resultado esperado:** «PUBLICADO Y VERIFICADO». Además, a mano, porque el programa no lo revisa (H-9):
+- **Resultado esperado:** antes de lanzar la publicación, `publicar-pages.mjs` muestra «Backend …: responde y le da permiso al sitio
+  publicado. Grupos encendidos: ninguno.» (`scripts/comprobar-backend.mjs`; si la dirección está mal escrita, no está en la lista, no
+  responde o el CORS está mal, no publica). Después, «PUBLICADO Y VERIFICADO». Además, a mano, porque ningún programa lo mira en el
+  navegador:
   - lo publicado en `/v3/` contiene la dirección del servidor real y no contiene `backend-prueba`;
   - en el navegador aparece `GET /api/v1/interruptor` con 200 y **ninguna otra** petición al servidor;
   - las pantallas cargan igual.
@@ -298,7 +321,8 @@ prueba (H-14).
 
 1. **Claude,** antes de las 8:00 a. m., entrega el informe (sección 5) y repite la lectura: `/salud`, `/salud/lista`, `/interruptor`.
 2. **Erika** da el «sí» de ese día. Sin respuesta no se enciende.
-3. **Erika** cambia `CE_GRUPOS_API` al valor exacto de la tabla → *Save and deploy*. Esa opción no vuelve a construir
+3. **Erika** cambia `CE_GRUPOS_API` al valor exacto de la tabla y, si el monitor está encendido, escribe en `CE_MONITOR_ENCENDIDO_EL`
+   la fecha y hora de ahora (`2026-12-28 07:30`) → *Save and deploy*. Esa opción no vuelve a construir
    (<https://render.com/docs/configure-environment-variables>).
 4. **Claude** comprueba otra vez las tres direcciones: deben aparecer **solo** los grupos esperados y el
    commit del paso 5 (con *Auto-Deploy* en Off puede ir detrás de `main`: es lo esperado).
@@ -307,6 +331,13 @@ prueba (H-14).
 6. Se mira el registro de Render a los 15 minutos, a la hora, al mediodía y a las 5:00 p. m.
 
 Cuánto tarda: unos 15 minutos de Erika (estimado) y el día de uso.
+
+**El monitor (H-4).** Antes del paso 7, con el «sí» de Erika, se ensaya en el servidor de ensayos: `CE_MONITOR_MODO=encendido`, un grupo
+y la hora de ahora → debe aparecer en el interruptor; *Manual Deploy* sin cambiar la hora, pasados 25 minutos → debe quedar apagado. Si
+sale así, el SERVIDOR REAL pasa a `CE_MONITOR_MODO=encendido` el día 1 y desde ahí cada encendido lleva la hora (paso 3 de la rutina). Lo
+que hay que saber: cualquier reinicio deja todo apagado hasta una hora nueva (a propósito: en Render un reinicio suele ser síntoma, y
+reencender solo un grupo que tumba el servidor lo haría caer todo el día), y una fecha mal escrita deja todo apagado en vez de impedir
+el arranque. Detalle: `B53_MONITOR_Y_APAGADO.md` §6.1. Si el ensayo falla, se sigue sin monitor, como dice la sección 5.
 
 | Paso | Día | `CE_GRUPOS_API` (copiar completo) | Al encender, probar |
 |---|---|---|---|
@@ -365,8 +396,8 @@ auditoría sin verificar, el informe sin entregar o la falta del «sí». Se rep
 | `e2e-app-real.yml` | Base de prueba fija (`:41`) y servidor dentro de GitHub; no usa Render. Tiene horario (`:24-25`) | Desactivado entre el paso 2 y el paso 11, por la cuota |
 | `e2e-app-real-local.yml` | Supabase local, con cortafuegos | No se toca. Es el que se usa por defecto |
 | `backend-prueba-real.yml` | Base de prueba, doble guarda | No se toca |
-| `render-al-dia.yml` | Vigila un solo servidor, el de ensayos (`scripts/render-al-dia.mjs:23`) | Vigilar los dos (H-8). El gratuito se duerme a los 15 minutos y tarda cerca de uno en despertar (<https://render.com/docs/free>); el programa intenta 3 veces con 30 s de espera: por verificar que alcance |
-| `publicar.yml` | Sin servidor propio | Lee `backendUrl` (`:80-87`) y la guarda revisa la combinación |
+| `render-al-dia.yml` | Vigila los servidores de `SERVICIOS` (`scripts/render-al-dia.mjs`; hoy solo el de ensayos), su commit y su base (`/salud/lista`) | Agregar el real a `SERVICIOS` en un PR, o poner en GitHub la variable `CE_RENDER_URLS` con **los dos**, separados por comas (H-8). Como tendrá *Auto-Deploy: Off*, saldrá en rojo cada vez que quede atrás de `main`: es lo esperado. El gratuito se duerme a los 15 minutos y tarda cerca de uno en despertar (<https://render.com/docs/free>); el programa intenta 3 veces con 30 s de espera: por verificar que alcance |
+| `publicar.yml` | Sin servidor propio | Lee `backendUrl`, corre `scripts/comprobar-backend.mjs` (lista cerrada, servidor, CORS e interruptor) y la guarda de construcción revisa la combinación |
 | `mantener-activo.yml` y `copia-externa.yml` | **Estos sí tocan la base real**, desde antes: una consulta pequeña dos veces al día y la copia de los lunes | No se tocan ni usan el servidor. Gastan algo de cuota |
 | `scripts/ensayo-conexion-local.mjs` (no es un flujo) | Servidor de prueba (`:23`) | Sin cambios |
 
@@ -426,7 +457,7 @@ admite 20 por persona cada hora (`supabase/17_respaldos_y_monitoreo.sql`, `regis
 ## 6. Huecos
 
 Encontrados leyendo el código el 20-dic-2026 y revisados uno por uno en la validación. Ninguno afecta la aplicación publicada: hoy no usa
-el servidor. «En corrección» = rama `fix/huecos-conexion`.
+el servidor. Los marcados «Corregido en el PR #249» se cerraron en la rama `fix/huecos-conexion`.
 
 ### Gravedad alta
 
@@ -436,10 +467,13 @@ Render dio otra porque el nombre estaba tomado, o borrar después el servicio. S
 del foro de Render, una dirección borrada no se vuelve a entregar; la documentación no lo garantiza. A ese servidor ajeno le
 bastaría responder el interruptor para recibir sesiones válidas de la base real. La guarda de construcción no lo detecta: solo busca
 `backend-prueba` (`frontend/guarda-construccion.ts:45-49`).
-*Qué se hace:* copiar la dirección del panel, la revisión del paso 6 y no borrar el servicio. *Propuesta:* escribir la dirección real en
-la guarda, en una lista cerrada, cuando exista.
+*Qué se hace:* copiar la dirección del panel, la revisión del paso 6 y no borrar el servicio. *Corregido en el PR #249:* lista cerrada
+`frontend/backends-autorizados.json`, que revisan la guarda de construcción y `scripts/comprobar-backend.mjs`; hoy está vacía, así que con
+la base real no se publica ningún servidor.
 
-**H-3 · El servidor arranca aunque la base, el proyecto y el entorno no coincidan. En corrección.**
+**H-3 · El servidor arranca aunque la base, el proyecto y el entorno no coincidan. Corregido en el PR #249** (`core/destino_bd.py`):
+no arranca si `CE_BD_URL`, `CE_SUPABASE_URL`, `CE_AUTH_EMISOR` o `CE_AUTH_JWKS_URL` nombran proyectos distintos, si una base de Supabase no
+dice de qué proyecto es, ni con el entorno equivocado. El mensaje nombra las variables, nunca la cadena. Texto original:
 `backend/src/control_entes/core/config.py:213-258` revisa cada variable por separado. Tres cruces posibles:
 
 - **el peor: sesiones de prueba con la base real** (la cadena real pegada en el servidor de ensayos). Normalmente esas cuentas no existen
@@ -452,7 +486,8 @@ la guarda, en una lista cerrada, cuando exista.
 *Propuesta:* al arrancar, comparar el proyecto del usuario de `CE_BD_URL` (`ce_app.<proyecto>`) con el de `CE_SUPABASE_URL`, y exigir
 `produccion` si y solo si es el proyecto real. Mensaje sin mostrar la cadena.
 
-**H-4 · El monitor no se puede usar en Render. En corrección.**
+**H-4 · El monitor no se puede usar en Render. Corregido en el PR #249** sin consola: orden fechada `CE_MONITOR_ENCENDIDO_EL`
+(`B53_MONITOR_Y_APAGADO.md` §6.1); la propuesta de abajo se descartó. Texto original:
 Para encender un grupo hay que correr una orden dentro del servidor (`B53_MONITOR_Y_APAGADO.md` §6). La imagen usa un usuario sin consola
 ni carpeta propia (`backend/Dockerfile`, `--no-create-home --shell /usr/sbin/nologin`), y Render pide las dos cosas
 (<https://render.com/docs/ssh>). Con el monitor encendido, todo quedaría apagado sin forma de encenderlo. Sin monitor, no hay apagado
@@ -475,10 +510,12 @@ apagados solo los mira la 3.0, y el servidor responde igual.
 `/api/v1/identidad/yo`, muestra solo el resultado y cierra la sesión. Trabajo nuevo, por encargar. Sin él, la primera sesión real se ve
 en el paso 7, en `solo_lectura`.
 
-**H-8 · La vigilancia diaria mira un solo servidor y solo el commit. En corrección.** `scripts/render-al-dia.mjs:23` y `:51`. No mira
+**H-8 · La vigilancia diaria mira un solo servidor y solo el commit. Corregido en el PR #249** (lista de servidores y `/salud/lista`;
+los grupos encendidos todavía no se vigilan). Texto original: `scripts/render-al-dia.mjs:23` y `:51`. No mira
 `/salud/lista` ni los grupos encendidos. El control de salud de Render tampoco ve la base: `/salud` no la consulta (`main.py:95-98`).
 
-**H-9 · Publicar no comprueba la conexión. En corrección.** `scripts/publicar-pages.mjs:1-10` revisa versión y archivos, no la dirección
+**H-9 · Publicar no comprueba la conexión. Corregido en el PR #249** (`scripts/comprobar-backend.mjs` en los dos caminos de publicación y
+dirección mal escrita detenida en la construcción). Texto original: `scripts/publicar-pages.mjs:1-10` revisa versión y archivos, no la dirección
 del servidor, el permiso de origen ni el interruptor. Además, una dirección mal escrita deja el servidor desactivado sin avisar
 (`frontend/src/config/entorno.ts:32-36`); `publicar.yml:80-87` solo mira que empiece por `https://`.
 
@@ -492,13 +529,15 @@ volver a uno anterior trae los grupos **y la cadena** de ese momento. *Resuelto 
 
 ### Gravedad baja
 
-- **H-7 · El servidor acepta la cadena sin `sslmode`. En corrección.** `core/config.py:99` y `:256-258`; `core/bd.py` (`crear_pool`) no lo
+- **H-7 · El servidor acepta la cadena sin `sslmode`. Corregido en el PR #249:** sin `sslmode` exige `require`; con `disable`, `allow` o
+  `prefer` no arranca, salvo en el mismo equipo. Texto original: `core/config.py:99` y `:256-258`; `core/bd.py` (`crear_pool`) no lo
   exige. Sin ese dato la librería intenta cifrar y solo va en claro si el otro lado no cifra, así que no es lo normal. La cadena de 5.2 lo
   trae. Ojo: `require` cifra, pero no comprueba el certificado.
 - **H-10 · La memoria en Render no se ha medido.** Con 100 veces los datos de hoy un proceso llega a unos 390 MB de 512
   (`RENDIMIENTO_X100.md` §4): no es un riesgo de estos días. Con los de 5 años el límite fue otro, probablemente la CPU
   (`PRUEBA_CARGA_B44.md` §12.1). Mirar *Metrics* el primer día.
-- **H-12 · Detrás de Render, quienes no tienen sesión pueden compartir un solo tope. En corrección** (`CE_PROXIES_CONFIABLES=0`). Con sesión
+- **H-12 · Detrás de Render, quienes no tienen sesión pueden compartir un solo tope. Resuelto en el PR #249 dejando 0 y sin confiar en
+  `FORWARDED_ALLOW_IPS=*`** (`CE_PROXIES_CONFIABLES=0`). Con sesión
   válida se cuenta por persona, el interruptor no cuenta (`core/limite_peticiones.py:8-15`) y el ingreso no pasa por el servidor: casi
   no se notaría. Un número de más permite falsear la dirección; medir antes de cambiarlo.
 - **H-14 · La guía de la contraseña era solo de prueba** (`GUIA_PRUEBA_REAL_B41.md:3`) y terminaba guardando la cadena en GitHub.
@@ -575,7 +614,7 @@ menos que en las tablas; cuánto menos, por medir. Ver en *Billing* lo que ya ga
 | Cuántos procesos y cuánta memoria usa hoy el servidor de prueba | *Metrics*, antes del paso 5 |
 | Que el servidor acepte una sesión **de la base real** (con sesiones de prueba ya se vio, `PRUEBA_CARGA_B44.md` §12) | Paso 7 |
 | Cuánto tarda un cambio de `CE_GRUPOS_API` de punta a punta | Paso 7 |
-| Si la consola de Render recibe las variables del servicio | Ensayo del monitor |
+| Que el monitor encienda con la hora y no con una vieja en Render (en GitHub ya se probó con la imagen) | Ensayo del monitor, antes del paso 7 |
 | Si el gratuito despierta a tiempo para la vigilancia diaria | Después del paso 11 |
 | Umbrales y quién recibe el aviso (P-23); quién hace el informe si Claude no está (P-25) | Antes del paso 7 |
 
