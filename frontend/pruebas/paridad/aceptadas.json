@@ -85,6 +85,7 @@
     "sistema.respaldos: al empezar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "sistema.eventos: al empezar": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "historico.radicados: con un cierre hecho en la app": "inactivo admin_aal1 alcalde_aal1",
+    "historico.radicados: otra vez, sin cambios (el backend responde 304)": "inactivo admin_aal1 alcalde_aal1",
     "catalogos.entes: al terminar": "inactivo admin_aal1 alcalde_aal1",
     "catalogos.dependencias: al terminar": "inactivo admin_aal1 alcalde_aal1",
     "directorio.organismos: al terminar": "inactivo admin_aal1 alcalde_aal1",
@@ -175,6 +176,7 @@
   "T-11": {
     "historico.radicados: al empezar": "enlB secB enlA secA alcalde ci admin",
     "historico.radicados: con un cierre hecho en la app": "enlB secB enlA secA alcalde ci admin",
+    "historico.radicados: otra vez, sin cambios (el backend responde 304)": "enlB secB enlA secA alcalde ci admin",
     "historico.radicados: al terminar": "enlB secB enlA secA alcalde ci admin"
   },
   "T-12": {
