@@ -14,7 +14,12 @@
 
    Variables: CE_PRUEBA_CLAVE_PUBLICABLE (pública), CE_E2E_APP_URL (http://127.0.0.1:<puerto>/), CE_PLAYWRIGHT (carpeta
    donde se instaló playwright), CE_E2E_SALIDA (carpeta de resultados), CE_E2E_CORRIDA (número de la corrida) y los
-   secretos de comun.mjs (CUENTAS). Nunca imprime contraseñas, secretos ni tokens. */
+   secretos de comun.mjs (CUENTAS). Nunca imprime contraseñas, secretos ni tokens.
+
+   Modo «con backend» (solo si llega CE_E2E_BACKEND_URL; docs/backend/GUIA_ENSAYO_CONEXION_LOCAL.md §9): los mismos casos
+   con la 3.0 conectada al backend propio que corre en este equipo (backend-local.mjs), y tres más:
+     8. Abrir las pantallas que usan los 10 módulos · 9. Demostrar que los datos pasaron por el backend (trafico.mjs)
+     10. Vuelta atrás (B-55): apagar el backend con la pestaña abierta y seguir por Supabase directo */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,6 +30,9 @@ import {
   faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreExcelControl, pdfFicticio, radicadoE2E,
   revisarConfiguracion, segundosRestantes, sha256, sumarDias
 } from './comun.mjs';
+import { archivoRegistro, detenerBackend } from './backend-local.mjs';
+import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
+import { MODULOS, contarPorModulo, contarRegistroServidor, observar, problemasDeTrafico, tablaTrafico } from './trafico.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..', '..');
@@ -58,7 +66,7 @@ const hoy = hoyColombia();
 const anio = hoy.slice(0, 4);
 const marca = marcaCorrida(Date.now(), env.CE_E2E_CORRIDA || '');
 const cuenta = clave => CUENTAS.find(c => c.clave === clave);
-const ctx = { paginas: {}, errores: [], datos: {} };
+const ctx = { paginas: {}, errores: [], datos: {}, registros: [], caso: '', tiempos: {} };
 const resultados = [];
 const log = (...a) => console.log('  ·', ...a);
 
@@ -160,6 +168,7 @@ async function ingreso(nav) {
       locale: 'es-CO',
       timezoneId: 'America/Bogota'
     });
+    if (cfg.backend) observar(contexto, { cuenta: c.clave, caso: () => ctx.caso, registros: ctx.registros, backend: cfg.backend, supabase: cfg.url });
     const page = await contexto.newPage();
     ctx.ultima = page;
     page.on('pageerror', e => ctx.errores.push(`${c.clave}: ${String(e.message || e).slice(0, 300)}`));
@@ -227,9 +236,8 @@ async function cargarExcel() {
   return `Vigencia ${VIGENCIA_E2E}: 2 registros ficticios cargados por la ventana y leídos en la base.`;
 }
 
-async function directorio() {
-  const page = ctx.paginas.admin;
-  const dep = cfg.dependencia;
+/** Guarda en la pantalla del Directorio un celular ficticio nuevo para la dependencia de la prueba; devuelve el número. */
+async function guardarCelular(page, dep) {
   const cel = celularE2E();
   await ir(page, 'Directorio del gabinete', 'directorio');
   await page.getByLabel('Buscar', { exact: true }).fill(dep);
@@ -244,6 +252,13 @@ async function directorio() {
   await form.getByLabel('Celular (WhatsApp)').fill(cel);
   await form.getByRole('button', { name: 'Guardar' }).click();
   await esperarAviso(page, /Directorio actualizado/);
+  return cel;
+}
+
+async function directorio() {
+  const page = ctx.paginas.admin;
+  const dep = cfg.dependencia;
+  const cel = await guardarCelular(page, dep);
   // En la base: el número quedó guardado y cifrado; cada rol lo ve como manda el script 42
   const tAdmin = await token('admin');
   const { j: filas } = await api(tAdmin, 'GET', `/rest/v1/directorio?organismo=eq.${q(dep)}&select=id,cargo,telefono&order=id`);
@@ -499,6 +514,54 @@ async function cuentas() {
   return `Desactivada («${aviso}»): perfil inactivo e ingreso bloqueado en Auth; activada de nuevo: perfil activo e ingresa.`;
 }
 
+// --- Modo «con backend» ---
+async function modulos() {
+  ctx.tiempos.antes = await recorrerPantallas(ctx.paginas.admin, { ir, registros: ctx.registros, cuenta: 'admin', clase: 'backend' });
+  return `${PANTALLAS.length} pantallas con los ${MODULOS.length} módulos por el backend; la cadena de auditoría se verificó por el backend (íntegra).`;
+}
+
+async function trafico() {
+  // Segunda evidencia: lo que anotó el propio servidor, sin depender de lo que vio el navegador
+  const servidor = contarRegistroServidor(fs.readFileSync(archivoRegistro(env), 'utf8'));
+  const cuentasIngresadas = Object.keys(ctx.paginas);
+  const problemas = problemasDeTrafico(ctx.registros, { cuentas: cuentasIngresadas, servidor });
+  ctx.tablaTrafico = tablaTrafico(ctx.registros);
+  fs.writeFileSync(path.join(SALIDA, 'trafico.json'), JSON.stringify({ porModulo: contarPorModulo(ctx.registros), servidor, problemas, registros: ctx.registros }, null, 1));
+  comprobar(!problemas.length, problemas.join(' · '));
+  const ok = ctx.registros.filter(r => r.clase === 'backend' && r.estado >= 200 && r.estado < 300);
+  return `${ok.filter(r => r.lectura).length} lecturas y ${ok.filter(r => !r.lectura).length} escrituras correctas por el backend, en los ${MODULOS.length} módulos y con las ${cuentasIngresadas.length} cuentas; 0 peticiones de datos directas a Supabase, 0 vueltas; el registro del servidor coincide.`;
+}
+
+async function vueltaAtras() {
+  const page = ctx.paginas.admin;
+  const enlace = ctx.paginas.enlace;
+  // El aviso de la vuelta (registrar_error_app) se responde aquí para no dejar eventos en la base de prueba; que la 3.0
+  // lo envíe sí se comprueba. Se intercepta solo desde ahora: antes, una vuelta sería una falla y debe verse completa
+  for (const p of [page, enlace])
+    await p.context().route('**/rest/v1/rpc/registrar_error_app', r => r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }));
+  await page.evaluate(() => (window.__e2eMismaPestana = true));
+  const desde = ctx.registros.length;
+  const apagado = await detenerBackend(env);
+  ctx.tiempos.despues = await recorrerPantallas(page, { ir, registros: ctx.registros, cuenta: 'admin', clase: 'supabase' });
+  const [primera] = ctx.tiempos.despues;
+  // Escribir también: sin backend, el cambio va por Supabase directo y queda en la base
+  const cel = await guardarCelular(page, cfg.dependencia);
+  const { j } = await api(await token('admin'), 'GET', `/rest/v1/directorio?organismo=eq.${q(cfg.dependencia)}&select=telefono`);
+  comprobar(j.some(f => String(f.telefono).endsWith(cel)), 'Con el backend apagado, el celular nuevo no quedó en la base.');
+  // Otra persona, con otro rol y su propia pestaña (pasa antes por otra pantalla: abrir la misma no vuelve a leer)
+  const [otra] = await recorrerPantallas(enlace, {
+    ir, registros: ctx.registros, cuenta: 'enlace', clase: 'supabase',
+    pantallas: [['Temas y cruces', 'cruces', ['cruces']], ['Requerimientos', 'requerimientos', ['requerimientos']]]
+  });
+  comprobar(await page.evaluate(() => window.__e2eMismaPestana === true), 'La pestaña se recargó durante la vuelta atrás.');
+  const despues = ctx.registros.slice(desde);
+  comprobar(despues.some(r => r.clase === 'supabase' && r.metodo === 'POST' && r.ruta === '/rest/v1/directorio' && r.estado < 300 && r.estado >= 200), 'La escritura del Directorio no fue por Supabase directo.');
+  // O falló un módulo (queda el aviso) o justo tocaba releer el interruptor y no respondió (todo apagado, sin aviso)
+  comprobar(despues.some(r => (r.clase === 'vuelta' && r.ruta.startsWith('consola ')) || (r.clase === 'interruptor' && r.estado === 0)), 'No hay rastro de la vuelta a Supabase.');
+  comprobar(!despues.some(r => r.clase === 'backend' && r.estado > 0), 'El backend siguió respondiendo después de apagarlo.');
+  return `Backend detenido (${apagado} ms). Misma pestaña, sin recargar: la primera pantalla («${primera.pantalla}») mostró datos por Supabase ${primera.ms} ms después del clic; las ${ctx.tiempos.despues.length} pantallas y los ${MODULOS.length} módulos siguieron; guardar en el Directorio quedó en la base; enlace, ${otra.ms} ms en su primera pantalla.`;
+}
+
 async function limpieza() {
   const notas = [];
   if (ctx.datos.plan && ctx.paginas.ci) {
@@ -535,10 +598,17 @@ const PASOS = [
   ['firmas', '5. Dos firmas del plan (dependencia carga el PDF, Control Interno registra)', dosFirmas, ['plan']],
   ['exportar', '7. Exportar el PM_01 y abrirlo con LibreOffice', exportar, ['firmas']],
   ['cuentas', '6. Desactivar y activar una cuenta', cuentas, ['ingreso']],
+  ...(cfg.backend
+    ? [
+        ['modulos', '8. Abrir las pantallas de los 10 módulos por el backend', modulos, ['ingreso']],
+        ['trafico', '9. Demostrar que los datos pasaron por el backend (0 vueltas a Supabase)', trafico, ['ingreso']],
+        ['vuelta', '10. Vuelta atrás: apagar el backend con la pestaña abierta (B-55)', vueltaAtras, ['modulos']]
+      ]
+    : []),
   ['limpieza', 'Limpieza', limpieza, []]
 ];
 
-console.log(`Robot de la app real · ${marca} · base ${cfg.url} · app ${cfg.app}`);
+console.log(`Robot de la app real · ${marca} · base ${cfg.url} · app ${cfg.app}${cfg.backend ? ` · CON BACKEND ${cfg.backend}` : ''}`);
 const nav = await chromium.launch();
 const estado = {};
 try {
@@ -551,6 +621,7 @@ try {
       continue;
     }
     console.log(`- ${titulo}`);
+    ctx.caso = id;
     const t0 = Date.now();
     try {
       if (ctx.ultima) await cerrarAvisos(ctx.ultima);
@@ -575,13 +646,15 @@ if (ctx.errores.length)
 const fallas = resultados.filter(r => r.estado !== 'ok');
 fs.writeFileSync(path.join(SALIDA, 'resultado.json'), JSON.stringify({ marca, base: cfg.url, resultados }, null, 1));
 const md = [
-  `## Pruebas de la app real · ${marca}`,
+  `## Pruebas de la app real${cfg.backend ? ' CON BACKEND' : ''} · ${marca}`,
   '',
   `Base: control-entes-prueba · ${resultados.filter(r => r.estado === 'ok').length} de ${resultados.length} en verde`,
   '',
   '| Caso | Resultado | Detalle |',
   '|---|---|---|',
-  ...resultados.map(r => `| ${r.titulo} | ${r.estado === 'ok' ? 'OK' : r.estado.toUpperCase()} | ${String(r.detalle).replace(/\|/g, '/')} |`)
+  ...resultados.map(r => `| ${r.titulo} | ${r.estado === 'ok' ? 'OK' : r.estado.toUpperCase()} | ${String(r.detalle).replace(/\|/g, '/')} |`),
+  ...(ctx.tablaTrafico ? ['', '### Peticiones de la 3.0 al backend (antes de apagarlo)', '', ctx.tablaTrafico] : []),
+  ...(ctx.tiempos.despues ? ['', '### Vuelta atrás: cuánto tarda cada pantalla', '', tablaTiempos(ctx.tiempos.antes, ctx.tiempos.despues)] : [])
 ].join('\n');
 fs.writeFileSync(path.join(SALIDA, 'resumen.md'), md + '\n');
 if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n');

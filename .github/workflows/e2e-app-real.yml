@@ -5,12 +5,20 @@
 # Secretos (los crea el coordinador; nombres en tests/e2e/app-real/comun.mjs): CE_E2E_CLAVE_ADMIN, CE_E2E_TOTP_ADMIN,
 # CE_E2E_CLAVE_ALCALDE, CE_E2E_CLAVE_CI, CE_E2E_CLAVE_SECRETARIO, CE_E2E_CLAVE_ENLACE y CE_E2E_CLAVE_OBJETIVO. Variable
 # pública: CE_PRUEBA_CLAVE_PUBLICABLE (la misma de mantener-activo.yml). Si falta alguno, se detiene con la lista.
+# Modo opcional «con_backend» (apagado por defecto y en la corrida programada): los mismos casos con la 3.0 conectada al
+# backend propio, que se enciende DENTRO de este runner con el código de la rama (nunca Render) y el secreto existente
+# CE_PRUEBA_BD_URL. Demuestra que los datos pasaron por el backend y ensaya la vuelta atrás (B-55). Guía:
+# docs/backend/GUIA_ENSAYO_CONEXION_LOCAL.md §9.
 name: Pruebas de la app real (E2E)
 on:
   workflow_dispatch:
     inputs:
       solo_preparar:
         description: 'Solo construir, servir y correr las dos pruebas de humo (sin cuentas ni datos)'
+        type: boolean
+        default: false
+      con_backend:
+        description: 'Con el backend propio encendido en el runner (los 4 grupos) y la vuelta atrás (B-55)'
         type: boolean
         default: false
   schedule:
@@ -36,6 +44,9 @@ jobs:
       CE_E2E_DEMO_URL: http://127.0.0.1:5191/
       CE_E2E_SALIDA: ${{ github.workspace }}/build/e2e-resultados
       CE_E2E_CORRIDA: ${{ github.run_id }}
+      # Vacía = sin backend, como siempre (la 3.0 va directo a Supabase)
+      CE_E2E_BACKEND_URL: ${{ inputs.con_backend && 'http://127.0.0.1:8000' || '' }}
+      CE_E2E_BACKEND_DIR: ${{ github.workspace }}/build/e2e-backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,13 +70,31 @@ jobs:
       - name: Revisar la base y la clave (solo control-entes-prueba, clave publicable)
         run: node tests/e2e/app-real/revisar-entorno.mjs --sin-secretos
 
-      - name: Construir la 3.0 contra control-entes-prueba (sin backend)
+      - name: Cadena de conexión del backend (solo ce_app en control-entes-prueba; sin mostrarla)
+        if: ${{ inputs.con_backend && !inputs.solo_preparar }}
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+        run: node tests/e2e/app-real/backend-local.mjs --revisar
+
+      # Versión fijada por su huella (la misma que backend.yml: v10.4.1).
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: ${{ inputs.con_backend }}
+        with:
+          version: '0.13.17'
+          python-version: '3.12'
+      - name: Dependencias del backend (exactas, de uv.lock)
+        if: ${{ inputs.con_backend }}
+        working-directory: backend
+        run: uv sync --locked --no-dev
+
+      - name: Construir la 3.0 contra control-entes-prueba (con_backend agrega la dirección del backend local)
         working-directory: frontend
         env:
           VITE_VARIANTE: institucional
           VITE_SUPABASE_URL: ${{ env.CE_PRUEBA_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ env.CE_PRUEBA_CLAVE_PUBLICABLE }}
           VITE_REMITENTE: ''
+          VITE_BACKEND_URL: ${{ env.CE_E2E_BACKEND_URL }}
         run: |
           npm ci --no-audit --no-fund
           node node_modules/vite/bin/vite.js build --outDir ../build/e2e-app --emptyOutDir
@@ -106,7 +135,23 @@ jobs:
       - name: Prueba de humo con la demostración (selectores, Excel ficticio y un PM_01 exportado abierto con LibreOffice)
         run: node tests/e2e/app-real/humo-demo.mjs
 
-      - name: Robot de la app real (7 casos)
+      - name: Prueba de humo con backend y base SIMULADOS (los 10 módulos, la detección y la vuelta atrás)
+        if: ${{ inputs.con_backend }}
+        run: node tests/e2e/app-real/humo-backend.mjs
+
+      - name: Encender y apagar el backend real SIN la base (configuración, 4 grupos, CORS y 401)
+        if: ${{ inputs.con_backend }}
+        run: |
+          node tests/e2e/app-real/backend-local.mjs --arrancar --sin-base
+          node tests/e2e/app-real/backend-local.mjs --detener
+
+      - name: Encender el backend propio en este runner (contra control-entes-prueba)
+        if: ${{ inputs.con_backend && !inputs.solo_preparar }}
+        env:
+          CE_PRUEBA_BD_URL: ${{ secrets.CE_PRUEBA_BD_URL }}
+        run: node tests/e2e/app-real/backend-local.mjs --arrancar
+
+      - name: Robot de la app real (7 casos; con backend, 10)
         if: ${{ !inputs.solo_preparar }}
         env:
           CE_E2E_CLAVE_ADMIN: ${{ secrets.CE_E2E_CLAVE_ADMIN }}
@@ -117,6 +162,10 @@ jobs:
           CE_E2E_CLAVE_ENLACE: ${{ secrets.CE_E2E_CLAVE_ENLACE }}
           CE_E2E_CLAVE_OBJETIVO: ${{ secrets.CE_E2E_CLAVE_OBJETIVO }}
         run: node tests/e2e/app-real/robot.mjs
+
+      - name: Apagar el backend propio y resumir su registro
+        if: ${{ always() && inputs.con_backend }}
+        run: node tests/e2e/app-real/backend-local.mjs --detener
 
       - name: Guardar resultados (capturas de las fallas, resumen y el PM_01 ficticio)
         if: ${{ always() }}

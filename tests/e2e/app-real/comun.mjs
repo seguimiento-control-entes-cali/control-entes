@@ -52,20 +52,24 @@ export function faltantes(env) {
 
 /**
  * Revisa la configuración antes de abrir el navegador: base de PRUEBA, clave publicable, app local. Cualquier rastro de
- * producción detiene todo. Devuelve la configuración limpia.
+ * producción detiene todo. Devuelve la configuración limpia. Con CE_E2E_BACKEND_URL (modo «con backend») agrega
+ * `backend`: solo uno que corra en el mismo equipo (backend-local.mjs), nunca Render.
  */
 export function revisarConfiguracion(env) {
   const url = (env.CE_PRUEBA_URL || SUPABASE_PRUEBA).trim().replace(/\/+$/, '');
   const clave = (env.CE_PRUEBA_CLAVE_PUBLICABLE || '').trim();
   const app = (env.CE_E2E_APP_URL || 'http://127.0.0.1:5190/').trim();
-  const todo = [url, clave, app, env.CE_E2E_DEPENDENCIA || ''].join(' ');
+  const backend = (env.CE_E2E_BACKEND_URL || '').trim();
+  const todo = [url, clave, app, backend, env.CE_E2E_DEPENDENCIA || ''].join(' ');
   if (todo.includes(REF_PRODUCCION)) throw new FallaGuarda('DETENIDO: la configuración trae la dirección de PRODUCCIÓN.');
   if (url !== SUPABASE_PRUEBA) throw new FallaGuarda(`DETENIDO: la base debe ser control-entes-prueba (${SUPABASE_PRUEBA}); llegó «${url}».`);
   if (!/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(clave))
     throw new FallaGuarda('Falta la clave PUBLICABLE de control-entes-prueba (sb_publishable_…); nunca la secreta.');
   if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(app))
     throw new FallaGuarda(`La app debe servirse en el mismo equipo (http://127.0.0.1:<puerto>/); llegó «${app}».`);
-  return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim() };
+  if (backend && !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(backend))
+    throw new FallaGuarda(`El backend del robot debe correr en el mismo equipo (http://127.0.0.1:<puerto>); llegó «${backend}».`);
+  return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim(), ...(backend ? { backend } : {}) };
 }
 
 /**
