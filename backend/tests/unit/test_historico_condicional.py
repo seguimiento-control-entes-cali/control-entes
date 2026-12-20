@@ -3,7 +3,7 @@ calcula PostgreSQL) se prueba en ``tests/integracion/test_historico_api.py``."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from typing import Any, cast
 
@@ -72,7 +72,7 @@ def test_cualquier_cambio_en_las_filas_o_en_los_cierres_cambia_la_etiqueta(
     pedir: Any, repo: _RepositorioEnMemoria
 ) -> None:
     vistas = [pedir().headers["etag"]]
-    cambios = [
+    cambios: list[Callable[[], object]] = [
         lambda: repo.filas.append(_bd("R3", "Tardía", vigencia=2025)),
         lambda: repo.filas.pop(0),
         lambda: repo.filas.__setitem__(0, replace(repo.filas[0], asunto="otro asunto")),  # la fila CON cierre
