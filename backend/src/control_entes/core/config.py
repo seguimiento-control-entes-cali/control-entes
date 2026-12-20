@@ -15,6 +15,7 @@ import binascii
 import json
 import re
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from importlib import metadata
@@ -95,7 +96,7 @@ VAR_MONITOR_DIRECTORIO: Final = "CE_MONITOR_DIRECTORIO"
 # persona encender los grupos de CE_GRUPOS_API. Vale unos minutos (core/monitor.py): no reenciende tras un reinicio.
 VAR_MONITOR_ENCENDIDO_EL: Final = "CE_MONITOR_ENCENDIDO_EL"
 HORA_COLOMBIA: Final = timezone(timedelta(hours=-5))
-_FECHA_HORA = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", re.ASCII)
+_FECHA_HORA = re.compile(r"^\d{4}-\d{2}-\d{2} +\d{1,2}:\d{2}$", re.ASCII)
 # AD-36 (DISENO_BACKEND §26): tope general de peticiones, por proceso (core/limite_peticiones.py).
 # Intermediarios PROPIOS que agregan X-Forwarded-For delante del backend. 0 (por defecto) = no se le cree a nadie.
 VAR_PROXIES: Final = "CE_PROXIES_CONFIABLES"
@@ -159,6 +160,7 @@ class ConfigMonitor:
     muestra_minima: int = 20
     cadena_s: int = 60
     encendido_el: datetime | None = None  # H-4; con zona horaria
+    orden_mal_escrita: bool = False  # la fecha no se entendió: se arranca con todo apagado y queda en el registro
 
 
 # Campo de ConfigMonitor → (variable, mínimo, máximo)
@@ -360,9 +362,8 @@ def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[st
     directorio = Path(env.get(VAR_MONITOR_DIRECTORIO, "").strip())
     if modo == "encendido" and not directorio.is_absolute():
         problemas.append(f"Con {VAR_MONITOR_MODO}=encendido hace falta {VAR_MONITOR_DIRECTORIO} (una ruta absoluta)")
-    encendido_el, problema_fecha = _leer_encendido_el(env.get(VAR_MONITOR_ENCENDIDO_EL, "").strip())
-    if problema_fecha:
-        problemas.append(problema_fecha)
+    orden_txt = env.get(VAR_MONITOR_ENCENDIDO_EL, "").strip()
+    encendido_el = _leer_encendido_el(orden_txt)
     por_defecto = asdict(ConfigMonitor(directorio=directorio))
     valores: dict[str, int] = {}
     for campo, (variable, minimo, maximo) in VARIABLES_DEL_MONITOR.items():
@@ -372,18 +373,17 @@ def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[st
             problemas.append(problema)
     if problemas or modo != "encendido":
         return None, problemas
-    return ConfigMonitor(directorio=directorio, encendido_el=encendido_el, **valores), []
+    mal_escrita = bool(orden_txt) and encendido_el is None
+    return ConfigMonitor(directorio=directorio, encendido_el=encendido_el, orden_mal_escrita=mal_escrita, **valores), []
 
 
-def _leer_encendido_el(texto: str) -> tuple[datetime | None, str | None]:
-    if not texto:
-        return None, None
-    try:
+def _leer_encendido_el(texto: str) -> datetime | None:
+    """``None`` si está vacía o no se entiende. Una fecha mal escrita NO impide arrancar: el servidor anterior seguiría
+    atendiendo con los grupos viejos, justo cuando alguien pudo estar apagando uno. Ante la duda, apagado."""
+    with suppress(ValueError):  # p. ej. el 31 de noviembre
         if _FECHA_HORA.match(texto):
-            return datetime.strptime(texto, "%Y-%m-%d %H:%M").replace(tzinfo=HORA_COLOMBIA), None
-    except ValueError:  # p. ej. el 31 de noviembre
-        pass
-    return None, f"{VAR_MONITOR_ENCENDIDO_EL} debe ser la fecha y hora de Colombia, así: 2026-12-28 07:30"
+            return datetime.strptime(texto, "%Y-%m-%d %H:%M").replace(tzinfo=HORA_COLOMBIA)
+    return None
 
 
 def _problemas_del_cifrado(bd_url: str) -> list[str]:
@@ -403,10 +403,15 @@ def _problemas_de_proyectos(entorno: str, supabase_url: str, bd_url: str) -> lis
     """H-3: las sesiones, la base y el entorno deben ser del mismo lado. Un cruce deja a todos sin perfil (403) y la 3.0
     no vuelve a Supabase. Una base que no es de Supabase, o un proyecto nuevo, no se rechaza por su nombre."""
     problemas: list[str] = []
-    try:
-        de_la_base = leer_destino(bd_url).proyectos if bd_url else frozenset[str]()
-    except CadenaInvalida:  # ya lo dijo el cifrado
-        de_la_base = frozenset()
+    de_la_base: frozenset[str] = frozenset()
+    if bd_url:
+        with suppress(CadenaInvalida):  # ya lo dijo el cifrado
+            destino = leer_destino(bd_url)
+            de_la_base = destino.proyectos
+            if destino.de_supabase and not de_la_base:
+                problemas.append(
+                    f"{VAR_BD_URL} es de Supabase pero no dice de qué proyecto (usuario ce_app.<proyecto>)"
+                )
     proyecto = proyecto_de_url(supabase_url) if _URL_SUPABASE.match(supabase_url) else ""
     if len(de_la_base) > 1:
         problemas.append(f"{VAR_BD_URL} nombra dos proyectos de Supabase distintos")

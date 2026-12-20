@@ -122,6 +122,50 @@ def test_un_cruce_no_arranca(env: dict[str, str], dice: str) -> None:
     assert [p for p in _problemas(env) if dice in p]
 
 
+@pytest.mark.parametrize(
+    ("cadena", "dice"),
+    [
+        # el pooler también recibe el proyecto en las opciones: ce_app solo no dice de quién es la base
+        (f"postgresql://ce_app:{CLAVE}@{POOLER}", "no dice de qué proyecto"),
+        (
+            f"postgresql://ce_app:{CLAVE}@{POOLER}?options=reference%3D{REF_PROYECTO_PRODUCCION}",
+            "proyectos de Supabase",
+        ),
+        (f"{_bd(REF_PROYECTO_PRUEBA)}&options=reference%3D{REF_PROYECTO_PRODUCCION}", "nombra dos proyectos"),
+        # sin servidor, asyncpg lo toma de PGHOST o de un archivo de servicios
+        (f"postgresql://ce_app.{REF_PROYECTO_PRUEBA}:{CLAVE}@/postgres", "no se puede interpretar"),
+        ("postgresql:///postgres?service=otro", "no se puede interpretar"),
+        # contraseña con signos sin codificar: se leería otro servidor y asyncpg mostraría un trozo en su error
+        *(
+            (f"postgresql://ce_app.{REF_PROYECTO_PRUEBA}:{mala}@{POOLER}", "no se puede interpretar")
+            for mala in (f"{CLAVE}/x", f"12/{CLAVE}", f"{CLAVE}#x", f"{CLAVE}?x=1", f"a@{CLAVE}", f"a@b:{CLAVE}", "a[b")
+        ),
+    ],
+)
+def test_una_cadena_dudosa_no_arranca_ni_muestra_la_clave(cadena: str, dice: str) -> None:
+    problemas = _problemas(_env("prueba", _url(REF_PROYECTO_PRUEBA), cadena))  # revisa también que no salga la clave
+    assert [p for p in problemas if dice in p]
+
+
+@pytest.mark.parametrize(
+    "cadena",
+    [
+        "postgresql://ce_app:x@[::1]:5432/ce?sslmode=disable",
+        "postgresql://ce_app:x@localhost,127.0.0.1:5433/ce",
+        "postgresql://ce_app:a%40b%2Fc%23d@127.0.0.1/ce",
+        "postgresql:///ce?host=/run/postgresql&user=ce_app",
+    ],
+)
+def test_cadenas_locales_que_siguen_valiendo(cadena: str) -> None:
+    assert leer_destino(cadena).local
+    assert _problemas(_env("prueba", "", cadena)) == []
+
+
+def test_las_variables_de_hoy_con_espacios_y_barra_final() -> None:
+    env = _env("prueba", f" {_url(REF_PROYECTO_PRUEBA)}/ ", f"  {_bd(REF_PROYECTO_PRUEBA)} \n", CE_AUTH_MODO=" jwks ")
+    assert _problemas({**env, "CE_ENTORNO": " prueba ", "CE_ORIGENES_PERMITIDOS": f" {SITIO} "}) == []
+
+
 def test_ninguna_combinacion_cruzada_de_sesiones_base_y_entorno_arranca() -> None:
     """Las 32 combinaciones de producción y prueba: solo arrancan las dos que no mezclan nada."""
     arrancan = []
@@ -176,7 +220,6 @@ def test_una_cadena_que_no_se_puede_leer_se_explica_sin_mostrarla() -> None:
         ("127.0.0.1,bd.ejemplo.test", False),  # uno de los dos es ajeno
         ("localhost.ejemplo.test", False),
         ("10.0.0.5", False),
-        ("", False),  # asyncpg lo buscaría en PGHOST
     ],
 )
 def test_que_cuenta_como_el_mismo_equipo(servidor: str, local: bool) -> None:

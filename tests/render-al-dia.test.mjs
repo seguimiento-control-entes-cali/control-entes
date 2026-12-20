@@ -1,6 +1,7 @@
 /* Pruebas de scripts/render-al-dia.mjs (AD-62: Render al día con el último backend en verde de main).
    Sin red: se simulan /salud de Render y la API de GitHub. `node tests/render-al-dia.test.mjs` (lo llama `npm test`). */
 import realAssert from 'node:assert';
+import fs from 'node:fs';
 import { commitDeRender, ultimoBackendEnVerde, comprobar, ejecutar, clienteGitHub, leerServicios, revisarBase, SERVICIOS } from '../scripts/render-al-dia.mjs';
 
 let n = 0;
@@ -148,6 +149,11 @@ assert.strictEqual(r.codigo, 1);
 assert.match(r.texto, /Render al día/);
 assert.match(r.texto, /salud\/lista.*respondió 503/);
 assert.strictEqual(r.f.pedidas.filter(p => p.url.endsWith('/salud/lista')).length, 3);
+f = simulado({ '/salud/lista': [200, { estado: 'no_lista', base: 'ok' }] });
+await assert.rejects(revisarBase('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }), /no está lista/);
+// Ningún servidor mudo deja colgada la revisión, y el flujo pasa la variable de GitHub al programa
+await revisarBase('https://x.onrender.com', { fetchFn: async (u, o) => (assert.ok(o.signal instanceof AbortSignal), { ok: true, status: 200, json: async () => LISTA[1], text: async () => JSON.stringify(LISTA[1]) }), esperar: sinEspera });
+assert.match(fs.readFileSync(new URL('../.github/workflows/render-al-dia.yml', import.meta.url), 'utf8'), /^ +CE_RENDER_URLS: \$\{\{ vars\.CE_RENDER_URLS \}\}\r?$/m);
 f = simulado({ '/salud/lista': [200, { estado: 'lista', base: 'no_configurada' }] });
 await assert.rejects(revisarBase('https://x.onrender.com', { fetchFn: f, esperar: sinEspera }), /no está lista/);
 assert.strictEqual(f.pedidas.length, 1);

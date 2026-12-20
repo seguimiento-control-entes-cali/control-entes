@@ -183,8 +183,9 @@ enciende nada. Así, un reinicio del día siguiente deja todo apagado y la gente
 **Apagar a mano:** quitar el grupo de `CE_GRUPOS_API`, escribir la hora de ahora para que los demás sigan encendidos, y *Save and deploy*. Para
 apagar todo, dejar `CE_GRUPOS_API` vacía.
 
-**Si se escribe mal la fecha,** el servidor nuevo no arranca, dice por qué en *Logs* y Render deja funcionando el anterior. Si la hora es vieja o
-futura, arranca con todo apagado y anota `monitor_orden_no_vigente`.
+**Si se escribe mal la fecha** (también vale `7:30` sin el cero), o si la hora es vieja o futura, el servidor arranca con **todo apagado** y anota
+`monitor_orden_no_vigente` en *Logs*. A propósito no se niega a arrancar: Render dejaría el servidor anterior, con los grupos de antes, y quien
+estaba apagando uno creería haberlo hecho (validación del PR #249).
 
 **Lo que hay que saber**
 
@@ -192,9 +193,18 @@ futura, arranca con todo apagado y anota `monitor_orden_no_vigente`.
   También un reinicio que haga Render por su cuenta. No se pierde trabajo.
 - **Un *Rollback* devuelve las variables viejas** (<https://render.com/docs/rollbacks>), con su fecha vieja: con el monitor encendido, no enciende
   nada. Si ese despliegue viejo tenía el monitor apagado, sí manda su `CE_GRUPOS_API`.
+- **Por qué no se reenciende solo tras un reinicio** (revisado en la validación del PR #249). Sería más cómodo, pero en Render un reinicio
+  inesperado suele ser síntoma: por ejemplo, un proceso que se queda sin memoria con 512 MB. Si el grupo que lo causa se encendiera solo al
+  volver, el servidor caería una y otra vez todo el día. Apagado, la gente sigue con Supabase como hoy y no pierde nada; el costo es que una
+  persona escriba la hora de nuevo. Es la opción más sencilla que conserva la regla 1.
+- **Opción para más adelante: un disco** de pago montado en `/var/lib/control-entes-monitor`. Con él un reinicio conserva lo encendido y lo
+  apagado, y desaparece el hueco de abajo. Costos: Render deja de hacer despliegues sin corte (detiene el servidor viejo antes de arrancar el
+  nuevo; unos segundos en que la 3.0 vuelve a Supabase) y no deja tener más de una copia (<https://render.com/docs/disks>). Precio y permisos
+  de escritura para el usuario de la imagen: **por verificar**. Conviene si los reinicios resultan frecuentes.
 - **El único hueco:** si el monitor apaga un grupo y el servidor se reinicia dentro de los mismos 20 minutos de la orden, con el disco borrado,
   el grupo vuelve a encenderse una vez. Si sigue fallando, el monitor lo apaga de nuevo. Con un disco de pago no pasa, porque la orden ya
-  usada queda anotada.
+  usada queda anotada. No hay arreglo sencillo sin un disco: el servidor no tiene dónde recordar que ya usó la orden. Mientras tanto: si el
+  monitor apaga un grupo, **antes de cualquier *Save and deploy*** quitar ese grupo de `CE_GRUPOS_API`.
 - **Con un disco de pago** montado en esa carpeta, un reinicio conserva lo encendido y lo apagado. Que la imagen, que no corre como
   administrador, pueda escribir en ese disco: **por verificar**. Si no puede, todo queda apagado. No hace falta para empezar.
 - **Servicio gratuito:** se duerme a los 15 minutos sin uso y pierde sus archivos (<https://render.com/docs/free>); al despertar, todo apagado.

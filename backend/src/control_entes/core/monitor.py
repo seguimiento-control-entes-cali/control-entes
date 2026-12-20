@@ -308,6 +308,8 @@ class Monitor:
 
     async def _cumplir_la_orden(self) -> None:
         orden = self._config.encendido_el
+        if self._config.orden_mal_escrita:  # sin copiar lo escrito: pudo pegarse ahí otra cosa
+            registrar(logging.ERROR, "monitor_orden_no_vigente", detalle="mal escrita; así: 2026-12-28 07:30")
         if orden is None:
             return
         edad = self._calendario() - orden

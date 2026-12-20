@@ -2,8 +2,11 @@
    servidor caído, sin permiso para el sitio o con un interruptor raro detienen la publicación. Usa un servidor de verdad en
    este equipo, sin internet. `node tests/comprobar-backend.test.mjs` (lo llama `npm test`). */
 import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { comprobarConfiguracion, comprobarServidor, leerConfiguracion, leerDireccion, ORIGEN_SITIO, resumen } from '../scripts/comprobar-backend.mjs';
 
 const leer = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -45,7 +48,7 @@ const servidor = http.createServer((req, res) => {
   }
   const permitido = caso.cors ? caso.cors(origen, req.method) : origen === ORIGEN_SITIO ? origen : undefined;
   const cabeceras = { 'content-type': 'application/json', ...(permitido ? { 'access-control-allow-origin': permitido } : {}) };
-  if (req.method === 'OPTIONS') return res.writeHead(permitido ? 200 : 400, cabeceras).end();
+  if (req.method === 'OPTIONS') return res.writeHead(caso.previa ?? (permitido ? 200 : 400), cabeceras).end();
   const rutas = { '/salud': [200, { estado: 'ok' }], '/salud/lista': [200, { estado: 'lista', base: 'ok' }], '/api/v1/interruptor': [200, { grupos: {} }], ...caso.rutas };
   const [estado, cuerpo, mas] = rutas[req.url] ?? [404, {}];
   res.writeHead(estado, { ...cabeceras, ...mas }).end(typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo));
@@ -73,6 +76,12 @@ await assert.rejects(probar({ cors: () => undefined }), /CE_ORIGENES_PERMITIDOS/
 await assert.rejects(probar({ cors: o => (o ? `${ORIGEN_SITIO}/control-entes` : undefined) }), /CE_ORIGENES_PERMITIDOS/);
 await assert.rejects(probar({ cors: (o, m) => (m === 'OPTIONS' ? undefined : o) }), /peticiones con sesión/);
 await assert.rejects(probar({ cors: o => o }), /cualquier sitio/);
+// Cada comprobación por separado: aquí las demás están bien y solo falla una
+const deRegla = o => (o === ORIGEN_SITIO ? o : undefined);
+await assert.rejects(probar({ cors: (o, m) => (m === 'GET' && o === ORIGEN_SITIO ? `${o}/control-entes` : deRegla(o)) }), /al sitio publicado/);
+await assert.rejects(probar({ cors: (o, m) => (m === 'OPTIONS' ? 'https://otro.example' : deRegla(o)) }), /peticiones con sesión/);
+await assert.rejects(probar({ cors: deRegla, previa: 500 }), /peticiones con sesión/);
+await assert.rejects(probar({ cors: o => deRegla(o) ?? '*' }), /cualquier sitio/);
 for (const raro of [{}, { grupos: [] }, { grupos: { otro: 'completo' } }, { grupos: { lectura: 'si' } }, 'null'])
   await assert.rejects(probar(rutas({ '/api/v1/interruptor': [200, raro] })), /forma que entiende/);
 // La base caída solo se avisa
@@ -82,6 +91,8 @@ for (const lista of [[503, { estado: 'no_lista', base: 'falla' }], [200, { estad
 caso = {};
 const pasa = await comprobarConfiguracion({ backendUrl: PROPIA }, { autorizados: [PROPIA], fetchFn: (u, o) => fetch(u.replace(PROPIA, url), o) });
 assert.deepStrictEqual(pasa, { direccion: PROPIA, grupos: {}, avisos: [] });
+// Escrita con mayúsculas es la misma dirección
+assert.ok(await comprobarConfiguracion({ backendUrl: PROPIA.replace('control', 'Control') }, { autorizados: [PROPIA], fetchFn: (u, o) => fetch(u.replace(/^https:..[^/]+/, url), o) }));
 await new Promise(r => servidor.close(r));
 await assert.rejects(probar(), /no respondió/);
 
@@ -90,6 +101,29 @@ const publicar = leer('scripts/publicar-pages.mjs');
 assert.ok(publicar.indexOf('await comprobarConfiguracion(') > 0 && publicar.indexOf('await comprobarConfiguracion(') < publicar.indexOf('/dispatches`'));
 const flujo = leer('.github/workflows/publicar.yml');
 const paso = flujo.indexOf('node ../scripts/comprobar-backend.mjs');
+// …y su falla detiene la publicación: ni «|| true» en el flujo ni un error que solo se muestre
+assert.match(flujo, /^ +node \.\.\/scripts\/comprobar-backend\.mjs\r?$/m);
+assert.match(publicar, /await comprobarConfiguracion\(leerConfiguracion\(\)\)\)\);\s*\} catch \(e\) \{\s*falla\(e\.message\);/);
+// La orden, tal como la corre el flujo, en una copia con otra configuracion.json (sin internet: ninguna pasa de la lista)
+const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'comprobar-backend-'));
+try {
+  for (const d of ['scripts', 'frontend']) fs.mkdirSync(path.join(copia, d));
+  for (const f of ['scripts/comprobar-backend.mjs', 'frontend/backends-autorizados.json']) fs.copyFileSync(new URL(`../${f}`, import.meta.url), path.join(copia, f));
+  const correr = configuracion => {
+    fs.writeFileSync(path.join(copia, 'configuracion.json'), JSON.stringify(configuracion));
+    return spawnSync(process.execPath, [path.join(copia, 'scripts', 'comprobar-backend.mjs')], { encoding: 'utf8' });
+  };
+  const sin = correr({ supabaseUrl: 'x' });
+  assert.strictEqual(sin.status, 0, sin.stderr);
+  assert.match(sin.stdout, /directo a Supabase/);
+  for (const [backendUrl, motivo] of [['http://x.com', /mal escrita/], ['https://servidor-ajeno.example.org', /backends-autorizados/]]) {
+    const r = correr({ backendUrl });
+    assert.strictEqual(r.status, 1, backendUrl);
+    assert.match(r.stderr, motivo);
+  }
+} finally {
+  fs.rmSync(copia, { recursive: true, force: true });
+}
 assert.ok(paso > flujo.indexOf('if [ "$VITE_VARIANTE" = institucional ]') && paso < flujo.indexOf('cp -r dist ../dist/institucional/v3'));
 
 console.log('comprobar-backend: OK');

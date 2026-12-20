@@ -866,6 +866,31 @@ def test_la_orden_se_escribe_en_hora_de_colombia(tmp_path: Path) -> None:
     leida = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": " 2026-12-28 07:30 "}).monitor
     assert leida is not None
     assert leida.encendido_el == ORDEN
-    for mala in ("28/12/2026 7:30", "2026-12-28", "2026-02-30 07:30", "2026-12-28 24:00", "si", "2026-12-28T07:30"):
-        with pytest.raises(ErrorConfiguracion, match="CE_MONITOR_ENCENDIDO_EL"):
-            Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": mala})
+    assert not leida.orden_mal_escrita
+    sin_cero = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": "2026-12-28 7:30"}).monitor
+    assert sin_cero == leida
+    vacia = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": "  "}).monitor
+    assert vacia is not None
+    assert (vacia.encendido_el, vacia.orden_mal_escrita) == (None, False)
+
+
+@pytest.mark.parametrize(
+    "mala", ["28/12/2026 7:30", "2026-12-28", "2026-02-30 07:30", "2026-12-28 24:00", "si", "2026-12-28T07:30"]
+)
+def test_una_fecha_mal_escrita_arranca_con_todo_apagado(
+    tmp_path: Path, mala: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Si impidiera arrancar, Render dejaría el servidor anterior con los grupos viejos: quien apaga un grupo y escribe
+    mal la hora creería haberlo apagado."""
+    env = {**_BASE, "CE_MONITOR_MODO": "encendido", "CE_MONITOR_DIRECTORIO": str(tmp_path)}
+    leida = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": mala}).monitor
+    assert leida is not None
+
+    async def caso() -> None:
+        b = Banco(tmp_path, leida)
+        await b.monitor.iniciar()
+        assert b.activos() == set()
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+    assert "monitor_orden_no_vigente" in caplog.text
