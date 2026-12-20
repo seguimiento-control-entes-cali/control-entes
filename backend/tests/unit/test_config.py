@@ -109,7 +109,24 @@ def test_clave_publicable_con_formato_incorrecto() -> None:
 
 def test_url_de_supabase_con_formato_incorrecto() -> None:
     with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):
-        Config.desde_entorno({**BASE, "CE_SUPABASE_URL": "http://localhost:54321"})
+        Config.desde_entorno({**BASE, "CE_SUPABASE_URL": "http://abcdefghij0123456789.supabase.co"})
+
+
+def test_supabase_local_solo_fuera_de_produccion() -> None:
+    """Robot E2E sobre una Supabase local (docs/backend/E2E_SUPABASE_LOCAL.md)."""
+    local = {**BASE, "CE_SUPABASE_URL": "http://127.0.0.1:54321/"}
+    assert Config.desde_entorno({**local, "CE_ENTORNO": "prueba"}).supabase_url == "http://127.0.0.1:54321"
+    produccion = {"CE_ENTORNO": "produccion", "CE_ORIGENES_PERMITIDOS": "https://otro.ejemplo.test"}
+    with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):
+        Config.desde_entorno({**local, **produccion})
+
+
+@pytest.mark.parametrize(
+    "url", ["http://127.0.0.1:54321.ajeno.test", "http://127.0.0.1:54321@ajeno.test", "http://192.168.1.5:54321"]
+)
+def test_supabase_local_no_admite_otro_servidor(url: str) -> None:
+    with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):
+        Config.desde_entorno({**BASE, "CE_SUPABASE_URL": url})
 
 
 @pytest.mark.parametrize("origenes", ["*", "https://*.ejemplo.test", "https://a.test,*"])

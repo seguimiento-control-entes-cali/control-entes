@@ -34,6 +34,13 @@ export function leerBackendUrl(valor: string | undefined): string {
   // Se valida con una expresión (no con URL: las pruebas compilan sin los tipos del navegador)
   return BACKEND_URL_VALIDA.test(v) ? v : '';
 }
+/**
+ * Un proyecto de Supabase, o una Supabase encendida en el mismo equipo (pruebas, docs/backend/E2E_SUPABASE_LOCAL.md).
+ * Esta segunda no se puede construir por error: guarda-construccion.ts exige además VITE_SUPABASE_LOCAL=si, que
+ * publicar.yml nunca pone.
+ */
+const SUPABASE_URL_VALIDA =
+  /^(https:\/\/[a-z0-9]{20}\.supabase\.co|http:\/\/(?:localhost|127\.0\.0\.1):\d{2,5})$/;
 const BACKEND_URL_VALIDA =
   /^(https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|http:\/\/(?:localhost|127\.0\.0\.1))(?::\d{1,5})?(?:\/[A-Za-z0-9._~-]+)*$/i;
 
@@ -59,8 +66,10 @@ export function leerEntorno(env: Record<string, string | undefined>): Entorno {
   if (variante === 'demo') return { variante, supabaseUrl, supabaseAnonKey, remitente };
   const backendUrl = leerBackendUrl(env.VITE_BACKEND_URL);
 
-  if (!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(supabaseUrl))
-    throw new ErrorEntorno('VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co');
+  if (!SUPABASE_URL_VALIDA.test(supabaseUrl))
+    throw new ErrorEntorno(
+      'VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co (http://127.0.0.1:<puerto> solo en pruebas)'
+    );
   if (
     !/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(supabaseAnonKey) &&
     !/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(supabaseAnonKey)

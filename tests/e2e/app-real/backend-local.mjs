@@ -4,12 +4,13 @@
      node tests/e2e/app-real/backend-local.mjs --arrancar [--sin-base]   arranca, comprueba y lo deja corriendo
      node tests/e2e/app-real/backend-local.mjs --detener                 lo detiene (si sigue vivo) y resume su registro
    Variables: CE_PRUEBA_BD_URL (secreto; nunca se imprime), CE_PRUEBA_URL, CE_PRUEBA_CLAVE_PUBLICABLE, CE_E2E_APP_URL,
-   CE_E2E_BACKEND_URL (http://127.0.0.1:<puerto>) y CE_E2E_BACKEND_DIR (carpeta del registro y del número de proceso). */
+   CE_E2E_BACKEND_URL (http://127.0.0.1:<puerto>) y CE_E2E_BACKEND_DIR (carpeta del registro y del número de proceso).
+   Con CE_E2E_DESTINO=local, CE_PRUEBA_BD_URL es la de la Supabase local (supabase-local.mjs) y no la del secreto. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FallaGuarda, REF_PRODUCCION, REF_PRUEBA, revisarConfiguracion } from './comun.mjs';
+import { FallaGuarda, REF_PRODUCCION, REF_PRUEBA, esDestinoLocal, nombraServidorReal, nombreBase, revisarConfiguracion } from './comun.mjs';
 import { GRUPOS, contarRegistroServidor } from './trafico.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -24,14 +25,21 @@ const decodificar = t => {
 /**
  * Mismas reglas que backend/tests/prueba_real/guardas.py: ce_app de control-entes-prueba, por el pooler en modo
  * transacción y con cifrado. Los mensajes nunca muestran la cadena. Devuelve { cadena, contrasena }.
+ * Con `local` (CE_E2E_DESTINO=local): ce_app en 127.0.0.1, y nada que nombre un servidor real.
  */
-export function revisarCadenaBd(valor) {
+export function revisarCadenaBd(valor, { local = false } = {}) {
   const cadena = String(valor || '').trim();
   const no = motivo => {
     throw new FallaGuarda(`DETENIDO (CE_PRUEBA_BD_URL): ${motivo}`);
   };
   if (!cadena) no('falta el secreto (docs/backend/GUIA_PRUEBA_REAL_B41.md).');
   if ([cadena, decodificar(cadena)].some(t => t.toLowerCase().includes(REF_PRODUCCION))) no('la cadena apunta a PRODUCCIÓN.');
+  if (local) {
+    if (nombraServidorReal(cadena)) no('con el destino «local», la cadena nombra un servidor real.');
+    const l = /^postgresql:\/\/ce_app(?:\.pooler-dev)?:([^:@/?#]+)@127\.0\.0\.1:\d{2,5}\/postgres$/.exec(cadena);
+    if (!l) no('con el destino «local», debe ser de ce_app en 127.0.0.1, base postgres, sin opciones.');
+    return { cadena, contrasena: l[1] };
+  }
   const m = /^postgres(?:ql)?:\/\/([^:@/?#]+):([^@/?#]+)@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com:6543\/postgres(?:\?([^#]*))?$/.exec(cadena);
   if (!m) no('debe ser la del pooler compartido en modo transacción (puerto 6543, base postgres), con contraseña.');
   if (decodificar(m[1]) !== `ce_app.${REF_PRUEBA}`) no(`el usuario debe ser ce_app.${REF_PRUEBA}.`);
@@ -71,7 +79,7 @@ export function variablesBackend(env, { conBase = true } = {}) {
     CE_ORIGENES_PERMITIDOS: cfg.app.replace(/\/$/, ''),
     CE_GRUPOS_API: Object.keys(GRUPOS).map(g => g + ':completo').join(','),
     ...(/^[0-9a-f]{40}$/.test(env.GITHUB_SHA || '') ? { CE_GIT_COMMIT: env.GITHUB_SHA } : {}),
-    ...(conBase ? { CE_BD_URL: revisarCadenaBd(env.CE_PRUEBA_BD_URL).cadena } : {})
+    ...(conBase ? { CE_BD_URL: revisarCadenaBd(env.CE_PRUEBA_BD_URL, { local: esDestinoLocal(env) }).cadena } : {})
   };
 }
 
@@ -175,11 +183,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [orden, opcion] = process.argv.slice(2);
   try {
     if (orden === '--revisar' || (orden === '--arrancar' && opcion !== '--sin-base')) {
-      const { contrasena } = revisarCadenaBd(env.CE_PRUEBA_BD_URL);
+      const { contrasena } = revisarCadenaBd(env.CE_PRUEBA_BD_URL, { local: esDestinoLocal(env) });
       // GitHub oculta el secreto completo, pero no la contraseña suelta: se oculta aparte (esta línea no se ve en el registro)
       if (env.GITHUB_ACTIONS === 'true') for (const orden of ordenesOcultar(contrasena)) console.log(orden);
     }
-    if (orden === '--revisar') console.log('La cadena de conexión es de ce_app en control-entes-prueba.');
+    if (orden === '--revisar') console.log(`La cadena de conexión es de ce_app en ${nombreBase(revisarConfiguracion(env))}.`);
     else if (orden === '--arrancar') await arrancar(env, opcion !== '--sin-base');
     else if (orden === '--detener') {
       if (fs.existsSync(archivoPid(env))) console.log(`Backend local detenido en ${await detenerBackend(env)} ms.`);

@@ -8,7 +8,8 @@
 
    Guarda el secreto TOTP (base32) SOLO en ese archivo y no lo imprime. Ese valor va al secreto de GitHub
    CE_E2E_TOTP_ADMIN; después se borra el archivo. Si la cuenta ya tiene un factor verificado, no hace nada (para
-   cambiarlo hay que quitar el factor en el panel de control-entes-prueba). Nunca toca producción. */
+   cambiarlo hay que quitar el factor en el panel de control-entes-prueba). Nunca toca producción.
+   Con CE_E2E_DESTINO=local lo llama supabase-local.mjs para la Supabase local de cada corrida. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +46,7 @@ async function principal() {
   await llamar(`/auth/v1/factors/${f.id}/verify`, { challenge_id: c.id, code: codigoTotp(secreto) }, s.access_token);
   fs.writeFileSync(salida, secreto + '\n', { mode: 0o600 });
   console.log(`Verificación en dos pasos activada para ${admin.correo}. Secreto guardado en ${salida} (no se muestra).`);
-  console.log('Siguiente: crear el secreto de GitHub CE_E2E_TOTP_ADMIN con ese valor y borrar el archivo.');
+  if (!cfg.destino) console.log('Siguiente: crear el secreto de GitHub CE_E2E_TOTP_ADMIN con ese valor y borrar el archivo.');
 }
 
 principal().catch(e => {

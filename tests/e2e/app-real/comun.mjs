@@ -1,6 +1,7 @@
 /* Pruebas de la APP REAL con navegador automático (docs/backend/PRUEBAS_APP_REAL.md): reglas puras, sin red ni
    navegador, para que tests/e2e-app-real.test.mjs las pruebe en `npm test`.
    - Guardas: el robot SOLO corre contra control-entes-prueba (znyodmfsuqegjhaknggt) y una 3.0 servida en 127.0.0.1.
+     Con CE_E2E_DESTINO=local (docs/backend/E2E_SUPABASE_LOCAL.md), SOLO contra una Supabase de este mismo equipo.
    - Cuentas FICTICIAS (@ficticio.test) y nombres de los secretos de GitHub que esperan.
    - Código de la app autenticadora (TOTP, RFC 6238) para la cuenta del Super administrador (aal2).
    - Archivos ficticios: PDF mínimo válido y Excel de control de la vigencia de prueba.
@@ -13,8 +14,9 @@ export const REF_PRODUCCION = 'xnerfqmjgunqddpwpoep';
 /** control-entes-prueba (frontend/guarda-construccion.ts; scripts/ensayo-conexion-local.mjs). */
 export const REF_PRUEBA = 'znyodmfsuqegjhaknggt';
 export const SUPABASE_PRUEBA = `https://${REF_PRUEBA}.supabase.co`;
-/** Clave con que supabase-js guarda la sesión en el navegador (sb-<proyecto>-auth-token). */
-export const CLAVE_SESION = `sb-${REF_PRUEBA}-auth-token`;
+/** Clave con que supabase-js guarda la sesión en el navegador (sb-<primera parte del servidor>-auth-token). */
+export const claveSesion = url => `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+export const CLAVE_SESION = claveSesion(SUPABASE_PRUEBA);
 
 /** Vigencia ficticia del Excel de control: un año pasado que no se usa en la base de prueba (por verificar). */
 export const VIGENCIA_E2E = 2019;
@@ -50,26 +52,57 @@ export function faltantes(env) {
   return f;
 }
 
+/** ¿El texto nombra un servidor real? (proyectos de Supabase o Render; también escrito con %). */
+const SERVIDOR_REAL = new RegExp(`${REF_PRODUCCION}|${REF_PRUEBA}|supabase\\.(co|com|in|net|red)|onrender\\.com`, 'i');
+export function nombraServidorReal(valor) {
+  const t = String(valor || '');
+  let d = t;
+  try {
+    d = decodeURIComponent(t);
+  } catch {
+    /* no estaba codificado */
+  }
+  return SERVIDOR_REAL.test(t) || SERVIDOR_REAL.test(d);
+}
+
+/**
+ * ¿Contra qué base corre? Sin CE_E2E_DESTINO (o «prueba»): control-entes-prueba, como siempre. «local»: una Supabase
+ * encendida en este mismo equipo. Hay que escribirlo; nunca se deduce de la dirección.
+ */
+export function esDestinoLocal(env) {
+  const d = (env.CE_E2E_DESTINO || 'prueba').trim();
+  if (!['prueba', 'local'].includes(d)) throw new FallaGuarda(`CE_E2E_DESTINO debe ser «prueba» o «local»; llegó «${d}».`);
+  return d === 'local';
+}
+/** Nombre de la base para los mensajes y el resumen. */
+export const nombreBase = cfg => (cfg.destino === 'local' ? 'Supabase local (dentro del runner)' : 'control-entes-prueba');
+
 /**
  * Revisa la configuración antes de abrir el navegador: base de PRUEBA, clave publicable, app local. Cualquier rastro de
  * producción detiene todo. Devuelve la configuración limpia. Con CE_E2E_BACKEND_URL (modo «con backend») agrega
- * `backend`: solo uno que corra en el mismo equipo (backend-local.mjs), nunca Render.
+ * `backend`: solo uno que corra en el mismo equipo (backend-local.mjs), nunca Render. Con CE_E2E_DESTINO=local agrega
+ * `destino: 'local'`: la base debe estar en 127.0.0.1 y nada puede nombrar un proyecto real ni Render.
  */
 export function revisarConfiguracion(env) {
+  const local = esDestinoLocal(env);
   const url = (env.CE_PRUEBA_URL || SUPABASE_PRUEBA).trim().replace(/\/+$/, '');
   const clave = (env.CE_PRUEBA_CLAVE_PUBLICABLE || '').trim();
   const app = (env.CE_E2E_APP_URL || 'http://127.0.0.1:5190/').trim();
   const backend = (env.CE_E2E_BACKEND_URL || '').trim();
   const todo = [url, clave, app, backend, env.CE_E2E_DEPENDENCIA || ''].join(' ');
   if (todo.includes(REF_PRODUCCION)) throw new FallaGuarda('DETENIDO: la configuración trae la dirección de PRODUCCIÓN.');
-  if (url !== SUPABASE_PRUEBA) throw new FallaGuarda(`DETENIDO: la base debe ser control-entes-prueba (${SUPABASE_PRUEBA}); llegó «${url}».`);
+  if (local) {
+    if (nombraServidorReal(todo)) throw new FallaGuarda('DETENIDO: con el destino «local», la configuración nombra un servidor real.');
+    if (!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(url))
+      throw new FallaGuarda(`DETENIDO: con el destino «local», la base debe estar en este equipo (http://127.0.0.1:<puerto>); llegó «${url}».`);
+  } else if (url !== SUPABASE_PRUEBA) throw new FallaGuarda(`DETENIDO: la base debe ser control-entes-prueba (${SUPABASE_PRUEBA}); llegó «${url}».`);
   if (!/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(clave))
     throw new FallaGuarda('Falta la clave PUBLICABLE de control-entes-prueba (sb_publishable_…); nunca la secreta.');
   if (!/^http:\/\/127\.0\.0\.1:\d{2,5}\/$/.test(app))
     throw new FallaGuarda(`La app debe servirse en el mismo equipo (http://127.0.0.1:<puerto>/); llegó «${app}».`);
   if (backend && !/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(backend))
     throw new FallaGuarda(`El backend del robot debe correr en el mismo equipo (http://127.0.0.1:<puerto>); llegó «${backend}».`);
-  return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim(), ...(backend ? { backend } : {}) };
+  return { url, clave, app, dependencia: (env.CE_E2E_DEPENDENCIA || DEPENDENCIA_E2E).trim(), ...(backend ? { backend } : {}), ...(local ? { destino: 'local' } : {}) };
 }
 
 /**

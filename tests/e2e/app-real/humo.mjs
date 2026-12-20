@@ -33,7 +33,7 @@ try {
   if (errores.length) fallas.push('errores de JavaScript: ' + errores.join(' | '));
   const ajenos = [...pedidas].filter(h => h !== '127.0.0.1:5190' && !h.endsWith('.supabase.co'));
   console.log(`Pantalla de ingreso OK · servidores contactados: ${[...pedidas].join(', ')}`);
-  if ([...pedidas].some(h => h.endsWith('.supabase.co') && !h.startsWith('znyodmfsuqegjhaknggt.')))
+  if ([...pedidas].some(h => h.endsWith('.supabase.co') && (cfg.destino === 'local' || !h.startsWith('znyodmfsuqegjhaknggt.'))))
     fallas.push('la app contactó otro proyecto de Supabase');
   if (ajenos.length) console.log(`  (otros servidores: ${ajenos.join(', ')})`);
 } catch (e) {

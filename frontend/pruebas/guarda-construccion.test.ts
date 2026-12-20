@@ -15,6 +15,7 @@ import scriptEnsayo from '../../scripts/ensayo-conexion-local.mjs?raw';
 
 const PROD = `https://${REF_PRODUCCION}.supabase.co`;
 const PRUEBA = `https://${REF_PRUEBA}.supabase.co`;
+const LOCAL = 'http://127.0.0.1:54321';
 const RENDER_PRUEBA = 'https://control-entes-backend-prueba.onrender.com';
 const base = { VITE_VARIANTE: 'institucional', VITE_SUPABASE_ANON_KEY: 'sb_publishable_ficticia123' };
 
@@ -110,6 +111,18 @@ describe('guarda de la construcción · reglas', () => {
     ).toEqual(['b.js']);
   });
 
+  it('Supabase local: solo declarada con VITE_SUPABASE_LOCAL=si y con un backend local o ninguno', () => {
+    const local = { ...base, VITE_SUPABASE_URL: LOCAL, VITE_SUPABASE_LOCAL: 'si' };
+    expect(revisarCombinacion(local)).toEqual([]);
+    expect(revisarCombinacion({ ...local, VITE_BACKEND_URL: 'http://127.0.0.1:8000' })).toEqual([]);
+    expect(revisarCombinacion({ ...local, VITE_SUPABASE_LOCAL: undefined })).toHaveLength(1); // publicar.yml no la pone
+    expect(revisarCombinacion({ ...local, VITE_BACKEND_URL: RENDER_PRUEBA })).toHaveLength(1);
+    // La marca no cambia nada de las otras bases
+    expect(
+      revisarCombinacion({ ...local, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: RENDER_PRUEBA })
+    ).toHaveLength(1);
+  });
+
   it('el script del ensayo local usa los mismos proyectos que la guarda', () => {
     expect(scriptEnsayo).toContain(`REF_PRODUCCION = '${REF_PRODUCCION}'`);
     expect(scriptEnsayo).toContain(`REF_PRUEBA = '${REF_PRUEBA}'`);
@@ -159,5 +172,16 @@ describe('guarda de la construcción · complemento de Vite', () => {
       }
     };
     expect(() => llamar(p.writeBundle, contexto, {}, malo)).toThrow(/index\.html/);
+  });
+
+  it('con una Supabase local, falla si lo construido trae la dirección de producción o la de prueba', () => {
+    const p = complemento();
+    llamar(p.configResolved, contexto, {
+      env: { ...base, VITE_SUPABASE_URL: LOCAL, VITE_SUPABASE_LOCAL: 'si' }
+    });
+    const archivo = (code: string) => ({ 'a.js': { type: 'chunk', fileName: 'a.js', code } });
+    expect(() => llamar(p.writeBundle, contexto, {}, archivo(LOCAL))).not.toThrow();
+    for (const real of [PROD, PRUEBA])
+      expect(() => llamar(p.writeBundle, contexto, {}, archivo(real))).toThrow(/LOCAL.*a\.js/);
   });
 });

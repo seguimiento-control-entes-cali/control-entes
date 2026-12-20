@@ -19,15 +19,18 @@
    Modo «con backend» (solo si llega CE_E2E_BACKEND_URL; docs/backend/GUIA_ENSAYO_CONEXION_LOCAL.md §9): los mismos casos
    con la 3.0 conectada al backend propio que corre en este equipo (backend-local.mjs), y tres más:
      8. Abrir las pantallas que usan los 10 módulos · 9. Demostrar que los datos pasaron por el backend (trafico.mjs)
-     10. Vuelta atrás (B-55): apagar el backend con la pestaña abierta y seguir por Supabase directo */
+     10. Vuelta atrás (B-55): apagar el backend con la pestaña abierta y seguir por Supabase directo
+
+   Con CE_E2E_DESTINO=local (.github/workflows/e2e-app-real-local.yml; docs/backend/E2E_SUPABASE_LOCAL.md): los mismos
+   casos contra una Supabase encendida en este equipo. Además, el navegador no puede hablar con ningún otro servidor. */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CLAVE_SESION, CUENTAS, VIGENCIA_E2E, FallaGuarda, celularE2E, codigoTotp, digitos, esCelularOculto, excelControl,
-  faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreExcelControl, pdfFicticio, problemaEventosCuenta, radicadoE2E,
+  CUENTAS, VIGENCIA_E2E, FallaGuarda, celularE2E, claveSesion, codigoTotp, digitos, esCelularOculto, excelControl,
+  faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreBase, nombreExcelControl, pdfFicticio, problemaEventosCuenta, radicadoE2E,
   revisarConfiguracion, segundosRestantes, sha256, sumarDias
 } from './comun.mjs';
 import { archivoRegistro, detenerBackend } from './backend-local.mjs';
@@ -66,7 +69,7 @@ const hoy = hoyColombia();
 const anio = hoy.slice(0, 4);
 const marca = marcaCorrida(Date.now(), env.CE_E2E_CORRIDA || '');
 const cuenta = clave => CUENTAS.find(c => c.clave === clave);
-const ctx = { paginas: {}, errores: [], datos: {}, registros: [], enVuelo: new Map(), caso: '', tiempos: {} };
+const ctx = { paginas: {}, errores: [], datos: {}, registros: [], enVuelo: new Map(), caso: '', tiempos: {}, servidores: new Set() };
 const resultados = [];
 const log = (...a) => console.log('  ·', ...a);
 
@@ -105,7 +108,7 @@ const q = encodeURIComponent;
 async function token(clave) {
   const p = ctx.paginas[clave];
   if (!p) throw new FallaPaso(`La cuenta ${clave} no ingresó.`);
-  const crudo = await p.evaluate(k => localStorage.getItem(k), CLAVE_SESION);
+  const crudo = await p.evaluate(k => localStorage.getItem(k), claveSesion(cfg.url));
   const t = crudo ? JSON.parse(crudo)?.access_token : null;
   if (!t) throw new FallaPaso(`No se encontró la sesión de ${clave} en el navegador.`);
   return t;
@@ -169,6 +172,7 @@ async function ingreso(nav) {
       timezoneId: 'America/Bogota'
     });
     if (cfg.backend) observar(contexto, { cuenta: c.clave, caso: () => ctx.caso, registros: ctx.registros, enVuelo: ctx.enVuelo, backend: cfg.backend, supabase: cfg.url });
+    contexto.on('request', r => /^https?:/.test(r.url()) && ctx.servidores.add(new URL(r.url()).hostname));
     const page = await contexto.newPage();
     ctx.ultima = page;
     page.on('pageerror', e => ctx.errores.push(`${c.clave}: ${String(e.message || e).slice(0, 300)}`));
@@ -651,12 +655,16 @@ try {
 
 if (ctx.errores.length)
   resultados.push({ id: 'errores-js', titulo: 'Errores de JavaScript en la app', estado: 'falla', detalle: [...new Set(ctx.errores)].slice(0, 10).join(' | ') });
+const ajenos = [...ctx.servidores].filter(h => h !== '127.0.0.1');
+console.log(`Servidores que contactó el navegador: ${[...ctx.servidores].join(', ') || 'ninguno'}.`);
+if (cfg.destino === 'local' && ajenos.length)
+  resultados.push({ id: 'red', titulo: 'Solo servidores de este equipo', estado: 'falla', detalle: `El navegador contactó ${ajenos.join(', ')}.` });
 const fallas = resultados.filter(r => r.estado !== 'ok');
 fs.writeFileSync(path.join(SALIDA, 'resultado.json'), JSON.stringify({ marca, base: cfg.url, resultados }, null, 1));
 const md = [
   `## Pruebas de la app real${cfg.backend ? ' CON BACKEND' : ''} · ${marca}`,
   '',
-  `Base: control-entes-prueba · ${resultados.filter(r => r.estado === 'ok').length} de ${resultados.length} en verde`,
+  `Base: ${nombreBase(cfg)} · ${resultados.filter(r => r.estado === 'ok').length} de ${resultados.length} en verde`,
   '',
   '| Caso | Resultado | Detalle |',
   '|---|---|---|',
