@@ -29,10 +29,11 @@ export function PantallaReportes() {
         </button>
       </div>
       <div className="card" style={{ marginBottom: 14 }}>
-        <h3>Consolidado de cumplimiento — vigencia {vigencia}</h3>
+        {/* «% cerrados» y no «cumplimiento»: es cerrados ÷ total (decisión de Erika del 20-dic-2026) */}
+        <h3>Consolidado de requerimientos — vigencia {vigencia}</h3>
         <div className="sub">
           Total {nf(k.total)} · cerradas {nf(k.verde)} · en término {nf(k.amarillo)} · críticas {nf(k.rojo)} ·
-          cumplimiento {pct}%
+          % cerrados {pct}%
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
@@ -44,7 +45,7 @@ export function PantallaReportes() {
                 <th className="right">Críticas</th>
                 <th className="right">En término</th>
                 <th className="right">Cerradas</th>
-                <th className="right">Cumplimiento</th>
+                <th className="right">% cerrados</th>
               </tr>
             </thead>
             <tbody>

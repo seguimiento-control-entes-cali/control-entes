@@ -7,6 +7,7 @@ import { sha256Hex } from '../src/dominio/auditoria';
 import { dependenciasDelHistorico } from '../src/dominio/expediente';
 import { fechaDeCorte, type RadicadoHistorico } from '../src/dominio/historico';
 import { filasCsvInforme, modeloInforme, narrativa, nombrePdf, textoHuella } from '../src/dominio/informe';
+import { vigenciasDeDatos } from '../src/dominio/vigencias';
 
 const d2 = cargarApp([
   'reportModel',
@@ -34,6 +35,8 @@ const plano = (x: unknown) => JSON.parse(JSON.stringify(x)) as unknown;
 describe('paridad con la 2.x · Informe ejecutivo', () => {
   const orgs = ['', ...dependenciasDelHistorico(filas)];
   const vigs = ['todas', '2026', '2025', '2024'];
+  // La 3.0 nombra las vigencias de los datos que ve la persona (en la 2.x, «2024, 2025 y 2026» escrito a mano)
+  const vigsDatos = vigenciasDeDatos(filas.map(r => r.v));
 
   it('mismo modelo y misma narrativa para cada vigencia y cada dependencia', () => {
     let n = 0;
@@ -44,7 +47,7 @@ describe('paridad con la 2.x · Informe ejecutivo', () => {
         const m2 = d2.reportModel();
         const m3 = modeloInforme(filas, CORTE, { vig, org });
         expect(plano(m3), `${vig} · ${org || 'todas'}`).toEqual(plano(m2));
-        expect(narrativa(m3, vig), `${vig} · ${org || 'todas'}`).toEqual(d2.narrative(m2));
+        expect(narrativa(m3, vig, vigsDatos), `${vig} · ${org || 'todas'}`).toEqual(d2.narrative(m2));
         n++;
       }
     expect(n).toBeGreaterThan(40);
@@ -52,7 +55,7 @@ describe('paridad con la 2.x · Informe ejecutivo', () => {
 
   it('la narrativa general nombra las 3 dependencias con más incumplimientos y compara trimestres', () => {
     const m = modeloInforme(filas, CORTE, { vig: 'todas', org: '' });
-    const p = narrativa(m, 'todas');
+    const p = narrativa(m, 'todas', vigsDatos);
     expect(p[0]).toMatch(/^En las vigencias 2024, 2025 y 2026 se evaluaron /);
     expect(p[1]).toMatch(/^Las dependencias con mayor número de incumplimientos son: /);
     expect(p.some(x => x.startsWith('En los últimos tres meses'))).toBe(true);

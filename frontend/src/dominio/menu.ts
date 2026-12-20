@@ -143,7 +143,7 @@ export const TITULO: Readonly<Record<string, readonly [string, string]>> = {
   entes: ['Entes de control', 'Directorio de organismos de vigilancia'],
   dependencias: ['Dependencias', 'Secretarías y departamentos responsables'],
   cumplimiento: ['Cumplimiento por secretaría', 'Tablero de alerta: quién responde tarde o incumple'],
-  historico: ['Histórico de radicados', 'Vigencias 2024, 2025 y 2026 (Excel consolidados)'],
+  historico: ['Histórico de radicados', 'Todas las vigencias cargadas (Excel consolidados)'],
   reportes: ['Reportes y exportación', 'Consolidado por vigencia'],
   auditoria: ['Auditoría', 'Pista inmutable con firma SHA-256'],
   cuentas: ['Cuentas y roles', 'Control de acceso por perfil'],

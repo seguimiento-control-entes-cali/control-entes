@@ -144,7 +144,7 @@ function cifras({ filas, corte }: Lista, rol: string) {
         historico: filasCsvHistorico(filtrarHistorico(propias, { q: '', vig, ente: '', org: '', opo: '' })),
         cumplimiento: [totalesCumplimiento(cumplimiento), filasCsvCumplimiento(cumplimiento)],
         mando: [cifrasMando(filas, n), cintaSeguimiento(filas, n), colaAccion(filas, n)],
-        informe: [m.st, narrativa(m, vig), textoHuella(m.rows), filasCsvInforme(m.rows)]
+        informe: [m.st, narrativa(m, vig, [2024, 2025, 2026]), textoHuella(m.rows), filasCsvInforme(m.rows)]
       };
     })
   };

@@ -160,9 +160,6 @@ export const NOMBRE_COLOR: Readonly<Record<ColorTecla, string>> = {
   gris: 'Sin muestra suficiente'
 };
 
-/** Vigencias del Centro de mando (por defecto solo 2026, igual que la 2.x). */
-export const VIGENCIAS_MANDO = [2026, 2025, 2024] as const;
-
 /** Cifras de la cabecera y de los tres botones (vMando). */
 export function cifrasMando(filas: readonly RadicadoHistorico[], vigencias: readonly number[]) {
   const all = filas.filter(r => PRINCIPAL.includes(r.niv));

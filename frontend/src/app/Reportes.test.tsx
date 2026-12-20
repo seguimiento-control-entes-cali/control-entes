@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
+import { anioActual } from '../dominio/vigencias';
 
 afterEach(() => {
   cleanup();
@@ -29,9 +30,9 @@ describe('3.0 · Reportes y exportación (demo)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
     const menu = within(await screen.findByRole('navigation', { name: 'Menú principal' }));
     fireEvent.click(menu.getByRole('link', { name: 'Reportes y exportación' }));
-    const Y = new Date().getFullYear();
+    const Y = anioActual(); // año de Colombia, el mismo de la app (no el del reloj en UTC)
     expect(
-      await screen.findByRole('heading', { name: `Consolidado de cumplimiento — vigencia ${Y}` })
+      await screen.findByRole('heading', { name: `Consolidado de requerimientos — vigencia ${Y}` })
     ).toBeTruthy();
     const tabla = screen.getByRole('table', { name: 'Consolidado por ente de control' });
     expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(2);

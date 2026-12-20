@@ -272,6 +272,32 @@ if (MODO === 'antes') {
 // El instalador trae el 61 (una base nueva acepta los tres formatos)
 {
   const b = await nuevaBase(false);
+  /* (validador PR #252, tras unir el PR #250) Casos de borde de la 3.0 y del backend (radicado-formatos.test.ts y
+     generar_paridad_requerimientos.mjs): ya limpios como los deja la app (trim y mayúsculas), la base acepta EXACTAMENTE lo
+     que acepta FORMATOS_RADICADO. Cada inserción se deshace. */
+  const BORDES = ['2026EE004812', ' 2026ee004812 ', 'E-2026-123456', 'e-2026-123456', ' e-2026-123456 ', '2026414301000171',
+    'E-2027-000001', 'E-2026-12345', 'E2026123456', 'E-26-123456', '202641430100017', '20264143010001711', 'abc',
+    'E-2026-1234567', 'E-2026-123456-1', 'E-2026-12345A', 'EE-2026-123456', 'E 2026 123456', 'E\u20132026\u2013123456',
+    '2026414301000171X', ' 2026414301000171 ', '2026 414301000171', '2026EE004812X', '2026EE12', '26EE004812',
+    '2026E1004812', '2026EE00481234567', '', '0000000000000000', '9999EE0000000000'];
+  const RX = PATRONES.map(x => new RegExp(x));
+  let aceptados = 0;
+  for (const crudo of BORDES) {
+    const r = crudo.trim().toUpperCase();
+    await b.d.exec('begin');
+    let base;
+    try {
+      await crearDirecto(b, r);
+      base = true;
+    } catch (e) {
+      base = e.code === '23514' ? false : e.code;
+    }
+    await b.d.exec('rollback');
+    const app = RX.some(x => x.test(r));
+    if (app) aceptados++;
+    eq(base, app, `«${JSON.stringify(crudo)}»: la base ${app ? 'acepta' : 'rechaza'} como FORMATOS_RADICADO`);
+  }
+  ok(aceptados >= 8 && aceptados < BORDES.length, 'los bordes incluyen aceptados y rechazados');
   eq((await previa(b.d)).estado_restriccion, 'con el 61', 'el instalador 00 deja la restricción del 61');
   await b.d.close();
 }

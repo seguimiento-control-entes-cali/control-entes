@@ -19,6 +19,7 @@ import { formatoFechaHora } from '../../dominio/auditoria';
 import { nombreCorto } from '../../dominio/directorio';
 import { NOMBRE_ROL, esRol } from '../../dominio/roles';
 import { Icono, Kpi } from '../../shared/ui';
+import { vigenciaPorDefecto } from '../../dominio/vigencias';
 import { useDatos } from '../sesion/contexto';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
@@ -66,8 +67,11 @@ export function PantallaActividad() {
     () => [...new Set(cambios.map(a => etiquetaUsuario(d?.profs ?? [], a.usuario)))].sort(),
     [cambios, d]
   );
-  // Cola del Centro de mando: en la 2.x, por defecto solo la vigencia 2026
-  const pendientes = useMemo(() => pendientesPorDependencia(d?.hist.filas ?? [], [2026]), [d]);
+  // Cola del Centro de mando con su vigencia por defecto (la más reciente con datos: dominio/vigencias.ts)
+  const pendientes = useMemo(() => {
+    const filas = d?.hist.filas ?? [];
+    return pendientesPorDependencia(filas, [vigenciaPorDefecto(filas.map(r => r.v))]);
+  }, [d]);
 
   if (q.isPending)
     return (

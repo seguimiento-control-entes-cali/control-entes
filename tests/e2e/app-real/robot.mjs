@@ -310,6 +310,8 @@ async function requerimiento() {
   const v = dialogo(page, 'Nuevo requerimiento');
   await v.waitFor();
   await v.locator('#nrRad').fill(radicado);
+  // El ente empieza en «Seleccione…» (sin preelegir): se elige el primero de la lista; la dependencia es la del enlace
+  await v.locator('#nrEnte').selectOption({ index: 1 });
   await v.locator('#nrAsu').fill(`${marca} · requerimiento ficticio de la prueba automática`);
   await v.getByRole('button', { name: /Guardar/ }).click();
   await esperarAviso(page, new RegExp(`Requerimiento ${radicado} registrado`));

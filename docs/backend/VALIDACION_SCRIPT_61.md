@@ -97,9 +97,21 @@ correcto la comprobación final nunca falla. El candado se probó a mano en 17.1
   `bd:huella:revisar` no se pudo correr en el equipo (sin `node_modules` en `frontend/`): lo confirma GitHub.
 - Formato: `prettier --check "src/**/*.{js,css}"` (3.10.3) en verde; esta rama no toca `src/`.
 
+## 7. Después de unir el PR #250 (main 72e18e3)
+
+- Rama puesta al día con main (choque solo en REGISTRO_AGENTES.md: se conservaron todas las filas).
+- `FORMATOS_RADICADO` unido: `frontend/src/dominio/requerimientos.ts:151-155` y `modelos.py:52-56`, iguales al 61; la prueba
+  ahora los compara de verdad (antes la rama no los traía).
+- Caso nuevo en la prueba: los 30 bordes de la 3.0 y del backend (`radicado-formatos.test.ts`, `generar_paridad_requerimientos.mjs`,
+  incluidos los de 7 dígitos, sufijos, espacios internos y guion largo), limpios como los deja la app: la base acepta
+  exactamente lo que acepta `FORMATOS_RADICADO`. Prueba: `133 verificaciones OK`.
+- T-05 de B-51: no cambia (ver SCRIPT_61.md, «Por verificar»). `vitest run` de `paridad-comparador`, `paridad-requerimientos` y
+  `radicado-formatos`: 51 pruebas en verde.
+- 00 regenerado sobre el main nuevo (sin cambios: main no tocó `supabase/`); `bd:huella:revisar` «Huella del esquema al día
+  con los scripts» y `tipos:bd:revisar` al día (28 tablas, 3 vistas, 36 funciones).
+
 ## Por verificar
 
 - En `control-entes-prueba` y producción: la lectura previa debe decir «antes del 61» (solo con el «sí» de Erika).
 - La cantidad de dígitos de «E-2026-123456» con Erika (hoy 6).
-- Paridad B-51, tolerancia T-05, al unir con el PR #250 (lo anota `SCRIPT_61.md`).
 - Python `re.match` con `$` acepta un salto de línea final (PR #250; `fullmatch` sería más estricto); la base no lo acepta.

@@ -1,5 +1,6 @@
-// Histórico de radicados 2024-2026 (Excel consolidados). Copia de la 2.x: src/js/10-historico-y-directorio-datos.js
-// (OPO_NAMES, histFromDb, habilesEntre, aplicarCierre, scopeOrg, maskPII) y src/js/09-cumplimiento-e-historico.js
+// Histórico de radicados de todas las vigencias cargadas (Excel consolidados). Copia de la 2.x:
+// src/js/10-historico-y-directorio-datos.js (OPO_NAMES, histFromDb, habilesEntre, aplicarCierre, scopeOrg, maskPII)
+// y src/js/09-cumplimiento-e-historico.js
 // (OPO_PILL, histFiltered, renderHist, histCsv). Paridad comprobada en pruebas/paridad-historico.test.ts.
 import { claveOrganismo } from './directorio';
 import { esHabil } from './dias-habiles';

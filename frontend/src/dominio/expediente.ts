@@ -4,6 +4,7 @@
 // Paridad comprobada en pruebas/paridad-expediente.test.ts.
 import { semaforoHistorico, type SemaforoHistorico } from './cumplimiento';
 import { NIVELES_PRINCIPALES, nombreCorto } from './directorio';
+import { vigenciaPorDefecto } from './vigencias';
 import { ocultarDatosPersonales, PILDORA_OPORTUNIDAD, type RadicadoHistorico } from './historico';
 
 export const MESES = [
@@ -97,11 +98,12 @@ export function dependenciasDelHistorico(filas: readonly RadicadoHistorico[]): s
 
 /**
  * Dependencia que se abre primero: la que encabeza la cola del Centro de mando (queueData de la 2.x con su vigencia
- * por defecto, 2026): más radicados sin respuesta y luego más por vencer. Si no hay, la primera en orden alfabético.
+ * por defecto: la más reciente con datos, dominio/vigencias.ts): más radicados sin respuesta y luego más por vencer. Si
+ * no hay, la primera en orden alfabético.
  */
 export function dependenciaInicial(
   filas: readonly RadicadoHistorico[],
-  vigencias: readonly number[] = [2026]
+  vigencias: readonly number[] = [vigenciaPorDefecto(filas.map(r => r.v))]
 ): string | undefined {
   const niv: readonly string[] = NIVELES_PRINCIPALES;
   const m = new Map<string, { org: string; venc: number; pend: number }>();

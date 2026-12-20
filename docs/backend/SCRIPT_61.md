@@ -132,7 +132,9 @@ Volver atrás: `deshacer_61.sql` (SQL Editor, con el «sí» de Erika). Se detie
 - Que `pg_get_constraintdef` de producción (PostgreSQL 17.11) dé el mismo texto: comprobado por el validador en PostgreSQL
   17.12 real (portátil, datos ficticios), igual al de PGlite para la del 12 y la del 61; la lectura previa lo confirma en cada
   base (`estado_restriccion` = «antes del 61»). Si dice «DESCONOCIDA», no ejecutar y revisar.
-- Paridad B-51 (PR #250): la tolerancia T-05 (`frontend/pruebas/paridad/tolerancias.ts`) asume que el camino directo a Supabase
-  rechaza los formatos nuevos con el error crudo; con el 61 aplicado, ya no los rechaza. Revisarla al unir ambos.
+- Paridad B-51: REVISADO tras unir el PR #250 (validador). El escenario de B-51 solo prueba un radicado con mal formato
+  (`'abc'`, `frontend/pruebas/paridad/escenario.ts:309-310`), que la base sigue rechazando con el 61; T-05 compara el error
+  crudo de la restricción contra el mensaje del backend y sigue valiendo. Ningún caso dependía de que el camino directo
+  rechazara los formatos nuevos: T-05 no cambia. La paridad de GitHub corrió con el 61 en el 00 y salió en verde.
 - Python `re.match` con `$` acepta un salto de línea final; la base no. El backend quita espacios antes (`.strip()`), así que no
   hay diferencia en la práctica; anotado por si alguien llama a `radicado_valido` sin limpiar.
