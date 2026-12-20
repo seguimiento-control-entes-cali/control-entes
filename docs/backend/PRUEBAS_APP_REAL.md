@@ -159,8 +159,8 @@ todavía no se ha corrido contra `control-entes-prueba` con las cuentas reales:
 - Que la API deje leer `directorio.telefono_cifrado` a la cuenta admin. El 42 no le quita ese permiso a la columna
   (`supabase/42_cifrado_celular.sql:232-237` solo cambia permisos de funciones), así que debería; si no, el caso 1
   falla y hay que revisarlo (antes del 19-dic el robot lo daba por bueno sin comprobarlo).
-- Que la función `gestion-cuentas` desplegada en prueba (v1 del 8-dic, desde `9a55415`) tenga la acción
-  «desactivar» igual que el repositorio.
+- Repetir el robot con la versión de `gestion-cuentas` desplegada en prueba el 20-dic-2026 (v3, PR #240): las corridas
+  anteriores usaron la versión previa (`EJECUCION_GESTION_CUENTAS_PR_240.md`).
 - Que la carga de la vigencia 2019 la acepte la base de prueba (`cargar_historico`, script 58). La lectura del
   archivo ya se comprobó con la demostración: 2 registros de la vigencia 2019.
 - Que la lista de planes muestre un plan en formulación sin filtros que lo oculten, y que Control Interno pueda

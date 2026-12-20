@@ -6,6 +6,12 @@
 > (`control-entes-prueba`, solo lectura) **sí se corrió** el 8-dic-2026 (7 corridas, resultados en §8.1) y la parte 2 se
 > repitió con el commit `ccf4d49` (§8.2b). La parte 1 leyó `control-entes-prueba`; ninguna corrida tocó producción.
 >
+> **Estado (20-dic-2026):** la **parte 3** (servidor real de prueba en Render, solo lectura) **se corrió** con pocos datos
+> (§12), con un volumen ficticio igual al de producción y con el de dentro de 5 años (§12.1). Con 240 usuarios y el volumen
+> de **hoy**, cumple. Con el de **5 años**, pidiendo la lista completa del histórico cada vez, **no cumple** (p95 peor de
+> 2,18 y 2,33 s; meta: menos de 2 s); pidiendo solo la vigencia en curso, o con la lectura condicional que usará la 3.0 al leer
+> del backend (`ETag`/304), cumple. Los datos ficticios de 5 años **siguen cargados** en `control-entes-prueba`: limpieza **pendiente**.
+>
 > Rama `feat/backend-b44-prueba-carga`. Paso B-44 de [PLAN_CONSTRUCCION.md](PLAN_CONSTRUCCION.md); diseño en
 > [DISENO_BACKEND.md](DISENO_BACKEND.md) §8 («Concurrencia para unos 80 usuarios»); preguntas P28 y P25 de
 > [`docs/LEY_1581_README.md`](../LEY_1581_README.md) (líneas 212 y 215) y P-06 y P-28 de
@@ -450,8 +456,10 @@ Después del ensayo, el servidor local no tiene ninguna base `ce_carga_*`: la ba
 
 ## 11. Por verificar
 
-* Parte 1 contra `control-entes-prueba`: HECHA el 8-dic-2026 (§8.1). Queda repetirla con el backend en el servidor
-  de prueba de Render, no en el runner (el generador y el backend comparten CPU en Actions).
+* Parte 1 contra `control-entes-prueba`: HECHA el 8-dic-2026 (§8.1). Repetida con el backend en el servidor de prueba de
+  Render, no en el runner: HECHA el 19 y el 20-dic-2026 (§12 y §12.1).
+* CPU y memoria del servidor de Render durante la carga (panel, *Metrics*): sin leer (§12.1).
+* Limpiar de `control-entes-prueba` los datos ficticios de 5 años: pendiente (§12.1).
 * El pooler de Supabase SÍ dejó a `ce_app` leer `pg_stat_activity`: las 7 corridas de §8.1 traen conteo de
   conexiones (`error: null`).
 * Que la corrección `(select …)` de `hist_read` (medida por el validador, sin carga) quite también las respuestas 5xx
@@ -475,7 +483,7 @@ CPU, §11). Antes de encender el servidor propio para todos hay que medir el ser
 | `parte` | `render` |
 | `usuarios` | `80`, luego `150`, luego `240` (una corrida cada vez; revisar cada una antes de la siguiente) |
 | `duracion` | `300` (meseta; la herramienta se niega si la corrida no termina 5 min antes de que venza el token) |
-| `historico` | `completo` o `por-vigencia` |
+| `historico` | `completo`, `por-vigencia` o `condicional` (qué hace cada uno: §12.1) |
 | `url_render` | por defecto `https://control-entes-backend-prueba.onrender.com` |
 
 `factor`, `workers`, `pool_max` y `cuentas` no se usan en esta parte (los procesos y conexiones son los del servidor).
@@ -559,10 +567,74 @@ filas, CLAUDE.md y `EJECUCION_SCRIPT_49.md:97`): las respuestas son mucho más p
 medición NO prueba nada sobre producción: el servidor de Render de prueba lee `control-entes-prueba`. El volumen de
 producción (×1) se midió en la parte 2 con el backend en el runner, no en Render. Antes de encender en producción
 conviene repetir 240 contra el servidor de producción con datos reales, o cargar en `control-entes-prueba` un histórico
-ficticio del tamaño de producción. (2) La memoria del servidor no se midió (Render la muestra en Metrics). (3) Solo
+ficticio del tamaño de producción (esto último, HECHO: §12.1). (2) La memoria del servidor no se midió (Render la muestra en Metrics). (3) Solo
 lecturas: las escrituras se midieron en la parte 2.
 
-### 12.1 Repetir la parte 3 con un volumen FICTICIO igual al de producción, hoy y a 5 años (preparado; sin resultados todavía)
+### 12.1 Repetir la parte 3 con un volumen FICTICIO igual al de producción, hoy y a 5 años · MEDIDO el 19 y el 20-dic-2026
+
+#### Resultados
+
+Ocho corridas del flujo «Backend · prueba de carga (B-44)», parte `render`, lanzadas desde `main`: 300 s de meseta tras
+60 s de rampa, solo lecturas, 17 cuentas ficticias (7 secretario, 7 enlace, 1 Control Interno, 1 alcalde y 1 Super
+administrador). En todas, **0 respuestas 5xx o sin respuesta, 0 respuestas 4xx y 0 respuestas 429**. Cifras leídas de los
+registros de GitHub Actions el 20-dic-2026; hora de inicio en Colombia.
+
+| Volumen (filas del histórico) | Usuarios | Histórico | Ejecución | Inicio | Commit del servidor | Peticiones (por s) | p95 peor pantalla | Máximo | ¿Cumple? (p95 < 2 s) |
+|---|---|---|---|---|---|---|---|---|---|
+| Hoy (3.651) | 240 | completo | 50512120647 | 19-dic 11:37 a. m. | 9243dfd | 21.415 (69,9) | 0,409 s (supervision) | 0,745 s | **Sí** |
+| Hoy (3.651) | 240 | por-vigencia | 50512863968 | 19-dic 11:45 a. m. | 9243dfd | 21.559 (70,3) | 0,331 s (planes) | 0,873 s | **Sí** |
+| 5 años (8.651) | 80 | completo | 50585462697 | 20-dic 12:21 a. m. | fd2701b | 7.198 (23,5) | 0,409 s (historico) | 0,622 s | **Sí** |
+| 5 años (8.651) | 150 | completo | 50586149947 | 20-dic 12:29 a. m. | fd2701b | 13.079 (42,6) | 0,538 s (historico y planes) | 1,162 s | **Sí** |
+| 5 años (8.651) | 240 | completo | 50583292322 | 19-dic 11:56 p. m. | fd2701b | 18.510 (60,3) | 2,327 s (inicio) | 9,478 s | **No** |
+| 5 años (8.651) | 240 | completo | 50584709637 | 20-dic 12:12 a. m. | fd2701b | 18.722 (61,0) | 2,182 s (inicio) | 4,168 s | **No** |
+| 5 años (8.651) | 240 | por-vigencia | 50584018190 | 20-dic 12:04 a. m. | fd2701b | 19.694 (64,3) | 1,592 s (supervision) | 5,474 s | **Sí** |
+| 5 años (8.651) | 240 | condicional | 50604892173 | 20-dic 4:00 a. m. | f4bbd33 | 21.237 (69,4) | 0,298 s (supervision) | 0,878 s | **Sí** |
+
+Entre 9243dfd y fd2701b no cambió el código del backend (`backend/src`), solo archivos de prueba; f4bbd33 trae la lectura
+condicional (PR #242). El tamaño cargado se ve en la comprobación previa de cada corrida: la lista completa de Control
+Interno pesó 1.260.687 bytes (hoy) y 2.990.782 bytes (5 años); la de un enlace, 39.919 y 94.194 bytes.
+
+**Qué mide cada modo** (`backend/tests/carga/escenario.py` y `ejecutar.py`):
+
+* `completo`: cada vez que un usuario virtual abre la pantalla del histórico vuelve a bajar **toda** la lista que su rol
+  puede ver. Es más pesado que el uso real: la 3.0 guarda la lista 5 minutos en la pestaña.
+* `por-vigencia`: Control Interno, alcalde y Super administrador piden solo la vigencia en curso; las dependencias siguen
+  pidiendo su lista completa. La 3.0 **no** usa este modo.
+* `condicional`: la lista completa, como la pide la 3.0 cuando lea del backend. La **primera** vez que cada usuario
+  virtual abre el histórico recibe la lista entera; guarda la etiqueta (`ETag`) y en las siguientes la envía
+  (`If-None-Match`). Como nada cambió, el servidor responde 304, sin cuerpo. Las demás pantallas se piden igual que en
+  los otros modos.
+
+**Cómo leer el resultado «condicional».** Mide sobre todo a quien **ya tiene la lista en la pestaña**: en la meseta, de
+1.679 lecturas del histórico, 1.528 fueron 304 y solo 151 bajaron la lista completa. Por eso:
+
+* **No** demuestra qué pasa si los 240 cargan la lista completa al mismo tiempo (por ejemplo, todos abriendo la aplicación
+  en el mismo minuto). Para la carga completa repetida valen las corridas `completo`, que con 240 usuarios y 5 años **no**
+  cumplen; y tampoco ellas la piden todos en el mismo instante (entradas repartidas en 60 s y pausas de 3 a 7 s).
+* La primera lectura de cada sesión, y la de cada recarga de la página, sigue siendo la lista completa.
+* Nadie cargó datos ni cerró requerimientos durante la prueba. Cada cambio que afecte lo que un usuario ve hace que su
+  siguiente lectura vuelva a ser completa.
+* Es **una** sola corrida. La comparación con `completo` se hizo unas 4 horas después y con otra versión del servidor.
+* La lista de todas las dependencias solo la reciben las 3 cuentas de supervisión (de 42 a 44 de los 240 usuarios
+  virtuales); las demás reciben la parte de su dependencia. Esto vale para los tres modos.
+
+**Causa probable del «No» (por verificar).** En las corridas `completo` con 5 años se vuelven lentas **todas** las pantallas
+(p50 de 0,65 a 1,03 s), no solo el histórico. Es lo que se espera cuando se agota un recurso común del servidor: lo más
+probable es la CPU del plan Starter (0,5 CPU), al armar y enviar muchas veces la lista completa. **No está comprobado**:
+falta mirar la CPU en *Metrics* del panel de Render. La **memoria** tampoco se midió.
+
+**Margen.** Con 5 años, el modo `por-vigencia` cumple, pero con poco margen (1,592 s) y máximos de hasta 5,474 s.
+
+**Qué no prueban.** Son datos ficticios en `control-entes-prueba`, solo lecturas y sin navegador; nada de esto se midió en
+producción. El tamaño a 5 años supone 1.000 registros al año (dato de Erika) y que directorio y planes no crecen.
+
+**Estado de los datos ficticios.** Según la bitácora del coordinador, el volumen de hoy se cargó y se limpió el 19-dic-2026
+(`volumen_ok` y `limpio_ok` en true) y luego se cargó el de 5 años (`volumen_ok` true). **Los datos de 5 años siguen
+cargados en `control-entes-prueba`: la limpieza está PENDIENTE.** Se hace con
+`backend/tests/carga/sql/limpiar_volumen_produccion_prueba.sql` (paso 4 de «Orden de uso»); al terminar, anotar aquí
+`limpio_ok` y los totales. Mientras tanto, cualquier prueba sobre esa base parte de ese volumen.
+
+#### Cómo se preparó
 
 **Para qué.** Quitar el límite (1) de arriba sin tocar producción: `control-entes-prueba` recibe por un rato un volumen
 inventado del tamaño del de producción (o del que tendrá con los años), se repite la carga contra Render y después se

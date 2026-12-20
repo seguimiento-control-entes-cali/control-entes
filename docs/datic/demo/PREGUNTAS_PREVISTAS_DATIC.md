@@ -147,7 +147,9 @@ la lámina aparece en la columna “Mañana”.»
 
 **15. ¿La prueba de 240 usuarios corrió contra Render?** (D6)
 
-«No: el backend corrió en el equipo de GitHub Actions contra la base de prueba en la nube (Supabase, mismo plan que
-producción). Por eso la lámina dice “Prueba en la nube · base de prueba”. Repetirla contra Render es un paso pendiente.»
+«La de la lámina, no: ahí el backend corrió en el equipo de GitHub Actions contra la base de prueba en la nube (Supabase,
+mismo plan que producción). Después se repitió contra el servidor de prueba en Render, con datos ficticios: 240 usuarios
+cumplen con el volumen de hoy. Con el de dentro de 5 años no cumplen si cada vez se baja la lista completa del histórico, y
+cumplen si no se vuelve a bajar lo que no cambió, que es como la pedirá la 3.0 cuando lea del backend.»
 
-> Fuente: CLAUDE.md, B-44 parte 1 («backend en el runner de GitHub») y «Falta: … repetir B-44 contra este servidor».
+> Fuente: `docs/backend/PRUEBA_CARGA_B44.md` §8.1 (backend en el runner de GitHub) y §12.1 (servidor de Render).

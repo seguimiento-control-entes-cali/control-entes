@@ -44,13 +44,17 @@ probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo 
 ## 4. Rendimiento
 
 Meta: **240 usuarios a la vez** (el triple de los unos 80 de hoy), respuesta menor de 2 s. Prueba de carga del 8-dic-2026
-contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repetirla con el backend en Render (L-14), después de corregir que ese servidor no se actualiza solo (L-63):
+contra la base de prueba, con 2 procesos y 20 conexiones por proceso en la máquina de GitHub, y del 19 y 20-dic-2026 contra el servidor de prueba
+en Render (datos ficticios, solo lecturas; L-14):
 
 | Volumen de datos | Usuarios      | Resultado                                                                   |
 | ---------------- | ------------- | --------------------------------------------------------------------------- |
 | Los de hoy       | 80, 150 y 240 | **Cumple** en 4 de 5 corridas (una de 150 no cumplió; causa no determinada)  |
 | 10 veces         | 240           | **Cumple** tras el script 49 (p95 peor 0,546 s)                              |
-| 100 veces        | 240           | **No cumple todavía** (p95 de 6,5 a 10,2 s; 1.667 de 14.760 respuestas 5xx) |
+| 100 veces        | 240           | El histórico completo **no cumple** (p95 de 2,07 y 2,76 s; 0 respuestas 5xx); por vigencia, sí |
+| Los de hoy, en Render | 240      | **Cumple** (p95 peor 0,409 s)                                                |
+| 5 años, en Render | 80 y 150     | **Cumple** (p95 peor 0,409 y 0,538 s)                                        |
+| 5 años, en Render | 240          | **No cumple** si cada vez se baja la lista completa (2,33 y 2,18 s); **cumple** si no se vuelve a bajar lo que no cambió, como hará la 3.0 al leer del backend (0,298 s; una corrida) |
 
 ## 5. Qué se le pide a DATIC
 
@@ -64,5 +68,5 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso; falta repe
 
 **Siguientes pasos:** definir con DATIC dónde vive la producción y el backend y las fechas del
 piloto con Control Interno; después de la decisión de alojamiento, conectar la 3.0 al backend por grupos, con interruptor y
-vuelta atrás (8 días hábiles). En curso: cerrar la prueba de carga con 100 veces el volumen y repetirla con el backend en Render, una vez corregido su
-despliegue (L-63).
+vuelta atrás (8 días hábiles). Por hacer: medir la CPU y la
+memoria del servidor de Render durante la carga (L-14).
