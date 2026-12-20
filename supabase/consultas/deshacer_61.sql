@@ -15,7 +15,7 @@ declare
   c_del_12 constant text := 'CHECK(((hist_keyISNOTNULL)OR(radicado~''^[0-9]{4}[A-Z]{2}[0-9]{4,10}$''::text)))';
   c_del_61 constant text := 'CHECK(((hist_keyISNOTNULL)OR(radicado~''^[0-9]{4}[A-Z]{2}[0-9]{4,10}$''::text)OR(radicado~''^E-[0-9]{4}-[0-9]{6}$''::text)OR(radicado~''^[0-9]{16}$''::text)))';
 begin
-  select regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g') into v_def
+  select regexp_replace(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'), 'NOTVALID$', '') into v_def
     from pg_constraint
    where conrelid = to_regclass('public.requerimientos') and conname = 'requerimientos_radicado_fmt' and contype = 'c';
   if v_def is null then
@@ -44,7 +44,7 @@ commit;
 
 -- Verificación (solo lectura): las dos columnas deben dar true.
 select
-  (select regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g')
+  (select regexp_replace(regexp_replace(pg_get_constraintdef(oid), '\s+', '', 'g'), 'NOTVALID$', '')
           = 'CHECK(((hist_keyISNOTNULL)OR(radicado~''^[0-9]{4}[A-Z]{2}[0-9]{4,10}$''::text)))'
      from pg_constraint
     where conrelid = 'public.requerimientos'::regclass and conname = 'requerimientos_radicado_fmt' and contype = 'c') as restriccion_del_12,
