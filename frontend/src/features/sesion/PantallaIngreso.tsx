@@ -1,8 +1,10 @@
 // Ingreso con correo institucional, contraseña y, si la cuenta lo tiene, el código de la app autenticadora.
 // Mismos pasos y mensajes que la 2.x. "¿Olvidaste tu contraseña?" vuelve a la dirección actual de la app.
-import { useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { ErrorDatos } from '../../datos/contratos';
+import { avisoPrivacidad } from '../../dominio/aviso-privacidad';
 import { Aviso, Boton, Campo, CampoClave } from '../../shared/ui';
+import { VentanaAvisoPrivacidad } from './AvisoPrivacidad';
 import { MarcoIngreso } from './MarcoIngreso';
 import { useDatos } from './contexto';
 
@@ -43,6 +45,14 @@ export function PantallaIngreso({
   const [error, setError] = useState('');
   const [nota, setNota] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Aviso de privacidad: null (no se muestra nada) mientras falte alguno de sus datos
+  const aviso = avisoPrivacidad();
+  const [verAviso, setVerAviso] = useState(false);
+  const enlaceAviso = useRef<HTMLButtonElement>(null);
+  const cerrarAviso = useCallback(() => {
+    setVerAviso(false);
+    enlaceAviso.current?.focus();
+  }, []);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -84,94 +94,120 @@ export function PantallaIngreso({
   }
 
   return (
-    <MarcoIngreso
-      titulo={demo ? 'Control de Entes · APP DE PRUEBA' : 'Control de Entes'}
-      subtitulo={
-        demo
-          ? 'Datos ficticios · aquí NO funciona su cuenta real'
-          : 'Alcaldía de Santiago de Cali · Acceso institucional'
-      }
-    >
-      {demo && paso === 'clave' && (
-        <div className="pm-note y" role="note" aria-label="Usuarios de prueba" style={{ marginBottom: 14 }}>
-          <b>Elija un usuario de prueba</b> (contraseña <b className="mono">demo</b>):
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-            {USUARIOS_PRUEBA.map(([rol, c]) => (
-              <button
-                key={c}
-                type="button"
-                className="btn sm"
-                style={{
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  height: 'auto',
-                  flexWrap: 'wrap',
-                  gap: 4,
-                  textAlign: 'left'
-                }}
-                onClick={() => {
-                  setCorreo(c);
-                  setClave('demo');
-                  setError('');
-                }}
-              >
-                <span>{rol}</span>
-                <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>
-                  {c}
-                </span>
-              </button>
-            ))}
+    <>
+      <MarcoIngreso
+        titulo={demo ? 'Control de Entes · APP DE PRUEBA' : 'Control de Entes'}
+        subtitulo={
+          demo
+            ? 'Datos ficticios · aquí NO funciona su cuenta real'
+            : 'Alcaldía de Santiago de Cali · Acceso institucional'
+        }
+      >
+        {demo && paso === 'clave' && (
+          <div className="pm-note y" role="note" aria-label="Usuarios de prueba" style={{ marginBottom: 14 }}>
+            <b>Elija un usuario de prueba</b> (contraseña <b className="mono">demo</b>):
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {USUARIOS_PRUEBA.map(([rol, c]) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="btn sm"
+                  style={{
+                    justifyContent: 'space-between',
+                    width: '100%',
+                    height: 'auto',
+                    flexWrap: 'wrap',
+                    gap: 4,
+                    textAlign: 'left'
+                  }}
+                  onClick={() => {
+                    setCorreo(c);
+                    setClave('demo');
+                    setError('');
+                  }}
+                >
+                  <span>{rol}</span>
+                  <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>
+                    {c}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="hint" style={{ marginTop: 8 }}>
+              Para su cuenta real: <a href={APP_REAL}>abra la aplicación real</a>.
+            </div>
           </div>
-          <div className="hint" style={{ marginTop: 8 }}>
-            Para su cuenta real: <a href={APP_REAL}>abra la aplicación real</a>.
-          </div>
-        </div>
-      )}
-      <form onSubmit={enviar} noValidate>
-        {paso === 'clave' ? (
-          <>
-            <Campo
-              etiqueta="Correo institucional"
-              id="correo"
-              type="email"
-              placeholder="nombre@cali.gov.co"
-              autoComplete="username"
-              value={correo}
-              onChange={e => setCorreo(e.target.value)}
-            />
-            <CampoClave
-              etiqueta="Contraseña"
-              id="clave"
-              autoComplete="current-password"
-              value={clave}
-              onChange={e => setClave(e.target.value)}
-            />
-          </>
-        ) : (
-          <Campo
-            etiqueta="Código de 6 dígitos de la app autenticadora"
-            id="codigo"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={codigo}
-            onChange={e => setCodigo(e.target.value)}
-          />
         )}
-        {error && <Aviso>{error}</Aviso>}
-        {nota && <p className="hint">{nota}</p>}
-        <Boton type="submit" disabled={ocupado} icono="fa-right-to-bracket" style={{ width: '100%' }}>
-          Ingresar
-        </Boton>
-      </form>
-      {paso === 'clave' && !demo && (
-        <Boton
-          variante="secundario"
-          onClick={recuperar}
-          style={{ width: '100%', marginTop: 10, border: 0, background: 'none', boxShadow: 'none' }}
-        >
-          ¿Olvidaste tu contraseña?
-        </Boton>
-      )}
-    </MarcoIngreso>
+        <form onSubmit={enviar} noValidate>
+          {paso === 'clave' ? (
+            <>
+              <Campo
+                etiqueta="Correo institucional"
+                id="correo"
+                type="email"
+                placeholder="nombre@cali.gov.co"
+                autoComplete="username"
+                value={correo}
+                onChange={e => setCorreo(e.target.value)}
+              />
+              <CampoClave
+                etiqueta="Contraseña"
+                id="clave"
+                autoComplete="current-password"
+                value={clave}
+                onChange={e => setClave(e.target.value)}
+              />
+            </>
+          ) : (
+            <Campo
+              etiqueta="Código de 6 dígitos de la app autenticadora"
+              id="codigo"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={codigo}
+              onChange={e => setCodigo(e.target.value)}
+            />
+          )}
+          {error && <Aviso>{error}</Aviso>}
+          {nota && <p className="hint">{nota}</p>}
+          <Boton type="submit" disabled={ocupado} icono="fa-right-to-bracket" style={{ width: '100%' }}>
+            Ingresar
+          </Boton>
+        </form>
+        {paso === 'clave' && !demo && (
+          <Boton
+            variante="secundario"
+            onClick={recuperar}
+            style={{ width: '100%', marginTop: 10, border: 0, background: 'none', boxShadow: 'none' }}
+          >
+            ¿Olvidaste tu contraseña?
+          </Boton>
+        )}
+        {aviso && (
+          <p className="hint" style={{ marginTop: 14, fontSize: '.76rem' }}>
+            {aviso.corto}{' '}
+            <button
+              ref={enlaceAviso}
+              type="button"
+              onClick={() => setVerAviso(true)}
+              style={{
+                padding: 0,
+                border: 0,
+                background: 'none',
+                font: 'inherit',
+                fontWeight: 700,
+                color: 'inherit',
+                textDecoration: 'underline',
+                cursor: 'pointer'
+              }}
+            >
+              {aviso.titulo}
+            </button>
+            .
+          </p>
+        )}
+      </MarcoIngreso>
+      {aviso && verAviso && <VentanaAvisoPrivacidad aviso={aviso} alCerrar={cerrarAviso} />}
+    </>
   );
 }

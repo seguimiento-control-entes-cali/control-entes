@@ -14,7 +14,8 @@ Canales publicados por la Alcaldía (https://www.cali.gov.co/participacion/publi
 y chat asistido. El correo `contactenos@cali.gov.co` aparece «temporalmente fuera de servicio».
 
 **Por definir con DATIC:** el canal exacto y el área que recibe las solicitudes de datos personales según la
-política de la Alcaldía (ver `POLITICA_APLICADA_A_LA_APP.md` §1).
+política de la Alcaldía (ver `POLITICA_APLICADA_A_LA_APP.md` §1). Mientras se define, el aviso de privacidad de la app
+indica un correo institucional provisional (`AVISO_DE_PRIVACIDAD.md` §2); lo que llegue a él se radica según el §4.
 
 ## 2. Quién puede pedir
 
@@ -62,7 +63,7 @@ El titular solo puede acudir a la SIC después de agotar la consulta o el reclam
 | --- | --- | --- |
 | Corregir nombre, correo o celular del directorio | Pantalla del directorio; la base solo deja escribir a admin y alcalde | `supabase/04_directorio_notificaciones.sql:39-40` |
 | Saber qué se cambió y quién | Auditoría encadenada | `supabase/01_schema.sql:153-164` |
-| Desactivar una cuenta | Función `gestion-cuentas`, acción `desactivar` (bloquea el ingreso en Auth) | `supabase/functions/gestion-cuentas/index.ts:298-307` |
+| Desactivar una cuenta | Función `gestion-cuentas`, acción `desactivar` (bloquea el ingreso en Auth) | `supabase/functions/gestion-cuentas/index.ts:438-462` |
 | Registro de solicitudes de titulares | **No existe** | — |
 | Leyenda «reclamo en trámite» | **No existe** | — |
 

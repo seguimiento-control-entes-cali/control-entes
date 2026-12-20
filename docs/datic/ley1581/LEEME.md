@@ -35,7 +35,7 @@ Alcaldía de Santiago de Cali tiene publicada. Desarrollan los puntos P1 a P7 y 
 | Punto | Estado | Lo que falta |
 | --- | --- | --- |
 | Política de la Alcaldía | Existe y está publicada en cali.gov.co (decreto expedido el 23/08/2021 según la ficha del portal) | **Número del decreto: por verificar** (el PDF no se pudo descargar de forma automática); leer el texto y ajustar los borradores |
-| Aviso de privacidad | Borrador listo | Buzón o canal, enlace oficial a la política, revisión de DATIC; luego, implementarlo en la 3.0 con su prueba |
+| Aviso de privacidad | Construido en la 3.0 con su prueba (ingreso y «Mi cuenta»), con correo provisional | Buzón institucional definitivo, versión y acto de la política, revisión de DATIC |
 | Canal de consultas y reclamos | Procedimiento en borrador | Canal oficial; registro (sistema de PQRSD existente o tabla nueva) |
 | Encargados y transmisión | Análisis en borrador; Estados Unidos figura con nivel adecuado en la Circular Única (versión leída 29-09-2022) | Decisión sobre DPA (E1-E8 del documento 4); vigencia de la lista |
 | Incidentes | Procedimiento en borrador | Integrarlo con el de DATIC; quién reporta en el RNBD |
