@@ -59,8 +59,10 @@ export function avisoPrivacidad(datos: DatosAviso = DATOS_AVISO): AvisoPrivacida
         titulo: 'Qué datos tratamos',
         partes: [
           'De los servidores públicos y contratistas que usan la aplicación: nombre, correo institucional ' +
-            '(@cali.gov.co), rol, dependencia y el registro de sus ingresos, de los archivos que descargan y de las ' +
-            'acciones que realizan (auditoría). De los titulares de dependencias y del gabinete: nombre, cargo, ' +
+            '(@cali.gov.co), rol, dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan, ' +
+            'la clave de la verificación en dos pasos; además, el registro de sus ingresos (fecha y hora, dirección ' +
+            'IP, que es el número de la conexión a internet, y navegador), de los archivos que descargan, de las ' +
+            'acciones que realizan (auditoría) y de los errores de la aplicación mientras la usan. De los titulares de dependencias y del gabinete: nombre, cargo, ' +
             'correo y número de celular institucional o de contacto. De quienes firman los planes de mejoramiento ' +
             'y de los responsables de sus acciones: nombre y cargo. De los titulares de los entes de control: ' +
             'nombre y cargo. Los documentos y textos de los requerimientos y de los planes pueden contener datos ' +
@@ -72,7 +74,7 @@ export function avisoPrivacidad(datos: DatosAviso = DATOS_AVISO): AvisoPrivacida
         partes: [
           'Para registrar, asignar, hacer seguimiento y responder los requerimientos de los entes de control y los ' +
             'planes de mejoramiento de la Alcaldía; avisar a los responsables (correo y WhatsApp) sobre ' +
-            'vencimientos; controlar el acceso por rol y dependencia; dejar constancia verificable de quién hizo ' +
+            'vencimientos; controlar el acceso por rol y dependencia y proteger las cuentas; dejar constancia verificable de quién hizo ' +
             'qué (auditoría); generar informes de gestión y conservar los documentos según las normas de archivo.'
         ]
       },
@@ -91,8 +93,9 @@ export function avisoPrivacidad(datos: DatosAviso = DATOS_AVISO): AvisoPrivacida
         partes: [
           'Escriba a ',
           escribir,
-          '. Las consultas se responden en máximo 10 días hábiles y los reclamos en máximo 15 días hábiles, ' +
-            'prorrogables en los términos de la Ley 1581 de 2012 (arts. 14 y 15).'
+          '. Las consultas se responden en máximo 10 días hábiles y los reclamos en máximo 15 días hábiles. Si hace ' +
+            'falta más tiempo, le informaremos el motivo y la nueva fecha: hasta 5 días hábiles más para las ' +
+            'consultas y hasta 8 para los reclamos (Ley 1581 de 2012, arts. 14 y 15).'
         ]
       },
       {

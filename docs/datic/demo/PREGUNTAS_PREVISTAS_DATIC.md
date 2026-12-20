@@ -133,7 +133,7 @@ datos lo alineamos con la política de la Alcaldía, y lo revisa DATIC.»
 
 > Fuente: CLAUDE.md:120-124 (regla del celular por rol y cifrado con el script 42); rama `feat/script-42-cifrado-celular`
 > (último commit 34271bd: «validación 42…»); CLAUDE.md:128 (script 41 ejecutado: la auditoría deja de guardar el celular en
-> claro); `docs/datic/GOBIERNO_Y_OPERACION.md:55` (R-7, sin aviso de privacidad); `docs/datic/RESUMEN_EJECUTIVO.md:62`
+> claro); `docs/datic/GOBIERNO_Y_OPERACION.md:55` (R-7, aviso de privacidad por revisar); `docs/datic/RESUMEN_EJECUTIVO.md:62`
 > (revisión de DATIC). Precisión: el celular por rol en el servidor está en el backend (B-38); en la 3.0 que
 > usan hoy, **por verificar** cómo se muestra a cada rol antes de afirmarlo.
 

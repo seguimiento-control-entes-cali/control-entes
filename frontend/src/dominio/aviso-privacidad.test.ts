@@ -1,6 +1,7 @@
 // El aviso de privacidad nunca se arma con un dato pendiente, y con los dos datos completos trae lo que pide el Decreto
 // 1074 de 2015 (art. 2.2.2.25.3.3).
 import { describe, expect, it } from 'vitest';
+import borrador from '../../../docs/datic/ley1581/AVISO_DE_PRIVACIDAD.md?raw';
 import { avisoPrivacidad, DATOS_AVISO, VERSION_AVISO, type AvisoPrivacidad } from './aviso-privacidad';
 
 const COMPLETOS = {
@@ -29,7 +30,15 @@ describe('aviso de privacidad', () => {
     ['política con una marca', { politica: '[POR DEFINIR: enlace]' }],
     ['política sin https', { politica: 'http://www.cali.gov.co/politica/' }],
     ['política de otro sitio', { politica: 'https://cali.gov.co.ejemplo.com/politica/' }],
-    ['política con código', { politica: 'javascript:alert(1)' }]
+    ['política con código', { politica: 'javascript:alert(1)' }],
+    ['política con un sitio parecido', { politica: 'https://www.micali.gov.co/politica/' }],
+    [
+      'política con código y la dirección oficial',
+      { politica: 'javascript:alert(1)//https://cali.gov.co/x' }
+    ],
+    ['política con usuario delante de otro sitio', { politica: 'https://cali.gov.co@ejemplo.com/politica/' }],
+    ['correo con dos destinatarios', { correo: 'otro@gmail.com,alguien@cali.gov.co' }],
+    ['correo de un dominio parecido', { correo: 'alguien@cali.gov.co.ejemplo.com' }]
   ])('no existe con %s', (_, cambio) => {
     expect(avisoPrivacidad({ ...COMPLETOS, ...cambio })).toBeNull();
   });
@@ -57,6 +66,37 @@ describe('aviso de privacidad', () => {
     const t = textoDe(a);
     expect(t).toContain('mailto:' + COMPLETOS.correo);
     expect(t).toContain(COMPLETOS.politica);
+    // Lo que la base y Supabase Auth guardan de cada persona (AVISO_DE_PRIVACIDAD.md §5): si falta uno, el aviso miente
+    for (const dato of [
+      'nombre, correo institucional',
+      'contraseña',
+      'verificación en dos pasos',
+      'dirección IP',
+      'navegador',
+      'archivos que descargan',
+      'auditoría',
+      'celular'
+    ])
+      expect(t).toContain(dato);
     expect(t).not.toMatch(/por definir|por verificar|pendiente|undefined|null|[[\]]|producción/i);
+  });
+
+  it('el documento de la Ley 1581 dice lo mismo que la app, palabra por palabra', () => {
+    const plano = (t: string) =>
+      t
+        .replace(/^> ?/gm, '')
+        .replace(/\*\*/g, '')
+        .replace(/\s+/g, ' ')
+        .replace(/\[([^\]]+)\]\((https[^)]+)\)/g, '$1 <$2>');
+    const a = avisoPrivacidad() as AvisoPrivacidad;
+    const doc = plano(borrador);
+    for (const s of a.secciones) {
+      const partes = s.partes.map(p =>
+        typeof p === 'string' ? p : p.url.startsWith('mailto:') ? p.texto : `${p.texto} <${p.url}>`
+      );
+      expect(doc).toContain(plano(`${s.titulo}. ${partes.join('')}`));
+    }
+    expect(doc).toContain(plano(`${a.corto} ${a.titulo} (enlace)`));
+    expect(doc).toContain(`${a.titulo} · ${a.version}`);
   });
 });

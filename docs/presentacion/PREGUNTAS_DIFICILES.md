@@ -80,9 +80,9 @@ L-02…) se citan por número; se comprobaron en la rama `docs/expediente-datic`
 ### 6. ¿Cumple la Ley 1581 de protección de datos?
 
 - **Respuesta corta:** «Parcialmente, y lo digo así. Hay permisos por rol y dependencia, auditoría, datos de ciudadanos
-  ocultos en pantalla y el celular oculto en la auditoría nueva. Faltan el aviso de privacidad, aplicar la política de
-  la Alcaldía, el canal para reclamos y el procedimiento de incidentes. Por eso pido la revisión de
-  DATIC.»
+  ocultos en pantalla y el celular oculto en la auditoría nueva. El aviso de privacidad ya está construido en la
+  aplicación, con un correo provisional y sin revisión de DATIC todavía. Faltan aplicar la política de la Alcaldía, el
+  canal definitivo para reclamos y el procedimiento de incidentes. Por eso pido la revisión de DATIC.»
 - **Si insisten:** «No guardamos cédulas en columnas propias. Pueden aparecer dentro de un asunto o un PDF, y por eso se
   ocultan al mostrar. Ese ocultamiento lo hace hoy el navegador; que lo haga el servidor está pendiente.»
 - **Respuesta técnica:** `SEGURIDAD.md` §10 (10.1 qué datos, 10.2 cómo se protegen, 10.3 qué falta); `PREGUNTAS_FRECUENTES_TI.md` n.º 15; `LIMITACIONES_Y_PENDIENTES.md` L-04.

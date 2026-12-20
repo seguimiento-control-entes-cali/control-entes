@@ -32,8 +32,10 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 > erika.torres@cali.gov.co.
 >
 > **Qué datos tratamos.** De los servidores públicos y contratistas que usan la aplicación: nombre, correo institucional
-> (@cali.gov.co), rol, dependencia y el registro de sus ingresos, de los archivos que descargan y de las acciones que
-> realizan (auditoría). De los titulares de dependencias y del gabinete: nombre, cargo, correo y número de celular
+> (@cali.gov.co), rol, dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan, la clave de la
+> verificación en dos pasos; además, el registro de sus ingresos (fecha y hora, dirección IP, que es el número de la
+> conexión a internet, y navegador), de los archivos que descargan, de las acciones que realizan (auditoría) y de los
+> errores de la aplicación mientras la usan. De los titulares de dependencias y del gabinete: nombre, cargo, correo y número de celular
 > institucional o de contacto. De quienes firman los planes de mejoramiento y de los responsables de sus acciones:
 > nombre y cargo. De los titulares de los entes de control: nombre y cargo. Los documentos y textos de los
 > requerimientos y de los planes pueden contener datos de otras personas cuando el ente de control o la dependencia los
@@ -41,7 +43,7 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 >
 > **Para qué.** Para registrar, asignar, hacer seguimiento y responder los requerimientos de los entes de control y los
 > planes de mejoramiento de la Alcaldía; avisar a los responsables (correo y WhatsApp) sobre vencimientos; controlar el
-> acceso por rol y dependencia; dejar constancia verificable de quién hizo qué (auditoría); generar informes de gestión
+> acceso por rol y dependencia y proteger las cuentas; dejar constancia verificable de quién hizo qué (auditoría); generar informes de gestión
 > y conservar los documentos según las normas de archivo.
 >
 > **Sus derechos.** Conocer, actualizar y rectificar sus datos; pedir prueba de la autorización cuando esta sea
@@ -50,7 +52,8 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 > proceda (no procede si existe un deber legal de conservar el dato); y acceder gratis a sus datos.
 >
 > **Cómo ejercerlos.** Escriba a erika.torres@cali.gov.co. Las consultas se responden en máximo 10 días hábiles y los
-> reclamos en máximo 15 días hábiles, prorrogables en los términos de la Ley 1581 de 2012 (arts. 14 y 15).
+> reclamos en máximo 15 días hábiles. Si hace falta más tiempo, le informaremos el motivo y la nueva fecha: hasta 5 días
+> hábiles más para las consultas y hasta 8 para los reclamos (Ley 1581 de 2012, arts. 14 y 15).
 >
 > **Política de tratamiento.** Puede consultar la Política de Tratamiento de Datos Personales de la Alcaldía de Santiago
 > de Cali en la página [Políticas de seguridad de la información y protección de datos
@@ -86,6 +89,9 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
 | --- | --- | --- |
 | Nombre, correo, rol, dependencia de quien usa la app | `profiles.email`, `nombre`, `rol`, `dependencia_id`, `activo` | `supabase/01_schema.sql:45-53` |
 | Registro de ingresos | `accesos.user_id`, `created_at` | `supabase/05_actividad_informes.sql:6-10` |
+| Dirección IP y navegador de cada ingreso | `auth.sessions.ip` y `user_agent`; la IP también en `auth.mfa_challenges` y, para algunos eventos, en `auth.audit_log_entries` (tablas propias de Supabase Auth, no de los scripts) | Código público de Supabase Auth: `migrations/20231027141322_add_session_refresh_columns.up.sql`, `internal/models/refresh_token.go` (https://github.com/supabase/auth); documentación: https://supabase.com/docs/guides/auth/audit-logs |
+| Contraseña y verificación en dos pasos | `auth.users.encrypted_password` (solo la huella bcrypt) y `auth.mfa_factors.secret` | Supabase Auth: https://supabase.com/docs/guides/auth/password-security; `migrations/20221003041349_add_mfa_schema.up.sql` del mismo código público |
+| Errores de la aplicación | `eventos_sistema.usuario` (correo), `mensaje`, `detalle` | `supabase/17_respaldos_y_monitoreo.sql:27-36`, `:50-63` |
 | Archivos que descarga | `descargas.usuario`, `ruta`, `creado` | `supabase/53_registro_descargas.sql:71-77` |
 | Auditoría (quién hizo qué) | `audit_log.usuario`, `payload`, `cambios` | `supabase/01_schema.sql:153-164` |
 | Titular de cada dependencia | `dependencias.secretario_nombre`, `correo`, `telefono`, `cargo_remitente` | `supabase/01_schema.sql:32-37`, `supabase/30_proyectar_respuesta.sql:17` |
@@ -128,8 +134,6 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
   «Políticas de seguridad de la información y protección de datos personales», trae el adjunto «Politica Tratamiento Datos
   Personales.pdf» con la descripción «2020» y fecha de publicación 08/11/2024; el PDF no se pudo leer de forma automática
   (respuesta 403). El aviso no los nombra (ver `POLITICA_APLICADA_A_LA_APP.md` §1).
-- Si Supabase Auth guarda además la dirección IP o el navegador de cada sesión (no está en los scripts del repositorio); si
-  es así, conviene nombrarlo en el aviso.
 - Si la excepción del art. 10, literal a, cubre a todos los grupos de titulares (DATIC, con concepto jurídico si lo considera
   necesario).
 - Si la aplicación debe nombrar a WhatsApp y a Gmail en el aviso (DATIC, con `ENCARGADOS_Y_TRANSFERENCIA.md`).
