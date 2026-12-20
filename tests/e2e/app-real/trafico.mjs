@@ -66,7 +66,12 @@ const POR_FUNCION = {
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };
-const POR_DEPOSITO = { plantillas: 'catalogos', soportes: 'requerimientos', archivo: 'planes', respaldos: 'sistema' };
+const POR_DEPOSITO = {
+  plantillas: 'catalogos',
+  soportes: 'requerimientos',
+  archivo: 'planes',
+  respaldos: 'sistema'
+};
 const LECTURAS_RPC = ['verificar_cadena_auditoria', 'pm_papelera', 'pm_buscar_informe'];
 
 /** Ruta sin identificadores: los números, uuid y archivos de copia se cambian por {id}. */
@@ -78,8 +83,14 @@ export const plantilla = ruta =>
 
 function deSupabase(metodo, u) {
   const p = u.pathname;
-  const fila = (modulo, ruta, lectura) => ({ clase: 'supabase', modulo: modulo || 'desconocido', ruta, lectura });
-  if (p.startsWith('/auth/v1/')) return { clase: 'auth', modulo: 'auth', ruta: '/auth/v1', lectura: metodo === 'GET' };
+  const fila = (modulo, ruta, lectura) => ({
+    clase: 'supabase',
+    modulo: modulo || 'desconocido',
+    ruta,
+    lectura
+  });
+  if (p.startsWith('/auth/v1/'))
+    return { clase: 'auth', modulo: 'auth', ruta: '/auth/v1', lectura: metodo === 'GET' };
   if (p.startsWith('/rest/v1/rpc/')) {
     const f = p.slice('/rest/v1/rpc/'.length);
     // La 3.0 solo llama a registrar_error_app para dejar constancia de que un módulo volvió a Supabase (combinar.ts)
@@ -91,20 +102,32 @@ function deSupabase(metodo, u) {
     const lee = metodo === 'GET' || metodo === 'HEAD';
     const select = u.searchParams.get('select') || '';
     // identidad va SIEMPRE directo, a propósito (interruptor.ts): el perfil propio (id=eq.…) y el registro del ingreso
-    const perfilPropio = tabla === 'profiles' && metodo === 'GET' && select === '*' && u.searchParams.has('id') && !u.searchParams.has('order');
-    if (perfilPropio || (tabla === 'accesos' && metodo === 'POST')) return { clase: 'identidad', modulo: 'identidad', ruta: p, lectura: lee };
+    const perfilPropio =
+      tabla === 'profiles' &&
+      metodo === 'GET' &&
+      select === '*' &&
+      u.searchParams.has('id') &&
+      !u.searchParams.has('order');
+    if (perfilPropio || (tabla === 'accesos' && metodo === 'POST'))
+      return { clase: 'identidad', modulo: 'identidad', ruta: p, lectura: lee };
     if (tabla === 'profiles') return fila(lee && select !== '*' ? 'actividad' : 'cuentas', p, lee);
     if (tabla === 'config') return fila(lee && select !== '*' ? 'catalogos' : 'sistema', p, lee);
-    if (tabla === 'historico_requerimientos') return fila(select.includes('vigencia') ? 'historico' : 'directorio', p, lee);
+    if (tabla === 'historico_requerimientos')
+      return fila(select.includes('vigencia') ? 'historico' : 'directorio', p, lee);
     return fila(POR_TABLA[tabla] || (tabla.startsWith('pm_') ? 'planes' : ''), p, lee);
   }
-  if (p.startsWith('/functions/v1/')) return fila(POR_FUNCION[p.slice('/functions/v1/'.length)] || 'sistema', p, false);
+  if (p.startsWith('/functions/v1/'))
+    return fila(POR_FUNCION[p.slice('/functions/v1/'.length)] || 'sistema', p, false);
   if (p.startsWith('/storage/v1/')) {
     // Abrir un enlace firmado (el permiso lo dio quien lo creó) no es leer datos del módulo
     if (metodo === 'GET' && /^\/storage\/v1\/object\/sign\//.test(p) && u.searchParams.has('token'))
       return { clase: 'enlace_firmado', modulo: 'archivos', ruta: '/storage/v1/object/sign', lectura: true };
     const deposito = Object.keys(POR_DEPOSITO).find(d => p.split('/').includes(d));
-    return fila(POR_DEPOSITO[deposito], '/storage/v1/' + (deposito || ''), metodo === 'GET' || p.includes('/object/list/'));
+    return fila(
+      POR_DEPOSITO[deposito],
+      '/storage/v1/' + (deposito || ''),
+      metodo === 'GET' || p.includes('/object/list/')
+    );
   }
   return fila('', p, false);
 }
@@ -123,7 +146,12 @@ export function clasificar(metodo, url, { backend, supabase = SUPABASE_PRUEBA })
     const ruta = plantilla(u.pathname.slice('/api/v1'.length));
     const modulo = ruta.split('/')[1];
     if (modulo === 'interruptor') return { clase: 'interruptor', modulo, ruta, lectura: true };
-    return { clase: 'backend', modulo, ruta, lectura: metodo === 'GET' || (metodo === 'POST' && LECTURAS_POST.includes(ruta)) };
+    return {
+      clase: 'backend',
+      modulo,
+      ruta,
+      lectura: metodo === 'GET' || (metodo === 'POST' && LECTURAS_POST.includes(ruta))
+    };
   }
   return null;
 }
@@ -140,7 +168,16 @@ const cancelada = r => r.estado === 0 && /ERR_ABORTED/.test(r.error || '');
 export function observar(contexto, { cuenta, caso, registros, backend, supabase, ahora = Date.now }) {
   const anotar = (req, estado, error) => {
     const c = clasificar(req.method(), req.url(), { backend, supabase });
-    if (c) registros.push({ ...c, metodo: req.method(), estado, ...(error ? { error } : {}), cuenta, caso: caso(), t: ahora() });
+    if (c)
+      registros.push({
+        ...c,
+        metodo: req.method(),
+        estado,
+        ...(error ? { error } : {}),
+        cuenta,
+        caso: caso(),
+        t: ahora()
+      });
   };
   contexto.on('response', r => anotar(r.request(), r.status()));
   contexto.on('requestfailed', req => anotar(req, 0, req.failure()?.errorText || 'sin respuesta'));
@@ -148,7 +185,15 @@ export function observar(contexto, { cuenta, caso, registros, backend, supabase,
     const x = /^\[backend\] ([a-z]+)\.(\w+): /.exec(m.text());
     if (x)
       registros.push({
-        clase: 'vuelta', modulo: x[1], ruta: `consola ${x[1]}.${x[2]}`, metodo: '-', estado: 0, lectura: false, cuenta, caso: caso(), t: ahora()
+        clase: 'vuelta',
+        modulo: x[1],
+        ruta: `consola ${x[1]}.${x[2]}`,
+        metodo: '-',
+        estado: 0,
+        lectura: false,
+        cuenta,
+        caso: caso(),
+        t: ahora()
       });
   });
 }
@@ -158,7 +203,15 @@ export function contarPorModulo(registros) {
   const m = new Map();
   for (const r of registros.filter(x => x.clase === 'backend')) {
     const k = r.modulo + ' ' + r.metodo;
-    const f = m.get(k) || { modulo: r.modulo, metodo: r.metodo, ok: 0, sinPermiso: 0, canceladas: 0, otras: 0, codigos: {} };
+    const f = m.get(k) || {
+      modulo: r.modulo,
+      metodo: r.metodo,
+      ok: 0,
+      sinPermiso: 0,
+      canceladas: 0,
+      otras: 0,
+      codigos: {}
+    };
     if (bien(r)) f.ok++;
     else if (r.estado === 403) f.sinPermiso++;
     else if (cancelada(r)) f.canceladas++;
@@ -166,7 +219,8 @@ export function contarPorModulo(registros) {
     f.codigos[r.estado] = (f.codigos[r.estado] || 0) + 1;
     m.set(k, f);
   }
-  const orden = x => MODULOS.indexOf(x.modulo) * 10 + ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].indexOf(x.metodo);
+  const orden = x =>
+    MODULOS.indexOf(x.modulo) * 10 + ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].indexOf(x.metodo);
   return [...m.values()].sort((a, b) => orden(a) - orden(b));
 }
 
@@ -180,32 +234,48 @@ const agrupar = (lista, texto) => {
  * Decide si los datos pasaron por el backend. Devuelve la lista de problemas (vacía = demostrado).
  * `cuentas`: las que ingresaron; `escrituras`: las que debieron ocurrir; `servidor`: resultado de contarRegistroServidor.
  */
-export function problemasDeTrafico(registros, { cuentas = [], escrituras = ESCRITURAS_DEL_ROBOT, servidor = null } = {}) {
+export function problemasDeTrafico(
+  registros,
+  { cuentas = [], escrituras = ESCRITURAS_DEL_ROBOT, servidor = null } = {}
+) {
   const p = [];
   const back = registros.filter(r => r.clase === 'backend');
   const ok = back.filter(bien);
-  for (const m of MODULOS) if (!ok.some(r => r.modulo === m && r.lectura)) p.push(`${m}: ninguna lectura correcta por el backend`);
-  for (const c of cuentas) if (!ok.some(r => r.cuenta === c && r.lectura)) p.push(`la cuenta ${c} no leyó nada por el backend`);
+  for (const m of MODULOS)
+    if (!ok.some(r => r.modulo === m && r.lectura)) p.push(`${m}: ninguna lectura correcta por el backend`);
+  for (const c of cuentas)
+    if (!ok.some(r => r.cuenta === c && r.lectura)) p.push(`la cuenta ${c} no leyó nada por el backend`);
   for (const [caso, metodo, ruta, veces] of escrituras) {
     const n = ok.filter(r => r.caso === caso && r.metodo === metodo && r.ruta === ruta).length;
-    if (n < veces) p.push(`escritura ${metodo} ${ruta} (caso ${caso}): ${n} por el backend, se esperaban ${veces}`);
+    if (n < veces)
+      p.push(`escritura ${metodo} ${ruta} (caso ${caso}): ${n} por el backend, se esperaban ${veces}`);
   }
   const directas = registros.filter(r => r.clase === 'supabase');
-  if (directas.length) p.push(`datos pedidos directo a Supabase: ${agrupar(directas, r => `${r.modulo} ${r.metodo} ${r.ruta}`)}`);
+  if (directas.length)
+    p.push(
+      `datos pedidos directo a Supabase: ${agrupar(directas, r => `${r.modulo} ${r.metodo} ${r.ruta}`)}`
+    );
   const vueltas = registros.filter(r => r.clase === 'vuelta');
   if (vueltas.length) p.push(`avisos de vuelta a Supabase: ${agrupar(vueltas, r => r.ruta)}`);
   // 403 = regla de permisos del rol (la pantalla la trata igual que con Supabase). Cualquier otro código sin éxito, no
   const malas = back.filter(r => !bien(r) && r.estado !== 403 && !cancelada(r));
-  if (malas.length) p.push(`respuestas del backend con error: ${agrupar(malas, r => `${r.metodo} ${r.ruta} → ${r.estado || r.error}`)}`);
+  if (malas.length)
+    p.push(
+      `respuestas del backend con error: ${agrupar(malas, r => `${r.metodo} ${r.ruta} → ${r.estado || r.error}`)}`
+    );
   const interruptor = registros.filter(r => r.clase === 'interruptor' && !cancelada(r));
-  if (!interruptor.length) p.push('la 3.0 nunca leyó el interruptor: ¿se construyó con la dirección del backend?');
+  if (!interruptor.length)
+    p.push('la 3.0 nunca leyó el interruptor: ¿se construyó con la dirección del backend?');
   const iMal = interruptor.filter(r => !bien(r));
-  if (iMal.length) p.push(`lecturas del interruptor con error: ${agrupar(iMal, r => String(r.estado || r.error))}`);
+  if (iMal.length)
+    p.push(`lecturas del interruptor con error: ${agrupar(iMal, r => String(r.estado || r.error))}`);
   if (servidor) {
     for (const m of MODULOS) {
       const n = ok.filter(r => r.modulo === m).length;
       if ((servidor.porModulo[m] || 0) < n)
-        p.push(`${m}: el navegador cuenta ${n} respuestas correctas y el registro del servidor ${servidor.porModulo[m] || 0}`);
+        p.push(
+          `${m}: el navegador cuenta ${n} respuestas correctas y el registro del servidor ${servidor.porModulo[m] || 0}`
+        );
     }
     if (servidor.errores) p.push(`el registro del servidor trae ${servidor.errores} errores no controlados`);
   }
@@ -226,7 +296,8 @@ export function contarRegistroServidor(texto) {
     }
     if (j.evento === 'error_no_controlado') errores++;
     const m = /^\/api\/v1\/([a-z]+)/.exec(j.evento === 'peticion' ? j.ruta || '' : '');
-    if (m && j.metodo !== 'OPTIONS' && j.estado >= 200 && j.estado < 300) porModulo[m[1]] = (porModulo[m[1]] || 0) + 1;
+    if (m && j.metodo !== 'OPTIONS' && j.estado >= 200 && j.estado < 300)
+      porModulo[m[1]] = (porModulo[m[1]] || 0) + 1;
   }
   return { porModulo, errores };
 }
@@ -236,5 +307,7 @@ export const tablaTrafico = registros =>
   [
     '| Módulo | Método | Correctas | Sin permiso (403) | Canceladas al recargar | Con error |',
     '|---|---|---|---|---|---|',
-    ...contarPorModulo(registros).map(f => `| ${f.modulo} | ${f.metodo} | ${f.ok} | ${f.sinPermiso} | ${f.canceladas} | ${f.otras} |`)
+    ...contarPorModulo(registros).map(
+      f => `| ${f.modulo} | ${f.metodo} | ${f.ok} | ${f.sinPermiso} | ${f.canceladas} | ${f.otras} |`
+    )
   ].join('\n');

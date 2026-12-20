@@ -5,10 +5,30 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const ZONAS = ['UTC', 'America/Bogota'];
-const PRUEBAS = ['reglas.test.cjs', 'planes.test.cjs', 'excel-control.test.cjs', 'dependencias.test.cjs', 'fecha-colombia.test.cjs',
-  'respaldo.test.cjs', 'instalador.test.cjs', 'avisos-planes.test.cjs', 'funciones.test.cjs',
-  'mantener-activo.test.mjs', 'detectar-cambios-backend.test.mjs', 'copia-externa.test.mjs', 'rls.test.mjs', 'permisos-sobrantes.test.mjs',
-  'medir-p20-p22.test.mjs', 'medir-p16.test.mjs', 'llaves-foraneas.test.mjs', 'respaldo-con-ids.test.mjs', 'rol-nulo-niega.test.mjs', 'rol-aplicacion.test.mjs', 'respaldo-diario.test.mjs', 'permisos-planes-39-40.test.mjs']; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
+const PRUEBAS = [
+  'reglas.test.cjs',
+  'planes.test.cjs',
+  'excel-control.test.cjs',
+  'dependencias.test.cjs',
+  'fecha-colombia.test.cjs',
+  'respaldo.test.cjs',
+  'instalador.test.cjs',
+  'avisos-planes.test.cjs',
+  'funciones.test.cjs',
+  'mantener-activo.test.mjs',
+  'detectar-cambios-backend.test.mjs',
+  'copia-externa.test.mjs',
+  'rls.test.mjs',
+  'permisos-sobrantes.test.mjs',
+  'medir-p20-p22.test.mjs',
+  'medir-p16.test.mjs',
+  'llaves-foraneas.test.mjs',
+  'respaldo-con-ids.test.mjs',
+  'rol-nulo-niega.test.mjs',
+  'rol-aplicacion.test.mjs',
+  'respaldo-diario.test.mjs',
+  'permisos-planes-39-40.test.mjs'
+]; // PostgreSQL (PGlite): se omiten si no se indica CE_PGLITE
 PRUEBAS.push('aviso-sentisalud.test.mjs'); // aviso de traslado que reemplaza a la 2.6.0 de sentisalud (sin red ni PGlite)
 PRUEBAS.push('auditoria-oculta-celular.test.mjs'); // script 41: la auditoría no guarda el celular en claro (PGlite)
 PRUEBAS.push('prorrogas-escalar-44.test.mjs'); // script 44: prórrogas solo por sus funciones y escalar solo lo propio (PGlite)
@@ -37,6 +57,7 @@ PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo d
 PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
 PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)
 PRUEBAS.push('e2e-app-real.test.mjs'); // robot de la app real (E2E): guardas contra producción, secretos, TOTP del RFC 6238, PDF y Excel ficticios (sin red)
+PRUEBAS.push('e2e-con-backend.test.mjs'); // robot con el backend propio en el runner: demuestra por dónde pasaron los datos, guardas de la cadena y flujo apagado por defecto (sin red)
 PRUEBAS.push('volumen-produccion-prueba.test.mjs'); // B-44 parte 3: carga y limpieza del volumen ficticio de producción en control-entes-prueba, con guardas contra producción (PGlite)
 
 let fallas = 0;

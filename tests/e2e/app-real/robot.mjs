@@ -26,13 +26,37 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CLAVE_SESION, CUENTAS, VIGENCIA_E2E, FallaGuarda, celularE2E, codigoTotp, digitos, esCelularOculto, excelControl,
-  faltantes, fechaMaximaProrroga, hoyColombia, marcaCorrida, nombreExcelControl, pdfFicticio, radicadoE2E,
-  revisarConfiguracion, segundosRestantes, sha256, sumarDias
+  CLAVE_SESION,
+  CUENTAS,
+  VIGENCIA_E2E,
+  FallaGuarda,
+  celularE2E,
+  codigoTotp,
+  digitos,
+  esCelularOculto,
+  excelControl,
+  faltantes,
+  fechaMaximaProrroga,
+  hoyColombia,
+  marcaCorrida,
+  nombreExcelControl,
+  pdfFicticio,
+  radicadoE2E,
+  revisarConfiguracion,
+  segundosRestantes,
+  sha256,
+  sumarDias
 } from './comun.mjs';
 import { archivoRegistro, detenerBackend } from './backend-local.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
-import { MODULOS, contarPorModulo, contarRegistroServidor, observar, problemasDeTrafico, tablaTrafico } from './trafico.mjs';
+import {
+  MODULOS,
+  contarPorModulo,
+  contarRegistroServidor,
+  observar,
+  problemasDeTrafico,
+  tablaTrafico
+} from './trafico.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..', '..');
@@ -45,7 +69,9 @@ const env = process.env;
 const falta = faltantes(env);
 if (falta.length) {
   console.error(
-    'NO SE CORRE el robot: faltan ' + falta.join(', ') + '.\n' +
+    'NO SE CORRE el robot: faltan ' +
+      falta.join(', ') +
+      '.\n' +
       'Las cuentas ficticias y sus secretos los crea el coordinador (docs/backend/PRUEBAS_APP_REAL.md §3).'
   );
   process.exit(2);
@@ -73,7 +99,13 @@ const log = (...a) => console.log('  ·', ...a);
 // ---------------------------------------------------------------------------------------------------------------------
 // Ayudantes de la API (con la sesión de la cuenta; nunca se imprime el token)
 // ---------------------------------------------------------------------------------------------------------------------
-async function api(token, metodo, ruta, cuerpo, { permitirError = false, prefer = 'return=representation', crudo = false } = {}) {
+async function api(
+  token,
+  metodo,
+  ruta,
+  cuerpo,
+  { permitirError = false, prefer = 'return=representation', crudo = false } = {}
+) {
   const r = await fetch(cfg.url + ruta, {
     method: metodo,
     headers: {
@@ -97,7 +129,9 @@ async function api(token, metodo, ruta, cuerpo, { permitirError = false, prefer 
     j = t;
   }
   if (!r.ok && !permitirError)
-    throw new FallaPaso(`${metodo} ${ruta.split('?')[0]} → ${r.status}: ${typeof j === 'string' ? j : j?.message || j?.msg || JSON.stringify(j)}`);
+    throw new FallaPaso(
+      `${metodo} ${ruta.split('?')[0]} → ${r.status}: ${typeof j === 'string' ? j : j?.message || j?.msg || JSON.stringify(j)}`
+    );
   return { status: r.status, j };
 }
 const q = encodeURIComponent;
@@ -118,10 +152,20 @@ async function ingresoApi(correo, clave) {
     body: JSON.stringify({ email: correo, password: clave })
   });
   const j = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, codigo: j.error_code || j.code || '', mensaje: j.msg || j.message || j.error_description || '', token: j.access_token || null };
+  return {
+    ok: r.ok,
+    status: r.status,
+    codigo: j.error_code || j.code || '',
+    mensaje: j.msg || j.message || j.error_description || '',
+    token: j.access_token || null
+  };
 }
 async function salirApi(t) {
-  if (t) await fetch(`${cfg.url}/auth/v1/logout`, { method: 'POST', headers: { apikey: cfg.clave, Authorization: 'Bearer ' + t } }).catch(() => {});
+  if (t)
+    await fetch(`${cfg.url}/auth/v1/logout`, {
+      method: 'POST',
+      headers: { apikey: cfg.clave, Authorization: 'Bearer ' + t }
+    }).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -130,7 +174,9 @@ async function salirApi(t) {
 /** Abre una opción del menú principal (o la dirección de la vista si el enlace no está visible). */
 async function ir(page, texto, ruta) {
   ctx.ultima = page;
-  const enlace = page.getByRole('navigation', { name: 'Menú principal' }).getByRole('link', { name: texto, exact: true });
+  const enlace = page
+    .getByRole('navigation', { name: 'Menú principal' })
+    .getByRole('link', { name: texto, exact: true });
   if (await enlace.count()) await enlace.first().click();
   else await page.evaluate(h => (location.hash = h), '#/' + ruta);
   await page.waitForTimeout(500);
@@ -140,7 +186,8 @@ async function esperarAviso(page, re, ms = 45000) {
   const fin = Date.now() + ms;
   while (Date.now() < fin) {
     const err = page.locator('.toast.err');
-    if (await err.count()) throw new FallaPaso('La app mostró un error: ' + (await err.first().innerText()).trim());
+    if (await err.count())
+      throw new FallaPaso('La app mostró un error: ' + (await err.first().innerText()).trim());
     const textos = await page.locator('.toast').allInnerTexts();
     if (textos.some(t => re.test(t))) return textos.find(t => re.test(t)).trim();
     await page.waitForTimeout(250);
@@ -149,7 +196,9 @@ async function esperarAviso(page, re, ms = 45000) {
 }
 async function cerrarAvisos(page) {
   // Los avisos se van solos; se espera a que no quede ninguno de error de un paso anterior
-  await page.waitForFunction(() => !document.querySelector('.toast.err'), null, { timeout: 15000 }).catch(() => {});
+  await page
+    .waitForFunction(() => !document.querySelector('.toast.err'), null, { timeout: 15000 })
+    .catch(() => {});
 }
 const dialogo = (page, nombre) => page.getByRole('dialog', { name: nombre });
 function comprobar(cond, mensaje) {
@@ -168,7 +217,14 @@ async function ingreso(nav) {
       locale: 'es-CO',
       timezoneId: 'America/Bogota'
     });
-    if (cfg.backend) observar(contexto, { cuenta: c.clave, caso: () => ctx.caso, registros: ctx.registros, backend: cfg.backend, supabase: cfg.url });
+    if (cfg.backend)
+      observar(contexto, {
+        cuenta: c.clave,
+        caso: () => ctx.caso,
+        registros: ctx.registros,
+        backend: cfg.backend,
+        supabase: cfg.url
+      });
     const page = await contexto.newPage();
     ctx.ultima = page;
     page.on('pageerror', e => ctx.errores.push(`${c.clave}: ${String(e.message || e).slice(0, 300)}`));
@@ -198,17 +254,31 @@ async function ingreso(nav) {
   // Perfil de cada cuenta en la base (rol, dependencia y activa): con su propia sesión
   for (const c of CUENTAS.filter(x => x.clave !== 'objetivo')) {
     const t = await token(c.clave);
-    const { j } = await api(t, 'GET', `/rest/v1/profiles?email=eq.${q(c.correo)}&select=id,rol,dependencia_id,activo`);
+    const { j } = await api(
+      t,
+      'GET',
+      `/rest/v1/profiles?email=eq.${q(c.correo)}&select=id,rol,dependencia_id,activo`
+    );
     comprobar(j?.length === 1, `No se lee el perfil de ${c.correo}.`);
-    comprobar(j[0].rol === c.rol && j[0].activo === true, `${c.correo}: rol ${j[0].rol} / activo ${j[0].activo}; se esperaba ${c.rol} activo.`);
+    comprobar(
+      j[0].rol === c.rol && j[0].activo === true,
+      `${c.correo}: rol ${j[0].rol} / activo ${j[0].activo}; se esperaba ${c.rol} activo.`
+    );
     if (c.dependencia) {
       comprobar(j[0].dependencia_id != null, `${c.correo} no tiene dependencia.`);
       ctx.datos.depId ??= j[0].dependencia_id;
       comprobar(j[0].dependencia_id === ctx.datos.depId, `${c.correo} tiene otra dependencia.`);
     }
   }
-  const { j: dep } = await api(await token('ci'), 'GET', `/rest/v1/dependencias?id=eq.${ctx.datos.depId}&select=nombre`);
-  comprobar(dep?.[0]?.nombre === cfg.dependencia, `La dependencia de las cuentas es «${dep?.[0]?.nombre}»; se esperaba «${cfg.dependencia}».`);
+  const { j: dep } = await api(
+    await token('ci'),
+    'GET',
+    `/rest/v1/dependencias?id=eq.${ctx.datos.depId}&select=nombre`
+  );
+  comprobar(
+    dep?.[0]?.nombre === cfg.dependencia,
+    `La dependencia de las cuentas es «${dep?.[0]?.nombre}»; se esperaba «${cfg.dependencia}».`
+  );
   return '5 cuentas en el menú principal; admin con código de la app autenticadora; perfiles y dependencia correctos.';
 }
 
@@ -230,9 +300,16 @@ async function cargarExcel() {
   await res.getByText(new RegExp(`La vigencia ${VIGENCIA_E2E} quedó actualizada`)).waitFor();
   await res.getByRole('button', { name: 'Listo' }).click();
   // En la base: la vigencia quedó con los 2 registros de ESTA corrida
-  const { j } = await api(await token('admin'), 'GET', `/rest/v1/historico_requerimientos?vigencia=eq.${VIGENCIA_E2E}&select=asunto,organismo`);
+  const { j } = await api(
+    await token('admin'),
+    'GET',
+    `/rest/v1/historico_requerimientos?vigencia=eq.${VIGENCIA_E2E}&select=asunto,organismo`
+  );
   comprobar(j.length === 2, `La vigencia ${VIGENCIA_E2E} tiene ${j.length} registros; se esperaban 2.`);
-  comprobar(j.every(f => f.asunto.startsWith(marca) && f.organismo === cfg.dependencia), 'Los registros no son los de esta corrida.');
+  comprobar(
+    j.every(f => f.asunto.startsWith(marca) && f.organismo === cfg.dependencia),
+    'Los registros no son los de esta corrida.'
+  );
   return `Vigencia ${VIGENCIA_E2E}: 2 registros ficticios cargados por la ventana y leídos en la base.`;
 }
 
@@ -261,38 +338,64 @@ async function directorio() {
   const cel = await guardarCelular(page, dep);
   // En la base: el número quedó guardado y cifrado; cada rol lo ve como manda el script 42
   const tAdmin = await token('admin');
-  const { j: filas } = await api(tAdmin, 'GET', `/rest/v1/directorio?organismo=eq.${q(dep)}&select=id,cargo,telefono&order=id`);
+  const { j: filas } = await api(
+    tAdmin,
+    'GET',
+    `/rest/v1/directorio?organismo=eq.${q(dep)}&select=id,cargo,telefono&order=id`
+  );
   const fila = filas.find(f => String(f.telefono).endsWith(cel));
   comprobar(fila, `No quedó en el directorio el celular nuevo de «${dep}».`);
   // Obligatorio: telefono_de usa la columna en claro si telefono_cifrado está vacío (42_cifrado_celular.sql:221), así que
   // sin esta comprobación el caso pasaría aunque el disparador del cifrado no funcionara (validación del PR #235).
-  const { j: cif } = await api(tAdmin, 'GET', `/rest/v1/directorio?id=eq.${fila.id}&select=telefono_cifrado,telefono_huella`);
+  const { j: cif } = await api(
+    tAdmin,
+    'GET',
+    `/rest/v1/directorio?id=eq.${fila.id}&select=telefono_cifrado,telefono_huella`
+  );
   const cifrado = String(cif?.[0]?.telefono_cifrado || '');
-  comprobar(/^\\x[0-9a-f]{20,}$/i.test(cifrado) && !cifrado.includes(Buffer.from(cel).toString('hex')),
-    'El celular NO quedó cifrado (telefono_cifrado vacío o con el número en claro).');
+  comprobar(
+    /^\\x[0-9a-f]{20,}$/i.test(cifrado) && !cifrado.includes(Buffer.from(cel).toString('hex')),
+    'El celular NO quedó cifrado (telefono_cifrado vacío o con el número en claro).'
+  );
   comprobar(cif[0].telefono_huella, 'El celular no tiene huella (telefono_huella vacío).');
   const notaCifrado = 'telefono_cifrado y telefono_huella con valor';
   const vistos = {};
   for (const k of ['admin', 'alcalde', 'ci', 'secretario', 'enlace']) {
-    const { j } = await api(await token(k), 'POST', '/rest/v1/rpc/telefono_de', { p_tabla: 'directorio', p_id: fila.id });
+    const { j } = await api(await token(k), 'POST', '/rest/v1/rpc/telefono_de', {
+      p_tabla: 'directorio',
+      p_id: fila.id
+    });
     vistos[k] = j;
     if (['admin', 'alcalde', 'ci'].includes(k))
-      comprobar(typeof j === 'string' && j.replace(/\D/g, '').endsWith(cel) && !j.includes('*'), `${k} debía ver el número completo y ve «${j}».`);
+      comprobar(
+        typeof j === 'string' && j.replace(/\D/g, '').endsWith(cel) && !j.includes('*'),
+        `${k} debía ver el número completo y ve «${j}».`
+      );
     else comprobar(esCelularOculto(j, cel.slice(-4)), `${k} debía ver ********${cel.slice(-4)} y ve «${j}».`);
   }
   // La auditoría guarda el celular oculto (scripts 41 y 42)
-  const { j: aud } = await api(tAdmin, 'GET', `/rest/v1/audit_log?tabla=eq.directorio&registro_id=eq.${fila.id}&select=payload,cambios&order=id.desc&limit=1`);
+  const { j: aud } = await api(
+    tAdmin,
+    'GET',
+    `/rest/v1/audit_log?tabla=eq.directorio&registro_id=eq.${fila.id}&select=payload,cambios&order=id.desc&limit=1`
+  );
   comprobar(aud.length === 1, 'No se encontró la fila de auditoría del cambio del directorio.');
   comprobar(!JSON.stringify(aud[0]).includes(cel), 'La auditoría guardó el celular completo.');
   // …y es la fila de ESTE cambio (trae los últimos 4 del número nuevo), no una de una corrida anterior
-  comprobar(JSON.stringify(aud[0]).includes('*' + cel.slice(-4)), 'La última fila de auditoría del directorio no es la de este cambio.');
+  comprobar(
+    JSON.stringify(aud[0]).includes('*' + cel.slice(-4)),
+    'La última fila de auditoría del directorio no es la de este cambio.'
+  );
   // En pantalla: Control Interno lo ve (sin editar) con el número completo
   const pci = ctx.paginas.ci;
   await ir(pci, 'Directorio del gabinete', 'directorio');
   await pci.getByLabel('Buscar', { exact: true }).fill(dep);
   const roCi = pci.locator(`form[aria-label="Responsable de ${dep}"]`).getByText(/\+57/).first();
   await roCi.waitFor({ timeout: 30000 });
-  comprobar((await roCi.innerText()).replace(/\D/g, '').endsWith(cel), 'Control Interno no ve en pantalla el número guardado.');
+  comprobar(
+    (await roCi.innerText()).replace(/\D/g, '').endsWith(cel),
+    'Control Interno no ve en pantalla el número guardado.'
+  );
   return `Celular ****${cel.slice(-4)} guardado (${notaCifrado}); completo para admin, alcalde y CI; «${vistos.secretario}» para secretario y enlace; auditoría sin el número.`;
 }
 
@@ -312,19 +415,37 @@ async function requerimiento() {
   await ir(page, 'Cargar respuesta ORFEO', 'carga');
   await page.locator('#cBus').fill(radicado);
   await page.waitForTimeout(300);
-  comprobar((await page.locator('#cSel option:checked').innerText()).includes(radicado), 'La pantalla no eligió el requerimiento creado.');
+  comprobar(
+    (await page.locator('#cSel option:checked').innerText()).includes(radicado),
+    'La pantalla no eligió el requerimiento creado.'
+  );
   await page.locator('#cOrfeo').fill(orfeo);
-  await page.locator('#cFile').setInputFiles({ name: 'respuesta-e2e.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await page
+    .locator('#cFile')
+    .setInputFiles({ name: 'respuesta-e2e.pdf', mimeType: 'application/pdf', buffer: pdf });
   await page.locator('#cBtn').click();
   await esperarAviso(page, new RegExp(`${radicado} cerrado`));
   // En la base: cerrado con el ORFEO, la huella del PDF y el archivo en el depósito soportes
   const t = await token('enlace');
-  const { j } = await api(t, 'GET', `/rest/v1/requerimientos?radicado=eq.${radicado}&select=estado,orfeo_salida,fecha_cierre,soporte_path,soporte_hash`);
+  const { j } = await api(
+    t,
+    'GET',
+    `/rest/v1/requerimientos?radicado=eq.${radicado}&select=estado,orfeo_salida,fecha_cierre,soporte_path,soporte_hash`
+  );
   comprobar(j.length === 1, 'El requerimiento no se lee en la base.');
   const r = j[0];
-  comprobar(r.estado === 'cerrado' && r.orfeo_salida === orfeo && r.fecha_cierre === hoy, `Quedó ${r.estado} / ${r.orfeo_salida} / ${r.fecha_cierre}.`);
+  comprobar(
+    r.estado === 'cerrado' && r.orfeo_salida === orfeo && r.fecha_cierre === hoy,
+    `Quedó ${r.estado} / ${r.orfeo_salida} / ${r.fecha_cierre}.`
+  );
   comprobar(r.soporte_hash === sha256(pdf), 'La huella guardada no es la del PDF.');
-  const arch = await api(t, 'GET', `/storage/v1/object/authenticated/soportes/${r.soporte_path.split('/').map(q).join('/')}`, undefined, { crudo: true });
+  const arch = await api(
+    t,
+    'GET',
+    `/storage/v1/object/authenticated/soportes/${r.soporte_path.split('/').map(q).join('/')}`,
+    undefined,
+    { crudo: true }
+  );
   comprobar(sha256(arch.buf) === sha256(pdf), 'El PDF del depósito no es el que se subió.');
   ctx.datos.radicado = radicado;
   return `${radicado} cerrado con ORFEO ${orfeo}; PDF en soportes con la misma huella (${sha256(pdf).slice(0, 10)}…).`;
@@ -335,8 +456,16 @@ async function prepararPlan() {
   // Restos de una corrida anterior que no terminó: se borran (solo planes con ejercicio «E2E …»)
   const { j: viejos } = await api(tCi, 'GET', '/rest/v1/pm_planes?ejercicio=like.E2E*&select=id,ejercicio');
   for (const p of viejos) {
-    const r = await api(tCi, 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: p.id }, { permitirError: true });
-    log(`plan anterior «${p.ejercicio}»: ${r.status < 300 ? 'borrado' : 'no se pudo borrar (' + (r.j?.message || r.status) + ')'}`);
+    const r = await api(
+      tCi,
+      'POST',
+      '/rest/v1/rpc/pm_eliminar_plan',
+      { p_id: p.id },
+      { permitirError: true }
+    );
+    log(
+      `plan anterior «${p.ejercicio}»: ${r.status < 300 ? 'borrado' : 'no se pudo borrar (' + (r.j?.message || r.status) + ')'}`
+    );
   }
   const ejercicio = `${marca} · Plan FICTICIO de la prueba automática`;
   const { j: plan } = await api(tCi, 'POST', '/rest/v1/pm_planes', {
@@ -347,7 +476,8 @@ async function prepararPlan() {
     fecha_suscripcion: hoy,
     fecha_radicacion_informe: hoy,
     estado: 'formulacion',
-    observaciones: 'Plan FICTICIO creado por la prueba automática E2E (docs/backend/PRUEBAS_APP_REAL.md); se borra al terminar.'
+    observaciones:
+      'Plan FICTICIO creado por la prueba automática E2E (docs/backend/PRUEBAS_APP_REAL.md); se borra al terminar.'
   });
   ctx.datos.plan = { id: plan[0].id, ejercicio };
   return `Plan ficticio en formulación creado por Control Interno (API): «${ejercicio}».`;
@@ -378,10 +508,19 @@ async function prorroga() {
   await r.locator('#pmPrRRad').fill(radResp);
   await r.getByRole('button', { name: /Guardar/ }).click();
   await esperarAviso(page, /Prórroga concedida registrada/);
-  const { j } = await api(await token('ci'), 'GET', `/rest/v1/pm_prorrogas?plan_id=eq.${id}&select=tipo,estado,fecha_nueva,radicado_respuesta`);
+  const { j } = await api(
+    await token('ci'),
+    'GET',
+    `/rest/v1/pm_prorrogas?plan_id=eq.${id}&select=tipo,estado,fecha_nueva,radicado_respuesta`
+  );
   comprobar(j.length === 1, `El plan tiene ${j.length} prórrogas; se esperaba 1.`);
-  comprobar(j[0].tipo === 'presentacion' && j[0].estado === 'concedida' && j[0].fecha_nueva === nueva && j[0].radicado_respuesta === radResp,
-    `Prórroga en la base: ${JSON.stringify(j[0])}.`);
+  comprobar(
+    j[0].tipo === 'presentacion' &&
+      j[0].estado === 'concedida' &&
+      j[0].fecha_nueva === nueva &&
+      j[0].radicado_respuesta === radResp,
+    `Prórroga en la base: ${JSON.stringify(j[0])}.`
+  );
   return `Prórroga de presentación solicitada y concedida hasta ${nueva}; en la base «concedida» con su radicado.`;
 }
 
@@ -393,16 +532,42 @@ async function dosFirmas() {
   const ordenador = 'Ordenador Ficticio Prueba Automática';
   // Preparación por la API, con el permiso de cada rol: CI crea el hallazgo; la dependencia formula y envía; CI valida
   const { j: h } = await api(tCi, 'POST', '/rest/v1/pm_hallazgos', {
-    plan_id: id, numero: '1', descripcion: `${marca} · hallazgo ficticio`, dependencia_id: ctx.datos.depId, connotaciones: ['administrativa']
+    plan_id: id,
+    numero: '1',
+    descripcion: `${marca} · hallazgo ficticio`,
+    dependencia_id: ctx.datos.depId,
+    connotaciones: ['administrativa']
   });
   const hid = h[0].id;
-  await api(tEnl, 'PATCH', `/rest/v1/pm_hallazgos?id=eq.${hid}`, { causa_metodo: 'cinco_porques', causa_raiz: 'Causa raíz ficticia de la prueba automática E2E' });
-  await api(tEnl, 'POST', '/rest/v1/pm_acciones', {
-    plan_id: id, hallazgo_id: hid, dependencia_id: ctx.datos.depId, accion: `${marca} · acción ficticia`, meta: 'Meta ficticia',
-    responsable: 'Responsable ficticio', cantidad: 100, fecha_inicio: hoy, fecha_fin: sumarDias(hoy, 180)
+  await api(tEnl, 'PATCH', `/rest/v1/pm_hallazgos?id=eq.${hid}`, {
+    causa_metodo: 'cinco_porques',
+    causa_raiz: 'Causa raíz ficticia de la prueba automática E2E'
   });
-  await api(tEnl, 'POST', '/rest/v1/rpc/pm_enviar_formulacion', { p_hallazgo: hid }, { prefer: 'return=minimal' });
-  await api(tCi, 'POST', '/rest/v1/rpc/pm_revisar_formulacion', { p_hallazgo: hid, p_estado: 'validado', p_observacion: '' }, { prefer: 'return=minimal' });
+  await api(tEnl, 'POST', '/rest/v1/pm_acciones', {
+    plan_id: id,
+    hallazgo_id: hid,
+    dependencia_id: ctx.datos.depId,
+    accion: `${marca} · acción ficticia`,
+    meta: 'Meta ficticia',
+    responsable: 'Responsable ficticio',
+    cantidad: 100,
+    fecha_inicio: hoy,
+    fecha_fin: sumarDias(hoy, 180)
+  });
+  await api(
+    tEnl,
+    'POST',
+    '/rest/v1/rpc/pm_enviar_formulacion',
+    { p_hallazgo: hid },
+    { prefer: 'return=minimal' }
+  );
+  await api(
+    tCi,
+    'POST',
+    '/rest/v1/rpc/pm_revisar_formulacion',
+    { p_hallazgo: hid, p_estado: 'validado', p_observacion: '' },
+    { prefer: 'return=minimal' }
+  );
 
   // 1) La dependencia (secretario) ve el plan «En firmas» y carga el PDF firmado
   const ps = ctx.paginas.secretario;
@@ -414,12 +579,25 @@ async function dosFirmas() {
   const v = dialogo(ps, 'Cargar el plan firmado');
   await v.waitFor();
   await v.locator('#pmPfOrd').fill(ordenador);
-  await v.locator('#pmPfPdf').setInputFiles({ name: 'plan-firmado-e2e.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await v
+    .locator('#pmPfPdf')
+    .setInputFiles({ name: 'plan-firmado-e2e.pdf', mimeType: 'application/pdf', buffer: pdf });
   await v.getByRole('button', { name: 'Cargar el plan firmado' }).click();
   await esperarAviso(ps, /Plan firmado cargado/);
-  const { j: p1 } = await api(tCi, 'GET', `/rest/v1/pm_planes?id=eq.${id}&select=estado,ordenador_gasto,plan_firmado_doc_id`);
-  comprobar(p1[0].plan_firmado_doc_id && p1[0].ordenador_gasto === ordenador, `Plan tras cargar: ${JSON.stringify(p1[0])}.`);
-  const { j: doc } = await api(tCi, 'GET', `/rest/v1/archivo_documentos?id=eq.${p1[0].plan_firmado_doc_id}&select=sha256,path`);
+  const { j: p1 } = await api(
+    tCi,
+    'GET',
+    `/rest/v1/pm_planes?id=eq.${id}&select=estado,ordenador_gasto,plan_firmado_doc_id`
+  );
+  comprobar(
+    p1[0].plan_firmado_doc_id && p1[0].ordenador_gasto === ordenador,
+    `Plan tras cargar: ${JSON.stringify(p1[0])}.`
+  );
+  const { j: doc } = await api(
+    tCi,
+    'GET',
+    `/rest/v1/archivo_documentos?id=eq.${p1[0].plan_firmado_doc_id}&select=sha256,path`
+  );
   comprobar(doc[0]?.sha256 === sha256(pdf), 'La huella del plan firmado en la base no es la del PDF.');
 
   // 2) Control Interno ve las dos firmas y registra la suscripción
@@ -428,7 +606,10 @@ async function dosFirmas() {
   ctx.ultima = pc;
   await ir(pc, 'Planes de mejoramiento', 'planes');
   await pc.getByRole('button', { name: 'Abrir ' + ejercicio, exact: true }).click();
-  await pc.getByRole('button', { name: /Registrar la suscripción/ }).first().click();
+  await pc
+    .getByRole('button', { name: /Registrar la suscripción/ })
+    .first()
+    .click();
   const a = dialogo(pc, 'Registrar la suscripción del plan');
   await a.waitFor();
   await a.getByText(/Firma 2 · Ordenador del gasto/).waitFor();
@@ -438,8 +619,15 @@ async function dosFirmas() {
   await a.locator('#pmApCar').fill('Alcalde (cuenta ficticia E2E)');
   await a.getByRole('button', { name: /Registrar la suscripción/ }).click();
   await esperarAviso(pc, /Suscripción registrada/);
-  const { j: p2 } = await api(tCi, 'GET', `/rest/v1/pm_planes?id=eq.${id}&select=estado,suscrito_nombre,representante_legal`);
-  comprobar(p2[0].estado === 'en_ejecucion' && p2[0].suscrito_nombre === 'Firmante Ficticio Prueba Automática', `Plan tras registrar: ${JSON.stringify(p2[0])}.`);
+  const { j: p2 } = await api(
+    tCi,
+    'GET',
+    `/rest/v1/pm_planes?id=eq.${id}&select=estado,suscrito_nombre,representante_legal`
+  );
+  comprobar(
+    p2[0].estado === 'en_ejecucion' && p2[0].suscrito_nombre === 'Firmante Ficticio Prueba Automática',
+    `Plan tras registrar: ${JSON.stringify(p2[0])}.`
+  );
   return 'Secretario cargó el PM_01 firmado (huella igual en la base); Control Interno vio las dos firmas y registró la suscripción: plan en ejecución.';
 }
 
@@ -449,26 +637,56 @@ async function exportar() {
   await page.reload();
   await ir(page, 'Planes de mejoramiento', 'planes');
   await page.getByRole('button', { name: 'Abrir ' + ejercicio, exact: true }).click();
-  await page.getByRole('button', { name: /Exportar formato/ }).first().click();
+  await page
+    .getByRole('button', { name: /Exportar formato/ })
+    .first()
+    .click();
   const v = page.getByRole('dialog');
   await v.getByText('Exportar en el formato de la contraloría').waitFor();
-  comprobar((await v.getByLabel('Formato').inputValue()) === 'PM_01_CGSC', 'El formato por defecto no es PM_01_CGSC.');
-  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), v.getByRole('button', { name: /Descargar Excel/ }).click()]);
+  comprobar(
+    (await v.getByLabel('Formato').inputValue()) === 'PM_01_CGSC',
+    'El formato por defecto no es PM_01_CGSC.'
+  );
+  const [descarga] = await Promise.all([
+    page.waitForEvent('download', { timeout: 60000 }),
+    v.getByRole('button', { name: /Descargar Excel/ }).click()
+  ]);
   const nombre = descarga.suggestedFilename();
-  comprobar(/^FORMATO_202001_PM_CGSC_\d{6}_.*\.xlsx$/.test(nombre), `Nombre del archivo inesperado: ${nombre}.`);
+  comprobar(
+    /^FORMATO_202001_PM_CGSC_\d{6}_.*\.xlsx$/.test(nombre),
+    `Nombre del archivo inesperado: ${nombre}.`
+  );
   const archivo = path.join(SALIDA, 'pm01', nombre);
   fs.mkdirSync(path.dirname(archivo), { recursive: true });
   await descarga.saveAs(archivo);
   await esperarAviso(page, /Formato descargado/);
   // a) Estructura del .xlsx: zip íntegro, XML bien formado, partes y relaciones que existen (revisar_xlsx.py)
   const py = spawnSync('python3', ['-I', path.join(AQUI, 'revisar_xlsx.py'), archivo], { encoding: 'utf8' });
-  comprobar(py.status === 0, 'El .xlsx tiene problemas de estructura: ' + (py.stdout + py.stderr).trim().slice(0, 600));
+  comprobar(
+    py.status === 0,
+    'El .xlsx tiene problemas de estructura: ' + (py.stdout + py.stderr).trim().slice(0, 600)
+  );
   // b) Otro programa de hojas de cálculo lo abre: LibreOffice sin pantalla lo convierte a CSV
   const dirCsv = path.join(SALIDA, 'pm01', 'csv');
   fs.mkdirSync(dirCsv, { recursive: true });
-  const lo = spawnSync('soffice', ['--headless', '--norestore', '--convert-to', 'csv:Text - txt - csv (StarCalc):44,34,76', '--outdir', dirCsv, archivo], { encoding: 'utf8', timeout: 180000 });
+  const lo = spawnSync(
+    'soffice',
+    [
+      '--headless',
+      '--norestore',
+      '--convert-to',
+      'csv:Text - txt - csv (StarCalc):44,34,76',
+      '--outdir',
+      dirCsv,
+      archivo
+    ],
+    { encoding: 'utf8', timeout: 180000 }
+  );
   const csv = path.join(dirCsv, nombre.replace(/\.xlsx$/, '.csv'));
-  comprobar(lo.status === 0 && fs.existsSync(csv), 'LibreOffice no pudo abrir el PM_01: ' + (lo.stdout + lo.stderr).trim().slice(0, 600));
+  comprobar(
+    lo.status === 0 && fs.existsSync(csv),
+    'LibreOffice no pudo abrir el PM_01: ' + (lo.stdout + lo.stderr).trim().slice(0, 600)
+  );
   const texto = fs.readFileSync(csv, 'utf8');
   comprobar(texto.includes(marca), 'El PM_01 que abrió LibreOffice no trae los datos del plan ficticio.');
   // c) SheetJS (el lector de la app) también lo lee
@@ -479,7 +697,9 @@ async function exportar() {
 async function cuentas() {
   const page = ctx.paginas.admin;
   const obj = cuenta('objetivo');
-  const perfil = async () => (await api(await token('admin'), 'GET', `/rest/v1/profiles?email=eq.${q(obj.correo)}&select=id,activo`)).j[0];
+  const perfil = async () =>
+    (await api(await token('admin'), 'GET', `/rest/v1/profiles?email=eq.${q(obj.correo)}&select=id,activo`))
+      .j[0];
   const p0 = await perfil();
   comprobar(p0, `No existe el perfil de ${obj.correo}.`);
   const cambiar = async valor => {
@@ -509,14 +729,25 @@ async function cuentas() {
   comprobar((await perfil()).activo === true, 'Tras activar, el perfil sigue inactivo.');
   const despues = await ingresoApi(obj.correo, env[obj.secreto]);
   await salirApi(despues.token);
-  comprobar(bloqueada, `Tras desactivar, la cuenta ${intento.ok ? 'PUDO INGRESAR' : 'no ingresó por otra causa (' + intento.codigo + ')'}: el aviso fue «${aviso}». La 3.0 debe desactivar por gestion-cuentas (lo corrige el PR #232).`);
-  comprobar(despues.ok, `Tras activar, la cuenta no pudo ingresar (${despues.codigo || despues.status}). Si es «invalid_credentials», la función reinició su contraseña: márquela como de confianza (sql/preparar_cuentas_e2e.sql).`);
+  comprobar(
+    bloqueada,
+    `Tras desactivar, la cuenta ${intento.ok ? 'PUDO INGRESAR' : 'no ingresó por otra causa (' + intento.codigo + ')'}: el aviso fue «${aviso}». La 3.0 debe desactivar por gestion-cuentas (lo corrige el PR #232).`
+  );
+  comprobar(
+    despues.ok,
+    `Tras activar, la cuenta no pudo ingresar (${despues.codigo || despues.status}). Si es «invalid_credentials», la función reinició su contraseña: márquela como de confianza (sql/preparar_cuentas_e2e.sql).`
+  );
   return `Desactivada («${aviso}»): perfil inactivo e ingreso bloqueado en Auth; activada de nuevo: perfil activo e ingresa.`;
 }
 
 // --- Modo «con backend» ---
 async function modulos() {
-  ctx.tiempos.antes = await recorrerPantallas(ctx.paginas.admin, { ir, registros: ctx.registros, cuenta: 'admin', clase: 'backend' });
+  ctx.tiempos.antes = await recorrerPantallas(ctx.paginas.admin, {
+    ir,
+    registros: ctx.registros,
+    cuenta: 'admin',
+    clase: 'backend'
+  });
   return `${PANTALLAS.length} pantallas con los ${MODULOS.length} módulos por el backend; la cadena de auditoría se verificó por el backend (íntegra).`;
 }
 
@@ -526,7 +757,14 @@ async function trafico() {
   const cuentasIngresadas = Object.keys(ctx.paginas);
   const problemas = problemasDeTrafico(ctx.registros, { cuentas: cuentasIngresadas, servidor });
   ctx.tablaTrafico = tablaTrafico(ctx.registros);
-  fs.writeFileSync(path.join(SALIDA, 'trafico.json'), JSON.stringify({ porModulo: contarPorModulo(ctx.registros), servidor, problemas, registros: ctx.registros }, null, 1));
+  fs.writeFileSync(
+    path.join(SALIDA, 'trafico.json'),
+    JSON.stringify(
+      { porModulo: contarPorModulo(ctx.registros), servidor, problemas, registros: ctx.registros },
+      null,
+      1
+    )
+  );
   comprobar(!problemas.length, problemas.join(' · '));
   const ok = ctx.registros.filter(r => r.clase === 'backend' && r.estado >= 200 && r.estado < 300);
   return `${ok.filter(r => r.lectura).length} lecturas y ${ok.filter(r => !r.lectura).length} escrituras correctas por el backend, en los ${MODULOS.length} módulos y con las ${cuentasIngresadas.length} cuentas; 0 peticiones de datos directas a Supabase, 0 vueltas; el registro del servidor coincide.`;
@@ -538,35 +776,90 @@ async function vueltaAtras() {
   // El aviso de la vuelta (registrar_error_app) se responde aquí para no dejar eventos en la base de prueba; que la 3.0
   // lo envíe sí se comprueba. Se intercepta solo desde ahora: antes, una vuelta sería una falla y debe verse completa
   for (const p of [page, enlace])
-    await p.context().route('**/rest/v1/rpc/registrar_error_app', r => r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }));
+    await p
+      .context()
+      .route('**/rest/v1/rpc/registrar_error_app', r =>
+        r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } })
+      );
   await page.evaluate(() => (window.__e2eMismaPestana = true));
   const desde = ctx.registros.length;
   const apagado = await detenerBackend(env);
-  ctx.tiempos.despues = await recorrerPantallas(page, { ir, registros: ctx.registros, cuenta: 'admin', clase: 'supabase' });
+  ctx.tiempos.despues = await recorrerPantallas(page, {
+    ir,
+    registros: ctx.registros,
+    cuenta: 'admin',
+    clase: 'supabase'
+  });
   const [primera] = ctx.tiempos.despues;
   // Escribir también: sin backend, el cambio va por Supabase directo y queda en la base
   const cel = await guardarCelular(page, cfg.dependencia);
-  const { j } = await api(await token('admin'), 'GET', `/rest/v1/directorio?organismo=eq.${q(cfg.dependencia)}&select=telefono`);
-  comprobar(j.some(f => String(f.telefono).endsWith(cel)), 'Con el backend apagado, el celular nuevo no quedó en la base.');
+  const { j } = await api(
+    await token('admin'),
+    'GET',
+    `/rest/v1/directorio?organismo=eq.${q(cfg.dependencia)}&select=telefono`
+  );
+  comprobar(
+    j.some(f => String(f.telefono).endsWith(cel)),
+    'Con el backend apagado, el celular nuevo no quedó en la base.'
+  );
   // Otra persona, con otro rol y su propia pestaña (pasa antes por otra pantalla: abrir la misma no vuelve a leer)
   const [otra] = await recorrerPantallas(enlace, {
-    ir, registros: ctx.registros, cuenta: 'enlace', clase: 'supabase',
-    pantallas: [['Temas y cruces', 'cruces', ['cruces']], ['Requerimientos', 'requerimientos', ['requerimientos']]]
+    ir,
+    registros: ctx.registros,
+    cuenta: 'enlace',
+    clase: 'supabase',
+    pantallas: [
+      ['Temas y cruces', 'cruces', ['cruces']],
+      ['Requerimientos', 'requerimientos', ['requerimientos']]
+    ]
   });
-  comprobar(await page.evaluate(() => window.__e2eMismaPestana === true), 'La pestaña se recargó durante la vuelta atrás.');
+  comprobar(
+    await page.evaluate(() => window.__e2eMismaPestana === true),
+    'La pestaña se recargó durante la vuelta atrás.'
+  );
   const despues = ctx.registros.slice(desde);
-  comprobar(despues.some(r => r.clase === 'supabase' && r.metodo === 'POST' && r.ruta === '/rest/v1/directorio' && r.estado < 300 && r.estado >= 200), 'La escritura del Directorio no fue por Supabase directo.');
+  comprobar(
+    despues.some(
+      r =>
+        r.clase === 'supabase' &&
+        r.metodo === 'POST' &&
+        r.ruta === '/rest/v1/directorio' &&
+        r.estado < 300 &&
+        r.estado >= 200
+    ),
+    'La escritura del Directorio no fue por Supabase directo.'
+  );
   // O falló un módulo (queda el aviso) o justo tocaba releer el interruptor y no respondió (todo apagado, sin aviso)
-  comprobar(despues.some(r => (r.clase === 'vuelta' && r.ruta.startsWith('consola ')) || (r.clase === 'interruptor' && r.estado === 0)), 'No hay rastro de la vuelta a Supabase.');
-  comprobar(!despues.some(r => r.clase === 'backend' && r.estado > 0), 'El backend siguió respondiendo después de apagarlo.');
+  comprobar(
+    despues.some(
+      r =>
+        (r.clase === 'vuelta' && r.ruta.startsWith('consola ')) ||
+        (r.clase === 'interruptor' && r.estado === 0)
+    ),
+    'No hay rastro de la vuelta a Supabase.'
+  );
+  comprobar(
+    !despues.some(r => r.clase === 'backend' && r.estado > 0),
+    'El backend siguió respondiendo después de apagarlo.'
+  );
   return `Backend detenido (${apagado} ms). Misma pestaña, sin recargar: la primera pantalla («${primera.pantalla}») mostró datos por Supabase ${primera.ms} ms después del clic; las ${ctx.tiempos.despues.length} pantallas y los ${MODULOS.length} módulos siguieron; guardar en el Directorio quedó en la base; enlace, ${otra.ms} ms en su primera pantalla.`;
 }
 
 async function limpieza() {
   const notas = [];
   if (ctx.datos.plan && ctx.paginas.ci) {
-    const r = await api(await token('ci'), 'POST', '/rest/v1/rpc/pm_eliminar_plan', { p_id: ctx.datos.plan.id }, { permitirError: true });
-    notas.push(r.status < 300 ? 'plan ficticio borrado (con su hallazgo, acción y prórroga)' : `el plan ficticio NO se pudo borrar: ${r.j?.message || r.status} (lo borra la próxima corrida)`);
+    const r = await api(
+      await token('ci'),
+      'POST',
+      '/rest/v1/rpc/pm_eliminar_plan',
+      { p_id: ctx.datos.plan.id },
+      { permitirError: true }
+    );
+    notas.push(
+      r.status < 300
+        ? 'plan ficticio borrado (con su hallazgo, acción y prórroga)'
+        : `el plan ficticio NO se pudo borrar: ${r.j?.message || r.status} (lo borra la próxima corrida)`
+    );
   }
   // Cerrar la sesión de cada cuenta ficticia (validación del PR #235): las sesiones de Supabase no vencen por tiempo
   // (en producción, auth.sessions con not_after nulo, lectura del 10-dic-2026; en la prueba, por verificar), así que sin
@@ -581,7 +874,9 @@ async function limpieza() {
     }
   }
   notas.push(`${cerradas} sesiones cerradas`);
-  notas.push('quedan con la marca E2E: el requerimiento cerrado y su PDF, la fila del directorio, la vigencia 2019 del histórico, los PDF del depósito archivo y la auditoría (no se borra)');
+  notas.push(
+    'quedan con la marca E2E: el requerimiento cerrado y su PDF, la fila del directorio, la vigencia 2019 del histórico, los PDF del depósito archivo y la auditoría (no se borra)'
+  );
   return notas.join('; ') + '.';
 }
 
@@ -591,24 +886,46 @@ async function limpieza() {
 const PASOS = [
   ['ingreso', 'Ingreso de las cuentas ficticias', ingreso, []],
   ['excel', '3. Cargar un Excel de control', cargarExcel, ['ingreso']],
-  ['directorio', '1. Guardar un contacto en el Directorio (celular cifrado y visto según el rol)', directorio, ['ingreso']],
+  [
+    'directorio',
+    '1. Guardar un contacto en el Directorio (celular cifrado y visto según el rol)',
+    directorio,
+    ['ingreso']
+  ],
   ['requerimiento', '2. Cerrar un requerimiento con PDF', requerimiento, ['ingreso']],
   ['plan', 'Preparar el plan ficticio (API, permisos de cada rol)', prepararPlan, ['ingreso']],
   ['prorroga', '4. Crear y resolver una prórroga', prorroga, ['plan']],
-  ['firmas', '5. Dos firmas del plan (dependencia carga el PDF, Control Interno registra)', dosFirmas, ['plan']],
+  [
+    'firmas',
+    '5. Dos firmas del plan (dependencia carga el PDF, Control Interno registra)',
+    dosFirmas,
+    ['plan']
+  ],
   ['exportar', '7. Exportar el PM_01 y abrirlo con LibreOffice', exportar, ['firmas']],
   ['cuentas', '6. Desactivar y activar una cuenta', cuentas, ['ingreso']],
   ...(cfg.backend
     ? [
         ['modulos', '8. Abrir las pantallas de los 10 módulos por el backend', modulos, ['ingreso']],
-        ['trafico', '9. Demostrar que los datos pasaron por el backend (0 vueltas a Supabase)', trafico, ['ingreso']],
-        ['vuelta', '10. Vuelta atrás: apagar el backend con la pestaña abierta (B-55)', vueltaAtras, ['modulos']]
+        [
+          'trafico',
+          '9. Demostrar que los datos pasaron por el backend (0 vueltas a Supabase)',
+          trafico,
+          ['ingreso']
+        ],
+        [
+          'vuelta',
+          '10. Vuelta atrás: apagar el backend con la pestaña abierta (B-55)',
+          vueltaAtras,
+          ['modulos']
+        ]
       ]
     : []),
   ['limpieza', 'Limpieza', limpieza, []]
 ];
 
-console.log(`Robot de la app real · ${marca} · base ${cfg.url} · app ${cfg.app}${cfg.backend ? ` · CON BACKEND ${cfg.backend}` : ''}`);
+console.log(
+  `Robot de la app real · ${marca} · base ${cfg.url} · app ${cfg.app}${cfg.backend ? ` · CON BACKEND ${cfg.backend}` : ''}`
+);
 const nav = await chromium.launch();
 const estado = {};
 try {
@@ -631,10 +948,21 @@ try {
       console.log(`  OK: ${detalle}`);
     } catch (e) {
       estado[id] = 'falla';
-      const detalle = (e instanceof FallaPaso ? e.message : String(e?.message || e)).split('\n')[0].slice(0, 800);
-      resultados.push({ id, titulo, estado: 'falla', detalle, segundos: Math.round((Date.now() - t0) / 1000) });
+      const detalle = (e instanceof FallaPaso ? e.message : String(e?.message || e))
+        .split('\n')[0]
+        .slice(0, 800);
+      resultados.push({
+        id,
+        titulo,
+        estado: 'falla',
+        detalle,
+        segundos: Math.round((Date.now() - t0) / 1000)
+      });
       console.log(`  FALLA: ${detalle}`);
-      if (ctx.ultima) await ctx.ultima.screenshot({ path: path.join(SALIDA, `falla-${id}.png`), fullPage: true }).catch(() => {});
+      if (ctx.ultima)
+        await ctx.ultima
+          .screenshot({ path: path.join(SALIDA, `falla-${id}.png`), fullPage: true })
+          .catch(() => {});
     }
   }
 } finally {
@@ -642,9 +970,17 @@ try {
 }
 
 if (ctx.errores.length)
-  resultados.push({ id: 'errores-js', titulo: 'Errores de JavaScript en la app', estado: 'falla', detalle: [...new Set(ctx.errores)].slice(0, 10).join(' | ') });
+  resultados.push({
+    id: 'errores-js',
+    titulo: 'Errores de JavaScript en la app',
+    estado: 'falla',
+    detalle: [...new Set(ctx.errores)].slice(0, 10).join(' | ')
+  });
 const fallas = resultados.filter(r => r.estado !== 'ok');
-fs.writeFileSync(path.join(SALIDA, 'resultado.json'), JSON.stringify({ marca, base: cfg.url, resultados }, null, 1));
+fs.writeFileSync(
+  path.join(SALIDA, 'resultado.json'),
+  JSON.stringify({ marca, base: cfg.url, resultados }, null, 1)
+);
 const md = [
   `## Pruebas de la app real${cfg.backend ? ' CON BACKEND' : ''} · ${marca}`,
   '',
@@ -652,9 +988,21 @@ const md = [
   '',
   '| Caso | Resultado | Detalle |',
   '|---|---|---|',
-  ...resultados.map(r => `| ${r.titulo} | ${r.estado === 'ok' ? 'OK' : r.estado.toUpperCase()} | ${String(r.detalle).replace(/\|/g, '/')} |`),
-  ...(ctx.tablaTrafico ? ['', '### Peticiones de la 3.0 al backend (antes de apagarlo)', '', ctx.tablaTrafico] : []),
-  ...(ctx.tiempos.despues ? ['', '### Vuelta atrás: cuánto tarda cada pantalla', '', tablaTiempos(ctx.tiempos.antes, ctx.tiempos.despues)] : [])
+  ...resultados.map(
+    r =>
+      `| ${r.titulo} | ${r.estado === 'ok' ? 'OK' : r.estado.toUpperCase()} | ${String(r.detalle).replace(/\|/g, '/')} |`
+  ),
+  ...(ctx.tablaTrafico
+    ? ['', '### Peticiones de la 3.0 al backend (antes de apagarlo)', '', ctx.tablaTrafico]
+    : []),
+  ...(ctx.tiempos.despues
+    ? [
+        '',
+        '### Vuelta atrás: cuánto tarda cada pantalla',
+        '',
+        tablaTiempos(ctx.tiempos.antes, ctx.tiempos.despues)
+      ]
+    : [])
 ].join('\n');
 fs.writeFileSync(path.join(SALIDA, 'resumen.md'), md + '\n');
 if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n');

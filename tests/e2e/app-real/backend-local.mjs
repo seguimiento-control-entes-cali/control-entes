@@ -31,12 +31,21 @@ export function revisarCadenaBd(valor) {
     throw new FallaGuarda(`DETENIDO (CE_PRUEBA_BD_URL): ${motivo}`);
   };
   if (!cadena) no('falta el secreto (docs/backend/GUIA_PRUEBA_REAL_B41.md).');
-  if ([cadena, decodificar(cadena)].some(t => t.toLowerCase().includes(REF_PRODUCCION))) no('la cadena apunta a PRODUCCIÓN.');
-  const m = /^postgres(?:ql)?:\/\/([^:@/?#]+):([^@/?#]+)@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com:6543\/postgres(?:\?([^#]*))?$/.exec(cadena);
-  if (!m) no('debe ser la del pooler compartido en modo transacción (puerto 6543, base postgres), con contraseña.');
+  if ([cadena, decodificar(cadena)].some(t => t.toLowerCase().includes(REF_PRODUCCION)))
+    no('la cadena apunta a PRODUCCIÓN.');
+  const m =
+    /^postgres(?:ql)?:\/\/([^:@/?#]+):([^@/?#]+)@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.pooler\.supabase\.com:6543\/postgres(?:\?([^#]*))?$/.exec(
+      cadena
+    );
+  if (!m)
+    no('debe ser la del pooler compartido en modo transacción (puerto 6543, base postgres), con contraseña.');
   if (decodificar(m[1]) !== `ce_app.${REF_PRUEBA}`) no(`el usuario debe ser ce_app.${REF_PRUEBA}.`);
   const opciones = [...new URLSearchParams(m[3] || '')];
-  if (opciones.length !== 1 || opciones[0][0] !== 'sslmode' || !['require', 'verify-ca', 'verify-full'].includes(opciones[0][1]))
+  if (
+    opciones.length !== 1 ||
+    opciones[0][0] !== 'sslmode' ||
+    !['require', 'verify-ca', 'verify-full'].includes(opciones[0][1])
+  )
     no('la única opción permitida es sslmode=require, verify-ca o verify-full.');
   return { cadena, contrasena: m[2] };
 }
@@ -60,7 +69,9 @@ export function variablesBackend(env, { conBase = true } = {}) {
     CE_ALMACEN_MODO: 'supabase',
     CE_FUNCIONES_MODO: 'supabase',
     CE_ORIGENES_PERMITIDOS: cfg.app.replace(/\/$/, ''),
-    CE_GRUPOS_API: Object.keys(GRUPOS).map(g => g + ':completo').join(','),
+    CE_GRUPOS_API: Object.keys(GRUPOS)
+      .map(g => g + ':completo')
+      .join(','),
     ...(/^[0-9a-f]{40}$/.test(env.GITHUB_SHA || '') ? { CE_GIT_COMMIT: env.GITHUB_SHA } : {}),
     ...(conBase ? { CE_BD_URL: revisarCadenaBd(env.CE_PRUEBA_BD_URL).cadena } : {})
   };
@@ -109,35 +120,52 @@ async function comprobarBackend(env, conBase) {
   };
   const leer = async ruta => (await fetch(backend + ruta)).json();
   const lista = await leer('/salud/lista');
-  exigir(lista.estado === 'lista' && lista.base === (conBase ? 'ok' : 'no_configurada'), `/salud/lista = ${JSON.stringify(lista)}`);
+  exigir(
+    lista.estado === 'lista' && lista.base === (conBase ? 'ok' : 'no_configurada'),
+    `/salud/lista = ${JSON.stringify(lista)}`
+  );
   const { grupos } = await leer('/api/v1/interruptor');
   const completos = Object.fromEntries(Object.keys(GRUPOS).map(g => [g, 'completo']));
   exigir(JSON.stringify(grupos) === JSON.stringify(completos), `interruptor = ${JSON.stringify(grupos)}`);
   const aceptado = async o => {
-    const headers = { Origin: o, 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization,content-type' };
-    return (await fetch(backend + '/api/v1/directorio/responsables', { method: 'OPTIONS', headers })).headers.get('access-control-allow-origin');
+    const headers = {
+      Origin: o,
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'authorization,content-type'
+    };
+    return (
+      await fetch(backend + '/api/v1/directorio/responsables', { method: 'OPTIONS', headers })
+    ).headers.get('access-control-allow-origin');
   };
   exigir((await aceptado(origen)) === origen, 'CORS no acepta la 3.0 local');
   exigir((await aceptado('https://ajeno.example')) === null, 'CORS acepta otro origen');
   exigir((await responde(backend + '/api/v1/catalogos/entes')) === 401, 'sin sesión no responde 401');
-  console.log(`Backend local en ${backend}: los 4 grupos en «completo», CORS solo para ${origen}, sin sesión 401, base ${lista.base}.`);
+  console.log(
+    `Backend local en ${backend}: los 4 grupos en «completo», CORS solo para ${origen}, sin sesión 401, base ${lista.base}.`
+  );
 }
 
 async function arrancar(env, conBase) {
   const variables = variablesBackend(env, { conBase });
   const url = revisarConfiguracion(env).backend;
   if (await responde(url + '/salud')) throw new Error(`Ya hay algo respondiendo en ${url}.`);
-  const python = ['bin/python', 'Scripts/python.exe'].map(p => path.join(RAIZ, 'backend', '.venv', p)).find(p => fs.existsSync(p));
+  const python = ['bin/python', 'Scripts/python.exe']
+    .map(p => path.join(RAIZ, 'backend', '.venv', p))
+    .find(p => fs.existsSync(p));
   if (!python) throw new Error('Falta backend/.venv (uv sync --locked).');
   fs.mkdirSync(carpeta(env), { recursive: true });
   const salida = fs.openSync(archivoRegistro(env), 'w');
-  const hijo = spawn(python, ['-m', 'control_entes.servidor', '--host', '127.0.0.1', '--port', new URL(url).port], {
-    cwd: path.join(RAIZ, 'backend'),
-    env: variables,
-    detached: true,
-    windowsHide: true,
-    stdio: ['ignore', salida, salida]
-  });
+  const hijo = spawn(
+    python,
+    ['-m', 'control_entes.servidor', '--host', '127.0.0.1', '--port', new URL(url).port],
+    {
+      cwd: path.join(RAIZ, 'backend'),
+      env: variables,
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', salida, salida]
+    }
+  );
   let murio = null;
   hijo.on('exit', c => (murio = c ?? -1));
   fs.writeFileSync(archivoPid(env), String(hijo.pid));
@@ -149,7 +177,11 @@ async function arrancar(env, conBase) {
       console.error(fs.readFileSync(archivoRegistro(env), 'utf8').split('\n').slice(-25).join('\n'));
       if (murio === null) process.kill(hijo.pid, 'SIGKILL');
       fs.rmSync(archivoPid(env));
-      throw new Error(murio === null ? 'El backend local no respondió en 45 s.' : `El backend local terminó con código ${murio}.`);
+      throw new Error(
+        murio === null
+          ? 'El backend local no respondió en 45 s.'
+          : `El backend local terminó con código ${murio}.`
+      );
     }
     await esperar(300);
   }
@@ -174,11 +206,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (orden === '--revisar') console.log('La cadena de conexión es de ce_app en control-entes-prueba.');
     else if (orden === '--arrancar') await arrancar(env, opcion !== '--sin-base');
     else if (orden === '--detener') {
-      if (fs.existsSync(archivoPid(env))) console.log(`Backend local detenido en ${await detenerBackend(env)} ms.`);
+      if (fs.existsSync(archivoPid(env)))
+        console.log(`Backend local detenido en ${await detenerBackend(env)} ms.`);
       else console.log('El backend local ya estaba detenido.');
       if (fs.existsSync(archivoRegistro(env))) {
         const r = contarRegistroServidor(fs.readFileSync(archivoRegistro(env), 'utf8'));
-        console.log(`Registro del servidor: respuestas correctas por módulo ${JSON.stringify(r.porModulo)}; errores no controlados: ${r.errores}.`);
+        console.log(
+          `Registro del servidor: respuestas correctas por módulo ${JSON.stringify(r.porModulo)}; errores no controlados: ${r.errores}.`
+        );
       }
     } else throw new Error('Use --revisar, --arrancar [--sin-base] o --detener.');
     process.exit(0);

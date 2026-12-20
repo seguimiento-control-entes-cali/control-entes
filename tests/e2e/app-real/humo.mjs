@@ -46,13 +46,24 @@ try {
 const plantilla = path.join(RAIZ, 'frontend', 'plantillas', 'FORMATO_202001_PM_CGSC_base.xlsx');
 const py = spawnSync('python3', ['-I', path.join(AQUI, 'revisar_xlsx.py'), plantilla], { encoding: 'utf8' });
 console.log('Estructura de la plantilla: ' + (py.stdout || py.stderr).trim().split('\n').pop());
-if (py.status !== 0) fallas.push('la plantilla PM_01 tiene problemas de estructura: ' + (py.stdout + py.stderr).trim().slice(0, 400));
+if (py.status !== 0)
+  fallas.push(
+    'la plantilla PM_01 tiene problemas de estructura: ' + (py.stdout + py.stderr).trim().slice(0, 400)
+  );
 const dir = path.join(SALIDA, 'humo-csv');
 fs.mkdirSync(dir, { recursive: true });
-const lo = spawnSync('soffice', ['--headless', '--norestore', '--convert-to', 'csv', '--outdir', dir, plantilla], { encoding: 'utf8', timeout: 180000 });
+const lo = spawnSync(
+  'soffice',
+  ['--headless', '--norestore', '--convert-to', 'csv', '--outdir', dir, plantilla],
+  { encoding: 'utf8', timeout: 180000 }
+);
 const csv = path.join(dir, 'FORMATO_202001_PM_CGSC_base.csv');
-if (lo.status !== 0 || !fs.existsSync(csv)) fallas.push('LibreOffice no abrió la plantilla: ' + (lo.stdout + lo.stderr).trim().slice(0, 400));
-else console.log(`LibreOffice abrió la plantilla PM_01 (CSV de ${fs.readFileSync(csv, 'utf8').split('\n').length} líneas).`);
+if (lo.status !== 0 || !fs.existsSync(csv))
+  fallas.push('LibreOffice no abrió la plantilla: ' + (lo.stdout + lo.stderr).trim().slice(0, 400));
+else
+  console.log(
+    `LibreOffice abrió la plantilla PM_01 (CSV de ${fs.readFileSync(csv, 'utf8').split('\n').length} líneas).`
+  );
 
 if (fallas.length) {
   console.error('FALLA la prueba de humo:\n- ' + fallas.join('\n- '));

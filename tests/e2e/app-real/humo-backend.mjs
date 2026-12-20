@@ -32,7 +32,14 @@ const UID = '00000000-0000-4000-8000-000000000001';
 const CORREO = 'humo.admin@ficticio.test';
 const CONFIG = { dias_rojo: 5, correo_disciplinario: '' };
 const VERIFICACION = { ok: true, total: 1, primer_id_roto: null };
-const PERFIL = { id: UID, email: CORREO, nombre: 'Persona Ficticia', rol: 'admin', dependencia_id: null, activo: true };
+const PERFIL = {
+  id: UID,
+  email: CORREO,
+  nombre: 'Persona Ficticia',
+  rol: 'admin',
+  dependencia_id: null,
+  activo: true
+};
 const DEL_BACKEND = {
   '/catalogos/configuracion': { diasRojo: 5, correoDisciplinario: '' },
   '/historico/radicados': { filas: [], corte: '' },
@@ -42,7 +49,22 @@ const DEL_BACKEND = {
   '/cruces/revisiones': {},
   '/cuentas': [{ ...PERFIL }],
   '/sistema/configuracion': CONFIG,
-  '/planes/datos': { planes: [], hallazgos: [], acciones: [], avances: [], traslados: [], v19: true, v20: true, v28: true, v31: true, v43: true, v51: true, prorrogas: [], informes: [], documentos: [] }
+  '/planes/datos': {
+    planes: [],
+    hallazgos: [],
+    acciones: [],
+    avances: [],
+    traslados: [],
+    v19: true,
+    v20: true,
+    v28: true,
+    v31: true,
+    v43: true,
+    v51: true,
+    prorrogas: [],
+    informes: [],
+    documentos: []
+  }
 };
 
 let grupos = {};
@@ -58,20 +80,46 @@ function servidorSimulado() {
     req.resume();
     if (req.method === 'OPTIONS') return res.writeHead(204, cabeceras).end();
     if (ruta === '/interruptor') return res.writeHead(200, cabeceras).end(JSON.stringify({ grupos }));
-    if (!/^Bearer /.test(req.headers.authorization || '')) return res.writeHead(401, cabeceras).end('{"detail":"sin sesión","codigo":"sin_permiso"}');
+    if (!/^Bearer /.test(req.headers.authorization || ''))
+      return res.writeHead(401, cabeceras).end('{"detail":"sin sesión","codigo":"sin_permiso"}');
     return res.writeHead(200, cabeceras).end(JSON.stringify(DEL_BACKEND[ruta] ?? []));
   });
-  return new Promise((ok, mal) => s.once('error', mal).listen(Number(new URL(cfg.backend).port), '127.0.0.1', () => ok(s)));
+  return new Promise((ok, mal) =>
+    s.once('error', mal).listen(Number(new URL(cfg.backend).port), '127.0.0.1', () => ok(s))
+  );
 }
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const vence = Math.floor(Date.now() / 1000) + 3600;
-const FACTOR = { id: '00000000-0000-4000-8000-000000000002', factor_type: 'totp', status: 'verified', friendly_name: 'Humo', created_at: '2026-01-01T00:00:00Z' };
-const USUARIO = { id: UID, email: CORREO, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [FACTOR], created_at: '2026-01-01T00:00:00Z' };
-// Sesión inventada: la firma no vale nada y nunca sale de este equipo
+const FACTOR = {
+  id: '00000000-0000-4000-8000-000000000002',
+  factor_type: 'totp',
+  status: 'verified',
+  friendly_name: 'Humo',
+  created_at: '2026-01-01T00:00:00Z'
+};
+const USUARIO = {
+  id: UID,
+  email: CORREO,
+  aud: 'authenticated',
+  role: 'authenticated',
+  app_metadata: {},
+  user_metadata: {},
+  factors: [FACTOR],
+  created_at: '2026-01-01T00:00:00Z'
+};
+// Sesión inventada: la firma no vale nada y nunca sale de este equipo (auth-js solo exige que su largo sea de base64url)
 const SESION = {
-  access_token: [b64({ alg: 'ES256', typ: 'JWT' }), b64({ sub: UID, aal: 'aal2', amr: [], exp: vence, role: 'authenticated' }), 'firmaficticia'].join('.'),
-  refresh_token: 'ficticio', token_type: 'bearer', expires_in: 3600, expires_at: vence, user: USUARIO
+  access_token: [
+    b64({ alg: 'ES256', typ: 'JWT' }),
+    b64({ sub: UID, aal: 'aal2', amr: [], exp: vence, role: 'authenticated' }),
+    'firmaficticia123'
+  ].join('.'),
+  refresh_token: 'ficticio',
+  token_type: 'bearer',
+  expires_in: 3600,
+  expires_at: vence,
+  user: USUARIO
 };
 
 /** Supabase simulada: lo justo para que la 3.0 abra sus pantallas sin la base. */
@@ -85,32 +133,59 @@ async function supabaseSimulada(ruta) {
   else if (p === '/rest/v1/profiles') cuerpo = [PERFIL];
   else if (p === '/rest/v1/config') cuerpo = [{ id: 1, ...CONFIG }];
   else if (p === '/rest/v1/rpc/verificar_cadena_auditoria') cuerpo = [VERIFICACION];
-  if (Array.isArray(cuerpo) && /vnd\.pgrst\.object/.test(pedido.headers().accept || '')) cuerpo = cuerpo[0] ?? null;
-  await ruta.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(cuerpo) });
+  if (Array.isArray(cuerpo) && /vnd\.pgrst\.object/.test(pedido.headers().accept || ''))
+    cuerpo = cuerpo[0] ?? null;
+  await ruta.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify(cuerpo)
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // La prueba
 // ---------------------------------------------------------------------------------------------------------------------
 const ir = async (page, texto) => {
-  await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('link', { name: texto, exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Menú principal' })
+    .getByRole('link', { name: texto, exact: true })
+    .click();
 };
 const errores = [];
+let ultima = null;
 const exigir = (cond, mensaje) => {
   if (!cond) throw new Error(mensaje);
 };
 
 async function abrir(nav) {
   const registros = [];
-  const contexto = await nav.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Bogota' });
-  await contexto.route(u => u.hostname !== '127.0.0.1', r => (r.request().url().startsWith(cfg.url) ? supabaseSimulada(r) : r.abort()));
-  observar(contexto, { cuenta: 'admin', caso: () => 'humo', registros, backend: cfg.backend, supabase: cfg.url });
+  const contexto = await nav.newContext({
+    viewport: { width: 1366, height: 900 },
+    serviceWorkers: 'block',
+    timezoneId: 'America/Bogota'
+  });
+  await contexto.route(
+    u => u.hostname !== '127.0.0.1',
+    r => (r.request().url().startsWith(cfg.url) ? supabaseSimulada(r) : r.abort())
+  );
+  observar(contexto, {
+    cuenta: 'admin',
+    caso: () => 'humo',
+    registros,
+    backend: cfg.backend,
+    supabase: cfg.url
+  });
   const page = await contexto.newPage();
+  ultima = page; // para la captura, también si falla al abrir
   page.on('pageerror', e => errores.push(String(e.message || e).slice(0, 300)));
-  await page.addInitScript(([k, s]) => {
-    localStorage.setItem(k, s);
-    sessionStorage.setItem('ce_mfa_aviso', '1');
-  }, [CLAVE_SESION, JSON.stringify(SESION)]);
+  await page.addInitScript(
+    ([k, s]) => {
+      localStorage.setItem(k, s);
+      sessionStorage.setItem('ce_mfa_aviso', '1');
+    },
+    [CLAVE_SESION, JSON.stringify(SESION)]
+  );
   await page.goto(cfg.app, { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
   return { contexto, page, registros };
@@ -119,25 +194,42 @@ async function abrir(nav) {
 const opciones = { cuentas: ['admin'], escrituras: [] };
 const nav = await chromium.launch();
 let servidor = await servidorSimulado();
-let ultima = null;
 try {
   // 2 (va primero: pestaña propia) · Interruptor vacío: la app funciona igual, pero por Supabase, y hay que notarlo
   const apagada = await abrir(nav);
-  ultima = apagada.page;
-  await recorrerPantallas(apagada.page, { ir, registros: apagada.registros, cuenta: 'admin', clase: 'supabase', limiteMs: 20000 });
+  await recorrerPantallas(apagada.page, {
+    ir,
+    registros: apagada.registros,
+    cuenta: 'admin',
+    clase: 'supabase',
+    limiteMs: 20000
+  });
   const p0 = problemasDeTrafico(apagada.registros, opciones);
-  exigir(MODULOS.every(m => p0.some(x => x.startsWith(m + ':'))) && p0.some(x => x.startsWith('datos pedidos directo')), 'Con el interruptor vacío, trafico.mjs no señaló los 10 módulos: ' + p0.join(' · '));
-  console.log(`OK  interruptor vacío: las ${PANTALLAS.length} pantallas abren por Supabase y la revisión lo señala (${p0.length} problemas).`);
+  exigir(
+    MODULOS.every(m => p0.some(x => x.startsWith(m + ':'))) &&
+      p0.some(x => x.startsWith('datos pedidos directo')),
+    'Con el interruptor vacío, trafico.mjs no señaló los 10 módulos: ' + p0.join(' · ')
+  );
+  console.log(
+    `OK  interruptor vacío: las ${PANTALLAS.length} pantallas abren por Supabase y la revisión lo señala (${p0.length} problemas).`
+  );
   await apagada.contexto.close();
 
   // 1 · Los 4 grupos encendidos: todo por el backend
   grupos = Object.fromEntries(Object.keys(GRUPOS).map(g => [g, 'completo']));
   const { page, registros, contexto } = await abrir(nav);
-  ultima = page;
-  const antes = await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000 });
+  const antes = await recorrerPantallas(page, {
+    ir,
+    registros,
+    cuenta: 'admin',
+    clase: 'backend',
+    limiteMs: 20000
+  });
   const p1 = problemasDeTrafico(registros, opciones);
   exigir(!p1.length, 'Con el backend encendido hay problemas: ' + p1.join(' · '));
-  console.log(`OK  backend encendido: los ${MODULOS.length} módulos leen por el backend, sin peticiones directas ni vueltas.`);
+  console.log(
+    `OK  backend encendido: los ${MODULOS.length} módulos leen por el backend, sin peticiones directas ni vueltas.`
+  );
 
   // 3 · Se apaga con la pestaña abierta
   await page.evaluate(() => (window.__e2eMismaPestana = true));
@@ -145,18 +237,34 @@ try {
   servidor.closeAllConnections();
   await new Promise(r => servidor.close(r));
   servidor = null;
-  const despues = await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'supabase', limiteMs: 20000 });
+  const despues = await recorrerPantallas(page, {
+    ir,
+    registros,
+    cuenta: 'admin',
+    clase: 'supabase',
+    limiteMs: 20000
+  });
   exigir(await page.evaluate(() => window.__e2eMismaPestana === true), 'La pestaña se recargó.');
-  exigir(registros.slice(desde).some(r => r.clase === 'vuelta' || (r.clase === 'interruptor' && r.estado === 0)), 'No quedó rastro de la vuelta a Supabase.');
+  exigir(
+    registros.slice(desde).some(r => r.clase === 'vuelta' || (r.clase === 'interruptor' && r.estado === 0)),
+    'No quedó rastro de la vuelta a Supabase.'
+  );
   const p3 = problemasDeTrafico(registros, opciones);
-  exigir(p3.some(x => x.startsWith('datos pedidos directo')), 'Tras apagar el backend, trafico.mjs no señaló la vuelta.');
-  console.log('OK  backend apagado con la pestaña abierta: las mismas pantallas siguen por Supabase y la revisión lo señala.');
+  exigir(
+    p3.some(x => x.startsWith('datos pedidos directo')),
+    'Tras apagar el backend, trafico.mjs no señaló la vuelta.'
+  );
+  console.log(
+    'OK  backend apagado con la pestaña abierta: las mismas pantallas siguen por Supabase y la revisión lo señala.'
+  );
   console.log(tablaTiempos(antes, despues));
   await contexto.close();
   exigir(!errores.length, 'Errores de JavaScript: ' + [...new Set(errores)].join(' | '));
   console.log('Humo del modo «con backend» OK (servidor y base simulados; no se tocó la base de prueba).');
 } catch (e) {
-  await ultima?.screenshot({ path: path.join(SALIDA, 'falla-humo-backend.png'), fullPage: true }).catch(() => {});
+  await ultima
+    ?.screenshot({ path: path.join(SALIDA, 'falla-humo-backend.png'), fullPage: true })
+    .catch(() => {});
   console.error('FALLA el humo del modo «con backend»: ' + String(e.message || e).slice(0, 900));
   process.exitCode = 1;
 } finally {
