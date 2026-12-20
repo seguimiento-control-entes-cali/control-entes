@@ -8,8 +8,10 @@
 //   3. Construcción con la base de PRUEBA cuyo resultado trae la dirección de PRODUCCIÓN → falla.
 //   4. Supabase LOCAL (http://127.0.0.1, solo pruebas: docs/backend/E2E_SUPABASE_LOCAL.md) sin VITE_SUPABASE_LOCAL=si, o
 //      con un backend que no sea local → falla; y si el resultado trae la dirección de producción o de prueba, también.
+//   5. VITE_BACKEND_URL mal escrita → falla (H-9): la app la ignoraría y seguiría con Supabase sin que nadie lo note.
 // Sin dependencias ni navegador: Vite la lee con Node y las pruebas la importan tal cual.
 import type { Plugin } from 'vite';
+import { leerBackendUrl } from './src/config/entorno';
 
 /** Proyecto de Supabase de producción (configuracion.json, CLAUDE.md «Estado verificado»). */
 export const REF_PRODUCCION = 'xnerfqmjgunqddpwpoep';
@@ -42,6 +44,10 @@ export function revisarCombinacion(env: Variables): string[] {
   const supabase = texto(env.VITE_SUPABASE_URL);
   const backend = texto(env.VITE_BACKEND_URL);
   const errores: string[] = [];
+  if (backend && !leerBackendUrl(env.VITE_BACKEND_URL))
+    errores.push(
+      'VITE_BACKEND_URL está mal escrita: debe ser https://servidor (o http://127.0.0.1:puerto en pruebas).'
+    );
   if (supabase.includes(REF_PRODUCCION) && backend.includes(MARCA_BACKEND_PRUEBA))
     errores.push(
       'VITE_BACKEND_URL apunta al backend de PRUEBA y VITE_SUPABASE_URL a PRODUCCIÓN: no se construye. ' +

@@ -81,12 +81,26 @@ describe('guarda de la construcción · reglas', () => {
         ...base,
         VITE_SUPABASE_URL: PRUEBA,
         VITE_BACKEND_URL: 'https://otro.ejemplo.org/?http://127.0.0.1:8000'
-      })
-    ).toHaveLength(1);
+      })[0]
+    ).toMatch(/solo se usa el backend de prueba/);
     // Los espacios alrededor no cambian la regla
     expect(
       revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: ' http://127.0.0.1:8000 ' })
     ).toEqual([]);
+  });
+
+  it('una dirección del backend mal escrita no se construye (H-9): la app la ignoraría sin avisar', () => {
+    for (const mala of [
+      'control-entes-backend.onrender.com',
+      'http://control-entes-backend.onrender.com',
+      'https:/control-entes-backend.onrender.com',
+      'https://u:clave@control-entes-backend.onrender.com',
+      'https://control-entes-backend.onrender.com?x=1'
+    ]) {
+      const e = revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: mala });
+      expect(e.join(), mala).toMatch(/VITE_BACKEND_URL está mal escrita/);
+      expect(e.join()).not.toContain('clave');
+    }
   });
 
   it('mayúsculas y espacios no la burlan; la demo nunca usa backend', () => {

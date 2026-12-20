@@ -16,9 +16,18 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
 from importlib import metadata
 from pathlib import Path
 from typing import Final, Literal
+
+from control_entes.core.destino_bd import (
+    REF_PROYECTO_PRODUCCION,
+    REF_PROYECTO_PRUEBA,
+    CadenaInvalida,
+    leer_destino,
+    proyecto_de_url,
+)
 
 Entorno = Literal["desarrollo", "prueba", "produccion"]
 ENTORNOS: Final[tuple[Entorno, ...]] = ("desarrollo", "prueba", "produccion")
@@ -82,6 +91,11 @@ VAR_MONITOR_MODO: Final = "CE_MONITOR_MODO"
 MODOS_MONITOR: Final[tuple[str, ...]] = ("apagado", "encendido")
 # Directorio que comparten los procesos del servidor; si se conserva entre reinicios, el estado también
 VAR_MONITOR_DIRECTORIO: Final = "CE_MONITOR_DIRECTORIO"
+# H-4: encender desde el panel del servidor, sin consola. «AAAA-MM-DD HH:MM», hora de Colombia: cuándo decidió una
+# persona encender los grupos de CE_GRUPOS_API. Vale unos minutos (core/monitor.py): no reenciende tras un reinicio.
+VAR_MONITOR_ENCENDIDO_EL: Final = "CE_MONITOR_ENCENDIDO_EL"
+HORA_COLOMBIA: Final = timezone(timedelta(hours=-5))
+_FECHA_HORA = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$", re.ASCII)
 # AD-36 (DISENO_BACKEND §26): tope general de peticiones, por proceso (core/limite_peticiones.py).
 # Intermediarios PROPIOS que agregan X-Forwarded-For delante del backend. 0 (por defecto) = no se le cree a nadie.
 VAR_PROXIES: Final = "CE_PROXIES_CONFIABLES"
@@ -144,6 +158,7 @@ class ConfigMonitor:
     lentas_porcentaje: int = 20
     muestra_minima: int = 20
     cadena_s: int = 60
+    encendido_el: datetime | None = None  # H-4; con zona horaria
 
 
 # Campo de ConfigMonitor → (variable, mínimo, máximo)
@@ -256,6 +271,9 @@ class Config:
         bd_url = env.get(VAR_BD_URL, "").strip()
         if bd_url and not _BD_URL.match(bd_url):
             problemas.append(f"{VAR_BD_URL} debe ser una dirección postgresql://usuario:clave@servidor:puerto/base")
+        elif bd_url:
+            problemas.extend(_problemas_del_cifrado(bd_url))
+        problemas.extend(_problemas_de_proyectos(entorno_txt, supabase_url, bd_url))
 
         almacen_txt = env.get(VAR_ALMACEN_MODO, "").strip() or "apagado"
         almacen = next((m for m in MODOS_ALMACEN if m == almacen_txt), None)
@@ -342,6 +360,9 @@ def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[st
     directorio = Path(env.get(VAR_MONITOR_DIRECTORIO, "").strip())
     if modo == "encendido" and not directorio.is_absolute():
         problemas.append(f"Con {VAR_MONITOR_MODO}=encendido hace falta {VAR_MONITOR_DIRECTORIO} (una ruta absoluta)")
+    encendido_el, problema_fecha = _leer_encendido_el(env.get(VAR_MONITOR_ENCENDIDO_EL, "").strip())
+    if problema_fecha:
+        problemas.append(problema_fecha)
     por_defecto = asdict(ConfigMonitor(directorio=directorio))
     valores: dict[str, int] = {}
     for campo, (variable, minimo, maximo) in VARIABLES_DEL_MONITOR.items():
@@ -351,7 +372,54 @@ def _leer_monitor(env: Mapping[str, str]) -> tuple[ConfigMonitor | None, list[st
             problemas.append(problema)
     if problemas or modo != "encendido":
         return None, problemas
-    return ConfigMonitor(directorio=directorio, **valores), []
+    return ConfigMonitor(directorio=directorio, encendido_el=encendido_el, **valores), []
+
+
+def _leer_encendido_el(texto: str) -> tuple[datetime | None, str | None]:
+    if not texto:
+        return None, None
+    try:
+        if _FECHA_HORA.match(texto):
+            return datetime.strptime(texto, "%Y-%m-%d %H:%M").replace(tzinfo=HORA_COLOMBIA), None
+    except ValueError:  # p. ej. el 31 de noviembre
+        pass
+    return None, f"{VAR_MONITOR_ENCENDIDO_EL} debe ser la fecha y hora de Colombia, así: 2026-12-28 07:30"
+
+
+def _problemas_del_cifrado(bd_url: str) -> list[str]:
+    """H-7: fuera de este equipo la conexión va cifrada. Si la cadena no dice nada, lo exige ``core/bd.crear_pool``."""
+    try:
+        desactivado = leer_destino(bd_url).cifrado_desactivado
+    except CadenaInvalida:
+        return [f"{VAR_BD_URL} no se puede interpretar; revise que esté completa"]
+    if desactivado:
+        return [
+            f"{VAR_BD_URL} permite una conexión sin cifrar: use sslmode=require (solo se admite en el mismo equipo)"
+        ]
+    return []
+
+
+def _problemas_de_proyectos(entorno: str, supabase_url: str, bd_url: str) -> list[str]:
+    """H-3: las sesiones, la base y el entorno deben ser del mismo lado. Un cruce deja a todos sin perfil (403) y la 3.0
+    no vuelve a Supabase. Una base que no es de Supabase, o un proyecto nuevo, no se rechaza por su nombre."""
+    problemas: list[str] = []
+    try:
+        de_la_base = leer_destino(bd_url).proyectos if bd_url else frozenset[str]()
+    except CadenaInvalida:  # ya lo dijo el cifrado
+        de_la_base = frozenset()
+    proyecto = proyecto_de_url(supabase_url) if _URL_SUPABASE.match(supabase_url) else ""
+    if len(de_la_base) > 1:
+        problemas.append(f"{VAR_BD_URL} nombra dos proyectos de Supabase distintos")
+    elif proyecto and de_la_base and de_la_base != {proyecto}:
+        problemas.append(f"{VAR_SUPABASE_URL} y {VAR_BD_URL} son de proyectos de Supabase distintos")
+    elif de_la_base and _URL_SUPABASE_LOCAL.match(supabase_url):
+        problemas.append(f"{VAR_SUPABASE_URL} es local y {VAR_BD_URL} es de un proyecto de Supabase")
+    usados = de_la_base | {proyecto}
+    if REF_PROYECTO_PRODUCCION in usados and entorno in ("desarrollo", "prueba"):
+        problemas.append(f"El proyecto de producción exige {VAR_ENTORNO}=produccion")
+    if REF_PROYECTO_PRUEBA in usados and entorno == "produccion":
+        problemas.append(f"{VAR_ENTORNO}=produccion no admite el proyecto de prueba (control-entes-prueba)")
+    return problemas
 
 
 def _leer_limites(env: Mapping[str, str]) -> tuple[ConfigLimites, list[str]]:

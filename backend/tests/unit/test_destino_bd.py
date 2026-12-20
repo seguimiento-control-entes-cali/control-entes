@@ -1,0 +1,206 @@
+"""Huecos H-3 y H-7 de la guía de conexión: la base, las sesiones y el entorno son del mismo lado, y la conexión a la
+base va cifrada. Todas las cadenas son ficticias."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import asyncpg
+import pytest
+
+from control_entes.core import bd
+from control_entes.core.auth_config import ConfigAuth
+from control_entes.core.config import Config, ErrorConfiguracion
+from control_entes.core.destino_bd import REF_PROYECTO_PRODUCCION, REF_PROYECTO_PRUEBA, leer_destino
+
+OTRO = "abcdefghij0123456789"
+CLAVE = "clave-ficticia"
+POOLER = "aws-0-us-east-1.pooler.supabase.com:6543/postgres"
+SITIO = "https://seguimiento-control-entes-cali.github.io"
+
+
+def _bd(ref: str, opciones: str = "?sslmode=require") -> str:
+    return f"postgresql://ce_app.{ref}:{CLAVE}@{POOLER}{opciones}"
+
+
+def _url(ref: str) -> str:
+    return f"https://{ref}.supabase.co"
+
+
+def _env(entorno: str, url: str = "", base: str = "", **otras: str) -> dict[str, str]:
+    env = {"CE_ENTORNO": entorno, "CE_ORIGENES_PERMITIDOS": SITIO, "CE_SUPABASE_URL": url, "CE_BD_URL": base}
+    return {**env, **otras}
+
+
+def _problemas(env: dict[str, str]) -> list[str]:
+    try:
+        ConfigAuth.desde_entorno(env, Config.desde_entorno(env))
+    except ErrorConfiguracion as exc:
+        texto = str(exc)
+        for secreto in (CLAVE, "supabase.com", REF_PROYECTO_PRODUCCION, REF_PROYECTO_PRUEBA, OTRO):
+            assert secreto not in texto
+        return exc.problemas
+    return []
+
+
+def test_las_variables_de_hoy_del_servicio_de_prueba_siguen_arrancando() -> None:
+    """Las anotadas en CLAUDE.md (RENDER, 8-dic-2026, y CE_AUTH_MODO=jwks del 18-dic), con o sin sslmode."""
+    for opciones in ("?sslmode=require", ""):
+        env = _env(
+            "prueba",
+            _url(REF_PROYECTO_PRUEBA),
+            _bd(REF_PROYECTO_PRUEBA, opciones),
+            CE_SUPABASE_CLAVE_PUBLICABLE="sb_publishable_ficticia_123456",
+            CE_AUTH_MODO="jwks",
+            PORT="8000",
+        )
+        assert _problemas(env) == []
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        _env("produccion", _url(REF_PROYECTO_PRODUCCION), _bd(REF_PROYECTO_PRODUCCION), CE_AUTH_MODO="jwks"),
+        _env("desarrollo"),
+        _env("produccion", "", "postgresql://ce_app:x@127.0.0.1:5432/ce"),
+        # robot E2E con Supabase local (docs/backend/E2E_SUPABASE_LOCAL.md)
+        _env("prueba", "http://127.0.0.1:54321", "postgresql://ce_app:x@127.0.0.1:54322/postgres", CE_AUTH_MODO="jwks"),
+        # prueba de carga: proyecto de prueba en la dirección y base desechable en el mismo equipo
+        _env("prueba", _url(REF_PROYECTO_PRUEBA), "postgresql://ce_app:x@localhost:5432/ce"),
+        # instalación futura: un proyecto nuevo, o la base en un servidor de la Alcaldía
+        _env("produccion", _url(OTRO), _bd(OTRO)),
+        _env("produccion", _url(REF_PROYECTO_PRODUCCION), "postgresql://ce_app:x@bd.ejemplo.test:5432/ce"),
+    ],
+)
+def test_configuraciones_legitimas(env: dict[str, str]) -> None:
+    assert _problemas(env) == []
+
+
+@pytest.mark.parametrize(
+    ("env", "dice"),
+    [
+        (
+            _env("produccion", _url(REF_PROYECTO_PRODUCCION), _bd(REF_PROYECTO_PRUEBA)),
+            "proyectos de Supabase distintos",
+        ),
+        (_env("prueba", _url(REF_PROYECTO_PRUEBA), _bd(REF_PROYECTO_PRODUCCION)), "proyectos de Supabase distintos"),
+        (_env("produccion", _url(OTRO), _bd("z" * 20)), "proyectos de Supabase distintos"),
+        (
+            _env("produccion", _url(OTRO), f"postgresql://ce_app:x@db.{'z' * 20}.supabase.co:5432/postgres"),
+            "proyectos de Supabase distintos",
+        ),
+        (
+            _env("produccion", _url(OTRO), f"postgresql://:x@{POOLER}?user=ce_app.{'z' * 20}"),
+            "proyectos de Supabase distintos",
+        ),
+        (
+            _env("prueba", _url(OTRO), f"postgresql://ce_app.{OTRO}:x@db.{'z' * 20}.supabase.co/postgres"),
+            "nombra dos proyectos",
+        ),
+        (_env("prueba", _url(REF_PROYECTO_PRODUCCION)), "exige CE_ENTORNO=produccion"),
+        (_env("desarrollo", "", _bd(REF_PROYECTO_PRODUCCION)), "exige CE_ENTORNO=produccion"),
+        (
+            _env("prueba", "", f"postgresql://ce_app.%58NERFQMJGUNQDDPWPOEP:x@{POOLER}"),  # codificado y en mayúsculas
+            "exige CE_ENTORNO=produccion",
+        ),
+        (_env("produccion", _url(REF_PROYECTO_PRUEBA), _bd(REF_PROYECTO_PRUEBA)), "no admite el proyecto de prueba"),
+        (_env("produccion", "", _bd(REF_PROYECTO_PRUEBA)), "no admite el proyecto de prueba"),
+        (_env("prueba", "http://127.0.0.1:54321", _bd(REF_PROYECTO_PRUEBA)), "CE_SUPABASE_URL es local"),
+        (
+            _env("prueba", _url(OTRO), CE_AUTH_MODO="jwks", CE_AUTH_EMISOR=f"{_url('z' * 20)}/auth/v1"),
+            "CE_AUTH_EMISOR es de un proyecto",
+        ),
+        (
+            _env("prueba", _url(OTRO), CE_AUTH_MODO="jwks", CE_AUTH_JWKS_URL=f"{_url('z' * 20)}/auth/v1/jwks.json"),
+            "CE_AUTH_JWKS_URL es de un proyecto",
+        ),
+    ],
+)
+def test_un_cruce_no_arranca(env: dict[str, str], dice: str) -> None:
+    assert [p for p in _problemas(env) if dice in p]
+
+
+@pytest.mark.parametrize("modo", ["disable", "allow", "prefer", "REQUIRE", "otro"])
+def test_una_base_de_otro_equipo_sin_cifrar_no_arranca(modo: str) -> None:
+    for entorno in ("desarrollo", "prueba", "produccion"):
+        remota = f"postgresql://ce_app:{CLAVE}@bd.ejemplo.test/ce?sslmode={modo}"
+        assert any("sin cifrar" in p for p in _problemas(_env(entorno, "", remota)))
+    assert _problemas(_env("produccion", "", f"postgresql://ce_app:x@127.0.0.1/ce?sslmode={modo}")) == []
+
+
+def test_una_cadena_que_no_se_puede_leer_se_explica_sin_mostrarla() -> None:
+    for mala in (f"postgresql://ce_app:{CLAVE}@[::1/ce", f"postgresql://ce_app:{CLAVE}@h/ce?sslmode"):
+        assert _problemas(_env("prueba", "", mala)) == ["CE_BD_URL no se puede interpretar; revise que esté completa"]
+
+
+@pytest.mark.parametrize(
+    ("servidor", "local"),
+    [
+        ("127.0.0.1:5432", True),
+        ("localhost", True),
+        ("[::1]:5432", True),
+        ("%2Fvar%2Frun%2Fpostgresql", True),
+        ("127.0.0.1,bd.ejemplo.test", False),  # uno de los dos es ajeno
+        ("localhost.ejemplo.test", False),
+        ("10.0.0.5", False),
+        ("", False),  # asyncpg lo buscaría en PGHOST
+    ],
+)
+def test_que_cuenta_como_el_mismo_equipo(servidor: str, local: bool) -> None:
+    assert leer_destino(f"postgresql://ce_app:x@{servidor}/ce").local is local
+
+
+@pytest.mark.parametrize(
+    ("cadena", "ssl"),
+    [
+        ("postgresql://ce_app:x@bd.ejemplo.test/ce", "require"),
+        (_bd(REF_PROYECTO_PRUEBA, ""), "require"),
+        (_bd(REF_PROYECTO_PRUEBA, "?sslmode=verify-full"), None),  # manda lo que dice la cadena, más estricto
+        ("postgresql://ce_app:x@127.0.0.1:5432/ce", None),
+    ],
+)
+def test_el_pool_exige_cifrado_si_la_cadena_no_dice_nada(
+    monkeypatch: pytest.MonkeyPatch, cadena: str, ssl: str | None
+) -> None:
+    recibido: dict[str, Any] = {}
+
+    async def falso(dsn: str, **opciones: Any) -> object:
+        recibido.update(opciones, dsn=dsn)
+        return object()
+
+    monkeypatch.setattr(asyncpg, "create_pool", falso)
+    asyncio.run(bd.crear_pool(cadena))
+    assert (recibido["dsn"], recibido["ssl"]) == (cadena, ssl)
+
+
+def test_el_pool_rechaza_una_cadena_sin_cifrar_pasada_a_mano() -> None:
+    with pytest.raises(bd.ConexionNoPermitida, match="cifrada"):
+        asyncio.run(bd.crear_pool("postgresql://ce_app:x@bd.ejemplo.test/ce?sslmode=prefer"))
+
+
+def test_un_servidor_remoto_sin_cifrado_se_rechaza_de_verdad(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Con un servidor de verdad que contesta «no tengo cifrado» (``N``): no se le envía ni el usuario."""
+
+    async def caso() -> list[bytes]:
+        llegaron: list[bytes] = []
+
+        async def atender(lector: asyncio.StreamReader, escritor: asyncio.StreamWriter) -> None:
+            llegaron.append(await lector.readexactly(8))  # SSLRequest
+            escritor.write(b"N")
+            await escritor.drain()
+            llegaron.append(await lector.read())
+            escritor.close()
+
+        servidor = await asyncio.start_server(atender, "127.0.0.1", 0)
+        puerto = servidor.sockets[0].getsockname()[1]
+        monkeypatch.setattr("control_entes.core.destino_bd._es_este_equipo", lambda _: False)
+        with pytest.raises(ConnectionError):
+            await bd.crear_pool(f"postgresql://ce_app:x@127.0.0.1:{puerto}/ce")
+        servidor.close()
+        await asyncio.sleep(0.1)
+        return llegaron
+
+    pedido, resto = asyncio.run(caso())
+    assert pedido.hex() == "0000000804d2162f"
+    assert resto == b""

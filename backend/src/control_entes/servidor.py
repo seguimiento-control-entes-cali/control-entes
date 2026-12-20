@@ -43,6 +43,9 @@ PUERTO: Final = 8000
 # Con varios procesos, uvicorn mata al que no responda un latido en 5 s. El latido va en un hilo aparte, pero convertir
 # un cuerpo grande (la carga del histórico admite 48,8 MB) puede ocupar el proceso más que eso con media CPU.
 SEGUNDOS_SIN_LATIDO: Final = 60
+# La lee uvicorn: a quién le cree la cabecera X-Forwarded-For
+VAR_PROXIES_UVICORN: Final = "FORWARDED_ALLOW_IPS"
+SOLO_ESTE_EQUIPO: Final = "127.0.0.1,::1"
 
 
 def leer_procesos(env: Mapping[str, str]) -> int:
@@ -72,6 +75,16 @@ def validar(env: Mapping[str, str]) -> int:
     return procesos
 
 
+def confianza_de_uvicorn(env: Mapping[str, str]) -> str | None:
+    """H-12: con ``*`` (o una red que lo abarca todo) uvicorn toma la PRIMERA dirección de ``X-Forwarded-For``, la que
+    escribe el propio cliente: cualquiera inventaría la suya aunque ``CE_PROXIES_CONFIABLES`` sea 0. Algunos servicios
+    ponen ese ``*`` solos, así que no se usa, en vez de impedir el arranque. ``None`` = lo que uvicorn hace siempre."""
+    partes = [p.strip() for p in env.get(VAR_PROXIES_UVICORN, "").split(",")]
+    if any(p == "*" or p.endswith("/0") for p in partes):
+        return SOLO_ESTE_EQUIPO
+    return None
+
+
 def app_de_un_proceso() -> FastAPI:
     """La misma aplicación, para cada proceso de ``CE_PROCESOS`` > 1: si no se puede construir, sale con código 3."""
     try:
@@ -87,9 +100,20 @@ def app_de_un_proceso() -> FastAPI:
 
 def servir(procesos: int, *, host: str, puerto: int) -> int:
     """Atiende hasta que lo detengan. Devuelve el código de salida: 0, o 3 si un proceso no logró arrancar."""
+    confianza = confianza_de_uvicorn(os.environ)
+    if confianza is not None:
+        sys.stderr.write(f"{VAR_PROXIES_UVICORN} confía en cualquiera: no se tiene en cuenta\n")
     # server_header=False (AD-37): uvicorn no envía «server: uvicorn»
     if procesos == 1:  # lo mismo que la orden uvicorn de siempre; si no logra arrancar, sale con código 3
-        uvicorn.run(APLICACION, factory=True, host=host, port=puerto, server_header=False, workers=1)
+        uvicorn.run(
+            APLICACION,
+            factory=True,
+            host=host,
+            port=puerto,
+            server_header=False,
+            workers=1,
+            forwarded_allow_ips=confianza,
+        )
         return 0
     config = uvicorn.Config(
         APLICACION_VARIOS,
@@ -98,6 +122,7 @@ def servir(procesos: int, *, host: str, puerto: int) -> int:
         port=puerto,
         server_header=False,
         workers=procesos,
+        forwarded_allow_ips=confianza,
         timeout_worker_healthcheck=SEGUNDOS_SIN_LATIDO,
     )
     supervisor = Multiprocess(config, sockets=[config.bind_socket()])

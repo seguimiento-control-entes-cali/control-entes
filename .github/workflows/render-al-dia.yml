@@ -1,10 +1,13 @@
-# AD-62 / L-63: comprobación diaria de que el servidor de preproducción en Render (control-entes-backend-prueba) corre el
+# AD-62 / L-63 / H-8: comprobación diaria de que los servidores de Render (hoy solo control-entes-backend-prueba) corren el
 # último backend de main con TODAS las comprobaciones de GitHub en verde. Lógica y pruebas: scripts/render-al-dia.mjs y
 # tests/render-al-dia.test.mjs. Guía para la responsable: docs/backend/GUIA_RENDER_DESPLIEGUE_EN_VERDE.md.
 #
-# Solo lectura: GET /salud de Render (público) y la API de GitHub con el token automático de Actions. Sin secretos de
+# Servidores: la lista SERVICIOS del programa o, si existe, la variable CE_RENDER_URLS del repositorio en GitHub (Settings →
+# Secrets and variables → Actions → Variables; lista COMPLETA, separada por comas; no es un secreto).
+#
+# Solo lectura: GET /salud y /salud/lista de Render (públicos) y la API de GitHub con el token automático de Actions. Sin secretos de
 # Render ni Deploy Hook. Si Render no responde, no dice su commit («desconocido») o está atrás de un commit en verde de
-# hace más de 3 horas, el trabajo termina en rojo y GitHub avisa por correo.
+# hace más de 3 horas, o si la base no responde, el trabajo termina en rojo y GitHub avisa por correo.
 # ESPERADO: hasta que Render despliegue por primera vez una versión con /salud.commit (este PR), el flujo falla con
 # «desconocido». Se arregla con «Deploy latest commit» en Render (paso 3 de la guía).
 #
@@ -32,6 +35,7 @@ jobs:
       - name: ¿Render corre el último backend en verde de main?
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CE_RENDER_URLS: ${{ vars.CE_RENDER_URLS }}
         run: node scripts/render-al-dia.mjs
   mantener-encendido:
     runs-on: ubuntu-latest

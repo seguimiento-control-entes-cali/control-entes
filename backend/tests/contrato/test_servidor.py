@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+import uvicorn
 
 from control_entes import servidor
 from control_entes.core.config import ErrorConfiguracion
@@ -203,3 +204,21 @@ def test_un_proceso_que_muere_se_repone_y_el_servidor_sigue_atendiendo(tmp_path:
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, check=False)  # noqa: S607
             p.terminate()
             p.wait(30)
+
+
+@pytest.mark.parametrize("confianza", ["*", "10.0.0.1, *", "0.0.0.0/0", "::/0"])
+def test_nadie_inventa_su_direccion_aunque_el_entorno_confie_en_todos(
+    monkeypatch: pytest.MonkeyPatch, confianza: str
+) -> None:
+    """H-12: con ``*`` uvicorn toma la primera dirección de X-Forwarded-For, la que escribe el cliente."""
+    recibido: dict[str, object] = {}
+    monkeypatch.setattr(uvicorn, "run", lambda _app, **opciones: recibido.update(opciones))
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", confianza)
+    assert servidor.servir(1, host="127.0.0.1", puerto=1) == 0
+    assert recibido["forwarded_allow_ips"] == "127.0.0.1,::1"
+
+
+def test_la_direccion_de_un_proxy_propio_se_respeta(monkeypatch: pytest.MonkeyPatch) -> None:
+    for valor in ("", "10.0.0.1", "172.17.0.0/16"):
+        assert servidor.confianza_de_uvicorn({"FORWARDED_ALLOW_IPS": valor}) is None  # la lee uvicorn, como siempre
+    assert servidor.confianza_de_uvicorn({}) is None

@@ -13,8 +13,9 @@ import httpx2
 import pytest
 import yaml
 
-from control_entes.core.auth_config import REF_PROYECTO_PRODUCCION, ConfigAuth
+from control_entes.core.auth_config import ConfigAuth
 from control_entes.core.config import Config, ErrorConfiguracion
+from control_entes.core.destino_bd import REF_PROYECTO_PRODUCCION
 from control_entes.core.sesion import TokenInvalido
 from control_entes.core.supabase_auth import crear_verificador
 from tests.carga import ejecutar, escenario, servidor_local
@@ -72,13 +73,22 @@ def test_jwks_local_se_acepta_con_el_proyecto_de_prueba() -> None:
     ],
 )
 def test_jwks_local_con_produccion_no_arranca(env: dict[str, str]) -> None:
-    with pytest.raises(ErrorConfiguracion, match="CE_AUTH_JWKS_URL"):
+    with pytest.raises(ErrorConfiguracion):  # desde el entorno, el cruce de proyectos ya detiene el arranque (H-3)
         _auth(CE_AUTH_JWKS_URL=JWKS_LOCAL, **env)
+    # y esta segunda guarda sigue puesta, para una Config armada a mano
+    config = Config(
+        entorno="produccion" if env.get("CE_ENTORNO") == "produccion" else "prueba",
+        origenes_permitidos=(),
+        supabase_url=env["CE_SUPABASE_URL"],
+        bd_url=env.get("CE_BD_URL", ""),
+    )
+    with pytest.raises(ErrorConfiguracion, match="CE_AUTH_JWKS_URL"):
+        ConfigAuth.desde_entorno({"CE_AUTH_MODO": "jwks", "CE_AUTH_JWKS_URL": JWKS_LOCAL}, config)
 
 
 def test_produccion_con_su_propio_jwks_sigue_funcionando() -> None:
     """La guarda nueva no rompe la configuración normal de producción (JWKS https de su propio proyecto)."""
-    c = _auth(CE_SUPABASE_URL=URL_PROD)
+    c = _auth(CE_SUPABASE_URL=URL_PROD, CE_ENTORNO="produccion", CE_ORIGENES_PERMITIDOS="https://app.ejemplo.test")
     assert c.jwks_url == f"{URL_PROD}/auth/v1/.well-known/jwks.json"
 
 

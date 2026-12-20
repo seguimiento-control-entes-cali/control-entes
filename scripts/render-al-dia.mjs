@@ -1,7 +1,7 @@
-// AD-62 / L-63: comprueba a diario que el servidor de preproducción en Render corre el último backend de `main` que
+// AD-62 / L-63 / H-8: comprueba a diario que cada servidor de Render de la lista corre el último backend de `main` que
 // pasó TODAS las comprobaciones de GitHub. Lo ejecuta .github/workflows/render-al-dia.yml; también a mano:
 //   node scripts/render-al-dia.mjs
-// Solo lectura: GET /salud del servidor (público) y la API de GitHub (con GITHUB_TOKEN si existe; el repositorio es
+// Solo lectura: GET /salud y /salud/lista de cada servidor (públicos) y la API de GitHub (con GITHUB_TOKEN si existe; el repositorio es
 // público). No usa secretos de Render ni toca su panel.
 //
 // Pasos:
@@ -15,16 +15,22 @@
 //      commit lleva más de 3 horas en verde, falla con un mensaje claro; si lleva menos, solo avisa (puede estar
 //      desplegando).
 //
-// Variables (todas opcionales): CE_RENDER_URL (por defecto el servidor de prueba), GITHUB_REPOSITORY, GITHUB_TOKEN,
+//   4. Revisa en GET /salud/lista que la base responda: /salud no la mira y Render mostraría «vivo» con la base caída.
+// Se revisan todos los servidores aunque uno falle; si alguno falla, termina en rojo.
+//
+// Variables (todas opcionales): CE_RENDER_URLS (lista COMPLETA de servidores, separados por comas; por defecto, SERVICIOS), GITHUB_REPOSITORY, GITHUB_TOKEN,
 // CE_RENDER_HORAS_MAX (por defecto 3).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const RENDER_URL = 'https://control-entes-backend-prueba.onrender.com';
+// Al crear el servicio de la base real se agrega aquí su dirección (o en la variable CE_RENDER_URLS de GitHub)
+export const SERVICIOS = ['https://control-entes-backend-prueba.onrender.com'];
 export const REPO = 'seguimiento-control-entes-cali/control-entes';
 export const CONCLUSIONES_BUENAS = new Set(['success', 'skipped', 'neutral']);
 const RE_SHA = /^[0-9a-f]{7,40}$/;
 const RE_URL = /^https:\/\/[a-z0-9.-]+$/;
+// Un servicio gratuito dormido tarda cerca de un minuto en despertar (https://render.com/docs/free)
+const ESPERA_MS = 90_000;
 const RE_REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 /** Error que se muestra tal cual a la persona (en español). */
@@ -34,7 +40,7 @@ export class FallaRender extends Error {}
 async function pedirJson(fetchFn, url, opciones, queFalla) {
   let r;
   try {
-    r = await fetchFn(url, opciones);
+    r = await fetchFn(url, { ...opciones, signal: AbortSignal.timeout(ESPERA_MS) });
   } catch (e) {
     throw new FallaRender(`${queFalla}: no respondió (${e.message})`);
   }
@@ -72,6 +78,30 @@ export async function commitDeRender(urlBase, { fetchFn = fetch, intentos = 3, e
     }
   }
   throw ultimo;
+}
+
+/** Paso 4: la base responde (GET /salud/lista). Lanza FallaRender si no. */
+export async function revisarBase(urlBase, { fetchFn = fetch, intentos = 3, esperar = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      const lista = await pedirJson(fetchFn, `${urlBase}/salud/lista`, { headers: { accept: 'application/json' } }, 'Base del servidor (GET /salud/lista)');
+      if (lista?.estado !== 'lista' || lista?.base !== 'ok')
+        throw new FallaRender(`Base del servidor (GET /salud/lista): no está lista (${JSON.stringify(lista).slice(0, 120)}); revisar CE_BD_URL en Render`);
+      return;
+    } catch (e) {
+      if (!/no respondió|respondió \d/.test(e.message) || i >= intentos) throw e;
+      await esperar(30_000);
+    }
+  }
+}
+
+/** Servidores por revisar: los de CE_RENDER_URLS o, si está vacía, SERVICIOS. Sin repetir. */
+export function leerServicios(env) {
+  const texto = (env.CE_RENDER_URLS || '').trim();
+  const lista = texto ? texto.split(',').map(u => u.trim().replace(/\/+$/, '')).filter(Boolean) : SERVICIOS;
+  for (const u of lista) if (!RE_URL.test(u)) throw new FallaRender(`Dirección de Render no válida: ${u}`);
+  if (!lista.length) throw new FallaRender('CE_RENDER_URLS no trae ninguna dirección');
+  return [...new Set(lista)];
 }
 
 /** Cliente mínimo de la API de GitHub (solo GET). */
@@ -146,15 +176,31 @@ export async function ejecutar(env, { fetchFn = fetch, log = console.log, error 
   const token = (env.GITHUB_TOKEN || '').trim();
   const sinToken = t => (token ? String(t).split(token).join('***') : String(t));
   try {
-    const urlBase = (env.CE_RENDER_URL || RENDER_URL).trim().replace(/\/+$/, '');
+    const servicios = leerServicios(env);
     const horasMax = Number(env.CE_RENDER_HORAS_MAX || 3);
     if (!(horasMax > 0)) throw new FallaRender('CE_RENDER_HORAS_MAX debe ser un número mayor que 0');
     const gh = clienteGitHub({ repo: (env.GITHUB_REPOSITORY || REPO).trim(), token, fetchFn });
-    const commitRender = await commitDeRender(urlBase, { fetchFn, ...(esperar ? { esperar } : {}) });
+    const opciones = { fetchFn, ...(esperar ? { esperar } : {}) };
     const objetivo = await ultimoBackendEnVerde(gh);
-    const r = await comprobar({ gh, commitRender, objetivo, ahora, horasMax });
-    (r.codigo ? error : log)(r.mensaje);
-    return r.codigo;
+    let codigo = 0;
+    for (const urlBase of servicios) {
+      const nombre = `[${new URL(urlBase).hostname}]`;
+      const revisiones = [
+        async () => comprobar({ gh, commitRender: await commitDeRender(urlBase, opciones), objetivo, ahora, horasMax }),
+        async () => (await revisarBase(urlBase, opciones), { codigo: 0, mensaje: 'La base responde.' })
+      ];
+      for (const revisar of revisiones) {
+        try {
+          const r = await revisar();
+          (r.codigo ? error : log)(nombre, r.mensaje);
+          codigo ||= r.codigo;
+        } catch (e) {
+          error(nombre, 'La comprobación falló:', sinToken(e.message));
+          codigo = 1;
+        }
+      }
+    }
+    return codigo;
   } catch (e) {
     error('La comprobación de Render falló:', sinToken(e.message));
     return 1;
