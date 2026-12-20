@@ -62,7 +62,9 @@ describe('Revisión por roles del 20-dic-2026', () => {
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
     await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
     const aviso = await screen.findByText(/requerimientos? abiertos? de 2026/);
-    expect(aviso.closest('#avisoOtrasVigencias')?.textContent).toMatch(/Hay \d+ requerimientos? abiertos? de 2026/);
+    expect(aviso.closest('#avisoOtrasVigencias')?.textContent).toMatch(
+      /Hay \d+ requerimientos? abiertos? de 2026/
+    );
     const selector = screen.getByLabelText('Vigencia') as HTMLSelectElement;
     expect(selector.value).toBe('2027');
     fireEvent.click(screen.getByRole('button', { name: 'Ver vigencia 2026' }));
@@ -87,11 +89,14 @@ describe('Revisión por roles del 20-dic-2026', () => {
     await entrar('admin.demo@cali.gov.co');
     fireEvent.click(menu().getByRole('link', { name: /Cargar respuesta ORFEO/ }));
     await screen.findByRole('heading', { name: 'Registrar respuesta ORFEO' });
-    const boton = () => screen.getByRole('button', { name: /Guardar y marcar en verde/ }) as HTMLButtonElement;
+    const boton = () =>
+      screen.getByRole('button', { name: /Guardar y marcar en verde/ }) as HTMLButtonElement;
     // Antes de guardar se ve qué radicado se cierra
     const sel = screen.getByLabelText('Requerimiento pendiente') as HTMLSelectElement;
     const radicado = sel.selectedOptions[0]?.textContent?.split(' · ')[0] ?? '';
-    expect(document.getElementById('cCaso')?.textContent).toContain('Se cerrará el requerimiento ' + radicado);
+    expect(document.getElementById('cCaso')?.textContent).toContain(
+      'Se cerrará el requerimiento ' + radicado
+    );
     expect(boton().disabled).toBe(false);
     escribir('Buscar caso', '2026EE999999');
     expect(screen.getByText(/^0 de \d+ caso\(s\)$/)).toBeTruthy();

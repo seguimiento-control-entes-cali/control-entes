@@ -221,9 +221,7 @@ export function PantallaCumplimiento() {
                     <PildoraSemaforo s={o.sem} />
                   </td>
                   <td className="right mono">{o.tar ? o.ret.toFixed(1).replace('.', ',') + ' d' : '—'}</td>
-                  <td className="right mono muted">
-                    {aniosColumnas.map(a => o.y[a] ?? 0).join(' / ')}
-                  </td>
+                  <td className="right mono muted">{aniosColumnas.map(a => o.y[a] ?? 0).join(' / ')}</td>
                 </tr>
               ))
             ) : (

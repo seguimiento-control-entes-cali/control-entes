@@ -147,7 +147,8 @@ describe('Modal: ¿Salir sin guardar? (falla 7 de la revisión por roles del 20-
     );
     return alCerrar;
   };
-  const escribir = () => fireEvent.change(screen.getByLabelText('Asunto'), { target: { value: 'A medio escribir' } });
+  const escribir = () =>
+    fireEvent.change(screen.getByLabelText('Asunto'), { target: { value: 'A medio escribir' } });
 
   it('sin nada escrito, Escape, la × y tocar afuera cierran de una vez', () => {
     const alCerrar = montar();

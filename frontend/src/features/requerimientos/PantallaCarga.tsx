@@ -8,7 +8,13 @@ import { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
-import { casoACerrar, coincideCaso, orfeoRepetido, textoDias, validarCarga } from '../../dominio/requerimientos';
+import {
+  casoACerrar,
+  coincideCaso,
+  orfeoRepetido,
+  textoDias,
+  validarCarga
+} from '../../dominio/requerimientos';
 import { Aviso, Icono, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 import { useAbiertosTodasLasVigencias } from './comun';
@@ -22,7 +28,8 @@ export function PantallaCarga() {
   const estado = useLocation().state as { id?: string; orfeo?: string; fecha?: string } | null;
   const llegada = estado?.id ?? null;
   const abiertos = useMemo(
-    () => vivos.filter(r => r.estado === 'abierto').sort((a, b) => a.dias - b.dias || b.vigencia - a.vigencia),
+    () =>
+      vivos.filter(r => r.estado === 'abierto').sort((a, b) => a.dias - b.dias || b.vigencia - a.vigencia),
     [vivos]
   );
   const hoy = fechaColombia(new Date());
@@ -152,8 +159,9 @@ export function PantallaCarga() {
         <div className="hint" id="cCaso" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
           {actual ? (
             <>
-              Se cerrará el requerimiento <b className="mono">{actual.radicado}</b> · {actual.ente_s || actual.ente_n}{' '}
-              · {actual.dep_n} · vigencia {actual.vigencia} · {textoDias(actual.dias).toLowerCase()}
+              Se cerrará el requerimiento <b className="mono">{actual.radicado}</b> ·{' '}
+              {actual.ente_s || actual.ente_n} · {actual.dep_n} · vigencia {actual.vigencia} ·{' '}
+              {textoDias(actual.dias).toLowerCase()}
             </>
           ) : (
             <>Ningún requerimiento elegido: ajuste la búsqueda para encontrar el caso que va a cerrar.</>

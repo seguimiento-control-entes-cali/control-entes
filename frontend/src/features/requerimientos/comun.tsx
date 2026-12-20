@@ -3,7 +3,12 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { fechaColombia } from '../../dominio/fechas';
-import { decorar, vigenciasSelector, type Requerimiento, type RequerimientoVivo } from '../../dominio/requerimientos';
+import {
+  decorar,
+  vigenciasSelector,
+  type Requerimiento,
+  type RequerimientoVivo
+} from '../../dominio/requerimientos';
 import { ETIQUETA_SEMAFORO, type Semaforo } from '../../dominio/semaforo';
 import { anioActual, vigenciasAbiertos, vigenciasDeDatos } from '../../dominio/vigencias';
 import { Icono } from '../../shared/ui';
@@ -77,7 +82,10 @@ export function useRequerimientosVivos() {
     queryFn: () => requerimientos.lista(vigencia)
   });
   const { decorarTodos, cargando, ...resto } = useDecoracion();
-  const vivos = useMemo<RequerimientoVivo[]>(() => decorarTodos(lista.data ?? []), [lista.data, decorarTodos]);
+  const vivos = useMemo<RequerimientoVivo[]>(
+    () => decorarTodos(lista.data ?? []),
+    [lista.data, decorarTodos]
+  );
   return {
     vigencia,
     vivos,
@@ -86,6 +94,13 @@ export function useRequerimientosVivos() {
     error: lista.error as Error | null
   };
 }
+
+/** Une las listas de cada vigencia (función fija: así useQueries solo la recalcula cuando cambia alguna lista). */
+const unirListas = (rs: readonly { data?: Requerimiento[]; isPending: boolean; error: Error | null }[]) => ({
+  filas: rs.flatMap(r => r.data ?? []),
+  pendiente: rs.some(r => r.isPending),
+  error: rs.find(r => r.error)?.error ?? null
+});
 
 /**
  * Requerimientos de TODAS las vigencias recientes (el año en curso y los cinco anteriores, `vigenciasAbiertos`), con
@@ -97,15 +112,11 @@ export function useAbiertosTodasLasVigencias() {
   const { requerimientos } = useDatos();
   const anios = useMemo(() => vigenciasAbiertos(), []);
   const listas = useQueries({
-    queries: anios.map(v => ({ queryKey: ['requerimientos', v], queryFn: () => requerimientos.lista(v) }))
+    queries: anios.map(v => ({ queryKey: ['requerimientos', v], queryFn: () => requerimientos.lista(v) })),
+    combine: unirListas
   });
   const { decorarTodos, cargando, ...resto } = useDecoracion();
-  const datos = listas.map(l => l.data);
-  const vivos = useMemo<RequerimientoVivo[]>(
-    () => decorarTodos(datos.flatMap(d => d ?? [])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cambia cuando cambia alguna de las listas
-    [decorarTodos, ...datos]
-  );
+  const vivos = useMemo<RequerimientoVivo[]>(() => decorarTodos(listas.filas), [listas.filas, decorarTodos]);
   const porVigencia = useMemo(() => {
     const m = new Map<number, number>();
     for (const r of vivos) if (r.estado === 'abierto') m.set(r.vigencia, (m.get(r.vigencia) ?? 0) + 1);
@@ -115,8 +126,8 @@ export function useAbiertosTodasLasVigencias() {
     vivos,
     porVigencia,
     ...resto,
-    cargando: listas.some(l => l.isPending) || cargando,
-    error: (listas.find(l => l.error)?.error ?? null) as Error | null
+    cargando: listas.pendiente || cargando,
+    error: listas.error
   };
 }
 

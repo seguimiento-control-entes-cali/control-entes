@@ -44,4 +44,18 @@ No probado: importar Excel completo, exportar, proyectar respuesta, prórrogas, 
 
 ## Estado
 
-(Se completa al cerrar la rama `fix/fallas-revision-20dic`.)
+Rama `fix/fallas-revision-20dic` (sin validar todavía por otro agente). Las fallas 1, 6, 8 y 10 (planes) y las
+descargas las trabaja otro agente en otras ramas.
+
+| Falla | Estado en esta rama | Dónde |
+|---|---|---|
+| 2 | Corregida: si la búsqueda no encuentra nada, no hay caso elegido, la lista dice «Ningún caso coincide» y el botón queda apagado; antes de guardar se lee «Se cerrará el requerimiento …» con ente, dependencia, vigencia y días | `casoACerrar` en `dominio/requerimientos.ts`; `PantallaCarga.tsx` |
+| 3 | Corregida: Alertas y Cargar respuesta ORFEO muestran los abiertos del año en curso y los cinco anteriores (ya no muestran el selector de vigencia); Tablero y Requerimientos avisan «Hay N requerimientos abiertos de 2026» con el botón «Ver vigencia 2026»; el selector agrega toda vigencia con abiertos. La base no filtra por año: la app pide la lista por vigencia (`.eq(vigencia, …)` en `datos/supabase/index.ts`, `GET /requerimientos?vigencia=` en el backend), así que se consulta cada año (misma caché) | `useAbiertosTodasLasVigencias` y `AvisoAbiertosOtrasVigencias` en `features/requerimientos/comun.tsx` |
+| 4 | Corregida: las vigencias salen de los datos más el año en curso de Colombia, en un solo lugar (`dominio/vigencias.ts`); por defecto, la más reciente con datos. Cambiados: Centro de mando, Expediente, Histórico, Cumplimiento (selector y columnas por año), Informe (selector, periodo, narrativa, registro y fuente), WhatsApp, Actividad y el subtítulo del menú del Histórico | `dominio/vigencias.ts` y las pantallas citadas |
+| 5 | Corregida: la página solo se recarga sola si no se pierde nada (nada escrito ni elegido en un campo y ninguna ventana abierta) y además acaba de abrirse (primer minuto, cuando ocurría la doble recarga) o está oculta; en cualquier otro caso queda el aviso «Actualizar ahora» | `shared/lib/escritura.ts`, `app/arranque.ts`, `features/navegacion/version-nueva.tsx` |
+| 7 | Corregida (protección general): con algo escrito en una ventana, Escape, la × y tocar afuera preguntan «¿Salir sin guardar?» («Seguir editando» / «Salir sin guardar»). Los botones propios de cada ventana no cambian. Sin `beforeunload` (preguntaría también después de guardar) | `shared/ui/superpuestos.tsx` |
+| 9 | Parcial: en «Nuevo requerimiento» el ente y la dependencia empiezan en «Seleccione…» (el enlace parte de su dependencia) y sin elegir no se guarda. Corregir un requerimiento mal registrado desde la app: pendiente | `PantallaRequerimientos.tsx`; robot E2E ajustado (`tests/e2e/app-real/robot.mjs`) |
+| 13 | Corregida: en el celular los filtros tienen un ancho mínimo (dos por fila), el botón Cerrar queda solo con el ícono y la fecha límite aparece debajo del estado | `src/css/14-planes-de-mejoramiento.css`, `PantallaRequerimientos.tsx` |
+| 14 | Corregida: las filas de Requerimientos se recorren con Tab y se abren con Enter o espacio | `PantallaRequerimientos.tsx` |
+| 11, 12, 15 | Pendientes (no se tocaron) | — |
+| A, B, C | Pendientes: preguntas para Erika | — |

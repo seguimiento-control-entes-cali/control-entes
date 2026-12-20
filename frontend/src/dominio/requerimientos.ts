@@ -175,8 +175,10 @@ export const coincideCaso = (r: RequerimientoVivo, q: string) => {
  * Si la búsqueda no deja ninguno visible, NINGUNO (antes se tomaba el primero de todos y se cerraba un caso que no
  * estaba a la vista: revisión por roles del 20-dic-2026, falla 2).
  */
-export const casoACerrar = <T extends { id: string }>(visibles: readonly T[], elegido: string | null): T | undefined =>
-  visibles.find(r => r.id === elegido) ?? visibles[0];
+export const casoACerrar = <T extends { id: string }>(
+  visibles: readonly T[],
+  elegido: string | null
+): T | undefined => visibles.find(r => r.id === elegido) ?? visibles[0];
 
 /**
  * Vistas que muestran el selector de vigencia de la barra superior (VISTAS_CON_VIGENCIA de la 2.x, sin «carga» ni
