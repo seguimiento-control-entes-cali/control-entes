@@ -136,9 +136,10 @@ describe('guarda de la construcción · reglas', () => {
 
   it('publicar.yml no pone la marca y rechaza todo lo que no sea https://<proyecto>.supabase.co', () => {
     expect(publicar).not.toContain('VITE_SUPABASE_LOCAL');
-    const regla = /\[\[ "\$VITE_SUPABASE_URL" =~ (\S+) \]\] \|\| \{ [^\n]*exit 1; \}/.exec(publicar);
-    expect(regla, 'falta la regla').not.toBeNull();
-    const re = new RegExp(regla![1]!);
+    const [regla = '', patron = ''] =
+      /\[\[ "\$VITE_SUPABASE_URL" =~ (\S+) \]\] \|\| \{ [^\n]*exit 1; \}/.exec(publicar) ?? [];
+    expect(regla, 'falta la regla').not.toBe('');
+    const re = new RegExp(patron);
     expect(re.test(PROD)).toBe(true);
     for (const u of [
       '',
@@ -151,7 +152,7 @@ describe('guarda de la construcción · reglas', () => {
     ])
       expect(re.test(u), u).toBe(false);
     // Antes de construir
-    expect(publicar.indexOf(regla![0])).toBeLessThan(publicar.indexOf('npm run build'));
+    expect(publicar.indexOf(regla)).toBeLessThan(publicar.indexOf('npm run build'));
   });
 
   it('el script del ensayo local usa los mismos proyectos que la guarda', () => {
