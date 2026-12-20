@@ -86,7 +86,7 @@ empaquetada (**por verificar**).
   que adaptarlo.
 - **Bloqueo para B1 (hallazgo C-2 de la auditoría del expediente): la 3.0 no arranca con una dirección propia.** La
   variante institucional exige que `VITE_SUPABASE_URL` tenga la forma exacta `https://<20 letras o números>.supabase.co` y,
-  si no, lanza `ErrorEntorno` («VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co») antes de mostrar la pantalla
+  si no, lanza `ErrorEntorno` («VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co…»; aparte solo admite `http://127.0.0.1:<puerto>`, para pruebas) antes de mostrar la pantalla
   de ingreso (`frontend/src/config/entorno.ts`). Un Supabase autoalojado en un dominio de la Alcaldía (por ejemplo
   `https://api.<algo>.cali.gov.co`) **no pasa esa comprobación**. La misma regla está en `scripts/mantener-activo.mjs`
   y `scripts/copia-externa.mjs` (la copia externa fallaría). La 2.6.2, ya retirada, sí aceptaba cualquier `https`. **Cambio de código necesario (no hecho):** aceptar una lista de dominios permitidos fijada al

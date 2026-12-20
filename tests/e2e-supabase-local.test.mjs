@@ -13,7 +13,7 @@ import {
 } from './e2e/app-real/comun.mjs';
 import { revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
 import { APARTE, FUNCIONES, NO_SE_INSTALAN, PUERTOS, URL_LOCAL, archivosConSecretos, claveAlAzar, enFalso, planDeInstalacion } from './e2e/app-real/supabase-local.mjs';
-import { CADENA, DOMINIOS, contarCortados, enDns, reglas } from './e2e/app-real/cortafuegos.mjs';
+import { CADENA, CORTADOS_EN_DNS, DOMINIOS, contarCortados, enDns, reglas } from './e2e/app-real/cortafuegos.mjs';
 import { clasificar } from './e2e/app-real/trafico.mjs';
 import { revisarSalida } from '../scripts/ensayo-conexion-local.mjs';
 
@@ -123,8 +123,11 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // 9. Cortafuegos: DNS exacto (udp y tcp) y SNI de los dos dominios; la cuenta exige que estén todas las reglas
 assert.strictEqual(enDns('supabase.co'), '08737570616261736502636f00');
 const textos = reglas().map(r => r.join(' '));
-for (const d of DOMINIOS) {
+assert.deepStrictEqual(DOMINIOS, ['supabase.co', 'onrender.com']);
+assert.ok(CORTADOS_EN_DNS.includes('pooler.supabase.com'), 'la base real también se alcanza por su pooler');
+for (const d of CORTADOS_EN_DNS)
   for (const p of ['udp', 'tcp']) assert.ok(textos.some(t => t.startsWith(`-p ${p} --dport 53 `) && t.includes(enDns(d)) && t.endsWith('DROP')));
+for (const d of DOMINIOS) {
   assert.ok(textos.some(t => t.startsWith('-p tcp --dport 443 ') && t.includes(`--string ${d} -j DROP`)));
 }
 assert.ok(textos.findIndex(t => t.includes('supabase.com')) < textos.findIndex(t => t.includes('--string supabase.co ')));
@@ -132,7 +135,7 @@ const fila = (p, t) => `${String(p).padStart(8)}      100 ${t}       udp  --  * 
 const listado = (cuentas, quitar = 0) =>
   [`Chain ${CADENA} (2 references)`, ...reglas().slice(quitar).map((r, i) => fila(cuentas[i] ?? 0, r.at(-1)))].join('\n');
 assert.strictEqual(contarCortados(listado([])), 0);
-assert.strictEqual(contarCortados(listado([2, 0, 0, 1, 7])), 3, 'lo que pasa (supabase.com) no cuenta');
+assert.strictEqual(contarCortados(listado([2, 0, 0, 0, 0, 1, 7])), 3, 'lo que pasa (supabase.com) no cuenta');
 assert.throws(() => contarCortados(listado([], 1)), /reglas/);
 
 // 10. Los scripts se niegan a correr donde no deben
@@ -149,7 +152,7 @@ assert.ok(r.status === 1 && /Solo corre en GitHub Actions/.test(r.stderr));
 const flujo = leer('.github/workflows/e2e-app-real-local.yml');
 const ordenes = flujo.replace(/^\s*#.*$/gm, '');
 assert.match(ordenes, /\non:\n {2}workflow_dispatch:\n(?: {4}.*\n)+\n*permissions:\n {2}contents: read\n/);
-assert.doesNotMatch(ordenes, /secrets\.|pull_request|schedule:|\bpush:/);
+assert.ok(!/secrets\.|pull_request|schedule:|\bpush:/.test(ordenes), 'el flujo solo corre a mano y sin secretos');
 for (const t of [REF_PRODUCCION, REF_PRUEBA, 'onrender.com:']) assert.ok(!ordenes.includes(t), t);
 for (const [, accion] of ordenes.matchAll(/uses: (\S+)/g)) assert.match(accion, /@[0-9a-f]{40}$/);
 assert.match(ordenes, /SUPABASE_CLI_SHA256: '[0-9a-f]{64}'/);

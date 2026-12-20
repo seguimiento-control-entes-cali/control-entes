@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 
 export const CADENA = 'CE-SIN-REALES';
 export const DOMINIOS = ['supabase.co', 'onrender.com'];
+/** El pooler de los proyectos reales (PostgreSQL, puertos 5432 y 6543) vive en *.pooler.supabase.com: se corta su DNS. */
+export const CORTADOS_EN_DNS = [...DOMINIOS, 'pooler.supabase.com'];
 /** Nombre como viaja en una consulta DNS (largo + texto por cada parte, y un cero al final), en hexadecimal. */
 export const enDns = d => d.split('.').map(p => Buffer.from([p.length]).toString('hex') + Buffer.from(p).toString('hex')).join('') + '00';
 
@@ -21,7 +23,7 @@ export const enDns = d => d.split('.').map(p => Buffer.from([p.length]).toString
 export function reglas() {
   const texto = (t, o = '--string') => ['-m', 'string', '--algo', 'bm', '--icase', o, t];
   const r = [];
-  for (const d of DOMINIOS)
+  for (const d of CORTADOS_EN_DNS)
     for (const p of ['udp', 'tcp']) r.push(['-p', p, '--dport', '53', ...texto(`|${enDns(d)}|`, '--hex-string'), '-j', 'DROP']);
   r.push(['-p', 'tcp', '--dport', '443', ...texto('supabase.com'), '-j', 'RETURN']);
   for (const d of DOMINIOS) r.push(['-p', 'tcp', '--dport', '443', ...texto(d), '-j', 'DROP']);
@@ -45,7 +47,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
 async function cortaDns() {
   const r = new dns.Resolver({ timeout: 1500, tries: 1 });
-  for (const d of DOMINIOS) {
+  for (const d of CORTADOS_EN_DNS) {
     const antes = cortados();
     const codigo = await r.resolve4('cortafuegos-de-prueba.' + d).then(() => 'RESPONDIÓ', e => e.code);
     exigir(codigo !== 'RESPONDIÓ' && codigo !== 'ENOTFOUND', `El DNS respondió por *.${d} (${codigo}): el cortafuegos no corta.`);
@@ -98,7 +100,7 @@ async function poner() {
   for (const t of tablas) ipt(t, '-Z', CADENA);
   await espera(8000); // más que el siguiente reintento de TCP: si la prueba dejó algo vivo, se ve aquí y no al final
   exigir(cortados() === 0, 'La prueba del cortafuegos dejó intentos propios en curso: el contador no arranca en cero.');
-  console.log(`Cortafuegos puesto y probado: ${DOMINIOS.map(d => '*.' + d).join(' y ')} cortados en DNS y TLS (equipo y contenedores); contador en 0.`);
+  console.log(`Cortafuegos puesto y probado: ${DOMINIOS.map(d => '*.' + d).join(' y ')} cortados en DNS y TLS, y el pooler real en DNS (equipo y contenedores); contador en 0.`);
 }
 
 async function comprobar(contenedor) {
@@ -107,7 +109,7 @@ async function comprobar(contenedor) {
     for (const c of ['OUTPUT', 'FORWARD'])
       exigir(ipt(t, '-S', c).split('\n').find(l => l.startsWith('-A')) === `-A ${c} -j ${CADENA}`, `${t}: la cadena ya no es la primera de ${c}.`);
   if (n) for (const t of tablas) console.log(ipt(t, '-L', CADENA, '-v', '-x', '-n')); // qué regla: DNS o TLS, y qué dominio
-  exigir(n === 0, `Hubo ${n} paquetes cortados hacia ${DOMINIOS.join(' u ')}: algo intentó hablar con un servidor real.`);
+  exigir(n === 0, `Hubo ${n} paquetes cortados hacia ${CORTADOS_EN_DNS.join(', ')}: algo intentó hablar con un servidor real.`);
   // El cero solo vale si la regla sigue viva: se repite el intento, también desde un contenedor
   await cortaDns();
   if (contenedor) {
@@ -116,7 +118,7 @@ async function comprobar(contenedor) {
     exigir(!r.error && ![125, 126, 127].includes(r.status), `No se pudo probar desde ${contenedor}: ${(r.stderr || '').trim().slice(0, 200)}`);
     exigir(r.status !== 0 && cortados() > antes, `El intento desde ${contenedor} no se cortó o no se contó.`);
   }
-  console.log(`0 intentos de hablar con ${DOMINIOS.map(d => '*.' + d).join(' o ')} en toda la corrida; el cortafuegos sigue cortando${contenedor ? ` (probado también desde ${contenedor})` : ''}.`);
+  console.log(`0 intentos de hablar con ${CORTADOS_EN_DNS.map(d => '*.' + d).join(', ')} en toda la corrida; el cortafuegos sigue cortando${contenedor ? ` (probado también desde ${contenedor})` : ''}.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

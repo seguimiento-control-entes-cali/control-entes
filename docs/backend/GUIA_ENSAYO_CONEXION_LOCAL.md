@@ -230,4 +230,5 @@ temporizadores. **Por verificar** en Firefox y Safari; si cortaran las peticione
 tardara más de 3 segundos, podría quedar un aviso falso.
 
 La prueba de humo con servidor simulado cubre ahora el 304 y la recarga con peticiones en curso, sin la base.
-**Por verificar:** repetir la corrida completa contra `control-entes-prueba` con esta corrección.
+Con esta corrección, la corrida completa contra una Supabase local dio 13 de 13 (ejecución 50642449108,
+[E2E_SUPABASE_LOCAL.md](E2E_SUPABASE_LOCAL.md) §4). **Por verificar:** repetirla contra `control-entes-prueba`.
