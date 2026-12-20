@@ -12,6 +12,9 @@ revisar la base usa la sesión de cada cuenta, así que las reglas RLS aplican i
   detiene antes de abrir el navegador.
 - La 3.0 se construye en el runner con `VITE_SUPABASE_URL` de prueba y **sin** `VITE_BACKEND_URL`, así que va
   directo a Supabase (`frontend/src/config/entorno.ts`). Se sirve en `http://127.0.0.1:5190/` con `vite preview`.
+- Opción **«con_backend»** (apagada por defecto): los mismos casos, más tres, con la 3.0 conectada al backend propio
+  encendido dentro del runner. Demuestra por dónde pasaron los datos y ensaya la vuelta atrás. Está explicada en
+  [GUIA_ENSAYO_CONEXION_LOCAL.md](GUIA_ENSAYO_CONEXION_LOCAL.md) §9.
 
 ## 1. Qué prueba cada caso
 
@@ -55,6 +58,11 @@ ingreso quede bloqueado. Siempre vuelve a activar la cuenta, así queda como est
 Actualización (validador, 19-dic-2026): el #232 ya está unido (main `b2b047b`) y esta rama lo trae. Como el robot
 construye la 3.0 desde la rama, el caso 6 ya usa «desactivar» de la función. Falta comprobar en la primera corrida
 real que la función `gestion-cuentas` desplegada en prueba tenga esa acción (ver §6).
+
+Con la función del PR #240, el caso comprueba además que las dos acciones queden en `cuentas_eventos` («desactivar» y
+«activar», hechas por la cuenta del Super administrador) y que el aviso no diga «no quedó anotada». Los nombres que esa
+función guarda distinto (`preparar`, `activar_invitar` y `clave_temporal`, con el real en `detalle.operacion`) no los usa
+el robot.
 
 ## 2. Cómo se corre
 
@@ -121,6 +129,9 @@ Todo lo que crea lleva la marca «E2E <fecha> <hora> #<corrida>».
 - **No se borra nunca:** `audit_log`, porque la cadena de auditoría no se rompe. Crece con cada cambio del robot
   (directorio, requerimiento, plan, hallazgo, acción, prórroga, perfiles; cuántas filas por corrida: por verificar en
   la primera corrida real).
+- **Con «con_backend»:** lo mismo, más un segundo cambio de la fila de Secretaría de Turismo en el directorio (el que se
+  guarda con el backend apagado), con su registro de auditoría. El aviso «volvió a Supabase» que la 3.0 mandaría a
+  `eventos_sistema` en la vuelta atrás se intercepta en el navegador: no llega a la base.
 - **Sesiones:** al terminar, el robot cierra la sesión de cada cuenta ficticia (`/auth/v1/logout`), para que no
   se acumulen sesiones vivas en `auth.sessions`.
 

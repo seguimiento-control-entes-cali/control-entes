@@ -125,3 +125,81 @@ falla queda apagado 5 min en esa pestaña (`interruptor.ts:39`). La medida real:
 - No publica ni cambia `configuracion.json`; no pone `backendUrl` en la 3.0 de producción.
 - No usa la base de producción ni cuentas reales.
 - No reemplaza el backend de producción: ese es otro servicio, con su propio «sí» (diagnóstico §5 (b)).
+
+## 9. El mismo ensayo, automático (robot en GitHub Actions)
+
+El robot de la app real ([PRUEBAS_APP_REAL.md](PRUEBAS_APP_REAL.md)) tiene una opción **«con_backend»**, apagada por
+defecto. Con ella, la 3.0 se construye con la dirección de un backend que se enciende **dentro del mismo runner** con el
+código de la rama, y hace los mismos casos con los 4 grupos en `completo`. No usa ni cambia Render, no publica nada y no
+necesita a Erika. La corrida de lunes a viernes sigue sin backend.
+
+### 9.1 Cómo se lanza
+
+Actions → «Pruebas de la app real (E2E)» → Run workflow → rama → marcar **«Con el backend propio…»** (`con_backend`) y
+dejar **sin** marcar `solo_preparar`. Por la API: `POST /repos/<repositorio>/actions/workflows/e2e-app-real.yml/dispatches`
+con `{"ref":"<rama>","inputs":{"solo_preparar":"false","con_backend":"true"}}`.
+
+- Antes: que nadie más use `control-entes-prueba` (por ejemplo, una prueba de carga). El flujo solo evita cruzarse
+  consigo mismo (`concurrency`).
+- Con `solo_preparar` **y** `con_backend` se ensaya todo el montaje **sin la base ni secretos**: construcción, humo con
+  servidor y base simulados, y arranque y apagado del backend real sin base.
+
+### 9.2 Cómo arranca el backend (`tests/e2e/app-real/backend-local.mjs`)
+
+| Variable | Valor | De dónde |
+|---|---|---|
+| `CE_ENTORNO` / `CE_AUTH_MODO` | `prueba` / `jwks` | fijas |
+| `CE_SUPABASE_URL`, `CE_SUPABASE_CLAVE_PUBLICABLE` | `control-entes-prueba` | variable pública existente |
+| `CE_BD_URL` | secreto existente `CE_PRUEBA_BD_URL` (rol `ce_app`) | [GUIA_PRUEBA_REAL_B41.md](GUIA_PRUEBA_REAL_B41.md) |
+| `CE_ALMACEN_MODO`, `CE_FUNCIONES_MODO` | `supabase` | fijas |
+| `CE_ORIGENES_PERMITIDOS` | `http://127.0.0.1:5190` | la 3.0 local |
+| `CE_GRUPOS_API` | los 4 grupos en `completo` | fija |
+
+- Guardas antes de arrancar: la cadena debe ser de `ce_app` en `control-entes-prueba`, por el pooler en modo
+  transacción y con cifrado; si nombra producción (también escrita con `%`), se detiene. Nunca se muestra, y la
+  contraseña se oculta aparte en el registro de GitHub. El backend no hereda los secretos del robot.
+- Al arrancar se comprueba: `/salud/lista` con base `ok`, los 4 grupos en el interruptor, CORS solo para la 3.0 local y
+  401 sin sesión.
+
+### 9.3 Cómo se demuestra que los datos pasaron por el backend
+
+Que los casos salgan bien no lo demuestra: si el backend falla, la 3.0 sigue por Supabase sin que se note
+(`frontend/src/datos/api/combinar.ts`). Por eso se anota cada petición que hace el **navegador**
+(`tests/e2e/app-real/trafico.mjs`) y la corrida **falla** si ocurre cualquiera de estas cosas:
+
+1. alguno de los 10 módulos no tiene al menos una lectura correcta por `/api/v1`, o alguna de las 5 cuentas no leyó nada
+   por el backend;
+2. falta por el backend alguna escritura ensayada: cargar Excel, guardar en el Directorio, crear y cerrar un
+   requerimiento con PDF, registrar y resolver una prórroga, cargar el plan firmado, registrar la suscripción, y
+   desactivar y activar una cuenta;
+3. hay **una sola** petición de datos directa a Supabase (también si aún no tiene respuesta), un aviso «vuelve a
+   Supabase directo», o una petición a otro proyecto de Supabase (producción, por ejemplo) o a Render;
+4. el backend responde algo distinto de éxito, salvo 403 al **leer** (es la regla de permisos del rol; el resumen dice
+   qué cuenta y qué ruta, para revisarlo);
+5. el registro del propio servidor cuenta menos respuestas que el navegador, o trae errores no controlados.
+
+Van directo a Supabase **a propósito** y no cuentan como falla: el ingreso (`/auth/v1`), el perfil propio y el registro
+del ingreso (`identidad`, `frontend/src/datos/api/interruptor.ts`) y abrir un enlace firmado ya entregado.
+
+El resumen de la corrida trae la tabla de peticiones por módulo y método; `trafico.json`, en el artefacto, trae el
+detalle sin datos personales ni identificadores.
+
+### 9.4 Casos que agrega
+
+| Caso | Qué hace |
+|---|---|
+| 8. Los 10 módulos | El Super administrador abre 8 pantallas que, juntas, leen los 10 módulos, y pulsa «Verificar integridad» en Auditoría («Cadena íntegra.») |
+| 9. Por dónde pasaron los datos | Las reglas de 9.3 sobre todo lo ocurrido desde el primer ingreso |
+| 10. Vuelta atrás (B-55) | Con la pestaña abierta se **detiene el proceso** del backend. Sin recargar, se abren las mismas 8 pantallas por Supabase, se guarda en el Directorio, y la cuenta de enlace sigue leyendo. El resumen compara cuánto tardó cada pantalla antes y después |
+
+### 9.5 Lo que NO ensaya
+
+- Quitar un grupo del interruptor con el backend **vivo** (la 3.0 lo relee cada 60 s): aquí se apaga el proceso entero.
+- Un backend **colgado** que no responde ni rechaza la conexión; la espera máxima la cubren las pruebas de
+  `frontend/src/datos/api/`.
+- Que el backend caiga justo mientras se guarda algo (la 3.0 avisa que no pudo confirmar): solo pruebas unitarias.
+- Importar planes, papelera y reportar avances (parte de B-52). La formulación del plan que usa el caso 5 la prepara el
+  robot por la API de Supabase, no por el backend.
+- El service worker: el navegador del robot lo bloquea (`serviceWorkers: 'block'` en `robot.mjs`) para ver todas las
+  peticiones. Que no guarde las respuestas del backend no se prueba aquí.
+- Rendimiento: el backend y el navegador comparten un runner; los tiempos no son los de Render.
