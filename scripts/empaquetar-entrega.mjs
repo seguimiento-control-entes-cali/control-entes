@@ -488,7 +488,7 @@ export const DOC_SECRETOS = {
     GITHUB_TOKEN: ['Permiso de cada ejecución (publicar la imagen en ghcr.io)', 'Sí', 'GitHub lo entrega solo'],
     SUPABASE_SERVICE_ROLE_KEY: ['Copia externa semanal: descargar los datos', 'Sí', 'Administrador del repositorio (Settings → Secrets → Actions)'],
     RESPALDO_CLAVE_CIFRADO: ['Copia externa semanal: frase de cifrado (20 caracteres o más)', 'Sí', 'Administrador del repositorio'],
-    CE_PRUEBA_BD_URL: ['Pruebas reales y de carga del backend contra la base de prueba (rol ce_app)', 'Sí', 'Administrador del repositorio'],
+    CE_PRUEBA_BD_URL: ['Pruebas reales y de carga del backend, y robot de la app con backend, contra la base de prueba (rol ce_app)', 'Sí', 'Administrador del repositorio'],
     CE_E2E_CLAVE_ADMIN: ['Robot E2E de la app real: contraseña de la cuenta ficticia e2e.admin (Super administrador)', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
     CE_E2E_TOTP_ADMIN: ['Robot E2E: semilla TOTP del segundo factor de e2e.admin', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
     CE_E2E_CLAVE_ALCALDE: ['Robot E2E: contraseña de la cuenta ficticia e2e.alcalde', 'Sí', 'Administrador del repositorio (solo cuentas ficticias de control-entes-prueba; docs/backend/PRUEBAS_APP_REAL.md)'],
