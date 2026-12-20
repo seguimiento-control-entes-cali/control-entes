@@ -1,4 +1,6 @@
-"""Encender, apagar y ver los grupos del monitor (B-53). Es la ÚNICA forma de encender un grupo con el monitor activo.
+"""Encender, apagar y ver los grupos del monitor (B-53).
+
+Donde no hay consola (Render), se enciende con ``CE_MONITOR_ENCENDIDO_EL`` (core/monitor.py).
 
 Uso, en el servidor y con la misma variable ``CE_MONITOR_DIRECTORIO`` del backend::
 

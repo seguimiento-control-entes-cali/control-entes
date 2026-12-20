@@ -44,6 +44,7 @@ from control_entes.core.contexto_bd import (
     ErrorContextoBd,
     verificar_estado_limpio,
 )
+from control_entes.core.destino_bd import leer_destino
 from control_entes.core.errores import Codigo, respuesta_problema
 from control_entes.core.registro import registrar
 
@@ -97,6 +98,11 @@ async def crear_pool(
     async def al_devolver(conexion: asyncpg.Connection[asyncpg.Record]) -> None:
         await _al_devolver(conexion, rol_de_conexion)
 
+    # H-7: sin sslmode, asyncpg usa «prefer», que acepta seguir sin cifrar si el servidor lo pide
+    destino = leer_destino(dsn)
+    if destino.cifrado_desactivado:  # Config.desde_entorno ya lo rechaza; una cadena pasada a mano no pasa por ahí
+        raise ConexionNoPermitida("La conexión a la base debe ir cifrada (sslmode=require).")
+    exigir_cifrado = not destino.local and not destino.sslmode
     registrar(logging.INFO, "bd_pool_abriendo", min=min_size, max=max_size)
     pool = await asyncpg.create_pool(
         dsn,
@@ -104,6 +110,7 @@ async def crear_pool(
         max_size=max_size,
         max_inactive_connection_lifetime=segundos_de_inactividad,
         statement_cache_size=0,
+        ssl="require" if exigir_cifrado else None,
         server_settings={"application_name": NOMBRE_DE_APLICACION},
         init=inicializar,
         reset=al_devolver,

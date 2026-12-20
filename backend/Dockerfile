@@ -32,11 +32,15 @@ RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 ce \
-    && useradd --system --uid 10001 --gid ce --no-create-home --shell /usr/sbin/nologin ce
+    && useradd --system --uid 10001 --gid ce --no-create-home --shell /usr/sbin/nologin ce \
+    && install -d -o ce -g ce -m 0700 /var/lib/control-entes-monitor
 COPY --from=construccion --chown=ce:ce /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    CE_MONITOR_DIRECTORIO=/var/lib/control-entes-monitor
+# Carpeta del monitor (B-53): solo se usa con CE_MONITOR_MODO=encendido. Sin un disco montado ahí se borra en cada
+# reinicio y todo queda apagado hasta una orden nueva (CE_MONITOR_ENCENDIDO_EL): no hace falta consola ni root.
 USER ce
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

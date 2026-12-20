@@ -80,11 +80,8 @@ jobs:
             # B-50: dirección del backend; vacía o ausente (hoy) = backend desactivado y la 3.0 igual que antes. Los
             # módulos se encienden en tiempo de ejecución desde el backend (DISENO_BACKEND §25), no desde aquí.
             export VITE_BACKEND_URL="$(node -p "require('../configuracion.json').backendUrl || ''")"
-            case "$VITE_BACKEND_URL" in
-              "") ;;
-              https://*) ;;
-              *) echo "configuracion.json: backendUrl debe empezar por https:// (o quedar vacío): no se publica"; exit 1 ;;
-            esac
+            # H-9: si hay dirección, debe estar bien escrita y el servidor debe responder y dar permiso (CORS) a este sitio
+            node ../scripts/comprobar-backend.mjs
           fi
           npm run build
           rm -rf ../dist/institucional/v3

@@ -27,7 +27,7 @@ const VARIANTES: readonly VarianteEntorno[] = ['institucional', 'demo', 'privada
 
 /**
  * Dirección del backend válida o vacía. Un valor mal escrito NO detiene la app: deja el backend desactivado (la
- * publicación lo rechaza antes, en publicar.yml). Sin usuario, contraseña, parámetros ni fragmento.
+ * construcción y la publicación lo rechazan antes: guarda-construccion.ts y scripts/comprobar-backend.mjs). Sin usuario, contraseña, parámetros ni fragmento.
  */
 export function leerBackendUrl(valor: string | undefined): string {
   const v = (valor || '').trim().replace(/\/+$/, '');

@@ -33,6 +33,7 @@ PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas q
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
 PRUEBAS.push('render-al-dia.test.mjs'); // AD-62: Render corre el último backend de main con todas las comprobaciones en verde (sin red)
+PRUEBAS.push('comprobar-backend.test.mjs'); // H-9: si hay backendUrl, se comprueban la dirección, el CORS y el interruptor antes de publicar (sin internet)
 PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo de agentes del registro, con registros ficticios (roles, modelos, corte de hora, excluidos)
 PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
 PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)

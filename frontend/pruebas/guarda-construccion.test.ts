@@ -6,11 +6,13 @@ import configVite from '../vite.config.ts?raw';
 import {
   archivosConProduccion,
   guardaConstruccion,
+  MARCA_BACKEND_PRUEBA,
   REF_PRODUCCION,
   REF_PRUEBA,
   revisarCombinacion,
   usaBasePrueba
 } from '../guarda-construccion';
+import autorizados from '../backends-autorizados.json';
 import scriptEnsayo from '../../scripts/ensayo-conexion-local.mjs?raw';
 import publicar from '../../.github/workflows/publicar.yml?raw';
 import { leerEntorno } from '../src/config/entorno';
@@ -38,15 +40,18 @@ describe('guarda de la construcción · reglas', () => {
     expect(e[0]).toMatch(/PRUEBA.*PRODUCCIÓN/);
   });
 
-  it('producción sin backend (hoy) o con otro backend https: se construye', () => {
+  it('producción sin backend (hoy) o con un backend propio de la lista: se construye', () => {
     expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD })).toEqual([]);
     expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: '' })).toEqual([]);
     expect(
-      revisarCombinacion({
-        ...base,
-        VITE_SUPABASE_URL: PROD,
-        VITE_BACKEND_URL: 'https://control-entes-backend.onrender.com'
-      })
+      revisarCombinacion(
+        {
+          ...base,
+          VITE_SUPABASE_URL: PROD,
+          VITE_BACKEND_URL: ' https://Control-entes-backend.onrender.com/ '
+        },
+        ['https://control-entes-backend.onrender.com']
+      )
     ).toEqual([]);
   });
 
@@ -81,12 +86,49 @@ describe('guarda de la construcción · reglas', () => {
         ...base,
         VITE_SUPABASE_URL: PRUEBA,
         VITE_BACKEND_URL: 'https://otro.ejemplo.org/?http://127.0.0.1:8000'
-      })
-    ).toHaveLength(1);
+      }).join()
+    ).toMatch(/solo se usa el backend de prueba/);
     // Los espacios alrededor no cambian la regla
     expect(
       revisarCombinacion({ ...base, VITE_SUPABASE_URL: PRUEBA, VITE_BACKEND_URL: ' http://127.0.0.1:8000 ' })
     ).toEqual([]);
+  });
+
+  it('producción con un servidor que no está en la lista cerrada: falla (H-15)', () => {
+    const propio = 'https://control-entes-backend.onrender.com';
+    for (const ajena of [
+      propio + '.ejemplo.org',
+      propio + '/otra',
+      propio + ':8443',
+      'https://control-entes-backend-x1y2.onrender.com',
+      'http://127.0.0.1:8000'
+    ])
+      expect(
+        revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: ajena }, [propio]).join(),
+        ajena
+      ).toMatch(/backends-autorizados/);
+    // La lista de hoy está vacía: con la base real no se construye con ningún servidor
+    expect(revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: propio })).toHaveLength(
+      autorizados.produccion.length ? 0 : 1
+    );
+    for (const d of autorizados.produccion as string[]) {
+      expect(d).toMatch(/^https:\/\/[a-z0-9.-]+$/);
+      expect(d).not.toContain(MARCA_BACKEND_PRUEBA);
+    }
+  });
+
+  it('una dirección del backend mal escrita no se construye (H-9): la app la ignoraría sin avisar', () => {
+    for (const mala of [
+      'control-entes-backend.onrender.com',
+      'http://control-entes-backend.onrender.com',
+      'https:/control-entes-backend.onrender.com',
+      'https://u:clave@control-entes-backend.onrender.com',
+      'https://control-entes-backend.onrender.com?x=1'
+    ]) {
+      const e = revisarCombinacion({ ...base, VITE_SUPABASE_URL: PROD, VITE_BACKEND_URL: mala });
+      expect(e.join(), mala).toMatch(/VITE_BACKEND_URL está mal escrita/);
+      expect(e.join()).not.toContain('clave');
+    }
   });
 
   it('mayúsculas y espacios no la burlan; la demo nunca usa backend', () => {

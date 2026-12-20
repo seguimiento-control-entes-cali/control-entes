@@ -2,6 +2,8 @@
 // Siempre con la 2.x institucional, la 3.0 institucional en /v3/ (la misma base que la 2.x) y la app de prueba
 // (demo, datos ficticios) en /prueba/. Solo hace eso:
 //   1. revisa que main local esté igual a origin/main y sin cambios pendientes (publica lo que ya pasó por PR);
+//      y, si configuracion.json trae `backendUrl`, que ese servidor responda, dé permiso (CORS) al sitio publicado y tenga
+//      interruptor (comprobar-backend.mjs); una dirección mal escrita detiene la publicación. Sin ella no cambia nada;
 //   2. lanza la tarea y espera a que termine;
 //   3. comprueba en el sitio en línea la versión (package.json), la caché del service worker (public/sw.js) y /v3/;
 //   4. pide cada archivo que citan las páginas publicadas (2.x y 3.0) y revisa que ninguno falte (404) y que la 3.0
@@ -10,6 +12,7 @@
 //   node scripts/publicar-pages.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { comprobarConfiguracion, leerConfiguracion, resumen } from './comprobar-backend.mjs';
 
 const REPO = 'seguimiento-control-entes-cali/control-entes';
 const WORKFLOW = 'publicar.yml';
@@ -28,6 +31,12 @@ const local = git('rev-parse', 'main');
 const remoto = git('rev-parse', 'origin/main');
 if (local !== remoto)
   falla(`main local (${local.slice(0, 7)}) no es igual a origin/main (${remoto.slice(0, 7)}).`);
+
+try {
+  console.log(resumen(await comprobarConfiguracion(leerConfiguracion())));
+} catch (e) {
+  falla(e.message);
+}
 
 const cred = execFileSync('git', ['credential', 'fill'], {
   input: 'protocol=https\nhost=github.com\n\n',

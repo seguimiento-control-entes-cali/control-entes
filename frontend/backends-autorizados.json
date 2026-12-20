@@ -1,0 +1,4 @@
+{
+  "leame": "H-15: servidores propios que la 3.0 publicada puede usar. La sesión de cada usuario viaja a esta dirección: agregue solo la que el panel de Render muestra en el servicio propio (si el nombre ya estaba tomado, Render da otra). Sin barra final. Con la lista vacia no se publica ningun servidor.",
+  "produccion": []
+}
