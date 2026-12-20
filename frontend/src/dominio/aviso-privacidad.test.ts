@@ -55,7 +55,8 @@ describe('aviso de privacidad', () => {
     const a = avisoPrivacidad(COMPLETOS) as AvisoPrivacidad;
     expect(a.secciones.map(s => s.titulo)).toEqual([
       'Responsable del tratamiento',
-      'Qué datos tratamos',
+      'Datos de quien usa la aplicación',
+      'Datos de otras personas',
       'Para qué',
       'Sus derechos',
       'Cómo ejercerlos',
@@ -66,7 +67,7 @@ describe('aviso de privacidad', () => {
     const t = textoDe(a);
     expect(t).toContain('mailto:' + COMPLETOS.correo);
     expect(t).toContain(COMPLETOS.politica);
-    // Lo que la base y Supabase Auth guardan de cada persona (AVISO_DE_PRIVACIDAD.md §5): si falta uno, el aviso miente
+    // Lo que la base y Supabase Auth guardan de cada persona (AVISO_DE_PRIVACIDAD.md §5): no debe faltar ninguno
     for (const dato of [
       'nombre, correo institucional',
       'contraseña',

@@ -31,15 +31,16 @@ La tabla del §4 muestra cómo el texto del §2 cumple cada elemento.
 > aplicación: Oficina de la Secretaría Privada y Despacho del Alcalde. Correo para asuntos de datos personales:
 > erika.torres@cali.gov.co.
 >
-> **Qué datos tratamos.** De los servidores públicos y contratistas que usan la aplicación: nombre, correo institucional
-> (@cali.gov.co), rol, dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan, la clave de la
-> verificación en dos pasos; además, el registro de sus ingresos (fecha y hora, dirección IP, que es el número de la
-> conexión a internet, y navegador), de los archivos que descargan, de las acciones que realizan (auditoría) y de los
-> errores de la aplicación mientras la usan. De los titulares de dependencias y del gabinete: nombre, cargo, correo y número de celular
-> institucional o de contacto. De quienes firman los planes de mejoramiento y de los responsables de sus acciones:
-> nombre y cargo. De los titulares de los entes de control: nombre y cargo. Los documentos y textos de los
-> requerimientos y de los planes pueden contener datos de otras personas cuando el ente de control o la dependencia los
-> incluye.
+> **Datos de quien usa la aplicación.** De los servidores públicos y contratistas que la usan: nombre, correo
+> institucional (@cali.gov.co), rol, dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan,
+> la clave de la verificación en dos pasos. También queda el registro de sus ingresos (fecha y hora, navegador y dirección
+> IP, que es el número de la conexión a internet), de los archivos que descargan, de las acciones que realizan (auditoría)
+> y de los errores de la aplicación mientras la usan.
+>
+> **Datos de otras personas.** De los titulares de dependencias y del gabinete: nombre, cargo, correo y número de celular
+> institucional o de contacto. De quienes firman los planes de mejoramiento y de los responsables de sus acciones: nombre
+> y cargo. De los titulares de los entes de control: nombre y cargo. Los documentos y textos de los requerimientos y de
+> los planes pueden contener datos de otras personas cuando el ente de control o la dependencia los incluye.
 >
 > **Para qué.** Para registrar, asignar, hacer seguimiento y responder los requerimientos de los entes de control y los
 > planes de mejoramiento de la Alcaldía; avisar a los responsables (correo y WhatsApp) sobre vencimientos; controlar el
@@ -78,7 +79,7 @@ Dice «según el caso» porque de quien solo usa la aplicación no se guardan ca
 | Elemento | Dónde está en el texto del §2 | Estado |
 | --- | --- | --- |
 | 1. Responsable y datos de contacto | «Responsable del tratamiento» | Completo; el correo es provisional |
-| 2. Tratamiento y finalidad | «Qué datos tratamos» y «Para qué» | Completo; finalidades por confirmar con DATIC |
+| 2. Tratamiento y finalidad | «Datos de quien usa la aplicación», «Datos de otras personas» y «Para qué» | Completo; finalidades por confirmar con DATIC |
 | 3. Derechos del titular | «Sus derechos» | Completo (Ley 1581, art. 8) |
 | 4. Mecanismos para conocer la política | «Política de tratamiento» | Completo: enlaza la página oficial; versión y acto que adopta la política, por verificar |
 | Datos sensibles (facultativo) | «Datos sensibles» | La app no los pide; por verificar si aparecen en PDF o textos libres (`docs/LEY_1581_README.md`, punto P16) |

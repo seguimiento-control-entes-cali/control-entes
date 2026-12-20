@@ -56,17 +56,23 @@ export function avisoPrivacidad(datos: DatosAviso = DATOS_AVISO): AvisoPrivacida
         ]
       },
       {
-        titulo: 'Qué datos tratamos',
+        titulo: 'Datos de quien usa la aplicación',
         partes: [
-          'De los servidores públicos y contratistas que usan la aplicación: nombre, correo institucional ' +
-            '(@cali.gov.co), rol, dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan, ' +
-            'la clave de la verificación en dos pasos; además, el registro de sus ingresos (fecha y hora, dirección ' +
-            'IP, que es el número de la conexión a internet, y navegador), de los archivos que descargan, de las ' +
-            'acciones que realizan (auditoría) y de los errores de la aplicación mientras la usan. De los titulares de dependencias y del gabinete: nombre, cargo, ' +
-            'correo y número de celular institucional o de contacto. De quienes firman los planes de mejoramiento ' +
-            'y de los responsables de sus acciones: nombre y cargo. De los titulares de los entes de control: ' +
-            'nombre y cargo. Los documentos y textos de los requerimientos y de los planes pueden contener datos ' +
-            'de otras personas cuando el ente de control o la dependencia los incluye.'
+          'De los servidores públicos y contratistas que la usan: nombre, correo institucional (@cali.gov.co), rol, ' +
+            'dependencia, contraseña (se guarda protegida: nadie puede leerla) y, si la activan, la clave de la ' +
+            'verificación en dos pasos. También queda el registro de sus ingresos (fecha y hora, navegador y ' +
+            'dirección IP, que es el número de la conexión a internet), de los archivos que descargan, de las ' +
+            'acciones que realizan (auditoría) y de los errores de la aplicación mientras la usan.'
+        ]
+      },
+      {
+        titulo: 'Datos de otras personas',
+        partes: [
+          'De los titulares de dependencias y del gabinete: nombre, cargo, correo y número de celular ' +
+            'institucional o de contacto. De quienes firman los planes de mejoramiento y de los responsables de ' +
+            'sus acciones: nombre y cargo. De los titulares de los entes de control: nombre y cargo. Los ' +
+            'documentos y textos de los requerimientos y de los planes pueden contener datos de otras personas ' +
+            'cuando el ente de control o la dependencia los incluye.'
         ]
       },
       {
@@ -74,8 +80,9 @@ export function avisoPrivacidad(datos: DatosAviso = DATOS_AVISO): AvisoPrivacida
         partes: [
           'Para registrar, asignar, hacer seguimiento y responder los requerimientos de los entes de control y los ' +
             'planes de mejoramiento de la Alcaldía; avisar a los responsables (correo y WhatsApp) sobre ' +
-            'vencimientos; controlar el acceso por rol y dependencia y proteger las cuentas; dejar constancia verificable de quién hizo ' +
-            'qué (auditoría); generar informes de gestión y conservar los documentos según las normas de archivo.'
+            'vencimientos; controlar el acceso por rol y dependencia y proteger las cuentas; dejar constancia ' +
+            'verificable de quién hizo qué (auditoría); generar informes de gestión y conservar los documentos ' +
+            'según las normas de archivo.'
         ]
       },
       {
