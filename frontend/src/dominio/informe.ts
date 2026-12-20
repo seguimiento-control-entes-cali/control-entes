@@ -5,6 +5,7 @@ import type { Notificacion } from './actividad';
 import { porcentaje1, type SemaforoHistorico } from './cumplimiento';
 import { NIVELES_PRINCIPALES, nombreCorto } from './directorio';
 import { estadisticas, MESES, type EstadisticasDependencia } from './expediente';
+import { textoVigencias, vigenciasDeDatos } from './vigencias';
 import { PILDORA_OPORTUNIDAD, type RadicadoHistorico } from './historico';
 
 const PRINCIPAL: readonly string[] = NIVELES_PRINCIPALES;
@@ -162,11 +163,18 @@ export function modeloInforme(
   };
 }
 
-/** narrative de la 2.x: los párrafos del resumen ejecutivo. */
-export function narrativa(m: ModeloInforme, vig: string): string[] {
+/**
+ * narrative de la 2.x: los párrafos del resumen ejecutivo. `vigs`: las vigencias del histórico (por defecto, las de las
+ * filas del informe); en la 2.x decía «2024, 2025 y 2026» escrito a mano.
+ */
+export function narrativa(
+  m: ModeloInforme,
+  vig: string,
+  vigs: readonly number[] = vigenciasDeDatos(m.rows.map(r => r.v))
+): string[] {
   const s = m.st,
     out: string[] = [],
-    per = vig === 'todas' ? 'las vigencias 2024, 2025 y 2026' : 'la vigencia ' + vig,
+    per = vig === 'todas' ? 'las vigencias ' + textoVigencias(vigs) : 'la vigencia ' + vig,
     who = m.org || 'las dependencias del Distrito';
   out.push(
     `En ${per} se evaluaron ${nf(s.ev)} requerimientos de entes de control atendidos por ${who}. De ellos, ${nf(s.ok)} (${porcentaje1(s.ev ? s.ok / s.ev : 0)}) se respondieron dentro del término, ${nf(s.tar)} (${porcentaje1(s.ev ? s.tar / s.ev : 0)}) fuera del término y ${nf(s.sin)} (${porcentaje1(s.ev ? s.sin / s.ev : 0)}) permanecen sin respuesta registrada y con el término vencido. La tasa de incumplimiento es ${porcentaje1(s.tasa)}, que corresponde a semáforo ${textoSemaforo(s.sem).toLowerCase()}.`
@@ -200,8 +208,9 @@ export function narrativa(m: ModeloInforme, vig: string): string[] {
 export const textoHuella = (rows: readonly RadicadoHistorico[]) =>
   rows.map(r => [r.v, r.rad ?? '', r.org, r.opo, r.fmax ?? '', r.fresp ?? ''].join('|')).join('\n');
 
-/** Vigencias tal como se registran en la tabla informes (logInforme). */
-export const vigenciasRegistro = (vig: string) => (vig === 'todas' ? '2024, 2025, 2026' : String(vig));
+/** Vigencias tal como se registran en la tabla informes (logInforme): «2024, 2025, 2026» o la elegida. */
+export const vigenciasRegistro = (vig: string, vigs: readonly number[]) =>
+  vig === 'todas' ? [...vigs].sort((a, b) => a - b).join(', ') : String(vig);
 
 /** Nombre del PDF (rpPdf): Informe_Ejecutivo_Cumplimiento_<corte>[_<dependencia>]. */
 export const nombrePdf = (corte: string, org: string) =>

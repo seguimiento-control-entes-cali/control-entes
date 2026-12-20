@@ -20,7 +20,13 @@ import {
 } from '../../dominio/requerimientos';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
-import { PildoraSemaforo, PUEDE_CERRAR, PUEDE_REGISTRAR, useRequerimientosVivos } from './comun';
+import {
+  AvisoAbiertosOtrasVigencias,
+  PildoraSemaforo,
+  PUEDE_CERRAR,
+  PUEDE_REGISTRAR,
+  useRequerimientosVivos
+} from './comun';
 
 const activos = <T extends { activo?: boolean }>(l: readonly T[]) => l.filter(x => x.activo !== false);
 
@@ -386,6 +392,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const cerrar = (r: RequerimientoVivo) => ir('/carga', { state: { id: r.id } });
   return (
     <>
+      <AvisoAbiertosOtrasVigencias />
       <div className="toolbar">
         <div className="grow">
           <Icono nombre="fa-magnifying-glass" />

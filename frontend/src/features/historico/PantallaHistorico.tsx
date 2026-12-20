@@ -20,6 +20,7 @@ import {
 } from '../../dominio/historico';
 import { Aviso, Boton, Icono, Modal } from '../../shared/ui';
 import { descargarCsv } from '../../shared/lib';
+import { vigenciasConActual } from '../../dominio/vigencias';
 import { useDatos } from '../sesion/contexto';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
@@ -46,6 +47,8 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
   const lista = useMemo(() => filtrarHistorico(propias, f), [propias, f]);
   const entes = useMemo(() => [...new Set(propias.map(r => r.ente))].sort(), [propias]);
   const orgs = useMemo(() => [...new Set(propias.map(r => r.org))].sort(), [propias]);
+  // Vigencias del histórico más el año en curso (sin años escritos a mano)
+  const anios = useMemo(() => vigenciasConActual((datos.data?.filas ?? []).map(r => r.v)), [datos.data]);
 
   if (datos.isPending || deps.isPending) return <p className="cargando">Cargando el histórico…</p>;
   if (datos.isError) return <Aviso>No se pudo cargar el histórico: {(datos.error as Error).message}</Aviso>;
@@ -81,7 +84,7 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
         </div>
         <select aria-label="Vigencia" value={f.vig} onChange={e => cambiar('vig', e.target.value)}>
           <option value="todas">Todas las vigencias</option>
-          {[2026, 2025, 2024].map(y => (
+          {anios.map(y => (
             <option key={y} value={String(y)}>
               {y}
             </option>

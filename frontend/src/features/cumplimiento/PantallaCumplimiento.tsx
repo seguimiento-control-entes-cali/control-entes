@@ -18,6 +18,7 @@ import {
 import { formatoCorto, pildoraDe } from '../../dominio/historico';
 import { Aviso, Boton, Icono, Kpi, Modal } from '../../shared/ui';
 import { descargarCsv } from '../../shared/lib';
+import { vigenciasConActual, vigenciasDeDatos } from '../../dominio/vigencias';
 import { useDatos } from '../sesion/contexto';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
@@ -49,6 +50,11 @@ export function PantallaCumplimiento() {
     [datos.data, vig, niv, orden]
   );
   const t = useMemo(() => totalesCumplimiento(lista), [lista]);
+  // Sin años escritos a mano: el selector, con las vigencias del histórico más el año en curso; las columnas por año,
+  // con las vigencias que traen datos (de menor a mayor)
+  const vigsDatos = useMemo(() => vigenciasDeDatos((datos.data?.filas ?? []).map(r => r.v)), [datos.data]);
+  const anios = useMemo(() => vigenciasConActual(vigsDatos), [vigsDatos]);
+  const aniosColumnas = useMemo(() => [...vigsDatos].reverse(), [vigsDatos]);
 
   if (datos.isPending) return <p className="cargando">Cargando el cumplimiento…</p>;
   if (datos.isError) return <Aviso>No se pudo cargar el histórico: {(datos.error as Error).message}</Aviso>;
@@ -60,7 +66,7 @@ export function PantallaCumplimiento() {
     <>
       <div className="toolbar">
         <select aria-label="Vigencia" value={vig} onChange={e => setVig(e.target.value)}>
-          {['todas', '2026', '2025', '2024'].map(y => (
+          {['todas', ...anios.map(String)].map(y => (
             <option key={y} value={y}>
               {y === 'todas' ? 'Todas las vigencias' : 'Vigencia ' + y}
             </option>
@@ -173,7 +179,7 @@ export function PantallaCumplimiento() {
                 Retraso prom.
               </th>
               <th scope="col" className="right">
-                2024 / 2025 / 2026
+                {aniosColumnas.join(' / ')}
               </th>
             </tr>
           </thead>
@@ -216,7 +222,7 @@ export function PantallaCumplimiento() {
                   </td>
                   <td className="right mono">{o.tar ? o.ret.toFixed(1).replace('.', ',') + ' d' : '—'}</td>
                   <td className="right mono muted">
-                    {o.y[2024]} / {o.y[2025]} / {o.y[2026]}
+                    {aniosColumnas.map(a => o.y[a] ?? 0).join(' / ')}
                   </td>
                 </tr>
               ))

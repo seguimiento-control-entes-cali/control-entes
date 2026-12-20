@@ -33,6 +33,7 @@ import { descargarCsv } from '../../shared/lib';
 import { Aviso, Icono, useAvisos } from '../../shared/ui';
 import { SeccionPlanesInforme } from '../planes/ResumenPlanes';
 import { useDatos } from '../sesion/contexto';
+import { rangoVigencias, vigenciasConActual, vigenciasDeDatos } from '../../dominio/vigencias';
 import escudo from '../../../../src/assets/escudo.png';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
@@ -267,6 +268,9 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
     [todas, propia]
   );
   const org = propia ?? orgElegida;
+  // Vigencias de los datos (sin años escritos a mano): las del informe y las del selector (más el año en curso)
+  const vigsDatos = useMemo(() => vigenciasDeDatos(visibles.map(r => r.v)), [visibles]);
+  const opcionesVig = useMemo(() => vigenciasConActual(todas.map(r => r.v)), [todas]);
   const m = useMemo(
     () => modeloInforme(visibles, corte, { vig, org }, notifs.data ?? []),
     [visibles, corte, vig, org, notifs.data]
@@ -294,14 +298,14 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
     dos(ahora.getMinutes());
   const s = m.st,
     who = m.org || 'Todas las dependencias',
-    per = vig === 'todas' ? '2024 - 2026' : vig;
+    per = vig === 'todas' ? rangoVigencias(vigsDatos) : vig;
   const nCasos = m.org ? 5 : 6;
 
   const pdf = async () => {
     try {
       await actividad.registrarInforme({
         alcance: m.org || 'Todas las dependencias',
-        vigencias: vigenciasRegistro(vig),
+        vigencias: vigenciasRegistro(vig, vigsDatos),
         corte,
         n: m.rows.length,
         huella
@@ -326,7 +330,7 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
       <div className="toolbar no-print">
         <select id="rpVig" aria-label="Vigencia" value={vig} onChange={e => setVig(e.target.value)}>
           <option value="todas">Todas las vigencias</option>
-          {[2026, 2025, 2024].map(y => (
+          {opcionesVig.map(y => (
             <option key={y} value={String(y)}>
               Vigencia {y}
             </option>
@@ -409,7 +413,7 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
             <Kpi l="Sin respuesta" v={nf(s.sin)} c="#b83a4b" />
             <Kpi l="Incumplimiento" v={porcentaje1(s.tasa)} c={colorTasa(s.sem)} />
           </div>
-          {narrativa(m, vig).map((p, i) => (
+          {narrativa(m, vig, vigsDatos).map((p, i) => (
             <p key={i}>{p}</p>
           ))}
         </div>
@@ -591,8 +595,8 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
           <h2>Metodología y notas</h2>
           <ul className="rsmall" style={{ margin: 0, paddingLeft: 16, lineHeight: 1.55 }}>
             <li>
-              Fuente: Control de Requerimientos de Entes de Control (Excel consolidados 2024-2026). Corte de
-              datos: {formatoCorto(m.corte)}.
+              Fuente: Control de Requerimientos de Entes de Control (Excel consolidados{' '}
+              {rangoVigencias(vigsDatos, '-')}). Corte de datos: {formatoCorto(m.corte)}.
             </li>
             <li>
               Respuesta tardía: la fecha de respuesta es posterior a la fecha máxima del requerimiento. Los

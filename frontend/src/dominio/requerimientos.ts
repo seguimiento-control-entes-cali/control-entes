@@ -170,8 +170,19 @@ export const coincideCaso = (r: RequerimientoVivo, q: string) => {
   return !t || [r.radicado, r.ente_n, r.ente_s, r.dep_n, r.asunto].some(v => normalizarTexto(v).includes(t));
 };
 
-/** Vistas que muestran el selector de vigencia de la barra superior (VISTAS_CON_VIGENCIA de la 2.x). */
-export const VISTAS_CON_VIGENCIA = ['tablero', 'requerimientos', 'carga', 'alertas', 'reportes'] as const;
+/**
+ * Caso que se cierra en «Cargar respuesta ORFEO»: el elegido si está entre los visibles; si no, el primero visible.
+ * Si la búsqueda no deja ninguno visible, NINGUNO (antes se tomaba el primero de todos y se cerraba un caso que no
+ * estaba a la vista: revisión por roles del 20-dic-2026, falla 2).
+ */
+export const casoACerrar = <T extends { id: string }>(visibles: readonly T[], elegido: string | null): T | undefined =>
+  visibles.find(r => r.id === elegido) ?? visibles[0];
+
+/**
+ * Vistas que muestran el selector de vigencia de la barra superior (VISTAS_CON_VIGENCIA de la 2.x, sin «carga» ni
+ * «alertas»: esas dos muestran los abiertos de todas las vigencias; revisión por roles del 20-dic-2026, falla 3).
+ */
+export const VISTAS_CON_VIGENCIA = ['tablero', 'requerimientos', 'reportes'] as const;
 /** Vigencias del selector: la actual y las dos anteriores. */
 export const vigenciasSelector = (anio: number) => [anio, anio - 1, anio - 2];
 

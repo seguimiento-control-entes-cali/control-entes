@@ -1,26 +1,28 @@
 // Cargar respuesta ORFEO (2.x: vCarga de src/js/07-vistas-operacion.js y closeReq de 04-capa-de-datos.js). El caso
 // puede llegar ya elegido desde Requerimientos ("Cerrar" o "Registrar respuesta"). Mismo HTML y clases (card, field,
-// hint, err, row2).
+// hint, err, row2). Muestra los abiertos de TODAS las vigencias recientes (el 1 de enero no se esconden los del año
+// anterior) y nunca cierra un caso que no esté a la vista: si la búsqueda no encuentra nada, no hay caso elegido y el
+// botón queda apagado (revisión por roles del 20-dic-2026, fallas 2 y 3).
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
-import { coincideCaso, orfeoRepetido, validarCarga } from '../../dominio/requerimientos';
+import { casoACerrar, coincideCaso, orfeoRepetido, textoDias, validarCarga } from '../../dominio/requerimientos';
 import { Aviso, Icono, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
-import { useRequerimientosVivos } from './comun';
+import { useAbiertosTodasLasVigencias } from './comun';
 
 export function PantallaCarga() {
   const { requerimientos } = useDatos();
-  const { vigencia, vivos, cargando, error } = useRequerimientosVivos();
+  const { vivos, cargando, error } = useAbiertosTodasLasVigencias();
   const cliente = useQueryClient();
   const avisar = useAvisos();
   const ir = useNavigate();
   const estado = useLocation().state as { id?: string; orfeo?: string; fecha?: string } | null;
   const llegada = estado?.id ?? null;
   const abiertos = useMemo(
-    () => vivos.filter(r => r.estado === 'abierto').sort((a, b) => a.dias - b.dias),
+    () => vivos.filter(r => r.estado === 'abierto').sort((a, b) => a.dias - b.dias || b.vigencia - a.vigencia),
     [vivos]
   );
   const hoy = fechaColombia(new Date());
@@ -39,24 +41,21 @@ export function PantallaCarga() {
       <div className="card">
         <div className="empty">
           <Icono nombre="fa-champagne-glasses" />
-          No hay requerimientos abiertos en la vigencia {vigencia}
+          No hay requerimientos abiertos
         </div>
       </div>
     );
 
   const visibles = abiertos.filter(r => coincideCaso(r, busqueda));
-  // Si el elegido queda oculto por la búsqueda, se toma el primero visible (igual que la 2.x)
-  const actual =
-    visibles.find(r => r.id === elegido) ??
-    (busqueda ? visibles[0] : abiertos.find(r => r.id === elegido)) ??
-    abiertos[0];
+  // El caso que se cierra siempre es uno de los que están a la vista; sin resultados, ninguno
+  const actual = casoACerrar(visibles, elegido);
   const errOrfeo =
     orfeo && orfeoRepetido(orfeo, vivos) ? 'Este ORFEO ya está asociado a otro requerimiento' : '';
 
   const guardar = async () => {
     setErr('');
     const r = actual;
-    if (!r) return;
+    if (!r) return setErr('Elija el requerimiento que va a cerrar');
     const f = archivo.current?.files?.[0] ?? null;
     const cabecera = f ? String.fromCharCode(...new Uint8Array(await f.slice(0, 5).arrayBuffer())) : '';
     const e = validarCarga(
@@ -84,13 +83,7 @@ export function PantallaCarga() {
   return (
     <div className="card" style={{ maxWidth: 640 }}>
       <h3>Registrar respuesta ORFEO</h3>
-      <div className="sub">
-        Vigencia{' '}
-        <b className="mono" style={{ color: 'var(--glow)' }}>
-          {vigencia}
-        </b>{' '}
-        · el cierre queda firmado en la pista de auditoría
-      </div>
+      <div className="sub">Todas las vigencias · el cierre queda firmado en la pista de auditoría</div>
       <form
         id="cargaForm"
         noValidate
@@ -111,13 +104,19 @@ export function PantallaCarga() {
           <div className="hint" id="cBusN">
             {busqueda
               ? `${visibles.length} de ${abiertos.length} caso(s)`
-              : `${abiertos.length} caso(s) abiertos en la vigencia ${vigencia}`}
+              : `${abiertos.length} caso(s) abiertos`}
           </div>
         </div>
         <div className="field">
           <label htmlFor="cSel">Requerimiento pendiente</label>
-          <select id="cSel" value={actual?.id ?? ''} onChange={e => setElegido(e.target.value)}>
-            {(busqueda ? visibles : abiertos).map(r => (
+          <select
+            id="cSel"
+            value={actual?.id ?? ''}
+            disabled={!visibles.length}
+            onChange={e => setElegido(e.target.value)}
+          >
+            {!visibles.length && <option value="">Ningún caso coincide con la búsqueda</option>}
+            {visibles.map(r => (
               <option key={r.id} value={r.id}>
                 {r.radicado} · {r.ente_s || r.ente_n} · {r.dep_n} (
                 {r.sem === 'rojo' ? 'crítico' : 'en término'})
@@ -150,12 +149,22 @@ export function PantallaCarga() {
             <div className="hint">Máx. 10 MB · se calcula su huella SHA-256</div>
           </div>
         </div>
+        <div className="hint" id="cCaso" role="status" aria-live="polite" style={{ marginBottom: 12 }}>
+          {actual ? (
+            <>
+              Se cerrará el requerimiento <b className="mono">{actual.radicado}</b> · {actual.ente_s || actual.ente_n}{' '}
+              · {actual.dep_n} · vigencia {actual.vigencia} · {textoDias(actual.dias).toLowerCase()}
+            </>
+          ) : (
+            <>Ningún requerimiento elegido: ajuste la búsqueda para encontrar el caso que va a cerrar.</>
+          )}
+        </div>
         {err && (
           <div className="err" id="cErr" role="alert" style={{ marginBottom: 12 }}>
             {err}
           </div>
         )}
-        <button className="btn primary" id="cBtn" type="submit" disabled={guardando}>
+        <button className="btn primary" id="cBtn" type="submit" disabled={guardando || !actual}>
           {guardando ? (
             <>
               <Icono nombre="fa-spinner fa-spin" /> Guardando…

@@ -10,11 +10,13 @@ import { formatoCorto } from '../../dominio/historico';
 import { alertas, enlaceDisciplinario, mensajeAlerta, textoDias } from '../../dominio/requerimientos';
 import { Aviso, Icono, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
-import { PUEDE_ESCALAR, useRequerimientosVivos } from './comun';
+import { PUEDE_ESCALAR, useAbiertosTodasLasVigencias } from './comun';
 
 export function PantallaAlertas({ perfil }: { perfil: Perfil }) {
   const { requerimientos, directorio } = useDatos();
-  const { vigencia, vivos, deps, correoDisciplinario, cargando, error } = useRequerimientosVivos();
+  // Abiertos de TODAS las vigencias recientes: el 1 de enero no se esconden los vencidos del año anterior (falla 3 del
+  // 20-dic-2026)
+  const { vivos, deps, correoDisciplinario, cargando, error } = useAbiertosTodasLasVigencias();
   const resp = useQuery({ queryKey: ['directorio'], queryFn: () => directorio.responsables() });
   const cliente = useQueryClient();
   const avisar = useAvisos();
@@ -29,7 +31,7 @@ export function PantallaAlertas({ perfil }: { perfil: Perfil }) {
       <div className="card">
         <div className="empty">
           <Icono nombre="fa-champagne-glasses" />
-          Sin alertas críticas en la vigencia {vigencia}
+          Sin alertas críticas
         </div>
       </div>
     );
