@@ -5,7 +5,7 @@ import type { Notificacion } from './actividad';
 import { porcentaje1, type SemaforoHistorico } from './cumplimiento';
 import { NIVELES_PRINCIPALES, nombreCorto } from './directorio';
 import { estadisticas, MESES, type EstadisticasDependencia } from './expediente';
-import { textoVigencias, vigenciasDeDatos } from './vigencias';
+import { textoVigencias } from './vigencias';
 import { PILDORA_OPORTUNIDAD, type RadicadoHistorico } from './historico';
 
 const PRINCIPAL: readonly string[] = NIVELES_PRINCIPALES;
@@ -164,14 +164,10 @@ export function modeloInforme(
 }
 
 /**
- * narrative de la 2.x: los párrafos del resumen ejecutivo. `vigs`: las vigencias del histórico (por defecto, las de las
- * filas del informe); en la 2.x decía «2024, 2025 y 2026» escrito a mano.
+ * narrative de la 2.x: los párrafos del resumen ejecutivo. `vigs`: las vigencias del histórico que ve la persona
+ * (vigenciasDeDatos); en la 2.x decía «2024, 2025 y 2026» escrito a mano.
  */
-export function narrativa(
-  m: ModeloInforme,
-  vig: string,
-  vigs: readonly number[] = vigenciasDeDatos(m.rows.map(r => r.v))
-): string[] {
+export function narrativa(m: ModeloInforme, vig: string, vigs: readonly number[]): string[] {
   const s = m.st,
     out: string[] = [],
     per = vig === 'todas' ? 'las vigencias ' + textoVigencias(vigs) : 'la vigencia ' + vig,

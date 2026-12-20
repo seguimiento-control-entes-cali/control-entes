@@ -60,9 +60,11 @@ describe('vigencias: de los datos más el año en curso', () => {
       q0: { t: null },
       semCount: { rojo: 0, amarillo: 0, verde: 0 },
       pend: 0,
-      rows: [{ v: 2025 }, { v: 2026 }, { v: 2027 }]
+      rows: []
     } as unknown as ModeloInforme;
-    expect(narrativa(m, 'todas')[0]).toMatch(/^En las vigencias 2025, 2026 y 2027 se evaluaron/);
+    expect(narrativa(m, 'todas', [2025, 2026, 2027])[0]).toMatch(
+      /^En las vigencias 2025, 2026 y 2027 se evaluaron/
+    );
     expect(narrativa(m, 'todas', [2024, 2025, 2026, 2027, 2028])[0]).toMatch(
       /^En las vigencias 2024, 2025, 2026, 2027 y 2028 se evaluaron/
     );
