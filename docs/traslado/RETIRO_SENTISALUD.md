@@ -2,7 +2,8 @@
 
 Fecha de preparación: 5-dic-2026.
 
-**Estado al 7-dic-2026 (pasos 1 y 2 HECHOS, con el «sí» de Erika del 5-dic y su autorización del 6-dic):**
+**Estado al 20-dic-2026: pasos 1 a 5 HECHOS** (pasos 1 y 2 con el «sí» de Erika del 5-dic y su autorización del 6-dic; paso 5
+con su «sí» del 7-dic). Quedan la comprobación del paso 3 (equipo con la 2.6.0 instalada) y el paso 6, opcional y sin decidir.
 - **Paso 1** (6-dic-2026 ~11:08 p. m. Colombia = 7-dic 04:07:59 UTC, panel de producción). La Site URL **ya era**
   `https://seguimiento-control-entes-cali.github.io/control-entes/v3/` (no se tocó). Redirect URLs (3): la vieja de
   sentisalud, `…seguimiento…/control-entes/**` y `…seguimiento…/control-entes/v3/`. Secreto `SITIO_URL`: antes
@@ -19,8 +20,11 @@ Fecha de preparación: 5-dic-2026.
   **Por verificar** (sección 7.4): que un equipo con la 2.6.0 instalada muestre el aviso.
 - **Paso 4** (scripts 39 y 40): ejecutados en `control-entes-prueba` (39: 16/16; 40: 12/12) y en PRODUCCIÓN el 7-dic-2026
   (~0:20 a. m.; 16/16 y 12/12, tras corregir la guarda del 40 en el PR #101; detalle en el plan, §18).
-- **Paso 5**: quitar la Redirect URL vieja desde el 20-dic-2026 (dos semanas después del aviso del 6-dic; la ventana de fin
-  de año ya no rige, Erika, 7-dic-2026). Sigue necesitando su «sí» expreso (configuración de autenticación).
+- **Paso 5** (20-dic-2026, panel de producción). Se quitó **solo** la Redirect URL
+  `https://sentisalud.github.io/control-entes/**`. Quedan 2: `…seguimiento…/control-entes/**` y
+  `…seguimiento…/control-entes/v3/`. La Site URL no cambió (`…seguimiento…/control-entes/v3/`). Comprobado después: `/v3/`
+  responde 200 y la página vieja sigue mostrando el aviso de traslado. Volver atrás: agregarla de nuevo.
+  Antes de quitarla se revisaron las plantillas de correo de producción: son las de Supabase por defecto, sin SMTP propio.
 
 Texto original de la preparación (5-dic): «solo preparado. Nada se ha publicado, nada se tocó en Supabase y nada se subió
 a `Sentisalud/control-entes`». Todo lo que sigue necesitaba su «sí» expreso (lista completa en la sección 9).
@@ -122,7 +126,7 @@ motivo). **Ya no rige** desde el 7-dic-2026 («voy a trabajar todo el tiempo», 
 | 2 (a) | **Publicar el aviso** en `Sentisalud/control-entes` (dos archivos, sección 6) | Después del paso 1 y, si se puede, de noche o a primera hora, con el mensaje ya enviado | **Sí, expreso**. Publicar en `Sentisalud/control-entes` está en la lista de «sí» del CLAUDE.md | Pestañas abiertas con trabajo sin guardar se recargan (sección 4); los usuarios que no leyeron el mensaje preguntarán | Sección 6, «Volver atrás» |
 | 3 | Comprobar (sección 7) y esperar al menos un día hábil con el aviso arriba | Después del paso 2 | No | Que alguien siga con la 2.6.0 en una pestaña abierta | — |
 | 4 (d) | **Scripts 39 y 40** primero en `control-entes-prueba`, después en producción, según su propio plan (`docs/datic/PLAN_ALINEAR_PERMISOS_PLANES.md`, rama aparte) | Solo cuando el paso 3 esté verificado y los dos scripts estén validados y unidos | Primero en prueba: autorización permanente del CLAUDE.md. Producción: la que ese plan indique | Si se aplicaran antes del retiro, la 2.6.0 mostraría los mensajes confusos de la sección 1 | Según el plan de esos scripts (no es parte de este PR) |
-| 5 (c) | **Quitar la Redirect URL vieja** `https://sentisalud.github.io/control-entes/**` | «~2 semanas después» del paso 2. El paso 2 se hizo el 6-dic-2026 y la ventana cerrada ya no rige (Erika, 7-dic-2026): **desde el 20-dic-2026** | **Sí, expreso** (configuración de autenticación) | Un enlace viejo de correo que siga circulando dejaría de funcionar. Antes de quitarla: confirmar que `SITIO_URL`, las plantillas de correo de Supabase (por verificar su estado: el CLAUDE.md no lo anota) y los correos del resumen no usan la dirección vieja | Volver a agregarla |
+| 5 (c) | **Quitar la Redirect URL vieja** `https://sentisalud.github.io/control-entes/**` | «~2 semanas después» del paso 2. El paso 2 se hizo el 6-dic-2026 y la ventana cerrada ya no rige (Erika, 7-dic-2026). **Hecho el 20-dic-2026** | Sí, dado el 7-dic-2026 (configuración de autenticación) | Un enlace viejo de correo que siga circulando dejaría de funcionar. Antes de quitarla: confirmar que `SITIO_URL`, las plantillas de correo de Supabase (revisadas: las de Supabase por defecto) y los correos del resumen no usan la dirección vieja | Volver a agregarla |
 | 6 | (Opcional, no decidido) limpiar o archivar el repositorio viejo | Más adelante | **Sí, expreso**, con propuesta aparte | Borrar archivos del repositorio viejo no se puede deshacer fuera del historial de GitHub | — |
 
 Si el paso 1 (Supabase) no se alcanza antes del paso 2: se puede publicar el aviso igual. Mientras tanto un enlace
@@ -210,7 +214,7 @@ responsable indicada en el CLAUDE.md; es una decisión suya y se cambia en `inde
 1. Unir este PR (cuando otro agente lo valide y GitHub esté en verde).
 2. Publicar los dos archivos en `Sentisalud/control-entes` (paso 2).
 3. Cambiar la Site URL y el secreto `SITIO_URL` en Supabase de producción (paso 1), con el plan exacto mostrado antes.
-4. Quitar la Redirect URL vieja (paso 5).
+4. Quitar la Redirect URL vieja (paso 5): dado el 7-dic-2026 y hecho el 20-dic-2026.
 5. Cualquier limpieza o archivo del repositorio viejo (paso 6).
 6. Confirmar la frase de contacto del aviso y el mensaje a los usuarios (sección 8).
 7. La fecha de cada paso (la ventana del 18-dic al 7-ene ya no rige desde el 7-dic-2026).
@@ -230,5 +234,6 @@ responsable indicada en el CLAUDE.md; es una decisión suya y se cambia en `inde
 - Enlaces de correo con otra ruta: el aviso solo corre en `…/control-entes/` (y `index.html`). Si las plantillas de correo
   de Supabase arman el enlace como Site URL + `/v3/#confirmar=1…` y la Site URL sigue en sentisalud, el enlace llega a
   `https://sentisalud.github.io/control-entes/v3/`, que hoy responde **404** (comprobado con `curl` el 5-dic-2026) y no pasa
-  por el aviso. Contenido real de las plantillas: **por verificar**. Si fuera así, se resuelve con el paso 1 (Site URL) o
+  por el aviso. Resuelto: la Site URL de producción es la dirección nueva y las plantillas son las de
+  Supabase por defecto (leído en el panel el 20-dic-2026). La propuesta de entonces era el paso 1 (Site URL) o
   publicando también una copia del aviso como `404.html` (propuesta, necesita su «sí»).

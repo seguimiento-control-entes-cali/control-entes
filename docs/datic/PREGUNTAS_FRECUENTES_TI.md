@@ -129,7 +129,7 @@ prueba de penetración externa**; se pregunta a DATIC si la exige (`DOCUMENTO_DA
 
 Sí. `audit_log` guarda tabla, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a», encadenados con
 SHA-256; disparadores impiden `UPDATE`, `DELETE` y `TRUNCATE`, y `verificar_cadena_auditoria()` comprueba la cadena
-(`supabase/01_schema.sql`). En producción: 515 filas y 0 eslabones rotos (`docs/backend/EJECUCION_SCRIPT_54.md`). Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
+(`supabase/01_schema.sql`). En producción: 550 filas y 0 eslabones rotos (`docs/backend/EJECUCION_GESTION_CUENTAS_PR_240.md`). Límites: alguien con acceso de administrador a la base podría reconstruir la cadena (no usa clave secreta); los
 cambios de `config` se auditan desde el script 52; las descargas de archivos desde la 3.0 quedan registradas con
 `registrar_descarga` (script 53); una lectura directa por la API de Storage no (`SEGURIDAD.md` §6).
 
@@ -170,7 +170,9 @@ probado (`INSTALACION_Y_MIGRACION.md` §5.2, §9).
 
 No hay acuerdo de nivel de servicio. Hoy depende de GitHub Pages y del **plan gratuito** de Supabase, que no da garantía ni
 copias del proveedor y pausa el proyecto por inactividad; una tarea de GitHub lo consulta dos veces al día para evitarlo
-(`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml`). No existe documento de operación y soporte
+(`ARQUITECTURA.md` §2.5, §6; `.github/workflows/mantener-activo.yml`). La cuota de transferencia es una sola para prueba y
+producción, y las pruebas la superaron en el ciclo que cierra el 25 de diciembre de 2026; por eso están detenidas
+(`LIMITACIONES_Y_PENDIENTES.md` L-64). No existe documento de operación y soporte
 (AD-22); solo un plazo objetivo de 5 días hábiles para reportes de vulnerabilidades (`SECURITY.md`). Quién da soporte después
 de la entrega: **Por definir con DATIC** (responsable y horario).
 

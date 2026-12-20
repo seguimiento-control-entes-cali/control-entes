@@ -610,7 +610,7 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md`; aquí, solo lo de instalación.
 3. Traslado de cuentas (§5.2) contra un proyecto real: columnas de `auth` de esa versión, permiso para insertar en `auth`
    con `session_replication_role = replica`, disparadores propios de Auth y si la semilla TOTP viaja cifrada (probado en PGlite).
 4. Una restauración real de archivos con `restaurar-archivos.mjs`.
-5. Configuración «Verify JWT» de `gestion-cuentas` en producción y versión desplegada de cada función.
+5. Versión desplegada de `resumen-semanal` en producción. (`gestion-cuentas`: la del repositorio, con «Verify JWT» apagado.)
 6. Recursos del servidor para 240 usuarios a la vez con 100 veces el volumen de hoy (con ×100 el histórico completo no cumple) y repetir B-44 en el servidor definitivo (en el de prueba de Render ya se hizo, §12.1) (`docs/backend/PRUEBA_CARGA_B44.md`).
 7. Que el paquete del backend esté publicado y visible en `ghcr.io`.
 8. Servir la 3.0 fuera de la ruta `/v3/` (rutas relativas; no probado).
@@ -620,4 +620,4 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md`; aquí, solo lo de instalación.
    de §2.2 (L-54).
 10. Primer Super administrador en una instalación nueva (§3.9): pasos escritos desde el código, **no ensayados** en un
     Supabase vacío.
-11. Valores de Supabase Auth y «Verify JWT» de `gestion-cuentas` en producción (§3.4 punto 6; L-55).
+11. Valores de Supabase Auth en producción (§3.4 punto 6; L-55).
