@@ -13,8 +13,6 @@ on:
         type: choice
         options: [los dos, sin backend, con backend]
         default: los dos
-  push: # TEMPORAL, solo para ensayar en la rama
-    branches: [feat/e2e-supabase-local]
 
 # Permisos mínimos: solo leer el código.
 permissions:
