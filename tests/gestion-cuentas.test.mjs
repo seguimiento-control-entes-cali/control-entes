@@ -143,7 +143,7 @@ function clienteFalso() {
   return {
     from: consulta,
     auth: {
-      async getUser(jwt) { return jwt === JWT ? { data: { user: { id: ADMIN } }, error: null } : { data: { user: null }, error: { message: 'jwt' } }; },
+      async getUser(jwt) { return jwt === JWT || S.firmaValida ? { data: { user: { id: ADMIN } }, error: null } : { data: { user: null }, error: { message: 'jwt' } }; },
       async resetPasswordForEmail(correo, opciones) { S.correos.push({ tipo: 'recuperacion', correo, opciones }); return { data: {}, error: S.fallaCorreo ? { message: 'SMTP caído' } : null }; },
       admin: {
         mfa: {
@@ -172,7 +172,8 @@ function clienteFalso() {
           if (a.email !== undefined) u.email = a.email;
           if (a.email_confirm) u.email_confirmed_at = u.email_confirmed_at ?? '2026-12-07T00:00:00Z';
           if (a.app_metadata) u.app_metadata = { ...u.app_metadata, ...a.app_metadata };
-          if (a.user_metadata) u.user_metadata = a.user_metadata;
+          // user_metadata también se combina clave por clave y null la borra (models/user.go, UpdateUserMetaData)
+          if (a.user_metadata) u.user_metadata = Object.fromEntries(Object.entries({ ...u.user_metadata, ...a.user_metadata }).filter(([, v]) => v !== null));
           if (a.ban_duration !== undefined) u.ban = a.ban_duration;
           return { data: { user: publico(u) }, error: null };
         },
@@ -746,6 +747,130 @@ for (const [caso, marca] of [['marcada', { ce_cuenta_segura: true }], ['sin marc
   await llamar({ accion: 'cambiar_correo', id, correo: 'legitima@cali.gov.co', nombre: 'Otra Persona' });
   assert.deepStrictEqual(S.usuarios.get(id).factores, []); ok();
 }
+
+// ================================================================ Validación del PR #240 (20-dic-2026)
+// --- 2y. Un administrador no se deja a sí mismo sin ingreso: ni cambiando el titular de su cuenta, ni activándola (si no es
+//         «de confianza» se le reiniciaría la contraseña y se le quitaría el segundo factor), ni con su uuid escrito distinto
+for (const datos of [
+  { accion: 'cambiar_correo', id: ADMIN, correo: 'otro@cali.gov.co', nombre: 'Otra Persona' },
+  { accion: 'activar_invitar', id: ADMIN },
+  { accion: 'activar', id: ADMIN },
+  { accion: 'desactivar', id: ADMIN },
+  { accion: 'desactivar', id: ADMIN.replaceAll('-', '') },
+  { accion: 'desactivar', id: '{' + ADMIN + '}' }
+]) {
+  reiniciar();
+  S.usuarios.get(ADMIN).invited_at = null; // creada desde el panel: sin marca ni invitación
+  S.usuarios.get(ADMIN).factores = ['f-admin'];
+  const r = await llamar(datos);
+  assert.deepStrictEqual([r.estado, S.llamadas.length, S.correos.length], [400, 0, 0], JSON.stringify(datos)); ok();
+}
+{
+  reiniciar();
+  const id = legitima({ id: 'abcdef00-0000-4000-8000-000000000009', ban: '876000h' });
+  const r = await llamar({ accion: 'activar', id: id.toUpperCase() });
+  assert.deepStrictEqual([r.estado, perfil(id).activo, evento().detalle.id], [200, true, id], 'el uuid se usa en su forma canónica'); ok();
+}
+
+// --- 2z. Corregir solo el celular o el cargo (mismo correo y nombre): NO abre una cuenta preparada o desactivada, ni toca la
+//         contraseña, las sesiones o el segundo factor, ni envía enlaces
+for (const activo of [false, true]) {
+  reiniciar();
+  const id = legitima({ activo, ban: activo ? 'none' : '876000h', sesiones: 1, factores: ['f-propio'] });
+  perfil(id).nombre = 'Persona  Legítima';
+  const r = await llamar({ accion: 'cambiar_correo', id, correo: 'legitima@cali.gov.co', nombre: ' Persona   legítima ' });
+  const u = S.usuarios.get(id);
+  assert.strictEqual(r.estado, 200); ok();
+  assert.deepStrictEqual([perfil(id).activo, u.ban, u.clave, u.sesiones, u.factores, S.correos.length], [activo, activo ? 'none' : '876000h', 'clave-propia', 1, ['f-propio'], 0], 'una cuenta cerrada no se abre por corregir el celular'); ok();
+  assert.match(r.cuerpo.mensaje, activo ? /no cambió: es el mismo titular.*"Reenviar enlace"\.$/ : /no cambió: es el mismo titular.*Sigue sin activar\.$/); ok();
+}
+// Mismo correo y nombre en el perfil, pero en Auth la cuenta es de otro correo: no es «sin cambios»
+{
+  reiniciar();
+  const id = legitima({ activo: true, factores: ['f-otro'] });
+  perfil(id).nombre = 'Persona Legítima';
+  S.usuarios.get(id).email = 'otro@cali.gov.co';
+  await llamar({ accion: 'cambiar_correo', id, correo: 'legitima@cali.gov.co', nombre: 'Persona Legítima' });
+  const u = S.usuarios.get(id);
+  assert.deepStrictEqual([u.email, u.factores, S.correos.length], ['legitima@cali.gov.co', [], 1]); ok();
+  assert.notStrictEqual(u.clave, 'clave-propia'); ok();
+}
+
+// --- 2aa. El nuevo titular no hereda la obligación de cambiar la clave temporal del anterior
+{
+  reiniciar();
+  const id = legitima({ activo: true });
+  const { cuerpo } = await llamar({ accion: 'clave_temporal', id });
+  assert.ok(cuerpo.clave && !cuerpo.mensaje.includes(cuerpo.clave) && !JSON.stringify(S.tablas).includes(cuerpo.clave), 'la clave solo va en «clave»: ni en el mensaje ni en el registro'); ok();
+  assert.strictEqual(S.usuarios.get(id).user_metadata.debe_cambiar_clave, true); ok();
+  await llamar({ accion: 'cambiar_correo', id, correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' });
+  assert.deepStrictEqual(S.usuarios.get(id).user_metadata, { nombre: 'Titular Entrante' }); ok();
+}
+
+// --- 2ab. Cambio de titular a medias (Auth ya tiene el correo nuevo; el perfil, el anterior) y después OTRA acción
+for (const accion of ['activar', 'activar_invitar']) {
+  const aMedias = async () => {
+    reiniciar();
+    const id = legitima({ ban: '876000h' });
+    S.falla = sinGuardarPerfil;
+    await llamar({ accion: 'cambiar_correo', id, correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' });
+    S.falla = null;
+    return id;
+  };
+  // «Activar»: el enlace va al correo con el que de verdad se ingresa, nunca al del titular anterior
+  let id = await aMedias();
+  const r = await llamar({ accion, id });
+  assert.deepStrictEqual([r.estado, S.correos.map(c => c.correo), perfil(id).email], [200, ['entrante@cali.gov.co'], 'entrante@cali.gov.co']); ok();
+  assert.match(r.cuerpo.mensaje, /ingresa con entrante@cali\.gov\.co, no con legitima@cali\.gov\.co/); ok();
+  // «Invitar» o «Preparar» con el correo anterior: no toca la cuenta, que ya es de otra persona
+  for (const otra of ['invitar', 'preparar']) {
+    id = await aMedias();
+    const antes = structuredClone(S.usuarios.get(id));
+    const r2 = await llamar({ accion: otra, correo: 'legitima@cali.gov.co', nombre: 'Persona Legítima', rol: 'alcalde' });
+    assert.strictEqual(r2.estado, 400); ok();
+    assert.match(r2.cuerpo.error, /ingresa con otro correo \(entrante@cali\.gov\.co\).*No se cambió nada\.$/); ok();
+    assert.deepStrictEqual([S.usuarios.get(id), perfil(id).activo, S.correos.length], [antes, false, 0]); ok();
+  }
+}
+// «Clave temporal» con el segundo factor del anterior todavía puesto: no se entrega una clave inútil ni se tapa lo que faltó
+{
+  reiniciar();
+  const id = legitima({ activo: true, factores: ['f-saliente'] });
+  const datos = { accion: 'cambiar_correo', id, correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' };
+  S.fallaFactor = true;
+  await llamar(datos);
+  S.fallaFactor = false;
+  const r = await llamar({ accion: 'clave_temporal', id });
+  assert.deepStrictEqual([r.estado, r.cuerpo.clave, S.usuarios.get(id).app_metadata.ce_cuenta_segura], [409, undefined, false]); ok();
+  assert.match(r.cuerpo.error, /quedó a medias/); ok();
+  assert.strictEqual((await llamar(datos)).estado, 200); ok();
+  assert.strictEqual((await llamar({ accion: 'clave_temporal', id })).estado, 200); ok();
+}
+// La marca que nunca se puso (todas las cuentas anteriores) no es lo mismo que la marca en false
+{
+  reiniciar();
+  const id = legitima({ activo: true });
+  assert.strictEqual((await llamar({ accion: 'clave_temporal', id })).estado, 200); ok();
+}
+
+// --- 2ac. Quién puede llamar: solo un Super administrador activo con el código de dos pasos. Nada de lo demás toca nada.
+{
+  const conJwt = async (jwt, cuerpo) => {
+    const res = await atender(new Request('http://falso/gestion-cuentas', { method: 'POST', headers: { Authorization: 'Bearer ' + jwt }, body: JSON.stringify(cuerpo) }));
+    return res.status;
+  };
+  const aal1 = `${b64({ alg: 'none' })}.${b64({ sub: ADMIN, aal: 'aal1' })}.firma`;
+  for (const [jwt, rol, activo] of [[aal1, 'admin', true], ['basura', 'admin', true], [JWT, 'admin', false], [JWT, 'control_interno', true], [JWT, 'secretario', true]]) {
+    reiniciar();
+    S.firmaValida = true; // Auth acepta la sesión: deciden el rol, el estado y el nivel
+    Object.assign(perfil(ADMIN), { rol, activo });
+    const id = legitima({ activo: true });
+    assert.deepStrictEqual([await conJwt(jwt, { accion: 'desactivar', id }), S.llamadas.length, perfil(id).activo], [403, 0, true], rol + activo); ok();
+  }
+  reiniciar();
+  assert.strictEqual(await conJwt('otro', { accion: 'desactivar', id: legitima({ activo: true }) }), 401); ok();
+}
+
 // La 3.0 reconoce el «a medias» de desactivar por el comienzo del texto (frontend/src/dominio/cuentas.ts)
 assert.match(fs.readFileSync(path.join(RAIZ, 'frontend', 'src', 'dominio', 'cuentas.ts'), 'utf8'), /'Quedó a medias: el ingreso nuevo ya está bloqueado'/); ok();
 
