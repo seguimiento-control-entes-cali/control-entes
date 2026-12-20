@@ -42,6 +42,15 @@ export function revisarCadenaBd(valor) {
 }
 
 /**
+ * Órdenes para que GitHub oculte la contraseña suelta (tal cual y decodificada). GitHub decodifica %25, %0D y %0A en el
+ * texto de una orden: sin escribir «%» como «%25», una contraseña con «%25» quedaría sin ocultar.
+ */
+export const ordenesOcultar = contrasena =>
+  [...new Set([contrasena, decodificar(contrasena)])].map(
+    c => '::add-mask::' + c.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+  );
+
+/**
  * Variables del backend (nombres y valores de backend/src/control_entes/core/config.py y auth_config.py). Solo estas y
  * lo mínimo del sistema: el proceso no hereda ningún secreto del robot.
  */
@@ -168,8 +177,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (orden === '--revisar' || (orden === '--arrancar' && opcion !== '--sin-base')) {
       const { contrasena } = revisarCadenaBd(env.CE_PRUEBA_BD_URL);
       // GitHub oculta el secreto completo, pero no la contraseña suelta: se oculta aparte (esta línea no se ve en el registro)
-      if (env.GITHUB_ACTIONS === 'true')
-        for (const c of new Set([contrasena, decodificar(contrasena)])) console.log('::add-mask::' + c);
+      if (env.GITHUB_ACTIONS === 'true') for (const orden of ordenesOcultar(contrasena)) console.log(orden);
     }
     if (orden === '--revisar') console.log('La cadena de conexión es de ce_app en control-entes-prueba.');
     else if (orden === '--arrancar') await arrancar(env, opcion !== '--sin-base');

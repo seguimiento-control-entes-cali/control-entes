@@ -172,8 +172,10 @@ Que los casos salgan bien no lo demuestra: si el backend falla, la 3.0 sigue por
 2. falta por el backend alguna escritura ensayada: cargar Excel, guardar en el Directorio, crear y cerrar un
    requerimiento con PDF, registrar y resolver una prórroga, cargar el plan firmado, registrar la suscripción, y
    desactivar y activar una cuenta;
-3. hay **una sola** petición de datos directa a Supabase, o un aviso «vuelve a Supabase directo»;
-4. el backend responde algo distinto de éxito o 403 (403 es la regla de permisos del rol);
+3. hay **una sola** petición de datos directa a Supabase (también si aún no tiene respuesta), un aviso «vuelve a
+   Supabase directo», o una petición a otro proyecto de Supabase (producción, por ejemplo) o a Render;
+4. el backend responde algo distinto de éxito, salvo 403 al **leer** (es la regla de permisos del rol; el resumen dice
+   qué cuenta y qué ruta, para revisarlo);
 5. el registro del propio servidor cuenta menos respuestas que el navegador, o trae errores no controlados.
 
 Van directo a Supabase **a propósito** y no cuentan como falla: el ingreso (`/auth/v1`), el perfil propio y el registro
@@ -198,4 +200,6 @@ detalle sin datos personales ni identificadores.
 - Que el backend caiga justo mientras se guarda algo (la 3.0 avisa que no pudo confirmar): solo pruebas unitarias.
 - Importar planes, papelera y reportar avances (parte de B-52). La formulación del plan que usa el caso 5 la prepara el
   robot por la API de Supabase, no por el backend.
+- El service worker: el navegador del robot lo bloquea (`serviceWorkers: 'block'` en `robot.mjs`) para ver todas las
+  peticiones. Que no guarde las respuestas del backend no se prueba aquí.
 - Rendimiento: el backend y el navegador comparten un runner; los tiempos no son los de Render.

@@ -3,7 +3,8 @@
    «todos los casos en verde» no prueba nada por sí solo. Aquí se clasifica cada petición que hace el NAVEGADOR y se exige:
      - cada uno de los 10 módulos con al menos una lectura correcta por el backend, y cada cuenta también;
      - cada escritura ensayada, por el backend;
-     - 0 peticiones de datos directas a Supabase y 0 avisos de vuelta;
+     - 0 peticiones de datos directas a Supabase (también las que aún no terminan) y 0 avisos de vuelta;
+     - 0 peticiones a otro proyecto de Supabase (producción, por ejemplo) o a un servidor de Render;
      - el registro del propio servidor cuenta lo mismo (segunda evidencia, independiente del navegador).
    Reglas puras, sin red ni navegador: las prueba tests/e2e-con-backend.test.mjs. Las comprobaciones que el robot hace en
    la base no pasan por el navegador y no cuentan aquí. Nunca se guardan cabeceras, cuerpos ni identificadores. */
@@ -109,9 +110,13 @@ function deSupabase(metodo, u) {
   return fila('', p, false);
 }
 
+/** Otros servidores de datos: cualquier proyecto de Supabase que no sea el de prueba, o un backend de Render. */
+const OTRO_SERVIDOR = /(^|\.)(supabase\.(co|com|in|net|red)|onrender\.com)$/;
+
 /**
  * Clasifica una petición del navegador: {clase, modulo, ruta, lectura}; null si no es de datos (la app misma) o si es la
- * consulta previa de CORS. Lo que vaya a Supabase y no sea auth, identidad o un enlace firmado es «supabase» (directo).
+ * consulta previa de CORS. Lo que vaya a Supabase y no sea auth, identidad o un enlace firmado es «supabase» (directo);
+ * lo que vaya a otro proyecto de Supabase o a Render es «ajena», sea lo que sea.
  */
 export function clasificar(metodo, url, { backend, supabase = SUPABASE_PRUEBA }) {
   if (metodo === 'OPTIONS') return null;
@@ -125,6 +130,7 @@ export function clasificar(metodo, url, { backend, supabase = SUPABASE_PRUEBA })
     if (modulo === 'interruptor') return { clase: 'interruptor', modulo, ruta, lectura: true };
     return { clase: 'backend', modulo, ruta, lectura: metodo === 'GET' || (metodo === 'POST' && LECTURAS_POST.includes(ruta)) };
   }
+  if (OTRO_SERVIDOR.test(u.hostname)) return { clase: 'ajena', modulo: 'desconocido', ruta: u.hostname, lectura: false };
   return null;
 }
 
@@ -136,9 +142,15 @@ const cancelada = r => r.estado === 0 && /ERR_ABORTED/.test(r.error || '');
 /**
  * Observa un contexto de Playwright y anota en `registros` cada petición de datos, con el caso en que ocurrió. No
  * intercepta nada (con `route`, Playwright respondería por su cuenta las consultas previas de CORS y no se probarían).
+ * `enVuelo` guarda las que salieron y aún no tienen respuesta: sin eso, la revisión no vería una vuelta en curso.
  */
-export function observar(contexto, { cuenta, caso, registros, backend, supabase, ahora = Date.now }) {
+export function observar(contexto, { cuenta, caso, registros, enVuelo = new Map(), backend, supabase, ahora = Date.now }) {
+  contexto.on('request', req => {
+    const c = clasificar(req.method(), req.url(), { backend, supabase });
+    if (c) enVuelo.set(req, { ...c, metodo: req.method(), estado: 0, error: 'sin terminar', cuenta, caso: caso(), t: ahora() });
+  });
   const anotar = (req, estado, error) => {
+    enVuelo.delete(req);
     const c = clasificar(req.method(), req.url(), { backend, supabase });
     if (c) registros.push({ ...c, metodo: req.method(), estado, ...(error ? { error } : {}), cuenta, caso: caso(), t: ahora() });
   };
@@ -151,6 +163,15 @@ export function observar(contexto, { cuenta, caso, registros, backend, supabase,
         clase: 'vuelta', modulo: x[1], ruta: `consola ${x[1]}.${x[2]}`, metodo: '-', estado: 0, lectura: false, cuenta, caso: caso(), t: ahora()
       });
   });
+}
+
+/**
+ * Espera (hasta `limiteMs`) a que no queden peticiones en curso y devuelve las que salieron por fuera del backend y
+ * siguen sin terminar. Las del backend sin terminar no demuestran ni desmienten nada: no se cuentan.
+ */
+export async function porFueraSinTerminar(enVuelo, { limiteMs = 10000, esperar = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  for (let t = 0; enVuelo.size && t < limiteMs; t += 100) await esperar(100);
+  return [...enVuelo.values()].filter(r => ['supabase', 'vuelta', 'ajena'].includes(r.clase));
 }
 
 /** Tabla módulo × método de lo que pasó por el backend. */
@@ -194,8 +215,11 @@ export function problemasDeTrafico(registros, { cuentas = [], escrituras = ESCRI
   if (directas.length) p.push(`datos pedidos directo a Supabase: ${agrupar(directas, r => `${r.modulo} ${r.metodo} ${r.ruta}`)}`);
   const vueltas = registros.filter(r => r.clase === 'vuelta');
   if (vueltas.length) p.push(`avisos de vuelta a Supabase: ${agrupar(vueltas, r => r.ruta)}`);
-  // 403 = regla de permisos del rol (la pantalla la trata igual que con Supabase). Cualquier otro código sin éxito, no
-  const malas = back.filter(r => !bien(r) && r.estado !== 403 && !cancelada(r));
+  const ajenas = registros.filter(r => r.clase === 'ajena');
+  if (ajenas.length) p.push(`peticiones a otro servidor de datos: ${agrupar(ajenas, r => `${r.metodo} ${r.ruta}`)}`);
+  // 403 al LEER = regla de permisos del rol (la pantalla la trata igual que con Supabase). Cualquier otro código sin
+  // éxito, no; y un 403 al ESCRIBIR tampoco: los casos del robot solo escriben lo que el rol puede
+  const malas = back.filter(r => !bien(r) && !(r.estado === 403 && r.lectura) && !cancelada(r));
   if (malas.length) p.push(`respuestas del backend con error: ${agrupar(malas, r => `${r.metodo} ${r.ruta} → ${r.estado || r.error}`)}`);
   const interruptor = registros.filter(r => r.clase === 'interruptor' && !cancelada(r));
   if (!interruptor.length) p.push('la 3.0 nunca leyó el interruptor: ¿se construyó con la dirección del backend?');
@@ -211,6 +235,10 @@ export function problemasDeTrafico(registros, { cuentas = [], escrituras = ESCRI
   }
   return p;
 }
+
+/** Lecturas sin permiso (403) por cuenta, para que se vean en el resumen: no son falla, pero alguien debe mirarlas. */
+export const sinPermiso = registros =>
+  agrupar(registros.filter(r => r.clase === 'backend' && r.estado === 403), r => `${r.cuenta} ${r.metodo} ${r.ruta}`) || 'ninguna';
 
 /** Cuenta las respuestas correctas por módulo en el registro JSON del backend (backend/.../core/registro.py). */
 export function contarRegistroServidor(texto) {

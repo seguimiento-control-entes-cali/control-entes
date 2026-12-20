@@ -32,7 +32,7 @@ import {
 } from './comun.mjs';
 import { archivoRegistro, detenerBackend } from './backend-local.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
-import { MODULOS, contarPorModulo, contarRegistroServidor, observar, problemasDeTrafico, tablaTrafico } from './trafico.mjs';
+import { MODULOS, contarPorModulo, contarRegistroServidor, observar, porFueraSinTerminar, problemasDeTrafico, sinPermiso, tablaTrafico } from './trafico.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '..', '..', '..');
@@ -66,7 +66,7 @@ const hoy = hoyColombia();
 const anio = hoy.slice(0, 4);
 const marca = marcaCorrida(Date.now(), env.CE_E2E_CORRIDA || '');
 const cuenta = clave => CUENTAS.find(c => c.clave === clave);
-const ctx = { paginas: {}, errores: [], datos: {}, registros: [], caso: '', tiempos: {} };
+const ctx = { paginas: {}, errores: [], datos: {}, registros: [], enVuelo: new Map(), caso: '', tiempos: {} };
 const resultados = [];
 const log = (...a) => console.log('  ·', ...a);
 
@@ -168,7 +168,7 @@ async function ingreso(nav) {
       locale: 'es-CO',
       timezoneId: 'America/Bogota'
     });
-    if (cfg.backend) observar(contexto, { cuenta: c.clave, caso: () => ctx.caso, registros: ctx.registros, backend: cfg.backend, supabase: cfg.url });
+    if (cfg.backend) observar(contexto, { cuenta: c.clave, caso: () => ctx.caso, registros: ctx.registros, enVuelo: ctx.enVuelo, backend: cfg.backend, supabase: cfg.url });
     const page = await contexto.newPage();
     ctx.ultima = page;
     page.on('pageerror', e => ctx.errores.push(`${c.clave}: ${String(e.message || e).slice(0, 300)}`));
@@ -521,15 +521,16 @@ async function modulos() {
 }
 
 async function trafico() {
+  const pendientes = await porFueraSinTerminar(ctx.enVuelo);
   // Segunda evidencia: lo que anotó el propio servidor, sin depender de lo que vio el navegador
   const servidor = contarRegistroServidor(fs.readFileSync(archivoRegistro(env), 'utf8'));
   const cuentasIngresadas = Object.keys(ctx.paginas);
-  const problemas = problemasDeTrafico(ctx.registros, { cuentas: cuentasIngresadas, servidor });
+  const problemas = problemasDeTrafico([...ctx.registros, ...pendientes], { cuentas: cuentasIngresadas, servidor });
   ctx.tablaTrafico = tablaTrafico(ctx.registros);
-  fs.writeFileSync(path.join(SALIDA, 'trafico.json'), JSON.stringify({ porModulo: contarPorModulo(ctx.registros), servidor, problemas, registros: ctx.registros }, null, 1));
+  fs.writeFileSync(path.join(SALIDA, 'trafico.json'), JSON.stringify({ porModulo: contarPorModulo(ctx.registros), servidor, problemas, pendientes, registros: ctx.registros }, null, 1));
   comprobar(!problemas.length, problemas.join(' · '));
   const ok = ctx.registros.filter(r => r.clase === 'backend' && r.estado >= 200 && r.estado < 300);
-  return `${ok.filter(r => r.lectura).length} lecturas y ${ok.filter(r => !r.lectura).length} escrituras correctas por el backend, en los ${MODULOS.length} módulos y con las ${cuentasIngresadas.length} cuentas; 0 peticiones de datos directas a Supabase, 0 vueltas; el registro del servidor coincide.`;
+  return `${ok.filter(r => r.lectura).length} lecturas y ${ok.filter(r => !r.lectura).length} escrituras correctas por el backend, en los ${MODULOS.length} módulos y con las ${cuentasIngresadas.length} cuentas; 0 peticiones de datos directas a Supabase, 0 vueltas; el registro del servidor coincide. Lecturas sin permiso (403): ${sinPermiso(ctx.registros)}.`;
 }
 
 async function vueltaAtras() {

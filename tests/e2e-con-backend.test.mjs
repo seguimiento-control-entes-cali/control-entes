@@ -15,7 +15,7 @@ import {
   SUPABASE_PRUEBA,
   revisarConfiguracion
 } from './e2e/app-real/comun.mjs';
-import { revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
+import { ordenesOcultar, revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './e2e/app-real/recorrido-backend.mjs';
 import {
   ESCRITURAS_DEL_ROBOT,
@@ -27,7 +27,9 @@ import {
   contarRegistroServidor,
   observar,
   plantilla,
+  porFueraSinTerminar,
   problemasDeTrafico,
+  sinPermiso,
   tablaTrafico
 } from './e2e/app-real/trafico.mjs';
 
@@ -237,6 +239,19 @@ assert.strictEqual(
   null,
   'otro servidor no cuenta como backend'
 );
+// Producción, otro proyecto de Supabase o Render: nunca pasan inadvertidos (antes se descartaban como «no es de datos»)
+for (const servidor of [
+  `${REF_PRODUCCION}.supabase.co`,
+  'otroproyecto.supabase.co',
+  'control-entes-backend-prueba.onrender.com'
+])
+  assert.deepStrictEqual(C('GET', `https://${servidor}/rest/v1/requerimientos`), {
+    clase: 'ajena',
+    modulo: 'desconocido',
+    ruta: servidor,
+    lectura: false
+  });
+assert.strictEqual(C('GET', 'https://supabase.co.ajeno.example/x'), null);
 const clase = (m, r) => {
   const c = C(m, SB + r);
   return `${c.clase} ${c.modulo}`;
@@ -342,6 +357,16 @@ falla(
 falla([...bueno, reg('POST', `${SB}/rest/v1/directorio`, 403)], /directo a Supabase: directorio POST/);
 falla([...bueno, reg('GET', `${SB}/rest/v1/tabla_nueva`)], /directo a Supabase: desconocido/);
 falla([...bueno, reg('POST', `${SB}/rest/v1/rpc/registrar_error_app`, 204)], /avisos de vuelta/);
+falla(
+  [...bueno, reg('GET', `https://${REF_PRODUCCION}.supabase.co/rest/v1/requerimientos`)],
+  new RegExp(`otro servidor de datos: GET ${REF_PRODUCCION}`)
+);
+falla(
+  [...bueno, reg('PUT', `${BACKEND}/api/v1/directorio/responsables`, 403)],
+  /con error: PUT \/directorio\/responsables → 403/
+);
+assert.strictEqual(sinPermiso(bueno), 'enlace GET /actividad/notificaciones (1)');
+assert.strictEqual(sinPermiso([]), 'ninguna');
 for (const estado of [400, 401, 404, 405, 409, 413, 422, 429, 500, 502, 503])
   falla(
     [...bueno, reg('GET', `${BACKEND}/api/v1/cuentas`, estado)],
@@ -431,6 +456,35 @@ assert.deepStrictEqual(
   );
 }
 
+// 7b. Una petición directa a Supabase que aún no tiene respuesta al revisar también cuenta
+{
+  const contexto = new EventEmitter();
+  const registros = [];
+  const enVuelo = new Map();
+  const caso = () => 'modulos';
+  observar(contexto, { cuenta: 'admin', caso, registros, enVuelo, backend: BACKEND, ahora: () => 1 });
+  const pedido = (m, u) => ({ method: () => m, url: () => u, failure: () => null });
+  const directa = pedido('GET', `${SB}/rest/v1/pm_planes?select=*`);
+  const delBackend = pedido('GET', `${BACKEND}/api/v1/cuentas`);
+  for (const r of [directa, delBackend, pedido('GET', 'http://127.0.0.1:5190/app.js')]) contexto.emit('request', r);
+  assert.strictEqual(enVuelo.size, 2);
+  let esperas = 0;
+  const rapido = { limiteMs: 300, esperar: async () => esperas++ };
+  const pendientes = await porFueraSinTerminar(enVuelo, rapido);
+  assert.strictEqual(esperas, 3, 'espera hasta el límite');
+  assert.deepStrictEqual(
+    pendientes.map(r => [r.clase, r.modulo, r.error]),
+    [['supabase', 'planes', 'sin terminar']]
+  );
+  falla([...bueno, ...pendientes], /directo a Supabase: planes GET/);
+  contexto.emit('response', { request: () => directa, status: () => 200 });
+  contexto.emit('requestfailed', delBackend);
+  assert.strictEqual(enVuelo.size, 0);
+  assert.deepStrictEqual(await porFueraSinTerminar(enVuelo, rapido), []);
+  assert.strictEqual(esperas, 3, 'sin peticiones en curso no espera');
+  assert.strictEqual(registros.length, 2);
+}
+
 // 8. Recorrido: exige lecturas NUEVAS por el camino pedido y delata la pantalla que no las hizo
 {
   let reloj = 0;
@@ -501,6 +555,11 @@ assert.ok(
   robotSC.indexOf('observar(contexto') < robotSC.indexOf('contexto.newPage()'),
   'observa desde la primera petición'
 );
+assert.match(robotSC, /observar\(contexto, \{[^\n]*enVuelo: ctx\.enVuelo/);
+assert.match(
+  robotSC,
+  /const pendientes = await porFueraSinTerminar\(ctx\.enVuelo\);[\s\S]*?problemasDeTrafico\(\[\.\.\.ctx\.registros, \.\.\.pendientes\]/
+);
 assert.match(robotSC, /comprobar\(!problemas\.length, problemas\.join/);
 assert.strictEqual((robotSC.match(/\.route\(/g) || []).length, 1, 'solo se intercepta el aviso de la vuelta');
 assert.ok(
@@ -550,8 +609,14 @@ for (const f of ['trafico', 'recorrido-backend', 'backend-local', 'humo-backend'
 }
 assert.match(
   leer('tests/e2e/app-real/backend-local.mjs'),
-  /if \(env\.GITHUB_ACTIONS === 'true'\)\n\s+for \(const c of new Set\(\[contrasena, decodificar\(contrasena\)\]\)\) console\.log\('::add-mask::' \+ c\);/,
+  /if \(env\.GITHUB_ACTIONS === 'true'\) for \(const orden of ordenesOcultar\(contrasena\)\) console\.log\(orden\);/,
   'la contraseña solo se escribe para ocultarla, en GitHub'
 );
+// GitHub decodifica %25, %0D y %0A al leer la orden: lo que oculta debe ser la contraseña exacta
+const ocultaGitHub = orden =>
+  orden.replace('::add-mask::', '').replace(/%0D/g, '\r').replace(/%0A/g, '\n').replace(/%25/g, '%');
+assert.deepStrictEqual(ordenesOcultar('sinsimbolos'), ['::add-mask::sinsimbolos']);
+for (const pase of [PASE, 'a%25b', 'a%250Ab'])
+  assert.deepStrictEqual(ordenesOcultar(pase).map(ocultaGitHub), [pase, decodeURIComponent(pase)]);
 
 console.log(`e2e-con-backend: ${n} comprobaciones OK`);
