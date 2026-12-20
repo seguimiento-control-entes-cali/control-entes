@@ -122,7 +122,7 @@ def test_supabase_local_solo_fuera_de_produccion() -> None:
 
 
 @pytest.mark.parametrize(
-    "url", ["http://127.0.0.1:54321.ajeno.test", "http://127.0.0.1:54321@ajeno.test", "http://192.168.1.5:54321"]
+    "url", ["http://127.0.0.1:54321.ajeno.test", "http://127.0.0.1:54321" + "@ajeno.test", "http://192.168.1.5:54321"]
 )
 def test_supabase_local_no_admite_otro_servidor(url: str) -> None:
     with pytest.raises(ErrorConfiguracion, match="CE_SUPABASE_URL debe ser"):

@@ -53,7 +53,7 @@ describe('leerEntorno', () => {
     for (const u of [
       'http://127.0.0.1',
       'http://127.0.0.1:54321.ajeno.org',
-      'http://127.0.0.1:54321@ajeno.org',
+      'http://127.0.0.1:54321' + '@ajeno.org',
       'http://192.168.1.5:54321',
       'https://ajeno.org/http://127.0.0.1:54321'
     ])

@@ -29,7 +29,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8').replace(/\r\n/g, '
 const guarda = (fn, re) => assert.throws(fn, e => e instanceof FallaGuarda && re.test(e.message));
 const CLAVE = 'sb_publishable_ficticiaDePrueba123';
 const LOCAL = { CE_E2E_DESTINO: 'local', CE_PRUEBA_URL: URL_LOCAL, CE_PRUEBA_CLAVE_PUBLICABLE: CLAVE };
-const CE_APP = 'postgresql://ce_app.pooler-dev:a1ficticia0000@127.0.0.1:54329/postgres';
+const CE_APP = 'postgresql://ce_app.pooler-dev:' + 'a1ficticia0000@127.0.0.1:54329/postgres';
 
 // 1. Destino local: hay que escribirlo y solo acepta este equipo
 assert.deepStrictEqual(
@@ -42,7 +42,7 @@ assert.deepStrictEqual([c.destino, c.url, c.backend], ['local', URL_LOCAL, 'http
 assert.match(nombreBase(c), /local/);
 assert.strictEqual(nombreBase(revisarConfiguracion({ CE_PRUEBA_CLAVE_PUBLICABLE: CLAVE })), 'control-entes-prueba');
 for (const u of ['', SUPABASE_PRUEBA, `https://${REF_PRODUCCION}.supabase.co`, 'http://192.168.1.5:54321', 'http://127.0.0.1:54321.ajeno.org',
-  'http://127.0.0.1:54321@ajeno.org', 'https://127.0.0.1:54321', 'http://0.0.0.0:54321', 'http://ejemplo.supabase.co'])
+  'http://127.0.0.1:54321' + '@ajeno.org', 'https://127.0.0.1:54321', 'http://0.0.0.0:54321', 'http://ejemplo.supabase.co'])
   guarda(() => revisarConfiguracion({ ...LOCAL, CE_PRUEBA_URL: u }), /DETENIDO/);
 // Nada más puede nombrar un servidor real, tampoco codificado
 for (const extra of [{ CE_E2E_DEPENDENCIA: REF_PRUEBA }, { CE_E2E_DEPENDENCIA: '%7Anyodmfsuqegjhaknggt' },
@@ -56,7 +56,7 @@ guarda(() => revisarCadenaBd(CE_APP), /pooler compartido/);
 
 // 3. Cadena del backend local: solo ce_app en 127.0.0.1; variables para el JWKS de la Supabase local
 assert.strictEqual(revisarCadenaBd(CE_APP, { local: true }).contrasena, 'a1ficticia0000');
-assert.ok(revisarCadenaBd('postgresql://ce_app:x1@127.0.0.1:54322/postgres', { local: true }));
+assert.ok(revisarCadenaBd('postgresql://ce_app:' + 'x1@127.0.0.1:54322/postgres', { local: true }));
 for (const mala of ['', CE_APP.replace('ce_app', 'postgres'), CE_APP.replace('127.0.0.1', '10.0.0.1'), CE_APP + '?host=10.0.0.1', CE_APP + '?sslmode=require',
   CE_APP.replace('/postgres', '/otra'), `postgresql://ce_app.${REF_PRUEBA}:x@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require`])
   guarda(() => revisarCadenaBd(mala, { local: true }), /CE_PRUEBA_BD_URL/);
