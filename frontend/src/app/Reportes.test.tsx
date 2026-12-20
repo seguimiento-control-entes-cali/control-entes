@@ -63,7 +63,9 @@ describe('3.0 · Reportes y exportación (demo)', () => {
     expect(xlsx.type).toBe(MIME_XLSX);
     const X = await import('xlsx');
     const libro = X.read(new Uint8Array(await bytes(xlsx)), { type: 'array' });
-    const filas = X.utils.sheet_to_json<unknown[]>(libro.Sheets[libro.SheetNames[0]], { header: 1 });
+    const hoja = libro.Sheets[libro.SheetNames[0] ?? ''];
+    if (!hoja) throw new Error('el libro no trae hoja');
+    const filas = X.utils.sheet_to_json<unknown[]>(hoja, { header: 1 });
     const lineasCsv = new TextDecoder()
       .decode(await bytes(csv))
       .replace(/^\uFEFF/, '')
