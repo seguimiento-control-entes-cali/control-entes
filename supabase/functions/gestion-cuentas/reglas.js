@@ -29,6 +29,12 @@ export const BLOQUEO = '876000h'; // cien años: el mismo bloqueo que «preparar
 // La invitación crea la cuenta y pone invited_at en la misma transacción (invite.go): segundos de diferencia como mucho
 export const VENTANA_INVITACION_MS = 5 * 60 * 1000;
 
+/* Nombre con que se anota cada acción en public.cuentas_eventos. La tabla solo admite 'invitar', 'cambiar_correo',
+   'enlace_clave', 'activar' y 'desactivar' (check de supabase/10_cuentas.sql:9): antes, 'preparar', 'activar_invitar' y
+   'clave_temporal' se rechazaban y, como no se miraba el error, NO quedaban anotadas. Se guardan con el nombre admitido
+   más cercano y el real en detalle.operacion. */
+export const ACCION_REGISTRO = { preparar: 'invitar', activar_invitar: 'activar', clave_temporal: 'enlace_clave' };
+
 /* ¿La cuenta de Auth (objeto User de supabase-js) es de confianza? */
 export function cuentaDeConfianza(usuario) {
   if (!usuario || typeof usuario !== 'object') return false;
@@ -81,4 +87,19 @@ export function mensajeCuenta({ accion, correo, reiniciada, errorCorreo, enlace 
   return errorCorreo
     ? `Cuenta activada, pero no se pudo enviar el enlace (${errorCorreo}). Use "Reenviar enlace de contraseña".`
     : `Cuenta activada. Se envió a ${correo} el enlace para definir su contraseña.`;
+}
+
+/* Error veraz cuando el perfil no se pudo guardar como activo después de abrir el ingreso en Auth.
+   yaActiva: la cuenta estaba activa antes (no se bloquea). errorVolver: si tampoco se pudo volver a dejar como estaba. */
+export function mensajeNoActivada({ motivo, yaActiva, reiniciada, errorVolver }) {
+  const estado = yaActiva
+    ? `No se pudieron guardar los cambios en la base de datos (${motivo}). La cuenta ya estaba activa y no se bloqueó.`
+    : `La cuenta NO quedó activada: no se pudo guardar en la base de datos (${motivo}). ` +
+      (errorVolver
+        ? `Tampoco se pudo volver a bloquear su ingreso (${errorVolver}), pero mientras siga inactiva no puede ver datos.`
+        : 'Por seguridad, su ingreso quedó bloqueado.');
+  const clave = reiniciada
+    ? ' Su contraseña anterior ya no sirve' + (errorVolver ? ': cuando quede activa, use "Reenviar enlace de contraseña".' : '.')
+    : '';
+  return estado + clave + ' Vuelva a intentarlo.';
 }

@@ -67,6 +67,9 @@ globalThis.Deno = {
   env: { get: k => ({ SUPABASE_URL: 'http://falso', SUPABASE_SERVICE_ROLE_KEY: 'falsa', SITIO_URL: 'https://sitio/v3/' })[k] },
   serve: h => (atender = h)
 };
+// Acciones que admite la tabla cuentas_eventos, leídas del script real (check de 10_cuentas.sql): la simulada rechaza las demás
+const ACCIONES_ADMITIDAS = [...fs.readFileSync(path.join(RAIZ, 'supabase', '10_cuentas.sql'), 'utf8').match(/check \(accion in \(([^)]*)\)\)/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+assert.strictEqual(ACCIONES_ADMITIDAS.length, 5); ok();
 let S; // estado del Supabase simulado; se reinicia en cada caso
 globalThis.__supabaseFalso = { createClient: () => clienteFalso() };
 await import(pathToFileURL(tmp).href);
@@ -102,9 +105,19 @@ function clienteFalso() {
       return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }) + '$', 'is');
     const filas = () => S.tablas[tabla].filter(f => q.filtros.every(([c, v, i]) => (i ? comoLike(v).test(String(f[c])) : f[c] === v)));
+    // Como PostgREST: el error NO se lanza, se devuelve; un update sin filas no es un error; las filas cambiadas solo
+    // vienen si se piden con select(). S.falla: { tabla, op } de la operación que la base rechaza (no cambia nada).
+    const falla = () => S.falla && S.falla.tabla === tabla && S.falla.op === q.op && (!S.falla.si || S.falla.si(q));
     const ejecutar = () => {
-      if (q.op === 'update') for (const f of filas()) Object.assign(f, q.payload);
+      if (falla()) return { data: null, error: { message: 'la base no responde' } };
+      if (q.op === 'update') {
+        const cambiadas = filas();
+        for (const f of cambiadas) Object.assign(f, q.payload);
+        return { data: q.devolver ? cambiadas.map(f => ({ id: f.id })) : null, error: null };
+      }
       if (q.op === 'insert') {
+        if (tabla === 'cuentas_eventos' && !ACCIONES_ADMITIDAS.includes(q.payload.accion))
+          return { data: null, error: { message: 'violates check constraint "cuentas_eventos_accion_check"' } };
         const fila = { id: S.tablas[tabla].length + 1000, ...q.payload };
         S.tablas[tabla].push(fila);
         return { data: fila, error: null };
@@ -112,12 +125,12 @@ function clienteFalso() {
       return { data: null, error: null };
     };
     Object.assign(q, {
-      select() { if (q.op === 'insert') q.devolver = true; return q; },
+      select() { if (q.op !== 'select') q.devolver = true; return q; },
       eq(c, v) { q.filtros.push([c, v, false]); return q; },
       ilike(c, v) { q.filtros.push([c, v, true]); return q; },
       update(p) { q.op = 'update'; q.payload = p; return q; },
       insert(p) { q.op = 'insert'; q.payload = p; return q; },
-      async maybeSingle() { return { data: filas()[0] ?? null, error: null }; },
+      async maybeSingle() { return falla() ? { data: null, error: { message: 'la base no responde' } } : { data: filas()[0] ?? null, error: null }; },
       async single() { return ejecutar(); },
       then(res, rej) { try { res(ejecutar()); } catch (e) { rej(e); } }
     });
@@ -150,6 +163,7 @@ function clienteFalso() {
           S.llamadas.push(['updateUserById', id, a]);
           const u = S.usuarios.get(id);
           if (!u) return { data: { user: null }, error: { message: 'User not found' } };
+          if (S.fallaActualizar?.(a)) return { data: { user: null }, error: { message: 'Auth no responde' } };
           // Como el servidor de Auth (supabase/auth, internal/api/admin.go y models/user.go UpdatePassword): cambiar la
           // contraseña cierra todas las sesiones; app_metadata se combina clave por clave
           if (a.password !== undefined) { u.clave = a.password; u.sesiones = 0; }
@@ -413,6 +427,255 @@ const cuentaDelAtacante = (email = 'victima@cali.gov.co') =>
   assert.ok(!S.llamadas.some(l => l[0] === 'inviteUserByEmail')); ok();
 }
 
+// ================================================================ Escrituras y lecturas que fallan (19-dic-2026)
+// supabase-js no lanza el error de la base: lo devuelve. Antes, la función respondía «hecho» sin que se hubiera guardado.
+const sinGuardarPerfil = { tabla: 'profiles', op: 'update' };
+const evento = () => S.tablas.cuentas_eventos.at(-1);
+const legitima = (extra = {}) =>
+  agregarUsuario({ email: 'legitima@cali.gov.co', invited_at: '2026-11-01T00:00:00Z', confirmado: true, clave: 'clave-propia', ...extra });
+
+// --- 2o. «Desactivar»: si el perfil no se guarda, error; el bloqueo en Auth se queda (lado seguro) y se puede repetir
+{
+  reiniciar();
+  const id = legitima({ activo: true });
+  S.falla = sinGuardarPerfil;
+  const r = await llamar({ accion: 'desactivar', id });
+  assert.strictEqual(r.estado, 500, 'no puede responder que desactivó'); ok();
+  assert.ok(!r.cuerpo.ok && !r.cuerpo.mensaje); ok();
+  assert.match(r.cuerpo.error, /^Quedó a medias: el ingreso nuevo ya está bloqueado, pero no se pudo guardar como inactiva en la base de datos \(la base no responde\)\. .*Vuelva a desactivarla\.$/); ok();
+  assert.strictEqual(S.usuarios.get(id).ban, '876000h'); ok();
+  assert.deepStrictEqual([evento().accion, evento().detalle.incompleta], ['desactivar', 'la base no responde']); ok();
+  S.falla = null;
+  const r2 = await llamar({ accion: 'desactivar', id });
+  assert.strictEqual(r2.cuerpo.mensaje, 'Cuenta desactivada: ya no puede ingresar.'); ok();
+  assert.strictEqual(perfil(id).activo, false); ok();
+  // Sin fila en profiles (el update no da error, pero no cambió nada): tampoco es un éxito
+  reiniciar();
+  const id2 = legitima({ activo: true });
+  S.tablas.profiles = S.tablas.profiles.filter(p => p.id !== id2);
+  const r3 = await llamar({ accion: 'desactivar', id: id2 });
+  assert.strictEqual(r3.estado, 500); ok();
+  assert.match(r3.cuerpo.error, /la cuenta no tiene perfil/); ok();
+  // Si falla el bloqueo en Auth no se toca el perfil: la cuenta sigue igual y el error lo dice
+  reiniciar();
+  const id3 = legitima({ activo: true });
+  S.fallaActualizar = () => true;
+  const r4 = await llamar({ accion: 'desactivar', id: id3 });
+  assert.strictEqual(r4.estado, 400); ok();
+  assert.strictEqual(r4.cuerpo.error, 'No se pudo bloquear el ingreso en Supabase: Auth no responde'); ok();
+  assert.strictEqual(perfil(id3).activo, true); ok();
+  assert.strictEqual(S.tablas.cuentas_eventos.length, 0); ok();
+}
+
+// --- 2p. «Activar» y «Activar e invitar»: si el perfil no se guarda, se vuelve a bloquear y no se envía ningún enlace
+for (const accion of ['activar', 'activar_invitar']) {
+  reiniciar();
+  const id = legitima({ ban: '876000h' });
+  S.falla = sinGuardarPerfil;
+  const r = await llamar({ accion, id });
+  assert.strictEqual(r.estado, 500, accion + ' no puede responder que activó'); ok();
+  assert.strictEqual(r.cuerpo.error, 'La cuenta NO quedó activada: no se pudo guardar en la base de datos (la base no responde). Por seguridad, su ingreso quedó bloqueado. Vuelva a intentarlo.'); ok();
+  assert.strictEqual(S.usuarios.get(id).ban, '876000h', 'el ingreso no puede quedar abierto'); ok();
+  assert.strictEqual(S.usuarios.get(id).clave, 'clave-propia'); ok();
+  assert.strictEqual(S.correos.length, 0); ok();
+  assert.deepStrictEqual([evento().accion, evento().detalle.incompleta], ['activar', 'la base no responde']); ok();
+  // Cuenta del registro público: se le reinició la contraseña; el segundo intento lo repite todo y SÍ envía el enlace
+  reiniciar();
+  const id2 = cuentaDelAtacante();
+  S.falla = sinGuardarPerfil;
+  const r2 = await llamar({ accion, id: id2 });
+  assert.match(r2.cuerpo.error, /su ingreso quedó bloqueado\. Su contraseña anterior ya no sirve\. Vuelva a intentarlo\.$/); ok();
+  assert.strictEqual(S.usuarios.get(id2).ban, '876000h'); ok();
+  S.falla = null;
+  const r3 = await llamar({ accion, id: id2 });
+  assert.strictEqual(r3.estado, 200); ok();
+  assert.deepStrictEqual(S.correos.map(c => c.correo), ['victima@cali.gov.co'], 'el titular se quedaría sin enlace'); ok();
+  assert.deepStrictEqual([perfil(id2).activo, S.usuarios.get(id2).ban], [true, 'none']); ok();
+  // Si tampoco se puede volver a bloquear, se dice
+  reiniciar();
+  const id3 = legitima({ ban: '876000h' });
+  S.falla = sinGuardarPerfil;
+  S.fallaActualizar = a => a.ban_duration === '876000h';
+  const r4 = await llamar({ accion, id: id3 });
+  assert.match(r4.cuerpo.error, /Tampoco se pudo volver a bloquear su ingreso \(Auth no responde\), pero mientras siga inactiva no puede ver datos/); ok();
+  // Una cuenta que YA estaba activa no se bloquea por un fallo al guardar
+  reiniciar();
+  const id4 = legitima({ activo: true });
+  S.falla = sinGuardarPerfil;
+  const r5 = await llamar({ accion, id: id4 });
+  assert.strictEqual(r5.estado, 500); ok();
+  assert.strictEqual(S.usuarios.get(id4).ban, 'none'); ok();
+  assert.match(r5.cuerpo.error, /ya estaba activa y no se bloqueó/); ok();
+  // La lectura del perfil falla: no se toca nada (y no se confunde con «no existe»)
+  reiniciar();
+  const id5 = cuentaDelAtacante();
+  S.falla = { tabla: 'profiles', op: 'select', si: q => q.filtros[0][1] === id5 };
+  const r6 = await llamar({ accion, id: id5 });
+  assert.strictEqual(r6.estado, 500); ok();
+  assert.match(r6.cuerpo.error, /^No se pudo leer la cuenta en la base de datos: la base no responde\./); ok();
+  assert.strictEqual(S.llamadas.length, 0); ok();
+  // Una cuenta que no existe: 404 sin tocar Auth
+  reiniciar();
+  const r7 = await llamar({ accion, id: nuevoId() });
+  assert.deepStrictEqual([r7.estado, r7.cuerpo.error, S.llamadas.length], [404, 'La cuenta no existe.', 0]); ok();
+}
+for (const accion of ['activar', 'desactivar']) {
+  reiniciar();
+  const r = await llamar({ accion });
+  assert.deepStrictEqual([r.estado, S.llamadas.length], [400, 0]); ok();
+}
+
+// --- 2q. «Invitar»: perfil sin guardar → bloqueada y error; y una lectura que falla NO es «no existe» (L-53)
+{
+  reiniciar();
+  S.falla = sinGuardarPerfil;
+  const r = await llamar({ accion: 'invitar', correo: 'nueva@cali.gov.co', nombre: 'Persona Nueva', rol: 'alcalde' });
+  const u = [...S.usuarios.values()].at(-1);
+  assert.strictEqual(r.estado, 500); ok();
+  assert.match(r.cuerpo.error, /^La cuenta NO quedó activada/); ok();
+  assert.strictEqual(u.ban, '876000h'); ok();
+  assert.strictEqual(perfil(u.id).activo, false); ok();
+  S.falla = null;
+  const r2 = await llamar({ accion: 'invitar', correo: 'nueva@cali.gov.co', nombre: 'Persona Nueva', rol: 'alcalde' });
+  assert.strictEqual(r2.estado, 200); ok();
+  assert.deepStrictEqual([u.ban, perfil(u.id).activo, S.correos.at(-1).tipo], ['none', true, 'recuperacion']); ok();
+  // Una cuenta activa a la que se le cambian los datos: no se bloquea
+  reiniciar();
+  const id = legitima({ activo: true });
+  S.falla = sinGuardarPerfil;
+  const r3 = await llamar({ accion: 'invitar', correo: 'legitima@cali.gov.co', nombre: 'Persona Legítima', rol: 'alcalde' });
+  assert.deepStrictEqual([r3.estado, S.usuarios.get(id).ban, S.correos.length], [500, 'none', 0]); ok();
+  for (const accion of ['invitar', 'preparar']) {
+    reiniciar();
+    const id2 = cuentaDelAtacante();
+    S.falla = { tabla: 'profiles', op: 'select', si: q => q.filtros[0][0] === 'email' };
+    const r4 = await llamar({ accion, correo: 'victima@cali.gov.co', nombre: 'Víctima De Prueba', rol: 'alcalde' });
+    assert.strictEqual(r4.estado, 500); ok();
+    assert.match(r4.cuerpo.error, /^No se pudo leer la cuenta de ese correo en la base de datos/); ok();
+    assert.deepStrictEqual([S.llamadas.length, S.correos.length, perfil(id2).activo], [0, 0, false]); ok();
+    // La dependencia que no se pudo leer no se crea otra vez
+    reiniciar();
+    S.falla = { tabla: 'dependencias', op: 'select' };
+    const r5 = await llamar({ accion, correo: 'nueva@cali.gov.co', nombre: 'Persona Nueva', rol: 'secretario', dependencia: 'Secretaría de Prueba' });
+    assert.deepStrictEqual([r5.estado, S.tablas.dependencias.length, S.llamadas.length], [500, 1, 0]); ok();
+  }
+}
+
+// --- 2r. «Preparar»: perfil sin guardar → error; la cuenta queda bloqueada e inactiva y repetir la completa
+{
+  reiniciar();
+  const datos = { accion: 'preparar', correo: 'titular@cali.gov.co', nombre: 'Titular De Prueba', rol: 'secretario', dependencia: 'Secretaría de Prueba' };
+  S.falla = sinGuardarPerfil;
+  const r = await llamar(datos);
+  const u = [...S.usuarios.values()].at(-1);
+  assert.strictEqual(r.estado, 500); ok();
+  assert.match(r.cuerpo.error, /^La cuenta de titular@cali\.gov\.co quedó creada y con el ingreso bloqueado, pero no se guardaron/); ok();
+  assert.deepStrictEqual([u.ban, perfil(u.id).activo], ['876000h', false]); ok();
+  S.falla = null;
+  const r2 = await llamar(datos);
+  assert.deepStrictEqual([r2.estado, perfil(u.id).rol, perfil(u.id).dependencia_id, u.ban], [200, 'secretario', 7, '876000h']); ok();
+}
+
+// --- 2s. «Cambiar titular»: perfil sin guardar → error, sin enlace al nuevo y sin acceso del saliente; repetir la completa
+{
+  reiniciar();
+  const id = legitima({ activo: true, sesiones: 1 });
+  const datos = { accion: 'cambiar_correo', id, correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' };
+  S.falla = sinGuardarPerfil;
+  const r = await llamar(datos);
+  assert.strictEqual(r.estado, 500, 'no puede responder que cambió el titular'); ok();
+  assert.match(r.cuerpo.error, /^El cambio de titular quedó a medias: el correo de ingreso ya es entrante@cali\.gov\.co/); ok();
+  assert.ok(r.cuerpo.error.length < 500, 'el backend corta el texto a 500 caracteres (funciones_supabase.py LARGO_MENSAJE)'); ok();
+  assert.deepStrictEqual([S.correos.length, S.usuarios.get(id).sesiones], [0, 0]); ok();
+  assert.notStrictEqual(S.usuarios.get(id).clave, 'clave-propia'); ok();
+  assert.strictEqual(evento().detalle.incompleta, 'la base no responde'); ok();
+  S.falla = null;
+  const r2 = await llamar(datos);
+  assert.strictEqual(r2.estado, 200); ok();
+  assert.deepStrictEqual([perfil(id).email, S.correos.length], ['entrante@cali.gov.co', 1]); ok();
+  // No se pudo comprobar si el correo es de otra cuenta, o leer la cuenta: no se cambia nada
+  for (const campo of ['email', 'id']) {
+    reiniciar();
+    const id2 = legitima({ activo: true });
+    S.falla = { tabla: 'profiles', op: 'select', si: q => q.filtros[0][0] === campo && q.filtros[0][1] !== ADMIN };
+    const r3 = await llamar({ ...datos, id: id2 });
+    assert.deepStrictEqual([r3.estado, S.llamadas.length, S.usuarios.get(id2).clave], [500, 0, 'clave-propia']); ok();
+  }
+}
+
+// --- 2t. Clave temporal: si no se puede leer la cuenta, no se cambia la contraseña
+{
+  reiniciar();
+  const id = legitima({ activo: true });
+  S.fallaLeer = true;
+  const r = await llamar({ accion: 'clave_temporal', id });
+  assert.deepStrictEqual([r.estado, r.cuerpo.clave, S.usuarios.get(id).clave], [400, undefined, 'clave-propia']); ok();
+  S.fallaLeer = false;
+  S.falla = { tabla: 'profiles', op: 'select', si: q => q.filtros[0][1] === id };
+  const r2 = await llamar({ accion: 'clave_temporal', id });
+  assert.deepStrictEqual([r2.estado, S.usuarios.get(id).clave], [500, 'clave-propia']); ok();
+}
+
+// --- 2u. Registro de cuentas: TODAS las acciones quedan anotadas (la tabla solo admite cinco nombres) y, si no se pudo
+//         anotar, el mensaje lo dice sin negar lo que sí se hizo (la clave temporal se entrega igual)
+{
+  const casos = {
+    invitar: ['invitar', () => ({ correo: 'nueva@cali.gov.co', nombre: 'Persona Nueva', rol: 'alcalde' })],
+    preparar: ['invitar', () => ({ correo: 'nueva@cali.gov.co', nombre: 'Persona Nueva', rol: 'alcalde' })],
+    activar_invitar: ['activar', () => ({ id: legitima() })],
+    cambiar_correo: ['cambiar_correo', () => ({ id: legitima({ activo: true }), correo: 'entrante@cali.gov.co', nombre: 'Titular Entrante' })],
+    enlace_clave: ['enlace_clave', () => ({ correo: 'legitima@cali.gov.co' })],
+    clave_temporal: ['enlace_clave', () => ({ id: legitima({ activo: true }) })],
+    activar: ['activar', () => ({ id: legitima() })],
+    desactivar: ['desactivar', () => ({ id: legitima({ activo: true }) })]
+  };
+  for (const [accion, [admitida, datos]] of Object.entries(casos)) {
+    reiniciar();
+    const r = await llamar({ accion, ...datos() });
+    assert.strictEqual(r.estado, 200, accion); ok();
+    assert.strictEqual(S.tablas.cuentas_eventos.length, 1, `«${accion}» no quedó en cuentas_eventos`); ok();
+    assert.deepStrictEqual([evento().accion, evento().detalle.operacion], [admitida, admitida === accion ? undefined : accion]); ok();
+    assert.ok(!/Atención/.test(r.cuerpo.mensaje)); ok();
+    reiniciar();
+    S.falla = { tabla: 'cuentas_eventos', op: 'insert' };
+    const r2 = await llamar({ accion, ...datos() });
+    assert.strictEqual(r2.estado, 200, accion); ok();
+    assert.match(r2.cuerpo.mensaje, / Atención: esta acción no quedó anotada en el registro de cuentas \(la base no responde\)\.$/, accion); ok();
+    if (accion === 'clave_temporal') { assert.ok(r2.cuerpo.clave); ok(); }
+  }
+}
+
+// --- 2v. Falla al quitar un factor: la cuenta NO queda marcada como segura ni desbloqueada; el segundo intento lo quita
+{
+  reiniciar();
+  const id = agregarUsuario({ email: 'victima@cali.gov.co', confirmado: true, clave: 'clave-del-atacante', ban: '876000h', factores: ['f-atacante'] });
+  S.fallaFactor = true;
+  await llamar({ accion: 'activar', id });
+  assert.notStrictEqual(S.usuarios.get(id).app_metadata.ce_cuenta_segura, true); ok();
+  assert.strictEqual(S.usuarios.get(id).ban, '876000h'); ok();
+  assert.notStrictEqual(S.usuarios.get(id).clave, 'clave-del-atacante'); ok();
+  S.fallaFactor = false;
+  const r = await llamar({ accion: 'activar', id });
+  assert.deepStrictEqual([r.estado, S.usuarios.get(id).factores, S.usuarios.get(id).ban, S.correos.length], [200, [], 'none', 1], 'el factor ajeno seguiría pidiendo su código'); ok();
+  assert.strictEqual(S.usuarios.get(id).app_metadata.ce_cuenta_segura, true); ok();
+  // Si falla el paso final (marca y desbloqueo), tampoco se activa
+  reiniciar();
+  const id2 = agregarUsuario({ email: 'victima@cali.gov.co', confirmado: true, clave: 'clave-del-atacante', factores: ['f-atacante'] });
+  S.fallaActualizar = a => !!a.app_metadata;
+  const r2 = await llamar({ accion: 'activar_invitar', id: id2 });
+  assert.deepStrictEqual([r2.estado, perfil(id2).activo, S.correos.length], [400, false, 0]); ok();
+  assert.match(r2.cuerpo.error, /^No se pudo terminar de asegurar la cuenta/); ok();
+}
+
+// --- 2w. Si no se puede leer el perfil de quien llama, no se atiende (y no se le dice que no es administrador)
+{
+  reiniciar();
+  S.falla = { tabla: 'profiles', op: 'select' };
+  const r = await llamar({ accion: 'desactivar', id: legitima({ activo: true }) });
+  assert.deepStrictEqual([r.estado, S.llamadas.length], [500, 0]); ok();
+  assert.match(r.cuerpo.error, /^No se pudo comprobar su permiso en la base de datos/); ok();
+}
+
 // ---------------------------------------------------------------- 3. La versión unida es JavaScript válido
 {
   const { spawnSync } = await import('node:child_process');
@@ -423,4 +686,4 @@ const cuentaDelAtacante = (email = 'victima@cali.gov.co') =>
   assert.strictEqual(r.status, 0, r.stderr); ok();
 }
 
-console.log(`OK: ${n} verificaciones de gestion-cuentas (cuentas que no nacieron por invitación, L-53)`);
+console.log(`OK: ${n} verificaciones de gestion-cuentas (L-53 y errores de la base o de Auth comprobados)`);

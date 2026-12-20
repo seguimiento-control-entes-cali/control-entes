@@ -16,9 +16,13 @@
 //
 // Despliegue: ver docs/DESPLIEGUE.md, sección "Cuentas". Desde el panel (editor) se pega la versión unida que genera
 // `node scripts/funcion-para-pegar.mjs gestion-cuentas` (incluye ./reglas.js).
+//
+// Nada se da por hecho (19-dic-2026): cada lectura y cada escritura se comprueba (supabase-js NO lanza el error: lo
+// devuelve en { error }, y un update que no encuentra la fila no es un error). Si algo falla a mitad de camino, la
+// cuenta queda del lado seguro (sin permisos o con el ingreso bloqueado) y el mensaje dice en qué estado quedó.
 // =====================================================================
 import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
-import { BLOQUEO, MARCA_SEGURA, atributosAsegurar, cuentaDeConfianza, escaparLike, mensajeCuenta } from './reglas.js';
+import { ACCION_REGISTRO, BLOQUEO, MARCA_SEGURA, atributosAsegurar, cuentaDeConfianza, escaparLike, mensajeCuenta, mensajeNoActivada } from './reglas.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -62,7 +66,8 @@ Deno.serve(async req => {
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: quien, error: eQuien } = await admin.auth.getUser(jwt);
   if (eQuien || !quien?.user) return responder({ error: 'Sesión no válida. Vuelve a ingresar.' }, 401);
-  const { data: perfil } = await admin.from('profiles').select('rol, activo, email').eq('id', quien.user.id).maybeSingle();
+  const { data: perfil, error: ePerfil } = await admin.from('profiles').select('rol, activo, email').eq('id', quien.user.id).maybeSingle();
+  if (ePerfil) return responder({ error: 'No se pudo comprobar su permiso en la base de datos: ' + ePerfil.message + '. No se cambió nada.' }, 500);
   if (!perfil || perfil.rol !== 'admin' || !perfil.activo)
     return responder({ error: 'Solo el Super administrador puede gestionar cuentas.' }, 403);
   if (exigeCodigo(jwt))
@@ -74,23 +79,45 @@ Deno.serve(async req => {
   } catch {
     return responder({ error: 'Solicitud mal formada.' }, 400);
   }
-  const registrar = (accion: string, detalle: Record<string, unknown>) =>
-    admin.from('cuentas_eventos').insert({ accion, actor: perfil.email, detalle });
+  /* Anota la acción en cuentas_eventos. La tabla solo admite cinco nombres de acción (supabase/10_cuentas.sql); las demás
+     se guardan con el nombre admitido que les corresponde y el real en detalle.operacion (ver ACCION_REGISTRO).
+     Devuelve '' o un aviso para agregar al mensaje: lo que ya se hizo no se puede deshacer, pero se dice. */
+  const registrar = async (accion: string, detalle: Record<string, unknown>): Promise<string> => {
+    const admitida = (ACCION_REGISTRO as Record<string, string>)[accion];
+    const { error } = await admin.from('cuentas_eventos').insert({
+      accion: admitida ?? accion, actor: perfil.email, detalle: admitida ? { operacion: accion, ...detalle } : detalle
+    });
+    return error ? ` Atención: esta acción no quedó anotada en el registro de cuentas (${error.message}).` : '';
+  };
+  /* Una lectura que falló NO es «no existe»: se detiene antes de tocar la cuenta. */
+  const leido = <T>(r: { data: T; error: { message: string } | null }, que: string): T => {
+    if (r.error) throw new Error(`No se pudo leer ${que} en la base de datos: ${r.error.message}. No se cambió ninguna cuenta.`);
+    return r.data;
+  };
+  /* Escribe el perfil y comprueba que la fila cambió. Devuelve '' o el motivo por el que no se guardó. */
+  const guardarPerfil = async (id: string, cambios: Record<string, unknown>): Promise<string> => {
+    const { data, error } = await admin.from('profiles').update(cambios).eq('id', id).select('id');
+    if (error) return error.message || 'error sin detalle';
+    return data?.length ? '' : 'la cuenta no tiene perfil';
+  };
 
   // Dependencia por nombre: la crea si no existe (con el nombre oficial del histórico)
   const dependenciaId = async (nombre: unknown): Promise<number | null> => {
     const n = String(nombre ?? '').trim();
     if (!n) return null;
-    const { data: d } = await admin.from('dependencias').select('id').eq('nombre', n).maybeSingle();
+    const d = leido(await admin.from('dependencias').select('id').eq('nombre', n).maybeSingle(), 'la dependencia');
     if (d) return d.id;
     const { data: nueva, error } = await admin.from('dependencias').insert({ nombre: n, activo: true }).select('id').single();
     if (error) throw new Error('No se pudo crear la dependencia: ' + error.message);
     return nueva.id;
   };
-  const usuarioPorCorreo = async (correo: string) => {
-    const { data } = await admin.from('profiles').select('id, email, rol, dependencia_id, activo').ilike('email', escaparLike(correo)).maybeSingle();
-    return data;
-  };
+  // Si la lectura falla y se tomara como «no existe», «invitar» volvería a invitar y activaría una cuenta del registro
+  // público con la contraseña que eligió quien la registró (L-53).
+  const usuarioPorCorreo = async (correo: string) =>
+    leido(
+      await admin.from('profiles').select('id, email, rol, dependencia_id, activo').ilike('email', escaparLike(correo)).maybeSingle(),
+      'la cuenta de ese correo'
+    );
   const enviarEnlaceClave = (correo: string) =>
     admin.auth.resetPasswordForEmail(correo, SITIO ? { redirectTo: SITIO } : undefined);
   /* Deja la cuenta de Auth lista para activarla (bloquear = false) o para dejarla preparada (bloquear = true). Si no es
@@ -109,16 +136,43 @@ Deno.serve(async req => {
       const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: bloquear ? BLOQUEO : 'none' });
       return { error: error?.message, reiniciada: false, factores: 0 };
     }
-    const { error } = await admin.auth.admin.updateUserById(id, atributosAsegurar(claveAleatoria(), bloquear));
-    if (error) return { error: 'No se pudo asegurar la cuenta: ' + error.message, reiniciada: true, factores: 0 };
     // getUserById trae los factores de la cuenta (el servidor de Auth carga el usuario con ellos)
     const factores = (u.user.factors ?? []) as { id: string }[];
+    const atributos = atributosAsegurar(claveAleatoria(), bloquear);
+    // Con factores por quitar, la marca de confianza y el desbloqueo van AL FINAL: si se pusieran primero y fallara el
+    // borrado de un factor, el siguiente intento creería que la cuenta ya está asegurada y la activaría con ese factor.
+    const { app_metadata, ban_duration, ...soloClave } = atributos;
+    const { error } = await admin.auth.admin.updateUserById(id, factores.length ? soloClave : atributos);
+    if (error) return { error: 'No se pudo asegurar la cuenta: ' + error.message, reiniciada: true, factores: 0 };
+    const SIN_TERMINAR = '. No se completó la acción (la contraseña anterior de la cuenta ya no sirve): vuelva a intentarlo.';
     for (const f of factores) {
       const { error: eF } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId: id });
       if (eF)
-        return { error: 'No se pudo quitar la verificación en dos pasos de la cuenta: ' + eF.message, reiniciada: true, factores: 0 };
+        return { error: 'No se pudo quitar la verificación en dos pasos de la cuenta: ' + eF.message + SIN_TERMINAR, reiniciada: true, factores: 0 };
+    }
+    if (factores.length) {
+      const { error: eM } = await admin.auth.admin.updateUserById(id, { app_metadata, ban_duration });
+      if (eM) return { error: 'No se pudo terminar de asegurar la cuenta: ' + eM.message + SIN_TERMINAR, reiniciada: true, factores: 0 };
     }
     return { reiniciada: true, factores: factores.length };
+  };
+  /* El ingreso ya se abrió en Auth (asegurar o invitación) pero el perfil no se guardó como activo. Se vuelve al lado
+     seguro: si la cuenta estaba inactiva se bloquea otra vez (si ya estaba activa no se toca: sería sacar a alguien que
+     trabaja) y, si se le reinició la contraseña, se le quita la marca de confianza para que el siguiente intento repita
+     todo y envíe el enlace. Responde con el estado real en que quedó. */
+  const noActivada = async (
+    accion: string,
+    id: string,
+    motivo: string,
+    { yaActiva, reiniciada, detalle }: { yaActiva: boolean; reiniciada: boolean; detalle: Record<string, unknown> }
+  ) => {
+    const volver = {
+      ...(yaActiva ? {} : { ban_duration: BLOQUEO }),
+      ...(reiniciada ? { app_metadata: { [MARCA_SEGURA]: false } } : {})
+    };
+    const eB = Object.keys(volver).length ? (await admin.auth.admin.updateUserById(id, volver)).error : null;
+    const aviso = await registrar(accion, { ...detalle, incompleta: motivo, clave_reiniciada: reiniciada });
+    return responder({ error: mensajeNoActivada({ motivo, yaActiva, reiniciada, errorVolver: eB?.message ?? '' }) + aviso }, 500);
   };
 
   try {
@@ -135,6 +189,7 @@ Deno.serve(async req => {
         // La cuenta ya existía (p. ej. creada por el registro público con este correo): NO se envía invitación (Auth la
         // rechaza si el correo ya está confirmado); se asegura antes de activarla y se envía el enlace de contraseña.
         let previa: { reiniciada: boolean; factores: number } | null = null;
+        const yaActiva = !!existente?.activo;
         if (existente) {
           if (existente.id === quien.user.id)
             return responder({ error: 'Esa es su propia cuenta: use Mi cuenta y seguridad.' }, 400);
@@ -149,22 +204,23 @@ Deno.serve(async req => {
           if (error) return responder({ error: 'Supabase no pudo enviar la invitación: ' + error.message }, 400);
           existente = { id: data.user.id } as never;
         }
-        const { error: eP } = await admin.from('profiles')
-          .update({ email: correo, nombre: String(b.nombre).trim(), rol, dependencia_id: depId, activo: true })
-          .eq('id', existente!.id);
-        if (eP) throw new Error(eP.message);
+        const eP = await guardarPerfil(existente!.id, { email: correo, nombre: String(b.nombre).trim(), rol, dependencia_id: depId, activo: true });
+        if (eP)
+          return await noActivada('invitar', existente!.id, eP, {
+            yaActiva, reiniciada: !!previa?.reiniciada, detalle: { correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null, ya_existia: !!previa }
+          });
         if (!previa) {
-          await registrar('invitar', { correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null });
-          return responder({ ok: true, id: existente!.id, mensaje: `Invitación enviada a ${correo}.` });
+          const aviso = await registrar('invitar', { correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null });
+          return responder({ ok: true, id: existente!.id, mensaje: `Invitación enviada a ${correo}.` + aviso });
         }
         const { error: eMail } = await enviarEnlaceClave(correo);
-        await registrar('invitar', {
+        const aviso = await registrar('invitar', {
           correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null, ya_existia: true, clave_reiniciada: previa.reiniciada, factores_quitados: previa.factores
         });
         return responder({
           ok: true,
           id: existente!.id,
-          mensaje: mensajeCuenta({ accion: 'invitar', correo, reiniciada: previa.reiniciada, errorCorreo: eMail?.message ?? '', enlace: true })
+          mensaje: mensajeCuenta({ accion: 'invitar', correo, reiniciada: previa.reiniciada, errorCorreo: eMail?.message ?? '', enlace: true }) + aviso
         });
       }
 
@@ -196,28 +252,35 @@ Deno.serve(async req => {
           if (error) return responder({ error: 'Supabase no pudo crear la cuenta: ' + error.message }, 400);
           existente = { id: data.user.id } as never;
         }
-        const { error: eP } = await admin.from('profiles')
-          .update({ email: correo, nombre: String(b.nombre).trim(), rol, dependencia_id: depId, activo: false })
-          .eq('id', existente!.id);
-        if (eP) throw new Error(eP.message);
-        await registrar('preparar', { correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null, clave_reiniciada: reiniciada, factores_quitados: factores });
-        return responder({ ok: true, id: existente!.id, mensaje: mensajeCuenta({ accion: 'preparar', correo, reiniciada }) });
+        const detalle = { correo, nombre: b.nombre, rol, dependencia: b.dependencia ?? null, clave_reiniciada: reiniciada, factores_quitados: factores };
+        const eP = await guardarPerfil(existente!.id, { email: correo, nombre: String(b.nombre).trim(), rol, dependencia_id: depId, activo: false });
+        if (eP) {
+          // Ya está del lado seguro: bloqueada en Auth y sin activar. Solo faltan sus datos.
+          const aviso = await registrar('preparar', { ...detalle, incompleta: eP });
+          return responder(
+            { error: `La cuenta de ${correo} quedó creada y con el ingreso bloqueado, pero no se guardaron su nombre, rol y dependencia (${eP}). Vuelva a prepararla.` + aviso },
+            500
+          );
+        }
+        const aviso = await registrar('preparar', detalle);
+        return responder({ ok: true, id: existente!.id, mensaje: mensajeCuenta({ accion: 'preparar', correo, reiniciada }) + aviso });
       }
 
       // ---- Activar una cuenta preparada (o desactivada) y enviar el enlace para definir la contraseña ----
       case 'activar_invitar': {
         const id = String(b.id ?? '');
         if (!id) return responder({ error: 'Falta la cuenta a activar.' }, 400);
-        const { data: pf } = await admin.from('profiles').select('email').eq('id', id).maybeSingle();
+        const pf = leido(await admin.from('profiles').select('email, activo').eq('id', id).maybeSingle(), 'la cuenta');
         if (!pf) return responder({ error: 'La cuenta no existe.' }, 404);
         const r = await asegurar(id, false);
         if (r.error) return responder({ error: r.error }, 400);
-        await admin.from('profiles').update({ activo: true }).eq('id', id);
+        const eP = await guardarPerfil(id, { activo: true });
+        if (eP) return await noActivada('activar_invitar', id, eP, { yaActiva: pf.activo, reiniciada: r.reiniciada, detalle: { id, correo: pf.email } });
         const { error: eMail } = await enviarEnlaceClave(pf.email);
-        await registrar('activar_invitar', { id, correo: pf.email, clave_reiniciada: r.reiniciada, factores_quitados: r.factores });
+        const aviso = await registrar('activar_invitar', { id, correo: pf.email, clave_reiniciada: r.reiniciada, factores_quitados: r.factores });
         return responder({
           ok: true,
-          mensaje: mensajeCuenta({ accion: 'activar_invitar', correo: pf.email, reiniciada: r.reiniciada, errorCorreo: eMail?.message ?? '', enlace: true })
+          mensaje: mensajeCuenta({ accion: 'activar_invitar', correo: pf.email, reiniciada: r.reiniciada, errorCorreo: eMail?.message ?? '', enlace: true }) + aviso
         });
       }
 
@@ -230,7 +293,7 @@ Deno.serve(async req => {
         if (!nombreCompleto(b.nombre)) return responder({ error: 'Escribe el nombre completo del nuevo titular.' }, 400);
         const otro = await usuarioPorCorreo(nuevo);
         if (otro && otro.id !== id) return responder({ error: 'Ese correo ya pertenece a otra cuenta.' }, 409);
-        const { data: antes } = await admin.from('profiles').select('email, nombre').eq('id', id).maybeSingle();
+        const antes = leido(await admin.from('profiles').select('email, nombre').eq('id', id).maybeSingle(), 'la cuenta');
         if (!antes) return responder({ error: 'La cuenta no existe.' }, 404);
         // Correo nuevo confirmado y contraseña anterior invalidada: el titular saliente pierde el acceso.
         const { error } = await admin.auth.admin.updateUserById(id, {
@@ -238,14 +301,28 @@ Deno.serve(async req => {
           app_metadata: { [MARCA_SEGURA]: true }
         });
         if (error) return responder({ error: 'No se pudo cambiar el correo: ' + error.message }, 400);
-        await admin.from('profiles').update({ email: nuevo, nombre: String(b.nombre).trim(), activo: true }).eq('id', id);
+        const detalle = { id, de: antes.email, a: nuevo, titular_anterior: antes.nombre, titular_nuevo: b.nombre };
+        const eP = await guardarPerfil(id, { email: nuevo, nombre: String(b.nombre).trim(), activo: true });
+        if (eP) {
+          // Lado seguro: la contraseña ya es aleatoria (el titular saliente no entra) y no se envía el enlace al nuevo.
+          // Repetir la acción la completa: la cuenta se busca por su id y en la base sigue con el correo anterior.
+          const aviso = await registrar('cambiar_correo', { ...detalle, incompleta: eP });
+          return responder(
+            {
+              error:
+                `El cambio de titular quedó a medias: el correo de ingreso ya es ${nuevo} y el titular anterior ya no puede ingresar, pero no se pudo ` +
+                `guardar en la base de datos (${eP}) y no se envió el enlace al nuevo titular. Vuelva a hacer el cambio con los mismos datos.` + aviso
+            },
+            500
+          );
+        }
         const { error: eMail } = await enviarEnlaceClave(nuevo);
-        await registrar('cambiar_correo', { id, de: antes.email, a: nuevo, titular_anterior: antes.nombre, titular_nuevo: b.nombre });
+        const aviso = await registrar('cambiar_correo', detalle);
         return responder({
           ok: true,
-          mensaje: eMail
+          mensaje: (eMail
             ? `Correo cambiado a ${nuevo}, pero no se pudo enviar el enlace de contraseña (${eMail.message}). Usa "Reenviar enlace".`
-            : `La cuenta ahora es de ${nuevo}. Se envió el enlace para que defina su contraseña. El titular anterior ya no puede ingresar.`
+            : `La cuenta ahora es de ${nuevo}. Se envió el enlace para que defina su contraseña. El titular anterior ya no puede ingresar.`) + aviso
         });
       }
 
@@ -255,8 +332,8 @@ Deno.serve(async req => {
         if (!correo) return responder({ error: 'Correo no válido.' }, 400);
         const { error } = await enviarEnlaceClave(correo);
         if (error) return responder({ error: 'No se pudo enviar el enlace: ' + error.message }, 400);
-        await registrar('enlace_clave', { correo });
-        return responder({ ok: true, mensaje: `Enlace enviado a ${correo}.` });
+        const aviso = await registrar('enlace_clave', { correo });
+        return responder({ ok: true, mensaje: `Enlace enviado a ${correo}.` + aviso });
       }
 
       // ---- Clave temporal (24-nov-2026): sin correo. Los filtros de seguridad del correo institucional gastan los
@@ -267,7 +344,7 @@ Deno.serve(async req => {
         if (!/^[0-9a-f-]{36}$/.test(id)) return responder({ error: 'Cuenta no válida.' }, 400);
         if (id === quien.user.id)
           return responder({ error: 'Para su propia cuenta use Mi cuenta y seguridad → Cambiar mi contraseña.' }, 400);
-        const { data: dest } = await admin.from('profiles').select('email, activo').eq('id', id).maybeSingle();
+        const dest = leido(await admin.from('profiles').select('email, activo').eq('id', id).maybeSingle(), 'la cuenta');
         if (!dest) return responder({ error: 'No existe esa cuenta.' }, 404);
         if (!dest.activo) return responder({ error: 'La cuenta está desactivada: actívela primero.' }, 400);
         // 14 caracteres sin letras ni números confundibles (sin 0/O, 1/l/I): «Cali» + 4 mayúsculas + 4 minúsculas + 2 números
@@ -276,8 +353,9 @@ Deno.serve(async req => {
           return Array.from(r, x => s[x % s.length]).join('');
         };
         const clave = 'Cali' + elegir('ABCDEFGHJKLMNPQRSTUVWXYZ', 4) + elegir('abcdefghjkmnpqrstuvwxyz', 4) + elegir('23456789', 2);
-        const { data: u } = await admin.auth.admin.getUserById(id);
-        const meta = { ...(u?.user?.user_metadata ?? {}), debe_cambiar_clave: true };
+        const { data: u, error: eU } = await admin.auth.admin.getUserById(id);
+        if (eU || !u?.user) return responder({ error: 'No se pudo leer la cuenta en Supabase: ' + (eU?.message ?? 'no existe') + '. No se cambió la contraseña.' }, 400);
+        const meta = { ...(u.user.user_metadata ?? {}), debe_cambiar_clave: true };
         const { error } = await admin.auth.admin.updateUserById(id, {
           password: clave,
           email_confirm: true,
@@ -286,11 +364,11 @@ Deno.serve(async req => {
         });
         if (error) return responder({ error: 'No se pudo poner la clave temporal: ' + error.message }, 400);
         // La clave NO se guarda en el registro: solo quién la generó y para quién
-        await registrar('clave_temporal', { id, correo: dest.email });
+        const aviso = await registrar('clave_temporal', { id, correo: dest.email });
         return responder({
           ok: true,
           clave,
-          mensaje: `Clave temporal para ${dest.email}. Entréguela en persona o por teléfono; al ingresar se le pedirá cambiarla.`
+          mensaje: `Clave temporal para ${dest.email}. Entréguela en persona o por teléfono; al ingresar se le pedirá cambiarla.` + aviso
         });
       }
 
@@ -299,29 +377,42 @@ Deno.serve(async req => {
       case 'desactivar': {
         const id = String(b.id ?? '');
         if (id === quien.user.id) return responder({ error: 'No puedes desactivar tu propia cuenta.' }, 400);
-        const activo = b.accion === 'activar';
-        if (!activo) {
+        if (!id) return responder({ error: 'Falta la cuenta.' }, 400);
+        if (b.accion === 'desactivar') {
+          // Primero el bloqueo en Auth y después el perfil: si falla el primero no cambió nada; si falla el segundo, la
+          // persona ya no puede volver a ingresar, la cuenta sigue viéndose activa en la app y se puede repetir. El
+          // bloqueo no se deshace.
           const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: BLOQUEO });
-          if (error) return responder({ error: error.message }, 400);
-          await admin.from('profiles').update({ activo }).eq('id', id);
-          await registrar(String(b.accion), { id });
-          return responder({ ok: true, mensaje: 'Cuenta desactivada: ya no puede ingresar.' });
+          if (error) return responder({ error: 'No se pudo bloquear el ingreso en Supabase: ' + error.message }, 400);
+          const eP = await guardarPerfil(id, { activo: false });
+          if (eP) {
+            const aviso = await registrar('desactivar', { id, incompleta: eP });
+            return responder(
+              {
+                error:
+                  `Quedó a medias: el ingreso nuevo ya está bloqueado, pero no se pudo guardar como inactiva en la base de datos (${eP}). ` +
+                  'Si tiene una sesión abierta, puede seguir viendo datos hasta que venza. Vuelva a desactivarla.' + aviso
+              },
+              500
+            );
+          }
+          const aviso = await registrar('desactivar', { id });
+          return responder({ ok: true, mensaje: 'Cuenta desactivada: ya no puede ingresar.' + aviso });
         }
+        const pf = leido(await admin.from('profiles').select('email, activo').eq('id', id).maybeSingle(), 'la cuenta');
+        if (!pf) return responder({ error: 'La cuenta no existe.' }, 404);
         const r = await asegurar(id, false);
         if (r.error) return responder({ error: r.error }, 400);
-        await admin.from('profiles').update({ activo }).eq('id', id);
+        const eP = await guardarPerfil(id, { activo: true });
+        if (eP) return await noActivada('activar', id, eP, { yaActiva: pf.activo, reiniciada: r.reiniciada, detalle: { id } });
         // Si se reinició la contraseña, el titular necesita el enlace para definir la suya
         let eMail: { message: string } | null = null;
-        let correo = '';
-        if (r.reiniciada) {
-          const { data: pf } = await admin.from('profiles').select('email').eq('id', id).maybeSingle();
-          correo = pf?.email ?? '';
-          eMail = correo ? (await enviarEnlaceClave(correo)).error : { message: 'la cuenta no tiene correo' };
-        }
-        await registrar(String(b.accion), { id, clave_reiniciada: r.reiniciada, factores_quitados: r.factores });
+        const correo = pf.email ?? '';
+        if (r.reiniciada) eMail = correo ? (await enviarEnlaceClave(correo)).error : { message: 'la cuenta no tiene correo' };
+        const aviso = await registrar('activar', { id, clave_reiniciada: r.reiniciada, factores_quitados: r.factores });
         return responder({
           ok: true,
-          mensaje: mensajeCuenta({ accion: 'activar', correo, reiniciada: r.reiniciada, errorCorreo: eMail?.message ?? '', enlace: r.reiniciada })
+          mensaje: mensajeCuenta({ accion: 'activar', correo, reiniciada: r.reiniciada, errorCorreo: eMail?.message ?? '', enlace: r.reiniciada }) + aviso
         });
       }
 
