@@ -25,6 +25,7 @@ import {
   type InformeAvance,
   type Plan,
   type Prorroga,
+  errorMotivo,
   type Traslado
 } from '../../dominio/planes';
 import { requisitosProrroga } from '../../dominio/planes-norma';
@@ -178,7 +179,7 @@ export function datosDemo(): Datos {
   const papelera: (ElementoPapelera & { plan_id: string; filas: [Lista, object][]; restaurado?: boolean })[] =
     [];
   /** pmDemoPapelera: cada eliminación guarda lo que se borró para poder restaurarlo. */
-  function aPapelera(tipo: 'plan' | 'hall' | 'acc', id: string) {
+  function aPapelera(tipo: 'plan' | 'hall' | 'acc', id: string, motivo: string) {
     const filas: [Lista, object][] = [];
     const add = (l: Lista, f: object) => filas.push([l, { ...f }]);
     let tabla: string, desc: string, planId: string;
@@ -220,9 +221,17 @@ export function datosDemo(): Datos {
       descripcion: desc,
       eliminado_at: new Date().toISOString(),
       dependientes: filas.length - 1,
+      motivo,
+      motivo_por: actual?.perfil.correo ?? '',
       filas
     });
   }
+  /** Script 60 en la demostración: el motivo de una eliminación es obligatorio, como en la base. */
+  const motivoValido = (motivo: string | undefined) => {
+    const err = errorMotivo(motivo ?? '');
+    if (err) throw new ErrorDatos('otro', err);
+    return (motivo ?? '').trim();
+  };
   /** Correo de quien edita planes (Super administrador o Control Interno); si no, el error indicado. */
   const editorPlanes = (mensaje: string) => {
     const p = actual?.perfil;
@@ -300,6 +309,21 @@ export function datosDemo(): Datos {
           'Un plan nuevo empieza en formulación. Para registrar un plan ya suscrito use «Importar Excel».'
         );
       const plan = id ? planes.planes.find(x => x.id === id) : undefined;
+      // Script 60: cerrar pide el motivo; quién y cuándo los anota la base (aquí, la demostración); reabrir los vacía
+      delete o.cierre_por;
+      delete o.cierre_por_email;
+      delete o.cierre_at;
+      if (o.estado === 'cerrado' && plan?.estado !== 'cerrado') {
+        const err = errorMotivo(String(o.cierre_motivo ?? ''));
+        if (err) throw new ErrorDatos('otro', err.replace('el motivo', 'el motivo del cierre del plan'));
+        Object.assign(o, {
+          cierre_motivo: String(o.cierre_motivo).trim(),
+          cierre_por_email: p.correo,
+          cierre_at: new Date().toISOString()
+        });
+      } else if (o.estado && o.estado !== 'cerrado')
+        Object.assign(o, { cierre_motivo: null, cierre_por_email: null, cierre_at: null });
+      else delete o.cierre_motivo;
       if (plan && o.estado === 'en_ejecucion' && plan.estado !== 'en_ejecucion') {
         const { bloqueos } = revisionAprobacion(plan, { ...planes, v28: true } as unknown as DatosPlanes);
         if (bloqueos.length) throw new ErrorDatos('otro', bloqueos[0] as string);
@@ -809,6 +833,7 @@ export function datosDemo(): Datos {
             v31: true,
             v43: true,
             v51: true,
+            v60: true,
             prorrogas: [],
             informes: [],
             // Script 29: la dependencia ve los documentos que ella misma subió
@@ -826,6 +851,7 @@ export function datosDemo(): Datos {
           v31: true,
           v43: true,
           v51: true,
+          v60: true,
           prorrogas: JSON.parse(JSON.stringify(prorrogas)) as Prorroga[],
           informes: JSON.parse(JSON.stringify(informesAvance)) as InformeAvance[],
           documentos: JSON.parse(JSON.stringify(documentos)) as DocumentoArchivo[]
@@ -894,7 +920,7 @@ export function datosDemo(): Datos {
         auditar(tabla, 'INSERT', String(nuevo.id), nuevo, usuario);
         return String(nuevo.id);
       },
-      async eliminar(tipo, id) {
+      async eliminar(tipo, id, motivo) {
         // Script 39 (H4): Control Interno no elimina acciones (las formula la dependencia; con su hallazgo se van al borrar el hallazgo)
         if (tipo === 'acc' && actual?.perfil.rol === 'control_interno')
           throw new ErrorDatos(
@@ -923,21 +949,22 @@ export function datosDemo(): Datos {
               ? 'La acción tiene avances reportados: no se puede eliminar'
               : 'El hallazgo tiene acciones con avances reportados: no se puede eliminar'
           );
-        aPapelera(tipo, id);
+        aPapelera(tipo, id, motivoValido(motivo));
         if (tipo === 'hall') {
           planes.acciones = planes.acciones.filter(a => a.hallazgo_id !== id);
           planes.hallazgos = planes.hallazgos.filter(h => h.id !== id);
         } else planes.acciones = planes.acciones.filter(a => a.id !== id);
         auditar(tipo === 'acc' ? 'pm_acciones' : 'pm_hallazgos', 'DELETE', id, { id }, usuario);
       },
-      async eliminarPlan(id) {
+      async eliminarPlan(id, motivo) {
         const usuario = editorPlanes('Solo el Super administrador o Control Interno eliminan planes');
+        const m = motivoValido(motivo);
         if (planes.avances.some(v => v.plan_id === id && !/^Importado del archivo/.test(v.observacion || '')))
           throw new ErrorDatos(
             'otro',
             'El plan tiene avances reportados por las dependencias: no se puede eliminar'
           );
-        aPapelera('plan', id);
+        aPapelera('plan', id, m);
         planes.avances = planes.avances.filter(v => v.plan_id !== id);
         planes.acciones = planes.acciones.filter(a => a.plan_id !== id);
         planes.hallazgos = planes.hallazgos.filter(h => h.plan_id !== id);
@@ -1264,7 +1291,9 @@ export function datosDemo(): Datos {
             registro_id: x.registro_id,
             descripcion: x.descripcion,
             eliminado_at: x.eliminado_at,
-            dependientes: x.dependientes
+            dependientes: x.dependientes,
+            motivo: x.motivo ?? null,
+            motivo_por: x.motivo_por ?? null
           }));
       },
       async restaurar(auditId) {

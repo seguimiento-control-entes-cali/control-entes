@@ -51,7 +51,7 @@ async function nuevaBase(modo) {
   const d = await abrirPglite('script 43 (' + modo + ')');
   // Sin el 51 (dos firmas y plan firmado, que requiere el 43 y que exige más al registrar un PM_01): esta prueba mira
   // solo el 43; lo del 51 está en tests/suscripcion-dos-firmas-51.test.mjs.
-  await d.exec(modo === 'antes' ? instaladorSin(['43', '51', '55']) : instaladorSin(['51']));
+  await d.exec(modo === 'antes' ? instaladorSin(['43', '51', '55', '60']) : instaladorSin(['51', '60']));
   const deps = (await d.query('select id from public.dependencias order by id limit 1')).rows;
   d.DEP = { A: deps[0].id };
   for (const [clave, [uid, rol, dep]] of Object.entries(U)) {

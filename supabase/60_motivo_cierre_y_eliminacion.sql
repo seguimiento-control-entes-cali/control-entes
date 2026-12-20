@@ -129,7 +129,7 @@ begin
   end if;
   return new;
 end $$;
-revoke execute on function public.pm_planes_cierre_guard() from public, anon, authenticated;
+revoke all on function public.pm_planes_cierre_guard() from public, anon, authenticated, service_role;
 grant execute on function public.pm_planes_cierre_guard() to service_role;
 
 do $$ begin
@@ -185,7 +185,7 @@ begin
   values ('eliminar', p_tabla, p_registro, p_plan, left(coalesce(p_descripcion, ''), 300), v_motivo,
           coalesce((select u.email from auth.users u where u.id = auth.uid()), ''));
 end $$;
-revoke execute on function public.pm_motivo_anotar(text, text, text, text) from public, anon;
+revoke all on function public.pm_motivo_anotar(text, text, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.pm_motivo_anotar(text, text, text, text) to authenticated, service_role;
 
 -- 5. B · pm_borrado_guard: las tres reglas del 13, iguales, y al final el motivo (con usuario) ------------------------
@@ -254,7 +254,7 @@ begin
   end if;
   perform set_config('pm.motivo_eliminar', '', true);
 end $$;
-revoke execute on function public.pm_eliminar_con_motivo(text, uuid, text) from public, anon;
+revoke all on function public.pm_eliminar_con_motivo(text, uuid, text) from public, anon, authenticated, service_role;
 grant execute on function public.pm_eliminar_con_motivo(text, uuid, text) to authenticated, service_role;
 
 -- 7. C · papelera con el motivo (leído de la auditoría: entra en la copia de seguridad) ------------------------------
@@ -273,7 +273,7 @@ language sql security definer set search_path = '' stable as $$
        order by x.id desc limit 1) m on true
    order by p.eliminado_at desc
 $$;
-revoke execute on function public.pm_papelera_con_motivo() from public, anon;
+revoke all on function public.pm_papelera_con_motivo() from public, anon, authenticated, service_role;
 grant execute on function public.pm_papelera_con_motivo() to authenticated, service_role;
 
 -- 8. Comprobación antes de confirmar ------------------------------------------------------------------------------

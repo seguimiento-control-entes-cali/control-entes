@@ -78,6 +78,11 @@ export interface Plan {
   /** Script 51: documento del archivo con el plan firmado (PDF con las dos firmas del PM_01); lo enlaza la base al
    *  cargarlo la dependencia (pm_cargar_plan_firmado), nunca el formulario del plan. */
   plan_firmado_doc_id?: string | null;
+  /** Script 60: por qué se cerró el plan (obligatorio al cerrarlo), quién y cuándo (estos dos los llena la base). */
+  cierre_motivo?: string | null;
+  cierre_por?: string | null;
+  cierre_por_email?: string | null;
+  cierre_at?: string | null;
 }
 export interface Hallazgo {
   id: string;
@@ -192,6 +197,8 @@ export interface DatosPlanes {
   v43?: boolean;
   /** Script 51 instalado (suscripción de un PM_01 con las dos firmas y el plan firmado que carga la dependencia). */
   v51?: boolean;
+  /** Script 60 instalado (motivo obligatorio para cerrar un plan y para eliminar un plan, un hallazgo o una acción). */
+  v60?: boolean;
   prorrogas?: Prorroga[];
   informes?: InformeAvance[];
   documentos?: DocumentoArchivo[];
@@ -794,10 +801,15 @@ export const COLUMNAS_V28 = [
 ] as const;
 export function columnasInstaladas(
   o: Record<string, unknown>,
-  v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28' | 'v43'>
+  v: Pick<DatosPlanes, 'v19' | 'v20' | 'v28' | 'v43' | 'v60'>
 ) {
   // Script 51: el plan firmado solo lo enlaza la base (pm_cargar_plan_firmado); el formulario nunca lo manda
   delete o.plan_firmado_doc_id;
+  // Script 60: quién cerró y cuándo los anota la base; el motivo solo viaja al cerrar y si el 60 está instalado
+  delete o.cierre_por;
+  delete o.cierre_por_email;
+  delete o.cierre_at;
+  if (!v.v60) delete o.cierre_motivo;
   // Script 43: sin él, la base no tiene dónde guardar quién firmó (se envía como antes)
   if (!v.v43) {
     delete o.suscrito_nombre;
@@ -823,4 +835,15 @@ export function columnasInstaladas(
     delete o.fecha_radicacion_informe;
   }
   return o;
+}
+
+/** Script 60: largo mínimo y máximo del motivo para cerrar un plan o eliminar un plan, un hallazgo o una acción. */
+export const MOTIVO_MIN = 10;
+export const MOTIVO_MAX = 1000;
+/** Error del motivo escrito (el mismo criterio que la base: sin espacios sobrantes, de 10 a 1000 caracteres), o null. */
+export function errorMotivo(motivo: string): string | null {
+  const t = motivo.trim();
+  if (t.length < MOTIVO_MIN) return `Escriba el motivo (mínimo ${MOTIVO_MIN} caracteres)`;
+  if (t.length > MOTIVO_MAX) return `El motivo admite hasta ${MOTIVO_MAX} caracteres`;
+  return null;
 }
