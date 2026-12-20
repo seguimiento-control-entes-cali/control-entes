@@ -27,16 +27,25 @@ export function armarDatos(sb: ClienteSupabase, entorno: Entorno, pedidor?: Pedi
   const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor });
   const avisar = crearAvisador((m, d) => directo.sistema.registrarError(m, d));
   const datos = conInterruptor(directo, api, interruptor, avisar);
-  // Antes y después: lo que una pantalla alcance a pedir mientras se cierra la sesión tampoco queda en memoria
-  const salir = async () => {
-    cliente.olvidar();
+  return { ...datos, auth: { ...directo.auth, salir: olvidandoAlSalir(directo.auth.salir, cliente.olvidar) } };
+}
+
+/**
+ * Olvida antes y después de salir: lo que una pantalla alcance a pedir mientras se cierra la sesión tampoco queda en
+ * memoria. Pasa los argumentos tal cual (si `salir` llega a recibir alguno, no se pierde en silencio).
+ */
+export function olvidandoAlSalir<A extends unknown[]>(
+  salir: (...a: A) => Promise<void>,
+  olvidar: () => void
+): (...a: A) => Promise<void> {
+  return async (...a) => {
+    olvidar();
     try {
-      await directo.auth.salir();
+      await salir(...a);
     } finally {
-      cliente.olvidar();
+      olvidar();
     }
   };
-  return { ...datos, auth: { ...directo.auth, salir } };
 }
 
 export type { Datos } from './contratos';

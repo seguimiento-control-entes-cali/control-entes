@@ -3,7 +3,7 @@
 // backend la primera vez (200) y al volver a pedir (304), para cada rol y cada vigencia; y que nunca se muestra algo
 // viejo ni queda nada de una cuenta al salir.
 import { describe, expect, it, vi } from 'vitest';
-import { armarDatos } from '../src/datos/index';
+import { armarDatos, olvidandoAlSalir } from '../src/datos/index';
 import type { ClienteSupabase } from '../src/datos/supabase';
 import type { PedidoHttp, Pedidor, RespuestaHttp } from '../src/datos/api/http';
 import { radicadosDemo } from '../src/datos/demo/historico-demo';
@@ -229,6 +229,16 @@ describe('histórico por el backend con lectura condicional', () => {
     await expect(d.auth.salir()).rejects.toThrow('sin red');
     await d.historico.radicados();
     expect(b.pedidos.map(p => p.headers['If-None-Match'])).toEqual([undefined, undefined]);
+  });
+
+  it('al salir no se pierden los argumentos (p. ej. cerrar la sesión solo en este equipo)', async () => {
+    const pasos: string[] = [];
+    const salir = olvidandoAlSalir(
+      async (alcance: string) => void pasos.push(alcance),
+      () => pasos.push('olvidar')
+    );
+    await salir('local');
+    expect(pasos).toEqual(['olvidar', 'local', 'olvidar']);
   });
 
   it('si el backend falla con la lista en memoria, la trae Supabase (no se muestra la recordada)', async () => {

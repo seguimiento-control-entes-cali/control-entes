@@ -13,7 +13,7 @@ después de salir y un error anterior al PR que dejaba ver lo consultado por la 
 si una pantalla la pedía mientras se cerraba la sesión, se guardaba de nuevo. No se mostraba a otra persona (el servidor
 compara la etiqueta con lo que ve la cuenta nueva), pero contradecía «al salir no queda nada». Corrección: lo pedido antes
 de olvidar ya no se guarda (`frontend/src/datos/api/cliente.ts:138-143`) y se olvida antes y después de cerrar la sesión,
-también si el cierre falla (`frontend/src/datos/index.ts:30-38`). Dos pruebas, que fallaban sin la corrección.
+también si el cierre falla (`olvidandoAlSalir`, `frontend/src/datos/index.ts`). Dos pruebas, que fallaban sin la corrección.
 
 **H-2 (alto, anterior al PR y sin relación con el backend) · La cuenta siguiente veía lo consultado por la anterior.** La
 app solo borraba sus consultas al oprimir «Salir». Si la sesión vencía o se cerraba en otra pestaña y entraba otra persona
@@ -58,7 +58,8 @@ cuenta, conservar la pantalla de la otra cuenta (no se detectaba; se agregó la 
 ## 5. Queda abierto
 
 * Si la sesión vence sin «Salir», la copia de `cliente.ts` sigue en memoria hasta la siguiente petición. No se muestra a
-  nadie. La app de esta rama **no tiene** cierre por inactividad; cuando se agregue debe llamar a `datos.auth.salir()`.
+  nadie. La app de esta rama **no tiene** cierre por inactividad. La rama `fix/seguridad-app-10dic` sí, y llama a `salir('local')`: el
+  envoltorio perdía ese argumento en silencio; ahora lo pasa (prueba nueva).
 * Si la base se restaura a un momento anterior (copia física), PostgreSQL vuelve a usar números de transacción: en teoría
   una pestaña abierta desde antes podría recibir un 304 equivocado. Muy improbable; se resuelve recargando la página.
 * **Por verificar** en Render: que su intermediario deje pasar `If-None-Match`, `ETag` y el 304, y los 240 usuarios en modo
