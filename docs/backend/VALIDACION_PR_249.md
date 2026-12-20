@@ -1,6 +1,6 @@
 # Validación del PR #249 · Huecos de la conexión (H-3, H-4, H-7, H-8, H-9, H-12 y H-15)
 
-20-dic-2026. Validador distinto de quien lo implementó. Leído sobre `70874e3` (rama `fix/huecos-conexion`, al día con `main` `905b33e`).
+20-dic-2026. Validador distinto de quien lo implementó. Leído sobre `70874e3` (rama `fix/huecos-conexion`, al día con `main` `905b33e`); al final se unió `main` `941ea26` (aviso de privacidad, PR #248), conservando todas las filas del registro.
 No se tocó Supabase ni Render, no se usaron secretos y no se lanzó ningún flujo a mano: lo que dice «probado» se probó en este equipo con
 cadenas y servidores ficticios, o lo prueban las comprobaciones de GitHub del último commit de la rama.
 
@@ -59,7 +59,12 @@ las pruebas existentes (`test_carga_b44.py`, `test_flujo_prueba_real.py`, `test_
 
 ## 3. Sin `backendUrl`, la 3.0 sale igual
 
-RESULTADO_BUILD
+Se construyó la 3.0 institucional dos veces en este equipo, con los mismos valores de `configuracion.json` (sin `backendUrl`) y los mismos
+pasos de `publicar.yml`: una con la rama ya unida a `main` (`1e9f7d5`) y otra con `main` (`941ea26`). En la rama, `comprobar-backend.mjs`
+respondió «Sin backendUrl en configuracion.json: la 3.0 va directo a Supabase, como siempre.» sin pedir nada a la red. De los 35 archivos,
+**33 son idénticos byte a byte**, entre ellos `index.html`, el código (`assets/index-DfUIAevn.js`, mismo nombre y huella) y `sw.js`. Cambian
+solo dos mapas de depuración (`index-DfUIAevn.js.map`, que copia el comentario nuevo de `entorno.ts`, y `sw.js.map`, que ya cambiaba entre
+construcciones). Lo que corre en el navegador es el mismo.
 
 ## 4. Mutaciones
 
@@ -83,7 +88,7 @@ Hechas por este validador (las del implementador no cubrían H-8, H-9 ni H-15). 
   `test_prueba_real_guardas.py` y `test_salud_lista.py`: todas verdes (4 omitidas: se corren con bash en GitHub).
 - `node tests/comprobar-backend.test.mjs` y `node tests/render-al-dia.test.mjs` (64 verificaciones): verdes.
 - `vitest` de `pruebas/guarda-construccion.test.ts`: 17 de 17.
-- Batería completa: en GitHub, en el último commit de la rama (ver el PR).
+- Batería completa en GitHub sobre `1e9f7d5` (rama + `main`): las 19 comprobaciones en verde (pruebas, frontend en las dos zonas, backend, contenedor, paridad, paquete, gitleaks, pip-audit, Trivy y npm audit). En `d0176ac` el paquete había fallado: una cadena de prueba nueva (`a%40b…@127.0.0.1`) parecía una contraseña para la revisión de secretos; se partió en dos y se volvió a revisar con `secretosEnTexto`.
 
 ## 6. Por verificar
 
