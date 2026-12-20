@@ -218,7 +218,7 @@ leídas en `trafico.json` del artefacto de esa ejecución:
 
 A una persona le pasaría lo mismo al recargar o cerrar mientras algo carga. La página nueva empieza con todo encendido,
 así que no perdía datos ni quedaba apagada; pero podían quedar errores falsos del backend en «Salud del sistema» (en esa
-corrida los envíos no alcanzaron a salir).
+corrida no quedó ninguno en `eventos_sistema`, según la lectura del coordinador).
 
 **Cómo decide ahora la 3.0.** Si una petición se corta y la página avisó que se iba (`pagehide` o `beforeunload`), espera
 3 segundos antes de dar por caído el backend. Si la página se fue, esa espera nunca termina y no pasa nada. Si siguió

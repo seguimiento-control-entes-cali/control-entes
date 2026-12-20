@@ -14,6 +14,8 @@ import { MENSAJE_SIN_CONFIRMAR } from '../src/datos/api/combinar';
 import type { Entorno } from '../src/config/entorno';
 
 const BACKEND = 'https://backend.prueba.local';
+// Sin los tipos del navegador, como en http.ts
+const consola = (globalThis as unknown as { console: { warn(...a: unknown[]): void } }).console;
 const ENTORNO: Entorno = {
   variante: 'institucional',
   supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co',
@@ -80,7 +82,7 @@ async function termino(p: Promise<unknown>): Promise<boolean> {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(consola, 'warn').mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -109,7 +111,7 @@ describe('(a) la página se va: no es una falla del backend', () => {
         expect(await termino(escritura)).toBe(false);
         expect(m.backend.length).toBeGreaterThan(0);
         expect(m.supabase).toEqual([]);
-        expect(console.warn).not.toHaveBeenCalled();
+        expect(consola.warn).not.toHaveBeenCalled();
       });
 
   it('sin sesión porque se cortó su renovación: tampoco pregunta a Supabase', async () => {
