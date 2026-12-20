@@ -26,7 +26,7 @@ jobs:
           ls -la "$RUNNER_TEMP/sb"; echo "$RUNNER_TEMP/sb" >> "$GITHUB_PATH"
       - run: |
           supabase --version; supabase start --help; supabase gen signing-key --help
-          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && supabase init </dev/null && cat supabase/config.toml
+          mkdir -p "$RUNNER_TEMP/w" && cd "$RUNNER_TEMP/w" && supabase init </dev/null; find . -type f | while read f; do echo "=== $f"; cat "$f"; done
       - run: |
           cd "$RUNNER_TEMP/w"
           mkdir -p supabase/functions && cp -r "$GITHUB_WORKSPACE/supabase/functions/gestion-cuentas" supabase/functions/
