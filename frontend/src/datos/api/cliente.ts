@@ -10,7 +10,10 @@ import {
   conTiempo,
   consultaUrl,
   datosYArchivo,
+  leerCuerpo,
+  leerJson,
   pedidorDelNavegador,
+  RespuestaDetenida,
   TIPO_DATOS_Y_ARCHIVO,
   type Pedidor,
   type RespuestaHttp
@@ -85,6 +88,8 @@ export interface ClienteConMemoria extends ClienteApi {
 /** Tiempo máximo de una lectura y de una escritura (subir un PDF o cargar el Excel del histórico tarda más). */
 export const TIEMPO_LECTURA_MS = 15_000;
 export const TIEMPO_ESCRITURA_MS = 120_000;
+/** Cuánto se espera sin recibir nada cuando la respuesta ya empezó a llegar (no es un tope de la descarga completa). */
+export const TIEMPO_SIN_RECIBIR_MS = 15_000;
 
 /** Texto exacto del 404 del enrutador del backend cuando la RUTA no existe (AD-41, core/errores.py). */
 const RUTA_INEXISTENTE = 'La dirección solicitada no existe.';
@@ -198,7 +203,7 @@ export function crearClienteApi(
       if (!r.ok) {
         let problema: Record<string, unknown> | null = null;
         try {
-          const j = await r.json();
+          const j = await leerJson(r, TIEMPO_SIN_RECIBIR_MS);
           problema = j && typeof j === 'object' ? (j as Record<string, unknown>) : null;
         } catch {
           await esperarSiSeVa();
@@ -209,14 +214,15 @@ export function crearClienteApi(
       const espera = o.respuesta ?? 'json';
       if (espera === 'nada') return undefined as T;
       try {
-        if (espera === 'binario') return (await r.arrayBuffer()) as T;
-        const datos = (await r.json()) as T;
+        if (espera === 'binario') return (await leerCuerpo(r, TIEMPO_SIN_RECIBIR_MS)) as T;
+        const datos = (await leerJson(r, TIEMPO_SIN_RECIBIR_MS)) as T;
         const etag = o.condicional ? r.headers?.get('ETag') : null;
         if (etag && miTurno === turno) memoria.set(url, { etag, datos });
         return datos;
-      } catch {
+      } catch (e) {
         await esperarSiSeVa(); // la página pudo irse a mitad de la descarga
-        throw new FalloBackend('respuesta ilegible', r.status, lectura);
+        const motivo = e instanceof RespuestaDetenida ? 'respuesta detenida' : 'respuesta ilegible';
+        throw new FalloBackend(motivo, r.status, lectura);
       }
     }
   };

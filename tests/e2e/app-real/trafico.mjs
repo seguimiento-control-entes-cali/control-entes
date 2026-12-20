@@ -147,8 +147,8 @@ const cancelada = r => r.estado === 0 && /ERR_ABORTED/.test(r.error || '');
 /**
  * Observa un contexto de Playwright y anota en `registros` cada petición de datos, con el caso en que ocurrió. No
  * intercepta nada (con `route`, Playwright respondería por su cuenta las consultas previas de CORS y no se probarían).
- * Un 304 solo se marca `recordada` si es de una lectura condicional y esa página ya había recibido la lista (200) desde
- * que se abrió: al recargar, la 3.0 pierde lo recordado.
+ * Un 304 solo se marca `recordada` si es de una lectura condicional y esa página ya había recibido ESA dirección exacta
+ * (200, con sus parámetros: así recuerda cliente.ts) desde que se abrió: al recargar, la 3.0 pierde lo recordado.
  * `enVuelo` guarda las que salieron y aún no tienen respuesta: sin eso, la revisión no vería una vuelta en curso.
  */
 export function observar(contexto, { cuenta, caso, registros, enVuelo = new Map(), backend, supabase, ahora = Date.now }) {
@@ -163,8 +163,8 @@ export function observar(contexto, { cuenta, caso, registros, enVuelo = new Map(
     enVuelo.delete(req);
     const c = clasificar(req.method(), req.url(), { backend, supabase });
     const condicional = c?.clase === 'backend' && req.method() === 'GET' && LECTURAS_CONDICIONALES.includes(c.ruta);
-    if (condicional && estado === 200) listas.add(c.ruta);
-    const recordada = condicional && estado === 304 && listas.has(c.ruta);
+    if (condicional && estado === 200) listas.add(req.url());
+    const recordada = condicional && estado === 304 && listas.has(req.url());
     if (c) registros.push({ ...c, metodo: req.method(), estado, ...(recordada ? { recordada } : {}), ...(error ? { error } : {}), cuenta, caso: caso(), t: ahora() });
   };
   contexto.on('response', r => {

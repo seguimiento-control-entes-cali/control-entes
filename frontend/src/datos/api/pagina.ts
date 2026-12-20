@@ -47,7 +47,9 @@ export function vigilarPagina(
   });
   return async () => {
     if (ahora() >= avisoHasta) return;
+    const aviso = avisoHasta;
     await new Promise<void>(ok => (globalThis as unknown as Reloj).setTimeout(ok, GRACIA_MS));
-    avisoHasta = -Infinity; // siguió viva: el aviso era falso y la próxima falla ya no espera
+    // Siguió viva: el aviso era falso y la próxima falla ya no espera. Si mientras tanto hubo OTRO aviso, ese sí vale
+    if (avisoHasta === aviso) avisoHasta = -Infinity;
   };
 }

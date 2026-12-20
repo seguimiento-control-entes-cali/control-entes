@@ -157,6 +157,18 @@ describe('(b) avisó que se iba y siguió viva: la red de seguridad actúa', () 
     expect(m.supabase).not.toContain('rpc escalar_requerimiento');
   });
 
+  it('una espera que termina no borra un aviso de salida MÁS NUEVO', async () => {
+    const m = montar();
+    m.avisar('beforeunload');
+    const p = m.datos.planes.datos();
+    await vi.advanceTimersByTimeAsync(GRACIA_MS - 1);
+    m.avisar('pagehide'); // ahora sí se va
+    await vi.advanceTimersByTimeAsync(1);
+    await p;
+    expect(await termino(m.datos.catalogos.entes())).toBe(false);
+    expect(m.supabase).not.toContain('entes');
+  });
+
   it('vuelve con «atrás» desde la memoria del navegador: lo pendiente termina y lo nuevo no espera', async () => {
     const m = montar();
     m.avisar('pagehide');

@@ -535,6 +535,8 @@ assert.deepStrictEqual(
   const HIST = `${BACKEND}/api/v1/historico/radicados`;
   assert.deepStrictEqual(pedir('GET', HIST, 304), [[304, false]], 'sin lista previa');
   assert.deepStrictEqual(pedir('GET', HIST + '?vigencia=2026', 200), [[200, false]]);
+  assert.deepStrictEqual(pedir('GET', HIST, 304), [[304, false]], 'otra vigencia no es la lista completa');
+  assert.deepStrictEqual(pedir('GET', HIST, 200), [[200, false]]);
   assert.deepStrictEqual(pedir('GET', HIST, 304, { cortada: true }), [[304, true]], 'un solo registro');
   assert.deepStrictEqual(pedir('GET', `${BACKEND}/api/v1/cuentas`, 200), [[200, false]]);
   assert.deepStrictEqual(pedir('GET', `${BACKEND}/api/v1/cuentas`, 304), [[304, false]], 'otra ruta');

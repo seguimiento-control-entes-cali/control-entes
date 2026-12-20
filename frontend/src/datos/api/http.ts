@@ -1,11 +1,17 @@
 // Lo mínimo del navegador que usa datos/api, declarado aquí: las pruebas (pruebas/, tsconfig.node.json) compilan sin
 // los tipos del navegador (lib DOM), igual que en src/dominio/huella-archivo.ts y src/datos/demo/index.ts.
 
+interface LectorDePartes {
+  read(): Promise<{ done: boolean; value?: Uint8Array }>;
+  cancel(): Promise<void>;
+}
 /** Respuesta HTTP (la parte de Response que se usa). */
 export interface RespuestaHttp {
   ok: boolean;
   status: number;
   headers?: { get(nombre: string): string | null };
+  /** El cuerpo por partes (ReadableStream); falta en las respuestas simuladas y en las que no traen cuerpo. */
+  body?: { getReader(): LectorDePartes } | null;
   json(): Promise<unknown>;
   arrayBuffer(): Promise<ArrayBuffer>;
 }
@@ -28,6 +34,7 @@ interface Globales {
   setTimeout(f: () => void, ms: number): unknown;
   clearTimeout(t: unknown): void;
   TextEncoder: new () => { encode(s: string): Uint8Array };
+  TextDecoder: new () => { decode(b: ArrayBuffer): string };
   AbortController: new () => { signal: unknown; abort(): void };
   console: { warn(...a: unknown[]): void };
 }
@@ -44,6 +51,53 @@ export async function conTiempo<T>(ms: number, f: (senal: unknown) => Promise<T>
   } finally {
     g.clearTimeout(reloj);
   }
+}
+
+/** El cuerpo de la respuesta dejó de llegar: se abandonó la descarga. */
+export class RespuestaDetenida extends Error {}
+
+/**
+ * Lee el cuerpo de una respuesta. `conTiempo` solo cubre hasta las cabeceras: sin esto, un cuerpo que se queda a medias
+ * (servidor o red colgados) dejaría la pantalla en «Cargando…» para siempre. El límite es SIN RECIBIR NADA, no en total:
+ * un archivo grande por una conexión lenta sigue mientras lleguen partes.
+ */
+export async function leerCuerpo(r: RespuestaHttp, msSinRecibir: number): Promise<ArrayBuffer> {
+  if (!r.body) return r.arrayBuffer();
+  const lector = r.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    let reloj: unknown;
+    const detenida = new Promise<never>((_, mal) => {
+      reloj = g.setTimeout(() => {
+        mal(new RespuestaDetenida());
+        lector.cancel().catch(() => undefined); // suelta la conexión
+      }, msSinRecibir);
+    });
+    try {
+      const { done, value } = await Promise.race([lector.read(), detenida]);
+      if (done) break;
+      if (value) {
+        partes.push(value);
+        total += value.length;
+      }
+    } finally {
+      g.clearTimeout(reloj);
+    }
+  }
+  const todo = new Uint8Array(total);
+  let en = 0;
+  for (const p of partes) {
+    todo.set(p, en);
+    en += p.length;
+  }
+  return todo.buffer;
+}
+
+/** Como `Response.json()`, con el límite de `leerCuerpo`. */
+export async function leerJson(r: RespuestaHttp, msSinRecibir: number): Promise<unknown> {
+  if (!r.body) return r.json();
+  return JSON.parse(new g.TextDecoder().decode(await leerCuerpo(r, msSinRecibir)));
 }
 
 /** Formato de una subida con datos (backend/src/control_entes/core/datos_y_archivo.py). */
