@@ -22,7 +22,16 @@ describe('formatos del radicado (decisión de Erika del 20-dic-2026)', () => {
       'E-26-123456',
       '202641430100017',
       '20264143010001711',
-      'abc'
+      'abc',
+      // Validador del PR #250: bordes (7 dígitos, sufijos, espacios internos, guion largo, letra al final)
+      'E-2026-1234567',
+      'E-2026-123456-1',
+      'EE-2026-123456',
+      'E 2026 123456',
+      'E–2026–123456',
+      '2026414301000171X',
+      '2026 414301000171',
+      '2026EE004812X'
     ])
       expect(validarNuevo({ ...ok, radicado }, 2027, []), radicado).toBe(
         'Radicado inválido. Formatos aceptados: 2027EE004812, E-2027-123456 o 16 dígitos seguidos'

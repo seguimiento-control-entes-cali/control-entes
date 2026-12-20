@@ -171,7 +171,7 @@
       "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
     },
     {
-      "radicado": "",
+      "radicado": "E-2026-1234567",
       "asunto": "Asunto ficticio",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
@@ -179,11 +179,83 @@
       "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
     },
     {
+      "radicado": "E-2026-123456-1",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E-2026-12345A",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "EE-2026-123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E 2026 123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E–2026–123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "2026414301000171X",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": " 2026414301000171 ",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": "2026 414301000171",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
       "radicado": "2026EE004812",
       "asunto": "  abc ",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
-      "vigencia": 2026,
+      "vigencia": 2025,
       "error": "Escribe el asunto del requerimiento"
     },
     {
@@ -191,7 +263,7 @@
       "asunto": "abcd",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
-      "vigencia": 2025,
+      "vigencia": 2026,
       "error": null
     },
     {
@@ -199,7 +271,7 @@
       "asunto": "Asunto ficticio",
       "fechaRadicacion": "",
       "fechaLimite": "2026-10-20",
-      "vigencia": 2026,
+      "vigencia": 2025,
       "error": "Completa las fechas"
     },
     {
@@ -207,7 +279,7 @@
       "asunto": "Asunto ficticio",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "",
-      "vigencia": 2025,
+      "vigencia": 2026,
       "error": "Completa las fechas"
     },
     {
@@ -215,7 +287,7 @@
       "asunto": "Asunto ficticio",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-09-30",
-      "vigencia": 2026,
+      "vigencia": 2025,
       "error": "La fecha límite no puede ser anterior a la radicación"
     },
     {
@@ -223,7 +295,7 @@
       "asunto": "Asunto ficticio",
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-01",
-      "vigencia": 2025,
+      "vigencia": 2026,
       "error": null
     },
     {
@@ -231,8 +303,8 @@
       "asunto": "",
       "fechaRadicacion": "",
       "fechaLimite": "2026-10-20",
-      "vigencia": 2026,
-      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
     }
   ],
   "cargas": [
