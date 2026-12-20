@@ -101,6 +101,7 @@ assert.strictEqual(enFalso('nada', 'a').length, 1);
 assert.deepStrictEqual(enFalso('a | b | c\nt |  | f\n(1 row)', 'a'), ['b', 'c'], 'una casilla vacía no es «t»');
 assert.deepStrictEqual(enFalso('a | b | c\nt |  | f\n(1 row)', 'a', { vacias: true }), ['c']);
 for (const f of plan.aparte) assert.match(leer('supabase/' + f), new RegExp(`\\bas ${VERIFICACION[f.slice(0, 2)]}\\b`));
+assert.ok(leer('tests/e2e/app-real/supabase-local.mjs').includes('if (mal.length) throw new Error('), 'una verificación en falso detiene la corrida');
 
 // 7. Configuración de la Supabase local: puertos, PostgreSQL 17, pooler por transacción, registro cerrado y TOTP
 const config = JSON.parse(leer('tests/e2e/app-real/supabase-local/config.jsonc').replace(/^\s*\/\/.*$/gm, ''));
