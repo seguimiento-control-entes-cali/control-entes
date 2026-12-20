@@ -27,7 +27,7 @@ async def radicados(repositorio: RepositorioHistorico) -> Radicados:
 async def radicados_json(repositorio: RepositorioHistorico, conocida: str | None = None) -> LecturaCondicional:
     """Lo mismo que ``radicados`` ya serializado (``{filas, corte}`` en UTF-8), armado en la base: para listas grandes
     (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md). Solo vale cuando no hay asunto que ocultar. Va con su etiqueta
-    (ETag): si ``conocida`` es la de la lista actual, la base no manda las filas y no hay cuerpo (§6)."""
+    (ETag): si ``conocida`` es la de la lista actual, la base no arma las filas y no hay cuerpo (§6)."""
     lista, cierres, etiqueta = await repositorio.leer_json(conocida)
     return LecturaCondicional(etiqueta, None if lista is None else radicados_en_json(lista, cierres))
 

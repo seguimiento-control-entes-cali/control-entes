@@ -114,7 +114,7 @@ class _RepositorioEnMemoria:
     async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]:
         lista = _como_la_base(self.filas, self.cierres)
         huella = hashlib.md5(f"{lista.texto}{lista.con_cierre}".encode(), usedforsecurity=False).hexdigest()
-        etiqueta = f"{huella}-{huella_de_cierres(self.cierres)}"
+        etiqueta = f"{huella}-{huella_de_cierres(self.cierres, 'consulta')}"
         return (None if etiqueta == conocida else lista), self.cierres, etiqueta
 
     async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:

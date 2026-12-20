@@ -262,3 +262,61 @@ quien la pida (la 3.0 de hoy), con el costo de §4.
   1 304 listas completas de las dependencias, p95 0,529 s): su petición por vigencia (74) tuvo p95 **1,49 s** y máx.
   **2,138 s** (en `50346883174`: 1,062 / 1,326 s). Cumple el criterio por pantalla, con poco margen para supervisión;
   la variación entre corridas sigue (dos corridas no bastan para fijar el p95 de supervisión).
+
+## 6. Lectura condicional: la 3.0 no vuelve a bajar lo que no cambió (paso a4 de `DIAGNOSTICO_CONEXION_18DIC.md`)
+
+### 6.1 Por qué no se pide por vigencia
+
+Todas las pantallas que usan el histórico piden la misma lista completa y la comparten en memoria 5 minutos (llave
+`['historico']`, `staleTime`); solo Actividad la pedía siempre de nuevo, dentro de su propia consulta
+(`PantallaActividad.tsx:55`). Se revisó cuáles podrían mostrar sus cifras con una sola vigencia:
+
+| Pantalla | Por qué necesita todas las vigencias |
+|---|---|
+| Centro de mando | tablero por ventanas de 3, 6 y 12 meses que cruzan el año (`mesesTablero`, `estadisticasVentana`) y alertas de cruces sobre toda la lista |
+| Histórico, Cumplimiento, Informe | abren en «Todas las vigencias» (`INICIAL`, `useState('todas')`) |
+| Expediente | tendencia mensual y vigencias con datos de toda la historia de la dependencia |
+| Cruces | compara radicados entre años; usa la posición `i` de la lista completa como llave |
+| Notificaciones, Cuentas, Cargar Excel | la lista de dependencias y la comparación con lo ya cargado |
+| Actividad | solo cuenta pendientes de 2026, pero con la lista ya en memoria preguntar si cambió cuesta menos que bajar un año |
+
+Pedir todas las vigencias por separado no ahorra nada. Lo que sí sobra es **armar y enviar otra vez la misma lista**: el
+histórico solo cambia con una carga del Excel, un cierre en la app o una corrección en la base.
+
+### 6.2 Qué se hizo
+
+* **Backend** (`modules/historico`): la lista completa lleva `ETag`. Si el cliente la devuelve en `If-None-Match` y nada
+  cambió para ese usuario, responde `304` sin cuerpo. Sin esa cabecera la respuesta es la de siempre, byte a byte. La
+  etiqueta sale de qué filas ve el usuario y en qué versión (`id` y `xmin`, con su RLS: `_SQL_HUELLA`), de los cierres de
+  la app y de la consulta que arma las filas. Con la misma etiqueta la base **no arma la lista**. Las partes (§5) y el
+  camino con asunto oculto (P-09) no llevan etiqueta. `md5` entró a la lista blanca de SQL (inmutable, sin efectos).
+* **3.0** (`datos/api/cliente.ts`, opción `condicional`; solo la usa `historico.radicados`): guarda la última lista en la
+  memoria de la pestaña. Siempre pregunta, así que nunca muestra algo viejo. Nada va al disco (`no-store` en la petición
+  y en la respuesta) y se borra al salir o al quedar sin sesión. Con el módulo apagado nada cambia: va directo a Supabase.
+* **Sin cambios** en contratos, pantallas, cifras ni textos, ni script SQL.
+
+### 6.3 Medición local (20-dic-2026, portátil, PostgreSQL 17.12, mediana de 60 peticiones seguidas, sin red ni TLS)
+
+| Filas | Rol | Pedido | Bytes | CPU de Python | Tiempo total |
+|---|---|---|---|---|---|
+| 8.651 | admin | lista completa | 3.976.724 | 35,4 ms | 215,4 ms |
+| 8.651 | admin | una vigencia (1.000 filas) | 460.088 | 11,5 ms | 39,1 ms |
+| 8.651 | admin | **condicional, sin cambios (304)** | **0** | **8,1 ms** | **19,0 ms** |
+| 8.651 | enlace | lista completa / 304 | 143.562 / 0 | 9,4 / 6,0 ms | 27,5 / 14,4 ms |
+| 3.651 | admin | lista completa / 304 | 1.676.380 / 0 | 26,0 / 8,1 ms | 96,6 / 20,0 ms |
+
+En la base, con 8.651 filas: armar la lista 174,9 ms; calcular la huella 11,8 ms (es lo que paga de más la primera
+petición). Comprimir la respuesta en el backend se descartó: 62,5 ms más de CPU por lista (gzip 6), justo lo que escasea
+en un servidor de 0,5 CPU; si conviene por la red, va en el intermediario. Los datos ficticios de esta medición pesan unos
+460 bytes por fila; los de la carga contra Render, por comparar.
+
+### 6.4 Alcance y lo que falta verificar
+
+* **La primera lectura de cada sesión sigue siendo la lista completa** (y también al recargar la página). El ahorro es de
+  ahí en adelante.
+* La herramienta de carga, en modo `completo`, vuelve a bajar la lista cada vez y no imita a la 3.0. Se agregó
+  `--historico condicional` (y la opción en `backend-carga.yml`): cada usuario virtual manda la etiqueta que recibió.
+  **Por verificar:** 240 usuarios contra Render con 8.651 filas en este modo, después de desplegar el backend. No se
+  ejecutó desde esta rama.
+* Por verificar: la causa exacta del p95 de 2,0-2,3 s en Render con la lista completa (CPU, red o base); aquí solo se
+  midió el costo de cada petición. El cambio baja los tres.

@@ -46,7 +46,7 @@ def pedir(repo: _RepositorioEnMemoria, monkeypatch: pytest.MonkeyPatch) -> Itera
             extra = {} if etiqueta is None else {"If-None-Match": etiqueta}
             return cliente.get(API + consulta, headers={**sesion, "Origin": ORIGEN, **extra})
 
-        _pedir.cliente = cliente  # type: ignore[attr-defined]
+        cast(Any, _pedir).cliente = cliente
         yield _pedir
 
 
@@ -116,11 +116,13 @@ def test_el_navegador_puede_mandar_y_leer_la_etiqueta_desde_la_3_0(pedir: Any) -
         assert "etag" in r.headers["access-control-expose-headers"].lower()
 
 
-def test_la_huella_de_los_cierres_depende_de_la_version(monkeypatch: pytest.MonkeyPatch) -> None:
-    antes = huella_de_cierres([])
+def test_la_etiqueta_depende_de_la_version_y_de_la_consulta(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Una versión nueva del backend que arme distinto las filas o los cierres no reutiliza listas viejas."""
+    antes = huella_de_cierres([], "consulta")
+    assert huella_de_cierres([], "otra consulta") != antes
     monkeypatch.setattr("control_entes.modules.historico.dominio.modelos.VERSION_DE_LOS_CIERRES", 2)
-    assert huella_de_cierres([]) != antes
+    assert huella_de_cierres([], "consulta") != antes
 
 
-def test_la_consulta_condicional_pasa_la_lista_blanca() -> None:
-    assert not revisar_sql(repositorio_bd._SQL_HISTORICO_JSON)
+def test_la_consulta_de_la_huella_pasa_la_lista_blanca() -> None:
+    assert not revisar_sql(repositorio_bd._SQL_HUELLA)

@@ -1110,3 +1110,57 @@ async def test_partes_un_rol_no_ve_mas_filas_que_en_su_lista_completa(entorno: E
                 assert set(parte) <= set(propias), (clave, desde, vigencia)
                 assert all(json.loads(f)["org"] == nombre for _, _, f in parte)
         assert _filas_crudas(await _pedir(e, clave, desde=len(propias))) == []
+
+
+# --- Lectura condicional (ETag / 304; docs/backend/RENDIMIENTO_X100.md §6) --------------------------------------------
+
+
+async def _condicional(e: Entorno, clave: str, etiqueta: str | None = None) -> httpx2.Response:
+    extra = {} if etiqueta is None else {"If-None-Match": etiqueta}
+    return await e.cliente.get(f"{API}/radicados", headers={**e.h(clave), **extra})
+
+
+async def test_condicional_304_solo_si_la_lista_de_ese_usuario_es_identica(entorno: Entorno) -> None:
+    e = entorno
+    await _cargar_bordes_del_validador(e)
+    listas = {c: await _condicional(e, c) for c in ("admin", "alcalde", "ci", "secA", "enlA", "secB")}
+    for clave, r in listas.items():
+        assert r.status_code == 200, r.text
+        for otra, suya in listas.items():  # la etiqueta de otra persona solo vale si ve EXACTAMENTE lo mismo
+            visto = await _condicional(e, clave, suya.headers["etag"])
+            if suya.content == r.content:
+                assert (visto.status_code, visto.content) == (304, b""), (clave, otra)
+                assert visto.headers["etag"] == r.headers["etag"]
+            else:
+                assert (visto.status_code, visto.content) == (200, r.content), (clave, otra)
+    assert listas["admin"].content == listas["ci"].content != listas["secA"].content != listas["secB"].content
+
+
+async def test_condicional_cualquier_cambio_en_la_base_se_ve_en_la_siguiente_lectura(entorno: Entorno) -> None:
+    """Incluye lo que NO está en el texto armado por la base: la fila que un cierre de la app reemplaza y el cierre."""
+    e = entorno
+    await _cargar_casos_borde(e)
+    cambios = (
+        "update public.historico_requerimientos set asunto = 'otro' where radicacion_ente = 'X-1' and vigencia = 2026",
+        "update public.historico_requerimientos set asunto = 'otro' where radicacion_ente = 'X-2' and vigencia = 2026",
+        "update public.historico_requerimientos set fecha_maxima = '2026-10-19'"
+        " where radicacion_ente = 'X-2' and vigencia = 2026",
+        "update public.requerimientos set orfeo_salida = '2026000000999' where hist_key like '2026||X-2|%'",
+        "update public.requerimientos set fecha_cierre = '2026-10-28' where hist_key like '2026||X-2|%'",
+        "update public.requerimientos set estado = 'abierto', orfeo_salida = null, fecha_cierre = null"
+        " where hist_key like '2026||X-2|%'",
+        "delete from public.historico_requerimientos where radicacion_ente = 'X-9' and vigencia = 2026",
+        "delete from public.historico_requerimientos",
+    )
+    antes = await _condicional(e, "admin")
+    vistas = {antes.headers["etag"]}
+    for cambio in cambios:
+        assert not (await e.admin.execute(cambio)).endswith(" 0"), cambio
+        r = await _condicional(e, "admin", antes.headers["etag"])
+        assert r.status_code == 200, cambio
+        assert r.content != antes.content, cambio
+        assert r.headers["etag"] not in vistas, cambio
+        assert (await _condicional(e, "admin", r.headers["etag"])).status_code == 304, cambio
+        vistas.add(r.headers["etag"])
+        antes = r
+    assert antes.json() == {"filas": [], "corte": ""}

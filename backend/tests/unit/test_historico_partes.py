@@ -191,8 +191,7 @@ def test_recortar_filtra_por_vigencia_posicion_y_limite_y_calcula_el_corte_de_la
 def test_la_consulta_de_la_parte_arma_cada_fila_igual_que_la_de_la_lista_completa() -> None:
     """Mismo texto SQL desde ``select string_agg`` hasta la lectura de las columnas: solo cambia de dónde salen las
     filas (la parte numera todas y lee enteras solo las suyas)."""
-    inicio = "select string_agg("  # antes va la huella de la lectura condicional, que no arma filas
-    completa = inicio + repositorio_bd._SQL_HISTORICO_JSON.split(inicio, 1)[1]
+    completa = repositorio_bd._SQL_HISTORICO_JSON
     parte = repositorio_bd._SQL_HISTORICO_JSON_PARTE
     corte = " from (select h.id as hid,"
     assert completa.split(corte)[0] == parte.split(corte)[0]
@@ -340,6 +339,8 @@ def test_el_openapi_declara_los_tres_parametros_opcionales_con_sus_limites() -> 
     app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=PerfilesSimulados())
     operacion = app.openapi()["paths"][API]["get"]
     parametros = {p["name"]: p for p in operacion["parameters"]}
+    condicional = parametros.pop("If-None-Match")  # lectura condicional (§6)
+    assert (condicional["in"], condicional.get("required", False)) == ("header", False)
     assert set(parametros) == {"vigencia", "desde", "limite"}
     assert all(p["in"] == "query" and not p.get("required", False) for p in parametros.values())
 
