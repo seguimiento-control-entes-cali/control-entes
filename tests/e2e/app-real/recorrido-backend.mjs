@@ -1,6 +1,7 @@
 /* Pantallas que, juntas, usan los 10 módulos conectables. El robot (robot.mjs) las recorre con el backend encendido y
    otra vez, en la MISMA pestaña y sin recargar, con el backend apagado (vuelta atrás, B-55); la prueba de humo
    (humo-backend.mjs) hace lo mismo con un servidor y una base simulados. */
+import { bien } from './trafico.mjs';
 
 /** [menú, ruta, módulos que esa pantalla lee al abrirse] (frontend/src/dominio/menu.ts y las pantallas de features/). */
 export const PANTALLAS = [
@@ -27,7 +28,7 @@ export async function recorrerPantallas(page, { ir, registros, cuenta, clase, pa
     const llegada = m =>
       registros
         .slice(desde)
-        .find(r => r.cuenta === cuenta && r.clase === clase && r.modulo === m && r.lectura && r.estado >= 200 && r.estado < 300);
+        .find(r => r.cuenta === cuenta && r.clase === clase && r.modulo === m && r.lectura && bien(r));
     while (!modulos.every(llegada)) {
       if (ahora() - t0 > limiteMs) {
         const vistos = [...new Set(registros.slice(desde).map(r => `${r.clase}:${r.modulo}:${r.estado}`))].join(', ') || 'nada';

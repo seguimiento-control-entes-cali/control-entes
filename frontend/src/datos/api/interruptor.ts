@@ -4,6 +4,7 @@
 // Configuración: ningún administrador de la app puede encender un módulo. Valor seguro: si no se puede leer, si la
 // respuesta no es la esperada o si el backend no responde, TODO APAGADO (la 3.0 sigue directo a Supabase).
 import { conTiempo, pedidorDelNavegador, type Pedidor } from './http';
+import { sinEspera, type EsperarSiSeVa } from './pagina';
 
 /** Los cuatro grupos de la conexión en semana y media (CONVIVENCIA_SIN_RIESGO.md §4.3). */
 export type Grupo = 'lectura' | 'requerimientos' | 'planes' | 'sistema_cuentas';
@@ -72,12 +73,15 @@ export function crearInterruptor(o: {
   vigenciaMs?: number;
   esperaMs?: number;
   enfriamientoMs?: number;
+  /** Si la página se está yendo, la lectura cortada no apaga nada (pagina.ts). */
+  esperarSiSeVa?: EsperarSiSeVa;
 }): Interruptor {
   const url = o.base.replace(/\/+$/, '') + '/api/v1/interruptor';
   const pedidor: Pedidor = o.pedidor ?? pedidorDelNavegador;
   const ahora = o.ahora ?? (() => Date.now());
   const vigencia = o.vigenciaMs ?? VIGENCIA_MS;
   const espera = o.esperaMs ?? ESPERA_MS;
+  const esperarSiSeVa = o.esperarSiSeVa ?? sinEspera;
   const enfriamiento = o.enfriamientoMs ?? ENFRIAMIENTO_MS;
   let estado = new Map<ModuloConectable, Modo>();
   let leidoEn = -Infinity;
@@ -99,6 +103,7 @@ export function crearInterruptor(o: {
         return r.ok ? leerRespuesta(await r.json()) : new Map<ModuloConectable, Modo>();
       });
     } catch {
+      await esperarSiSeVa();
       nuevo = new Map(); // sin respuesta, tiempo agotado o respuesta ilegible: todo apagado
     }
     estado = nuevo;

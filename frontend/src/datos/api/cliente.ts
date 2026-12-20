@@ -15,6 +15,7 @@ import {
   type Pedidor,
   type RespuestaHttp
 } from './http';
+import { sinEspera, type EsperarSiSeVa } from './pagina';
 
 export type { Pedidor } from './http';
 
@@ -131,7 +132,9 @@ export function clasificar(
 export function crearClienteApi(
   base: string,
   token: () => Promise<string | null>,
-  pedidor: Pedidor = pedidorDelNavegador
+  pedidor: Pedidor = pedidorDelNavegador,
+  /** Si la página se está yendo, el corte no es culpa del backend (pagina.ts). */
+  esperarSiSeVa: EsperarSiSeVa = sinEspera
 ): ClienteConMemoria {
   const raiz = base.replace(/\/+$/, '') + '/api/v1';
   const memoria = new Map<string, { etag: string; datos: unknown }>();
@@ -152,6 +155,7 @@ export function crearClienteApi(
       // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
       if (!t) {
         olvidar();
+        await esperarSiSeVa(); // renovar la sesión también se corta al irse la página
         throw new FalloBackend('sin sesión', 0, true, false);
       }
       const recordada = o.condicional ? memoria.get(url) : undefined;
@@ -182,6 +186,7 @@ export function crearClienteApi(
           })
         );
       } catch (e) {
+        await esperarSiSeVa();
         // Sin respuesta: en una escritura no se sabe si el backend alcanzó a hacerla → no se repite sola
         throw new FalloBackend(
           (e as Error)?.name === 'AbortError' ? 'tiempo agotado' : 'sin respuesta',
@@ -196,6 +201,7 @@ export function crearClienteApi(
           const j = await r.json();
           problema = j && typeof j === 'object' ? (j as Record<string, unknown>) : null;
         } catch {
+          await esperarSiSeVa();
           problema = null;
         }
         throw clasificar(r.status, problema, lectura);
@@ -209,6 +215,7 @@ export function crearClienteApi(
         if (etag && miTurno === turno) memoria.set(url, { etag, datos });
         return datos;
       } catch {
+        await esperarSiSeVa(); // la página pudo irse a mitad de la descarga
         throw new FalloBackend('respuesta ilegible', r.status, lectura);
       }
     }

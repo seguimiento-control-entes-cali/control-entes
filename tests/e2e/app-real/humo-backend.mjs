@@ -2,9 +2,13 @@
    backend, con un backend y una Supabase SIMULADOS en este equipo. Comprueba con el navegador real las piezas que el robot
    usa contra la base de prueba, también que DETECTEN la falla que buscan:
      1. con los grupos encendidos, las 8 pantallas leen los 10 módulos por el backend y trafico.mjs no ve problemas; pero sí
-        ve una petición directa que aún no tiene respuesta y otra a un proyecto de Supabase ajeno;
+        ve una petición directa que aún no tiene respuesta y otra a un proyecto de Supabase ajeno. El histórico responde 304
+        si no cambió, como el backend real;
+     1c. recargar con peticiones en curso (sin responder y a medio llegar) NO hace que la 3.0 vuelva a Supabase ni que
+        registre un error (frontend/src/datos/api/pagina.ts; ejecución 50623169595 del robot);
      2. con el interruptor vacío, la 3.0 va directo a Supabase y trafico.mjs lo señala (la app se ve igual de bien);
-     3. con la pestaña abierta, se apaga el backend: las mismas pantallas siguen por Supabase y trafico.mjs lo señala.
+     3. con la pestaña abierta, se apaga el backend: las mismas pantallas siguen por Supabase y trafico.mjs lo señala,
+        también si justo antes la página avisó que se iba (beforeunload) y no se fue.
    Ninguna petición sale del equipo: lo que no sea 127.0.0.1 se responde aquí. Variables: CE_PRUEBA_CLAVE_PUBLICABLE,
    CE_E2E_APP_URL, CE_E2E_BACKEND_URL (puerto libre), CE_PLAYWRIGHT y CE_E2E_SALIDA. */
 import fs from 'node:fs';
@@ -47,12 +51,16 @@ const DEL_BACKEND = {
 };
 
 let grupos = {};
+const ETAG = '"humo-historico"';
+/** Rutas que se quedan en curso: 'callada' = sin responder; 'a medias' = llegan las cabeceras y no termina el cuerpo. */
+let enCurso = {};
 function servidorSimulado() {
   const s = http.createServer((req, res) => {
     const ruta = new URL(req.url, cfg.backend).pathname.replace('/api/v1', '');
     const cabeceras = {
       'Access-Control-Allow-Origin': cfg.app.replace(/\/$/, ''),
-      'Access-Control-Allow-Headers': 'authorization,content-type',
+      'Access-Control-Allow-Headers': 'authorization,content-type,if-none-match',
+      'Access-Control-Expose-Headers': 'ETag',
       'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE',
       'Content-Type': 'application/json'
     };
@@ -60,6 +68,12 @@ function servidorSimulado() {
     if (req.method === 'OPTIONS') return res.writeHead(204, cabeceras).end();
     if (ruta === '/interruptor') return res.writeHead(200, cabeceras).end(JSON.stringify({ grupos }));
     if (!/^Bearer /.test(req.headers.authorization || '')) return res.writeHead(401, cabeceras).end('{"detail":"sin sesión","codigo":"sin_permiso"}');
+    if (enCurso[ruta] === 'callada') return;
+    if (enCurso[ruta] === 'a medias') return res.writeHead(200, cabeceras).write('[');
+    if (ruta === '/historico/radicados') {
+      cabeceras.ETag = ETAG;
+      if (req.headers['if-none-match'] === ETAG) return res.writeHead(304, cabeceras).end();
+    }
     return res.writeHead(200, cabeceras).end(JSON.stringify(DEL_BACKEND[ruta] ?? []));
   });
   return new Promise((ok, mal) => s.once('error', mal).listen(Number(new URL(cfg.backend).port), '127.0.0.1', () => ok(s)));
@@ -139,12 +153,33 @@ try {
   const antes = await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000 });
   const p1 = problemasDeTrafico([...registros, ...(await porFueraSinTerminar(enVuelo))], opciones);
   exigir(!p1.length, 'Con el backend encendido hay problemas: ' + p1.join(' · '));
-  console.log(`OK  backend encendido: los ${MODULOS.length} módulos leen por el backend, sin peticiones directas ni vueltas.`);
+  exigir(registros.some(r => r.estado === 304 && r.recordada), 'El histórico nunca respondió 304 con la lista ya en memoria.');
+  exigir(!registros.some(r => r.estado === 0), 'Se contó como cancelada una petición que sí tuvo respuesta.');
+  console.log(`OK  backend encendido: los ${MODULOS.length} módulos leen por el backend (el histórico, también con 304), sin peticiones directas ni vueltas.`);
+
+  // 1c · Recargar con peticiones en curso: las corta el navegador, no el backend
+  enCurso = { '/planes/datos': 'callada', '/cuentas': 'a medias' };
+  const cuantas = registros.length;
+  for (const [texto, modulo] of [['Planes de mejoramiento', 'planes'], ['Cuentas y roles', 'cuentas']]) {
+    const pedida = page.waitForRequest(r => r.url().startsWith(`${cfg.backend}/api/v1/${modulo}`), { timeout: 20000 });
+    await ir(page, texto);
+    await pedida;
+  }
+  await page.waitForTimeout(500);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
+  enCurso = {};
+  const cortadas = registros.slice(cuantas).filter(r => r.clase === 'backend' && r.estado === 0).map(r => r.modulo);
+  exigir(cortadas.includes('planes') && cortadas.includes('cuentas'), 'La recarga no cortó las dos peticiones en curso: ' + cortadas.join(', '));
+  const p1c = problemasDeTrafico([...registros, ...(await porFueraSinTerminar(enVuelo))], opciones);
+  exigir(!p1c.length, 'Recargar con peticiones en curso dejó problemas: ' + p1c.join(' · '));
+  await recorrerPantallas(page, { ir, registros, cuenta: 'admin', clase: 'backend', limiteMs: 20000, pantallas: PANTALLAS.filter(p => ['planes', 'cuentas'].includes(p[1])) });
+  console.log('OK  recargar con peticiones en curso: sin vuelta a Supabase ni aviso de error, y los módulos siguen por el backend.');
 
   // 1b · Lo que una revisión ingenua no vería: una lectura directa sin respuesta todavía y otro proyecto de Supabase
   await page.evaluate(u => void fetch(u).catch(() => {}), cfg.url + '/rest/v1/pm_planes?select=id&lenta=1');
-  const enCurso = await porFueraSinTerminar(enVuelo, { limiteMs: 300 });
-  exigir(enCurso.length === 1 && enCurso[0].modulo === 'planes', 'No se vio la petición directa en curso: ' + JSON.stringify(enCurso));
+  const directaEnCurso = await porFueraSinTerminar(enVuelo, { limiteMs: 300 });
+  exigir(directaEnCurso.length === 1 && directaEnCurso[0].modulo === 'planes', 'No se vio la petición directa en curso: ' + JSON.stringify(directaEnCurso));
   await page.evaluate(() => fetch('https://proyectoajeno.supabase.co/rest/v1/x').catch(() => {}));
   exigir(!(await porFueraSinTerminar(enVuelo)).length, 'La petición en curso nunca se dio por terminada.');
   const p2 = problemasDeTrafico(registros, opciones);
@@ -152,7 +187,10 @@ try {
   console.log('OK  una petición directa en curso y otra a un proyecto ajeno quedan señaladas.');
 
   // 3 · Se apaga con la pestaña abierta
-  await page.evaluate(() => (window.__e2eMismaPestana = true));
+  await page.evaluate(() => {
+    window.__e2eMismaPestana = true;
+    window.dispatchEvent(new Event('beforeunload')); // como un mailto o una descarga: avisa que se va y no se va
+  });
   const desde = registros.length;
   servidor.closeAllConnections();
   await new Promise(r => servidor.close(r));

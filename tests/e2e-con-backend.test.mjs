@@ -21,6 +21,7 @@ import { PANTALLAS, recorrerPantallas, tablaTiempos } from './e2e/app-real/recor
 import {
   ESCRITURAS_DEL_ROBOT,
   GRUPOS,
+  LECTURAS_CONDICIONALES,
   LECTURAS_POST,
   MODULOS,
   clasificar,
@@ -191,6 +192,12 @@ const llamadas = [
 for (const [, ruta, opciones] of llamadas.filter(m => /lectura: true|repetible: true/.test(m[2] || '')))
   if (ruta !== '/sistema/errores')
     assert.ok(LECTURAS_POST.includes(ruta), `${ruta} es lectura en la 3.0: ${opciones.slice(0, 40)}`);
+// Las lecturas condicionales (las únicas que pueden contestar 304) son las de la 3.0
+assert.deepStrictEqual(
+  [...apiTs.matchAll(/'GET',\s*'([^']+)',\s*\{\s*condicional: true/g)].map(m => m[1]),
+  LECTURAS_CONDICIONALES
+);
+assert.strictEqual((apiTs.match(/condicional: true/g) || []).length, LECTURAS_CONDICIONALES.length);
 // Cada caso con escrituras existe en el robot, y cada tabla o función que usa la 3.0 tiene módulo conocido
 const robot = leer('tests/e2e/app-real/robot.mjs');
 for (const [caso] of ESCRITURAS_DEL_ROBOT) assert.ok(robot.includes(`  ['${caso}', '`), `caso ${caso}`);
@@ -382,6 +389,14 @@ falla(
   [...bueno, reg('GET', `${BACKEND}/api/v1/cuentas`, 0, { error: 'net::ERR_CONNECTION_REFUSED' })],
   /ERR_CONNECTION_REFUSED/
 );
+// 304: correcto SOLO en el histórico y con la lista ya en la página; en otra ruta, o sin lista previa, se señala
+const historico304 = o => reg('GET', `${BACKEND}/api/v1/historico/radicados`, 304, o);
+assert.deepStrictEqual(problemasDeTrafico([...bueno, historico304({ recordada: true })], opciones), []);
+falla([...bueno, historico304({})], /con error: GET \/historico\/radicados → 304/);
+falla([...bueno, reg('GET', `${BACKEND}/api/v1/cuentas`, 304)], /con error: GET \/cuentas → 304/);
+assert.deepStrictEqual(contarPorModulo([historico304({ recordada: true }), historico304({})]), [
+  { modulo: 'historico', metodo: 'GET', ok: 1, sinPermiso: 0, canceladas: 0, otras: 1, codigos: { 304: 2 } }
+]);
 falla(
   bueno.filter(r => r.clase !== 'interruptor'),
   /nunca leyó el interruptor/
@@ -414,6 +429,9 @@ assert.deepStrictEqual(
       linea({ ruta: '/api/v1/planes/datos' }),
       linea({ ruta: '/api/v1/planes/{plan_id}', metodo: 'PUT', estado: 204 }),
       linea({ ruta: '/api/v1/planes/datos', estado: 503 }),
+      linea({ ruta: '/api/v1/historico/radicados', estado: 304 }),
+      linea({ ruta: '/api/v1/historico/radicados', estado: 304, metodo: 'POST' }),
+      linea({ ruta: '/api/v1/cuentas', estado: 304 }),
       linea({ ruta: '/api/v1/cuentas', metodo: 'OPTIONS' }),
       linea({ ruta: '/salud' }),
       linea({ ruta: '(sin_ruta)' }),
@@ -421,7 +439,7 @@ assert.deepStrictEqual(
       '{roto'
     ].join('\n')
   ),
-  { porModulo: { planes: 2 }, errores: 1 }
+  { porModulo: { planes: 2, historico: 1 }, errores: 1 }
 );
 
 // 7. Observador: anota respuestas, fallas de red y avisos de la consola, y nunca intercepta
@@ -469,7 +487,12 @@ assert.deepStrictEqual(
   const enVuelo = new Map();
   const caso = () => 'modulos';
   observar(contexto, { cuenta: 'admin', caso, registros, enVuelo, backend: BACKEND, ahora: () => 1 });
-  const pedido = (m, u) => ({ method: () => m, url: () => u, failure: () => null });
+  const pedido = (m, u) => ({
+    method: () => m,
+    url: () => u,
+    failure: () => null,
+    isNavigationRequest: () => false
+  });
   const directa = pedido('GET', `${SB}/rest/v1/pm_planes?select=*`);
   const delBackend = pedido('GET', `${BACKEND}/api/v1/cuentas`);
   for (const r of [directa, delBackend, pedido('GET', 'http://127.0.0.1:5190/app.js')])
@@ -490,6 +513,47 @@ assert.deepStrictEqual(
   assert.deepStrictEqual(await porFueraSinTerminar(enVuelo, rapido), []);
   assert.strictEqual(esperas, 5, 'sin peticiones en curso, solo el medio segundo');
   assert.strictEqual(registros.length, 2);
+}
+
+// 7c. 304 con lista previa, la misma petición avisada dos veces (204 y 304) y la recarga, que borra lo recordado
+{
+  const contexto = new EventEmitter();
+  const registros = [];
+  observar(contexto, { cuenta: 'admin', caso: () => 'x', registros, backend: BACKEND, ahora: () => 1 });
+  const pedir = (m, u, estado, { navega = false, cortada = false } = {}) => {
+    const p = {
+      method: () => m,
+      url: () => u,
+      failure: () => ({ errorText: 'net::ERR_ABORTED' }),
+      isNavigationRequest: () => navega
+    };
+    contexto.emit('request', p);
+    if (estado) contexto.emit('response', { request: () => p, status: () => estado });
+    if (cortada) contexto.emit('requestfailed', p);
+    return registros.splice(0).map(r => [r.estado, r.recordada ?? false]);
+  };
+  const HIST = `${BACKEND}/api/v1/historico/radicados`;
+  assert.deepStrictEqual(pedir('GET', HIST, 304), [[304, false]], 'sin lista previa');
+  assert.deepStrictEqual(pedir('GET', HIST + '?vigencia=2026', 200), [[200, false]]);
+  assert.deepStrictEqual(pedir('GET', HIST, 304, { cortada: true }), [[304, true]], 'un solo registro');
+  assert.deepStrictEqual(pedir('GET', `${BACKEND}/api/v1/cuentas`, 200), [[200, false]]);
+  assert.deepStrictEqual(pedir('GET', `${BACKEND}/api/v1/cuentas`, 304), [[304, false]], 'otra ruta');
+  assert.deepStrictEqual(pedir('PATCH', `${BACKEND}/api/v1/cuentas/1`, 204, { cortada: true }), [
+    [204, false]
+  ]);
+  assert.deepStrictEqual(
+    pedir('GET', `${BACKEND}/api/v1/planes/datos`, 200, { cortada: true }),
+    [
+      [200, false],
+      [0, false]
+    ],
+    'un cuerpo cortado a medias sí se ve'
+  );
+  assert.deepStrictEqual(pedir('GET', `${BACKEND}/api/v1/cuentas`, 0, { cortada: true }), [[0, false]]);
+  pedir('GET', `${SB}/storage/v1/object/sign/soportes/x.pdf?token=t`, 200, { navega: true });
+  assert.deepStrictEqual(pedir('GET', HIST, 304), [[304, true]], 'abrir un PDF en otra pestaña no la borra');
+  pedir('GET', 'http://127.0.0.1:5190/', 200, { navega: true });
+  assert.deepStrictEqual(pedir('GET', HIST, 304), [[304, false]], 'recargar la borra');
 }
 
 // 8. Recorrido: exige lecturas NUEVAS por el camino pedido y delata la pantalla que no las hizo
