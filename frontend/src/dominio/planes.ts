@@ -44,6 +44,8 @@ export const ESTADO_AVANCE: Readonly<Record<string, string>> = {
 
 export interface Plan {
   id: string;
+  /** Última modificación (pm_touch / pm_acciones_guard): sirve para avisar si otra persona cambió el registro. */
+  updated_at?: string | null;
   formato: string;
   contraloria: string;
   entidad?: string;
@@ -81,6 +83,8 @@ export interface Plan {
 }
 export interface Hallazgo {
   id: string;
+  /** Última modificación (pm_touch / pm_acciones_guard): sirve para avisar si otra persona cambió el registro. */
+  updated_at?: string | null;
   plan_id: string;
   numero: string;
   descripcion: string;
@@ -112,6 +116,8 @@ export interface Hallazgo {
 }
 export interface Accion {
   id: string;
+  /** Última modificación (pm_touch / pm_acciones_guard): sirve para avisar si otra persona cambió el registro. */
+  updated_at?: string | null;
   plan_id: string;
   hallazgo_id: string;
   dependencia_id: number | null;
@@ -623,6 +629,48 @@ export function numero(v: unknown): number {
       s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (s.includes(',')) s = s.replace(',', '.');
   return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+}
+/**
+ * Número ESCRITO A MANO en un formulario (cuantía, cantidad de la meta, avance), con la costumbre de Colombia:
+ * el punto separa miles y la coma los decimales. «1.000» = mil (con numero() era 1), «300.000.000» = trescientos
+ * millones (con numero() era error), «1.234,5» = 1234,5, «2,5» = 2,5. Se aceptan también «1,234.5» y «2.5»
+ * (un solo punto que no forma grupos de 3 cifras = decimal). Lo que no encaja en ninguna forma da NaN.
+ * numero() sigue igual para leer los Excel importados, que traen otros formatos.
+ */
+export function numeroEscrito(v: unknown): number {
+  if (typeof v === 'number') return isFinite(v) ? v : NaN;
+  const s = String(v == null ? '' : v)
+    .replace(/[%\s$]/g, '')
+    .trim();
+  if (!s) return NaN;
+  const sig = s.startsWith('-') ? '-' : '';
+  const c = sig ? s.slice(1) : s;
+  const MILES = { '.': /^\d{1,3}(\.\d{3})+$/, ',': /^\d{1,3}(,\d{3})+$/ } as const;
+  const miles = (t: string, sep: '.' | ',') => (MILES[sep].test(t) ? t.split(sep).join('') : null);
+  let limpio: string | null = null;
+  if (/^\d+$/.test(c)) limpio = c;
+  else if (c.includes('.') && c.includes(',')) {
+    const dec = c.lastIndexOf(',') > c.lastIndexOf('.') ? ',' : '.';
+    const i = c.lastIndexOf(dec);
+    const ent = c.slice(0, i);
+    const frac = c.slice(i + 1);
+    const e = /^\d+$/.test(ent) ? ent : miles(ent, dec === ',' ? '.' : ',');
+    if (e != null && /^\d+$/.test(frac)) limpio = e + '.' + frac;
+  } else if (c.includes('.')) limpio = miles(c, '.') ?? (/^\d*\.\d+$/.test(c) ? c : null);
+  else if (c.includes(',')) limpio = /^\d*,\d+$/.test(c) ? c.replace(',', '.') : miles(c, ',');
+  return limpio == null ? NaN : parseFloat(sig + limpio);
+}
+/** Lo que se va a guardar, para mostrarlo bajo el campo: «Se guardará: 300.000.000» (o el aviso de que no sirve). */
+export function textoSeGuardara(v: string): string {
+  if (!v.trim()) return '';
+  const n = numeroEscrito(v);
+  return isNaN(n)
+    ? 'No es un número válido. Use el punto para los miles y la coma para los decimales (ej.: 1.500.000,50)'
+    : 'Se guardará: ' + n.toLocaleString('es-CO', { maximumFractionDigits: 2 });
+}
+/** Para volver a mostrar en el formulario un número guardado: 1500.5 → «1500,5» (sin puntos de miles). */
+export function numeroParaEditar(n: number | null | undefined): string {
+  return n == null ? '' : String(n).replace('.', ',');
 }
 const MESES_PM: Readonly<Record<string, number>> = {
   ene: 1,

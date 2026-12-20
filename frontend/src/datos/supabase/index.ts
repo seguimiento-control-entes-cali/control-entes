@@ -5,7 +5,14 @@
 //  · cada ingreso registra una fila en public.accesos (si falla, no impide entrar).
 // La seguridad la ponen las políticas RLS de la base; aquí solo se traduce.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { ErrorDatos, type Datos, type Perfil, type ResultadoCargaExcel, type Sesion } from '../contratos';
+import {
+  ErrorDatos,
+  MENSAJE_CONFLICTO,
+  type Datos,
+  type Perfil,
+  type ResultadoCargaExcel,
+  type Sesion
+} from '../contratos';
 import { esRol } from '../../dominio/roles';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
 import type { Requerimiento } from '../../dominio/requerimientos';
@@ -815,14 +822,22 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           documentos
         };
       },
-      async guardar(tipo, o, id) {
+      async guardar(tipo, o, id, version) {
         const tabla = TABLA_PLANES[tipo];
         if (id) {
-          const r = await sb
+          // Ediciones a la vez: con la versión que se abrió, solo se actualiza si nadie la cambió después
+          const conVersion = !!version && (tipo === 'plan' || tipo === 'hall' || tipo === 'acc');
+          let q = sb
             .from(tabla)
             .update(o as never)
-            .eq('id', id)
-            .select('id');
+            .eq('id', id);
+          if (conVersion) q = q.eq('updated_at', version);
+          const r = await q.select('id');
+          if (conVersion && !r.error && !(r.data ?? []).length) {
+            const actual = await sb.from(tabla).select('updated_at').eq('id', id).limit(1);
+            const fila = (actual.data ?? [])[0] as { updated_at?: string } | undefined;
+            if (fila && fila.updated_at !== version) throw new ErrorDatos('otro', MENSAJE_CONFLICTO);
+          }
           exigirFila(r, errorPlanes);
           return id;
         }
