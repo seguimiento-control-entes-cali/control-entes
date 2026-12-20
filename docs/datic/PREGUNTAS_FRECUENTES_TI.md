@@ -138,7 +138,7 @@ cambios de `config` se auditan desde el script 52; las descargas de archivos des
 Nombre y correo de funcionarios; nombre, celular y correo de titulares de dependencias (directorio); titulares de entes; y
 texto libre que puede citar ciudadanos (asunto de requerimientos y PDF). No hay columnas de cédula (`SEGURIDAD.md` §10.1).
 Protección hoy: acceso por rol, auditoría, enmascarado en pantalla, celular oculto en la auditoría nueva (script 41), copia
-diaria y copia externa cifradas. **Falta:** aviso de privacidad, política aplicada, canal de titulares, contratos con encargados, procedimiento
+diaria y copia externa cifradas. El aviso de privacidad está construido en la 3.0 (correo provisional, sin revisión de DATIC). **Falta:** política aplicada, canal de titulares, contratos con encargados, procedimiento
 de incidentes, ocultar el celular en claro (el cifrado del script 42 está ejecutado; falta retirar la columna en claro, paso C6) y retención (`SEGURIDAD.md` §10.3). Revisa:
 DATIC, que pide concepto jurídico si lo considera necesario.
 
