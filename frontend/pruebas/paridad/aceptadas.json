@@ -193,6 +193,8 @@
     "planes.eliminar: acción": "sinDep enlB secB secA admin",
     "planes.eliminar: acción que no existe": "secA",
     "planes.eliminar: hallazgo": "admin",
+    "planes.eliminarPlan: el creado en la prueba": "admin",
+    "planes.eliminarPlan: uno que no existe": "admin",
     "planes.cargarPlanFirmado: plan firmado": "sinDep",
     "planes.reportar: con PDF": "sinDep enlB secB",
     "planes.guardar: acción: observación de Control Interno": "sinDep enlB secB",
@@ -227,10 +229,6 @@
     "catalogos.dependencias: al terminar": "sinDep enlB secB enlA secA",
     "directorio.responsables: al terminar": "enlB secB enlA secA",
     "actividad.notificaciones: al terminar": "enlB secB enlA secA"
-  },
-  "D-01": {
-    "planes.eliminarPlan: el creado en la prueba": "admin",
-    "planes.eliminarPlan: uno que no existe": "admin"
   },
   "D-02": {
     "requerimientos.cerrar: ORFEO con mal formato": "secA",

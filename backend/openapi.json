@@ -4047,7 +4047,7 @@
           "cierre_motivo": {
             "anyOf": [
               {
-                "maxLength": 50000,
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -8725,6 +8725,12 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
           "413": {
             "$ref": "#/components/responses/DemasiadoGrande"
           },
@@ -9465,6 +9471,12 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
           },
           "413": {
             "$ref": "#/components/responses/DemasiadoGrande"
@@ -10537,6 +10549,12 @@
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
           },
           "413": {
             "$ref": "#/components/responses/DemasiadoGrande"

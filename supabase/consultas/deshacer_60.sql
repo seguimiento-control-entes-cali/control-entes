@@ -5,6 +5,7 @@
 --   · Se CONSERVAN las columnas del cierre, la tabla pm_motivos con sus filas, pm_eliminar_con_motivo y
 --     pm_papelera_con_motivo: la 3.0 nueva sigue funcionando (borra y cierra; el motivo del cierre se guarda en la
 --     columna, pero el de una eliminación ya no se anota). Para volver a pedirlo, ejecutar el 60 otra vez.
+--   · respaldo_lote sigue con pm_motivos en la lista: la tabla se conserva y la copia de seguridad la sigue llevando.
 -- =====================================================================
 begin;
 

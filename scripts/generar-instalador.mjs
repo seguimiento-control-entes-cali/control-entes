@@ -33,11 +33,11 @@ export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 
 /* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2) */
 export const SIN_INSTALAR_EN_PRODUCCION = { '24': 'avisos diarios de planes: tabla pm_avisos', '37': 'rol del backend ce_app' };
 const SALIDA_PRODUCCION = path.join(RAIZ, 'build', 'instalar_como_produccion.sql');
-/* Las 28 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
+/* Las 29 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
 const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones',
   'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos',
   'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos',
-  'pm_informes_avance', 'pm_avisos', 'descargas', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
+  'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
 
 export function generar({ comoProduccion = false } = {}) {
   const excluidos = comoProduccion ? { ...EXCLUIDOS, ...SIN_INSTALAR_EN_PRODUCCION } : EXCLUIDOS;

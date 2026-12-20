@@ -43,6 +43,13 @@ Esto cierra la brecha B7 de `L-42` (`docs/datic/LIMITACIONES_Y_PENDIENTES.md`).
    - Función nueva `pm_papelera_con_motivo()`: es `pm_papelera()` del 20 más `motivo` y `motivo_por`.
    - Los lee de la auditoría, de la fila de `pm_motivos` de la misma transacción (`txid`).
 
+4. **La copia de seguridad lleva `pm_motivos`** (parte D):
+   - `respaldo_lote` (la del 56) admite también `pm_motivos`, como hizo el 56 con `descargas` (hallazgo AD-43: ninguna
+     tabla de la base queda fuera de la copia). Mismos permisos: solo `service_role`; solo lee.
+   - La función `respaldo` (`supabase/functions/respaldo/index.ts`) lista `pm_motivos` en `TABLAS`. Si se despliega
+     antes que el 60, la copia sale igual, sin esa tabla, y deja en Salud del sistema el aviso «Copia SIN pm_motivos:
+     falta ejecutar supabase/60_motivo_cierre_y_eliminacion.sql».
+
 Sin usuario (SQL Editor, tareas del servidor) todo sigue como antes. «Importar Excel» y «Restaurar» de la papelera
 (`pm.interno`) no cierran ni borran por esta vía.
 
@@ -60,6 +67,7 @@ El traslado (`pm_traslados`) no lleva motivo: no hizo parte del pedido.
 - Es una sola transacción. Si algo no es lo esperado, se detiene sin cambiar nada (los `raise exception` del inicio).
 - `pm_borrado_guard` debe ser la del 13 (huella normalizada `6f3324a0…`) o la de este script (`f2660168…`). No puede
   ser `security definer` y sus tres disparadores del 13 deben estar activos.
+- `respaldo_lote` debe ser la del 56 (`1697653f…`) o la de este script (`e6cc851d…`). Por eso el 60 va después del 56.
 - Si ya existen columnas, tabla o disparador con el mismo nombre y otra forma, se detiene.
 - Es idempotente: se puede repetir. El 54 se puede repetir después.
 - Permisos de las funciones nuevas:
@@ -67,7 +75,7 @@ El traslado (`pm_traslados`) no lleva motivo: no hizo parte del pedido.
     que llama la app) y `service_role`;
   - `pm_borrado_guard` queda solo para `service_role`, como la dejó el 54.
 - El texto no contiene la palabra que rechaza el conector de Supabase.
-- Verificación final: 9 columnas que deben salir todas `true`.
+- Verificación final: 10 columnas que deben salir todas `true` (la décima, `copia_con_motivos`).
 
 ## Orden seguro de despliegue
 
@@ -87,9 +95,10 @@ Pasos, en este orden:
 | Paso | Qué                                                                                                                                                                    | Por qué                                                                                                                            |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | Validar el PR con otro agente y unirlo con GitHub en verde.                                                                                                            | Regla de siempre.                                                                                                                  |
-| 2    | En `control-entes-prueba`: `lectura_previa_60.sql` («antes del 60»), el 60 (9/9 `true`) y la lectura previa otra vez («con el 60»). Hacerlo **justo después de unir**. | Render de prueba se actualiza solo con `main` y su `/planes/datos` lee `cierre_*`: falla contra la base de prueba hasta este paso. |
+| 2    | En `control-entes-prueba`: `lectura_previa_60.sql` («antes del 60»), el 60 (10/10 `true`) y la lectura previa otra vez («con el 60»). Hacerlo **justo después de unir**. | Render de prueba se actualiza solo con `main` y su `/planes/datos` lee `cierre_*`: falla contra la base de prueba hasta este paso. |
 | 3    | Publicar la 3.0 con `node scripts/publicar-pages.mjs`.                                                                                                                 | Sin el 60 en producción se comporta como hoy (no pide motivo).                                                                     |
-| 4    | En producción: lectura previa, el 60 (9/9 `true`) y lectura previa después; conteos de planes, hallazgos, acciones y auditoría iguales, y 0 eslabones rotos.           | Desde aquí se exige el motivo.                                                                                                     |
+| 4    | En producción: lectura previa, el 60 (10/10 `true`) y lectura previa después; conteos de planes, hallazgos, acciones y auditoría iguales, y 0 eslabones rotos.           | Desde aquí se exige el motivo.                                                                                                     |
+| 4b   | Desplegar la función `respaldo` desde `main` (`index.ts` y `cifrado.js`, Verify JWT apagado como hoy), primero en prueba y luego en producción, guardando antes la versión actual. Comprobar: sin sesión 401 y la copia siguiente con `pm_motivos` en el conteo y sin aviso «Copia SIN». Requiere el «sí» de Erika (despliegue de una función). | Sin este paso la copia diaria sale sin `pm_motivos` y deja el aviso; no se pierde nada más. |
 | 5    | Comprobar en la 3.0 con un caso ficticio en prueba: cerrar un plan con y sin motivo, eliminar un hallazgo con motivo y verlo en la papelera.                           | Por verificar con la app real.                                                                                                     |
 
 El servidor de producción en Render (si ya existe cuando se ejecute el paso 4) debe tener desplegado un `main` que
@@ -101,7 +110,8 @@ incluya este PR antes de encender el grupo de planes.
 
 - devuelve `pm_borrado_guard` a la del 13;
 - **desactiva** (no quita) el disparador del cierre;
-- conserva columnas, tabla, funciones y lo ya anotado, que siguen en la auditoría.
+- conserva columnas, tabla, funciones y lo ya anotado, que siguen en la auditoría;
+- deja `respaldo_lote` con `pm_motivos`: la tabla se conserva y la copia la sigue llevando.
 
 Repetir el 60 lo deja como antes.
 
@@ -118,7 +128,12 @@ Repetir el 60 lo deja como antes.
   - la cascada con un motivo por registro y el mismo `txid`;
   - la papelera con motivo y la restauración;
   - quién lee `pm_motivos`;
-  - la cadena de auditoría íntegra, la reversa y repetir.
+  - la cadena de auditoría íntegra, la reversa y repetir;
+  - `respaldo_lote` entrega `pm_motivos` y, si `respaldo_lote` no es la del 56 ni la del 60, el script se detiene sin
+    cambiar nada.
+- La copia: `tests/respaldo.test.cjs` (todas las tablas de la base en la copia, en `respaldo_lote` y en el instalador),
+  `tests/respaldo-con-ids.test.mjs` (copia, daño y restauración con filas en `pm_motivos`) y
+  `tests/copia-descargas-56.test.mjs` (el 56 se prueba sobre una base sin el 60 y el aviso nombra el script de cada tabla).
   - Con `CE_PROBAR_COMO=antes` debe fallar.
 - La 3.0:
   - `frontend/pruebas/datos-planes-escritura.test.ts`: demostración y Supabase simulado;

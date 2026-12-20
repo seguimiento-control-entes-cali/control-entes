@@ -24,6 +24,8 @@ LARGO_CORTO: Final = 200
 
 Texto = Annotated[str, Field(max_length=LARGO_TEXTO)]
 Corto = Annotated[str, Field(max_length=LARGO_CORTO)]
+# Script 60: motivo del cierre o de la eliminación (la base exige 10 a 1000 caracteres sin los espacios de los bordes)
+Motivo = Annotated[str, Field(max_length=1000)]
 Fecha = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 FechaHora = Annotated[str, Field(max_length=40)]
 Uuid = Annotated[str, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
@@ -99,7 +101,7 @@ class PlanCambios(BaseModel):
     suscrito_nombre: Corto | None = None
     suscrito_cargo: Corto | None = None
     # Script 60: motivo del cierre (la base exige 10 a 1000 caracteres al pasar a «cerrado»)
-    cierre_motivo: Texto | None = None
+    cierre_motivo: Motivo | None = None
 
 
 # --- hallazgo (pm_hallazgos) -------------------------------------------------------------------------------------
@@ -234,7 +236,7 @@ class MotivoEliminacion(BaseModel):
 
     model_config = _CERRADO
 
-    motivo: Annotated[str, Field(max_length=1000)]
+    motivo: Motivo
 
 
 class Guardado(BaseModel):

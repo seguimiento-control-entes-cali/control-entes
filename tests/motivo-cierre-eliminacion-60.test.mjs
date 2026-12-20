@@ -125,16 +125,20 @@ for (const completa of [false, true]) {
 
   // 1. Lectura previa y script
   const l0 = (await d.exec(LECTURA)).at(-1).rows[0];
-  eq([l0.estado_guarda_borrado, l0.guarda_definer, Number(l0.disparadores_borrado), Number(l0.columnas_cierre)],
-    ['antes del 60', false, 3, 0], `${nombre}: lectura previa antes`);
+  eq([l0.estado_guarda_borrado, l0.guarda_definer, Number(l0.disparadores_borrado), Number(l0.columnas_cierre), l0.estado_copia],
+    ['antes del 60', false, 3, 0, 'la del 56'], `${nombre}: lectura previa antes`);
   const v = (await d.exec(SCRIPT)).at(-1).rows[0];
-  ok(Object.values(booleanos(v)).length === 9 && Object.values(booleanos(v)).every(x => x === true),
-    `${nombre}: las 9 columnas de la verificación en true (${JSON.stringify(v)})`);
+  ok(Object.values(booleanos(v)).length === 10 && Object.values(booleanos(v)).every(x => x === true),
+    `${nombre}: las 10 columnas de la verificación en true (${JSON.stringify(v)})`);
   const v2 = (await d.exec(SCRIPT)).at(-1).rows[0];
   eq(booleanos(v2), booleanos(v), `${nombre}: repetir el 60 da lo mismo`);
   const l1 = (await d.exec(LECTURA)).at(-1).rows[0];
-  eq([l1.estado_guarda_borrado, l1.guarda_config, Number(l1.columnas_cierre), l1.tabla_motivos, l1.disparador_cierre],
-    ['con el 60', '{search_path=public}', 4, true, true], `${nombre}: lectura previa después`);
+  eq([l1.estado_guarda_borrado, l1.guarda_config, Number(l1.columnas_cierre), l1.tabla_motivos, l1.disparador_cierre, l1.estado_copia],
+    ['con el 60', '{search_path=public}', 4, true, true, 'con el 60'], `${nombre}: lectura previa después`);
+  // La copia de seguridad lleva pm_motivos (solo service_role ejecuta respaldo_lote)
+  await d.exec('set role service_role');
+  eq((await d.query("select public.respaldo_lote('pm_motivos', 'id', 0, 10) as r")).rows[0].r, '[]', `${nombre}: respaldo_lote entrega pm_motivos`);
+  await d.exec('reset role');
   eq([l1.planes, l1.hallazgos, l1.acciones, l1.auditoria, l1.eslabones_rotos].map(Number),
     [l0.planes, l0.hallazgos, l0.acciones, l0.auditoria, l0.eslabones_rotos].map(Number), `${nombre}: el 60 no cambia datos`);
   // El 54 se puede repetir después del 60 (pm_borrado_guard sigue sin security definer y con search_path=public)
@@ -243,6 +247,17 @@ for (const completa of [false, true]) {
   r = await flujo(d, [['ci', `delete from public.pm_hallazgos where id = '${H3}' returning 1`]]);
   eq(res(r[0]), 1, `${nombre}: tras la reversa se borra sin motivo, como antes`);
   ok(Object.values(booleanos((await d.exec(SCRIPT)).at(-1).rows[0])).every(x => x === true), `${nombre}: el 60 se vuelve a ejecutar tras la reversa`);
+  await d.close();
+}
+// Protección: con una respaldo_lote que no es la del 56 ni la del 60, el 60 se detiene sin cambiar nada
+{
+  const d = await base();
+  await d.exec(`do $$ begin execute replace(pg_get_functiondef('public.respaldo_lote(text,text,integer,integer)'::regprocedure), 'not between 1 and 5000', 'not between 1 and 9000'); end $$;`);
+  let error = '';
+  try { await d.exec(SCRIPT); } catch (e) { error = e.message; await d.exec('rollback'); }
+  ok(/respaldo_lote no es la del script 56 ni la de este/.test(error), 'respaldo_lote desconocida: el 60 se detiene (' + error + ')');
+  const l = (await d.exec(LECTURA)).at(-1).rows[0];
+  eq([l.estado_guarda_borrado, Number(l.columnas_cierre), l.tabla_motivos, l.estado_copia], ['antes del 60', 0, false, 'DESCONOCIDA'], 'y no cambió nada');
   await d.close();
 }
 console.log(`OK script 60: ${n} verificaciones`);

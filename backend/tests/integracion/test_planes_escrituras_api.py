@@ -82,7 +82,10 @@ PLAN_NUEVO_EN_EJECUCION = (
 PLAN_CON_AVANCES = "El plan tiene avances reportados por las dependencias: no se puede eliminar"  # 19:159
 # Script 60: el borrado y el cierre con usuario llevan motivo
 MOTIVO_ELIMINAR = "Escriba el motivo de la eliminación (mínimo 10 caracteres)"
-MOTIVO_CIERRE = "Escriba el motivo del cierre del plan (mínimo 10 caracteres)"
+# La guarda de la tabla (DELETE o PUT de siempre) agrega cómo salir del paso; la función con motivo, no.
+RECARGUE = ". Si la pantalla no lo pide, recargue la aplicación."
+MOTIVO_ELIMINAR_GUARDA = MOTIVO_ELIMINAR + RECARGUE
+MOTIVO_CIERRE = "Escriba el motivo del cierre del plan (mínimo 10 caracteres)" + RECARGUE
 MOTIVO = {"motivo": "Registro ficticio creado por error en la prueba"}
 
 
@@ -738,7 +741,7 @@ async def test_otra_dependencia_no_escribe_lo_ajeno_y_no_lo_ve(e: Entorno) -> No
 
 async def test_control_interno_borra_un_hallazgo_con_sus_acciones(e: Entorno) -> None:
     # Script 60: sin motivo (DELETE de siempre o motivo corto) la base no lo borra
-    _error(await e.cliente.delete(f"{API}/hallazgos/{HD}", headers=e.h("ci")), 422, MOTIVO_ELIMINAR)
+    _error(await e.cliente.delete(f"{API}/hallazgos/{HD}", headers=e.h("ci")), 422, MOTIVO_ELIMINAR_GUARDA)
     r = await e.cliente.post(f"{API}/hallazgos/{HD}/eliminacion", json={"motivo": "  corto  "}, headers=e.h("ci"))
     _error(r, 422, MOTIVO_ELIMINAR)
     assert await e.fila("pm_hallazgos", HD) is not None
@@ -769,7 +772,7 @@ async def test_la_dependencia_crea_edita_y_borra_su_accion(e: Entorno) -> None:
         f"{API}/acciones/{nueva}", json={"obs_ci": "La dependencia no observa"}, headers=e.h("secA")
     )
     _error(r, 422, "La observación y la calificación de seguimiento las registra Control Interno")
-    _error(await e.cliente.delete(f"{API}/acciones/{nueva}", headers=e.h("secA")), 422, MOTIVO_ELIMINAR)
+    _error(await e.cliente.delete(f"{API}/acciones/{nueva}", headers=e.h("secA")), 422, MOTIVO_ELIMINAR_GUARDA)
     r = await e.cliente.post(f"{API}/acciones/{nueva}/eliminacion", json=MOTIVO, headers=e.h("secA"))
     assert r.status_code == 204, r.text
     assert await e.fila("pm_acciones", nueva) is None
@@ -820,7 +823,7 @@ async def test_eliminar_plan_con_la_funcion_del_modulo(e: Entorno) -> None:
     assert await e.fila("pm_planes", PX) is not None
     assert (await e.cliente.post(f"{API}/{PE}/eliminacion", json=MOTIVO, headers=e.h("secA"))).status_code == 403
     # Script 60: el DELETE de siempre (pm_eliminar_plan sin motivo) ya no borra
-    _error(await e.cliente.delete(f"{API}/{PE}", headers=e.h("admin")), 422, MOTIVO_ELIMINAR)
+    _error(await e.cliente.delete(f"{API}/{PE}", headers=e.h("admin")), 422, MOTIVO_ELIMINAR_GUARDA)
     assert (await e.cliente.post(f"{API}/{PE}/eliminacion", json=MOTIVO, headers=e.h("admin"))).status_code == 204
     assert await e.fila("pm_planes", PE) is None
     assert await e.motivos(PE) == [("pm_planes", MOTIVO["motivo"], _correo("admin"))]

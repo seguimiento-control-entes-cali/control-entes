@@ -260,7 +260,7 @@ export const REGLAS: readonly Regla[] = [
     id: 'T-13',
     clase: 'tolerada',
     operacion:
-      /^(catalogos\.guardarEnte|planes\.(guardar|eliminar|reportar|cargarPlanFirmado|subirDocumento)|requerimientos\.cerrar|sistema\.marcarRevisado|cuentas\.guardar)$/,
+      /^(catalogos\.guardarEnte|planes\.(guardar|eliminar|eliminarPlan|reportar|cargarPlanFirmado|subirDocumento)|requerimientos\.cerrar|sistema\.marcarRevisado|cuentas\.guardar)$/,
     resultado: 'mensaje',
     directo: YA_NO_ESTA,
     api: NO_ESTA,

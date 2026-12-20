@@ -18,6 +18,9 @@
 --         que el audit_log guarda juntos qué decía el registro (DELETE) y por qué se borró (INSERT en pm_motivos).
 --     C · La papelera muestra el motivo: función NUEVA public.pm_papelera_con_motivo() = pm_papelera() del 20 más el
 --         motivo y quién lo escribió, leídos de la auditoría (que entra en la copia de seguridad).
+--     D · Copia de seguridad: respaldo_lote (la del 56) admite también pm_motivos, como hizo el 56 con «descargas»
+--         (hallazgo AD-43: ninguna tabla queda fuera de la copia). La función «respaldo» que la pide va DESPUÉS de este
+--         script; al revés no se daña nada (la copia sale sin pm_motivos y deja un aviso en Salud del sistema).
 --   Sin usuario (SQL Editor, tareas del servidor) todo sigue como antes. «Importar Excel» y restaurar de la papelera
 --   (pm.interno) no cierran ni borran por esta vía: un plan restaurado vuelve con su motivo de cierre, si lo tenía.
 --   Una llamada directa a la API (PATCH a cerrado sin motivo, DELETE directo o pm_eliminar_plan sin motivo) se rechaza con
@@ -30,7 +33,8 @@
 --
 -- Protección: revisa que pm_borrado_guard sea la del 13 o la de este script (huella del texto sin comentarios ni
 -- espacios), que siga con search_path=public y sin security definer, que sus tres disparadores estén activos, que existan
--- pm_eliminar_plan, pm_papelera, pm_interno, audit_trigger y current_rol, y que, si ya existen, las columnas, la tabla y las
+-- pm_eliminar_plan, pm_papelera, pm_interno, audit_trigger y current_rol, que respaldo_lote sea la del 56 o la de este
+-- script, y que, si ya existen, las columnas, la tabla y las
 -- funciones nuevas sean las de este script. Si algo no coincide, se detiene sin cambiar nada (una sola transacción).
 -- Se puede repetir. No cambia datos. Requiere: 01 a 58 (va bien con o sin 24, 37, 42 y 57).
 -- Lectura previa: supabase/consultas/lectura_previa_60.sql. Reversa: supabase/consultas/deshacer_60.sql.
@@ -84,6 +88,12 @@ begin
   if exists (select 1 from pg_trigger where tgname = 'trg_pm_z60_cierre_motivo' and tgrelid = 'public.pm_planes'::regclass
                and tgfoid <> coalesce(to_regprocedure('public.pm_planes_cierre_guard()'), 0)) then
     raise exception 'Ya existe un disparador trg_pm_z60_cierre_motivo que no es el de este script. No se cambió nada.';
+  end if;
+  -- La copia de seguridad: respaldo_lote debe ser la del 56 (o la de este script)
+  select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) into v_huella
+    from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)');
+  if v_huella is null or v_huella not in ('1697653f187d02a135d87fffa23cbb9f', 'e6cc851d341c46fc8a649838f8cf0d06') then
+    raise exception 'public.respaldo_lote no es la del script 56 ni la de este (huella %). Ejecute antes el 56. No se cambió nada.', v_huella;
   end if;
 end $$;
 
@@ -276,6 +286,39 @@ $$;
 revoke all on function public.pm_papelera_con_motivo() from public, anon, authenticated, service_role;
 grant execute on function public.pm_papelera_con_motivo() to authenticated, service_role;
 
+-- 7b. La tabla pm_motivos entra en la copia de seguridad (como «descargas» con el 56, hallazgo AD-43) ----------------
+-- La misma respaldo_lote del 56 con «pm_motivos» en la lista. Mismos permisos (solo service_role); solo lee.
+create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
+returns text language plpgsql stable security definer set search_path = '' as $$
+declare
+  v text;
+begin
+  -- Solo las tablas de la copia (las mismas de supabase/functions/respaldo/index.ts; lo exige tests/respaldo.test.cjs)
+  if p_tabla <> all (array['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log',
+      'notificaciones', 'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual',
+      'cruce_revision', 'cuentas_eventos', 'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados',
+      'pm_prorrogas', 'archivo_documentos', 'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos',
+      'eventos_sistema', 'audit_log', 'pm_restauraciones']) then
+    raise exception 'La tabla % no hace parte de la copia de seguridad', p_tabla;
+  end if;
+  if to_regclass('public.' || quote_ident(p_tabla)) is null then
+    return null; -- la tabla aún no existe (script pendiente): la copia sigue sin ella
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = p_tabla and column_name = p_orden) then
+    raise exception 'La tabla % no tiene la columna %', p_tabla, p_orden;
+  end if;
+  if p_desde < 0 or p_cantidad not between 1 and 5000 then
+    raise exception 'Lote no válido (desde %, cantidad %)', p_desde, p_cantidad;
+  end if;
+  execute format('select coalesce(json_agg(t order by t.%1$I), ''[]''::json)::text
+                    from (select * from public.%2$I order by %1$I offset $1 limit $2) t', p_orden, p_tabla)
+     into v using p_desde, p_cantidad;
+  return v;
+end $$;
+revoke all on function public.respaldo_lote(text, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.respaldo_lote(text, text, integer, integer) to service_role;
+
 -- 8. Comprobación antes de confirmar ------------------------------------------------------------------------------
 do $$
 begin
@@ -287,6 +330,10 @@ begin
      or has_table_privilege('authenticated', 'public.pm_motivos', 'update')
      or has_table_privilege('authenticated', 'public.pm_motivos', 'delete') then
     raise exception 'authenticated puede escribir en pm_motivos. Se deshace todo.';
+  end if;
+  if (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+        from pg_proc where oid = 'public.respaldo_lote(text, text, integer, integer)'::regprocedure) <> 'e6cc851d341c46fc8a649838f8cf0d06' then
+    raise exception 'respaldo_lote no quedó como la de este script. Se deshace todo.';
   end if;
 end $$;
 
@@ -318,4 +365,10 @@ select
   has_function_privilege('authenticated', 'public.pm_papelera_con_motivo()', 'execute')
     and not has_function_privilege('anon', 'public.pm_papelera_con_motivo()', 'execute')                       as papelera_con_motivo,
   not has_function_privilege('authenticated', 'public.pm_planes_cierre_guard()', 'execute')
-    and not has_function_privilege('anon', 'public.pm_motivo_anotar(text,text,text,text)', 'execute')           as guardas_sin_execute;
+    and not has_function_privilege('anon', 'public.pm_motivo_anotar(text,text,text,text)', 'execute')           as guardas_sin_execute,
+  (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) = 'e6cc851d341c46fc8a649838f8cf0d06'
+          and prosecdef and proconfig = array['search_path=""']
+     from pg_proc where oid = 'public.respaldo_lote(text, text, integer, integer)'::regprocedure)
+    and has_function_privilege('service_role', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+    and not has_function_privilege('authenticated', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+    and not has_function_privilege('anon', 'public.respaldo_lote(text, text, integer, integer)', 'execute')    as copia_con_motivos;

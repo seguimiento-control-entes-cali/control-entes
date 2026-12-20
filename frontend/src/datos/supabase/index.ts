@@ -201,6 +201,12 @@ export function errorPlanes(error: { message: string }): ErrorDatos {
       'sin_permiso',
       'No se guardó la acción: no tiene permiso para agregarla a ese hallazgo, porque es de otra dependencia o no pertenece a este plan.'
     );
+  // Script 60: pm_eliminar_con_motivo no borró nada (no existe o la RLS no deja): el mismo aviso que el DELETE de siempre
+  if (/^No se eliminó: el registro no existe o su rol no puede eliminarlo/.test(error.message))
+    return new ErrorDatos(
+      'sin_permiso',
+      'No se eliminó: el registro ya no existe o no tiene permiso para cambiarlo. Actualice la página y revise.'
+    );
   if (/pm_acciones_fechas_ok/.test(error.message))
     return new ErrorDatos('otro', 'La fecha de terminación no puede ser anterior a la de inicio');
   return errorRequerimiento(error);
