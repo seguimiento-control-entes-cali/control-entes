@@ -98,6 +98,8 @@ class PlanCambios(BaseModel):
     # Script 43: quién firmó el plan (la base exige 5 a 200 y 3 a 200 caracteres al registrar la suscripción)
     suscrito_nombre: Corto | None = None
     suscrito_cargo: Corto | None = None
+    # Script 60: motivo del cierre (la base exige 10 a 1000 caracteres al pasar a «cerrado»)
+    cierre_motivo: Texto | None = None
 
 
 # --- hallazgo (pm_hallazgos) -------------------------------------------------------------------------------------
@@ -224,6 +226,15 @@ class TrasladoCambios(BaseModel):
     radicado: Corto | None = None
     fecha: Fecha | None = None
     observaciones: Texto | None = None
+
+
+class MotivoEliminacion(BaseModel):
+    """Script 60: cuerpo de ``POST …/eliminacion`` (``eliminar(tipo, id, motivo)`` de la 3.0). La base exige 10 a 1000
+    caracteres sin contar espacios al inicio y al final (``pm_eliminar_con_motivo``); aquí solo el tope de largo."""
+
+    model_config = _CERRADO
+
+    motivo: Annotated[str, Field(max_length=1000)]
 
 
 class Guardado(BaseModel):

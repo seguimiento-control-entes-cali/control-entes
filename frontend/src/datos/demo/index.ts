@@ -958,13 +958,13 @@ export function datosDemo(): Datos {
       },
       async eliminarPlan(id, motivo) {
         const usuario = editorPlanes('Solo el Super administrador o Control Interno eliminan planes');
-        const m = motivoValido(motivo);
         if (planes.avances.some(v => v.plan_id === id && !/^Importado del archivo/.test(v.observacion || '')))
           throw new ErrorDatos(
             'otro',
             'El plan tiene avances reportados por las dependencias: no se puede eliminar'
           );
-        aPapelera('plan', id, m);
+        // Como la base (60: pm_borrado_guard): primero las reglas del 13, después el motivo
+        aPapelera('plan', id, motivoValido(motivo));
         planes.avances = planes.avances.filter(v => v.plan_id !== id);
         planes.acciones = planes.acciones.filter(a => a.plan_id !== id);
         planes.hallazgos = planes.hallazgos.filter(h => h.plan_id !== id);

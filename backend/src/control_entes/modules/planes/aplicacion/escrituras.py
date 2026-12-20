@@ -16,6 +16,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     Resultado,
     Tipo,
     TipoBorrable,
+    TipoConMotivo,
     valores_para_bd,
 )
 from control_entes.modules.planes.dominio.modelos import MENSAJE_PLAN_NO_EXISTE
@@ -52,3 +53,12 @@ async def eliminar(repositorio: RepositorioEscrituraPlanes, tipo: TipoBorrable, 
 async def eliminar_plan(repositorio: RepositorioEscrituraPlanes, plan_id: str) -> None:
     """``eliminarPlan(id)`` (``index.ts:653-656``, RPC ``pm_eliminar_plan``)."""
     _segun(await repositorio.eliminar_plan(plan_id), MENSAJE_PLAN_NO_EXISTE)
+
+
+async def eliminar_con_motivo(
+    repositorio: RepositorioEscrituraPlanes, tipo: TipoConMotivo, registro_id: str, motivo: str
+) -> None:
+    """Script 60: ``eliminar(tipo, id, motivo)`` y ``eliminarPlan(id, motivo)`` (RPC ``pm_eliminar_con_motivo``). La
+    base exige el motivo (10 a 1000 caracteres) y lo anota en ``pm_motivos`` y en la auditoría."""
+    no_existe = MENSAJE_PLAN_NO_EXISTE if tipo == "plan" else MENSAJE_NO_EXISTE
+    _segun(await repositorio.eliminar_con_motivo(tipo, registro_id, motivo), no_existe)

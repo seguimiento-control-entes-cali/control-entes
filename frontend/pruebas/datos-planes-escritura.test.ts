@@ -11,6 +11,7 @@ const pdf = (texto: string) => ({
   arrayBuffer: () => Promise.resolve(Uint8Array.from(texto, c => c.charCodeAt(0)).buffer)
 });
 const HOY = '2026-11-15';
+const MOTIVO = 'Registro ficticio creado por error en la prueba';
 
 async function demo(correo: string) {
   const d = crearDatos({ variante: 'demo', supabaseUrl: '', supabaseAnonKey: '' });
@@ -77,15 +78,15 @@ describe('planes · escritura en la demostración', () => {
       'pm_planes INSERT'
     ]);
     // Sin avances se puede eliminar todo; la acción la borra la dependencia, no el Super administrador
-    await expect(d.planes.eliminar('acc', aid)).rejects.toThrow(
+    await expect(d.planes.eliminar('acc', aid, MOTIVO)).rejects.toThrow(
       'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
     );
     await d.auth.ingresar('enlace.demo@cali.gov.co', CLAVE_DEMO);
-    await d.planes.eliminar('acc', aid);
+    await d.planes.eliminar('acc', aid, MOTIVO);
     await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
     await d.auth.verificarCodigo(CODIGO_DEMO);
-    await d.planes.eliminar('hall', hid);
-    await d.planes.eliminarPlan(pid);
+    await d.planes.eliminar('hall', hid, MOTIVO);
+    await d.planes.eliminarPlan(pid, MOTIVO);
     expect((await d.planes.datos()).planes.some(p => p.id === pid)).toBe(false);
   });
 
@@ -96,15 +97,65 @@ describe('planes · escritura en la demostración', () => {
     if (!v) throw new Error('la semilla debe traer avances');
     const a = x.acciones.find(y => y.id === v.accion_id);
     // Script 40 (§2.3): el Super administrador ya no borra acciones (ni con avances: antes lo frena la regla de formulación)
-    await expect(d.planes.eliminar('acc', v.accion_id)).rejects.toThrow(
+    await expect(d.planes.eliminar('acc', v.accion_id, MOTIVO)).rejects.toThrow(
       'Las acciones las formula la dependencia; Control Interno las valida o las devuelve'
     );
-    await expect(d.planes.eliminar('hall', a?.hallazgo_id as string)).rejects.toThrow(
+    await expect(d.planes.eliminar('hall', a?.hallazgo_id as string, MOTIVO)).rejects.toThrow(
       'El hallazgo tiene acciones con avances reportados'
     );
-    await expect(d.planes.eliminarPlan(v.plan_id)).rejects.toThrow(
+    await expect(d.planes.eliminarPlan(v.plan_id, MOTIVO)).rejects.toThrow(
       'El plan tiene avances reportados por las dependencias'
     );
+  });
+
+  it('script 60: sin motivo no elimina; el motivo y quién lo escribió quedan en la papelera', async () => {
+    const d = await demo('control.interno.demo@cali.gov.co');
+    const pid = await d.planes.guardar('plan', plan);
+    const hid = await d.planes.guardar('hall', {
+      plan_id: pid,
+      numero: '60',
+      descripcion: 'H ficticio',
+      dependencia_id: 21
+    });
+    await expect(d.planes.eliminar('hall', hid)).rejects.toThrow('Escriba el motivo (mínimo 10 caracteres)');
+    await expect(d.planes.eliminar('hall', hid, '   corto   ')).rejects.toThrow('mínimo 10');
+    await expect(d.planes.eliminarPlan(pid)).rejects.toThrow('Escriba el motivo');
+    expect((await d.planes.datos()).hallazgos.some(h => h.id === hid)).toBe(true);
+    await d.planes.eliminar('hall', hid, '  ' + MOTIVO + '  ');
+    const pap = await d.planes.papelera();
+    expect(pap.find(x => x.registro_id === hid)).toMatchObject({
+      tabla: 'pm_hallazgos',
+      motivo: MOTIVO,
+      motivo_por: 'control.interno.demo@cali.gov.co'
+    });
+  });
+
+  it('script 60: cerrar un plan exige el motivo; quién y cuándo quedan anotados; al reabrir se vacían', async () => {
+    const d = await demo('control.interno.demo@cali.gov.co');
+    const x = await d.planes.datos();
+    expect(x.v60).toBe(true);
+    const pid = await d.planes.guardar('plan', plan);
+    await expect(d.planes.guardar('plan', { estado: 'cerrado' }, pid)).rejects.toThrow(
+      'Escriba el motivo del cierre del plan (mínimo 10 caracteres)'
+    );
+    await d.planes.guardar(
+      'plan',
+      { estado: 'cerrado', cierre_motivo: ' Todas las acciones cumplidas ' },
+      pid
+    );
+    const p = (await d.planes.datos()).planes.find(y => y.id === pid);
+    expect(p).toMatchObject({
+      estado: 'cerrado',
+      cierre_motivo: 'Todas las acciones cumplidas',
+      cierre_por_email: 'control.interno.demo@cali.gov.co'
+    });
+    expect(p?.cierre_at).toBeTruthy();
+    await d.planes.guardar('plan', { estado: 'formulacion' }, pid);
+    expect((await d.planes.datos()).planes.find(y => y.id === pid)).toMatchObject({
+      estado: 'formulacion',
+      cierre_motivo: null,
+      cierre_at: null
+    });
   });
 
   it('Enlace: no crea planes ni hallazgos a mano, no valida, reporta solo en su dependencia y una vez hasta que lo revisen', async () => {
@@ -256,6 +307,32 @@ describe('planes · escritura con Supabase simulado', () => {
       'eq id=h-9',
       'rpc pm_eliminar_plan {"p_id":"pm-9"}'
     ]);
+  });
+
+  it('script 60: con motivo, plan, hallazgo y acción se eliminan con pm_eliminar_con_motivo', async () => {
+    const s = simulado();
+    await s.p.eliminar('acc', 'a-9', MOTIVO);
+    await s.p.eliminar('hall', 'h-9', MOTIVO);
+    await s.p.eliminarPlan('pm-9', MOTIVO);
+    // El traslado no lleva motivo: sigue con el delete de siempre
+    await s.p.eliminar('tras', 't-9');
+    const m = JSON.stringify(MOTIVO);
+    expect(s.log).toEqual([
+      `rpc pm_eliminar_con_motivo {"p_tipo":"acc","p_id":"a-9","p_motivo":${m}}`,
+      `rpc pm_eliminar_con_motivo {"p_tipo":"hall","p_id":"h-9","p_motivo":${m}}`,
+      `rpc pm_eliminar_con_motivo {"p_tipo":"plan","p_id":"pm-9","p_motivo":${m}}`,
+      'delete pm_traslados',
+      'eq id=t-9'
+    ]);
+  });
+
+  it('script 60: si la base rechaza la eliminación, se muestra su mensaje', async () => {
+    const t = simulado({
+      message:
+        'Escriba el motivo de la eliminación (mínimo 10 caracteres). Si la pantalla no lo pide, recargue la aplicación.',
+      code: 'P0001'
+    });
+    await expect(t.p.eliminar('hall', 'h-9', 'corto')).rejects.toThrow(/motivo de la eliminación/);
   });
 
   it('reportar sube el PDF a soportes/pm/<plan>/<acción>_<hora>.pdf y llama pm_reportar_avance con la huella', async () => {

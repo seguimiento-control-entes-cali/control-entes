@@ -51,7 +51,8 @@ from control_entes.modules.planes.dominio.modelos import (
 )
 
 _SQL_PLANES: Final = (
-    "select p.contraloria, p.created_at, p.created_by, p.direccion_tecnica, p.ejercicio, p.ente_id, p.entidad, "
+    "select p.cierre_at, p.cierre_motivo, p.cierre_por, p.cierre_por_email, "
+    "p.contraloria, p.created_at, p.created_by, p.direccion_tecnica, p.ejercicio, p.ente_id, p.entidad, "
     "p.estado, p.eval_cgsc_fecha, p.fecha_informe, p.fecha_radicacion_informe, p.fecha_suscripcion, p.formato, "
     "p.id, p.modalidad, p.nit, p.numero_informe, p.observaciones, p.ordenador_gasto, p.periodo_auditado, "
     "p.plan_firmado_doc_id, p.plan_origen_id, p.puntaje_cgsc, p.radicado_orfeo, p.representante_legal, "
@@ -61,7 +62,8 @@ _SQL_PLANES: Final = (
     "p.fecha_suscripcion, p.id"
 )
 _SQL_PLANES_DE_PLAN: Final = (
-    "select p.contraloria, p.created_at, p.created_by, p.direccion_tecnica, p.ejercicio, p.ente_id, p.entidad, "
+    "select p.cierre_at, p.cierre_motivo, p.cierre_por, p.cierre_por_email, "
+    "p.contraloria, p.created_at, p.created_by, p.direccion_tecnica, p.ejercicio, p.ente_id, p.entidad, "
     "p.estado, p.eval_cgsc_fecha, p.fecha_informe, p.fecha_radicacion_informe, p.fecha_suscripcion, p.formato, "
     "p.id, p.modalidad, p.nit, p.numero_informe, p.observaciones, p.ordenador_gasto, p.periodo_auditado, "
     "p.plan_firmado_doc_id, p.plan_origen_id, p.puntaje_cgsc, p.radicado_orfeo, p.representante_legal, "

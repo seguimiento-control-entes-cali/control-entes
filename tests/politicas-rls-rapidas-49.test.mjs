@@ -39,8 +39,9 @@ const eq = (real, esperado, msg) => {
 const SCRIPT_49 = leerScript('49_politicas_rls_rapidas.sql');
 const DESHACER_49 = leerConsulta('deshacer_49.sql');
 const LECTURA_49 = leerConsulta('lectura_previa_49.sql');
-const ANTES = instaladorSin(['49']);
-const COMPLETO = leerScript('00_instalar_todo.sql');
+// Sin el 60 (agrega la política pm_motivos_read, ya escrita con (select current_rol()): 60:161-162): mismas 73.
+const ANTES = instaladorSin(['49', '60']);
+const COMPLETO = instaladorSin(['60']);
 
 ok(!/drop/i.test(SCRIPT_49) && !/drop/i.test(DESHACER_49) && !/drop/i.test(LECTURA_49),
   'el 49, su reversa y su lectura previa no contienen la palabra que rechaza el conector de Supabase');

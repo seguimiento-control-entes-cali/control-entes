@@ -54,6 +54,8 @@ from control_entes.shared.errores import DatosRechazados
 
 Tipo = Literal["plan", "hall", "acc", "tras"]
 TipoBorrable = Literal["hall", "acc", "tras"]
+# Script 60: lo que se elimina con motivo (los valores son los de ``pm_eliminar_con_motivo``)
+TipoConMotivo = Literal["plan", "hall", "acc"]
 # «hecho»: la base cambió la fila; «no_visible»: la fila no existe o la RLS no la deja ver (404, sin revelar nada);
 # «sin_permiso»: la fila se ve pero la política de escritura no la deja cambiar (403, texto de la 3.0).
 Resultado = Literal["hecho", "no_visible", "sin_permiso"]
@@ -114,6 +116,8 @@ ACTUALIZAR_PLAN: Final[tuple[str, ...]] = (
     "eval_cgsc_fecha",
     "suscrito_nombre",
     "suscrito_cargo",
+    # Script 60: motivo del cierre (la base lo exige al pasar a «cerrado», 60:pm_planes_cierre_guard)
+    "cierre_motivo",
 )
 CREAR_HALLAZGO: Final[tuple[str, ...]] = (
     "plan_id",
@@ -283,4 +287,8 @@ class RepositorioEscrituraPlanes(Protocol):
 
     async def eliminar_plan(self, plan_id: str) -> Resultado:
         """RPC ``pm_eliminar_plan`` (``19_planes_calificacion_cgsc.sql:151-166``) si el usuario ve el plan."""
+        ...
+
+    async def eliminar_con_motivo(self, tipo: TipoConMotivo, registro_id: str, motivo: str) -> Resultado:
+        """Script 60: RPC ``pm_eliminar_con_motivo`` si el usuario ve el registro."""
         ...

@@ -112,16 +112,22 @@ describe('memoria · demostración', () => {
       accion: 'Acción ficticia',
       cantidad: 1
     });
-    await d.planes.eliminar('acc', aid);
+    await d.planes.eliminar('acc', aid, 'Acción ficticia duplicada por error');
     await d.auth.ingresar('admin.demo@cali.gov.co', CLAVE_DEMO);
     await d.auth.verificarCodigo(CODIGO_DEMO);
     let pap = await d.planes.papelera();
-    expect(pap[0]).toMatchObject({ tabla: 'pm_acciones', registro_id: aid, dependientes: 0 });
+    expect(pap[0]).toMatchObject({
+      tabla: 'pm_acciones',
+      registro_id: aid,
+      dependientes: 0,
+      motivo: 'Acción ficticia duplicada por error',
+      motivo_por: 'enlace.demo@cali.gov.co'
+    });
     expect(await d.planes.restaurar(hay(pap[0]).audit_id)).toBe('1 registro(s) restaurado(s)');
     expect((await d.planes.datos()).acciones.some(a => a.id === aid)).toBe(true);
     await expect(d.planes.restaurar(hay(pap[0]).audit_id)).rejects.toThrow('Este elemento ya fue restaurado');
-    await d.planes.eliminar('hall', hid);
-    await d.planes.eliminarPlan(pid);
+    await d.planes.eliminar('hall', hid, 'Hallazgo ficticio registrado por error');
+    await d.planes.eliminarPlan(pid, 'Plan ficticio registrado por error');
     pap = await d.planes.papelera();
     const hall = pap.find(x => x.tabla === 'pm_hallazgos');
     const plan = pap.find(x => x.tabla === 'pm_planes');
@@ -140,7 +146,7 @@ describe('memoria · demostración', () => {
 });
 
 describe('memoria · Supabase simulado', () => {
-  function simulado(fallaInsert = false) {
+  function simulado(fallaInsert = false, sin60 = false) {
     const log: string[] = [];
     const sb = {
       auth: { getUser: () => Promise.resolve({ data: { user: { email: 'ci@cali.gov.co' } } }) },
@@ -171,8 +177,26 @@ describe('memoria · Supabase simulado', () => {
       },
       rpc: (f: string, a?: unknown) => {
         log.push(`rpc ${f} ${JSON.stringify(a ?? null)}`);
+        // Base sin el script 60: la función nueva no existe (PostgREST responde PGRST202)
+        if (sin60 && f === 'pm_papelera_con_motivo')
+          return Promise.resolve({
+            data: null,
+            error: { message: 'Could not find the function public.pm_papelera_con_motivo', code: 'PGRST202' }
+          });
         return Promise.resolve({
-          data: f === 'pm_papelera' ? [{ audit_id: 7, tabla: 'pm_acciones' }] : '3 registros',
+          data:
+            f === 'pm_papelera'
+              ? [{ audit_id: 7, tabla: 'pm_acciones' }]
+              : f === 'pm_papelera_con_motivo'
+                ? [
+                    {
+                      audit_id: 7,
+                      tabla: 'pm_acciones',
+                      motivo: 'Acción duplicada por error',
+                      motivo_por: 'ci@cali.gov.co'
+                    }
+                  ]
+                : '3 registros',
           error: null
         });
       },
@@ -202,10 +226,26 @@ describe('memoria · Supabase simulado', () => {
     ).rejects.toThrow();
     expect(s.log.at(-1)).toMatch(/^remove archivo\/pm-9\//);
   });
-  it('papelera y restaurar llaman a sus funciones del script 20', async () => {
-    const s = simulado();
+  it('papelera y restaurar llaman a sus funciones del script 20 (base sin el 60)', async () => {
+    const s = simulado(false, true);
     expect(await s.p.papelera()).toEqual([{ audit_id: '7', tabla: 'pm_acciones' }]);
     expect(await s.p.restaurar('7')).toBe('3 registros');
-    expect(s.log).toEqual(['rpc pm_papelera null', 'rpc pm_restaurar {"p_audit_id":7}']);
+    expect(s.log).toEqual([
+      'rpc pm_papelera_con_motivo null',
+      'rpc pm_papelera null',
+      'rpc pm_restaurar {"p_audit_id":7}'
+    ]);
+  });
+  it('script 60: la papelera trae el motivo y quién lo escribió', async () => {
+    const s = simulado();
+    expect(await s.p.papelera()).toEqual([
+      {
+        audit_id: '7',
+        tabla: 'pm_acciones',
+        motivo: 'Acción duplicada por error',
+        motivo_por: 'ci@cali.gov.co'
+      }
+    ]);
+    expect(s.log).toEqual(['rpc pm_papelera_con_motivo null']);
   });
 });
