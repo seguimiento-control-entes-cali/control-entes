@@ -98,8 +98,8 @@
   histórico completo no cumple (p95 2,07 y 2,76 s) y por vigencia sí. Contra Render, con datos ficticios y 240 usuarios (§12.1):
   cumple con el volumen de hoy (0,409 s); con el de 5 años no cumple bajando la lista completa cada vez (2,33 y 2,18 s) y
   cumple con la lectura condicional que usará la 3.0 al leer del backend (0,298 s). **Preproducción** en un servidor propio provisional de
-  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor se
-  actualiza solo desde `main` cuando las pruebas de GitHub terminan en verde. Script 37 (rol `ce_app`) solo
+  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor está
+  configurado para actualizarse solo desde `main` cuando las pruebas de GitHub terminan en verde (L-63). Script 37 (rol `ce_app`) solo
   en el proyecto de prueba; para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
   Nada conectado a la 3.0 todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en

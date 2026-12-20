@@ -1260,7 +1260,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - L-55 · Valores de Supabase Auth sin documentar con su valor real: duración del token, mínimo de contraseña… → `frontend/src/dominio/seguridad.ts:8`
 - L-56 · Instalador «como producción» sin ensayar en Supabase (opción `--como-produccion`, sin el 24 ni el 37).… → `scripts/generar-instalador.mjs:9, 32-34`; `tests/instalar-como-produccion.test.mjs`
 - L-60 · La copia diaria de producción trae `descargas` (resuelto; comprobado en la copia del 17-dic-2026, 11 p. m.).… → `supabase/functions/respaldo/index.ts:44-45`; `supabase/56_copia_incluye_descargas.sql`
-- L-63 · Render no se actualizaba solo (corregido)… → `/salud` (campo `commit`) en las ejecuciones 50583292322 (`fd2701b`) y 50604892173 (`f4bbd33`); comprobaciones de GitHub de `fd2701b`, `f4bbd33` y `fd05979`; *Events* del panel, por confirmar
+- L-63 · Render no se actualizaba solo (corregido, por confirmar)… → `/salud` (campo `commit`) en las ejecuciones 50583292322 (`fd2701b`) y 50604892173 (`f4bbd33`); comprobaciones de GitHub de `fd2701b`, `f4bbd33` y `fd05979`; *Events* del panel, por confirmar
 - L-57 · Ningún aviso de cuentas pendientes de activar: tras el 45, una cuenta nueva queda inactiva (con el… → `frontend/src/features/cuentas/PantallaCuentas.tsx:643-678`; `frontend/src/dominio/cuentas.ts:95-98`
 
 ## Gobierno y operación

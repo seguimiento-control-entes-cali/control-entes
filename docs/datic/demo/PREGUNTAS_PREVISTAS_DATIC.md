@@ -32,13 +32,14 @@ decisión que les pedimos: Supabase de pago o la infraestructura de la Alcaldía
 
 «No: contra la base de prueba, que está en el mismo plan que producción. Con los datos de hoy aguantó 240 personas a la vez
 respondiendo en menos de un segundo. Hoy la usan unas 80 personas; la meta fue el triple. Con diez veces más datos también
-cumple. Con cien veces más datos todavía no cumple: tarda entre seis y diez segundos, y en eso estamos trabajando.»
+cumple. Con cien veces más datos, la lista completa del histórico todavía pasa de dos segundos; pidiendo solo un año, cumple.»
 
 > Fuente: CLAUDE.md:381 (meta 240 = 3 × 80) y :384 («control-entes-prueba (plan gratuito Nano igual a producción)»);
 > corrida 48166960293 de GitHub Actions (240 usuarios, p95 ≤ 0,26 s, 0 errores en 21.286), verificada por el coordinador.
 > ×10 y ×100 (agregado por el agente del expediente, 9-dic-2026): `docs/backend/PRUEBA_CARGA_B44.md:301` (×10, corrida
-> 48195219361: p95 peor 0,546 s, 0 errores 5xx) y `:302`, `:311-314` (×100, corrida 48196552958: p95 de 6,5 a 10,2 s,
-> 1667 de 14 760 respuestas 5xx; «Con ×100 todavía no cumple»).
+> 48195219361: p95 peor 0,546 s, 0 errores 5xx) y `:302`, `:311-314` (×100 del 8-dic, corrida 48196552958: p95 de 6,5 a 10,2 s,
+> 1667 de 14 760 respuestas 5xx). ×100 repetido el 18-dic-2026 (§8.2c y §8.2d): 0 respuestas 5xx; histórico completo p95 2,067 y
+> 2,758 s (corridas 50274524130 y 50283925242); por vigencia 0,599 y 0,681 s (50346883174 y 50354697298).
 
 **4. ¿Por qué 240 usuarios respondieron más rápido que 80?**
 

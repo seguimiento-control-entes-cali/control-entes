@@ -28,7 +28,7 @@ reversible y con aprobación de la responsable.
 **Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend
 (P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), corre en un servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
 región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
-despliegue automático configurado desde `main`. Se actualiza solo cuando las pruebas de GitHub terminan en verde (`LIMITACIONES_Y_PENDIENTES.md` L-63); `/salud` muestra el commit que corre. Está en **preproducción**: apunta a la base
+despliegue automático desde `main`, configurado para hacerse solo cuando las pruebas de GitHub terminan en verde (`LIMITACIONES_Y_PENDIENTES.md` L-63); `/salud` muestra el commit que corre. Está en **preproducción**: apunta a la base
 de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
 dirección del backend). Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
 servidores de la Alcaldía.

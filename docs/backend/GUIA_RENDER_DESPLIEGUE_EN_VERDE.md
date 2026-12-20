@@ -1,7 +1,7 @@
 # Guía: que Render se actualice solo cuando GitHub está en verde (AD-62, L-63)
 
-**Estado (20-dic-2026):** hecho. Render pasó a `fd2701b` y a `f4bbd33` sin despliegue manual del equipo de desarrollo (leído en
-`/salud`); falta confirmarlo en *Events*. Lo que sigue describe el problema y los pasos del 17-dic-2026.
+**Estado (20-dic-2026):** pasos aplicados. `/salud` mostró `fd2701b` y luego `f4bbd33` sin un despliegue manual anotado; que
+fueron automáticos falta confirmarlo en *Events*. Lo que sigue describe el problema y los pasos del 17-dic-2026.
 
 Servicio: `control-entes-backend-prueba` (preproducción, datos ficticios), https://control-entes-backend-prueba.onrender.com.
 Problema: el servidor quedó con una versión vieja aunque decía «Auto-Deploy On Commit» (AD-62 en
