@@ -45,4 +45,27 @@ describe('leerEntorno', () => {
       })
     ).toThrow(/https/);
   });
+
+  it('acepta una Supabase encendida en el mismo equipo (pruebas) y ninguna otra dirección http', () => {
+    const con = (VITE_SUPABASE_URL: string) => () =>
+      leerEntorno({ VITE_VARIANTE: 'institucional', VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY: CLAVE_OK });
+    expect(con('http://127.0.0.1:54321/')().supabaseUrl).toBe('http://127.0.0.1:54321');
+    for (const u of [
+      'http://127.0.0.1',
+      'http://127.0.0.1:54321.ajeno.org',
+      'http://127.0.0.1:54321' + '@ajeno.org',
+      'http://192.168.1.5:54321',
+      'http://usuario' + '@127.0.0.1:54321',
+      'http://localhost.ajeno.org:54321',
+      'http://[::1]:54321',
+      'http://127.1:54321',
+      'HTTP://LOCALHOST:54321',
+      'http://127.0.0.1:543210',
+      'http://127.0.0.1:54321/otra',
+      'http://127.0.0.1:54321\nhttp://ajeno.org',
+      'https://127.0.0.1:54321',
+      'https://ajeno.org/http://127.0.0.1:54321'
+    ])
+      expect(con(u), u).toThrow(/VITE_SUPABASE_URL/);
+  });
 });

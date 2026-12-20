@@ -90,6 +90,8 @@ _FALSOS: Final = ("", "0", "false", "no")
 
 # Mismos patrones que frontend/src/config/entorno.ts:43-47.
 _URL_SUPABASE = re.compile(r"^https://[a-z0-9]{20}\.supabase\.co$")
+# Supabase encendida en el mismo equipo (robot E2E, docs/backend/E2E_SUPABASE_LOCAL.md): nunca en producción.
+_URL_SUPABASE_LOCAL = re.compile(r"^http://(localhost|127\.0\.0\.1):[0-9]{2,5}$")
 _CLAVE_PUBLICABLE = re.compile(r"^sb_publishable_[A-Za-z0-9_-]{10,}$")
 _JWT = re.compile(r"^eyJ[\w-]+\.([\w-]+)\.[\w-]+$")
 _ORIGEN_HTTPS = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?$")
@@ -229,8 +231,12 @@ class Config:
             problemas.extend(errores)
 
         supabase_url = env.get(VAR_SUPABASE_URL, "").strip().rstrip("/")
-        if supabase_url and not _URL_SUPABASE.match(supabase_url):
-            problemas.append(f"{VAR_SUPABASE_URL} debe ser https://<proyecto>.supabase.co")
+        local = entorno_txt in ("desarrollo", "prueba") and _URL_SUPABASE_LOCAL.match(supabase_url)
+        if supabase_url and not _URL_SUPABASE.match(supabase_url) and not local:
+            problemas.append(
+                f"{VAR_SUPABASE_URL} debe ser https://<proyecto>.supabase.co "
+                "(http://localhost solo fuera de producción)"
+            )
 
         clave = env.get(VAR_CLAVE_PUBLICABLE, "").strip()
         if clave and not _CLAVE_PUBLICABLE.match(clave) and not _JWT.match(clave):

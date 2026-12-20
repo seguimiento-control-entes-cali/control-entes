@@ -6,6 +6,8 @@
 //   2. Supabase de PRUEBA + backend que no sea de prueba ni local → falla (el backend de producción no conoce esas
 //      cuentas; un ensayo nunca toca producción).
 //   3. Construcción con la base de PRUEBA cuyo resultado trae la dirección de PRODUCCIÓN → falla.
+//   4. Supabase LOCAL (http://127.0.0.1, solo pruebas: docs/backend/E2E_SUPABASE_LOCAL.md) sin VITE_SUPABASE_LOCAL=si, o
+//      con un backend que no sea local → falla; y si el resultado trae la dirección de producción o de prueba, también.
 // Sin dependencias ni navegador: Vite la lee con Node y las pruebas la importan tal cual.
 import type { Plugin } from 'vite';
 
@@ -26,6 +28,11 @@ const esLocal = (url: string) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$
 /** ¿La construcción apunta a la base de prueba? (la demo no usa Supabase). */
 export function usaBasePrueba(env: Variables): boolean {
   return texto(env.VITE_VARIANTE || 'demo') !== 'demo' && texto(env.VITE_SUPABASE_URL).includes(REF_PRUEBA);
+}
+
+/** ¿La construcción apunta a una Supabase encendida en el mismo equipo? */
+export function usaBaseLocal(env: Variables): boolean {
+  return texto(env.VITE_VARIANTE || 'demo') !== 'demo' && esLocal(texto(env.VITE_SUPABASE_URL));
 }
 
 /** Errores de la combinación de variables; lista vacía = se puede construir. */
@@ -55,12 +62,25 @@ export function revisarCombinacion(env: Variables): string[] {
         MARCA_BACKEND_PRUEBA +
         ') o uno local (http://127.0.0.1 o localhost).'
     );
+  if (usaBaseLocal(env)) {
+    if (texto(env.VITE_SUPABASE_LOCAL) !== 'si')
+      errores.push(
+        'VITE_SUPABASE_URL es local: solo para pruebas, con VITE_SUPABASE_LOCAL=si (nunca se publica).'
+      );
+    if (backend && !esLocal(backend))
+      errores.push(
+        'Con una Supabase local, el backend también debe ser local (http://127.0.0.1 o localhost).'
+      );
+  }
   return errores;
 }
 
-/** Archivos construidos cuyo contenido trae la dirección de producción. */
-export function archivosConProduccion(archivos: { nombre: string; contenido: string }[]): string[] {
-  return archivos.filter(a => a.contenido.includes(REF_PRODUCCION)).map(a => a.nombre);
+/** Archivos construidos cuyo contenido trae la dirección de producción (o la de los proyectos que se indiquen). */
+export function archivosConProduccion(
+  archivos: { nombre: string; contenido: string }[],
+  proyectos: string[] = [REF_PRODUCCION]
+): string[] {
+  return archivos.filter(a => proyectos.some(p => a.contenido.includes(p))).map(a => a.nombre);
 }
 
 /**
@@ -78,7 +98,8 @@ export function guardaConstruccion(): Plugin {
       if (errores.length) throw new Error(`Guarda de la construcción:\n- ${errores.join('\n- ')}`);
     },
     writeBundle(_opciones, salida) {
-      if (!usaBasePrueba(env)) return;
+      const local = usaBaseLocal(env);
+      if (!usaBasePrueba(env) && !local) return;
       const malos = archivosConProduccion(
         Object.values(salida).map(s => ({
           nombre: s.fileName,
@@ -88,11 +109,14 @@ export function guardaConstruccion(): Plugin {
               : typeof s.source === 'string'
                 ? s.source
                 : new TextDecoder().decode(s.source)
-        }))
+        })),
+        local ? [REF_PRODUCCION, REF_PRUEBA] : [REF_PRODUCCION]
       );
       if (malos.length)
         this.error(
-          `Guarda de la construcción: la base es de PRUEBA y estos archivos traen la dirección de PRODUCCIÓN: ${malos.join(', ')}`
+          local
+            ? `Guarda de la construcción: la base es LOCAL y estos archivos traen la dirección de un proyecto real: ${malos.join(', ')}`
+            : `Guarda de la construcción: la base es de PRUEBA y estos archivos traen la dirección de PRODUCCIÓN: ${malos.join(', ')}`
         );
     }
   };

@@ -1,0 +1,170 @@
+# El robot de la APP REAL (3.0) contra una Supabase encendida DENTRO del runner (docs/backend/E2E_SUPABASE_LOCAL.md).
+# Los mismos casos de e2e-app-real.yml, sin gastar la cuota de Supabase: ninguna petición a los proyectos reales ni a
+# Render. Lo garantiza cortafuegos.mjs, que corta y cuenta cualquier intento; al final la cuenta debe ser 0.
+# Sin secretos de GitHub: las cuentas son ficticias (@ficticio.test) y sus contraseñas se crean y mueren en cada corrida.
+# Solo a mano (Actions → «Pruebas de la app real en Supabase local (E2E)» → Run workflow). No publica nada.
+# No reemplaza la corrida final contra control-entes-prueba: qué cambia, en la guía §5.
+name: Pruebas de la app real en Supabase local (E2E)
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Directo a Supabase, por el backend propio, o los dos'
+        type: choice
+        options: [los dos, sin backend, con backend]
+        default: los dos
+
+# Permisos mínimos: solo leer el código.
+permissions:
+  contents: read
+
+env:
+  # Versión y huella fijas, de la página de versiones de supabase/cli (v3.7.0)
+  SUPABASE_CLI_VERSION: '3.7.0'
+  SUPABASE_CLI_SHA256: 'd2e87eaf79f96dce47c3fbfb116e0e83afdd8d4bc8c5ef83261d4eb074e6b3c1'
+  DO_NOT_TRACK: '1'
+
+jobs:
+  app-real-local:
+    name: app-real-local (${{ matrix.modo }})
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: ${{ fromJSON(inputs.modo == 'sin backend' && '["sin backend"]' || inputs.modo == 'con backend' && '["con backend"]' || '["sin backend", "con backend"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CE_E2E_DESTINO: local
+      CE_E2E_APP_URL: http://127.0.0.1:5190/
+      CE_E2E_DEMO_URL: http://127.0.0.1:5191/
+      CE_E2E_SALIDA: ${{ github.workspace }}/build/e2e-resultados
+      CE_E2E_CORRIDA: ${{ github.run_id }}
+      CE_E2E_BACKEND_URL: ${{ matrix.modo == 'con backend' && 'http://127.0.0.1:8000' || '' }}
+      CE_E2E_BACKEND_DIR: ${{ github.workspace }}/build/e2e-backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Cortafuegos (nada hacia *.supabase.co ni *.onrender.com, y se cuenta cada intento)
+        run: node tests/e2e/app-real/cortafuegos.mjs --poner
+
+      - name: Supabase CLI (versión y huella SHA-256 fijas)
+        run: |
+          set -euo pipefail
+          archivo="supabase_${SUPABASE_CLI_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archivo" "https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/$archivo"
+          echo "${SUPABASE_CLI_SHA256}  $RUNNER_TEMP/$archivo" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/supabase-cli"
+          tar -xzf "$RUNNER_TEMP/$archivo" -C "$RUNNER_TEMP/supabase-cli" supabase
+          echo "$RUNNER_TEMP/supabase-cli" >> "$GITHUB_PATH"
+
+      - name: Encender Supabase en este runner
+        run: |
+          node tests/e2e/app-real/supabase-local.mjs --preparar
+          if ! supabase start --workdir build/e2e-supabase -x studio,postgres-meta,realtime,logflare,vector,imgproxy > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            sed -E 's/(eyJ|sb_secret_)[A-Za-z0-9._-]+/(oculto)/g' "$RUNNER_TEMP/supabase-start.log" | tail -60
+            exit 1
+          fi
+          docker ps --format '{{.Names}}  {{.Image}}'
+
+      - name: Instalar la base con los scripts del repositorio (como producción, más 37, 57 y 42)
+        run: node tests/e2e/app-real/supabase-local.mjs --instalar
+
+      # Versión fijada por su huella (la misma que backend.yml: v10.4.1).
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        if: ${{ matrix.modo == 'con backend' }}
+        with:
+          version: '0.13.17'
+          python-version: '3.12'
+      - name: Dependencias del backend (exactas, de uv.lock)
+        if: ${{ matrix.modo == 'con backend' }}
+        working-directory: backend
+        run: uv sync --locked --no-dev
+
+      - name: Cuentas ficticias con contraseñas de esta corrida (ocultas)
+        run: |
+          node tests/e2e/app-real/supabase-local.mjs --cuentas
+
+      - name: Revisar la configuración (solo este equipo) y que no falte nada
+        run: |
+          node tests/e2e/app-real/revisar-entorno.mjs
+          node tests/e2e/app-real/backend-local.mjs --revisar
+
+      - name: Construir la 3.0 contra la Supabase local
+        working-directory: frontend
+        env:
+          VITE_VARIANTE: institucional
+          VITE_SUPABASE_LOCAL: 'si'
+          VITE_SUPABASE_URL: ${{ env.CE_PRUEBA_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ env.CE_PRUEBA_CLAVE_PUBLICABLE }}
+          VITE_REMITENTE: ''
+          VITE_BACKEND_URL: ${{ env.CE_E2E_BACKEND_URL }}
+        run: |
+          npm ci --no-audit --no-fund
+          node node_modules/vite/bin/vite.js build --outDir ../build/e2e-app --emptyOutDir
+          node ../tests/e2e/app-real/revisar-entorno.mjs --salida ../build/e2e-app
+
+      - name: Servir la 3.0 en 127.0.0.1:5190
+        working-directory: frontend
+        run: |
+          nohup node node_modules/vite/bin/vite.js preview --outDir ../build/e2e-app --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/servidor.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$CE_E2E_APP_URL" > /dev/null && { echo "Sirviendo en $CE_E2E_APP_URL"; exit 0; }; sleep 1; done
+          cat "$RUNNER_TEMP/servidor.log"; exit 1
+
+      - name: Navegador automático (Playwright, solo en este runner) y LibreOffice
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.49.1
+          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "CE_PLAYWRIGHT=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
+          if ! command -v soffice > /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends libreoffice-calc > /dev/null
+          fi
+          soffice --version
+
+      - name: Prueba de humo (pantalla de ingreso y LibreOffice con la plantilla PM_01)
+        run: node tests/e2e/app-real/humo.mjs
+
+      - name: Prueba de humo con backend y base SIMULADOS
+        if: ${{ matrix.modo == 'con backend' }}
+        run: node tests/e2e/app-real/humo-backend.mjs
+
+      - name: Encender el backend propio contra la Supabase local (tokens verificados con su JWKS)
+        if: ${{ matrix.modo == 'con backend' }}
+        run: node tests/e2e/app-real/backend-local.mjs --arrancar
+
+      - name: Robot de la app real (sin backend, 10 pasos; con backend, 13)
+        run: node tests/e2e/app-real/robot.mjs
+
+      - name: Apagar el backend propio y resumir su registro
+        if: ${{ always() && matrix.modo == 'con backend' }}
+        run: node tests/e2e/app-real/backend-local.mjs --detener
+
+      - name: Comprobar que nada habló con los proyectos reales ni con Render
+        if: ${{ always() }}
+        run: node tests/e2e/app-real/cortafuegos.mjs --comprobar supabase_db_ce-e2e
+
+      - name: Registro de la función y de la base, si algo falló
+        if: ${{ failure() }}
+        run: |
+          for c in edge_runtime auth storage rest pooler db; do
+            echo "== $c"; docker logs --tail 40 "supabase_${c}_ce-e2e" 2>&1 | sed -E 's/(eyJ|sb_secret_)[A-Za-z0-9._-]+/(oculto)/g' || true
+          done
+
+      - name: Ningún resultado lleva claves
+        if: ${{ always() }}
+        run: node tests/e2e/app-real/supabase-local.mjs --revisar-artefactos "$CE_E2E_SALIDA"
+
+      - name: Guardar resultados (capturas de las fallas, resumen y el PM_01 ficticio)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-app-real-local-${{ matrix.modo == 'con backend' && 'con' || 'sin' }}-backend-${{ github.run_id }}
+          path: build/e2e-resultados
+          retention-days: 14
+          if-no-files-found: ignore

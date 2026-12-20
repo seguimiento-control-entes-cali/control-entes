@@ -38,6 +38,7 @@ PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local
 PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)
 PRUEBAS.push('e2e-app-real.test.mjs'); // robot de la app real (E2E): guardas contra producción, secretos, TOTP del RFC 6238, PDF y Excel ficticios (sin red)
 PRUEBAS.push('e2e-con-backend.test.mjs'); // robot con el backend propio en el runner: demuestra por dónde pasaron los datos, guardas de la cadena y flujo apagado por defecto (sin red)
+PRUEBAS.push('e2e-supabase-local.test.mjs'); // robot contra una Supabase encendida en el runner: destino local solo 127.0.0.1, cortafuegos y flujo sin secretos (sin red)
 PRUEBAS.push('volumen-produccion-prueba.test.mjs'); // B-44 parte 3: carga y limpieza del volumen ficticio de producción en control-entes-prueba, con guardas contra producción (PGlite)
 
 let fallas = 0;

@@ -8,6 +8,8 @@ revisar la base usa la sesión de cada cuenta, así que las reglas RLS aplican i
 - Corre **solo en GitHub Actions**: `.github/workflows/e2e-app-real.yml`, a mano (Actions → «Pruebas de la app real
   (E2E)» → Run workflow) y de lunes a viernes a las 6:30 a. m. de Colombia. Nada se instala en el portátil.
   **Desactivado desde el 20-dic-2026**, también el horario, por la cuota de transferencia de Supabase (§2).
+- **Sin gastar esa cuota:** los mismos casos corren contra una Supabase encendida dentro del runner, con
+  `e2e-app-real-local.yml`. Qué cubre y qué no: [E2E_SUPABASE_LOCAL.md](E2E_SUPABASE_LOCAL.md).
 - **Nunca** toca producción, Render ni la página publicada. Tiene dos guardas: `revisar-entorno.mjs` y la revisión de
   la construcción (`scripts/ensayo-conexion-local.mjs`, `revisarSalida`). Si algo trae la dirección de producción, se
   detiene antes de abrir el navegador.
@@ -174,4 +176,5 @@ Queda por verificar:
   `main` 85ac0b8) dio 10 de 13: todos los casos de uso en OK por el backend, pero fallaron el 8 (el robot no aceptaba el 304
   del histórico) y el 9 (al recargar con lecturas en curso, la 3.0 creía caído el backend), y no se corrió el 10. Causas y
   correcciones en [GUIA_ENSAYO_CONEXION_LOCAL.md](GUIA_ENSAYO_CONEXION_LOCAL.md) §9.6. Falta repetirla,
-  después de que se reinicie la cuota de transferencia de Supabase (25-dic-2026).
+  después de que se reinicie la cuota de transferencia de Supabase (25-dic-2026). Contra una Supabase local ya dio 13 de 13
+  (ejecución 50642449108, [E2E_SUPABASE_LOCAL.md](E2E_SUPABASE_LOCAL.md) §4).

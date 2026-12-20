@@ -74,6 +74,9 @@ jobs:
               sb_publishable_*) ;;
               *) echo "configuracion.json no tiene una clave publicable (sb_publishable_): no se publica"; exit 1 ;;
             esac
+            # Solo un proyecto de Supabase: ni una dirección local (pruebas, frontend/guarda-construccion.ts) ni una ajena,
+            # con la que la app publicada no arrancaría
+            [[ "$VITE_SUPABASE_URL" =~ ^https://[a-z0-9]{20}\.supabase\.co$ ]] || { echo "configuracion.json: supabaseUrl debe ser https://<proyecto>.supabase.co: no se publica"; exit 1; }
             # B-50: dirección del backend; vacía o ausente (hoy) = backend desactivado y la 3.0 igual que antes. Los
             # módulos se encienden en tiempo de ejecución desde el backend (DISENO_BACKEND §25), no desde aquí.
             export VITE_BACKEND_URL="$(node -p "require('../configuracion.json').backendUrl || ''")"

@@ -72,8 +72,11 @@ export function entornoDeConstruccion(base, variables) {
   return { ...limpio, ...variables };
 }
 
-/** Revisa lo construido: ningún archivo con la dirección de producción y la base de prueba presente. */
-export function revisarSalida(dir) {
+/**
+ * Revisa lo construido: ningún archivo con la dirección de producción y la base de prueba presente. El robot sobre una
+ * Supabase local (docs/backend/E2E_SUPABASE_LOCAL.md) exige su dirección y prohíbe las de los dos proyectos.
+ */
+export function revisarSalida(dir, { debeTraer = REF_PRUEBA, prohibidas = [REF_PRODUCCION] } = {}) {
   if (!fs.existsSync(dir)) throw new FallaEnsayo(`No existe ${dir}: construya primero.`);
   const archivos = [];
   const recorrer = d => {
@@ -84,11 +87,12 @@ export function revisarSalida(dir) {
     }
   };
   recorrer(dir);
-  const conProduccion = archivos.filter(p => fs.readFileSync(p).includes(REF_PRODUCCION));
-  if (conProduccion.length)
-    throw new FallaEnsayo(`La construcción del ensayo trae la dirección de PRODUCCIÓN en: ${conProduccion.map(p => path.relative(dir, p)).join(', ')}`);
-  if (!archivos.some(p => /\.js$/.test(p) && fs.readFileSync(p).includes(REF_PRUEBA)))
-    throw new FallaEnsayo('La construcción del ensayo no trae la dirección de control-entes-prueba.');
+  const ajenos = ref => archivos.filter(p => fs.readFileSync(p).includes(ref)).map(p => path.relative(dir, p));
+  for (const ref of prohibidas)
+    if (ajenos(ref).length)
+      throw new FallaEnsayo(`La construcción del ensayo trae la dirección de ${ref === REF_PRODUCCION ? 'PRODUCCIÓN' : ref} en: ${ajenos(ref).join(', ')}`);
+  if (!archivos.some(p => /\.js$/.test(p) && fs.readFileSync(p).includes(debeTraer)))
+    throw new FallaEnsayo(`La construcción del ensayo no trae la dirección de ${debeTraer === REF_PRUEBA ? 'control-entes-prueba' : debeTraer}.`);
   return archivos.length;
 }
 

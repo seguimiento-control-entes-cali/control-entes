@@ -1,0 +1,36 @@
+{
+  // Supabase local del robot E2E (docs/backend/E2E_SUPABASE_LOCAL.md). supabase-local.mjs --preparar la copia a
+  // build/e2e-supabase/supabase/. Solo lo que se aparta de lo que trae `supabase init` (CLI 3.7.0) o importa dejar escrito.
+  // Sin claves: las de una Supabase local son públicas e iguales en todos los equipos.
+  "project_id": "ce-e2e",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public", "graphql_public"], "extra_search_path": ["public", "extensions"], "max_rows": 1000 },
+  "db": {
+    "port": 54322,
+    // La misma versión mayor que los proyectos reales (PostgreSQL 17)
+    "major_version": 17,
+    // El backend entra por el pooler en modo transacción, como en los proyectos reales
+    "pooler": { "enabled": true, "port": 54329, "pool_mode": "transaction", "default_pool_size": 20, "max_client_conn": 100 },
+    "seed": { "enabled": false }
+  },
+  "realtime": { "enabled": false },
+  "studio": { "enabled": false },
+  "analytics": { "enabled": false },
+  // Correos: se quedan en este buzón local; el robot no los usa
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "storage": { "enabled": true, "file_size_limit": "50MiB" },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:5190",
+    "additional_redirect_urls": [],
+    // Registro público cerrado, como en los dos proyectos desde el 7-dic-2026: las cuentas las crea el administrador
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 10,
+    "password_requirements": "letters_digits",
+    "email": { "enabled": true, "enable_confirmations": true },
+    "mfa": { "max_enrolled_factors": 10, "totp": { "enroll_enabled": true, "verify_enabled": true } }
+  },
+  "edge_runtime": { "enabled": true, "policy": "per_worker", "deno_version": 2 },
+  // Verify JWT apagado, como está desplegada: la función valida la sesión por dentro
+  "functions": { "gestion-cuentas": { "verify_jwt": false } }
+}

@@ -16,7 +16,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLAVE_SESION, revisarConfiguracion } from './comun.mjs';
+import { claveSesion, revisarConfiguracion } from './comun.mjs';
 import { PANTALLAS, recorrerPantallas, tablaTiempos } from './recorrido-backend.mjs';
 import { GRUPOS, MODULOS, observar, porFueraSinTerminar, problemasDeTrafico } from './trafico.mjs';
 
@@ -124,7 +124,7 @@ async function abrir(nav) {
   const registros = [];
   const enVuelo = new Map();
   const contexto = await nav.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Bogota' });
-  await contexto.route(u => u.hostname !== '127.0.0.1', r => (r.request().url().startsWith(cfg.url) ? supabaseSimulada(r) : r.abort()));
+  await contexto.route(u => u.hostname !== '127.0.0.1' || u.origin === cfg.url, r => (r.request().url().startsWith(cfg.url) ? supabaseSimulada(r) : r.abort()));
   observar(contexto, { cuenta: 'admin', caso: () => 'humo', registros, enVuelo, backend: cfg.backend, supabase: cfg.url });
   const page = await contexto.newPage();
   ultima = page; // para la captura, también si falla al abrir
@@ -132,7 +132,7 @@ async function abrir(nav) {
   await page.addInitScript(([k, s]) => {
     localStorage.setItem(k, s);
     sessionStorage.setItem('ce_mfa_aviso', '1');
-  }, [CLAVE_SESION, JSON.stringify(SESION)]);
+  }, [claveSesion(cfg.url), JSON.stringify(SESION)]);
   await page.goto(cfg.app, { waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
   return { contexto, page, registros, enVuelo };
@@ -176,9 +176,11 @@ try {
       avisar.apply(console, a);
     };
   });
+  // Las dos ya están en curso y así se quedan; lo que pida la página NUEVA sí se responde. Si se quitara después de
+  // recargar, la página nueva alcanzaría a pedir «/cuentas» y la dejaría colgada la prueba, no la app (ejecución 50641806445)
+  enCurso = {};
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('navigation', { name: 'Menú principal' }).waitFor({ timeout: 30000 });
-  enCurso = {};
   exigir(cortadas.includes('/planes/datos') && cortadas.includes('/cuentas'), 'La recarga no cortó las dos peticiones en curso: ' + cortadas.join(', '));
   const alMorir = await page.evaluate(() => sessionStorage.getItem('humo_vueltas'));
   exigir(!alMorir, 'La página, al recargarse, dio por caído el backend: ' + alMorir);
