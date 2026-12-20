@@ -56,7 +56,7 @@ for (const url of [
   'https://control-entes-backend-prueba.onrender.com',
   'http://localhost:8000',
   BACKEND + '/',
-  'http://127.0.0.1:8000@ajeno.example',
+  BACKEND + '@ajeno.example',
   'https://127.0.0.1:8000'
 ])
   guarda(() => revisarConfiguracion({ ...ENTORNO, CE_E2E_BACKEND_URL: url }), /mismo equipo/);
