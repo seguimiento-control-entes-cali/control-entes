@@ -3,16 +3,18 @@
 // verificación en dos pasos (obligatoria para el Super administrador, recomendada para Alcalde y Control Interno).
 import { useEffect, useState, type FormEvent } from 'react';
 import { ErrorDatos, type InscripcionVerificacion, type Perfil } from '../../datos/contratos';
+import { avisoPrivacidad } from '../../dominio/aviso-privacidad';
 import { formatoCorto } from '../../dominio/fechas';
 import { NOMBRE_ROL } from '../../dominio/roles';
 import { errorClaveNueva } from '../../dominio/seguridad';
 import { CampoClave, Icono, Modal, useAvisos } from '../../shared/ui';
+import { VentanaAvisoPrivacidad } from './AvisoPrivacidad';
 import { useDatos } from './contexto';
 
 const mensaje = (e: unknown) =>
   e instanceof ErrorDatos ? e.message : 'No se pudo completar. Intente de nuevo.';
 type Celular = { id: string; nombre: string; desde: string };
-type Paso = 'inicio' | 'clave' | 'activar';
+type Paso = 'inicio' | 'clave' | 'activar' | 'aviso';
 
 export function VentanaMiCuenta({
   perfil,
@@ -210,6 +212,11 @@ export function VentanaMiCuenta({
       </Modal>
     );
 
+  // Reemplaza a «Mi cuenta» (no se montan dos ventanas a la vez): Escape o «Cerrar» vuelven a ella
+  const aviso = avisoPrivacidad();
+  if (paso === 'aviso' && aviso)
+    return <VentanaAvisoPrivacidad aviso={aviso} alCerrar={() => setPaso('inicio')} />;
+
   const activos = celulares ?? [];
   return (
     <Modal abierto titulo="Mi cuenta y seguridad" alCerrar={alCerrar} pie={pieInicio}>
@@ -287,6 +294,14 @@ export function VentanaMiCuenta({
             </button>
           ))}
       </div>
+      {aviso && (
+        <div className="field">
+          <label>Datos personales</label>
+          <button type="button" className="btn sm" onClick={() => setPaso('aviso')}>
+            <Icono nombre="fa-user-shield" /> {aviso.titulo}
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }

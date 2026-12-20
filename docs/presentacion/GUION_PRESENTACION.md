@@ -337,9 +337,10 @@ pantalla. La pantalla no lo ofrecía. También quedó corregida el 7 de diciembr
 quien ve solo el PDF de un registro que puede ver, y lo comprobamos con cuentas de prueba. Queda un caso más estrecho,
 alguien que conozca la ruta exacta de un archivo ajeno, que se cierra con el siguiente script.»**
 
-**«También falta: la política de seguridad de contenido de la página, el aviso de privacidad de la Ley 1581 y la
-protección de contraseñas filtradas, que en el plan gratuito no está disponible. Todo está en el documento de
-seguridad, con su gravedad y su plan.»**
+**«También falta: la política de seguridad de contenido de la página y la protección de contraseñas filtradas, que en el
+plan gratuito no está disponible. El aviso de privacidad de la Ley 1581 ya está construido en la aplicación, en la
+pantalla de ingreso y en "Mi cuenta", con un correo provisional; falta que DATIC revise el texto. Todo está en el
+documento de seguridad, con su gravedad y su plan.»**
 
 > Estado real (7-dic-2026): **S-2 corregida.** El script 45 se unió a `main` (PR #110, e16397e) y se ejecutó en
 > `control-entes-prueba` y en producción con 8/8 verificaciones; en producción antes y después: 32 perfiles, 4 activos,

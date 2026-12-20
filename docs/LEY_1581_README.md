@@ -169,7 +169,7 @@ Al cerrar un punto, cambiar su estado y anotar la fecha en la sección 9.
 | N.º | Qué se necesita | Quién | Estado |
 |---|---|---|---|
 | P1 | **Política de Tratamiento de Datos Personales** de la Alcaldía: confirmar si ya existe una general y si cubre esta app, o si hay que hacer un anexo | DATIC | Por verificar |
-| P2 | **Aviso de privacidad** visible en la pantalla de ingreso y donde se pidan datos (cuentas, directorio) | DATIC revisa el borrador; Claude lo agrega a la app | Pendiente |
+| P2 | **Aviso de privacidad** visible en la pantalla de ingreso y donde se pidan datos (cuentas, directorio) | DATIC revisa el texto | Construido en la 3.0 (ingreso y «Mi cuenta»), con correo provisional; sin revisión de DATIC |
 | P3 | **Base legal por grupo de titulares**: funcionarios con cuenta, gabinete en el directorio, particulares citados en los asuntos. Definir en cada caso si se trata por función legal (excepción del art. 10) o si se necesita autorización | DATIC, con concepto jurídico si lo considera necesario | Pendiente |
 | P4 | **Registro Nacional de Bases de Datos**: confirmar si la Alcaldía ya lo hizo, qué bases inscribió y si esta app es una base nueva o parte de una ya inscrita | DATIC | Por verificar |
 | P5 | **Canal de consultas y reclamos** con responsable, formato y registro de plazos (10 y 15 días hábiles) | DATIC / Atención al ciudadano | Pendiente |
