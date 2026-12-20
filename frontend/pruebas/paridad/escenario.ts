@@ -424,6 +424,9 @@ export function escenario(e: Entrada): Paso[] {
     d.requerimientos.cerrar(R(m, 'reqExcel', de(m, 'radExcel')), ORFEO(88), '2026-11-28', pdf('excel'))
   );
   cada('historico.radicados', 'con un cierre hecho en la app', d => d.historico.radicados());
+  cada('historico.radicados', 'otra vez, sin cambios (el backend responde 304)', d =>
+    d.historico.radicados()
+  );
 
   // ---------- Grupo 3: planes de mejoramiento ----------
   grupo = 'planes';

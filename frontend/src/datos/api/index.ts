@@ -171,7 +171,12 @@ export function datosApi(c: ClienteApi): DatosApi {
       }
     },
     historico: {
-      radicados: () => c.pedir<{ filas: RadicadoHistorico[]; corte: string }>('GET', '/historico/radicados'),
+      // La lista COMPLETA, como hoy: todas las pantallas que la usan necesitan todas las vigencias (cifras de varios
+      // meses, cruces entre años, llave `i`). Lo que se ahorra es volver a bajarla cuando no cambió.
+      radicados: () =>
+        c.pedir<{ filas: RadicadoHistorico[]; corte: string }>('GET', '/historico/radicados', {
+          condicional: true
+        }),
       cargarVigencias: carga =>
         c.pedir<ResultadoCargaExcel>('POST', '/historico/cargas', {
           json: {

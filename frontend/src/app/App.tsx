@@ -4,7 +4,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { HashRouter } from 'react-router-dom';
-import type { Datos } from '../datos/contratos';
+import type { Datos, Perfil } from '../datos/contratos';
 import { exigenciaVerificacion, type EnlaceConfirmar } from '../dominio/seguridad';
 import { ContextoDatos, useDatos } from '../features/sesion/contexto';
 import { PantallaIngreso } from '../features/sesion/PantallaIngreso';
@@ -30,7 +30,18 @@ function Inicio({
   const avisar = useAvisos();
   const [pedirClave, setPedirClave] = useState(llegadaClave);
   const [porConfirmar, setPorConfirmar] = useState(enlace);
-  const perfil = useQuery({ queryKey: ['perfil'], queryFn: () => datos.identidad.miPerfil() });
+  // Se borra todo lo consultado por la cuenta que sale (en un equipo compartido no debe verlo quien entre después)
+  const olvidarConsultas = () => cliente.removeQueries({ predicate: q => q.queryKey[0] !== 'perfil' });
+  const perfil = useQuery({
+    queryKey: ['perfil'],
+    queryFn: async () => {
+      const p = await datos.identidad.miPerfil();
+      // La sesión también puede acabarse o cambiar de cuenta sin oprimir «Salir» (venció, o se hizo en otra pestaña)
+      const antes = cliente.getQueryData<Perfil | null>(['perfil']);
+      if (antes && antes.id !== p?.id) olvidarConsultas();
+      return p;
+    }
+  });
   const recargar = () => cliente.invalidateQueries({ queryKey: ['perfil'] });
   // Clave temporal puesta por el Super administrador: hay que cambiarla antes de usar la app
   const temporal = useQuery({
@@ -66,8 +77,7 @@ function Inicio({
 
   const salir = async () => {
     await datos.auth.salir();
-    // Se borra todo lo consultado por la cuenta que sale (en un equipo compartido no debe verlo quien entre después)
-    cliente.removeQueries({ predicate: q => q.queryKey[0] !== 'perfil' });
+    olvidarConsultas();
     await recargar();
   };
 
@@ -114,7 +124,7 @@ function Inicio({
         alSalir={salir}
       />
     );
-  return <Marco perfil={perfil.data} alSalir={salir} demo={demo} />;
+  return <Marco key={perfil.data.id} perfil={perfil.data} alSalir={salir} demo={demo} />;
 }
 
 export function App({

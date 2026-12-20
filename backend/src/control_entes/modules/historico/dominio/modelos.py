@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -247,6 +248,32 @@ def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
     )
 
 
+# --- Lectura condicional (ETag / 304; docs/backend/RENDIMIENTO_X100.md §6) -------------------------------------------
+# Todas las pantallas de la 3.0 que usan el histórico necesitan todas las vigencias, así que el ahorro no está en pedir
+# una parte sino en no volver a armar ni bajar lo que no cambió. La ETIQUETA identifica la lista completa que ve ESE
+# usuario: ``<huella de las filas>-<huella de los cierres>``. La de las filas la calcula la base con la RLS del usuario
+# (qué filas ve y en qué versión); la de los cierres, aquí, sobre todo lo demás que decide la respuesta: los cierres de
+# la app, la consulta que arma las filas y la versión de ``aplicar_cierre``. Presentar la etiqueta de otra persona no
+# revela ni confunde nada: solo coincide si las dos ven exactamente las mismas filas y cierres.
+
+# Súbala si cambia el resultado de ``aplicar_cierre`` (o los días hábiles) con los MISMOS datos: las etiquetas viejas
+# dejan de valer.
+VERSION_DE_LOS_CIERRES: Final = 1
+
+
+def huella_de_cierres(cierres: list[CierreApp], consulta: str) -> str:
+    datos = [VERSION_DE_LOS_CIERRES, consulta, [[c.hist_key, c.orfeo_salida, c.fecha_cierre] for c in cierres]]
+    return hashlib.sha256(json.dumps(datos, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass(frozen=True, slots=True)
+class LecturaCondicional:
+    """``cuerpo`` es ``None`` cuando el cliente ya tiene exactamente esta lista (``etiqueta`` igual a la suya)."""
+
+    etiqueta: str
+    cuerpo: bytes | None
+
+
 # --- Lectura por partes (por vigencia y por páginas; docs/backend/RENDIMIENTO_X100.md §5) ----------------------------
 # Con ×100 la lista completa de supervisión mide 117,7 MB y sube el proceso a ~390 MB (H-2 de VALIDACION_PR_226.md).
 # Una PARTE es un trozo EXACTO de la lista completa del mismo rol: las mismas filas, con el MISMO ``i`` (la posición en
@@ -401,7 +428,7 @@ class RepositorioHistorico(Protocol):
 
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
 
-    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]: ...
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]: ...
 
     async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]: ...
 

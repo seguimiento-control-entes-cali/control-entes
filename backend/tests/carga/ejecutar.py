@@ -113,14 +113,34 @@ def _planes_de(ctx: Contexto, cuenta: CuentaViva) -> list[str]:
     return ctx.planes_por_dep.get(cuenta.dependencia_id or -1, [])
 
 
-async def _pantalla_lectura(ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva) -> list[int]:
+async def _pantalla_lectura(
+    ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva, etiquetas: dict[str, str] | None
+) -> list[int]:
     rutas = []
     for p in pantalla.peticiones:
         ruta = p.ruta.replace("{vigencia}", str(ctx.vigencia))
         if "{plan_id}" in ruta:
             ruta = ruta.replace("{plan_id}", random.choice(_planes_de(ctx, cuenta)))  # noqa: S311 - mezcla, no seguridad
         rutas.append((p, ruta))
-    respuestas = await asyncio.gather(*(_peticion(ctx, p.nombre, p.metodo, r, cuenta.token) for p, r in rutas))
+    # Histórico «condicional»: se manda la etiqueta de la última respuesta, como la 3.0 (RENDIMIENTO_X100.md §6)
+    vistas = etiquetas or {}
+    respuestas = await asyncio.gather(
+        *(
+            _peticion(
+                ctx,
+                p.nombre,
+                p.metodo,
+                r,
+                cuenta.token,
+                headers={"If-None-Match": vistas[r]} if r in vistas else {},
+            )
+            for p, r in rutas
+        )
+    )
+    if etiquetas is not None:
+        for (_, ruta), resp in zip(rutas, respuestas, strict=True):
+            if resp is not None and "etag" in resp.headers:
+                etiquetas[ruta] = resp.headers["etag"]
     return [r.status_code if r is not None else 0 for r in respuestas]
 
 
@@ -190,7 +210,9 @@ async def _reportar_avance(ctx: Contexto, cuenta: CuentaViva) -> list[int]:
     return [r.status_code if r is not None else 0]
 
 
-async def _abrir(ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva) -> None:
+async def _abrir(
+    ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva, etiquetas: dict[str, str] | None = None
+) -> None:
     t0 = time.perf_counter()
     acciones: dict[str, Callable[[Contexto, CuentaViva], Awaitable[list[int]]]] = {
         "crear_y_cerrar_requerimiento": _crear_y_cerrar,
@@ -199,7 +221,7 @@ async def _abrir(ctx: Contexto, pantalla: escenario.Pantalla, cuenta: CuentaViva
     if pantalla.nombre in acciones:
         estados = await acciones[pantalla.nombre](ctx, cuenta)
     else:
-        estados = await _pantalla_lectura(ctx, pantalla, cuenta)
+        estados = await _pantalla_lectura(ctx, pantalla, cuenta, etiquetas)
     if not estados:
         return
     peor = max(estados, key=lambda e: (e == 0 or e >= 500, e >= 400, e))
@@ -216,13 +238,14 @@ async def _usuario(ctx: Contexto, n: int, args: argparse.Namespace, fin: float) 
         and (p.nombre != "crear_y_cerrar_requerimiento" or (ctx.ente_id and cuenta.dependencia_id))
     ]
     pesos = [p.peso for p in disponibles]
+    etiquetas: dict[str, str] | None = {} if args.historico == "condicional" else None
     await asyncio.sleep(args.rampa * n / max(1, args.usuarios))
     await _abrir(ctx, escenario.INICIO, cuenta)
     while time.perf_counter() < fin:
         await asyncio.sleep(random.uniform(args.pausa_min, args.pausa_max))  # noqa: S311
         if time.perf_counter() >= fin:
             break
-        await _abrir(ctx, random.choices(disponibles, weights=pesos)[0], cuenta)  # noqa: S311
+        await _abrir(ctx, random.choices(disponibles, weights=pesos)[0], cuenta, etiquetas)  # noqa: S311
 
 
 def _entorno_backend(args: argparse.Namespace, url_bd: str, jwks_url: str, base: BaseDeCarga | None) -> dict[str, str]:

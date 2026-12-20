@@ -62,12 +62,23 @@ export interface OpcionesPedido {
    * del navegador). Las lecturas (GET) siempre lo son.
    */
   repetible?: boolean;
+  /**
+   * Lectura condicional (solo GET): la última respuesta queda en la MEMORIA de la pestaña con su ETag y, al volver a
+   * pedirla, el backend contesta 304 sin cuerpo si no cambió nada para esta cuenta. Siempre se pregunta: nunca se
+   * muestra algo viejo. Para respuestas grandes que cambian poco (el histórico; RENDIMIENTO_X100.md §6).
+   */
+  condicional?: boolean;
   /** Un POST que solo LEE (lleva la búsqueda o la ruta en el cuerpo): se trata como un GET. */
   lectura?: boolean;
 }
 
 export interface ClienteApi {
   pedir<T>(metodo: MetodoHttp, ruta: string, o?: OpcionesPedido): Promise<T>;
+}
+/** El cliente real, que además recuerda respuestas (opción `condicional`). */
+export interface ClienteConMemoria extends ClienteApi {
+  /** Borra lo recordado: al salir no debe quedar nada de la cuenta (equipo compartido). */
+  olvidar(): void;
 }
 
 /** Tiempo máximo de una lectura y de una escritura (subir un PDF o cargar el Excel del histórico tarda más). */
@@ -121,17 +132,31 @@ export function crearClienteApi(
   base: string,
   token: () => Promise<string | null>,
   pedidor: Pedidor = pedidorDelNavegador
-): ClienteApi {
+): ClienteConMemoria {
   const raiz = base.replace(/\/+$/, '') + '/api/v1';
+  const memoria = new Map<string, { etag: string; datos: unknown }>();
+  // Cambia cada vez que se olvida: una respuesta pedida ANTES de salir que llega después ya no se guarda.
+  let turno = 0;
+  const olvidar = () => {
+    turno++;
+    memoria.clear();
+  };
   return {
+    olvidar,
     async pedir<T>(metodo: MetodoHttp, ruta: string, o: OpcionesPedido = {}): Promise<T> {
       const soloLee = metodo === 'GET' || !!o.lectura;
       const lectura = soloLee || !!o.repetible;
       const url = raiz + ruta + consultaUrl(o.consulta);
+      const miTurno = turno;
       const t = await token();
       // Sin sesión no se pregunta al backend (respondería 401): Supabase decide igual que hoy, sin apagar el módulo.
-      if (!t) throw new FalloBackend('sin sesión', 0, true, false);
+      if (!t) {
+        olvidar();
+        throw new FalloBackend('sin sesión', 0, true, false);
+      }
+      const recordada = o.condicional ? memoria.get(url) : undefined;
       const cabeceras: Record<string, string> = { Authorization: 'Bearer ' + t, Accept: 'application/json' };
+      if (recordada) cabeceras['If-None-Match'] = recordada.etag;
       let cuerpo: string | ArrayBuffer | undefined;
       if (o.json !== undefined) {
         cabeceras['Content-Type'] = 'application/json';
@@ -164,6 +189,7 @@ export function crearClienteApi(
           lectura
         );
       }
+      if (r.status === 304 && recordada) return recordada.datos as T;
       if (!r.ok) {
         let problema: Record<string, unknown> | null = null;
         try {
@@ -178,7 +204,10 @@ export function crearClienteApi(
       if (espera === 'nada') return undefined as T;
       try {
         if (espera === 'binario') return (await r.arrayBuffer()) as T;
-        return (await r.json()) as T;
+        const datos = (await r.json()) as T;
+        const etag = o.condicional ? r.headers?.get('ETag') : null;
+        if (etag && miTurno === turno) memoria.set(url, { etag, datos });
+        return datos;
       } catch {
         throw new FalloBackend('respuesta ilegible', r.status, lectura);
       }

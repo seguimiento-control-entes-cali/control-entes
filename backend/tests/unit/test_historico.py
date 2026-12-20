@@ -34,6 +34,7 @@ from control_entes.modules.historico.dominio.modelos import (
     ResultadoCarga,
     carga_como_json,
     desde_base_de_datos,
+    huella_de_cierres,
     llave_radicado,
     radicados_con_cierres,
     radicados_en_json,
@@ -110,8 +111,11 @@ class _RepositorioEnMemoria:
     async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]:
         return self.filas, self.cierres
 
-    async def leer_json(self) -> tuple[ListaJson, list[CierreApp]]:
-        return _como_la_base(self.filas, self.cierres), self.cierres
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]:
+        lista = _como_la_base(self.filas, self.cierres)
+        huella = hashlib.md5(f"{lista.texto}{lista.con_cierre}".encode(), usedforsecurity=False).hexdigest()
+        etiqueta = f"{huella}-{huella_de_cierres(self.cierres, 'consulta')}"
+        return (None if etiqueta == conocida else lista), self.cierres, etiqueta
 
     async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:
         return _como_la_base(self.filas, self.cierres, parte), self.cierres

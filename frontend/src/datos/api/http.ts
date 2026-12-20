@@ -5,6 +5,7 @@
 export interface RespuestaHttp {
   ok: boolean;
   status: number;
+  headers?: { get(nombre: string): string | null };
   json(): Promise<unknown>;
   arrayBuffer(): Promise<ArrayBuffer>;
 }

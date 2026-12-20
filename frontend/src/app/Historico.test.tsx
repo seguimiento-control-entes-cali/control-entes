@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Histórico de radicados en la demo (datos ficticios de datos/demo/historico.json: 2.568 radicados).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
@@ -34,6 +34,34 @@ const filas = () => screen.getAllByRole('row').slice(1);
 afterEach(cleanup);
 
 describe('3.0 · Histórico de radicados (demo)', () => {
+  it('si la sesión se acaba sin oprimir «Salir» (venció o se cerró en otra pestaña), la cuenta siguiente no ve lo de la anterior', async () => {
+    window.location.hash = '';
+    sessionStorage.setItem('ce_mfa_aviso', '1');
+    const datos = arrancar({});
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const pedir = vi.spyOn(datos.historico, 'radicados');
+    render(<App datos={datos} cliente={cliente} />);
+    await entrar('despacho.demo@cali.gov.co');
+    await abrirHistorico();
+    await datos.auth.salir();
+    await cliente.invalidateQueries({ queryKey: ['perfil'] }); // lo que pasa al volver a la pestaña
+    await screen.findByLabelText(/correo institucional/i);
+    expect(cliente.getQueryData(['historico'])).toBeUndefined();
+    const veces = pedir.mock.calls.length;
+    await entrar('control.interno.demo@cali.gov.co');
+    await abrirHistorico();
+    expect(pedir.mock.calls.length).toBeGreaterThan(veces);
+    // en otra pestaña entró otra persona: esta pasa directo de una cuenta a la otra, sin la pantalla de ingreso
+    const otras = pedir.mock.calls.length;
+    escribir(/^Buscar/, 'lo que buscaba la otra persona');
+    await datos.auth.salir();
+    await datos.auth.ingresar('despacho.demo@cali.gov.co', 'demo');
+    await cliente.invalidateQueries({ queryKey: ['perfil'] });
+    await vi.waitFor(() => expect(pedir.mock.calls.length).toBeGreaterThan(otras));
+    await screen.findByText(/registros · corte de datos/);
+    expect((screen.getByLabelText(/^Buscar/) as HTMLInputElement).value).toBe('');
+  });
+
   it('supervisión: ve los 2.568 radicados de 100 en 100, filtra y abre el detalle', async () => {
     montar();
     await entrar('despacho.demo@cali.gov.co');

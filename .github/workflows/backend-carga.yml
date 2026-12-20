@@ -49,9 +49,9 @@ on:
         type: string
         default: '10'
       historico:
-        description: 'Histórico de supervisión: la lista completa o solo la vigencia en curso (RENDIMIENTO_X100.md §5)'
+        description: 'Histórico de supervisión: lista completa, solo la vigencia en curso (RENDIMIENTO_X100.md §5) o condicional como la 3.0 (§6)'
         type: choice
-        options: [completo, por-vigencia]
+        options: [completo, por-vigencia, condicional]
         default: completo
       cuentas:
         description: 'Parte real: ids (uuid) de las cuentas ficticias activas de control-entes-prueba, separados por comas'

@@ -22,10 +22,33 @@ export function crearDatos(entorno: Entorno): Datos {
 export function armarDatos(sb: ClienteSupabase, entorno: Entorno, pedidor?: Pedidor): Datos {
   const directo: Datos = { ...datosSupabase(sb), remitente: entorno.remitente ?? '' };
   if (!entorno.backendUrl) return directo;
-  const api = datosApi(crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor));
+  const cliente = crearClienteApi(entorno.backendUrl, () => tokenDeAcceso(sb), pedidor);
+  const api = datosApi(cliente);
   const interruptor = crearInterruptor({ base: entorno.backendUrl, pedidor });
   const avisar = crearAvisador((m, d) => directo.sistema.registrarError(m, d));
-  return conInterruptor(directo, api, interruptor, avisar);
+  const datos = conInterruptor(directo, api, interruptor, avisar);
+  return {
+    ...datos,
+    auth: { ...directo.auth, salir: olvidandoAlSalir(directo.auth.salir, cliente.olvidar) }
+  };
+}
+
+/**
+ * Olvida antes y después de salir: lo que una pantalla alcance a pedir mientras se cierra la sesión tampoco queda en
+ * memoria. Pasa los argumentos tal cual (si `salir` llega a recibir alguno, no se pierde en silencio).
+ */
+export function olvidandoAlSalir<A extends unknown[]>(
+  salir: (...a: A) => Promise<void>,
+  olvidar: () => void
+): (...a: A) => Promise<void> {
+  return async (...a) => {
+    olvidar();
+    try {
+      await salir(...a);
+    } finally {
+      olvidar();
+    }
+  };
 }
 
 export type { Datos } from './contratos';

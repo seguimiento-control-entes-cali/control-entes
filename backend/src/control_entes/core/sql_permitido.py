@@ -233,6 +233,7 @@ FUNCIONES_PERMITIDAS: Final = frozenset(
         "rank",
         "dense_rank",
         "gen_random_uuid",
+        "md5",  # huella de un texto: inmutable y sin efectos (ETag del histórico, repositorio_bd de historico)
     }
 )
 

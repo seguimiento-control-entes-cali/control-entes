@@ -302,8 +302,9 @@ def crear_app(
         allow_origins=list(config.origenes_permitidos),
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", CABECERA_ID],
-        expose_headers=[CABECERA_ID],
+        # If-None-Match y ETag: lectura condicional del histórico (docs/backend/RENDIMIENTO_X100.md §6)
+        allow_headers=["Authorization", "Content-Type", "If-None-Match", CABECERA_ID],
+        expose_headers=[CABECERA_ID, "ETag"],
     )
     app.add_middleware(MiddlewareRegistro)
     # AD-37 (DISENO_BACKEND §23): las cabeceras de seguridad, el MÁS externo: cubren también el 500 del registro.

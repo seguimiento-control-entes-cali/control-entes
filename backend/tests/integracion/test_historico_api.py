@@ -1110,3 +1110,110 @@ async def test_partes_un_rol_no_ve_mas_filas_que_en_su_lista_completa(entorno: E
                 assert set(parte) <= set(propias), (clave, desde, vigencia)
                 assert all(json.loads(f)["org"] == nombre for _, _, f in parte)
         assert _filas_crudas(await _pedir(e, clave, desde=len(propias))) == []
+
+
+# --- Lectura condicional (ETag / 304; docs/backend/RENDIMIENTO_X100.md §6) --------------------------------------------
+
+
+async def _condicional(e: Entorno, clave: str, etiqueta: str | None = None) -> httpx2.Response:
+    extra = {} if etiqueta is None else {"If-None-Match": etiqueta}
+    return await e.cliente.get(f"{API}/radicados", headers={**e.h(clave), **extra})
+
+
+async def test_condicional_304_solo_si_la_lista_de_ese_usuario_es_identica(entorno: Entorno) -> None:
+    e = entorno
+    await _cargar_bordes_del_validador(e)
+    listas = {c: await _condicional(e, c) for c in ("admin", "alcalde", "ci", "secA", "enlA", "secB")}
+    for clave, r in listas.items():
+        assert r.status_code == 200, r.text
+        for otra, suya in listas.items():  # la etiqueta de otra persona solo vale si ve EXACTAMENTE lo mismo
+            visto = await _condicional(e, clave, suya.headers["etag"])
+            if suya.content == r.content:
+                assert (visto.status_code, visto.content) == (304, b""), (clave, otra)
+                assert visto.headers["etag"] == r.headers["etag"]
+            else:
+                assert (visto.status_code, visto.content) == (200, r.content), (clave, otra)
+    assert listas["admin"].content == listas["ci"].content != listas["secA"].content != listas["secB"].content
+
+
+async def test_condicional_cualquier_cambio_en_la_base_se_ve_en_la_siguiente_lectura(entorno: Entorno) -> None:
+    """Incluye lo que NO está en el texto armado por la base: la fila que un cierre de la app reemplaza y el cierre."""
+    e = entorno
+    await _cargar_casos_borde(e)
+    cambios = (
+        "update public.historico_requerimientos set asunto = 'otro' where radicacion_ente = 'X-1' and vigencia = 2026",
+        "update public.historico_requerimientos set asunto = 'otro' where radicacion_ente = 'X-2' and vigencia = 2026",
+        "update public.historico_requerimientos set fecha_maxima = '2026-10-19'"
+        " where radicacion_ente = 'X-2' and vigencia = 2026",
+        "update public.requerimientos set orfeo_salida = '2026000000999' where hist_key like '2026||X-2|%'",
+        "update public.requerimientos set fecha_cierre = '2026-10-28' where hist_key like '2026||X-2|%'",
+        "update public.requerimientos set estado = 'abierto', orfeo_salida = null, fecha_cierre = null"
+        " where hist_key like '2026||X-2|%'",
+        "delete from public.historico_requerimientos where radicacion_ente = 'X-9' and vigencia = 2026",
+        "delete from public.historico_requerimientos",
+    )
+    antes = await _condicional(e, "admin")
+    vistas = {antes.headers["etag"]}
+    for cambio in cambios:
+        assert not (await e.admin.execute(cambio)).endswith(" 0"), cambio
+        r = await _condicional(e, "admin", antes.headers["etag"])
+        assert r.status_code == 200, cambio
+        assert r.content != antes.content, cambio
+        assert r.headers["etag"] not in vistas, cambio
+        assert (await _condicional(e, "admin", r.headers["etag"])).status_code == 304, cambio
+        vistas.add(r.headers["etag"])
+        antes = r
+    assert antes.json() == {"filas": [], "corte": ""}
+
+
+async def test_validador_242_otra_dependencia_otro_rol_aal1_o_cuenta_inactiva_nunca_reciben_304(
+    entorno: Entorno,
+) -> None:
+    """La etiqueta no abre nada: los permisos se deciden en cada petición, antes que el 304."""
+    e = entorno
+    await _cargar_bordes_del_validador(e)
+    admin, sec_a, sec_b = [await _condicional(e, c) for c in ("admin", "secA", "secB")]
+    cuenta = e.plantilla.cuentas["secA"].id
+    # la MISMA cuenta pasa a otra dependencia: con su etiqueta de antes recibe la lista de la nueva
+    await e.admin.execute(
+        "update public.profiles set dependencia_id = $2 where id = $1", cuenta, e.plantilla.dependencias["B"]
+    )
+    movida = await _condicional(e, "secA", sec_a.headers["etag"])
+    assert (movida.status_code, movida.content) == (200, sec_b.content)
+    # pasa a un rol de supervisión: ve todo
+    await e.admin.execute("update public.profiles set rol = 'control_interno' where id = $1", cuenta)
+    ascendida = await _condicional(e, "secA", movida.headers["etag"])
+    assert (ascendida.status_code, ascendida.content) == (200, admin.content)
+    # administrador sin segundo factor y cuenta desactivada: ni con la etiqueta correcta
+    aal1 = {**cabecera(token_de(e.plantilla.cuentas["admin"].id, "aal1")), "If-None-Match": admin.headers["etag"]}
+    assert (await e.cliente.get(f"{API}/radicados", headers=aal1)).status_code == 403
+    await e.admin.execute("update public.profiles set activo = false where id = $1", cuenta)
+    assert (await _condicional(e, "secA", ascendida.headers["etag"])).status_code == 403
+
+
+async def test_validador_242_mismo_id_reescrito_bloqueos_y_vacuum(entorno: Entorno) -> None:
+    """Borrar e insertar con el MISMO id (una restauración), un cambio deshecho, filas bloqueadas y VACUUM FREEZE."""
+    e = entorno
+    await _cargar_casos_borde(e)
+    antes = await _condicional(e, "admin")
+    etiqueta = antes.headers["etag"]
+    # nada de esto cambia lo que se ve: la etiqueta sigue valiendo
+    async with e.admin.transaction():
+        await e.admin.execute("select id from public.historico_requerimientos for update")
+    cambio = e.admin.transaction()
+    await cambio.start()
+    await e.admin.execute("update public.historico_requerimientos set asunto = 'sin confirmar'")
+    assert (await _condicional(e, "admin", etiqueta)).status_code == 304  # nadie ve lo que no se ha confirmado
+    await cambio.rollback()
+    await e.admin.execute("vacuum (freeze) public.historico_requerimientos")
+    assert (await _condicional(e, "admin", etiqueta)).status_code == 304
+    # los mismos id con otro contenido, en una sola transacción
+    async with e.admin.transaction():
+        await e.admin.execute("create temp table copia on commit drop as table public.historico_requerimientos")
+        await e.admin.execute("delete from public.historico_requerimientos")
+        await e.admin.execute("update copia set asunto = 'restaurado'")
+        await e.admin.execute("insert into public.historico_requerimientos overriding system value table copia")
+    despues = await _condicional(e, "admin", etiqueta)
+    assert despues.status_code == 200
+    assert [f["i"] for f in despues.json()["filas"]] == [f["i"] for f in antes.json()["filas"]]
+    assert {f["asu"] for f in despues.json()["filas"]} == {"restaurado"}

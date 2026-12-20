@@ -105,7 +105,10 @@ HISTORICO_POR_VIGENCIA: Final = Pantalla(
     SUPERVISION,
     (_g("historico/radicados?vigencia", "/historico/radicados?vigencia={vigencia}"),),
 )
-MODOS_HISTORICO: Final = ("completo", "por-vigencia")
+# «condicional» (§6): la lista completa como la pide la 3.0 por el backend: la primera vez llega entera y luego cada
+# usuario virtual manda la etiqueta que recibió (``If-None-Match``) y el servidor responde 304 si nada cambió. Es más
+# exigente que la 3.0 real, que además reutiliza la lista 5 minutos sin preguntar (``staleTime``).
+MODOS_HISTORICO: Final = ("completo", "por-vigencia", "condicional")
 
 
 def pantallas(rol: str, *, escrituras: bool, historico: str = "completo") -> list[Pantalla]:

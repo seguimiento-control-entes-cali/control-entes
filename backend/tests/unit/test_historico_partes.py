@@ -29,6 +29,7 @@ from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio.modelos import (
     CierreApp,
     FilaHistoricoBd,
+    LecturaCondicional,
     Parte,
     RadicadoHistorico,
     Radicados,
@@ -102,6 +103,12 @@ def _corte(cuerpo: bytes) -> str:
     return str(json.loads(cuerpo)["corte"])
 
 
+async def _completa(repo: _RepositorioEnMemoria) -> bytes:
+    cuerpo = (await casos.radicados_json(repo)).cuerpo
+    assert cuerpo is not None
+    return cuerpo
+
+
 async def _paginas(repo: _RepositorioEnMemoria, vigencia: int | None, limite: int) -> list[bytes]:
     paginas, desde = [], 0
     while True:
@@ -116,7 +123,7 @@ async def _paginas(repo: _RepositorioEnMemoria, vigencia: int | None, limite: in
 @pytest.mark.parametrize("limite", [1, 2, 5, 7, 22, 23, 24, 1000])
 async def test_unir_las_paginas_da_los_mismos_bytes_que_la_lista_completa(limite: int) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
-    completa = await casos.radicados_json(repo)
+    completa = await _completa(repo)
     paginas = await _paginas(repo, None, limite)
     filas = [f for p in paginas for f in _filas_de(p)]
     assert [f for _, f in filas] == [f for _, f in _filas_de(completa)]
@@ -129,7 +136,7 @@ async def test_unir_las_paginas_da_los_mismos_bytes_que_la_lista_completa(limite
 @pytest.mark.parametrize("limite", [1, 3, 1000])
 async def test_cada_vigencia_trae_exactamente_sus_filas_de_la_lista_completa(limite: int) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
-    completa = await casos.radicados_json(repo)
+    completa = await _completa(repo)
     por_i = dict(_filas_de(completa))
     vigencias = {json.loads(f)["v"] for f in por_i.values()}
     juntas: dict[int, str] = {}
@@ -223,9 +230,9 @@ class _Llamadas:
         )
         lista = Radicados([fila], "")
 
-        async def completa_json(_repo: object) -> bytes:
+        async def completa_json(_repo: object, _conocida: str | None) -> LecturaCondicional:
             self.hechas.append(("radicados_json", None))
-            return b'{"filas":[],"corte":""}'
+            return LecturaCondicional("a" * 32, b'{"filas":[],"corte":""}')
 
         async def parte_json(_repo: object, parte: Parte) -> bytes:
             self.hechas.append(("radicados_json_parte", parte))
@@ -332,6 +339,8 @@ def test_el_openapi_declara_los_tres_parametros_opcionales_con_sus_limites() -> 
     app = crear_app(config_de_prueba(), verificador=VerificadorSimulado(), perfiles=PerfilesSimulados())
     operacion = app.openapi()["paths"][API]["get"]
     parametros = {p["name"]: p for p in operacion["parameters"]}
+    condicional = parametros.pop("If-None-Match")  # lectura condicional (§6)
+    assert (condicional["in"], condicional.get("required", False)) == ("header", False)
     assert set(parametros) == {"vigencia", "desde", "limite"}
     assert all(p["in"] == "query" and not p.get("required", False) for p in parametros.values())
 

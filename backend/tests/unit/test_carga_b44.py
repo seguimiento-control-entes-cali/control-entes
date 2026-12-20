@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, cast
 
+import httpx2
 import pytest
 import yaml
 
@@ -16,7 +17,7 @@ from control_entes.core.auth_config import REF_PROYECTO_PRODUCCION, ConfigAuth
 from control_entes.core.config import Config, ErrorConfiguracion
 from control_entes.core.sesion import TokenInvalido
 from control_entes.core.supabase_auth import crear_verificador
-from tests.carga import escenario, servidor_local
+from tests.carga import ejecutar, escenario, servidor_local
 from tests.carga.guardas import CargaNoPermitida, validar_entorno
 from tests.carga.medicion import Muestra, cumple, percentil, resumir
 from tests.carga.sesiones import FirmanteDePrueba, ServidorJwks
@@ -301,3 +302,26 @@ def test_las_entradas_de_texto_no_se_pegan_en_los_comandos() -> None:
     for trabajo in FLUJO["jobs"].values():
         for paso in trabajo["steps"]:
             assert "${{" not in str(paso.get("run", "")), paso.get("name")
+
+
+@pytest.mark.anyio
+async def test_historico_condicional_manda_la_etiqueta_que_recibio_ese_usuario_virtual() -> None:
+    """RENDIMIENTO_X100.md §6: como la 3.0, la primera vez pide la lista entera y después manda su ETag."""
+    recibidas: list[str | None] = []
+
+    def servidor(peticion: httpx2.Request) -> httpx2.Response:
+        recibidas.append(peticion.headers.get("if-none-match"))
+        return httpx2.Response(304 if recibidas[-1] else 200, headers={"ETag": '"abc"'})
+
+    cuenta = ejecutar.CuentaViva("x", "admin", None, "token")
+    pantalla = next(
+        p for p in escenario.pantallas("admin", escrituras=False, historico="condicional") if p.nombre == "historico"
+    )
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(servidor), base_url="http://prueba") as cliente:
+        ctx = ejecutar.Contexto(cliente, [cuenta], False, 2026, [], None, {}, 0.0)
+        etiquetas: dict[str, str] = {}
+        for _ in range(2):
+            await ejecutar._abrir(ctx, pantalla, cuenta, etiquetas)
+        await ejecutar._abrir(ctx, pantalla, cuenta)  # sin «condicional» nunca se manda
+    assert recibidas == [None, '"abc"', None]
+    assert [m.estado for m in ctx.muestras_peticiones] == [200, 304, 200]

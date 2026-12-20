@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from control_entes.modules.historico.dominio.modelos import (
     Carga,
+    LecturaCondicional,
     Parte,
     Radicados,
     RepositorioHistorico,
@@ -23,11 +24,12 @@ async def radicados(repositorio: RepositorioHistorico) -> Radicados:
     return radicados_con_cierres(filas, cierres)
 
 
-async def radicados_json(repositorio: RepositorioHistorico) -> bytes:
+async def radicados_json(repositorio: RepositorioHistorico, conocida: str | None = None) -> LecturaCondicional:
     """Lo mismo que ``radicados`` ya serializado (``{filas, corte}`` en UTF-8), armado en la base: para listas grandes
-    (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md). Solo vale cuando no hay asunto que ocultar."""
-    lista, cierres = await repositorio.leer_json()
-    return radicados_en_json(lista, cierres)
+    (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md). Solo vale cuando no hay asunto que ocultar. Va con su etiqueta
+    (ETag): si ``conocida`` es la de la lista actual, la base no arma las filas y no hay cuerpo (§6)."""
+    lista, cierres, etiqueta = await repositorio.leer_json(conocida)
+    return LecturaCondicional(etiqueta, None if lista is None else radicados_en_json(lista, cierres))
 
 
 async def radicados_parte(repositorio: RepositorioHistorico, parte: Parte) -> Radicados:
