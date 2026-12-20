@@ -28,7 +28,7 @@ reversible y con aprobación de la responsable.
 **Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend
 (P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), corre en un servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
 región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
-despliegue automático configurado desde `main`. **Ese despliegue automático hoy no funciona:** el servidor sigue con una versión anterior del backend y solo registra mantenimientos de Render; la causa está por verificar (`LIMITACIONES_Y_PENDIENTES.md` L-63). Hasta corregirlo, lo que se pruebe contra Render no incluye lo nuevo. Está en **preproducción**: apunta a la base
+despliegue automático desde `main`, configurado para hacerse solo cuando las pruebas de GitHub terminan en verde (`LIMITACIONES_Y_PENDIENTES.md` L-63); `/salud` muestra el commit que corre. Está en **preproducción**: apunta a la base
 de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
 dirección del backend). Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
 servidores de la Alcaldía.
@@ -70,7 +70,7 @@ flowchart TB
 
     PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]
     FAPI -- "hoy: rol ce_app (preproducción)" --> PRB
-    RENDER["Render · contenedor desde backend/<br/>(despliegue automático configurado;<br/>hoy no se actualiza solo)"]
+    RENDER["Render · contenedor desde backend/<br/>(despliegue automático<br/>con GitHub en verde)"]
     RENDER -- "despliega" --> FAPI
 
     U --> NAV
@@ -403,7 +403,9 @@ sequenceDiagram
   procedimiento para los PDF sueltos en Storage (AD-39; borrarlos o no, por decidir).
   Probado contra `control-entes-prueba` (B-43, corrida «Backend · prueba real»: 6 pruebas superadas). Prueba de carga B-44
   (`docs/backend/PRUEBA_CARGA_B44.md` §8, 8-dic-2026): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y
-  20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100 **todavía no cumple**. En
+  20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100, el histórico completo **no cumple** y por
+  vigencia sí. Contra el servidor de Render, 240 usuarios cumplen con el volumen de hoy; con el de 5 años, solo si no se
+  vuelve a bajar la lista completa cada vez (§12.1). En
   **preproducción** en Render con la base de prueba (§1). **Sin hacer:** la conexión de la 3.0 (bloque E) y el alojamiento
   definitivo, que se define con DATIC (D-19, `docs/migracion/README.md`). El rol `ce_app` existe solo en
   `control-entes-prueba`; llevarlo a producción exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).

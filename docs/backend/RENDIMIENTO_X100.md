@@ -308,7 +308,7 @@ histórico solo cambia con una carga del Excel, un cierre en la app o una correc
 En la base, con 8.651 filas: armar la lista 174,9 ms; calcular la huella 11,8 ms (es lo que paga de más la primera
 petición). Comprimir la respuesta en el backend se descartó: 62,5 ms más de CPU por lista (gzip 6), justo lo que escasea
 en un servidor de 0,5 CPU; si conviene por la red, va en el intermediario. Los datos ficticios de esta medición pesan unos
-460 bytes por fila; los de la carga contra Render, por comparar.
+460 bytes por fila; los de la carga contra Render, unos 346 (2.990.782 bytes / 8.651 filas).
 
 Comprobado en Edge real sin ventana (dos orígenes locales, la misma petición de `cliente.ts`): el permiso previo (CORS)
 acepta `If-None-Match`, la página lee el `ETag` y recibe el `304`. Cuesta un permiso previo más, sin cuerpo, porque la
@@ -320,7 +320,7 @@ petición lleva una cabecera nueva.
   ahí en adelante.
 * La herramienta de carga, en modo `completo`, vuelve a bajar la lista cada vez y no imita a la 3.0. Se agregó
   `--historico condicional` (y la opción en `backend-carga.yml`): cada usuario virtual manda la etiqueta que recibió.
-  **Por verificar:** 240 usuarios contra Render con 8.651 filas en este modo, después de desplegar el backend. No se
-  ejecutó desde esta rama.
+  **Medido el 20-dic-2026** contra Render con 8.651 filas y 240 usuarios (ejecución 50604892173): cumple, p95 peor 0,298 s;
+  1.528 de 1.679 lecturas del histórico fueron 304. Alcance y límites en `PRUEBA_CARGA_B44.md` §12.1.
 * Por verificar: la causa exacta del p95 de 2,0-2,3 s en Render con la lista completa (CPU, red o base); aquí solo se
   midió el costo de cada petición. El cambio baja los tres.

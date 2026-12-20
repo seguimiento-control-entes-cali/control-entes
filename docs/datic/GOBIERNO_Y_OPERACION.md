@@ -180,8 +180,8 @@ cambios de emergencia: se ejecutan con aviso a DATIC y se documentan después, e
   política `profiles_upd`, `supabase/01_schema.sql`).
   3. Corrección de L-53: al activar o preparar una cuenta que no nació por invitación ni la creó la función,
   `gestion-cuentas` le pone una contraseña aleatoria, le quita los factores de dos pasos y envía el enlace para que el
-  titular defina la suya (`gestion-cuentas/index.ts`; `gestion-cuentas/reglas.js`). **Unida en el repositorio, sin desplegar
-  todavía en Supabase: por desplegar, primero en prueba.**
+  titular defina la suya (`gestion-cuentas/index.ts`; `gestion-cuentas/reglas.js`). **Desplegada en prueba y en
+  producción**; por verificar con un caso real (`LIMITACIONES_Y_PENDIENTES.md` L-53).
   4. Revisión semanal de cuentas inactivas nuevas (§6.2).
 
 ### 6.2 Procedimiento [Propuesta]

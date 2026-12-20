@@ -184,10 +184,18 @@ triple) con menos de 2 segundos por pantalla (`docs/backend/PLAN_CONSTRUCCION.md
   20 conexiones por proceso, **80, 150 y 240 usuarios cumplen en 4 de 5 corridas** (p95 de 0,11 a 1,07 s y 0 errores);
   una corrida de 150 no cumplió y su causa no se determinó.
 - Con **10 veces** el volumen cumple después del script 49 (p95 peor 0,546 s, 0 errores 5xx).
-- Con **100 veces** el volumen **todavía no cumple** (p95 de 6,5 a 10,2 s; 1667 de 14 760 respuestas con error 5xx). Es trabajo en curso.
+- Con **100 veces** el volumen, medido de nuevo el 18-dic-2026, no hay errores 5xx; el histórico completo **no cumple** (p95
+  de 2,07 y 2,76 s) y pidiendo solo una vigencia sí (0,60 y 0,68 s).
 
-El backend y el generador de carga corrieron en la misma máquina de GitHub; falta repetirla con el backend en el servidor
-de Render. Puntos a vigilar: el candado global de la auditoría serializa las escrituras auditadas
+En esas corridas el backend y el generador de carga compartieron la máquina de GitHub. El 19 y el 20-dic-2026 se repitió
+**contra el servidor de prueba en Render**, con datos ficticios y solo lecturas (§12.1):
+
+- Volumen de **hoy**, 240 usuarios: cumple (p95 peor 0,409 s).
+- Volumen de dentro de **5 años**: 80 y 150 usuarios cumplen. Con 240, **no cumple** si cada vez se baja la lista completa
+  del histórico (2,33 y 2,18 s) y cumple si no se vuelve a bajar lo que no cambió, como hará la 3.0 al leer del backend (0,298 s). Esto último
+  mide a quien ya tiene la lista abierta, no a 240 personas cargándola completa al mismo tiempo.
+
+La causa probable es la CPU del plan Starter de Render (**por verificar**); la memoria no se ha medido. Puntos a vigilar: el candado global de la auditoría serializa las escrituras auditadas
 (`MODELO_DE_DATOS.md` §11, punto 6) y los límites del plan gratuito de Supabase (**por verificar**). Los datos hoy son pequeños: una copia completa pesa entre 352 y 414 KB
 (`INSTALACION_Y_MIGRACION.md` §2).
 

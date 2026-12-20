@@ -151,20 +151,15 @@ de Erika; la auditoría no se toca.
 - Ver que el correo de recuperación o de invitación llega. El robot no usa correos: la cuenta objetivo es de
   confianza.
 
-## 6. Por verificar (antes de dar el robot por bueno)
+## 6. Resultado y por verificar
 
-Lo siguiente está escrito a partir del código y de las pruebas con la demo (`frontend/src/app/*.test.tsx`), y con la prueba de humo de la demostración, pero
-todavía no se ha corrido contra `control-entes-prueba` con las cuentas reales:
+**Corrida completa del 19-dic-2026** contra `control-entes-prueba`, con las cuentas ficticias (ejecución 50473570221, `main`
+3b07edf): los 10 pasos en OK. Comprobó el ingreso de los 5 roles, la carga de la vigencia 2019 (2 registros), el celular
+cifrado visto según el rol, el cierre con PDF, la prórroga, las dos firmas, el PM_01 abierto con LibreOffice, desactivar y
+activar una cuenta, y el borrado del plan ficticio ya suscrito.
 
-- Que la API deje leer `directorio.telefono_cifrado` a la cuenta admin. El 42 no le quita ese permiso a la columna
-  (`supabase/42_cifrado_celular.sql:232-237` solo cambia permisos de funciones), así que debería; si no, el caso 1
-  falla y hay que revisarlo (antes del 19-dic el robot lo daba por bueno sin comprobarlo).
-- Que la función `gestion-cuentas` desplegada en prueba (v1 del 8-dic, desde `9a55415`) tenga la acción
-  «desactivar» igual que el repositorio.
-- Que la carga de la vigencia 2019 la acepte la base de prueba (`cargar_historico`, script 58). La lectura del
-  archivo ya se comprobó con la demostración: 2 registros de la vigencia 2019.
-- Que la lista de planes muestre un plan en formulación sin filtros que lo oculten, y que Control Interno pueda
-  crear el plan y el hallazgo por la API con las guardas de los scripts 40, 50 y 55.
-- Que `pm_eliminar_plan` borre un plan ya suscrito con plan firmado (si no, queda anotado y lo intenta la corrida
-  siguiente).
-- Los textos exactos de los avisos después del PR #232.
+Queda por verificar:
+
+- Repetir el robot con la versión de `gestion-cuentas` desplegada en prueba el 20-dic-2026 (v3, PR #240): esa corrida
+  usó la versión previa (`EJECUCION_GESTION_CUENTAS_PR_240.md`).
+- La corrida completa con la opción «con_backend» contra la base de prueba.

@@ -1,5 +1,8 @@
 # Guía: que Render se actualice solo cuando GitHub está en verde (AD-62, L-63)
 
+**Estado (20-dic-2026):** pasos aplicados. `/salud` mostró `fd2701b` y luego `f4bbd33` sin un despliegue manual anotado; que
+fueron automáticos falta confirmarlo en *Events*. Lo que sigue describe el problema y los pasos del 17-dic-2026.
+
 Servicio: `control-entes-backend-prueba` (preproducción, datos ficticios), https://control-entes-backend-prueba.onrender.com.
 Problema: el servidor quedó con una versión vieja aunque decía «Auto-Deploy On Commit» (AD-62 en
 `docs/backend/AUDITORIA_DATIC_2026-12-16.md`; L-63 en `docs/datic/LIMITACIONES_Y_PENDIENTES.md`). La causa exacta en el panel

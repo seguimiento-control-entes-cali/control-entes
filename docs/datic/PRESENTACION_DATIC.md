@@ -94,10 +94,12 @@
   Pruebas del backend en GitHub (flujo `Backend` sobre el `main` actual): 4.049 pasan, 6 omitidas y 9 casos de límites
   conocidos marcados como fallo esperado (xfail). Pruebas reales contra la base de prueba (B-43) hechas el 8-dic-2026. **Prueba de carga B-44**
   (`docs/backend/PRUEBA_CARGA_B44.md` §8): con los datos de hoy, 80, 150 y 240 usuarios cumplen con 2 procesos y 20
-  conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49 (p95 peor 0,546 s); con ×100 **todavía no
-  cumple** (p95 6,5-10,2 s): trabajo en curso. **Preproducción** en un servidor propio provisional de
-  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor hoy **no se
-  actualiza solo** desde `main` (causa por verificar): hasta corregirlo, los ensayos contra Render no prueban lo nuevo. Script 37 (rol `ce_app`) solo
+  conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49 (p95 peor 0,546 s); con ×100 el
+  histórico completo no cumple (p95 2,07 y 2,76 s) y por vigencia sí. Contra Render, con datos ficticios y 240 usuarios (§12.1):
+  cumple con el volumen de hoy (0,409 s); con el de 5 años no cumple bajando la lista completa cada vez (2,33 y 2,18 s) y
+  cumple con la lectura condicional que usará la 3.0 al leer del backend (0,298 s). **Preproducción** en un servidor propio provisional de
+  Render (`control-entes-backend-prueba`, Virginia), con la base de prueba y datos ficticios. Ese servidor está
+  configurado para actualizarse solo desde `main` cuando las pruebas de GitHub terminan en verde (L-63). Script 37 (rol `ce_app`) solo
   en el proyecto de prueba; para producción hay que decidir antes con DATIC el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
   Nada conectado a la 3.0 todavía (bloque E). Conexión: 8 días
   hábiles en 4 grupos con interruptor, comparación previa, monitor con apagado e informe diario; modo sombra aprobado en

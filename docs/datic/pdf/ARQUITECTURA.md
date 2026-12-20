@@ -16,9 +16,8 @@ La conexión se hará al final, por módulos, reversible y con aprobación de la
 servicio web de **Render** llamado `control-entes-backend-prueba`, región **Virginia (EE. UU.)** (la misma de Supabase),
 plan Starter, contenedor Docker con despliegue automático configurado desde `main`. Apunta a la base de **prueba**
 (`control-entes-prueba`) con **datos ficticios**. Comprobación de solo lectura:
-`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. **Limitación abierta:** el despliegue automático hoy no
-actualiza el servidor, que sigue con una versión anterior del backend (causa por verificar); hasta corregirlo, los ensayos
-contra Render no prueban lo nuevo.
+`GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. El servidor está
+configurado para actualizarse solo cuando las pruebas de GitHub terminan en verde, y `/salud` muestra la versión que corre.
 
 ```mermaid
 flowchart TB
