@@ -13,13 +13,7 @@ import { Marco } from '../features/navegacion/Marco';
 import { MINUTOS_INACTIVIDAD } from '../config/sesion';
 import { LimiteErrores, ProveedorAvisos, useAvisos } from '../shared/ui';
 import { vigilarCargas } from './cargas';
-import {
-  actividadVencida,
-  AvisoInactividad,
-  marcarActividad,
-  olvidarActividad,
-  useCierrePorInactividad
-} from './inactividad';
+import { actividadVencida, CierrePorInactividad, marcarActividad, olvidarActividad } from './inactividad';
 
 const AVISO_RECOMENDADA = 'ce_mfa_aviso';
 const CIERRE_INACTIVIDAD =
@@ -124,22 +118,17 @@ function Inicio({
     if (usuario) setCierre('');
     habia.current = !!usuario;
   }, [usuario, demo]);
-  const inactividad = useCierrePorInactividad({
-    // En la demostración no hay sesión real que proteger. Con un enlace del correo sin confirmar, la sesión se está por cambiar
-    activo: !!usuario && !demo && !porConfirmar,
-    enCurso,
-    alCerrar: async () => {
-      setCierre(CIERRE_INACTIVIDAD + (pedirClave ? CIERRE_CREANDO_CLAVE : ''));
-      // Solo esta sesión, no las de otros equipos de la persona. Se pasa al ingreso sin esperar al servidor ni volver a
-      // consultar el perfil: al despertar el equipo suele no haber red todavía, y la pantalla se quedaría a la vista.
-      const salida = datos.auth.salir('local').catch(() => undefined);
-      await cliente.cancelQueries({ queryKey: ['perfil'] });
-      cliente.setQueryData(['perfil'], null);
-      olvidarConsultas();
-      setPedirClave(false);
-      await salida;
-    }
-  });
+  const cerrarPorInactividad = async () => {
+    setCierre(CIERRE_INACTIVIDAD + (pedirClave ? CIERRE_CREANDO_CLAVE : ''));
+    // Solo esta sesión, no las de otros equipos de la persona. Se pasa al ingreso sin esperar al servidor ni volver a
+    // consultar el perfil: al despertar el equipo suele no haber red todavía, y la pantalla se quedaría a la vista.
+    const salida = datos.auth.salir('local').catch(() => undefined);
+    await cliente.cancelQueries({ queryKey: ['perfil'] });
+    cliente.setQueryData(['perfil'], null);
+    olvidarConsultas();
+    setPedirClave(false);
+    await salida;
+  };
   const huboActividad = () => {
     if (!demo) marcarActividad();
   };
@@ -148,11 +137,17 @@ function Inicio({
     setCierre('');
     void recargar();
   };
-  // El aviso va DESPUÉS de la pantalla: así queda encima de cualquier ventana abierta
+  // Toda pantalla con sesión lleva la vigilancia. Va DESPUÉS de la pantalla: así el aviso queda encima de cualquier
+  // ventana abierta. En la demostración no hay sesión real que proteger.
   const conAviso = (pantalla: ReactNode) => (
     <>
       {pantalla}
-      <AvisoInactividad faltan={inactividad.faltan} seguir={inactividad.seguir} salir={() => void salir()} />
+      <CierrePorInactividad
+        activo={!demo}
+        enCurso={enCurso}
+        alCerrar={cerrarPorInactividad}
+        salir={() => void salir()}
+      />
     </>
   );
 
@@ -199,7 +194,8 @@ function Inicio({
       />
     );
   // Si no se puede consultar, se deja entrar (la 2.x tampoco bloquea ante un error de esta consulta)
-  if (exigencia === 'obligatoria' && verificacion.isPending) return <p className="cargando">Cargando…</p>;
+  if (exigencia === 'obligatoria' && verificacion.isPending)
+    return conAviso(<p className="cargando">Cargando…</p>);
   if (exigencia === 'obligatoria' && verificacion.data === false)
     return conAviso(
       <ActivarVerificacion

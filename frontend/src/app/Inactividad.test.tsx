@@ -373,6 +373,15 @@ describe('en la aplicación', () => {
     );
     return cliente;
   };
+  const comoRol = (datos: Datos, rol: 'admin' | 'control_interno') =>
+    vi.spyOn(datos.identidad, 'miPerfil').mockResolvedValue({
+      id: 'x',
+      correo: 'x@ficticio.test',
+      nombre: 'X',
+      rol,
+      dependenciaId: null,
+      activo: true
+    });
   async function ingresar() {
     fireEvent.change(await correo(), { target: { value: 'enlace.demo@cali.gov.co' } });
     fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: 'demo' } });
@@ -482,6 +491,45 @@ describe('en la aplicación', () => {
     await avanzar(120 * MIN);
     expect(aviso()).toBeNull();
     expect(salir).not.toHaveBeenCalled();
+  });
+
+  it('con un formulario abierto, el aviso se queda con el cursor y después lo devuelve a donde se escribía', async () => {
+    const { datos } = await preparar(true);
+    comoRol(datos, 'control_interno');
+    window.location.hash = '#/planes';
+    montar(datos);
+    fireEvent.click(await screen.findByRole('button', { name: /nuevo plan/i }, { timeout: 10_000 }));
+    const casillas = [...screen.getByRole('dialog').querySelectorAll<HTMLElement>('input, textarea')];
+    const casilla = casillas[casillas.length - 1] as HTMLElement;
+    casilla.focus();
+    await avanzar(28 * MIN + 1000);
+    const enAviso = () => screen.getByRole('dialog', { name: AVISO }).contains(document.activeElement);
+    expect(enAviso()).toBe(true);
+    await avanzar(5000);
+    expect(enAviso()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir conectado' }));
+    expect(document.activeElement).toBe(casilla);
+  });
+
+  it('una carga de archivo de la app aplaza el cierre; colgada, no lo impide para siempre', async () => {
+    const { datos, salir } = await preparar(true);
+    comoRol(datos, 'admin');
+    vi.spyOn(datos.auth, 'tieneVerificacion').mockResolvedValue(true);
+    const general = await datos.sistema.general();
+    vi.spyOn(datos.sistema, 'general').mockResolvedValue({ ...general, respaldo_ultimo: null });
+    const copia = vi.spyOn(datos.sistema, 'crearRespaldo').mockReturnValue(new Promise(() => undefined));
+    window.location.hash = '#/config';
+    montar(datos);
+    const crear = await screen.findByRole('button', { name: /crear copia ahora/i }, { timeout: 10_000 });
+    await avanzar(20 * MIN);
+    fireEvent.click(crear);
+    await avanzar(0);
+    expect(copia).toHaveBeenCalledTimes(1);
+    await avanzar(25 * MIN);
+    expect(aviso()).toBeNull();
+    expect(salir).not.toHaveBeenCalled();
+    await avanzar(36 * MIN);
+    expect(salir.mock.calls).toEqual([['local']]);
   });
 
   it('la demostración no toca la hora de la sesión real que esté abierta en el mismo navegador', async () => {

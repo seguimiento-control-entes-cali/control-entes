@@ -208,3 +208,13 @@ export function AvisoInactividad({
     </Modal>
   );
 }
+
+/**
+ * Vigilancia y aviso juntos. Es un componente aparte para que la cuenta regresiva vuelva a dibujar solo el aviso: si
+ * cada segundo se dibujara toda la app, las ventanas abiertas (Modal) se quedarían con el cursor y el aviso no se
+ * podría usar con el teclado.
+ */
+export function CierrePorInactividad({ salir, ...opciones }: Opciones & { salir: () => void }) {
+  const { faltan, seguir } = useCierrePorInactividad(opciones);
+  return <AvisoInactividad faltan={faltan} seguir={seguir} salir={salir} />;
+}
