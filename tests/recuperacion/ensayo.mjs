@@ -227,13 +227,17 @@ async function ensayo(modo) {
   };
   const [contacto, celular] = sql('select id, telefono from public.directorio where telefono_cifrado is not null order by id limit 1;').split('|');
   const copia = await hacerCopia(origen, cron);
-  const nTablas = Object.keys(copia.conteo).length;
+  // Las tablas que existen en el origen: como producción, sin pm_avisos (la función la cuenta con 0 filas)
+  const nTablas = Object.keys(columnas).length;
+  exigir(copia.conteo.pm_avisos === 0 && Object.keys(copia.conteo).length === nTablas + 1, 'La copia no trae todas las tablas del origen.');
   console.log(`Función respaldo: ${copia.archivo}, formato 3, cifrada, ${copia.registros} registros en ${nTablas} tablas, ${copia.kb} KB.`);
   await descargarCopia(origen.url, origen.secreta, GUARDADO);
   const archivoCopia = path.join(GUARDADO, 'datos', copia.archivo);
 
   titulo('3. Se pierde el servidor de origen');
   destruir(local.CARPETA, PROYECTO_ORIGEN);
+  // fetch reutiliza conexiones: sin esta pausa, la primera petición al servidor nuevo saldría por una del servidor borrado
+  await new Promise(ok => setTimeout(ok, 1000));
   console.log(`Contenedores y discos borrados. Quedan la copia cifrada, los archivos, la frase, la clave de los celulares${modo === 'trasladadas' ? ' y el archivo de cuentas' : ''}.`);
 
   titulo('4. Recuperación en un servidor nuevo');
@@ -321,7 +325,7 @@ async function ensayo(modo) {
     const d = diferencias(antes.tablas, sql(sqlHuellas(columnas)).split('\n'));
     exigir(!d.length, d.join(' · '));
     const filas = antes.tablas.map(l => Number(l.split('|')[1]));
-    exigir(filas.length === nTablas - 1 && filas.filter(Boolean).length >= 10, `Se compararon ${filas.length} tablas, ${filas.filter(Boolean).length} con datos.`);
+    exigir(filas.length === nTablas && filas.filter(Boolean).length >= 10, `Se compararon ${filas.length} tablas, ${filas.filter(Boolean).length} con datos.`);
     return `${filas.length} tablas, ${filas.reduce((n, f) => n + f, 0)} filas`;
   });
   await comprobar('Auditoría íntegra y con las mismas huellas (verificar_respaldo.sql)', () => {
@@ -376,7 +380,7 @@ async function ensayo(modo) {
   });
   await comprobar('Se puede seguir trabajando: los consecutivos y la auditoría continúan', () => {
     const r = sql(`create temporary table m as select (select max(id) from public.historico_requerimientos) as h, (select max(id) from public.audit_log) as a;
-      insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, organismo, asunto) select 2026, 'DESPUES', 'Ente ficticio', nombre, 'ENSAYO' from public.dependencias limit 1;
+      insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, organismo, asunto, oportunidad) select 2026, 'DESPUES', 'Ente ficticio', nombre, 'ENSAYO', 'Pendiente en término' from public.dependencias limit 1;
       update public.requerimientos set asunto = asunto || ' (después)' where radicado = '2026ZZ00000001';
       select (select max(id) from public.historico_requerimientos) = h + 1, (select max(id) from public.audit_log) > a from m;`);
     exigir(r === 't|t', `consecutivo y auditoría: ${r}`);
