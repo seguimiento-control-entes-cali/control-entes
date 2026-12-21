@@ -30,6 +30,9 @@ import type {
 
 /** Error de la capa de datos con un código estable para la interfaz (el mensaje ya viene en español). */
 export type CodigoError = 'credenciales' | 'codigo' | 'sin_permiso' | 'cuenta_inactiva' | 'red' | 'otro';
+/** Aviso cuando otra persona cambió el registro después de abrir el formulario (ediciones a la vez). */
+export const MENSAJE_CONFLICTO =
+  'Otra persona cambió este registro después de que usted lo abrió. No se guardó su cambio para no borrar el de ella: cierre la ventana, revise los datos actualizados y vuelva a hacer su cambio.';
 export class ErrorDatos extends Error {
   readonly codigo: CodigoError;
   constructor(codigo: CodigoError, mensaje: string) {
@@ -307,11 +310,16 @@ export interface RepositorioSistema {
 export interface RepositorioPlanes {
   /** Planes, hallazgos, acciones y avances que el usuario puede ver (RLS); traslados solo para supervisión. */
   datos(): Promise<DatosPlanes>;
-  /** Crea (sin id) o actualiza un plan, hallazgo o acción (Super administrador y Control Interno). Devuelve el id. */
+  /**
+   * Crea (sin id) o actualiza un plan, hallazgo o acción (Super administrador y Control Interno). Devuelve el id.
+   * version: el updated_at que tenía el registro cuando se abrió el formulario (plan, hallazgo o acción). Si otra
+   * persona lo cambió después, no se guarda y se avisa (ErrorDatos con MENSAJE_CONFLICTO) en vez de pisar su cambio.
+   */
   guardar(
     tipo: 'plan' | 'hall' | 'acc' | 'pror' | 'inf' | 'tras',
     datos: Record<string, unknown>,
-    id?: string | null
+    id?: string | null,
+    version?: string | null
   ): Promise<string>;
   /** Elimina un hallazgo (con sus acciones) o una acción; no se puede si tienen avances reportados. */
   eliminar(tipo: 'hall' | 'acc' | 'tras', id: string): Promise<void>;
