@@ -63,7 +63,11 @@ Después del ensayo: 1 plan, 0 cerrados, 3 hallazgos, 3 acciones, 0 motivos, aud
 Lectura previa del 20-dic-2026 (solo lectura): igual a la esperada («antes del 60», 3 disparadores, 0 columnas,
 copia «la del 56», 0 planes cerrados, 3 planes, 5 hallazgos, 7 acciones, auditoría 550, 0 eslabones rotos).
 
-El encabezado del script exige publicar antes la 3.0 que pide el motivo. Orden pendiente (SCRIPT_60.md):
-función `respaldo` desde main en prueba y en producción (requiere el «sí» de Erika) → publicar la 3.0 →
-lectura previa → 60 en producción → lectura posterior. La publicación de la 3.0 espera además el script 61
-(formatos de radicado, que necesita el «sí» de Erika y el SQL Editor porque lleva «drop»).
+El encabezado del script exige publicar antes la 3.0 que pide el motivo (`supabase/60_motivo_cierre_y_eliminacion.sql:41`).
+Orden pendiente (`docs/backend/SCRIPT_60.md`, «Orden seguro de despliegue», pasos 3, 4, 4b y 5): publicar la 3.0 →
+lectura previa → 60 en producción → lectura posterior → función `respaldo` desde main (primero en prueba y luego en
+producción; requiere el «sí» de Erika) → comprobar con un caso ficticio en la 3.0. La función `respaldo` va DESPUÉS del
+script, no antes (`supabase/60_motivo_cierre_y_eliminacion.sql:21-23`: al revés no se daña nada, la copia sale sin
+`pm_motivos` y deja un aviso en Salud del sistema). La publicación de la 3.0 espera además el script 61
+(formatos de radicado, que necesita el «sí» de Erika y el SQL Editor porque lleva «drop»:
+`supabase/61_formatos_radicado.sql:89`).
