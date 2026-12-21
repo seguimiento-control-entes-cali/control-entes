@@ -1,5 +1,14 @@
 // Ventana (Modal) y avisos emergentes (Toast). Sin reglas de negocio (plan §7.1).
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react';
 import { Boton } from './componentes';
 
 /**
@@ -24,6 +33,8 @@ export function Modal({
   ancha?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Propio de cada ventana: el aviso de inactividad puede abrirse encima de otra
+  const idTitulo = useId();
   const sucio = useRef(false);
   const [preguntar, setPreguntar] = useState(false);
   useEffect(() => {
@@ -65,14 +76,14 @@ export function Modal({
         className="modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="modal-titulo"
+        aria-labelledby={idTitulo}
         style={ancha ? { width: 'min(720px, 100%)' } : undefined}
         onChangeCapture={() => {
           sucio.current = true;
         }}
       >
         <header>
-          <h3 id="modal-titulo">{titulo}</h3>
+          <h3 id={idTitulo}>{titulo}</h3>
           <button type="button" className="icon-btn" aria-label="Cerrar ventana" onClick={intentarCerrar}>
             <i className="fa-solid fa-xmark" aria-hidden="true" />
           </button>

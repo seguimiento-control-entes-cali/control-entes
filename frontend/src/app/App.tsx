@@ -2,7 +2,7 @@
 // Después de ingresar, igual que la 2.x (src/js/21-arranque.js, afterLogin): si se llegó desde el correo de
 // invitación o de recuperación se pide la contraseña nueva; luego, la verificación en dos pasos según el rol.
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { HashRouter } from 'react-router-dom';
 import type { Datos, Perfil } from '../datos/contratos';
 import { exigenciaVerificacion, type EnlaceConfirmar } from '../dominio/seguridad';
@@ -10,20 +10,36 @@ import { ContextoDatos, useDatos } from '../features/sesion/contexto';
 import { PantallaIngreso } from '../features/sesion/PantallaIngreso';
 import { ActivarVerificacion, ConfirmarEnlace, DefinirClave } from '../features/sesion/PantallasCuenta';
 import { Marco } from '../features/navegacion/Marco';
+import { MINUTOS_INACTIVIDAD } from '../config/sesion';
 import { LimiteErrores, ProveedorAvisos, useAvisos } from '../shared/ui';
+import { vigilarCargas } from './cargas';
+import {
+  actividadVencida,
+  AvisoInactividad,
+  marcarActividad,
+  olvidarActividad,
+  useCierrePorInactividad
+} from './inactividad';
 
 const AVISO_RECOMENDADA = 'ce_mfa_aviso';
+const CIERRE_INACTIVIDAD =
+  `Su sesión se cerró por seguridad, tras ${MINUTOS_INACTIVIDAD} minutos sin actividad. Ingrese de nuevo; lo que no ` +
+  'alcanzó a guardar debe escribirse otra vez.';
+const CIERRE_CREANDO_CLAVE =
+  ' Si estaba creando su contraseña, use «¿Olvidaste tu contraseña?» para recibir un enlace nuevo.';
 
 function Inicio({
   llegadaClave,
   demo,
   enlace,
-  appPrueba
+  appPrueba,
+  enCurso
 }: {
   llegadaClave: boolean;
   demo: boolean;
   enlace: EnlaceConfirmar | null;
   appPrueba?: string;
+  enCurso: (topeMs: number) => boolean;
 }) {
   const datos = useDatos();
   const cliente = useQueryClient();
@@ -32,9 +48,27 @@ function Inicio({
   const [porConfirmar, setPorConfirmar] = useState(enlace);
   // Se borra todo lo consultado por la cuenta que sale (en un equipo compartido no debe verlo quien entre después)
   const olvidarConsultas = () => cliente.removeQueries({ predicate: q => q.queryKey[0] !== 'perfil' });
+  // Inactividad: por qué se cerró la sesión, y qué pasaba al abrir la página. Al reabrir el navegador con una sesión
+  // que ya pasó el límite se cierra ANTES de pedir ningún dato. Quien llega por el enlace del correo acaba de entrar.
+  const [cierre, setCierre] = useState('');
+  const [apertura] = useState(() => ({
+    llega: llegadaClave,
+    vencida: !demo && !llegadaClave && actividadVencida()
+  }));
   const perfil = useQuery({
     queryKey: ['perfil'],
     queryFn: async () => {
+      if (apertura.vencida) {
+        apertura.vencida = false;
+        await datos.auth.salir('local').catch(() => undefined);
+        olvidarActividad();
+        setCierre(CIERRE_INACTIVIDAD);
+        return null;
+      }
+      if (apertura.llega) {
+        apertura.llega = false;
+        marcarActividad();
+      }
       const p = await datos.identidad.miPerfil();
       // La sesión también puede acabarse o cambiar de cuenta sin oprimir «Salir» (venció, o se hizo en otra pestaña)
       const antes = cliente.getQueryData<Perfil | null>(['perfil']);
@@ -81,6 +115,41 @@ function Inicio({
     await recargar();
   };
 
+  // Sin sesión no queda la hora de la última actividad: no debe afectar el próximo ingreso
+  const habia = useRef(false);
+  useEffect(() => {
+    if (habia.current && !usuario) olvidarActividad();
+    habia.current = !!usuario;
+  }, [usuario]);
+  const inactividad = useCierrePorInactividad({
+    // En la demostración no hay sesión real que proteger. Con un enlace del correo sin confirmar, la sesión se está por cambiar
+    activo: !!usuario && !demo && !porConfirmar,
+    enCurso,
+    alCerrar: async () => {
+      setCierre(CIERRE_INACTIVIDAD + (pedirClave ? CIERRE_CREANDO_CLAVE : ''));
+      // Solo esta sesión, no las de otros equipos de la persona. Se pasa al ingreso sin esperar al servidor ni volver a
+      // consultar el perfil: al despertar el equipo suele no haber red todavía, y la pantalla se quedaría a la vista.
+      const salida = datos.auth.salir('local').catch(() => undefined);
+      await cliente.cancelQueries({ queryKey: ['perfil'] });
+      cliente.setQueryData(['perfil'], null);
+      olvidarConsultas();
+      setPedirClave(false);
+      await salida;
+    }
+  });
+  const alIngresar = () => {
+    marcarActividad();
+    setCierre('');
+    void recargar();
+  };
+  // El aviso va DESPUÉS de la pantalla: así queda encima de cualquier ventana abierta
+  const conAviso = (pantalla: ReactNode) => (
+    <>
+      {pantalla}
+      <AvisoInactividad faltan={inactividad.faltan} seguir={inactividad.seguir} salir={() => void salir()} />
+    </>
+  );
+
   // Enlace protegido del correo: se usa solo cuando la persona oprime «Continuar»
   if (porConfirmar)
     return (
@@ -94,6 +163,8 @@ function Inicio({
           } catch {
             // sin historial: no importa
           }
+          marcarActividad();
+          setCierre('');
           setPedirClave(true);
           setPorConfirmar(null);
           await recargar();
@@ -101,9 +172,10 @@ function Inicio({
       />
     );
   if (perfil.isPending) return <p className="cargando">Cargando…</p>;
-  if (!perfil.data) return <PantallaIngreso alIngresar={recargar} demo={demo} appPrueba={appPrueba} />;
+  if (!perfil.data)
+    return <PantallaIngreso alIngresar={alIngresar} demo={demo} appPrueba={appPrueba} cierre={cierre} />;
   if (pedirClave)
-    return (
+    return conAviso(
       <DefinirClave
         alGuardar={() => {
           setPedirClave(false);
@@ -115,7 +187,7 @@ function Inicio({
   // Si no se puede consultar, se deja entrar (la 2.x tampoco bloquea ante un error de esta consulta)
   if (exigencia === 'obligatoria' && verificacion.isPending) return <p className="cargando">Cargando…</p>;
   if (exigencia === 'obligatoria' && verificacion.data === false)
-    return (
+    return conAviso(
       <ActivarVerificacion
         alActivar={() => {
           avisar('Verificación en dos pasos activada. Desde ahora se pedirá el código al ingresar.', 'ok');
@@ -124,7 +196,7 @@ function Inicio({
         alSalir={salir}
       />
     );
-  return <Marco key={perfil.data.id} perfil={perfil.data} alSalir={salir} demo={demo} />;
+  return conAviso(<Marco key={perfil.data.id} perfil={perfil.data} alSalir={salir} demo={demo} />);
 }
 
 export function App({
@@ -146,13 +218,20 @@ export function App({
   /** Solo en la app real: dirección de la app de prueba, adonde se lleva a quien escriba una cuenta de prueba. */
   appPrueba?: string;
 }) {
+  const vigilados = useMemo(() => vigilarCargas(datos), [datos]);
   return (
-    <ContextoDatos.Provider value={datos}>
+    <ContextoDatos.Provider value={vigilados.datos}>
       <QueryClientProvider client={cliente}>
         <ProveedorAvisos>
           <LimiteErrores>
             <HashRouter>
-              <Inicio llegadaClave={llegadaClave} demo={demo} enlace={enlace} appPrueba={appPrueba} />
+              <Inicio
+                llegadaClave={llegadaClave}
+                demo={demo}
+                enlace={enlace}
+                appPrueba={appPrueba}
+                enCurso={vigilados.enCurso}
+              />
             </HashRouter>
           </LimiteErrores>
         </ProveedorAvisos>

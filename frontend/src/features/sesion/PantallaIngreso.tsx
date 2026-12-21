@@ -30,12 +30,15 @@ const correoQueLlega = () => {
 export function PantallaIngreso({
   alIngresar,
   demo = false,
-  appPrueba
+  appPrueba,
+  cierre = ''
 }: {
   alIngresar: () => void;
   demo?: boolean;
   /** Solo en la app real: quien escriba una cuenta de prueba pasa a esta dirección (la app de prueba). */
   appPrueba?: string;
+  /** Por qué se cerró la sesión anterior (inactividad). Queda a la vista hasta que la persona ingrese. */
+  cierre?: string;
 }) {
   const { auth } = useDatos();
   const [paso, setPaso] = useState<'clave' | 'codigo'>('clave');
@@ -103,6 +106,11 @@ export function PantallaIngreso({
             : 'Alcaldía de Santiago de Cali · Acceso institucional'
         }
       >
+        {cierre && (
+          <div className="pm-note y" role="status" style={{ marginBottom: 14 }}>
+            {cierre}
+          </div>
+        )}
         {demo && paso === 'clave' && (
           <div className="pm-note y" role="note" aria-label="Usuarios de prueba" style={{ marginBottom: 14 }}>
             <b>Elija un usuario de prueba</b> (contraseña <b className="mono">demo</b>):

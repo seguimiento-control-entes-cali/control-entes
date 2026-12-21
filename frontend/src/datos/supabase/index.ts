@@ -62,6 +62,39 @@ export function crearClienteSupabase(url: string, clave: string): ClienteSupabas
 }
 
 /**
+ * Cierra solo la sesión de este equipo, aunque no haya conexión. No basta con signOut({ scope: 'local' }): si el token ya
+ * venció (equipo suspendido o navegador reabierto), supabase-js intenta renovarlo hasta 30 s y, sin red, devuelve el
+ * error y deja la sesión guardada (auth-js 2.118.0, _signOut y __loadSession). Aquí se borra primero del navegador (una
+ * renovación en curso se descarta sola: _callRefreshToken comprueba que la sesión guardada siga siendo la misma) y
+ * después se le avisa al servidor, sin esperarlo. Con el token vencido el servidor no acepta el aviso: la sesión queda
+ * allá sin uso, porque nadie conserva su token de renovación.
+ */
+async function salirDeEsteEquipo(sb: ClienteSupabase): Promise<void> {
+  const clave = (sb.auth as unknown as { storageKey?: string }).storageKey;
+  let guardada: string | null = null;
+  try {
+    const almacen = localStorage;
+    guardada = clave ? almacen.getItem(clave) : null;
+    if (clave && guardada) {
+      almacen.removeItem(clave);
+      almacen.removeItem(clave + '-user');
+    }
+  } catch {
+    // sin localStorage, supabase-js guarda la sesión en memoria: se usa su propio cierre
+  }
+  if (!guardada) {
+    await sb.auth.signOut({ scope: 'local' });
+    return;
+  }
+  try {
+    const token = (JSON.parse(guardada) as { access_token?: string }).access_token;
+    if (token) void sb.auth.admin.signOut(token, 'local').catch(() => undefined);
+  } catch {
+    // lo guardado no se podía leer: ya está borrado
+  }
+}
+
+/**
  * Token de acceso de la sesión actual, para el backend (B-50, CONVIVENCIA §4.2.3: el ingreso lo sigue haciendo
  * supabase-js y el backend recibe el mismo token). null si no hay sesión.
  */
@@ -386,7 +419,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return s;
       },
       sesionActual: sesion,
-      async salir() {
+      async salir(alcance) {
+        if (alcance === 'local') return salirDeEsteEquipo(sb);
         await sb.auth.signOut();
       },
       async recuperarClave(correo, volverA) {
