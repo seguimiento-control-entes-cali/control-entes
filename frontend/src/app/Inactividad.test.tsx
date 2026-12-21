@@ -268,6 +268,14 @@ describe('almacenamiento del navegador y corrección de la hora', () => {
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 
+  it('si la hora se atrasa, la actividad se sigue escribiendo para las otras pestañas', async () => {
+    render(<Prueba alCerrar={vi.fn()} />);
+    await avanzar(MIN);
+    suspender(-36 * MIN);
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(marca()).toBe(String(Date.now()));
+  });
+
   it.each([
     ['se adelanta 36 minutos', 36, 1],
     ['se adelanta 10 minutos', 10, 0],
@@ -506,6 +514,8 @@ describe('en la aplicación', () => {
     const enAviso = () => screen.getByRole('dialog', { name: AVISO }).contains(document.activeElement);
     expect(enAviso()).toBe(true);
     await avanzar(5000);
+    // El último de la página es el que se dibuja encima (las ventanas comparten el mismo z-index)
+    expect(screen.getAllByRole('dialog').at(-1)).toBe(screen.getByRole('dialog', { name: AVISO }));
     expect(enAviso()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Seguir conectado' }));
     expect(document.activeElement).toBe(casilla);
@@ -542,6 +552,17 @@ describe('en la aplicación', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /salir|cerrar sesión/i })[0] as HTMLElement);
     await correo();
     expect(marca()).toBe(real);
+  });
+
+  it('una hora vieja que haya quedado guardada no cierra a quien acaba de ingresar', async () => {
+    const { datos, salir } = await preparar(false);
+    montar(datos);
+    await correo();
+    localStorage.setItem(CLAVE_ACTIVIDAD, String(Date.now() - 60 * MIN));
+    await ingresar();
+    await avanzar(3000);
+    await menu();
+    expect(salir).not.toHaveBeenCalled();
   });
 
   it('con la contraseña aceptada y el código por escribir, las otras pestañas ya saben que hay alguien', async () => {

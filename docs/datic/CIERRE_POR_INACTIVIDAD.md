@@ -10,8 +10,11 @@ Aprobado por la responsable de la aplicación el 20-dic-2026. Código: `frontend
   volver a autenticar tras 30 minutos de inactividad; OWASP (*Session Management Cheat Sheet*) da de 15 a 30 minutos para
   aplicaciones de bajo riesgo y de 2 a 5 para las de alto valor. Se toma el tope porque aquí se trabaja leyendo expedientes en papel o en PDF.
 - **Aviso:** «¿Sigue ahí?» con cuenta regresiva, «Seguir conectado» y «Cerrar sesión». Queda encima de cualquier ventana
-  abierta y cambia el título de la pestaña. Mover el ratón no lo quita: decide la persona con los botones (o Escape).
+  abierta y cambia el título de la pestaña. Mover el ratón no lo quita: decide la persona con los botones (o Escape). Al
+  quitarlo, el cursor vuelve a la casilla donde se escribía.
 - **Varias pestañas:** comparten la hora de la última actividad por `localStorage` (`ce_ultima_actividad`, solo un número).
+  También se anota al aceptar la contraseña, para que otra pestaña no borre la sesión mientras se escribe el código.
+- **Almacenamiento bloqueado o lleno:** nadie queda por fuera; cuenta solo la actividad de cada pestaña.
 - **Equipo suspendido o navegador reabierto:** si ya pasó el límite, la sesión se cierra antes de pedir datos. El primer
   movimiento del ratón al despertar no la revive.
 - **Archivos en curso:** subir un PDF, cargar el Excel, importar un plan o descargar archivos cuenta como actividad (cada
@@ -20,7 +23,7 @@ Aprobado por la responsable de la aplicación el 20-dic-2026. Código: `frontend
   al servidor. Si el token ya había vencido, el servidor no acepta el aviso: la sesión queda registrada allá, pero su token
   de renovación ya no existe en el equipo.
 - **Mensaje:** la pantalla de ingreso explica por qué se cerró, y el mensaje sigue ahí cuando la persona vuelve.
-- **No aplica** en el modo demo ni mientras un enlace de invitación o recuperación está por confirmar.
+- **No aplica** en el modo demo (que tampoco toca la hora de la app real, aunque comparten navegador) ni mientras un enlace de invitación o recuperación está por confirmar.
 
 ## ¿Pudo la inactividad causar el «Cargando…» del PR #168?
 
@@ -53,4 +56,6 @@ Nada de la CSP está en este cambio.
 - Si el reloj del equipo se adelanta de golpe 30 minutos o más (corrección de la hora), la app no lo distingue de una suspensión y
   cierra la sesión. Si se atrasa, el plazo empieza a contar de nuevo.
 - Leer más de 30 minutos un PDF en otra pestaña cuenta como inactividad: la app solo ve su propia pestaña.
+- Abrir la página con una dirección que termine en `type=recovery` o `type=invite` cuenta como llegada desde el correo y no revisa
+  el plazo. Quien tenga el equipo a la mano también podría borrar la hora guardada: esto protege del descuido, no de un ataque.
 - Es un control del navegador. Un límite de duración en el servidor es configuración de Supabase Auth y se define con DATIC.
