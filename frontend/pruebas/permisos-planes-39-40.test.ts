@@ -203,7 +203,12 @@ describe('la demostración aplica las mismas reglas que la base', () => {
       /^Hallazgos sin acciones: 1\.$/
     );
     // pasar por «cerrado» no es un atajo
-    await d.planes.guardar('plan', { estado: 'cerrado' }, p.id);
+    // (script 60: cerrar pide el motivo escrito)
+    await d.planes.guardar(
+      'plan',
+      { estado: 'cerrado', cierre_motivo: 'Cierre de prueba con motivo escrito' },
+      p.id
+    );
     await expect(d.planes.guardar('plan', { estado: 'en_ejecucion' }, p.id)).rejects.toThrow(
       /^Hallazgos sin acciones: 1\.$/
     );

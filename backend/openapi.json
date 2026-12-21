@@ -1855,6 +1855,10 @@
           "v51": {
             "title": "V51",
             "type": "boolean"
+          },
+          "v60": {
+            "title": "V60",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1869,6 +1873,7 @@
           "v31",
           "v43",
           "v51",
+          "v60",
           "prorrogas",
           "informes",
           "documentos"
@@ -2155,6 +2160,28 @@
             "title": "Eliminado Por",
             "type": "string"
           },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "motivo_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Por"
+          },
           "plan_id": {
             "title": "Plan Id",
             "type": "string"
@@ -2176,7 +2203,9 @@
           "descripcion",
           "eliminado_por",
           "eliminado_at",
-          "dependientes"
+          "dependientes",
+          "motivo",
+          "motivo_por"
         ],
         "title": "ElementoPapeleraRespuesta",
         "type": "object"
@@ -3645,6 +3674,22 @@
         "title": "MensajeRespuesta",
         "type": "object"
       },
+      "MotivoEliminacion": {
+        "additionalProperties": false,
+        "description": "Script 60: cuerpo de ``POST …/eliminacion`` (``eliminar(tipo, id, motivo)`` de la 3.0). La base exige 10 a 1000\ncaracteres sin contar espacios al inicio y al final (``pm_eliminar_con_motivo``); aquí solo el tope de largo.",
+        "properties": {
+          "motivo": {
+            "maxLength": 1000,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "MotivoEliminacion",
+        "type": "object"
+      },
       "NotificacionEntrada": {
         "additionalProperties": false,
         "description": "``Omit<Notificacion, 'ts' | 'usuario'>`` (``contratos/index.ts:211``).",
@@ -3999,6 +4044,18 @@
         "additionalProperties": false,
         "description": "``VentanaPlan`` al editar, ``Evaluacion.tsx:120``, ``Oficio.tsx:60`` y ``Oficio.tsx:136-140``.",
         "properties": {
+          "cierre_motivo": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Motivo"
+          },
           "contraloria": {
             "anyOf": [
               {
@@ -4716,6 +4773,50 @@
         "additionalProperties": false,
         "description": "Fila de ``public.pm_planes`` con TODAS sus columnas (como ``select *`` de la 3.0).",
         "properties": {
+          "cierre_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre At"
+          },
+          "cierre_motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Motivo"
+          },
+          "cierre_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Por"
+          },
+          "cierre_por_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cierre Por Email"
+          },
           "contraloria": {
             "title": "Contraloria",
             "type": "string"
@@ -4931,6 +5032,10 @@
           }
         },
         "required": [
+          "cierre_at",
+          "cierre_motivo",
+          "cierre_por",
+          "cierre_por_email",
           "contraloria",
           "created_at",
           "created_by",
@@ -8585,6 +8690,71 @@
         "x-tope-cuerpo-mensaje": "El PDF supera 10 MB"
       }
     },
+    "/api/v1/planes/acciones/{accion_id}/eliminacion": {
+      "post": {
+        "operationId": "eliminar_accion_con_motivo_api_v1_planes_acciones__accion_id__eliminacion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Accion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotivoEliminacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Elimina una acción con motivo (script 60; admin, secretario, enlace; la base decide)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
     "/api/v1/planes/archivos/contenido": {
       "post": {
         "operationId": "descargar_archivo_api_v1_planes_archivos_contenido_post",
@@ -9262,6 +9432,71 @@
           }
         ],
         "summary": "Actualiza un hallazgo (admin, control interno, secretario, enlace; la base decide qué columnas)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/hallazgos/{hallazgo_id}/eliminacion": {
+      "post": {
+        "operationId": "eliminar_hallazgo_con_motivo_api_v1_planes_hallazgos__hallazgo_id__eliminacion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hallazgo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hallazgo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotivoEliminacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Elimina un hallazgo con sus acciones y con motivo (script 60; admin, control interno)",
         "tags": [
           "planes"
         ]
@@ -10275,6 +10510,71 @@
           }
         ],
         "summary": "Actualiza un plan (admin, control interno)",
+        "tags": [
+          "planes"
+        ]
+      }
+    },
+    "/api/v1/planes/{plan_id}/eliminacion": {
+      "post": {
+        "operationId": "eliminar_plan_con_motivo_api_v1_planes__plan_id__eliminacion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MotivoEliminacion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Elimina un plan completo con motivo (script 60; admin, control interno)",
         "tags": [
           "planes"
         ]

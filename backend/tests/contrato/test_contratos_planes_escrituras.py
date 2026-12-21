@@ -89,8 +89,9 @@ def test_cada_columna_aceptada_la_escribe_alguna_pantalla_de_la_3_0(tipo: Tipo) 
 def test_el_contrato_de_la_3_0_tiene_guardar_eliminar_y_eliminar_plan() -> None:
     fuente = CONTRATOS.read_text(encoding="utf-8")
     assert "tipo: 'plan' | 'hall' | 'acc' | 'pror' | 'inf' | 'tras'" in fuente
-    assert "eliminar(tipo: 'hall' | 'acc' | 'tras', id: string): Promise<void>;" in fuente
-    assert "eliminarPlan(id: string): Promise<void>;" in fuente
+    # Script 60: el motivo de la eliminación (opcional en el tipo: el traslado no lo lleva)
+    assert "eliminar(tipo: 'hall' | 'acc' | 'tras', id: string, motivo?: string): Promise<void>;" in fuente
+    assert "eliminarPlan(id: string, motivo?: string): Promise<void>;" in fuente
 
 
 def test_rutas_de_escritura_en_openapi() -> None:

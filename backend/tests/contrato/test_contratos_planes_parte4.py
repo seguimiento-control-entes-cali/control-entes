@@ -168,7 +168,7 @@ def _devuelve(funcion: str) -> list[tuple[str, str]]:
 @pytest.mark.parametrize(
     ("funcion", "columnas", "respuesta"),
     [
-        ("pm_papelera", COLUMNAS_PAPELERA, ElementoPapeleraRespuesta),
+        ("pm_papelera_con_motivo", COLUMNAS_PAPELERA, ElementoPapeleraRespuesta),  # script 60
         ("pm_buscar_informe", COLUMNAS_BUSCAR_INFORME, InformeEncontrado),
     ],
 )

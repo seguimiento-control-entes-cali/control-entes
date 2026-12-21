@@ -19,6 +19,7 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
   acción no trae calificación, se usa ``_SQL_ACTUALIZAR_ACCION_SIN_CALIFICACION``, que no nombra esas columnas (como
   la 3.0; corrección del validador de B-36 p2);
 * borrar: ``delete ... returning id``; el plan, con la RPC ``pm_eliminar_plan`` (19:151-166; la 3.0, index.ts:649-652);
+  con motivo (script 60), la RPC ``pm_eliminar_con_motivo`` para plan, hallazgo y acción;
 * si ``update``/``delete`` no tocó ninguna fila, en la MISMA transacción se mira si el usuario la ve (``exists``): si la
   ve, la política de escritura se lo negó (403); si no, no existe para él (404). La 3.0 en ese caso no avisa nada
   (PostgREST responde éxito con 0 filas): ver «diferencias» en ``docs/backend/B36_PLANES.md`` §2.
@@ -53,6 +54,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     Resultado,
     Tipo,
     TipoBorrable,
+    TipoConMotivo,
     columnas_al_actualizar,
 )
 from control_entes.shared.errores import DatosRechazados, SinPermiso
@@ -90,7 +92,8 @@ _SQL_ACTUALIZAR_PLAN: Final = (
     "$23::numeric else p.puntaje_cgsc end, eval_cgsc_fecha = case when 'eval_cgsc_fecha' = any($1::text[]) then "
     "$24::date else p.eval_cgsc_fecha end, suscrito_nombre = case when 'suscrito_nombre' = any($1::text[]) then "
     "$25::text else p.suscrito_nombre end, suscrito_cargo = case when 'suscrito_cargo' = any($1::text[]) then "
-    "$26::text else p.suscrito_cargo end where p.id = $27 returning p.id"
+    "$26::text else p.suscrito_cargo end, cierre_motivo = case when 'cierre_motivo' = any($1::text[]) then "
+    "$27::text else p.cierre_motivo end where p.id = $28 returning p.id"
 )
 _SQL_VISIBLE_PLAN: Final = "select exists (select 1 from public.pm_planes p where p.id = $1) as visible"
 _SQL_CREAR_HALLAZGO: Final = (
@@ -187,6 +190,9 @@ _SQL_ACTUALIZAR_TRASLADO: Final = (
 _SQL_BORRAR_TRASLADO: Final = "delete from public.pm_traslados t where t.id = $1 returning t.id"
 _SQL_VISIBLE_TRASLADO: Final = "select exists (select 1 from public.pm_traslados t where t.id = $1) as visible"
 _SQL_ELIMINAR_PLAN: Final = "select public.pm_eliminar_plan($1)"
+# Script 60: eliminar con motivo (plan, hallazgo o acción); la función valida el motivo (10 a 1000 caracteres)
+_SQL_ELIMINAR_CON_MOTIVO: Final = "select public.pm_eliminar_con_motivo($1::text, $2::uuid, $3::text)"
+_NO_SE_ELIMINO: Final = "No se eliminó:"
 
 
 # La guarda de la base (13:130) no ve un hallazgo ajeno y responde como si el plan no cuadrara: se dice con claridad
@@ -305,4 +311,20 @@ class RepositorioEscrituraPlanesBd:
                 if not await _visible(bd, "plan", registro):
                     return "no_visible"
                 await bd.execute(_SQL_ELIMINAR_PLAN, registro)
+        return "hecho"
+
+    async def eliminar_con_motivo(self, tipo: TipoConMotivo, registro_id: str, motivo: str) -> Resultado:
+        """Script 60: RPC ``pm_eliminar_con_motivo`` (el motivo queda en ``pm_motivos`` y en ``audit_log``). Antes se
+        mira si el usuario ve el registro (404 si no); si lo ve y la base no lo deja borrar, 403 como ``eliminar``."""
+        registro = UUID(registro_id)
+        try:
+            with errores_de_planes():
+                async with self._transacciones.abrir() as bd:
+                    if not await _visible(bd, tipo, registro):
+                        return "no_visible"
+                    await bd.execute(_SQL_ELIMINAR_CON_MOTIVO, tipo, registro, motivo)
+        except DatosRechazados as exc:
+            if str(exc).startswith(_NO_SE_ELIMINO):
+                return "sin_permiso"
+            raise
         return "hecho"

@@ -96,7 +96,7 @@ const V3 = {
   const enGen = [...gen.slice(gen.indexOf('const TABLAS'), gen.indexOf('];', gen.indexOf('const TABLAS'))).matchAll(/'(\w+)'/g)].map(m => m[1]);
   // AD-43: TODA tabla de la base (huella_esquema.json, calculada de los scripts) está en la copia o en esta lista de
   // exclusiones con su razón. Una tabla nueva sin ninguna de las dos hace fallar esta prueba.
-  const EXCLUIDAS = {}; // tabla: 'razón'. Hoy ninguna: la copia lleva todas las tablas de public.
+  const EXCLUIDAS = {}; // tabla: 'razón' (hoy ninguna: pm_motivos del 60 entra en la copia con el mismo 60)
   const huella = JSON.parse(fs.readFileSync(path.join(DIR, 'huella_esquema.json'), 'utf8'));
   const deLaBase = huella.tablas.map(t => t.tabla);
   const sinCopia = (tablas, copia, excluidas) => tablas.filter(t => !copia.includes(t) && !(t in excluidas));

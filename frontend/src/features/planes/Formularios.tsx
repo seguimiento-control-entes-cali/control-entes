@@ -17,6 +17,9 @@ import {
   TEXTO_CALIFICACION,
   calificacionAccion,
   columnasInstaladas,
+  errorMotivo,
+  MOTIVO_MAX,
+  MOTIVO_MIN,
   fechaPlan,
   llave,
   masMeses,
@@ -173,8 +176,11 @@ export function VentanaPlan({
     observaciones: e.observaciones ?? '',
     // Script 43: quién firmó el plan (solo se envía si el 43 está instalado: columnasInstaladas)
     suscrito_nombre: e.suscrito_nombre ?? '',
-    suscrito_cargo: e.suscrito_cargo ?? ''
+    suscrito_cargo: e.suscrito_cargo ?? '',
+    // Script 60: por qué se cierra (solo se escribe y se envía al pasar a «Cerrado»)
+    cierre_motivo: ''
   });
+  const cierra = f.estado === 'cerrado' && (!p || p.estado !== 'cerrado');
   const [ocupado, setOcupado] = useState(false);
   // H1: toda ENTRADA a «En ejecución» (al crear, desde formulación o desde cerrado) pide los mismos requisitos que
   // «Registrar la suscripción»; si falta alguno, la opción no se ofrece y se explica por qué (la base también lo niega).
@@ -198,6 +204,12 @@ export function VentanaPlan({
     o.fecha_informe = o.fecha_informe || null;
     // pmSavePlan: las columnas de los scripts 19 y 20 solo se envían si están instalados
     o.requerimiento_id = o.requerimiento_id || null;
+    // Script 60: el motivo solo viaja al cerrar; quién y cuándo los anota la base
+    if (!cierra) delete o.cierre_motivo;
+    else if (d.v60) {
+      const errM = errorMotivo(String(o.cierre_motivo));
+      if (errM) return avisar(errM.replace('el motivo', 'el motivo del cierre'), 'error');
+    }
     columnasInstaladas(o, d);
     // Script 43: un plan nuevo nace en formulación (regla H1); quién firmó se registra al entrar a ejecución, no al crearlo
     if (!p) {
@@ -344,6 +356,24 @@ export function VentanaPlan({
           </select>
         </Campo>
       </div>
+      {cierra && d.v60 && (
+        <Campo
+          id="pmPCierre"
+          label="Motivo del cierre *"
+          hint={`Mínimo ${MOTIVO_MIN} caracteres. Queda en la auditoría con su nombre y la fecha, y se ve en el plan.`}
+        >
+          <textarea
+            id="pmPCierre"
+            rows={3}
+            required
+            aria-required="true"
+            maxLength={MOTIVO_MAX}
+            placeholder="Ej.: se cumplieron todas las acciones y la Contraloría lo dio por cerrado"
+            value={f.cierre_motivo}
+            onChange={cambiar('cierre_motivo')}
+          />
+        </Campo>
+      )}
       {p && entraAEjecucion && bloqueosEjecucion.length > 0 && (
         <div className="pm-note r" style={{ marginBottom: 8 }}>
           <b>Para pasar a «En ejecución» antes:</b>

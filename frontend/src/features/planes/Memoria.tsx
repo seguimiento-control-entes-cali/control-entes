@@ -324,6 +324,7 @@ export function VentanaPapelera({
                 <th>Tipo</th>
                 <th>Elemento</th>
                 <th>Eliminado</th>
+                <th>Motivo</th>
                 <th>Incluye</th>
                 <th />
               </tr>
@@ -334,6 +335,17 @@ export function VentanaPapelera({
                   <td>{TIPOS_PAPELERA[x.tabla] || x.tabla}</td>
                   <td className="asunto">{textoCorto(x.descripcion || '', 140)}</td>
                   <td>{formatoFechaHora(x.eliminado_at)}</td>
+                  {/* Script 60: por qué se eliminó y quién lo escribió (vacío en lo eliminado antes del 60) */}
+                  <td className="asunto">
+                    {x.motivo ? (
+                      <>
+                        {textoCorto(x.motivo, 200)}
+                        {x.motivo_por && <div className="muted">{x.motivo_por}</div>}
+                      </>
+                    ) : (
+                      <span className="muted">Sin motivo registrado</span>
+                    )}
+                  </td>
                   <td className="mono">{x.dependientes ? x.dependientes + ' registros' : '—'}</td>
                   <td>
                     <button

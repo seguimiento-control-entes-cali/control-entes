@@ -74,8 +74,8 @@ _SQL_ACTUALIZAR_INFORME: Final = (
 _SQL_VISIBLE_INFORME: Final = "select exists (select 1 from public.pm_informes_avance i where i.id = $1) as visible"
 _SQL_IMPORTAR: Final = "select public.pm_importar($1::jsonb)"
 _SQL_PAPELERA: Final = (
-    "select audit_id, tabla, registro_id, plan_id, descripcion, eliminado_por, eliminado_at, dependientes from "
-    "public.pm_papelera()"
+    "select audit_id, tabla, registro_id, plan_id, descripcion, eliminado_por, eliminado_at, dependientes, motivo, "
+    "motivo_por from public.pm_papelera_con_motivo()"
 )
 _SQL_RESTAURAR: Final = "select public.pm_restaurar($1::bigint)"
 _SQL_RESOLVER_PRORROGA: Final = "select public.pm_resolver_prorroga($1::uuid, $2::text, $3::text, $4::date)"

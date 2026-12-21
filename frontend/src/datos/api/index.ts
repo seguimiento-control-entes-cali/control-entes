@@ -327,11 +327,19 @@ export function datosApi(c: ClienteApi): DatosApi {
           : await c.pedir<{ id: string }>('POST', ruta, { json: datos });
         return String(r.id);
       },
-      async eliminar(tipo, n) {
-        await c.pedir('DELETE', RUTA_PLANES[tipo] + '/' + id(n), { respuesta: 'nada' });
+      async eliminar(tipo, n, motivo) {
+        // Script 60: con motivo, POST …/eliminacion (el motivo va en el cuerpo, nunca en la dirección)
+        if (motivo !== undefined && tipo !== 'tras')
+          await c.pedir('POST', RUTA_PLANES[tipo] + '/' + id(n) + '/eliminacion', {
+            json: { motivo },
+            respuesta: 'nada'
+          });
+        else await c.pedir('DELETE', RUTA_PLANES[tipo] + '/' + id(n), { respuesta: 'nada' });
       },
-      async eliminarPlan(n) {
-        await c.pedir('DELETE', '/planes/' + id(n), { respuesta: 'nada' });
+      async eliminarPlan(n, motivo) {
+        if (motivo !== undefined)
+          await c.pedir('POST', '/planes/' + id(n) + '/eliminacion', { json: { motivo }, respuesta: 'nada' });
+        else await c.pedir('DELETE', '/planes/' + id(n), { respuesta: 'nada' });
       },
       async reportar(a, o, archivo) {
         const r = await c.pedir<{ hash: string | null; id: string }>(

@@ -208,11 +208,20 @@ export function errorPlanes(error: { message: string }): ErrorDatos {
       'sin_permiso',
       'No se guardó la acción: no tiene permiso para agregarla a ese hallazgo, porque es de otra dependencia o no pertenece a este plan.'
     );
+  // Script 60: pm_eliminar_con_motivo no borró nada (no existe o la RLS no deja): el mismo aviso que el DELETE de siempre
+  if (/^No se eliminó: el registro no existe o su rol no puede eliminarlo/.test(error.message))
+    return new ErrorDatos(
+      'sin_permiso',
+      'No se eliminó: el registro ya no existe o no tiene permiso para cambiarlo. Actualice la página y revise.'
+    );
   if (/pm_acciones_fechas_ok/.test(error.message))
     return new ErrorDatos('otro', 'La fecha de terminación no puede ser anterior a la de inicio');
   return errorRequerimiento(error);
 }
 
+/** La base todavía no tiene una función nueva (script sin instalar): PGRST202 de la API o 42883 de PostgreSQL. */
+const esFuncionFaltante = (e: { code?: string; message?: string }) =>
+  e.code === 'PGRST202' || e.code === '42883' || /Could not find the function/i.test(e.message ?? '');
 /** La base todavía no tiene una columna nueva (script sin instalar): 42703 de PostgreSQL o PGRST204 de la API. */
 export const faltaColumna = (e: { code?: string; message?: string }) =>
   e.code === '42703' ||
@@ -805,6 +814,8 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const v43 = !(await sb.from('pm_planes').select('suscrito_nombre').limit(1)).error;
         // Script 51 (suscripción de un PM_01 con las dos firmas y el plan firmado): si falta, se registra como con el 43
         const v51 = v43 && !(await sb.from('pm_planes').select('plan_firmado_doc_id').limit(1)).error;
+        // Script 60 (motivo para cerrar y eliminar): si falta, se cierra y se elimina como antes
+        const v60 = !(await sb.from('pm_planes').select('cierre_motivo').limit(1)).error;
         return {
           planes,
           hallazgos,
@@ -817,6 +828,7 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           v31,
           v43,
           v51,
+          v60,
           prorrogas,
           informes,
           documentos
@@ -849,12 +861,25 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         if (error) throw errorPlanes(error);
         return String((data as { id: string }).id);
       },
-      async eliminar(tipo, id) {
+      async eliminar(tipo, id, motivo) {
+        // Script 60: con motivo, una sola función que borra con los permisos de la persona y anota el porqué
+        if (motivo !== undefined && tipo !== 'tras') {
+          const { error } = await sb.rpc('pm_eliminar_con_motivo', {
+            p_tipo: tipo,
+            p_id: id,
+            p_motivo: motivo
+          });
+          if (error) throw errorPlanes(error);
+          return;
+        }
         const r = await sb.from(TABLA_PLANES[tipo]).delete().eq('id', id).select('id');
         exigirFila(r, errorPlanes, 'eliminó');
       },
-      async eliminarPlan(id) {
-        const { error } = await sb.rpc('pm_eliminar_plan', { p_id: id });
+      async eliminarPlan(id, motivo) {
+        const { error } =
+          motivo !== undefined
+            ? await sb.rpc('pm_eliminar_con_motivo', { p_tipo: 'plan', p_id: id, p_motivo: motivo })
+            : await sb.rpc('pm_eliminar_plan', { p_id: id });
         if (error) throw errorPlanes(error);
       },
       // pmReportar de la 2.x: el PDF va a soportes/pm/<plan>/<acción>_<hora>.pdf; si el registro falla, se borra
@@ -1117,7 +1142,9 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         return error || !data ? null : data.arrayBuffer();
       },
       async papelera() {
-        const { data, error } = await sb.rpc('pm_papelera' as never);
+        // Script 60: con el motivo de cada eliminación; sin el 60, la papelera de siempre
+        let { data, error } = await sb.rpc('pm_papelera_con_motivo' as never);
+        if (error && esFuncionFaltante(error)) ({ data, error } = await sb.rpc('pm_papelera' as never));
         if (error) throw errorPlanes(error);
         return ((data as unknown as ElementoPapelera[]) ?? []).map(x => ({
           ...x,
