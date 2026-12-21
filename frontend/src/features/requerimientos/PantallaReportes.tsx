@@ -1,14 +1,21 @@
 // Reportes y exportación (2.x: vReportes y exportCsv de src/js/08-vistas-catalogos-y-seguridad.js, y la acción print
 // de 18-acciones.js). Solo supervisión la tiene en el menú. Mismo HTML y clases (toolbar, card, tbl).
+import { useState } from 'react';
 import { archivoCsvRequerimientos, consolidado, filasCsvRequerimientos } from '../../dominio/requerimientos';
 import { descargarCsv } from '../../shared/lib';
-import { Aviso, Icono } from '../../shared/ui';
+import { Aviso, Icono, useAvisos } from '../../shared/ui';
+import { descargarExcel } from '../configuracion/descargar-excel';
 import { useRequerimientosVivos } from './comun';
+
+/** Columnas de fecha del CSV de requerimientos (filasCsvRequerimientos): en Excel van como fecha de verdad. */
+export const FECHAS_REQUERIMIENTOS = ['Radicación', 'Límite', 'Fecha cierre'] as const;
 
 const nf = (n: number) => n.toLocaleString('es-CO');
 
 export function PantallaReportes() {
   const { vigencia, vivos, cargando, error } = useRequerimientosVivos();
+  const avisar = useAvisos();
+  const [ocupado, setOcupado] = useState(false);
   if (cargando) return <p className="cargando">Cargando el consolidado…</p>;
   if (error) return <Aviso>No se pudieron cargar los requerimientos: {error.message}</Aviso>;
   const { k, pct, porEnte } = consolidado(vivos);
@@ -26,6 +33,26 @@ export function PantallaReportes() {
           onClick={() => descargarCsv(archivoCsvRequerimientos(vigencia), filasCsvRequerimientos(vivos))}
         >
           <Icono nombre="fa-file-csv" /> Exportar CSV
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={ocupado}
+          onClick={async () => {
+            setOcupado(true);
+            try {
+              await descargarExcel(archivoCsvRequerimientos(vigencia), filasCsvRequerimientos(vivos), {
+                hoja: `Requerimientos ${vigencia}`,
+                fechas: FECHAS_REQUERIMIENTOS
+              });
+            } catch (e) {
+              avisar('No se pudo armar el Excel: ' + (e instanceof Error ? e.message : String(e)), 'error');
+            } finally {
+              setOcupado(false);
+            }
+          }}
+        >
+          <Icono nombre="fa-file-excel" /> {ocupado ? 'Preparando…' : 'Exportar Excel'}
         </button>
       </div>
       <div className="card" style={{ marginBottom: 14 }}>

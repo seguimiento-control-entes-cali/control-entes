@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
-// Reportes y exportación en la demo: consolidado por ente, vigencia y exportación CSV.
+// Reportes y exportación en la demo: consolidado por ente, vigencia y exportación CSV y Excel (.xlsx con formato).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
+import { MIME_XLSX } from '../dominio/excel-descarga';
 import { anioActual } from '../dominio/vigencias';
+
+/** jsdom no trae Blob.arrayBuffer: se lee con FileReader. */
+const bytes = (b: Blob) =>
+  new Promise<ArrayBuffer>((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result as ArrayBuffer);
+    r.onerror = () => mal(r.error);
+    r.readAsArrayBuffer(b);
+  });
 
 afterEach(() => {
   cleanup();
@@ -45,5 +55,24 @@ describe('3.0 · Reportes y exportación (demo)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Exportar CSV/ }));
     expect(crear).toHaveBeenCalled();
     expect(nombre).toBe(`control_entes_${Y}.csv`);
+
+    // El mismo contenido en Excel: mismo nombre con .xlsx, tipo de hoja de cálculo y el archivo se puede abrir.
+    const csv = crear.mock.calls.at(-1)?.[0] as Blob;
+    fireEvent.click(screen.getByRole('button', { name: /Exportar Excel/ }));
+    await waitFor(() => expect(nombre).toBe(`control_entes_${Y}.xlsx`));
+    const xlsx = crear.mock.calls.at(-1)?.[0] as Blob;
+    expect(xlsx.type).toBe(MIME_XLSX);
+    const X = await import('xlsx');
+    const libro = X.read(new Uint8Array(await bytes(xlsx)), { type: 'array' });
+    const hoja = libro.Sheets[libro.SheetNames[0] ?? ''];
+    if (!hoja) throw new Error('el libro no trae hoja');
+    const filas = X.utils.sheet_to_json<unknown[]>(hoja, { header: 1 });
+    const lineasCsv = new TextDecoder()
+      .decode(await bytes(csv))
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split(/\r?\n/);
+    expect(filas.length).toBe(lineasCsv.length);
+    expect(libro.SheetNames[0]).toBe(`Requerimientos ${Y}`);
   });
 });
