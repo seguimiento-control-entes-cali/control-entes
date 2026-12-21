@@ -44,6 +44,7 @@ PRUEBAS.push('e2e-app-real.test.mjs'); // robot de la app real (E2E): guardas co
 PRUEBAS.push('e2e-con-backend.test.mjs'); // robot con el backend propio en el runner: demuestra por dónde pasaron los datos, guardas de la cadena y flujo apagado por defecto (sin red)
 PRUEBAS.push('e2e-supabase-local.test.mjs'); // robot contra una Supabase encendida en el runner: destino local solo 127.0.0.1, cortafuegos y flujo sin secretos (sin red)
 PRUEBAS.push('volumen-produccion-prueba.test.mjs'); // B-44 parte 3: carga y limpieza del volumen ficticio de producción en control-entes-prueba, con guardas contra producción (PGlite)
+PRUEBAS.push('ensayo-recuperacion.test.mjs'); // ensayo de recuperación en otro servidor: guardas, flujo solo a mano, cuentas desde la copia y archivos (servidor simulado, sin red)
 
 let fallas = 0;
 for (const TZ of ZONAS) {

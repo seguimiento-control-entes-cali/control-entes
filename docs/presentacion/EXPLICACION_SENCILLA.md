@@ -283,7 +283,7 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** la fotocopia del expediente guardada en otra oficina.
 - **Frase para decir:** «Hay una copia diaria a las 11 de la noche, se conservan 14, y una copia externa cifrada cada
   lunes en GitHub por 90 días. La restauración se probó en el proyecto de prueba con las huellas idénticas.»
-- **Límite honesto:** restaurar en otro servidor no se ha probado; las plantillas de oficio no tienen copia; las 14
+- **Límite honesto:** recuperar en otro servidor se ensayó solo con datos ficticios dentro de GitHub, no en un servidor real; las plantillas de oficio no tienen copia; las 14
   copias diarias viven en el mismo proyecto de Supabase y no van cifradas (el depósito es privado).
 
 ### RPO y RTO

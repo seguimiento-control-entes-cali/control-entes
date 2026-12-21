@@ -365,14 +365,16 @@ No hay archivo `.env.example` en la raíz del repositorio (la 2.6.2 se configura
 **Estado:** la restauración de datos se probó **dentro del mismo proyecto** (`docs/RESPALDOS.md`;
 `scripts/restaurar-respaldo.mjs`). El traslado **a otro servidor** (cuentas con sus mismos identificadores y luego los
 datos) está probado de punta a punta en PostgreSQL (PGlite) con datos ficticios, hacia un destino Supabase y hacia un
-servidor propio sin Supabase (§5.2); el ensayo contra un proyecto real se hace en el traslado con DATIC.
+servidor propio sin Supabase (§5.2). Además, un ensayo automático borra una Supabase y la recupera en otra vacía, con datos,
+cuentas y archivos ficticios, dentro de GitHub Actions (`docs/backend/ENSAYO_RECUPERACION.md`). El ensayo contra un proyecto real se hace
+en el traslado con DATIC.
 
 ### 5.1 Qué hay que trasladar y con qué
 
 | Qué                                                         | Herramienta del repositorio                                                                                                                                                                                                                                                                                 | Probado                                                                                                                                      | Fuente                                                                                            |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Datos de las 28 tablas (27 en producción, sin `pm_avisos`); `descargas` entra con el script 56 y la función `respaldo`, ya en producción (`LIMITACIONES_Y_PENDIENTES.md` L-60) | Copia formato 3 de la función `respaldo` → `node scripts/restaurar-respaldo.mjs <copia>` → `restaurar.sql` (una transacción; borra y vuelve a insertar; reajusta los contadores; compara conteos al final)                                                                                                  | Sí, en el **mismo** proyecto de prueba: huellas de datos y de auditoría idénticas antes y después                                            | `scripts/restaurar-respaldo.mjs`; `docs/datic/DOCUMENTO_DATIC.md`; `docs/RESPALDOS.md`            |
-| Archivos de `soportes` y `archivo`                          | ZIP de Configuración («Descargar archivos») o la copia externa → `node scripts/restaurar-archivos.mjs <carpeta> --url … ` (comprueba la huella SHA-256 de cada archivo antes de subirlo)                                                                                                                    | Por verificar (no hay registro de una restauración real de archivos)                                                                         | `scripts/restaurar-archivos.mjs`; `docs/RESPALDOS.md`                                             |
+| Archivos de `soportes` y `archivo`                          | ZIP de Configuración («Descargar archivos») o la copia externa → `node scripts/restaurar-archivos.mjs <carpeta> --url … ` (comprueba la huella SHA-256 de cada archivo antes de subirlo)                                                                                                                    | Sí, con 25 PDF ficticios en una Supabase nueva (`docs/backend/ENSAYO_RECUPERACION.md`); con archivos reales, por verificar                                                                         | `scripts/restaurar-archivos.mjs`; `docs/RESPALDOS.md`                                             |
 | Plantillas de oficio (`plantillas`)                         | **Ninguna**: no están en la copia de datos, ni en el ZIP, ni en la copia externa (solo `soportes` y `archivo`)                                                                                                                                                                                              | —                                                                                                                                            | `scripts/copia-externa.mjs`; `frontend/src/dominio/respaldo-archivos.ts`                          |
 | Cuentas de acceso (`auth.users`, identidades, factores MFA) | `scripts/trasladar-cuentas/`: `exportar.sql` (origen) → `armar-importar.mjs` → `importar.sql` (destino, **antes** de los datos) → `verificar.sql` (origen y destino). Conserva `uuid`, huella bcrypt de la contraseña y segundo factor (§5.2). La copia de datos no incluye contraseñas ni usuarios de Auth | Sí, en PostgreSQL (PGlite) con cuentas ficticias, hacia Supabase y hacia un servidor propio; contra un proyecto real: en el ensayo con DATIC | `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md` |
 | Copias antiguas del depósito `respaldos`                    | Ninguna específica (la copia externa solo toma la más reciente)                                                                                                                                                                                                                                             | —                                                                                                                                            | `scripts/copia-externa.mjs`                                                                       |
@@ -386,7 +388,8 @@ actuó y la auditoría guarda ese `uuid` como texto dentro de la huella SHA-256 
 (`supabase/01_schema.sql`; `supabase/41_auditoria_oculta_celular.sql`). Si las cuentas se recrean por
 invitación (`supabase/functions/gestion-cuentas/index.ts`), nacen con `uuid` nuevos: los perfiles restaurados quedan sin
 cuenta, las cuentas nuevas sin perfil y todas las autorías huérfanas; y reescribir los `uuid` en `audit_log` rompería la
-cadena. Por eso las cuentas **no se recrean: se trasladan**.
+cadena. Por eso las cuentas **se trasladan** o, si el origen ya no existe, **se recrean con su mismo `uuid`**
+(`recrear-desde-copia.mjs`, abajo); nunca por invitación.
 
 **Inventario de lo que apunta a una persona** (fuente: `supabase/huella_esquema.json` y los scripts):
 
@@ -414,6 +417,17 @@ repositorio lo reduce a las tres tablas que la aplicación necesita, en `scripts
 | `importar.sql` (plantilla)        | Destino                      | En **una** transacción con `session_replication_role = replica`: inserta conservando `uuid` solo las columnas que existen en el destino y no son generadas; es idempotente; se detiene sin cambiar nada si hay una cuenta con el mismo correo y otro `uuid` (por ejemplo, creada por invitación), si el destino tiene cuentas que no vienen del origen o si se creó o cambió algún perfil. |
 | `verificar.sql`                   | Origen y destino             | Una fila de conteos y huellas: cuentas, perfiles, perfiles sin cuenta, cuentas sin perfil, autorías (las 18 columnas) y autorías sin cuenta, factores, huellas de cuentas, factores y perfiles, y la cadena de auditoría.                                                                                                                                                                  |
 | `esquema_minimo_sin_supabase.sql` | Servidor propio              | Las piezas de Supabase que la base necesita (roles, `auth.users`, `auth.mfa_factors`, `auth.uid()`, `auth.jwt()`, `storage`) para instalar el 00 e importar las cuentas sin Supabase.                                                                                                                                                                                                      |
+
+**Si el proyecto de origen se perdió** y no se alcanzó a exportar las cuentas, la copia de datos trae los perfiles con el `uuid` y el
+correo de cada persona. `recrear-desde-copia.mjs` crea con ellos las cuentas en el destino por la API de administración de Auth, con el mismo
+`uuid`, sin contraseña y sin enviar correos; se detiene si el servidor devuelve otro identificador. Va en el mismo lugar que `importar.sql`:
+
+```
+node scripts/trasladar-cuentas/recrear-desde-copia.mjs <copia> --url https://<proyecto>.supabase.co
+```
+
+(llave de servicio en `SUPABASE_SERVICE_ROLE_KEY` y frase de la copia en `RESPALDO_CLAVE`). Se pierden la contraseña y el segundo
+factor: cada persona usa «¿Olvidó su contraseña?» y el Super administrador inscribe de nuevo su verificación en dos pasos.
 
 **El orden** (definido y probado): (1) base instalada y vacía en el destino, sin ninguna cuenta creada a mano ni por
 invitación; (2) `importar.sql`: cuentas primero; (3) `restaurar.sql`: perfiles y datos; (4) `verificar.sql` en ambos
@@ -550,7 +564,8 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 - La copia externa falla y avisa por correo si la copia de datos más reciente tiene más de 3 días
   (`scripts/copia-externa.mjs`).
 - **RPO** (cuánto se puede perder): hasta 1 día con la copia diaria (`docs/RESPALDOS.md`). **RTO** (en cuánto se
-  recupera) y **simulacro periódico**: **no acordados**; pendientes con DATIC.
+  recupera) y **simulacro periódico**: **no acordados**; pendientes con DATIC. El ensayo automático da el tiempo de máquina
+  (10 a 13 segundos), no el RTO (`docs/backend/ENSAYO_RECUPERACION.md` §5).
 - **Huecos conocidos:** el depósito `plantillas` no tiene respaldo (§5.1); la frase `RESPALDO_CLAVE_CIFRADO` debe
   guardarse fuera de GitHub o las copias no se pueden abrir (`.github/workflows/copia-externa.yml`); el último
   artefacto externo vive 90 días en un repositorio público (cifrado).
@@ -609,7 +624,7 @@ Coherente con `docs/datic/DOCUMENTO_DATIC.md`; aquí, solo lo de instalación.
    `pg_cron`, `pg_net` y Vault vienen incluidos.
 3. Traslado de cuentas (§5.2) contra un proyecto real: columnas de `auth` de esa versión, permiso para insertar en `auth`
    con `session_replication_role = replica`, disparadores propios de Auth y si la semilla TOTP viaja cifrada (probado en PGlite).
-4. Una restauración real de archivos con `restaurar-archivos.mjs`.
+4. Restaurar archivos reales con `restaurar-archivos.mjs` en un proyecto real (con ficticios: `docs/backend/ENSAYO_RECUPERACION.md`).
 5. Versión desplegada de `resumen-semanal` en producción. (`gestion-cuentas`: la del repositorio, con «Verify JWT» apagado.)
 6. Recursos del servidor para 240 usuarios a la vez con 100 veces el volumen de hoy (con ×100 el histórico completo no cumple) y repetir B-44 en el servidor definitivo (en el de prueba de Render ya se hizo, §12.1) (`docs/backend/PRUEBA_CARGA_B44.md`).
 7. Que el paquete del backend esté publicado y visible en `ghcr.io`.
