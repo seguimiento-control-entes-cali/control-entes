@@ -39,7 +39,9 @@ if (!carpeta || !fs.existsSync(path.join(carpeta, 'MANIFIESTO.csv'))) {
 // Sin https solo se acepta este mismo equipo: la clave nunca viaja sin cifrar por la red
 const DIRECCION_OK = /^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 if (!PRUEBA && (!DIRECCION_OK.test(URL_BASE) || !CLAVE)) {
-  console.error('Indique --url (https://…; sin https solo este mismo equipo) y --clave (service_role), o use --prueba para solo verificar.');
+  console.error(
+    'Indique --url (https://…; sin https solo este mismo equipo) y --clave (service_role), o use --prueba para solo verificar.'
+  );
   process.exit(2);
 }
 

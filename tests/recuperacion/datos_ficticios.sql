@@ -5,6 +5,8 @@ begin;
 -- Con la identidad de Control Interno: la auditoría y las autorías guardan su uuid
 select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated')::text, true) is not null
   from public.profiles where email = 'e2e.ci@ficticio.test';
+-- Las filas ya cerradas se crean como lo hace cargar_historico(); por la aplicación un requerimiento nace abierto (script 39)
+select set_config('req.interno', '1', true) is not null;
 
 with d as (select row_number() over (order by id) - 1 as i, count(*) over () as nd, id from public.dependencias where activo),
 e as (select row_number() over (order by id) - 1 as i, count(*) over () as ne, id from public.entes)
