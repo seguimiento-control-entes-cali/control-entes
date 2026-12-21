@@ -678,6 +678,30 @@ label.pm-checks {
   background: var(--panel);
   box-shadow: -10px 0 12px -10px rgba(0, 0, 0, 0.45);
 }
+/* La fecha límite debajo del radicado solo en el celular (la columna «Límite» queda fuera de vista) */
+.req-lim-movil {
+  display: none;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 0.72rem;
+  margin-top: 2px;
+}
+.tbl tr.click:focus-visible {
+  outline: 2px solid var(--glow, #4da3ff);
+  outline-offset: -2px;
+}
+@media (max-width: 560px) {
+  .req-lim-movil {
+    display: block;
+  }
+  /* El botón Cerrar queda solo con el ícono para no tapar el radicado */
+  .tbl .req-acc .req-acc-txt {
+    display: none;
+  }
+  /* Filtros con un ancho mínimo: dos por fila en lugar de «Todo / Todo / Toda» recortados */
+  .toolbar select {
+    flex: 1 1 140px;
+  }
+}
 
 /* Copias de seguridad y salud del sistema */
 .rp-lista,

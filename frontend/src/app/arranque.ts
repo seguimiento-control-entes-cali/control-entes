@@ -1,7 +1,7 @@
 // Lee la configuración y crea la capa de datos. Separado de main.tsx para poder probarlo.
 import { leerEntorno } from '../config/entorno';
 import { crearDatos, type Datos } from '../datos';
-import { aplicarTema, leerTema } from '../shared/lib';
+import { aplicarTema, leerTema, recargaSegura, vigilarEscritura } from '../shared/lib';
 export { esLlegadaParaClave, leerEnlaceConfirmar } from '../dominio/seguridad';
 
 export function arrancar(env: Record<string, string | undefined>): Datos {
@@ -22,17 +22,27 @@ export interface ContenedorSW {
 /**
  * Cuando se publica una versión nueva, el service worker nuevo toma el control (autoUpdate: skipWaiting y
  * clientsClaim), pero la página abierta seguía mostrando la versión anterior hasta recargar dos veces. Al cambiar
- * de service worker se recarga una sola vez. No recarga en la primera instalación (antes no había ninguno).
+ * de service worker se recarga una sola vez, PERO SOLO si no se pierde nada: nada escrito ni elegido en un campo y
+ * ninguna ventana abierta (`recargaSegura`), y además la página acaba de abrirse (los primeros
+ * `VENTANA_RECARGA_MS`, que es cuando ocurre la doble recarga) o está oculta. En cualquier otro caso no recarga: queda
+ * el aviso «Actualizar ahora» (features/navegacion/version-nueva.tsx) y la persona decide cuándo.
+ * No recarga en la primera instalación (antes no había ninguno).
  */
+export const VENTANA_RECARGA_MS = 60_000;
+
 export function recargarAlActualizar(
   sw: ContenedorSW | undefined = globalThis.navigator?.serviceWorker,
-  recargar: () => void = () => location.reload()
+  recargar: () => void = () => location.reload(),
+  puede: () => boolean = () =>
+    recargaSegura() &&
+    (globalThis.performance.now() < VENTANA_RECARGA_MS || globalThis.document?.visibilityState === 'hidden')
 ): void {
   if (!sw) return;
+  vigilarEscritura();
   const habia = !!sw.controller;
   let hecho = false;
   sw.addEventListener('controllerchange', () => {
-    if (!habia || hecho) return;
+    if (!habia || hecho || !puede()) return;
     hecho = true;
     recargar();
   });
