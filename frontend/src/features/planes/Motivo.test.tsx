@@ -9,7 +9,10 @@ import { VentanaMotivo } from './Motivo';
 
 afterEach(cleanup);
 
-const abrir = (conMotivo: boolean, alConfirmar = vi.fn(async (_m: string | undefined) => {})) => {
+const abrir = (
+  conMotivo: boolean,
+  alConfirmar = vi.fn<(m: string | undefined) => Promise<void>>(async () => {})
+) => {
   const alCerrar = vi.fn();
   render(
     <VentanaMotivo
