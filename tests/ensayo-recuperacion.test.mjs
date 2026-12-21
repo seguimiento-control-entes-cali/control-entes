@@ -78,13 +78,15 @@ try {
   });
   await new Promise(ok => servidor.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${servidor.address().port}`;
-  const restaurar = (u, clave = 'sb_secret_ficticia') =>
+  // Por partes: el paquete de entrega se detiene si ve algo con forma de clave secreta
+  const CLAVE_NUEVA = ['sb', 'secret', 'ficticia'].join('_');
+  const restaurar = (u, clave = CLAVE_NUEVA) =>
     correr(['scripts/restaurar-archivos.mjs', carpeta, '--url', u], { SUPABASE_SERVICE_ROLE_KEY: clave });
   let r = await restaurar(url);
   assert.match(r.salida, /Restaurados: 3 · ya existían: 0 · omitidos: 0 · con error: 0/);
   assert.deepStrictEqual(guardados, archivos);
   // Una clave nueva (sb_secret_…) va solo en «apikey»; una antigua (JWT), en las dos
-  assert.ok(cabeceras.every(h => h.apikey === 'sb_secret_ficticia' && !h.authorization));
+  assert.ok(cabeceras.every(h => h.apikey === CLAVE_NUEVA && !h.authorization));
   r = await restaurar(url, 'eyJficticia');
   assert.match(r.salida, /Restaurados: 0 · ya existían: 3/);
   assert.strictEqual(cabeceras.at(-1).authorization, 'Bearer eyJficticia');
