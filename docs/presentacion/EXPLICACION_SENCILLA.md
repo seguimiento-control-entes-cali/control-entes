@@ -299,14 +299,13 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** meter la copia en un sobre con candado de combinación.
 - **Frase para decir:** «La copia externa sale cifrada con AES-256. La clave de cifrado se debe custodiar fuera de
   GitHub.»
-- **Límite honesto:** es un cifrado sin autenticación (modo CBC; hallazgo F-5, L-21): se recomienda pasar a uno
-  autenticado. Solo la copia externa va cifrada; no diga «todo está cifrado».
+- **Límite honesto:** las copias van cifradas y, si alguien cambia el archivo, no se abre (L-21); los datos de la base en uso
+  son otra cosa: no diga «todo está cifrado».
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §4.5 (huella del PDF y su límite), §6.1 (cadena, inmutable, límite P9);
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (513 filas, 0 eslabones rotos, 7-dic-2026); `docs/datic/INSTALACION_Y_MIGRACION.md`
 §5.1 (plantillas sin copia; otro servidor no probado), §6 (diaria, 14 copias sin cifrar, externa, RPO, RTO no
-acordado, AES-256); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias en Supabase sin cifrar; AES-256-CBC no
-autenticado, F-5).</sub>
+acordado, AES-256); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias cifradas con AES-256-GCM).</sub>
 
 ---
 

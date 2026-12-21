@@ -542,7 +542,7 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
 | Respaldo                      | Frecuencia                                                                     | Dónde                                               | Conserva      | Cifrado                                             | Fuente                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------- | ------------- | --------------------------------------------------- | ----------------------------------------------------------- |
 | Copia de datos (formato 3)    | **Diaria**, 11:00 p. m. de Colombia (`0 4 * * *` UTC); copia diaria verificada | Depósito privado `respaldos` del **mismo** proyecto | **14** copias | No (depósito privado)                               | `supabase/functions/respaldo/index.ts`; `docs/RESPALDOS.md` |
-| Copia externa                 | **Semanal**, lunes 7:00 a. m.                                                  | Artefacto de GitHub Actions                         | 90 días       | **AES-256** (`openssl`, PBKDF2 200.000 iteraciones) | `.github/workflows/copia-externa.yml`                       |
+| Copia externa                 | **Semanal**, lunes 7:00 a. m.                                                  | Artefacto de GitHub Actions                         | 90 días       | **AES-256-GCM** (`scripts/cifrar-copia.mjs`, PBKDF2 200.000 iteraciones) | `.github/workflows/copia-externa.yml`                       |
 | Archivos (ZIP con manifiesto) | **A mano** desde Configuración (recomendado al menos mensual)                  | Donde lo guarde quien lo descarga                   | —             | No                                                  | `docs/RESPALDOS.md`                                         |
 
 - La copia diaria vive en el mismo proyecto: protege de errores y borrados, **no de la pérdida del proyecto**; para eso
@@ -555,7 +555,8 @@ Volver atrás: mientras el origen no se haya modificado, basta con volver a publ
   guardarse fuera de GitHub o las copias no se pueden abrir (`.github/workflows/copia-externa.yml`); el último
   artefacto externo vive 90 días en un repositorio público (cifrado).
 
-Restaurar desde la copia externa: descargar el artefacto, descifrar con `openssl` y seguir `docs/RESPALDOS.md`.
+Restaurar desde la copia externa: descargar el artefacto, abrirlo con `scripts/cifrar-copia.mjs` (sirve
+para las copias nuevas y las anteriores) y seguir `docs/RESPALDOS.md`.
 
 ---
 

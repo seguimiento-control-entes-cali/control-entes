@@ -1,14 +1,18 @@
 # COPIA DE SEGURIDAD FUERA DE SUPABASE, CIFRADA (autorizada por la responsable el 20-nov-2026).
 # Cada lunes descarga la copia de datos más reciente y todos los archivos PDF (scripts/copia-externa.mjs), los
-# empaqueta y los CIFRA con AES-256 (openssl, clave del secreto RESPALDO_CLAVE_CIFRADO) antes de guardarlos aquí como
-# artefacto por 90 días. El repositorio es público: sin la clave, el archivo cifrado no se puede leer.
+# empaqueta y los CIFRA con AES-256-GCM, que además detecta si alguien cambió el archivo (scripts/cifrar-copia.mjs, con el
+# secreto RESPALDO_CLAVE_CIFRADO), antes de guardarlos aquí como artefacto por 90 días. El repositorio es público: sin la
+# clave, el archivo cifrado no se puede leer.
 # Si algo falla (o la copia diaria de Supabase tiene más de 3 días), GitHub avisa por correo.
 #
 # Secretos necesarios (GitHub → Settings → Secrets and variables → Actions → New repository secret):
 #   SUPABASE_SERVICE_ROLE_KEY   clave de servicio de Supabase (Project Settings → API Keys → secret)
 #   RESPALDO_CLAVE_CIFRADO      una frase larga que solo conocen la responsable y DATIC (guárdela en lugar seguro:
 #                               sin ella la copia no se puede abrir)
-# Restaurar: descargar el artefacto, descifrar y seguir docs/RESPALDOS.md:
+# Restaurar: descargar el artefacto, abrirlo y seguir docs/RESPALDOS.md. El mismo programa abre las copias nuevas y las
+# anteriores (con la frase en la variable de entorno RESPALDO_CLAVE_CIFRADO):
+#   node scripts/cifrar-copia.mjs descifrar copia.tar.gz.enc copia.tar.gz
+# Las ANTERIORES (el archivo empieza por «Salted__») también se abren, como siempre, solo con openssl:
 #   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copia.tar.gz.enc -out copia.tar.gz -pass pass:'<frase>'
 #   tar xzf copia.tar.gz
 name: Copia externa cifrada
@@ -41,14 +45,14 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/copia-externa.mjs "$RUNNER_TEMP/copia"
-      - name: Empaquetar y cifrar (AES-256)
+      - name: Empaquetar y cifrar (AES-256-GCM, autenticado)
         env:
           RESPALDO_CLAVE_CIFRADO: ${{ secrets.RESPALDO_CLAVE_CIFRADO }}
         run: |
+          set -euo pipefail
           FECHA=$(TZ=America/Bogota date +%Y-%m-%d)
           tar czf "$RUNNER_TEMP/copia.tar.gz" -C "$RUNNER_TEMP" copia
-          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$RUNNER_TEMP/copia.tar.gz" \
-            -out "$RUNNER_TEMP/copia_control_entes_$FECHA.tar.gz.enc" -pass env:RESPALDO_CLAVE_CIFRADO
+          node scripts/cifrar-copia.mjs cifrar "$RUNNER_TEMP/copia.tar.gz" "$RUNNER_TEMP/copia_control_entes_$FECHA.tar.gz.enc"
           rm -rf "$RUNNER_TEMP/copia" "$RUNNER_TEMP/copia.tar.gz"
           ls -lh "$RUNNER_TEMP"/copia_control_entes_*.enc
           echo "ARCHIVO=$RUNNER_TEMP/copia_control_entes_$FECHA.tar.gz.enc" >> "$GITHUB_ENV"

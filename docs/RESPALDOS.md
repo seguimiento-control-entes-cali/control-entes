@@ -202,8 +202,8 @@ pierde, las copias cifradas con ella no se pueden abrir).
   volver a desplegar la función (con la CLI sube `index.ts` y `cifrado.js`; para pegar en el editor del panel:
   `node scripts/funcion-para-pegar.mjs respaldo`). Hacerlo primero en `control-entes-prueba`.
 - **Estado:** encendido en `control-entes-prueba` y en producción desde el 11-dic-2026.
-- **Copia externa de GitHub:** sigue igual; copia el archivo tal como está (cifrado o no) y lo vuelve a cifrar con
-  `RESPALDO_CLAVE_CIFRADO` (openssl). Pueden ser la misma frase o dos distintas; para restaurar se necesitan las dos.
+- **Copia externa de GitHub:** copia el archivo tal como está (cifrado o no) y lo vuelve a cifrar con
+  `RESPALDO_CLAVE_CIFRADO` (mismo esquema, `scripts/cifrar-copia.mjs`). Pueden ser la misma frase o dos distintas; para restaurar se necesitan las dos.
 - **Descargar desde Configuración:** el archivo descargado viene cifrado; se abre solo con el script de restauración.
 
 ## Secretos de la bóveda (Vault) para las tareas programadas
@@ -320,7 +320,7 @@ documentos del archivo van a la papelera y solo el Super administrador los elimi
 ## Copia externa cifrada (fuera de Supabase, desde el 21-nov-2026)
 Cada lunes, la tarea de GitHub **Copia externa cifrada** (`.github/workflows/copia-externa.yml`) descarga la copia de
 datos más reciente del depósito `respaldos` y **todos los archivos** de `soportes` y `archivo` (con `MANIFIESTO.csv`),
-los empaqueta y los **cifra con AES-256** antes de guardarlos como artefacto de GitHub por 90 días. Si la copia de
+los empaqueta y los **cifra con AES-256-GCM** antes de guardarlos como artefacto de GitHub por 90 días. Si la copia de
 datos tiene más de 3 días (`MAX_DIAS`, `scripts/copia-externa.mjs`) o algo falla, GitHub avisa por correo. El plan gratuito de Supabase no tiene copias propias:
 esta es la copia que sobrevive si el proyecto se pierde.
 
@@ -329,8 +329,36 @@ esta es la copia que sobrevive si el proyecto se pierde.
 
 **Restaurar desde la copia externa:**
 1. GitHub → Actions → «Copia externa cifrada» → la ejecución deseada → descargar el artefacto.
-2. Descifrar y descomprimir:
-   `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copia_control_entes_AAAA-MM-DD.tar.gz.enc -out copia.tar.gz -pass pass:'<frase>'`
-   y luego `tar xzf copia.tar.gz`.
+2. Abrir y descomprimir, desde la carpeta del repositorio (Node 20 o posterior). La frase se escribe sin que se vea ni quede
+   en el historial; en PowerShell:
+   ```powershell
+   $s = Read-Host "Frase" -AsSecureString
+   $env:RESPALDO_CLAVE_CIFRADO = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+   node scripts/cifrar-copia.mjs descifrar copia_control_entes_AAAA-MM-DD.tar.gz.enc copia.tar.gz
+   Remove-Item Env:RESPALDO_CLAVE_CIFRADO
+   tar xzf copia.tar.gz
+   ```
+   La misma orden abre **las copias nuevas y las anteriores**: reconoce el formato por el contenido (ver el cuadro de abajo). Si
+   la frase es otra o el archivo cambió, se detiene con «No se pudo descifrar…» y no deja ningún archivo.
 3. Datos: `node scripts/restaurar-respaldo.mjs copia/datos/respaldo_….json.gz` (ver «Restaurar»).
 4. Archivos: `node scripts/restaurar-archivos.mjs copia/archivos --url https://… --clave <service_role>`.
+
+**Los dos formatos de la copia externa** (el nombre del archivo es el mismo):
+
+| | Copias nuevas | Copias anteriores |
+|---|---|---|
+| El archivo empieza por | `CEAES1` | `Salted__` |
+| Cifrado | AES-256-GCM, el mismo esquema de la función `respaldo` (`supabase/functions/respaldo/cifrado.js`) | AES-256-CBC de `openssl` |
+| Si alguien cambió el archivo | No se abre | Puede no notarse: el programa solo comprueba que el `.tar.gz` esté entero, y lo avisa |
+| Cómo se abre | `scripts/cifrar-copia.mjs descifrar` | El mismo programa o, sin él, la orden de `openssl` de abajo |
+| Frase | `RESPALDO_CLAVE_CIFRADO` | La misma |
+
+Orden de `openssl` para las anteriores (pide la frase en pantalla):
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in copia_control_entes_AAAA-MM-DD.tar.gz.enc -out copia.tar.gz`
+
+Los artefactos anteriores duran 90 días en GitHub; una copia anterior que se haya descargado se sigue abriendo igual. Una copia
+nueva **no** se abre con `openssl enc`. Sin el repositorio a mano, el formato está descrito en el encabezado de `cifrado.js` y se
+puede leer con cualquier biblioteca de AES-GCM (`tests/respaldo.test.cjs`, sección 7, lo hace sin usar ese archivo).
+
+El programa cifra y, antes de terminar, vuelve a abrir el archivo y lo compara: si no se puede abrir, la tarea falla y no
+guarda nada. Carga el paquete completo en memoria y no acepta más de 1,5 GB. Pruebas: `tests/cifrar-copia.test.mjs`.
