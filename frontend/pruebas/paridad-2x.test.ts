@@ -156,10 +156,17 @@ describe('paridad con la 2.x · íconos, títulos y barra del celular', () => {
     expect(ICONO).toEqual(iconos);
     // Única diferencia aprobada (Erika, 5-dic-2026): el título del Centro de mando de la 3.0 nombra el módulo
     // («Centro de mando · Requerimientos Entes de Control»); el subtítulo sigue igual al de la 2.x.
+    // Segunda diferencia (revisión por roles del 20-dic-2026, falla 4): el subtítulo del Histórico ya no escribe los
+    // años a mano («Vigencias 2024, 2025 y 2026»), porque el 1 de enero llega una vigencia nueva.
     const esperado = {
       ...d.TITLES,
-      mando: ['Centro de mando · Requerimientos Entes de Control', d.TITLES.mando[1]] as [string, string]
+      mando: ['Centro de mando · Requerimientos Entes de Control', d.TITLES.mando[1]] as [string, string],
+      historico: [d.TITLES.historico[0], 'Todas las vigencias cargadas (Excel consolidados)'] as [
+        string,
+        string
+      ]
     };
+    expect(d.TITLES.historico[1]).toBe('Vigencias 2024, 2025 y 2026 (Excel consolidados)');
     expect(d.TITLES.mando[0]).toBe('Centro de mando');
     expect(TITULO).toEqual(esperado);
   });

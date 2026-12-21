@@ -1,6 +1,6 @@
 {
   "fuentes": {
-    "frontend/src/dominio/historico.ts": "1033b689351a7a1c2e3a06f4554a8af5a45f756d137e698f4980e43363dfe051",
+    "frontend/src/dominio/historico.ts": "b73b6f1d7c9991c5cb86a944decdd5979c72022d1793db002220db554dcc7274",
     "frontend/src/dominio/dias-habiles.ts": "21404e5d5ba2ab7e8626f4b5485ade11c3f7ae5f398823858d4d77dbca94a042",
     "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb",
     "frontend/src/dominio/directorio.ts": "275cecd2d5d526a0104b8d55fcc7c09ceab7298563c92553e3fd69b2ffe37c7e"

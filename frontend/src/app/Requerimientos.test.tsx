@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
+import { anioActual } from '../dominio/vigencias';
 
 const montar = () => {
   window.location.hash = '';
@@ -28,7 +29,9 @@ async function entrar(correo: string) {
   }
   await screen.findByRole('navigation', { name: 'Menú principal' });
 }
-const Y = new Date().getFullYear();
+// Año en curso en Colombia, el mismo que usa la app (con new Date().getFullYear() fallaba en la zona UTC entre las
+// 7 p. m. y la medianoche del 31 de diciembre)
+const Y = anioActual();
 const kpi = (n: string) => Number(screen.getByText(n).nextElementSibling?.textContent ?? 'NaN');
 
 afterEach(cleanup);
@@ -70,13 +73,28 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     const nuevo = await screen.findByRole('dialog');
     fireEvent.change(within(nuevo).getByLabelText('Radicado de entrada'), { target: { value: 'abc' } });
     fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
-    expect(await within(nuevo).findByText(`Radicado inválido. Ejemplo: ${Y}EE004812`)).toBeTruthy();
+    expect(
+      await within(nuevo).findByText(
+        `Radicado inválido. Formatos aceptados: ${Y}EE004812, E-${Y}-123456 o 16 dígitos seguidos`
+      )
+    ).toBeTruthy();
     fireEvent.change(within(nuevo).getByLabelText('Radicado de entrada'), {
       target: { value: `${Y}ee777001` }
     });
     fireEvent.change(within(nuevo).getByLabelText('Asunto'), {
       target: { value: 'Solicitud de prueba de la demo' }
     });
+    // Las listas empiezan en «Seleccione…»: sin elegir no se guarda (falla 9 de la revisión del 20-dic-2026)
+    const enteSel = within(nuevo).getByLabelText('Ente de control') as HTMLSelectElement;
+    const depSel = within(nuevo).getByLabelText('Dependencia responsable') as HTMLSelectElement;
+    expect(enteSel.value).toBe('');
+    expect(depSel.value).toBe('');
+    fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
+    expect(await within(nuevo).findByText('Elija el ente de control')).toBeTruthy();
+    fireEvent.change(enteSel, { target: { value: enteSel.options[1]?.value } });
+    fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
+    expect(await within(nuevo).findByText('Elija la dependencia responsable')).toBeTruthy();
+    fireEvent.change(depSel, { target: { value: depSel.options[1]?.value } });
     // El término recalcula la fecha límite en días hábiles
     const fl = within(nuevo).getByLabelText('Fecha límite de respuesta') as HTMLInputElement;
     const antes = fl.value;
@@ -113,6 +131,8 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
       target: { value: `${Y}EE777002` }
     });
     fireEvent.change(within(nuevo).getByLabelText('Asunto'), { target: { value: 'Otra dependencia' } });
+    const enteEnlace = within(nuevo).getByLabelText('Ente de control') as HTMLSelectElement;
+    fireEvent.change(enteEnlace, { target: { value: enteEnlace.options[1]?.value } });
     fireEvent.click(within(nuevo).getByRole('button', { name: /Guardar/ }));
     expect(await within(nuevo).findByText('Tu rol no tiene permiso para esta operación')).toBeTruthy();
   });

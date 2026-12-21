@@ -27,9 +27,9 @@ import {
   plantillaSugerida
 } from '../../dominio/notificaciones';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
+import { vigenciaPorDefecto, vigenciasConActual } from '../../dominio/vigencias';
 import { useDatos } from '../sesion/contexto';
 
-const VIGS = [2026, 2025, 2024] as const;
 const dos = (n: number) => String(n).padStart(2, '0');
 const hoyLocal = () => {
   const d = new Date();
@@ -76,6 +76,8 @@ function VentanaNotificar({
   const [ci, setCi] = useState(0);
   const [tpl, setTpl] = useState<string>(() => plantillaSugerida(filas, org, vigsIniciales));
   const [vigs, setVigs] = useState<number[]>(vigsIniciales);
+  // Vigencias para elegir: las del histórico más el año en curso (sin años escritos a mano)
+  const opcionesVig = useMemo(() => vigenciasConActual(filas.map(r => r.v)), [filas]);
   const c0 = cts[ci] ?? null;
   const celularDe = (c: Responsable | null) => {
     const n = c ? normalizarCelular(c.telefono) : '';
@@ -85,7 +87,7 @@ function VentanaNotificar({
   const [correo, setCorreo] = useState(() => c0?.correo ?? '');
   const [asunto, setAsunto] = useState(() => asuntoCorreo(tpl, org));
   const generar = (t: string, v: number[], c: Responsable | null) =>
-    construirMensaje(filas, corte, org, t, v.length ? v : [2026], c);
+    construirMensaje(filas, corte, org, t, v.length ? v : [vigenciaPorDefecto(filas.map(r => r.v))], c);
   const [msg, setMsg] = useState(() => generar(tpl, vigs, c0));
   const [enviando, setEnviando] = useState(false);
 
@@ -291,7 +293,7 @@ function VentanaNotificar({
         <div className="field">
           <label>Vigencias a incluir</label>
           <div className="seg" id="nVigs" role="group" aria-label="Vigencias a incluir">
-            {VIGS.map(y => (
+            {opcionesVig.map(y => (
               <button
                 key={y}
                 type="button"
@@ -379,14 +381,18 @@ function VentanaDespacho({
 }
 
 /**
- * Ventanas de notificación para una pantalla. `vigs` son las vigencias elegidas en esa pantalla (Q.vigs de la 2.x:
- * 2026 por defecto). Devuelve las funciones para abrirlas y el elemento que hay que dibujar.
+ * Ventanas de notificación para una pantalla. `vigs` son las vigencias elegidas en esa pantalla (Q.vigs de la 2.x);
+ * sin ellas, la vigencia más reciente del histórico (dominio/vigencias.ts). Devuelve las funciones para abrirlas y el
+ * elemento que hay que dibujar.
  */
-export function useNotificar(vigs: number[] = [2026]): {
+export function useNotificar(vigsPantalla?: number[]): {
   notificar: (org: string) => void;
   despacho: () => void;
   ventanas: ReactNode;
 } {
+  const { filas } = useDatosNotificar();
+  const vigsDefecto = useMemo(() => [vigenciaPorDefecto(filas.map(r => r.v))], [filas]);
+  const vigs = vigsPantalla ?? vigsDefecto;
   const [org, setOrg] = useState<string | null>(null);
   const [desp, setDesp] = useState(false);
   const notificar = useCallback((o: string) => {

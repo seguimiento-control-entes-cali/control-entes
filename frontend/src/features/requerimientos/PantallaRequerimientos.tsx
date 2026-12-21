@@ -12,6 +12,7 @@ import { sumarHabiles } from '../../dominio/dias-habiles';
 import { fechaColombia } from '../../dominio/fechas';
 import { formatoCorto } from '../../dominio/historico';
 import {
+  ejemplosRadicado,
   filtrarRequerimientos,
   textoDias,
   validarNuevo,
@@ -20,7 +21,13 @@ import {
 } from '../../dominio/requerimientos';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
-import { PildoraSemaforo, PUEDE_CERRAR, PUEDE_REGISTRAR, useRequerimientosVivos } from './comun';
+import {
+  AvisoAbiertosOtrasVigencias,
+  PildoraSemaforo,
+  PUEDE_CERRAR,
+  PUEDE_REGISTRAR,
+  useRequerimientosVivos
+} from './comun';
 
 const activos = <T extends { activo?: boolean }>(l: readonly T[]) => l.filter(x => x.activo !== false);
 
@@ -228,8 +235,10 @@ function Nuevo({
   const entesA = activos(entes),
     depsA = activos(deps);
   const [rad, setRad] = useState('');
-  const [ente, setEnte] = useState(String(entesA[0]?.id ?? ''));
-  const [dep, setDep] = useState(String(perfil.dependenciaId ?? depsA[0]?.id ?? ''));
+  // Sin preelegir el primer ente ni la primera dependencia: quien registra los elige (falla 9 de la revisión por roles
+  // del 20-dic-2026). El enlace parte de su propia dependencia.
+  const [ente, setEnte] = useState('');
+  const [dep, setDep] = useState(perfil.dependenciaId != null ? String(perfil.dependenciaId) : '');
   const [asunto, setAsunto] = useState('');
   const [fr, setFr] = useState(hoy);
   const [termino, setTermino] = useState('10');
@@ -245,6 +254,8 @@ function Nuevo({
     const radicado = rad.trim().toUpperCase();
     const e = validarNuevo({ radicado, asunto, fechaRadicacion: fr, fechaLimite: fl }, vigencia, existentes);
     if (e) return setError(e);
+    if (!ente) return setError('Elija el ente de control');
+    if (!dep) return setError('Elija la dependencia responsable');
     setGuardando(true);
     try {
       await requerimientos.crear({
@@ -291,12 +302,13 @@ function Nuevo({
           value={rad}
           onChange={e => setRad(e.target.value)}
         />
-        <div className="hint">Formato: año + 2 letras + consecutivo (ej. {vigencia}EE004812)</div>
+        <div className="hint">Formatos aceptados: {ejemplosRadicado(vigencia)}</div>
       </div>
       <div className="row2">
         <div className="field">
           <label htmlFor="nrEnte">Ente de control</label>
           <select id="nrEnte" value={ente} onChange={e => setEnte(e.target.value)}>
+            <option value="">Seleccione…</option>
             {entesA.map(x => (
               <option key={x.id} value={x.id}>
                 {x.nombre}
@@ -307,6 +319,7 @@ function Nuevo({
         <div className="field">
           <label htmlFor="nrDep">Dependencia responsable</label>
           <select id="nrDep" value={dep} onChange={e => setDep(e.target.value)}>
+            <option value="">Seleccione…</option>
             {depsA.map(x => (
               <option key={x.id} value={x.id}>
                 {x.nombre}
@@ -386,6 +399,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const cerrar = (r: RequerimientoVivo) => ir('/carga', { state: { id: r.id } });
   return (
     <>
+      <AvisoAbiertosOtrasVigencias />
       <div className="toolbar">
         <div className="grow">
           <Icono nombre="fa-magnifying-glass" />
@@ -457,9 +471,27 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
           <tbody id="reqBody">
             {lista.length ? (
               lista.map(r => (
-                <tr key={r.id} className="click" onClick={() => setDetalle(r)}>
+                <tr
+                  key={r.id}
+                  className="click"
+                  tabIndex={0}
+                  aria-label={'Ver el requerimiento ' + r.radicado}
+                  onClick={() => setDetalle(r)}
+                  onKeyDown={e => {
+                    // Con teclado: Enter o espacio abren el detalle (falla 14 de la revisión del 20-dic-2026)
+                    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    setDetalle(r);
+                  }}
+                >
                   <td>
                     <PildoraSemaforo sem={r.sem} />
+                    {/* En el celular la columna «Límite» queda fuera de vista: se repite aquí (falla 13) */}
+                    <div className="req-lim-movil muted">
+                      {r.estado === 'abierto'
+                        ? 'Límite ' + formatoCorto(r.fecha_limite) + ' · ' + textoDias(r.dias)
+                        : 'Cerrado ' + formatoCorto(r.fecha_cierre)}
+                    </div>
                   </td>
                   <td className="mono">{r.radicado}</td>
                   <td>{r.ente_s || r.ente_n}</td>
@@ -476,12 +508,14 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
                       <button
                         type="button"
                         className="btn sm"
+                        aria-label={'Cerrar ' + r.radicado}
+                        title={'Cerrar ' + r.radicado}
                         onClick={e => {
                           e.stopPropagation();
                           cerrar(r);
                         }}
                       >
-                        <Icono nombre="fa-check" /> Cerrar
+                        <Icono nombre="fa-check" /> <span className="req-acc-txt">Cerrar</span>
                       </button>
                     )}
                   </td>

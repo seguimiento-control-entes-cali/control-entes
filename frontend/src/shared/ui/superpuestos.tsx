@@ -2,7 +2,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Boton } from './componentes';
 
-/** Ventana igual a la 2.x (overlay + modal con cabecera azul): se cierra con Escape, con la × o al tocar afuera. */
+/**
+ * Ventana igual a la 2.x (overlay + modal con cabecera azul): se cierra con Escape, con la × o al tocar afuera. Si ya
+ * se escribió o eligió algo en la ventana, esas tres formas de cerrar preguntan antes «¿Salir sin guardar?» (revisión
+ * por roles del 20-dic-2026, falla 7); los botones propios de cada ventana (Cancelar, Guardar) no cambian.
+ */
 export function Modal({
   abierto,
   titulo,
@@ -20,10 +24,25 @@ export function Modal({
   ancha?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const sucio = useRef(false);
+  const [preguntar, setPreguntar] = useState(false);
+  useEffect(() => {
+    if (abierto) return;
+    sucio.current = false;
+    setPreguntar(false);
+  }, [abierto]);
+  /** Escape, la × o tocar afuera: si hay algo escrito, primero se pregunta. */
+  const intentarCerrar = useCallback(() => {
+    if (sucio.current) setPreguntar(true);
+    else alCerrar();
+  }, [alCerrar]);
   useEffect(() => {
     if (!abierto) return;
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') alCerrar();
+      if (e.key !== 'Escape') return;
+      // Con la pregunta a la vista, Escape es «Seguir editando»
+      if (preguntar) setPreguntar(false);
+      else intentarCerrar();
     };
     document.addEventListener('keydown', tecla);
     // Igual que la 2.x: el cursor queda en la primera casilla del formulario (si no hay, en el primer botón)
@@ -32,13 +51,13 @@ export function Modal({
       ref.current?.querySelector<HTMLElement>('button')
     )?.focus();
     return () => document.removeEventListener('keydown', tecla);
-  }, [abierto, alCerrar]);
+  }, [abierto, intentarCerrar, preguntar]);
   if (!abierto) return null;
   return (
     <div
       className="overlay"
       onMouseDown={e => {
-        if (e.target === e.currentTarget) alCerrar();
+        if (e.target === e.currentTarget) intentarCerrar();
       }}
     >
       <div
@@ -48,14 +67,30 @@ export function Modal({
         aria-modal="true"
         aria-labelledby="modal-titulo"
         style={ancha ? { width: 'min(720px, 100%)' } : undefined}
+        onChangeCapture={() => {
+          sucio.current = true;
+        }}
       >
         <header>
           <h3 id="modal-titulo">{titulo}</h3>
-          <button type="button" className="icon-btn" aria-label="Cerrar ventana" onClick={alCerrar}>
+          <button type="button" className="icon-btn" aria-label="Cerrar ventana" onClick={intentarCerrar}>
             <i className="fa-solid fa-xmark" aria-hidden="true" />
           </button>
         </header>
         <div className="body">{children}</div>
+        {preguntar && (
+          <div className="err" role="alert" style={{ margin: '0 16px 12px' }}>
+            <b>¿Salir sin guardar?</b> Se perderá lo que escribió en esta ventana.
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn sm primary" onClick={() => setPreguntar(false)}>
+                Seguir editando
+              </button>
+              <button type="button" className="btn sm danger" onClick={alCerrar}>
+                Salir sin guardar
+              </button>
+            </div>
+          </div>
+        )}
         <footer>
           {pie ?? (
             <Boton variante="secundario" onClick={alCerrar}>
