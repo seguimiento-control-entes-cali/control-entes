@@ -47,7 +47,7 @@ después de los controles existentes, antes del tratamiento propuesto.
 | ---- | ---------------------------------------------------------------------------------------------------------- | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------- |
 | R-1  | Archivos · una cuenta activa lee PDF de otras dependencias (S-1; hoy, solo con una ruta ajena en `p_path`) | Baja               | Alto    | Script 46: solo se lee el PDF de un registro que se ve o que uno subió (`supabase/46_soportes_por_dependencia.sql`); las rutas ya no se pueden listar | Medio    | Script 47 ejecutado (L-02; `docs/backend/VALIDACION_SCRIPT_46.md` §5) |
 | R-2  | Base · pérdida, pausa o restricción por cuota del proyecto en el plan gratuito (L-64)                    | Media              | Alto    | Copia diaria; copia externa semanal cifrada; consulta para que no se pause (`.github/workflows/mantener-activo.yml`)                                               | Medio    | Decidir alojamiento (L-03); simulacro (§3)                            |
-| R-3  | Cuentas · traslado sin método para `auth.users` (identificadores cambian)                                  | Alta (si se migra) | Alto    | Ninguno probado                                                                                                                                                          | Alto     | Ensayo del traslado (L-05)                                            |
+| R-3  | Cuentas · no están en ninguna copia: si se pierde el proyecto, se pierden contraseñas y segundo factor     | Baja               | Medio   | Se trasladan o se recrean con su mismo identificador (`scripts/trasladar-cuentas/`); ensayado con cuentas ficticias (`docs/backend/ENSAYO_RECUPERACION.md`) | Medio    | Ensayo en un proyecto real (L-05)                                     |
 | R-4  | Cuentas · alguien se registra por la API con un correo institucional                                       | Baja               | Medio   | Registro público cerrado (`disable_signup: true`, §6.1); script 45: la cuenta nace inactiva y sin rol (`supabase/45_cuentas_nuevas_inactivas.sql`) | Bajo     | Revisión semanal (§6); desplegar la corrección de L-53                |
 | R-5  | Sesión · robo del token por XSS (sesión en `localStorage`, sin CSP)                                        | Baja               | Alto    | React escapa el texto; 0 usos de `innerHTML` ni `dangerouslySetInnerHTML` en `frontend/src` (`SEGURIDAD.md` §7.2)                               | Medio    | CSP (L-08)                                                            |
 | R-6  | Contraseñas · contraseñas débiles o filtradas                                                              | Media              | Medio   | Mínimo de 10 caracteres en la pantalla; MFA obligatorio del administrador (`supabase/27_admin_exige_codigo.sql`)                                                   | Medio    | Plan de pago para revisar filtradas (L-12); MFA de supervisión (L-24) |
@@ -70,7 +70,7 @@ después de los controles existentes, antes del tratamiento propuesto.
 | Copia diaria         | 11:00 p. m. de Colombia; formato 3; se conservan **14** en el depósito `respaldos` del mismo proyecto                                | `supabase/functions/respaldo/index.ts`; `docs/RESPALDOS.md`; copia diaria verificada |
 | Copia externa        | **Semanal** (lunes 7:00 a. m.): la copia de datos más reciente y los archivos de `soportes` y `archivo`, cifrados, 90 días en GitHub | `.github/workflows/copia-externa.yml`; `docs/RESPALDOS.md`, «Copia externa cifrada»                                    |
 | Archivos a mano      | ZIP con manifiesto desde Configuración                                                                                               | `INSTALACION_Y_MIGRACION.md` §6                                                                                           |
-| Restauración probada | Solo en el **mismo** proyecto de prueba, huellas idénticas antes y después                                              | `INSTALACION_Y_MIGRACION.md` §5.1                                                                                         |
+| Restauración probada | En el **mismo** proyecto de prueba y, con datos ficticios, en un servidor nuevo dentro de GitHub Actions                             | `INSTALACION_Y_MIGRACION.md` §5.1; `docs/backend/ENSAYO_RECUPERACION.md`                                                  |
 
 **RPO (cuánto dato se puede perder), dicho con honestidad:**
 
@@ -79,22 +79,23 @@ después de los controles existentes, antes del tratamiento propuesto.
   copia externa **semanal**: se pueden perder **hasta unos 7 días** de trabajo (deducción del redactor a partir de la
   frecuencia semanal de `copia-externa.yml`; no está escrito así en `RESPALDOS.md`).
 - Las **cuentas** (`auth.users`, MFA) **no están** en ninguna copia (`docs/RESPALDOS.md`;
-  `scripts/restaurar-respaldo.mjs`): habría que recrearlas, y
-  sus identificadores nuevos no coincidirían con `profiles` ni con los autores guardados (L-05).
+  `scripts/restaurar-respaldo.mjs`): se recrean con su mismo identificador (`scripts/trasladar-cuentas/recrear-desde-copia.mjs`), pero cada
+  persona pone contraseña nueva (L-05).
 - Las **plantillas** no están en ninguna copia (L-06).
 
-**RTO (en cuánto se recupera): no medido y no acordado.** Nunca se ha restaurado en otro proyecto.
+**RTO (en cuánto se recupera): no acordado.** El trabajo de la máquina toma 10 a 13 segundos en el ensayo automático; el tiempo
+de las personas (decidir, crear el proyecto, secretos, publicar, avisar) no se ha medido.
 
-### 3.2 Plan de recuperación ante la pérdida del proyecto [Propuesta, no ensayado]
+### 3.2 Plan de recuperación ante la pérdida del proyecto [Pasos 2, 4 y 6 ensayados con datos ficticios; falta un proyecto real]
 
 1. Declarar el incidente (§4) y avisar a los usuarios que la app no está disponible.
 2. Crear un proyecto nuevo de Supabase (o el servidor que DATIC haya definido) e instalar la base con el `00`
    (`INSTALACION_Y_MIGRACION.md` §3.2) y los depósitos (§3.3).
-3. Descargar el último artefacto de «Copia externa cifrada» de GitHub, descifrarlo con la frase de
-   `RESPALDO_CLAVE_CIFRADO` y restaurar datos y archivos (`docs/RESPALDOS.md`, «Restaurar desde la copia externa»).
-4. Recrear el primer Super administrador (`INSTALACION_Y_MIGRACION.md` §3.9) y las demás cuentas. Como los identificadores
-   cambian, los perfiles restaurados quedan sin su usuario: hace falta un procedimiento de equivalencias **que no existe**
-   (L-05). Este es el paso más débil del plan.
+3. Descargar el último artefacto de «Copia externa cifrada» de GitHub y abrirlo con la frase de `RESPALDO_CLAVE_CIFRADO`
+   (`docs/RESPALDOS.md`, «Restaurar desde la copia externa»).
+4. Recuperar en este orden: cuentas, datos y archivos. Primero `scripts/trasladar-cuentas/recrear-desde-copia.mjs` las crea con su mismo
+   identificador desde los perfiles de la copia; después `restaurar.sql` y `restaurar-archivos.mjs`. Al final cada persona pone contraseña nueva y el Super administrador inscribe su
+   segundo factor (`INSTALACION_Y_MIGRACION.md` §5.2). Los celulares necesitan la clave `ce_clave_celular` guardada aparte.
 5. Configurar Auth, funciones, secretos y tareas (`INSTALACION_Y_MIGRACION.md` §3.4-§3.6) y reconstruir la 3.0 apuntando al
    proyecto nuevo (§3.7); con Supabase en la nube basta, con otro dominio aplica L-54.
 6. Verificar con `tests/sql/verificar_respaldo.sql` y «Verificar integridad» de la auditoría, y abrir a los usuarios.
@@ -102,11 +103,11 @@ después de los controles existentes, antes del tratamiento propuesto.
 
 ### 3.3 Simulacro [Propuesta]
 
-- **Qué:** ejecutar el plan 3.2 completo en un proyecto de prueba nuevo con una copia de `control-entes-prueba` (solo
-  datos ficticios), midiendo el tiempo de cada paso. Así se obtiene un RTO real para proponerlo a DATIC.
+- **Qué:** (a) el ensayo automático, a mano desde GitHub Actions (`docs/backend/ENSAYO_RECUPERACION.md`), que no gasta cuota ni toca datos reales;
+  (b) el plan 3.2 completo en un proyecto nuevo con datos ficticios, con personas y midiendo cada paso, para proponer el RTO a DATIC.
 - **Cada cuánto:** semestral, y siempre antes de la migración definitiva.
 - **Quién:** el equipo de desarrollo lo ejecuta; DATIC observa y fija el RTO aceptable.
-- **Estado:** no hecho (L-05).
+- **Estado:** (a) hecho y correcto; (b) no hecho (L-05).
 
 ---
 

@@ -7,8 +7,6 @@
 name: Ensayo de recuperación en otro servidor
 on:
   workflow_dispatch:
-  push: # TEMPORAL, solo para correrlo antes de unir la rama
-    branches: [feat/ensayo-recuperacion]
 
 permissions:
   contents: read

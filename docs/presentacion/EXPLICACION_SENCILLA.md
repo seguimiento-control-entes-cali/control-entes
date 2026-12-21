@@ -283,7 +283,7 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** la fotocopia del expediente guardada en otra oficina.
 - **Frase para decir:** «Hay una copia diaria a las 11 de la noche, se conservan 14, y una copia externa cifrada cada
   lunes en GitHub por 90 días. La restauración se probó en el proyecto de prueba con las huellas idénticas.»
-- **Límite honesto:** restaurar en otro servidor no se ha probado; las plantillas de oficio no tienen copia; las 14
+- **Límite honesto:** recuperar en otro servidor se ensayó solo con datos ficticios dentro de GitHub, no en un servidor real; las plantillas de oficio no tienen copia; las 14
   copias diarias viven en el mismo proyecto de Supabase y no van cifradas (el depósito es privado).
 
 ### RPO y RTO
@@ -304,7 +304,7 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §4.5 (huella del PDF y su límite), §6.1 (cadena, inmutable, límite P9);
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (513 filas, 0 eslabones rotos, 7-dic-2026); `docs/datic/INSTALACION_Y_MIGRACION.md`
-§5.1 (plantillas sin copia; otro servidor no probado), §6 (diaria, 14 copias sin cifrar, externa, RPO, RTO no
+§5.1 (plantillas sin copia; otro servidor ensayado con datos ficticios), §6 (diaria, 14 copias sin cifrar, externa, RPO, RTO no
 acordado, AES-256); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias en Supabase sin cifrar; AES-256-CBC no
 autenticado, F-5).</sub>
 
