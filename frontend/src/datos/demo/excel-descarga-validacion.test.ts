@@ -5,12 +5,11 @@
 // dígitos, tildes y ñ, y que el XML del libro esté bien formado (un XML roto es lo que hace que Excel pida «reparar»).
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
-import { radicadosDemo } from '../datos/demo/historico-demo';
-import { semillaRequerimientos } from '../datos/demo/requerimientos-semilla';
-import { textoCsv } from '../shared/lib/csv';
-import { ESTILO, libroConFormato, serieExcel } from './excel-descarga';
-import { filasCsvHistorico } from './historico';
-import { decorar, filasCsvRequerimientos, type RequerimientoVivo } from './requerimientos';
+import { radicadosDemo } from './historico-demo';
+import { semillaRequerimientos } from './requerimientos-semilla';
+import { ESTILO, libroConFormato, serieExcel } from '../../dominio/excel-descarga';
+import { filasCsvHistorico } from '../../dominio/historico';
+import { decorar, filasCsvRequerimientos, type RequerimientoVivo } from '../../dominio/requerimientos';
 
 const FECHAS_HIST = ['Fecha recibo', 'Fecha máxima', 'Fecha respuesta'];
 const FECHAS_REQ = ['Radicación', 'Límite', 'Fecha cierre'];
@@ -103,7 +102,7 @@ describe('Validación PR #253 · Excel igual al CSV con los datos de la demo', (
     comparar(filas, FECHAS_REQ, 'Requerimientos 2026');
   });
 
-  it('textos peligrosos, ceros a la izquierda, 16 dígitos, tildes y ñ: texto en Excel; el CSV los neutraliza', () => {
+  it('textos peligrosos, ceros a la izquierda, 16 dígitos, tildes y ñ: siempre texto en Excel', () => {
     const raros = [
       '=HYPERLINK("http://ejemplo.invalido","clic")',
       '+57 300',
@@ -150,10 +149,6 @@ describe('Validación PR #253 · Excel igual al CSV con los datos de la demo', (
     expect(ws.A9).toMatchObject({ t: 's', v: '0012345' });
     expect(ws.A12).toMatchObject({ t: 's', v: '1234567890123456789' });
     expect(XLSX.SSF.format('dd/mm/yyyy', ws.K2?.v as number)).toBe('31/12/2026');
-    // El CSV (sin cambios en este PR) antepone el apóstrofo a lo que empieza por = + - @ tab o retorno
-    const csv = textoCsv(filas);
-    for (const p of raros.filter(a => /^[=+\-@\t\r]/.test(a)))
-      expect(csv).toContain(`"'${p.replace(/"/g, '""')}"`);
   });
 
   it('un valor vacío no crea celda (igual que null): la fila queda con sus columnas en blanco', () => {

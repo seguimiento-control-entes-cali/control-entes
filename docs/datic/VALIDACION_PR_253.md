@@ -24,7 +24,7 @@ y se agregaron pruebas.
    (`src/css/10-celular.css`: `.toolbar .btn { flex: 1 }` con `flex-wrap`).
 3. **Rama al día con `origin/main`** (351e708: #250 y #252). Choques en `Reportes.test.tsx` y
    `PantallaHistorico.tsx` (solo importaciones): se conservaron las de ambos lados.
-4. **Prueba nueva** `frontend/src/dominio/excel-descarga.validacion.test.ts`: compara celda por celda el .xlsx con
+4. **Prueba nueva** `frontend/src/datos/demo/excel-descarga-validacion.test.ts`: compara celda por celda el .xlsx con
    las filas del CSV usando el histórico completo de la demo (2.568 radicados), la demo ×5 (12.840) y los
    requerimientos de la semilla; fechas (`dd/mm/yyyy` y `yyyy-mm-dd` iguales al CSV), XML de cada parte bien formado
    (lo que hace que Excel pida «reparar»), textos peligrosos con `quotePrefix`, ceros a la izquierda, 16 y 19 dígitos,
