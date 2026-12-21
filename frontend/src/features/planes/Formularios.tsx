@@ -25,11 +25,13 @@ import {
   masMeses,
   metaTxt,
   numTxt,
-  numero,
+  numeroEscrito,
+  numeroParaEditar,
   pct,
   pctTxt,
   problemasAccion,
   resolucionInfo,
+  textoSeGuardara,
   tiposEjercicioDe,
   txt,
   ultimo,
@@ -57,6 +59,7 @@ import { sugerencias, type AccionSugerida } from '../../dominio/planes-plantilla
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 import { useOficios } from './Oficio';
+import { BotonVerPdf } from './VerPdf';
 
 type Dep = { id: number; nombre: string; activo?: boolean };
 
@@ -102,6 +105,24 @@ function Pie({
       </button>
     </>
   );
+}
+/**
+ * Un solo envío a la vez: el doble clic (o un segundo clic mientras la red responde) no guarda dos veces. La marca
+ * se pone antes de cualquier espera, así que el segundo clic se ignora aunque el botón aún no se vea desactivado.
+ */
+export function useUnaVez() {
+  const enCurso = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  const una = (fn: () => Promise<unknown>) => () => {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    setOcupado(true);
+    void fn().finally(() => {
+      enCurso.current = false;
+      setOcupado(false);
+    });
+  };
+  return { ocupado, una };
 }
 /** Refresca los planes (y lo que depende de ellos) después de guardar. */
 function useRefrescar() {
@@ -227,7 +248,7 @@ export function VentanaPlan({
     }
     setOcupado(true);
     try {
-      const id = await planes.guardar('plan', o, p?.id ?? null);
+      const id = await planes.guardar('plan', o, p?.id ?? null, p?.updated_at);
       avisar(p ? 'Plan actualizado' : 'Plan creado. Ahora agrega sus hallazgos y acciones.', 'ok');
       await refrescar();
       alGuardar(id);
@@ -490,7 +511,7 @@ export function VentanaHallazgo({
   const refrescar = useRefrescar();
   const avisar = useAvisos();
   const [numeroH, setNumero] = useState(h?.numero ?? '');
-  const [cuantia, setCuantia] = useState(h?.cuantia == null ? '' : String(h.cuantia));
+  const [cuantia, setCuantia] = useState(numeroParaEditar(h?.cuantia));
   const [descripcion, setDescripcion] = useState(h?.descripcion ?? '');
   const [causa, setCausa] = useState(h?.causa ?? '');
   const [efecto, setEfecto] = useState(h?.efecto ?? '');
@@ -556,7 +577,7 @@ export function VentanaHallazgo({
       causa: txt(causa),
       efecto: txt(efecto),
       connotaciones: conn,
-      cuantia: cu ? numero(cu) : null,
+      cuantia: cu ? numeroEscrito(cu) : null,
       macroproceso: txt(macro)
     };
     const err = validarHallazgo({
@@ -591,7 +612,7 @@ export function VentanaHallazgo({
           pasadas.push(a);
           await planes.guardar('acc', { dependencia_id: depNueva }, a.id);
         }
-      await planes.guardar('hall', o, h?.id ?? null);
+      await planes.guardar('hall', o, h?.id ?? null, h?.updated_at);
       avisar(h ? 'Hallazgo actualizado' : 'Hallazgo agregado', 'ok');
       await refrescar();
       alCerrar();
@@ -619,7 +640,11 @@ export function VentanaHallazgo({
         <Campo id="pmHNum" label="N.º o código del hallazgo *">
           <input id="pmHNum" value={numeroH} onChange={e => setNumero(e.target.value)} />
         </Campo>
-        <Campo id="pmHCua" label="Cuantía del presunto detrimento (si es fiscal)">
+        <Campo
+          id="pmHCua"
+          label="Cuantía del presunto detrimento (si es fiscal)"
+          hint={textoSeGuardara(cuantia) || 'Punto para los miles y coma para los decimales: 300.000.000,50'}
+        >
           <input
             id="pmHCua"
             inputMode="decimal"
@@ -867,13 +892,14 @@ export function VentanaAccion({
   const { planes } = useDatos();
   const refrescar = useRefrescar();
   const avisar = useAvisos();
+  const { ocupado, una } = useUnaVez();
   const [f, setF] = useState({
     accion: a?.accion ?? '',
     proposito: a?.proposito ?? '',
     actividad: a?.actividad ?? '',
     meta: a?.meta ?? '',
     unidad_medida: a?.unidad_medida ?? 'Porcentaje',
-    cantidad: a?.cantidad == null ? '100' : String(a.cantidad),
+    cantidad: a?.cantidad == null ? '100' : numeroParaEditar(a.cantidad),
     fecha_inicio: a?.fecha_inicio ?? (p.fecha_suscripcion || fechaColombia(new Date())),
     fecha_fin: a?.fecha_fin ?? '',
     dependencia_id: String(a?.dependencia_id ?? h.dependencia_id ?? ''),
@@ -896,7 +922,7 @@ export function VentanaAccion({
       actividad: txt(f.actividad),
       meta: txt(f.meta),
       unidad_medida: txt(f.unidad_medida),
-      cantidad: numero(f.cantidad),
+      cantidad: numeroEscrito(f.cantidad),
       fecha_inicio: txt(f.fecha_inicio),
       fecha_fin: txt(f.fecha_fin),
       dependencia_id: f.dependencia_id ? +f.dependencia_id : null,
@@ -937,7 +963,7 @@ export function VentanaAccion({
     const datos: Record<string, unknown> = { ...o };
     if (!a) datos.orden = d.acciones.filter(x => x.plan_id === h.plan_id).length + 1;
     try {
-      await planes.guardar('acc', datos, a?.id ?? null);
+      await planes.guardar('acc', datos, a?.id ?? null, a?.updated_at);
       avisar(a ? 'Acción actualizada' : 'Acción agregada', 'ok');
       await refrescar();
       alCerrar();
@@ -951,7 +977,7 @@ export function VentanaAccion({
       ancha
       titulo={(a ? 'Editar acción' : 'Agregar acción') + ' · hallazgo ' + h.numero}
       alCerrar={alCerrar}
-      pie={<Pie alCerrar={alCerrar} guardar={() => void guardar()} />}
+      pie={<Pie alCerrar={alCerrar} guardar={una(guardar)} ocupado={ocupado} />}
     >
       {!a && (
         <Sugerencias
@@ -962,7 +988,7 @@ export function VentanaAccion({
               accion: x.accion,
               meta: x.meta,
               unidad_medida: x.unidad,
-              cantidad: String(x.cantidad),
+              cantidad: numeroParaEditar(x.cantidad),
               fuente_verificacion: x.fuente,
               fecha_fin: masMeses(f.fecha_inicio || fechaColombia(new Date()), x.meses)
             });
@@ -1003,7 +1029,11 @@ export function VentanaAccion({
             ))}
           </datalist>
         </Campo>
-        <Campo id="pmACan" label="Cantidad de la meta *" hint="Con «Porcentaje», use 100">
+        <Campo
+          id="pmACan"
+          label="Cantidad de la meta *"
+          hint={(textoSeGuardara(f.cantidad) || 'Escriba la cantidad') + ' · Con «Porcentaje», use 100'}
+        >
           <input id="pmACan" inputMode="decimal" value={f.cantidad} onChange={cambiar('cantidad')} />
         </Campo>
       </div>
@@ -1060,13 +1090,13 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
   const [desc, setDesc] = useState('');
   const [orfeo, setOrfeo] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  const v = numero(cant);
+  const { ocupado, una } = useUnaVez();
+  const v = numeroEscrito(cant);
   const p = Number(a.cantidad) > 0 ? v / Number(a.cantidad) : 0;
   const enviar = async () => {
     const o = {
       fecha_corte: txt(fecha),
-      cantidad: numero(cant),
+      cantidad: numeroEscrito(cant),
       descripcion: txt(desc),
       radicado_orfeo: txt(orfeo).replace(/\s+/g, '')
     };
@@ -1089,7 +1119,6 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
       !window.confirm('El avance supera la cantidad de la meta. ¿Enviarlo de todas formas?')
     )
       return;
-    setOcupado(true);
     try {
       await planes.reportar(a, o, archivo);
       // H3-A: un avance siempre lo valida otra persona (Control Interno); ya no existe «validar de inmediato»
@@ -1098,7 +1127,6 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
       alCerrar();
     } catch (er) {
       avisar((er as Error).message, 'error');
-      setOcupado(false);
     }
   };
   return (
@@ -1110,7 +1138,7 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
       pie={
         <Pie
           alCerrar={alCerrar}
-          guardar={() => void enviar()}
+          guardar={una(enviar)}
           ocupado={ocupado}
           texto={ocupado ? 'Enviando…' : 'Enviar avance'}
           icono={ocupado ? 'fa-spinner fa-spin' : 'fa-paper-plane'}
@@ -1143,10 +1171,14 @@ export function VentanaAvance({ a, d, alCerrar }: { a: Accion; d: DatosPlanes; a
           hint={
             <span id="pmVPct">
               {isNaN(v) ? (
-                'Escribe el total logrado hasta la fecha, no solo lo de este periodo'
+                cant.trim() ? (
+                  textoSeGuardara(cant)
+                ) : (
+                  'Escribe el total logrado hasta la fecha, no solo lo de este periodo'
+                )
               ) : (
                 <>
-                  Equivale a <b>{pctTxt(Math.min(1, p))}</b> de la meta
+                  {textoSeGuardara(cant)} · Equivale a <b>{pctTxt(Math.min(1, p))}</b> de la meta
                   {p > 1 ? ' (supera la meta; para los indicadores cuenta como 100%)' : ''}
                   {v < Number(a.avance) ? (
                     <>
@@ -1207,16 +1239,19 @@ export function VentanaRevision({
   v,
   d,
   dep,
+  demo = false,
   alCerrar
 }: {
   v: Avance;
   d: DatosPlanes;
   dep: (id: number | null) => string;
+  demo?: boolean;
   alCerrar: () => void;
 }) {
   const { planes } = useDatos();
   const refrescar = useRefrescar();
   const avisar = useAvisos();
+  const { ocupado, una } = useUnaVez();
   const a = d.acciones.find(x => x.id === v.accion_id);
   const h = d.hallazgos.find(x => x.id === a?.hallazgo_id);
   const [obs, setObs] = useState('');
@@ -1249,10 +1284,20 @@ export function VentanaRevision({
           <button type="button" className="btn" onClick={alCerrar}>
             Cancelar
           </button>
-          <button type="button" className="btn danger" onClick={() => void decidir('devuelto')}>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={ocupado}
+            onClick={una(() => decidir('devuelto'))}
+          >
             <Icono nombre="fa-rotate-left" /> Devolver
           </button>
-          <button type="button" className="btn primary" onClick={() => void decidir('validado')}>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={ocupado}
+            onClick={una(() => decidir('validado'))}
+          >
             <Icono nombre="fa-check" /> Validar
           </button>
         </>
@@ -1299,6 +1344,12 @@ export function VentanaRevision({
         <label>Soporte</label>
         <div>
           {v.soporte_path ? textoCorto(v.soporte_path, 40) : ''}
+          {v.soporte_path && !demo && (
+            <>
+              {' '}
+              <BotonVerPdf path={v.soporte_path} />
+            </>
+          )}
           {v.radicado_orfeo ? ' · ORFEO ' + v.radicado_orfeo : ''}
           {!v.soporte_path && !v.radicado_orfeo ? '—' : ''}
           {v.soporte_hash && (
@@ -1341,6 +1392,7 @@ export function VentanaCalificacion({
     resolucionInfo(p ?? null) ?? (RESOLUCIONES['24.003'] as NonNullable<ReturnType<typeof resolucionInfo>>);
   const [c, setC] = useState(a.cal_cumplimiento == null ? '' : String(a.cal_cumplimiento));
   const [e, setE] = useState(a.cal_efectividad == null ? '' : String(a.cal_efectividad));
+  const { ocupado, una } = useUnaVez();
   const guardar = async () => {
     const val = (x: string) => (x === '' ? null : +x);
     try {
@@ -1357,7 +1409,7 @@ export function VentanaCalificacion({
       abierto
       titulo="Calificar acción · metodología CGSC"
       alCerrar={alCerrar}
-      pie={<Pie alCerrar={alCerrar} guardar={() => void guardar()} />}
+      pie={<Pie alCerrar={alCerrar} guardar={una(guardar)} ocupado={ocupado} />}
     >
       <div className="muted" style={{ marginBottom: 10 }}>
         {textoCorto(a.accion, 160)}
@@ -1407,6 +1459,7 @@ export function VentanaObservacion({ a, alCerrar }: { a: Accion; alCerrar: () =>
   const refrescar = useRefrescar();
   const avisar = useAvisos();
   const [t, setT] = useState(a.obs_ci ?? '');
+  const { ocupado, una } = useUnaVez();
   const guardar = async (modo?: 'quitar') => {
     const o =
       modo === 'quitar'
@@ -1434,7 +1487,8 @@ export function VentanaObservacion({ a, alCerrar }: { a: Accion; alCerrar: () =>
               type="button"
               className="btn"
               style={{ marginRight: 'auto' }}
-              onClick={() => void guardar('quitar')}
+              disabled={ocupado}
+              onClick={una(() => guardar('quitar'))}
             >
               <Icono nombre="fa-eraser" /> Quitar
             </button>
@@ -1442,7 +1496,7 @@ export function VentanaObservacion({ a, alCerrar }: { a: Accion; alCerrar: () =>
           <button type="button" className="btn" onClick={alCerrar}>
             Cancelar
           </button>
-          <button type="button" className="btn primary" onClick={() => void guardar()}>
+          <button type="button" className="btn primary" disabled={ocupado} onClick={una(() => guardar())}>
             <Icono nombre="fa-floppy-disk" /> Guardar como pendiente
           </button>
         </>

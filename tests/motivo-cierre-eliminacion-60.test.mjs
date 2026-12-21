@@ -258,6 +258,20 @@ for (const completa of [false, true]) {
   eq(res(r[1]), '3 registro(s) restaurado(s)', `${nombre}: restaurar desde la papelera sigue funcionando`);
   eq(res(r[2]), 2, `${nombre}: el hallazgo vuelve con sus acciones`);
 
+  // Validador del #251 con el #254 (versión por updated_at): cerrar un plan que otra persona acaba de editar no cierra
+  // ni pide el motivo (0 filas: la 3.0 avisa el choque); con la versión al día cierra, y el cierre cambia la versión
+  r = await flujo(d, [
+    LEER(`select updated_at::text as v from public.pm_planes where id = '${P1}'`),
+    ['ci', `update public.pm_planes set observaciones = 'editado por otra persona' where id = '${P1}' returning 1`],
+    ['ci', `update public.pm_planes set estado = 'cerrado', cierre_motivo = $1 where id = '${P1}' and updated_at = '2000-01-01' returning 1`, [MOTIVO]],
+    ['ci', `update public.pm_planes set estado = 'cerrado', cierre_motivo = $1
+             where id = '${P1}' and updated_at = (select updated_at from public.pm_planes where id = '${P1}') returning 1`, [MOTIVO]],
+    LEER(`select (estado || '|' || cierre_motivo) as v from public.pm_planes where id = '${P1}'`)
+  ]);
+  eq(res(r[2]), 0, `${nombre}: con la versión vieja (otra persona editó) no se cierra y no se pide el motivo`);
+  eq(res(r[3]), 1, `${nombre}: con la versión al día se cierra con motivo`);
+  eq(res(r[4]), `cerrado|${MOTIVO}`, `${nombre}: el plan queda cerrado con su motivo`);
+
   // Validador del #251: caminos que la prueba original no recorría
   const IMPORTADO = JSON.stringify({
     plan: { formato: 'OTRO', contraloria: 'Contraloría ficticia', ejercicio: 'PRUEBA 60 importado cerrado', fecha_suscripcion: '2026-01-15', estado: 'cerrado' },

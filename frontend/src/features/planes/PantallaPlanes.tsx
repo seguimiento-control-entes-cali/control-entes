@@ -80,6 +80,7 @@ import { SeguimientoDaci } from './SeguimientoDaci';
 import { TabDocumentos, VentanaDocumento, VentanaPapelera } from './Memoria';
 import { VentanaMotivo } from './Motivo';
 import { TrasladosHallazgo, VentanaTraslado } from './Traslados';
+import { BotonVerPdf } from './VerPdf';
 import {
   TarjetaFirmas,
   TarjetaOficio,
@@ -202,9 +203,11 @@ function Soporte({ v, demo }: { v: Avance; demo: boolean }) {
           <Icono nombre="fa-file-pdf" /> {textoCorto(v.soporte_path, 26)}
         </span>
       ) : (
-        <span key="pdf" className="muted" title={v.soporte_hash || ''}>
-          <Icono nombre="fa-file-pdf" /> PDF
-        </span>
+        <BotonVerPdf
+          key="pdf"
+          path={v.soporte_path}
+          titulo={v.soporte_hash ? 'SHA-256 ' + v.soporte_hash : ''}
+        />
       )
     );
   if (v.radicado_orfeo)
@@ -2052,7 +2055,7 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
     ) : w?.t === 'avance' ? (
       <VentanaAvance a={w.a} d={datos.data} alCerrar={cerrarVentana} />
     ) : w?.t === 'revision' ? (
-      <VentanaRevision v={w.v} d={datos.data} dep={ctx.dep} alCerrar={cerrarVentana} />
+      <VentanaRevision v={w.v} d={datos.data} dep={ctx.dep} demo={demo} alCerrar={cerrarVentana} />
     ) : w?.t === 'cal' ? (
       <VentanaCalificacion
         a={w.a}

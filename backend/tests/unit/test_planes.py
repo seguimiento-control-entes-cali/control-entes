@@ -45,7 +45,7 @@ def _lecturas_de_la_3_0() -> dict[str, str]:
     """``{tabla: orden}`` de cada ``todo<...>('tabla', 'orden')`` dentro de ``planes.datos()``."""
     texto = SUPABASE_3_0.read_text(encoding="utf-8")
     inicio = texto.index("    planes: {\n      async datos() {")
-    fin = texto.index("      async guardar(tipo, o, id) {", inicio)
+    fin = texto.index("      async guardar(tipo, o, id", inicio)
     lecturas = dict(re.findall(r"todo<\w+>\('(\w+)', '(\w+)'\)", texto[inicio:fin]))
     assert lecturas, "no se encontraron las lecturas todo(...) de la 3.0"
     return lecturas
@@ -54,7 +54,7 @@ def _lecturas_de_la_3_0() -> dict[str, str]:
 def test_la_3_0_ordena_cada_lectura_por_su_columna_y_luego_por_id() -> None:
     texto = SUPABASE_3_0.read_text(encoding="utf-8")
     assert ".order(orden as 'id')\n              .order('id')" in texto
-    assert ".select('*')" in texto[texto.index("    planes: {") : texto.index("      async guardar(tipo, o, id) {")]
+    assert ".select('*')" in texto[texto.index("    planes: {") : texto.index("      async guardar(tipo, o, id")]
 
 
 def test_se_leen_las_mismas_tablas_y_con_el_mismo_orden_que_la_3_0() -> None:
