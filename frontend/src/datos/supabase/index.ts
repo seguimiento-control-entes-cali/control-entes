@@ -61,6 +61,11 @@ export function crearClienteSupabase(url: string, clave: string): ClienteSupabas
   return createClient<Database>(url, clave, { auth: { persistSession: true, autoRefreshToken: true } });
 }
 
+interface AlmacenLocal {
+  getItem(clave: string): string | null;
+  removeItem(clave: string): void;
+}
+
 /**
  * Cierra solo la sesión de este equipo, aunque no haya conexión. No basta con signOut({ scope: 'local' }): si el token ya
  * venció (equipo suspendido o navegador reabierto), supabase-js intenta renovarlo hasta 30 s y, sin red, devuelve el
@@ -73,9 +78,9 @@ async function salirDeEsteEquipo(sb: ClienteSupabase): Promise<void> {
   const clave = (sb.auth as unknown as { storageKey?: string }).storageKey;
   let guardada: string | null = null;
   try {
-    const almacen = localStorage;
-    guardada = clave ? almacen.getItem(clave) : null;
-    if (clave && guardada) {
+    const almacen = (globalThis as { localStorage?: AlmacenLocal }).localStorage;
+    guardada = (clave && almacen?.getItem(clave)) || null;
+    if (clave && almacen && guardada) {
       almacen.removeItem(clave);
       almacen.removeItem(clave + '-user');
     }

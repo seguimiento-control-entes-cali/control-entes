@@ -66,28 +66,25 @@ it.each([
 });
 
 it('una renovación que estaba en camino no revive la sesión', async () => {
+  // Todas las renovaciones pedidas esperan (también las de los clientes de las pruebas anteriores) hasta soltarlas
   let soltar = (): void => undefined;
-  responder = url =>
-    new Promise(r => {
-      if (!url.includes('/token')) return r(new Response(null, { status: 204 }));
-      soltar = () =>
-        r(
-          new Response(
-            JSON.stringify({
-              access_token: 'a.b.c',
-              refresh_token: 'nueva',
-              expires_in: 3600,
-              token_type: 'bearer',
-              user: { id: 'u1' }
-            }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
-          )
-        );
-    });
+  const suelta = new Promise<void>(r => (soltar = r));
+  responder = async url => {
+    if (!url.includes('/token')) return new Response(null, { status: 204 });
+    await suelta;
+    const cuerpo = {
+      access_token: 'a.b.c',
+      refresh_token: 'nueva',
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: { id: 'u1' }
+    };
+    return new Response(JSON.stringify(cuerpo), { headers: { 'Content-Type': 'application/json' } });
+  };
   guardarSesion(-3600);
-  const sb = crearClienteSupabase(URL_BASE, 'sb_publishable_x');
-  const d = datosSupabase(sb);
-  await vi.waitFor(() => expect(pedidos.some(p => p.url.includes('refresh_token'))).toBe(true));
+  const d = datosSupabase(crearClienteSupabase(URL_BASE, 'sb_publishable_x'));
+  await vi.waitFor(() => expect(pedidos.some(p => p.url.includes('/token'))).toBe(true));
+  await new Promise(r => setTimeout(r, 50));
   await d.auth.salir('local');
   soltar();
   expect(await d.auth.sesionActual()).toBeNull();
