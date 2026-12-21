@@ -13,7 +13,8 @@
  *
  * Orden: base instalada (00) → este programa → restaurar.sql. Va ANTES de los datos: al crear cada cuenta, el disparador
  * on_auth_user_created le hace un perfil inactivo, que restaurar.sql reemplaza por el de la copia. Se puede repetir: las
- * cuentas que ya están con su mismo uuid se dejan igual. No envía correos ni muestra correos en pantalla.
+ * cuentas que ya están con su mismo uuid se dejan igual. Quien estaba inactivo en la copia queda también bloqueado en Auth, como lo
+ * deja «Desactivar»: sin eso podría pedir contraseña nueva y abrir sesión (sin ver datos). No envía correos ni muestra correos en pantalla.
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -21,8 +22,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cabeceras } from '../copia-externa.mjs';
 import { estaCifrado, descifrar } from '../../supabase/functions/respaldo/cifrado.js';
+import { BLOQUEO } from '../../supabase/functions/gestion-cuentas/reglas.js';
 
-/** Perfiles de una copia (formato 2 o 3, cifrada o no): [{ id, email }]. Falla si alguno no sirve para crear la cuenta. */
+/** Perfiles de una copia (formato 2 o 3, cifrada o no): [{ id, email, activo }]. Falla si alguno no sirve para crear la cuenta. */
 export async function perfilesDeCopia(bytes, frase) {
   let b = bytes;
   if (estaCifrado(b)) b = Buffer.from(await descifrar(new Uint8Array(b), frase));
@@ -38,7 +40,7 @@ export async function perfilesDeCopia(bytes, frase) {
   );
   if (malos.length)
     throw new Error(`Perfiles sin correo o sin identificador: ${malos.map(p => p.id).join(', ')}.`);
-  return perfiles.map(p => ({ id: p.id, email: p.email }));
+  return perfiles.map(p => ({ id: p.id, email: p.email, activo: p.activo === true }));
 }
 
 /** Crea las cuentas que falten, con su uuid. Devuelve { creadas, existentes }. Se detiene ante la primera diferencia. */
@@ -62,7 +64,12 @@ export async function recrear(base, clave, perfiles, fetchFn = fetch) {
       continue;
     }
     if (ya.status !== 404) throw new Error(`No se pudo consultar la cuenta ${p.id}: ${ya.status}.`);
-    const r = await pedir('POST', '', { id: p.id, email: p.email, email_confirm: true });
+    const r = await pedir('POST', '', {
+      id: p.id,
+      email: p.email,
+      email_confirm: true,
+      ...(p.activo ? {} : { ban_duration: BLOQUEO })
+    });
     if (r.status !== 200 && r.status !== 201)
       throw new Error(
         `No se creó la cuenta ${p.id}: ${r.status} ${r.j.msg || r.j.message || ''}. ¿Ya hay datos restaurados u otra cuenta con ese correo?`

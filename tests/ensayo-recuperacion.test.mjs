@@ -87,6 +87,8 @@ try {
   assert.deepStrictEqual(guardados, archivos);
   // Una clave nueva (sb_secret_…) va solo en «apikey»; una antigua (JWT), en las dos
   assert.ok(cabeceras.every(h => h.apikey === CLAVE_NUEVA && !h.authorization));
+  // Sin --sobrescribir nunca pide reemplazar lo que ya está
+  assert.ok(cabeceras.every(h => h['x-upsert'] === 'false'));
   r = await restaurar(url, 'eyJficticia');
   assert.match(r.salida, /Restaurados: 0 · ya existían: 3/);
   assert.strictEqual(cabeceras.at(-1).authorization, 'Bearer eyJficticia');
@@ -112,7 +114,8 @@ try {
   // 2. Cuentas recreadas desde la copia: mismo uuid, repetible, y se detiene ante cualquier diferencia
   const PERFILES = [1, 2].map(i => ({
     id: `00000000-0000-4000-8000-00000000000${i}`,
-    email: `persona${i}@ficticio.test`
+    email: `persona${i}@ficticio.test`,
+    activo: i === 1
   }));
   const copia = p =>
     zlib.gzipSync(
@@ -150,8 +153,11 @@ try {
   assert.deepStrictEqual(await recrear('https://x', 'k', PERFILES, a.fetchFn), { creadas: 2, existentes: 0 });
   assert.deepStrictEqual(
     a.pedidos,
-    PERFILES.map(p => ({ ...p, email_confirm: true })),
-    'sin contraseña y con el uuid de la copia'
+    [
+      { id: PERFILES[0].id, email: PERFILES[0].email, email_confirm: true },
+      { id: PERFILES[1].id, email: PERFILES[1].email, email_confirm: true, ban_duration: '876000h' }
+    ],
+    'sin contraseña, con el uuid de la copia y bloqueada la que estaba inactiva'
   );
   assert.deepStrictEqual(await recrear('https://x', 'k', PERFILES, a.fetchFn), { creadas: 0, existentes: 2 });
   await assert.rejects(
@@ -170,11 +176,13 @@ try {
     recrear('https://x', 'k', PERFILES, async () => ({ status: 401, json: async () => ({}) })),
     /No se pudo consultar.*401/
   );
-  const sinDatos = await correr(
-    ['scripts/trasladar-cuentas/recrear-desde-copia.mjs', 'x.json.gz', '--url', 'http://10.0.0.1'],
-    { SUPABASE_SERVICE_ROLE_KEY: 'k' }
-  );
-  assert.ok(sinDatos.status === 1 && /Uso:/.test(sinDatos.salida));
+  for (const mala of ['http://10.0.0.1', 'http://127.0.0.1.ajeno.org', 'http://localhost@ajeno.org', '']) {
+    const sinDatos = await correr(
+      ['scripts/trasladar-cuentas/recrear-desde-copia.mjs', 'x.json.gz', '--url', mala],
+      { SUPABASE_SERVICE_ROLE_KEY: 'k' }
+    );
+    assert.ok(sinDatos.status === 1 && /Uso:/.test(sinDatos.salida), mala);
+  }
 
   // 3. El ensayo: compara de verdad y no corre fuera de GitHub Actions ni sin el destino local
   assert.deepStrictEqual(diferencias(['a|1|x', 'b|2|y'], ['a|1|x', 'b|2|z']), [

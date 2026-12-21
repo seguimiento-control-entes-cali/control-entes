@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CUENTAS, FallaGuarda, codigoTotp, esDestinoLocal, pdfFicticio, segundosRestantes, sha256 } from '../e2e/app-real/comun.mjs';
 import * as local from '../e2e/app-real/supabase-local.mjs';
+import { BLOQUEO } from '../../supabase/functions/gestion-cuentas/reglas.js';
 import { cabeceras, descargarCopia, listar } from '../../scripts/copia-externa.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -206,6 +207,12 @@ async function ensayo(modo) {
   archivoSql('tests/sql/datos_ficticios_respaldo.sql');
   archivoSql('tests/recuperacion/datos_ficticios.sql');
   await subirArchivos(origen);
+  // Una persona retirada: perfil inactivo e ingreso bloqueado, como la deja «Desactivar»
+  const retirada = await api(origen, 'POST', '/auth/v1/admin/users', {
+    clave: origen.secreta,
+    cuerpo: { email: 'ensayo.retirada@ficticio.test', password: claveNueva(), email_confirm: true, ban_duration: BLOQUEO }
+  });
+  exigir(retirada.j?.id, `No se creó la cuenta retirada: ${retirada.status}.`);
   // Lo que se guarda fuera del servidor además de la frase: la clave de los celulares (script 42)
   const claveCelular = sql("select decrypted_secret from vault.decrypted_secrets where name = 'ce_clave_celular';");
   local.ocultar(claveCelular);
@@ -359,6 +366,14 @@ async function ensayo(modo) {
   await comprobar('Una contraseña equivocada no entra', async () => {
     const s = await ingresar(destino, 'e2e.ci@ficticio.test', 'equivocada1234');
     exigir(s.status === 400 && !s.j?.access_token, `respondió ${s.status}`);
+  });
+  await comprobar('Quien estaba retirado sigue sin poder entrar, ni con una contraseña correcta', async () => {
+    const password = claveNueva();
+    const p = await api(destino, 'PUT', '/auth/v1/admin/users/' + retirada.j.id, { clave: destino.secreta, cuerpo: { password } });
+    exigir(p.status === 200, `no se pudo preparar: ${p.status}`);
+    const s = await ingresar(destino, 'ensayo.retirada@ficticio.test', password);
+    exigir(!s.j?.access_token && s.j?.error_code === 'user_banned', `respondió ${s.status} ${s.j?.error_code || ''}`);
+    exigir(sql("select activo from public.profiles where email = 'ensayo.retirada@ficticio.test';") === 'f', 'su perfil quedó activo');
   });
   await comprobar('Control Interno abre un PDF recuperado; el enlace no abre uno ajeno', async () => {
     const [ruta, huella] = sql(`select soporte_path, soporte_hash from public.requerimientos where soporte_path is not null
