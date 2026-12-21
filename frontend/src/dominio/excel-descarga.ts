@@ -43,7 +43,11 @@ export function serieExcel(fecha: string): number | null {
   return Math.round((t - Date.UTC(1899, 11, 30)) / 86400000);
 }
 
-/** Estilos del libro: 0 normal · 1 encabezado · 2 fecha dd/mm/aaaa · 3 texto con borde. */
+/**
+ * Estilos del libro: 0 normal · 1 encabezado · 2 fecha dd/mm/aaaa · 3 texto con borde · 4 texto que empieza como
+ * fórmula, con quotePrefix (lo mismo que hace Excel al escribir un apóstrofo): sigue siendo texto aunque alguien edite
+ * la celda y pulse Enter.
+ */
 const ESTILOS =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
@@ -57,16 +61,20 @@ const ESTILOS =
   '<top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/>' +
   '</border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+  '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"' +
   ' applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
   '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"' +
   ' applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1">' +
+  '<alignment vertical="top"/></xf>' +
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1" quotePrefix="1">' +
   '<alignment vertical="top"/></xf></cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>';
-export const ESTILO = { encabezado: 1, fecha: 2, dato: 3 } as const;
+export const ESTILO = { encabezado: 1, fecha: 2, dato: 3, textoProtegido: 4 } as const;
+/** Texto que Excel tomaría como fórmula al editar la celda (mismos caracteres que neutraliza el CSV). */
+const PARECE_FORMULA = /^[=+\-@\t\r]/;
 
 /** Ancho de cada columna (en caracteres): el texto más largo de la columna, entre 8 y 60. */
 function anchos(filas: readonly (readonly unknown[])[], n: number): number[] {
@@ -94,6 +102,7 @@ export function libroConFormato(
 
   // Celdas: número → número; fecha → número de serie; vacío → sin celda; lo demás → texto (t: 's', sin fórmula)
   const ws: XLSX.WorkSheet = {};
+  const protegidas = new Set<string>();
   filas.forEach((fila, r) => {
     for (let c = 0; c < n; c++) {
       const v = fila[c];
@@ -102,7 +111,10 @@ export function libroConFormato(
       if (r > 0 && esFecha[c] && typeof v === 'string' && serieExcel(v) != null)
         ws[ref] = { t: 'n', v: serieExcel(v) as number };
       else if (r > 0 && typeof v === 'number' && Number.isFinite(v)) ws[ref] = { t: 'n', v };
-      else ws[ref] = { t: 's', v: String(v) };
+      else {
+        ws[ref] = { t: 's', v: String(v) };
+        if (r > 0 && PARECE_FORMULA.test(String(v))) protegidas.add(ref);
+      }
     }
   });
   const fin = X.utils.encode_cell({ r: Math.max(0, filas.length - 1), c: n - 1 });
@@ -135,7 +147,14 @@ export function libroConFormato(
     (_t, col: string, fil: string, resto: string, cierra: string) => {
       const sinEstilo = resto.replace(/\ss="\d+"/, '');
       const c = X.utils.decode_col(col);
-      const s = fil === '1' ? ESTILO.encabezado : esFecha[c] ? ESTILO.fecha : ESTILO.dato;
+      const s =
+        fil === '1'
+          ? ESTILO.encabezado
+          : protegidas.has(col + fil)
+            ? ESTILO.textoProtegido
+            : esFecha[c]
+              ? ESTILO.fecha
+              : ESTILO.dato;
       return `<c r="${col}${fil}"${sinEstilo} s="${s}"${cierra}>`;
     }
   );

@@ -115,7 +115,7 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
           className="no-print"
           onClick={() => descargarCsv('historico_requerimientos.csv', filasCsvHistorico(lista))}
         >
-          Exportar
+          Exportar CSV
         </Boton>
         <Boton
           variante="secundario"
@@ -136,7 +136,7 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
             }
           }}
         >
-          {ocupado ? 'Preparando…' : 'Excel'}
+          {ocupado ? 'Preparando…' : 'Exportar Excel'}
         </Boton>
       </div>
 
