@@ -182,3 +182,58 @@ it('reportar avance: «1.500» con la meta en miles se envía como mil quiniento
   await waitFor(() => expect(reportar).toHaveBeenCalledTimes(1));
   expect(reportar.mock.calls[0]?.[1]).toMatchObject({ cantidad: 1500 });
 });
+
+// ---------- Validación del PR #254 ----------
+it('validación PR #254: tras un error al guardar la acción se puede reintentar (el candado del doble clic se suelta)', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const guardar = vi
+    .fn<Datos['planes']['guardar']>()
+    .mockRejectedValueOnce(new Error('Sin conexión con el servidor'))
+    .mockResolvedValueOnce('a-1');
+  montar(
+    { guardar },
+    {},
+    <VentanaAccion a={acc} h={hall} p={plan} deps={[{ id: 21, nombre: 'Dep' }]} d={d} alCerrar={() => {}} />
+  );
+  const boton = screen.getByRole('button', { name: /Guardar/ }) as HTMLButtonElement;
+  fireEvent.click(boton);
+  expect(await screen.findByText('Sin conexión con el servidor')).toBeTruthy();
+  await waitFor(() => expect(boton.disabled).toBe(false));
+  fireEvent.click(boton);
+  await waitFor(() => expect(guardar).toHaveBeenCalledTimes(2));
+});
+
+it('validación PR #254: «Ver PDF» abre la pestaña en el mismo clic (no la bloquea el navegador) y le pone el enlace al llegar', async () => {
+  const p = pendiente<string>();
+  const urlSoporte = vi.fn(() => p.promesa);
+  const pestana = { opener: {} as unknown, closed: false, location: { href: '' }, close: vi.fn() };
+  const abrir = vi.spyOn(window, 'open').mockReturnValue(pestana as unknown as Window);
+  montar(
+    {},
+    { requerimientos: { urlSoporte } as unknown as Datos['requerimientos'] },
+    <VentanaRevision v={av} d={d} dep={() => 'Dep'} alCerrar={() => {}} />
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Ver PDF/ }));
+  // Todavía sin enlace: la pestaña ya se pidió dentro del clic y sin acceso a esta página
+  expect(abrir).toHaveBeenCalledTimes(1);
+  expect(pestana.opener).toBeNull();
+  p.resolver('https://enlace-temporal/soporte.pdf');
+  await waitFor(() => expect(pestana.location.href).toBe('https://enlace-temporal/soporte.pdf'));
+  expect(abrir).toHaveBeenCalledTimes(1);
+  expect(pestana.close).not.toHaveBeenCalled();
+});
+
+it('validación PR #254: si el enlace falla, la pestaña vacía se cierra y se avisa', async () => {
+  const urlSoporte = vi.fn(() => Promise.reject(new Error('No tiene acceso a ese archivo.')));
+  const pestana = { opener: null, closed: false, location: { href: '' }, close: vi.fn() };
+  vi.spyOn(window, 'open').mockReturnValue(pestana as unknown as Window);
+  montar(
+    {},
+    { requerimientos: { urlSoporte } as unknown as Datos['requerimientos'] },
+    <VentanaRevision v={av} d={d} dep={() => 'Dep'} alCerrar={() => {}} />
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Ver PDF/ }));
+  expect(await screen.findByText('No tiene acceso a ese archivo.')).toBeTruthy();
+  expect(pestana.close).toHaveBeenCalledTimes(1);
+  expect(pestana.location.href).toBe('');
+});

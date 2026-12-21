@@ -28,6 +28,30 @@ describe('numeroEscrito', () => {
     t => expect(numeroEscrito(t)).toBeNaN()
   );
 
+  // Validación del PR #254: casos colombianos reales y el grupo de miles que empieza en 0
+  it.each([
+    ['1.000,5', 1000.5],
+    ['1.5', 1.5],
+    ['0,25', 0.25],
+    ['1.000.000,00', 1000000],
+    ['12.5%', 12.5],
+    ['12,5 %', 12.5],
+    ['- 2,5', -2.5],
+    ['  1.000  ', 1000],
+    ['$1.000', 1000],
+    ['1 000 000', 1000000],
+    ['1,500', 1.5],
+    ['1.500', 1500],
+    ['0.250', 0.25],
+    ['0.500', 0.5],
+    ['0.000', 0],
+    ['-0.250', -0.25]
+  ])('validación PR #254: «%s» → %s', (t, n) => expect(numeroEscrito(t)).toBe(n));
+
+  it.each(['0.250,5', '0,250,000', '1.000.', '1,'])('validación PR #254: «%s» no es un número', t =>
+    expect(numeroEscrito(t)).toBeNaN()
+  );
+
   it('antes (numero, la lectura del Excel) «1.000» era 1 y «300.000.000» era error: esa es la falla', () => {
     expect(numero('1.000')).toBe(1);
     expect(numero('300.000.000')).toBeNaN();

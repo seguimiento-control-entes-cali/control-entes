@@ -645,7 +645,8 @@ export function numeroEscrito(v: unknown): number {
   if (!s) return NaN;
   const sig = s.startsWith('-') ? '-' : '';
   const c = sig ? s.slice(1) : s;
-  const MILES = { '.': /^\d{1,3}(\.\d{3})+$/, ',': /^\d{1,3}(,\d{3})+$/ } as const;
+  // El primer grupo no empieza en 0: «0.250» es un decimal (0,25), nunca «doscientos cincuenta» (validación PR #254)
+  const MILES = { '.': /^[1-9]\d{0,2}(\.\d{3})+$/, ',': /^[1-9]\d{0,2}(,\d{3})+$/ } as const;
   const miles = (t: string, sep: '.' | ',') => (MILES[sep].test(t) ? t.split(sep).join('') : null);
   let limpio: string | null = null;
   if (/^\d+$/.test(c)) limpio = c;
