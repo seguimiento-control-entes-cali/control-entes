@@ -115,12 +115,15 @@ function Inicio({
     await recargar();
   };
 
-  // Sin sesión no queda la hora de la última actividad: no debe afectar el próximo ingreso
+  // Sin sesión no queda la hora de la última actividad: no debe afectar el próximo ingreso. La demostración (/prueba/)
+  // comparte el almacenamiento del navegador con la app real (/v3/): no toca esa hora, que es de la otra sesión.
   const habia = useRef(false);
   useEffect(() => {
-    if (habia.current && !usuario) olvidarActividad();
+    if (habia.current && !usuario && !demo) olvidarActividad();
+    // También cuando se ingresó en otra pestaña: el mensaje del cierre anterior ya no viene al caso
+    if (usuario) setCierre('');
     habia.current = !!usuario;
-  }, [usuario]);
+  }, [usuario, demo]);
   const inactividad = useCierrePorInactividad({
     // En la demostración no hay sesión real que proteger. Con un enlace del correo sin confirmar, la sesión se está por cambiar
     activo: !!usuario && !demo && !porConfirmar,
@@ -137,8 +140,11 @@ function Inicio({
       await salida;
     }
   });
+  const huboActividad = () => {
+    if (!demo) marcarActividad();
+  };
   const alIngresar = () => {
-    marcarActividad();
+    huboActividad();
     setCierre('');
     void recargar();
   };
@@ -173,7 +179,15 @@ function Inicio({
     );
   if (perfil.isPending) return <p className="cargando">Cargando…</p>;
   if (!perfil.data)
-    return <PantallaIngreso alIngresar={alIngresar} demo={demo} appPrueba={appPrueba} cierre={cierre} />;
+    return (
+      <PantallaIngreso
+        alIngresar={alIngresar}
+        alAceptarClave={huboActividad}
+        demo={demo}
+        appPrueba={appPrueba}
+        cierre={cierre}
+      />
+    );
   if (pedirClave)
     return conAviso(
       <DefinirClave

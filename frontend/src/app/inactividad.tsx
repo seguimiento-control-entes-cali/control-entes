@@ -1,7 +1,7 @@
 // Cierre de sesión por inactividad (docs/datic/SEGURIDAD.md §1.2). Las reglas están en dominio/inactividad.ts.
 // La actividad de cualquier pestaña cuenta para todas: la hora de la última se comparte por localStorage (solo un
 // número en milisegundos, ningún dato de la persona) y también sirve al reabrir el navegador o despertar el equipo.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MINUTOS_INACTIVIDAD, SEGUNDOS_AVISO_INACTIVIDAD } from '../config/sesion';
 import { estadoInactividad, leerMarcaActividad, textoCuentaRegresiva } from '../dominio/inactividad';
 import { Boton, Modal } from '../shared/ui';
@@ -26,7 +26,8 @@ export function marcarActividad(): void {
   try {
     globalThis.localStorage.setItem(CLAVE_ACTIVIDAD, String(Date.now()));
   } catch {
-    // ver arriba
+    // Almacenamiento lleno: se quita la hora anterior; si quedara, cerraría la sesión de quien acaba de ingresar
+    olvidarActividad();
   }
 }
 /** Ya no hay sesión: la marca vieja no debe afectar el próximo ingreso. */
@@ -158,6 +159,15 @@ export function AvisoInactividad({
   salir: () => void;
 }) {
   const abierto = faltan !== null;
+  // Al quitar el aviso, el cursor vuelve a donde estaba: se puede seguir escribiendo en el formulario de atrás.
+  // useLayoutEffect: corre antes de que la ventana del aviso tome el foco.
+  useLayoutEffect(() => {
+    if (!abierto) return;
+    const antes = document.activeElement;
+    return () => {
+      if (antes instanceof HTMLElement && antes !== document.body && antes.isConnected) antes.focus();
+    };
+  }, [abierto]);
   useEffect(() => {
     if (!abierto) return;
     // En el título, para que se note si la persona está en otra pestaña

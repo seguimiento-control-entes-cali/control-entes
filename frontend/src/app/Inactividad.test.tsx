@@ -10,7 +10,7 @@ import { Modal } from '../shared/ui';
 import { App } from './App';
 import { arrancar } from './arranque';
 import { vigilarCargas } from './cargas';
-import { AvisoInactividad, CLAVE_ACTIVIDAD, useCierrePorInactividad } from './inactividad';
+import { AvisoInactividad, CLAVE_ACTIVIDAD, marcarActividad, useCierrePorInactividad } from './inactividad';
 
 const MIN = 60_000;
 const AVISO = '¿Sigue ahí?';
@@ -139,6 +139,21 @@ describe('plazo y aviso', () => {
     expect(screen.getByRole('dialog', { name: 'Formulario' })).toBeTruthy();
   });
 
+  it('al quitar el aviso el cursor vuelve a la casilla donde se estaba escribiendo', async () => {
+    render(
+      <>
+        <textarea aria-label="Respuesta" />
+        <Prueba alCerrar={vi.fn()} />
+      </>
+    );
+    const casilla = screen.getByLabelText('Respuesta');
+    casilla.focus();
+    await avanzar(29 * MIN);
+    expect(document.activeElement).not.toBe(casilla);
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir conectado' }));
+    expect(document.activeElement).toBe(casilla);
+  });
+
   it('sin sesión no cuenta, y al salir o desmontar se apaga', async () => {
     const alCerrar = vi.fn();
     const { rerender, unmount } = render(<Prueba activo={false} alCerrar={alCerrar} />);
@@ -220,6 +235,64 @@ describe('varias pestañas, suspensión y reloj', () => {
     await avanzar(31 * MIN);
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('almacenamiento del navegador y corrección de la hora', () => {
+  const error = () => {
+    throw new DOMException('no se puede', 'QuotaExceededError');
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lleno: una hora vieja que no se puede reemplazar no cierra la sesión recién iniciada', async () => {
+    localStorage.setItem(CLAVE_ACTIVIDAD, String(Date.now() - 60 * MIN));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(error);
+    marcarActividad(); // lo que hace App al ingresar
+    const alCerrar = vi.fn();
+    render(<Prueba alCerrar={alCerrar} />);
+    await avanzar(27 * MIN);
+    expect(alCerrar).not.toHaveBeenCalled();
+    await avanzar(3 * MIN + 1000);
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('bloqueado: cuenta la actividad de esta pestaña y cierra a su hora', async () => {
+    for (const m of ['getItem', 'setItem', 'removeItem'] as const)
+      vi.spyOn(Storage.prototype, m).mockImplementation(error);
+    const alCerrar = vi.fn();
+    render(<Prueba alCerrar={alCerrar} />);
+    await avanzar(20 * MIN);
+    fireEvent.keyDown(window, { key: 'a' });
+    await avanzar(29 * MIN);
+    expect(alCerrar).not.toHaveBeenCalled();
+    await avanzar(MIN);
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['se adelanta 36 minutos', 36, 1],
+    ['se adelanta 10 minutos', 10, 0],
+    ['se atrasa 36 minutos', -36, 0]
+  ])(
+    'la hora %s de golpe: como mucho un cierre, y el ingreso siguiente dura lo normal',
+    async (_n, m, cierres) => {
+      const alCerrar = vi.fn();
+      const { rerender } = render(<Prueba alCerrar={alCerrar} />);
+      await avanzar(MIN);
+      suspender(m * MIN);
+      await avanzar(1000);
+      expect(alCerrar).toHaveBeenCalledTimes(cierres);
+      rerender(<Prueba activo={false} alCerrar={alCerrar} />);
+      marcarActividad();
+      rerender(<Prueba alCerrar={alCerrar} />);
+      for (let i = 0; i < 6; i++) {
+        await avanzar(20 * MIN);
+        fireEvent.keyDown(window, { key: 'a' });
+      }
+      expect(alCerrar).toHaveBeenCalledTimes(cierres);
+      await avanzar(30 * MIN);
+      expect(alCerrar).toHaveBeenCalledTimes(cierres + 1);
+    }
+  );
 });
 
 describe('cargas de archivo en curso', () => {
@@ -409,6 +482,44 @@ describe('en la aplicación', () => {
     await avanzar(120 * MIN);
     expect(aviso()).toBeNull();
     expect(salir).not.toHaveBeenCalled();
+  });
+
+  it('la demostración no toca la hora de la sesión real que esté abierta en el mismo navegador', async () => {
+    const { datos } = await preparar(false);
+    const real = String(Date.now() - 5 * MIN);
+    localStorage.setItem(CLAVE_ACTIVIDAD, real);
+    montar(datos, { demo: true });
+    await ingresar();
+    expect(marca()).toBe(real);
+    fireEvent.click(screen.getAllByRole('button', { name: /salir|cerrar sesión/i })[0] as HTMLElement);
+    await correo();
+    expect(marca()).toBe(real);
+  });
+
+  it('con la contraseña aceptada y el código por escribir, las otras pestañas ya saben que hay alguien', async () => {
+    const { datos } = await preparar(false);
+    vi.spyOn(datos.auth, 'ingresar').mockResolvedValue({ tipo: 'requiere_codigo' });
+    montar(datos);
+    fireEvent.change(await correo(), { target: { value: 'enlace.demo@cali.gov.co' } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: 'demo' } });
+    expect(marca()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
+    await screen.findByLabelText(/código/i);
+    expect(Date.now() - Number(marca())).toBeLessThan(5000);
+  });
+
+  it('si después se ingresa desde otra pestaña, «Salir» no vuelve a mostrar el mensaje del cierre anterior', async () => {
+    const { datos } = await preparar(true);
+    localStorage.setItem(CLAVE_ACTIVIDAD, String(Date.now() - 31 * MIN));
+    const cliente = montar(datos);
+    await correo();
+    expect(screen.getByText(CERRADA)).toBeTruthy();
+    await datos.auth.ingresar('enlace.demo@cali.gov.co', 'demo'); // en la otra pestaña
+    await act(() => cliente.invalidateQueries({ queryKey: ['perfil'] })); // al volver a esta
+    await menu();
+    fireEvent.click(screen.getAllByRole('button', { name: /salir|cerrar sesión/i })[0] as HTMLElement);
+    await correo();
+    expect(screen.queryByText(CERRADA)).toBeNull();
   });
 
   it('al salir con el botón se olvida la hora de la última actividad', async () => {
