@@ -6,6 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { App } from './App';
 import { arrancar } from './arranque';
 import { MIME_XLSX } from '../dominio/excel-descarga';
+import { anioActual } from '../dominio/vigencias';
 
 /** jsdom no trae Blob.arrayBuffer: se lee con FileReader. */
 const bytes = (b: Blob) =>
@@ -39,9 +40,9 @@ describe('3.0 · Reportes y exportación (demo)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
     const menu = within(await screen.findByRole('navigation', { name: 'Menú principal' }));
     fireEvent.click(menu.getByRole('link', { name: 'Reportes y exportación' }));
-    const Y = new Date().getFullYear();
+    const Y = anioActual(); // año de Colombia, el mismo de la app (no el del reloj en UTC)
     expect(
-      await screen.findByRole('heading', { name: `Consolidado de cumplimiento — vigencia ${Y}` })
+      await screen.findByRole('heading', { name: `Consolidado de requerimientos — vigencia ${Y}` })
     ).toBeTruthy();
     const tabla = screen.getByRole('table', { name: 'Consolidado por ente de control' });
     expect(within(tabla).getAllByRole('row').length).toBeGreaterThan(2);
