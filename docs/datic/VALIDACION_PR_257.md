@@ -34,7 +34,7 @@ El «Cargando…» del PR #168 **no se reprodujo** en ninguno de los arranques. 
 
 ## Pruebas y mutaciones
 
-Pruebas nuevas en `Inactividad.test.tsx`: 12. Se dañó el código a propósito de 37 formas; las 37 quedan detectadas. Tres
+Pruebas nuevas en `Inactividad.test.tsx`: 13. Se dañó el código a propósito de 37 formas; las 37 quedan detectadas. Tres
 sobrevivían y se les agregó prueba: no anotar la hora al ingresar, dibujar el aviso debajo de la ventana y no escribir la hora si
 el reloj se atrasa.
 
