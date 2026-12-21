@@ -182,12 +182,16 @@ do $$ begin
 end $$;
 
 -- Anota el motivo de una fila que se está borrando. Lee el motivo de la sesión (pm.motivo_eliminar), que solo pone
--- pm_eliminar_con_motivo: llamada sola desde la API no encuentra motivo y se niega.
+-- pm_eliminar_con_motivo: llamada sola desde la API no encuentra motivo y se niega. Además solo la acepta dentro del
+-- disparador de borrado (pg_trigger_depth() > 0): ni con el ajuste puesto a mano se anota un motivo de algo que no se borró.
 create or replace function public.pm_motivo_anotar(p_tabla text, p_registro text, p_plan text, p_descripcion text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_motivo text := btrim(coalesce(current_setting('pm.motivo_eliminar', true), ''));
 begin
+  if pg_catalog.pg_trigger_depth() = 0 then
+    raise exception 'El motivo de una eliminación lo anota la base al eliminar, no se escribe aparte';
+  end if;
   if auth.uid() is null or length(v_motivo) < 10 then
     raise exception 'Escriba el motivo de la eliminación (mínimo 10 caracteres). Si la pantalla no lo pide, recargue la aplicación.';
   end if;
@@ -365,7 +369,9 @@ select
   has_function_privilege('authenticated', 'public.pm_papelera_con_motivo()', 'execute')
     and not has_function_privilege('anon', 'public.pm_papelera_con_motivo()', 'execute')                       as papelera_con_motivo,
   not has_function_privilege('authenticated', 'public.pm_planes_cierre_guard()', 'execute')
-    and not has_function_privilege('anon', 'public.pm_motivo_anotar(text,text,text,text)', 'execute')           as guardas_sin_execute,
+    and not has_function_privilege('anon', 'public.pm_motivo_anotar(text,text,text,text)', 'execute')
+    and position('pg_trigger_depth' in (select prosrc from pg_proc
+          where oid = 'public.pm_motivo_anotar(text,text,text,text)'::regprocedure)) > 0                        as guardas_sin_execute,
   (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) = 'e6cc851d341c46fc8a649838f8cf0d06'
           and prosecdef and proconfig = array['search_path=""']
      from pg_proc where oid = 'public.respaldo_lote(text, text, integer, integer)'::regprocedure)

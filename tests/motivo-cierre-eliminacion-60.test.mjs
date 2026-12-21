@@ -109,6 +109,23 @@ async function flujo(d, pasos) {
   }
   return res;
 }
+/* Un paso confirmado (COMMIT), fuera de flujo(): cada llamada es una transacción con su propio txid. */
+async function confirmado(d, quien, sql, params = []) {
+  await d.exec('begin');
+  try {
+    if (quien !== 'sql') {
+      await d.query(`select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)`,
+        [U[quien][0], JSON.stringify({ aal: 'aal2' })]);
+      await d.exec('set local role authenticated');
+    }
+    const fila = (await d.query(sql, params)).rows[0];
+    await d.exec('commit');
+    return fila ? fila.v : null;
+  } catch (e) {
+    await d.exec('rollback');
+    return e.message;
+  }
+}
 const res = r => (r.error ? r.error : r.filas[0] && 'v' in r.filas[0] ? r.filas[0].v : r.filas.length);
 const LEER = sql => ['sql', sql];
 const ELIM = (quien, tipo, uid, motivo = MOTIVO) => [
@@ -189,7 +206,7 @@ for (const completa of [false, true]) {
   contiene(res(r[1]), 'Escriba el motivo de la eliminación', `${nombre}: pm_eliminar_plan sin motivo se rechaza`);
   contiene(res(r[2]), 'Escriba el motivo de la eliminación', `${nombre}: DELETE directo de una acción sin motivo se rechaza`);
   contiene(res(r[3]), 'mínimo 10 caracteres', `${nombre}: motivo corto rechazado`);
-  contiene(res(r[4]), 'Escriba el motivo', `${nombre}: anotar un motivo suelto desde la API se rechaza`);
+  contiene(res(r[4]), 'lo anota la base al eliminar', `${nombre}: anotar un motivo suelto desde la API se rechaza`);
   contiene(res(r[5]), 'permission denied', `${nombre}: nadie escribe en pm_motivos directamente`);
   eq(res(r[6]), 1, `${nombre}: sin usuario (SQL Editor) se borra como antes`);
 
@@ -241,12 +258,49 @@ for (const completa of [false, true]) {
   eq(res(r[1]), '3 registro(s) restaurado(s)', `${nombre}: restaurar desde la papelera sigue funcionando`);
   eq(res(r[2]), 2, `${nombre}: el hallazgo vuelve con sus acciones`);
 
+  // Validador del #251: caminos que la prueba original no recorría
+  const IMPORTADO = JSON.stringify({
+    plan: { formato: 'OTRO', contraloria: 'Contraloría ficticia', ejercicio: 'PRUEBA 60 importado cerrado', fecha_suscripcion: '2026-01-15', estado: 'cerrado' },
+    hallazgos: [{ numero: '9', descripcion: 'PRUEBA hallazgo importado', dependencia_id: d.DEP.A, acciones: [] }]
+  });
+  r = await flujo(d, [
+    // (a) restaurar un plan CERRADO desde la papelera: vuelve cerrado, con su motivo, sin pedir otro (pm.interno)
+    ['ci', `update public.pm_planes set estado = 'cerrado', cierre_motivo = $1 where id = '${P1}' returning 1`, [MOTIVO]],
+    ELIM('admin', 'plan', P1),
+    ['ci', `select public.pm_restaurar((select audit_id from public.pm_papelera() where tabla = 'pm_planes' and registro_id = '${P1}')) as v`],
+    LEER(`select (estado || '|' || cierre_motivo || '|' || (cierre_por = '${U.ci[0]}')::text) as v from public.pm_planes where id = '${P1}'`),
+    // (b) «Importar Excel» de un plan ya cerrado sigue funcionando sin motivo (pm.interno), como antes
+    ['ci', `select (public.pm_importar($1::jsonb) is not null) as v`, [IMPORTADO]],
+    LEER(`select (estado || '|' || coalesce(cierre_motivo, 'sin motivo')) as v from public.pm_planes where ejercicio = 'PRUEBA 60 importado cerrado'`),
+    // (c) con el ajuste pm.motivo_eliminar puesto a mano (SQL crudo), pm_motivo_anotar sigue sin anotar nada suelto
+    ['secA', `select set_config('pm.motivo_eliminar', $1, true) is not null and public.pm_motivo_anotar('pm_planes', 'falso', 'falso', 'falso') is null as v`, [MOTIVO]],
+    // (d) tras eliminar con motivo, un DELETE directo en la MISMA transacción no reutiliza ese motivo
+    ELIM('ci', 'hall', H3),
+    ['ci', `delete from public.pm_hallazgos where id = '${H2}' returning 1`]
+  ]);
+  eq(res(r[1]), true, `${nombre}: se elimina con motivo un plan cerrado`);
+  eq(res(r[2]), '3 registro(s) restaurado(s)', `${nombre}: el plan cerrado se restaura sin pedir otro motivo`);
+  eq(res(r[3]), `cerrado|${MOTIVO}|true`, `${nombre}: y vuelve cerrado con su motivo y quién lo cerró`);
+  eq(res(r[4]), true, `${nombre}: importar un plan cerrado no pide motivo (como antes)`);
+  eq(res(r[5]), 'cerrado|sin motivo', `${nombre}: el plan importado queda cerrado y sin motivo`);
+  contiene(res(r[6]), 'lo anota la base al eliminar', `${nombre}: nadie anota un motivo suelto, ni poniendo el ajuste a mano`);
+  eq(res(r[7]), true, `${nombre}: Control Interno elimina un hallazgo con motivo`);
+  contiene(res(r[8]), 'Escriba el motivo de la eliminación', `${nombre}: el motivo no queda servido para otro borrado de la misma transacción`);
+
   // 5. Reversa
   const vd = (await d.exec(DESHACER)).at(-1).rows[0];
   eq(booleanos(vd), { guarda_del_13: true, cierre_sin_motivo: true }, `${nombre}: la reversa deja la guarda del 13`);
   r = await flujo(d, [['ci', `delete from public.pm_hallazgos where id = '${H3}' returning 1`]]);
   eq(res(r[0]), 1, `${nombre}: tras la reversa se borra sin motivo, como antes`);
   ok(Object.values(booleanos((await d.exec(SCRIPT)).at(-1).rows[0])).every(x => x === true), `${nombre}: el 60 se vuelve a ejecutar tras la reversa`);
+  // (e) Validador del #251, en transacciones separadas y confirmadas (como en la app): eliminado con motivo, restaurado y
+  // eliminado otra vez sin usuario; la papelera no le pone el motivo de la primera operación (la busca por txid)
+  const e1 = await confirmado(d, 'ci', 'select true as v from public.pm_eliminar_con_motivo($1, $2, $3)', ['hall', H3, MOTIVO]);
+  const e2 = await confirmado(d, 'ci', `select public.pm_restaurar((select audit_id from public.pm_papelera() where registro_id = '${H3}')) as v`);
+  const e3 = await confirmado(d, 'sql', `delete from public.pm_hallazgos where id = '${H3}' returning 1 as v`);
+  const e4 = await confirmado(d, 'ci', `select coalesce(motivo, 'sin motivo') as v from public.pm_papelera_con_motivo() where registro_id = '${H3}'`);
+  eq([e1, e2, e3, e4], [true, '1 registro(s) restaurado(s)', 1, 'sin motivo'],
+    `${nombre}: la papelera no atribuye a un borrado sin usuario el motivo de otra operación`);
   await d.close();
 }
 // Protección: con una respaldo_lote que no es la del 56 ni la del 60, el 60 se detiene sin cambiar nada

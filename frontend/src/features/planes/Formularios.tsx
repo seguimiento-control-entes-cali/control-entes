@@ -344,6 +344,8 @@ export function VentanaPlan({
           <textarea
             id="pmPCierre"
             rows={3}
+            required
+            aria-required="true"
             maxLength={MOTIVO_MAX}
             placeholder="Ej.: se cumplieron todas las acciones y la Contraloría lo dio por cerrado"
             value={f.cierre_motivo}

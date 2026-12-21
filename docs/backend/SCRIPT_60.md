@@ -35,6 +35,9 @@ Esto cierra la brecha B7 de `L-42` (`docs/datic/LIMITACIONES_Y_PENDIENTES.md`).
      que se va en cascada con su plan o su hallazgo.
      - Sin motivo (`pm.motivo_eliminar` vacío o corto), se rechaza con «Escriba el motivo de la eliminación (mínimo 10
        caracteres). Si la pantalla no lo pide, recargue la aplicación.».
+     - `pm_motivo_anotar` solo anota dentro del disparador de borrado (`pg_trigger_depth() > 0`): llamada aparte (por la
+       API o con SQL y el ajuste puesto a mano) responde «El motivo de una eliminación lo anota la base al eliminar, no se
+       escribe aparte». Así no puede quedar un motivo de algo que no se borró (validador del #251).
    - Función nueva `pm_eliminar_con_motivo(p_tipo, p_id, p_motivo)`:
      - Es `security invoker`, así que borra con los permisos y la RLS de quien la llama.
      - Con `plan` llama a `pm_eliminar_plan`; con `hall` o `acc` hace el `delete`.

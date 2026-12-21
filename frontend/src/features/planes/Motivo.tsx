@@ -70,6 +70,10 @@ export function VentanaMotivo({
             id="pmMotivo"
             rows={4}
             maxLength={MOTIVO_MAX}
+            required
+            aria-required="true"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'pmMotivoAyuda pmMotivoError' : 'pmMotivoAyuda'}
             style={{ width: '100%' }}
             placeholder="Ej.: se registró por error; el hallazgo pertenece a otro informe"
             value={motivo}
@@ -78,7 +82,7 @@ export function VentanaMotivo({
               setError(null);
             }}
           />
-          <div className="hint" aria-live="polite">
+          <div id="pmMotivoAyuda" className="hint" aria-live="polite">
             {largo < MOTIVO_MIN
               ? `Mínimo ${MOTIVO_MIN} caracteres (lleva ${largo}).`
               : `${largo} de ${MOTIVO_MAX} caracteres.`}{' '}
@@ -92,7 +96,7 @@ export function VentanaMotivo({
         </div>
       )}
       {error && (
-        <div className="pm-note r" role="alert" style={{ marginTop: 8 }}>
+        <div id="pmMotivoError" className="pm-note r" role="alert" style={{ marginTop: 8 }}>
           {error}
         </div>
       )}
