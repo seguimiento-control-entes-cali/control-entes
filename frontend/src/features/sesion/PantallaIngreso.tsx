@@ -29,13 +29,22 @@ const correoQueLlega = () => {
 
 export function PantallaIngreso({
   alIngresar,
+  alAceptarClave,
   demo = false,
-  appPrueba
+  appPrueba,
+  cierre = ''
 }: {
   alIngresar: () => void;
+  /**
+   * La contraseña fue correcta y falta el código. La sesión ya está guardada en el navegador: otra pestaña que se
+   * esté cerrando por inactividad debe saber que hay alguien, o la borraría mientras se escribe el código.
+   */
+  alAceptarClave?: () => void;
   demo?: boolean;
   /** Solo en la app real: quien escriba una cuenta de prueba pasa a esta dirección (la app de prueba). */
   appPrueba?: string;
+  /** Por qué se cerró la sesión anterior (inactividad). Queda a la vista hasta que la persona ingrese. */
+  cierre?: string;
 }) {
   const { auth } = useDatos();
   const [paso, setPaso] = useState<'clave' | 'codigo'>('clave');
@@ -68,8 +77,10 @@ export function PantallaIngreso({
     try {
       if (paso === 'clave') {
         const r = await auth.ingresar(correo, clave);
-        if (r.tipo === 'requiere_codigo') setPaso('codigo');
-        else alIngresar();
+        if (r.tipo === 'requiere_codigo') {
+          alAceptarClave?.();
+          setPaso('codigo');
+        } else alIngresar();
       } else {
         if (codigo.replace(/\D/g, '').length !== 6) throw new ErrorDatos('codigo', 'Escriba los 6 dígitos.');
         await auth.verificarCodigo(codigo);
@@ -103,6 +114,11 @@ export function PantallaIngreso({
             : 'Alcaldía de Santiago de Cali · Acceso institucional'
         }
       >
+        {cierre && (
+          <div className="pm-note y" role="status" style={{ marginBottom: 14 }}>
+            {cierre}
+          </div>
+        )}
         {demo && paso === 'clave' && (
           <div className="pm-note y" role="note" aria-label="Usuarios de prueba" style={{ marginBottom: 14 }}>
             <b>Elija un usuario de prueba</b> (contraseña <b className="mono">demo</b>):

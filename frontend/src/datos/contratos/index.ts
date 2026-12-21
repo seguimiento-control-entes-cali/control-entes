@@ -55,7 +55,11 @@ export interface RepositorioAuth {
   ingresar(correo: string, clave: string): Promise<ResultadoIngreso>;
   verificarCodigo(codigo: string): Promise<Sesion>;
   sesionActual(): Promise<Sesion | null>;
-  salir(): Promise<void>;
+  /**
+   * Cierra la sesión. Sin alcance, como siempre (todas las sesiones de la cuenta). 'local' = solo la de este equipo y
+   * también sin conexión: la borra del navegador de inmediato (cierre por inactividad).
+   */
+  salir(alcance?: 'local'): Promise<void>;
   /** Envía el correo para cambiar la contraseña; `volverA` debe estar en las Redirect URLs de Supabase. */
   recuperarClave(correo: string, volverA: string): Promise<void>;
   /** Cambia la contraseña de quien tiene la sesión (también al llegar por invitación o recuperación). */
