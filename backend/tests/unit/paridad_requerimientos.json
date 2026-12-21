@@ -1,6 +1,6 @@
 {
   "fuentes": {
-    "frontend/src/dominio/requerimientos.ts": "565a89de5284ab1a30649efb134d5eb40a0eaf173358e136fc990421126a6572",
+    "frontend/src/dominio/requerimientos.ts": "6e73b97e41961b84a23527ffa4b53b0e597eb236fd19c4b2bf03a87f20e81714",
     "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb"
   },
   "rutas": [
@@ -88,7 +88,7 @@
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
       "vigencia": 2026,
-      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
     },
     {
       "radicado": "26EE004812",
@@ -96,7 +96,7 @@
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
       "vigencia": 2025,
-      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
     },
     {
       "radicado": "2026E1004812",
@@ -104,7 +104,7 @@
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
       "vigencia": 2026,
-      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
     },
     {
       "radicado": "2026EE00481234567",
@@ -112,7 +112,135 @@
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
       "vigencia": 2025,
-      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E-2026-123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": " e-2026-123456 ",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": null
+    },
+    {
+      "radicado": "E-2026-12345",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E2026123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "2026414301000171",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": "202641430100017",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "20264143010001711",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E-2026-1234567",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E-2026-123456-1",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E-2026-12345A",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "EE-2026-123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E 2026 123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "E–2026–123456",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": "2026414301000171X",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
+    },
+    {
+      "radicado": " 2026414301000171 ",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2026,
+      "error": null
+    },
+    {
+      "radicado": "2026 414301000171",
+      "asunto": "Asunto ficticio",
+      "fechaRadicacion": "2026-10-01",
+      "fechaLimite": "2026-10-20",
+      "vigencia": 2025,
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
     },
     {
       "radicado": "",
@@ -120,7 +248,7 @@
       "fechaRadicacion": "2026-10-01",
       "fechaLimite": "2026-10-20",
       "vigencia": 2026,
-      "error": "Radicado inválido. Ejemplo: 2026EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
     },
     {
       "radicado": "2026EE004812",
@@ -176,7 +304,7 @@
       "fechaRadicacion": "",
       "fechaLimite": "2026-10-20",
       "vigencia": 2025,
-      "error": "Radicado inválido. Ejemplo: 2025EE004812"
+      "error": "Radicado inválido. Formatos aceptados: 2025EE004812, E-2025-123456 o 16 dígitos seguidos"
     }
   ],
   "cargas": [

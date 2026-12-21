@@ -132,6 +132,24 @@ jobs:
           curl -fsS http://127.0.0.1:8000/salud | grep -q '"estado":"ok"'
           docker logs ce
           docker rm -f ce
+      # H-4: como en Render, sin consola y con la carpeta propia de la imagen. La orden fechada de ahora enciende el grupo; la
+      # de ayer (un reinicio cualquiera, con el disco borrado) no. Sin base ni Supabase: solo se mira el interruptor.
+      - name: El monitor enciende con la orden de hoy y no con una vieja
+        run: |
+          interruptor() {
+            docker run -d --name ce -p 8000:8000 \
+              -e CE_ENTORNO=prueba -e CE_ORIGENES_PERMITIDOS=https://app.ejemplo.test -e CE_PROCESOS=2 \
+              -e CE_GRUPOS_API=lectura:solo_lectura -e CE_MONITOR_MODO=encendido -e "CE_MONITOR_ENCENDIDO_EL=$1" \
+              control-entes-backend:prueba > /dev/null
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/salud > /dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:8000/api/v1/interruptor
+            docker logs ce 2>&1 | grep monitor_ >&2 || true
+            docker rm -f ce > /dev/null
+          }
+          hoy="$(interruptor "$(TZ=America/Bogota date '+%F %H:%M')")"; echo "orden de ahora: $hoy"
+          ayer="$(interruptor "$(TZ=America/Bogota date -d yesterday '+%F %H:%M')")"; echo "orden de ayer: $ayer"
+          test "$hoy" = '{"grupos":{"lectura":"solo_lectura"}}'
+          test "$ayer" = '{"grupos":{}}'
       # AD-44: con 1 y con 2 procesos, dentro de la memoria y la CPU del servidor de preproducción (Render Starter: 512 MB y
       # media CPU), arranca, atiende y se detiene bien. Las cifras quedan en el registro de este paso. Sin base: es la
       # memoria en reposo. La segunda parte mide el pico de un proceso al recibir la carga del histórico (hoy ~3.650 filas;

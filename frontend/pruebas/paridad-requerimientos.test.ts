@@ -76,13 +76,16 @@ describe('paridad con la 2.x · Tablero y Requerimientos', () => {
     d2.vTablero(c);
     const h = c.innerHTML;
     const t = resumenTablero(vivos);
-    const kpis = [...h.matchAll(/<small>([^<]+)<\/small><b>([^<]*)<\/b>/g)].map(m => [m[1], m[2]]);
+    const kpis2x = [...h.matchAll(/<small>([^<]+)<\/small><b>([^<]*)<\/b>/g)].map(m => [m[1], m[2]]);
+    const kpis = kpis2x.map(([n, v]) => [n === 'Cumplimiento' ? '% cerrados' : n, v]);
+    expect(kpis2x.some(([n]) => n === 'Cumplimiento')).toBe(true);
     expect(kpis).toEqual([
       ['Total solicitudes', String(t.k.total)],
       ['Críticas', String(t.k.rojo)],
       ['En término', String(t.k.amarillo)],
       ['Cerradas', String(t.k.verde)],
-      ['Cumplimiento', t.pct + '%']
+      // Diferencia aprobada (Erika, 20-dic-2026): en la 2.x se llamaba «Cumplimiento»
+      ['% cerrados', t.pct + '%']
     ]);
     const entes = [...h.matchAll(/<b class="ellipsis" style="font-size:.84rem">([^<]+)<\/b>/g)].map(
       m => m[1]
@@ -120,8 +123,10 @@ describe('paridad con la 2.x · Tablero y Requerimientos', () => {
       fechaLimite: '2026-11-24'
     };
     expect(validarNuevo(ok, 2026, [])).toBeNull();
+    // Diferencia aprobada (Erika, 20-dic-2026): se aceptan también «E-2026-123456» y 16 dígitos seguidos, y el mensaje
+    // los nombra (en la 2.x: «Radicado inválido. Ejemplo: 2026EE004812»)
     expect(validarNuevo({ ...ok, radicado: '26EE1' }, 2026, [])).toBe(
-      'Radicado inválido. Ejemplo: 2026EE004812'
+      'Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos'
     );
     expect(validarNuevo({ ...ok, asunto: ' ab ' }, 2026, [])).toBe('Escribe el asunto del requerimiento');
     expect(validarNuevo({ ...ok, fechaLimite: '' }, 2026, [])).toBe('Completa las fechas');
@@ -211,6 +216,7 @@ describe('paridad con la 2.x · Reportes y exportación', () => {
     const c = { innerHTML: '' };
     d4.vReportes(c);
     const t = consolidado(vivos);
+    // En la 3.0 la cifra se llama «% cerrados» (decisión de Erika del 20-dic-2026); el valor es el mismo de la 2.x
     expect(c.innerHTML).toContain(
       `Total ${t.k.total} · cerradas ${t.k.verde} · en término ${t.k.amarillo} · críticas ${t.k.rojo} · cumplimiento ${t.pct}%`
     );

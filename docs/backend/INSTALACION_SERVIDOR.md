@@ -59,7 +59,7 @@
 ## 3. Variables de entorno
 
 El backend lee el entorno en un solo lugar: `main.py:291-292` (`Config.desde_entorno` y `ConfigAuth.desde_entorno`).
-Son **32 variables `CE_*`** (9 son del monitor, [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) §5): 22 en `backend/src/control_entes/core/config.py:27-63` y 10 en
+Son **33 variables `CE_*`** (10 son del monitor, [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) §5): 23 en `backend/src/control_entes/core/config.py:27-63` y 10 en
 `backend/src/control_entes/core/auth_config.py:26-35`. Todas están en `backend/.env.example` con su explicación.
 **Nunca** se escriben valores secretos en el repositorio.
 
@@ -75,6 +75,7 @@ Son **32 variables `CE_*`** (9 son del monitor, [B53_MONITOR_Y_APAGADO.md](B53_M
 | `CE_BD_POOL_MIN`                          | No          | `1`                             | AD-38 (8-dic-2026, §24 de `DISENO_BACKEND.md`, validado: `VALIDACION_PR_140.md`): conexiones a la base que el grupo (pool) mantiene abiertas en cada copia del backend; entero de 0 a 50 (`config.py:58-67`, `:195-199`, `:219-230`). Se pasa a `crear_pool` al arrancar (`main.py:140`). Valor de antes: 1 fijo en el código.                                                                                                                                                                                  |
 | `CE_BD_POOL_MAX`                          | No          | `10`                            | AD-38: máximo de conexiones a la base por copia; entero de 1 a 100 y no menor que `CE_BD_POOL_MIN` (si no, **no arranca** con un mensaje que nombra la variable, nunca su valor). Con varias copias, la suma de los máximos no debe pasar del límite de conexiones del pooler de la base (plan gratuito de Supabase: **por verificar**, P-06). Se ajusta con la prueba de carga (B-44). Valor de antes: 10 fijo.                                                                           |
 | `CE_PROCESOS` | No | `1` | Procesos que atienden dentro del mismo servidor; entero de 1 a 8 (si no, **no arranca** y el mensaje nombra la variable). Cada proceso abre su propio grupo de conexiones: el total es `CE_PROCESOS × CE_BD_POOL_MAX`. Manda sobre `WEB_CONCURRENCY`. Cuándo subirlo: sección 4.1. |
+| `CE_MONITOR_ENCENDIDO_EL` | No | vacía | H-4: encender sin consola los grupos de `CE_GRUPOS_API`; fecha y hora de Colombia, `2026-12-28 07:30`. Vale solo para un arranque entre 5 minutos antes y 20 después ([B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) §6.1). |
 | `CE_GRUPOS_API`                           | No          | vacía (todo apagado)            | B-50 (§25 de `DISENO_BACKEND.md`): interruptor de la 3.0, `grupo:modo` separados por comas (grupos `lectura`, `requerimientos`, `planes`, `sistema_cuentas`; modos `completo` o `solo_lectura`). La 3.0 lo lee sin publicar con `GET /api/v1/interruptor`. Un grupo o modo desconocido, sin modo o repetido: **no arranca** (el mensaje nombra la variable, nunca su valor). Encender exige el informe diario y el «sí» de Erika; apagar: quitar el grupo y reiniciar, o detener el backend (la 3.0 vuelve sola a Supabase en un minuto como máximo). |
 | `CE_MONITOR_MODO`, `CE_MONITOR_DIRECTORIO` y límites `CE_MONITOR_*` | No | `apagado` | B-53: apaga solo el grupo que falla. Variables, carpeta y pasos en [B53_MONITOR_Y_APAGADO.md](B53_MONITOR_Y_APAGADO.md) |
 | `CE_TOPE_CUERPO_BYTES`                    | No          | `2097152` (2 MB)                | O2 (§22): tope en bytes del cuerpo de las rutas que no declaran uno propio; entre 65536 y 67108864 (`config.py:50-57`, `:185-193`). Faltaba en esta tabla (se agrega el 8-dic-2026).                                                                                                                                                                                                                                                                                                       |
@@ -119,6 +120,14 @@ defecto, `PREGUNTAS_ABIERTAS.md:34`;
   `Falta la variable CE_ENTORNO (valores: desarrollo, prueba, produccion)` (`config.py:127`, `main.py:265-269`).
 - Variables que no son `CE_*` pero cambian el comportamiento: `FORWARDED_ALLOW_IPS` (uvicorn, sección 6) y
   `HTTPS_PROXY` / `NO_PROXY` (sección 6.1).
+
+- **Cruces (H-3).** No arranca si `CE_BD_URL`, `CE_SUPABASE_URL`, `CE_AUTH_EMISOR` o `CE_AUTH_JWKS_URL` nombran proyectos de Supabase distintos; si el
+  proyecto de producción no va con `CE_ENTORNO=produccion`; ni si `produccion` usa `control-entes-prueba`. Dice qué variables chocan, sin
+  valores. Una base propia de la Alcaldía o un proyecto nuevo no se rechazan; si la cadena no nombra un proyecto, no hay con qué
+  compararla y hay que revisarla a mano (`core/destino_bd.py`).
+- **Cifrado de la base (H-7).** Si la base está en otro equipo, la conexión va cifrada: sin `sslmode` se exige `require`; con `disable`, `allow` o
+  `prefer` no arranca. Un PostgreSQL de la Alcaldía en otro equipo o en otro contenedor debe tener TLS (sirve un certificado propio: `require`
+  cifra, pero no comprueba quién es el servidor; para eso, `verify-full`). En el mismo equipo (`localhost`, `127.0.0.1`) no se exige.
 
 ### 3.4 Orden de encendido (de menos a más riesgo)
 
@@ -265,7 +274,14 @@ en el servidor (por ejemplo con `docker network inspect bridge`, campo `Gateway`
 **Dirección de quien se conecta (AD-36).** Solo se usa para el tope de peticiones sin sesión. Use UNA de las dos formas: si
 uvicorn ya confía en el proxy (párrafo anterior), deje `CE_PROXIES_CONFIABLES=0`; si el proxy no tiene una dirección fija
 (contenedores, Render), ponga el número exacto de intermediarios que agregan la cabecera. Uno de más dejaría que un cliente
-inventara su dirección. Cuántos hay en la Alcaldía: **por verificar con DATIC**; en Render, por verificar en el ensayo.
+inventara su dirección. Cuántos hay en la Alcaldía: **por verificar con DATIC**.
+Con `FORWARDED_ALLOW_IPS=*` uvicorn creería la primera dirección de la cabecera, que escribe el cliente: el arranque lo ignora y lo avisa.
+**En Render, dejar `CE_PROXIES_CONFIABLES=0` (H-12).** Su documentación no dice cuántos intermediarios agregan la cabecera. Un artículo suyo
+dice que el tráfico pasa por Cloudflare y por sus balanceadores (<https://render.com/articles/how-render-handles-ddos-attacks>) y otro, que
+Render agrega la dirección del visitante a lo que ya venía y que hay que comprobar cada caso
+(<https://render.com/articles/how-to-proxy-analytics-through-your-own-domain>). Con 0 no se puede falsear nada. El efecto es pequeño: quienes no
+tienen sesión válida pueden compartir un solo tope, y esas peticiones se rechazan de todos modos; a quien tiene sesión se le cuenta
+aparte.
 
 **Registros del proxy (AD-34).** El backend no recibe textos en la dirección, solo identificadores, la vigencia y el nombre de
 una copia de seguridad. El proxy no debe guardar los cuerpos ni la cabecera `Authorization`.

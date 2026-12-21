@@ -33,13 +33,13 @@ import {
   titularTablero,
   ventanaGuardada,
   VENTANAS,
-  VIGENCIAS_MANDO,
   type ColorTecla,
   type Tecla,
   type Ventana
 } from '../../dominio/mando';
 import { Aviso, Icono } from '../../shared/ui';
 import { useNotificar } from '../notificaciones/Ventanas';
+import { vigenciaPorDefecto, vigenciasConActual } from '../../dominio/vigencias';
 import { TarjetaPlanesMando } from '../planes/ResumenPlanes';
 import { useDatos } from '../sesion/contexto';
 
@@ -142,7 +142,8 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
   });
 
   const [ventana, setVentana] = useState<Ventana>(leerVentana);
-  const [vigs, setVigs] = useState<number[]>([2026]);
+  // Vigencias elegidas; null = la más reciente con datos (dominio/vigencias.ts, sin años escritos a mano)
+  const [vigsElegidas, setVigs] = useState<number[] | null>(null);
   const [idx, setIdx] = useState(-1);
   const [filtro, setFiltro] = useState<ColorTecla | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -152,6 +153,9 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
 
   const todas = useMemo(() => datos.data?.filas ?? [], [datos.data]);
   const corte = datos.data?.corte ?? '';
+  const anios = useMemo(() => todas.map(r => r.v), [todas]);
+  const opcionesVig = useMemo(() => vigenciasConActual(anios), [anios]);
+  const vigs = useMemo(() => vigsElegidas ?? [vigenciaPorDefecto(anios)], [vigsElegidas, anios]);
   const meses = useMemo(() => mesesTablero(todas, corte), [todas, corte]);
   const i = idx < 0 || idx > meses.length - 1 ? Math.max(0, meses.length - 1) : idx;
   const mes = meses[i];
@@ -222,7 +226,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
   };
   const cambiarVig = (y: number) => {
     setJugando(false);
-    setVigs(v => (v.includes(y) ? v.filter(x => x !== y) : [...v, y]));
+    setVigs(vigs.includes(y) ? vigs.filter(x => x !== y) : [...vigs, y]);
     redibujar();
   };
   const abrir = (org: string) => ir('/dependencia', { state: { org } });
@@ -486,7 +490,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
           )}
         </div>
         <div className="seg" style={{ margin: '6px 0 12px' }}>
-          {VIGENCIAS_MANDO.map(y => (
+          {opcionesVig.map(y => (
             <button
               key={y}
               type="button"

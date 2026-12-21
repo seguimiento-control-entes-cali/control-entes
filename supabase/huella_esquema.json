@@ -5385,7 +5385,7 @@
     {
       "tabla": "requerimientos",
       "nombre": "requerimientos_radicado_fmt",
-      "definicion": "CHECK (((hist_key IS NOT NULL) OR (radicado ~ '^[0-9]{4}[A-Z]{2}[0-9]{4,10}$'::text)))"
+      "definicion": "CHECK (((hist_key IS NOT NULL) OR (radicado ~ '^[0-9]{4}[A-Z]{2}[0-9]{4,10}$'::text) OR (radicado ~ '^E-[0-9]{4}-[0-9]{6}$'::text) OR (radicado ~ '^[0-9]{16}$'::text)))"
     },
     {
       "tabla": "tema_manual",

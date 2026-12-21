@@ -7,7 +7,7 @@ import logging
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -784,3 +784,113 @@ def test_la_herramienta_enciende_apaga_y_muestra(
     assert herramienta.main(["estado"]) == 2
     monkeypatch.setenv("CE_MONITOR_DIRECTORIO", str(tmp_path / "no-existe"))
     assert herramienta.main(["encender", "lectura", "--motivo", "x"]) == 1
+
+
+# --- H-4: encender sin consola, con una orden fechada ----------------------------------------------------
+
+ORDEN = datetime(2026, 12, 28, 12, 30, tzinfo=UTC)  # 7:30 a. m. en Colombia
+
+
+async def _arrancar(directorio: Path, minutos: float, orden: datetime = ORDEN) -> Banco:
+    """Un arranque del servidor ``minutos`` después de ``ORDEN``."""
+    b = Banco(directorio, ConfigMonitor(directorio=directorio, encendido_el=orden))
+    b.monitor._calendario = lambda: ORDEN + timedelta(minutes=minutos)
+    await b.monitor.iniciar()
+    return b
+
+
+def test_la_orden_fechada_enciende_al_arrancar_y_el_apagado_automatico_sigue(tmp_path: Path) -> None:
+    async def caso() -> None:
+        b = await _arrancar(tmp_path, 3)
+        assert b.activos() == TODOS
+        for _ in range(5):
+            b.pedir("planes", 500)
+        assert b.activos() == TODOS - {"planes"}
+        await b.monitor.detener()
+        # la misma orden, todavía vigente y con el disco conservado: ya se usó, no reenciende lo que el monitor apagó
+        b = await _arrancar(tmp_path, 10)
+        assert b.activos() == TODOS - {"planes"}
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+
+
+def test_un_reinicio_con_el_disco_borrado_no_reenciende(tmp_path: Path) -> None:
+    """Render borra el disco en cada reinicio: pasada la vigencia, la orden vieja no vale y todo amanece apagado."""
+
+    async def caso() -> None:
+        for n, (minutos, enciende) in enumerate(
+            [(-6, False), (-4, True), (0, True), (20, True), (21, False), (60 * 24 * 30, False)]
+        ):
+            nuevo = tmp_path / str(n)
+            nuevo.mkdir()
+            b = await _arrancar(nuevo, minutos)
+            assert b.activos() == (TODOS if enciende else set()), minutos
+            await b.monitor.detener()
+
+    asyncio.run(caso())
+
+
+def test_con_disco_conservado_un_reinicio_tardio_respeta_lo_encendido_y_una_orden_nueva_manda(tmp_path: Path) -> None:
+    async def caso() -> None:
+        ahora = datetime.now(UTC)
+        monitor_estado.encender_por_orden(tmp_path, "lectura", ahora - timedelta(hours=2))
+        monitor_estado.apagar(tmp_path, "planes", "errores", "monitor")
+        b = await _arrancar(tmp_path, 60 * 24)
+        assert b.activos() == {"lectura"}
+        await b.monitor.detener()
+        # lo apagado después de la orden queda apagado; una orden posterior lo enciende
+        assert monitor_estado.encender_por_orden(tmp_path, "planes", ahora - timedelta(minutes=1)) is False
+        assert monitor_estado.encender_por_orden(tmp_path, "planes", datetime.now(UTC) + timedelta(minutes=1)) is True
+
+    asyncio.run(caso())
+
+
+def test_si_no_se_sabe_que_habia_o_no_hay_carpeta_la_orden_no_enciende(tmp_path: Path) -> None:
+    async def caso() -> None:
+        (tmp_path / "grupo_planes.json").write_text("{", encoding="utf-8")
+        sin_fecha = '{"estado":"apagado","marca":"x","origen":"monitor","motivo":"errores","momento":"?"}'
+        (tmp_path / "grupo_lectura.json").write_text(sin_fecha, encoding="utf-8")
+        b = await _arrancar(tmp_path, 1)
+        assert b.activos() == TODOS - {"planes", "lectura"}
+        await b.monitor.detener()
+        b = await _arrancar(tmp_path / "no-existe", 1)
+        assert b.activos() == set()
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+
+
+def test_la_orden_se_escribe_en_hora_de_colombia(tmp_path: Path) -> None:
+    env = {**_BASE, "CE_MONITOR_MODO": "encendido", "CE_MONITOR_DIRECTORIO": str(tmp_path)}
+    leida = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": " 2026-12-28 07:30 "}).monitor
+    assert leida is not None
+    assert leida.encendido_el == ORDEN
+    assert not leida.orden_mal_escrita
+    sin_cero = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": "2026-12-28 7:30"}).monitor
+    assert sin_cero == leida
+    vacia = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": "  "}).monitor
+    assert vacia is not None
+    assert (vacia.encendido_el, vacia.orden_mal_escrita) == (None, False)
+
+
+@pytest.mark.parametrize(
+    "mala", ["28/12/2026 7:30", "2026-12-28", "2026-02-30 07:30", "2026-12-28 24:00", "si", "2026-12-28T07:30"]
+)
+def test_una_fecha_mal_escrita_arranca_con_todo_apagado(
+    tmp_path: Path, mala: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Si impidiera arrancar, Render dejaría el servidor anterior con los grupos viejos: quien apaga un grupo y escribe
+    mal la hora creería haberlo apagado."""
+    env = {**_BASE, "CE_MONITOR_MODO": "encendido", "CE_MONITOR_DIRECTORIO": str(tmp_path)}
+    leida = Config.desde_entorno({**env, "CE_MONITOR_ENCENDIDO_EL": mala}).monitor
+    assert leida is not None
+
+    async def caso() -> None:
+        b = Banco(tmp_path, leida)
+        await b.monitor.iniciar()
+        assert b.activos() == set()
+        await b.monitor.detener()
+
+    asyncio.run(caso())
+    assert "monitor_orden_no_vigente" in caplog.text

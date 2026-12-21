@@ -18,6 +18,7 @@ from typing import Final, Literal
 from urllib.parse import unquote
 
 from control_entes.core.config import Config, ErrorConfiguracion
+from control_entes.core.destino_bd import REF_PROYECTO_PRODUCCION, proyecto_de_url, proyectos_nombrados
 
 ModoAuth = Literal["apagado", "jwks", "jwks_con_respaldo"]
 MODOS: Final[tuple[ModoAuth, ...]] = ("apagado", "jwks", "jwks_con_respaldo")
@@ -38,9 +39,6 @@ VAR_AUTH_RESPALDO_CACHE: Final = "CE_AUTH_RESPALDO_CACHE_S"
 RUTA_AUTH: Final = "/auth/v1"
 RUTA_JWKS: Final = "/auth/v1/.well-known/jwks.json"
 RUTA_USUARIO: Final = "/auth/v1/user"
-# Identificador del proyecto de Supabase de PRODUCCIÓN (CLAUDE.md, «Estado verificado»). Solo se usa para NEGAR: un
-# JWKS local (el de la prueba de carga, B-44) nunca se acepta junto a él.
-REF_PROYECTO_PRODUCCION: Final = "xnerfqmjgunqddpwpoep"
 
 _HTTPS: Final = re.compile(r"^https://[a-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/:-]*)?$")
 _HTTP_LOCAL: Final = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?(/[A-Za-z0-9._~/:-]*)?$")
@@ -107,6 +105,12 @@ class ConfigAuth:
                 f"{VAR_AUTH_JWKS_URL} local (http://localhost) no se permite con el proyecto de producción "
                 "en CE_SUPABASE_URL o CE_BD_URL"
             )
+
+        # H-3: nunca se aceptan sesiones de OTRO proyecto. Como Config ya exige que la base sea del mismo proyecto que
+        # CE_SUPABASE_URL, una sesión de prueba no llega a la base real, ni al revés.
+        for nombre, direccion in ((VAR_AUTH_EMISOR, emisor), (VAR_AUTH_JWKS_URL, jwks_url)):
+            if proyectos_nombrados(direccion) - {proyecto_de_url(base)}:
+                problemas.append(f"{nombre} es de un proyecto de Supabase distinto al de CE_SUPABASE_URL")
 
         algoritmos = _algoritmos(env.get(VAR_AUTH_ALGORITMOS, ""), problemas)
         intervalo = _numero(env, VAR_AUTH_JWKS_INTERVALO, 600.0, 60.0, 3600.0, problemas)

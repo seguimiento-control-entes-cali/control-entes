@@ -2,7 +2,7 @@
 // list-row, bar, pill, empty).
 import { resumenTablero, textoDias } from '../../dominio/requerimientos';
 import { Aviso, Icono } from '../../shared/ui';
-import { PildoraSemaforo, useRequerimientosVivos } from './comun';
+import { AvisoAbiertosOtrasVigencias, PildoraSemaforo, useRequerimientosVivos } from './comun';
 
 const nf = (n: number) => n.toLocaleString('es-CO');
 function Vacio({ icono, texto }: { icono: string; texto: string }) {
@@ -21,6 +21,7 @@ export function PantallaTablero() {
   const { k, pct, porEnte, proximos, porDependencia } = resumenTablero(vivos);
   return (
     <>
+      <AvisoAbiertosOtrasVigencias />
       <div className="grid g-kpi" style={{ marginBottom: 14 }}>
         <div className="card kpi">
           <small>Total solicitudes</small>
@@ -39,7 +40,9 @@ export function PantallaTablero() {
           <b>{nf(k.verde)}</b>
         </div>
         <div className="card kpi g">
-          <small>Cumplimiento</small>
+          {/* «% cerrados» (cerrados ÷ total), no «Cumplimiento», que en «Cumplimiento por secretaría» es responder a
+              tiempo (decisión de Erika del 20-dic-2026) */}
+          <small>% cerrados</small>
           <b>{pct}%</b>
         </div>
       </div>

@@ -128,7 +128,7 @@ export const REGLAS: readonly Regla[] = [
       '[otro] Ese celular ya está registrado para otro responsable del directorio.',
       '[otro] Ese correo ya está registrado para otro responsable del directorio.',
       '[otro] El tema elegido no es uno de los temas de la clasificación.',
-      '[otro] Radicado inválido. Ejemplo: 2026EE004812',
+      '[otro] Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos',
       '[otro] La fecha límite no puede ser anterior a la radicación',
       '[otro] El ente o la dependencia no existe',
       '[otro] Los datos no cumplen las reglas de la base de datos.',

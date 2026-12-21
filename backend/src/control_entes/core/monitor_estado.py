@@ -5,7 +5,8 @@ Un archivo por grupo, ``grupo_<nombre>.json``, en ``CE_MONITOR_DIRECTORIO``. Es 
 Sin archivo, ilegible, con otra forma o en un directorio donde no se puede escribir (no habría cómo dejar anotado un
 apagado) → apagado. Por eso un disco que se borra al reiniciar deja todo apagado; nunca reenciende solo.
 
-Solo escriben ``encendido`` las personas, con ``control_entes.herramientas.monitor``; el monitor solo ``apagado``.
+Solo se escribe ``encendido`` por decisión de una persona: con ``control_entes.herramientas.monitor`` o con la orden
+fechada ``CE_MONITOR_ENCENDIDO_EL`` (``encender_por_orden``). Por su cuenta, el monitor solo escribe ``apagado``.
 Los archivos no llevan datos personales ni secretos. Todo aquí es síncrono: el monitor lo llama desde un hilo aparte.
 """
 
@@ -98,6 +99,24 @@ def encender(directorio: Path, grupo: str, motivo: str) -> EstadoGrupo:
     nuevo = EstadoGrupo("encendido", uuid4().hex, "persona", motivo, _ahora())
     _escribir(directorio, grupo, nuevo)
     return nuevo
+
+
+def encender_por_orden(directorio: Path, grupo: str, orden: datetime) -> bool:
+    """H-4: enciende por la orden fechada de ``CE_MONITOR_ENCENDIDO_EL``, UNA sola vez. Devuelve si lo hizo.
+
+    No hace nada si esa orden ya se usó aquí (aunque después el monitor o una persona apagaran el grupo) o si lo último
+    anotado es posterior a ella. Lanza ``EstadoIlegible`` si no se sabe qué había: ante la duda, apagado."""
+    marca = f"orden-{orden.astimezone(UTC):%Y%m%dT%H%MZ}"
+    actual = leer(directorio, grupo)
+    if actual is not None:
+        try:
+            ya_decidido = actual.marca == marca or datetime.fromisoformat(actual.momento) >= orden
+        except (ValueError, TypeError) as exc:
+            raise EstadoIlegible("el archivo no dice cuándo se decidió") from exc
+        if ya_decidido:
+            return False
+    _escribir(directorio, grupo, EstadoGrupo("encendido", marca, "persona", "orden en la configuración", _ahora()))
+    return True
 
 
 def apagar(

@@ -2,6 +2,7 @@
 // src/js/09-cumplimiento-e-historico.js (SEMP, semOf, pct1, aggOrgs, sortOrgs, vCumplimiento, drillModal) y la acción
 // cumCsv de 18-acciones.js. Paridad comprobada en pruebas/paridad-cumplimiento.test.ts.
 import type { RadicadoHistorico } from './historico';
+import { vigenciasDeDatos } from './vigencias';
 
 /** Umbrales del semáforo histórico (los mismos del Excel de control). */
 export const UMBRALES = { verde_lt: 0.2, rojo_ge: 0.4, min: 10 } as const;
@@ -28,7 +29,8 @@ export interface CumplimientoOrganismo {
   sin: number;
   pend: number;
   retSum: number;
-  y: Record<2024 | 2025 | 2026, number>;
+  /** Incumplimientos (tardías y sin respuesta) por vigencia. */
+  y: Record<number, number>;
   ev: number;
   inc: number;
   tasa: number;
@@ -45,6 +47,8 @@ export function agruparPorOrganismo(
   niv: NivelCumplimiento
 ): CumplimientoOrganismo[] {
   const m = new Map<string, CumplimientoOrganismo>();
+  // Una columna por cada vigencia de los datos (en la 2.x, 2024, 2025 y 2026 escritas a mano)
+  const anios = vigenciasDeDatos(filas.map(r => r.v));
   for (const r of filas) {
     if (vig !== 'todas' && r.v !== +vig) continue;
     if (r.org === 'Sin dato' || r.org === 'Todos los organismos' || r.niv === 'Otro') continue;
@@ -60,7 +64,7 @@ export function agruparPorOrganismo(
         sin: 0,
         pend: 0,
         retSum: 0,
-        y: { 2024: 0, 2025: 0, 2026: 0 },
+        y: Object.fromEntries(anios.map(a => [a, 0])),
         ev: 0,
         inc: 0,
         tasa: 0,
@@ -69,7 +73,7 @@ export function agruparPorOrganismo(
       };
       m.set(r.org, o);
     }
-    const anio = r.v as 2024 | 2025 | 2026;
+    const anio = r.v;
     if (r.opo === 0) o.ok++;
     else if (r.opo === 1) {
       o.tar++;

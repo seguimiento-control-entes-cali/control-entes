@@ -30,10 +30,12 @@ PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la 
 PRUEBAS.push('candado-historico-58.test.mjs'); // script 58: cargar_historico toma el candado (7270, 1) del backend; una carga a la vez también desde la 3.0 (PGlite)
 PRUEBAS.push('motivo-cierre-eliminacion-60.test.mjs'); // script 60: motivo obligatorio para cerrar un plan y para eliminar un plan, un hallazgo o una acción (PGlite)
 PRUEBAS.push('completar-dependencia-57.test.mjs'); // script 57: completa la dependencia de hallazgos validados con la de sus acciones, sin usuario y auditado (PGlite)
+PRUEBAS.push('formatos-radicado-61.test.mjs'); // script 61: requerimientos_radicado_fmt acepta 2026EE004812, E-2026-123456 y 16 dígitos (FORMATOS_RADICADO, PR #250; PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles
 PRUEBAS.push('render-al-dia.test.mjs'); // AD-62: Render corre el último backend de main con todas las comprobaciones en verde (sin red)
+PRUEBAS.push('comprobar-backend.test.mjs'); // H-9: si hay backendUrl, se comprueban la dirección, el CORS y el interruptor antes de publicar (sin internet)
 PRUEBAS.push('contar-agentes.test.mjs'); // scripts/contar-agentes.mjs: conteo de agentes del registro, con registros ficticios (roles, modelos, corte de hora, excluidos)
 PRUEBAS.push('ensayo-conexion-local.test.mjs'); // scripts/ensayo-conexion-local.mjs: la 3.0 local contra control-entes-prueba y el backend de prueba, nunca producción (sin red)
 PRUEBAS.push('empaquetar-entrega.test.mjs'); // scripts/empaquetar-entrega.mjs: paquete de entrega para DATIC (árbol limpio, secretos, .json.gz, Excel, 00, variables, manifiesto y .zip reproducible; repositorios git ficticios)

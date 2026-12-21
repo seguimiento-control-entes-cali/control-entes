@@ -6,7 +6,8 @@ operación en Supabase sin riesgo de hacerla dos veces (``frontend/src/datos/api
 
 * El CONTEO vive en la memoria de cada proceso (ventana deslizante); el APAGADO, en un archivo que leen todos los
   procesos cada segundo (``core/monitor_estado.py``). Ninguna petición toca el disco.
-* Nunca enciende: solo una persona, con ``control_entes.herramientas.monitor``.
+* Nunca enciende por su cuenta: lo decide una persona, con ``control_entes.herramientas.monitor`` o, si no hay consola
+  (Render), con la orden fechada ``CE_MONITOR_ENCENDIDO_EL``, que se aplica una vez y solo al arrancar.
 * Una falla del propio monitor no tumba la petición: se registra y la petición sigue su camino.
 * Los 4xx no cuentan, ni como falla ni en el total (si contaran, una ráfaga de 401 escondería la lentitud). Un 502 no
   cuenta como falla: lo da la función de Supabase, no el backend.
@@ -26,6 +27,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from starlette.requests import Request
@@ -78,6 +80,15 @@ ESPERA_CADENA_S: Final = 30.0
 # La verificación recorre toda la auditoría: como mucho ocupa 1/20 del tiempo de una conexión, aunque la tabla crezca
 DESCANSO_POR_DURACION: Final = 20.0
 _CASILLAS: Final = 30
+# H-4: la orden fechada vale para el despliegue que ella misma provoca. Un reinicio posterior, en un servidor que borra
+# su disco, ya no enciende nada: alguien tiene que escribir una fecha nueva.
+VIGENCIA_ORDEN: Final = timedelta(minutes=20)
+TOLERANCIA_RELOJ: Final = timedelta(minutes=5)
+
+
+def _ahora() -> datetime:
+    return datetime.now(UTC)
+
 
 MotivoApagado = Literal["errores", "lentitud", "cadena_auditoria"]
 VerificarCadena = Callable[[Sesion], Awaitable[bool]]
@@ -171,7 +182,9 @@ class Monitor:
         grupos: Iterable[GrupoApi],
         verificar_cadena: VerificarCadena,
         reloj: Callable[[], float] = time.monotonic,
+        calendario: Callable[[], datetime] = _ahora,
     ) -> None:
+        self._calendario = calendario
         self._config = config
         self._verificar_cadena = verificar_cadena
         self._reloj = reloj
@@ -289,8 +302,34 @@ class Monitor:
 
     async def iniciar(self) -> None:
         """Lee el estado antes de atender a nadie y deja corriendo la revisión periódica."""
+        await self._cumplir_la_orden()
         await self.revisar()
         self._tarea = asyncio.create_task(self._repetir())
+
+    async def _cumplir_la_orden(self) -> None:
+        orden = self._config.encendido_el
+        if self._config.orden_mal_escrita:  # sin copiar lo escrito: pudo pegarse ahí otra cosa
+            registrar(logging.ERROR, "monitor_orden_no_vigente", detalle="mal escrita; así: 2026-12-28 07:30")
+        if orden is None:
+            return
+        edad = self._calendario() - orden
+        if not -TOLERANCIA_RELOJ <= edad <= VIGENCIA_ORDEN:
+            # No es un error: así queda tras cualquier reinicio. Con un disco que se conserva, manda lo ya anotado
+            registrar(
+                logging.WARNING, "monitor_orden_no_vigente", detalle="vencida" if edad > VIGENCIA_ORDEN else "futura"
+            )
+            return
+        futuro = asyncio.get_running_loop().run_in_executor(self._hilo, self._encender_por_orden, orden)
+        await asyncio.wait({futuro}, timeout=ESPERA_DISCO_S)
+
+    def _encender_por_orden(self, orden: datetime) -> None:
+        for grupo in self._grupos:
+            try:
+                monitor_estado.revisar_directorio(self._config.directorio)
+                if monitor_estado.encender_por_orden(self._config.directorio, grupo, orden):
+                    registrar(logging.INFO, "monitor_orden_cumplida", grupo=grupo)
+            except (EstadoIlegible, OSError) as exc:
+                registrar(logging.ERROR, "monitor_orden_sin_cumplir", grupo=grupo, tipo=type(exc).__name__)
 
     async def detener(self) -> None:
         for tarea in (self._tarea, self._verificacion):
