@@ -741,8 +741,8 @@ pide concepto jurídico si lo considera necesario. Agenda completa: `docs/LEY_15
   (2.6.2, `src/js/10-historico-y-directorio-datos.js`) ocultan cédulas y nombres de particulares en el asunto. Se
   aplica **en el navegador**: la base entrega el texto completo (punto P13, pendiente, `docs/LEY_1581_README.md`).
 - **Celular oculto en la auditoría nueva** (script 41, §6.3).
-- **Copia externa cifrada** con AES-256 (`.github/workflows/copia-externa.yml`); el cifrado no es autenticado (hallazgo
-  F-5).
+- **Copia externa cifrada** con AES-256-GCM, autenticado (`.github/workflows/copia-externa.yml`, `scripts/cifrar-copia.mjs`;
+  hallazgo F-5). Las hechas antes de ese cambio están en AES-256-CBC, sin autenticar, y vencen a los 90 días.
 - **Copia dentro de Supabase cifrada** con AES-256-GCM (autenticado) cuando existe el secreto `RESPALDO_CLAVE` de la
   función `respaldo` (`supabase/functions/respaldo/cifrado.js`; `docs/RESPALDOS.md`, «Cifrado de la copia»). Sin el
   secreto guarda la copia exactamente como antes; con un secreto de menos de 20 caracteres la guarda sin cifrar y deja un

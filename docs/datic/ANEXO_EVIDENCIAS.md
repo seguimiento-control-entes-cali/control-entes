@@ -744,7 +744,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **10.2 Cómo se protegen hoy**
 
 - Enmascarado en pantalla: ocultarDatosPersonales (3.0) y maskPII (2.6.2) ocultan cédulas y nombres de… → `frontend/src/dominio/historico.ts:201-230`; `src/js/10-historico-y-directorio-datos.js:395`; `docs/LEY_1581_README.md:188`
-- Copia externa cifrada con AES-256; el cifrado no es autenticado (hallazgo F-5). → `.github/workflows/copia-externa.yml:50`
+- Copia externa cifrada con AES-256-GCM, autenticado (hallazgo F-5). → `.github/workflows/copia-externa.yml` (paso «Empaquetar y cifrar»), `scripts/cifrar-copia.mjs`, `tests/cifrar-copia.test.mjs`
 
 **10.3 Qué falta (con su gravedad)**
 
@@ -1135,7 +1135,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - La copia externa falla y avisa por correo si la copia de datos más reciente tiene más de 3 días. → `scripts/copia-externa.mjs:8, 33, 134`
 - RPO (cuánto se puede perder): hasta 1 día con la copia diaria. RTO (en cuánto se recupera) y simulacro… → `docs/RESPALDOS.md:63-64, 64-65`; `docs/datic/DOCUMENTO_DATIC.md:716`
 - Huecos conocidos: el depósito plantillas no tiene respaldo (§5.1); la frase RESPALDO_CLAVE_CIFRADO debe… → `.github/workflows/copia-externa.yml:9-10, 4, 59`
-- Restaurar desde la copia externa: descargar el artefacto, descifrar con openssl y seguir. → `docs/RESPALDOS.md:297-303`
+- Restaurar desde la copia externa: descargar el artefacto, abrirlo con `scripts/cifrar-copia.mjs` y seguir. → `docs/RESPALDOS.md`, «Copia externa cifrada»
 
 **7. Rotación de llaves después de la migración**
 

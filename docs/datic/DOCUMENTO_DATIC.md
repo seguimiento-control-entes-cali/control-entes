@@ -529,7 +529,7 @@ proyecto), cada una con su huella.
 | `frontend.yml` «Frontend 3.0» | Tipos, formato, lint, pruebas, compilación | checkout v4, setup-node v4 (por etiqueta) | `.github/workflows/frontend.yml:4-21` |
 | `backend.yml` «Backend» | Pruebas con PostgreSQL 17.12 de servicio, contenedor, publicación en ghcr.io | checkout v4.4.0, setup-uv v10.4.1, setup-buildx v4.4.1, build-push v7.4.0, login v4.8.0, metadata v6.2.0, **todas por huella SHA** | `.github/workflows/backend.yml:33`, `:52-54`, `:78-80`, `:122-139` |
 | `publicar.yml` «Publicar en GitHub Pages» | Solo a mano: construye 2.6.2 y 3.0 y publica | checkout v4, setup-node v4, configure-pages v5, upload-pages-artifact v3, deploy-pages v4 (por etiqueta) | `.github/workflows/publicar.yml:5-7`, `:40-43`, `:96-101` |
-| `copia-externa.yml` «Copia externa cifrada» | Lunes 7:00 a. m.: descarga la copia de datos y los archivos de Supabase, los cifra con **OpenSSL** (`aes-256-cbc -pbkdf2`) y los guarda como artefacto 90 días | checkout v4, setup-node v4, upload-artifact v4 (por etiqueta) | `.github/workflows/copia-externa.yml:1-6`, `:17`, `:26-29`, `:50`, `:55` |
+| `copia-externa.yml` «Copia externa cifrada» | Lunes 7:00 a. m.: descarga la copia de datos y los archivos de Supabase, los cifra con AES-256-GCM (`scripts/cifrar-copia.mjs`) y los guarda como artefacto 90 días | checkout v4, setup-node v4, upload-artifact v4 (por etiqueta) | `.github/workflows/copia-externa.yml:1-6`, `:17`, `:26-29`, `:50`, `:55` |
 | `mantener-activo.yml` «Mantener activo Supabase» | Consulta a las 8:00 a. m. y 8:00 p. m. para que el plan gratuito no se pause | checkout v4.4.0 y setup-node v4.4.0 por huella | `.github/workflows/mantener-activo.yml:17-33` |
 | GitHub Pages | Aloja la app (sin cabeceras HTTP propias) | — | `docs/DESPLIEGUE.md`; AD-8 |
 | GitHub Container Registry (ghcr.io) | Guarda la imagen del backend; visibilidad del paquete por verificar | — | `docs/backend/PLAN_CONSTRUCCION.md:41`; AD-19 |
@@ -687,7 +687,7 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 | AD-26 | Archivos sueltos (cerrado el 5-dic-2026, PR #87) y ETL sin versiones fijas (abierto) | Baja | §4.1 |
 | F-1 | Producción en plan gratuito, sin copias del proveedor ni acuerdo de servicio | Alta | **Decisión de DATIC el 11-dic** |
 | F-2 | Protección de `main`: administradores pueden saltarse las reglas y 0 aprobaciones | Alta | Ver decisión abajo |
-| F-5 | Copia externa en repositorio público, cifrado sin autenticación | Media | Cifrado autenticado y almacenamiento institucional |
+| F-5 | Copia externa en repositorio público (el cifrado ya es autenticado, L-21) | Media | Almacenamiento institucional |
 | F-7 | Sin `SECURITY.md` ni `CODEOWNERS` | Baja | Transversal |
 | F-8 | `pg_net` en el esquema `public` | Baja | Revisar con el asesor de Supabase |
 
