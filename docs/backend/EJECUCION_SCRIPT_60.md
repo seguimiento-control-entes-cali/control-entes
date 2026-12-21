@@ -71,3 +71,12 @@ script, no antes (`supabase/60_motivo_cierre_y_eliminacion.sql:21-23`: al revés
 `pm_motivos` y deja un aviso en Salud del sistema). La publicación de la 3.0 espera además el script 61
 (formatos de radicado, que necesita el «sí» de Erika y el SQL Editor porque lleva «drop»:
 `supabase/61_formatos_radicado.sql:89`).
+
+## 3. Función `respaldo` en la base de prueba — 20-dic-2026
+
+Después del 60 (el orden que pide `supabase/60_motivo_cierre_y_eliminacion.sql:21-23`), Claude desplegó en
+control-entes-prueba la función `respaldo` de main 1e9ad1d (`index.ts` con `pm_motivos` en la lista de tablas;
+`cifrado.js` sin cambios, md5 fd7765fb…): versión 9 → 10, ezbr `7efb2fcf…`, verify_jwt false como antes. Sin sesión
+→ 401; con una clave falsa → 401. Volver atrás: desplegar la de 998d938 (ezbr `900aaa87…`). Por verificar: la copia
+automática de prueba de las 11 p. m. con `pm_motivos` en el conteo y sin aviso «Copia SIN…». Producción: pendiente,
+con el «sí» de Erika y después del 60 en producción.
