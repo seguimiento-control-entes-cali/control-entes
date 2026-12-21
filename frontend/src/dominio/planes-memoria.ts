@@ -99,4 +99,7 @@ export interface ElementoPapelera {
   descripcion: string;
   eliminado_at: string;
   dependientes: number;
+  /** Script 60: por qué se eliminó y quién lo escribió (vacío en lo eliminado antes del 60). */
+  motivo?: string | null;
+  motivo_por?: string | null;
 }

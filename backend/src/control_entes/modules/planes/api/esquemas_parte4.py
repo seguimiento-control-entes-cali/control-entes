@@ -234,6 +234,8 @@ class ElementoPapeleraRespuesta(BaseModel):
     eliminado_por: str
     eliminado_at: str
     dependientes: int
+    motivo: str | None
+    motivo_por: str | None
 
 
 class Restaurado(BaseModel):

@@ -28,6 +28,7 @@ PRUEBAS.push('copia-descargas-56.test.mjs'); // script 56 (AD-43): descargas en 
 PRUEBAS.push('instalar-como-produccion.test.mjs'); // generar-instalador.mjs --como-produccion: sin el 24 ni el 37 (AD-50, L-56; PGlite)
 PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la dependencia de un hallazgo validado y funciones nuevas sin ejecución para todos (PGlite)
 PRUEBAS.push('candado-historico-58.test.mjs'); // script 58: cargar_historico toma el candado (7270, 1) del backend; una carga a la vez también desde la 3.0 (PGlite)
+PRUEBAS.push('motivo-cierre-eliminacion-60.test.mjs'); // script 60: motivo obligatorio para cerrar un plan y para eliminar un plan, un hallazgo o una acción (PGlite)
 PRUEBAS.push('completar-dependencia-57.test.mjs'); // script 57: completa la dependencia de hallazgos validados con la de sus acciones, sin usuario y auditado (PGlite)
 PRUEBAS.push('numeros-planes-sospechosos.test.mjs'); // consulta de solo lectura: números de planes que pudieron guardarse mal antes del arreglo del 20-dic (PGlite)
 PRUEBAS.push('formatos-radicado-61.test.mjs'); // script 61: requerimientos_radicado_fmt acepta 2026EE004812, E-2026-123456 y 16 dígitos (FORMATOS_RADICADO, PR #250; PGlite)

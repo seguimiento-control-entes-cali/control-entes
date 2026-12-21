@@ -98,7 +98,7 @@ describe('planes · importar en la demostración', () => {
     // Un plan importado se puede eliminar aunque tenga esos avances (solo los importados)
     const ev = await d.auditoria.eventos();
     expect(ev[0]).toMatchObject({ tabla: 'pm_planes', accion: 'INSERT', registro_id: id });
-    await d.planes.eliminarPlan(id);
+    await d.planes.eliminarPlan(id, 'Plan importado de prueba, se repite la carga');
     expect((await d.planes.datos()).planes.some(p => p.id === id)).toBe(false);
   });
 

@@ -60,6 +60,9 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("PUT", "/api/v1/planes/informes/{informe_id}"): D,
     ("POST", "/api/v1/planes"): D,
     ("PUT", "/api/v1/planes/{plan_id}"): D,
+    ("POST", "/api/v1/planes/{plan_id}/eliminacion"): D,  # script 60: el motivo
+    ("POST", "/api/v1/planes/hallazgos/{hallazgo_id}/eliminacion"): D,
+    ("POST", "/api/v1/planes/acciones/{accion_id}/eliminacion"): D,
     ("POST", "/api/v1/planes/prorrogas"): D,
     ("PUT", "/api/v1/planes/prorrogas/{prorroga_id}"): D,
     ("POST", "/api/v1/planes/prorrogas/{prorroga_id}/resolucion"): D,
@@ -164,7 +167,7 @@ def test_los_cuerpos_json_con_el_tope_por_defecto_caben_en_el() -> None:
 
 
 def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
-    """DISENO_BACKEND §22.2 y core/config.py citan 602 289 bytes (PUT /planes/{plan_id}): si cambia, actualizar."""
+    """DISENO_BACKEND §22.2 y core/config.py citan 603 308 bytes (PUT /planes/{plan_id}): si cambia, actualizar."""
     doc = _openapi()
     componentes = doc["components"]["schemas"]
     maximos = {
@@ -175,4 +178,5 @@ def test_el_mayor_cuerpo_json_normal_es_el_que_dice_el_diseno() -> None:
         and clave not in SIN_TOPE_EN_EL_ESQUEMA
     }
     mayor = max(maximos, key=lambda c: maximos[c])
-    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/{plan_id}"), 602_289)
+    # script 60: +1019 bytes = "cierre_motivo": con 1000 caracteres (antes 602 289)
+    assert (mayor, maximos[mayor]) == (("PUT", "/api/v1/planes/{plan_id}"), 603_308)

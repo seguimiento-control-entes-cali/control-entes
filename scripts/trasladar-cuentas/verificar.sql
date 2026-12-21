@@ -16,6 +16,7 @@
 --   descargas.usuario (53:75) · directorio.updated_by (04:13) · informes.generado_por (05:16) · notificaciones.enviado_por (04:27)
 --   pm_avances.reportado_por y revisado_por (13:98, :100) · pm_hallazgos.formulacion_enviado_uid (40:88)
 --   pm_informes_avance.created_by (20:234) · pm_planes.created_by (13:39) y suscripcion_registrada_uid (43:123)
+--   pm_motivos.usuario y pm_planes.cierre_por (60: tabla y columna del script 60; verificar.sql requiere el 60)
 --   pm_prorrogas.created_by (20:90) · pm_restauraciones.restaurado_por (20:259) · pm_traslados.created_by (18:25)
 --   requerimientos.created_by (01:104) · audit_log.usuario (texto: auth.uid()::text o 'sistema', 01:158, :185; 41:116)
 -- Además profiles.id es la llave de auth.users (01:46).
@@ -36,6 +37,8 @@ autorias (columna, uid) as (
   union all select 'pm_informes_avance.created_by', created_by from public.pm_informes_avance
   union all select 'pm_planes.created_by', created_by from public.pm_planes
   union all select 'pm_planes.suscripcion_registrada_uid', suscripcion_registrada_uid from public.pm_planes
+  union all select 'pm_motivos.usuario', usuario from public.pm_motivos
+  union all select 'pm_planes.cierre_por', cierre_por from public.pm_planes
   union all select 'pm_prorrogas.created_by', created_by from public.pm_prorrogas
   union all select 'pm_restauraciones.restaurado_por', restaurado_por from public.pm_restauraciones
   union all select 'pm_traslados.created_by', created_by from public.pm_traslados

@@ -725,6 +725,34 @@ describe('B-50 (c) · si el backend falla, vuelve a Supabase directo y lo regist
     );
   });
 
+  it('script 60: con motivo, plan, hallazgo y acción se eliminan con POST …/eliminacion y el motivo en el cuerpo', async () => {
+    const vistas: string[] = [];
+    const d = datosApi(
+      crearClienteApi(
+        BACKEND,
+        async () => 'token-ficticio',
+        async (url, init) => {
+          vistas.push(
+            `${init.method}${url.replace(BACKEND + '/api/v1/planes', ' ')} ${String(init.body ?? '')}`
+          );
+          return respuesta(204, null);
+        }
+      )
+    );
+    const motivo = 'Registro ficticio creado por error';
+    await d.planes.eliminarPlan('x1', motivo);
+    await d.planes.eliminar('hall', 'x2', motivo);
+    await d.planes.eliminar('acc', 'x3', motivo);
+    await d.planes.eliminar('tras', 'x4', motivo);
+    const cuerpo = JSON.stringify({ motivo });
+    expect(vistas).toEqual([
+      `POST /x1/eliminacion ${cuerpo}`,
+      `POST /hallazgos/x2/eliminacion ${cuerpo}`,
+      `POST /acciones/x3/eliminacion ${cuerpo}`,
+      'DELETE /traslados/x4 '
+    ]);
+  });
+
   it('completar la dependencia de un hallazgo validado: por el backend viaja solo ese campo y se muestra su mensaje', async () => {
     const vistas: unknown[] = [];
     let cuerpo: [number, unknown] = [200, { id: 'h1' }];

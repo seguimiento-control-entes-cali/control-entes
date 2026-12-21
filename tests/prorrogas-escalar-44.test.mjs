@@ -52,7 +52,7 @@ const H = {
 /* ---- Bases ---- */
 async function nuevaBase(modo) {
   const d = await abrirPglite('script 44 (' + modo + ')');
-  await d.exec(modo === 'antes' ? instaladorSin(['44', '54']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(modo === 'antes' ? instaladorSin(['44', '54', '60']) : instaladorSin(['60']));
   const deps = (await d.query('select id from public.dependencias order by id limit 2')).rows;
   d.DEP = { A: deps[0].id, B: deps[1].id };
   d.ente = (await d.query('select min(id) as id from public.entes')).rows[0].id;

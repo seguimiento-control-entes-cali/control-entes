@@ -108,6 +108,10 @@ def fila_json(columnas: tuple[Columna, ...], registro: Any) -> Fila:
 
 
 COLUMNAS_PLANES: Final[tuple[Columna, ...]] = (
+    Columna("cierre_at", "timestamp with time zone", True),
+    Columna("cierre_motivo", "text", True),
+    Columna("cierre_por", "uuid", True),
+    Columna("cierre_por_email", "text", True),
     Columna("contraloria", "text", False),
     Columna("created_at", "timestamp with time zone", False),
     Columna("created_by", "uuid", True),

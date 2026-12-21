@@ -188,6 +188,9 @@ COLUMNAS_PAPELERA: Final[tuple[Columna, ...]] = (
     Columna("eliminado_por", "text", False),
     Columna("eliminado_at", "timestamp with time zone", False),
     Columna("dependientes", "integer", False),
+    # Script 60 (pm_papelera_con_motivo): el motivo y quién lo escribió; nulos en lo borrado antes del 60
+    Columna("motivo", "text", True),
+    Columna("motivo_por", "text", True),
 )
 COLUMNAS_BUSCAR_INFORME: Final[tuple[Columna, ...]] = (
     Columna("plan_id", "uuid", False),

@@ -38,6 +38,7 @@ from control_entes.modules.planes.dominio.escrituras import (
     Resultado,
     Tipo,
     TipoBorrable,
+    TipoConMotivo,
     columnas_al_actualizar,
     valor_para_bd,
 )
@@ -172,10 +173,26 @@ def test_el_plan_se_borra_solo_con_la_funcion_del_modulo() -> None:
     assert not hasattr(escrituras_bd, "_SQL_BORRAR_PLAN")
 
 
+def test_eliminar_con_motivo_usa_la_funcion_del_60_con_parametros() -> None:
+    # Script 60: el motivo viaja como parámetro (nunca dentro del texto del SQL)
+    assert _sql("_SQL_ELIMINAR_CON_MOTIVO") == "select public.pm_eliminar_con_motivo($1::text, $2::uuid, $3::text)"
+
+
+def test_el_motivo_del_cierre_se_actualiza_solo_si_llega() -> None:
+    assert "cierre_motivo" in COLUMNAS_AL_ACTUALIZAR["plan"]
+    assert "cierre_por" not in COLUMNAS_AL_ACTUALIZAR["plan"]  # quién y cuándo los pone la base (60)
+    assert "cierre_at" not in COLUMNAS_AL_ACTUALIZAR["plan"]
+    assert (
+        "cierre_motivo = case when 'cierre_motivo' = any($1::text[]) then $27::text else p.cierre_motivo end"
+        in _sql("_SQL_ACTUALIZAR_PLAN")
+    )
+
+
 def test_todo_el_sql_pasa_la_lista_blanca_y_no_toca_la_auditoria() -> None:
     nombres = [n for n in dir(escrituras_bd) if n.startswith("_SQL_")]
-    # crear, actualizar y visible por tipo; borrar 3; eliminar plan; acción sin calificación (validador B-36 p2)
-    assert len(nombres) == 4 * 3 + 3 + 1 + 1
+    # crear, actualizar y visible por tipo; borrar 3; eliminar plan; acción sin calificación (validador B-36 p2);
+    # eliminar con motivo (script 60)
+    assert len(nombres) == 4 * 3 + 3 + 1 + 1 + 1
     for nombre in nombres:
         texto = _sql(nombre)
         assert revisar_sql(texto) == [], nombre
@@ -251,6 +268,10 @@ class RepositorioSimulado:
         self.llamadas.append(("eliminar_plan", plan_id))
         return self.resultado
 
+    async def eliminar_con_motivo(self, tipo: TipoConMotivo, registro_id: str, motivo: str) -> Resultado:
+        self.llamadas.append(("eliminar_con_motivo", (tipo, registro_id, motivo)))
+        return self.resultado
+
 
 def test_crear_convierte_y_devuelve_el_id() -> None:
     repo = RepositorioSimulado()
@@ -283,6 +304,29 @@ def test_sin_filas_es_404_si_no_la_ve_y_403_si_la_ve(
 
 def test_actualizar_hecho_devuelve_el_mismo_id() -> None:
     assert asyncio.run(casos.actualizar(RepositorioSimulado(), "acc", "id-1", {"obs_ci": "o"})) == "id-1"
+
+
+@pytest.mark.parametrize("tipo", ["plan", "hall", "acc"])
+def test_eliminar_con_motivo_llega_al_repositorio_tal_cual(tipo: TipoConMotivo) -> None:
+    repo = RepositorioSimulado()
+    asyncio.run(casos.eliminar_con_motivo(repo, tipo, "x", "  Registro duplicado  "))
+    assert repo.llamadas == [("eliminar_con_motivo", (tipo, "x", "  Registro duplicado  "))]
+
+
+@pytest.mark.parametrize(
+    ("tipo", "resultado", "error", "mensaje"),
+    [
+        ("plan", "no_visible", NoEncontrado, MENSAJE_PLAN_NO_EXISTE),
+        ("hall", "no_visible", NoEncontrado, MENSAJE_NO_EXISTE),
+        ("acc", "sin_permiso", SinPermiso, MENSAJE_SIN_PERMISO),
+    ],
+)
+def test_eliminar_con_motivo_404_y_403(
+    tipo: TipoConMotivo, resultado: Resultado, error: type[Exception], mensaje: str
+) -> None:
+    with pytest.raises(error) as e:
+        asyncio.run(casos.eliminar_con_motivo(RepositorioSimulado(resultado), tipo, "x", "Motivo de prueba"))
+    assert str(e.value) == mensaje
 
 
 def test_eliminar_un_plan_que_no_ve_es_el_404_del_plan() -> None:
@@ -384,6 +428,10 @@ def api() -> tuple[TestClient, dict[Rol, dict[str, str]]]:
         ("PUT", f"/acciones/{UUID_X}", {"cantidad": 1e13}),  # no cabe en numeric(14,2)
         ("PUT", f"/acciones/{UUID_X}", {"fecha_fin": "31/12/2026"}),
         ("PUT", f"/traslados/{UUID_X}", {"plan_id": "no-es-uuid"}),
+        ("POST", f"/{UUID_X}/eliminacion", {}),  # script 60: sin motivo
+        ("POST", f"/hallazgos/{UUID_X}/eliminacion", {"motivo": "x" * 1001}),  # más de 1000 caracteres
+        ("POST", f"/acciones/{UUID_X}/eliminacion", {"motivo": "Motivo válido", "id": UUID_X}),  # campo ajeno
+        ("POST", f"/acciones/{UUID_X}/eliminacion", {"motivo": 12345678901}),  # no es texto
     ],
 )
 def test_cuerpo_con_columnas_ajenas_o_mal_tipadas_es_422_sin_llegar_a_la_base(
@@ -412,6 +460,10 @@ def test_un_cuerpo_valido_pasa_el_filtro_y_sin_base_es_503(api: tuple[TestClient
         ("PUT", f"/acciones/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE}),
         ("DELETE", f"/acciones/{UUID_X}", {Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
         ("DELETE", f"/traslados/{UUID_X}", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        # Script 60: eliminar con motivo, los mismos roles que el DELETE de cada uno
+        ("POST", f"/{UUID_X}/eliminacion", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        ("POST", f"/hallazgos/{UUID_X}/eliminacion", {Rol.ADMIN, Rol.CONTROL_INTERNO}),
+        ("POST", f"/acciones/{UUID_X}/eliminacion", {Rol.ADMIN, Rol.SECRETARIO, Rol.ENLACE}),
     ],
 )
 def test_roles_de_cada_ruta_son_los_de_la_politica(
@@ -421,6 +473,8 @@ def test_roles_de_cada_ruta_son_los_de_la_politica(
     cuerpo = {"observaciones": "x"} if ruta == f"/{UUID_X}" else ({"causa": "x"} if "/hallazgos" in ruta else None)
     if ruta.startswith("/acc"):
         cuerpo = {"obs_ci": "x"} if metodo == "PUT" else None
+    if ruta.endswith("/eliminacion"):
+        cuerpo = {"motivo": "Motivo de la prueba de roles"}
     with cliente:
         for rol in Rol:
             r = cliente.request(metodo, API + ruta, json=cuerpo, headers=cabeceras[rol])

@@ -321,10 +321,13 @@ export interface RepositorioPlanes {
     id?: string | null,
     version?: string | null
   ): Promise<string>;
-  /** Elimina un hallazgo (con sus acciones) o una acción; no se puede si tienen avances reportados. */
-  eliminar(tipo: 'hall' | 'acc' | 'tras', id: string): Promise<void>;
-  /** Elimina un plan completo (pm_eliminar_plan); no se puede si las dependencias ya reportaron avances. */
-  eliminarPlan(id: string): Promise<void>;
+  /**
+   * Elimina un hallazgo (con sus acciones) o una acción; no se puede si tienen avances reportados. Con motivo (script 60,
+   * obligatorio en hallazgos y acciones cuando el 60 está instalado) usa pm_eliminar_con_motivo; sin él, como antes.
+   */
+  eliminar(tipo: 'hall' | 'acc' | 'tras', id: string, motivo?: string): Promise<void>;
+  /** Elimina un plan completo (pm_eliminar_plan); no se puede si las dependencias ya reportaron avances. Motivo: script 60. */
+  eliminarPlan(id: string, motivo?: string): Promise<void>;
   /** Reporta un avance con soporte (PDF o radicado ORFEO); queda por validar: lo revisa otra persona (H3-A). */
   reportar(
     a: { id: string; plan_id: string },
@@ -380,7 +383,7 @@ export interface RepositorioPlanes {
     contraloria: string,
     numero: string
   ): Promise<{ plan_id: string; ejercicio: string; creado_por: string }[]>;
-  /** Planes, hallazgos, acciones y traslados eliminados que se pueden restaurar (pm_papelera). */
+  /** Planes, hallazgos, acciones y traslados eliminados que se pueden restaurar (pm_papelera; con el 60, con su motivo). */
   papelera(): Promise<ElementoPapelera[]>;
   /** Restaura un elemento con lo que se eliminó junto con él (pm_restaurar); devuelve el resumen. */
   restaurar(auditId: string): Promise<string>;

@@ -38,7 +38,7 @@ const DEFECTO_SUPABASE = `
 async function baseSin54(sin = []) {
   const d = await abrirPglite('script 54');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin([...sin, '54', '55']));
+  await d.exec(instaladorSin([...sin, '54', '55', '60']));
   const dep = (await d.query('select min(id) as id from public.dependencias')).rows[0].id;
   for (const [uid, rol, depId] of [[ADMIN, 'admin', null], [ENLACE, 'enlace', dep], [CI, 'control_interno', null]]) {
     await d.query('insert into auth.users (id, email) values ($1, $2)', [uid, `${rol}.ficticio@ficticio.test`]);

@@ -107,6 +107,11 @@
     },
     {
       "rls": true,
+      "tabla": "pm_motivos",
+      "rls_forzado": false
+    },
+    {
+      "rls": true,
       "tabla": "pm_planes",
       "rls_forzado": false
     },
@@ -488,6 +493,11 @@
       "tabla": "pm_informes_avance",
       "nombre": "pm_informes_avance_plan_id_corte_key",
       "definicion": "CREATE UNIQUE INDEX pm_informes_avance_plan_id_corte_key ON public.pm_informes_avance USING btree (plan_id, corte)"
+    },
+    {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_pkey",
+      "definicion": "CREATE UNIQUE INDEX pm_motivos_pkey ON public.pm_motivos USING btree (id)"
     },
     {
       "tabla": "pm_planes",
@@ -2338,6 +2348,111 @@
     },
     {
       "nula": false,
+      "tipo": "timestamp with time zone",
+      "tabla": "pm_motivos",
+      "columna": "created_at",
+      "defecto": "now()"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "descripcion",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "bigint",
+      "tabla": "pm_motivos",
+      "columna": "id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "motivo",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "operacion",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "plan_id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "registro_id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "tabla",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "bigint",
+      "tabla": "pm_motivos",
+      "columna": "txid",
+      "defecto": "txid_current()"
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_motivos",
+      "columna": "usuario",
+      "defecto": "auth.uid()"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "pm_motivos",
+      "columna": "usuario_email",
+      "defecto": "''::text"
+    },
+    {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "pm_planes",
+      "columna": "cierre_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "cierre_motivo",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "pm_planes",
+      "columna": "cierre_por",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "pm_planes",
+      "columna": "cierre_por_email",
+      "defecto": null
+    },
+    {
+      "nula": false,
       "tipo": "text",
       "tabla": "pm_planes",
       "columna": "contraloria",
@@ -3285,7 +3400,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "d42a18f51ddf3bed91719ad0af6b8699",
+      "md5": "ac53e1721bac785d0603a828c4217fc4",
       "nombre": "pm_borrado_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3323,6 +3438,16 @@
         "search_path=\"\""
       ],
       "seguridad_definidor": true
+    },
+    {
+      "md5": "a2bc966ed88da7f6e01f7adf07927d09",
+      "nombre": "pm_eliminar_con_motivo",
+      "devuelve": "void",
+      "argumentos": "p_tipo text, p_id uuid, p_motivo text",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": false
     },
     {
       "md5": "92f78456f0b59b3abc1b29ade0b4918a",
@@ -3401,12 +3526,42 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "accf81dbd4007c7c6de7ebfffd25cc5f",
+      "nombre": "pm_motivo_anotar",
+      "devuelve": "void",
+      "argumentos": "p_tabla text, p_registro text, p_plan text, p_descripcion text",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "2cd2fac077aaeedec961b62b982621e4",
       "nombre": "pm_papelera",
       "devuelve": "TABLE(audit_id bigint, tabla text, registro_id text, plan_id text, descripcion text, eliminado_por text, eliminado_at timestamp with time zone, dependientes integer)",
       "argumentos": "",
       "configuracion": [
         "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "2c74de91b410bd4be217dfe0cb46eecc",
+      "nombre": "pm_papelera_con_motivo",
+      "devuelve": "TABLE(audit_id bigint, tabla text, registro_id text, plan_id text, descripcion text, eliminado_por text, eliminado_at timestamp with time zone, dependientes integer, motivo text, motivo_por text)",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "99717828f8a23663fd278100dc7d61d0",
+      "nombre": "pm_planes_cierre_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
       ],
       "seguridad_definidor": true
     },
@@ -3579,7 +3734,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "403362a94bde3c1685d83859b6d5e4c9",
+      "md5": "03738df678da3aa935ff2892e0543b0b",
       "nombre": "respaldo_lote",
       "devuelve": "text",
       "argumentos": "p_tabla text, p_orden text, p_desde integer, p_cantidad integer",
@@ -4117,6 +4272,17 @@
       "verificando": "(COALESCE(( SELECT current_rol() AS current_rol), ''::text) = ANY (ARRAY['admin'::text, 'control_interno'::text]))"
     },
     {
+      "orden": "SELECT",
+      "roles": [
+        "authenticated"
+      ],
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_read",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'alcalde'::text, 'control_interno'::text]))",
+      "permisiva": "PERMISSIVE",
+      "verificando": null
+    },
+    {
       "orden": "DELETE",
       "roles": [
         "authenticated"
@@ -4485,6 +4651,11 @@
       "definicion": "CREATE TRIGGER trg_audit_pm_inf AFTER INSERT OR DELETE OR UPDATE ON public.pm_informes_avance FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
     },
     {
+      "tabla": "pm_motivos",
+      "nombre": "trg_audit_pm_motivos",
+      "definicion": "CREATE TRIGGER trg_audit_pm_motivos AFTER INSERT ON public.pm_motivos FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
       "tabla": "pm_planes",
       "nombre": "trg_audit_pm_planes",
       "definicion": "CREATE TRIGGER trg_audit_pm_planes AFTER INSERT OR DELETE OR UPDATE ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -4518,6 +4689,11 @@
       "tabla": "pm_planes",
       "nombre": "trg_pm_suscripcion_registro_firmas",
       "definicion": "CREATE TRIGGER trg_pm_suscripcion_registro_firmas BEFORE INSERT OR UPDATE OF estado, formato, ordenador_gasto, plan_firmado_doc_id ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_firmas_guard()"
+    },
+    {
+      "tabla": "pm_planes",
+      "nombre": "trg_pm_z60_cierre_motivo",
+      "definicion": "CREATE TRIGGER trg_pm_z60_cierre_motivo BEFORE INSERT OR UPDATE ON public.pm_planes FOR EACH ROW EXECUTE FUNCTION pm_planes_cierre_guard()"
     },
     {
       "tabla": "pm_prorrogas",
@@ -4997,6 +5173,26 @@
       "definicion": "FOREIGN KEY (plan_id) REFERENCES pm_planes(id) ON DELETE CASCADE"
     },
     {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_motivo_check",
+      "definicion": "CHECK (((length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 1000)))"
+    },
+    {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_operacion_check",
+      "definicion": "CHECK ((operacion = 'eliminar'::text))"
+    },
+    {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_pkey",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_tabla_check",
+      "definicion": "CHECK ((tabla = ANY (ARRAY['pm_planes'::text, 'pm_hallazgos'::text, 'pm_acciones'::text])))"
+    },
+    {
       "tabla": "pm_planes",
       "nombre": "pm_planes_ejercicio_check",
       "definicion": "CHECK ((length(TRIM(BOTH FROM ejercicio)) > 3))"
@@ -5435,6 +5631,11 @@
     },
     {
       "rol": "authenticated",
+      "tabla": "pm_motivos",
+      "permiso": "SELECT"
+    },
+    {
+      "rol": "authenticated",
       "tabla": "pm_planes",
       "permiso": "DELETE"
     },
@@ -5757,6 +5958,16 @@
     },
     {
       "rol": "authenticated",
+      "funcion": "pm_eliminar_con_motivo",
+      "argumentos": "p_tipo text, p_id uuid, p_motivo text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_eliminar_con_motivo",
+      "argumentos": "p_tipo text, p_id uuid, p_motivo text"
+    },
+    {
+      "rol": "authenticated",
       "funcion": "pm_eliminar_plan",
       "argumentos": "p_id uuid"
     },
@@ -5817,7 +6028,32 @@
     },
     {
       "rol": "authenticated",
+      "funcion": "pm_motivo_anotar",
+      "argumentos": "p_tabla text, p_registro text, p_plan text, p_descripcion text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_motivo_anotar",
+      "argumentos": "p_tabla text, p_registro text, p_plan text, p_descripcion text"
+    },
+    {
+      "rol": "authenticated",
       "funcion": "pm_papelera",
+      "argumentos": ""
+    },
+    {
+      "rol": "authenticated",
+      "funcion": "pm_papelera_con_motivo",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_papelera_con_motivo",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "pm_planes_cierre_guard",
       "argumentos": ""
     },
     {

@@ -104,6 +104,10 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/planes/hallazgos/{hallazgo_id}/revision": {"post"},
     "/api/v1/planes/{plan_id}/sia": {"post"},
     "/api/v1/planes/{plan_id}/plan-firmado": {"post"},
+    # Script 60 · eliminar con motivo
+    "/api/v1/planes/{plan_id}/eliminacion": {"post"},
+    "/api/v1/planes/hallazgos/{hallazgo_id}/eliminacion": {"post"},
+    "/api/v1/planes/acciones/{accion_id}/eliminacion": {"post"},
 }
 
 

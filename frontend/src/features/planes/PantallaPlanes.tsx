@@ -78,6 +78,7 @@ import {
 import { VentanaImportar } from './Importar';
 import { SeguimientoDaci } from './SeguimientoDaci';
 import { TabDocumentos, VentanaDocumento, VentanaPapelera } from './Memoria';
+import { VentanaMotivo } from './Motivo';
 import { TrasladosHallazgo, VentanaTraslado } from './Traslados';
 import { BotonVerPdf } from './VerPdf';
 import {
@@ -159,6 +160,14 @@ type VentanaPlanes =
   | { t: 'importar' }
   | { t: 'doc'; planId: string }
   | { t: 'papelera' }
+  | {
+      t: 'eliminar';
+      tipo: 'plan' | 'hall' | 'acc';
+      id: string;
+      titulo: string;
+      pregunta: string;
+      boton: string;
+    }
   | VentanaNorma
   | { t: 'tras'; tras: Traslado | null; h: Hallazgo }
   | { t: 'aprobar'; p: Plan }
@@ -1279,15 +1288,13 @@ function DetallePlan({
   ctx,
   demo,
   volver,
-  resaltar,
-  quitarPlan
+  resaltar
 }: {
   p: Plan;
   ctx: Ctx;
   demo: boolean;
   volver: () => void;
   resaltar: string | null;
-  quitarPlan: (p: Plan) => void;
 }) {
   const { d } = ctx;
   const [fev, setFev] = useState(ctx.hoy);
@@ -1344,7 +1351,15 @@ function DetallePlan({
       ],
       ['Informe', (p.numero_informe ?? '') + (p.fecha_informe ? ' · ' + formatoCorto(p.fecha_informe) : '')],
       ['Radicado ORFEO', p.radicado_orfeo],
-      ['Representante legal', p.representante_legal]
+      ['Representante legal', p.representante_legal],
+      // Script 60: por qué se cerró, quién y cuándo (planes cerrados antes del 60: sin motivo)
+      ['Motivo del cierre', p.estado === 'cerrado' ? (p.cierre_motivo ?? '') : ''],
+      [
+        'Cerrado por',
+        p.estado === 'cerrado' && p.cierre_at
+          ? [p.cierre_por_email, formatoFechaHora(p.cierre_at)].filter(Boolean).join(' · ')
+          : ''
+      ]
     ] as [string, string | undefined][]
   ).filter(x => x[0] && x[1] && String(x[1]).trim() && x[1] !== '—');
   const tabs: [Pestana, string, number][] = [
@@ -1616,14 +1631,16 @@ function DetallePlan({
     );
   }
   void resaltar;
-  const eliminarPlan = () => {
-    if (
-      window.confirm(
-        `¿Eliminar el plan «${textoCorto(p.ejercicio, 80)}» con sus hallazgos y acciones? Esta acción queda en la auditoría y no se puede deshacer.`
-      )
-    )
-      quitarPlan(p);
-  };
+  // Script 60: la ventana pide el motivo (antes, window.confirm)
+  const eliminarPlan = () =>
+    ctx.abrir({
+      t: 'eliminar',
+      tipo: 'plan',
+      id: p.id,
+      titulo: 'Eliminar plan de mejoramiento',
+      pregunta: `¿Eliminar el plan «${textoCorto(p.ejercicio, 80)}» con sus hallazgos y acciones? Queda en la auditoría y en la papelera, desde donde se puede restaurar.`,
+      boton: 'Eliminar plan'
+    });
   return (
     <>
       <div className="toolbar pm-top">
@@ -1958,15 +1975,6 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
       </div>
     );
   }
-  const quitar = async (hacer: () => Promise<void>, ok: string) => {
-    try {
-      await hacer();
-      avisar(ok, 'ok');
-      await cliente.invalidateQueries({ queryKey: ['planes'] });
-    } catch (e) {
-      avisar((e as Error).message, 'error');
-    }
-  };
   const ctx: Ctx = {
     d: datos.data,
     hoy: fechaColombia(new Date()),
@@ -1979,21 +1987,27 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
     depPropia: perfil.dependenciaId,
     verHistorial: setHistorial,
     abrir: setVentana,
-    eliminarAccion: a => {
-      if (window.confirm('¿Eliminar esta acción?'))
-        void quitar(() => planes.eliminar('acc', a.id), 'Acción eliminada');
-    },
-    eliminarHallazgo: h => {
-      if (window.confirm(`¿Eliminar el hallazgo ${h.numero} y sus acciones?`))
-        void quitar(() => planes.eliminar('hall', h.id), 'Hallazgo eliminado');
-    },
+    // Script 60: la ventana pide el motivo (antes, window.confirm)
+    eliminarAccion: a =>
+      setVentana({
+        t: 'eliminar',
+        tipo: 'acc',
+        id: a.id,
+        titulo: 'Eliminar acción',
+        pregunta: `¿Eliminar la acción «${textoCorto(a.accion, 80)}»?`,
+        boton: 'Eliminar acción'
+      }),
+    eliminarHallazgo: h =>
+      setVentana({
+        t: 'eliminar',
+        tipo: 'hall',
+        id: h.id,
+        titulo: 'Eliminar hallazgo',
+        pregunta: `¿Eliminar el hallazgo ${h.numero} y sus acciones? Queda en la auditoría y en la papelera, desde donde se puede restaurar.`,
+        boton: 'Eliminar hallazgo'
+      }),
     marcarAtendida: a => void marcarAtendida(a)
   };
-  const quitarPlan = (x: Plan) =>
-    void quitar(async () => {
-      await planes.eliminarPlan(x.id);
-      setPlan(null);
-    }, 'Plan eliminado');
   const cerrarVentana = () => setVentana(null);
   const w = ventana;
   const formularios =
@@ -2100,6 +2114,30 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
           setPlan(id);
         }}
       />
+    ) : w?.t === 'eliminar' ? (
+      <VentanaMotivo
+        titulo={w.titulo}
+        pregunta={w.pregunta}
+        boton={w.boton}
+        conMotivo={!!datos.data.v60}
+        alCerrar={cerrarVentana}
+        alConfirmar={async motivo => {
+          if (w.tipo === 'plan') {
+            await planes.eliminarPlan(w.id, motivo);
+            setPlan(null);
+          } else await planes.eliminar(w.tipo, w.id, motivo);
+          cerrarVentana();
+          avisar(
+            w.tipo === 'plan'
+              ? 'Plan eliminado'
+              : w.tipo === 'hall'
+                ? 'Hallazgo eliminado'
+                : 'Acción eliminada',
+            'ok'
+          );
+          await cliente.invalidateQueries({ queryKey: ['planes'] });
+        }}
+      />
     ) : w?.t === 'papelera' ? (
       <VentanaPapelera d={datos.data} admin={perfil.rol === 'admin'} alCerrar={cerrarVentana} />
     ) : w?.t === 'importar' ? (
@@ -2139,7 +2177,6 @@ export function PantallaPlanes({ perfil, demo = false }: { perfil: Perfil; demo?
           demo={demo}
           volver={() => setPlan(null)}
           resaltar={resaltar}
-          quitarPlan={quitarPlan}
         />
       ) : propio ? (
         <MisAcciones ctx={ctx} depId={perfil.dependenciaId} abrirPlan={id => setPlan(id)} />

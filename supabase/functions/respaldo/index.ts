@@ -43,8 +43,15 @@ const TABLAS: [string, string][] = [
   ['pm_avisos', 'id'],
   // script 53: registro de descargas (entra a la copia con el script 56, AD-43)
   ['descargas', 'id'],
+  // script 60: motivos de eliminación de planes, hallazgos y acciones (entra a la copia con el mismo script 60)
+  ['pm_motivos', 'id'],
   ['eventos_sistema', 'id'], ['audit_log', 'id'], ['pm_restauraciones', 'audit_id']
 ];
+/* Script que amplía respaldo_lote con cada tabla nueva de la copia (para el aviso si la función va antes que el script) */
+const SCRIPT_DE: Record<string, string> = {
+  descargas: 'supabase/56_copia_incluye_descargas.sql',
+  pm_motivos: 'supabase/60_motivo_cierre_y_eliminacion.sql'
+};
 const CONSERVAR = 14; // cuenta TODAS las copias del depósito (también las manuales); ver docs/RESPALDOS.md
 const LOTE = 1000;
 
@@ -151,7 +158,7 @@ Deno.serve(async req => {
     if (version === 2)
       await evento('aviso', 'Copia en formato 2: falta ejecutar supabase/23_respaldo_texto.sql', { motivo: prueba.error?.message ?? '' }, usuario);
     if (omitidas.length)
-      await evento('aviso', `Copia SIN ${omitidas.join(', ')}: falta ejecutar supabase/56_copia_incluye_descargas.sql`, { omitidas }, usuario);
+      await evento('aviso', `Copia SIN ${omitidas.join(', ')}: falta ejecutar ${[...new Set(omitidas.map(t => SCRIPT_DE[t] ?? 'el script que la agrega'))].join(' y ')}`, { omitidas }, usuario);
     const comprimido = await gzip(JSON.stringify(copia));
     const sinCifrar = problemaFrase(FRASE);
     const bytes = sinCifrar ? comprimido : await cifrar(comprimido, FRASE);

@@ -37,6 +37,7 @@ from control_entes.modules.planes.api.esquemas_escritura import (
     Guardado,
     HallazgoCambios,
     HallazgoNuevo,
+    MotivoEliminacion,
     PlanCambios,
     PlanNuevo,
     TrasladoCambios,
@@ -62,6 +63,9 @@ ESCRIBE_FIRMANTE_43: Final = True
 # Script 51: el backend lee plan_firmado_doc_id y carga el plan firmado (POST /{plan_id}/plan-firmado); con true la 3.0
 # muestra «En firmas (dependencia)» y exige las dos firmas (docs/backend/SCRIPT_51.md §4).
 CARGA_PLAN_FIRMADO_51: Final = True
+# Script 60: el backend lee quién cerró el plan y por qué (cierre_*), su escritura acepta cierre_motivo y elimina con
+# motivo (POST …/eliminacion); con true la 3.0 pide el motivo (docs/backend/SCRIPT_60.md §3).
+MOTIVO_60: Final = True
 
 
 class PlanRespuesta(BaseModel):
@@ -69,6 +73,10 @@ class PlanRespuesta(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    cierre_at: str | None
+    cierre_motivo: str | None
+    cierre_por: str | None
+    cierre_por_email: str | None
     contraloria: str
     created_at: str
     created_by: str | None
@@ -300,6 +308,7 @@ class DatosPlanesRespuesta(BaseModel):
     v31: bool
     v43: bool
     v51: bool
+    v60: bool
     prorrogas: list[ProrrogaRespuesta]
     informes: list[InformeAvanceRespuesta]
     documentos: list[DocumentoArchivoRespuesta]
@@ -351,6 +360,7 @@ async def datos(request: Request, contexto: Annotated[ContextoAcceso, acceso_cua
         v31=SCRIPTS_19_20_28_31,
         v43=ESCRIBE_FIRMANTE_43,
         v51=CARGA_PLAN_FIRMADO_51,
+        v60=MOTIVO_60,
         **_relacionados(leidos.relacionados),
     )
 
@@ -433,6 +443,22 @@ async def eliminar_plan(
 
 
 @router.post(
+    "/{plan_id}/eliminacion",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina un plan completo con motivo (script 60; admin, control interno)",
+)
+async def eliminar_plan_con_motivo(
+    request: Request,
+    plan_id: UUID,
+    cuerpo: MotivoEliminacion,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
+) -> Response:
+    await escrituras.eliminar_con_motivo(_escrituras(request, contexto), "plan", str(plan_id), cuerpo.motivo)
+    return Response(status_code=204)
+
+
+@router.post(
     "/hallazgos", status_code=201, response_model=Guardado, summary="Crea un hallazgo (admin, control interno)"
 )
 async def crear_hallazgo(
@@ -465,6 +491,22 @@ async def eliminar_hallazgo(
     request: Request, hallazgo_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)]
 ) -> Response:
     await escrituras.eliminar(_escrituras(request, contexto), "hall", str(hallazgo_id))
+    return Response(status_code=204)
+
+
+@router.post(
+    "/hallazgos/{hallazgo_id}/eliminacion",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina un hallazgo con sus acciones y con motivo (script 60; admin, control interno)",
+)
+async def eliminar_hallazgo_con_motivo(
+    request: Request,
+    hallazgo_id: UUID,
+    cuerpo: MotivoEliminacion,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_SUPERVISA)],
+) -> Response:
+    await escrituras.eliminar_con_motivo(_escrituras(request, contexto), "hall", str(hallazgo_id), cuerpo.motivo)
     return Response(status_code=204)
 
 
@@ -504,6 +546,22 @@ async def eliminar_accion(
     request: Request, accion_id: UUID, contexto: Annotated[ContextoAcceso, acceso_roles(*_BORRA_ACCION)]
 ) -> Response:
     await escrituras.eliminar(_escrituras(request, contexto), "acc", str(accion_id))
+    return Response(status_code=204)
+
+
+@router.post(
+    "/acciones/{accion_id}/eliminacion",
+    status_code=204,
+    response_class=Response,
+    summary="Elimina una acción con motivo (script 60; admin, secretario, enlace; la base decide)",
+)
+async def eliminar_accion_con_motivo(
+    request: Request,
+    accion_id: UUID,
+    cuerpo: MotivoEliminacion,
+    contexto: Annotated[ContextoAcceso, acceso_roles(*_BORRA_ACCION)],
+) -> Response:
+    await escrituras.eliminar_con_motivo(_escrituras(request, contexto), "acc", str(accion_id), cuerpo.motivo)
     return Response(status_code=204)
 
 
