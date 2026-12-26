@@ -11,8 +11,8 @@ for (const p of PRUEBAS) {
 const R = 'scripts/restaurar-respaldo.mjs';
 const P = 'tests/restaurar-copia-danada.test.mjs';
 const M = [
-  ['gzip sin control (traza cruda)', R, '    datos = zlib.gunzipSync(datos); // comprueba', '    datos = zlib.gunzipSync(datos); /*x*/ } { // comprueba'],
-  ['JSON sin control', R, "  copia = JSON.parse(datos.toString('utf8'));\n} catch {", "  copia = JSON.parse(datos.toString('utf8'));\n} finally {"],
+  ['gzip sin control (traza cruda)', R, '    detener(`${DANADA}: el comprimido', "    throw new Error('crudo'); detener(`${DANADA}: el comprimido"],
+  ['JSON sin control (traza cruda)', R, '  detener(`${DANADA}: su contenido no es un JSON', "  throw new Error('crudo'); detener(`${DANADA}: su contenido no es un JSON"],
   ['sin revisar el orden', R, '  detener(`${DANADA}: no trae el orden de restauración.', '  void (`${DANADA}: no trae el orden de restauración.'],
   ['sin revisar tabla sin datos', R, 'if (sinDatos.length)\n', 'if (false)\n'],
   ['sin revisar tablas fuera del orden', R, 'if (sinOrden.length)', 'if (false)'],
