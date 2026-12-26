@@ -110,6 +110,10 @@ Resultados en este equipo (Windows, Node 24.22.1):
 | Copias dañadas (la prueba de daños en PGlite) | `scripts/restaurar-respaldo.mjs` ahora se detiene con mensaje claro, sin traza y sin escribir `restaurar.sql` ante: `.gz` cortado, JSON incompleto, sin orden, tabla con conteo > 0 sin datos, texto de tabla cortado, conteo que no cuadra, fila que no es objeto, nombre de tabla inválido, tabla fuera del orden; el SQL se escribe en `.parcial` y se renombra. Prueba nueva `tests/restaurar-copia-danada.test.mjs` (registrada en `ejecutar-pruebas.cjs`): 14 daños antes del SQL (incluye cifrada con bit cambiado, otra frase, sin frase y cortada), 3 que detiene la base dejándola **idéntica** (huella de todas las tablas) y 2 de auditoría que nota `verificar_respaldo.sql`; al final la copia buena devuelve la base exacta | Corrida [52132888301](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52132888301): «restaurar-copia-danada: 57 verificaciones correctas». **Mutaciones 12/12** (11 las detecta la prueba nueva; quitar `begin;` no se nota en PGlite porque una orden de varias sentencias ya va en una transacción implícita, y la detecta `tests/respaldo.test.cjs:52`) |
 | Documento: 11 → 12 comprobaciones; permisos del instalador | `docs/backend/ENSAYO_RECUPERACION.md`: ahora **13** (retirada + daños), resultado nuevo con tiempos reales, y aclara que roles, RLS y permisos salen de `00_instalar_todo.sql`, no de la copia | Commit `86bf396` |
 
+Efecto en otra prueba: `tests/copia-descargas-56.test.mjs` (caso 7b) borraba los datos de tres tablas pero dejaba su conteo, cosa que la
+función real no hace (sin la tabla anota conteo 0, `supabase/functions/respaldo/index.ts:140`); con la regla nueva esa copia es «dañada».
+Se ajustó el dato de la prueba (borra también el conteo, como ya hacía su línea 176) en `cccdfab`; lo que prueba no cambia.
+
 Locales (Windows): `node tests/ensayo-recuperacion.test.mjs` → 45 comprobaciones OK; `node tests/respaldo.test.cjs` → 145
 verificaciones. La prueba PGlite se omite en este equipo (no tiene PGlite; no se instaló nada) y corrió en GitHub.
 
