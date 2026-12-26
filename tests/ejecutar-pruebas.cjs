@@ -45,6 +45,7 @@ PRUEBAS.push('e2e-con-backend.test.mjs'); // robot con el backend propio en el r
 PRUEBAS.push('e2e-supabase-local.test.mjs'); // robot contra una Supabase encendida en el runner: destino local solo 127.0.0.1, cortafuegos y flujo sin secretos (sin red)
 PRUEBAS.push('volumen-produccion-prueba.test.mjs'); // B-44 parte 3: carga y limpieza del volumen ficticio de producción en control-entes-prueba, con guardas contra producción (PGlite)
 PRUEBAS.push('ensayo-recuperacion.test.mjs'); // ensayo de recuperación en otro servidor: guardas, flujo solo a mano, cuentas desde la copia y archivos (servidor simulado, sin red)
+PRUEBAS.push('restaurar-copia-danada.test.mjs'); // copias dañadas a propósito: restaurar-respaldo.mjs y restaurar.sql se detienen con mensaje claro y sin dejar la base a medias (PGlite)
 
 let fallas = 0;
 for (const TZ of ZONAS) {

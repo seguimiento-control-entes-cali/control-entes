@@ -40,6 +40,13 @@ const opt = n => {
   const i = args.indexOf('--' + n);
   return i >= 0 ? args[i + 1] : null;
 };
+/* Toda copia dañada se detiene aquí con un mensaje claro, ANTES de escribir el SQL (así no queda un restaurar.sql a medias). */
+const detener = mensaje => {
+  console.error(mensaje);
+  process.exit(1);
+};
+const DANADA = 'La copia está dañada o incompleta';
+if (!fs.existsSync(archivo)) detener(`No existe el archivo ${archivo}.`);
 let datos = fs.readFileSync(archivo);
 if (estaCifrado(datos)) {
   try {
@@ -49,9 +56,20 @@ if (estaCifrado(datos)) {
     process.exit(1);
   }
 }
-if (datos[0] === 0x1f && datos[1] === 0x8b) datos = zlib.gunzipSync(datos);
-const copia = JSON.parse(datos.toString('utf8'));
-if (copia.formato !== 'control-entes-respaldo') {
+if (datos[0] === 0x1f && datos[1] === 0x8b) {
+  try {
+    datos = zlib.gunzipSync(datos); // comprueba también la suma CRC: un archivo cortado o cambiado no pasa
+  } catch {
+    detener(`${DANADA}: el comprimido (.gz) está cortado o cambiado. No se generó nada.`);
+  }
+}
+let copia;
+try {
+  copia = JSON.parse(datos.toString('utf8'));
+} catch {
+  detener(`${DANADA}: su contenido no es un JSON completo. No se generó nada.`);
+}
+if (!copia || copia.formato !== 'control-entes-respaldo') {
   console.error('El archivo no es una copia de seguridad de Control de Entes.');
   process.exit(1);
 }
@@ -87,6 +105,18 @@ if (v3 && !copia.tablas_texto) {
 // Filas de cada tabla como texto JSON (formato 3: el de PostgreSQL; formato 2: el de JavaScript)
 const filasTexto = t => (v3 ? elementos(copia.tablas_texto[t]) : copia.tablas[t].map(f => JSON.stringify(f)));
 const fuente = v3 ? copia.tablas_texto : copia.tablas;
+if (!fuente || typeof fuente !== 'object') detener(`${DANADA}: no trae las tablas. No se generó nada.`);
+if (!Array.isArray(copia.orden_restauracion) || !copia.orden_restauracion.length)
+  detener(`${DANADA}: no trae el orden de restauración. No se generó nada.`);
+const nombreMalo = [...copia.orden_restauracion, ...Object.keys(fuente)].find(t => typeof t !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(t));
+if (nombreMalo !== undefined) detener(`${DANADA}: nombre de tabla inválido (${String(nombreMalo).slice(0, 60)}). No se generó nada.`);
+// Una tabla cuyo conteo dice que tenía filas pero cuyos datos no vienen es un daño: restaurar sin ella mezclaría datos de dos
+// días. (Si la tabla no existía al hacer la copia, la función respaldo la anota con conteo 0 y no trae datos: eso es normal.)
+const sinDatos = copia.orden_restauracion.filter(t => !(t in fuente) && copia.conteo && copia.conteo[t] > 0);
+if (sinDatos.length)
+  detener(`${DANADA}: nombra estas tablas pero no trae sus datos: ${sinDatos.join(', ')}. No se generó nada.`);
+const sinOrden = Object.keys(fuente).filter(t => !copia.orden_restauracion.includes(t));
+if (sinOrden.length) detener(`${DANADA}: trae tablas que no están en su orden: ${sinOrden.join(', ')}. No se generó nada.`);
 if (!v3)
   console.warn('Aviso: copia en formato 2. Los decimales terminados en cero (100.00) vienen sin sus ceros y la\n' +
     'verificación de la cadena de auditoría puede fallar después de restaurar. Use una copia en formato 3.');
@@ -106,7 +136,18 @@ const marca = texto => {
   return '$' + m + '$';
 };
 const LOTE = 500;
-const textos = Object.fromEntries(orden.map(t => [t, filasTexto(t)]));
+const textos = {};
+for (const t of orden) {
+  try {
+    textos[t] = filasTexto(t);
+    for (const f of textos[t]) if (!f.startsWith('{')) throw new Error('fila que no es un objeto');
+  } catch (e) {
+    detener(`${DANADA}: el texto de la tabla ${t} está cortado o cambiado (${e.message}). No se generó nada.`);
+  }
+  // La función respaldo anota cuántas filas trae cada tabla (conteo): si no cuadra, falta o sobra algo
+  if (copia.conteo && t in copia.conteo && copia.conteo[t] !== textos[t].length)
+    detener(`${DANADA}: la tabla ${t} trae ${textos[t].length} filas y su conteo dice ${copia.conteo[t]}. No se generó nada.`);
+}
 // Columnas que trae la copia en cada tabla. Solo esas se escriben: si la base tiene columnas más nuevas (un script ejecutado
 // después de la copia), quedan con su valor por defecto, igual que las dejó ese script en las filas que ya existían. Con
 // «select *» quedarían en NULL y una columna obligatoria impediría restaurar cualquier copia anterior a ella.
@@ -172,5 +213,7 @@ for (const t of orden) {
 }
 sql += `\n-- Verificación\n` + orden.map(t => `select '${t}' as tabla, count(*) as registros, ${enLaCopia[t]} as en_la_copia from public.${t}`).join('\nunion all\n') + ';\ncommit;\n';
 const salida = opt('salida') || 'restaurar.sql';
-fs.writeFileSync(salida, sql);
+// Primero a <salida>.parcial y luego el nombre definitivo: un corte no deja un restaurar.sql incompleto
+fs.writeFileSync(salida + '.parcial', sql);
+fs.renameSync(salida + '.parcial', salida);
 console.log(`✓ ${salida}: ${orden.length} tablas, ${orden.reduce((a, t) => a + enLaCopia[t], 0)} registros (${(sql.length / 1024 / 1024).toFixed(1)} MB)`);

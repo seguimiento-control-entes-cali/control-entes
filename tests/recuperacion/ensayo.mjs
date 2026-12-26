@@ -393,6 +393,42 @@ async function ensayo(modo) {
     const texto = JSON.stringify(r.j) || '';
     exigir(r.status === 200 && /"ok":\s*true/.test(texto), `${r.status} ${texto.slice(0, 200)}`);
   });
+  await comprobar('Los daños provocados se notan: una fila, un eslabón, un rol, una cuenta y un archivo', async () => {
+    // Cada daño va dentro de una transacción que se deshace (sin disparadores, para que nada lo corrija ni lo impida)
+    const dentro = (dano, consulta) => sql(`begin;\nset local session_replication_role = replica;\n${dano}\n${consulta}\nrollback;`, 'daño provocado');
+    const huellas = () => sqlHuellas(columnas);
+    const tablasCon = d => [...new Set(d.map(x => x.split(' ')[1].split('|')[0]))].sort().join(',');
+    const notados = [];
+    let d = diferencias(antes.tablas, dentro("update public.requerimientos set asunto = asunto || ' (dañado)' where radicado = (select min(radicado) from public.requerimientos);", huellas()).split('\n'));
+    exigir(tablasCon(d) === 'requerimientos', 'una fila cambiada: ' + (tablasCon(d) || 'no se notó'));
+    notados.push('fila');
+    const [, distintas, rotos] = dentro('update public.audit_log set prev_hash = repeat(\'f\', 64) where id = (select max(id) from public.audit_log);', fs.readFileSync(path.join(RAIZ, 'tests/sql/verificar_respaldo.sql'), 'utf8')).split('|');
+    exigir(Number(distintas) + Number(rotos) > 0, `un eslabón cambiado no se notó (${distintas} y ${rotos})`);
+    notados.push(`eslabón (${rotos} roto)`);
+    d = diferencias(antes.tablas, dentro("update public.profiles set rol = case when rol = 'enlace' then 'secretario' else 'enlace' end where email = 'e2e.enlace@ficticio.test';", huellas()).split('\n'));
+    exigir(tablasCon(d) === 'profiles', 'un rol cambiado: ' + (tablasCon(d) || 'no se notó'));
+    notados.push('rol');
+    const c = dentro("delete from auth.users where email = 'e2e.enlace@ficticio.test';", fs.readFileSync(path.join(RAIZ, 'scripts/trasladar-cuentas/verificar.sql'), 'utf8')).split('|');
+    exigir(c[2] === '1' && c[0] !== antes.cuentas[0], `una cuenta borrada: perfiles sin cuenta ${c[2]}, cuentas ${c[0]}`);
+    notados.push('cuenta');
+    // El archivo sí se cambia de verdad y después se devuelve el original de la copia
+    const [depRuta] = antes.archivos[0].split(' ');
+    const [dep, ...partes] = depRuta.split('/');
+    const original = fs.readFileSync(path.join(GUARDADO, 'archivos', dep, ...partes));
+    const poner = async b => {
+      const r = await fetch(`${destino.url}/storage/v1/object/${dep}/${rutaUrl(partes.join('/'))}`, { method: 'POST', headers: { ...cabeceras(destino.secreta), 'Content-Type': 'application/pdf', 'x-upsert': 'true' }, body: b });
+      exigir(r.ok, `no se pudo escribir ${depRuta}: ${r.status}`);
+    };
+    await poner(Buffer.concat([original, Buffer.from('dañado')]));
+    d = diferencias(antes.archivos, await huellasArchivos(destino));
+    exigir(d.length === 2 && d.every(x => x.includes(depRuta)), 'un archivo cambiado: ' + (d.join(' · ') || 'no se notó'));
+    await poner(original);
+    notados.push('archivo');
+    // Y todo quedó como estaba
+    exigir(!diferencias(antes.tablas, sql(huellas()).split('\n')).length, 'una transacción no se deshizo');
+    exigir(!diferencias(antes.archivos, await huellasArchivos(destino)).length, 'el archivo original no volvió');
+    return 'notados: ' + notados.join(', ') + '; después, todo igual';
+  });
   await comprobar('Se puede seguir trabajando: los consecutivos y la auditoría continúan', () => {
     const r = sql(`create temporary table m as select (select max(id) from public.historico_requerimientos) as h, (select max(id) from public.audit_log) as a;
       insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, organismo, asunto, oportunidad) select 2026, 'DESPUES', 'Ente ficticio', nombre, 'ENSAYO', 'Pendiente en término' from public.dependencias limit 1;
