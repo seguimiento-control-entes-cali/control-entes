@@ -233,12 +233,9 @@ try {
       // audit_log es la penúltima tabla: para entonces ya se borró e insertó casi todo. Debe deshacerse igual
       'dato que la base no acepta, casi al final',
       otra(c => {
-        // la columna created_at es la última de la fila (01_schema.sql:163); la de dentro de payload no sirve: es jsonb
+        // la columna created_at de la fila va justo después de hash (01_schema.sql:162-163); la de dentro de payload no sirve: es jsonb
         const antes = c.tablas_texto.audit_log;
-        c.tablas_texto.audit_log = antes.replace(
-          /"created_at":\s*"[^"]+"\s*\}(?=\s*(?:,\s*\{|\]))/,
-          '"created_at": "no es una fecha"}'
-        );
+        c.tablas_texto.audit_log = antes.replace(/("hash":\s*"[0-9a-f]{64}",\s*"created_at":\s*")[^"]+"/, '$1no es una fecha"');
         assert.notStrictEqual(c.tablas_texto.audit_log, antes, 'el daño se aplicó');
       }),
       /invalid input syntax for type timestamp|sintaxis de entrada no válida/i
