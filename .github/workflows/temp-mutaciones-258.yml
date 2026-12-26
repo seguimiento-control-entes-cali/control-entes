@@ -1,0 +1,25 @@
+# TEMPORAL (26-dic-2026), solo en la rama validacion/ensayo-258-26dic: mutaciones del PR #258 con PostgreSQL de prueba
+# (PGlite). Datos ficticios, sin secretos ni red hacia los proyectos reales. No se une a main.
+name: TEMPORAL Mutaciones del PR 258
+on:
+  push:
+    branches: [validacion/ensayo-258-26dic]
+permissions:
+  contents: read
+jobs:
+  mutaciones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: PGlite
+        run: |
+          mkdir -p "$RUNNER_TEMP/pglite"
+          npm install --prefix "$RUNNER_TEMP/pglite" --no-save --no-audit --no-fund @electric-sql/pglite@0.5.15
+          echo "CE_PGLITE=$RUNNER_TEMP/pglite" >> "$GITHUB_ENV"
+      - name: Pruebas sin mutar y mutaciones
+        run: node .github/temp-mutar-258.cjs
