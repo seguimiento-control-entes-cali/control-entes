@@ -19,6 +19,7 @@ import {
   type FiltroRequerimientos,
   type RequerimientoVivo
 } from '../../dominio/requerimientos';
+import { abrirEnlaceEnPestana } from '../../shared/lib';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 import {
@@ -77,7 +78,7 @@ async function proyectarRespuesta(
   return modo;
 }
 
-function Detalle({
+export function Detalle({
   r,
   cierra,
   demo,
@@ -110,9 +111,11 @@ function Detalle({
       setProyectando(false);
     }
   };
+  // La pestaña se abre en el mismo clic y recibe el enlace al llegar, para que el navegador no la bloquee (misma
+  // corrección que «Ver PDF» de planes: validación del PR #254, V-2; shared/lib/pestana.ts)
   const verSoporte = async () => {
     try {
-      window.open(await requerimientos.urlSoporte(r.soporte_path ?? ''), '_blank', 'noopener');
+      await abrirEnlaceEnPestana(() => requerimientos.urlSoporte(r.soporte_path ?? ''));
     } catch (e) {
       avisar((e as Error).message, 'error');
     }
