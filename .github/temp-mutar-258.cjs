@@ -2,7 +2,7 @@
 const fs = require('fs');
 const { spawnSync } = require('child_process');
 const correr = p => spawnSync(process.execPath, [p], { encoding: 'utf8' });
-const PRUEBAS = ['tests/restaurar-copia-danada.test.mjs', 'tests/respaldo.test.cjs', 'tests/ensayo-recuperacion.test.mjs'];
+const PRUEBAS = ['tests/restaurar-copia-danada.test.mjs', 'tests/respaldo.test.cjs', 'tests/ensayo-recuperacion.test.mjs', 'tests/copia-descargas-56.test.mjs'];
 for (const p of PRUEBAS) {
   const r = correr(p);
   console.log('SIN MUTAR', p, r.status, (r.stdout + r.stderr).trim().split('\n').pop());
