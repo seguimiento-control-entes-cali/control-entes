@@ -31,7 +31,8 @@ Gestión de cuentas. La app no guarda contraseñas; Supabase Auth guarda solo la
 ### 1.2 Sesiones
 
 La sesión vive en el `localStorage` del navegador y cada petición lleva el token en `Authorization: Bearer`; no se usan
-cookies.
+cookies. Tras 30 minutos sin actividad la app cierra la sesión en ese equipo, con aviso 2 minutos antes; también al reabrir el
+navegador o despertar el equipo pasado ese tiempo.
 
 ### 1.3 Código de verificación en dos pasos (MFA)
 
