@@ -32,6 +32,10 @@ async function entrar(correo: string) {
 afterEach(cleanup);
 
 describe('3.0 · Cruces y temas (demo)', () => {
+  // Prueba larga (entra, recorre tres pestañas y cambia un tema): con jsdom 27 getComputedStyle, que usa getByRole,
+  // tarda el doble que con jsdom 26 (medido el 26-dic-2026, docs/datic/VALIDACION_PR_261.md); en el portátil pasó de
+  // ~22 s a ~48-59 s con la batería completa y superaba el límite general de 30 s. Límite propio, como
+  // excel-descarga-validacion.test.ts.
   it('Super administrador: ve las alertas de mismo tema, la matriz y corrige un tema', async () => {
     montar();
     await entrar('admin.demo@cali.gov.co');
@@ -51,7 +55,7 @@ describe('3.0 · Cruces y temas (demo)', () => {
     fireEvent.change(sel, { target: { value: otro } });
     expect(await screen.findByText(/Tema actualizado a/)).toBeTruthy();
     expect((await screen.findAllByText(/Clasificado por admin.demo@cali.gov.co/)).length).toBeGreaterThan(0);
-  });
+  }, 120_000);
 
   it('Enlace: ve el tema sin poder cambiarlo ni revisar cruces', async () => {
     montar();
