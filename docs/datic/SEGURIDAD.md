@@ -96,8 +96,11 @@
   en `supabase/functions/gestion-cuentas/index.ts` y el backend en `backend/src/control_entes/core/permisos.py`).
   **No se usan cookies** (búsqueda de `cookie` en `frontend/src` y `src/js`: sin resultados).
 - **Duración del token y de la sesión:** la del token es configuración del panel de Supabase, **por verificar**. Las sesiones
-  no tienen fecha de cierre en el servidor: se mantienen mientras el equipo siga usando la app. El cierre por inactividad no está
-  implementado; un límite de duración en Supabase Auth depende del plan (**por verificar**) y se define con DATIC.
+  no tienen fecha de cierre en el servidor: las cierra la app. Un límite de duración en Supabase Auth depende del plan
+  (**por verificar**) y se define con DATIC.
+- **Cierre por inactividad (3.0):** a los 30 minutos sin actividad en ninguna pestaña, con aviso 2 minutos antes
+  (`frontend/src/config/sesion.ts`, `frontend/src/app/inactividad.tsx`). También al reabrir el navegador o despertar el equipo, y
+  sin conexión. Cierra solo la sesión de ese equipo. Detalle y límites: `docs/datic/CIERRE_POR_INACTIVIDAD.md`.
 - **Consecuencia:** como la sesión vive en `localStorage`, un fallo de XSS permitiría leer el token. Por eso importan §7.2
   (XSS) y §7.6 (CSP, no implementada).
 
