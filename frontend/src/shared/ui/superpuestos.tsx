@@ -56,13 +56,19 @@ export function Modal({
       else intentarCerrar();
     };
     document.addEventListener('keydown', tecla);
-    // Igual que la 2.x: el cursor queda en la primera casilla del formulario (si no hay, en el primer botón)
+    return () => document.removeEventListener('keydown', tecla);
+  }, [abierto, intentarCerrar, preguntar]);
+  // Igual que la 2.x: al ABRIR la ventana, el cursor queda en la primera casilla del formulario (si no hay, en el
+  // primer botón). Solo al abrir: antes esto estaba en el efecto de arriba, que se repite cada vez que la pantalla de
+  // atrás se redibuja con un alCerrar nuevo (o al mostrar la pregunta), y el cursor saltaba a la primera casilla
+  // mientras la persona escribía en otra.
+  useEffect(() => {
+    if (!abierto) return;
     (
       ref.current?.querySelector<HTMLElement>('.body input,.body select,.body textarea') ??
       ref.current?.querySelector<HTMLElement>('button')
     )?.focus();
-    return () => document.removeEventListener('keydown', tecla);
-  }, [abierto, intentarCerrar, preguntar]);
+  }, [abierto]);
   if (!abierto) return null;
   return (
     <div
