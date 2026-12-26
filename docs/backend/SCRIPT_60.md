@@ -93,7 +93,8 @@ La 3.0 publicada hoy no manda motivo. La 3.0 nueva puede encontrarse con una bas
 3. **El backend** (`backend/`) lee las columnas `cierre_*` y llama a las funciones nuevas: necesita el 60 en la base a la
    que se conecta (como ya pasa con el 43 y el 51).
 
-Pasos, en este orden:
+Pasos, en este orden (estado: 1 a 4b hechos; el 4 y el 4b en producción el 26-dic-2026; falta el 5. Detalle:
+`docs/backend/EJECUCION_SCRIPT_60.md`):
 
 | Paso | Qué                                                                                                                                                                    | Por qué                                                                                                                            |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |

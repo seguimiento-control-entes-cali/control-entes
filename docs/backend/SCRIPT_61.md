@@ -116,6 +116,9 @@ la base no cambian (`npm run tipos:bd:revisar`: al día).
 
 ## Orden
 
+Estado: pasos 1 a 6 hechos. El 61 se ejecutó el 26-dic-2026 en prueba (1:16 a. m.) y en producción (1:17 a. m.), 5/5
+`true` en las dos, y la 3.0 se publicó después (detalle: `docs/backend/EJECUCION_SCRIPT_61.md`).
+
 1. Validación del PR por otro agente.
 2. Unir el PR (unir no ejecuta nada en Supabase).
 3. «Sí» de Erika (lleva «drop»: regla 6).

@@ -283,8 +283,11 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 - **Analogía:** la fotocopia del expediente guardada en otra oficina.
 - **Frase para decir:** «Hay una copia diaria a las 11 de la noche, se conservan 14, y una copia externa cifrada cada
   lunes en GitHub por 90 días. La restauración se probó en el proyecto de prueba con las huellas idénticas.»
-- **Límite honesto:** restaurar en otro servidor no se ha probado; las plantillas de oficio no tienen copia; las 14
-  copias diarias viven en el mismo proyecto de Supabase y no van cifradas (el depósito es privado).
+- **Límite honesto:** la recuperación completa en otro servidor se ensayó solo con datos ficticios, en una Supabase que
+  nace y muere dentro de GitHub Actions: copia, borrado del servidor y recuperación en uno vacío, 13 de 13 comprobaciones
+  en los dos casos (ensayo del 26-dic-2026, PR #258). No se ha hecho en un proyecto de Supabase en la nube ni en un
+  servidor de la Alcaldía, y no mide el tiempo real de recuperación con personas. Las plantillas de oficio no tienen copia;
+  las 14 copias diarias viven en el mismo proyecto de Supabase.
 
 ### RPO y RTO
 
@@ -304,8 +307,9 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 
 <sub>Fuentes: `docs/datic/SEGURIDAD.md` §4.5 (huella del PDF y su límite), §6.1 (cadena, inmutable, límite P9);
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (513 filas, 0 eslabones rotos, 7-dic-2026); `docs/datic/INSTALACION_Y_MIGRACION.md`
-§5.1 (plantillas sin copia; otro servidor no probado), §6 (diaria, 14 copias sin cifrar, externa, RPO, RTO no
-acordado, AES-256); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias cifradas con AES-256-GCM).</sub>
+§5.1 (plantillas sin copia), §6 (diaria, 14 copias, externa, RPO, RTO no acordado, AES-256);
+`docs/backend/ENSAYO_RECUPERACION.md` §3 y §5 (13/13 con datos ficticios en GitHub Actions; sin probar en la nube ni en la
+Alcaldía; rama `feat/ensayo-recuperacion`, PR #258); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias cifradas con AES-256-GCM).</sub>
 
 ---
 
