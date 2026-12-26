@@ -100,3 +100,25 @@ Resultados en este equipo (Windows, Node 24.22.1):
   escribir directo, no borrar el `.parcial`, renombrar antes de comprobar, guarda de repositorio apagada (3 variantes), solo UTF-8,
   tabla Windows-1252 corrida, sin aviso, encabezado con una línea más, guía sin `.zip`, sin «una por una», abriendo en la raíz,
   sin borrado, `.gitignore` sin `*.parcial` y sin `restaurar*.sql`. Programa en `scratchpad/mutar256.cjs` (fuera del repositorio).
+
+### PR #258 (rama `feat/ensayo-recuperacion`)
+
+| Pendiente | Cómo quedó | Evidencia |
+|---|---|---|
+| Correr el ensayo con `6d01177` | Hecho en la rama temporal `validacion/ensayo-258-26dic` (copia del flujo `temp-ensayo-26dic.yml` disparada por `push`: GitHub solo lanza a mano flujos que están en `main`). La comprobación del validador **pasa contra un Auth real**: «Quien estaba retirado sigue sin poder entrar, ni con una contraseña correcta» → OK (`user_banned`) | Corrida [52132888313](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52132888313): `trasladadas` 13 de 13 y `recreadas` 13 de 13; «0 intentos de hablar con *.supabase.co, *.onrender.com, *.pooler.supabase.com» |
+| Daños provocados después de recuperar | Comprobación nueva en `tests/recuperacion/ensayo.mjs`: fila cambiada, eslabón de la auditoría, rol, cuenta borrada (cada uno en una transacción que se deshace) y un archivo reemplazado y devuelto. Todos notados y todo igual al final | Misma corrida: «notados: fila, eslabón (1 roto), rol, cuenta, archivo; después, todo igual». La primera corrida (52131964720) falló por un error de esta comprobación (rutas con espacios), corregido en `9b71104` |
+| Copias dañadas (la prueba de daños en PGlite) | `scripts/restaurar-respaldo.mjs` ahora se detiene con mensaje claro, sin traza y sin escribir `restaurar.sql` ante: `.gz` cortado, JSON incompleto, sin orden, tabla con conteo > 0 sin datos, texto de tabla cortado, conteo que no cuadra, fila que no es objeto, nombre de tabla inválido, tabla fuera del orden; el SQL se escribe en `.parcial` y se renombra. Prueba nueva `tests/restaurar-copia-danada.test.mjs` (registrada en `ejecutar-pruebas.cjs`): 14 daños antes del SQL (incluye cifrada con bit cambiado, otra frase, sin frase y cortada), 3 que detiene la base dejándola **idéntica** (huella de todas las tablas) y 2 de auditoría que nota `verificar_respaldo.sql`; al final la copia buena devuelve la base exacta | Corrida [52132888301](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52132888301): «restaurar-copia-danada: 57 verificaciones correctas». **Mutaciones 12/12** (11 las detecta la prueba nueva; quitar `begin;` no se nota en PGlite porque una orden de varias sentencias ya va en una transacción implícita, y la detecta `tests/respaldo.test.cjs:52`) |
+| Documento: 11 → 12 comprobaciones; permisos del instalador | `docs/backend/ENSAYO_RECUPERACION.md`: ahora **13** (retirada + daños), resultado nuevo con tiempos reales, y aclara que roles, RLS y permisos salen de `00_instalar_todo.sql`, no de la copia | Commit `86bf396` |
+
+Locales (Windows): `node tests/ensayo-recuperacion.test.mjs` → 45 comprobaciones OK; `node tests/respaldo.test.cjs` → 145
+verificaciones. La prueba PGlite se omite en este equipo (no tiene PGlite; no se instaló nada) y corrió en GitHub.
+
+Rama temporal `validacion/ensayo-258-26dic`: solo trae los dos flujos `temp-*.yml` y `.github/temp-mutar-258.cjs` encima del código
+del PR; **no se une a `main`**; queda en GitHub para que el validador repita la corrida (borrarla después: por decidir).
+La rama local vieja `validacion/ensayo-256-258` (c1cb0b0, solo la unión de las dos ramas del 20-dic) no se subió ni se usó.
+
+### Fuera de estos PR, visto en GitHub (no se esconde)
+
+«Vulnerabilidades» sale en rojo en las dos ramas desde hoy por **avisos nuevos** de `npm audit` en el frontend: `jsdom` y `parse5`
+(altos, con arreglo; dependencias de desarrollo). No lo causan estos cambios (en `main` 933db68 estaba en verde el 21-dic, antes de los
+avisos); no es una comprobación obligatoria para unir. Hay que actualizar esas dependencias en un PR aparte.
