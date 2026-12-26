@@ -23,3 +23,23 @@ jobs:
           echo "CE_PGLITE=$RUNNER_TEMP/pglite" >> "$GITHUB_ENV"
       - name: Pruebas sin mutar y mutaciones
         run: node .github/temp-mutar-258.cjs
+      - name: Mutaciones propias del validador (26-dic)
+        if: ${{ always() }}
+        run: node .github/temp-mutar-258-validador.cjs
+  mutaciones-256-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: fix/copia-externa-autenticada
+          path: p256
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Mutaciones del validador al #256 que solo se ven en Linux
+        working-directory: p256
+        run: node ../.github/temp-mutar-256-linux.cjs
