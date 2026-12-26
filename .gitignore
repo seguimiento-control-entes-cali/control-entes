@@ -6,6 +6,12 @@ build/
 # Datos reales: NUNCA se suben al repositorio
 datos_privados/*
 !datos_privados/LEEME.md
+# Copia externa abierta por error fuera de datos_privados/ (docs/RESPALDOS.md, «Copia externa cifrada»): datos sin cifrar
+/copia/
+copia*.tar.gz
+*.tar.gz.enc
+*.parcial
+restaurar*.sql
 
 # Sistema y editores
 .DS_Store

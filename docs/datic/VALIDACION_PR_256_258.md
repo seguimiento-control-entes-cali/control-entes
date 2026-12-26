@@ -76,3 +76,27 @@ engañosas para `recrear-desde-copia.mjs` y que `restaurar-archivos.mjs` no pida
 - **Daños provocados después de recuperar** (una fila, un archivo, un eslabón, un rol, una cuenta): no se ejecutaron. Por lectura, las
   huellas por tabla, `verificar_respaldo.sql`, `verificar.sql` y las huellas de archivos deberían notarlos; no está demostrado.
 - `ENSAYO_RECUPERACION.md` todavía dice 11 comprobaciones (ahora son 12) y no aclara que los permisos del servidor nuevo salen del instalador, no de la copia.
+
+## 3. Correcciones del 26-dic-2026 (implementador; con la autorización de Erika del 26-dic: «si te autorizo»)
+
+Por validar por otro agente. Datos y frases ficticios; nada contra Supabase real.
+
+### PR #256 (rama `fix/copia-externa-autenticada`)
+
+| # | Cómo quedó | Dónde | Prueba que lo detecta |
+|---|---|---|---|
+| H-1 | `descifrar` se niega a escribir dentro del repositorio salvo en `datos_privados/` («No se abre dentro del repositorio…»); `.gitignore` cubre `/copia/`, `copia*.tar.gz`, `*.tar.gz.enc`, `*.parcial` y `restaurar*.sql`; la guía trabaja todo en `datos_privados\` (también `tar -C` y `--salida` de `restaurar.sql`) y termina con un paso 5 de borrado y `git status` | `scripts/cifrar-copia.mjs` (`expuestaEnElRepositorio`), `.gitignore`, `docs/RESPALDOS.md` «Copia externa cifrada» | `tests/cifrar-copia.test.mjs` §8 y §9 (incluye `git check-ignore` de 6 nombres) |
+| H-2 | `cifrar` y `descifrar` no reemplazan un archivo existente («Ya existe… podría ser la copia de otro día»); segunda barrera al renombrar; la guía dice seguir a `tar` solo si salió «✓» | `principal` y `escribirSinMedias` | §6 |
+| H-3 | Se escribe `<salida>.parcial` (con `fsync`), se comprueba y solo entonces se renombra; si algo falla se borra el `.parcial` | `escribirSinMedias` | §7 (corte simulado, `.parcial` viejo, nada a medias) |
+| H-4 | La guía dice que el artefacto llega en `copia-control-entes-cifrada.zip` (extraerlo primero) y que las líneas de PowerShell se escriben una por una | `docs/RESPALDOS.md` pasos 1 y 2 | §9 |
+| H-5 | **Reproducido** en este equipo (OpenSSL 3.5.9): el `openssl` nativo de Windows (Git `ucrt64`) toma la frase en **Windows-1252**; el de msys (`/usr/bin/openssl`) y el de Linux, en UTF-8. Causa corregida: para las copias anteriores el programa prueba UTF-8 y, si la frase tiene tildes o ñ, Windows-1252, y avisa cuál sirvió. Vector fijo hecho con el `openssl` de Windows dentro de la prueba (corre también en Linux) y prueba con el `openssl` del equipo y frase con tildes (en GitHub, el de Linux). Por verificar: frase escrita en la ventana de `cmd` (página 850), no reproducida | `bytesWindows1252`, `formasDeLaFrase`, `descifrarAnterior` | §4 |
+| H-6 | Encabezado del flujo otra vez de 13 líneas y la orden de cifrado en las líneas 50-51 (como el `openssl` de antes): las citas `copia-externa.yml:4, 9-10, 14, 17, 32-33, 44, 46, 50, 55, 59` vuelven a ser ciertas; `ANEXO_EVIDENCIAS.md:747` cita `:50`; `DOCUMENTO_DATIC.md` con checkout y upload-artifact v7 | `.github/workflows/copia-externa.yml` | §5 (comprueba cada línea citada) |
+
+Las copias del método viejo se siguen abriendo (vector de `openssl` de Linux, el de Windows y el `openssl` del equipo).
+
+Resultados en este equipo (Windows, Node 24.22.1):
+- `node tests/cifrar-copia.test.mjs` → `cifrar-copia: 94 verificaciones correctas`.
+- **Mutaciones: 18/18 detectadas** (cada una rompe una corrección y la prueba falla): sin negarse a salida existente (2 variantes),
+  escribir directo, no borrar el `.parcial`, renombrar antes de comprobar, guarda de repositorio apagada (3 variantes), solo UTF-8,
+  tabla Windows-1252 corrida, sin aviso, encabezado con una línea más, guía sin `.zip`, sin «una por una», abriendo en la raíz,
+  sin borrado, `.gitignore` sin `*.parcial` y sin `restaurar*.sql`. Programa en `scratchpad/mutar256.cjs` (fuera del repositorio).

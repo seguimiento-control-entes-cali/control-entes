@@ -7,10 +7,19 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { abrir, esFormatoAnterior, VARIABLE } from '../scripts/cifrar-copia.mjs';
+import {
+  abrir,
+  bytesWindows1252,
+  escribirSinMedias,
+  esFormatoAnterior,
+  expuestaEnElRepositorio,
+  SUFIJO_PARCIAL,
+  VARIABLE
+} from '../scripts/cifrar-copia.mjs';
 import { descifrar, estaCifrado } from '../supabase/functions/respaldo/cifrado.js';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// La prueba crea y borra archivos dentro del repositorio (sección 8): solo en la raíz real, con nombre propio
 const PROGRAMA = path.join(RAIZ, 'scripts', 'cifrar-copia.mjs');
 const FRASE = 'frase ficticia para probar la copia externa';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cifrar-copia-'));
@@ -117,7 +126,145 @@ try {
       r.status === 0 && fs.readFileSync(en('o.tar.gz')).equals(original),
       'la orden de openssl sigue sirviendo'
     );
+    // H-5: frase con tildes y ñ por variable de entorno. En Linux el openssl la toma en UTF-8; el nativo de Windows, en
+    // Windows-1252. Las dos deben abrir
+    const FRASE_TILDES = 'frase ficticia con tildes: ñandú, acción, Árbol';
+    const ot = spawnSync(
+      'openssl',
+      [...OPCIONES, '-salt', '-in', en('copia.tar.gz'), '-out', en('ot.enc'), '-pass', 'env:FR'],
+      { encoding: 'utf8', env: { ...process.env, FR: FRASE_TILDES } }
+    );
+    ok(ot.status === 0, ot.stderr);
+    const abiertaT = await abrir(fs.readFileSync(en('ot.enc')), FRASE_TILDES);
+    ok(abiertaT.claro.equals(original), `openssl de este equipo con tildes (${abiertaT.forma})`);
   } else console.log('cifrar-copia: sin openssl en este equipo; queda el vector fijo');
+
+  // H-5: vector hecho con el openssl NATIVO de Windows (Git ucrt64, OpenSSL 3.5.9, 26-dic-2026) y una frase con tildes,
+  // pasada por variable de entorno: ese openssl la tomó en Windows-1252. Antes de la corrección no se abría
+  const FRASE_WIN = 'frase ficticia con tildes: ñandú, acción, Árbol';
+  const deWindows = Buffer.from(
+    'U2FsdGVkX1/XA84Ud1WvRUEU5n1XV4aayTuGJFVoH9IRs4ihGZY7eOx0Zex7vwma4RYYM2ZfD11ZQ1HP4LQ0Wavmrvxv2f29Gn6rXv3jMDdrCwi6g2BndaRGVAHcTRFX',
+    'base64'
+  );
+  const abiertaW = await abrir(deWindows, FRASE_WIN);
+  ok(
+    zlib.gunzipSync(abiertaW.claro).toString() === 'copia ficticia hecha con el openssl de Windows\n' &&
+      abiertaW.forma === 'Windows-1252',
+    'copia anterior del openssl de Windows con tildes'
+  );
+  await assert.rejects(abrir(deWindows, FRASE_WIN.replace('ñ', 'n')), /la frase no es la de esta copia/);
+  n++;
+  fs.writeFileSync(en('win.enc'), deWindows);
+  r = correr(['descifrar', en('win.enc'), en('win.tar.gz')], FRASE_WIN);
+  ok(r.status === 0 && /Windows-1252/.test(r.stderr), 'la orden abre la de Windows y lo avisa');
+  ok(bytesWindows1252('ñ€').equals(Buffer.from([0xf1, 0x80])), 'Windows-1252: ñ y €');
+  ok(bytesWindows1252('frase ✓') === null, 'Windows-1252: caracteres que no tiene');
+
+  // --- 6. H-2: nunca reemplaza un archivo que ya existe (la copia de otro día no se usa por error)
+  fs.writeFileSync(en('ya.tar.gz'), 'copia de OTRO dia');
+  r = correr(['descifrar', en('c.enc'), en('ya.tar.gz')]);
+  ok(
+    r.status === 1 && /Ya existe.*otro día/.test(r.stderr),
+    `descifrar sobre un archivo existente: ${r.stderr}`
+  );
+  ok(fs.readFileSync(en('ya.tar.gz'), 'utf8') === 'copia de OTRO dia', 'el archivo existente no se toca');
+  r = correr(['cifrar', en('copia.tar.gz'), en('ya.tar.gz')]);
+  ok(r.status === 1 && /Ya existe.*otro día/.test(r.stderr), 'cifrar sobre un archivo existente');
+  // la última barrera: aunque el archivo aparezca mientras se escribe, no se reemplaza
+  await assert.rejects(escribirSinMedias(en('ya.tar.gz'), Buffer.from('nuevo')), /Ya existe/);
+  ok(fs.readFileSync(en('ya.tar.gz'), 'utf8') === 'copia de OTRO dia', 'tampoco al renombrar');
+  ok(!fs.existsSync(en('ya.tar.gz') + SUFIJO_PARCIAL), 'sin .parcial');
+  // y si la apertura falla, tampoco queda nada nuevo junto al viejo
+  r = correr(['descifrar', en('alterada.enc'), en('ya2.tar.gz')]);
+  ok(
+    r.status === 1 && !fs.existsSync(en('ya2.tar.gz')) && !fs.existsSync(en('ya2.tar.gz') + SUFIJO_PARCIAL),
+    'falla sin restos'
+  );
+
+  // --- 7. H-3: escribe en <salida>.parcial y solo al final le pone el nombre
+  let visto = null;
+  await escribirSinMedias(en('p.bin'), Buffer.from('abc'), async parcial => {
+    visto = { parcial: fs.existsSync(parcial), final: fs.existsSync(en('p.bin')) };
+  });
+  ok(visto && visto.parcial && !visto.final, 'mientras se comprueba solo existe el .parcial');
+  ok(
+    fs.readFileSync(en('p.bin'), 'utf8') === 'abc' && !fs.existsSync(en('p.bin') + SUFIJO_PARCIAL),
+    'renombrado'
+  );
+  fs.writeFileSync(en('q.bin') + SUFIJO_PARCIAL, 'resto de un corte anterior');
+  await assert.rejects(
+    escribirSinMedias(en('q.bin'), Buffer.from('xyz'), async () => {
+      throw new Error('corte simulado');
+    }),
+    /corte simulado/
+  );
+  ok(!fs.existsSync(en('q.bin')) && !fs.existsSync(en('q.bin') + SUFIJO_PARCIAL), 'un corte no deja nada');
+  r = correr(['descifrar', en('c.enc'), en('r.tar.gz')]);
+  ok(r.status === 0 && !fs.existsSync(en('r.tar.gz') + SUFIJO_PARCIAL), 'la orden no deja .parcial');
+
+  // --- 8. H-1: al abrir, nunca dentro del repositorio salvo datos_privados/ (y git ignora los nombres de la guía)
+  ok(expuestaEnElRepositorio(path.join(RAIZ, 'copia.tar.gz')), 'raíz del repositorio: expuesta');
+  ok(
+    expuestaEnElRepositorio(path.join(RAIZ, 'docs', 'copia.tar.gz')),
+    'otra carpeta del repositorio: expuesta'
+  );
+  ok(
+    !expuestaEnElRepositorio(path.join(RAIZ, 'datos_privados', 'copia.tar.gz')),
+    'datos_privados/: permitida'
+  );
+  ok(!expuestaEnElRepositorio(en('copia.tar.gz')), 'fuera del repositorio: permitida');
+  const enRaiz = path.join(RAIZ, `copia-prueba-${process.pid}.tar.gz`);
+  try {
+    r = correr(['descifrar', en('c.enc'), enRaiz]);
+    ok(r.status === 1 && /No se abre dentro del repositorio/.test(r.stderr), `raíz: ${r.stderr}`);
+    ok(!fs.existsSync(enRaiz) && !fs.existsSync(enRaiz + SUFIJO_PARCIAL), 'raíz: no deja archivo');
+  } finally {
+    fs.rmSync(enRaiz, { force: true });
+    fs.rmSync(enRaiz + SUFIJO_PARCIAL, { force: true });
+  }
+  const privados = path.join(RAIZ, 'datos_privados');
+  const yaHabia = fs.existsSync(privados);
+  const enPrivados = path.join(privados, `copia-prueba-${process.pid}.tar.gz`);
+  try {
+    r = correr(['descifrar', en('c.enc'), enPrivados]);
+    ok(r.status === 0 && fs.readFileSync(enPrivados).equals(original), 'datos_privados/: se abre');
+  } finally {
+    fs.rmSync(enPrivados, { force: true });
+    if (!yaHabia) fs.rmSync(privados, { recursive: true, force: true });
+  }
+  const git = spawnSync('git', ['check-ignore', '--no-index', '-q', 'x'], { cwd: RAIZ });
+  if (git.error) console.log('cifrar-copia: sin git en este equipo; no se revisa .gitignore');
+  else
+    for (const nombre of [
+      'copia/datos/respaldo.json.gz',
+      'copia.tar.gz',
+      'copia_control_entes_2026-12-28.tar.gz.enc',
+      'copia.tar.gz.parcial',
+      'restaurar.sql',
+      'datos_privados/copia.tar.gz'
+    ]) {
+      const g = spawnSync('git', ['check-ignore', '--no-index', '-q', nombre], { cwd: RAIZ });
+      ok(g.status === 0, `.gitignore cubre ${nombre}`);
+    }
+
+  // --- 9. H-4 y H-1 en la guía: el artefacto llega en .zip, líneas una por una, todo en datos_privados/, borrado al final
+  const guia = fs.readFileSync(path.join(RAIZ, 'docs', 'RESPALDOS.md'), 'utf8');
+  const seccion = guia.slice(
+    guia.indexOf('**Restaurar desde la copia externa:**'),
+    guia.indexOf('**Los dos formatos')
+  );
+  ok(/\.zip/.test(seccion), 'la guía dice que el artefacto llega en .zip');
+  ok(/una por\s+una/.test(seccion), 'la guía pide escribir las líneas una por una');
+  ok(
+    /descifrar datos_privados\\\S+\.enc datos_privados\\copia\.tar\.gz/.test(seccion),
+    'la guía abre en datos_privados'
+  );
+  ok(
+    /-C datos_privados/.test(seccion) && /--salida datos_privados/.test(seccion),
+    'tar y restaurar.sql en datos_privados'
+  );
+  ok(/Remove-Item -Recurse -Force datos_privados\\copia/.test(seccion), 'la guía borra al terminar');
+  ok(!/descifrar \S+ copia\.tar\.gz/.test(guia), 'ninguna orden abre en la raíz');
 
   // --- 5. El flujo de GitHub: cifra con este programa, conserva los secretos y ya no usa openssl para cifrar
   const yml = fs
@@ -139,6 +286,25 @@ try {
     );
   ok(paso, 'está el paso «Empaquetar y cifrar»');
   ok(/scripts\/cifrar-copia\.mjs cifrar/.test(paso[1]), 'cifra con scripts/cifrar-copia.mjs');
+  // H-6: las líneas que citan los documentos (ANEXO_EVIDENCIAS.md, DOCUMENTO_DATIC.md…) no se corren
+  const linea = k => yml.split('\n')[k - 1];
+  ok(/público/.test(linea(4)), 'copia-externa.yml:4 = repositorio público');
+  ok(
+    /RESPALDO_CLAVE_CIFRADO/.test(linea(9)) && /no se puede abrir/.test(linea(10)),
+    'copia-externa.yml:9-10 = la frase'
+  );
+  ok(/^name: Copia externa cifrada$/.test(linea(14)), 'copia-externa.yml:14 = name');
+  ok(/cron: '0 12 \* \* 1'/.test(linea(17)), 'copia-externa.yml:17 = cron');
+  ok(
+    /secrets\.SUPABASE_SERVICE_ROLE_KEY/.test(linea(32)) && /secrets\.RESPALDO_CLAVE_CIFRADO/.test(linea(33)),
+    ':32-33'
+  );
+  ok(
+    /- name: Empaquetar y cifrar/.test(linea(44)) && /secrets\.RESPALDO_CLAVE_CIFRADO/.test(linea(46)),
+    ':44, :46'
+  );
+  ok(/scripts\/cifrar-copia\.mjs cifrar/.test(linea(50)), 'copia-externa.yml:50 = cifrado');
+  ok(/upload-artifact/.test(linea(55)) && /retention-days: 90/.test(linea(59)), ':55 y :59');
   // El paso REAL del flujo, ejecutado con datos ficticios (solo en Linux: usa rutas y tar de Linux)
   if (process.platform === 'linux') {
     const guion = paso[1].replace(/^ {10}/gm, '');

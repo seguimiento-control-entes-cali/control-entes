@@ -744,7 +744,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **10.2 Cómo se protegen hoy**
 
 - Enmascarado en pantalla: ocultarDatosPersonales (3.0) y maskPII (2.6.2) ocultan cédulas y nombres de… → `frontend/src/dominio/historico.ts:201-230`; `src/js/10-historico-y-directorio-datos.js:395`; `docs/LEY_1581_README.md:188`
-- Copia externa cifrada con AES-256-GCM, autenticado (hallazgo F-5). → `.github/workflows/copia-externa.yml` (paso «Empaquetar y cifrar»), `scripts/cifrar-copia.mjs`, `tests/cifrar-copia.test.mjs`
+- Copia externa cifrada con AES-256-GCM, autenticado (hallazgo F-5). → `.github/workflows/copia-externa.yml:50`; `scripts/cifrar-copia.mjs`, `tests/cifrar-copia.test.mjs`
 
 **10.3 Qué falta (con su gravedad)**
 
