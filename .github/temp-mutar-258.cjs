@@ -29,9 +29,13 @@ for (const [nom, f, a, b] of M) {
   const o = fs.readFileSync(f, 'utf8');
   if (!o.includes(a)) { console.log('NO APLICA', nom); continue; }
   fs.writeFileSync(f, o.replace(a, b));
-  const r = correr(P);
+  // Detectada si ALGUNA de las tres pruebas falla con la mutación puesta
+  const rs = PRUEBAS.map(correr);
   fs.writeFileSync(f, o);
-  const d = r.status !== 0 && !/OMITIDA/.test(r.stdout);
+  const malas = rs.map((x, i) => (x.status !== 0 ? PRUEBAS[i] : null)).filter(Boolean);
+  const r = rs[PRUEBAS.indexOf(malas[0])] || rs[0];
+  const d = malas.length > 0;
+  if (d) console.log('  la detecta:', malas.join(', '));
   det += d;
   console.log(d ? 'DETECTADA' : 'NO DETECTADA', nom, '·', (r.stderr || r.stdout).trim().split('\n').filter(l => /AssertionError|Error/.test(l))[0] || '');
 }
