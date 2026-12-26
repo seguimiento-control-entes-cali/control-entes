@@ -56,6 +56,9 @@ function useDatosNotificar() {
   };
 }
 
+const AVISO_REEMPLAZAR =
+  'El mensaje tiene cambios escritos a mano. Si continúa, se reemplaza por el texto nuevo y se pierden esos cambios. ¿Continuar?';
+
 const contactosDe = (lista: readonly Responsable[], org: string) =>
   lista.filter(x => claveOrganismo(x.organismo) === claveOrganismo(org));
 
@@ -89,27 +92,40 @@ function VentanaNotificar({
   const generar = (t: string, v: number[], c: Responsable | null) =>
     construirMensaje(filas, corte, org, t, v.length ? v : [vigenciaPorDefecto(filas.map(r => r.v))], c);
   const [msg, setMsg] = useState(() => generar(tpl, vigs, c0));
+  // Último mensaje que armó la app: si el de la casilla es distinto, la persona lo corrigió a mano
+  const [generado, setGenerado] = useState(msg);
   const [enviando, setEnviando] = useState(false);
 
   const telOk = normalizarCelular(tel),
     mailOk = normalizarCorreo(correo);
 
+  /**
+   * Cambiar destinatario, plantilla o vigencias vuelve a armar el mensaje. Si se corrigió a mano, primero se pregunta
+   * (revisión por roles del 20-dic-2026, falla 15: antes se borraba lo corregido sin aviso). Si la persona no acepta,
+   * no cambia nada.
+   */
+  const reemplazar = (nuevo: string) => {
+    if (msg !== generado && msg !== nuevo && !window.confirm(AVISO_REEMPLAZAR)) return false;
+    setMsg(nuevo);
+    setGenerado(nuevo);
+    return true;
+  };
   const elegirContacto = (i: number) => {
-    setCi(i);
     const c = cts[i] ?? null;
+    if (!reemplazar(generar(tpl, vigs, c))) return;
+    setCi(i);
     setTel(celularDe(c));
     setCorreo(c?.correo ?? '');
-    setMsg(generar(tpl, vigs, c));
   };
   const elegirPlantilla = (t: string) => {
+    if (!reemplazar(generar(t, vigs, c0))) return;
     setTpl(t);
-    setMsg(generar(t, vigs, c0));
     setAsunto(asuntoCorreo(t, org));
   };
   const cambiarVig = (y: number) => {
     const v = vigs.includes(y) ? vigs.filter(x => x !== y) : [...vigs, y];
+    if (!reemplazar(generar(tpl, v, c0))) return;
     setVigs(v);
-    setMsg(generar(tpl, v, c0));
   };
   const registrar = async (extra: { tel: string; correo?: string; canal?: string }) => {
     try {
