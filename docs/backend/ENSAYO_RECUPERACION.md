@@ -40,7 +40,7 @@ tabla. Archivos: `.github/workflows/ensayo-recuperacion.yml`, `tests/recuperacio
 
 Además, **copias dañadas** antes de restaurar (sin Docker, en PostgreSQL de prueba PGlite; `tests/restaurar-copia-danada.test.mjs`):
 copia cortada, cifrada con un bit cambiado, con otra frase o sin frase, JSON incompleto, sin orden, sin los datos de una tabla, con el
-texto de una tabla cortado, con una fila de menos o una que no es un objeto, con nombres de tabla inválidos o fuera del orden. Cada una
+texto de una tabla cortado o con basura al final, con una fila de menos, una de más o una que no es un objeto, con nombres de tabla inválidos o fuera del orden. Cada una
 se detiene con un mensaje claro y **sin escribir `restaurar.sql`**. Tres que solo nota la base (una tabla o una columna que la base no
 tiene y un dato que no acepta, en la penúltima tabla) detienen el SQL y la base queda **exactamente** como estaba. Dos cambios dentro
 de la auditoría de la copia pasan al restaurar, pero `verificar_respaldo.sql` los nota: por eso siempre se verifica después.
@@ -87,7 +87,8 @@ OK    El servidor nuevo hace su propia copia cifrada: 4264 registros, 148 KB
 ```
 
 Copias dañadas (`tests/restaurar-copia-danada.test.mjs`, PGlite en GitHub Actions, misma rama temporal, corrida
-[52132888301](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52132888301)): 57 verificaciones correctas.
+[52132888301](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52132888301)): 57 verificaciones correctas; con los 3 casos que agregó el validador del 26-dic (fila de más y basura al final),
+66 ([52141345876](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52141345876)).
 
 ## 4. Lo que hay que tener guardado fuera del servidor
 
