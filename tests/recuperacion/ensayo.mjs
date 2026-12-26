@@ -412,7 +412,8 @@ async function ensayo(modo) {
     exigir(c[2] === '1' && c[0] !== antes.cuentas[0], `una cuenta borrada: perfiles sin cuenta ${c[2]}, cuentas ${c[0]}`);
     notados.push('cuenta');
     // El archivo sí se cambia de verdad y después se devuelve el original de la copia
-    const [depRuta] = antes.archivos[0].split(' ');
+    // Cada línea es «depósito/ruta huella» y la ruta puede tener espacios: la huella va después del último
+    const depRuta = antes.archivos[0].slice(0, antes.archivos[0].lastIndexOf(' '));
     const [dep, ...partes] = depRuta.split('/');
     const original = fs.readFileSync(path.join(GUARDADO, 'archivos', dep, ...partes));
     const poner = async b => {

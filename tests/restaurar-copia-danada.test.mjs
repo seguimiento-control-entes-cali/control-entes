@@ -167,6 +167,15 @@ try {
       /historico_requerimientos trae \d+ filas y su conteo dice \d+/
     ],
     [
+      'una fila que no es un objeto',
+      otra(c => {
+        c.tablas_texto.historico_requerimientos = '[[1, 2]]';
+        c.conteo.historico_requerimientos = 1;
+      }),
+      '',
+      /tabla historico_requerimientos está cortado o cambiado \(fila que no es un objeto\)/
+    ],
+    [
       'nombre de tabla inválido',
       otra(c => {
         c.orden_restauracion.push('x; delete from public.config; --');
@@ -235,7 +244,10 @@ try {
       otra(c => {
         // la columna created_at de la fila va justo después de hash (01_schema.sql:162-163); la de dentro de payload no sirve: es jsonb
         const antes = c.tablas_texto.audit_log;
-        c.tablas_texto.audit_log = antes.replace(/("hash":\s*"[0-9a-f]{64}",\s*"created_at":\s*")[^"]+"/, '$1no es una fecha"');
+        c.tablas_texto.audit_log = antes.replace(
+          /("hash":\s*"[0-9a-f]{64}",\s*"created_at":\s*")[^"]+"/,
+          '$1no es una fecha"'
+        );
         assert.notStrictEqual(c.tablas_texto.audit_log, antes, 'el daño se aplicó');
       }),
       /invalid input syntax for type timestamp|sintaxis de entrada no válida/i
