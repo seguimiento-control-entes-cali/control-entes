@@ -166,6 +166,28 @@ try {
       '',
       /historico_requerimientos trae \d+ filas y su conteo dice \d+/
     ],
+    // Validación del 26-dic: filas de MÁS y basura al final del texto también se detienen (mutaciones N3, N4 y N8)
+    [
+      'una fila de más (repetida)',
+      otra(c => {
+        const t = c.tablas_texto.historico_requerimientos;
+        c.tablas_texto.historico_requerimientos = '[' + t.slice(1, t.indexOf('},') + 1) + ',' + t.slice(1);
+      }),
+      '',
+      /historico_requerimientos trae \d+ filas y su conteo dice \d+/
+    ],
+    [
+      'texto con un cierre de más al final',
+      otra(c => (c.tablas_texto.historico_requerimientos += ']')),
+      '',
+      /tabla historico_requerimientos está cortado o cambiado/
+    ],
+    [
+      'texto con una comilla suelta al final',
+      otra(c => (c.tablas_texto.historico_requerimientos += '"')),
+      '',
+      /tabla historico_requerimientos está cortado o cambiado/
+    ],
     [
       'una fila que no es un objeto',
       otra(c => {
