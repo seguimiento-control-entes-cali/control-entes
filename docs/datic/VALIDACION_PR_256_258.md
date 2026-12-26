@@ -126,3 +126,122 @@ La rama local vieja `validacion/ensayo-256-258` (c1cb0b0, solo la unión de las 
 «Vulnerabilidades» sale en rojo en las dos ramas desde hoy por **avisos nuevos** de `npm audit` en el frontend: `jsdom` y `parse5`
 (altos, con arreglo; dependencias de desarrollo). No lo causan estos cambios (en `main` 933db68 estaba en verde el 21-dic, antes de los
 avisos); no es una comprobación obligatoria para unir. Hay que actualizar esas dependencias en un PR aparte.
+
+## 4. Validación del 26-dic-2026 (validador distinto del implementador)
+
+Con la autorización de Erika del 26-dic (corregir, copias dañadas, mutaciones y rama temporal en GitHub, con datos ficticios). Nada
+contra Supabase real: todo en este equipo (Windows, Node 24.22.1) o dentro de GitHub Actions (Supabase y PGlite que nacen y mueren en
+la corrida). No se unió ni se publicó nada.
+
+| PR | Veredicto |
+|---|---|
+| #256 copia externa autenticada (`52ee26b`) | **VALIDADO CON CORRECCIONES** (una falla real en la guarda de H-1, corregida) |
+| #258 ensayo de recuperación (`21f34bc`) | **VALIDADO CON CORRECCIONES** (sin cambios en los programas; faltaban 3 pruebas) |
+
+### 4.1 PR #256: H-1 a H-6, comprobados uno por uno
+
+| # | ¿Quedó corregido? | Cómo se comprobó |
+|---|---|---|
+| H-1 | Sí, **con un hueco que se cerró** (abajo, F-1) | `expuestaEnElRepositorio` (`scripts/cifrar-copia.mjs:115-125`) y la negativa en `principal` (`:173-177`); `git check-ignore` de los 6 nombres; la guía trabaja solo en `datos_privados\` (`docs/RESPALDOS.md`, pasos 1-5) |
+| H-2 | Sí | `principal` se niega antes de leer (`:169-172`) y `escribirSinMedias` vuelve a mirar antes de renombrar (`:144`); prueba §6 |
+| H-3 | Sí | escribe `<salida>.parcial` con `fsync` y renombra solo tras comprobar; si falla borra el `.parcial` (`:131-150`); prueba §7 y mutación V11 |
+| H-4 | Sí | guía, pasos 1 y 2 (`.zip` y «una por una»); prueba §9 |
+| H-5 | Sí | `formasDeLaFrase`/`descifrarAnterior` prueban UTF-8 y Windows-1252 (`:58-98`); vector del openssl de Windows en la prueba §4; mutación V7 |
+| H-6 | Sí | líneas citadas de `copia-externa.yml` (4, 9-10, 14, 17, 32-33, 44, 46, 50, 55, 59) comprobadas por la prueba §5 |
+
+Otras comprobaciones pedidas: una frase equivocada o un archivo alterado se rechazan con «No se pudo descifrar…» y salida 1, sin dejar
+archivo ni `.parcial` y sin escribir la frase en pantalla (prueba §2, §6 y mutación V2); el flujo recibe la frase solo por variable de
+entorno y la única impresión es `ls -lh` del archivo cifrado (`copia-externa.yml:44-54`); si el cifrado falla, el paso se detiene y no
+se define `ARCHIVO` (prueba Linux «si no se puede cifrar…», mutación V14). La copia sin cifrar que queda en `$RUNNER_TEMP` si el
+cifrado falla muere con el equipo de GitHub (lectura; no se sube).
+
+**Errores hallados y corregidos (commit `52ee26b`):**
+
+- **F-1 (media, H-1 no cerrado del todo).** La guarda tomaba como «fuera del repositorio» cualquier ruta relativa que empezara por dos
+  puntos (`rel.startsWith('..')`). Comprobado: `..copia.tar.gz` y `..datos/copia.tar.gz` **dentro** del repositorio devolvían «no
+  expuesta» y `git check-ignore` no los cubre, así que la copia abierta se podía subir. Ahora solo cuentan `..` y `../…`. Además, en
+  Linux `DATOS_PRIVADOS/` (mayúsculas) ya no se acepta: git no la ignora allí (en Windows y macOS sí).
+- **F-2 (baja).** La comprobación «la copia recién cifrada se abre igual» no tenía prueba (mutación V4 sobrevivía en el diseño): se
+  separó en `comprobarCifrada` (exportada) y se prueba con una copia dañada: no se guarda ni queda `.parcial`.
+- **F-3 (baja, guía).** La orden de `openssl` para copias anteriores reemplaza sin avisar un `copia.tar.gz` existente y, con «bad
+  decrypt», deja un archivo a medias (H-2 por esa vía). La guía ahora lo advierte; la prueba exige que su `-out` vaya a `datos_privados/`.
+- Prueba agregada para los bordes 0xA0 y 0xFF de Windows-1252.
+
+`node tests/cifrar-copia.test.mjs` → `cifrar-copia: 104 verificaciones correctas` (Windows); en Linux (GitHub) 110.
+
+**Mutaciones propias (14, distintas de las 18 del implementador):** 12 en Windows con `scratchpad/mutar256v.cjs` (fuera del
+repositorio) y 4 en Linux (job `mutaciones-256-linux` de la rama temporal, corrida
+[52141345876](https://github.com/seguimiento-control-entes-cali/control-entes/actions/runs/52141345876); V10 corre en los dos).
+Detectadas 13: V1 sin CRC de gzip en copias anteriores, V2 la frase en el mensaje de error, V3 el «..» de F-1, V4 comprobación tras
+cifrar siempre buena, V5 `.gitignore` sin `/copia/`, V6 sin `*.tar.gz.enc`, V7 Windows-1252 sin 0xA0, V8 guía con `openssl -out` en
+la raíz, V9 sin aviso de frase faltante, V10 mayúsculas en Linux, V11 sin borrar el `.parcial`, V12 el flujo sin borrar lo que va
+sin cifrar (solo en Linux), V14 el flujo que sube la copia sin cifrar si falla el cifrado. **Equivalente:** V13 (quitar `set -euo
+pipefail`): GitHub ya corre los pasos con `bash -e` y el paso no tiene tuberías; por eso no cambia nada.
+
+### 4.2 PR #258
+
+**Corridas citadas, leídas con la API (registro línea por línea):**
+
+| Corrida | Commit | Resultado |
+|---|---|---|
+| 52132888313 (ensayo) | `8cde705` | success; `recreadas` y `trasladadas`: 13 de 13, 0 intentos hacia los proyectos reales |
+| 52135357271 (ensayo) | `733d1be` | success; las dos 13 de 13 («Quien estaba retirado sigue sin poder entrar…» OK; daños «fila, eslabón (1 roto), rol, cuenta, archivo; después, todo igual») |
+| 52132888301 (mutaciones) | `8cde705` | success; restaurar-copia-danada 57, 12/12 mutaciones |
+| 52135357321 (mutaciones) | `733d1be` | success; 12/12, y la prueba del 56 sin mutar en verde |
+
+Repetidas por el validador en la rama temporal con el último código: ensayo 52139529063 (`2fbfeed`) y 52141345880 (`ef4a671`, con la
+prueba nueva): las dos en success, 13 de 13 en los dos casos y 0 intentos; mutaciones 52141345876: las 12 del implementador siguen
+detectadas.
+
+**Lógica revisada (lectura):**
+
+- **Copias reales válidas no se rechazan.** La función real anota `conteo[t] = filas.length` aunque la tabla no exista y no la pone en
+  `tablas_texto` (`supabase/functions/respaldo/index.ts:136-140`); `restaurar-respaldo.mjs:115` solo detiene si el conteo es **mayor
+  que 0** y faltan los datos. Así pasan: producción sin `pm_avisos` (el ensayo instala «como producción, sin `pm_avisos`» y restaura
+  28 de las 29 tablas: lo ejerce con la función real), copias viejas sin `descargas` ni `pm_motivos` (sin esas tablas en el orden ni
+  en el conteo; prueba del 56, secciones 3 y 7) y la función nueva sobre una base sin el 56 (sección 7 con el código real de la
+  función). La mutación N2 (`> 0` → `>= 0`) la detecta la prueba del 56. El conteo sale de las mismas filas leídas, así que no puede
+  diferir por escrituras simultáneas (`index.ts:112-140`).
+- **Caso 7b de `copia-descargas-56`** (`cccdfab`): correcto. Sin el cambio, la prueba falla con «nombra estas tablas pero no trae sus
+  datos» (mutación de control N10); con él prueba lo mismo de antes (columnas que la base no tiene).
+- **Persona inactiva bloqueada:** `recrear-desde-copia.mjs:71` usa `BLOQUEO` de `gestion-cuentas/reglas.js:28` (876000h, el de
+  «Desactivar»); comprobado contra Auth real en el ensayo (OK en los dos casos). Observación baja: una cuenta que **ya existía** en el
+  destino con el mismo uuid se deja igual (`:60-65`) aunque la copia la tenga inactiva; en el flujo normal no pasa (se crea en un
+  servidor vacío y la primera vez ya queda bloqueada).
+
+**Error hallado (pruebas incompletas, sin cambio en los programas; commits `cec204f` y `21f34bc`):** de 11 mutaciones propias
+sobrevivieron 3: N3 (no notar una comilla suelta al final del texto de una tabla), N4 (notar solo filas de **menos**, no de más) y N8
+(no notar un cierre `]` de más). El programa ya las detiene, pero ninguna prueba lo exigía. Se agregaron tres casos a
+`tests/restaurar-copia-danada.test.mjs` (fila repetida, `]` de más, `"` suelta) → 66 verificaciones, y el documento del ensayo los
+nombra.
+
+**Mutaciones propias (11, distintas de las 12 del implementador), corrida 52141345876: 11/11 detectadas** (antes de las pruebas
+nuevas, 8/11 en 52139528985): N1 deja el `.parcial` con los datos, N2 rechaza tablas ausentes con conteo 0, N3, N4, N5 bloqueo de
+24 h, N6 y N7 aceptar `http://localhost.<otro>` en `restaurar-archivos` y `recrear-desde-copia`, N8, N9 gzip cortado leído a medias
+(`finishFlush`), N10 control de `cccdfab`, N11 perfiles sin correo válido. Programa: `.github/temp-mutar-258-validador.cjs` de la
+rama temporal.
+
+### 4.3 Los dos PR juntos y con `main`
+
+`git merge-tree` con `main` 933db68: #256 + main, #258 + main y #256 + #258 sin conflictos (los dos tocan `docs/RESPALDOS.md`,
+`INSTALACION_Y_MIGRACION.md`, `LIMITACIONES_Y_PENDIENTES.md`, `EXPLICACION_SENCILLA.md`, `scripts/README.md` y
+`tests/ejecutar-pruebas.cjs` en partes distintas). En la unión de los dos, la guía sigue abriendo todo en `datos_privados/` (revisado
+con `git grep` sobre el árbol unido).
+
+### 4.4 Locales y GitHub
+
+- `prettier --check "src/**/*.{js,css}"` (3.10.3, el de `boundaries-7`): «All matched files use Prettier code style!» en las dos ramas.
+  Los archivos tocados por el validador también pasan Prettier.
+- **`npm run lint` no se pudo correr aquí:** el control de permisos del equipo bloqueó `scripts/build.mjs` (lee `configuracion.json`,
+  que trae un correo). No se intentó por otra vía. Ninguno de los dos PR toca `src/`; el lint lo corre GitHub en «Pruebas».
+- GitHub: en `52ee26b` (#256) y `cec204f` (#258) Pruebas, Frontend 3.0, Backend y Secretos en verde; «Vulnerabilidades» en rojo por
+  `jsdom`/`parse5` (otro agente lo atiende). Leída la protección de `main` con la API: las obligatorias son `pruebas`,
+  `frontend (America/Bogota)`, `frontend (UTC)` y `backend-puerta`; «Vulnerabilidades» **no** es obligatoria.
+
+### 4.5 Por verificar
+
+- La primera copia externa real con el programa nuevo y abrirla con la frase real (L-21).
+- Frase escrita en la ventana de `cmd` (página 850) para copias anteriores hechas a mano (no reproducido).
+- Tamaños grandes (cerca de 1,5 GB): no probado.
+- El ensayo en un proyecto de Supabase en la nube (ya anotado en `ENSAYO_RECUPERACION.md` §5).
+- La rama temporal `validacion/ensayo-258-26dic` sigue en GitHub (no se une a `main`); borrarla requiere decisión.
