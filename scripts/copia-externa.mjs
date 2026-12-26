@@ -83,21 +83,8 @@ async function descargar(base, clave, deposito, ruta) {
   return Buffer.from(await r.arrayBuffer());
 }
 
-async function principal() {
-  const carpeta = process.argv[2];
-  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-  const base = (
-    JSON.parse(fs.readFileSync(path.join(raiz, 'configuracion.json'), 'utf8')).supabaseUrl || ''
-  ).replace(/\/+$/, '');
-  if (!carpeta) throw new Error('Uso: node scripts/copia-externa.mjs <carpeta>');
-  if (!clave)
-    throw new Error(
-      'Falta el secreto SUPABASE_SERVICE_ROLE_KEY (GitHub → Settings → Secrets and variables → Actions).'
-    );
-  if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base))
-    throw new Error('configuracion.json no tiene una dirección de Supabase válida');
-
+/** Descarga a `carpeta` la copia de datos más reciente y los archivos. Devuelve la antigüedad de la copia en días. */
+export async function descargarCopia(base, clave, carpeta) {
   // 1. Datos: la copia más reciente
   const ultima = masReciente(await listar(base, clave, 'respaldos'));
   if (!ultima) throw new Error('No hay ninguna copia de datos en el depósito «respaldos».');
@@ -130,7 +117,25 @@ async function principal() {
   fs.mkdirSync(path.join(carpeta, 'archivos'), { recursive: true });
   fs.writeFileSync(path.join(carpeta, 'archivos', 'MANIFIESTO.csv'), '﻿' + filas.join('\n') + '\n');
   console.log(`Archivos: ${n} (${(bytes / 1048576).toFixed(1)} MB) de ${DEPOSITOS_ARCHIVOS.join(' y ')}`);
+  return dias;
+}
 
+async function principal() {
+  const carpeta = process.argv[2];
+  const clave = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const base = (
+    JSON.parse(fs.readFileSync(path.join(raiz, 'configuracion.json'), 'utf8')).supabaseUrl || ''
+  ).replace(/\/+$/, '');
+  if (!carpeta) throw new Error('Uso: node scripts/copia-externa.mjs <carpeta>');
+  if (!clave)
+    throw new Error(
+      'Falta el secreto SUPABASE_SERVICE_ROLE_KEY (GitHub → Settings → Secrets and variables → Actions).'
+    );
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(base))
+    throw new Error('configuracion.json no tiene una dirección de Supabase válida');
+
+  const dias = await descargarCopia(base, clave, carpeta);
   if (dias > MAX_DIAS)
     throw new Error(
       `La copia de datos más reciente tiene ${dias} días: la copia diaria de Supabase no se está haciendo. Revise Configuración → Salud del sistema.`

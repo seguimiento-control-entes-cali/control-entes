@@ -162,9 +162,10 @@ no están en la copia (`INSTALACION_Y_MIGRACION.md` §5.1).
 ### 18. ¿Se ha probado restaurar?
 
 Sí, **en el mismo proyecto de prueba**: copia descargada, `restaurar.sql` ejecutado sin error y huellas de datos
-y de auditoría idénticas antes y después (`INSTALACION_Y_MIGRACION.md` §5.1). **Nunca** se ha probado
-el traslado a otro servidor ni la restauración real de archivos, y el traslado de cuentas (`auth.users`) no tiene método
-probado (`INSTALACION_Y_MIGRACION.md` §5.2, §9).
+y de auditoría idénticas antes y después (`INSTALACION_Y_MIGRACION.md` §5.1). También **en un servidor nuevo**, con datos
+ficticios y dentro de GitHub Actions: se borra el origen y se recuperan base, cuentas, datos y archivos, con huellas iguales y los 5
+roles ingresando (`docs/backend/ENSAYO_RECUPERACION.md`). **Falta** hacerlo en un proyecto real en la nube o en el servidor de la Alcaldía
+y medir el tiempo con personas (`INSTALACION_Y_MIGRACION.md` §9).
 
 ### 19. ¿Qué disponibilidad tiene y quién da soporte?
 

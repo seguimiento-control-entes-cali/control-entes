@@ -281,8 +281,17 @@ mensajes.
 vacío, cargar `tests/sql/datos_ficticios_respaldo.sql` (se detiene si la base no está vacía), ejecutar la
 comprobación, crear una copia, restaurarla y volver a ejecutar la comprobación.
 
-La restauración está pensada para el **mismo proyecto** (recuperar datos borrados o dañados). Para trasladar
-la app a otro servidor se usa el paquete de instalación institucional.
+**Restaurar en otro servidor (el proyecto se perdió).** El orden es: instalar la base con el 00 → poner en Vault la clave de los
+celulares y ejecutar el 42 → cuentas → `restaurar.sql` → archivos. Las cuentas van **antes** de los datos y con su mismo identificador:
+
+- si el proyecto viejo todavía responde, con `exportar.sql` e `importar.sql` (conservan contraseña y segundo factor);
+- si ya no existe, con `node scripts/trasladar-cuentas/recrear-desde-copia.mjs <copia> --url https://…` (llave de servicio en
+  `SUPABASE_SERVICE_ROLE_KEY`, frase en `RESPALDO_CLAVE`): cada persona pone una contraseña nueva y el Super administrador inscribe de
+  nuevo su segundo factor.
+
+**Lo que hay que guardar fuera del proyecto** o no se puede recuperar todo: la copia y los archivos (copia externa), la frase
+`RESPALDO_CLAVE`, la frase de la copia externa y la clave `ce_clave_celular` (`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`). El ensayo completo, con sus
+tiempos y lo que no demuestra: `docs/backend/ENSAYO_RECUPERACION.md`. El procedimiento: `docs/datic/INSTALACION_Y_MIGRACION.md` §5.
 
 ## Prueba realizada
 Base con 3.568 registros del histórico, 159 requerimientos y datos de prueba con caracteres especiales:

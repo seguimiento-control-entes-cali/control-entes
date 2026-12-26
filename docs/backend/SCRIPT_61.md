@@ -116,7 +116,8 @@ la base no cambian (`npm run tipos:bd:revisar`: al día).
 
 ## Orden
 
-Estado: pasos 1 a 6 hechos. El 61 se ejecutó el 26-dic-2026 en prueba (1:16 a. m.) y en producción (1:17 a. m.), 5/5
+Estado: pasos 1, 2, 3 y 6 hechos; 4 y 5 hechos salvo la lectura previa DESPUÉS del 61 («con el 61»), que no quedó
+registrada (por verificar). El 61 se ejecutó el 26-dic-2026 en prueba (1:16 a. m.) y en producción (1:17 a. m.), 5/5
 `true` en las dos, y la 3.0 se publicó después (detalle: `docs/backend/EJECUCION_SCRIPT_61.md`).
 
 1. Validación del PR por otro agente.

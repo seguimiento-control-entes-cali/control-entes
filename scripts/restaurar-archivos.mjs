@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { cabeceras } from './copia-externa.mjs';
 
 const args = process.argv.slice(2);
 const carpeta = args.find(
@@ -35,8 +36,12 @@ if (!carpeta || !fs.existsSync(path.join(carpeta, 'MANIFIESTO.csv'))) {
   );
   process.exit(2);
 }
-if (!PRUEBA && (!/^https:\/\//.test(URL_BASE) || !CLAVE)) {
-  console.error('Indique --url (https://…) y --clave (service_role), o use --prueba para solo verificar.');
+// Sin https solo se acepta este mismo equipo: la clave nunca viaja sin cifrar por la red
+const DIRECCION_OK = /^https:\/\/|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+if (!PRUEBA && (!DIRECCION_OK.test(URL_BASE) || !CLAVE)) {
+  console.error(
+    'Indique --url (https://…; sin https solo este mismo equipo) y --clave (service_role), o use --prueba para solo verificar.'
+  );
   process.exit(2);
 }
 
@@ -121,8 +126,7 @@ for (const f of filas) {
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${CLAVE}`,
-        apikey: CLAVE,
+        ...cabeceras(CLAVE),
         'Content-Type': MIME[ext] || 'application/octet-stream',
         'x-upsert': SOBRESCRIBIR ? 'true' : 'false'
       },

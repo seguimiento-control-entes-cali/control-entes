@@ -287,7 +287,8 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
   nace y muere dentro de GitHub Actions: copia, borrado del servidor y recuperación en uno vacío, 13 de 13 comprobaciones
   en los dos casos (ensayo del 26-dic-2026, PR #258). No se ha hecho en un proyecto de Supabase en la nube ni en un
   servidor de la Alcaldía, y no mide el tiempo real de recuperación con personas. Las plantillas de oficio no tienen copia;
-  las 14 copias diarias viven en el mismo proyecto de Supabase.
+  las 14 copias diarias viven en el mismo proyecto de Supabase. Salen cifradas con AES-256-GCM mientras exista el secreto
+  `RESPALDO_CLAVE` (la de producción del 17-dic-2026 salió cifrada); si faltara, se guardan sin cifrar y queda un aviso.
 
 ### RPO y RTO
 
@@ -309,7 +310,9 @@ cookies; duración por verificar), §1.3 (TOTP, aal2, script 27), §5 (claves y 
 CLAUDE.md, «EJECUTADOS EN PRODUCCIÓN» (513 filas, 0 eslabones rotos, 7-dic-2026); `docs/datic/INSTALACION_Y_MIGRACION.md`
 §5.1 (plantillas sin copia), §6 (diaria, 14 copias, externa, RPO, RTO no acordado, AES-256);
 `docs/backend/ENSAYO_RECUPERACION.md` §3 y §5 (13/13 con datos ficticios en GitHub Actions; sin probar en la nube ni en la
-Alcaldía; rama `feat/ensayo-recuperacion`, PR #258); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias cifradas con AES-256-GCM).</sub>
+Alcaldía; PR #258); `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-21 (copias cifradas con AES-256-GCM) y L-60 (copia diaria
+de producción del 17-dic-2026 cifrada); `supabase/functions/respaldo/index.ts:18-21` y `:168` (cifra si existe `RESPALDO_CLAVE`;
+si no, aviso «Copia guardada SIN cifrar»).</sub>
 
 ---
 
