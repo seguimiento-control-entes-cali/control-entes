@@ -374,6 +374,9 @@ esta es la copia que sobrevive si el proyecto se pierde.
 
 Orden de `openssl` para las anteriores (pide la frase en pantalla; escribe también en `datos_privados/`):
 `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in datos_privados/copia_control_entes_AAAA-MM-DD.tar.gz.enc -out datos_privados/copia.tar.gz`
+Esta orden **no** tiene las protecciones del programa: reemplaza sin avisar un `copia.tar.gz` que ya exista y, si la frase es
+otra («bad decrypt»), deja un archivo a medias con ese nombre. Antes de usarla, borre `datos_privados/copia.tar.gz`; si termina con
+un error, bórrelo otra vez y no siga a `tar`.
 
 **Frase con tildes o ñ y el `openssl` de Windows.** El `openssl` nativo de Windows (el de Git, `ucrt64`) toma la frase en
 Windows-1252; el de Linux (el del flujo de GitHub) y el de la consola de Git Bash (`/usr/bin/openssl`), en UTF-8. Por eso una

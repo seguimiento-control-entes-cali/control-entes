@@ -112,11 +112,16 @@ export async function abrir(bytes, frase) {
   );
 }
 
-/** true si la ruta queda dentro del repositorio pero fuera de datos_privados/ (ahí la copia abierta podría subirse). */
-export function expuestaEnElRepositorio(ruta, raiz = RAIZ) {
+/**
+ * true si la ruta queda dentro del repositorio pero fuera de datos_privados/ (ahí la copia abierta podría subirse).
+ * «Fuera» es solo «..» o «../…»: un nombre que empieza por dos puntos («..copia.tar.gz») sigue dentro. Las mayúsculas solo
+ * se ignoran donde git también las ignora (Windows y macOS); en Linux, DATOS_PRIVADOS/ no está en .gitignore.
+ */
+export function expuestaEnElRepositorio(ruta, raiz = RAIZ, plataforma = process.platform) {
   const rel = path.relative(path.resolve(raiz), path.resolve(ruta));
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return false;
-  return rel.split(path.sep)[0].toLowerCase() !== 'datos_privados';
+  if (rel === '' || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return false;
+  const primera = rel.split(path.sep)[0];
+  return (plataforma === 'linux' ? primera : primera.toLowerCase()) !== 'datos_privados';
 }
 
 /**
@@ -144,6 +149,17 @@ export async function escribirSinMedias(salida, bytes, comprobar = async () => {
   }
 }
 
+/** Lee del disco la copia recién cifrada, la abre y la compara con el original; si no es igual, lanza y no se guarda. */
+export async function comprobarCifrada(parcial, original, frase) {
+  let igual = false;
+  try {
+    igual = (await abrir(fs.readFileSync(parcial), frase)).claro.equals(original);
+  } catch {
+    igual = false;
+  }
+  if (!igual) throw new Error('La copia recién cifrada no se pudo abrir de nuevo: no se guarda.');
+}
+
 async function principal([orden, entrada, salida]) {
   if (!['cifrar', 'descifrar'].includes(orden) || !entrada || !salida)
     throw new Error('Uso: node scripts/cifrar-copia.mjs cifrar|descifrar <entrada> <salida>');
@@ -169,15 +185,9 @@ async function principal([orden, entrada, salida]) {
   if (orden === 'cifrar') {
     if (frase.length < LARGO_MINIMO_FRASE)
       throw new Error(`${VARIABLE} falta o tiene menos de ${LARGO_MINIMO_FRASE} caracteres.`);
-    await escribirSinMedias(salida, await cifrar(new Uint8Array(bytes), frase), async parcial => {
-      let igual = false;
-      try {
-        igual = (await abrir(fs.readFileSync(parcial), frase)).claro.equals(bytes);
-      } catch {
-        igual = false;
-      }
-      if (!igual) throw new Error('La copia recién cifrada no se pudo abrir de nuevo: no se guarda.');
-    });
+    await escribirSinMedias(salida, await cifrar(new Uint8Array(bytes), frase), parcial =>
+      comprobarCifrada(parcial, bytes, frase)
+    );
     console.log(
       `✓ ${path.basename(salida)}: cifrada con AES-256-GCM (autenticado) y comprobada abriéndola de nuevo`
     );

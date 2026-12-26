@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   abrir,
   bytesWindows1252,
+  comprobarCifrada,
   escribirSinMedias,
   esFormatoAnterior,
   expuestaEnElRepositorio,
@@ -159,6 +160,10 @@ try {
   ok(r.status === 0 && /Windows-1252/.test(r.stderr), 'la orden abre la de Windows y lo avisa');
   ok(bytesWindows1252('ñ€').equals(Buffer.from([0xf1, 0x80])), 'Windows-1252: ñ y €');
   ok(bytesWindows1252('frase ✓') === null, 'Windows-1252: caracteres que no tiene');
+  ok(
+    bytesWindows1252('a\u00a0ÿ').equals(Buffer.from([0x61, 0xa0, 0xff])),
+    'Windows-1252: bordes 0xA0 y 0xFF'
+  );
 
   // --- 6. H-2: nunca reemplaza un archivo que ya existe (la copia de otro día no se usa por error)
   fs.writeFileSync(en('ya.tar.gz'), 'copia de OTRO dia');
@@ -202,6 +207,22 @@ try {
   r = correr(['descifrar', en('c.enc'), en('r.tar.gz')]);
   ok(r.status === 0 && !fs.existsSync(en('r.tar.gz') + SUFIJO_PARCIAL), 'la orden no deja .parcial');
 
+  // Si la copia recién cifrada no se abre igual (disco que devolvió otra cosa), no se guarda y no queda nada
+  const dañada = Buffer.from(cifrada);
+  dañada[dañada.length - 3] ^= 1;
+  fs.writeFileSync(en('d.enc') + SUFIJO_PARCIAL, dañada);
+  await assert.rejects(
+    escribirSinMedias(en('d.enc'), dañada, p => comprobarCifrada(p, original, FRASE)),
+    /no se pudo abrir de nuevo: no se guarda/
+  );
+  ok(
+    !fs.existsSync(en('d.enc')) && !fs.existsSync(en('d.enc') + SUFIJO_PARCIAL),
+    'cifrada que no abre: no se guarda'
+  );
+  await assert.rejects(comprobarCifrada(en('c.enc'), Buffer.from('otro contenido'), FRASE), /no se guarda/);
+  n += 2;
+  await comprobarCifrada(en('c.enc'), original, FRASE);
+
   // --- 8. H-1: al abrir, nunca dentro del repositorio salvo datos_privados/ (y git ignora los nombres de la guía)
   ok(expuestaEnElRepositorio(path.join(RAIZ, 'copia.tar.gz')), 'raíz del repositorio: expuesta');
   ok(
@@ -213,6 +234,19 @@ try {
     'datos_privados/: permitida'
   );
   ok(!expuestaEnElRepositorio(en('copia.tar.gz')), 'fuera del repositorio: permitida');
+  // Validación del 26-dic: un nombre que empieza por dos puntos sigue DENTRO del repositorio (y .gitignore no lo cubre)
+  ok(expuestaEnElRepositorio(path.join(RAIZ, '..copia.tar.gz')), 'nombre que empieza por «..»: expuesta');
+  ok(
+    expuestaEnElRepositorio(path.join(RAIZ, '..datos', 'copia.tar.gz')),
+    'carpeta que empieza por «..»: expuesta'
+  );
+  ok(!expuestaEnElRepositorio(path.join(path.dirname(RAIZ), 'copia.tar.gz')), 'carpeta de arriba: fuera');
+  // Mayúsculas: git las ignora en Windows y macOS, no en Linux (ahí DATOS_PRIVADOS/ se subiría)
+  const MAYUS = path.join(RAIZ, 'DATOS_PRIVADOS', 'copia.tar.gz');
+  ok(
+    expuestaEnElRepositorio(MAYUS, RAIZ, 'linux') && !expuestaEnElRepositorio(MAYUS, RAIZ, 'win32'),
+    'DATOS_PRIVADOS según el sistema'
+  );
   const enRaiz = path.join(RAIZ, `copia-prueba-${process.pid}.tar.gz`);
   try {
     r = correr(['descifrar', en('c.enc'), enRaiz]);
@@ -265,6 +299,16 @@ try {
   );
   ok(/Remove-Item -Recurse -Force datos_privados\\copia/.test(seccion), 'la guía borra al terminar');
   ok(!/descifrar \S+ copia\.tar\.gz/.test(guia), 'ninguna orden abre en la raíz');
+  // la orden de openssl de las copias anteriores también escribe en datos_privados/ y advierte que reemplaza y deja restos
+  const salidasOpenssl = [...guia.matchAll(/openssl enc -d[^\n`]*-out (\S+)/g)].map(m => m[1]);
+  ok(
+    salidasOpenssl.length > 0 && salidasOpenssl.every(s => /^datos_privados[\\/]/.test(s)),
+    'openssl: -out en datos_privados'
+  );
+  ok(
+    /bad decrypt/.test(guia) && /reemplaza sin avisar/.test(guia),
+    'openssl: la guía advierte que no protege'
+  );
 
   // --- 5. El flujo de GitHub: cifra con este programa, conserva los secretos y ya no usa openssl para cifrar
   const yml = fs
