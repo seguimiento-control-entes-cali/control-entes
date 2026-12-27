@@ -125,13 +125,16 @@ class RadicadoRespuesta(BaseModel):
     ret: int | None
     tiem: int | None
     cerradaApp: bool
+    regApp: bool  # registrado a mano en la app (completarHistorico); la 3.0 la omite cuando es falsa
 
 
 class RadicadosRespuesta(BaseModel):
-    """``{ filas, corte }`` (``contratos/index.ts:160``)."""
+    """``{ filas, corte, hoy }`` (``HistoricoAlDia`` de ``frontend/src/dominio/historico.ts``): ``corte`` = el del Excel
+    de control; ``hoy`` = la fecha de Colombia a la que se calcularon los estados de los abiertos."""
 
     filas: list[RadicadoRespuesta]
     corte: str
+    hoy: str | None
 
 
 class FilaHistoricoEntrada(BaseModel):
@@ -207,7 +210,9 @@ def _limitador(request: Request) -> LimitadorFrecuencia:
         f"indica), las primeras `limite` (por defecto y como máximo {LIMITE_MAXIMO}). Si la parte trae `limite` filas "
         "puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte "
         "(el de la lista completa es el mayor de los cortes de sus partes). La lista completa lleva `ETag`: si el "
-        "cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo."
+        "cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo. Los "
+        "abiertos llevan su estado a la fecha de hoy (`hoy`, Colombia); la lista completa incluye al final lo "
+        "registrado a mano en la app (`regApp`), unido por radicado sin doble conteo; las partes, solo el Excel."
     ),
     responses={304: {"description": "La lista completa no ha cambiado (`If-None-Match` es su `ETag` actual)"}},
 )
@@ -262,10 +267,12 @@ async def radicados(
                 ret=r.ret,
                 tiem=r.tiem,
                 cerradaApp=r.cerradaApp,
+                regApp=r.regApp,
             )
             for r in resultado.filas
         ],
         corte=resultado.corte,
+        hoy=resultado.hoy,
     )
 
 

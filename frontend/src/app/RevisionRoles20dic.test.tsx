@@ -111,13 +111,15 @@ describe('Revisión por roles del 20-dic-2026', () => {
     await entrar('admin.demo@cali.gov.co');
     fireEvent.click(menu().getByRole('link', { name: 'Histórico de radicados' }));
     const vig = await screen.findByRole('combobox', { name: 'Vigencia' });
-    expect(opciones(vig)).toEqual(['todas', '2028', '2026', '2025', '2024']);
+    // El histórico incluye ahora los requerimientos registrados a mano en la app (falla 12): la semilla de la demo
+    // se arma con la fecha de hoy, así que en 2028 trae radicados de 2027 y 2028
+    expect(opciones(vig)).toEqual(['todas', '2028', '2027', '2026', '2025', '2024']);
     expect(screen.getByText('Todas las vigencias cargadas (Excel consolidados)')).toBeTruthy();
     fireEvent.click(menu().getByRole('link', { name: /Cumplimiento por secretaría/ }));
     const vigC = await screen.findByRole('combobox', { name: 'Vigencia' });
-    expect(opciones(vigC)).toEqual(['todas', '2028', '2026', '2025', '2024']);
+    expect(opciones(vigC)).toEqual(['todas', '2028', '2027', '2026', '2025', '2024']);
     // Columnas por año: las vigencias con datos
-    expect(screen.getByRole('columnheader', { name: '2024 / 2025 / 2026' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: '2024 / 2025 / 2026 / 2027 / 2028' })).toBeTruthy();
   });
 });
 

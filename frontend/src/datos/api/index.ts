@@ -6,7 +6,7 @@
 import { ErrorDatos, type Datos, type ResultadoCargaExcel } from '../contratos';
 import type { Requerimiento } from '../../dominio/requerimientos';
 import { celularOculto, type Organismo, type Responsable } from '../../dominio/directorio';
-import type { RadicadoHistorico } from '../../dominio/historico';
+import type { HistoricoAlDia } from '../../dominio/historico';
 import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
@@ -174,7 +174,7 @@ export function datosApi(c: ClienteApi): DatosApi {
       // La lista COMPLETA, como hoy: todas las pantallas que la usan necesitan todas las vigencias (cifras de varios
       // meses, cruces entre años, llave `i`). Lo que se ahorra es volver a bajarla cuando no cambió.
       radicados: () =>
-        c.pedir<{ filas: RadicadoHistorico[]; corte: string }>('GET', '/historico/radicados', {
+        c.pedir<HistoricoAlDia>('GET', '/historico/radicados', {
           condicional: true
         }),
       cargarVigencias: carga =>

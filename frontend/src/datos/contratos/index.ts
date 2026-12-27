@@ -2,7 +2,7 @@
 // implementaciones (datos/supabase y datos/demo) se intercambian sin tocar las pantallas.
 import type { Rol } from '../../dominio/roles';
 import type { Organismo, Responsable } from '../../dominio/directorio';
-import type { RadicadoHistorico } from '../../dominio/historico';
+import type { HistoricoAlDia } from '../../dominio/historico';
 import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
@@ -163,8 +163,12 @@ export interface RepositorioDirectorio {
 
 // ---------- historico (hoy: historico_requerimientos + cierres hechos en la app en requerimientos) ----------
 export interface RepositorioHistorico {
-  /** Todos los radicados del histórico (con los cierres de la app ya aplicados) y la fecha de corte. */
-  radicados(): Promise<{ filas: RadicadoHistorico[]; corte: string }>;
+  /**
+   * Todos los radicados del histórico con los cierres de la app ya aplicados, lo registrado a mano en la app (unido
+   * por número de radicado, sin doble conteo: completarHistorico) y los abiertos con su estado a la fecha de hoy;
+   * el corte del Excel de control y la fecha de hoy (Colombia) a la que se calcularon los estados.
+   */
+  radicados(): Promise<HistoricoAlDia>;
   /**
    * Reemplaza las vigencias con lo leído del Excel de control (función cargar_historico, script 16; solo el Super
    * administrador). Las respuestas registradas en la app con ORFEO y PDF se conservan.

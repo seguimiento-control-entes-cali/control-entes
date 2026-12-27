@@ -179,7 +179,12 @@ describe('corregir · backend', () => {
         async () => 'token-ficticio',
         async (url, init) => {
           vistas.push(`${init.method} ${url.replace(BACKEND + '/api/v1', '')} ${String(init.body ?? '')}`);
-          return new Response(null, { status: 204 });
+          return {
+            ok: true,
+            status: 204,
+            json: async () => null,
+            arrayBuffer: async () => new ArrayBuffer(0)
+          };
         }
       )
     );

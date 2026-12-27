@@ -10,6 +10,7 @@ incluso con una fecha vacía). La paridad con el TypeScript la comprueba ``tests
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from functools import lru_cache
 from typing import Final
@@ -80,8 +81,16 @@ def es_habil(fecha: str) -> bool:
 
 
 def habiles_entre(desde: str, hasta: str) -> int:
-    """Días hábiles entre dos fechas, sin contar la inicial (``habilesEntre``, ``historico.ts:112-120``). Compara TEXTO,
+    """Días hábiles entre dos fechas, sin contar la inicial (``habilesEntre``, ``historico.ts:117-124``). Compara TEXTO,
     como la 3.0: si ``hasta`` es anterior, igual o vacía, da 0."""
+    rapido = contar_habiles(desde, hasta)
+    if rapido is not None:
+        return rapido
+    return habiles_dia_por_dia(desde, hasta)
+
+
+def habiles_dia_por_dia(desde: str, hasta: str) -> int:
+    """Conteo día por día (``habilesDiaPorDia``, ``historico.ts``): respaldo y referencia de las pruebas."""
     d = str(desde)[:10]
     f = str(hasta)[:10]
     n = 0
@@ -90,3 +99,34 @@ def habiles_entre(desde: str, hasta: str) -> int:
         if es_habil(d):
             n += 1
     return n
+
+
+_RE_DIA: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def contar_habiles(desde: str, hasta: str) -> int | None:
+    """Días hábiles en (desde, hasta] sin recorrer cada día (``contarHabiles``, ``dias-habiles.ts``): lunes a viernes
+    por semanas completas menos los festivos que caen entre semana. 0 si ``hasta`` ≤ ``desde`` como texto; ``None`` si
+    alguna fecha no es un día real AAAA-MM-DD (entonces se cuenta día por día, como antes)."""
+    a = str(desde)[:10]
+    b = str(hasta)[:10]
+    if not a < b:
+        return 0
+    if not _RE_DIA.fullmatch(a) or not _RE_DIA.fullmatch(b):
+        return None
+    try:
+        da, db = date.fromisoformat(a), date.fromisoformat(b)
+    except ValueError:
+        return None
+    n = (db - da).days
+    habiles = (n // 7) * 5
+    w = _dia_semana(da)
+    for _ in range(n % 7):
+        w = (w + 1) % 7
+        if w not in (0, 6):
+            habiles += 1
+    for anio in range(da.year, db.year + 1):
+        for f in festivos_colombia(anio):
+            if a < f <= b and _dia_semana(date.fromisoformat(f)) not in (0, 6):
+                habiles -= 1
+    return habiles

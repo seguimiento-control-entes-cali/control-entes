@@ -119,12 +119,22 @@ describe('3.0 · Cargar Excel de control (demo)', () => {
       await screen.findByText(/Modo demostración: la carga se aplicó solo en este navegador/)
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
-    // El histórico de la demo ahora trae solo esos 2 radicados de 2026
+    // El histórico de la demo ahora trae, de 2026, esos 2 radicados del Excel y además los registrados a mano en la
+    // app en 2026 (falla 12; cuántos depende de la semilla de la demo, que se arma con la fecha de hoy: la cifra exacta
+    // la comprueban pruebas/historico-al-dia.test.ts y Historico.test.tsx)
     fireEvent.click(menu.getByRole('link', { name: 'Histórico de radicados' }));
     await screen.findByRole('heading', { name: 'Histórico de radicados', level: 2 });
     const vig = (await screen.findByLabelText('Vigencia')) as HTMLSelectElement;
     fireEvent.change(vig, { target: { value: '2026' } });
-    await waitFor(() => expect(screen.getByText(/^2 de [0-9.]+ registros/)).toBeTruthy());
+    await waitFor(() => {
+      const [, filtradas, total] =
+        /^([0-9.]+) de ([0-9.]+) registros/.exec(
+          screen.getByText(/^[0-9.]+ de [0-9.]+ registros/).textContent ?? ''
+        ) ?? [];
+      const n = (t?: string) => Number((t ?? '').replace(/\./g, ''));
+      expect(n(filtradas)).toBeGreaterThanOrEqual(2);
+      expect(n(filtradas)).toBeLessThan(n(total)); // ya filtró por 2026
+    });
   });
 
   it('un libro sin hoja CONTROL se rechaza con un mensaje claro', async () => {

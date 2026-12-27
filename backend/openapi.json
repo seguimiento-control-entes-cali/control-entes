@@ -5627,6 +5627,10 @@
             ],
             "title": "Rec"
           },
+          "regApp": {
+            "title": "Regapp",
+            "type": "boolean"
+          },
           "resp": {
             "title": "Resp",
             "type": "integer"
@@ -5687,13 +5691,14 @@
           "opo",
           "ret",
           "tiem",
-          "cerradaApp"
+          "cerradaApp",
+          "regApp"
         ],
         "title": "RadicadoRespuesta",
         "type": "object"
       },
       "RadicadosRespuesta": {
-        "description": "``{ filas, corte }`` (``contratos/index.ts:160``).",
+        "description": "``{ filas, corte, hoy }`` (``HistoricoAlDia`` de ``frontend/src/dominio/historico.ts``): ``corte`` = el del Excel\nde control; ``hoy`` = la fecha de Colombia a la que se calcularon los estados de los abiertos.",
         "properties": {
           "corte": {
             "title": "Corte",
@@ -5705,11 +5710,23 @@
             },
             "title": "Filas",
             "type": "array"
+          },
+          "hoy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoy"
           }
         },
         "required": [
           "filas",
-          "corte"
+          "corte",
+          "hoy"
         ],
         "title": "RadicadosRespuesta",
         "type": "object"
@@ -8133,7 +8150,7 @@
     },
     "/api/v1/historico/radicados": {
       "get": {
-        "description": "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se indica), las primeras `limite` (por defecto y como máximo 100000). Si la parte trae `limite` filas puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte (el de la lista completa es el mayor de los cortes de sus partes). La lista completa lleva `ETag`: si el cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo.",
+        "description": "Sin parámetros: la lista COMPLETA (contrato de la 3.0). Con `vigencia`, `desde` o `limite`: una PARTE exacta de esa lista (mismas filas, misma `i`, mismos bytes): las filas con `i >= desde` (y `v = vigencia` si se indica), las primeras `limite` (por defecto y como máximo 100000). Si la parte trae `limite` filas puede haber más: la siguiente página empieza en la última `i` + 1. El `corte` es el de las filas de la parte (el de la lista completa es el mayor de los cortes de sus partes). La lista completa lleva `ETag`: si el cliente la devuelve en `If-None-Match` y nada cambió para ese usuario, la respuesta es 304 sin cuerpo. Los abiertos llevan su estado a la fecha de hoy (`hoy`, Colombia); la lista completa incluye al final lo registrado a mano en la app (`regApp`), unido por radicado sin doble conteo; las partes, solo el Excel.",
         "operationId": "radicados_api_v1_historico_radicados_get",
         "parameters": [
           {

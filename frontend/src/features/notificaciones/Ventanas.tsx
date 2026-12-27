@@ -15,6 +15,7 @@ import {
   normalizarCorreo,
   type Responsable
 } from '../../dominio/directorio';
+import { fechaDeEstados } from '../../dominio/historico';
 import { colaAccion } from '../../dominio/mando';
 import {
   asuntoCorreo,
@@ -50,7 +51,8 @@ function useDatosNotificar() {
   });
   return {
     filas: datos.data?.filas ?? [],
-    corte: datos.data?.corte ?? '',
+    // Los estados están calculados a hoy: el mensaje dice esa fecha
+    corte: fechaDeEstados(datos.data),
     responsables: resp.data ?? [],
     notificaciones: notifs.data ?? []
   };

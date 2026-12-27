@@ -15,7 +15,7 @@ import {
   filasCsvHistorico,
   filtrarHistorico
 } from '../src/dominio/historico';
-import { NOMBRE_OPORTUNIDAD, type RadicadoHistorico } from '../src/dominio/historico';
+import { completarHistorico, NOMBRE_OPORTUNIDAD, type RadicadoHistorico } from '../src/dominio/historico';
 import { agruparPorOrganismo, filasCsvCumplimiento, totalesCumplimiento } from '../src/dominio/cumplimiento';
 import {
   cifrasMando,
@@ -46,8 +46,11 @@ const visiblesDe = (rol: string) =>
     ...r,
     i
   }));
-type Lista = { filas: RadicadoHistorico[]; corte: string };
-const listaDe = (filas: RadicadoHistorico[]): Lista => ({ filas, corte: fechaDeCorte(filas) });
+type Lista = { filas: RadicadoHistorico[]; corte: string; hoy?: string };
+// Lo que entregan Supabase y el backend: los abiertos calculados a hoy (completarHistorico; sin registrados en la app)
+const HOY_PRUEBA = '2026-12-28';
+const listaDe = (filas: RadicadoHistorico[]): Lista =>
+  completarHistorico({ filas, corte: fechaDeCorte(filas) }, [], HOY_PRUEBA);
 
 /** Supabase simulado: sesión y la tabla del histórico por páginas (como lo lee la 3.0). */
 function supabase(filas: RadicadoHistorico[], sesion = { token: 'token-a' as string | null }) {
@@ -78,14 +81,19 @@ function supabase(filas: RadicadoHistorico[], sesion = { token: 'token-a' as str
       }),
       signOut: async () => ({ error: null })
     },
+    rpc: async () => ({ data: HOY_PRUEBA, error: null }),
     from: (tabla: string) => {
       consultas.push(tabla);
       const q = {
         select: () => q,
         order: () => q,
         not: () => q,
+        is: () => q,
         eq: async () => ({ data: [], error: null }),
-        range: async (a: number, b: number) => ({ data: bd.slice(a, b + 1), error: null })
+        range: async (a: number, b: number) => ({
+          data: tabla === 'requerimientos' ? [] : bd.slice(a, b + 1),
+          error: null
+        })
       };
       return q;
     }

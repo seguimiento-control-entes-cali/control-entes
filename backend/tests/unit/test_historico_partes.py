@@ -28,11 +28,13 @@ from control_entes.modules.historico.api import rutas as rutas_historico
 from control_entes.modules.historico.aplicacion import casos
 from control_entes.modules.historico.dominio.modelos import (
     CierreApp,
+    DatosApp,
     FilaHistoricoBd,
     LecturaCondicional,
     Parte,
     RadicadoHistorico,
     Radicados,
+    RequerimientoManual,
     fecha_de_corte,
     recortar,
 )
@@ -41,7 +43,7 @@ from control_entes.shared import enmascarado
 from tests.ayudas import PerfilesSimulados, VerificadorSimulado, cabecera, token_de
 from tests.conftest import config_de_prueba
 from tests.unit.test_enmascarado import ASUNTO
-from tests.unit.test_historico import _bd, _RepositorioEnMemoria
+from tests.unit.test_historico import HOY, _bd, _RepositorioEnMemoria
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/historico/radicados"
@@ -133,6 +135,26 @@ async def test_unir_las_paginas_da_los_mismos_bytes_que_la_lista_completa(limite
     assert all(len(_filas_de(p)) == limite for p in paginas[:-1])
 
 
+async def test_con_registrados_en_la_app_las_paginas_traen_solo_las_filas_del_excel() -> None:
+    """Fallas 11 y 12: la lista completa agrega al final lo registrado a mano en la app; las partes traen solo las filas
+    del Excel (con los mismos bytes y estados a hoy), así que unir las páginas da la lista completa sin esas filas."""
+    manuales = [
+        RequerimientoManual(
+            "2026EE000901", 2026, "Ente", "Dep A", "Asunto", "2026-11-02", "2026-11-23", "abierto", None, None
+        ),
+        RequerimientoManual(
+            "r1", 2022, None, "Dep A", "Ya en el Excel", "2022-01-01", "2022-02-01", "abierto", None, None
+        ),
+    ]
+    repo = _RepositorioEnMemoria(_filas(), _cierres(), DatosApp(manuales, HOY))
+    completa = await _completa(repo)
+    filas = [f for p in await _paginas(repo, None, 5) for f in _filas_de(p)]
+    del_excel = [(i, f) for i, f in _filas_de(completa) if not json.loads(f)["regApp"]]
+    assert filas == del_excel
+    de_la_app = [json.loads(f) for _, f in _filas_de(completa) if json.loads(f)["regApp"]]
+    assert [(f["orfE"], f["i"]) for f in de_la_app] == [("2026EE000901", len(_filas()))]  # R1 ya estaba: no se repite
+
+
 @pytest.mark.parametrize("limite", [1, 3, 1000])
 async def test_cada_vigencia_trae_exactamente_sus_filas_de_la_lista_completa(limite: int) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
@@ -151,7 +173,7 @@ async def test_cada_vigencia_trae_exactamente_sus_filas_de_la_lista_completa(lim
     assert juntas == por_i  # todas las vigencias juntas = la lista completa, fila por fila y byte por byte
     assert max(cortes) == _corte(completa)
     assert await casos.radicados_json_parte(repo, Parte(vigencia=1999, desde=0, limite=10)) == (
-        b'{"filas":[],"corte":""}'
+        b'{"filas":[],"corte":"","hoy":"' + HOY.encode() + b'"}'
     )
 
 
@@ -165,7 +187,8 @@ async def test_los_dos_caminos_dan_la_misma_parte(parte: Parte) -> None:
     repo = _RepositorioEnMemoria(_filas(), _cierres())
     lenta = await casos.radicados_parte(repo, parte)
     rapida = json.loads(await casos.radicados_json_parte(repo, parte))
-    assert rapida == {"filas": [_dict(r) for r in lenta.filas], "corte": lenta.corte}
+    assert rapida == {"filas": [_dict(r) for r in lenta.filas], "corte": lenta.corte, "hoy": lenta.hoy}
+    assert lenta.hoy == HOY
 
 
 def _dict(r: RadicadoHistorico) -> dict[str, Any]:
@@ -199,7 +222,7 @@ def test_la_consulta_de_la_parte_arma_cada_fila_igual_que_la_de_la_lista_complet
     assert completa.split(columnas)[1].split(" from ")[0] == parte.split(columnas)[1].split(" from ")[0]
     # La posición es la de TODAS las filas visibles (no solo las de la parte): row_number sobre la tabla sin filtrar
     assert "row_number() over (order by x.id) - 1 as pos from public.historico_requerimientos x)" in parte
-    assert "where pos >= $3 and ($4::int is null or nvig = $4) order by nid limit $5" in parte
+    assert "where pos >= $2 and ($3::int is null or nvig = $3) order by nid limit $4" in parte
 
 
 # --- La ruta ---------------------------------------------------------------------------------------------------------

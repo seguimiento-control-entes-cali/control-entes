@@ -238,10 +238,11 @@ export const REGLAS: readonly Regla[] = [
     clase: 'tolerada',
     operacion: /^historico\.radicados$/,
     resultado: 'valor',
-    ruta: /^filas\[\d+\]\.cerradaApp$/,
+    ruta: /^filas\[\d+\]\.(cerradaApp|regApp)$/,
     porque: new RegExp('^' + SOLO_API + '$'),
     valores: (_d, a) => a === false,
-    motivo: 'El backend manda cerradaApp=false y el directo no lo manda: es opcional y se lee como falso'
+    motivo:
+      'El backend manda cerradaApp=false y regApp=false y el directo no los manda en las filas del Excel: son opcionales y se leen como falso'
   },
   {
     id: 'T-12',

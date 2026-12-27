@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// Histórico de radicados en la demo (datos ficticios de datos/demo/historico.json: 2.568 radicados).
+// Histórico de radicados en la demo (datos ficticios de datos/demo/historico.json: 2.568 radicados, más los 15
+// requerimientos de ejemplo registrados en la app, que entran al histórico: completarHistorico).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
@@ -27,7 +28,7 @@ async function entrar(correo: string) {
 async function abrirHistorico() {
   fireEvent.click(menu().getByRole('link', { name: 'Histórico de radicados' }));
   await screen.findByRole('heading', { name: 'Histórico de radicados', level: 2 });
-  return screen.findByText(/registros · corte de datos/);
+  return screen.findByText(/registros · estados al /);
 }
 const filas = () => screen.getAllByRole('row').slice(1);
 
@@ -58,22 +59,26 @@ describe('3.0 · Histórico de radicados (demo)', () => {
     await datos.auth.ingresar('despacho.demo@cali.gov.co', 'demo');
     await cliente.invalidateQueries({ queryKey: ['perfil'] });
     await vi.waitFor(() => expect(pedir.mock.calls.length).toBeGreaterThan(otras));
-    await screen.findByText(/registros · corte de datos/);
+    await screen.findByText(/registros · estados al /);
     expect((screen.getByLabelText(/^Buscar/) as HTMLInputElement).value).toBe('');
   });
 
-  it('supervisión: ve los 2.568 radicados de 100 en 100, filtra y abre el detalle', async () => {
+  it('supervisión: ve los 2.568 radicados del Excel y los 15 de la app de 100 en 100, filtra y abre el detalle', async () => {
     montar();
     await entrar('despacho.demo@cali.gov.co');
     const cuenta = await abrirHistorico();
-    expect(cuenta.textContent).toBe('2.568 de 2.568 registros · corte de datos 29/07/2026');
+    // Estados de los abiertos a hoy; el corte del último Excel, aparte (decisión de Erika, 27-dic-2026)
+    expect(cuenta.textContent).toMatch(
+      /^2\.583 de 2\.583 registros · estados al \d\d\/\d\d\/\d{4} · último Excel: corte 29\/07\/2026$/
+    );
     expect(filas()).toHaveLength(100);
     expect(screen.getByText('1 / 26')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getByText('2 / 26')).toBeTruthy();
     // filtro por vigencia: vuelve a la primera página
     fireEvent.change(screen.getByLabelText('Vigencia'), { target: { value: '2025' } });
-    expect(screen.getByText(/^1\.290 de 2\.568 registros/)).toBeTruthy();
+    // 1.290 del Excel de 2025 y los de la app de la vigencia anterior (la semilla usa el año en curso)
+    expect(screen.getByText(/^1\.29\d de 2\.583 registros/)).toBeTruthy();
     expect(screen.getByText('1 / 13')).toBeTruthy();
     // búsqueda sin resultados
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'no-existe-xyz' } });
@@ -94,7 +99,8 @@ describe('3.0 · Histórico de radicados (demo)', () => {
     montar();
     await entrar('secretaria.demo@cali.gov.co');
     const cuenta = await abrirHistorico();
-    expect(cuenta.textContent).toMatch(/^93 de 93 registros/);
+    // 93 del Excel y los 2 de su dependencia registrados en la app
+    expect(cuenta.textContent).toMatch(/^95 de 95 registros/);
     expect(filas().every(f => f.textContent?.includes('Secretaría de Salud Pública'))).toBe(true);
   });
 });

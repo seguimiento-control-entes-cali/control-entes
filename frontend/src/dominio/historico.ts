@@ -3,7 +3,7 @@
 // y src/js/09-cumplimiento-e-historico.js
 // (OPO_PILL, histFiltered, renderHist, histCsv). Paridad comprobada en pruebas/paridad-historico.test.ts.
 import { claveOrganismo } from './directorio';
-import { esHabil } from './dias-habiles';
+import { contarHabiles, esHabil } from './dias-habiles';
 import { formatoCorto, sumarDias, type FechaISO } from './fechas';
 import type { Rol } from './roles';
 
@@ -53,6 +53,11 @@ export interface RadicadoHistorico {
   ret: number | null;
   tiem: number | null;
   cerradaApp?: boolean;
+  /**
+   * Registrado a mano en la app (tabla requerimientos, sin hist_key) y no llegó en el Excel de control: entra en el
+   * histórico y en los informes (decisión de Erika, 27-dic-2026). El backend la envía siempre (false en las del Excel).
+   */
+  regApp?: boolean;
 }
 
 /** Fila tal como llega de public.historico_requerimientos. */
@@ -109,8 +114,16 @@ export function fechaDeCorte(filas: readonly RadicadoHistorico[]): string {
   return String(corte).slice(0, 10);
 }
 
-/** Días hábiles entre dos fechas, sin contar la inicial (habilesEntre de la 2.x). */
+/** Días hábiles entre dos fechas, sin contar la inicial (habilesEntre de la 2.x). Mismo resultado que contar día
+ * por día (pruebas/dias-habiles-rapido.test.ts), pero sin recorrer cada día cuando las fechas son válidas. */
 export function habilesEntre(a: FechaISO, b: FechaISO): number {
+  const rapido = contarHabiles(a, b);
+  if (rapido !== null) return rapido;
+  return habilesDiaPorDia(a, b);
+}
+
+/** Conteo día por día de la 2.x (respaldo para fechas que no son días reales y referencia de las pruebas). */
+export function habilesDiaPorDia(a: FechaISO, b: FechaISO): number {
   let d = String(a).slice(0, 10),
     n = 0;
   const f = String(b).slice(0, 10);
@@ -148,6 +161,136 @@ export function aplicarCierres(
       ? aplicarCierre(r, String(c.fecha_cierre).slice(0, 10), c.orfeo_salida)
       : r;
   });
+}
+
+// ---------- Estados a la fecha de hoy y requerimientos registrados en la app (decisión de Erika, 27-dic-2026) ----------
+/**
+ * Lo que la lectura del histórico entrega a las pantallas: las filas, el corte del Excel de control (la fecha más
+ * reciente de recibo o respuesta en lo cargado; referencia) y la fecha de hoy en Colombia (public.hoy_colombia) a la
+ * que se calcularon los estados de los abiertos.
+ */
+export interface HistoricoAlDia {
+  filas: RadicadoHistorico[];
+  corte: string;
+  hoy?: string;
+}
+
+/** Un requerimiento registrado a mano en la app (requerimientos con hist_key nulo), con los nombres de su catálogo. */
+export interface RequerimientoManual {
+  radicado: string;
+  vigencia: number;
+  ente: string | null;
+  dependencia: string | null;
+  asunto: string;
+  fecha_radicacion: FechaISO;
+  fecha_limite: FechaISO;
+  estado: 'abierto' | 'cerrado';
+  fecha_cierre: FechaISO | null;
+  orfeo_salida: string | null;
+}
+
+/** Radicado para comparar el Excel con lo registrado en la app: sin espacios y en mayúsculas. */
+export const radicadoComparable = (s: string | null | undefined) =>
+  String(s ?? '')
+    .replace(/\s+/g, '')
+    .toUpperCase();
+
+/**
+ * Estado de un radicado ABIERTO a la fecha de hoy: «Sin respuesta (vencida)» si su fecha máxima ya pasó, si no
+ * «Pendiente en término», con el retraso en días hábiles hasta hoy (la misma cuenta del Excel de control,
+ * excel-control/lectura.ts, con hoy en lugar de la fecha de corte). Los cerrados, los respondidos y los que no tienen
+ * fecha máxima no cambian.
+ */
+export function alDiaDeHoy(r: RadicadoHistorico, hoy: FechaISO): RadicadoHistorico {
+  if (r.cerradaApp || !r.fmax || (r.opo !== 2 && r.opo !== 3)) return r;
+  const opo = r.fmax < hoy ? 2 : 3;
+  const ret = opo === 2 ? habilesEntre(r.fmax, hoy) : null;
+  return opo === r.opo && ret === r.ret ? r : { ...r, opo, ret };
+}
+
+/**
+ * Completa el histórico (ya con los cierres por hist_key) con lo registrado a mano en la app y calcula a HOY el estado
+ * de todos los abiertos. Regla de unión, por número de radicado (radicadoComparable):
+ * 1. Si el radicado del requerimiento coincide con el ORFEO de entrada o el radicado del ente de alguna fila del
+ *    Excel, NO se agrega otra fila (sin doble conteo): manda el Excel en los datos; si el Excel lo tiene abierto y en
+ *    la app ya se cerró, se le aplica ese cierre (aplicarCierre, como los cierres por hist_key).
+ * 2. Si no coincide, entra como una fila más (regApp) al final, con i a continuación: ORFEO de entrada = radicado,
+ *    organismo escrito como en el Excel si alguna fila tiene la misma dependencia (claveOrganismo; así lo ve su
+ *    secretario o enlace), estado a tiempo o tardía si se cerró, vencida o pendiente a hoy si sigue abierto.
+ * El corte sigue siendo el del Excel (las filas de la app no lo mueven).
+ */
+/** Fecha a la que están calculados los estados (hoy) o, si la lectura no la trae, el corte del Excel. */
+export const fechaDeEstados = (d: { corte: string; hoy?: string } | undefined) => d?.hoy || d?.corte || '';
+/**
+ * «estados al 27/12/2026 · último Excel: corte 15/12/2026» (en minúscula; con mayuscula, la primera letra en
+ * mayúscula). Si no hay fecha de hoy o es la misma del corte, solo «corte 15/12/2026».
+ */
+export function textoFechasHistorico(d: { corte: string; hoy?: string } | undefined, mayuscula = false) {
+  const t =
+    d?.hoy && d.hoy !== d.corte
+      ? 'estados al ' + formatoCorto(d.hoy) + ' · último Excel: corte ' + formatoCorto(d.corte)
+      : 'corte ' + formatoCorto(d?.corte ?? '');
+  return mayuscula ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+}
+
+export function completarHistorico(
+  base: { filas: readonly RadicadoHistorico[]; corte: string },
+  manuales: readonly RequerimientoManual[],
+  hoy: FechaISO
+): HistoricoAlDia {
+  const porRadicado = new Map<string, RequerimientoManual>();
+  for (const m of manuales) porRadicado.set(radicadoComparable(m.radicado), m);
+  const enExcel = new Set<string>();
+  const filas = base.filas.map(r => {
+    const claves = [radicadoComparable(r.orfE), radicadoComparable(r.rad)].filter(Boolean);
+    let n = r;
+    for (const k of claves) {
+      enExcel.add(k);
+      const m = porRadicado.get(k);
+      if (m && m.estado === 'cerrado' && m.fecha_cierre && !n.cerradaApp && (n.opo === 2 || n.opo === 3))
+        n = aplicarCierre(n, m.fecha_cierre, m.orfeo_salida ?? '');
+    }
+    return alDiaDeHoy(n, hoy);
+  });
+  const corte = fechaDeCorte(filas);
+  const organismos = new Map<string, { org: string; niv: string }>();
+  for (const r of base.filas) {
+    const k = claveOrganismo(r.org);
+    if (!organismos.has(k)) organismos.set(k, { org: r.org, niv: r.niv });
+  }
+  // i = posición en la lista completa (las del Excel ocupan 0..n-1): las de la app van a continuación
+  let i = filas.length;
+  for (const m of manuales) {
+    if (enExcel.has(radicadoComparable(m.radicado))) continue;
+    const dep = m.dependencia ?? '';
+    const o = organismos.get(claveOrganismo(dep)) ?? { org: dep, niv: '' };
+    const cerrado = m.estado === 'cerrado' && !!m.fecha_cierre;
+    const fila: RadicadoHistorico = {
+      i: i++,
+      v: m.vigencia,
+      rad: null,
+      ente: m.ente || '—',
+      orfE: m.radicado,
+      rec: m.fecha_radicacion,
+      org: o.org,
+      niv: o.niv,
+      asu: m.asunto,
+      term: null,
+      fmax: m.fecha_limite,
+      orfR: cerrado ? m.orfeo_salida : null,
+      fresp: cerrado ? m.fecha_cierre : null,
+      resp: cerrado ? 1 : 0,
+      opo: 3,
+      ret: null,
+      tiem: null,
+      cerradaApp: cerrado,
+      regApp: true
+    };
+    filas.push(
+      cerrado ? aplicarCierre(fila, m.fecha_cierre ?? '', m.orfeo_salida ?? '') : alDiaDeHoy(fila, hoy)
+    );
+  }
+  return { filas, corte, hoy };
 }
 
 /**

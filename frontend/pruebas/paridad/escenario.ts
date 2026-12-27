@@ -3,6 +3,7 @@
 // rechazos. `m` guarda lo que cada lado creó (los ids son distintos en cada base). Datos ficticios.
 import type { DatosApi } from '../../src/datos/api';
 import type { ArchivoDocumento } from '../../src/datos/contratos';
+import type { CorreccionRequerimiento } from '../../src/dominio/requerimientos';
 import type { FilaHistorico } from '../../src/dominio/excel-control/lectura';
 import type { DocumentoArchivo } from '../../src/dominio/planes';
 import type { MetaDocumento } from '../../src/dominio/planes-memoria';
@@ -327,6 +328,29 @@ export function escenario(e: Entrada): Paso[] {
   buscar('reqA', '2026EE00000101');
   buscar('reqB', '2026EE00000102');
   buscar('reqNuevo', '2026EE' + (700000 + 90002));
+  // Script 62 (falla 9): solo el Super administrador corrige, con motivo; la auditoría guarda antes y después
+  const correccion = (cambios: Partial<CorreccionRequerimiento> = {}): CorreccionRequerimiento => {
+    const { radicado, ente_id, fecha_radicacion, fecha_limite } = req(90002);
+    return {
+      radicado,
+      ente_id,
+      dependencia_id: B,
+      asunto: 'PRUEBA · paridad corregido ñ',
+      fecha_radicacion,
+      fecha_limite,
+      motivo: 'Corrección de paridad: el asunto quedó mal escrito',
+      ...cambios
+    };
+  };
+  cada('requerimientos.corregir', 'sin motivo', (d, m) =>
+    d.requerimientos.corregir(de(m, 'reqNuevo'), correccion({ motivo: ' ' }))
+  );
+  paso('admin', 'requerimientos.corregir', 'uno que no existe', d =>
+    d.requerimientos.corregir(NO_EXISTE, correccion())
+  );
+  cada('requerimientos.corregir', 'el asunto, con motivo', (d, m) =>
+    d.requerimientos.corregir(de(m, 'reqNuevo'), correccion())
+  );
   const R = (m: Memoria, k: string, radicado: string) => ({ id: de(m, k), radicado, vigencia: 2026 });
   const ORFEO = (x: number) => '20264120' + String(x).padStart(8, '0');
   paso('secA', 'requerimientos.cerrar', 'ORFEO con mal formato', (d, m) =>

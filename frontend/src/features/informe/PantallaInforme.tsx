@@ -13,7 +13,12 @@ import {
 } from '../../dominio/expediente';
 import { porcentaje1, semaforoHistorico, UMBRALES } from '../../dominio/cumplimiento';
 import { nombreCorto } from '../../dominio/directorio';
-import { alcanceOrganismo, formatoCorto } from '../../dominio/historico';
+import {
+  alcanceOrganismo,
+  fechaDeEstados,
+  formatoCorto,
+  textoFechasHistorico
+} from '../../dominio/historico';
 import {
   archivoCsvInforme,
   filasCsvInforme,
@@ -260,7 +265,8 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
   const [casos, setCasos] = useState(true);
 
   const todas = useMemo(() => datos.data?.filas ?? [], [datos.data]);
-  const corte = datos.data?.corte ?? '';
+  // Estados de los abiertos a hoy; el corte del Excel se muestra aparte como referencia
+  const corte = fechaDeEstados(datos.data);
   const nombreDep = deps.data?.find(d => d.id === perfil.dependenciaId)?.nombre ?? null;
   const propia = alcanceOrganismo(perfil.rol, nombreDep, todas);
   const visibles = useMemo(
@@ -400,7 +406,7 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
             <div className="rsmall">ALCALDÍA DE SANTIAGO DE CALI · DESPACHO DEL ALCALDE</div>
             <h1>Informe ejecutivo de cumplimiento frente a los entes de control</h1>
             <div className="rsmall">
-              {who} · Vigencia {per} · Corte de datos {formatoCorto(m.corte)}
+              {who} · Vigencia {per} · {textoFechasHistorico(datos.data, true)}
             </div>
           </div>
         </div>
@@ -596,7 +602,7 @@ export function PantallaInforme({ perfil, demo = false }: { perfil: Perfil; demo
           <ul className="rsmall" style={{ margin: 0, paddingLeft: 16, lineHeight: 1.55 }}>
             <li>
               Fuente: Control de Requerimientos de Entes de Control (Excel consolidados{' '}
-              {rangoVigencias(vigsDatos, '-')}). Corte de datos: {formatoCorto(m.corte)}.
+              {rangoVigencias(vigsDatos, '-')}). {textoFechasHistorico(datos.data, true)}.
             </li>
             <li>
               Respuesta tardía: la fecha de respuesta es posterior a la fecha máxima del requerimiento. Los
