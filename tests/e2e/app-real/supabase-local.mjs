@@ -56,7 +56,7 @@ export function planDeInstalacion(archivos = fs.readdirSync(SCRIPTS)) {
 export const claveAlAzar = () => 'a1' + crypto.randomBytes(15).toString('hex');
 
 /** Oculta un valor en el registro de GitHub ANTES de usarlo (en otro equipo no imprime nada). */
-const ocultar = v => {
+export const ocultar = v => {
   if (process.env.GITHUB_ACTIONS === 'true') for (const o of ordenesOcultar(v)) console.log(o);
 };
 
@@ -84,7 +84,7 @@ export function enFalso(salida, columna, { vacias = false } = {}) {
   return lineas[i].split(' | ').filter((_, k) => valores[k] !== 't' && !(vacias && valores[k] === ''));
 }
 
-function preparar() {
+export function preparar() {
   const dir = path.join(CARPETA, 'supabase');
   if (fs.existsSync(dir)) throw new Error(`Ya existe ${dir}.`);
   fs.mkdirSync(path.join(dir, 'functions'), { recursive: true });
@@ -94,7 +94,7 @@ function preparar() {
   console.log(`Lista en ${CARPETA}: función ${FUNCIONES.join(', ')}; se instalarán ${instalador.length} scripts con el instalador y ${aparte.join(', ')} aparte.`);
 }
 
-function instalar() {
+export function instalar() {
   const { aparte } = planDeInstalacion();
   console.log(psql('select version();', 'versión').split('\n')[1]);
   const base = psql(generar({ comoProduccion: true }), 'instalador como producción');
@@ -115,8 +115,8 @@ function instalar() {
 }
 
 /** Claves que da la CLI para esta Supabase local. */
-function clavesLocales() {
-  const r = spawnSync('supabase', ['status', '--workdir', CARPETA, '-o', 'env'], { encoding: 'utf8' });
+export function clavesLocales(carpeta = CARPETA) {
+  const r = spawnSync('supabase', ['status', '--workdir', carpeta, '-o', 'env'], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('supabase status no respondió.');
   const leer = n => (new RegExp(`^${n}="?([^"\\n]+)"?$`, 'm').exec(r.stdout) || [])[1] || '';
   const c = { url: leer('API_URL'), publicable: leer('PUBLISHABLE_KEY'), secreta: leer('SECRET_KEY') };
@@ -125,7 +125,7 @@ function clavesLocales() {
   return c;
 }
 
-async function cuentas() {
+export async function cuentas() {
   const { publicable, secreta } = clavesLocales();
   const variables = { CE_PRUEBA_URL: URL_LOCAL, CE_PRUEBA_CLAVE_PUBLICABLE: publicable };
   for (const c of CUENTAS) {
@@ -167,6 +167,7 @@ async function cuentas() {
   if (!process.env.GITHUB_ENV) throw new FallaGuarda('Falta GITHUB_ENV: esto solo corre en GitHub Actions.');
   fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(variables).map(([k, v]) => `${k}=${v}\n`).join(''));
   console.log(`Variables del robot listas: ${Object.keys(variables).join(', ')} (valores ocultos).`);
+  return variables;
 }
 
 /** Archivos de `dir` que traen alguno de los `secretos`, tal cual o en base64. */
