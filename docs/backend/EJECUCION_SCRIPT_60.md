@@ -58,19 +58,53 @@ Con `e2e.admin@ficticio.test` (administradora, segundo factor):
 Después del ensayo: 1 plan, 0 cerrados, 3 hallazgos, 3 acciones, 0 motivos, auditoría 1713, 0 eslabones rotos
 (no quedó ningún resto).
 
-## 2. Base real (producción) — NO ejecutado todavía
+## 2. Base real (producción, control-entes) — 26-dic-2026, 4:46-4:59 a. m.
+
+Lo ejecutó Erika en el SQL Editor del panel (Edge), con el texto del script de `main` (md5 `984cd041…`). Se usó el
+panel porque ese día el conector de Supabase de Claude estaba conectado a otra cuenta, ajena al proyecto. Fuente de
+los valores: capturas del panel, 26-dic-2026.
+
+Antes se cumplió lo que pide el encabezado del script (`supabase/60_motivo_cierre_y_eliminacion.sql:41`: publicar
+antes la 3.0 que pide el motivo) y el orden de `docs/backend/SCRIPT_60.md` («Orden seguro de despliegue», paso 3): el
+script 61 en las dos bases (`docs/backend/EJECUCION_SCRIPT_61.md`) y la 3.0 publicada desde main `933db68` (ejecución
+#74, run 52131674250, «PUBLICADO Y VERIFICADO», 26-dic-2026 ~1:40 a. m.).
 
 Lectura previa del 20-dic-2026 (solo lectura): igual a la esperada («antes del 60», 3 disparadores, 0 columnas,
 copia «la del 56», 0 planes cerrados, 3 planes, 5 hallazgos, 7 acciones, auditoría 550, 0 eslabones rotos).
 
-El encabezado del script exige publicar antes la 3.0 que pide el motivo (`supabase/60_motivo_cierre_y_eliminacion.sql:41`).
-Orden pendiente (`docs/backend/SCRIPT_60.md`, «Orden seguro de despliegue», pasos 3, 4, 4b y 5): publicar la 3.0 →
-lectura previa → 60 en producción → lectura posterior → función `respaldo` desde main (primero en prueba y luego en
-producción; requiere el «sí» de Erika) → comprobar con un caso ficticio en la 3.0. La función `respaldo` va DESPUÉS del
-script, no antes (`supabase/60_motivo_cierre_y_eliminacion.sql:21-23`: al revés no se daña nada, la copia sale sin
-`pm_motivos` y deja un aviso en Salud del sistema). La publicación de la 3.0 espera además el script 61
-(formatos de radicado, que necesita el «sí» de Erika y el SQL Editor porque lleva «drop»:
-`supabase/61_formatos_radicado.sql:89`).
+### Lectura previa (antes, 26-dic)
+
+| Dato | Valor |
+|---|---|
+| estado_guarda_borrado | antes del 60 |
+| guarda_config / guarda_definer | {search_path=public} / false |
+| disparadores_borrado | 3 |
+| columnas_cierre / tabla_motivos / disparador_cierre | 0 / false / false |
+| estado_copia | la del 56 |
+| planes cerrados / planes / hallazgos / acciones | 0 / 3 / 5 / 7 |
+| auditoría / eslabones rotos | 550 / 0 |
+
+### Verificación del script
+
+Las 10 columnas en `true`: columnas_cierre, disparador_cierre, guarda_borrado_con_motivo,
+disparadores_borrado_activos, motivos_en_auditoria, motivos_solo_lectura, eliminar_con_motivo,
+papelera_con_motivo, guardas_sin_execute, copia_con_motivos.
+
+### Lectura posterior
+
+| Dato | Valor |
+|---|---|
+| estado_guarda_borrado | con el 60 |
+| guarda_config / guarda_definer | {search_path=public} / false |
+| disparadores_borrado | 3 |
+| columnas_cierre / tabla_motivos / disparador_cierre | 4 / true / true |
+| estado_copia | con el 60 |
+| planes cerrados / planes / hallazgos / acciones | 0 / 3 / 5 / 7 |
+| auditoría / eslabones rotos | 550 / 0 |
+
+Conteos y auditoría iguales antes y después: el script no cambió datos. Desde aquí la base de producción exige el
+motivo para cerrar un plan y para eliminar planes, hallazgos y acciones. El ensayo con cuentas ficticias se hizo solo en
+prueba (sección 1): en producción solo hay datos reales.
 
 ## 3. Función `respaldo` en la base de prueba — 20-dic-2026
 
@@ -78,5 +112,33 @@ Después del 60 (el orden que pide `supabase/60_motivo_cierre_y_eliminacion.sql:
 control-entes-prueba la función `respaldo` de main 1e9ad1d (`index.ts` con `pm_motivos` en la lista de tablas;
 `cifrado.js` sin cambios, md5 fd7765fb…): versión 9 → 10, ezbr `7efb2fcf…`, verify_jwt false como antes. Sin sesión
 → 401; con una clave falsa → 401. Volver atrás: desplegar la de 998d938 (ezbr `900aaa87…`). Por verificar: la copia
-automática de prueba de las 11 p. m. con `pm_motivos` en el conteo y sin aviso «Copia SIN…». Producción: pendiente,
-con el «sí» de Erika y después del 60 en producción.
+automática de prueba de las 11 p. m. con `pm_motivos` en el conteo y sin aviso «Copia SIN…».
+
+## 4. Función `respaldo` en producción — 26-dic-2026, 5:03 a. m.
+
+Con el «sí» de Erika del 20-dic-2026 y después del 60 en producción (sección 2), como pide
+`supabase/60_motivo_cierre_y_eliminacion.sql:21-23`. Erika reemplazó en el panel (Edge Functions → `respaldo` → Code)
+solo `index.ts` por el de main `1e9ad1d` (md5 `dfe732cb733443e09c88c00f36ed5004`, 191 líneas; trae `pm_motivos` en la
+lista de tablas, `supabase/functions/respaldo/index.ts:47`; el de main `842d722` es el mismo archivo). `cifrado.js` no
+cambió. El panel respondió «Successfully updated edge function» (capturas del panel, 26-dic-2026). Se hizo desde el
+panel por la misma razón que el 60.
+
+Comprobación de Claude con `curl`, justo después:
+
+| Llamada | Resultado |
+|---|---|
+| POST sin sesión | 401 «Sesión no válida. Vuelve a ingresar.» |
+| POST con `x-cron-clave` falsa | 401 «Sesión no válida. Vuelve a ingresar.» |
+| POST con un token basura | 401 «Sesión no válida. Vuelve a ingresar.» |
+| `/v3/` (la 3.0 publicada) | 200 |
+
+Volver atrás: poner de nuevo el `index.ts` de `998d938` (md5 `4422c38bab29735a6bd00aa6d08af629`).
+
+## 5. Por verificar
+
+- La copia automática de producción de las 11 p. m. del 26-dic-2026: cifrada, con `pm_motivos` en el conteo y sin aviso
+  «Copia SIN …» en Salud del sistema.
+- La copia automática de prueba de las 11 p. m. con `pm_motivos` (sección 3).
+- La versión y la huella (ezbr) que muestra el panel para la función de producción después del cambio: no se anotaron.
+- Paso 5 de `docs/backend/SCRIPT_60.md`: en la 3.0, cerrar un plan con y sin motivo, eliminar un hallazgo con motivo y
+  verlo en la papelera.
