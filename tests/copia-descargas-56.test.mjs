@@ -264,6 +264,9 @@ for (const [donde, texto] of [['completa', leerScript('00_instalar_todo.sql')], 
   const hoy = await uno(vieja, 'select count(*)::int as c from public.audit_log');
   const sinTabla = structuredClone(copiaSinCifrar);
   delete sinTabla.tablas_texto.descargas; delete sinTabla.tablas_texto.pm_avisos; delete sinTabla.tablas_texto.pm_motivos;
+  // Como la función real cuando la tabla no existe: sin datos y sin conteo (o conteo 0). Con conteo > 0 y sin datos,
+  // restaurar-respaldo.mjs la trata como copia dañada y se detiene (tests/restaurar-copia-danada.test.mjs)
+  delete sinTabla.conteo.descargas; delete sinTabla.conteo.pm_avisos; delete sinTabla.conteo.pm_motivos;
   const gz = zlib.gzipSync(JSON.stringify(sinTabla));
   await assert.rejects(vieja.exec(aSql(gz)), /le faltan columnas que vienen en la copia: .*pm_planes\.suscrito_nombre.*No se cambió nada/); n++;
   await vieja.exec('rollback;');
