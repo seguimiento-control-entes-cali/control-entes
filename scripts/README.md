@@ -13,6 +13,7 @@
 | `restaurar-respaldo.mjs` | Convierte una copia `.json.gz` en un SQL de restauración (ver `docs/RESPALDOS.md`) |
 | `restaurar-archivos.mjs` | Restaura los PDF y documentos desde el ZIP de archivos |
 | `copia-externa.mjs` | Descarga la copia y los archivos para la copia cifrada semanal (`.github/workflows/copia-externa.yml`) |
+| `cifrar-copia.mjs` | Cifra la copia externa (AES-256-GCM, el esquema de la función `respaldo`) y abre tanto las nuevas como las anteriores de `openssl`. La frase va en `RESPALDO_CLAVE_CIFRADO`. Pruebas: `tests/cifrar-copia.test.mjs` |
 | `mantener-activo.mjs` | Consulta diaria para que el proyecto gratuito de Supabase no se pause (`.github/workflows/mantener-activo.yml`) |
 | `detectar-cambios-backend.mjs` | Dice si una solicitud de cambios o un envío toca `backend/**` (trabajo `cambios` de `.github/workflows/backend.yml`, hallazgo AD-11); ante la duda responde que sí. Pruebas: `tests/detectar-cambios-backend.test.mjs` |
 | `trasladar-cuentas/` | Traslado de las cuentas de acceso a otro servidor conservando uuid, contraseñas (bcrypt) y segundo factor: `exportar.sql` (origen, solo lectura), `armar-importar.mjs` + plantilla `importar.sql` (destino, idempotente), `verificar.sql` (origen y destino) y `esquema_minimo_sin_supabase.sql` (servidor propio). El JSON exportado y el SQL armado son SECRETOS. Procedimiento: `docs/datic/INSTALACION_Y_MIGRACION.md` §5.2-§5.3. Prueba: `tests/trasladar-cuentas.test.mjs` |
