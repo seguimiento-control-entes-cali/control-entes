@@ -105,6 +105,38 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     await waitFor(() => expect(filas()).toBe(total + 1));
   });
 
+  it('Super administrador: «Corregir» pide el motivo y guarda el asunto corregido (script 62)', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'señalización' } });
+    fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    fireEvent.click(within(det).getByRole('button', { name: /Corregir/ }));
+    const ventana = await screen.findByRole('dialog');
+    expect(within(ventana).getByText(/El estado, la respuesta ORFEO y el PDF/)).toBeTruthy();
+    fireEvent.click(within(ventana).getByRole('button', { name: /Guardar corrección/ }));
+    expect(await within(ventana).findByText('No hay cambios para guardar.')).toBeTruthy();
+    fireEvent.change(within(ventana).getByLabelText('Asunto'), {
+      target: { value: 'Seguimiento a plan de acción sobre señalización vial (corregido).' }
+    });
+    fireEvent.click(within(ventana).getByRole('button', { name: /Guardar corrección/ }));
+    expect(
+      await within(ventana).findByText('Escriba el motivo de la corrección (mínimo 10 caracteres).')
+    ).toBeTruthy();
+    fireEvent.change(within(ventana).getByLabelText(/Motivo de la corrección/), {
+      target: { value: 'El asunto se registró incompleto' }
+    });
+    fireEvent.click(within(ventana).getByRole('button', { name: /Guardar corrección/ }));
+    expect(await screen.findByText(/corregido\. El motivo quedó en la auditoría\./)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(tabla).getByText('Seguimiento a plan de acción sobre señalización vial (corregido).')
+      ).toBeTruthy()
+    );
+  });
+
   it('Enlace: solo ve su dependencia y no puede registrar en otra', async () => {
     montar();
     await entrar('enlace.demo@cali.gov.co');
@@ -115,6 +147,11 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
       .slice(1)
       .map(f => f.children[3]?.textContent);
     expect(new Set(deps)).toEqual(new Set(['Secretaría de Salud Pública']));
+    // «Corregir» es solo del Super administrador (script 62)
+    fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    expect(within(det).queryByRole('button', { name: /Corregir/ })).toBeNull();
+    fireEvent.click(within(det).getByRole('button', { name: 'Cerrar' }));
     fireEvent.click(screen.getByRole('button', { name: /Nuevo/ }));
     const nuevo = await screen.findByRole('dialog');
     expect(

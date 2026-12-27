@@ -20,6 +20,7 @@ import {
   type RequerimientoVivo
 } from '../../dominio/requerimientos';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
+import { CorregirRequerimiento } from './Corregir';
 import { useDatos } from '../sesion/contexto';
 import {
   AvisoAbiertosOtrasVigencias,
@@ -83,6 +84,7 @@ function Detalle({
   demo,
   alCerrar,
   registrar,
+  corregir,
   ente,
   dep,
   perfil
@@ -92,6 +94,8 @@ function Detalle({
   demo: boolean;
   alCerrar: () => void;
   registrar: () => void;
+  /** Solo para el Super administrador (script 62): abre «Corregir requerimiento». */
+  corregir?: () => void;
   ente?: Ente;
   dep?: Dependencia;
   perfil: Perfil;
@@ -138,6 +142,16 @@ function Detalle({
               onClick={() => void proyectar()}
             >
               <Icono nombre="fa-file-word" /> {proyectando ? 'Preparando…' : 'Proyectar respuesta'}
+            </button>
+          )}
+          {corregir && (
+            <button
+              type="button"
+              className="btn"
+              title="Corrige un dato mal registrado; pide el motivo"
+              onClick={corregir}
+            >
+              <Icono nombre="fa-pen" /> Corregir
             </button>
           )}
           {r.estado === 'abierto' && cierra && (
@@ -268,6 +282,8 @@ function Nuevo({
         fecha_limite: fl
       });
       void cliente.invalidateQueries({ queryKey: ['requerimientos'] });
+      // Lo registrado a mano entra en el histórico y los informes (falla 12)
+      void cliente.invalidateQueries({ queryKey: ['historico'] });
       avisar('Requerimiento ' + radicado + ' registrado', 'ok');
       alCerrar();
     } catch (er) {
@@ -392,6 +408,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const [f, setF] = useState<FiltroRequerimientos>(INICIAL);
   const [detalle, setDetalle] = useState<RequerimientoVivo | null>(null);
   const [nuevo, setNuevo] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState<RequerimientoVivo | null>(null);
   if (cargando) return <p className="cargando">Cargando los requerimientos…</p>;
   if (error) return <Aviso>No se pudieron cargar los requerimientos: {error.message}</Aviso>;
   const lista = filtrarRequerimientos(vivos, f);
@@ -544,9 +561,26 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
           demo={demo}
           alCerrar={() => setDetalle(null)}
           registrar={() => cerrar(detalle)}
+          corregir={
+            perfil.rol === 'admin'
+              ? () => {
+                  setCorrigiendo(detalle);
+                  setDetalle(null);
+                }
+              : undefined
+          }
           ente={entes.find(e => e.id === detalle.ente_id)}
           dep={deps.find(d => d.id === detalle.dependencia_id)}
           perfil={perfil}
+        />
+      )}
+      {corrigiendo && (
+        <CorregirRequerimiento
+          r={corrigiendo}
+          entes={entes}
+          deps={deps}
+          alCerrar={() => setCorrigiendo(null)}
+          alGuardar={() => setCorrigiendo(null)}
         />
       )}
       {nuevo && (

@@ -73,6 +73,7 @@ TOPES_ESPERADOS: Final[dict[tuple[str, str], int | str]] = {
     ("POST", "/api/v1/requerimientos/soportes/enlace"): D,  # AD-34
     ("POST", "/api/v1/requerimientos/{requerimiento_id}/cierre"): PDF_REQUERIMIENTO + TOPE_LINEA_DE_DATOS,
     ("POST", "/api/v1/requerimientos/{requerimiento_id}/escalamientos"): D,
+    ("POST", "/api/v1/requerimientos/{requerimiento_id}/correccion"): D,
     ("PATCH", "/api/v1/sistema/configuracion"): D,
     ("POST", "/api/v1/sistema/errores"): D,
     ("PATCH", "/api/v1/sistema/eventos/{evento_id}"): D,

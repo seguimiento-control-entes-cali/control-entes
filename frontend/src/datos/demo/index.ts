@@ -58,7 +58,7 @@ import {
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
 import { textoCorto } from '../../dominio/actividad';
-import type { Requerimiento } from '../../dominio/requerimientos';
+import { validarCorreccion, type Requerimiento } from '../../dominio/requerimientos';
 import { desdeBaseDeDatos, fechaDeCorte, type RadicadoHistorico } from '../../dominio/historico';
 import type { Cuenta } from '../../dominio/cuentas';
 import type { ConfiguracionGeneral } from '../../dominio/configuracion';
@@ -1597,6 +1597,40 @@ export function datosDemo(): Datos {
         });
         auditar('requerimientos', 'UPDATE', t.id, t, p.correo, diferencias(antes, { ...t }));
         return { hash };
+      },
+      async corregir(id, c) {
+        const p = actual?.perfil;
+        // Mismas reglas que corregir_requerimiento en la base (supabase/62_corregir_requerimiento.sql)
+        if (!p || p.rol !== 'admin' || actual?.sesion.nivel !== 'aal2')
+          throw new ErrorDatos(
+            'otro',
+            'Solo el Super administrador corrige un requerimiento (con su código de verificación).'
+          );
+        const t = reqs.find(x => x.id === id);
+        if (!t) throw new ErrorDatos('otro', 'No existe el requerimiento que quiere corregir.');
+        // Las revisiones de la ventana (registrado en la app, formato, fechas, cambios y motivo), como la base
+        const error = validarCorreccion(c, t);
+        if (error) throw new ErrorDatos('otro', error);
+        const motivo = c.motivo.trim(),
+          radicado = c.radicado.trim().toUpperCase();
+        if (reqs.some(x => x.id !== id && x.radicado === radicado))
+          throw new ErrorDatos(
+            'otro',
+            'Ya hay otro requerimiento registrado con el radicado ' + radicado + '.'
+          );
+        const antes = { ...t };
+        Object.assign(t, {
+          radicado,
+          ente_id: c.ente_id,
+          dependencia_id: c.dependencia_id,
+          asunto: c.asunto.trim(),
+          fecha_radicacion: c.fecha_radicacion,
+          fecha_limite: c.fecha_limite
+        });
+        auditar('requerimientos', 'UPDATE', t.id, { ...t, correccion_motivo: motivo }, p.correo, {
+          ...diferencias(antes, { ...t }),
+          correccion_motivo: { de: null, a: motivo }
+        });
       },
       async escalar(id, canal) {
         const p = actual?.perfil;

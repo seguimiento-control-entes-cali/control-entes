@@ -167,6 +167,83 @@ class SoporteRecibido:
     tipo: str
 
 
+@dataclass(frozen=True, slots=True)
+class Correccion:
+    """Lo que manda ``corregir`` (contrato de la 3.0, ``frontend/src/datos/contratos/index.ts``; script 62): los siete
+    datos corregibles con su valor NUEVO (todos, aunque no cambien) y el motivo."""
+
+    radicado: str
+    ente_id: int
+    dependencia_id: int
+    asunto: str
+    fecha_radicacion: date | None
+    fecha_limite: date | None
+    motivo: str
+
+
+# Límites del motivo de una corrección: los mismos de la base (``corregir_requerimiento``, script 62) y de la 3.0
+# (``validarCorreccion``, frontend/src/dominio/requerimientos.ts).
+MOTIVO_MINIMO: Final = 10
+MOTIVO_MAXIMO: Final = 1000
+MENSAJE_MOTIVO: Final = "Escriba el motivo de la corrección (mínimo 10 caracteres)."
+MENSAJE_MOTIVO_LARGO: Final = "El motivo de la corrección admite hasta 1000 caracteres."
+
+
+MENSAJE_DEL_EXCEL: Final = "Este requerimiento viene del Excel de control: corríjalo en el Excel y vuelva a cargarlo."
+MENSAJE_SIN_CAMBIOS: Final = "No hay cambios para guardar."
+
+
+@dataclass(frozen=True, slots=True)
+class DatosParaCorregir:
+    """Los datos ACTUALES del requerimiento que el backend lee de la base, como el usuario (``req_read``)."""
+
+    radicado: str
+    vigencia: int
+    ente_id: int
+    dependencia_id: int
+    asunto: str
+    fecha_radicacion: date | None
+    fecha_limite: date | None
+
+
+def validar_correccion(c: Correccion, antes: DatosParaCorregir) -> str | None:
+    """``validarCorreccion`` de la 3.0 (mismo orden y textos): que sea uno registrado en la app (radicado actual con
+    formato; uno fuera de formato viene del Excel, script 61), las revisiones de ``validar_nuevo`` con la vigencia del
+    requerimiento, que haya algún cambio y el motivo. Que el radicado no se repita, la dependencia activa, la fecha no
+    futura y el requerimiento del Excel con radicado de formato válido los revisa la base (script 62), con su texto."""
+    if not radicado_valido(antes.radicado):
+        return MENSAJE_DEL_EXCEL
+    error = validar_nuevo(
+        NuevoRequerimiento(
+            radicado=c.radicado,
+            vigencia=antes.vigencia,
+            ente_id=c.ente_id,
+            dependencia_id=c.dependencia_id,
+            asunto=c.asunto,
+            fecha_radicacion=c.fecha_radicacion,
+            fecha_limite=c.fecha_limite,
+        )
+    )
+    if error:
+        return error
+    igual = (
+        c.radicado.strip().upper() == antes.radicado
+        and c.ente_id == antes.ente_id
+        and c.dependencia_id == antes.dependencia_id
+        and c.asunto.strip() == antes.asunto
+        and c.fecha_radicacion == antes.fecha_radicacion
+        and c.fecha_limite == antes.fecha_limite
+    )
+    if igual:
+        return MENSAJE_SIN_CAMBIOS
+    motivo = c.motivo.strip()
+    if len(motivo) < MOTIVO_MINIMO:
+        return MENSAJE_MOTIVO
+    if len(motivo) > MOTIVO_MAXIMO:
+        return MENSAJE_MOTIVO_LARGO
+    return None
+
+
 class RepositorioRequerimientos(Protocol):
     async def lista(self, vigencia: int) -> list[Requerimiento]: ...
 
@@ -180,6 +257,14 @@ class RepositorioRequerimientos(Protocol):
         ...
 
     async def escalar(self, requerimiento_id: str, canal: Canal) -> None: ...
+
+    async def para_corregir(self, requerimiento_id: str) -> DatosParaCorregir | None:
+        """Los datos actuales del requerimiento si la cuenta lo ve (``req_read``); ``None`` si no."""
+        ...
+
+    async def corregir(self, requerimiento_id: str, correccion: Correccion) -> None:
+        """``corregir_requerimiento`` (script 62). Si la base lo rechaza, lanza un error de negocio."""
+        ...
 
 
 class AlmacenSoportes(Protocol):

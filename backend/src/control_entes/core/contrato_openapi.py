@@ -100,6 +100,8 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "POST /api/v1/requerimientos": frozenset({409, 422}),
     "POST /api/v1/requerimientos/{requerimiento_id}/cierre": frozenset({404}) | _SUBIR_SIN_REEMPLAZAR,
     "POST /api/v1/requerimientos/{requerimiento_id}/escalamientos": frozenset({409, 422}),
+    # corrección (script 62): no existe o no la ve (404), radicado repetido (409), datos o reglas (422)
+    "POST /api/v1/requerimientos/{requerimiento_id}/correccion": frozenset({404, 409, 422}),
     "POST /api/v1/requerimientos/soportes/enlace": frozenset({404, 422}),
     # sistema (Edge Functions; límite de frecuencia en resumen y respaldos)
     "GET /api/v1/sistema/configuracion": frozenset(),

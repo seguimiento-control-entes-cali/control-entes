@@ -1392,6 +1392,26 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
         const { error } = await sb.rpc('escalar_requerimiento', { p_id: id, p_canal: canal });
         if (error) throw errorRequerimiento(error);
       },
+      async corregir(id, c) {
+        const { error } = await sb.rpc('corregir_requerimiento', {
+          p_id: id,
+          p_radicado: c.radicado.trim().toUpperCase(),
+          p_ente_id: c.ente_id,
+          p_dependencia_id: c.dependencia_id,
+          p_asunto: c.asunto.trim(),
+          p_fecha_radicacion: c.fecha_radicacion,
+          p_fecha_limite: c.fecha_limite,
+          p_motivo: c.motivo.trim()
+        });
+        if (error) {
+          if (esFuncionFaltante(error))
+            throw new ErrorDatos(
+              'otro',
+              'Falta ejecutar en Supabase el script supabase/62_corregir_requerimiento.sql'
+            );
+          throw errorRequerimiento(error);
+        }
+      },
       async urlSoporte(path) {
         const registro = await registrarDescarga(sb, 'soportes', path);
         if (registro) throw errorDescarga(registro);

@@ -1712,6 +1712,60 @@
         "title": "ConfiguracionRespuesta",
         "type": "object"
       },
+      "CorreccionEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``corregir`` (script 62): los siete datos corregibles con su valor nuevo y el motivo. Campos\ndesconocidos → 422: el estado de cierre, el ORFEO de salida, el PDF y la vigencia no se corrigen.",
+        "properties": {
+          "asunto": {
+            "maxLength": 5000,
+            "title": "Asunto",
+            "type": "string"
+          },
+          "dependencia_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Dependencia Id",
+            "type": "integer"
+          },
+          "ente_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Ente Id",
+            "type": "integer"
+          },
+          "fecha_limite": {
+            "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Limite",
+            "type": "string"
+          },
+          "fecha_radicacion": {
+            "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+            "title": "Fecha Radicacion",
+            "type": "string"
+          },
+          "motivo": {
+            "maxLength": 1200,
+            "title": "Motivo",
+            "type": "string"
+          },
+          "radicado": {
+            "maxLength": 40,
+            "title": "Radicado",
+            "type": "string"
+          }
+        },
+        "required": [
+          "radicado",
+          "ente_id",
+          "dependencia_id",
+          "asunto",
+          "fecha_radicacion",
+          "fecha_limite",
+          "motivo"
+        ],
+        "title": "CorreccionEntrada",
+        "type": "object"
+      },
       "Creado": {
         "description": "Id del registro creado (la 3.0 no lo usa hoy; sirve para la paridad y las pruebas).",
         "properties": {
@@ -11016,6 +11070,71 @@
         ],
         "x-tope-cuerpo-bytes": 10551296,
         "x-tope-cuerpo-mensaje": "El PDF supera los 10 MB"
+      }
+    },
+    "/api/v1/requerimientos/{requerimiento_id}/correccion": {
+      "post": {
+        "operationId": "corregir_api_v1_requerimientos__requerimiento_id__correccion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requerimiento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Requerimiento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorreccionEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Corrige un requerimiento mal registrado, con motivo (solo Super administrador; script 62)",
+        "tags": [
+          "requerimientos"
+        ]
       }
     },
     "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {

@@ -38,7 +38,7 @@ export const ESCRITURAS: Readonly<Record<ModuloConectable, readonly string[]>> =
   historico: ['cargarVigencias'],
   actividad: ['registrarNotificacion', 'registrarInforme'],
   cruces: ['guardarTema', 'guardarRevision'],
-  requerimientos: ['crear', 'cerrar', 'escalar'],
+  requerimientos: ['crear', 'cerrar', 'escalar', 'corregir'],
   planes: [
     'guardar',
     'eliminar',
@@ -245,6 +245,20 @@ export function datosApi(c: ClienteApi): DatosApi {
       async escalar(n, canal) {
         await c.pedir('POST', `/requerimientos/${id(n)}/escalamientos`, {
           json: { canal },
+          respuesta: 'nada'
+        });
+      },
+      async corregir(n, x) {
+        await c.pedir('POST', `/requerimientos/${id(n)}/correccion`, {
+          json: {
+            radicado: x.radicado,
+            ente_id: x.ente_id,
+            dependencia_id: x.dependencia_id,
+            asunto: x.asunto,
+            fecha_radicacion: x.fecha_radicacion,
+            fecha_limite: x.fecha_limite,
+            motivo: x.motivo
+          },
           respuesta: 'nada'
         });
       },

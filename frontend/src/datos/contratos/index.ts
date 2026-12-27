@@ -6,7 +6,7 @@ import type { RadicadoHistorico } from '../../dominio/historico';
 import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
-import type { Requerimiento } from '../../dominio/requerimientos';
+import type { CorreccionRequerimiento, Requerimiento } from '../../dominio/requerimientos';
 import type { ArchivoSoporte } from '../../dominio/huella-archivo';
 import type { AccionCuenta, Cuenta } from '../../dominio/cuentas';
 import type { DatosPlanes } from '../../dominio/planes';
@@ -264,6 +264,11 @@ export interface RepositorioRequerimientos {
   ): Promise<{ hash: string }>;
   /** Registra un escalamiento (escalar_requerimiento): canal registro, whatsapp, correo o disciplinario. */
   escalar(id: string, canal: string): Promise<void>;
+  /**
+   * Corrige un requerimiento registrado en la app (corregir_requerimiento, script 62): solo el Super administrador con su
+   * código, con motivo; la auditoría guarda el antes, el después y el motivo. No toca el cierre ni el PDF.
+   */
+  corregir(id: string, c: CorreccionRequerimiento): Promise<void>;
   /** Enlace temporal (5 minutos) para ver el PDF de soporte del depósito privado soportes. */
   urlSoporte(path: string): Promise<string>;
 }

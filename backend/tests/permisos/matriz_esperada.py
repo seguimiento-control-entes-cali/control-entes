@@ -524,6 +524,24 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
         peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/escalamientos",
         json={"canal": "registro"},
     ),
+    # Script 62: «Corregir» es solo del Super administrador; el requerimiento no existe → 404 sin cambiar nada.
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos/{requerimiento_id}/correccion",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/correccion",
+        json={
+            "radicado": "2026EE004812",
+            "ente_id": 1,
+            "dependencia_id": 1,
+            "asunto": "Asunto ficticio",
+            "fecha_radicacion": "2026-10-01",
+            "fecha_limite": "2026-10-20",
+            "motivo": "Motivo ficticio de la matriz",
+        },
+    ),
     FilaMatriz(
         "POST",
         "/api/v1/requerimientos/soportes/enlace",

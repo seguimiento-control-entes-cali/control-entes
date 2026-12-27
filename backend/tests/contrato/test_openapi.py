@@ -56,6 +56,7 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/requerimientos": {"get", "post"},
     "/api/v1/requerimientos/{requerimiento_id}/cierre": {"post"},
     "/api/v1/requerimientos/{requerimiento_id}/escalamientos": {"post"},
+    "/api/v1/requerimientos/{requerimiento_id}/correccion": {"post"},
     "/api/v1/requerimientos/soportes/enlace": {"post"},
     # B-37 · sistema y cuentas
     "/api/v1/sistema/configuracion": {"get", "patch"},

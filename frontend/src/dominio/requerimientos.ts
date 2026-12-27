@@ -182,6 +182,71 @@ export function validarNuevo(
   return null;
 }
 
+// ---------- Corregir un requerimiento mal registrado (script 62; decisión de Erika del 27-dic-2026) ----------
+/**
+ * Lo que se corrige: SOLO estos datos (radicado, ente, dependencia, asunto, fecha de recibo y fecha de vencimiento),
+ * todos con su valor nuevo, y el motivo. El estado de cierre, quién cerró, el ORFEO de salida, el PDF de soporte y la
+ * vigencia NO se corrigen (la base los protege: req_cierre_guard del 39 y trg_req_z62_correccion del 62). La tabla
+ * requerimientos no tiene «tipo» (supabase/01_schema.sql:89-117): no hay tipo que corregir.
+ */
+export interface CorreccionRequerimiento {
+  radicado: string;
+  ente_id: number;
+  dependencia_id: number;
+  asunto: string;
+  fecha_radicacion: string;
+  fecha_limite: string;
+  motivo: string;
+}
+/** Texto de la base (corregir_requerimiento, script 62) para un requerimiento que vino del Excel de control. */
+export const MENSAJE_DEL_EXCEL =
+  'Este requerimiento viene del Excel de control: corríjalo en el Excel y vuelva a cargarlo.';
+/** Límites del motivo: los mismos de la base (corregir_requerimiento, supabase/62_corregir_requerimiento.sql). */
+export const MOTIVO_CORRECCION = { minimo: 10, maximo: 1000 } as const;
+/**
+ * Revisiones de la ventana «Corregir requerimiento», en este orden (el backend las repite con los mismos textos:
+ * validar_correccion en backend/…/requerimientos/dominio/modelos.py): que sea uno registrado en la app, las de
+ * validarNuevo (sin la de «ya existe», que decide la base entre todas las vigencias), que haya algún cambio y el
+ * motivo. Devuelve el error o null.
+ * «Registrado en la app»: la vista no trae hist_key (supabase/22_fecha_colombia.sql:69-73), pero la base obliga a que
+ * todo requerimiento sin hist_key tenga un radicado con formato (requerimientos_radicado_fmt, script 61); uno con el
+ * radicado fuera de formato viene, sin duda, del Excel. Uno del Excel con radicado de formato válido lo rechaza la
+ * base con el mismo texto.
+ */
+export function validarCorreccion(
+  c: CorreccionRequerimiento,
+  antes: Pick<
+    Requerimiento,
+    'radicado' | 'vigencia' | 'ente_id' | 'dependencia_id' | 'asunto' | 'fecha_radicacion' | 'fecha_limite'
+  >
+): string | null {
+  if (!radicadoValido(antes.radicado)) return MENSAJE_DEL_EXCEL;
+  const e = validarNuevo(
+    {
+      radicado: c.radicado,
+      asunto: c.asunto,
+      fechaRadicacion: c.fecha_radicacion,
+      fechaLimite: c.fecha_limite
+    },
+    antes.vigencia,
+    []
+  );
+  if (e) return e;
+  const igual =
+    c.radicado.trim().toUpperCase() === antes.radicado &&
+    c.ente_id === antes.ente_id &&
+    c.dependencia_id === antes.dependencia_id &&
+    c.asunto.trim() === antes.asunto &&
+    c.fecha_radicacion === antes.fecha_radicacion &&
+    c.fecha_limite === antes.fecha_limite;
+  if (igual) return 'No hay cambios para guardar.';
+  const m = c.motivo.trim();
+  if (m.length < MOTIVO_CORRECCION.minimo)
+    return 'Escriba el motivo de la corrección (mínimo 10 caracteres).';
+  if (m.length > MOTIVO_CORRECCION.maximo) return 'El motivo de la corrección admite hasta 1000 caracteres.';
+  return null;
+}
+
 // ---------- Cargar respuesta ORFEO (vCarga) ----------
 /** Búsqueda del caso en la carga ORFEO (sin tildes ni mayúsculas, como nrmTxt de la 2.x). */
 export const coincideCaso = (r: RequerimientoVivo, q: string) => {

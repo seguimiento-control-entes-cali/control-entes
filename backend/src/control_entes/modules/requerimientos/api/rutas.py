@@ -9,6 +9,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
   (``cerrar_requerimiento``, ``22:99-101``; soportes_ins, ``01:395-396``);
 * ``POST /{id}/escalamientos`` → ``escalar`` (:259) → admin, alcalde, control interno y enlace
   (``escalar_requerimiento``, ``44_prorrogas_y_escalar.sql:137-139``);
+* ``POST /{id}/correccion`` → ``corregir`` → solo admin (``corregir_requerimiento``, script 62: exige además el
+  código de verificación y el motivo; responde 204);
 * ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``,
   ``46:81-91``).
 
@@ -42,8 +44,10 @@ from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
     MENSAJE_PDF_GRANDE,
     MENSAJE_RUTA_INVALIDA,
+    MOTIVO_MAXIMO,
     TAMANO_MAXIMO_SOPORTE,
     Canal,
+    Correccion,
     NuevoRequerimiento,
     SoporteRecibido,
 )
@@ -109,6 +113,21 @@ class NuevoRequerimientoEntrada(BaseModel):
     asunto: Annotated[str, Field(max_length=LARGO_ASUNTO)]
     fecha_radicacion: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
     fecha_limite: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
+
+
+class CorreccionEntrada(BaseModel):
+    """Cuerpo de ``corregir`` (script 62): los siete datos corregibles con su valor nuevo y el motivo. Campos
+    desconocidos → 422: el estado de cierre, el ORFEO de salida, el PDF y la vigencia no se corrigen."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    radicado: Annotated[str, Field(max_length=40)]
+    ente_id: Annotated[int, Field(ge=1, le=9_223_372_036_854_775_807)]
+    dependencia_id: Annotated[int, Field(ge=1, le=9_223_372_036_854_775_807)]
+    asunto: Annotated[str, Field(max_length=LARGO_ASUNTO)]
+    fecha_radicacion: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
+    fecha_limite: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
+    motivo: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)]
 
 
 class RequerimientoCreado(BaseModel):
@@ -242,6 +261,31 @@ async def escalar(
     contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN, Rol.ALCALDE, Rol.CONTROL_INTERNO, Rol.ENLACE)],
 ) -> Response:
     await casos.escalar(_repositorio(request, contexto), str(requerimiento_id), cuerpo.canal)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/{requerimiento_id}/correccion",
+    status_code=204,
+    response_class=Response,
+    summary="Corrige un requerimiento mal registrado, con motivo (solo Super administrador; script 62)",
+)
+async def corregir(
+    request: Request,
+    requerimiento_id: UUID,
+    cuerpo: CorreccionEntrada,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+) -> Response:
+    correccion = Correccion(
+        radicado=cuerpo.radicado,
+        ente_id=cuerpo.ente_id,
+        dependencia_id=cuerpo.dependencia_id,
+        asunto=cuerpo.asunto,
+        fecha_radicacion=_dia(cuerpo.fecha_radicacion),
+        fecha_limite=_dia(cuerpo.fecha_limite),
+        motivo=cuerpo.motivo,
+    )
+    await casos.corregir(_repositorio(request, contexto), str(requerimiento_id), correccion)
     return Response(status_code=204)
 
 

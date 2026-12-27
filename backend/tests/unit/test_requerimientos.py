@@ -31,6 +31,7 @@ from control_entes.modules.requerimientos.api import rutas
 from control_entes.modules.requerimientos.aplicacion import casos
 from control_entes.modules.requerimientos.dominio.modelos import (
     DEPOSITO_SOPORTES,
+    MENSAJE_DEL_EXCEL,
     MENSAJE_FECHA_INVALIDA,
     MENSAJE_LLAVE,
     MENSAJE_NO_EXISTE,
@@ -42,7 +43,9 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     TAMANO_MAXIMO_SOPORTE,
     TIPO_PDF,
     Canal,
+    Correccion,
     DatosParaCierre,
+    DatosParaCorregir,
     NuevoRequerimiento,
     Requerimiento,
     SoporteRecibido,
@@ -51,6 +54,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     huella_sha256,
     ruta_soporte,
     validar_cierre,
+    validar_correccion,
     validar_nuevo,
 )
 from control_entes.modules.requerimientos.infraestructura.repositorio_bd import errores_de_requerimientos
@@ -128,6 +132,36 @@ def test_validar_cierre_igual_a_validar_carga_de_la_3_0(caso: dict[str, Any]) ->
     assert error == caso["error"]
 
 
+def _correccion(c: dict[str, Any]) -> Correccion:
+    return Correccion(
+        radicado=c["radicado"],
+        ente_id=c["ente_id"],
+        dependencia_id=c["dependencia_id"],
+        asunto=c["asunto"],
+        fecha_radicacion=_dia(c["fecha_radicacion"]),
+        fecha_limite=_dia(c["fecha_limite"]),
+        motivo=c["motivo"],
+    )
+
+
+def _antes(a: dict[str, Any]) -> DatosParaCorregir:
+    return DatosParaCorregir(
+        radicado=a["radicado"],
+        vigencia=a["vigencia"],
+        ente_id=a["ente_id"],
+        dependencia_id=a["dependencia_id"],
+        asunto=a["asunto"],
+        fecha_radicacion=_dia(a["fecha_radicacion"]),
+        fecha_limite=_dia(a["fecha_limite"]),
+    )
+
+
+@pytest.mark.parametrize("caso", DATOS["correcciones"], ids=lambda c: str(c["error"])[:40])
+def test_validar_correccion_igual_a_la_3_0(caso: dict[str, Any]) -> None:
+    """Script 62: «Corregir requerimiento» revisa lo mismo, en el mismo orden y con los mismos textos que la 3.0."""
+    assert validar_correccion(_correccion(caso["correccion"]), _antes(caso["antes"])) == caso["error"]
+
+
 @pytest.mark.parametrize("caso", DATOS["fechas"], ids=lambda c: c["f"] or "vacia")
 def test_fecha_corta_igual_a_la_3_0(caso: dict[str, str]) -> None:
     assert fecha_corta(caso["f"]) == caso["corta"]
@@ -176,6 +210,7 @@ class RepoFalso:
     para_cierre: DatosParaCierre | None = None
     error_al_cerrar: Exception | None = None
     llamadas: list[tuple[str, tuple[Any, ...]]] = field(default_factory=list)
+    para_corregir_: DatosParaCorregir | None = None
 
     async def lista(self, vigencia: int) -> list[Requerimiento]:
         self.llamadas.append(("lista", (vigencia,)))
@@ -196,6 +231,13 @@ class RepoFalso:
 
     async def escalar(self, requerimiento_id: str, canal: Canal) -> None:
         self.llamadas.append(("escalar", (requerimiento_id, canal)))
+
+    async def para_corregir(self, requerimiento_id: str) -> DatosParaCorregir | None:
+        self.llamadas.append(("para_corregir", (requerimiento_id,)))
+        return self.para_corregir_
+
+    async def corregir(self, requerimiento_id: str, correccion: Correccion) -> None:
+        self.llamadas.append(("corregir", (requerimiento_id, correccion)))
 
 
 @dataclass
@@ -327,6 +369,37 @@ def test_escalar_y_enlace_pasan_al_repositorio_y_al_almacen() -> None:
     assert registro.registradas == [("soportes", "2026/X_1.pdf")]
 
 
+_ANTES_62 = DatosParaCorregir("2026EE004812", 2026, 1, 2, "Asunto ficticio", date(2026, 10, 1), date(2026, 10, 20))
+
+
+def test_corregir_limpia_revisa_y_pasa_a_la_base() -> None:
+    """Script 62: el caso de uso limpia como la pantalla, compara con los datos actuales y solo entonces llama a la
+    base; uno que la cuenta no ve «no existe» y uno del Excel no llega a la base."""
+    repo = RepoFalso(para_corregir_=_ANTES_62)
+    pedida = Correccion(
+        " 2026ee004813 ", 3, 2, "  Asunto ficticio ", date(2026, 10, 1), date(2026, 10, 20), "  motivo 123  "
+    )
+    asyncio.run(casos.corregir(repo, "id-1", pedida))
+    limpia = Correccion("2026EE004813", 3, 2, "Asunto ficticio", date(2026, 10, 1), date(2026, 10, 20), "motivo 123")
+    assert repo.llamadas == [("para_corregir", ("id-1",)), ("corregir", ("id-1", limpia))]
+
+    repo = RepoFalso()
+    with pytest.raises(NoEncontrado, match=MENSAJE_NO_EXISTE):
+        asyncio.run(casos.corregir(repo, "id-2", pedida))
+    assert [n for n, _ in repo.llamadas] == ["para_corregir"]
+
+    repo = RepoFalso(para_corregir_=DatosParaCorregir("CGR 1", 2026, 1, 2, "x", None, None))
+    with pytest.raises(DatosRechazados, match=MENSAJE_DEL_EXCEL):
+        asyncio.run(casos.corregir(repo, "id-3", pedida))
+    assert [n for n, _ in repo.llamadas] == ["para_corregir"]
+
+    repo = RepoFalso(para_corregir_=_ANTES_62)
+    sin_motivo = Correccion("2026EE004813", 3, 2, "Asunto ficticio", date(2026, 10, 1), date(2026, 10, 20), " corto ")
+    with pytest.raises(DatosRechazados, match="motivo"):
+        asyncio.run(casos.corregir(repo, "id-1", sin_motivo))
+    assert [n for n, _ in repo.llamadas] == ["para_corregir"]
+
+
 def test_b51_sin_registro_de_la_descarga_no_hay_enlace() -> None:
     """Script 53: la 3.0 registra ANTES de pedir la URL firmada; si la base dice que no, no se pide."""
     with pytest.raises(NoEncontrado, match="El archivo no existe"):
@@ -454,4 +527,24 @@ def test_rutas_sin_base_enlace_y_limites_del_pdf(monkeypatch: pytest.MonkeyPatch
         r = cliente.post(f"{API}/no-es-uuid/cierre", **subida({}, PDF, enlace))
         assert r.status_code == 422
         r = cliente.post(f"{API}", headers=enlace, json={"radicado": "2026EE004812", "extra": 1})
+        assert r.status_code == 422
+        # Script 62: «Corregir» es solo del Super administrador (403 sin llegar a la base) y no admite otros campos.
+        correccion = {
+            "radicado": "2026EE004812",
+            "ente_id": 1,
+            "dependencia_id": 2,
+            "asunto": "Asunto ficticio",
+            "fecha_radicacion": "2026-10-01",
+            "fecha_limite": "2026-10-20",
+            "motivo": "Se registró con el ente equivocado",
+        }
+        ruta_correccion = f"{API}/00000000-0000-4000-8000-00000000ffff/correccion"
+        r = cliente.post(ruta_correccion, headers=enlace, json=correccion)
+        assert r.status_code == 403
+        admin = cabecera(token_de(perfiles.agregar(Rol.ADMIN)))
+        r = cliente.post(ruta_correccion, headers=admin, json={**correccion, "estado": "abierto"})
+        assert r.status_code == 422
+        r = cliente.post(ruta_correccion, headers=admin, json={**correccion, "motivo": "x" * 1201})
+        assert r.status_code == 422
+        r = cliente.post(f"{API}/no-es-uuid/correccion", headers=admin, json=correccion)
         assert r.status_code == 422
