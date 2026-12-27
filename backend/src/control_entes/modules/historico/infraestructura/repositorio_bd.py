@@ -178,8 +178,8 @@ _SQL_MANUALES: Final = (
 )
 _SQL_EN_EXCEL: Final = (
     "select h.orfeo_entrada, h.radicacion_ente from public.historico_requerimientos h"
-    " where upper(regexp_replace(coalesce(h.orfeo_entrada, ''), '\\s+', '', 'g')) = any($1::text[])"
-    " or upper(regexp_replace(coalesce(h.radicacion_ente, ''), '\\s+', '', 'g')) = any($1::text[])"
+    " where upper(regexp_replace(coalesce(h.orfeo_entrada, ''), '[[:space:]]+', '', 'g')) = any($1::text[])"
+    " or upper(regexp_replace(coalesce(h.radicacion_ente, ''), '[[:space:]]+', '', 'g')) = any($1::text[])"
 )
 _SQL_ORGANISMOS: Final = (
     "select distinct on (h.organismo) h.organismo, h.tipo_organismo, h.id from public.historico_requerimientos h"

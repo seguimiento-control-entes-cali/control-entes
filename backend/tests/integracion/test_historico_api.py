@@ -430,8 +430,14 @@ async def test_radicados_con_los_cierres_de_la_app_y_recortados_por_dependencia(
         r = await e.cliente.get(f"{API}/radicados", headers=e.h(clave))
         assert r.status_code == 200, r.text
         cuerpo = r.json()
-        assert [(f["v"], f["rad"], f["org"]) for f in cuerpo["filas"]] == [tuple(f) for f in filas_bd]
-        assert [f["i"] for f in cuerpo["filas"]] == list(range(len(filas_bd)))
+        # Las del Excel, en su orden; al final, lo registrado a mano en la app (fallas 11 y 12: regApp)
+        del_excel = [f for f in cuerpo["filas"] if not f["regApp"]]
+        assert [(f["v"], f["rad"], f["org"]) for f in del_excel] == [tuple(f) for f in filas_bd]
+        assert [f["i"] for f in cuerpo["filas"]] == list(range(len(cuerpo["filas"])))
+        assert cuerpo["filas"][: len(filas_bd)] == del_excel
+        manuales = await e.admin.fetch("select radicado from public.requerimientos where hist_key is null order by id")
+        assert [f["orfE"] for f in cuerpo["filas"] if f["regApp"]] == [m["radicado"] for m in manuales]
+        assert cuerpo["hoy"] == str(await e.admin.fetchval("select public.hoy_colombia()"))
         por_rad = {f["rad"]: f for f in cuerpo["filas"]}
         assert {k: por_rad["C-1"][k] for k in ("opo", "resp", "fresp", "orfR", "ret", "tiem", "cerradaApp")} == {
             "opo": 0,
@@ -801,7 +807,17 @@ async def test_x100_sin_filas_visibles_la_lista_armada_es_vacia(entorno: Entorno
     await e.admin.execute("delete from public.historico_requerimientos")
     r = await e.cliente.get(f"{API}/radicados", headers=e.h("admin"))
     assert r.status_code == 200, r.text
-    assert r.json() == {"filas": [], "corte": ""}
+    assert await _solo_lo_de_la_app(e, r.json())
+
+
+async def _solo_lo_de_la_app(e: Entorno, cuerpo: dict[str, Any]) -> bool:
+    """Sin filas del Excel quedan solo los requerimientos registrados a mano en la app (fallas 11 y 12), sin corte."""
+    manuales = await e.admin.fetch("select radicado from public.requerimientos where hist_key is null order by id")
+    assert manuales  # la plantilla trae requerimientos ficticios registrados en la app
+    assert [(f["orfE"], f["regApp"]) for f in cuerpo["filas"]] == [(m["radicado"], True) for m in manuales]
+    assert cuerpo["corte"] == ""
+    assert cuerpo["hoy"] == str(await e.admin.fetchval("select public.hoy_colombia()"))
+    return True
 
 
 async def test_x100_si_hay_asunto_que_ocultar_se_usa_el_camino_fila_por_fila(
@@ -1044,12 +1060,15 @@ async def test_partes_unir_las_paginas_y_las_vigencias_da_la_lista_completa_byte
     await _cargar_vigencias_intercaladas(e)
     for clave in ROLES_PARTES:
         completa = await _pedir(e, clave)
-        filas = _filas_crudas(completa)
+        todas = _filas_crudas(completa)
         corte = json.loads(completa)["corte"]
+        assert [i for i, _, _ in todas] == list(range(len(todas)))
+        # Las partes traen solo las filas del Excel; lo registrado en la app va al final y solo en la lista completa
+        filas = [f for f in todas if not json.loads(f[2])["regApp"]]
         assert filas, clave
-        assert [i for i, _, _ in filas] == list(range(len(filas)))
+        assert todas[: len(filas)] == filas, clave
         # Por páginas: unir el texto de las filas de cada página con «,» da EXACTAMENTE el de la lista completa
-        texto_filas = completa[len(b'{"filas":[') : completa.rindex(b'],"corte":')]
+        texto_filas = ",".join(f for _, _, f in filas).encode("utf-8")
         for limite in (1, 2, 7, len(filas) - 1, len(filas), len(filas) + 1):
             if limite < 1:
                 continue
@@ -1089,8 +1108,10 @@ async def test_partes_los_dos_caminos_dan_los_mismos_bytes_por_rol(
     monkeypatch.setattr(enmascarado.PoliticaAsunto, "entrega_completo", lambda *_: False)
     for (clave, n), rapida in rapidas.items():
         assert rapida == await _pedir(e, clave, **pedidos[n]), (clave, pedidos[n])
-    assert rapidas[("admin", 4)] == b'{"filas":[],"corte":""}'
-    assert rapidas[("admin", 5)] == b'{"filas":[],"corte":""}'
+    hoy = str(await e.admin.fetchval("select public.hoy_colombia()"))
+    vacia = b'{"filas":[],"corte":"","hoy":"' + hoy.encode() + b'"}'
+    assert rapidas[("admin", 4)] == vacia
+    assert rapidas[("admin", 5)] == vacia
 
 
 async def test_partes_un_rol_no_ve_mas_filas_que_en_su_lista_completa(entorno: Entorno) -> None:
@@ -1163,7 +1184,7 @@ async def test_condicional_cualquier_cambio_en_la_base_se_ve_en_la_siguiente_lec
         assert (await _condicional(e, "admin", r.headers["etag"])).status_code == 304, cambio
         vistas.add(r.headers["etag"])
         antes = r
-    assert antes.json() == {"filas": [], "corte": ""}
+    assert await _solo_lo_de_la_app(e, antes.json())
 
 
 async def test_validador_242_otra_dependencia_otro_rol_aal1_o_cuenta_inactiva_nunca_reciben_304(
@@ -1216,4 +1237,4 @@ async def test_validador_242_mismo_id_reescrito_bloqueos_y_vacuum(entorno: Entor
     despues = await _condicional(e, "admin", etiqueta)
     assert despues.status_code == 200
     assert [f["i"] for f in despues.json()["filas"]] == [f["i"] for f in antes.json()["filas"]]
-    assert {f["asu"] for f in despues.json()["filas"]} == {"restaurado"}
+    assert {f["asu"] for f in despues.json()["filas"] if not f["regApp"]} == {"restaurado"}

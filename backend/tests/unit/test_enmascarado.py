@@ -256,7 +256,9 @@ def test_las_tres_rutas_con_celular_aplican_la_decision_c0(
 
 def _radicado(asu: str | None) -> RadicadoHistorico:
     campos: dict[str, Any] = dict.fromkeys(RadicadoHistorico.__dataclass_fields__)
-    campos.update(i=1, v=2026, ente="Ente", org="Dep A", niv="Secretaría", asu=asu, resp=1, opo=0, cerradaApp=False)
+    campos.update(
+        i=1, v=2026, ente="Ente", org="Dep A", niv="Secretaría", asu=asu, resp=1, opo=0, cerradaApp=False, regApp=False
+    )
     return RadicadoHistorico(**campos)
 
 
