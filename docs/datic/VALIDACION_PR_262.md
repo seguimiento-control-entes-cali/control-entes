@@ -73,3 +73,22 @@ Ver la sección 6 (se completa tras correr Prettier 3.10.3 y leer las comprobaci
 fallaban en main** (`git show origin/main:<archivo>` revisado con la misma versión y `.prettierrc.json`); no se reformatearon
 para no mezclar cambios. Este informe se formateó con Prettier 3.10.3. GitHub no revisa `docs/`: `formato:revisar` solo mira
 `src/**/*.{js,css}` (`package.json:17`).
+
+## 7. Comprobaciones de GitHub
+
+Commit `6f100ae` (unión con main `ac49629` y correcciones de este validador): 16 comprobaciones, todas `success` o
+`skipped` (leídas con la API de GitHub el 26-dic-2026; entre ellas `pruebas`, `frontend (UTC)`, `frontend (America/Bogota)`
+y `backend-puerta`). Este apartado va en un commit posterior que solo toca este informe.
+
+## 8. Fuera de este PR (ya estaban así en main; no se cambiaron)
+
+Frases viejas sobre la recuperación en otro servidor, que contradicen L-05 tras el PR #258:
+`docs/datic/ANEXO_EVIDENCIAS.md:1244`, `docs/datic/demo/PREGUNTAS_PREVISTAS_DATIC.md:99`, `docs/presentacion/CHULETA.md:43`
+(además dice «Sin CSP» y «sin prueba de carga») y `docs/presentacion/FRASES_DE_APOYO.md:87`. Conviene ponerlos al día en un
+PR aparte de documentos.
+
+## 9. Listo para unir
+
+Sí, cuando el último commit de la rama termine en verde en GitHub. Siguen por verificar (anotado en los documentos, no
+bloquea la unión): la lectura posterior del 61 en las dos bases, la copia de las 11 p. m. con `pm_motivos` en prueba y en
+producción, la versión y la huella de la función `respaldo` en producción, y el paso 5 del 60 en la 3.0.
