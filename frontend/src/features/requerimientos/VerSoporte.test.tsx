@@ -56,7 +56,14 @@ function montar(urlSoporte: () => Promise<string>) {
     <QueryClientProvider client={new QueryClient()}>
       <ContextoDatos.Provider value={datos}>
         <ProveedorAvisos>
-          <Detalle r={r} cierra={false} demo={false} alCerrar={() => {}} registrar={() => {}} perfil={perfil} />
+          <Detalle
+            r={r}
+            cierra={false}
+            demo={false}
+            alCerrar={() => {}}
+            registrar={() => {}}
+            perfil={perfil}
+          />
         </ProveedorAvisos>
       </ContextoDatos.Provider>
     </QueryClientProvider>
