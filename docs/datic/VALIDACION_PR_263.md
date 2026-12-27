@@ -77,4 +77,8 @@ Cada una se aplicó sola, se corrió la prueba del área y se devolvió el archi
 
 ## 6. GitHub después de las correcciones
 
-Por verificar al terminar las comprobaciones del commit del validador (lo informa el coordinador antes de unir).
+Commit del validador 815782a (pruebas nuevas e informe). Al subirlo, el PR quedó en conflicto con main b354163 (#262,
+solo documentos) en `REGISTRO_AGENTES.md`: resuelto en d82f4d1 conservando las cuatro filas. En d82f4d1: 16
+comprobaciones, 13 en verde (pruebas, frontend UTC y Bogotá, backend-puerta, gitleaks, npm audit x2, pip-audit, Trivy,
+cambios) y 3 omitidas por diseño; `mergeable_state` clean. Este informe se completó en un commit posterior que solo
+toca este archivo.
