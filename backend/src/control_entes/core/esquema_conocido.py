@@ -404,6 +404,10 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
     ),
     "requerimientos": (
         "asunto",
+        "correccion_motivo",
+        "corregido_at",
+        "corregido_por",
+        "corregido_por_email",
         "created_at",
         "created_by",
         "dependencia_id",

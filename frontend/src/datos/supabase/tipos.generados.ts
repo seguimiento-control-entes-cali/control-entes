@@ -1263,6 +1263,10 @@ export interface Database {
           created_by: string | null;
           created_at: string;
           hist_key: string | null;
+          correccion_motivo: string | null;
+          corregido_por: string | null;
+          corregido_por_email: string | null;
+          corregido_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1282,6 +1286,10 @@ export interface Database {
           created_by?: string | null;
           created_at?: string;
           hist_key?: string | null;
+          correccion_motivo?: string | null;
+          corregido_por?: string | null;
+          corregido_por_email?: string | null;
+          corregido_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1301,6 +1309,10 @@ export interface Database {
           created_by?: string | null;
           created_at?: string;
           hist_key?: string | null;
+          correccion_motivo?: string | null;
+          corregido_por?: string | null;
+          corregido_por_email?: string | null;
+          corregido_at?: string | null;
         };
         Relationships: [];
       };
@@ -1414,6 +1426,19 @@ export interface Database {
           p_hash: string;
         };
         Returns: Database['public']['Tables']['requerimientos']['Row'];
+      };
+      corregir_requerimiento: {
+        Args: {
+          p_id: string;
+          p_radicado: string;
+          p_ente_id: number;
+          p_dependencia_id: number;
+          p_asunto: string;
+          p_fecha_radicacion: string;
+          p_fecha_limite: string;
+          p_motivo: string;
+        };
+        Returns: undefined;
       };
       current_dep: {
         Args: Record<PropertyKey, never>;
