@@ -7,7 +7,9 @@
 // dirección). Los navegadores solo dejan abrir una pestaña poco después del clic (Chrome y Edge unos 5 s; Safari de
 // iPhone casi nada), así que la pestaña se abre EN EL MISMO CLIC, vacía, y se le pone la dirección cuando llega. Si el
 // enlace falla, la pestaña vacía se cierra. Si el navegador no dio la pestaña, se intenta como antes (como la 2.x).
+// La lógica vive en shared/lib/pestana.ts y la usa también «Ver soporte» de Requerimientos.
 import { useState } from 'react';
+import { abrirEnlaceEnPestana } from '../../shared/lib';
 import { Icono, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 
@@ -18,14 +20,9 @@ export function BotonVerPdf({ path, titulo }: { path: string; titulo?: string })
   const ver = async () => {
     if (ocupado) return;
     setOcupado(true);
-    const pestana = window.open('', '_blank');
-    if (pestana) pestana.opener = null;
     try {
-      const url = await requerimientos.urlSoporte(path);
-      if (pestana && !pestana.closed) pestana.location.href = url;
-      else window.open(url, '_blank', 'noopener');
+      await abrirEnlaceEnPestana(() => requerimientos.urlSoporte(path));
     } catch (e) {
-      pestana?.close();
       avisar((e as Error).message, 'error');
     } finally {
       setOcupado(false);

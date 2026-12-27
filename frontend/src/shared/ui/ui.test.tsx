@@ -179,3 +179,49 @@ describe('Modal: ¿Salir sin guardar? (falla 7 de la revisión por roles del 20-
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Modal: el cursor va a la primera casilla solo al abrir (arreglos del 26-dic-2026)', () => {
+  // La pantalla de atrás se redibuja (p. ej., llega una consulta) y le pasa a la ventana un alCerrar nuevo
+  function Pantalla({ abierta }: { abierta: boolean }) {
+    const [, setVuelta] = useState(0);
+    return (
+      <>
+        <button type="button" onClick={() => setVuelta(v => v + 1)}>
+          Redibujar
+        </button>
+        <Modal abierto={abierta} titulo="Nuevo requerimiento" alCerrar={() => setVuelta(v => v + 1)}>
+          <label htmlFor="rad">Radicado</label>
+          <input id="rad" defaultValue="" />
+          <label htmlFor="asu">Asunto</label>
+          <textarea id="asu" defaultValue="" />
+        </Modal>
+      </>
+    );
+  }
+
+  it('al abrir, el cursor queda en la primera casilla', () => {
+    const { rerender } = render(<Pantalla abierta={false} />);
+    rerender(<Pantalla abierta />);
+    expect(document.activeElement).toBe(screen.getByLabelText('Radicado'));
+  });
+
+  it('si la pantalla de atrás se redibuja, el cursor se queda donde la persona escribe', () => {
+    render(<Pantalla abierta />);
+    const asunto = screen.getByLabelText('Asunto');
+    asunto.focus();
+    fireEvent.change(asunto, { target: { value: 'A medio escribir' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Redibujar', hidden: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Redibujar', hidden: true }));
+    expect(document.activeElement).toBe(asunto);
+  });
+
+  it('al mostrar «¿Salir sin guardar?» el cursor no salta a la primera casilla', () => {
+    render(<Pantalla abierta />);
+    const asunto = screen.getByLabelText('Asunto');
+    asunto.focus();
+    fireEvent.change(asunto, { target: { value: 'A medio escribir' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByText('¿Salir sin guardar?')).toBeTruthy();
+    expect(document.activeElement).toBe(asunto);
+  });
+});
