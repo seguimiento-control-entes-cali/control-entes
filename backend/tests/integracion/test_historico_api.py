@@ -274,6 +274,23 @@ async def test_el_admin_carga_una_vigencia_siembra_retira_y_todo_queda_registrad
     assert (await verificar_cadena_como_admin(e.admin, admin_id))["ok"] is True
 
 
+async def test_script64_la_carga_no_siembra_otra_vez_un_radicado_registrado_en_la_app(entorno: Entorno) -> None:
+    """Script 64 (hallazgo del validador del PR #265): 2026EE00000101 está registrado a mano en la app
+    (preparar_bd.py, requerimientos sin hist_key). Si el Excel lo trae abierto (con espacios y en minúscula),
+    la carga NO siembra otra fila; el otro abierto sí entra."""
+    e = entorno
+    abierto = {"oportunidad": ABIERTO, "respondio": "No", "fecha_respuesta": None, "dias_habiles_responder": None}
+    filas = [_fila(e.nombre_a, "2026 ee00000101", **abierto), _fila(e.nombre_b, "R-64", **abierto)]
+    r = await e.cliente.post(f"{API}/cargas", headers=e.h("admin"), json=_carga(filas))
+    assert r.status_code == 200, r.text
+    assert r.json()["abiertos_nuevos"] == 1
+    sembrados = await e.admin.fetch(
+        "select hist_key from public.requerimientos where hist_key is not null order by hist_key"
+    )
+    assert [f["hist_key"] for f in sembrados] == [f"{VIG}||R-64|{e.nombre_b}"]
+    assert await e.admin.fetchval("select count(*) from public.requerimientos where radicado = '2026EE00000101'") == 1
+
+
 # --- Carga fallida: nada cambia ----------
 
 
