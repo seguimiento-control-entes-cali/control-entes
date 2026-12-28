@@ -1241,7 +1241,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - L-02 · Hasta el 7-dic-2026, cualquier cuenta activa leía y listaba todos los PDF del depósito soportes… → `supabase/01_schema.sql:393-394`; `supabase/46_soportes_por_dependencia.sql:1-31`
 - L-03 · Producción en el plan gratuito de Supabase: sin acuerdo de servicio, sin copias del proveedor y con… → `.github/workflows/mantener-activo.yml:20-21`
 - L-04 · Ley 1581 incompleta para operar: el aviso de privacidad está construido en la 3.0, sin revisión de… → `docs/LEY_1581_README.md:171-177`
-- L-05 · Restauración en otro servidor nunca probada, RTO y simulacro no acordados. La última restauración real… → `docs/RESPALDOS.md:63-66`; `scripts/restaurar-respaldo.mjs:11`
+- L-05 · Recuperación en otro servidor ensayada solo dentro de GitHub Actions, con datos ficticios (13 de 13 comprobaciones en cada caso, 12-13 s de máquina); falta un servidor real, el RTO y el simulacro con personas… → `docs/backend/ENSAYO_RECUPERACION.md:48-91, 105-110`; `.github/workflows/ensayo-recuperacion.yml:1-8`; `tests/recuperacion/ensayo.mjs`; `docs/RESPALDOS.md:63-66`
 - L-06 · El depósito plantillas (hojas membretadas de cada dependencia) no tiene respaldo: no está en la copia… → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
 
 **3. Prioridad alta**

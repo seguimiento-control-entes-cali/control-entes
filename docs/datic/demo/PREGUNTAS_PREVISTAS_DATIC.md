@@ -74,11 +74,17 @@ prueba, y consultas de verificación, siempre con mi autorización. Las contrase
 
 **7. ¿Quién paga el servidor de preproducción (Render)?**
 
-«Lo pago yo, unos 7 dólares al mes, mientras DATIC decide dónde se instala. Tiene datos ficticios y se conecta a la base
-de prueba; la aplicación de los usuarios todavía no lo usa.»
+«Lo pago yo, unos 7 dólares al mes por servidor, mientras DATIC decide dónde se instala. Hay dos: uno de ensayos, con la
+base de prueba y datos ficticios, y el real, `control-entes-backend`, con la base de los usuarios. La aplicación ya está
+conectada al real: hoy pasan por él solo las lecturas de directorio, histórico, auditoría, actividad, cruces y catálogos;
+lo que se guarda sigue directo a la base, y los demás grupos se encienden uno por día hábil. Si el servidor falla, la
+aplicación vuelve sola a la base y se sigue trabajando.»
 
-> Fuente: CLAUDE.md:432-440 (plan Starter, 7 USD/mes, tarjeta de Erika; variables de control-entes-prueba; la 3.0 no
-> apunta a él).
+> Fuente: CLAUDE.md:432-440 (plan Starter, 7 USD/mes, tarjeta de Erika); `docs/backend/GUIA_CONEXION_PASO_A_PASO.md:95`
+> (servicio Starter nuevo para la base real), `:101-103` y `:365` (pasar el de ensayos a gratuito: por hacer), `:344`
+> (grupo 1 `lectura:solo_lectura`); `configuracion.json:5` (`backendUrl`); GET
+> `https://control-entes-backend.onrender.com/api/v1/interruptor` el 28-dic-2026 → `{"grupos":{"lectura":"solo_lectura"}}`;
+> `frontend/src/datos/api/interruptor.ts:4-5, 29-34` y `frontend/src/datos/api/combinar.ts:1-9` (vuelta sola a Supabase).
 
 **8. ¿Qué impide que alguien se salte las reglas de `main`?**
 
@@ -92,11 +98,13 @@ exige revisión humana; lo dejamos así mientras trabajan los agentes y lo cerra
 
 «Hay una copia completa diaria y se guardan las últimas catorce, más una copia externa semanal y cifrada. Restaurar ya lo
 probamos en el proyecto de prueba, con las huellas de los datos iguales antes y después. En otro servidor, fuera de
-Supabase, todavía no se ha probado.»
+Supabase, hay un ensayo automático en GitHub Actions: con datos ficticios hace la copia, borra el servidor y lo recupera en
+otro vacío, con datos, archivos, ingreso de los cinco roles y auditoría íntegra; pasa las 13 comprobaciones en unos 13
+segundos de máquina. Falta repetirlo en un servidor real y acordar con DATIC el tiempo de recuperación.»
 
 > Fuente: CLAUDE.md:63-67 (14 copias; externa semanal); `docs/datic/GOBIERNO_Y_OPERACION.md:28` (copia externa cifrada,
-> 90 días); CLAUDE.md:604-608 (restauración en prueba, 7-nov-2026); `docs/datic/RESUMEN_EJECUTIVO.md:54` (en otro servidor,
-> nunca probada).
+> 90 días); CLAUDE.md:604-608 (restauración en prueba, 7-nov-2026); `docs/backend/ENSAYO_RECUPERACION.md` §3 y §5 (ensayo
+> en otro servidor dentro de GitHub Actions: 13 de 13, 12-13 s de máquina; no es el RTO); `.github/workflows/ensayo-recuperacion.yml`.
 
 **10. ¿Está integrada con ORFEO?**
 
