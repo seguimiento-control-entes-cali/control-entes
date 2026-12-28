@@ -182,6 +182,28 @@ if (MODO === 'antes') {
   eq([fotos.con64.entes, fotos.con64.deps], [fotos.sin64.entes, fotos.sin64.deps], 'crea los mismos entes y dependencias');
 }
 
+/* ---- 2b. Rendimiento (validador del PR #268): la comparación con los registrados en la app se resuelve con tabla hash,
+   no fila por fila. Con «a.k in (orfeo, radicado)» PostgreSQL solo puede hacer un Nested Loop Anti Join: con 36.510 filas
+   del histórico y 300 de la app la siembra pasó de ~17 s a ~144 s en PGlite. Se mira el plan (no el tiempo, que varía) con
+   los bucles anidados desactivados: si la consulta admite hash, no queda ningún «Nested Loop Anti Join». ---- */
+{
+  const d = await nuevaBase(false);
+  for (const x of EN_APP) await registrarEnApp(d, x);
+  await cargarHistoricoDirecto(d);
+  const src = (await d.query(`select prosrc from pg_proc where oid = '${FIRMA}'::regprocedure`)).rows[0].prosrc;
+  const consulta = src
+    .slice(src.indexOf('with en_app as'), src.indexOf('on conflict do nothing;\n  get diagnostics'))
+    .replace(/insert into public\.requerimientos[\s\S]*?\)\s*select/, 'select');
+  await d.exec('begin');
+  await d.exec('set local enable_nestloop = off');
+  const plan = (await d.query('explain ' + consulta)).rows.map(r => r['QUERY PLAN']).join('\n');
+  await d.exec('rollback');
+  eq(/Nested Loop Anti Join/.test(plan), false, 'la comparación con los registrados en la app no es un bucle anidado');
+  eq((plan.match(/Hash Cond: \(upper\(regexp_replace\(COALESCE\(h\.(orfeo_entrada|radicacion_ente)/g) ?? []).length, 2,
+    'el ORFEO de entrada y el radicado del ente se comparan cada uno con tabla hash');
+  await d.close();
+}
+
 /* ---- 3. Solo el Super administrador siembra (igual que antes) ---- */
 {
   const d = await nuevaBase(false);

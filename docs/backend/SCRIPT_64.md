@@ -49,7 +49,7 @@ Huella = md5 del código sin comentarios ni espacios (como el 58):
 | Versión | Huella normalizada | md5(prosrc) |
 |---|---|---|
 | Script 22 (vigente hoy) | `85880bb460d82f457cbc38125d83c01f` | `446824683ec4fdda1678e334baca06cd` |
-| Script 64 | `a404dc676a725af4d6880e8a18af9a90` | `5764d26bbab01073d20e95bee0891669` |
+| Script 64 | `bbb176fa41a7bc16d332c302265125fc` | `a7e1eeb77f249ec56bf28bec333d1692` |
 
 Si la función no es ninguna de las dos, el 64 (y su reversa) se detiene sin cambiar nada. Una sola transacción; se puede
 repetir. Sin las palabras que el conector de Supabase rechaza. Verificación final: 5 columnas en `true`.

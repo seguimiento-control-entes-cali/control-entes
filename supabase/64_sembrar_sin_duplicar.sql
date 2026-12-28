@@ -38,7 +38,7 @@ begin
   if v_huella is null then
     raise exception 'No existe public.sembrar_desde_historico: ejecute antes los scripts 12 y 22. No se cambió nada.';
   end if;
-  if v_huella not in ('85880bb460d82f457cbc38125d83c01f', 'a404dc676a725af4d6880e8a18af9a90') then
+  if v_huella not in ('85880bb460d82f457cbc38125d83c01f', 'bbb176fa41a7bc16d332c302265125fc') then
     raise exception 'public.sembrar_desde_historico no es la del script 22 ni la del 64 (huella %). No se cambió nada.', v_huella;
   end if;
   if to_regprocedure('public.hoy_colombia()') is null then
@@ -93,10 +93,14 @@ begin
   join public.dependencias d on d.nombre = h.organismo
   where h.oportunidad in ('Sin respuesta (vencida)', 'Pendiente en término')
     and not exists (select 1 from public.requerimientos r where r.hist_key = k.hist_key)
+    -- Dos comparaciones de igualdad por separado (no «in (a, b)»): así PostgreSQL las resuelve con una tabla hash y la
+    -- siembra no crece como histórico × registrados en la app (validador del PR #268)
     and not exists (
       select 1 from en_app a
-       where a.k in (upper(regexp_replace(coalesce(h.orfeo_entrada, ''), '[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', '', 'g')),
-                     upper(regexp_replace(coalesce(h.radicacion_ente, ''), '[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', '', 'g'))))
+       where a.k = upper(regexp_replace(coalesce(h.orfeo_entrada, ''), '[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', '', 'g')))
+    and not exists (
+      select 1 from en_app a
+       where a.k = upper(regexp_replace(coalesce(h.radicacion_ente, ''), '[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', '', 'g')))
   on conflict do nothing;
   get diagnostics v_n = row_count;
   return v_n;
@@ -108,7 +112,7 @@ commit;
 
 -- Verificación (solo lectura): todas las columnas deben dar true.
 select
-  (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) = 'a404dc676a725af4d6880e8a18af9a90'
+  (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) = 'bbb176fa41a7bc16d332c302265125fc'
           and prosecdef and proconfig = array['search_path=public'] and prorettype = 'integer'::regtype
      from pg_proc where oid = 'public.sembrar_desde_historico()'::regprocedure)            as funcion_del_64,
   (select position('with en_app as' in prosrc) > 0 and prosrc not ilike '%current_date%'

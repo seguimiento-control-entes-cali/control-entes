@@ -15,7 +15,7 @@
 select
   (select case md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
             when '85880bb460d82f457cbc38125d83c01f' then 'antes del 64'
-            when 'a404dc676a725af4d6880e8a18af9a90' then 'con el 64'
+            when 'bbb176fa41a7bc16d332c302265125fc' then 'con el 64'
             else 'DESCONOCIDA' end
      from pg_proc where oid = to_regprocedure('public.sembrar_desde_historico()'))                    as estado_funcion,
   (select prosecdef from pg_proc where oid = to_regprocedure('public.sembrar_desde_historico()'))     as seguridad_definidor,

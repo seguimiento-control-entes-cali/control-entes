@@ -3792,7 +3792,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "5764d26bbab01073d20e95bee0891669",
+      "md5": "a7e1eeb77f249ec56bf28bec333d1692",
       "nombre": "sembrar_desde_historico",
       "devuelve": "integer",
       "argumentos": "",

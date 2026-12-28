@@ -16,7 +16,7 @@ begin
   if v_huella is null then
     raise exception 'No existe public.sembrar_desde_historico: ejecute antes los scripts 12 y 22. No se cambió nada.';
   end if;
-  if v_huella not in ('85880bb460d82f457cbc38125d83c01f', 'a404dc676a725af4d6880e8a18af9a90') then
+  if v_huella not in ('85880bb460d82f457cbc38125d83c01f', 'bbb176fa41a7bc16d332c302265125fc') then
     raise exception 'public.sembrar_desde_historico no es la del script 22 ni la del 64 (huella %). No se cambió nada.', v_huella;
   end if;
   if to_regprocedure('public.hoy_colombia()') is null then
