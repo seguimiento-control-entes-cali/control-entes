@@ -243,9 +243,15 @@ def clave_organismo(s: str | None) -> str:
     return _ESPACIOS.sub(" ", t).strip()
 
 
+# Los MISMOS espacios que ``\s`` de JavaScript (``radicadoComparable`` usa ``/\s+/g``). ``\s`` de Python no es igual:
+# incluye \x1c-\x1f y \x85, y no incluye \ufeff (marca de orden de bytes); con él, un radicado con esos caracteres
+# se unía distinto en la 3.0 y en el backend (validador del PR #265).
+_ESPACIOS_JS: Final = re.compile("[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+")
+
+
 def radicado_comparable(s: str | None) -> str:
-    """``radicadoComparable`` de la 3.0: sin espacios y en mayúsculas."""
-    return _ESPACIOS.sub("", s or "").upper()
+    """``radicadoComparable`` de la 3.0: sin espacios (los de JavaScript, ``_ESPACIOS_JS``) y en mayúsculas."""
+    return _ESPACIOS_JS.sub("", s or "").upper()
 
 
 def al_dia_de_hoy(r: RadicadoHistorico, hoy: str) -> RadicadoHistorico:

@@ -191,6 +191,27 @@ async def test_los_dos_caminos_dan_la_misma_parte(parte: Parte) -> None:
     assert lenta.hoy == HOY
 
 
+@pytest.mark.parametrize(
+    "parte",
+    [Parte(None, 0, 1000), Parte(2026, 0, 1000), Parte(None, 999, 5)],
+    ids=str,
+)
+async def test_con_registrados_en_la_app_los_dos_caminos_dan_la_misma_parte(parte: Parte) -> None:
+    """Validador del PR #265: con lo registrado en la app, ``recortar`` (camino fila por fila, roles con asunto oculto)
+    tampoco debe traer esas filas en una parte: si las trajera, un secretario y un administrador verían partes
+    distintas de la misma lista (la parte armada «en la base» nunca las trae, ``con_manuales=False``)."""
+    manuales = [
+        RequerimientoManual(
+            "2026EE000901", 2026, "Ente", "Dep A", "Asunto", "2026-11-02", "2026-11-23", "abierto", None, None
+        ),
+    ]
+    repo = _RepositorioEnMemoria(_filas(), _cierres(), DatosApp(manuales, HOY))
+    lenta = await casos.radicados_parte(repo, parte)
+    rapida = json.loads(await casos.radicados_json_parte(repo, parte))
+    assert not any(r.regApp for r in lenta.filas)
+    assert rapida == {"filas": [_dict(r) for r in lenta.filas], "corte": lenta.corte, "hoy": lenta.hoy}
+
+
 def _dict(r: RadicadoHistorico) -> dict[str, Any]:
     return {k: getattr(r, k) for k in r.__dataclass_fields__}
 
