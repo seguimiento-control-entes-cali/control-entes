@@ -244,6 +244,29 @@ def validar_correccion(c: Correccion, antes: DatosParaCorregir) -> str | None:
     return None
 
 
+# Reabrir un requerimiento cerrado por error (script 63; decisión de Erika del 27-dic-2026): mismos límites del motivo
+# que la base (``reabrir_requerimiento``) y la 3.0 (``validarReapertura``, frontend/src/dominio/requerimientos.ts).
+MENSAJE_MOTIVO_REAPERTURA: Final = "Escriba el motivo de la reapertura (mínimo 10 caracteres)."
+MENSAJE_MOTIVO_REAPERTURA_LARGO: Final = "El motivo de la reapertura admite hasta 1000 caracteres."
+MENSAJE_NO_CERRADO: Final = "Este requerimiento no está cerrado: no hay nada que reabrir."
+
+
+def validar_motivo_reapertura(motivo: str) -> str | None:
+    """La primera revisión de ``validarReapertura`` de la 3.0 (mismo texto): el motivo, sin contar los espacios de los
+    lados, de 10 a 1000 caracteres. Va ANTES de leer el requerimiento, en el orden de la base (script 63)."""
+    m = motivo.strip()
+    if len(m) < MOTIVO_MINIMO:
+        return MENSAJE_MOTIVO_REAPERTURA
+    if len(m) > MOTIVO_MAXIMO:
+        return MENSAJE_MOTIVO_REAPERTURA_LARGO
+    return None
+
+
+def validar_reapertura(motivo: str, estado: str) -> str | None:
+    """``validarReapertura`` de la 3.0 (mismo orden y textos): el motivo y que el requerimiento esté cerrado."""
+    return validar_motivo_reapertura(motivo) or (None if estado == "cerrado" else MENSAJE_NO_CERRADO)
+
+
 class RepositorioRequerimientos(Protocol):
     async def lista(self, vigencia: int) -> list[Requerimiento]: ...
 
@@ -264,6 +287,14 @@ class RepositorioRequerimientos(Protocol):
 
     async def corregir(self, requerimiento_id: str, correccion: Correccion) -> None:
         """``corregir_requerimiento`` (script 62). Si la base lo rechaza, lanza un error de negocio."""
+        ...
+
+    async def estado_actual(self, requerimiento_id: str) -> str | None:
+        """El estado del requerimiento si la cuenta lo ve (``req_read``); ``None`` si no."""
+        ...
+
+    async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
+        """``reabrir_requerimiento`` (script 63). Si la base lo rechaza, lanza un error de negocio."""
         ...
 
 

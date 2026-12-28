@@ -152,6 +152,7 @@ FUNCIONES_PUBLIC: Final = frozenset(
         "cerrar_requerimiento",
         "escalar_requerimiento",
         "corregir_requerimiento",
+        "reabrir_requerimiento",
         "verificar_cadena_auditoria",
         "cargar_historico",
         "sembrar_desde_historico",

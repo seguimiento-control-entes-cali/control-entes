@@ -5,11 +5,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatoCorto } from '../../dominio/fechas';
-import {
-  MOTIVO_REAPERTURA,
-  validarReapertura,
-  type RequerimientoVivo
-} from '../../dominio/requerimientos';
+import { MOTIVO_REAPERTURA, validarReapertura, type RequerimientoVivo } from '../../dominio/requerimientos';
 import { Icono, Modal, useAvisos } from '../../shared/ui';
 import { useDatos } from '../sesion/contexto';
 
@@ -61,12 +57,12 @@ export function ReabrirRequerimiento({
       }
     >
       <div className="hint" style={{ marginBottom: 10 }}>
-        Solo para un requerimiento que se cerró por error. Al reabrirlo vuelve a quedar abierto y sin respuesta:
-        se quitan el radicado ORFEO de salida
+        Solo para un requerimiento que se cerró por error. Al reabrirlo vuelve a quedar abierto y sin
+        respuesta: se quitan el radicado ORFEO de salida
         {r.orfeo_salida ? ' (' + r.orfeo_salida + ')' : ''}, la fecha de envío
-        {r.fecha_cierre ? ' (' + formatoCorto(r.fecha_cierre) + ')' : ''} y el PDF de soporte. El PDF no se borra:
-        queda guardado y la auditoría conserva todos los datos del cierre. Después se puede registrar la
-        respuesta correcta con un PDF nuevo.
+        {r.fecha_cierre ? ' (' + formatoCorto(r.fecha_cierre) + ')' : ''} y el PDF de soporte. El PDF no se
+        borra: queda guardado y la auditoría conserva todos los datos del cierre. Después se puede registrar
+        la respuesta correcta con un PDF nuevo.
       </div>
       <div className="field">
         <label htmlFor="raMot">Motivo de la reapertura (obligatorio)</label>
@@ -78,8 +74,8 @@ export function ReabrirRequerimiento({
           onChange={e => setMotivo(e.target.value)}
         />
         <div className="hint">
-          Mínimo {MOTIVO_REAPERTURA.minimo} caracteres. Queda en la auditoría con quién reabrió y los datos del
-          cierre anterior.
+          Mínimo {MOTIVO_REAPERTURA.minimo} caracteres. Queda en la auditoría con quién reabrió y los datos
+          del cierre anterior.
         </div>
       </div>
       {error && (

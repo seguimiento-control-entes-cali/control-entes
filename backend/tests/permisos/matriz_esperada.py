@@ -542,6 +542,16 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
             "motivo": "Motivo ficticio de la matriz",
         },
     ),
+    # Script 63: «Reabrir» es solo del Super administrador; el requerimiento no existe → 404 sin cambiar nada.
+    FilaMatriz(
+        "POST",
+        "/api/v1/requerimientos/{requerimiento_id}/reapertura",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(404, SOLO_ADMIN),
+        peticion=f"/api/v1/requerimientos/{UUID_INEXISTENTE}/reapertura",
+        json={"motivo": "Motivo ficticio de la matriz"},
+    ),
     FilaMatriz(
         "POST",
         "/api/v1/requerimientos/soportes/enlace",

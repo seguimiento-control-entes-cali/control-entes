@@ -258,7 +258,8 @@ export const MOTIVO_REAPERTURA = { minimo: 10, maximo: 1000 } as const;
  */
 export function validarReapertura(motivo: string, antes: Pick<Requerimiento, 'estado'>): string | null {
   const m = motivo.trim();
-  if (m.length < MOTIVO_REAPERTURA.minimo) return 'Escriba el motivo de la reapertura (mínimo 10 caracteres).';
+  if (m.length < MOTIVO_REAPERTURA.minimo)
+    return 'Escriba el motivo de la reapertura (mínimo 10 caracteres).';
   if (m.length > MOTIVO_REAPERTURA.maximo) return 'El motivo de la reapertura admite hasta 1000 caracteres.';
   if (antes.estado !== 'cerrado') return 'Este requerimiento no está cerrado: no hay nada que reabrir.';
   return null;

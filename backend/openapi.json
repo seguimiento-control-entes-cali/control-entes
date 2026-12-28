@@ -5731,6 +5731,22 @@
         "title": "RadicadosRespuesta",
         "type": "object"
       },
+      "ReaperturaEntrada": {
+        "additionalProperties": false,
+        "description": "Cuerpo de ``reabrir`` (script 63): solo el motivo. Campos desconocidos → 422.",
+        "properties": {
+          "motivo": {
+            "maxLength": 1200,
+            "title": "Motivo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo"
+        ],
+        "title": "ReaperturaEntrada",
+        "type": "object"
+      },
       "RequerimientoCreado": {
         "properties": {
           "id": {
@@ -11211,6 +11227,68 @@
           }
         ],
         "summary": "Registra un escalamiento (admin, alcalde, control interno, enlace)",
+        "tags": [
+          "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/requerimientos/{requerimiento_id}/reapertura": {
+      "post": {
+        "operationId": "reabrir_api_v1_requerimientos__requerimiento_id__reapertura_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requerimiento_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Requerimiento Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReaperturaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "413": {
+            "$ref": "#/components/responses/DemasiadoGrande"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reabre un requerimiento cerrado por error, con motivo (solo Super administrador; script 63)",
         "tags": [
           "requerimientos"
         ]

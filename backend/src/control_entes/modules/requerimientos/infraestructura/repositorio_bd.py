@@ -15,7 +15,9 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * cerrar: ``public.cerrar_requerimiento($1, $2, $3, $4, $5)`` (``index.ts:1045-1051``);
 * escalar: ``public.escalar_requerimiento($1, $2)`` (``index.ts:1060``);
 * corregir: los datos actuales del requerimiento (``req_read``; para comparar, como la pantalla) y
-  ``public.corregir_requerimiento($1, …, $8)`` (script 62: solo el Super administrador con código, con motivo).
+  ``public.corregir_requerimiento($1, …, $8)`` (script 62: solo el Super administrador con código, con motivo);
+* reabrir: el estado actual (``req_read``) y ``public.reabrir_requerimiento($1, $2)`` (script 63: solo el Super
+  administrador con código, con motivo; el PDF no se borra del depósito).
 
 Errores (por FUERA de la transacción, que ya se deshizo; ``errorRequerimiento`` de la 3.0, ``index.ts:96-106``):
 radicado u ORFEO repetidos → 409 con el texto de la 3.0; política RLS que rechaza la fila → 403 «Tu rol no tiene
@@ -71,6 +73,8 @@ _SQL_PARA_CORREGIR: Final = (
     " from public.requerimientos r where r.id = $1"
 )
 _SQL_CORREGIR: Final = "select public.corregir_requerimiento($1, $2, $3, $4, $5, $6, $7, $8)"
+_SQL_ESTADO: Final = "select r.estado from public.requerimientos r where r.id = $1"
+_SQL_REABRIR: Final = "select public.reabrir_requerimiento($1, $2)"
 
 
 def _fecha(valor: object) -> str | None:
@@ -202,3 +206,13 @@ class RepositorioRequerimientosBd:
                     correccion.fecha_limite,
                     correccion.motivo,
                 )
+
+    async def estado_actual(self, requerimiento_id: str) -> str | None:
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            fila = await bd.fetchrow(_SQL_ESTADO, UUID(requerimiento_id))
+        return None if fila is None else str(fila["estado"])
+
+    async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
+        with errores_de_requerimientos():
+            async with self._transacciones.abrir() as bd:
+                await bd.execute(_SQL_REABRIR, UUID(requerimiento_id), motivo)

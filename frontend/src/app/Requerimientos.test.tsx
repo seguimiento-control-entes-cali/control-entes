@@ -143,11 +143,15 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     // Vigencia anterior: siempre trae requerimientos cerrados en la demo
     fireEvent.click(menu().getByRole('link', { name: 'Tablero y métricas' }));
     await screen.findByText('Total solicitudes');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Vigencia' }), { target: { value: String(Y - 1) } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Vigencia' }), {
+      target: { value: String(Y - 1) }
+    });
     await waitFor(() => expect(kpi('Cerradas')).toBeGreaterThan(0));
     fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
     const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
-    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'contractual de la vigencia anterior' } });
+    fireEvent.change(screen.getByLabelText('Buscar'), {
+      target: { value: 'contractual de la vigencia anterior' }
+    });
     await waitFor(() => expect(within(tabla).getAllByRole('row')).toHaveLength(2));
     fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
     const det = await screen.findByRole('dialog');
