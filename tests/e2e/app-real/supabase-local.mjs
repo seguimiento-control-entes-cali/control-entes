@@ -26,10 +26,13 @@ export const PUERTOS = { api: 54321, bd: 54322, pooler: 54329 };
 export const URL_LOCAL = `http://127.0.0.1:${PUERTOS.api}`;
 
 /**
- * Lo que se instala, en el orden en que quedó producción: el instalador «como producción» (sin el 24) y, aparte, el 37
- * (rol del backend; en producción aún no está, en la prueba sí), el 57 y el 42.
+ * Lo que se instala, en el orden en que quedó producción: el instalador «como producción» (sin el 24) y, aparte y después,
+ * el 37 (rol del backend; en producción desde el 27-dic-2026, después de los demás: así su verificación revisa las funciones
+ * de todos los scripts), el 57 y el 42.
  */
 export const APARTE = ['37', '57', '42'];
+/** Los de APARTE que el instalador traería: se le piden sin ellos para no instalarlos dos veces. */
+export const APARTE_DEL_INSTALADOR = APARTE.filter(n => !(n in EXCLUIDOS) && !(n in SIN_INSTALAR_EN_PRODUCCION));
 /** Primera columna de la verificación de cada uno: si algo sale en falso, la corrida se detiene. */
 export const VERIFICACION = { '37': 'rol_existe', '57': 'ninguno_resoluble_pendiente', '42': 'columnas_nuevas' };
 /** Los que no se instalan y por qué (la prueba exige que todo script del repositorio esté en uno de los grupos). */
@@ -44,7 +47,7 @@ export const NO_SE_INSTALAN = {
 export function planDeInstalacion(archivos = fs.readdirSync(SCRIPTS)) {
   const numerados = archivos.filter(f => /^\d{2}_.+\.sql$/.test(f) && !f.startsWith('00_')).sort();
   const num = f => f.slice(0, 2);
-  const instalador = numerados.filter(f => !(num(f) in EXCLUIDOS) && !(num(f) in SIN_INSTALAR_EN_PRODUCCION));
+  const instalador = numerados.filter(f => !(num(f) in EXCLUIDOS) && !(num(f) in SIN_INSTALAR_EN_PRODUCCION) && !APARTE.includes(num(f)));
   const aparte = APARTE.map(n => numerados.find(f => num(f) === n));
   if (aparte.includes(undefined)) throw new FallaGuarda('Falta un script de ' + APARTE.join(', ') + '.');
   const sueltos = numerados.filter(f => !instalador.includes(f) && !aparte.includes(f) && !(num(f) in NO_SE_INSTALAN));
@@ -97,7 +100,7 @@ export function preparar() {
 export function instalar() {
   const { aparte } = planDeInstalacion();
   console.log(psql('select version();', 'versión').split('\n')[1]);
-  const base = psql(generar({ comoProduccion: true }), 'instalador como producción');
+  const base = psql(generar({ comoProduccion: true, tambienSin: APARTE_DEL_INSTALADOR }), 'instalador como producción');
   const [tablas, funciones] = base.split('\n').at(-2).split(' | ');
   if (tablas !== '0' || funciones !== 't') throw new Error('La verificación del instalador no salió bien: ' + base.split('\n').slice(-3).join(' '));
   console.log('Instalador como producción: 0 tablas faltantes, funciones OK.');

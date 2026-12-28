@@ -21,7 +21,7 @@ ficticio. Antes de subirlo se revisa que ningún archivo traiga contraseñas, el
 | Pieza | Cómo |
 |---|---|
 | Supabase | CLI 3.7.0, con su huella SHA-256 fijada. PostgreSQL 17, Auth, Storage, API, pooler (Supavisor, modo transacción) y funciones. Configuración: `tests/e2e/app-real/supabase-local/config.jsonc` |
-| Base | Los scripts de `supabase/`, con `generar({ comoProduccion: true })` (`scripts/generar-instalador.mjs`), más el 37 (rol `ce_app`), el 57 y el 42. La clave del celular se crea al azar dentro de Vault y no sale de la base |
+| Base | Los scripts de `supabase/`, con `generar({ comoProduccion: true })` (`scripts/generar-instalador.mjs`), sin el 37, que se instala aparte y después (rol `ce_app`, como quedó en producción el 27-dic-2026), más el 57 y el 42. La clave del celular se crea al azar dentro de Vault y no sale de la base |
 | Función | `gestion-cuentas`, la del repositorio, con *Verify JWT* apagado, como está desplegada |
 | Cuentas | Las seis `@ficticio.test` del robot, con contraseña al azar en cada corrida (oculta en el registro antes de usarse). Nacen inactivas (script 45) y las activa `preparar_cuentas_e2e.sql`. El segundo factor lo inscribe `inscribir-totp.mjs` |
 | 3.0 | Construida en el runner con `VITE_SUPABASE_URL=http://127.0.0.1:54321` |
@@ -88,7 +88,7 @@ Antes, la ejecución 50641806445 falló por dos defectos **de las pruebas**, no 
 | Permisos de la plataforma | `postgres` tampoco es superusuario, pero el dueño y los permisos de objetos internos pueden variar | Los del proyecto |
 | Registro y contraseñas | Los fija `config.jsonc` (registro cerrado, 10 caracteres con letras y números) | Los del panel: aquí no se comprueba que estén así |
 | Correos | Quedan en un buzón local y el robot no los usa | Correo de Supabase, con límite por hora |
-| Rol del backend (`ce_app`, script 37) | Instalado | Está en `control-entes-prueba`; en producción todavía no |
+| Rol del backend (`ce_app`, script 37) | Instalado | Está en `control-entes-prueba` y en producción (desde el 27-dic-2026) |
 | Funciones | Solo `gestion-cuentas` | También `respaldo` y `resumen-semanal` |
 | Tareas programadas y copia diaria | No se instalan | `pg_cron` activo en producción |
 | Claves de la CLI | Públicas e iguales en todos los equipos | Propias de cada proyecto |

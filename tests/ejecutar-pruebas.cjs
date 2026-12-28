@@ -26,7 +26,7 @@ PRUEBAS.push('auditoria-configuracion-52.test.mjs'); // script 52: los cambios d
 PRUEBAS.push('registro-descargas-53.test.mjs'); // script 53: registro auditado de descargas con las reglas de lectura de cada depósito (S-3, PGlite)
 PRUEBAS.push('permisos-minimos-54.test.mjs'); // script 54: permisos mínimos de anon y de las cuentas, search_path en las funciones de disparador (QA-2, QA-5, PGlite)
 PRUEBAS.push('copia-descargas-56.test.mjs'); // script 56 (AD-43): descargas en la copia de seguridad, con el código real de la función respaldo (PGlite)
-PRUEBAS.push('instalar-como-produccion.test.mjs'); // generar-instalador.mjs --como-produccion: sin el 24 ni el 37 (AD-50, L-56; PGlite)
+PRUEBAS.push('instalar-como-produccion.test.mjs'); // generar-instalador.mjs --como-produccion: sin el 24 (AD-50, L-56; PGlite)
 PRUEBAS.push('dependencia-y-funciones-55.test.mjs'); // script 55: completar la dependencia de un hallazgo validado y funciones nuevas sin ejecución para todos (PGlite)
 PRUEBAS.push('candado-historico-58.test.mjs'); // script 58: cargar_historico toma el candado (7270, 1) del backend; una carga a la vez también desde la 3.0 (PGlite)
 PRUEBAS.push('motivo-cierre-eliminacion-60.test.mjs'); // script 60: motivo obligatorio para cerrar un plan y para eliminar un plan, un hallazgo o una acción (PGlite)

@@ -7,11 +7,13 @@
      node scripts/generar-instalador.mjs             → escribe supabase/00_instalar_todo.sql
      node scripts/generar-instalador.mjs --revisar   → solo comprueba que el archivo esté al día (lo usa la prueba)
      node scripts/generar-instalador.mjs --como-produccion [--salida <archivo.sql>]
-                                                     → la misma instalación SIN el 24 ni el 37, como está producción (L-56,
+                                                     → la misma instalación SIN el 24, como está producción (L-56,
                                                        AD-50). Escribe build/instalar_como_produccion.sql (build/ no se
                                                        sube al repositorio) y nunca toca el 00. Trae todos los demás
                                                        scripts del repositorio, también los que aún no se hayan ejecutado
-                                                       en producción: para igualarla en una fecha dada, compare antes.
+                                                       en producción (al 28-dic-2026: el 63 y el 64): para igualarla en
+                                                       una fecha dada, compare antes. El 37 (rol ce_app) va desde el
+                                                       27-dic-2026, cuando se ejecutó en producción.
 
    No incluye:
      11  correos del directorio: tiene datos reales y vive en datos_privados/, nunca en el repositorio.
@@ -30,8 +32,10 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(RAIZ, 'supabase');
 const SALIDA = path.join(DIR, '00_instalar_todo.sql');
 export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault', '57': 'completa datos de una base en uso' };
-/* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2) */
-export const SIN_INSTALAR_EN_PRODUCCION = { '24': 'avisos diarios de planes: tabla pm_avisos', '37': 'rol del backend ce_app' };
+/* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2).
+   Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (hoy el 63 y el 64) NO va aquí.
+   El 37 (rol ce_app) salió de esta lista: se ejecutó en producción el 27-dic-2026 (docs/backend/GUIA_CONEXION_PASO_A_PASO.md §9, paso 4). */
+export const SIN_INSTALAR_EN_PRODUCCION = { '24': 'avisos diarios de planes: tabla pm_avisos' };
 const SALIDA_PRODUCCION = path.join(RAIZ, 'build', 'instalar_como_produccion.sql');
 /* Las 29 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
 const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones',
@@ -39,8 +43,10 @@ const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 're
   'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos',
   'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
 
-export function generar({ comoProduccion = false } = {}) {
-  const excluidos = comoProduccion ? { ...EXCLUIDOS, ...SIN_INSTALAR_EN_PRODUCCION } : EXCLUIDOS;
+/* tambienSin: números que quien llama instala aparte, después (lo usa el robot E2E con el 37, en el orden en que quedó producción). */
+export function generar({ comoProduccion = false, tambienSin = [] } = {}) {
+  const aparte = Object.fromEntries(tambienSin.map(x => [x, 'se instala aparte']));
+  const excluidos = { ...EXCLUIDOS, ...(comoProduccion ? SIN_INSTALAR_EN_PRODUCCION : {}), ...aparte };
   const tablas = comoProduccion ? TABLAS.filter(t => t !== 'pm_avisos') : TABLAS;
   const scripts = fs.readdirSync(DIR).filter(f => /^\d{2}_.+\.sql$/.test(f) && !f.startsWith('00_')).sort()
     .filter(f => !(f.slice(0, 2) in excluidos));

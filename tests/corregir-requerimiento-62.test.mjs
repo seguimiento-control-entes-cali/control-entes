@@ -3,7 +3,7 @@
    antes, el después y el porqué. Rol por rol, también por llamada directa (sin pasar por la pantalla): campos que no se
    corrigen (estado de cierre, ORFEO de salida, PDF), formatos del 61, unicidad del radicado, requerimientos del Excel.
    También: lectura previa, repetición, el 54 repetido después, la reversa y la protección.
-   Se corre sobre la base como producción (sin 24 ni 37) y sobre el 00 completo (como control-entes-prueba).
+   Se corre sobre la base como producción (sin el 24; con el 37, ejecutado el 27-dic-2026) y sobre el 00 completo (como control-entes-prueba).
    CE_PROBAR_COMO=antes corre las expectativas SIN el 62: debe FALLAR.
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
@@ -53,7 +53,7 @@ const MOTIVO = 'El radicado se digitó con un número de más al registrarlo';
 async function base({ completa = false } = {}) {
   const d = await abrirPglite('script 62');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(completa ? instaladorSin(['62']) : instaladorSin(['24', '37', '62']));
+  await d.exec(completa ? instaladorSin(['62']) : instaladorSin(['24', '62']));
   const [A, B, C] = (await d.query('select id from public.dependencias order by id limit 3')).rows.map(x => x.id);
   const [E1, E2] = (await d.query('select id from public.entes order by id limit 2')).rows.map(x => x.id);
   d.DEP = { A, B, C };
@@ -125,7 +125,7 @@ const CORREGIR = (quien, rid, c = {}, motivo = MOTIVO) => [
 const booleanos = v => Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'boolean' || x === null));
 
 for (const completa of [false, true]) {
-  const nombre = completa ? 'como control-entes-prueba (00 completo)' : 'como producción (sin 24 ni 37)';
+  const nombre = completa ? 'como control-entes-prueba (00 completo)' : 'como producción (sin el 24; con el 37, ejecutado el 27-dic-2026)';
   const d = await base({ completa });
   const { A, B, C } = d.DEP;
   const { E1, E2 } = d.ENTE;
@@ -265,16 +265,44 @@ for (const completa of [false, true]) {
 
   // 6. Reversa
   const vd = (await d.exec(DESHACER)).at(-1).rows[0];
-  eq(booleanos(vd), { guarda_desactivada: true, sin_permiso_app: true }, `${nombre}: la reversa desactiva la guarda y el permiso`);
+  eq(booleanos(vd), { columnas_protegidas: true, datos_como_antes_del_62: true, sin_permiso_app: true },
+    `${nombre}: la reversa quita el permiso y deja protegidas las columnas de la corrección`);
+  {
+    const ld = (await d.exec(LECTURA)).at(-1).rows[0];
+    eq([ld.estado, ld.guarda_correccion, ld.funcion_corregir], ['revertido (deshacer_62)', true, true], `${nombre}: lectura previa tras la reversa`);
+  }
+  // (O-1 del validador del PR #266) mientras dure la reversa, nadie escribe a mano las columnas de la corrección
   r = await flujo(d, [
     ['admin', `update public.requerimientos set radicado = '2026EE004812' where id = '${R1}' returning 1`],
-    CORREGIR('admin', R1, r1({ radicado: '2026EE004812' }))
+    CORREGIR('admin', R1, r1({ radicado: '2026EE004812' })),
+    ['admin', `update public.requerimientos set correccion_motivo = 'Motivo falso escrito durante la reversa' where id = '${R1}' returning 1`],
+    ['admin', `update public.requerimientos set corregido_por = '${U.ci[0]}', corregido_at = now() where id = '${R1}' returning 1`],
+    ['admin', `update public.requerimientos set corregido_por_email = 'otra@ficticio.test' where id = '${R1}' returning 1`],
+    ['admin', `insert into public.requerimientos (radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite,
+                 correccion_motivo, corregido_por) values ('2026EE000779', 2026, ${E1}, ${A}, 'PRUEBA 62 reversa', '2026-11-02', '2026-11-20',
+                 'Motivo inventado al crear', '${U.ci[0]}') returning (correccion_motivo is null and corregido_por is null) as v`],
+    ['sql', `update public.requerimientos set correccion_motivo = 'Desde el SQL Editor' where id = '${R1}' returning 1`]
   ]);
   eq(res(r[0]), 1, `${nombre}: tras la reversa el Super administrador cambia directo, como antes del 62`);
   contiene(res(r[1]), 'permission denied', `${nombre}: tras la reversa la app no puede llamar a la función`);
+  for (const i of [2, 3, 4])
+    contiene(res(r[i]), 'las anota solo la base', `${nombre}: tras la reversa, escribir a mano una columna de la corrección se rechaza (${i})`);
+  eq(res(r[5]), true, `${nombre}: tras la reversa, al registrar uno nuevo las columnas de la corrección quedan vacías`);
+  eq(res(r[6]), 1, `${nombre}: tras la reversa, el SQL Editor (sin usuario) sigue pudiendo, como siempre`);
+  {
+    // Una reversa vieja que apagó el disparador: la de ahora lo vuelve a encender (y se puede repetir)
+    await d.exec('alter table public.requerimientos disable trigger trg_req_z62_correccion');
+    eq(booleanos((await d.exec(DESHACER)).at(-1).rows[0]), { columnas_protegidas: true, datos_como_antes_del_62: true, sin_permiso_app: true },
+      `${nombre}: la reversa enciende la guarda apagada`);
+  }
   ok(Object.values(booleanos((await d.exec(SCRIPT)).at(-1).rows[0])).every(x => x === true), `${nombre}: el 62 se vuelve a ejecutar tras la reversa`);
-  r = await flujo(d, [CORREGIR('admin', R1, r1({ radicado: '2026EE004812' }))]);
+  eq((await d.exec(LECTURA)).at(-1).rows[0].estado, 'con el 62', `${nombre}: y la lectura previa vuelve a decir «con el 62»`);
+  r = await flujo(d, [
+    CORREGIR('admin', R1, r1({ radicado: '2026EE004812' })),
+    ['admin', `update public.requerimientos set radicado = '2026EE004813' where id = '${R1}' returning 1`]
+  ]);
   eq(res(r[0]), true, `${nombre}: y la corrección vuelve a funcionar`);
+  contiene(res(r[1]), 'se corrigen solo con «Corregir»', `${nombre}: y la guarda completa vuelve (escritura directa de un dato rechazada)`);
   await d.close();
 }
 
@@ -282,7 +310,7 @@ for (const completa of [false, true]) {
 {
   const d = await abrirPglite('script 62');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['24', '37', '61', '62']));
+  await d.exec(instaladorSin(['24', '61', '62']));
   let error = '';
   try { await d.exec(SCRIPT); } catch (e) { error = e.message; await d.exec('rollback'); }
   ok(/no es la del script 61/.test(error), 'sin el 61: el 62 se detiene (' + error + ')');
