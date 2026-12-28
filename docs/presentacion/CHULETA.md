@@ -13,11 +13,11 @@
 | Base y usuarios | Supabase, **plan gratuito**, región Este de EE. UU. · PostgreSQL 17.11 · Auth con TOTP     |
 | Archivos        | 4 depósitos privados: soportes, archivo, respaldos, plantillas                             |
 | Funciones       | 4 en el código (Deno): respaldo, gestion-cuentas, resumen (apagado), avisos (no instalado) |
-| Backend propio  | Python 3.12 · FastAPI 0.165.0 · Docker · **en construcción, 7 módulos, no conectado**      |
+| Backend propio  | Python 3.12 · FastAPI 0.168.0 · Docker · **11 módulos; conectado a la 3.0 por grupos, hoy solo lecturas** |
 | Código          | GitHub · 4 comprobaciones obligatorias para unir cambios                                   |
 
-**Base de datos** · **27 tablas** en el repositorio y **26 en producción** (falta `pm_avisos`: el script 24, avisos
-diarios de planes, no se instaló a propósito) · RLS en **todas** las tablas · 53 funciones · scripts `01` a `44`.
+**Base de datos** · **29 tablas** en el repositorio y **28 en producción** (falta `pm_avisos`: el script 24, avisos
+diarios de planes, no se instaló a propósito) · RLS en **todas** las tablas · 70 funciones · 61 scripts, `01` a `64`.
 Producción (7-dic): **204** requerimientos · **3** planes · **5** hallazgos · **7** acciones · **513** registros de
 auditoría, **0** eslabones rotos · **32** cuentas, **4** activas (27 de secretarios preparadas e inactivas y 1 de administrador inactiva).
 
@@ -40,7 +40,8 @@ Director(a) · Enlace operativo (los dos, solo su dependencia).
   nace inactiva; y **registro público cerrado** en prueba y producción: un registro de prueba responde 422; **las cuentas
   se crean solo por invitación**) · **S-1** PDF de soportes legibles por cualquier cuenta activa vía API:
   **corregida el 7-dic** (script 46 en prueba y producción, 5/5). Queda: ruta ajena exacta en dos funciones (script 47).
-- Sin CSP · Ley 1581 parcial · sin prueba de carga · cobertura no medida · restaurar en otro servidor no probado.
+- Sin CSP · Ley 1581 parcial · sin prueba de carga · cobertura no medida · restaurar en otro servidor: ensayado solo dentro de GitHub Actions con datos ficticios (13 de 13
+  comprobaciones; `docs/backend/ENSAYO_RECUPERACION.md` §3), falta un servidor real y el tiempo de recuperación con DATIC.
 
 **Piloto con Control Interno** · Preparado el 17-nov-2026: 71 pantallas recorridas con los 5 roles, sin errores; plan
 de 10 pruebas en el Manual 1. Resultados: [COMPLETAR POR ERIKA: fechas, participantes, pruebas, errores, visto bueno].

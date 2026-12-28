@@ -107,7 +107,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - frontend/src/dominio/ → `docs/migracion/README.md:230`
 - frontend/src/datos/ → `frontend/src/datos/index.ts:1-11`
 - frontend/src/shared/, config/, styles/ → `frontend/src/config/entorno.ts:1`
-- supabase/ · 54 scripts numerados del 01 al 56, sin 11 ni 35 → `supabase/00_instalar_todo.sql:4-5`
+- supabase/ · 61 scripts numerados del 01 al 64, sin 11, 35 ni 59 → `supabase/00_instalar_todo.sql:4-5`
 - vendor/ · web/ (supabase-js, SheetJS, Font Awesome, fuentes) y npm/ (SheetJS para las pruebas) → `vendor/web/LEEME.md:5-10`
 
 **3.1 Capas de la 3.0**
@@ -729,7 +729,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - Por qué pasa: quita a anon la ejecución de las funciones que existían en ese momento; las creadas después… → `01_schema.sql:375`
 - Qué se hizo (7-dic-2026): el script 45 quita EXECUTE a public y anon en las 11 funciones; a las 5 de… → `supabase/45_cuentas_nuevas_inactivas.sql:128-138`; `supabase/45_*.sql:164-166`
 
-**9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC antes de llevar `ce_app` a producción)**
+**9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC; `ce_app` ya está en producción)**
 
 - Por qué importa con ce_app. ce_app es el primer rol pensado para entrar a la base desde fuera además de… → `supabase/21_programar_tareas_boveda.sql:26-27, 32-33`
 - A. Aceptar el riesgo con controles → `backend/src/control_entes/core/sql_permitido.py:16-18, 37-49`
@@ -1004,7 +1004,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **3.2 Base de datos**
 
 - 1. Generar o revisar el instalador. node une en orden los scripts numerados en, en una sola transacción (si… → `scripts/generar-instalador.mjs:1-15`
-- 2. Qué contiene hoy (16-dic-2026): de los 54 scripts numerados del 01 al 56, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
+- 2. Qué contiene hoy: de los 61 scripts numerados del 01 al 64, todos salvo los… → `supabase/00_instalar_todo.sql:4-5`; `scripts/generar-instalador.mjs:24`
 - 3. Ejecutarlo una vez en el SQL Editor o con psql, deteniéndose en el primer error: psql "<cadena de conexión… → `docs/RESPALDOS.md:225-228`; `scripts/generar-instalador.mjs:46, 51-59`
 - 4. Ojo: el 00 instala más que producción. Trae el 24 (tabla pm_avisos y columnas avisos_*) y el 37 (rol… → `supabase/24_avisos_planes.sql:13`; `supabase/37_rol_aplicacion.sql:24-27`; `scripts/generar-instalador.mjs:24`; `supabase/00_instalar_todo.sql:4`; `supabase/39_alinear_permisos_planes.sql:41`; `supabase/40_suscribir_y_autovalidacion.sql:39`
 - 5. Datos iniciales: el 02 carga solo los catálogos de entes y dependencias. Los datos reales vienen de la… → `supabase/00_instalar_todo.sql:7`; `docs/DESPLIEGUE.md:14`
@@ -1098,7 +1098,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **5.1 Qué hay que trasladar y con qué**
 
-- Datos de las 28 tablas (27 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-23, 104-127`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:213-234`
+- Datos de las 29 tablas (28 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-23, 104-127`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:213-234`
 - Archivos de soportes y archivo → `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:260-277`
 - Plantillas de oficio (plantillas) → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
 - Cuentas de acceso (auth.users, identidades, factores MFA): scripts/trasladar-cuentas/; la copia de datos no las incluye → `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`
@@ -1241,13 +1241,13 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - L-02 · Hasta el 7-dic-2026, cualquier cuenta activa leía y listaba todos los PDF del depósito soportes… → `supabase/01_schema.sql:393-394`; `supabase/46_soportes_por_dependencia.sql:1-31`
 - L-03 · Producción en el plan gratuito de Supabase: sin acuerdo de servicio, sin copias del proveedor y con… → `.github/workflows/mantener-activo.yml:20-21`
 - L-04 · Ley 1581 incompleta para operar: el aviso de privacidad está construido en la 3.0, sin revisión de… → `docs/LEY_1581_README.md:171-177`
-- L-05 · Restauración en otro servidor nunca probada, RTO y simulacro no acordados. La última restauración real… → `docs/RESPALDOS.md:63-66`; `scripts/restaurar-respaldo.mjs:11`
+- L-05 · Recuperación en otro servidor ensayada solo dentro de GitHub Actions, con datos ficticios (13 de 13 comprobaciones en cada caso, 12-13 s de máquina); falta un servidor real, el RTO y el simulacro con personas… → `docs/backend/ENSAYO_RECUPERACION.md:48-91, 105-110`; `.github/workflows/ensayo-recuperacion.yml:1-8`; `tests/recuperacion/ensayo.mjs`; `docs/RESPALDOS.md:63-66`
 - L-06 · El depósito plantillas (hojas membretadas de cada dependencia) no tiene respaldo: no está en la copia… → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
 
 **3. Prioridad alta**
 
 - L-07 · 11 funciones security definer ejecutables por anon (sin sesión). La mayoría no es explotable… → `supabase/45_cuentas_nuevas_inactivas.sql:128-138`; `supabase/06_directorio_validaciones.sql:24-29`
-- L-13 · Backend sin terminar y sin conectar: (8-dic-2026) hay 11 módulos en… → `docs/backend/PLAN_CONSTRUCCION.md:280-286, 292-296, 310-323`
+- L-13 · Backend construido y conectado solo en parte (grupo «lectura» en solo lectura): 11 módulos en… → `docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3 y §9; `frontend/src/datos/api/combinar.ts:1-9`; `docs/backend/PLAN_CONSTRUCCION.md:280-286, 292-296, 310-323`
 - L-14 · Prueba de carga B-44: el histórico completo es el punto débil cuando crecen los datos… → `docs/backend/PRUEBA_CARGA_B44.md` §8.1 a §8.2d y §12.1 (ejecuciones 50512120647, 50512863968, 50583292322, 50584709637, 50584018190, 50585462697, 50586149947 y 50604892173); `docs/backend/PLAN_CONSTRUCCION.md:23`
 - L-16 · Código de la 2.6.2 todavía publicado, aunque retirada. La 2.6.2 se retiró el 20-nov-2026: la dirección… → `src/index.html:5-23`
 - L-54 · La 3.0 solo acepta direcciones https://<20 letras o números>.supabase.co : con cualquier otra… → `frontend/src/config/entorno.ts:43-44`; `scripts/mantener-activo.mjs:12`; `scripts/copia-externa.mjs:98`; `backend/src/control_entes/core/config.py:43, 110-112`; `.github/workflows/publicar.yml:73-76`; `scripts/build.mjs:54-56`

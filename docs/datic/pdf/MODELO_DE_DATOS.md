@@ -7,8 +7,8 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen **55 scripts**, del `01` al `57`, sin el `11` (datos reales) ni el `35`
-  (reservado). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
+  idempotente y con verificación al final. Existen **61 scripts**, del `01` al `64`, sin el `11` (datos reales), el `35`
+  (reservado) ni el `59` (se cerró sin unir, `supabase/README.md:5`). El `42` (cifrado del celular) está construido y probado; se instala cuando exista su clave en Vault.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts en una sola transacción (no se edita a mano). No
   contiene el 11, el 15 (ya no hace nada) ni el 21, 25 y 38 (programan tareas con `pg_cron`), ni el 42 (necesita su clave), ni el 57 (completa datos de una base en uso).
 - **Huella del esquema** (`supabase/huella_esquema.json`): `npm run bd:huella` instala el `00` en un PostgreSQL en memoria

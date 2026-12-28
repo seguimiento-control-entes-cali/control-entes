@@ -24,9 +24,9 @@ por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con
 
 | Pieza                                  | Estado                                                                                                                                                                                                                                        |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada directo a Supabase de producción                                                                                                                                                       |
-| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 55 scripts numerados (01 a 57, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada   |
-| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones, en contenedor. Corre en preproducción en un servidor provisional de **Render** (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
+| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada a Supabase de producción; las lecturas del grupo encendido pasan por el backend propio                                                                                                                                                       |
+| Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 61 scripts numerados (01 a 64, sin 11, 35 ni 59). Copia diaria cifrada (14) y copia externa semanal cifrada   |
+| Backend propio (Python 3.12 + FastAPI) | **Conectado a la 3.0 por grupos**: 75 rutas y 93 operaciones, en contenedor. La 3.0 usa el servidor propio `control-entes-backend` (**Render**, Virginia, EE. UU.) con la base de producción; hoy está encendido solo el grupo «lectura» en modo solo lectura, y los demás se encienden uno por día hábil. Si el servidor falla, la 3.0 vuelve sola a Supabase. Un segundo servidor, `control-entes-backend-prueba`, queda para ensayos con datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **270 agentes al 17-dic-2026**
 (implementadores, validadores y de análisis), con cada cambio validado por un agente distinto del que lo hizo.
@@ -53,6 +53,6 @@ contra la base de prueba, con 2 procesos y 20 conexiones por proceso:
 ## 5. Lo que se pide a DATIC
 
 **Decidir dónde se aloja la aplicación en producción**: seguir en Supabase en la nube (con un plan de pago) o pasar a
-servidores de la Alcaldía, y dónde queda el backend propio, que hoy corre en preproducción en Render. Hoy la aplicación
+servidores de la Alcaldía, y dónde queda el backend propio, que hoy corre en servidores provisionales de Render. Hoy la aplicación
 funciona en Supabase en la nube; para las otras opciones el repositorio trae la guía de instalación y el traslado de
 datos y cuentas, y los ajustes se dimensionan con la opción que se elija.

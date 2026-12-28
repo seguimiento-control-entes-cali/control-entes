@@ -5,8 +5,8 @@ archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 201
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
 sus catálogos: 28 tablas en `public` con RLS activo, 75 políticas (62 de tablas y 13 de archivos), 4 depósitos y 54
-disparadores en `public` más 1 sobre `auth.users`. Producción tiene 27 tablas (sin `pm_avisos`, a propósito) y no tiene el
-rol `ce_app` del backend.
+disparadores en `public` más 1 sobre `auth.users`. Producción tiene todas menos `pm_avisos` (a propósito) y, desde que la 3.0
+se conectó al backend, el rol `ce_app` (su contraseña vive solo en el entorno del servidor `control-entes-backend`).
 
 ## 0. Resumen en una página
 
@@ -63,7 +63,7 @@ cambio directo por la API responde 42501.
 
 Cinco roles de usuario: `admin` (Super administrador), `alcalde` (Alcalde / Despacho), `control_interno`, `secretario` y
 `enlace`. Los tres primeros son «supervisión» y ven todas las dependencias; secretario y enlace, solo la suya. El rol
-`ce_app` no es de usuario: es la conexión técnica del backend, sin permisos propios; solo existe en la base de prueba. La
+`ce_app` no es de usuario: es la conexión técnica del backend, sin permisos propios: solo puede convertirse en `authenticated`, en prueba y en producción. La
 pantalla solo decide qué se muestra; **la seguridad real la da la base**.
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo
