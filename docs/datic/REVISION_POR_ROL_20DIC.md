@@ -59,7 +59,26 @@ descargas las trabaja otro agente en otras ramas.
 | 14 | Corregida: las filas de Requerimientos se recorren con Tab y se abren con Enter o espacio | `PantallaRequerimientos.tsx` |
 | 11 | Hecho en la rama `feat/estados-hoy-y-correccion` (decisión de Erika del 27-dic-2026): los abiertos se calculan a la fecha de hoy en Colombia; la fecha del último Excel se muestra aparte. Igual en el backend | `completarHistorico` y `alDiaDeHoy` en `dominio/historico.ts`; `docs/backend/HISTORICO_A_HOY_Y_REGISTRADOS.md` |
 | 12 | Hecho en la misma rama: lo registrado a mano entra en el histórico y los informes, unido por radicado y sin doble conteo (manda el Excel) | ídem |
-| 15 | Pendiente (no se tocó) | — |
+| 15 | Corregida en la rama `fix/arreglos-3-0-26dic` (26-dic-2026); ver abajo | `features/notificaciones/Ventanas.tsx` |
 | A | Respondida por Erika (20-dic-2026): además de 2026EE004812 se aceptan «E-2026-123456» y 16 dígitos seguidos sin letras. Hecho en la 3.0 y en el backend, con los formatos en un solo lugar en cada capa. **FALTA LA BASE**: la restricción `requerimientos_radicado_fmt` (`supabase/12_operativo_desde_historico.sql:24-25`, antes `01_schema.sql:110`) solo acepta `^[0-9]{4}[A-Z]{2}[0-9]{4,10}$` para los registrados a mano: hace falta un script nuevo (otro PR, otro agente). Mientras no se ejecute, un radicado en los formatos nuevos pasa la pantalla y la base lo rechaza. **No publicar la 3.0 con este cambio antes del script.** Supuesto por confirmar: «E-» + año + 6 dígitos (como el ejemplo) | `FORMATOS_RADICADO` en `dominio/requerimientos.ts` y en `backend/…/requerimientos/dominio/modelos.py` |
 | B | Respondida por Erika (20-dic-2026, «si»): en Tablero y Reportes la cifra cerrados ÷ total se llama «% cerrados»; el título de Reportes pasa a «Consolidado de requerimientos». «Cumplimiento por secretaría» no cambia. El CSV no traía la cifra. **Pendiente**: el Manual de módulos (`docs/manuales/3. Manual de módulos.docx` y `.pdf`) dice «porcentaje de cumplimiento» en el Tablero | `PantallaTablero.tsx`, `PantallaReportes.tsx` |
-| C | Pendiente: pregunta para Erika | — |
+| C | Respondida por Erika (20-dic-2026): el secretario no necesita «Alertas y escalamiento»; queda como está | — |
+
+## Revisión del 26-dic-2026 (rama `fix/arreglos-3-0-26dic`, desde `origin/main` 842d722)
+
+Sin validar todavía por otro agente.
+
+| Punto | Estado en `main` 842d722 | Qué se hizo |
+|---|---|---|
+| 15 | Seguía abierto: `elegirPlantilla`, `cambiarVig` y `elegirContacto` volvían a armar el mensaje con `setMsg(generar(…))` sin mirar si se había corregido a mano | **Corregida**: la ventana guarda el último mensaje que armó la app; si el de la casilla es distinto, cambiar plantilla, vigencias o destinatario pregunta antes («El mensaje tiene cambios escritos a mano…»). Si no se acepta, no cambia nada. Sin cambios a mano funciona como antes. Prueba en `frontend/src/app/Notificaciones.test.tsx` (falla con el código anterior) |
+| 11 | Sigue abierto en 842d722 (lo resuelve el PR #265; ver arriba). La oportunidad («Pendiente en término» / «Sin respuesta (vencida)») se calcula al cargar el Excel con la fecha de corte de esa carga (`frontend/src/dominio/excel-control/lectura.ts:485`, `:654`); al leer, `desdeBaseDeDatos` la toma tal cual (`frontend/src/dominio/historico.ts:79-103`) y WhatsApp filtra por ella (`frontend/src/dominio/notificaciones.ts:64` y `:75`) | **No se tocó**: recalcular con la fecha de hoy cambia las cifras del Centro de mando, Cumplimiento, Informe y WhatsApp, que hoy se presentan «al corte» de la carga, y la paridad con el backend (`backend/tests/unit/paridad_historico.json`). Antes hay que decidir si esas pantallas muestran el estado al corte o a hoy |
+| 12 | Sigue abierto en 842d722 (lo resuelve el PR #265; ver arriba). El histórico lee solo `historico_requerimientos` (`frontend/src/datos/supabase/index.ts:766-797`); de `requerimientos` toma solo los cierres con `hist_key` (`:785`); lo registrado a mano no entra en los informes | **No se tocó**: unirlo exige definir cómo se evita el doble conteo cuando llega el Excel con el mismo radicado (la carga `cargar_historico` es de la base) y probablemente un script nuevo |
+| 9 (lo que faltaba) | Sigue abierto en 842d722 (lo resuelve la rama `feat/estados-hoy-y-correccion`, PR #265, tras la decisión de Erika del 27-dic-2026; ver la tabla de arriba). El contrato de requerimientos no tiene operación para corregir (`frontend/src/datos/contratos/index.ts:243-268`: lista, crear, cerrar, escalar, urlSoporte) y el backend tampoco tiene ruta de corrección (`backend/src/control_entes/modules/requerimientos/api/rutas.py:156-248`: un GET y cuatro POST). La base sí deja corregir al Super administrador (`docs/datic/MATRIZ_PERMISOS_ROLES.md:103`) | **No se tocó**: es una función nueva (pantalla, contrato, adaptadores de Supabase, del backend y de la demo, ruta nueva y paridad B-51) y falta decidir qué datos se pueden corregir (radicado, ente, dependencia, fechas) |
+
+Además, en la misma rama:
+- «Ver soporte» de Requerimientos abría la pestaña después de esperar el enlace (mismo problema que V-2 de
+  `VALIDACION_PR_254.md`): ahora la pide en el mismo clic, con el ayudante `frontend/src/shared/lib/pestana.ts`, que usa
+  también «Ver PDF» de planes. Prueba en `frontend/src/features/requerimientos/VerSoporte.test.tsx`.
+- La ventana (`frontend/src/shared/ui/superpuestos.tsx`) ponía el cursor en la primera casilla cada vez que la pantalla
+  de atrás se redibujaba con un `alCerrar` nuevo o al mostrar «¿Salir sin guardar?»; ahora solo al abrir. Pruebas en
+  `frontend/src/shared/ui/ui.test.tsx`.

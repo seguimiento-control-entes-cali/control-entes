@@ -96,6 +96,68 @@ describe('3.0 · Notificaciones (demo)', () => {
     expect(abrir).not.toHaveBeenCalled();
   });
 
+  it('falla 15: con el mensaje corregido a mano, cambiar plantilla o vigencia pregunta antes de borrarlo', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    await screen.findByText('Tablero de dependencias');
+    const cola = screen.getByRole('table', { name: 'Cola de acción' });
+    fireEvent.click(within(cola).getAllByRole('button', { name: /Notificar/ })[0] as HTMLElement);
+    const ventana = await screen.findByRole('dialog');
+    const msg = () => within(ventana).getByLabelText('Vista previa (editable)') as HTMLTextAreaElement;
+    const plantilla = within(ventana).getByLabelText('Mensaje') as HTMLSelectElement;
+    // Sin cambios a mano: cambia sin preguntar (como antes)
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(plantilla, { target: { value: 'desempeno' } });
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(msg().value).toMatch(/resumen de cumplimiento/);
+    // Corregido a mano: pregunta; si no acepta, no cambia nada
+    fireEvent.change(msg(), { target: { value: msg().value + '\nNota escrita a mano.' } });
+    fireEvent.change(plantilla, { target: { value: 'reconocimiento' } });
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(msg().value).toMatch(/Nota escrita a mano\.$/);
+    expect(plantilla.value).toBe('desempeno');
+    const vig = within(within(ventana).getByRole('group', { name: 'Vigencias a incluir' })).getAllByRole(
+      'button'
+    )[0] as HTMLElement;
+    const presionada = vig.getAttribute('aria-pressed');
+    fireEvent.click(vig);
+    expect(confirmar).toHaveBeenCalledTimes(2);
+    expect(msg().value).toMatch(/Nota escrita a mano\.$/);
+    expect(vig.getAttribute('aria-pressed')).toBe(presionada);
+    // Si acepta, se arma el texto nuevo
+    confirmar.mockReturnValue(true);
+    fireEvent.change(plantilla, { target: { value: 'reconocimiento' } });
+    expect(confirmar).toHaveBeenCalledTimes(3);
+    expect(plantilla.value).toBe('reconocimiento');
+    expect(msg().value).not.toMatch(/Nota escrita a mano/);
+    expect(msg().value).toMatch(/reconoce el compromiso/);
+    // (validación del PR #263) Tras aceptar, el texto nuevo cuenta como armado por la app: otro cambio sin
+    // correcciones a mano no vuelve a preguntar
+    fireEvent.change(plantilla, { target: { value: 'desempeno' } });
+    expect(confirmar).toHaveBeenCalledTimes(3);
+    expect(msg().value).toMatch(/resumen de cumplimiento/);
+  });
+
+  it('falla 15 (validación del PR #263): al volver a elegir el destinatario con el mensaje corregido, si no acepta no cambia nada', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    await screen.findByText('Tablero de dependencias');
+    const cola = screen.getByRole('table', { name: 'Cola de acción' });
+    fireEvent.click(within(cola).getAllByRole('button', { name: /Notificar/ })[0] as HTMLElement);
+    const ventana = await screen.findByRole('dialog');
+    const msg = () => within(ventana).getByLabelText('Vista previa (editable)') as HTMLTextAreaElement;
+    const tel = within(ventana).getByLabelText('Celular (WhatsApp)') as HTMLInputElement;
+    const destinatario = within(ventana).getByLabelText('Destinatario') as HTMLSelectElement;
+    fireEvent.change(tel, { target: { value: '3001234567' } });
+    fireEvent.change(msg(), { target: { value: msg().value + '\nNota escrita a mano.' } });
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.change(destinatario, { target: { value: destinatario.value } });
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    // No se borran el mensaje corregido ni el celular escrito
+    expect(msg().value).toMatch(/Nota escrita a mano\.$/);
+    expect(tel.value).toBe('3001234567');
+  });
+
   it('el enlace no ve el botón de notificar en su expediente', async () => {
     montar();
     await entrar('enlace.demo@cali.gov.co');

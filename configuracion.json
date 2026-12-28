@@ -1,5 +1,6 @@
 {
   "supabaseUrl": "https://xnerfqmjgunqddpwpoep.supabase.co",
   "supabaseAnonKey": "sb_publishable_23JTqQSX57y334HUjXNXbw_mVGIHmeK",
-  "remitente": "erika.torres@cali.gov.co"
+  "remitente": "erika.torres@cali.gov.co",
+  "backendUrl": "https://control-entes-backend.onrender.com"
 }

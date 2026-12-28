@@ -212,7 +212,7 @@ producción.
    (`0 4 * * *` UTC, activa) y el resumen semanal **desactivado**; si falta un secreto, se detiene sin cambiar nada
    (`supabase/21_programar_tareas_boveda.sql`). En un proyecto donde la tarea ya existe como
    semanal se usa el 38.
-3. Cifrado del celular (opcional hoy; producción aún no lo tiene): crear en Vault `ce_clave_celular` y ejecutar
+3. Cifrado del celular (producción lo tiene desde el 18-dic-2026: `docs/backend/EJECUCION_SCRIPT_42.md`): crear en Vault `ce_clave_celular` y ejecutar
    `supabase/42_cifrado_celular.sql` (`docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
 4. Opcional y apagado: `24` + `25` para el aviso diario de planes (`docs/DESPLIEGUE.md`). Activarlo exige la
    autorización del piloto y los secretos SMTP.
