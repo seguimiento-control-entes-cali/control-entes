@@ -4,7 +4,6 @@
 // (2) «Actividad y cambios» decía «Cambios registrados: 300» aunque la auditoría tiene más filas (la consulta trae
 //     solo las 300 más recientes);
 // (3) la tarjeta del aviso diario pedía «ejecute en Supabase el script 24», que producción no tiene a propósito.
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
@@ -14,8 +13,22 @@ import type { Datos } from '../datos';
 import type { EventoAuditoria } from '../dominio/auditoria';
 import { indicadorCambios, TOPE_EVENTOS_AUDITORIA } from '../dominio/actividad';
 import { NotaAvisosSinInstalar } from '../features/configuracion/PantallaConfiguracion';
+import fuenteConfiguracion from '../features/configuracion/PantallaConfiguracion.tsx?raw';
 
 afterEach(cleanup);
+
+// Vitest vacía los .css (también con ?raw): la hoja se lee del disco. jsdom reemplaza URL, por eso se pasa la ruta como
+// texto (en Windows sin la barra inicial de «/C:/…»).
+async function leerDelDisco(relativo: string): Promise<string> {
+  const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+    readFileSync: (ruta: string, codificacion: string) => string;
+  };
+  const ruta = decodeURIComponent(new URL(relativo, import.meta.url).pathname).replace(
+    /^\/([A-Za-z]:)/,
+    '$1'
+  );
+  return fs.readFileSync(ruta, 'utf8');
+}
 
 const montar = (datos: Datos = arrancar({})) => {
   window.location.hash = '';
@@ -61,8 +74,9 @@ describe('falla 1 · Histórico: el ORFEO largo no tapa «Organismo»', () => {
     expect(conOrfeo).toBeGreaterThan(0);
   });
 
-  it('la regla de estilos recorta con «…» y oculta lo que no cabe (sin ella el texto se sale a la columna vecina)', () => {
-    const css = readFileSync(new URL('../styles/base.css', import.meta.url), 'utf8');
+  it('la regla de estilos recorta con «…» y oculta lo que no cabe (sin ella el texto se sale a la columna vecina)', async () => {
+    const css = await leerDelDisco('../styles/base.css');
+    expect(css.length).toBeGreaterThan(0);
     const regla = /\.tbl td\.celda-recortada\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(regla).toMatch(/overflow:\s*hidden/);
     expect(regla).toMatch(/text-overflow:\s*ellipsis/);
@@ -74,11 +88,11 @@ describe('falla 1 · Histórico: el ORFEO largo no tapa «Organismo»', () => {
 describe('falla 2 · Actividad y cambios: el indicador no hace creer que son todos', () => {
   it('por debajo del tope dice «Cambios registrados»; al llegar al tope dice que son los más recientes', () => {
     expect(TOPE_EVENTOS_AUDITORIA).toBe(300);
-    expect(indicadorCambios(120, 118)).toEqual({ etiqueta: 'Cambios registrados', llegoAlTope: false });
-    const tope = indicadorCambios(300, 296);
+    expect(indicadorCambios(120)).toEqual({ etiqueta: 'Cambios registrados', llegoAlTope: false });
+    const tope = indicadorCambios(300);
     expect(tope.llegoAlTope).toBe(true);
     expect(tope.etiqueta).toBe('Últimos cambios (de los 300 registros más recientes)');
-    expect(indicadorCambios(301, 301).llegoAlTope).toBe(true);
+    expect(indicadorCambios(301).llegoAlTope).toBe(true);
   });
 
   it('en pantalla: con 300 eventos leídos (los más recientes de 585) no dice «Cambios registrados» y explica dónde está el resto', async () => {
@@ -119,10 +133,7 @@ describe('falla 3 · Configuración: la tarjeta del aviso diario no pide ejecuta
   });
 
   it('el código de la tarjeta ya no tiene la orden de ejecutar el 24', () => {
-    const fuente = readFileSync(
-      new URL('../features/configuracion/PantallaConfiguracion.tsx', import.meta.url),
-      'utf8'
-    );
+    const fuente = fuenteConfiguracion;
     expect(fuente).not.toMatch(/ejecute en Supabase el script <Mono>24_avisos_planes/);
   });
 });

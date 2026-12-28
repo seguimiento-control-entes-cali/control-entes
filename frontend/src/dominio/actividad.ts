@@ -226,13 +226,10 @@ export const TOPE_EVENTOS_AUDITORIA = 300;
 
 /**
  * Indicador de «Actividad y cambios». Si la consulta llegó al tope, la auditoría puede tener más filas que las leídas:
- * en vez de «Cambios registrados: 300» (que hacía creer que eran todos) dice «Últimos cambios (los 300 más recientes)».
+ * en vez de «Cambios registrados: 300» (que hacía creer que eran todos) dice «Últimos cambios (de los 300 registros más recientes)».
  * La historia completa está en el menú Auditoría (Verificar integridad cuenta toda la cadena).
  */
-export function indicadorCambios(
-  eventosLeidos: number,
-  cambios: number
-): { etiqueta: string; llegoAlTope: boolean } {
+export function indicadorCambios(eventosLeidos: number): { etiqueta: string; llegoAlTope: boolean } {
   const llegoAlTope = eventosLeidos >= TOPE_EVENTOS_AUDITORIA;
   return {
     etiqueta: llegoAlTope

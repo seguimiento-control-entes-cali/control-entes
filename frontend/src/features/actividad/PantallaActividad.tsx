@@ -87,7 +87,7 @@ export function PantallaActividad() {
   const act7 = activosUltimos7Dias(d.profs, d.acc, d.ahora);
   const sinNotificar = [...pendientes.keys()].filter(o => !d.notifs.some(n => n.org === o)).length;
   const lista = filtrarCambios(cambios, d.profs, f);
-  const indicador = indicadorCambios(d.audit.length, cambios.length);
+  const indicador = indicadorCambios(d.audit.length);
   const cambiar = (k: keyof FiltroCambios, v: string) => setF(x => ({ ...x, [k]: v }));
 
   return (
