@@ -84,7 +84,7 @@
 - **Mensaje:** se construye aparte, sin tocar lo que corre, y se conectará por grupos con una vuelta atrás diseñada para tomar
   segundos (por ensayar).
 - **Contenido:** monolito modular FastAPI, lista blanca de SQL, usuario por transacción con RLS intacta, contenedor sin root;
-  **estado al 16-dic-2026:** 70 rutas y 88 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
+  75 rutas y 93 operaciones (`backend/openapi.json`). Módulos construidos: identidad, auditoría,
   catálogos, directorio, histórico, actividad, cruces, requerimientos, adaptador de archivos, planes completo, celular oculto
   según el rol en el servidor y sistema y cuentas (reenvío a las funciones de Supabase con el token del usuario, apagado por
   defecto); P-09 (quién ve el asunto completo) sigue abierta. De la auditoría DATIC del bloque C están cerrados: tope de
@@ -111,13 +111,14 @@
 - **Mensaje:** software de código abierto, casi todo con versión fija; los servicios en la nube son Supabase, GitHub y,
   para el backend en preproducción, Render; el desarrollo usa además Claude (Anthropic) y herramientas de Microsoft.
 - **Servicios en la nube:** Supabase (base, autenticación, archivos y funciones; región Este de EE. UU.); GitHub (código,
-  pruebas, publicación en Pages y copia externa cifrada); **Render**: servicio web `control-entes-backend-prueba`
-  (`https://control-entes-backend-prueba.onrender.com`), región Virginia (EE. UU., la misma de Supabase), plan Starter,
-  despliegue automático desde `main`, `/salud/lista` con la base «ok». Hoy en **preproducción** con la base de prueba y
-  datos ficticios; la 3.0 aún no lo usa. Es **provisional** hasta que DATIC decida si queda ahí o pasa a servidores de la
+  pruebas, publicación en Pages y copia externa cifrada); **Render**, región Virginia (EE. UU., la misma de Supabase), plan
+  Starter: `control-entes-backend` (`https://control-entes-backend.onrender.com`), el que usa la 3.0, con la base de
+  producción; hoy solo el grupo «lectura» encendido, en modo solo lectura, y los demás uno por día hábil; y
+  `control-entes-backend-prueba`, de ensayos, con la base de prueba y datos ficticios. Si el servidor falla, la 3.0 vuelve
+  sola a Supabase. Es **provisional** hasta que DATIC decida si queda ahí o pasa a servidores de la
   Alcaldía (`ARQUITECTURA.md` §1).
 - **Contenido:** resumen por grupo (§5): navegador (supabase-js 2.45.4 y 2.118.0, React 18.3.1, SheetJS 0.20.3, pdf.js 3.11.174),
-  backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
+  backend (Python 3.12, FastAPI 0.168.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
   pg_cron, pg_net, Vault, pgcrypto), GitHub (11 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
   Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento). Render
   Starter: 7 USD al mes según su página de precios del 8-dic-2026 (por reconfirmar en la factura).
@@ -139,7 +140,7 @@
 ### 12. Datos y continuidad
 
 - **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria.
-- **Contenido:** 28 tablas en el repositorio (27 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
+- **Contenido:** 29 tablas en el repositorio (28 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
   scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 

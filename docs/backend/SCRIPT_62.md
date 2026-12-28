@@ -4,7 +4,7 @@ Archivo: `supabase/62_corregir_requerimiento.sql`. Lectura previa: `supabase/con
 Reversa: `supabase/consultas/deshacer_62.sql`. Prueba: `tests/corregir-requerimiento-62.test.mjs` (PGlite; con
 `CE_PROBAR_COMO=antes` comprueba que falla sin el script).
 
-Estado: en el repositorio, **sin ejecutar** en `control-entes-prueba` ni en producción.
+Estado: ejecutado el 27-dic-2026 en `control-entes-prueba` (6/6 true, mismos conteos) y en producción (verificación en true; la lectura previa no se hizo y se reemplazó por una lectura posterior con `lectura_previa_62.sql`: «con el 62», 204 requerimientos, 0 corregidos, 0 eslabones rotos). Registro: `docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §9, fila 7.1.
 
 ## Qué decidió Erika (27-dic-2026)
 

@@ -9,13 +9,18 @@ en el navegador y habla directamente con **Supabase** (PostgreSQL con RLS, auten
 Se publica en **GitHub Pages**, ruta `/v3/` de `https://seguimiento-control-entes-cali.github.io/control-entes/`. No se usa
 Vercel ni otro hosting.
 
-El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y no conectado**: ninguna pantalla lo llama.
-La conexión se hará al final, por módulos, reversible y con aprobación de la responsable.
+El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y conectado a la 3.0 por grupos**. La 3.0
+pregunta al servidor qué grupos están encendidos (`GET /api/v1/interruptor`). Hoy está encendido solo el grupo **«lectura»
+en modo solo lectura** (catálogos, auditoría, directorio, histórico, actividad y cruces): esas lecturas pasan por el
+servidor y todo lo que se guarda sigue directo a Supabase. Los demás grupos (requerimientos, planes, sistema y cuentas)
+se encienden uno por día hábil, cada uno tras revisar el anterior. **Si el servidor falla, la 3.0 vuelve sola a
+Supabase:** sin respuesta del interruptor todo queda apagado; una lectura fallida se repite directo en Supabase; una
+escritura sin respuesta no se repite sola y se avisa al usuario.
 
-**Servidor propio del backend (preproducción).** Corre en un
-servicio web de **Render** llamado `control-entes-backend-prueba`, región **Virginia (EE. UU.)** (la misma de Supabase),
-plan Starter, contenedor Docker con despliegue automático configurado desde `main`. Apunta a la base de **prueba**
-(`control-entes-prueba`) con **datos ficticios**. Comprobación de solo lectura:
+**Servidores propios del backend.** Dos servicios web en **Render**, región **Virginia (EE. UU.)** (la misma de
+Supabase), plan Starter, contenedor Docker: **`control-entes-backend`**, el que usa la 3.0, con la base de producción por
+medio del rol `ce_app` y despliegue manual; y **`control-entes-backend-prueba`**, de ensayos, con despliegue automático
+desde `main` y la base de **prueba** (`control-entes-prueba`) con **datos ficticios**. Comprobación de solo lectura:
 `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. El servidor está
 configurado para actualizarse solo cuando las pruebas de GitHub terminan en verde, y `/salud` muestra la versión que corre.
 
@@ -37,8 +42,12 @@ flowchart TB
         EF["Funciones de servidor<br/>cuentas, copias y correo"]
     end
 
-    subgraph RD["Render · preproducción"]
-        BK["Backend propio<br/>Python y FastAPI"]
+    subgraph RR["Render · servidor real"]
+        BKR["Backend propio<br/>control-entes-backend"]
+    end
+
+    subgraph RD["Render · ensayos"]
+        BK["Backend propio<br/>control-entes-backend-prueba"]
     end
 
     PRB[("Supabase · base de prueba<br/>datos ficticios")]
@@ -55,10 +64,13 @@ flowchart TB
     ACT -- "descarga y cifra la copia" --> ST
     REPO -- "despliega" --> BK
     BK -- "lee y escribe" --> PRB
-    APP -. "lista para conectarse" .-> BK
+    APP -- "lecturas (grupo encendido)" --> BKR
+    BKR -- "lee como ce_app" --> PG
+    APP -. "demás grupos, uno por día hábil" .-> BKR
 ```
 
-Lectura del diagrama: las líneas continuas son lo que funciona hoy; las punteadas, las rutas del backend listas para conectarse. Las
+Lectura del diagrama: las líneas continuas son lo que funciona hoy; la punteada, los grupos del backend que faltan por
+encender. Mientras un grupo está apagado, o si el servidor falla, la 3.0 va directo a Supabase. Las
 Edge Functions usan la llave de servicio desde variables de entorno (nunca en el código). La copia externa cifrada corre
 los lunes 7:00 a. m. y la consulta «mantener activo» a las 8:00 a. m. y 8:00 p. m. de Colombia.
 
@@ -123,8 +135,8 @@ Comprobaciones obligatorias para unir a `main`: `pruebas`, `frontend (America/Bo
 ```
 control-entes/
 ├── frontend/            interfaz 3.0 (React + TypeScript)
-├── backend/             backend FastAPI (construido, no conectado)
-├── supabase/            55 scripts 01-57, instalador 00, consultas, Edge Functions, huella del esquema
+├── backend/             backend FastAPI (conectado a la 3.0 por grupos)
+├── supabase/            61 scripts 01-64, instalador 00, consultas, Edge Functions, huella del esquema
 ├── scripts/             construcción, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la base (PGlite) y de las reglas
 ├── vendor/              librerías, íconos y fuentes servidos sin internet
@@ -191,13 +203,14 @@ Se probó contra una base local con datos ficticios y contra `control-entes-prue
    vencimiento; el rol y la dependencia los decide la base.
 3. En una transacción corta se conecta con el rol `ce_app` (sin `BYPASSRLS`), fija el usuario con alcance local y se cambia
    al rol `authenticated`: las mismas políticas, guardas y auditoría siguen decidiendo.
-4. La conexión de la 3.0 se hará por grupos en 8 días hábiles (lectura, requerimientos, planes, sistema y cuentas;
-   autenticación al final), con interruptor y vuelta atrás.
+4. La conexión de la 3.0 va por grupos, uno por día hábil (lectura, requerimientos, planes, sistema y cuentas;
+   autenticación al final), con interruptor y vuelta atrás; hoy está encendido el grupo «lectura» en solo lectura. Las
+   escrituras como la del diagrama pasan por el backend cuando se encienda su grupo; mientras tanto van directo a Supabase.
 
 ```mermaid
 sequenceDiagram
     participant P as App 3.0
-    participant F as Backend FastAPI (sin conectar)
+    participant F as Backend FastAPI (grupo de requerimientos, por encender)
     participant A as Supabase Auth (JWKS)
     participant B as PostgreSQL
 

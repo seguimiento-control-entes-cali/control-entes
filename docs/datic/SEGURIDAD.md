@@ -34,7 +34,7 @@
 | Tema                           | Estado                                                | En una frase                                                                                                                                                                                                                                                                       |
 | ------------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Inicio de sesión               | **Cubierto**                                          | Supabase Auth con correo y contraseña; código de dos pasos (TOTP) obligatorio para el Super administrador en la base (§1).                                                                                                                                                         |
-| Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (28 en el repositorio, 27 en producción); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
+| Permisos por rol y dependencia | **Cubierto (técnico)**                                | RLS en todas las tablas (29 en el repositorio, 28 en producción); las funciones del negocio revisan el rol dentro; pruebas rol por rol en PostgreSQL real en cada cambio (§2, §3).                                                                                          |
 | Archivos (PDF)                 | **Cubierto**                                          | Depósitos privados con tipo y tamaño limitados y URL firmadas de 2 a 5 minutos. Cada cuenta lee solo los PDF de su dependencia (S-1, script 46); una ruta ajena pasada a `cerrar_requerimiento` o `pm_reportar_avance` se rechaza (script 47) (§4.3).                              |
 | Secretos                       | **Cubierto**                                          | Solo la clave publicable en el código; la construcción y el backend se niegan a usar claves de servicio (§5).                                                                                                                                                                      |
 | Auditoría                      | **Cubierto, con límites**                             | Bitácora encadenada SHA-256 que no se puede editar ni borrar. Cambios de `config` (script 52) y registro de descargas (script 53, función `registrar_descarga`) aplicados en la base de prueba y en producción. La 3.0 la llama antes de cada descarga (§6). |
@@ -181,11 +181,12 @@
 Cinco roles de usuario, fijados por una restricción de la columna `profiles.rol` (`supabase/01_schema.sql`):
 `admin` (Super administrador), `alcalde` (Alcalde / Despacho), `control_interno`, `secretario` y `enlace`. «Su dependencia»
 es la de la cuenta (`current_dep`, `supabase/01_schema.sql`). El rol `ce_app` del script 37 no es de usuario: es la
-conexión técnica del backend, sin permisos propios; **no existe en producción**:
-el script 37 no se ha ejecutado allí (requiere aprobación expresa de la responsable; `docs/datic/evidencias/produccion_conteos_2026-12-07.md`).
-Sí existe en `control-entes-prueba`: 16/16 verificaciones y solo puede convertirse en
-`authenticated`; ninguna función `security definer` le queda ejecutable (`docs/backend/VALIDACION_SCRIPT_37.md` §9). Antes
-de llevarlo a producción (B-53b) hay que decidir con DATIC el riesgo de `pg_net` (§9.5). La pantalla solo decide qué se
+conexión técnica del backend, sin permisos propios. Existe en `control-entes-prueba` (16/16 verificaciones; ninguna
+función `security definer` le queda ejecutable, `docs/backend/VALIDACION_SCRIPT_37.md` §9) y en **producción**, donde el
+script 37 se ejecutó con la aprobación expresa de la responsable: sin poderes especiales y solo miembro de
+`authenticated`; su contraseña vive solo en el entorno del servidor `control-entes-backend`
+(`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §9, pasos 4 y 5.2). El riesgo de `pg_net` (§9.5) sigue abierto para la
+decisión de DATIC. La pantalla solo decide qué se
 muestra; la seguridad real la da la base.
 
 ### 2.2 Qué ve y qué hace cada rol, por módulo (resumen)
@@ -356,7 +357,7 @@ Los cuatro son **privados** (`public = false`) y limitan tipo y tamaño (tabla `
 | `SITIO_URL`, `SMTP_USER`, `SMTP_PASS`                              | Secretos de las funciones (SMTP pendiente de DATIC)                                                        | No                                           | `functions/resumen-semanal/index.ts`, `functions/avisos-planes/index.ts`                 |
 | `ce_proyecto_url`, `ce_resumen_clave`                              | Bóveda (Vault) de Supabase, leída por las tareas `pg_cron`                                                 | No                                           | `supabase/21_programar_tareas_boveda.sql`; `docs/RESPALDOS.md` («Secretos de la bóveda») |
 | `RESPALDO_CLAVE_CIFRADO`                                           | Secreto de GitHub Actions (cifra la copia externa)                                                         | No                                           | `.github/workflows/copia-externa.yml`                                                    |
-| `CE_BD_URL` (backend, rol `ce_app`)                                | Entorno del servidor (aún no existe en producción)                                                         | No; solo el nombre en `backend/.env.example` | `backend/.env.example`                                                                   |
+| `CE_BD_URL` (backend, rol `ce_app`)                                | Entorno del servidor `control-entes-backend` (Render); en GitHub, solo la de prueba                         | No; solo el nombre en `backend/.env.example` | `backend/.env.example`                                                                   |
 
 **Barreras automáticas contra claves secretas:**
 
@@ -493,7 +494,7 @@ quedan en la bitácora. Las descargas hechas desde la 3.0 también.
 
 ### 7.4 Acceso no autorizado
 
-- **Cubierto en la base:** RLS en todas las tablas (28 en el repositorio, 27 en producción; §3), rol nulo negado (script 36), MFA del Super administrador en la base
+- **Cubierto en la base:** RLS en todas las tablas (29 en el repositorio, 28 en producción; §3), rol nulo negado (script 36), MFA del Super administrador en la base
   (script 27), funciones del negocio que revisan rol y dependencia.
 - **Huecos conocidos:** ruta ajena en `p_path` (riesgo residual de S-1): corregida con el script 47. S-1 (soportes) se cerró con el script 46; S-2 (alta automática) y las funciones que `anon` podía ejecutar (§9.3), con
   el script 45. Las brechas B1 a B10 de la matriz son de norma, no de acceso técnico.
@@ -679,7 +680,7 @@ Fuente: `docs/datic/evidencias/advisors_seguridad_produccion_2026-12-07.md` (con
   la regla de 10 caracteres con letras y números de la pantalla y el código de dos pasos del Super administrador son las
   defensas.
 
-### 9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC antes de llevar `ce_app` a producción)
+### 9.5 `pg_net` y el rol `ce_app` del backend (riesgo para decidir con DATIC; `ce_app` ya está en producción)
 
 No es un aviso del asesor de Supabase: lo encontró la validación del script 37 (hallazgo V37-5) y se amplió al ejecutarlo
 en `control-entes-prueba` (`docs/backend/VALIDACION_SCRIPT_37.md` §4 y §9).
@@ -699,7 +700,10 @@ en `control-entes-prueba` (`docs/backend/VALIDACION_SCRIPT_37.md` §4 y §9).
   por transacción no lo evita: lo dado a PUBLIC vale para todos los roles.
 - **Por qué no se corrige desde el proyecto.** El dueño de esos objetos es `supabase_admin`; un rol solo puede revocar lo
   que él concedió y PostgreSQL no permite excluir a un rol de lo dado a PUBLIC (documentación de Supabase citada en la §4).
-- **Exposición hoy por `ce_app`: ninguna.** `ce_app` no existe en producción y en prueba no tiene contraseña (§2.1).
+- **Exposición hoy por `ce_app`.** `ce_app` existe en producción y su contraseña vive solo en el entorno del servidor
+  del backend (§2.1). El alcance a `net.*` es el descrito arriba; usarlo exigiría ejecutar SQL propio a través del
+  backend, que solo deja pasar las consultas de su lista blanca (`backend/src/control_entes/core/sql_permitido.py`). La
+  decisión sigue abierta para DATIC (opciones de abajo).
 
 **Opciones para que DATIC decida** (no se ha elegido ninguna; cada una dice qué falta verificar):
 

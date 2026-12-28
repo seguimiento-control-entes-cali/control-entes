@@ -1,10 +1,11 @@
 # Instalación del backend en el servidor · guía para DATIC
 
 > **Para quién:** el equipo de DATIC de la Alcaldía. **Estado al 16 de diciembre de 2026:** construido y
-> probado con datos ficticios: 11 módulos de negocio, 70 rutas y 88 operaciones (sección 1). Todo lo que conecta con Supabase
+> probado con datos ficticios: 11 módulos de negocio, 75 rutas y 93 operaciones (sección 1). Todo lo que conecta con Supabase
 > (base, sesión, archivos y funciones) viene **apagado por defecto**. La conexión a la base se probó contra
 > `control-entes-prueba` y corre en preproducción; el ingreso, los archivos y las funciones del Supabase real, **por verificar**
-> (sección 10). Ninguna aplicación en uso depende de él.
+> (sección 10). La 3.0 ya lo usa por grupos (hoy solo lecturas, en `control-entes-backend` de Render) y, si falla, vuelve
+> sola a Supabase (`frontend/src/datos/api/combinar.ts:1-9`).
 > **Regla:** lo que depende del servidor de la Alcaldía o de Supabase y no se pudo comprobar dice **«por verificar»**.
 > Las citas de línea del código son del 8-dic-2026 y pueden haberse corrido unas líneas; el nombre del archivo es el que manda.
 
@@ -14,7 +15,7 @@
 - Arranque: `python -m control_entes.servidor` (`CMD` de `backend/Dockerfile`), que abre uvicorn sin la cabecera `server` y con los procesos de `CE_PROCESOS` (sección 4.1). Lee las
   variables `CE_*` del entorno y, si hay un error, explica cuál y sale con código 2 (`backend/src/control_entes/main.py:288-295`,
   `:265-269`).
-- Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **70 rutas y 88 operaciones**,
+- Rutas (contrato versionado `backend/openapi.json`, que una prueba compara con la app): **75 rutas y 93 operaciones**,
   contadas sobre `paths` de ese archivo:
 
 | Módulo (carpeta `backend/src/control_entes/modules/`) | Prefijo                     | Operaciones |
@@ -28,11 +29,11 @@
 | `actividad`                                           | `/api/v1/actividad`         | 6           |
 | `cruces`                                              | `/api/v1/cruces`            | 4           |
 | `historico`                                           | `/api/v1/historico`         | 2           |
-| `requerimientos`                                      | `/api/v1/requerimientos`    | 5           |
+| `requerimientos`                                      | `/api/v1/requerimientos`    | 7           |
 | `sistema`                                             | `/api/v1/sistema`           | 11          |
 | `cuentas`                                             | `/api/v1/cuentas`           | 4           |
-| `planes`                                              | `/api/v1/planes` | 36 |
-| **Total**                                             |                             | **88** |
+| `planes`                                              | `/api/v1/planes` | 39 |
+| **Total**                                             |                             | **93** |
 
   Los prefijos salen de `modules/*/api/rutas.py` (por ejemplo `modules/planes/api/rutas.py:51`); los routers se montan
   en `main.py:243-255`. Si alguna ruta no declara su regla de acceso, la aplicación **no arranca** (`main.py:259-261`).
