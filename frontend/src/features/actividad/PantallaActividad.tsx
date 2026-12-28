@@ -9,10 +9,12 @@ import {
   ETIQUETA_TABLA,
   etiquetaUsuario,
   filtrarCambios,
+  indicadorCambios,
   pendientesPorDependencia,
   queCambio,
   seguimientoNotificaciones,
   tonoAccion,
+  TOPE_EVENTOS_AUDITORIA,
   type FiltroCambios
 } from '../../dominio/actividad';
 import { formatoFechaHora } from '../../dominio/auditoria';
@@ -85,12 +87,13 @@ export function PantallaActividad() {
   const act7 = activosUltimos7Dias(d.profs, d.acc, d.ahora);
   const sinNotificar = [...pendientes.keys()].filter(o => !d.notifs.some(n => n.org === o)).length;
   const lista = filtrarCambios(cambios, d.profs, f);
+  const indicador = indicadorCambios(d.audit.length);
   const cambiar = (k: keyof FiltroCambios, v: string) => setF(x => ({ ...x, [k]: v }));
 
   return (
     <>
       <div className="grid g-kpi" style={{ marginBottom: 14 }}>
-        <Kpi etiqueta="Cambios registrados" valor={nf(cambios.length)} />
+        <Kpi etiqueta={indicador.etiqueta} valor={nf(cambios.length)} />
         <Kpi tono="verde" etiqueta="Usuarios con acceso (7 días)" valor={act7} />
         <Kpi tono="amarillo" etiqueta="Notificaciones enviadas" valor={nf(d.notifs.length)} />
         <Kpi tono="rojo" etiqueta="Con pendientes y sin notificar" valor={sinNotificar} />
@@ -160,7 +163,7 @@ export function PantallaActividad() {
               </thead>
               <tbody>
                 {lista.length ? (
-                  lista.slice(0, 300).map(a => (
+                  lista.slice(0, TOPE_EVENTOS_AUDITORIA).map(a => (
                     <tr key={a.id}>
                       <td style={{ whiteSpace: 'nowrap' }}>{formatoFechaHora(a.created_at)}</td>
                       <td>{usuario(a.usuario)}</td>
@@ -182,6 +185,8 @@ export function PantallaActividad() {
             </table>
           </div>
           <div className="muted" style={{ marginTop: 8, fontSize: '.78rem' }}>
+            {indicador.llegoAlTope &&
+              `Se muestran los cambios de los ${TOPE_EVENTOS_AUDITORIA} registros más recientes de la auditoría; los anteriores siguen guardados (menú Auditoría). `}
             Cada fila está firmada en la cadena de auditoría SHA-256 (menú Auditoría &gt; Verificar
             integridad). Nadie puede editar ni borrar este historial.
           </div>
