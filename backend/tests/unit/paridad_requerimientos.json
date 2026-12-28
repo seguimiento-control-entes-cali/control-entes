@@ -1,6 +1,6 @@
 {
   "fuentes": {
-    "frontend/src/dominio/requerimientos.ts": "829377f6cf83a864e2882aa7b4c9930daff306bb3b4cfd6f52c1368029752b0c",
+    "frontend/src/dominio/requerimientos.ts": "2bb154b29678802216b44c8c131713b23a26d6c8191d8522e01596258a418700",
     "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb"
   },
   "rutas": [
