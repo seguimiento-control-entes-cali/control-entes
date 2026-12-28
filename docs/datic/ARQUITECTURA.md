@@ -419,9 +419,10 @@ sequenceDiagram
   20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100, el histórico completo **no cumple** y por
   vigencia sí. Contra el servidor de Render, 240 usuarios cumplen con el volumen de hoy; con el de 5 años, solo si no se
   vuelve a bajar la lista completa cada vez (§12.1). En
-  **preproducción** en Render con la base de prueba (§1). **Sin hacer:** la conexión de la 3.0 (bloque E) y el alojamiento
-  definitivo, que se define con DATIC (D-19, `docs/migracion/README.md`). El rol `ce_app` existe solo en
-  `control-entes-prueba`; llevarlo a producción exige decidir antes el riesgo de `pg_net` (`SEGURIDAD.md` §9.5).
+  **preproducción** en Render con la base de prueba (§1). **En curso:** la conexión de la 3.0 (bloque E): grupo «lectura»
+  encendido en solo lectura y los demás uno por día hábil (§1). **Sin hacer:** el alojamiento definitivo, que se define con
+  DATIC (D-19, `docs/migracion/README.md`). El rol `ce_app` existe en prueba y en producción; el riesgo de `pg_net` sigue
+  abierto para DATIC (`SEGURIDAD.md` §9.5).
 
 ## 7. Por verificar
 

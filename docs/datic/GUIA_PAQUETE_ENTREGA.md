@@ -85,7 +85,7 @@ hoy a Supabase en la nube, con su fuente:
 | 6 | **Tareas programadas (`pg_cron` + `pg_net`)**: copia diaria | `supabase/21_programar_tareas_boveda.sql:17-18`, `:24-33`, `:57` | Por verificar que el Supabase autoalojado traiga esas extensiones (L-36); en B2, un programador del servidor |
 | 7 | **Bóveda (Vault)**: dirección y clave de las tareas, clave del celular | `supabase/21_programar_tareas_boveda.sql:25-27`; `supabase/42_cifrado_celular.sql:57-61` | Por verificar en B1 (L-36); en B2, otro guardián de secretos y ajustar el 21 y el 42 |
 | 8 | **El backend da servicio solo en parte**: la 3.0 lo usa hoy solo para el grupo «lectura» | `docs/backend/INSTALACION_SERVIDOR.md` §10 (`:399`) | Bloque E: encender los demás grupos, uno por día hábil, con aprobación por grupo (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3) |
-| 9 | **Rol `ce_app` y `pg_net`** | `LIMITACIONES_Y_PENDIENTES.md`, L-59 | Decisión de DATIC antes de llevar `ce_app` a producción |
+| 9 | **Rol `ce_app` y `pg_net`** | `LIMITACIONES_Y_PENDIENTES.md`, L-59 | Decisión de DATIC; `ce_app` ya está en producción |
 | 10 | **Nunca se ha ensayado** una instalación autoalojada ni el instalador «como producción» en un proyecto vacío | `INSTALACION_Y_MIGRACION.md:50` («No probado»); `LIMITACIONES_Y_PENDIENTES.md`, L-36 y L-56 | Un ensayo completo en un servidor de prueba antes de pasar datos |
 | 11 | **Tareas de GitHub** que leen la dirección de producción | `scripts/copia-externa.mjs:98`; `scripts/mantener-activo.mjs:12` | Cambiar la dirección; `mantener-activo` solo existe por el plan gratuito y se puede apagar |
 | 12 | **Correo SMTP** sin configurar | `LIMITACIONES_Y_PENDIENTES.md`, L-11 | Cuenta de correo institucional de DATIC (`SMTP_USER`, `SMTP_PASS`) |

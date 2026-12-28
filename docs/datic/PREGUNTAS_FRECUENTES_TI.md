@@ -257,12 +257,13 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). 
 tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 75 rutas con 93 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
-y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
-(`evidencias/produccion_conteos_2026-12-07.md`; sí existe en el proyecto de prueba). Ya se hicieron las pruebas reales
+y validación del token por JWKS. **La 3.0 ya lo usa por grupos**: hoy solo el grupo «lectura», en modo
+solo lectura, por el servidor `control-entes-backend` y el rol `ce_app` de producción (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md`
+§3 y §9); si el servidor falla, vuelve sola a Supabase (`ARQUITECTURA.md` §1). Ya se hicieron las pruebas reales
 contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y corre en
-**preproducción** en un servidor propio provisional de **Render** (`control-entes-backend-prueba`, Virginia, plan
-Starter, despliegue automático desde `main`, base de prueba y datos ficticios; `/salud/lista` responde con la base «ok»;
-`ARQUITECTURA.md` §1). DATIC decide si sigue ahí o pasa a servidores de la Alcaldía (`LIMITACIONES_Y_PENDIENTES.md` L-13).
+servidores propios provisionales de **Render** (Virginia, plan Starter): `control-entes-backend`, con la base de
+producción y despliegue manual, y `control-entes-backend-prueba`, de ensayos, con despliegue automático desde `main`, base
+de prueba y datos ficticios; en los dos, `/salud/lista` responde con la base «ok» (`ARQUITECTURA.md` §1). DATIC decide si sigue ahí o pasa a servidores de la Alcaldía (`LIMITACIONES_Y_PENDIENTES.md` L-13).
 
 ## E. Calidad, desarrollo y propiedad
 

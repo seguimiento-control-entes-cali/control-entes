@@ -38,8 +38,8 @@ La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (
 
 **Abiertas** (`LIMITACIONES_Y_PENDIENTES.md`): sin CSP; Ley 1581 parcial; el celular sigue en claro (cifrado del
 script 42 ejecutado en modo compatible; el dato queda oculto solo cuando se retire la columna en claro); restauración y traslado de cuentas a otro servidor
-probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo de `pg_net` al llevar el rol
-`ce_app` del backend a producción (L-59).
+probados solo con datos ficticios en PostgreSQL, no en un servidor real; riesgo de `pg_net` con el rol
+`ce_app` del backend, ya en producción (L-59).
 
 ## 4. Rendimiento
 
