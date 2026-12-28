@@ -91,7 +91,7 @@ Total de mutaciones: 10 (M1-M9 y M7b); 1 sobrevivía (M7) y quedó cubierta.
 
 ## 6. GitHub
 
-Resultado de `npm test` y de las comprobaciones de GitHub en el commit final: anotado al final de este archivo.
+`npm test` local: en §4. GitHub en c0b9918 (rama al día con da9e954, con V-1): todas las comprobaciones en «success», incluida **paridad** (job 161633776632 de la ejecución 52266825194), las dos «pruebas», «calidad» y «frontend» en UTC y America/Bogota, gitleaks, Trivy, pip-audit y npm audit; «publicar» aparece «skipped» (no publica desde un PR). Este commit solo agrega este párrafo; su resultado lo comprueba quien una el PR.
 
 ## 7. Observaciones (no bloquean)
 
