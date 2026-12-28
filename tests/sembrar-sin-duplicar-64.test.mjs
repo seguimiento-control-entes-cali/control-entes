@@ -133,6 +133,19 @@ const MODO = process.env.CE_PROBAR_COMO === 'antes' ? 'antes' : 'con64';
   const antes = await sembrados(d);
   eq(await sembrar(d), 0, 'sembrar otra vez no agrega nada');
   eq(await sembrados(d), antes, 'y deja las mismas filas');
+  // Solo cuentan los registrados a mano (hist_key nulo), no lo ya sembrado: otra fila abierta del Excel con el número de un
+  // caso SEMBRADO (S1 se sembró con «OFICIO 7») se siembra, como en el 22 (validador del PR #268)
+  await d.query(
+    `insert into public.historico_requerimientos (vigencia, radicacion_ente, ente, orfeo_entrada, fecha_recibo, organismo,
+       asunto, fecha_maxima, respondio, oportunidad, observaciones)
+     values (${VIG}, 'OFICIO 7', 'Ente ficticio 64', 'OF-64-B', '2019-03-01', $1, 'PRUEBA · histórico 64', '2019-03-22', 'No',
+             'Pendiente en término', 'S6'),
+            (${VIG}, null, 'Ente ficticio 64', '2026EE004812\u001c', '2019-03-01', $1, 'PRUEBA · histórico 64', '2019-03-22', 'No',
+             'Pendiente en término', 'S7')`,
+    [ORG_B]
+  );
+  eq(await sembrar(d), 2,
+    'un número ya SEMBRADO (no registrado a mano) no impide sembrar otra fila del Excel, y \\x1c en el ORFEO de entrada no se quita (como S3)');
   // Por la carga del Excel (cargar_historico llama a la siembra, 58:121): el abierto con el número de la app no entra
   const org = (await d.query('select min(nombre) as n from public.dependencias')).rows[0].n;
   const fila = (rad, oportunidad) => ({
