@@ -204,6 +204,19 @@ function Resumen({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
   );
 }
 
+/**
+ * Sin la parte de avisos en la base (script 24, que producción no tiene a propósito): la tarjeta explica el estado y no
+ * pide ejecutar nada. Antes decía «ejecute en Supabase el script 24…», una orden que nadie debe seguir desde aquí.
+ */
+export function NotaAvisosSinInstalar() {
+  return (
+    <div className="pm-note y">
+      El aviso diario está desactivado. Se podrá activar cuando haya una cuenta de correo para enviarlo
+      (servidor SMTP); mientras tanto no hay que hacer nada en esta tarjeta.
+    </div>
+  );
+}
+
 function AvisoDiario({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
   const { sistema } = useDatos();
   const cliente = useQueryClient();
@@ -245,11 +258,7 @@ function AvisoDiario({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
         se avisa dos veces lo mismo; con una prórroga se avisa de nuevo.
       </div>
       {!demo && !tieneAvisos(c) ? (
-        <div className="pm-note y">
-          Para usarlo, ejecute en Supabase el script <Mono>24_avisos_planes.sql</Mono>, despliegue la función{' '}
-          <Mono>avisos-planes</Mono> y programe la tarea con <Mono>25_programar_avisos.sql</Mono> (ver
-          docs/DESPLIEGUE.md).
-        </div>
+        <NotaAvisosSinInstalar />
       ) : (
         <>
           <label className="pm-checks" style={{ margin: '6px 0 12px' }}>

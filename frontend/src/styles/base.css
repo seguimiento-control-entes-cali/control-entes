@@ -60,3 +60,12 @@ a.btn {
   flex: 1 1 280px;
   min-width: 0;
 }
+
+/* Histórico de radicados: un radicado u ORFEO largo (sin espacios) ya no se monta sobre «Organismo». Se recorta con
+   «…» dentro de su columna; el número completo aparece al pasar el cursor (title) y en el detalle del radicado. */
+.tbl td.celda-recortada {
+  max-width: 20ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

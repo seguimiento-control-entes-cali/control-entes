@@ -179,15 +179,25 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
                     }}
                   >
                     <td className="mono">{r.v}</td>
-                    <td className="mono">{r.rad || '—'}</td>
-                    <td className="mono" style={{ fontSize: '.76rem' }}>
+                    <td className="mono celda-recortada" title={r.rad || undefined}>
+                      {r.rad || '—'}
+                    </td>
+                    <td
+                      className="mono celda-recortada"
+                      style={{ fontSize: '.76rem' }}
+                      title={r.orfE || undefined}
+                    >
                       {r.orfE || '—'}
                     </td>
                     <td style={{ minWidth: 210 }}>{r.org}</td>
                     <td className="right mono">{r.term == null ? '—' : r.term + ' d'}</td>
                     <td className="fecha">{formatoCorto(r.fmax)}</td>
                     <td className="fecha">{formatoCorto(r.fresp)}</td>
-                    <td className="mono" style={{ fontSize: '.76rem' }}>
+                    <td
+                      className="mono celda-recortada"
+                      style={{ fontSize: '.76rem' }}
+                      title={r.orfR || undefined}
+                    >
                       {r.orfR || '—'}
                     </td>
                     <td>{textoRespondio(r.resp)}</td>

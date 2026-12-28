@@ -216,3 +216,28 @@ export function activosUltimos7Dias(
   const hace = new Date(ahora - 7 * 864e5).toISOString();
   return perfiles.filter(p => (accesos[p.id] || accesos[p.email ?? ''] || '') > hace).length;
 }
+
+/**
+ * Tope de eventos de auditoría que se leen para «Actividad y cambios»: la consulta trae los 300 más recientes
+ * (datos/supabase/index.ts: auditoria.eventos con .limit(300); el backend hace lo mismo en
+ * backend/src/control_entes/modules/auditoria/infraestructura/repositorio_bd.py, «order by a.id desc limit $1»).
+ */
+export const TOPE_EVENTOS_AUDITORIA = 300;
+
+/**
+ * Indicador de «Actividad y cambios». Si la consulta llegó al tope, la auditoría puede tener más filas que las leídas:
+ * en vez de «Cambios registrados: 300» (que hacía creer que eran todos) dice «Últimos cambios (los 300 más recientes)».
+ * La historia completa está en el menú Auditoría (Verificar integridad cuenta toda la cadena).
+ */
+export function indicadorCambios(
+  eventosLeidos: number,
+  cambios: number
+): { etiqueta: string; llegoAlTope: boolean } {
+  const llegoAlTope = eventosLeidos >= TOPE_EVENTOS_AUDITORIA;
+  return {
+    etiqueta: llegoAlTope
+      ? `Últimos cambios (de los ${TOPE_EVENTOS_AUDITORIA} registros más recientes)`
+      : 'Cambios registrados',
+    llegoAlTope
+  };
+}
