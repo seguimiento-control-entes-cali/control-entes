@@ -273,6 +273,12 @@ export interface RepositorioRequerimientos {
    * código, con motivo; la auditoría guarda el antes, el después y el motivo. No toca el cierre ni el PDF.
    */
   corregir(id: string, c: CorreccionRequerimiento): Promise<void>;
+  /**
+   * Reabre un requerimiento cerrado por error (reabrir_requerimiento, script 63): solo el Super administrador con su
+   * código, con motivo. Vacía el ORFEO de salida, la fecha de cierre y el PDF (que sigue en el depósito); la auditoría
+   * guarda el antes, el después y el motivo.
+   */
+  reabrir(id: string, motivo: string): Promise<void>;
   /** Enlace temporal (5 minutos) para ver el PDF de soporte del depósito privado soportes. */
   urlSoporte(path: string): Promise<string>;
 }

@@ -137,6 +137,41 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     );
   });
 
+  it('Super administrador: «Reabrir» pide el motivo y deja abierto un requerimiento cerrado (script 63)', async () => {
+    montar();
+    await entrar('admin.demo@cali.gov.co');
+    // Vigencia anterior: siempre trae requerimientos cerrados en la demo
+    fireEvent.click(menu().getByRole('link', { name: 'Tablero y métricas' }));
+    await screen.findByText('Total solicitudes');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Vigencia' }), { target: { value: String(Y - 1) } });
+    await waitFor(() => expect(kpi('Cerradas')).toBeGreaterThan(0));
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'contractual de la vigencia anterior' } });
+    await waitFor(() => expect(within(tabla).getAllByRole('row')).toHaveLength(2));
+    fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    expect(within(det).getByText('Cerrado')).toBeTruthy();
+    fireEvent.click(within(det).getByRole('button', { name: /Reabrir/ }));
+    const ventana = await screen.findByRole('dialog');
+    expect(within(ventana).getByText(/El PDF no se borra/)).toBeTruthy();
+    fireEvent.click(within(ventana).getByRole('button', { name: /Reabrir/ }));
+    expect(
+      await within(ventana).findByText('Escriba el motivo de la reapertura (mínimo 10 caracteres).')
+    ).toBeTruthy();
+    fireEvent.change(within(ventana).getByLabelText(/Motivo de la reapertura/), {
+      target: { value: 'Se cerró con el ORFEO de otro requerimiento' }
+    });
+    fireEvent.click(within(ventana).getByRole('button', { name: /Reabrir/ }));
+    expect(await screen.findByText(/reabierto\. El motivo quedó en la auditoría\./)).toBeTruthy();
+    // Queda abierto: el detalle ya no ofrece «Reabrir» y sí «Registrar respuesta»
+    fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+    const otra = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(otra).getByText('Abierto')).toBeTruthy());
+    expect(within(otra).queryByRole('button', { name: /Reabrir/ })).toBeNull();
+    expect(within(otra).getByRole('button', { name: /Registrar respuesta/ })).toBeTruthy();
+  });
+
   it('Enlace: solo ve su dependencia y no puede registrar en otra', async () => {
     montar();
     await entrar('enlace.demo@cali.gov.co');
@@ -151,6 +186,8 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
     const det = await screen.findByRole('dialog');
     expect(within(det).queryByRole('button', { name: /Corregir/ })).toBeNull();
+    // «Reabrir» también es solo del Super administrador (script 63)
+    expect(within(det).queryByRole('button', { name: /Reabrir/ })).toBeNull();
     fireEvent.click(within(det).getByRole('button', { name: 'Cerrar' }));
     fireEvent.click(screen.getByRole('button', { name: /Nuevo/ }));
     const nuevo = await screen.findByRole('dialog');

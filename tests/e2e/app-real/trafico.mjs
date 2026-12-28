@@ -70,6 +70,7 @@ const POR_FUNCION = {
   cerrar_requerimiento: 'requerimientos',
   escalar_requerimiento: 'requerimientos',
   corregir_requerimiento: 'requerimientos', // «Corregir» del Super administrador (script 62)
+  reabrir_requerimiento: 'requerimientos', // «Reabrir» del Super administrador (script 63)
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };
