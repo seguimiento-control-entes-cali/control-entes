@@ -269,8 +269,8 @@ async function bateria(d) {
       ['sql', `select string_agg(p.oid::regprocedure::text, ';' order by p.oid::regprocedure::text) as l from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and has_function_privilege('anon', p.oid, 'execute')`]
     ]);
     chk('asesor: security definer ejecutables por anon (11 antes, 0 después)', r[0], E(valor(11), valor(0)));
-    // 27 y 22: el 62 suma corregir_requerimiento (security definer que la app llama; 62:212-213)
-    chk('asesor: security definer ejecutables por authenticated (27 antes, 22 después)', r[1], E(valor(27), valor(22)));
+    // 28 y 23: el 62 suma corregir_requerimiento (62:212-213) y el 63 reabrir_requerimiento (security definer que la app llama)
+    chk('asesor: security definer ejecutables por authenticated (28 antes, 23 después)', r[1], E(valor(28), valor(23)));
     chk('asesor: las 11 de anon son las del hallazgo', r[2], E(rr => !rr.error && (rr.filas[0].l ?? '').split(';').map(norma).sort().join(',') === ONCE_NORMA, valor(null)));
   }
 }

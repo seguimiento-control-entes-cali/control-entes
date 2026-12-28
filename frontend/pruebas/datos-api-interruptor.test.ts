@@ -369,6 +369,7 @@ describe('B-50 (b) · módulo encendido = backend', () => {
           motivo: 'motivo ficticio'
         }
       ],
+      reabrir: ['r1', 'motivo ficticio de reapertura'],
       urlSoporte: ['ruta.pdf'],
       gestionar: ['invitar', { correo: 'x@cali.gov.co' }],
       claveTemporal: ['u1'],

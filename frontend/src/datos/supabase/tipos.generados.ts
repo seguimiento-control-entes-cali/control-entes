@@ -1267,6 +1267,10 @@ export interface Database {
           corregido_por: string | null;
           corregido_por_email: string | null;
           corregido_at: string | null;
+          reapertura_motivo: string | null;
+          reabierto_por: string | null;
+          reabierto_por_email: string | null;
+          reabierto_at: string | null;
         };
         Insert: {
           id?: string;
@@ -1290,6 +1294,10 @@ export interface Database {
           corregido_por?: string | null;
           corregido_por_email?: string | null;
           corregido_at?: string | null;
+          reapertura_motivo?: string | null;
+          reabierto_por?: string | null;
+          reabierto_por_email?: string | null;
+          reabierto_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1313,6 +1321,10 @@ export interface Database {
           corregido_por?: string | null;
           corregido_por_email?: string | null;
           corregido_at?: string | null;
+          reapertura_motivo?: string | null;
+          reabierto_por?: string | null;
+          reabierto_por_email?: string | null;
+          reabierto_at?: string | null;
         };
         Relationships: [];
       };
@@ -1653,6 +1665,13 @@ export interface Database {
           p_hallazgo: string;
           p_estado: string;
           p_observacion: string;
+        };
+        Returns: undefined;
+      };
+      reabrir_requerimiento: {
+        Args: {
+          p_id: string;
+          p_motivo: string;
         };
         Returns: undefined;
       };

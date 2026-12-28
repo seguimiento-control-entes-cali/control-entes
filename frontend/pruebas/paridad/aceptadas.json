@@ -69,7 +69,9 @@
     "cuentas.guardar: cambiar el rol de otra cuenta": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "cuentas.guardar: volverse administrador": "enlA",
     "requerimientos.corregir: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
-    "requerimientos.corregir: el asunto, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
+    "requerimientos.corregir: el asunto, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "requerimientos.reabrir: sin motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "requerimientos.reabrir: el de la dependencia A, con motivo": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci"
   },
   "T-02": {
     "catalogos.entes: al empezar": "inactivo admin_aal1 alcalde_aal1",
@@ -207,7 +209,8 @@
     "planes.subirDocumento: PDF del plan": "sinDep",
     "sistema.marcarRevisado: uno que no existe": "admin",
     "cuentas.guardar: una cuenta que no existe": "admin",
-    "requerimientos.corregir: uno que no existe": "admin"
+    "requerimientos.corregir: uno que no existe": "admin",
+    "requerimientos.reabrir: uno que no existe": "admin"
   },
   "T-14": {
     "planes.guardar: acción: observación de Control Interno": "enlA secA",

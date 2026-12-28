@@ -60,7 +60,8 @@ const YA_NO_ESTA = solo(
   '[sin_permiso] La acción no existe o no tiene permiso para reportar sus avances',
   '[sin_permiso] El plan no existe o no tiene permiso para cargar el plan firmado',
   '[sin_permiso] El plan del documento no existe o no tiene permiso para guardarle documentos',
-  '[otro] No existe el requerimiento que quiere corregir.' // 62_corregir_requerimiento.sql:156
+  '[otro] No existe el requerimiento que quiere corregir.', // 62_corregir_requerimiento.sql:156
+  '[otro] No existe el requerimiento que quiere reabrir.' // 63_reabrir_requerimiento.sql (reabrir_requerimiento)
 );
 const ACCION_AJENA = (codigo: string) =>
   solo(
@@ -262,7 +263,7 @@ export const REGLAS: readonly Regla[] = [
     id: 'T-13',
     clase: 'tolerada',
     operacion:
-      /^(catalogos\.guardarEnte|planes\.(guardar|eliminar|eliminarPlan|reportar|cargarPlanFirmado|subirDocumento)|requerimientos\.(cerrar|corregir)|sistema\.marcarRevisado|cuentas\.guardar)$/,
+      /^(catalogos\.guardarEnte|planes\.(guardar|eliminar|eliminarPlan|reportar|cargarPlanFirmado|subirDocumento)|requerimientos\.(cerrar|corregir|reabrir)|sistema\.marcarRevisado|cuentas\.guardar)$/,
     resultado: 'mensaje',
     directo: YA_NO_ESTA,
     api: NO_ESTA,
@@ -366,5 +367,7 @@ export const REGLAS: readonly Regla[] = [
 export const SOLO_RECHAZOS: readonly RegExp[] = [
   /^sistema\.probarResumen: /,
   // Corregir sin motivo: nadie puede (62_corregir_requerimiento.sql y validar_correccion del backend)
-  /^requerimientos\.corregir: sin motivo /
+  /^requerimientos\.corregir: sin motivo /,
+  // Reabrir sin motivo: nadie puede (63_reabrir_requerimiento.sql y validar_motivo_reapertura del backend)
+  /^requerimientos\.reabrir: sin motivo /
 ];

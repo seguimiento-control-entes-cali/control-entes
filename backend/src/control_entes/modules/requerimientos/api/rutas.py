@@ -11,6 +11,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:235-262``) 
   (``escalar_requerimiento``, ``44_prorrogas_y_escalar.sql:137-139``);
 * ``POST /{id}/correccion`` → ``corregir`` → solo admin (``corregir_requerimiento``, script 62: exige además el
   código de verificación y el motivo; responde 204);
+* ``POST /{id}/reapertura`` ``{motivo}`` → ``reabrir`` → solo admin (``reabrir_requerimiento``, script 63: exige
+  además el código de verificación y el motivo; responde 204);
 * ``POST /soportes/enlace`` ``{path}`` (solo lee) → ``urlSoporte`` (:261) → cualquier rol (``soportes_read``,
   ``46:81-91``).
 
@@ -127,6 +129,14 @@ class CorreccionEntrada(BaseModel):
     asunto: Annotated[str, Field(max_length=LARGO_ASUNTO)]
     fecha_radicacion: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
     fecha_limite: Annotated[str, Field(pattern=r"^$|^\d{4}-\d{2}-\d{2}$")]
+    motivo: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)]
+
+
+class ReaperturaEntrada(BaseModel):
+    """Cuerpo de ``reabrir`` (script 63): solo el motivo. Campos desconocidos → 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
     motivo: Annotated[str, Field(max_length=MOTIVO_MAXIMO + 200)]
 
 
@@ -286,6 +296,22 @@ async def corregir(
         motivo=cuerpo.motivo,
     )
     await casos.corregir(_repositorio(request, contexto), str(requerimiento_id), correccion)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/{requerimiento_id}/reapertura",
+    status_code=204,
+    response_class=Response,
+    summary="Reabre un requerimiento cerrado por error, con motivo (solo Super administrador; script 63)",
+)
+async def reabrir(
+    request: Request,
+    requerimiento_id: UUID,
+    cuerpo: ReaperturaEntrada,
+    contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)],
+) -> Response:
+    await casos.reabrir(_repositorio(request, contexto), str(requerimiento_id), cuerpo.motivo)
     return Response(status_code=204)
 
 

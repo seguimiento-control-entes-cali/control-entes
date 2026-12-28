@@ -247,6 +247,24 @@ export function validarCorreccion(
   return null;
 }
 
+// ---------- Reabrir un requerimiento cerrado por error (script 63; decisión de Erika del 27-dic-2026) ----------
+/** Límites del motivo: los mismos de la base (reabrir_requerimiento, supabase/63_reabrir_requerimiento.sql). */
+export const MOTIVO_REAPERTURA = { minimo: 10, maximo: 1000 } as const;
+/**
+ * Revisiones de la ventana «Reabrir requerimiento», en este orden (el backend las repite con los mismos textos:
+ * validar_reapertura en backend/…/requerimientos/dominio/modelos.py), el mismo orden de la base: el motivo (sin contar
+ * los espacios de los lados) y que esté cerrado. Quién puede (solo el Super administrador con su código) lo decide la
+ * base. Devuelve el error o null.
+ */
+export function validarReapertura(motivo: string, antes: Pick<Requerimiento, 'estado'>): string | null {
+  const m = motivo.trim();
+  if (m.length < MOTIVO_REAPERTURA.minimo)
+    return 'Escriba el motivo de la reapertura (mínimo 10 caracteres).';
+  if (m.length > MOTIVO_REAPERTURA.maximo) return 'El motivo de la reapertura admite hasta 1000 caracteres.';
+  if (antes.estado !== 'cerrado') return 'Este requerimiento no está cerrado: no hay nada que reabrir.';
+  return null;
+}
+
 // ---------- Cargar respuesta ORFEO (vCarga) ----------
 /** Búsqueda del caso en la carga ORFEO (sin tildes ni mayúsculas, como nrmTxt de la 2.x). */
 export const coincideCaso = (r: RequerimientoVivo, q: string) => {
