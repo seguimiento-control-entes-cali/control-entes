@@ -183,7 +183,8 @@ for (const completa of [false, true]) {
     REABRIR('admin', RC, null),
     REABRIR('admin', RA),
     REABRIR('admin', id(9999)),
-    REABRIR('admin', RC, '  ' + 'x'.repeat(1000) + '  ')
+    REABRIR('admin', RC, '  ' + 'x'.repeat(1000) + '  '),
+    REABRIR('admin', RC, '123456789')
   ]);
   contiene(res(r[0]), 'Escriba el motivo de la reapertura', `${nombre}: sin motivo no se reabre`);
   contiene(res(r[1]), 'mínimo 10 caracteres', `${nombre}: motivo corto (los espacios no cuentan)`);
@@ -192,6 +193,7 @@ for (const completa of [false, true]) {
   contiene(res(r[4]), 'no está cerrado', `${nombre}: uno abierto no se reabre`);
   contiene(res(r[5]), 'No existe el requerimiento que quiere reabrir', `${nombre}: id que no existe`);
   eq(res(r[6]), true, `${nombre}: 1000 caracteres (sin contar los espacios de los lados) sí se acepta`);
+  contiene(res(r[7]), 'mínimo 10 caracteres', `${nombre}: 9 caracteres no alcanzan`);
 
   // 4. Reapertura válida: datos, quién, cuándo, auditoría (antes, después y motivo), PDF conservado, cerrar otra vez
   r = await flujo(d, [

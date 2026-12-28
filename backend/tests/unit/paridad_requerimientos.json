@@ -1060,6 +1060,11 @@
       "error": "Escriba el motivo de la reapertura (mínimo 10 caracteres)."
     },
     {
+      "motivo": "123456789",
+      "estado": "cerrado",
+      "error": "Escriba el motivo de la reapertura (mínimo 10 caracteres)."
+    },
+    {
       "motivo": "1234567890",
       "estado": "cerrado",
       "error": null

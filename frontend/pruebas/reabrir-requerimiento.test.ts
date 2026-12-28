@@ -18,6 +18,9 @@ describe('validarReapertura', () => {
     expect(validarReapertura('   corto   ', cerrado)).toBe(
       'Escriba el motivo de la reapertura (mínimo 10 caracteres).'
     );
+    expect(validarReapertura('123456789', cerrado)).toBe(
+      'Escriba el motivo de la reapertura (mínimo 10 caracteres).'
+    );
     expect(validarReapertura('1234567890', cerrado)).toBeNull();
     expect(validarReapertura('x'.repeat(1000), cerrado)).toBeNull();
     expect(validarReapertura('  ' + 'x'.repeat(1000) + '  ', cerrado)).toBeNull();

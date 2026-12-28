@@ -206,6 +206,7 @@ const reaperturas = [
   ['Se cerró con el ORFEO de otro requerimiento', 'cerrado'],
   ['', 'cerrado'],
   ['   corto   ', 'cerrado'],
+  ['123456789', 'cerrado'],
   ['1234567890', 'cerrado'],
   ['x'.repeat(1000), 'cerrado'],
   ['  ' + 'x'.repeat(1000) + '  ', 'cerrado'],
