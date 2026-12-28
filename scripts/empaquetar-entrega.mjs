@@ -560,7 +560,7 @@ export function generarLeeme(d) {
 |---|---|
 | \`${CARPETAS.fuente}/\` | El código completo del commit (\`git archive\`), sin \`datos_privados/\`, \`pruebas-ramas/\` ni archivos \`.env\`. ${d.excluidos.length} archivo(s) excluido(s): ${d.excluidos.length ? d.excluidos.map(e => `\`${e}\``).join(', ') : 'ninguno'}. |
 | \`${CARPETAS.app}/\` | La 3.0 construida (variante institucional), lista para copiar a un servidor web estático. Apunta al proyecto de Supabase de \`configuracion.json\` (\`${d.supabaseUrl}\`) con su clave **publicable** (pública por diseño). Para otro servidor se reconstruye (sección 3). Fecha de construcción escrita dentro: ${d.construido}. |
-| \`${CARPETAS.base}/\` | \`00_instalar_todo.sql\` (regenerado y comparado byte a byte con el del repositorio: idéntico), \`instalar_como_produccion.sql\` (sin el 24 ni el 37, como está producción) y \`aparte/\` con los scripts que el 00 no trae porque se ejecutan aparte. |
+| \`${CARPETAS.base}/\` | \`00_instalar_todo.sql\` (regenerado y comparado byte a byte con el del repositorio: idéntico), \`instalar_como_produccion.sql\` (sin el 24, como está producción) y \`aparte/\` con los scripts que el 00 no trae porque se ejecutan aparte. |
 | \`${CARPETAS.funciones}/\` | Las funciones del servidor (Edge Functions de Supabase, Deno): ${d.funciones.map(f => `\`${f}\``).join(', ')}. |
 | \`${CARPETAS.backend}/\` | \`Dockerfile\`, \`.env.example\` y \`IMAGEN_CONTENEDOR.md\` (dónde está la imagen publicada). El código del backend está en \`${CARPETAS.fuente}/backend/\`. |
 | \`${CARPETAS.documentos}/\` | Manuales (Word y PDF), el expediente técnico para DATIC (PDF) y las guías de instalación, migración, respaldos, pendientes y de este paquete. |

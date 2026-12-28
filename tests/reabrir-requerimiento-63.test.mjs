@@ -4,7 +4,7 @@
    llamada directa (sin pasar por la pantalla). Después de reabrir se puede cerrar otra vez con un PDF nuevo; la guarda del
    cierre (39) y la de la corrección (62) siguen rechazando las escrituras directas. También: lectura previa, repetición,
    el 54 repetido después, la reversa, la protección y una base sin el 62.
-   Se corre sobre la base como producción (sin 24 ni 37) y sobre el 00 completo (como control-entes-prueba).
+   Se corre sobre la base como producción (sin el 24; con el 37, ejecutado el 27-dic-2026) y sobre el 00 completo (como control-entes-prueba).
    CE_PROBAR_COMO=antes corre las expectativas SIN el 63: debe FALLAR.
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
@@ -58,7 +58,7 @@ const HASH = c => c.repeat(64);
 async function base({ completa = false, sin62 = false } = {}) {
   const d = await abrirPglite('script 63');
   await d.exec(DEFECTO_SUPABASE);
-  const sin = completa ? ['63'] : ['24', '37', '63'];
+  const sin = completa ? ['63'] : ['24', '63'];
   await d.exec(instaladorSin(sin62 ? [...sin, '62'] : sin));
   const [A, B] = (await d.query('select id from public.dependencias order by id limit 2')).rows.map(x => x.id);
   const [E1] = (await d.query('select id from public.entes order by id limit 1')).rows.map(x => x.id);
@@ -138,7 +138,7 @@ const ESTADO = rid =>
 const booleanos = v => Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'boolean' || x === null));
 
 for (const completa of [false, true]) {
-  const nombre = completa ? 'como control-entes-prueba (00 completo)' : 'como producción (sin 24 ni 37)';
+  const nombre = completa ? 'como control-entes-prueba (00 completo)' : 'como producción (sin el 24; con el 37, ejecutado el 27-dic-2026)';
   const d = await base({ completa });
 
   // 1. Lectura previa y script
@@ -317,15 +317,31 @@ for (const completa of [false, true]) {
 
   // 8. Reversa
   const vd = (await d.exec(DESHACER)).at(-1).rows[0];
-  eq(booleanos(vd), { guarda_desactivada: true, sin_permiso_app: true }, `${nombre}: la reversa desactiva la guarda y el permiso`);
+  eq(booleanos(vd), { columnas_protegidas: true, sin_permiso_app: true }, `${nombre}: la reversa quita el permiso y deja la guarda activa`);
   {
-    // (Validador del PR #266) tras la reversa la lectura previa no dice «con el 63»: la guarda está apagada
+    // (Validador del PR #266) tras la reversa la lectura previa no dice «con el 63»: la app ya no tiene la función
     const ld = (await d.exec(LECTURA)).at(-1).rows[0];
-    eq([ld.estado, ld.guarda_reapertura, ld.funcion_reabrir], ['A MEDIAS', false, true], `${nombre}: lectura previa tras la reversa`);
+    eq([ld.estado, ld.guarda_reapertura, ld.funcion_reabrir], ['revertido (deshacer_63)', true, true], `${nombre}: lectura previa tras la reversa`);
   }
-  r = await flujo(d, [REABRIR('admin', RC), ESTADO(RC)]);
+  // (O-1 del validador del PR #266) mientras dure la reversa, nadie escribe a mano las columnas de la reapertura
+  r = await flujo(d, [
+    REABRIR('admin', RC),
+    ESTADO(RC),
+    ['admin', `update public.requerimientos set reapertura_motivo = 'Motivo falso escrito durante la reversa' where id = '${RC}' returning 1`],
+    ['admin', `update public.requerimientos set reabierto_por = '${U.ci[0]}', reabierto_at = now() where id = '${RA}' returning 1`],
+    ['admin', `update public.requerimientos set reabierto_por_email = 'otra@ficticio.test' where id = '${RA}' returning 1`],
+    ['sql', `update public.requerimientos set reapertura_motivo = 'Desde el SQL Editor' where id = '${RC}' returning 1`]
+  ]);
   contiene(res(r[0]), 'permission denied', `${nombre}: tras la reversa la app no puede llamar a la función`);
   eq(res(r[1]), `cerrado|20261100000099|2026-10-15|${PDF_VIEJO}|${HASH('a')}`, `${nombre}: y el cierre sigue protegido por el 39`);
+  for (const i of [2, 3, 4])
+    contiene(res(r[i]), 'se reabre solo con «Reabrir»', `${nombre}: tras la reversa, escribir a mano una columna de la reapertura se rechaza (${i})`);
+  eq(res(r[5]), 1, `${nombre}: tras la reversa, el SQL Editor (sin usuario) sigue pudiendo, como siempre`);
+  {
+    // Una reversa vieja que apagó el disparador: la de ahora lo vuelve a encender
+    await d.exec('alter table public.requerimientos disable trigger trg_req_z63_reapertura');
+    eq(booleanos((await d.exec(DESHACER)).at(-1).rows[0]), { columnas_protegidas: true, sin_permiso_app: true }, `${nombre}: la reversa enciende la guarda apagada`);
+  }
   ok(Object.values(booleanos((await d.exec(SCRIPT)).at(-1).rows[0])).every(x => x === true), `${nombre}: el 63 se vuelve a ejecutar tras la reversa`);
   r = await flujo(d, [REABRIR('admin', RC)]);
   eq(res(r[0]), true, `${nombre}: y la reapertura vuelve a funcionar`);
@@ -347,7 +363,7 @@ for (const completa of [false, true]) {
 {
   const d = await abrirPglite('script 63');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['24', '37', '63']));
+  await d.exec(instaladorSin(['24', '63']));
   await d.exec('alter table public.requerimientos disable trigger trg_req_cierre_guard');
   let error = '';
   try { await d.exec(SCRIPT); } catch (e) { error = e.message; await d.exec('rollback'); }
@@ -361,7 +377,7 @@ for (const completa of [false, true]) {
 {
   const d = await abrirPglite('script 63');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(['24', '37', '63']));
+  await d.exec(instaladorSin(['24', '63']));
   const casos = [
     [
       'disparador ajeno',

@@ -2,6 +2,7 @@
 -- Lectura previa del script 62 (SOLO LECTURA: no cambia nada). Se ejecuta ANTES y DESPUÉS del 62, primero en
 -- control-entes-prueba.
 --   estado: «antes del 62» (o «con el 62» si ya se ejecutó). «A MEDIAS»: NO ejecutar y avisar.
+--   «revertido (deshacer_62)»: se ejecutó la reversa (la app no tiene la función; la guarda sigue protegiendo las columnas).
 --   formatos_del_61 y unicidad_del_12: true antes y después (el 62 los necesita y no los cambia).
 --   guarda_cierre y auditoria_req: true antes y después.
 --   columnas_correccion: 0 antes, 4 después. funcion_corregir y guarda_correccion: false antes, true después.
@@ -15,10 +16,17 @@ select
          and not exists (select 1 from information_schema.columns where table_schema = 'public'
                            and table_name = 'requerimientos' and column_name = 'correccion_motivo') then 'antes del 62'
     when to_regprocedure('public.corregir_requerimiento(uuid,text,bigint,bigint,text,date,date,text)') is not null
+         and has_function_privilege('authenticated', 'public.corregir_requerimiento(uuid,text,bigint,bigint,text,date,date,text)', 'execute')
          and exists (select 1 from pg_trigger where tgname = 'trg_req_z62_correccion' and tgenabled in ('O', 'A'))
          and (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'requerimientos'
                 and column_name in ('correccion_motivo', 'corregido_por', 'corregido_por_email', 'corregido_at')) = 4
       then 'con el 62'
+    when to_regprocedure('public.corregir_requerimiento(uuid,text,bigint,bigint,text,date,date,text)') is not null
+         and not has_function_privilege('authenticated', 'public.corregir_requerimiento(uuid,text,bigint,bigint,text,date,date,text)', 'execute')
+         and exists (select 1 from pg_trigger where tgname = 'trg_req_z62_correccion' and tgenabled in ('O', 'A'))
+         and (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'requerimientos'
+                and column_name in ('correccion_motivo', 'corregido_por', 'corregido_por_email', 'corregido_at')) = 4
+      then 'revertido (deshacer_62)'
     else 'A MEDIAS'
   end                                                                                               as estado,
   exists (select 1 from pg_constraint where conrelid = 'public.requerimientos'::regclass

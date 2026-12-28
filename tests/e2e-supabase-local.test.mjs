@@ -12,10 +12,11 @@ import {
   nombreBase, revisarConfiguracion
 } from './e2e/app-real/comun.mjs';
 import { revisarCadenaBd, variablesBackend } from './e2e/app-real/backend-local.mjs';
-import { APARTE, FUNCIONES, NO_SE_INSTALAN, PUERTOS, URL_LOCAL, VERIFICACION, archivosConSecretos, claveAlAzar, enFalso, planDeInstalacion } from './e2e/app-real/supabase-local.mjs';
+import { APARTE, APARTE_DEL_INSTALADOR, FUNCIONES, NO_SE_INSTALAN, PUERTOS, URL_LOCAL, VERIFICACION, archivosConSecretos, claveAlAzar, enFalso, planDeInstalacion } from './e2e/app-real/supabase-local.mjs';
 import { CADENA, CORTADOS_EN_DNS, DOMINIOS, contarCortados, enDns, reglas } from './e2e/app-real/cortafuegos.mjs';
 import { clasificar } from './e2e/app-real/trafico.mjs';
 import { revisarSalida } from '../scripts/ensayo-conexion-local.mjs';
+import { generar } from '../scripts/generar-instalador.mjs';
 
 let n = 0;
 const assert = {};
@@ -91,6 +92,12 @@ const todos = fs.readdirSync(path.join(RAIZ, 'supabase')).filter(f => /^\d{2}_.+
 const plan = planDeInstalacion();
 assert.strictEqual(plan.instalador.length + plan.aparte.length + todos.filter(f => f.slice(0, 2) in NO_SE_INSTALAN).length, todos.length);
 assert.deepStrictEqual(plan.aparte.map(f => f.slice(0, 2)), APARTE);
+// El 37 va en el instalador «como producción» (desde el 27-dic-2026), pero aquí se instala aparte y después: no dos veces
+assert.deepStrictEqual(APARTE_DEL_INSTALADOR, ['37']);
+assert.ok(!plan.instalador.some(f => f.startsWith('37')), 'el 37 no va en el instalador del robot');
+assert.ok(generar({ comoProduccion: true }).includes('37_rol_aplicacion.sql <'), 'el instalador como producción trae el 37');
+assert.ok(!generar({ comoProduccion: true, tambienSin: APARTE_DEL_INSTALADOR }).includes('37_rol_aplicacion.sql <'), 'el del robot, no');
+assert.ok(leer('tests/e2e/app-real/supabase-local.mjs').includes('generar({ comoProduccion: true, tambienSin: APARTE_DEL_INSTALADOR })'));
 assert.ok(['01', '45', '48', '51', '54', '58'].every(x => plan.instalador.some(f => f.startsWith(x))));
 guarda(() => planDeInstalacion(todos.filter(f => !f.startsWith('42'))), /Falta un script/);
 // Uno que el instalador excluye y aquí nadie decidió (hoy no hay): se simula repitiendo el número de un excluido
