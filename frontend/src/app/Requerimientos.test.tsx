@@ -176,6 +176,29 @@ describe('3.0 · Tablero y Requerimientos (demo)', () => {
     expect(within(otra).getByRole('button', { name: /Registrar respuesta/ })).toBeTruthy();
   });
 
+  it('Control Interno: en un requerimiento CERRADO no ve «Reabrir» (solo Super administrador, script 63)', async () => {
+    // Validador del PR #266: la prueba del enlace abre un requerimiento abierto, donde el botón nunca sale; aquí se
+    // abre uno cerrado con un rol que lo ve todo, para que mostrar «Reabrir» a otro rol no pase inadvertido.
+    montar();
+    await entrar('control.interno.demo@cali.gov.co');
+    fireEvent.click(menu().getByRole('link', { name: 'Tablero y métricas' }));
+    await screen.findByText('Total solicitudes');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Vigencia' }), {
+      target: { value: String(Y - 1) }
+    });
+    await waitFor(() => expect(kpi('Cerradas')).toBeGreaterThan(0));
+    fireEvent.click(menu().getByRole('link', { name: 'Requerimientos' }));
+    const tabla = await screen.findByRole('table', { name: 'Requerimientos de la vigencia' });
+    fireEvent.change(screen.getByLabelText('Buscar'), {
+      target: { value: 'contractual de la vigencia anterior' }
+    });
+    await waitFor(() => expect(within(tabla).getAllByRole('row')).toHaveLength(2));
+    fireEvent.click(within(tabla).getAllByRole('row')[1] as HTMLElement);
+    const det = await screen.findByRole('dialog');
+    expect(within(det).getByText('Cerrado')).toBeTruthy();
+    expect(within(det).queryByRole('button', { name: /Reabrir/ })).toBeNull();
+  });
+
   it('Enlace: solo ve su dependencia y no puede registrar en otra', async () => {
     montar();
     await entrar('enlace.demo@cali.gov.co');
