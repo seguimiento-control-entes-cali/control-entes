@@ -6,7 +6,7 @@ bd5b1d4 (base main 25cb9dd). Nada se ejecutó en Supabase ni en Render; no se pu
 ## Veredicto
 
 **VALIDADO CON CORRECCIONES.** Cumple las tres decisiones de Erika del 27-dic-2026. Dos correcciones en el backend
-(una de paridad, una prueba que faltaba), en el commit del validador. Estado de GitHub del commit del validador: ver §8.
+(una de paridad, una prueba que faltaba), en el commit del validador 8497337, con GitHub en verde (§8).
 
 ## 1. Script 62 (`supabase/62_corregir_requerimiento.sql`)
 
@@ -149,7 +149,8 @@ aparece en `.github/workflows/`): que falle sin el 62 queda **por verificar**.
 ## 8. GitHub
 
 - bd5b1d4 (último del implementador): 18 comprobaciones, todas `success` salvo `publicar` `skipped` (leído con la API).
-- Commit del validador: ver el resultado anotado por el coordinador o la API (se completa abajo cuando termine).
+- 8497337 (commit del validador, con las dos correcciones): 18 comprobaciones, 17 `success` y `publicar` `skipped`
+  (leído con la API al terminar `pruebas`).
 
 ## 9. Por verificar
 
