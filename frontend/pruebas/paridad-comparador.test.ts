@@ -243,5 +243,9 @@ describe('resolver: respuesta y efecto en la base', () => {
   it('vacío es lo que la RLS devuelve sin permiso', () => {
     expect([undefined, null, [], {}, { filas: [], corte: '' }].every(estaVacio)).toBe(true);
     expect([0, 1, [1], { a: 1 }, 'x', new Uint8Array([1]).buffer].some(estaVacio)).toBe(false);
+    // historico.radicados trae «hoy» (fecha del servidor) aunque la RLS no deje ver ninguna fila
+    expect(estaVacio({ filas: [], corte: '', hoy: '2026-12-28' })).toBe(true);
+    expect(estaVacio({ filas: [{ orfE: 'x' }], corte: '', hoy: '2026-12-28' })).toBe(false);
+    expect(estaVacio({ fecha: '2026-12-28' })).toBe(false);
   });
 });

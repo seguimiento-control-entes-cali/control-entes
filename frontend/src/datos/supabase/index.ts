@@ -815,7 +815,9 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
               'radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite, estado, fecha_cierre, orfeo_salida'
             )
             .is('hist_key', null)
-            .order('id')
+            // por radicado (único entre los registrados en la app, 12_operativo_desde_historico.sql:27-28), como el
+            // backend: el id es aleatorio y cambia de una base a otra
+            .order('radicado')
             .range(desde, desde + 999);
           if (e) throw red();
           manuales.push(

@@ -166,7 +166,8 @@ _SQL_HISTORICO_JSON_PARTE: Final = (
 )
 # Lo que la app agrega (estados a hoy y lo registrado a mano, decisión de Erika del 27-dic-2026; completarHistorico
 # de la 3.0): la fecha de hoy en Colombia (22_fecha_colombia.sql), los requerimientos sin ``hist_key`` que la cuenta ve
-# (``req_read``) con el nombre de su ente y su dependencia, en el orden de la 3.0 (``id``), y, solo para la lectura
+# (``req_read``) con el nombre de su ente y su dependencia, en el orden de la 3.0 (``radicado``, único entre ellos:
+# 12_operativo_desde_historico.sql:27-28; el id es aleatorio y cambia de una base a otra), y, solo para la lectura
 # armada en la base, los radicados del Excel que coinciden con alguno de ellos ($1 = sus radicados sin espacios y en
 # mayúsculas; aquí se vuelve a comparar con ``radicado_comparable``) y la primera fila de cada organismo (su nivel).
 _SQL_HOY: Final = "select public.hoy_colombia()::text as hoy"
@@ -174,7 +175,7 @@ _SQL_MANUALES: Final = (
     "select r.radicado, r.vigencia, e.nombre as ente, d.nombre as dependencia, r.asunto, r.fecha_radicacion,"
     " r.fecha_limite, r.estado, r.fecha_cierre, r.orfeo_salida from public.requerimientos r"
     " left join public.entes e on e.id = r.ente_id left join public.dependencias d on d.id = r.dependencia_id"
-    " where r.hist_key is null order by r.id"
+    " where r.hist_key is null order by r.radicado"
 )
 _SQL_EN_EXCEL: Final = (
     "select h.orfeo_entrada, h.radicacion_ente from public.historico_requerimientos h"
