@@ -93,8 +93,9 @@ HOY_FIJO_SQL: Final = (
 def _fecha(valor: str) -> str:
     """``valor`` si es exactamente una fecha AAAA-MM-DD; si no, detiene la corrida (nada más llega a la orden SQL)."""
     try:
-        if len(valor) == 10:
-            return date.fromisoformat(valor).isoformat()
+        # fromisoformat acepta también «20261227» y «2026-W52-1» (semana ISO): solo vale si vuelve igual a lo escrito
+        if date.fromisoformat(valor).isoformat() == valor:
+            return valor
     except ValueError:
         pass
     raise RuntimeError(f"La fecha de la corrida debe ser AAAA-MM-DD; llegó {valor!r} ({VAR_HOY}).")
