@@ -105,7 +105,8 @@ anidado») y pasa con la corregida.
 - `CE_PROBAR_COMO=antes`: falla en «no se siembra R1: su número ya está registrado en la app» (la prueba detecta el
   problema sin el 64).
 - `npm run formato:revisar`: «All matched files use Prettier code style!». `npm run lint`: sin errores.
-- `npm test` con CE_PGLITE: ver la sección siguiente.
+- `npm test` con CE_PGLITE (tras la puesta al día con main 629ae36, PGlite 0.5.15, 0 pruebas omitidas): «Todas las pruebas pasaron
+  en UTC y America/Bogota.»; la del 64 da 55 verificaciones OK en las dos zonas. Formato y lint en verde en ese mismo estado.
 
 ## Puesta al día con main (PR #266, script 63, unido en 629ae36)
 
