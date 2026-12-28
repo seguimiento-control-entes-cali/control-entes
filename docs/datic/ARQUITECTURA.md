@@ -21,16 +21,25 @@ la 2.6.2 está retirada y su dirección solo redirige a la 3.0:
   enlaces de invitación y recuperación (`#access_token=…`); la salida de emergencia `?version=2` venció el 5-dic-2026
   (límite `2026-12-05T05:00:00Z`, `src/index.html`). El código queda en `src/` como referencia.
 
-El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y NO conectado**: ninguna pantalla lo
-llama (búsqueda de `api/v1` y `VITE_API` en `frontend/src`: 0 resultados). La conexión se hará al final, por módulos,
-reversible y con aprobación de la responsable.
+El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y conectado a la 3.0 por grupos**. La 3.0
+publicada trae la dirección del servidor propio `control-entes-backend` (`configuracion.json:5`) y le pregunta qué grupos
+están encendidos (`GET /api/v1/interruptor`; vuelve a preguntar cada minuto, `frontend/src/datos/api/interruptor.ts:1-5`, `:38`). Hoy está
+encendido solo el grupo **«lectura» en modo solo lectura** (catálogos, auditoría, directorio, histórico, actividad y cruces,
+`interruptor.ts:29-34`): esas lecturas pasan por el servidor y todo lo que se guarda sigue directo a Supabase. Los demás
+grupos (requerimientos, planes, sistema y cuentas) se encienden uno por día hábil, cada uno tras revisar el anterior
+(`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3). **Vuelta sola a Supabase:** si el interruptor no responde, todo queda
+apagado; si el servidor falla en una lectura, la 3.0 la repite directo en Supabase y apaga ese módulo en la pestaña por
+5 minutos; una escritura sin respuesta no se repite sola y se le avisa al usuario (`frontend/src/datos/api/combinar.ts:1-9`,
+`interruptor.ts:4-5`, `:40`). Cada vuelta queda en «Salud del sistema» (`combinar.ts:76-97`).
 
-**Servidor propio del backend (preproducción, provisional).** Mientras DATIC decide dónde vive el backend
-(P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), corre en un servicio web de **Render** llamado `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
+**Servidores propios del backend (provisionales).** Mientras DATIC decide dónde vive el backend
+(P-15, `docs/backend/PREGUNTAS_ABIERTAS.md`), hay dos servicios web en **Render**, región Virginia (EE. UU.):
+**`control-entes-backend`** (`https://control-entes-backend.onrender.com`), el que usa la 3.0, con la base de producción
+por medio del rol `ce_app`, plan Starter y despliegue manual (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md`, paso 5); y el de
+**ensayos**, `control-entes-backend-prueba` (`https://control-entes-backend-prueba.onrender.com`),
 región **Virginia (EE. UU.)**, la misma región de Supabase (us-east-1), plan **Starter**, contenedor Docker con
 despliegue automático desde `main`, configurado para hacerse solo cuando las pruebas de GitHub terminan en verde (`LIMITACIONES_Y_PENDIENTES.md` L-63); `/salud` muestra el commit que corre. Está en **preproducción**: apunta a la base
-de **prueba** (`control-entes-prueba`) con **datos ficticios**, y **la 3.0 todavía no lo usa** (`configuracion.json` sin
-dirección del backend). Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
+de **prueba** (`control-entes-prueba`) con **datos ficticios**; la 3.0 no lo usa. Comprobación de solo lectura al corte: `GET /salud/lista` → HTTP 200 `{"estado":"lista","base":"ok"}`. Es **provisional**: DATIC decide si sigue ahí o pasa a
 servidores de la Alcaldía.
 
 **Hosting:** la aplicación se publica en **GitHub Pages** (`.github/workflows/publicar.yml`, «Publicar en GitHub Pages»;
@@ -119,7 +128,7 @@ Fuentes del diagrama:
 | Mantener activo (8:00 a. m. y 8:00 p. m. de Colombia)                                | `.github/workflows/mantener-activo.yml`; llama a `/rest/v1/rpc/hoy_colombia` (`scripts/mantener-activo.mjs`)                                                                                                                                                                                                                                                                                     |
 | Copia externa cifrada, lunes 7:00 a. m.                                              | `.github/workflows/copia-externa.yml`                                                                                                                                                                                                                                                                                                                                                                |
 | Imagen del backend en ghcr.io solo en envíos a `main`                                | `.github/workflows/backend.yml`                                                                                                                                                                                                                                                                                                                                                               |
-| Backend: rutas existentes                                                            | `backend/openapi.json`: 70 rutas con 88 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (5), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4), `/api/v1/interruptor` (1) y `/api/v1/planes/*` (36 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
+| Backend: rutas existentes                                                            | `backend/openapi.json`: 75 rutas con 93 operaciones (`/salud` y `/salud/lista`, `/api/v1/identidad/*`, `/api/v1/auditoria/*`, `/api/v1/catalogos/*`, `/api/v1/directorio/*`, `/api/v1/historico/*`, `/api/v1/actividad/*`, `/api/v1/cruces/*`, `/api/v1/requerimientos/*` (7), `/api/v1/sistema/*` (11), `/api/v1/cuentas/*` (4), `/api/v1/interruptor` (1) y `/api/v1/planes/*` (39 operaciones: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA)); `backend/src/control_entes/main.py` |
 | Backend: archivos y funciones del servidor con el token del usuario                  | B-34: `backend/src/control_entes/core/almacen_supabase.py`, `CE_ALMACEN_MODO`; B-37: `core/funciones_supabase.py`, `CE_FUNCIONES_MODO`; ambos apagados por defecto (`backend/.env.example`; `docs/backend/DISENO_BACKEND.md` §18 y §20). Nunca `service_role` ni `x-cron-clave` (`docs/backend/VALIDACION_B37.md` §2)                                                                                 |
 | Backend: rol `ce_app` y cambio a `authenticated` por transacción                     | `supabase/37_rol_aplicacion.sql`; `backend/src/control_entes/core/contexto_bd.py`                                                                                                                                                                                                                                                                                                                     |
 | Backend: validación del token con JWKS                                               | `docs/backend/DISENO_BACKEND.md` §14; variables `CE_AUTH_JWKS_URL`, `CE_AUTH_ALGORITMOS` en `backend/.env.example`                                                                                                                                                                                                                                                                                              |
@@ -223,8 +232,8 @@ control-entes/
 ├── src/                 interfaz 2.6.2
 ├── public/              service worker, manifiesto e íconos de la 2.6.2
 ├── frontend/            interfaz 3.0 (React + TypeScript)
-├── backend/             backend FastAPI (construido, no conectado)
-├── supabase/            base de datos: 54 scripts 01-56, instalador 00, consultas, Edge Functions, huella
+├── backend/             backend FastAPI (conectado a la 3.0 por grupos)
+├── supabase/            base de datos: 61 scripts 01-64, instalador 00, consultas, Edge Functions, huella
 ├── scripts/             construcción, servidor local, publicación, instalador, copias y restauración
 ├── tests/               pruebas de la 2.6.2 y de la base (PGlite); e2e
 ├── vendor/              librerías, íconos y fuentes servidos sin internet
@@ -250,7 +259,7 @@ control-entes/
 | `backend/src/control_entes/`                 | `main.py` (aplicación FastAPI), `core/` (configuración, conexión a la base, contexto del usuario por transacción, validación del token, permisos, errores, registro), `shared/`, `herramientas/`, `modules/`                                                                                                                                                                     | `ls backend/src/control_entes/core`                       |
 | `backend/src/control_entes/modules/`         | 11 módulos: `identidad`, `auditoria`, `catalogos`, `directorio`, `historico`, `actividad`, `cruces`, `requerimientos`, `sistema`, `cuentas` y `planes` (completo: lectura, escrituras, avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA); cada uno con `api/`, `aplicacion/`, `dominio/`, `infraestructura/`. Los archivos (B-34) van en `core/almacen_supabase.py`, no como módulo | `ls`; `docs/datic/AUDITORIA_COMPLETA_7DIC.md` §1          |
 | `backend/tests/`                             | `unit/`, `integracion/`, `contrato/`, `permisos/`, pruebas de mutación                                                                                                                                                                                                                                                                                                           | `ls backend/tests`                                        |
-| `supabase/`                                  | **54 scripts** numerados del `01` al `56`, sin 11 ni 35 (el instalador `supabase/00_instalar_todo.sql` tampoco trae 15, 21, 25, 38 ni 42), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                                                                                                                                         | `ls supabase`; `supabase/00_instalar_todo.sql`        |
+| `supabase/`                                  | **61 scripts** numerados del `01` al `64`, sin 11, 35 ni 59 (el instalador `supabase/00_instalar_todo.sql` tampoco trae 15, 21, 25, 38, 42 ni 57), `00_instalar_todo.sql` generado, `consultas/` (lecturas previas, huella, guiones de vuelta atrás), `functions/` (4 Edge Functions), `huella_esquema.json`                                                                                                                                                         | `ls supabase`; `supabase/00_instalar_todo.sql`        |
 | `scripts/`                                   | `build.mjs` (une la 2.6.2), `servidor.mjs`, `publicar-pages.mjs`, `generar-instalador.mjs`, `copia-externa.mjs`, `restaurar-respaldo.mjs`, `restaurar-archivos.mjs`, `mantener-activo.mjs`, otros                                                                                                                                                                                | `ls scripts`                                              |
 | `tests/`                                     | Pruebas de reglas, planes, Excel, RLS rol por rol en PGlite, instalador, respaldos y cada script reciente; `e2e/`; `fixtures/` (plantilla vacía)                                                                                                                                                                                                                                 | `ls tests`                                                |
 | `vendor/`                                    | `web/` (supabase-js, SheetJS, pdf.js, Font Awesome, fuentes) y `npm/` (SheetJS para las pruebas)                                                                                                                                                                                                                                                                                 | `vendor/web/LEEME.md`                                |
@@ -359,13 +368,15 @@ ha probado contra una base PostgreSQL local con datos ficticios, y, en una prueb
    local (`request.jwt.claims` y `request.jwt.claim.sub`) y se cambia al rol `authenticated`
    (`supabase/37_rol_aplicacion.sql`; `backend/src/control_entes/core/contexto_bd.py`). Así las mismas
    políticas RLS, guardas y la auditoría de los pasos 7 a 12 siguen decidiendo.
-5. La conexión a la 3.0 se hará por grupos en 8 días hábiles (lectura, requerimientos, planes, sistema y cuentas;
-   autenticación al final), con interruptor y vuelta atrás (`docs/backend/CONVIVENCIA_SIN_RIESGO.md` §4).
+5. La conexión a la 3.0 va por grupos, uno por día hábil (lectura, requerimientos, planes, sistema y cuentas;
+   autenticación al final), con interruptor y vuelta atrás; hoy está encendido el grupo «lectura» en solo lectura
+   (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3). Las escrituras como la del diagrama pasan por el backend cuando se
+   encienda su grupo; mientras tanto van directo a Supabase.
 
 ```mermaid
 sequenceDiagram
     participant P as App 3.0
-    participant F as Backend FastAPI (sin conectar)
+    participant F as Backend FastAPI (grupo de requerimientos, por encender)
     participant A as Supabase Auth (JWKS)
     participant B as PostgreSQL
 
@@ -393,7 +404,8 @@ sequenceDiagram
 - **Código de la 2.6.2 todavía en el repositorio** (`src/`) y en el `index.html` publicado en la raíz, aunque la página
   redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026 (`src/index.html`). Sus pruebas siguen en
   `tests/`. Quitarla del todo (y de la publicación) es una tarea de limpieza pendiente.
-- **Backend sin conectar.** Están hechos los módulos B-24 a B-38: archivos y requerimientos, planes (lectura, escrituras,
+- **Backend conectado solo en parte.** Hoy pasan por él las lecturas del grupo «lectura»; requerimientos, planes, sistema y
+  cuentas siguen directo a Supabase hasta encender su grupo. Están hechos los módulos B-24 a B-38: archivos y requerimientos, planes (lectura, escrituras,
   avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA), sistema y cuentas (reenvío a las Edge
   Functions con el token del usuario, apagado por defecto) y el celular oculto según el rol en el servidor (P-09 sigue
   abierta). Endurecido tras la auditoría DATIC del bloque C (`docs/backend/AUDITORIA_DATIC_BLOQUE_C.md`): tope de tamaño de

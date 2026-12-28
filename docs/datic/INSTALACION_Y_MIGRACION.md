@@ -116,9 +116,10 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
 1. **Generar o revisar el instalador.** `node scripts/generar-instalador.mjs` une en orden los scripts numerados en
    `supabase/00_instalar_todo.sql`, en **una sola transacción** (si algo falla, no queda nada a medias); con `--revisar`
    solo comprueba que esté al día (`scripts/generar-instalador.mjs`). No se edita a mano.
-2. **Qué contiene hoy:** de los **54 scripts** numerados del 01 al 56, todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
-   **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas) y 42 (cifrado del celular: necesita
-   el secreto `ce_clave_celular` de Vault, que se crea aparte, y se ejecuta después del `00`; `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`).
+2. **Qué contiene hoy:** de los **61 scripts** numerados del 01 al 64 (sin 11, 35 ni 59), todos salvo los excluidos (`supabase/00_instalar_todo.sql`).
+   **No contiene:** 11 (datos reales; no está en el repositorio), 15 (ya no hace nada), 21, 25 y 38 (programan tareas), 42 (cifrado del celular: necesita
+   el secreto `ce_clave_celular` de Vault, que se crea aparte, y se ejecuta después del `00`; `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`)
+   y 57 (completa datos de una base en uso; en una vacía no haría nada).
    El número 35 **no existe** (reservado).
 3. **Ejecutarlo una vez** en el SQL Editor o con `psql`, deteniéndose en el primer error:
    `psql "<cadena de conexión del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql` (la cadena está en

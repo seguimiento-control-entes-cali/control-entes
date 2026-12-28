@@ -6,22 +6,23 @@ diciembre de 2026.
 Este documento describe la base de datos tal como la dejan los scripts del repositorio. Reemplaza, para DATIC, a
 `docs/MODELO_DE_DATOS.md` (más antiguo y sin diagrama). **Estado al 16 de diciembre de 2026.**
 
-**Alcance.** La huella vigente del esquema (scripts 01 a 56, sin el 42) cuenta 28 tablas, 3 vistas, 83 índices, 339 columnas,
-62 funciones, 54 disparadores, 62 políticas, 127 restricciones, 71 permisos sobre tablas y 74 de ejecución de
-funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
+**Alcance.** La huella vigente del esquema (los scripts del instalador `00`: 01 a 64 sin 11, 15, 21, 25, 35, 38, 42, 57 ni 59)
+cuenta 29 tablas, 3 vistas, 84 índices, 362 columnas, 70 funciones, 58 disparadores, 63 políticas, 131 restricciones,
+72 permisos sobre tablas y 87 de ejecución de funciones (`supabase/huella_esquema.json`). Las cifras de la sección 2 son las de esa huella. Los diagramas y el detalle
 tabla por tabla de las secciones 4 a 9 parten del estado del script 44; lo que agregan los scripts 43 y 45 a 56 está
 resumido en la sección 2.1.
 
 ## 1. De dónde sale cada dato de este documento
 
 - **Fuente de verdad: los scripts numerados de `supabase/`.** Cada cambio de la base es un script nuevo, numerado,
-  idempotente y con verificación al final. Existen 54 scripts, del `01` al `56`, sin el
-  `11` (datos reales) ni el `35` (reservado). El `42` (cifrado del celular) agrega a `dependencias`, `directorio` y
+  idempotente y con verificación al final. Existen 61 scripts, del `01` al `64`, sin el
+  `11` (datos reales), el `35` (reservado) ni el `59` (se cerró sin unir, `supabase/README.md:5`). El `42` (cifrado del celular) agrega a `dependencias`, `directorio` y
   `notificaciones` las columnas `telefono_cifrado` y `telefono_huella`, pero no va en el instalador ni en la huella del
   esquema, porque necesita el secreto de Vault: ver `docs/backend/SCRIPT_42_CIFRADO_CELULAR.md`. Listado: `ls supabase/`.
 - **`supabase/00_instalar_todo.sql` es la unión generada** de esos scripts (`scripts/generar-instalador.mjs`; no se edita
-  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41 y 43-56; no contiene el 11 (datos reales), el 15
-  (ya no hace nada), el 21, 25 y 38 (programan tareas con `pg_cron`) ni el 42 (necesita el secreto de Vault) (`supabase/00_instalar_todo.sql`).
+  a mano). Contiene 01-10, 12-14, 16-20, 22-24, 26-34, 36, 37, 39-41, 43-56, 58 y 60-64; no contiene el 11 (datos reales), el 15
+  (ya no hace nada), el 21, 25 y 38 (programan tareas con `pg_cron`), el 42 (necesita el secreto de Vault) ni el 57
+  (completa datos de una base en uso) (`supabase/00_instalar_todo.sql`).
 - **Los nombres, tipos, llaves, índices, disparadores, funciones y políticas de las tablas de abajo se tomaron de
   `supabase/huella_esquema.json`**, la «huella» del esquema `public`: `npm run bd:huella` instala el `00` en un
   PostgreSQL local en memoria (PGlite) y corre la consulta de solo lectura `supabase/consultas/huella_esquema.sql`

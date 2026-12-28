@@ -20,9 +20,9 @@ auditoría encadenada (`FUNCIONALIDADES.md`).
 
 | Pieza                                  | Estado                                                                                                                                                                              |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App 3.0 (React + TypeScript)           | **Única en uso**, publicada en `/v3/` de GitHub Pages (no se usa Vercel) y conectada directo a Supabase de producción. La 2.6.2 está **retirada** y redirige a `/v3/`                  |
-| Base de datos y servicios              | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor): PostgreSQL 17.11 con RLS en todas las tablas (28 en el repositorio, 27 en producción), Auth con contraseña y TOTP, Storage privado, 4 Edge Functions en el repositorio (3 en producción, sin `avisos-planes`); 54 scripts numerados (01 a 56, sin 11 ni 35). Copia diaria cifrada (14) y copia externa semanal cifrada en GitHub |
-| Backend propio (Python 3.12 + FastAPI) | **Construido y no conectado a la 3.0**: 70 rutas y 88 operaciones (`backend/openapi.json`), en contenedor. Corre en preproducción en un servidor provisional de Render (`control-entes-backend-prueba`, Virginia, EE. UU.) con la base de prueba y datos ficticios |
+| App 3.0 (React + TypeScript)           | **Única en uso**, publicada en `/v3/` de GitHub Pages (no se usa Vercel) y conectada a Supabase de producción; las lecturas del grupo encendido pasan por el backend propio. La 2.6.2 está **retirada** y redirige a `/v3/`                  |
+| Base de datos y servicios              | Supabase, **plan gratuito** (sin acuerdo de servicio ni copias del proveedor): PostgreSQL 17.11 con RLS en todas las tablas (28 en el repositorio, 27 en producción), Auth con contraseña y TOTP, Storage privado, 4 Edge Functions en el repositorio (3 en producción, sin `avisos-planes`); 61 scripts numerados (01 a 64, sin 11, 35 ni 59). Copia diaria cifrada (14) y copia externa semanal cifrada en GitHub |
+| Backend propio (Python 3.12 + FastAPI) | **Conectado a la 3.0 por grupos**: 75 rutas y 93 operaciones (`backend/openapi.json`), en contenedor. La 3.0 usa el servidor propio `control-entes-backend` (Render, Virginia, EE. UU.) con la base de producción; hoy está encendido solo el grupo «lectura» en modo solo lectura, y los demás se encienden uno por día hábil. Si el servidor falla, la 3.0 vuelve sola a Supabase. Un segundo servidor, `control-entes-backend-prueba`, queda para ensayos con la base de prueba y datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar** (`GOBIERNO_Y_OPERACION.md` §11); la hicieron
 270 agentes al 17-dic-2026 (implementadores, validadores y de análisis).
@@ -61,12 +61,12 @@ en Render (datos ficticios, solo lecturas; L-14):
 1. **Decidir dónde vive la producción:** A) Supabase en la nube con plan de pago (precio **por verificar**); B1) Supabase
    autoalojado en un servidor de la Alcaldía (no probado); B2) PostgreSQL y backend propios (exige terminar el backend).
    **Hoy solo la opción A funciona sin desarrollo.**
-2. **Decidir dónde queda el backend:** hoy corre en el servidor provisional de Render, que paga la responsable del proyecto.
+2. **Decidir dónde queda el backend:** hoy corre en servidores provisionales de Render, que paga la responsable del proyecto.
 3. Servidor (si B1 o B2), dominio con TLS, cuenta **SMTP** institucional (hoy los correos automáticos están apagados),
    custodio de secretos, RTO/RPO, monitoreo y soporte.
 4. Revisión de los borradores de Ley 1581, directorio activo (hoy **no integrado**) y quién ve el asunto completo de un requerimiento (P-09).
 
 **Siguientes pasos:** definir con DATIC dónde vive la producción y el backend y las fechas del
-piloto con Control Interno; después de la decisión de alojamiento, conectar la 3.0 al backend por grupos, con interruptor y
-vuelta atrás (8 días hábiles). Por hacer: medir la CPU y la
+piloto con Control Interno; terminar de encender los grupos del backend (requerimientos, planes, sistema y cuentas), uno
+por día hábil, con interruptor y vuelta atrás. Por hacer: medir la CPU y la
 memoria del servidor de Render durante la carga (L-14).

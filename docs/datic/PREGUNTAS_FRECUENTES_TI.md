@@ -27,7 +27,7 @@ Una interfaz web instalable (PWA): la **3.0** (React 18.3.1, TypeScript 5.8.3, V
 en uso y la que se entrega. La **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4) está **retirada** desde el
 20-nov-2026: su dirección redirige a `/v3/` (`src/index.html`); su código sigue en `src/`.
 Servicios de **Supabase**: PostgreSQL 17.11 con RLS, Auth, Storage y 4 Edge Functions en Deno. **Backend propio** en
-Python 3.12 + FastAPI 0.165.0 + asyncpg, construido y en preproducción, sin conectar a la 3.0 (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
+Python 3.12 + FastAPI 0.165.0 + asyncpg, conectado a la 3.0 por grupos: hoy solo el grupo «lectura», en modo solo lectura (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
 usa Vercel (`ARQUITECTURA.md` §1).
 
 ### 3. ¿Funciona en celular y sin internet? ¿Qué navegadores?
@@ -213,7 +213,7 @@ plataforma de monitoreo se define con DATIC (`INSTALACION_Y_MIGRACION.md` §8).
 
 Las apps se publican **solo a mano** (`publicar.yml` o `node scripts/publicar-pages.mjs`), después de correr todas las pruebas
 en dos zonas horarias (`INSTALACION_Y_MIGRACION.md` §3.7). Cada cambio de base es un **script numerado, idempotente y con
-verificación al final** (hoy **54 scripts** numerados del 01 al 56, sin 11 ni 35); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
+verificación al final** (hoy **61 scripts** numerados del 01 al 64, sin 11, 35 ni 59); `00_instalar_todo.sql` se genera y la CI comprueba que la huella del
 esquema coincida (`MODELO_DE_DATOS.md` §1). Se ejecutan primero en el proyecto de prueba y después en producción, con lectura
 previa. Hay guiones de vuelta atrás para los scripts 28, 37, 39, 40, 43 a 49, 51, 52 y 53
 (`AUDITORIA_COMPLETA_7DIC.md` §2).
@@ -256,7 +256,7 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). 
-tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 70 rutas con 88 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
+tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 75 rutas con 93 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
 y validación del token por JWKS. **Ninguna pantalla lo usa** y el rol `ce_app` no existe en producción
 (`evidencias/produccion_conteos_2026-12-07.md`; sí existe en el proyecto de prueba). Ya se hicieron las pruebas reales
 contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y corre en
