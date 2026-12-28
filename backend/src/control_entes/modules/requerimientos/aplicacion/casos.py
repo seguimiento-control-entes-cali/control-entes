@@ -43,7 +43,9 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     ruta_soporte,
     validar_cierre,
     validar_correccion,
+    validar_motivo_reapertura,
     validar_nuevo,
+    validar_reapertura,
 )
 from control_entes.shared.descargas import RegistroDescargas
 from control_entes.shared.errores import DatosRechazados, ErrorDeNegocio, NoEncontrado
@@ -141,3 +143,20 @@ async def corregir(repositorio: RepositorioRequerimientos, requerimiento_id: str
     if error:
         raise DatosRechazados(error)
     await repositorio.corregir(requerimiento_id, limpia)
+
+
+async def reabrir(repositorio: RepositorioRequerimientos, requerimiento_id: str, motivo: str) -> None:
+    """Reabre un requerimiento cerrado por error (script 63; solo el Super administrador, con motivo). En el orden de la
+    base y de ``validarReapertura``: primero el motivo (sin leer nada), luego si la cuenta lo ve (si no, «no existe»,
+    404) y si está cerrado. Quién puede (admin con su código) lo decide la base. El PDF no se toca en el depósito."""
+    limpio = motivo.strip()
+    error = validar_motivo_reapertura(limpio)
+    if error:
+        raise DatosRechazados(error)
+    estado = await repositorio.estado_actual(requerimiento_id)
+    if estado is None:
+        raise NoEncontrado(MENSAJE_NO_EXISTE)
+    error = validar_reapertura(limpio, estado)
+    if error:
+        raise DatosRechazados(error)
+    await repositorio.reabrir(requerimiento_id, limpio)

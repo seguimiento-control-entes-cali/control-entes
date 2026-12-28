@@ -107,13 +107,14 @@ anidado») y pasa con la corregida.
 - `npm run formato:revisar`: «All matched files use Prettier code style!». `npm run lint`: sin errores.
 - `npm test` con CE_PGLITE: ver la sección siguiente.
 
-## Choques al unir con el PR #266 (script 63, rama feat/reabrir-requerimiento)
+## Puesta al día con main (PR #266, script 63, unido en 629ae36)
 
-Los dos tocan `supabase/00_instalar_todo.sql`, `supabase/huella_esquema.json`, `supabase/README.md` (fila de scripts y
-lista de consultas), `tests/ejecutar-pruebas.cjs` y `docs/datic/REGISTRO_AGENTES.md`. El 63 no redefine
-`sembrar_desde_historico`. Al unir el segundo: conservar las dos líneas en README, ejecutar-pruebas y el registro, y
-**regenerar** el 00 (`node scripts/generar-instalador.mjs`) y la huella (`node frontend/scripts/huella-bd.mjs`); no
-resolver esos dos a mano. La fila del README del 64 dice «el 63 … va en su propia rama»: ajustarla al unir.
+La rama se unió con origin/main 629ae36. Choques: `supabase/00_instalar_todo.sql`, `supabase/README.md` y
+`tests/ejecutar-pruebas.cjs` (`huella_esquema.json` y `REGISTRO_AGENTES.md` se unieron solos). Resolución: en README quedan
+las dos entradas (fila «01 a 64», consultas del 63 y del 64, párrafos del 63 y del 64); en ejecutar-pruebas, las pruebas del
+63 y del 64; el 00 se regeneró con `node scripts/generar-instalador.mjs` (10.519 líneas, secciones 63 y 64) y la huella con
+`node frontend/scripts/huella-bd.mjs`; el registro conserva todas las filas. El 63 no redefine `sembrar_desde_historico`.
+Después: `sembrar-sin-duplicar-64.test.mjs` 55 verificaciones OK y `reabrir-requerimiento-63.test.mjs` 146 OK.
 
 ## Pendientes
 

@@ -34,6 +34,7 @@ PRUEBAS.push('completar-dependencia-57.test.mjs'); // script 57: completa la dep
 PRUEBAS.push('numeros-planes-sospechosos.test.mjs'); // consulta de solo lectura: números de planes que pudieron guardarse mal antes del arreglo del 20-dic (PGlite)
 PRUEBAS.push('formatos-radicado-61.test.mjs'); // script 61: requerimientos_radicado_fmt acepta 2026EE004812, E-2026-123456 y 16 dígitos (FORMATOS_RADICADO, PR #250; PGlite)
 PRUEBAS.push('corregir-requerimiento-62.test.mjs'); // script 62: solo el Super administrador corrige un requerimiento de la app, con motivo; la auditoría guarda antes, después y porqué (PGlite)
+PRUEBAS.push('reabrir-requerimiento-63.test.mjs'); // script 63: solo el Super administrador reabre un requerimiento cerrado por error, con motivo; la auditoría guarda antes (ORFEO y PDF), después y porqué; se puede cerrar otra vez (PGlite)
 PRUEBAS.push('sembrar-sin-duplicar-64.test.mjs'); // script 64: la siembra desde el histórico no repite un radicado ya registrado a mano en la app (hallazgo del PR #265; PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)

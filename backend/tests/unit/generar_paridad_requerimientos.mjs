@@ -30,9 +30,9 @@ async function cargarEsbuild() {
 
 const esbuild = await cargarEsbuild();
 const entrada = `
-import { rutaSoporte, validarNuevo, validarCarga, validarCorreccion } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
+import { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
 import { formatoCorto } from ${JSON.stringify(path.join(DOMINIO, 'fechas.ts'))};
-export { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, formatoCorto };
+export { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, validarReapertura, formatoCorto };
 `;
 const salida = await esbuild.build({
   stdin: { contents: entrada, resolveDir: DOMINIO, loader: 'ts' },
@@ -201,12 +201,27 @@ const correcciones = [
   [pedida({ motivo: '' }), ANTES]
 ].map(([c, antes]) => ({ correccion: c, antes, error: m.validarCorreccion(c, antes) }));
 
-// 5. formatoCorto.
+// 5. validarReapertura (script 63): el motivo y el estado actual.
+const reaperturas = [
+  ['Se cerró con el ORFEO de otro requerimiento', 'cerrado'],
+  ['', 'cerrado'],
+  ['   corto   ', 'cerrado'],
+  ['123456789', 'cerrado'],
+  ['1234567890', 'cerrado'],
+  ['x'.repeat(1000), 'cerrado'],
+  ['  ' + 'x'.repeat(1000) + '  ', 'cerrado'],
+  ['x'.repeat(1001), 'cerrado'],
+  ['Se cerró con el ORFEO de otro requerimiento', 'abierto'],
+  ['', 'abierto'],
+  ['x'.repeat(1001), 'abierto']
+].map(([motivo, estado]) => ({ motivo, estado, error: m.validarReapertura(motivo, { estado }) }));
+
+// 6. formatoCorto.
 const fechas = ['2026-10-01', '2026-12-31T23:59:59Z', '', '1999-01-02'].map(f => ({ f, corta: m.formatoCorto(f) }));
 
 const fuentes = Object.fromEntries(
   FUENTES.map(n => [`frontend/src/dominio/${n}`, huella(fs.readFileSync(path.join(DOMINIO, n), 'utf8'))])
 );
 const destino = path.join(AQUI, 'paridad_requerimientos.json');
-fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, correcciones, fechas }, null, 2) + '\n');
+fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, correcciones, reaperturas, fechas }, null, 2) + '\n');
 console.log('Escrito ' + path.relative(RAIZ, destino));

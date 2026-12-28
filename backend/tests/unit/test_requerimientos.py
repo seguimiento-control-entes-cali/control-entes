@@ -56,6 +56,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     validar_cierre,
     validar_correccion,
     validar_nuevo,
+    validar_reapertura,
 )
 from control_entes.modules.requerimientos.infraestructura.repositorio_bd import errores_de_requerimientos
 from control_entes.modules.requerimientos.infraestructura.soportes_almacen import SoportesEnAlmacen
@@ -162,6 +163,12 @@ def test_validar_correccion_igual_a_la_3_0(caso: dict[str, Any]) -> None:
     assert validar_correccion(_correccion(caso["correccion"]), _antes(caso["antes"])) == caso["error"]
 
 
+@pytest.mark.parametrize("caso", DATOS["reaperturas"], ids=lambda c: f"{c['estado']}-{str(c['error'])[:30]}")
+def test_validar_reapertura_igual_a_la_3_0(caso: dict[str, Any]) -> None:
+    """Script 63: «Reabrir requerimiento» revisa lo mismo, en el mismo orden y con los mismos textos que la 3.0."""
+    assert validar_reapertura(caso["motivo"], caso["estado"]) == caso["error"]
+
+
 @pytest.mark.parametrize("caso", DATOS["fechas"], ids=lambda c: c["f"] or "vacia")
 def test_fecha_corta_igual_a_la_3_0(caso: dict[str, str]) -> None:
     assert fecha_corta(caso["f"]) == caso["corta"]
@@ -211,6 +218,7 @@ class RepoFalso:
     error_al_cerrar: Exception | None = None
     llamadas: list[tuple[str, tuple[Any, ...]]] = field(default_factory=list)
     para_corregir_: DatosParaCorregir | None = None
+    estado_: str | None = None
 
     async def lista(self, vigencia: int) -> list[Requerimiento]:
         self.llamadas.append(("lista", (vigencia,)))
@@ -238,6 +246,13 @@ class RepoFalso:
 
     async def corregir(self, requerimiento_id: str, correccion: Correccion) -> None:
         self.llamadas.append(("corregir", (requerimiento_id, correccion)))
+
+    async def estado_actual(self, requerimiento_id: str) -> str | None:
+        self.llamadas.append(("estado_actual", (requerimiento_id,)))
+        return self.estado_
+
+    async def reabrir(self, requerimiento_id: str, motivo: str) -> None:
+        self.llamadas.append(("reabrir", (requerimiento_id, motivo)))
 
 
 @dataclass
@@ -370,6 +385,29 @@ def test_escalar_y_enlace_pasan_al_repositorio_y_al_almacen() -> None:
 
 
 _ANTES_62 = DatosParaCorregir("2026EE004812", 2026, 1, 2, "Asunto ficticio", date(2026, 10, 1), date(2026, 10, 20))
+
+
+def test_reabrir_revisa_el_motivo_antes_de_leer_y_luego_el_estado() -> None:
+    """Script 63, en el orden de la base: un motivo corto no lee nada; uno que la cuenta no ve «no existe» (404); uno
+    abierto no llega a la base; uno cerrado pasa con el motivo sin espacios a los lados."""
+    repo = RepoFalso(estado_="cerrado")
+    asyncio.run(casos.reabrir(repo, "id-1", "  Se cerró con el ORFEO de otro  "))
+    assert repo.llamadas == [("estado_actual", ("id-1",)), ("reabrir", ("id-1", "Se cerró con el ORFEO de otro"))]
+
+    repo = RepoFalso(estado_="cerrado")
+    with pytest.raises(DatosRechazados, match="motivo de la reapertura"):
+        asyncio.run(casos.reabrir(repo, "id-1", "  corto  "))
+    assert repo.llamadas == []
+
+    repo = RepoFalso()
+    with pytest.raises(NoEncontrado, match=MENSAJE_NO_EXISTE):
+        asyncio.run(casos.reabrir(repo, "id-2", "Motivo suficiente"))
+    assert [n for n, _ in repo.llamadas] == ["estado_actual"]
+
+    repo = RepoFalso(estado_="abierto")
+    with pytest.raises(DatosRechazados, match="no está cerrado"):
+        asyncio.run(casos.reabrir(repo, "id-3", "Motivo suficiente"))
+    assert [n for n, _ in repo.llamadas] == ["estado_actual"]
 
 
 def test_corregir_limpia_revisa_y_pasa_a_la_base() -> None:
