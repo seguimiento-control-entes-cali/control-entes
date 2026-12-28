@@ -287,7 +287,7 @@ def main() -> int:
         esperar(f"{local}{puerto}/status", "Storage (migraciones)")
         docker.parar_ultimo()
         asyncio.run(llenar(g))
-        print(f"Bases gemelas listas, con {len(g.cuentas)} cuentas ficticias.", flush=True)
+        print(f"Bases gemelas listas, con {len(g.cuentas)} cuentas ficticias; hoy fijo: {g.hoy}.", flush=True)
 
         docker.arrancar("storage-a", IMAGEN_STORAGE, env_storage(g, g.a, puerto + 1, jwks_txt))
         docker.arrancar("storage-b", IMAGEN_STORAGE, env_storage(g, g.b, puerto + 2, jwks_txt))

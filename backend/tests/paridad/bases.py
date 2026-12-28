@@ -14,13 +14,24 @@ corre su contenedor) → ``supabase/00_instalar_todo.sql`` → datos ficticios.
 ``auth.uid()`` y ``auth.jwt()``: la simulación del repositorio lee ``request.jwt.claim.sub``, que PostgREST ya no
 escribe; aquí se reemplazan por la definición de Supabase, que lee también ``request.jwt.claims`` (la que reciben los
 dos caminos).
+
+«Hoy» FIJO durante toda la corrida (H-1 de docs/backend/VALIDACION_PR_266.md §8): los dos caminos piden la fecha a SU
+base con ``public.hoy_colombia()`` (``22_fecha_colombia.sql:61-62``, que lee ``now()``), cada uno en su instante y en
+paralelo (``Promise.all`` en ``correr`` de ``frontend/pruebas/paridad/ejecutar.ts``). Si la corrida cruza la medianoche
+de Colombia (05:00 UTC), un lado calcula los estados «a hoy» con un día y el otro con el siguiente (``hoy`` y ``ret``
+distintos en ``historico.radicados``; también los ``dias_restantes`` de ``v_requerimientos``). Por eso, justo después
+del instalador, el molde reemplaza ``hoy_colombia()`` por una fecha constante (la de Colombia al armar el molde, o la de
+``CE_PARIDAD_HOY``) y las dos gemelas la heredan: un dato de entrada igual en los dos lados, como los datos ficticios.
+No cambia la aplicación ni Supabase: solo estas bases desechables del runner.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import secrets
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
@@ -69,6 +80,40 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$
                   nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 """
 
+VAR_HOY: Final = "CE_PARIDAD_HOY"  # opcional, AAAA-MM-DD: repetir la comparación en una fecha dada
+
+# Misma firma, volatilidad y search_path que la del 22 (22_fecha_colombia.sql:61-62); «create or replace» conserva el
+# dueño y los permisos (22_fecha_colombia.sql:64-65). Solo cambia de dónde sale la fecha.
+HOY_FIJO_SQL: Final = (
+    "create or replace function public.hoy_colombia() returns date language sql stable set search_path = '' "
+    "as $$ select date '{hoy}' $$"
+)
+
+
+def _fecha(valor: str) -> str:
+    """``valor`` si es exactamente una fecha AAAA-MM-DD; si no, detiene la corrida (nada más llega a la orden SQL)."""
+    try:
+        # fromisoformat acepta también «20261227» y «2026-W52-1» (semana ISO): solo vale si vuelve igual a lo escrito
+        if date.fromisoformat(valor).isoformat() == valor:
+            return valor
+    except ValueError:
+        pass
+    raise RuntimeError(f"La fecha de la corrida debe ser AAAA-MM-DD; llegó {valor!r} ({VAR_HOY}).")
+
+
+def hoy_pedido(entorno: dict[str, str] | None = None) -> str | None:
+    """La fecha de ``CE_PARIDAD_HOY`` o ``None`` si no se indicó."""
+    valor = (os.environ if entorno is None else entorno).get(VAR_HOY, "").strip()
+    return _fecha(valor) if valor else None
+
+
+async def fijar_hoy(con: asyncpg.Connection[asyncpg.Record], hoy: str | None = None) -> str:
+    """Deja ``public.hoy_colombia()`` en una fecha constante y la devuelve: ``hoy`` si se indicó; si no, la fecha de
+    Colombia en este instante (``public.fecha_colombia(now())``, la misma cuenta del 22)."""
+    valor = _fecha(hoy or str(await con.fetchval("select public.fecha_colombia(now())::text")))
+    await con.execute(HOY_FIJO_SQL.format(hoy=valor))
+    return valor
+
 
 @dataclass(slots=True)
 class Gemelas:
@@ -80,6 +125,7 @@ class Gemelas:
     dependencias: dict[str, int] = field(default_factory=dict)
     nombres: dict[str, str] = field(default_factory=dict)
     ente: int = 0
+    hoy: str = ""  # la fecha fija de la corrida (fijar_hoy)
     url_app_b: str = field(default="", repr=False)
 
     def url(self, nombre: str) -> str:
@@ -123,6 +169,8 @@ async def llenar(g: Gemelas) -> None:
     con = await asyncpg.connect(g.url(g.molde), timeout=60)
     try:
         await con.execute(INSTALADOR.read_text(encoding="utf-8"))
+        # Antes de los datos: lo que dependa de «hoy» (valores por defecto, semilla) usa ya la fecha de la corrida
+        g.hoy = await fijar_hoy(con, hoy_pedido())
         # Los grants de Supabase sobre storage.objects los puso la migración del Storage; la RLS decide las filas
         await con.execute("select set_config('ce_carga.factor', '1', false)")
         await con.execute(VOLUMEN_SQL.read_text(encoding="utf-8"))
