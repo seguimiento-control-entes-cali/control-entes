@@ -3083,6 +3083,34 @@
     },
     {
       "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "requerimientos",
+      "columna": "reabierto_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "requerimientos",
+      "columna": "reabierto_por",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "requerimientos",
+      "columna": "reabierto_por_email",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "requerimientos",
+      "columna": "reapertura_motivo",
+      "defecto": null
+    },
+    {
+      "nula": true,
       "tipo": "text",
       "tabla": "requerimientos",
       "columna": "soporte_hash",
@@ -3742,6 +3770,16 @@
       "seguridad_definidor": false
     },
     {
+      "md5": "b47679cf89cf2152ac553372c527348c",
+      "nombre": "reabrir_requerimiento",
+      "devuelve": "void",
+      "argumentos": "p_id uuid, p_motivo text",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": true
+    },
+    {
       "md5": "b53742f04e68db54a3845788bc06b1fe",
       "nombre": "registrar_descarga",
       "devuelve": "bigint",
@@ -3774,6 +3812,16 @@
     {
       "md5": "df425c41094857c5f45377d07b0fa88b",
       "nombre": "req_correccion_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
+      ],
+      "seguridad_definidor": false
+    },
+    {
+      "md5": "b66672537eac7df9b123a1f59eeef821",
+      "nombre": "req_reapertura_guard",
       "devuelve": "trigger",
       "argumentos": "",
       "configuracion": [
@@ -4782,6 +4830,11 @@
       "tabla": "requerimientos",
       "nombre": "trg_req_z62_correccion",
       "definicion": "CREATE TRIGGER trg_req_z62_correccion BEFORE INSERT OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION req_correccion_guard()"
+    },
+    {
+      "tabla": "requerimientos",
+      "nombre": "trg_req_z63_reapertura",
+      "definicion": "CREATE TRIGGER trg_req_z63_reapertura BEFORE INSERT OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION req_reapertura_guard()"
     },
     {
       "tabla": "tema_manual",
@@ -6196,6 +6249,16 @@
     },
     {
       "rol": "authenticated",
+      "funcion": "reabrir_requerimiento",
+      "argumentos": "p_id uuid, p_motivo text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "reabrir_requerimiento",
+      "argumentos": "p_id uuid, p_motivo text"
+    },
+    {
+      "rol": "authenticated",
       "funcion": "registrar_descarga",
       "argumentos": "p_deposito text, p_ruta text"
     },
@@ -6212,6 +6275,11 @@
     {
       "rol": "service_role",
       "funcion": "req_correccion_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "req_reapertura_guard",
       "argumentos": ""
     },
     {

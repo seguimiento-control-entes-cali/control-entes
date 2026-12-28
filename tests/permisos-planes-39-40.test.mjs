@@ -56,9 +56,9 @@ async function nuevaBase(modo) {
   // (H10 punto 3); eso lo prueba tests/corregir-requerimiento-62.test.mjs.
   await d.exec(
     modo === 'antes'
-      ? instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62'])
+      ? instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62', '63'])
       : modo === 'con39'
-        ? instaladorSin(['40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62'])
+        ? instaladorSin(['40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62', '63'])
         : instaladorSin(['43', '51', '60', '62'])
   );
   const deps = (await d.query('select id, nombre from public.dependencias order by id limit 2')).rows;
@@ -1268,7 +1268,7 @@ modoBase = modoEsperado = 'con40';
 {
   // 2.1 · 39 sobre la base de producción de hoy: verificación todo true, repetible, y no deja datos
   const d = await abrirPglite('39 y 40 · protección');
-  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62']));
+  await d.exec(instaladorSin(['39', '40', '43', '44', '47', '49', '50', '51', '54', '55', '60', '62', '63']));
   const previa = await foto(d);
   const datos = async () =>
     (
