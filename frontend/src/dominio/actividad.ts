@@ -220,7 +220,9 @@ export function activosUltimos7Dias(
 /**
  * Tope de eventos de auditoría que se leen para «Actividad y cambios»: la consulta trae los 300 más recientes
  * (datos/supabase/index.ts: auditoria.eventos con .limit(300); el backend hace lo mismo en
- * backend/src/control_entes/modules/auditoria/infraestructura/repositorio_bd.py, «order by a.id desc limit $1»).
+ * backend/src/control_entes/modules/auditoria/infraestructura/repositorio_bd.py, «order by a.id desc limit $1», con
+ * MAXIMO_EVENTOS = 300 de backend/src/control_entes/modules/auditoria/dominio/modelos.py). La prueba
+ * app/FallasPantalla27dic.test.tsx falla si los tres valores dejan de coincidir.
  */
 export const TOPE_EVENTOS_AUDITORIA = 300;
 

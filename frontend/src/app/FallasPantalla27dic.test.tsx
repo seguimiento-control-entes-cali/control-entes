@@ -95,6 +95,16 @@ describe('falla 2 · Actividad y cambios: el indicador no hace creer que son tod
     expect(indicadorCambios(301).llegoAlTope).toBe(true);
   });
 
+  it('el tope de la pantalla es el mismo que piden Supabase y el backend (si uno cambia, el indicador mentiría)', async () => {
+    // Validador del PR #267: sin esta prueba, cambiar .limit(300) en el adaptador no hacía fallar nada.
+    const supa = await leerDelDisco('../datos/supabase/index.ts');
+    const bloque = /auditoria:\s*\{\s*async eventos\(\)\s*\{([\s\S]*?)\n\s{6}\},/.exec(supa)?.[1] ?? '';
+    expect(bloque).toMatch(/from\('audit_log'\)/);
+    expect(/\.limit\((\d+)\)/.exec(bloque)?.[1]).toBe(String(TOPE_EVENTOS_AUDITORIA));
+    const py = await leerDelDisco('../../../backend/src/control_entes/modules/auditoria/dominio/modelos.py');
+    expect(/^MAXIMO_EVENTOS: Final = (\d+)$/m.exec(py)?.[1]).toBe(String(TOPE_EVENTOS_AUDITORIA));
+  });
+
   it('en pantalla: con 300 eventos leídos (los más recientes de 585) no dice «Cambios registrados» y explica dónde está el resto', async () => {
     const base = arrancar({});
     // 300 eventos, como devuelve la base cuando la auditoría tiene 585 filas (ids 585 a 286)
