@@ -22,6 +22,7 @@ import {
 import { abrirEnlaceEnPestana } from '../../shared/lib';
 import { Aviso, Icono, Modal, useAvisos } from '../../shared/ui';
 import { CorregirRequerimiento } from './Corregir';
+import { ReabrirRequerimiento } from './Reabrir';
 import { useDatos } from '../sesion/contexto';
 import {
   AvisoAbiertosOtrasVigencias,
@@ -86,6 +87,7 @@ export function Detalle({
   alCerrar,
   registrar,
   corregir,
+  reabrir,
   ente,
   dep,
   perfil
@@ -97,6 +99,8 @@ export function Detalle({
   registrar: () => void;
   /** Solo para el Super administrador (script 62): abre «Corregir requerimiento». */
   corregir?: () => void;
+  /** Solo para el Super administrador (script 63): abre «Reabrir requerimiento» si está cerrado. */
+  reabrir?: () => void;
   ente?: Ente;
   dep?: Dependencia;
   perfil: Perfil;
@@ -155,6 +159,16 @@ export function Detalle({
               onClick={corregir}
             >
               <Icono nombre="fa-pen" /> Corregir
+            </button>
+          )}
+          {reabrir && r.estado === 'cerrado' && (
+            <button
+              type="button"
+              className="btn"
+              title="Reabre un requerimiento cerrado por error; pide el motivo"
+              onClick={reabrir}
+            >
+              <Icono nombre="fa-rotate-left" /> Reabrir
             </button>
           )}
           {r.estado === 'abierto' && cierra && (
@@ -412,6 +426,7 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
   const [detalle, setDetalle] = useState<RequerimientoVivo | null>(null);
   const [nuevo, setNuevo] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<RequerimientoVivo | null>(null);
+  const [reabriendo, setReabriendo] = useState<RequerimientoVivo | null>(null);
   if (cargando) return <p className="cargando">Cargando los requerimientos…</p>;
   if (error) return <Aviso>No se pudieron cargar los requerimientos: {error.message}</Aviso>;
   const lista = filtrarRequerimientos(vivos, f);
@@ -572,6 +587,14 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
                 }
               : undefined
           }
+          reabrir={
+            perfil.rol === 'admin'
+              ? () => {
+                  setReabriendo(detalle);
+                  setDetalle(null);
+                }
+              : undefined
+          }
           ente={entes.find(e => e.id === detalle.ente_id)}
           dep={deps.find(d => d.id === detalle.dependencia_id)}
           perfil={perfil}
@@ -584,6 +607,13 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
           deps={deps}
           alCerrar={() => setCorrigiendo(null)}
           alGuardar={() => setCorrigiendo(null)}
+        />
+      )}
+      {reabriendo && (
+        <ReabrirRequerimiento
+          r={reabriendo}
+          alCerrar={() => setReabriendo(null)}
+          alGuardar={() => setReabriendo(null)}
         />
       )}
       {nuevo && (

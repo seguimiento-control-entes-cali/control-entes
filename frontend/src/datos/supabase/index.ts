@@ -1468,6 +1468,17 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           throw errorRequerimiento(error);
         }
       },
+      async reabrir(id, motivo) {
+        const { error } = await sb.rpc('reabrir_requerimiento', { p_id: id, p_motivo: motivo.trim() });
+        if (error) {
+          if (esFuncionFaltante(error))
+            throw new ErrorDatos(
+              'otro',
+              'Falta ejecutar en Supabase el script supabase/63_reabrir_requerimiento.sql'
+            );
+          throw errorRequerimiento(error);
+        }
+      },
       async urlSoporte(path) {
         const registro = await registrarDescarga(sb, 'soportes', path);
         if (registro) throw errorDescarga(registro);

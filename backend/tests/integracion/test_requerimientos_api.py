@@ -411,6 +411,67 @@ async def test_una_escritura_directa_de_los_datos_la_rechaza_la_guarda_del_62(e:
         await con.close()
 
 
+# --- Reabrir (script 63) -----------------------------------------------------------------------------------------
+
+MOTIVO_REAPERTURA = "Se cerró con el ORFEO de otro requerimiento"
+
+
+async def test_reabrir_con_motivo_deja_abierto_conserva_la_auditoria_y_se_cierra_otra_vez(e: Entorno) -> None:
+    req = await _nuevo(e, e.dep("secA"))
+    orfeo = _orfeo()
+    assert (await _cerrar(e, "enlA", req, orfeo)).status_code == 200
+    antes = await _fila(e, "select soporte_path, soporte_hash from public.requerimientos where id = $1::uuid", req)
+    r = await e.cliente.post(
+        f"{API}/{req}/reapertura", headers=e.h("admin"), json={"motivo": f"  {MOTIVO_REAPERTURA} "}
+    )
+    assert r.status_code == 204, r.text
+    fila = await _fila(
+        e,
+        "select estado, orfeo_salida, fecha_cierre, soporte_path, soporte_hash, reapertura_motivo, reabierto_por::text"
+        " from public.requerimientos where id = $1::uuid",
+        req,
+    )
+    assert tuple(fila.values()) == ("abierto", None, None, None, None, MOTIVO_REAPERTURA, e.cuentas["admin"].id)
+    evento = await _fila(
+        e,
+        "select usuario::text, cambios from public.audit_log where tabla = 'requerimientos'"
+        " and registro_id = $1 order by id desc limit 1",
+        req,
+    )
+    cambios = json.loads(evento["cambios"]) if isinstance(evento["cambios"], str) else evento["cambios"]
+    assert evento["usuario"] == e.cuentas["admin"].id
+    assert cambios["estado"] == {"de": "cerrado", "a": "abierto"}
+    assert cambios["orfeo_salida"] == {"de": orfeo, "a": None}
+    assert cambios["soporte_path"] == {"de": antes["soporte_path"], "a": None}
+    assert cambios["soporte_hash"] == {"de": antes["soporte_hash"], "a": None}
+    assert cambios["reapertura_motivo"]["a"] == MOTIVO_REAPERTURA
+    # Otra vez: ya no está cerrado (422); y se cierra de nuevo con un PDF nuevo y el mismo ORFEO, que quedó libre
+    r = await e.cliente.post(f"{API}/{req}/reapertura", headers=e.h("admin"), json={"motivo": MOTIVO_REAPERTURA})
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == "Este requerimiento no está cerrado: no hay nada que reabrir."
+    assert (await _cerrar(e, "enlA", req, orfeo)).status_code == 200
+
+
+async def test_reabrir_sin_motivo_422_sin_tocar_la_base(e: Entorno) -> None:
+    req = await _nuevo(e, e.dep("secA"))
+    assert (await _cerrar(e, "enlA", req, _orfeo())).status_code == 200
+    r = await e.cliente.post(f"{API}/{req}/reapertura", headers=e.h("admin"), json={"motivo": "  corto  "})
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == "Escriba el motivo de la reapertura (mínimo 10 caracteres)."
+    fila = await _fila(e, "select estado from public.requerimientos where id = $1::uuid", req)
+    assert fila["estado"] == "cerrado"
+
+
+@pytest.mark.parametrize("quien", ["alcalde", "ci", "secA", "enlA"])
+async def test_reabrir_otros_roles_403_sin_tocar_la_base(e: Entorno, quien: str) -> None:
+    req = await _nuevo(e, e.dep("secA"))
+    assert (await _cerrar(e, "enlA", req, _orfeo())).status_code == 200
+    r = await e.cliente.post(f"{API}/{req}/reapertura", headers=e.h(quien), json={"motivo": MOTIVO_REAPERTURA})
+    assert r.status_code == 403, r.text
+    fila = await _fila(e, "select estado from public.requerimientos where id = $1::uuid", req)
+    assert fila["estado"] == "cerrado"
+
+
 # --- Escalar ----------------------------------------------------------------------------------------------------
 
 

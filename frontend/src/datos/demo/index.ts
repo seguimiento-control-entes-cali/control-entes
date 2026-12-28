@@ -58,7 +58,7 @@ import {
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
 import { textoCorto } from '../../dominio/actividad';
-import { validarCorreccion, type Requerimiento } from '../../dominio/requerimientos';
+import { validarCorreccion, validarReapertura, type Requerimiento } from '../../dominio/requerimientos';
 import {
   completarHistorico,
   desdeBaseDeDatos,
@@ -1657,6 +1657,35 @@ export function datosDemo(): Datos {
         auditar('requerimientos', 'UPDATE', t.id, { ...t, correccion_motivo: motivo }, p.correo, {
           ...diferencias(antes, { ...t }),
           correccion_motivo: { de: null, a: motivo }
+        });
+      },
+      async reabrir(id, motivoPedido) {
+        const p = actual?.perfil;
+        // Mismas reglas y orden que reabrir_requerimiento en la base (supabase/63_reabrir_requerimiento.sql)
+        if (!p || p.rol !== 'admin' || actual?.sesion.nivel !== 'aal2')
+          throw new ErrorDatos(
+            'otro',
+            'Solo el Super administrador reabre un requerimiento (con su código de verificación).'
+          );
+        const sinEstado = validarReapertura(motivoPedido, { estado: 'cerrado' });
+        if (sinEstado) throw new ErrorDatos('otro', sinEstado);
+        const t = reqs.find(x => x.id === id);
+        if (!t) throw new ErrorDatos('otro', 'No existe el requerimiento que quiere reabrir.');
+        const error = validarReapertura(motivoPedido, t);
+        if (error) throw new ErrorDatos('otro', error);
+        const motivo = motivoPedido.trim();
+        const antes = { ...t };
+        // El PDF no se borra: solo se deja de apuntar (la auditoría conserva la ruta anterior)
+        Object.assign(t, {
+          estado: 'abierto',
+          orfeo_salida: null,
+          fecha_cierre: null,
+          soporte_path: null,
+          soporte_hash: null
+        });
+        auditar('requerimientos', 'UPDATE', t.id, { ...t, reapertura_motivo: motivo }, p.correo, {
+          ...diferencias(antes, { ...t }),
+          reapertura_motivo: { de: null, a: motivo }
         });
       },
       async escalar(id, canal) {

@@ -407,6 +407,21 @@ export function escenario(e: Entrada): Paso[] {
   paso('admin', 'requerimientos.escalar', 'uno que no existe', d =>
     d.requerimientos.escalar(NO_EXISTE, 'registro')
   );
+  // Script 63: solo el Super administrador reabre un cerrado por error, con motivo; después se cierra otra vez
+  const MOTIVO_REAPERTURA = 'Paridad: se cerró con el ORFEO de otro requerimiento';
+  cada('requerimientos.reabrir', 'sin motivo', (d, m) => d.requerimientos.reabrir(de(m, 'reqA'), ' '));
+  paso('admin', 'requerimientos.reabrir', 'uno que no existe', d =>
+    d.requerimientos.reabrir(NO_EXISTE, MOTIVO_REAPERTURA)
+  );
+  paso('admin', 'requerimientos.reabrir', 'uno abierto', (d, m) =>
+    d.requerimientos.reabrir(de(m, 'reqB'), MOTIVO_REAPERTURA)
+  );
+  cada('requerimientos.reabrir', 'el de la dependencia A, con motivo', (d, m) =>
+    d.requerimientos.reabrir(de(m, 'reqA'), MOTIVO_REAPERTURA)
+  );
+  paso('secA', 'requerimientos.cerrar', 'otra vez, tras reabrir', (d, m) =>
+    d.requerimientos.cerrar(R(m, 'reqA', '2026EE00000101'), ORFEO(77), '2026-11-28', pdf('de nuevo'))
+  );
 
   const fila = (x: number, organismo: string, abierta: boolean): FilaHistorico => ({
     vigencia: 2026,
