@@ -79,7 +79,7 @@ const ENLACE_OTRA = '00000000-0000-4000-8000-000000006106';
 
 async function nuevaBase(sin61) {
   const d = await abrirPglite('script 61');
-  await d.exec(sin61 ? instaladorSin(['61']) : leerScript('00_instalar_todo.sql'));
+  await d.exec(sin61 ? instaladorSin(['61', '62']) : leerScript('00_instalar_todo.sql')); // el 62 exige el 61
   const dep = (await d.query('select min(id)::int as a, max(id)::int as b from public.dependencias')).rows[0];
   const cuentas = [[ADMIN, 'admin', null], [ENLACE, 'enlace', dep.a], [SECRETARIO, 'secretario', dep.a], [CI, 'control_interno', null],
     [ALCALDE, 'alcalde', null], [ENLACE_OTRA, 'enlace', dep.b]];

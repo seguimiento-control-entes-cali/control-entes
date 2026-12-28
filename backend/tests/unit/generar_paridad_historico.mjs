@@ -31,8 +31,8 @@ async function cargarEsbuild() {
 const esbuild = await cargarEsbuild();
 const entrada = `
 import { festivosColombia, esHabil } from ${JSON.stringify(path.join(DOMINIO, 'dias-habiles.ts'))};
-import { desdeBaseDeDatos, aplicarCierres, fechaDeCorte, habilesEntre } from ${JSON.stringify(path.join(DOMINIO, 'historico.ts'))};
-export { festivosColombia, esHabil, desdeBaseDeDatos, aplicarCierres, fechaDeCorte, habilesEntre };
+import { desdeBaseDeDatos, aplicarCierres, fechaDeCorte, habilesEntre, completarHistorico } from ${JSON.stringify(path.join(DOMINIO, 'historico.ts'))};
+export { festivosColombia, esHabil, desdeBaseDeDatos, aplicarCierres, fechaDeCorte, habilesEntre, completarHistorico };
 `;
 const salida = await esbuild.build({
   stdin: { contents: entrada, resolveDir: DOMINIO, loader: 'ts' },
@@ -114,11 +114,51 @@ const cierres = [
 ];
 const base = m.desdeBaseDeDatos(filas);
 const conCierres = m.aplicarCierres(base.filas, cierres);
+// 4. Estados a HOY y lo registrado a mano en la app (fallas 11 y 12, 27-dic-2026): completarHistorico con una fecha
+// fija. Cubre: un cierre en la app a un radicado que el Excel tiene abierto (RAD-11, escrito en minúsculas y con
+// espacios), uno registrado en la app que ya llegó en el Excel (RAD-9: no se repite), nuevos abiertos vencido y en
+// término, uno nuevo cerrado tarde, uno «cerrado» sin fecha de cierre (cuenta como abierto) y la dependencia escrita
+// distinto que en el Excel (toma la forma y el nivel del Excel) y uno que vence el mismo día de hoy (en término).
+const hoy = '2026-12-28';
+const manual = cambios => ({
+  radicado: '2026EE000100',
+  vigencia: 2026,
+  ente: 'Ente ficticio',
+  dependencia: 'Secretaría ficticia',
+  asunto: 'Asunto registrado en la app',
+  fecha_radicacion: '2026-11-02',
+  fecha_limite: '2026-11-23',
+  estado: 'abierto',
+  fecha_cierre: null,
+  orfeo_salida: null,
+  ...cambios
+});
+const manuales = [
+  manual({ radicado: ' rad-11 ', estado: 'cerrado', fecha_cierre: '2026-12-22', orfeo_salida: '2026000000211' }),
+  manual({ radicado: 'RAD-9' }),
+  manual({ radicado: '2026EE000111', dependencia: 'SECRETARIA  FICTICIA', fecha_limite: '2026-12-01' }),
+  manual({ radicado: 'E-2026-000222', dependencia: 'Dependencia nueva', fecha_limite: '2027-02-01' }),
+  manual({
+    radicado: '2026EE000333',
+    ente: null,
+    fecha_radicacion: '2026-11-20',
+    fecha_limite: '2026-12-04',
+    estado: 'cerrado',
+    fecha_cierre: '2026-12-10',
+    orfeo_salida: '2026000000333'
+  }),
+  manual({ radicado: '2026EE000444', dependencia: null, estado: 'cerrado', fecha_limite: '2026-12-30' }),
+  manual({ radicado: '2026EE000555', fecha_limite: hoy }) // vence HOY: sigue en término
+];
+const completo = m.completarHistorico({ filas: conCierres, corte: m.fechaDeCorte(conCierres) }, manuales, hoy);
 const casos = {
   filas_bd: filas,
   cierres,
   sin_cierres: base,
-  con_cierres: { filas: conCierres, corte: m.fechaDeCorte(conCierres) }
+  con_cierres: { filas: conCierres, corte: m.fechaDeCorte(conCierres) },
+  hoy,
+  manuales,
+  completo
 };
 
 const fuentes = Object.fromEntries(

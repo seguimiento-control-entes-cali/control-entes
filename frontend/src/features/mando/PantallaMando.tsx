@@ -15,7 +15,7 @@ import {
   textoCelular,
   type Responsable
 } from '../../dominio/directorio';
-import { formatoCorto } from '../../dominio/historico';
+import { fechaDeEstados, formatoCorto, textoFechasHistorico } from '../../dominio/historico';
 import { formatoFechaHora } from '../../dominio/auditoria';
 import {
   cifrasMando,
@@ -152,7 +152,8 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
   const detRef = useRef<HTMLDivElement>(null);
 
   const todas = useMemo(() => datos.data?.filas ?? [], [datos.data]);
-  const corte = datos.data?.corte ?? '';
+  // Los estados de los abiertos están calculados a hoy: el tablero llega hasta hoy (el corte del Excel es referencia)
+  const corte = fechaDeEstados(datos.data);
   const anios = useMemo(() => todas.map(r => r.v), [todas]);
   const opcionesVig = useMemo(() => vigenciasConActual(anios), [anios]);
   const vigs = useMemo(() => vigsElegidas ?? [vigenciaPorDefecto(anios)], [vigsElegidas, anios]);
@@ -276,7 +277,7 @@ export function PantallaMando({ perfil, demo = false }: { perfil: Perfil; demo?:
       <section className="cmd">
         <div className="cmd-line">
           <span className="pulso-vivo" />
-          Corte {formatoCorto(corte)}
+          {textoFechasHistorico(datos.data, true)}
           {demo ? ' · datos de ejemplo' : ''}
         </div>
         <div className="cmd-fig">

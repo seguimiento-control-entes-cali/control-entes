@@ -1,6 +1,6 @@
 {
   "fuentes": {
-    "frontend/src/dominio/requerimientos.ts": "6e73b97e41961b84a23527ffa4b53b0e597eb236fd19c4b2bf03a87f20e81714",
+    "frontend/src/dominio/requerimientos.ts": "05a06bf85c5ce2241e085e4e5e6c16841a354d8559625cafb50f703e606c20d9",
     "frontend/src/dominio/fechas.ts": "e8141588b65a42953b641bb5ba9df64be528091ca75da1d9e212f8115e3a88bb"
   },
   "rutas": [
@@ -535,6 +535,512 @@
       "hoy": "2026-12-07",
       "orfeo_repetido": true,
       "error": "El radicado ORFEO debe tener entre 10 y 20 dígitos"
+    }
+  ],
+  "correcciones": [
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": " 2026ee004813 ",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "E-2025-123456",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2025,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 9,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio corregido",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "  Asunto ficticio  ",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "No hay cambios para guardar."
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-02",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-21",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "No hay cambios para guardar."
+    },
+    {
+      "correccion": {
+        "radicado": "2026ee004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "No hay cambios para guardar."
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "1-2026-00001",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Este requerimiento viene del Excel de control: corríjalo en el Excel y vuelva a cargarlo."
+    },
+    {
+      "correccion": {
+        "radicado": "malo",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "CGR 123",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Este requerimiento viene del Excel de control: corríjalo en el Excel y vuelva a cargarlo."
+    },
+    {
+      "correccion": {
+        "radicado": "malo",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Radicado inválido. Formatos aceptados: 2026EE004812, E-2026-123456 o 16 dígitos seguidos"
+    },
+    {
+      "correccion": {
+        "radicado": "malo",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2024,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Radicado inválido. Formatos aceptados: 2024EE004812, E-2024-123456 o 16 dígitos seguidos"
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "abc",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Escribe el asunto del requerimiento"
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "",
+        "fecha_limite": "2026-10-20",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Completa las fechas"
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-09-30",
+        "motivo": "Se registró con el ente equivocado"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "La fecha límite no puede ser anterior a la radicación"
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": ""
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Escriba el motivo de la corrección (mínimo 10 caracteres)."
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "   corto   "
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "Escriba el motivo de la corrección (mínimo 10 caracteres)."
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "1234567890"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "El motivo de la corrección admite hasta 1000 caracteres."
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 3,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  "
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": null
+    },
+    {
+      "correccion": {
+        "radicado": "2026EE004812",
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20",
+        "motivo": ""
+      },
+      "antes": {
+        "radicado": "2026EE004812",
+        "vigencia": 2026,
+        "ente_id": 1,
+        "dependencia_id": 2,
+        "asunto": "Asunto ficticio",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-20"
+      },
+      "error": "No hay cambios para guardar."
     }
   ],
   "fechas": [

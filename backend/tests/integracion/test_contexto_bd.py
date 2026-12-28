@@ -91,7 +91,14 @@ class PoolQueNoDebeUsarse:
 
 
 POOL_FALSO: Any = PoolQueNoDebeUsarse()
-ACTUALIZAR_ASUNTO = "update public.requerimientos set asunto = asunto || ' (editado)' where radicado = '2026EE00000101'"
+# Desde el script 62 el Super administrador cambia el asunto solo con «Corregir» (con motivo); un update
+# directo se rechaza (supabase/62_corregir_requerimiento.sql:110-116). Sin usuario (RESTAURAR_ASUNTO, como
+# postgres) la guarda no actúa (:100).
+ACTUALIZAR_ASUNTO = (
+    "select public.corregir_requerimiento(id, radicado, ente_id, dependencia_id, asunto || ' (editado)',"
+    " fecha_radicacion, fecha_limite, 'Prueba de la cadena de auditoría')"
+    " from public.requerimientos where radicado = '2026EE00000101'"
+)
 RESTAURAR_ASUNTO = (
     "update public.requerimientos set asunto = replace(asunto, ' (editado)', '') where radicado = '2026EE00000101'"
 )

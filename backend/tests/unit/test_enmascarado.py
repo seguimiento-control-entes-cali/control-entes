@@ -33,6 +33,7 @@ from control_entes.modules.directorio.api import rutas as rutas_directorio
 from control_entes.modules.directorio.dominio.modelos import Responsable
 from control_entes.modules.historico.api import rutas as rutas_historico
 from control_entes.modules.historico.dominio.modelos import (
+    DatosApp,
     LecturaCondicional,
     ListaJson,
     RadicadoHistorico,
@@ -255,7 +256,9 @@ def test_las_tres_rutas_con_celular_aplican_la_decision_c0(
 
 def _radicado(asu: str | None) -> RadicadoHistorico:
     campos: dict[str, Any] = dict.fromkeys(RadicadoHistorico.__dataclass_fields__)
-    campos.update(i=1, v=2026, ente="Ente", org="Dep A", niv="Secretaría", asu=asu, resp=1, opo=0, cerradaApp=False)
+    campos.update(
+        i=1, v=2026, ente="Ente", org="Dep A", niv="Secretaría", asu=asu, resp=1, opo=0, cerradaApp=False, regApp=False
+    )
     return RadicadoHistorico(**campos)
 
 
@@ -302,7 +305,7 @@ def test_las_rutas_con_asunto_usan_la_politica_vigente(
     _reemplazar(monkeypatch, rutas_historico, "radicados", Radicados(filas=[_radicado(ASUNTO)], corte="2026-12-01"))
     # Sin asunto que ocultar la ruta usa la lista armada en la base (rendimiento ×100): el mismo radicado, en JSON.
     fila = json.dumps(dataclasses.asdict(_radicado(ASUNTO)), ensure_ascii=False, separators=(",", ":"))
-    armada = radicados_en_json(ListaJson(fila, [], [], None, "2026-12-01"), [])
+    armada = radicados_en_json(ListaJson(fila, [], [], None, "2026-12-01"), [], DatosApp([], "2026-12-28"))
     _reemplazar(monkeypatch, rutas_historico, "radicados_json", LecturaCondicional("a" * 32, armada))
     _reemplazar(monkeypatch, rutas_requerimientos, "lista", [_requerimiento(ASUNTO)])
     esperado = ASUNTO if politica.completo else ASUNTO_OCULTO

@@ -96,8 +96,9 @@ def test_toda_ruta_con_sesion_declara_bearer_401_403_429_y_503() -> None:
         for estado in (401, 403, 429, 503):
             if str(estado) not in op["responses"]:
                 faltan.append(f"{metodo} {ruta}: sin {estado}")
-    # 91 operaciones (88 + 3 eliminaciones con motivo del 60) menos /salud, /salud/lista y /api/v1/interruptor
-    assert revisadas == len(con_sesion) == 88
+    # 92 operaciones (88 + 3 eliminaciones con motivo del 60 + la corrección del 62) menos /salud, /salud/lista y
+    # /api/v1/interruptor
+    assert revisadas == len(con_sesion) == 89
     assert faltan == []
 
 

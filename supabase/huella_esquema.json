@@ -2963,6 +2963,34 @@
       "defecto": null
     },
     {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "requerimientos",
+      "columna": "correccion_motivo",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "requerimientos",
+      "columna": "corregido_at",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "uuid",
+      "tabla": "requerimientos",
+      "columna": "corregido_por",
+      "defecto": null
+    },
+    {
+      "nula": true,
+      "tipo": "text",
+      "tabla": "requerimientos",
+      "columna": "corregido_por_email",
+      "defecto": null
+    },
+    {
       "nula": false,
       "tipo": "timestamp with time zone",
       "tabla": "requerimientos",
@@ -3188,6 +3216,16 @@
       "argumentos": "p_id uuid, p_orfeo text, p_fecha date, p_path text, p_hash text",
       "configuracion": [
         "search_path=public"
+      ],
+      "seguridad_definidor": true
+    },
+    {
+      "md5": "37b845b17940705967d4b3ebce1da32c",
+      "nombre": "corregir_requerimiento",
+      "devuelve": "void",
+      "argumentos": "p_id uuid, p_radicado text, p_ente_id bigint, p_dependencia_id bigint, p_asunto text, p_fecha_radicacion date, p_fecha_limite date, p_motivo text",
+      "configuracion": [
+        "search_path=\"\""
       ],
       "seguridad_definidor": true
     },
@@ -3730,6 +3768,16 @@
       "argumentos": "",
       "configuracion": [
         "search_path=public"
+      ],
+      "seguridad_definidor": false
+    },
+    {
+      "md5": "df425c41094857c5f45377d07b0fa88b",
+      "nombre": "req_correccion_guard",
+      "devuelve": "trigger",
+      "argumentos": "",
+      "configuracion": [
+        "search_path=\"\""
       ],
       "seguridad_definidor": false
     },
@@ -4729,6 +4777,11 @@
       "tabla": "requerimientos",
       "nombre": "trg_req_cierre_guard",
       "definicion": "CREATE TRIGGER trg_req_cierre_guard BEFORE INSERT OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION req_cierre_guard()"
+    },
+    {
+      "tabla": "requerimientos",
+      "nombre": "trg_req_z62_correccion",
+      "definicion": "CREATE TRIGGER trg_req_z62_correccion BEFORE INSERT OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION req_correccion_guard()"
     },
     {
       "tabla": "tema_manual",
@@ -5808,6 +5861,16 @@
     },
     {
       "rol": "authenticated",
+      "funcion": "corregir_requerimiento",
+      "argumentos": "p_id uuid, p_radicado text, p_ente_id bigint, p_dependencia_id bigint, p_asunto text, p_fecha_radicacion date, p_fecha_limite date, p_motivo text"
+    },
+    {
+      "rol": "service_role",
+      "funcion": "corregir_requerimiento",
+      "argumentos": "p_id uuid, p_radicado text, p_ente_id bigint, p_dependencia_id bigint, p_asunto text, p_fecha_radicacion date, p_fecha_limite date, p_motivo text"
+    },
+    {
+      "rol": "authenticated",
       "funcion": "current_dep",
       "argumentos": ""
     },
@@ -6144,6 +6207,11 @@
     {
       "rol": "service_role",
       "funcion": "req_cierre_guard",
+      "argumentos": ""
+    },
+    {
+      "rol": "service_role",
+      "funcion": "req_correccion_guard",
       "argumentos": ""
     },
     {

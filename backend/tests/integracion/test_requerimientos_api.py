@@ -15,6 +15,7 @@ ninguno, se OMITE y lo dice.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -320,6 +321,94 @@ async def test_cierre_rechazado_por_la_base_deja_el_pdf_y_lo_anota(
 async def test_cierre_roles_sin_permiso_403(e: Entorno, quien: str) -> None:
     req = await _nuevo(e, e.dep("secA"))
     assert (await _cerrar(e, quien, req, _orfeo())).status_code == 403
+
+
+# --- Corregir (script 62, falla 9) -------------------------------------------------------------------------------
+
+MOTIVO = "El asunto quedó mal escrito al registrarlo"
+
+
+def _correccion(e: Entorno, dependencia: int, radicado: str, **cambios: object) -> dict[str, object]:
+    return {
+        "radicado": radicado,
+        "ente_id": e.ente,
+        "dependencia_id": dependencia,
+        "asunto": "PRUEBA · requerimiento B-35 (corregido)",
+        "fecha_radicacion": "2026-10-01",
+        "fecha_limite": "2026-10-22",
+        "motivo": MOTIVO,
+    } | cambios
+
+
+async def test_corregir_con_motivo_cambia_los_datos_y_la_auditoria_guarda_antes_despues_y_porque(e: Entorno) -> None:
+    radicado = _radicado()
+    r = await _crear(e, "admin", e.dep("secA"), radicado)
+    assert r.status_code == 201, r.text
+    req = str(r.json()["id"])
+    cuerpo = _correccion(e, e.dep("secB"), radicado)
+    r = await e.cliente.post(f"{API}/{req}/correccion", headers=e.h("admin"), json=cuerpo)
+    assert r.status_code == 204, r.text
+    fila = await _fila(
+        e,
+        "select asunto, dependencia_id, estado, correccion_motivo, corregido_por::text from public.requerimientos"
+        " where id = $1::uuid",
+        req,
+    )
+    assert (fila["asunto"], fila["dependencia_id"], fila["estado"]) == (cuerpo["asunto"], e.dep("secB"), "abierto")
+    assert (fila["correccion_motivo"], fila["corregido_por"]) == (MOTIVO, e.cuentas["admin"].id)
+    evento = await _fila(
+        e,
+        "select usuario::text, accion, cambios from public.audit_log where tabla = 'requerimientos'"
+        " and registro_id = $1 order by id desc limit 1",
+        req,
+    )
+    cambios = json.loads(evento["cambios"]) if isinstance(evento["cambios"], str) else evento["cambios"]
+    assert (evento["usuario"], evento["accion"]) == (e.cuentas["admin"].id, "UPDATE")
+    assert cambios["asunto"] == {"de": "PRUEBA · requerimiento B-35", "a": cuerpo["asunto"]}
+    assert cambios["dependencia_id"] == {"de": e.dep("secA"), "a": e.dep("secB")}
+    assert cambios["correccion_motivo"]["a"] == MOTIVO
+
+
+async def test_corregir_con_el_radicado_de_otro_lo_rechaza_la_base_sin_cambiar_nada(e: Entorno) -> None:
+    otro = _radicado()
+    assert (await _crear(e, "admin", e.dep("secA"), otro)).status_code == 201
+    radicado = _radicado()
+    r = await _crear(e, "admin", e.dep("secA"), radicado)
+    req = str(r.json()["id"])
+    r = await e.cliente.post(f"{API}/{req}/correccion", headers=e.h("admin"), json=_correccion(e, e.dep("secA"), otro))
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == f"Ya hay otro requerimiento registrado con el radicado {otro}."
+    fila = await _fila(e, "select radicado, correccion_motivo from public.requerimientos where id = $1::uuid", req)
+    assert (fila["radicado"], fila["correccion_motivo"]) == (radicado, None)
+
+
+@pytest.mark.parametrize("quien", ["alcalde", "ci", "secA", "enlA"])
+async def test_corregir_otros_roles_403_sin_tocar_la_base(e: Entorno, quien: str) -> None:
+    radicado = _radicado()
+    req = str((await _crear(e, "admin", e.dep("secA"), radicado)).json()["id"])
+    r = await e.cliente.post(
+        f"{API}/{req}/correccion", headers=e.h(quien), json=_correccion(e, e.dep("secA"), radicado)
+    )
+    assert r.status_code == 403, r.text
+    fila = await _fila(e, "select asunto from public.requerimientos where id = $1::uuid", req)
+    assert fila["asunto"] == "PRUEBA · requerimiento B-35"
+
+
+async def test_una_escritura_directa_de_los_datos_la_rechaza_la_guarda_del_62(e: Entorno) -> None:
+    """Aunque la política req_upd deja escribir al admin, la guarda del 62 exige pasar por «Corregir» (con motivo)."""
+    req = await _nuevo(e, e.dep("secA"))
+    con = await asyncpg.connect(e.url_admin)
+    try:
+        async with con.transaction():
+            await con.execute(
+                "select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)",
+                e.cuentas["admin"].id,
+                json.dumps({"sub": e.cuentas["admin"].id, "aal": "aal2"}),
+            )
+            with pytest.raises(asyncpg.RaiseError, match="Corregir"):
+                await con.execute("update public.requerimientos set asunto = 'otro' where id = $1::uuid", req)
+    finally:
+        await con.close()
 
 
 # --- Escalar ----------------------------------------------------------------------------------------------------

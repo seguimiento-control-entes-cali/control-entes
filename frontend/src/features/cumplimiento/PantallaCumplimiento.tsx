@@ -15,7 +15,7 @@ import {
   type OrdenCumplimiento,
   type SemaforoHistorico
 } from '../../dominio/cumplimiento';
-import { formatoCorto, pildoraDe } from '../../dominio/historico';
+import { formatoCorto, pildoraDe, textoFechasHistorico } from '../../dominio/historico';
 import { Aviso, Boton, Icono, Kpi, Modal } from '../../shared/ui';
 import { descargarCsv } from '../../shared/lib';
 import { vigenciasConActual, vigenciasDeDatos } from '../../dominio/vigencias';
@@ -145,7 +145,7 @@ export function PantallaCumplimiento() {
         </span>
         <span className="faint">
           Semáforo: verde menos de {UMBRALES.verde_lt * 100}% · rojo desde {UMBRALES.rojo_ge * 100}% · mínimo{' '}
-          {UMBRALES.min} casos evaluados · corte de datos {formatoCorto(datos.data.corte)}
+          {UMBRALES.min} casos evaluados · {textoFechasHistorico(datos.data)}
         </span>
       </div>
 

@@ -21,6 +21,7 @@ from control_entes.modules.historico.api import rutas as rutas_historico
 from control_entes.modules.historico.dominio.modelos import (
     VERSION_DE_LOS_CIERRES,
     CierreApp,
+    DatosApp,
     RadicadoHistorico,
     aplicar_cierre,
     huella_de_cierres,
@@ -129,10 +130,11 @@ def test_el_navegador_puede_mandar_y_leer_la_etiqueta_desde_la_3_0(pedir: Any) -
 
 def test_la_etiqueta_depende_de_la_version_y_de_la_consulta(monkeypatch: pytest.MonkeyPatch) -> None:
     """Una versión nueva del backend que arme distinto las filas o los cierres no reutiliza listas viejas."""
-    antes = huella_de_cierres([], "consulta")
-    assert huella_de_cierres([], "otra consulta") != antes
-    monkeypatch.setattr("control_entes.modules.historico.dominio.modelos.VERSION_DE_LOS_CIERRES", 2)
-    assert huella_de_cierres([], "consulta") != antes
+    app = DatosApp([], "2026-12-28")
+    antes = huella_de_cierres([], "consulta", app)
+    assert huella_de_cierres([], "otra consulta", app) != antes
+    monkeypatch.setattr("control_entes.modules.historico.dominio.modelos.VERSION_DE_LOS_CIERRES", 3)
+    assert huella_de_cierres([], "consulta", app) != antes
 
 
 def test_la_consulta_de_la_huella_pasa_la_lista_blanca() -> None:
@@ -150,7 +152,8 @@ def test_si_cambia_el_resultado_de_un_cierre_hay_que_subir_la_version() -> None:
     for fila in filas:
         for dia in dias:
             huella.update(json.dumps(asdict(aplicar_cierre(fila, dia, "S")), ensure_ascii=False).encode())
-    assert (VERSION_DE_LOS_CIERRES, huella.hexdigest()[:16]) == (1, "d6399e9838844a67")
+    # 2 (27-dic-2026): estados a hoy y lo de la app; la fila trae además ``regApp`` (por eso cambió la huella)
+    assert (VERSION_DE_LOS_CIERRES, huella.hexdigest()[:16]) == (2, "544edd2034d1c1f9")
 
 
 @pytest.mark.anyio
@@ -166,7 +169,7 @@ async def test_la_huella_se_lee_antes_que_las_filas_y_con_la_misma_no_se_arma_la
 
         async def fetchval(self, sql: str, *_: object) -> str:
             pedidas.append(sql)
-            return "a" * 32
+            return "2026-12-28" if sql == repositorio_bd._SQL_HOY else "a" * 32
 
         async def fetchrow(self, sql: str, *_: object) -> None:
             pedidas.append(sql)
@@ -177,9 +180,11 @@ async def test_la_huella_se_lee_antes_que_las_filas_y_con_la_misma_no_se_arma_la
             yield _Bd()
 
     repositorio = repositorio_bd.RepositorioHistoricoBd(cast(Any, _Transacciones()))
-    lista, _, etiqueta = await repositorio.leer_json(None)
+    lista, _, app, etiqueta = await repositorio.leer_json(None)
     assert lista is not None
-    assert pedidas == [repositorio_bd._SQL_CIERRES, repositorio_bd._SQL_HUELLA, repositorio_bd._SQL_HISTORICO_JSON]
+    assert app == DatosApp([], "2026-12-28")
+    antes_de_la_huella = [repositorio_bd._SQL_CIERRES, repositorio_bd._SQL_HOY, repositorio_bd._SQL_MANUALES]
+    assert pedidas == [*antes_de_la_huella, repositorio_bd._SQL_HUELLA, repositorio_bd._SQL_HISTORICO_JSON]
     pedidas.clear()
-    assert await repositorio.leer_json(etiqueta) == (None, [], etiqueta)
-    assert pedidas == [repositorio_bd._SQL_CIERRES, repositorio_bd._SQL_HUELLA]
+    assert await repositorio.leer_json(etiqueta) == (None, [], app, etiqueta)
+    assert pedidas == [*antes_de_la_huella, repositorio_bd._SQL_HUELLA]

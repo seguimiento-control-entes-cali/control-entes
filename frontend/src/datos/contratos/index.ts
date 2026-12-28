@@ -2,11 +2,11 @@
 // implementaciones (datos/supabase y datos/demo) se intercambian sin tocar las pantallas.
 import type { Rol } from '../../dominio/roles';
 import type { Organismo, Responsable } from '../../dominio/directorio';
-import type { RadicadoHistorico } from '../../dominio/historico';
+import type { HistoricoAlDia } from '../../dominio/historico';
 import type { EventoAuditoria, ResultadoVerificacion } from '../../dominio/auditoria';
 import type { Notificacion, PerfilActividad } from '../../dominio/actividad';
 import type { RevisionCruce, TemaManual } from '../../dominio/cruces';
-import type { Requerimiento } from '../../dominio/requerimientos';
+import type { CorreccionRequerimiento, Requerimiento } from '../../dominio/requerimientos';
 import type { ArchivoSoporte } from '../../dominio/huella-archivo';
 import type { AccionCuenta, Cuenta } from '../../dominio/cuentas';
 import type { DatosPlanes } from '../../dominio/planes';
@@ -163,8 +163,12 @@ export interface RepositorioDirectorio {
 
 // ---------- historico (hoy: historico_requerimientos + cierres hechos en la app en requerimientos) ----------
 export interface RepositorioHistorico {
-  /** Todos los radicados del histórico (con los cierres de la app ya aplicados) y la fecha de corte. */
-  radicados(): Promise<{ filas: RadicadoHistorico[]; corte: string }>;
+  /**
+   * Todos los radicados del histórico con los cierres de la app ya aplicados, lo registrado a mano en la app (unido
+   * por número de radicado, sin doble conteo: completarHistorico) y los abiertos con su estado a la fecha de hoy;
+   * el corte del Excel de control y la fecha de hoy (Colombia) a la que se calcularon los estados.
+   */
+  radicados(): Promise<HistoricoAlDia>;
   /**
    * Reemplaza las vigencias con lo leído del Excel de control (función cargar_historico, script 16; solo el Super
    * administrador). Las respuestas registradas en la app con ORFEO y PDF se conservan.
@@ -264,6 +268,11 @@ export interface RepositorioRequerimientos {
   ): Promise<{ hash: string }>;
   /** Registra un escalamiento (escalar_requerimiento): canal registro, whatsapp, correo o disciplinario. */
   escalar(id: string, canal: string): Promise<void>;
+  /**
+   * Corrige un requerimiento registrado en la app (corregir_requerimiento, script 62): solo el Super administrador con su
+   * código, con motivo; la auditoría guarda el antes, el después y el motivo. No toca el cierre ni el PDF.
+   */
+  corregir(id: string, c: CorreccionRequerimiento): Promise<void>;
   /** Enlace temporal (5 minutos) para ver el PDF de soporte del depósito privado soportes. */
   urlSoporte(path: string): Promise<string>;
 }

@@ -28,6 +28,7 @@ import {
   formatoCorto,
   ocultarDatosPersonales,
   pildoraDe,
+  textoFechasHistorico,
   type RadicadoHistorico
 } from '../../dominio/historico';
 import { textoCorto } from '../../dominio/actividad';
@@ -345,7 +346,7 @@ export function PantallaExpediente({ perfil }: { perfil: Perfil }) {
         <h3>Pendientes y vencidos de esta dependencia</h3>
         <div className="sub">
           Sin respuesta registrada o por vencer. Vigencias con datos: {vigenciasConDatos(filas).join(', ')}.
-          Corte {formatoCorto(datos.data.corte)}.
+          {textoFechasHistorico(datos.data, true)}.
         </div>
         <div className="tbl-wrap">
           <table className="tbl" style={{ minWidth: 760 }}>

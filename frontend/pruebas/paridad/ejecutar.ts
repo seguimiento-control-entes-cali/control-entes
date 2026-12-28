@@ -86,7 +86,10 @@ export function estaVacio(v: unknown): boolean {
   if (Array.isArray(v)) return v.length === 0;
   if (typeof v !== 'object') return false;
   if (v instanceof ArrayBuffer) return v.byteLength === 0; // un archivo: no tiene claves, pero no está vacío
-  return Object.values(v as Record<string, unknown>).every(x => typeof x === 'boolean' || estaVacio(x));
+  // «hoy» (historico.radicados) es la fecha del servidor, no un dato que la RLS deje ver: no cuenta
+  return Object.entries(v as Record<string, unknown>).every(
+    ([k, x]) => k === 'hoy' || typeof x === 'boolean' || estaVacio(x)
+  );
 }
 
 /** Pone en un orden fijo las filas SEGUIDAS que empatan en `campo` (lo único que ordena la consulta de la 3.0). */

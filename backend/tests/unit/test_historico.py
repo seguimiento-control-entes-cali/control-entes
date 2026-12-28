@@ -27,15 +27,19 @@ from control_entes.modules.historico.dominio.modelos import (
     MARCA_DE_CIERRE,
     Carga,
     CierreApp,
+    DatosApp,
     FilaCarga,
     FilaHistoricoBd,
     ListaJson,
     Parte,
+    RequerimientoManual,
     ResultadoCarga,
     carga_como_json,
+    completar_historico,
     desde_base_de_datos,
     huella_de_cierres,
     llave_radicado,
+    radicado_comparable,
     radicados_con_cierres,
     radicados_en_json,
     resultado_desde_json,
@@ -83,6 +87,34 @@ def test_habiles_entre_con_fecha_final_vacia_da_cero_como_la_3_0() -> None:
     assert dias_habiles.habiles_entre("2026-10-01", "") == 0
 
 
+def test_conteo_rapido_igual_al_dia_por_dia_en_miles_de_rangos() -> None:
+    """``contar_habiles`` (sin recorrer cada día; lo usan los estados «a hoy») da lo mismo que contar uno por uno."""
+    largos = (0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 30, 45, 61, 100, 200, 365, 366, 400, 800)
+    distintos = []
+    comparados = 0
+    a = "2019-01-01"
+    while a < "2031-01-01":
+        for n in largos:
+            b = dias_habiles.sumar_dias(a, n)
+            comparados += 1
+            if dias_habiles.contar_habiles(a, b) != dias_habiles.habiles_dia_por_dia(a, b):
+                distintos.append((a, b))
+        a = dias_habiles.sumar_dias(a, 5)
+    assert comparados > 15000
+    assert distintos == []
+
+
+def test_conteo_rapido_casos_conocidos_y_fechas_que_no_son_dias() -> None:
+    assert dias_habiles.contar_habiles("2026-11-30", "2026-12-31") == 21  # 8 y 25 de diciembre, festivos
+    assert dias_habiles.contar_habiles("2027-03-21", "2027-03-28") == 2  # San José el 22, Jueves y Viernes Santo
+    assert dias_habiles.contar_habiles("2026-12-28", "2026-12-01") == 0
+    assert dias_habiles.contar_habiles("2026-12-01T10:00:00Z", "2026-12-04") == 3
+    assert dias_habiles.contar_habiles("2026-02-27", "2026-02-30") is None
+    assert dias_habiles.habiles_entre("2026-02-27", "2026-02-30") == dias_habiles.habiles_dia_por_dia(
+        "2026-02-27", "2026-02-30"
+    )
+
+
 def _filas_bd() -> list[FilaHistoricoBd]:
     return [FilaHistoricoBd(**f) for f in DATOS["casos"]["filas_bd"]]
 
@@ -92,55 +124,122 @@ def _cierres() -> list[CierreApp]:
 
 
 def _como_3_0(filas: list[Any]) -> list[dict[str, Any]]:
-    """La 3.0 omite ``cerradaApp`` cuando es falsa; el backend la manda siempre en ``false``."""
+    """La 3.0 omite ``cerradaApp`` y ``regApp`` cuando son falsas (las filas del Excel no las traen, las de la app
+    las traen siempre); el backend las manda siempre."""
     salida = []
     for f in filas:
         d = asdict(f)
-        if not d["cerradaApp"]:
-            del d["cerradaApp"]
+        if not d["regApp"]:
+            del d["regApp"]
+            if not d["cerradaApp"]:
+                del d["cerradaApp"]
         salida.append(d)
     return salida
 
 
+HOY: str = DATOS["casos"]["hoy"]
+SIN_APP = DatosApp(manuales=[], hoy=HOY)
+
+
+def _manuales() -> list[RequerimientoManual]:
+    return [RequerimientoManual(**m) for m in DATOS["casos"]["manuales"]]
+
+
+def _app_para_la_base(filas: list[FilaHistoricoBd], app: DatosApp) -> DatosApp:
+    """Lo que ``_datos_app`` del repositorio le agrega a ``DatosApp`` en la lectura armada en la base: los radicados del
+    Excel que coinciden con alguno de la app y, por organismo, el nivel y el ``id`` (aquí, la posición) de su primera
+    fila."""
+    base = desde_base_de_datos(filas).filas
+    de_la_app = {radicado_comparable(m.radicado) for m in app.manuales}
+    en_excel = frozenset(
+        k for r in base for k in (radicado_comparable(r.orfE), radicado_comparable(r.rad)) if k and k in de_la_app
+    )
+    vistos: dict[str, tuple[str, str, int]] = {}
+    for r in base:
+        vistos.setdefault(r.org, (r.org, r.niv, r.i))
+    return DatosApp(app.manuales, app.hoy, en_excel, tuple(vistos.values()))
+
+
 class _RepositorioEnMemoria:
-    def __init__(self, filas: list[FilaHistoricoBd], cierres: list[CierreApp]) -> None:
+    def __init__(self, filas: list[FilaHistoricoBd], cierres: list[CierreApp], app: DatosApp = SIN_APP) -> None:
         self.filas = filas
         self.cierres = cierres
+        self.app = app
         self.cargas: list[Carga] = []
 
-    async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]:
-        return self.filas, self.cierres
+    async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp], DatosApp]:
+        return self.filas, self.cierres, self.app
 
-    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]:
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], DatosApp, str]:
         lista = _como_la_base(self.filas, self.cierres)
+        app = _app_para_la_base(self.filas, self.app)
         huella = hashlib.md5(f"{lista.texto}{lista.con_cierre}".encode(), usedforsecurity=False).hexdigest()
-        etiqueta = f"{huella}-{huella_de_cierres(self.cierres, 'consulta')}"
-        return (None if etiqueta == conocida else lista), self.cierres, etiqueta
+        etiqueta = f"{huella}-{huella_de_cierres(self.cierres, 'consulta', app)}"
+        return (None if etiqueta == conocida else lista), self.cierres, app, etiqueta
 
-    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]:
-        return _como_la_base(self.filas, self.cierres, parte), self.cierres
+    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp], DatosApp]:
+        return _como_la_base(self.filas, self.cierres, parte), self.cierres, _app_para_la_base(self.filas, self.app)
 
     async def cargar(self, carga: Carga) -> ResultadoCarga:
         self.cargas.append(carga)
         return resultado_desde_json({"registros": len(carga.filas)})
 
 
-@pytest.mark.anyio
-async def test_radicados_sin_cierres_igual_a_la_3_0() -> None:
-    r = await casos.radicados(_RepositorioEnMemoria(_filas_bd(), []))
+def test_radicados_sin_cierres_igual_a_la_3_0() -> None:
+    r = radicados_con_cierres(_filas_bd(), [])
     esperado = DATOS["casos"]["sin_cierres"]
     assert _como_3_0(r.filas) == esperado["filas"]
     assert r.corte == esperado["corte"]
 
 
-@pytest.mark.anyio
-async def test_radicados_con_cierres_de_la_app_igual_a_la_3_0() -> None:
+def test_radicados_con_cierres_de_la_app_igual_a_la_3_0() -> None:
     """Cubre: cerrada a tiempo, tarde, sin fecha máxima, sin recibo, ya respondida (no se toca), cierre sin pareja."""
-    r = await casos.radicados(_RepositorioEnMemoria(_filas_bd(), _cierres()))
+    r = radicados_con_cierres(_filas_bd(), _cierres())
     esperado = DATOS["casos"]["con_cierres"]
     assert _como_3_0(r.filas) == esperado["filas"]
     assert r.corte == esperado["corte"]
     assert sum(1 for f in r.filas if f.cerradaApp) == 4  # RAD-10 ya tenía oportunidad 4: no se toca
+
+
+@pytest.mark.anyio
+async def test_radicados_a_hoy_y_con_lo_registrado_en_la_app_igual_a_la_3_0() -> None:
+    """Fallas 11 y 12: estados de los abiertos a la fecha de hoy y los registrados a mano unidos por radicado (sin
+    repetir los que ya llegaron en el Excel), igual que ``completarHistorico`` de la 3.0."""
+    r = await casos.radicados(_RepositorioEnMemoria(_filas_bd(), _cierres(), DatosApp(_manuales(), HOY)))
+    esperado = DATOS["casos"]["completo"]
+    assert _como_3_0(r.filas) == esperado["filas"]
+    assert r.corte == esperado["corte"]
+    assert r.hoy == esperado["hoy"] == HOY
+    assert sum(1 for f in r.filas if f.regApp) == 5  # RAD-11 y RAD-9 ya estaban en el Excel: no se repiten
+    assert r.filas[-1].opo == 3  # vence hoy: sigue «Pendiente en término»
+
+
+@pytest.mark.anyio
+async def test_sin_nada_de_la_app_los_abiertos_igual_quedan_a_hoy() -> None:
+    r = await casos.radicados(_RepositorioEnMemoria(_filas_bd(), _cierres()))
+    sin_radicado = next(f for f in r.filas if f.rad is None)  # abierta, vencida el 22-oct, sin cierre en la app
+    assert (sin_radicado.opo, sin_radicado.ret) == (2, dias_habiles.habiles_entre("2026-10-22", HOY))
+    assert r.hoy == HOY
+    assert not any(f.regApp for f in r.filas)
+
+
+@pytest.mark.anyio
+async def test_la_lectura_armada_en_la_base_da_lo_mismo_con_lo_de_la_app() -> None:
+    repo = _RepositorioEnMemoria(_filas_bd(), _cierres(), DatosApp(_manuales(), HOY))
+    lectura = await casos.radicados_json(repo)
+    assert lectura.cuerpo is not None
+    obtenido = json.loads(lectura.cuerpo)
+    esperado = await casos.radicados(repo)
+    assert obtenido == {"filas": [asdict(f) for f in esperado.filas], "corte": esperado.corte, "hoy": HOY}
+
+
+def test_la_etiqueta_cambia_con_la_fecha_de_hoy_y_con_lo_registrado_en_la_app() -> None:
+    base = huella_de_cierres([], "consulta", SIN_APP)
+    assert huella_de_cierres([], "consulta", DatosApp([], "2026-12-29")) != base
+    assert huella_de_cierres([], "consulta", DatosApp(_manuales()[:1], HOY)) != base
+    assert huella_de_cierres([], "consulta", DatosApp([], HOY, frozenset({"RAD-1"}))) != base
+    assert huella_de_cierres([], "consulta", DatosApp([], HOY, organismos=(("A", "B", 1),))) != base
+    assert huella_de_cierres([], "consulta", DatosApp([], HOY)) == base
 
 
 @pytest.fixture
@@ -368,9 +467,10 @@ def _como_la_base(filas: list[FilaHistoricoBd], cierres: list[CierreApp], parte:
     todas = desde_base_de_datos(filas).filas
     if parte is not None:
         todas = [r for r in todas if r.i >= parte.desde and parte.vigencia in (None, r.v)][: parte.limite]
+    del llaves  # la base marca TODAS las abiertas (pueden tener un cierre y su estado va a hoy), con o sin cierre
     for r in todas:
         fila = json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":"))
-        aplica = llave_radicado(r) in llaves and r.opo in (2, 3)
+        aplica = r.opo in (2, 3)
         textos.append(MARCA_DE_CIERRE if aplica else fila)
         if aplica:
             con_cierre.append(fila)
@@ -385,6 +485,7 @@ def _como_la_base(filas: list[FilaHistoricoBd], cierres: list[CierreApp], parte:
         de_cierre,
         max(recibos, default=None),
         max(respuestas, default=None),
+        len(todas),
     )
 
 
@@ -403,16 +504,58 @@ def test_x100_el_json_armado_es_igual_a_radicados_con_cierres(donde: str) -> Non
         for n, rad in enumerate(elegidas)
     ]
     cierres.append(CierreApp("2026||B|Dep A", "2026000000399", "2026-12-15"))  # «A tiempo»: no aplica
-    esperado = radicados_con_cierres(filas, cierres)
-    obtenido = json.loads(radicados_en_json(_como_la_base(filas, cierres), cierres))
-    assert obtenido == {"filas": [asdict(r) for r in esperado.filas], "corte": esperado.corte}
+    esperado = completar_historico(radicados_con_cierres(filas, cierres), SIN_APP)
+    obtenido = json.loads(radicados_en_json(_como_la_base(filas, cierres), cierres, SIN_APP))
+    assert obtenido == {"filas": [asdict(r) for r in esperado.filas], "corte": esperado.corte, "hoy": HOY}
+
+
+def test_x100_con_lo_registrado_en_la_app_el_json_armado_es_igual() -> None:
+    filas, cierres = _filas_bd(), _cierres()
+    app = DatosApp(_manuales(), HOY)
+    esperado = completar_historico(radicados_con_cierres(filas, cierres), app)
+    obtenido = json.loads(radicados_en_json(_como_la_base(filas, cierres), cierres, _app_para_la_base(filas, app)))
+    assert obtenido == {"filas": [asdict(r) for r in esperado.filas], "corte": esperado.corte, "hoy": HOY}
+
+
+def test_x100_una_parte_no_trae_lo_registrado_en_la_app() -> None:
+    filas, cierres = _filas_bd(), _cierres()
+    app = _app_para_la_base(filas, DatosApp(_manuales(), HOY))
+    obtenido = json.loads(radicados_en_json(_como_la_base(filas, cierres), cierres, app, con_manuales=False))
+    assert len(obtenido["filas"]) == len(filas)
+    assert not any(f["regApp"] for f in obtenido["filas"])
 
 
 def test_x100_sin_filas_el_json_armado_es_la_lista_vacia() -> None:
-    assert radicados_en_json(ListaJson(None, [], [], None, None), []) == b'{"filas":[],"corte":""}'
+    vacio = radicados_en_json(ListaJson(None, [], [], None, None), [], SIN_APP)
+    assert vacio == b'{"filas":[],"corte":"","hoy":"' + HOY.encode() + b'"}'
+
+
+def test_x100_sin_filas_del_excel_pero_con_registrados_en_la_app() -> None:
+    app = DatosApp(_manuales()[2:4], HOY)
+    obtenido = json.loads(radicados_en_json(ListaJson(None, [], [], None, None), [], app))
+    esperado = completar_historico(radicados_con_cierres([], []), app)
+    assert obtenido == {"filas": [asdict(r) for r in esperado.filas], "corte": "", "hoy": HOY}
+    assert [f["i"] for f in obtenido["filas"]] == [0, 1]
 
 
 def test_x100_si_las_marcas_no_cuadran_con_las_filas_con_cierre_falla_en_vez_de_mezclar() -> None:
     lista = ListaJson("{}," + MARCA_DE_CIERRE, ["{}", "{}"], ["a", "b"], None, None)
     with pytest.raises(ValueError, match="no cuadra"):
-        radicados_en_json(lista, [CierreApp("a", "1", "2026-01-01"), CierreApp("b", "2", "2026-01-02")])
+        radicados_en_json(lista, [CierreApp("a", "1", "2026-01-01"), CierreApp("b", "2", "2026-01-02")], SIN_APP)
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("2026ee\u00a0004812", "2026EE004812"),  # espacio duro: JavaScript lo quita
+        ("\ufeff2026EE1", "2026EE1"),  # marca de orden de bytes: JavaScript la quita (\s de Python no)
+        ("\x1c2026EE1", "\x1c2026EE1"),  # separador de archivo: JavaScript lo deja (\s de Python lo quitaba)
+        ("\x852026EE1", "\x852026EE1"),  # NEL: JavaScript lo deja
+        (" 2026 ee 1\t\n", "2026EE1"),
+        (None, ""),
+    ],
+)
+def test_radicado_comparable_quita_los_mismos_espacios_que_javascript(texto: str | None, esperado: str) -> None:
+    """Validador del PR #265: ``radicadoComparable`` de la 3.0 usa ``/\\s+/g``; los resultados esperados son los de
+    Node 24 (``'\\ufeff2026EE1'.replace(/\\s+/g, '')`` = ``'2026EE1'``; con ``'\\x1c'`` lo deja)."""
+    assert radicado_comparable(texto) == esperado

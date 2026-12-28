@@ -1,7 +1,7 @@
 // B-35: genera tests/unit/paridad_requerimientos.json con lo que CALCULA la 3.0 (TypeScript del repositorio), para que
 // tests/unit/test_requerimientos.py compruebe que el backend calcula lo mismo: ruta del PDF (rutaSoporte), revisiones
 // de «Nuevo requerimiento» (validarNuevo), de «Guardar y marcar en verde» (validarCarga) y la fecha corta
-// (formatoCorto). Solo datos ficticios; no toca ninguna base ni Supabase.
+// (formatoCorto) y de «Corregir requerimiento» (validarCorreccion, script 62). Solo datos ficticios; no toca ninguna base ni Supabase.
 //
 // Uso (desde la raíz del repositorio; necesita esbuild, el de frontend/node_modules):
 //   node backend/tests/unit/generar_paridad_requerimientos.mjs
@@ -30,9 +30,9 @@ async function cargarEsbuild() {
 
 const esbuild = await cargarEsbuild();
 const entrada = `
-import { rutaSoporte, validarNuevo, validarCarga } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
+import { rutaSoporte, validarNuevo, validarCarga, validarCorreccion } from ${JSON.stringify(path.join(DOMINIO, 'requerimientos.ts'))};
 import { formatoCorto } from ${JSON.stringify(path.join(DOMINIO, 'fechas.ts'))};
-export { rutaSoporte, validarNuevo, validarCarga, formatoCorto };
+export { rutaSoporte, validarNuevo, validarCarga, validarCorreccion, formatoCorto };
 `;
 const salida = await esbuild.build({
   stdin: { contents: entrada, resolveDir: DOMINIO, loader: 'ts' },
@@ -154,12 +154,59 @@ const cargas = [
   )
 }));
 
-// 4. formatoCorto.
+// 4. validarCorreccion (script 62): el requerimiento actual («antes») y la corrección pedida.
+const ANTES = {
+  radicado: '2026EE004812',
+  vigencia: 2026,
+  ente_id: 1,
+  dependencia_id: 2,
+  asunto: 'Asunto ficticio',
+  fecha_radicacion: '2026-10-01',
+  fecha_limite: '2026-10-20'
+};
+const pedida = cambios => ({
+  radicado: ANTES.radicado,
+  ente_id: ANTES.ente_id,
+  dependencia_id: ANTES.dependencia_id,
+  asunto: ANTES.asunto,
+  fecha_radicacion: ANTES.fecha_radicacion,
+  fecha_limite: ANTES.fecha_limite,
+  motivo: 'Se registró con el ente equivocado',
+  ...cambios
+});
+const correcciones = [
+  [pedida({ ente_id: 3 }), ANTES],
+  [pedida({ radicado: ' 2026ee004813 ' }), ANTES],
+  [pedida({ radicado: 'E-2025-123456' }), { ...ANTES, vigencia: 2025 }],
+  [pedida({ dependencia_id: 9 }), ANTES],
+  [pedida({ asunto: 'Asunto ficticio corregido' }), ANTES],
+  [pedida({ asunto: '  Asunto ficticio  ' }), ANTES],
+  [pedida({ fecha_radicacion: '2026-10-02' }), ANTES],
+  [pedida({ fecha_limite: '2026-10-21' }), ANTES],
+  [pedida({}), ANTES],
+  [pedida({ radicado: '2026ee004812' }), ANTES],
+  [pedida({ ente_id: 3 }), { ...ANTES, radicado: '1-2026-00001' }],
+  [pedida({ ente_id: 3, radicado: 'malo' }), { ...ANTES, radicado: 'CGR 123' }],
+  [pedida({ radicado: 'malo' }), ANTES],
+  [pedida({ radicado: 'malo' }), { ...ANTES, vigencia: 2024 }],
+  [pedida({ asunto: 'abc' }), ANTES],
+  [pedida({ fecha_radicacion: '' }), ANTES],
+  [pedida({ fecha_limite: '2026-09-30' }), ANTES],
+  [pedida({ ente_id: 3, motivo: '' }), ANTES],
+  [pedida({ ente_id: 3, motivo: '   corto   ' }), ANTES],
+  [pedida({ ente_id: 3, motivo: '1234567890' }), ANTES],
+  [pedida({ ente_id: 3, motivo: 'x'.repeat(1000) }), ANTES],
+  [pedida({ ente_id: 3, motivo: 'x'.repeat(1001) }), ANTES],
+  [pedida({ ente_id: 3, motivo: '  ' + 'x'.repeat(1000) + '  ' }), ANTES],
+  [pedida({ motivo: '' }), ANTES]
+].map(([c, antes]) => ({ correccion: c, antes, error: m.validarCorreccion(c, antes) }));
+
+// 5. formatoCorto.
 const fechas = ['2026-10-01', '2026-12-31T23:59:59Z', '', '1999-01-02'].map(f => ({ f, corta: m.formatoCorto(f) }));
 
 const fuentes = Object.fromEntries(
   FUENTES.map(n => [`frontend/src/dominio/${n}`, huella(fs.readFileSync(path.join(DOMINIO, n), 'utf8'))])
 );
 const destino = path.join(AQUI, 'paridad_requerimientos.json');
-fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, fechas }, null, 2) + '\n');
+fs.writeFileSync(destino, JSON.stringify({ fuentes, rutas, nuevos, cargas, correcciones, fechas }, null, 2) + '\n');
 console.log('Escrito ' + path.relative(RAIZ, destino));

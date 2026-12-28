@@ -151,6 +151,7 @@ FUNCIONES_PUBLIC: Final = frozenset(
         "fecha_colombia",
         "cerrar_requerimiento",
         "escalar_requerimiento",
+        "corregir_requerimiento",
         "verificar_cadena_auditoria",
         "cargar_historico",
         "sembrar_desde_historico",
@@ -211,6 +212,9 @@ FUNCIONES_PERMITIDAS: Final = frozenset(
         "position",
         "overlay",
         "replace",
+        # quitar los espacios de un radicado para unirlo con lo registrado en la app (repositorio_bd de historico); el
+        # patrón va escrito en la consulta, nunca llega del usuario
+        "regexp_replace",
         "split_part",
         "left",
         "right",

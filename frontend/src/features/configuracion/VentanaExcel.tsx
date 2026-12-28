@@ -123,7 +123,9 @@ export function VentanaExcel({ alCerrar }: { alCerrar: () => void }) {
       // que el resto), nunca posterior a hoy
       const corte = corteDeCarga(registros, hist.data?.corte ?? '', fechaColombia(new Date()));
       const { filas, calidad } = clasificar(registros, corte);
-      const resumenes = compararConCargado(libros, filas, hist.data?.filas ?? [], NOMBRE_OPORTUNIDAD);
+      // Solo lo que vino del Excel: lo registrado a mano en la app (regApp) no «sale» al cargar otro Excel
+      const cargado = (hist.data?.filas ?? []).filter(r => !r.regApp);
+      const resumenes = compararConCargado(libros, filas, cargado, NOMBRE_OPORTUNIDAD);
       setLectura({ libros, vigs, corte, filas, calidad, resumenes });
     } catch (e) {
       setError((e as Error).message);

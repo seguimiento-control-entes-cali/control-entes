@@ -49,9 +49,11 @@ import {
 } from '../../dominio/configuracion';
 import {
   aplicarCierres,
+  completarHistorico,
   desdeBaseDeDatos,
   fechaDeCorte,
-  type FilaHistoricoBD
+  type FilaHistoricoBD,
+  type RequerimientoManual
 } from '../../dominio/historico';
 
 /** Cliente con los tipos de la base (tipos.generados.ts): un nombre de tabla o columna mal escrito no compila. */
@@ -778,22 +780,76 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
           todas = todas.concat(data ?? []);
           if (!data || data.length < 1000) break;
         }
-        const base = desdeBaseDeDatos(todas);
+        let base = desdeBaseDeDatos(todas);
         const { data: cierres, error } = await sb
           .from('requerimientos')
           .select('hist_key, orfeo_salida, fecha_cierre')
           .not('hist_key', 'is', null)
           .eq('estado', 'cerrado');
-        if (error || !cierres?.length) return base;
-        const filas = aplicarCierres(
-          base.filas,
-          cierres.map(c => ({
-            hist_key: c.hist_key ?? '',
-            orfeo_salida: c.orfeo_salida ?? '',
-            fecha_cierre: c.fecha_cierre ?? ''
-          }))
-        );
-        return { filas, corte: fechaDeCorte(filas) };
+        if (!error && cierres?.length) {
+          const filas = aplicarCierres(
+            base.filas,
+            cierres.map(c => ({
+              hist_key: c.hist_key ?? '',
+              orfeo_salida: c.orfeo_salida ?? '',
+              fecha_cierre: c.fecha_cierre ?? ''
+            }))
+          );
+          base = { filas, corte: fechaDeCorte(filas) };
+        }
+        // Lo registrado a mano en la app (sin hist_key) entra en el histórico y en los informes, y los abiertos se
+        // calculan a hoy (decisión de Erika, 27-dic-2026). Si algo de esto no se puede leer, se avisa: un informe sin
+        // los registrados a mano o con estados viejos no debe pasar por completo.
+        // Hoy en Colombia según la base (22_fecha_colombia.sql), como el backend; si no responde, la misma fecha en
+        // la zona de Colombia según el reloj del equipo
+        const hoyBase = await sb.rpc('hoy_colombia');
+        const hoy =
+          !hoyBase.error && typeof hoyBase.data === 'string'
+            ? hoyBase.data.slice(0, 10)
+            : fechaColombia(new Date());
+        const manuales: RequerimientoManual[] = [];
+        for (let desde = 0; ; desde += 1000) {
+          const { data, error: e } = await sb
+            .from('requerimientos')
+            .select(
+              'radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite, estado, fecha_cierre, orfeo_salida'
+            )
+            .is('hist_key', null)
+            // por radicado (único entre los registrados en la app, 12_operativo_desde_historico.sql:27-28), como el
+            // backend: el id es aleatorio y cambia de una base a otra
+            .order('radicado')
+            .range(desde, desde + 999);
+          if (e) throw red();
+          manuales.push(
+            ...(data ?? []).map(r => ({
+              radicado: r.radicado,
+              vigencia: r.vigencia,
+              ente: String(r.ente_id),
+              dependencia: String(r.dependencia_id),
+              asunto: r.asunto,
+              fecha_radicacion: r.fecha_radicacion,
+              fecha_limite: r.fecha_limite,
+              estado: r.estado === 'cerrado' ? ('cerrado' as const) : ('abierto' as const),
+              fecha_cierre: r.fecha_cierre ? String(r.fecha_cierre).slice(0, 10) : null,
+              orfeo_salida: r.orfeo_salida
+            }))
+          );
+          if (!data || data.length < 1000) break;
+        }
+        if (manuales.length) {
+          const [entes, deps] = await Promise.all([
+            sb.from('entes').select('id, nombre'),
+            sb.from('dependencias').select('id, nombre')
+          ]);
+          if (entes.error || deps.error) throw red();
+          const nEnte = new Map((entes.data ?? []).map(e => [String(e.id), e.nombre]));
+          const nDep = new Map((deps.data ?? []).map(d => [String(d.id), d.nombre]));
+          for (const m of manuales) {
+            m.ente = nEnte.get(m.ente ?? '') ?? null;
+            m.dependencia = nDep.get(m.dependencia ?? '') ?? null;
+          }
+        }
+        return completarHistorico(base, manuales, hoy);
       }
     },
     planes: {
@@ -1391,6 +1447,26 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       async escalar(id, canal) {
         const { error } = await sb.rpc('escalar_requerimiento', { p_id: id, p_canal: canal });
         if (error) throw errorRequerimiento(error);
+      },
+      async corregir(id, c) {
+        const { error } = await sb.rpc('corregir_requerimiento', {
+          p_id: id,
+          p_radicado: c.radicado.trim().toUpperCase(),
+          p_ente_id: c.ente_id,
+          p_dependencia_id: c.dependencia_id,
+          p_asunto: c.asunto.trim(),
+          p_fecha_radicacion: c.fecha_radicacion,
+          p_fecha_limite: c.fecha_limite,
+          p_motivo: c.motivo.trim()
+        });
+        if (error) {
+          if (esFuncionFaltante(error))
+            throw new ErrorDatos(
+              'otro',
+              'Falta ejecutar en Supabase el script supabase/62_corregir_requerimiento.sql'
+            );
+          throw errorRequerimiento(error);
+        }
       },
       async urlSoporte(path) {
         const registro = await registrarDescarga(sb, 'soportes', path);

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import unicodedata
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Final, Protocol
@@ -98,12 +100,14 @@ class RadicadoHistorico:
     ret: int | None
     tiem: int | None
     cerradaApp: bool = False  # la 3.0 la omite cuando es falsa; aquí siempre va
+    regApp: bool = False  # registrado a mano en la app (completar_historico); la 3.0 la omite cuando es falsa
 
 
 @dataclass(frozen=True, slots=True)
 class Radicados:
     filas: list[RadicadoHistorico]
     corte: str
+    hoy: str | None = None  # fecha (Colombia) a la que se calcularon los estados de los abiertos
 
 
 def _indice_oportunidad(texto: str) -> int:
@@ -192,6 +196,145 @@ def radicados_con_cierres(lista: list[FilaHistoricoBd], cierres: list[CierreApp]
     return Radicados(filas=filas, corte=fecha_de_corte(filas))
 
 
+# --- Estados a hoy y lo registrado en la app (decisión de Erika, 27-dic-2026; historico.ts, completarHistorico) -------
+
+
+@dataclass(frozen=True, slots=True)
+class RequerimientoManual:
+    """``RequerimientoManual`` de la 3.0: un requerimiento registrado a mano (``requerimientos`` con ``hist_key`` nulo),
+    con los nombres del ente y la dependencia; fechas en ``AAAA-MM-DD``."""
+
+    radicado: str
+    vigencia: int
+    ente: str | None
+    dependencia: str | None
+    asunto: str
+    fecha_radicacion: str
+    fecha_limite: str
+    estado: str  # abierto | cerrado
+    fecha_cierre: str | None
+    orfeo_salida: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class DatosApp:
+    """Lo que la lectura del histórico necesita de la app: lo registrado a mano y la fecha de hoy en Colombia
+    (``public.hoy_colombia()``). Para la lectura armada en la base, además, lo que el camino fila por fila saca de las
+    filas: los radicados (comparables) del Excel que coinciden con alguno registrado en la app y, por organismo, su
+    nivel y el ``id`` de su primera fila."""
+
+    manuales: list[RequerimientoManual]
+    hoy: str
+    en_excel: frozenset[str] = frozenset()
+    organismos: tuple[tuple[str, str, int], ...] = ()
+
+
+_DIACRITICOS: Final = re.compile("[\u0300-\u036f]")
+_PARENTESIS: Final = re.compile(r"\(.*?\)")
+_NO_ALFANUMERICO: Final = re.compile(r"[^a-z0-9 ]")
+_ESPACIOS: Final = re.compile(r"\s+")
+
+
+def clave_organismo(s: str | None) -> str:
+    """``claveOrganismo`` de la 3.0 (``frontend/src/dominio/directorio.ts``): sin tildes, en minúsculas, sin lo que va
+    entre paréntesis ni símbolos y con un solo espacio."""
+    t = _DIACRITICOS.sub("", unicodedata.normalize("NFD", s or "")).lower()
+    t = _NO_ALFANUMERICO.sub(" ", _PARENTESIS.sub(" ", t))
+    return _ESPACIOS.sub(" ", t).strip()
+
+
+# Los MISMOS espacios que ``\s`` de JavaScript (``radicadoComparable`` usa ``/\s+/g``). ``\s`` de Python no es igual:
+# incluye \x1c-\x1f y \x85, y no incluye \ufeff (marca de orden de bytes); con él, un radicado con esos caracteres
+# se unía distinto en la 3.0 y en el backend (validador del PR #265).
+_ESPACIOS_JS: Final = re.compile("[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+")
+
+
+def radicado_comparable(s: str | None) -> str:
+    """``radicadoComparable`` de la 3.0: sin espacios (los de JavaScript, ``_ESPACIOS_JS``) y en mayúsculas."""
+    return _ESPACIOS_JS.sub("", s or "").upper()
+
+
+def al_dia_de_hoy(r: RadicadoHistorico, hoy: str) -> RadicadoHistorico:
+    """``alDiaDeHoy`` de la 3.0: un abierto (sin respuesta o pendiente) con fecha máxima, a la fecha de hoy."""
+    if r.cerradaApp or not r.fmax or r.opo not in (OPO_SIN_RESPUESTA, OPO_PENDIENTE):
+        return r
+    opo = OPO_SIN_RESPUESTA if r.fmax < hoy else OPO_PENDIENTE
+    ret = habiles_entre(r.fmax, hoy) if opo == OPO_SIN_RESPUESTA else None
+    return r if (opo, ret) == (r.opo, r.ret) else replace(r, opo=opo, ret=ret)
+
+
+def _con_lo_de_la_app(
+    r: RadicadoHistorico, por_radicado: dict[str, RequerimientoManual], hoy: str
+) -> RadicadoHistorico:
+    """Una fila del Excel: el cierre hecho en la app al mismo radicado (si el Excel la tiene abierta) y su estado a
+    hoy."""
+    for k in (radicado_comparable(r.orfE), radicado_comparable(r.rad)):
+        m = por_radicado.get(k) if k else None
+        if (
+            m is not None
+            and m.estado == "cerrado"
+            and m.fecha_cierre
+            and not r.cerradaApp
+            and r.opo in (OPO_SIN_RESPUESTA, OPO_PENDIENTE)
+        ):
+            r = aplicar_cierre(r, m.fecha_cierre, m.orfeo_salida or "")
+    return al_dia_de_hoy(r, hoy)
+
+
+def _filas_de_la_app(
+    app: DatosApp, en_excel: set[str] | frozenset[str], organismos: dict[str, tuple[str, str]], desde: int
+) -> list[RadicadoHistorico]:
+    """Las filas de lo registrado en la app que no llegaron en el Excel, con ``i`` desde ``desde``."""
+    filas: list[RadicadoHistorico] = []
+    for m in app.manuales:
+        if radicado_comparable(m.radicado) in en_excel:
+            continue
+        dep = m.dependencia or ""
+        org, niv = organismos.get(clave_organismo(dep), (dep, ""))
+        cerrado = m.estado == "cerrado" and bool(m.fecha_cierre)
+        fila = RadicadoHistorico(
+            i=desde + len(filas),
+            v=m.vigencia,
+            rad=None,
+            ente=m.ente or "—",
+            orfE=m.radicado,
+            rec=m.fecha_radicacion,
+            org=org,
+            niv=niv,
+            asu=m.asunto,
+            term=None,
+            fmax=m.fecha_limite,
+            orfR=m.orfeo_salida if cerrado else None,
+            fresp=m.fecha_cierre if cerrado else None,
+            resp=1 if cerrado else 0,
+            opo=OPO_PENDIENTE,
+            ret=None,
+            tiem=None,
+            cerradaApp=cerrado,
+            regApp=True,
+        )
+        filas.append(
+            aplicar_cierre(fila, m.fecha_cierre or "", m.orfeo_salida or "")
+            if cerrado
+            else al_dia_de_hoy(fila, app.hoy)
+        )
+    return filas
+
+
+def completar_historico(base: Radicados, app: DatosApp) -> Radicados:
+    """``completarHistorico`` de la 3.0 (misma regla de unión por radicado, mismo orden): las filas del Excel con el
+    cierre de la app al mismo radicado y su estado a hoy; después, lo registrado en la app que no llegó en el Excel. El
+    corte sigue siendo el del Excel."""
+    por_radicado = {radicado_comparable(m.radicado): m for m in app.manuales}
+    filas = [_con_lo_de_la_app(r, por_radicado, app.hoy) for r in base.filas]
+    corte = fecha_de_corte(filas)
+    en_excel = {k for r in base.filas for k in (radicado_comparable(r.orfE), radicado_comparable(r.rad)) if k}
+    organismos: dict[str, tuple[str, str]] = {}
+    for r in base.filas:
+        organismos.setdefault(clave_organismo(r.org), (r.org, r.niv))
+    return Radicados(filas=filas + _filas_de_la_app(app, en_excel, organismos, len(filas)), corte=corte, hoy=app.hoy)
+
+
 # --- Lectura armada en la base (rendimiento ×100, docs/backend/RENDIMIENTO_X100.md) ---------------------------------
 # Con 365 100 filas (volumen ×100 de B-44) armar ``RadicadoHistorico`` y el modelo de la respuesta fila por fila en
 # Python costaba 6,7 s por petición de supervisión, con el bucle de eventos bloqueado: toda la copia del backend se
@@ -208,21 +351,26 @@ MARCA_DE_CIERRE: Final = "\x01"
 @dataclass(frozen=True, slots=True)
 class ListaJson:
     """Lo que entrega la base: ``texto`` = las filas en JSON separadas por comas (sin corchetes; ``None`` si no hay
-    filas), con ``MARCA_DE_CIERRE`` en lugar de cada fila con cierre; ``con_cierre`` = esas filas en JSON (con
+    filas), con ``MARCA_DE_CIERRE`` en lugar de cada fila ABIERTA («Sin respuesta (vencida)» o «Pendiente en término»:
+    puede tener un cierre de la app y su estado se calcula a hoy); ``con_cierre`` = esas filas en JSON (con
     ``cerradaApp`` falso) y ``llaves`` = su ``llave_radicado``, en el mismo orden; las fechas más recientes de recibo
-    (de todas) y de respuesta (de las filas sin cierre), en ``AAAA-MM-DD`` o ``None``."""
+    (de todas) y de respuesta (de las filas no marcadas), en ``AAAA-MM-DD`` o ``None``; ``total`` = cuántas filas."""
 
     texto: str | None
     con_cierre: list[str]
     llaves: list[str]
     max_recibo: str | None
     max_respuesta: str | None
+    total: int = 0
 
 
-def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
-    """``{"filas": [...], "corte": "..."}`` en UTF-8, igual a ``radicados_con_cierres`` serializado. Con dos cierres de
-    la misma llave gana el último, como ``aplicar_cierres``."""
+def radicados_en_json(lista: ListaJson, cierres: list[CierreApp], app: DatosApp, con_manuales: bool = True) -> bytes:
+    """``{"filas": [...], "corte": "...", "hoy": "..."}`` en UTF-8, igual a
+    ``completar_historico(radicados_con_cierres(...))`` serializado. Con dos cierres de la misma llave gana el último,
+    como ``aplicar_cierres``. ``con_manuales`` falso (una
+    PARTE de la lista): sin las filas registradas en la app, que van solo en la lista completa."""
     por_llave = {c.hist_key: c for c in cierres}
+    por_radicado = {radicado_comparable(m.radicado): m for m in app.manuales}
     fechas = [d for d in (lista.max_recibo, lista.max_respuesta) if d]
     texto = lista.texto or ""
     if lista.con_cierre:
@@ -231,18 +379,33 @@ def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
             raise ValueError("La lista del histórico armada en la base no cuadra con sus filas con cierre.")
         partes = [tramos[0]]
         for fila, llave, tramo in zip(lista.con_cierre, lista.llaves, tramos[1:], strict=True):
-            c = por_llave[llave]
-            r = aplicar_cierre(RadicadoHistorico(**json.loads(fila)), str(c.fecha_cierre)[:10], c.orfeo_salida)
+            r = RadicadoHistorico(**json.loads(fila))
+            c = por_llave.get(llave)
+            if c is not None and r.opo in (OPO_SIN_RESPUESTA, OPO_PENDIENTE):
+                r = aplicar_cierre(r, str(c.fecha_cierre)[:10], c.orfeo_salida)
+            r = _con_lo_de_la_app(r, por_radicado, app.hoy)
             partes += [json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":")), tramo]
             fechas += [d for d in (r.fresp, r.rec) if d]
         texto = "".join(partes)
     corte = max(fechas, default="")[:10]
+    if con_manuales and app.manuales:
+        organismos: dict[str, tuple[str, str]] = {}
+        for org, niv, _ in sorted(app.organismos, key=lambda o: o[2]):
+            organismos.setdefault(clave_organismo(org), (org, niv))
+        extra = ",".join(
+            json.dumps(asdict(r), ensure_ascii=False, separators=(",", ":"))
+            for r in _filas_de_la_app(app, app.en_excel, organismos, lista.total)
+        )
+        if extra:
+            texto = f"{texto},{extra}" if texto else extra
     return b"".join(
         (
             b'{"filas":[',
             texto.encode("utf-8"),
             b'],"corte":',
             json.dumps(corte, ensure_ascii=False).encode("utf-8"),
+            b',"hoy":',
+            json.dumps(app.hoy, ensure_ascii=False).encode("utf-8"),
             b"}",
         )
     )
@@ -257,12 +420,22 @@ def radicados_en_json(lista: ListaJson, cierres: list[CierreApp]) -> bytes:
 # revela ni confunde nada: solo coincide si las dos ven exactamente las mismas filas y cierres.
 
 # Súbala si cambia el resultado de ``aplicar_cierre`` (o los días hábiles) con los MISMOS datos: las etiquetas viejas
-# dejan de valer.
-VERSION_DE_LOS_CIERRES: Final = 1
+# dejan de valer. 2 = estados a hoy y lo registrado en la app (27-dic-2026): la etiqueta incluye además la fecha de
+# hoy y todo lo que la app agrega (los requerimientos registrados a mano, con qué radicados del Excel coinciden y la
+# forma de escribir cada organismo).
+VERSION_DE_LOS_CIERRES: Final = 2
 
 
-def huella_de_cierres(cierres: list[CierreApp], consulta: str) -> str:
-    datos = [VERSION_DE_LOS_CIERRES, consulta, [[c.hist_key, c.orfeo_salida, c.fecha_cierre] for c in cierres]]
+def huella_de_cierres(cierres: list[CierreApp], consulta: str, app: DatosApp) -> str:
+    datos = [
+        VERSION_DE_LOS_CIERRES,
+        consulta,
+        [[c.hist_key, c.orfeo_salida, c.fecha_cierre] for c in cierres],
+        app.hoy,
+        [list(asdict(m).values()) for m in app.manuales],
+        sorted(app.en_excel),
+        [list(o) for o in app.organismos],
+    ]
     return hashlib.sha256(json.dumps(datos, ensure_ascii=False).encode("utf-8")).hexdigest()[:32]
 
 
@@ -303,9 +476,13 @@ class Parte:
 
 def recortar(radicados: Radicados, parte: Parte) -> Radicados:
     """La parte de la lista completa (camino fila por fila; referencia de ``radicados_en_json`` con una parte)."""
-    filas = [r for r in radicados.filas if r.i >= parte.desde and (parte.vigencia is None or r.v == parte.vigencia)]
+    filas = [
+        r
+        for r in radicados.filas
+        if not r.regApp and r.i >= parte.desde and (parte.vigencia is None or r.v == parte.vigencia)
+    ]
     filas = filas[: parte.limite]
-    return Radicados(filas=filas, corte=fecha_de_corte(filas))
+    return Radicados(filas=filas, corte=fecha_de_corte(filas), hoy=radicados.hoy)
 
 
 # --- Carga del Excel de control ---------------------------------------------------------------------------------------
@@ -426,10 +603,10 @@ def resultado_desde_json(datos: dict[str, object]) -> ResultadoCarga:
 class RepositorioHistorico(Protocol):
     """Lo que el caso de uso necesita de la base; la implementación actúa SIEMPRE como el usuario de la sesión."""
 
-    async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp]]: ...
+    async def leer(self) -> tuple[list[FilaHistoricoBd], list[CierreApp], DatosApp]: ...
 
-    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], str]: ...
+    async def leer_json(self, conocida: str | None) -> tuple[ListaJson | None, list[CierreApp], DatosApp, str]: ...
 
-    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp]]: ...
+    async def leer_json_parte(self, parte: Parte) -> tuple[ListaJson, list[CierreApp], DatosApp]: ...
 
     async def cargar(self, carga: Carga) -> ResultadoCarga: ...

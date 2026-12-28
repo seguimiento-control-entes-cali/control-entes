@@ -58,8 +58,13 @@ import {
 import { huellaArchivo } from '../../dominio/huella-archivo';
 import { fechaColombia } from '../../dominio/fechas';
 import { textoCorto } from '../../dominio/actividad';
-import type { Requerimiento } from '../../dominio/requerimientos';
-import { desdeBaseDeDatos, fechaDeCorte, type RadicadoHistorico } from '../../dominio/historico';
+import { validarCorreccion, type Requerimiento } from '../../dominio/requerimientos';
+import {
+  completarHistorico,
+  desdeBaseDeDatos,
+  fechaDeCorte,
+  type RadicadoHistorico
+} from '../../dominio/historico';
 import type { Cuenta } from '../../dominio/cuentas';
 import type { ConfiguracionGeneral } from '../../dominio/configuracion';
 import { ORGANISMOS_DEMO, RESPONSABLES_DEMO } from './directorio-semilla';
@@ -785,10 +790,32 @@ export function datosDemo(): Datos {
     historico: {
       async radicados() {
         // El histórico de ejemplo (datos/demo/historico.json, ficticio) se carga aparte, solo cuando se abre
-        if (historicoCargado)
-          return { filas: historicoCargado.filas.map(r => ({ ...r })), corte: historicoCargado.corte };
-        const { radicadosDemo } = await import('./historico-demo');
-        return radicadosDemo();
+        const base = historicoCargado
+          ? { filas: historicoCargado.filas.map(r => ({ ...r })), corte: historicoCargado.corte }
+          : (await import('./historico-demo')).radicadosDemo();
+        // Como la base: lo registrado en la app entra en el histórico y los abiertos se calculan a hoy (completarHistorico)
+        const visibles = reqs.filter(
+          r =>
+            !actual?.perfil ||
+            !['secretario', 'enlace'].includes(actual.perfil.rol) ||
+            r.dependencia_id === actual.perfil.dependenciaId
+        );
+        return completarHistorico(
+          base,
+          visibles.map(r => ({
+            radicado: r.radicado,
+            vigencia: r.vigencia,
+            ente: entes.find(e => e.id === r.ente_id)?.nombre ?? null,
+            dependencia: dependencias.find(d => d.id === r.dependencia_id)?.nombre ?? null,
+            asunto: r.asunto,
+            fecha_radicacion: r.fecha_radicacion,
+            fecha_limite: r.fecha_limite,
+            estado: r.estado,
+            fecha_cierre: r.fecha_cierre ? String(r.fecha_cierre).slice(0, 10) : null,
+            orfeo_salida: r.orfeo_salida ?? null
+          })),
+          fechaColombia(new Date())
+        );
       },
       // ceAplicarEnMemoria de la 2.x: en la demostración la carga solo cambia los datos de este navegador
       async cargarVigencias(c) {
@@ -1597,6 +1624,40 @@ export function datosDemo(): Datos {
         });
         auditar('requerimientos', 'UPDATE', t.id, t, p.correo, diferencias(antes, { ...t }));
         return { hash };
+      },
+      async corregir(id, c) {
+        const p = actual?.perfil;
+        // Mismas reglas que corregir_requerimiento en la base (supabase/62_corregir_requerimiento.sql)
+        if (!p || p.rol !== 'admin' || actual?.sesion.nivel !== 'aal2')
+          throw new ErrorDatos(
+            'otro',
+            'Solo el Super administrador corrige un requerimiento (con su código de verificación).'
+          );
+        const t = reqs.find(x => x.id === id);
+        if (!t) throw new ErrorDatos('otro', 'No existe el requerimiento que quiere corregir.');
+        // Las revisiones de la ventana (registrado en la app, formato, fechas, cambios y motivo), como la base
+        const error = validarCorreccion(c, t);
+        if (error) throw new ErrorDatos('otro', error);
+        const motivo = c.motivo.trim(),
+          radicado = c.radicado.trim().toUpperCase();
+        if (reqs.some(x => x.id !== id && x.radicado === radicado))
+          throw new ErrorDatos(
+            'otro',
+            'Ya hay otro requerimiento registrado con el radicado ' + radicado + '.'
+          );
+        const antes = { ...t };
+        Object.assign(t, {
+          radicado,
+          ente_id: c.ente_id,
+          dependencia_id: c.dependencia_id,
+          asunto: c.asunto.trim(),
+          fecha_radicacion: c.fecha_radicacion,
+          fecha_limite: c.fecha_limite
+        });
+        auditar('requerimientos', 'UPDATE', t.id, { ...t, correccion_motivo: motivo }, p.correo, {
+          ...diferencias(antes, { ...t }),
+          correccion_motivo: { de: null, a: motivo }
+        });
       },
       async escalar(id, canal) {
         const p = actual?.perfil;

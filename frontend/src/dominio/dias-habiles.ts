@@ -1,7 +1,7 @@
 // Días hábiles en Colombia. Porte de src/js/02-utilidades.js (festivosCO, esHabil, sumarHabiles) de la 2.x.
 // Festivos según la Ley 51 de 1983 ("Ley Emiliani") y la Ley 2578 de 2026: fijos; trasladables al lunes siguiente;
 // y los que dependen de la Pascua (Jueves y Viernes Santo, Ascensión, Corpus Christi y Sagrado Corazón).
-import { diaSemana, fecha, partes, sumarDias, type FechaISO } from './fechas';
+import { diaSemana, diasEntre, fecha, partes, sumarDias, type FechaISO } from './fechas';
 
 /** Domingo de Pascua (algoritmo de Meeus/Jones/Butcher, el mismo de la 2.x). */
 export function pascua(anio: number): FechaISO {
@@ -80,4 +80,36 @@ export function sumarHabiles(desde: FechaISO, n: number): FechaISO {
     if (esHabil(f)) k++;
   }
   return f;
+}
+
+const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Días hábiles en (desde, hasta]: el mismo resultado que contarlos uno por uno, pero sin recorrer cada día
+ * (cuenta los lunes a viernes por semanas completas y resta los festivos que caen entre semana). Así los estados
+ * «a hoy» de miles de radicados abiertos se calculan rápido. Si hasta ≤ desde (como texto) da 0. Devuelve null si
+ * alguna fecha no es un día real AAAA-MM-DD, para que quien llama cuente día por día como antes.
+ */
+export function contarHabiles(desde: FechaISO, hasta: FechaISO): number | null {
+  const a = String(desde).slice(0, 10);
+  const b = String(hasta).slice(0, 10);
+  if (!(a < b)) return 0;
+  if (!RE_DIA.test(a) || !RE_DIA.test(b) || sumarDias(a, 0) !== a || sumarDias(b, 0) !== b) return null;
+  const n = diasEntre(a, b);
+  const semanas = Math.floor(n / 7);
+  let habiles = semanas * 5;
+  let w = diaSemana(a);
+  for (let k = 0; k < n % 7; k++) {
+    w = (w + 1) % 7;
+    if (w !== 0 && w !== 6) habiles++;
+  }
+  for (let anio = partes(a).anio; anio <= partes(b).anio; anio++) {
+    for (const f of festivosColombia(anio)) {
+      if (f > a && f <= b) {
+        const d = diaSemana(f);
+        if (d !== 0 && d !== 6) habiles--;
+      }
+    }
+  }
+  return habiles;
 }

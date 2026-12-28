@@ -13,7 +13,9 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * datos para el cierre: lectura del requerimiento (``req_read`` recorta: uno de otra dependencia «no existe»),
   ``public.hoy_colombia()`` (``22``) y si el ORFEO ya está en otro requerimiento VISIBLE;
 * cerrar: ``public.cerrar_requerimiento($1, $2, $3, $4, $5)`` (``index.ts:1045-1051``);
-* escalar: ``public.escalar_requerimiento($1, $2)`` (``index.ts:1060``).
+* escalar: ``public.escalar_requerimiento($1, $2)`` (``index.ts:1060``);
+* corregir: los datos actuales del requerimiento (``req_read``; para comparar, como la pantalla) y
+  ``public.corregir_requerimiento($1, …, $8)`` (script 62: solo el Super administrador con código, con motivo).
 
 Errores (por FUERA de la transacción, que ya se deshizo; ``errorRequerimiento`` de la 3.0, ``index.ts:96-106``):
 radicado u ORFEO repetidos → 409 con el texto de la 3.0; política RLS que rechaza la fila → 403 «Tu rol no tiene
@@ -38,7 +40,9 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     MENSAJE_SIN_PERMISO,
     MENSAJES_DE_RESTRICCION,
     Canal,
+    Correccion,
     DatosParaCierre,
+    DatosParaCorregir,
     NuevoRequerimiento,
     Requerimiento,
     estado_de,
@@ -62,6 +66,11 @@ _SQL_PARA_CIERRE: Final = (
 )
 _SQL_CERRAR: Final = "select c.id from public.cerrar_requerimiento($1, $2, $3, $4, $5) c"
 _SQL_ESCALAR: Final = "select public.escalar_requerimiento($1, $2)"
+_SQL_PARA_CORREGIR: Final = (
+    "select r.radicado, r.vigencia, r.ente_id, r.dependencia_id, r.asunto, r.fecha_radicacion, r.fecha_limite"
+    " from public.requerimientos r where r.id = $1"
+)
+_SQL_CORREGIR: Final = "select public.corregir_requerimiento($1, $2, $3, $4, $5, $6, $7, $8)"
 
 
 def _fecha(valor: object) -> str | None:
@@ -163,3 +172,33 @@ class RepositorioRequerimientosBd:
         with errores_de_requerimientos():
             async with self._transacciones.abrir() as bd:
                 await bd.execute(_SQL_ESCALAR, UUID(requerimiento_id), canal)
+
+    async def para_corregir(self, requerimiento_id: str) -> DatosParaCorregir | None:
+        async with self._transacciones.abrir(solo_lectura=True) as bd:
+            fila = await bd.fetchrow(_SQL_PARA_CORREGIR, UUID(requerimiento_id))
+        if fila is None:
+            return None
+        return DatosParaCorregir(
+            radicado=str(fila["radicado"]),
+            vigencia=int(fila["vigencia"]),
+            ente_id=int(fila["ente_id"]),
+            dependencia_id=int(fila["dependencia_id"]),
+            asunto=str(fila["asunto"]),
+            fecha_radicacion=fila["fecha_radicacion"],
+            fecha_limite=fila["fecha_limite"],
+        )
+
+    async def corregir(self, requerimiento_id: str, correccion: Correccion) -> None:
+        with errores_de_requerimientos():
+            async with self._transacciones.abrir() as bd:
+                await bd.execute(
+                    _SQL_CORREGIR,
+                    UUID(requerimiento_id),
+                    correccion.radicado,
+                    correccion.ente_id,
+                    correccion.dependencia_id,
+                    correccion.asunto,
+                    correccion.fecha_radicacion,
+                    correccion.fecha_limite,
+                    correccion.motivo,
+                )

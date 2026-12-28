@@ -357,6 +357,18 @@ describe('B-50 (b) · módulo encendido = backend', () => {
       ],
       cerrar: [req, 'O', '2026-01-02', archivo],
       escalar: ['r1', 'correo'],
+      corregir: [
+        'r1',
+        {
+          radicado: 'R',
+          ente_id: 1,
+          dependencia_id: 1,
+          asunto: 'a',
+          fecha_radicacion: '2026-01-01',
+          fecha_limite: '2026-01-10',
+          motivo: 'motivo ficticio'
+        }
+      ],
       urlSoporte: ['ruta.pdf'],
       gestionar: ['invitar', { correo: 'x@cali.gov.co' }],
       claveTemporal: ['u1'],

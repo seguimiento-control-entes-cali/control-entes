@@ -14,6 +14,7 @@ import {
   POR_PAGINA,
   PILDORA_OPORTUNIDAD,
   textoRespondio,
+  textoFechasHistorico,
   textoTardia,
   type FiltroHistorico,
   type RadicadoHistorico
@@ -213,8 +214,7 @@ export function PantallaHistorico({ perfil }: { perfil: Perfil }) {
       </div>
       <div className="pager">
         <span className="muted" style={{ marginRight: 'auto', fontSize: '.78rem' }}>
-          {nf(lista.length)} de {nf(propias.length)} registros · corte de datos{' '}
-          {formatoCorto(datos.data.corte)}
+          {nf(lista.length)} de {nf(propias.length)} registros · {textoFechasHistorico(datos.data)}
         </span>
         <Boton variante="secundario" className="sm" onClick={() => setPagina(Math.max(0, pag - 1))}>
           Anterior

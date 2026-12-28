@@ -33,6 +33,7 @@ PRUEBAS.push('motivo-cierre-eliminacion-60.test.mjs'); // script 60: motivo obli
 PRUEBAS.push('completar-dependencia-57.test.mjs'); // script 57: completa la dependencia de hallazgos validados con la de sus acciones, sin usuario y auditado (PGlite)
 PRUEBAS.push('numeros-planes-sospechosos.test.mjs'); // consulta de solo lectura: números de planes que pudieron guardarse mal antes del arreglo del 20-dic (PGlite)
 PRUEBAS.push('formatos-radicado-61.test.mjs'); // script 61: requerimientos_radicado_fmt acepta 2026EE004812, E-2026-123456 y 16 dígitos (FORMATOS_RADICADO, PR #250; PGlite)
+PRUEBAS.push('corregir-requerimiento-62.test.mjs'); // script 62: solo el Super administrador corrige un requerimiento de la app, con motivo; la auditoría guarda antes, después y porqué (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
 PRUEBAS.push('revisar-vulnerabilidades.test.mjs'); // política de vulnerabilidades del flujo vulnerabilidades.yml (AD-9): bloquea altas/críticas corregibles

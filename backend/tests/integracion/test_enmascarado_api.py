@@ -172,4 +172,10 @@ async def test_el_asunto_llega_completo_a_cada_rol_como_hoy(
     for clave in (*LECTORES_A, "secB"):
         r = await cliente_api.get("/api/v1/historico/radicados", headers=_h(base, clave))
         assert r.status_code == 200, r.text
-        assert {(x["org"], x["asu"]) for x in r.json()["filas"]} <= filas_bd, clave
+        filas = r.json()["filas"]
+        assert {(x["org"], x["asu"]) for x in filas if not x["regApp"]} <= filas_bd, clave
+        # Lo registrado en la app (fallas 11 y 12) llega con su asunto completo, también el que se acaba de crear
+        if clave in LECTORES_A:
+            assert asunto in [x["asu"] for x in filas if x["regApp"]], clave
+        else:
+            assert asunto not in [x["asu"] for x in filas], clave

@@ -33,6 +33,8 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     MENSAJE_YA_CERRADO,
     AlmacenSoportes,
     Canal,
+    Correccion,
+    DatosParaCorregir,
     NuevoRequerimiento,
     RepositorioRequerimientos,
     Requerimiento,
@@ -40,6 +42,7 @@ from control_entes.modules.requerimientos.dominio.modelos import (
     huella_sha256,
     ruta_soporte,
     validar_cierre,
+    validar_correccion,
     validar_nuevo,
 )
 from control_entes.shared.descargas import RegistroDescargas
@@ -114,3 +117,27 @@ async def enlace_soporte(registro: RegistroDescargas, almacen: AlmacenSoportes, 
     if not await registro.registrar(DEPOSITO_SOPORTES, ruta):
         raise NoEncontrado(MENSAJE_ARCHIVO_NO_EXISTE)
     return await almacen.enlace(ruta)
+
+
+async def corregir(repositorio: RepositorioRequerimientos, requerimiento_id: str, correccion: Correccion) -> None:
+    """Corrige un requerimiento mal registrado (script 62; solo el Super administrador, con motivo). Limpia como la
+    pantalla (radicado sin espacios y en mayúsculas, asunto y motivo sin espacios a los lados), repite las revisiones de
+    ``validarCorreccion`` y llama a la base, que decide lo demás (rol con código, radicado repetido, dependencia
+    activa, fecha no futura). Compara con los datos actuales leídos como el usuario (uno que la cuenta no ve «no
+    existe», 404); el ejemplo del radicado usa la vigencia del requerimiento, como la pantalla."""
+    antes: DatosParaCorregir | None = await repositorio.para_corregir(requerimiento_id)
+    if antes is None:
+        raise NoEncontrado(MENSAJE_NO_EXISTE)
+    limpia = Correccion(
+        radicado=correccion.radicado.strip().upper(),
+        ente_id=correccion.ente_id,
+        dependencia_id=correccion.dependencia_id,
+        asunto=correccion.asunto.strip(),
+        fecha_radicacion=correccion.fecha_radicacion,
+        fecha_limite=correccion.fecha_limite,
+        motivo=correccion.motivo.strip(),
+    )
+    error = validar_correccion(limpia, antes)
+    if error:
+        raise DatosRechazados(error)
+    await repositorio.corregir(requerimiento_id, limpia)
