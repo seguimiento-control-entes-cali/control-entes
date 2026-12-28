@@ -5,12 +5,13 @@ El trabajo «paridad» falló el 28-dic-2026 a las 05:00:00 UTC (medianoche de C
 los ``ret`` (días hábiles de retraso) de los abiertos con un día de diferencia (artefacto paridad-b51 de la ejecución
 52227713340, intento 1). Cada camino pide ``public.hoy_colombia()`` a SU base gemela en su propio instante.
 
-Arreglo: ``tests/paridad/bases.py`` (``fijar_hoy``) deja ``hoy_colombia()`` del molde en una fecha constante antes de los
-datos, y las dos gemelas la heredan. Estas pruebas fallan sin él (sin ``fijar_hoy``, o si no fija nada).
+Arreglo: ``tests/paridad/bases.py`` (``fijar_hoy``) deja ``hoy_colombia()`` del molde en una fecha constante antes de
+los datos, y las dos gemelas la heredan. Estas pruebas fallan sin él (sin ``fijar_hoy``, o si no fija nada).
 """
 
 from __future__ import annotations
 
+import inspect
 import re
 import secrets
 from pathlib import Path
@@ -20,7 +21,7 @@ import pytest
 
 from control_entes.modules.historico.dominio.dias_habiles import habiles_entre
 from tests.integracion.preparar_bd import url_para
-from tests.paridad.bases import VAR_HOY, fijar_hoy, hoy_pedido
+from tests.paridad.bases import VAR_HOY, fijar_hoy, hoy_pedido, llenar
 
 pytestmark = pytest.mark.anyio
 
@@ -40,6 +41,16 @@ def test_un_dia_de_diferencia_en_hoy_cambia_los_ret_como_en_el_fallo() -> None:
     """La causa, reproducida sin reloj: con «hoy» del lunes 28 y del domingo 27, el mismo abierto da ret 43 y 42."""
     fmax = "2026-10-23"
     assert habiles_entre(fmax, "2026-12-28") == habiles_entre(fmax, "2026-12-27") + 1
+
+
+def test_el_molde_fija_hoy_justo_despues_del_instalador() -> None:
+    """``llenar`` necesita el Storage real (Docker, solo en Actions): se comprueba el orden en su código. Antes de los
+    datos ficticios, para que la semilla y los valores por defecto usen también la fecha de la corrida."""
+    codigo = inspect.getsource(llenar)
+    instalador = codigo.index("INSTALADOR.read_text")
+    fijar = codigo.index("g.hoy = await fijar_hoy(con, hoy_pedido())")
+    assert instalador < fijar < codigo.index("VOLUMEN_SQL.read_text") < codigo.index("SEMILLA_SQL.read_text")
+    assert codigo.index("SEMILLA_SQL.read_text") < codigo.index("template")  # las dos copias, después
 
 
 def test_la_fecha_pedida_se_valida() -> None:
@@ -71,7 +82,9 @@ async def test_las_dos_gemelas_tienen_el_mismo_hoy_fijo_sin_importar_el_instante
                 "select provolatile::text as volatilidad, proconfig, pg_get_functiondef(oid) as definicion from pg_proc"
                 " where oid = 'public.hoy_colombia()'::regprocedure"
             )
-            assert fila["volatilidad"] == "s" and fila["proconfig"] == ['search_path=""']
+            assert fila is not None
+            assert fila["volatilidad"] == "s"
+            assert fila["proconfig"] == ['search_path=""']
             assert "now()" not in fila["definicion"]
             assert await con.fetchval(f"select has_function_privilege('{rol}', 'public.hoy_colombia()', 'execute')")
             assert not await con.fetchval("select has_function_privilege('public', 'public.hoy_colombia()', 'execute')")
@@ -112,7 +125,8 @@ async def test_sin_fecha_pedida_fija_la_de_colombia_al_armar_el_molde(url_servid
             despues = await con.fetchval("select public.fecha_colombia(now())::text")
             assert fijada in (antes, despues)  # si justo cruzó la medianoche, cualquiera de las dos
             definicion = await con.fetchval("select pg_get_functiondef('public.hoy_colombia()'::regprocedure)")
-            assert f"date '{fijada}'" in definicion and "now()" not in definicion
+            assert f"date '{fijada}'" in definicion
+            assert "now()" not in definicion
         finally:
             await con.close()
     finally:
