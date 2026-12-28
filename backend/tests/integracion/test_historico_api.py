@@ -435,7 +435,9 @@ async def test_radicados_con_los_cierres_de_la_app_y_recortados_por_dependencia(
         assert [(f["v"], f["rad"], f["org"]) for f in del_excel] == [tuple(f) for f in filas_bd]
         assert [f["i"] for f in cuerpo["filas"]] == list(range(len(cuerpo["filas"])))
         assert cuerpo["filas"][: len(filas_bd)] == del_excel
-        manuales = await e.admin.fetch("select radicado from public.requerimientos where hist_key is null order by id")
+        manuales = await e.admin.fetch(
+            "select radicado from public.requerimientos where hist_key is null order by radicado"
+        )
         assert [f["orfE"] for f in cuerpo["filas"] if f["regApp"]] == [m["radicado"] for m in manuales]
         assert cuerpo["hoy"] == str(await e.admin.fetchval("select public.hoy_colombia()"))
         por_rad = {f["rad"]: f for f in cuerpo["filas"]}
@@ -812,7 +814,9 @@ async def test_x100_sin_filas_visibles_la_lista_armada_es_vacia(entorno: Entorno
 
 async def _solo_lo_de_la_app(e: Entorno, cuerpo: dict[str, Any]) -> bool:
     """Sin filas del Excel quedan solo los requerimientos registrados a mano en la app (fallas 11 y 12), sin corte."""
-    manuales = await e.admin.fetch("select radicado from public.requerimientos where hist_key is null order by id")
+    manuales = await e.admin.fetch(
+        "select radicado from public.requerimientos where hist_key is null order by radicado"
+    )
     assert manuales  # la plantilla trae requerimientos ficticios registrados en la app
     assert [(f["orfE"], f["regApp"]) for f in cuerpo["filas"]] == [(m["radicado"], True) for m in manuales]
     assert cuerpo["corte"] == ""
