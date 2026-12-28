@@ -66,13 +66,15 @@ const POR_TABLA = {
 const POR_FUNCION = {
   verificar_cadena_auditoria: 'auditoria',
   cargar_historico: 'historico',
+  hoy_colombia: 'historico', // fecha de hoy para calcular los abiertos del histórico (supabase/index.ts, radicados)
   cerrar_requerimiento: 'requerimientos',
   escalar_requerimiento: 'requerimientos',
+  corregir_requerimiento: 'requerimientos', // «Corregir» del Super administrador (script 62)
   registrar_descarga: 'planes',
   'gestion-cuentas': 'cuentas'
 };
 const POR_DEPOSITO = { plantillas: 'catalogos', soportes: 'requerimientos', archivo: 'planes', respaldos: 'sistema' };
-const LECTURAS_RPC = ['verificar_cadena_auditoria', 'pm_papelera', 'pm_buscar_informe'];
+const LECTURAS_RPC = ['verificar_cadena_auditoria', 'pm_papelera', 'pm_buscar_informe', 'hoy_colombia'];
 
 /** Ruta sin identificadores: los números, uuid y archivos de copia se cambian por {id}. */
 export const plantilla = ruta =>
