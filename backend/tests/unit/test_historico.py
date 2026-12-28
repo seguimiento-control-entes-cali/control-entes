@@ -210,7 +210,8 @@ async def test_radicados_a_hoy_y_con_lo_registrado_en_la_app_igual_a_la_3_0() ->
     assert _como_3_0(r.filas) == esperado["filas"]
     assert r.corte == esperado["corte"]
     assert r.hoy == esperado["hoy"] == HOY
-    assert sum(1 for f in r.filas if f.regApp) == 4  # RAD-11 y RAD-9 ya estaban en el Excel: no se repiten
+    assert sum(1 for f in r.filas if f.regApp) == 5  # RAD-11 y RAD-9 ya estaban en el Excel: no se repiten
+    assert r.filas[-1].opo == 3  # vence hoy: sigue «Pendiente en término»
 
 
 @pytest.mark.anyio

@@ -1130,6 +1130,18 @@
         "estado": "cerrado",
         "fecha_cierre": null,
         "orfeo_salida": null
+      },
+      {
+        "radicado": "2026EE000555",
+        "vigencia": 2026,
+        "ente": "Ente ficticio",
+        "dependencia": "Secretaría ficticia",
+        "asunto": "Asunto registrado en la app",
+        "fecha_radicacion": "2026-11-02",
+        "fecha_limite": "2026-12-28",
+        "estado": "abierto",
+        "fecha_cierre": null,
+        "orfeo_salida": null
       }
     ],
     "completo": {
@@ -1423,6 +1435,27 @@
           "asu": "Asunto registrado en la app",
           "term": null,
           "fmax": "2026-12-30",
+          "orfR": null,
+          "fresp": null,
+          "resp": 0,
+          "opo": 3,
+          "ret": null,
+          "tiem": null,
+          "cerradaApp": false,
+          "regApp": true
+        },
+        {
+          "i": 15,
+          "v": 2026,
+          "rad": null,
+          "ente": "Ente ficticio",
+          "orfE": "2026EE000555",
+          "rec": "2026-11-02",
+          "org": "Secretaría ficticia",
+          "niv": "Secretaría",
+          "asu": "Asunto registrado en la app",
+          "term": null,
+          "fmax": "2026-12-28",
           "orfR": null,
           "fresp": null,
           "resp": 0,

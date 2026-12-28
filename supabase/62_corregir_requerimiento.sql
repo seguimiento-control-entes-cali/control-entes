@@ -209,7 +209,7 @@ begin
   end;
   perform set_config('req.corregir', '', true);
 end $$;
-revoke all on function public.corregir_requerimiento(uuid, text, bigint, bigint, text, date, date, text) from public, anon;
+revoke all on function public.corregir_requerimiento(uuid, text, bigint, bigint, text, date, date, text) from public, anon, authenticated, service_role;
 grant execute on function public.corregir_requerimiento(uuid, text, bigint, bigint, text, date, date, text) to authenticated, service_role;
 
 -- 5. Comprobación antes de confirmar ------------------------------------------------------------------------------

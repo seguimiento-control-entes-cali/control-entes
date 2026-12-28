@@ -118,7 +118,7 @@ const conCierres = m.aplicarCierres(base.filas, cierres);
 // fija. Cubre: un cierre en la app a un radicado que el Excel tiene abierto (RAD-11, escrito en minúsculas y con
 // espacios), uno registrado en la app que ya llegó en el Excel (RAD-9: no se repite), nuevos abiertos vencido y en
 // término, uno nuevo cerrado tarde, uno «cerrado» sin fecha de cierre (cuenta como abierto) y la dependencia escrita
-// distinto que en el Excel (toma la forma y el nivel del Excel).
+// distinto que en el Excel (toma la forma y el nivel del Excel) y uno que vence el mismo día de hoy (en término).
 const hoy = '2026-12-28';
 const manual = cambios => ({
   radicado: '2026EE000100',
@@ -147,7 +147,8 @@ const manuales = [
     fecha_cierre: '2026-12-10',
     orfeo_salida: '2026000000333'
   }),
-  manual({ radicado: '2026EE000444', dependencia: null, estado: 'cerrado', fecha_limite: '2026-12-30' })
+  manual({ radicado: '2026EE000444', dependencia: null, estado: 'cerrado', fecha_limite: '2026-12-30' }),
+  manual({ radicado: '2026EE000555', fecha_limite: hoy }) // vence HOY: sigue en término
 ];
 const completo = m.completarHistorico({ filas: conCierres, corte: m.fechaDeCorte(conCierres) }, manuales, hoy);
 const casos = {
