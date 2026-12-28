@@ -56,7 +56,15 @@ def test_el_molde_fija_hoy_justo_despues_del_instalador() -> None:
 def test_la_fecha_pedida_se_valida() -> None:
     assert hoy_pedido({}) is None
     assert hoy_pedido({VAR_HOY: " 2026-12-27 "}) == "2026-12-27"
-    for malo in ("2026-12-32", "27/12/2026", "2026-12-27'; select 1 --", "2026-1-7", "20261227", "2026-W52-1", "2026-12-27T00"):
+    for malo in (
+        "2026-12-32",
+        "27/12/2026",
+        "2026-12-27'; select 1 --",
+        "2026-1-7",
+        "20261227",
+        "2026-W52-1",
+        "2026-12-27T00",
+    ):
         with pytest.raises(RuntimeError, match=VAR_HOY):
             hoy_pedido({VAR_HOY: malo})
 
