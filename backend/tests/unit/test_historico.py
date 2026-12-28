@@ -542,3 +542,20 @@ def test_x100_si_las_marcas_no_cuadran_con_las_filas_con_cierre_falla_en_vez_de_
     lista = ListaJson("{}," + MARCA_DE_CIERRE, ["{}", "{}"], ["a", "b"], None, None)
     with pytest.raises(ValueError, match="no cuadra"):
         radicados_en_json(lista, [CierreApp("a", "1", "2026-01-01"), CierreApp("b", "2", "2026-01-02")], SIN_APP)
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("2026ee\u00a0004812", "2026EE004812"),  # espacio duro: JavaScript lo quita
+        ("\ufeff2026EE1", "2026EE1"),  # marca de orden de bytes: JavaScript la quita (\s de Python no)
+        ("\x1c2026EE1", "\x1c2026EE1"),  # separador de archivo: JavaScript lo deja (\s de Python lo quitaba)
+        ("\x852026EE1", "\x852026EE1"),  # NEL: JavaScript lo deja
+        (" 2026 ee 1\t\n", "2026EE1"),
+        (None, ""),
+    ],
+)
+def test_radicado_comparable_quita_los_mismos_espacios_que_javascript(texto: str | None, esperado: str) -> None:
+    """Validador del PR #265: ``radicadoComparable`` de la 3.0 usa ``/\\s+/g``; los resultados esperados son los de
+    Node 24 (``'\\ufeff2026EE1'.replace(/\\s+/g, '')`` = ``'2026EE1'``; con ``'\\x1c'`` lo deja)."""
+    assert radicado_comparable(texto) == esperado
