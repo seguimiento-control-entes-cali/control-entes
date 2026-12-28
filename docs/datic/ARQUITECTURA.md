@@ -354,9 +354,10 @@ Cerrar el requerimiento (responder) sigue otro camino: se sube el PDF al depósi
 
 **Estado:** el módulo `requerimientos` **ya existe** en el backend
 (B-35, `docs/backend/VALIDACION_B34_B35.md`): `GET` y `POST /api/v1/requerimientos`, cierre con PDF,
-escalamiento y enlace del soporte (`backend/openapi.json`; `docs/backend/DISENO_BACKEND.md` §18.2). **La 3.0 no está
-conectada**: sigue hablando directo con Supabase. Lo de abajo describe el camino de una petición cuando se conecte; solo se
-ha probado contra una base PostgreSQL local con datos ficticios, y, en una prueba real, contra `control-entes-prueba` (B-43); no se ha probado contra producción.
+escalamiento y enlace del soporte (`backend/openapi.json`; `docs/backend/DISENO_BACKEND.md` §18.2). **El grupo de
+requerimientos todavía no está encendido**: sus operaciones siguen directo a Supabase. Lo de abajo describe el camino de una
+petición cuando se encienda; la escritura se ha probado contra una base PostgreSQL local con datos ficticios y, en una prueba
+real, contra `control-entes-prueba` (B-43). Contra producción hoy solo pasan las lecturas del grupo «lectura» (§1).
 
 1. La 3.0 sigue iniciando sesión con supabase-js y envía su token al backend en `Authorization: Bearer`
    (`docs/backend/DISENO_BACKEND.md`).
