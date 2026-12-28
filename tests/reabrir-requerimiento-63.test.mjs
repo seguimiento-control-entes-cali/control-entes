@@ -280,6 +280,26 @@ for (const completa of [false, true]) {
   eq(res(r[7]), 1, `${nombre}: sin usuario (SQL Editor) se cambia como antes`);
   eq(res(r[8]), `cerrado|20261100000099|2026-10-15|${PDF_VIEJO}|${HASH('a')}`, `${nombre}: ninguna escritura directa reabrió`);
 
+  // 6b. (Validador del PR #266) Las CUATRO columnas están protegidas, y las marcas req.interno y req.reabrir no siguen
+  // encendidas después de reabrir: en la MISMA transacción, una escritura directa sobre OTRO cerrado sigue rechazada.
+  r = await flujo(d, [
+    ['admin', `update public.requerimientos set reabierto_por = '${U.admin[0]}' where id = '${RC}' returning 1`],
+    ['admin', `update public.requerimientos set reabierto_por_email = 'otro@ficticio.test' where id = '${RC}' returning 1`],
+    REABRIR('admin', RC),
+    ['admin', `update public.requerimientos set estado = 'abierto', orfeo_salida = null, fecha_cierre = null,
+                 soporte_path = null, soporte_hash = null where id = '${RH}' returning 1`],
+    ['admin', `update public.requerimientos set reapertura_motivo = 'Motivo escrito a mano tras reabrir otro' where id = '${RH}' returning 1`],
+    LEER(`select concat_ws('|', current_setting('req.interno', true), current_setting('req.reabrir', true)) as v`),
+    ESTADO(RH)
+  ]);
+  contiene(res(r[0]), 'se reabre solo con «Reabrir»', `${nombre}: escribir quién reabrió a mano se rechaza`);
+  contiene(res(r[1]), 'se reabre solo con «Reabrir»', `${nombre}: escribir el correo de quién reabrió a mano se rechaza`);
+  eq(res(r[2]), true, `${nombre}: (reabre RC)`);
+  contiene(res(r[3]), 'Cerrar con respuesta', `${nombre}: tras reabrir, la marca req.interno no queda encendida en la transacción`);
+  contiene(res(r[4]), 'se reabre solo con «Reabrir»', `${nombre}: tras reabrir, la marca req.reabrir no queda encendida`);
+  eq(res(r[5]), '|', `${nombre}: las dos marcas quedan vacías al terminar la función`);
+  eq(res(r[6]), `cerrado|20261100000098|2026-10-16|${PDF_EXCEL}|${HASH('b')}`, `${nombre}: el otro cerrado no cambió`);
+
   // 7. La corrección (62) sigue igual con un reabierto, y la guarda del 62 no estorba a reabrir
   {
     r = await flujo(d, [
@@ -298,6 +318,11 @@ for (const completa of [false, true]) {
   // 8. Reversa
   const vd = (await d.exec(DESHACER)).at(-1).rows[0];
   eq(booleanos(vd), { guarda_desactivada: true, sin_permiso_app: true }, `${nombre}: la reversa desactiva la guarda y el permiso`);
+  {
+    // (Validador del PR #266) tras la reversa la lectura previa no dice «con el 63»: la guarda está apagada
+    const ld = (await d.exec(LECTURA)).at(-1).rows[0];
+    eq([ld.estado, ld.guarda_reapertura, ld.funcion_reabrir], ['A MEDIAS', false, true], `${nombre}: lectura previa tras la reversa`);
+  }
   r = await flujo(d, [REABRIR('admin', RC), ESTADO(RC)]);
   contiene(res(r[0]), 'permission denied', `${nombre}: tras la reversa la app no puede llamar a la función`);
   eq(res(r[1]), `cerrado|20261100000099|2026-10-15|${PDF_VIEJO}|${HASH('a')}`, `${nombre}: y el cierre sigue protegido por el 39`);
@@ -329,6 +354,45 @@ for (const completa of [false, true]) {
   ok(/trg_req_cierre_guard, script 39/.test(error), 'sin la guarda del 39: el 63 se detiene (' + error + ')');
   const l = (await d.exec(LECTURA)).at(-1).rows[0];
   eq([l.estado, Number(l.columnas_reapertura)], ['antes del 63', 0], 'y no cambió nada');
+  await d.close();
+}
+// (Validador del PR #266) Las otras protecciones: un disparador ajeno con el mismo nombre, una columna de la reapertura
+// con otro tipo y una guarda del cierre que no es la del 39. En cada caso el 63 se detiene sin crear la función.
+{
+  const d = await abrirPglite('script 63');
+  await d.exec(DEFECTO_SUPABASE);
+  await d.exec(instaladorSin(['24', '37', '63']));
+  const casos = [
+    [
+      'disparador ajeno',
+      `create function public.otra_guarda() returns trigger language plpgsql as $f$ begin return new; end $f$;
+       create trigger trg_req_z63_reapertura before update on public.requerimientos for each row execute function public.otra_guarda();`,
+      /disparador trg_req_z63_reapertura que no es el de este script/,
+      `alter table public.requerimientos disable trigger trg_req_z63_reapertura;
+       alter trigger trg_req_z63_reapertura on public.requerimientos rename to trg_ajeno_apagado;`
+    ],
+    [
+      'columna con otro tipo',
+      'alter table public.requerimientos add column reapertura_motivo integer;',
+      /columna de la reapertura con otro tipo/,
+      'alter table public.requerimientos rename column reapertura_motivo to ajena_63;'
+    ],
+    [
+      'guarda del cierre que no es la del 39',
+      `create or replace function public.req_cierre_guard() returns trigger language plpgsql as $f$ begin return new; end $f$;`,
+      /no reconoce la marca req\.interno/,
+      null
+    ]
+  ];
+  for (const [caso, preparar, esperado, limpiar] of casos) {
+    await d.exec(preparar);
+    let error = '';
+    try { await d.exec(SCRIPT); } catch (e) { error = e.message; await d.exec('rollback'); }
+    ok(esperado.test(error), `protección (${caso}): el 63 se detiene (${error})`);
+    eq((await d.query(`select to_regprocedure('public.reabrir_requerimiento(uuid,text)') is null as v`)).rows[0].v, true,
+      `protección (${caso}): no creó la función`);
+    if (limpiar) await d.exec(limpiar);
+  }
   await d.close();
 }
 console.log(`OK script 63: ${n} verificaciones`);
