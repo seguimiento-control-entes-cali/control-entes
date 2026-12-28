@@ -16,8 +16,8 @@
 | Backend propio  | Python 3.12 · FastAPI 0.168.0 · Docker · **11 módulos; conectado a la 3.0 por grupos, hoy solo lecturas** |
 | Código          | GitHub · 4 comprobaciones obligatorias para unir cambios                                   |
 
-**Base de datos** · **27 tablas** en el repositorio y **26 en producción** (falta `pm_avisos`: el script 24, avisos
-diarios de planes, no se instaló a propósito) · RLS en **todas** las tablas · 53 funciones · scripts `01` a `44`.
+**Base de datos** · **29 tablas** en el repositorio y **28 en producción** (falta `pm_avisos`: el script 24, avisos
+diarios de planes, no se instaló a propósito) · RLS en **todas** las tablas · 70 funciones · 61 scripts, `01` a `64`.
 Producción (7-dic): **204** requerimientos · **3** planes · **5** hallazgos · **7** acciones · **513** registros de
 auditoría, **0** eslabones rotos · **32** cuentas, **4** activas (27 de secretarios preparadas e inactivas y 1 de administrador inactiva).
 

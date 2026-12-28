@@ -27,7 +27,7 @@ Una interfaz web instalable (PWA): la **3.0** (React 18.3.1, TypeScript 5.8.3, V
 en uso y la que se entrega. La **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4) está **retirada** desde el
 20-nov-2026: su dirección redirige a `/v3/` (`src/index.html`); su código sigue en `src/`.
 Servicios de **Supabase**: PostgreSQL 17.11 con RLS, Auth, Storage y 4 Edge Functions en Deno. **Backend propio** en
-Python 3.12 + FastAPI 0.165.0 + asyncpg, conectado a la 3.0 por grupos: hoy solo el grupo «lectura», en modo solo lectura (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
+Python 3.12 + FastAPI 0.168.0 + asyncpg, conectado a la 3.0 por grupos: hoy solo el grupo «lectura», en modo solo lectura (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
 usa Vercel (`ARQUITECTURA.md` §1).
 
 ### 3. ¿Funciona en celular y sin internet? ¿Qué navegadores?

@@ -80,7 +80,7 @@ conectada al real: hoy pasan por él solo las lecturas de directorio, histórico
 lo que se guarda sigue directo a la base, y los demás grupos se encienden uno por día hábil. Si el servidor falla, la
 aplicación vuelve sola a la base y se sigue trabajando.»
 
-> Fuente: CLAUDE.md:432-440 (plan Starter, 7 USD/mes, tarjeta de Erika); `docs/backend/GUIA_CONEXION_PASO_A_PASO.md:95`
+> Fuente: CLAUDE.md:601 (plan Starter, 7 USD/mes, tarjeta de Erika); `docs/backend/GUIA_CONEXION_PASO_A_PASO.md:95`
 > (servicio Starter nuevo para la base real), `:101-103` y `:365` (pasar el de ensayos a gratuito: por hacer), `:344`
 > (grupo 1 `lectura:solo_lectura`); `configuracion.json:5` (`backendUrl`); GET
 > `https://control-entes-backend.onrender.com/api/v1/interruptor` el 28-dic-2026 → `{"grupos":{"lectura":"solo_lectura"}}`;
@@ -103,7 +103,7 @@ otro vacío, con datos, archivos, ingreso de los cinco roles y auditoría ínteg
 segundos de máquina. Falta repetirlo en un servidor real y acordar con DATIC el tiempo de recuperación.»
 
 > Fuente: CLAUDE.md:63-67 (14 copias; externa semanal); `docs/datic/GOBIERNO_Y_OPERACION.md:28` (copia externa cifrada,
-> 90 días); CLAUDE.md:604-608 (restauración en prueba, 7-nov-2026); `docs/backend/ENSAYO_RECUPERACION.md` §3 y §5 (ensayo
+> 90 días); CLAUDE.md:766-774 (restauración en prueba, 7-nov-2026); `docs/backend/ENSAYO_RECUPERACION.md` §3 y §5 (ensayo
 > en otro servidor dentro de GitHub Actions: 13 de 13, 12-13 s de máquina; no es el RTO); `.github/workflows/ensayo-recuperacion.yml`.
 
 **10. ¿Está integrada con ORFEO?**

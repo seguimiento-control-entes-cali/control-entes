@@ -65,7 +65,7 @@ flowchart TB
     subgraph SB["Supabase · plan gratuito · proyecto de producción (East US)"]
         AUTH["Supabase Auth<br/>correo + contraseña + TOTP (aal2)"]
         API["Data API (PostgREST)<br/>/rest/v1 · tablas, vistas y RPC"]
-        PG[("PostgreSQL 17.11<br/>27 tablas con RLS · auditoría SHA-256<br/>(repositorio: 28, con la tabla pm_avisos del script 24)")]
+        PG[("PostgreSQL 17.11<br/>28 tablas con RLS · auditoría SHA-256<br/>(repositorio: 29, con la tabla pm_avisos del script 24)")]
         ST["Storage<br/>4 depósitos privados:<br/>soportes, archivo, respaldos, plantillas"]
         EF["Edge Functions (Deno)<br/>gestion-cuentas · respaldo<br/>resumen-semanal · avisos-planes"]
         CRON["pg_cron + pg_net<br/>respaldo diario 11:00 p. m.<br/>resumen-semanal desactivado"]
@@ -74,7 +74,7 @@ flowchart TB
     SMTP["Correo SMTP<br/>NO configurado<br/>(secretos SMTP_USER y SMTP_PASS pendientes)"]
 
     subgraph BK["Backend propio · PREPRODUCCIÓN en Render (Virginia) · la 3.0 NO lo usa aún"]
-        FAPI["FastAPI 0.165 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes"]
+        FAPI["FastAPI 0.168 + uvicorn<br/>backend/ · Python 3.12 · asyncpg<br/>/api/v1: identidad, auditoría, catálogos, directorio,<br/>histórico, actividad, cruces, requerimientos,<br/>sistema, cuentas, planes"]
     end
 
     PRB[("Supabase · proyecto de PRUEBA<br/>control-entes-prueba · datos ficticios")]

@@ -1098,7 +1098,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 
 **5.1 Qué hay que trasladar y con qué**
 
-- Datos de las 28 tablas (27 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-23, 104-127`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:213-234`
+- Datos de las 29 tablas (28 en producción, sin pm_avisos) → `scripts/restaurar-respaldo.mjs:1-23, 104-127`; `docs/datic/DOCUMENTO_DATIC.md:622`; `docs/RESPALDOS.md:213-234`
 - Archivos de soportes y archivo → `scripts/restaurar-archivos.mjs:1-15`; `docs/RESPALDOS.md:260-277`
 - Plantillas de oficio (plantillas) → `scripts/copia-externa.mjs:20`; `frontend/src/dominio/respaldo-archivos.ts:7`
 - Cuentas de acceso (auth.users, identidades, factores MFA): scripts/trasladar-cuentas/; la copia de datos no las incluye → `tests/trasladar-cuentas.test.mjs`; `scripts/trasladar-cuentas/importar.sql`; `docs/RESPALDOS.md:20-21`; `scripts/restaurar-respaldo.mjs:11`

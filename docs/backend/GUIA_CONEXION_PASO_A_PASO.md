@@ -620,7 +620,7 @@ menos que en las tablas; cuánto menos, por medir. Ver en *Billing* lo que ya ga
 
 ## 9. Registro de la ejecución (se llena ese día)
 
-Los pasos 2 a 7 se copiaron del registro de la sesión de trabajo de esos días; la lectura del 28-dic es de esta tarea
+Los pasos 2 a 7.1 se copiaron del registro de la sesión de trabajo de esos días; la lectura del 28-dic es de esta tarea
 (`curl` a `/api/v1/interruptor`, `/salud` y `/salud/lista` de `control-entes-backend.onrender.com`).
 
 | Paso | Fecha y hora | Quién | Resultado real | ¿Se siguió? |
@@ -631,8 +631,9 @@ Los pasos 2 a 7 se copiaron del registro de la sesión de trabajo de esos días;
 | 4 | 27-dic-2026, 4:09 p. m. | Erika en el SQL Editor de producción (líneas 1-222 del 37) | Lectura previa como se esperaba; 15 columnas vistas en true; después `ce_app` existe, sin contraseña, sin poderes especiales, solo miembro de `authenticated` (admin false, inherit false, set true); auditoría 550, 0 eslabones rotos; 204 requerimientos; 4 cuentas activas | Sí |
 | 5 | 27-dic-2026, 5:11 p. m. | Erika en el panel de Render | `control-entes-backend`: Docker, Root Directory `backend`, Virginia, Starter, Health `/salud`, Auto-Deploy Off, sin `CE_BD_URL` ni `CE_GRUPOS_API`. Comprobado: `/salud` 200 (b354163), `/salud/lista` 503 `no_configurada`, interruptor vacío, `/docs` 404, sin sesión 401 | Sí |
 | 5.2 | 27-dic-2026, 6:12-6:32 p. m. | Erika (la clave no la vio Claude) | Contraseña nueva de `ce_app` fijada con su huella SCRAM y `CE_BD_URL` guardada en Render. Comprobado: `/salud` 48669b0, `/salud/lista` {"estado":"lista","base":"ok"}, sin sesión 401, interruptor vacío | Sí |
-| 6 | 27-dic-2026, ~8:30 p. m. | Claude | `backendUrl` en `configuracion.json` y `frontend/backends-autorizados.json` (main 25cb9dd); 3.0 publicada: «PUBLICADO Y VERIFICADO», «Grupos encendidos: ninguno» | Sí |
+| 6 | 27-dic-2026, ~8:30 p. m. | Claude | `backendUrl` en `configuracion.json` y `frontend/backends-autorizados.json` (main 25cb9dd); 3.0 publicada (ejecución #75 de «Publicar en GitHub Pages», run 52203303393): «PUBLICADO Y VERIFICADO», «Grupos encendidos: ninguno» | Sí |
 | 7 | 27-dic-2026, 9:44 p. m. | Erika (`CE_GRUPOS_API=lectura:solo_lectura`, con su «sí») | A las 9:45 p. m.: interruptor {"grupos":{"lectura":"solo_lectura"}}, `/salud` 25cb9dd, base ok, sin sesión 401. Erika recorrió con su cuenta Centro de mando, Directorio, Histórico, Cruces, Actividad, Auditoría y Salud del sistema sin errores de perfil ni de rol; el registro de Render mostró `GET /api/v1/historico/radicados` con rol admin, 304, 81-177 ms. 28-dic, 07:58 UTC (2:58 a. m. de Colombia): interruptor igual, `/salud` 7cb9b6f, `/salud/lista` base ok | Sí |
+| 7.1 | 27-dic-2026, 10:40-11:11 p. m. | Erika en el SQL Editor y en el panel de Render; Claude publica | Fuera de la rutina de grupos, con el grupo «lectura» encendido: script 62 en `control-entes-prueba` (lectura previa como se esperaba, 6/6 true, mismos conteos) y en producción (verificación vista en true; la lectura previa no se hizo porque se pegó el 62 en su lugar; la lectura posterior mostró «con el 62», 204 requerimientos, 0 corregidos y 0 eslabones rotos: no cambió datos). Manual Deploy de `control-entes-backend` desde 7cb9b6f (`/salud` 7cb9b6f, base ok, interruptor {"grupos":{"lectura":"solo_lectura"}}, sin sesión 401) y 3.0 publicada desde 7cb9b6f (ejecución #76, run 52222231158, «PUBLICADO Y VERIFICADO») | Sí |
 | 8 | | | | |
 | 9 | | | | |
 | 10 | | | | |

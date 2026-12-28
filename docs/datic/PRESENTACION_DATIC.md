@@ -118,7 +118,7 @@
   sola a Supabase. Es **provisional** hasta que DATIC decida si queda ahí o pasa a servidores de la
   Alcaldía (`ARQUITECTURA.md` §1).
 - **Contenido:** resumen por grupo (§5): navegador (supabase-js 2.45.4 y 2.118.0, React 18.3.1, SheetJS 0.20.3, pdf.js 3.11.174),
-  backend (Python 3.12, FastAPI 0.165.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
+  backend (Python 3.12, FastAPI 0.168.0, asyncpg 0.32.0, uvicorn 0.55.0 y sus dependencias indirectas), base (PostgreSQL 17.11,
   pg_cron, pg_net, Vault, pgcrypto), GitHub (11 flujos de Actions, Pages, ghcr.io), equipo (Node 22 en Actions, VS Code,
   Claude Code). Por verificar: plan de Supabase, costo de GitHub, algunas versiones y licencias (se dicen en el documento). Render
   Starter: 7 USD al mes según su página de precios del 8-dic-2026 (por reconfirmar en la factura).
@@ -140,7 +140,7 @@
 ### 12. Datos y continuidad
 
 - **Mensaje:** auditoría a prueba de alteraciones y restauración probada; copia diaria.
-- **Contenido:** 28 tablas en el repositorio (27 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
+- **Contenido:** 29 tablas en el repositorio (28 en producción), RLS en todas, 172 verificaciones de permisos, cadena SHA-256,
   scripts numerados, copia diaria + externa cifrada semanal, restauración con huellas idénticas.
 - **Diagrama:** ninguno (tabla del §7).
 
