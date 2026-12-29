@@ -11,7 +11,7 @@
                                                        AD-50). Escribe build/instalar_como_produccion.sql (build/ no se
                                                        sube al repositorio) y nunca toca el 00. Trae todos los demás
                                                        scripts del repositorio, también los que aún no se hayan ejecutado
-                                                       en producción (al 28-dic-2026 ninguno: el 63 y el 64 ya se
+                                                       en producción (al 28-dic-2026: el 65; el 63 y el 64 ya se
                                                        ejecutaron); para igualarla en otra fecha, compare antes. El 37
                                                        (rol ce_app) va desde el 27-dic-2026, cuando se ejecutó en producción.
 
@@ -33,7 +33,7 @@ const DIR = path.join(RAIZ, 'supabase');
 const SALIDA = path.join(DIR, '00_instalar_todo.sql');
 export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault', '57': 'completa datos de una base en uso' };
 /* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2).
-   Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (al 28-dic-2026, nada) NO va aquí.
+   Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (al 28-dic-2026, el 65) NO va aquí.
    El 37 (rol ce_app) salió de esta lista: se ejecutó en producción el 27-dic-2026 (docs/backend/GUIA_CONEXION_PASO_A_PASO.md §9, paso 4). */
 export const SIN_INSTALAR_EN_PRODUCCION = { '24': 'avisos diarios de planes: tabla pm_avisos' };
 const SALIDA_PRODUCCION = path.join(RAIZ, 'build', 'instalar_como_produccion.sql');
