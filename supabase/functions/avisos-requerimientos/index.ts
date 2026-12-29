@@ -8,9 +8,9 @@
 //   * COPIA al enlace de Control Interno (correo de Configuración, vacío por defecto): un correo al día SOLO con los
 //     requerimientos que vencen dentro de exactamente 2 días hábiles. Nada de planes de mejoramiento (eso sigue en
 //     avisos-planes, sin cambios).
-//   * Script 68 (Erika, 29-dic-2026: «por ahora solo al enlace de Control Interno»): mientras config.avisos_req_a_dependencias no sea true
-//     (falso por defecto, o la columna sin crear), SOLO sale la copia al enlace de Control Interno: no se envía ni se
-//     reserva ningún aviso de dependencia. Sin correo del enlace, no sale nada.
+//   * Script 68 (Erika, 29-dic-2026: «por ahora solo al enlace de Control Interno»): mientras
+//     config.avisos_req_a_dependencias no sea true (falso por defecto, o la columna sin crear), SOLO sale la copia al
+//     enlace de Control Interno: no se envía ni se reserva ningún aviso de dependencia. Sin correo del enlace, nada.
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:

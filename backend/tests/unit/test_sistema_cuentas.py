@@ -223,7 +223,9 @@ def test_casilla_a_dependencias_del_68_es_un_cambio() -> None:
     assert cambios == CambiosConfiguracion(avisos_req_a_dependencias=False)
     assert not CambiosConfiguracion(avisos_req_a_dependencias=False).vacio()
     cambios, error = limpiar_cambios(
-        CambiosConfiguracion(avisos_req_activo=True, avisos_req_copia_ci=" Enlace@Cali.gov.co", avisos_req_a_dependencias=True)
+        CambiosConfiguracion(
+            avisos_req_activo=True, avisos_req_copia_ci=" Enlace@Cali.gov.co", avisos_req_a_dependencias=True
+        )
     )
     assert error is None
     assert cambios == CambiosConfiguracion(
@@ -309,7 +311,8 @@ def test_proxys_llevan_el_token_de_la_peticion_y_el_cuerpo_de_la_3_0(entorno: _E
     assert r.status_code == 200
     assert r.json()["copia_ci"] == ""
     # Script 68: la respuesta simulada (anterior al 68) no trae los campos y la ruta tampoco los inventa
-    assert "a_dependencias" not in r.json() and "columna_68" not in r.json()
+    assert "a_dependencias" not in r.json()
+    assert "columna_68" not in r.json()
     r = cliente.post(f"{SISTEMA}/respaldos", headers=admin)
     assert (r.status_code, r.json()) == (200, {"registros": 10, "kb": 1})
     llamadas = entorno.funciones.llamadas
