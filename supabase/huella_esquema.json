@@ -3248,7 +3248,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "37b845b17940705967d4b3ebce1da32c",
+      "md5": "4b07eb9a9794134ca664b1989e75eb19",
       "nombre": "corregir_requerimiento",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_radicado text, p_ente_id bigint, p_dependencia_id bigint, p_asunto text, p_fecha_radicacion date, p_fecha_limite date, p_motivo text",
@@ -3506,7 +3506,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "a2bc966ed88da7f6e01f7adf07927d09",
+      "md5": "7937847196ea54a8262ffab970610b17",
       "nombre": "pm_eliminar_con_motivo",
       "devuelve": "void",
       "argumentos": "p_tipo text, p_id uuid, p_motivo text",
@@ -3592,7 +3592,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "accf81dbd4007c7c6de7ebfffd25cc5f",
+      "md5": "7f10a2a3b8c2fcecc260d9640184f938",
       "nombre": "pm_motivo_anotar",
       "devuelve": "void",
       "argumentos": "p_tabla text, p_registro text, p_plan text, p_descripcion text",
@@ -3622,7 +3622,7 @@
       "seguridad_definidor": true
     },
     {
-      "md5": "99717828f8a23663fd278100dc7d61d0",
+      "md5": "960b6d5484de10a01f3a818859697842",
       "nombre": "pm_planes_cierre_guard",
       "devuelve": "trigger",
       "argumentos": "",
@@ -3770,7 +3770,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "b47679cf89cf2152ac553372c527348c",
+      "md5": "1a06c4b0da7e07d08007a8953ebb17a5",
       "nombre": "reabrir_requerimiento",
       "devuelve": "void",
       "argumentos": "p_id uuid, p_motivo text",
@@ -5282,6 +5282,11 @@
       "tabla": "pm_motivos",
       "nombre": "pm_motivos_motivo_check",
       "definicion": "CHECK (((length(btrim(motivo)) >= 10) AND (length(btrim(motivo)) <= 1000)))"
+    },
+    {
+      "tabla": "pm_motivos",
+      "nombre": "pm_motivos_motivo_con_texto",
+      "definicion": "CHECK (((length(regexp_replace(motivo, '^[\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$'::text, ''::text, 'g'::text)) >= 10) AND (length(regexp_replace(motivo, '^[\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[\\t\\n\\v\\f\\r \\u001c-\\u001f\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$'::text, ''::text, 'g'::text)) <= 1000)))"
     },
     {
       "tabla": "pm_motivos",
