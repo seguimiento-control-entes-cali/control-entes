@@ -61,8 +61,10 @@ a.btn {
   min-width: 0;
 }
 
-/* Histórico de radicados: un radicado u ORFEO largo (sin espacios) ya no se monta sobre «Organismo». Se recorta con
-   «…» dentro de su columna; el número completo aparece al pasar el cursor (title) y en el detalle del radicado. */
+/* Radicados y ORFEO largos (Histórico, Requerimientos, Cumplimiento, Expediente de dependencia y Memoria de planes):
+   `.tbl td.mono` limita la celda a 20ch sin partir la línea (src/css/03 y 14), así que un número largo se montaba sobre
+   la columna vecina («Organismo», «Ente»…). Se recorta con «…» dentro de su columna; el número completo aparece al
+   pasar el cursor (title) y en el detalle. */
 .tbl td.celda-recortada {
   max-width: 20ch;
   overflow: hidden;
