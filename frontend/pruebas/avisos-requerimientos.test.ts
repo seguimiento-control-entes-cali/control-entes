@@ -1,11 +1,11 @@
 // Aviso de vencimiento de requerimientos (script 66): reglas de la pantalla de Configuración y valores de la demo.
 import { describe, expect, it } from 'vitest';
-import { datosDemo } from '../datos/demo';
+import { datosDemo } from '../src/datos/demo';
 import {
   textoAvisosRequerimientosGuardado,
   tieneAvisosRequerimientos,
   validarCopiaControlInterno
-} from './configuracion';
+} from '../src/dominio/configuracion';
 
 describe('aviso de vencimiento de requerimientos · Configuración', () => {
   it('el correo del enlace de Control Interno es vacío o uno solo @cali.gov.co', () => {
