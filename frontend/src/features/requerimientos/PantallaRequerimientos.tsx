@@ -528,7 +528,9 @@ export function PantallaRequerimientos({ perfil, demo = false }: { perfil: Perfi
                         : 'Cerrado ' + formatoCorto(r.fecha_cierre)}
                     </div>
                   </td>
-                  <td className="mono">{r.radicado}</td>
+                  <td className="mono celda-recortada" title={r.radicado || undefined}>
+                    {r.radicado}
+                  </td>
                   <td>{r.ente_s || r.ente_n}</td>
                   <td>{r.dep_n}</td>
                   <td className="asunto">{r.asunto}</td>

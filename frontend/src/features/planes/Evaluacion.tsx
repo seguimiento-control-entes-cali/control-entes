@@ -198,7 +198,9 @@ function VentanaEvaluacion({
           <tbody>
             {hallazgos.map(h => (
               <tr key={h.id}>
-                <td className="mono">{h.numero}</td>
+                <td className="mono celda-recortada" title={h.numero || undefined}>
+                  {h.numero}
+                </td>
                 <td>
                   <select
                     aria-label={'Calificación del hallazgo ' + h.numero}

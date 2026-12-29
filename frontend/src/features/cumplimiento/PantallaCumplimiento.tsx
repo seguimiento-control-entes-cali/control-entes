@@ -269,10 +269,16 @@ export function PantallaCumplimiento() {
                 return (
                   <tr key={r.i}>
                     <td className="mono">{r.v}</td>
-                    <td className="mono">{r.rad || '—'}</td>
+                    <td className="mono celda-recortada" title={r.rad || undefined}>
+                      {r.rad || '—'}
+                    </td>
                     <td>{formatoCorto(r.fmax)}</td>
                     <td>{formatoCorto(r.fresp)}</td>
-                    <td className="mono" style={{ fontSize: '.76rem' }}>
+                    <td
+                      className="mono celda-recortada"
+                      style={{ fontSize: '.76rem' }}
+                      title={r.orfR || undefined}
+                    >
                       {r.orfR || '—'}
                     </td>
                     <td className="right mono">{r.ret == null ? '—' : r.ret + ' d'}</td>

@@ -421,7 +421,9 @@ export function VentanaImportar({
                     {imp.hall.map((h, i) => (
                       <tr key={i}>
                         <td className="mono">{h.fila}</td>
-                        <td className="mono">{h.numero}</td>
+                        <td className="mono celda-recortada" title={h.numero || undefined}>
+                          {h.numero}
+                        </td>
                         <td className="asunto">
                           {textoCorto(h.descripcion, 110)}
                           {h.causa && (
@@ -505,7 +507,9 @@ export function VentanaImportar({
                   {acc.map(({ h, a }, i) => (
                     <tr key={i}>
                       <td className="mono">{a.fila}</td>
-                      <td className="mono">{h.numero}</td>
+                      <td className="mono celda-recortada" title={h.numero || undefined}>
+                        {h.numero}
+                      </td>
                       <td className="asunto">
                         {textoCorto(a.accion, 80)}
                         <div className="muted" style={{ fontSize: '.72rem' }}>

@@ -666,7 +666,9 @@ export function VentanaNuevoPlan({
               const r = calificacionAccion(a, fev, d.avances);
               return (
                 <tr key={a.id}>
-                  <td className="mono">{h ? h.numero : ''}</td>
+                  <td className="mono celda-recortada" title={h?.numero || undefined}>
+                    {h ? h.numero : ''}
+                  </td>
                   <td className="asunto">{textoCorto(a.accion, 110)}</td>
                   <td className="mono">{r.c}</td>
                   <td className="mono">{r.e}</td>
