@@ -7,7 +7,8 @@ Archivos: `supabase/66_avisos_requerimientos.sql` y `supabase/67_programar_aviso
 
 Estado: implementado y validado con correcciones (PR #275, `docs/datic/VALIDACION_PR_275.md`); **ejecutado en
 `control-entes-prueba` el 29-dic-2026** y **APAGADO** (casilla en false, sin correo de Control Interno, 67 sin ejecutar).
-Producción: **no ejecutado**.
+Producción (`control-entes`): **ejecutado el 29-dic-2026** con el «sí» de Erika, funciones `respaldo` y
+`avisos-requerimientos` desplegadas y aviso **APAGADO** (67 sin ejecutar). Detalle en «Ejecución en producción».
 
 ## Qué hace (decisión de Erika del 20 y 28-dic-2026)
 
@@ -94,16 +95,40 @@ las funciones de prueba. Por eso la tarea del 67, cuando se encienda en prueba, 
 poniendo un mismo valor nuevo en los dos lugares (Claude no escribe secretos). En producción no pasa: la copia del 28-dic
 23:00 (`respaldo_2026-12-28_2300.json.gz`) se creó con HTTP 200, y 0 avisos en 3 días.
 
+**Resuelto en prueba (29-dic-2026)**: la bóveda tenía en `ce_resumen_clave` el texto literal «RESUMEN_CLAVE». Erika la
+reemplazó por una clave al azar igual a `RESUMEN_CLAVE` de las funciones (Claude no vio el valor) y la copia de prueba
+volvió a responder 200.
+
+### Envío de prueba de avisos (control-entes-prueba, 29-dic-2026)
+
+Con datos ficticios y solo al correo de la administradora: se enviaron 2 correos (el aviso a la dependencia y la copia a
+Control Interno), 0 errores. Una segunda llamada envió 0 (no repite el mismo aviso). Erika confirmó que llegaron. Los datos
+ficticios se borraron después.
+
 ### Pendiente
 
-- **Envío de prueba solo al correo de Erika**: pendiente; requiere el secreto igualado (punto anterior) o una sesión de
-  admin con código. Antes de encender en prueba (ver `VALIDACION_PR_275.md` §9.1): el directorio de prueba tiene 1 fila
-  sin correo `@cali.gov.co` y los 3 Super administradores activos son `@ficticio.test` (la función los descarta,
-  `reglas.js:146`), así que un aviso de dependencia no tendría destinatario. La única prueba real posible es la copia a
-  Control Interno, con el correo de Erika en `avisos_req_copia_ci` y un requerimiento ficticio que venza en exactamente
-  2 días hábiles.
-- **Producción**: no ejecutado. Mismo orden, con lectura previa (se espera «antes del 66», «del 60», `tiene_el_24` 0).
-- Repetir la lectura posterior en prueba con la consulta corregida: se espera `req_avisos_filas` 0.
+- Repetir la lectura posterior en prueba con la consulta corregida: se espera `req_avisos_filas` 0 (por verificar).
+- Encender los avisos (decisión aparte de Erika): ver el final de «Ejecución en producción».
+
+## Ejecución en producción (29-dic-2026)
+
+`control-entes` (xnerfqmjgunqddpwpoep), 29-dic-2026 entre las 12:05 y las 12:15 p. m. (hora de Colombia), ejecutado por
+Claude con el «sí» de Erika. Archivos de main `e82db00`: 66 md5 `aef5a6df…`, `lectura_previa_66.sql` md5 `e181a47f…`.
+
+| Paso | Resultado |
+|---|---|
+| Lectura previa | «antes del 66», `respaldo_lote` «del 60», `columnas_config` 0, sin tabla `req_avisos`, `requerimientos` 204, `auditoria` 551, `eslabones_rotos` 0 |
+| 66 | Ejecutado sin el encabezado de comentarios (cuerpo idéntico; la huella de `respaldo_lote` `d9db29a9…`, la del 66, lo confirma): 7/7 `true` |
+| Lectura posterior | «con el 66», «del 66», `columnas_config` 4, `avisos_activo` false, `copia_ci` vacío, `req_avisos_filas` 0, `requerimientos` 204, `auditoria` 551, `eslabones_rotos` 0: no cambió datos |
+| Función `respaldo` | v11 → v12, ezbr `353597b3…` (igual a prueba), `verify_jwt` false. Volver atrás: la versión de main `1e9ad1d` (ezbr `7efb2fcf…`) |
+| Función `avisos-requerimientos` | v1 nueva, ezbr `9ffb090d…` (igual a prueba), `verify_jwt` false |
+| Comprobación de las dos funciones | sin sesión, con token basura y con clave falsa: 401; `/v3/` responde 200 |
+| Llamada con la clave de la tarea programada | avisos → 200 «desactivado en Configuración», 0 enviados; copia → 200, `respaldo_2026-12-29_1213.json.gz`, cifrada, 4852 registros, `req_avisos` en el conteo, 433 KB |
+| 67 | NO instalado |
+
+Los avisos siguen **apagados**. Para encenderlos (decisión aparte de Erika): secretos `SMTP_USER` y `SMTP_PASS` en
+producción, correo del enlace de Control Interno en Configuración (`avisos_req_copia_ci`), script 67 y casilla
+`avisos_req_activo` activa.
 
 ## Pruebas
 
