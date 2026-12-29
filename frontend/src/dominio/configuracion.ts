@@ -158,8 +158,6 @@ export interface VistaPreviaAvisosRequerimientos {
   copia_ci: string;
   /** Requerimientos que irían en la copia (vencen en exactamente 2 días hábiles). */
   copia_ci_requerimientos: number;
-  /** Script 69: vencidos sin respuesta que irían en la copia (cada uno una sola vez). Falta si la función es anterior. */
-  copia_ci_vencidos?: number;
   /** Correos de los Super administradores que reciben cada aviso. */
   administradores: string[];
   sin_dependencia: number;

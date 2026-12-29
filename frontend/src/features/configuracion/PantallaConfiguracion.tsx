@@ -516,7 +516,7 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
             {previa.administradores.length ? previa.administradores.join(', ') : 'sin correo @cali.gov.co'}.{' '}
             Copia a Control Interno:{' '}
             {previa.copia_ci
-              ? `${previa.copia_ci} (${previa.copia_ci_requerimientos} requerimiento(s) que vencen en 2 días hábiles${typeof previa.copia_ci_vencidos === 'number' ? ` y ${previa.copia_ci_vencidos} vencido(s) sin respuesta` : ''})`
+              ? `${previa.copia_ci} (${previa.copia_ci_requerimientos} requerimiento(s) que vencen en 2 días hábiles)`
               : 'sin correo del enlace'}
             .
             {previa.sin_dependencia
