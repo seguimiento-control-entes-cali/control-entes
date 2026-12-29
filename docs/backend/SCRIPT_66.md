@@ -107,9 +107,9 @@ ficticios se borraron después.
 
 ### Pendiente
 
-- Repetir la lectura posterior en prueba con la consulta corregida: se espera `req_avisos_filas` 0 (por verificar).
-- Después del envío de prueba: confirmar que en prueba la casilla `avisos_req_activo` quedó apagada y
-  `avisos_req_copia_ci` vacío (por verificar; para enviar, la función exige la casilla activa, `index.ts:86-87`).
+- Hecho (29-dic-2026, Claude, lectura en prueba): con la consulta corregida, `req_avisos_filas` da 0.
+- Hecho (29-dic-2026, Claude, lectura en prueba justo después de la segunda llamada): `avisos_req_activo` false y
+  `avisos_req_copia_ci` vacío; tras borrar los datos ficticios, `req_avisos` 0 filas y 6 requerimientos (como antes).
 - Encender los avisos (decisión aparte de Erika): ver el final de «Ejecución en producción».
 
 ## Ejecución en producción (29-dic-2026)
