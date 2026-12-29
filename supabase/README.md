@@ -126,7 +126,7 @@ la leen solo el Super administrador y Control Interno y no la escribe ninguna cu
 (el 66 amplía `respaldo_lote` del 60, como el 60 hizo con `pm_motivos`): sin ella, tras restaurar una copia se repetirían
 avisos ya enviados. Después del 66 se vuelve a desplegar la función `respaldo`; si el 60 no está, el 66 no toca la copia
 (`copia_con_avisos` en false) y basta repetirlo después del 60. Sin las palabras que el conector rechaza.
-Va en el 00. El 67 programa la tarea `avisos-requerimientos` de lunes a viernes 7:05 a. m. de Colombia, SIEMPRE
+Va en el 00. El 67 programa la tarea `avisos-requerimientos` de lunes a viernes 8:00 a. m. de Colombia (`0 13 * * 1-5`; antes 7:05), SIEMPRE
 desactivada (igual que el 25); no va en el 00. Detalle en [docs/backend/SCRIPT_66.md](../docs/backend/SCRIPT_66.md).
 Ejecutado en control-entes-prueba el 29-dic-2026; producción pendiente.
 
@@ -135,6 +135,12 @@ Interno. Agrega `config.avisos_req_a_dependencias` (false por defecto = solo Con
 con copia al Super administrador, como el 66). Solo el Super administrador la cambia y queda en la auditoría. Requiere el 66.
 Sin la columna, la función `avisos-requerimientos` también envía solo a Control Interno. Va en el 00; sin reversa (basta
 dejar la columna en true o false). Detalle en [docs/backend/SCRIPT_68.md](../docs/backend/SCRIPT_68.md). Sin ejecutar.
+
+El 69 (decisión de Erika del 29-dic-2026): la copia al enlace de Control Interno trae también los requerimientos VENCIDOS sin
+respuesta (los del mes; a inicios de mes, también los de la última semana del anterior), con su dependencia y los días que
+lleva vencido cada uno, una sola vez por fecha límite. Cambia solo la restricción `req_avisos_tipo_check` para aceptar el tipo
+`copia_ci_vencido`; no cambia datos ni enciende las dependencias. Requiere el 66 y el 68. Lleva «drop constraint»: se pega
+en el SQL Editor. Va en el 00. Detalle en [docs/backend/SCRIPT_69.md](../docs/backend/SCRIPT_69.md). Sin ejecutar.
 
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 

@@ -29,7 +29,7 @@ describe('aviso de vencimiento de requerimientos · Configuración', () => {
 
   it('textos al guardar y aviso de que falta el script 66', () => {
     expect(textoAvisosRequerimientosGuardado(true)).toBe(
-      'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 7:05 a. m.'
+      'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 8:00 a. m.'
     );
     expect(textoAvisosRequerimientosGuardado(false)).toBe(
       'Aviso de vencimiento de requerimientos desactivado'

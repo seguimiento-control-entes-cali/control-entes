@@ -391,11 +391,12 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
     <div className="card">
       <h3>Aviso de vencimiento de requerimientos</h3>
       <div className="sub">
-        De lunes a viernes a las 7:05 a. m. (los festivos no) se avisa a cada secretario o director, con copia
+        De lunes a viernes a las 8:00 a. m. (los festivos no) se avisa a cada secretario o director, con copia
         al Super administrador, de los requerimientos abiertos que vencen en los próximos 2 días hábiles y de
         los que se vencieron sin respuesta (solo los de los últimos 7 días). El enlace de Control Interno
-        recibe aparte una copia solo de los que vencen dentro de exactamente 2 días hábiles. Nunca se avisa
-        dos veces lo mismo. {textoDestinoAvisoRequerimientos(con68 && !!c.avisos_req_a_dependencias)}
+        recibe aparte una copia de los que vencen dentro de exactamente 2 días hábiles y de los vencidos sin
+        respuesta del mes, con su dependencia y los días que lleva vencido cada uno. Nunca se avisa dos veces
+        lo mismo. {textoDestinoAvisoRequerimientos(con68 && !!c.avisos_req_a_dependencias)}
       </div>
       {!demo && !tieneAvisosRequerimientos(c) ? (
         <div className="pm-note y">
@@ -515,7 +516,7 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
             {previa.administradores.length ? previa.administradores.join(', ') : 'sin correo @cali.gov.co'}.{' '}
             Copia a Control Interno:{' '}
             {previa.copia_ci
-              ? `${previa.copia_ci} (${previa.copia_ci_requerimientos} requerimiento(s) que vencen en 2 días hábiles)`
+              ? `${previa.copia_ci} (${previa.copia_ci_requerimientos} requerimiento(s) que vencen en 2 días hábiles${typeof previa.copia_ci_vencidos === 'number' ? ` y ${previa.copia_ci_vencidos} vencido(s) sin respuesta` : ''})`
               : 'sin correo del enlace'}
             .
             {previa.sin_dependencia
