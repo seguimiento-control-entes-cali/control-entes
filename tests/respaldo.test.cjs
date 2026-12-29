@@ -111,7 +111,8 @@ const V3 = {
   // Orden de restauración: cada tabla va después de las que referencia con una llave foránea (salvo a sí misma y
   // los ciclos, como pm_planes ↔ archivo_documentos del 51: ahí no hay orden posible; al restaurar las llaves no se revisan)
   const antesDe = huella.restricciones.filter(r => /^FOREIGN KEY/.test(r.definicion))
-    .map(r => [r.tabla, r.definicion.match(/REFERENCES (?:public\.)?(\w+[.\w]*)\(/)[1]]).filter(([a, b]) => a !== b && !b.includes('.'));
+    .map(r => [r.tabla, r.definicion.match(/REFERENCES (?:public\.)?(\w+[.\w]*)\(/)[1]]).filter(([a, b]) => a !== b && !b.includes('.'))
+    .filter(([a]) => !(a in EXCLUIDAS)); // una tabla excluida no se restaura: no tiene orden que cumplir
   assert.ok(antesDe.length >= 20); ok();
   const ciclo = ([a, b]) => antesDe.some(([c, d]) => c === b && d === a);
   assert.deepStrictEqual(antesDe.filter(([hija, madre]) => !ciclo([hija, madre]) && enFuncion.indexOf(madre) > enFuncion.indexOf(hija)), []); ok();
