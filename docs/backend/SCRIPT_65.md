@@ -3,7 +3,7 @@
 Archivo: `supabase/65_motivos_sin_espacios_en_blanco.sql`. Lectura previa: `supabase/consultas/lectura_previa_65.sql`.
 Reversa: `supabase/consultas/deshacer_65.sql`. Prueba: `tests/motivos-sin-blancos-65.test.mjs` (PGlite).
 
-Estado: implementado, **sin validar** por otro agente y **sin ejecutar** en Supabase (ni prueba ni producción).
+Estado: implementado (PR #274), **sin validar** por otro agente y **sin ejecutar** en Supabase (ni prueba ni producción).
 
 ## Qué problema resuelve (observación O-2 del PR #266)
 
