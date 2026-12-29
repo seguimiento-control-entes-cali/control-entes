@@ -62,6 +62,7 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
     "config": (
         "avisos_activo",
         "avisos_copia_correo",
+        "avisos_req_a_dependencias",
         "avisos_req_activo",
         "avisos_req_copia_ci",
         "avisos_req_ultimo",

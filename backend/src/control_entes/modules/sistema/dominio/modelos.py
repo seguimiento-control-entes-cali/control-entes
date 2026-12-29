@@ -38,6 +38,8 @@ CAMPOS_CONFIGURACION: Final[tuple[str, ...]] = (
     "avisos_req_copia_ci",
     "avisos_req_ultimo",
     "avisos_req_ultimo_detalle",
+    # Script 68: falso = el aviso de requerimientos va SOLO al enlace de Control Interno (Erika, 29-dic-2026)
+    "avisos_req_a_dependencias",
     # Script 43: firmante por defecto de los planes (el Alcalde; decisión de Erika del 8-dic-2026)
     "firmante_planes_nombre",
     "firmante_planes_cargo",
@@ -135,6 +137,8 @@ class CambiosConfiguracion:
     # Script 66 (al final: los que construyen por posición no cambian)
     avisos_req_activo: bool | None = None
     avisos_req_copia_ci: str | None = None
+    # Script 68 (al final, por la misma razón)
+    avisos_req_a_dependencias: bool | None = None
 
     def vacio(self) -> bool:
         return all(
@@ -149,6 +153,7 @@ class CambiosConfiguracion:
                 self.firmante_planes_cargo,
                 self.avisos_req_activo,
                 self.avisos_req_copia_ci,
+                self.avisos_req_a_dependencias,
             )
         )
 
@@ -176,7 +181,16 @@ def limpiar_cambios(c: CambiosConfiguracion) -> tuple[CambiosConfiguracion, str 
         return c, error
     return (
         CambiosConfiguracion(
-            c.dias_rojo, correo, c.resumen_activo, c.avisos_activo, copia, nombre, cargo, c.avisos_req_activo, copia_ci
+            c.dias_rojo,
+            correo,
+            c.resumen_activo,
+            c.avisos_activo,
+            copia,
+            nombre,
+            cargo,
+            c.avisos_req_activo,
+            copia_ci,
+            c.avisos_req_a_dependencias,
         ),
         None,
     )
@@ -265,6 +279,10 @@ class VistaPreviaAvisosRequerimientos:
     administradores: list[str]
     sin_dependencia: int
     dependencias: list[DependenciaAvisoRequerimientos]
+    # Script 68: si hoy se envía también a las dependencias (false = solo al enlace de Control Interno) y si la columna
+    # existe en la base. None = la función desplegada es anterior al 68 y no lo dice.
+    a_dependencias: bool | None = None
+    columna_68: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -364,8 +382,18 @@ def vista_previa_requerimientos_de(datos: dict[str, Any]) -> VistaPreviaAvisosRe
         if not (isinstance(nombre, str) and isinstance(correo, str) and previo is not None and vencido is not None):
             return None
         dependencias.append(DependenciaAvisoRequerimientos(nombre, previo, vencido, correo))
+    a_dependencias, columna_68 = datos.get("a_dependencias"), datos.get("columna_68")
     return VistaPreviaAvisosRequerimientos(
-        hoy, dia_habil, activo, copia_ci, n_copia, list(admins), sin_dependencia, dependencias
+        hoy,
+        dia_habil,
+        activo,
+        copia_ci,
+        n_copia,
+        list(admins),
+        sin_dependencia,
+        dependencias,
+        a_dependencias if isinstance(a_dependencias, bool) else None,
+        columna_68 if isinstance(columna_68, bool) else None,
     )
 
 

@@ -16,8 +16,10 @@ import {
   validarFirmantePlanes,
   textoAvisosGuardado,
   textoAvisosRequerimientosGuardado,
+  textoDestinoAvisoRequerimientos,
   textoResumenGuardado,
   tieneAvisos,
+  tieneAvisosADependencias,
   tieneAvisosRequerimientos,
   tieneRespaldos,
   tieneResumen,
@@ -345,20 +347,28 @@ function AvisoDiario({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
 
 // Script 66 (decisión de Erika del 20 y 28-dic-2026): aviso de vencimiento de REQUERIMIENTOS a la dependencia y al Super
 // administrador, con copia al enlace de Control Interno SOLO de lo que vence en exactamente 2 días hábiles. Apagado por
-// defecto; el correo del enlace se escribe aquí (no va en el código).
+// defecto; el correo del enlace se escribe aquí (no va en el código). Script 68 (Erika, 29-dic-2026): por ahora va SOLO al
+// enlace de Control Interno; la casilla «Enviar también a las dependencias» (apagada por defecto) vuelve a lo del 66.
 function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
   const { sistema } = useDatos();
   const cliente = useQueryClient();
   const avisar = useAvisos();
   const [activo, setActivo] = useState(!!c.avisos_req_activo);
   const [copia, setCopia] = useState(c.avisos_req_copia_ci || '');
+  const [aDependencias, setADependencias] = useState(!!c.avisos_req_a_dependencias);
+  const con68 = demo || tieneAvisosADependencias(c);
   const [previa, setPrevia] = useState<VistaPreviaAvisosRequerimientos | null>(null);
   const [consultando, setConsultando] = useState(false);
   const guardar = async () => {
     const v = validarCopiaControlInterno(copia);
     if (v.error) return avisar(v.error, 'error');
     try {
-      await sistema.guardar({ avisos_req_activo: activo, avisos_req_copia_ci: v.copia });
+      // Sin el 68 la columna no existe: no se envía el campo (la base lo rechazaría)
+      await sistema.guardar({
+        avisos_req_activo: activo,
+        avisos_req_copia_ci: v.copia,
+        ...(con68 ? { avisos_req_a_dependencias: aDependencias } : {})
+      });
       await cliente.invalidateQueries({ queryKey: ['sistema'] });
       avisar(textoAvisosRequerimientosGuardado(activo), 'ok');
     } catch (e) {
@@ -385,7 +395,7 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
         al Super administrador, de los requerimientos abiertos que vencen en los próximos 2 días hábiles y de
         los que se vencieron sin respuesta (solo los de los últimos 7 días). El enlace de Control Interno
         recibe aparte una copia solo de los que vencen dentro de exactamente 2 días hábiles. Nunca se avisa
-        dos veces lo mismo.
+        dos veces lo mismo. {textoDestinoAvisoRequerimientos(con68 && !!c.avisos_req_a_dependencias)}
       </div>
       {!demo && !tieneAvisosRequerimientos(c) ? (
         <div className="pm-note y">
@@ -403,6 +413,23 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
             />{' '}
             Enviar el aviso de vencimiento automáticamente
           </label>
+          {con68 && (
+            <>
+              <label className="pm-checks" style={{ margin: '0 0 4px' }}>
+                <input
+                  type="checkbox"
+                  id="cfAvReqDep"
+                  checked={aDependencias}
+                  onChange={e => setADependencias(e.target.checked)}
+                />{' '}
+                Enviar también a las dependencias
+              </label>
+              <div className="hint" style={{ marginBottom: 12 }}>
+                Apagada: el aviso va solo al enlace de Control Interno. Encendida: también a cada secretario o
+                director, con copia al Super administrador.
+              </div>
+            </>
+          )}
           <div className="field">
             <label htmlFor="cfAvReqCi">Correo del enlace de Control Interno</label>
             <input
@@ -444,6 +471,10 @@ function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boole
             Lo que se enviaría hoy ({formatoCorto(previa.hoy)}). No se envió ningún correo.
             {previa.dia_habil ? '' : ' Hoy no es día hábil: la tarea no enviaría nada.'}
             {previa.activo ? '' : ' El aviso está desactivado.'}
+            {previa.a_dependencias === false || previa.columna_68 === false
+              ? ' Por ahora solo se envía al enlace de Control Interno: la tabla muestra lo que recibirían las dependencias si se marca «Enviar también a las dependencias».'
+              : ''}
+            {previa.columna_68 === false ? ' (Falta ejecutar el script 68 en la base.)' : ''}
           </div>
           {previa.dependencias.length ? (
             <div className="tbl-wrap">

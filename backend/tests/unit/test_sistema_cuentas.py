@@ -206,6 +206,29 @@ def test_vista_previa_de_requerimientos_exige_la_forma_de_la_funcion() -> None:
     assert vista_previa_requerimientos_de({**buena, "copia_ci_requerimientos": True}) is None
     assert vista_previa_requerimientos_de({**buena, "dependencias": [{"dependencia": "X"}]}) is None
     assert vista_previa_requerimientos_de(dict(RESPUESTAS_SIMULADAS["avisos-planes"])) is None
+    # Script 68: sin los campos (función anterior), None; con ellos, se pasan; si no son bool, None
+    assert (vista.a_dependencias, vista.columna_68) == (None, None)
+    con_68 = vista_previa_requerimientos_de({**buena, "a_dependencias": False, "columna_68": True})
+    assert con_68 is not None
+    assert (con_68.a_dependencias, con_68.columna_68) == (False, True)
+    raro = vista_previa_requerimientos_de({**buena, "a_dependencias": "no", "columna_68": 1})
+    assert raro is not None
+    assert (raro.a_dependencias, raro.columna_68) == (None, None)
+
+
+def test_casilla_a_dependencias_del_68_es_un_cambio() -> None:
+    """Script 68: «Enviar también a las dependencias» se guarda tal cual (False = solo Control Interno)."""
+    cambios, error = limpiar_cambios(CambiosConfiguracion(avisos_req_a_dependencias=False))
+    assert error is None
+    assert cambios == CambiosConfiguracion(avisos_req_a_dependencias=False)
+    assert not CambiosConfiguracion(avisos_req_a_dependencias=False).vacio()
+    cambios, error = limpiar_cambios(
+        CambiosConfiguracion(avisos_req_activo=True, avisos_req_copia_ci=" Enlace@Cali.gov.co", avisos_req_a_dependencias=True)
+    )
+    assert error is None
+    assert cambios == CambiosConfiguracion(
+        avisos_req_activo=True, avisos_req_copia_ci="enlace@cali.gov.co", avisos_req_a_dependencias=True
+    )
 
 
 # --- Reglas del dominio de cuentas -------------------------------------------------------------------------------
@@ -285,6 +308,8 @@ def test_proxys_llevan_el_token_de_la_peticion_y_el_cuerpo_de_la_3_0(entorno: _E
     r = cliente.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=admin)
     assert r.status_code == 200
     assert r.json()["copia_ci"] == ""
+    # Script 68: la respuesta simulada (anterior al 68) no trae los campos y la ruta tampoco los inventa
+    assert "a_dependencias" not in r.json() and "columna_68" not in r.json()
     r = cliente.post(f"{SISTEMA}/respaldos", headers=admin)
     assert (r.status_code, r.json()) == (200, {"registros": 10, "kb": 1})
     llamadas = entorno.funciones.llamadas
@@ -295,6 +320,20 @@ def test_proxys_llevan_el_token_de_la_peticion_y_el_cuerpo_de_la_3_0(entorno: _E
         ("respaldo", {}),
     ]
     assert all(t == entorno.tokens[Rol.ADMIN] for _, _, t in llamadas)
+
+
+def test_vista_previa_de_requerimientos_pasa_lo_del_68(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Script 68: si la función dice a_dependencias y columna_68, la ruta los devuelve igual (como la 3.0)."""
+    monkeypatch.setitem(
+        RESPUESTAS_SIMULADAS,
+        "avisos-requerimientos",
+        {**RESPUESTAS_SIMULADAS["avisos-requerimientos"], "a_dependencias": False, "columna_68": False},
+    )
+    e = _Entorno()
+    for c in e.cliente():
+        r = c.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=e.h(Rol.ADMIN))
+        assert r.status_code == 200
+        assert (r.json()["a_dependencias"], r.json()["columna_68"]) == (False, False)
 
 
 @pytest.mark.parametrize("rol", [Rol.ALCALDE, Rol.CONTROL_INTERNO, Rol.SECRETARIO, Rol.ENLACE])

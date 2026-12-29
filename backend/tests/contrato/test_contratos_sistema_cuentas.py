@@ -42,6 +42,8 @@ RESPUESTAS = [
     (CONFIGURACION, "EventoSistema", "EventoSistemaRespuesta"),
     (CONFIGURACION, "CargaExcel", "CargaRespuesta"),
     (CONFIGURACION, "VistaPreviaAvisos", "VistaPreviaRespuesta"),
+    # Scripts 66 y 68 (a_dependencias y columna_68 opcionales: una función anterior al 68 no los trae)
+    (CONFIGURACION, "VistaPreviaAvisosRequerimientos", "VistaPreviaRequerimientosRespuesta"),
     (CUENTAS, "Cuenta", "CuentaRespuesta"),
 ]
 
@@ -96,6 +98,7 @@ def test_entrada_de_configuracion_es_lo_que_edita_la_3_0() -> None:
         "firmante_planes_cargo",
         "avisos_req_activo",  # script 66 (AvisoRequerimientos, PantallaConfiguracion.tsx)
         "avisos_req_copia_ci",
+        "avisos_req_a_dependencias",  # script 68 (casilla «Enviar también a las dependencias»)
     }
     assert not modelo.get("required")
     assert modelo.get("additionalProperties") is False

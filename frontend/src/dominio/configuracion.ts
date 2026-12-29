@@ -23,6 +23,11 @@ export interface ConfiguracionGeneral {
   avisos_req_copia_ci?: string;
   avisos_req_ultimo?: string | null;
   avisos_req_ultimo_detalle?: string;
+  /**
+   * Script 68 (decisión de Erika del 29-dic-2026): false (por defecto) = el aviso va SOLO al enlace de Control Interno;
+   * true = también a cada dependencia, con copia al Super administrador.
+   */
+  avisos_req_a_dependencias?: boolean;
   /** Script 43: firmante por defecto de los planes de mejoramiento (decisión de Erika del 8-dic-2026: el Alcalde). */
   firmante_planes_nombre?: string;
   firmante_planes_cargo?: string;
@@ -58,6 +63,8 @@ export function validarFirmantePlanes(nombre: string, cargo: string): string | n
 export const tieneAvisos = (c: ConfiguracionGeneral) => 'avisos_activo' in c;
 /** ¿Está instalado el script 66 (aviso de vencimiento de requerimientos)? */
 export const tieneAvisosRequerimientos = (c: ConfiguracionGeneral) => 'avisos_req_activo' in c;
+/** ¿Está instalado el script 68 (casilla «Enviar también a las dependencias»)? */
+export const tieneAvisosADependencias = (c: ConfiguracionGeneral) => 'avisos_req_a_dependencias' in c;
 export const tieneRespaldos = (c: ConfiguracionGeneral) => 'respaldo_ultimo' in c;
 
 /** saveCfg: el umbral del semáforo va de 1 a 30 días. */
@@ -93,6 +100,11 @@ export const textoAvisosRequerimientosGuardado = (activo: boolean) =>
   activo
     ? 'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 7:05 a. m.'
     : 'Aviso de vencimiento de requerimientos desactivado';
+/** Script 68: a quién va el aviso. Sin la columna (68 sin ejecutar), la función lo envía solo a Control Interno. */
+export const textoDestinoAvisoRequerimientos = (aDependencias: boolean) =>
+  aDependencias
+    ? 'Se envía a cada dependencia (con copia al Super administrador) y la copia al enlace de Control Interno.'
+    : 'Por ahora se envía solo al enlace de Control Interno; las dependencias no lo reciben.';
 
 /** rpFecha de la 2.x: respaldo_2026-10-25_2300.json.gz → 25/10/2026, 11:00 p. m. */
 export function fechaRespaldo(nombre: string): string {
@@ -150,4 +162,8 @@ export interface VistaPreviaAvisosRequerimientos {
   administradores: string[];
   sin_dependencia: number;
   dependencias: { dependencia: string; previo: number; vencido: number; correo: string }[];
+  /** Script 68: si hoy se envía también a las dependencias (false = solo Control Interno). Falta si la función es anterior. */
+  a_dependencias?: boolean;
+  /** Script 68: si la columna existe en la base (false = falta ejecutar el 68: el aviso va solo a Control Interno). */
+  columna_68?: boolean;
 }

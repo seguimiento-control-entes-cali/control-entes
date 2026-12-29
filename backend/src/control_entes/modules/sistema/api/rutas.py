@@ -83,6 +83,7 @@ class ConfiguracionGeneralRespuesta(BaseModel):
     avisos_req_copia_ci: str | None = None
     avisos_req_ultimo: str | None = None
     avisos_req_ultimo_detalle: str | None = None
+    avisos_req_a_dependencias: bool | None = None
     firmante_planes_nombre: str | None = None
     firmante_planes_cargo: str | None = None
 
@@ -100,6 +101,8 @@ class CambiosConfiguracionEntrada(BaseModel):
     # Script 66: aviso de vencimiento de requerimientos y correo del enlace de Control Interno
     avisos_req_activo: bool | None = None
     avisos_req_copia_ci: Annotated[str, Field(max_length=LARGO_CORREO)] | None = None
+    # Script 68: «Enviar también a las dependencias» (falso = solo al enlace de Control Interno)
+    avisos_req_a_dependencias: bool | None = None
     # Script 43: firmante por defecto de los planes (mismos topes que la base: 200 caracteres)
     firmante_planes_nombre: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
     firmante_planes_cargo: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
@@ -161,6 +164,9 @@ class VistaPreviaRequerimientosRespuesta(BaseModel):
     administradores: list[str]
     sin_dependencia: int
     dependencias: list[DependenciaAvisoRequerimientosRespuesta]
+    # Script 68: solo llegan si la función los da (una función anterior al 68 no los trae)
+    a_dependencias: bool | None = None
+    columna_68: bool | None = None
 
 
 class ArchivoRespaldoRespuesta(BaseModel):
@@ -283,6 +289,7 @@ async def guardar_configuracion(
         firmante_planes_cargo=cuerpo.firmante_planes_cargo,
         avisos_req_activo=cuerpo.avisos_req_activo,
         avisos_req_copia_ci=cuerpo.avisos_req_copia_ci,
+        avisos_req_a_dependencias=cuerpo.avisos_req_a_dependencias,
     )
     limpio = casos.revisar_configuracion(cambios)  # antes de abrir la base: un dato malo es 422 siempre
     await casos.guardar_configuracion(_repositorio(request, contexto), limpio)
@@ -348,13 +355,14 @@ async def vista_previa_avisos(
 @router.get(
     "/avisos-requerimientos/vista-previa",
     response_model=VistaPreviaRequerimientosRespuesta,
+    response_model_exclude_unset=True,
     summary="Lo que el aviso de vencimiento de requerimientos enviaría hoy, sin enviar nada (solo admin)",
 )
 async def vista_previa_avisos_requerimientos(
     request: Request, contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)]
 ) -> VistaPreviaRequerimientosRespuesta:
     v = await casos.vista_previa_avisos_requerimientos(_funciones(request, contexto))
-    return VistaPreviaRequerimientosRespuesta(
+    respuesta = VistaPreviaRequerimientosRespuesta(
         hoy=v.hoy,
         dia_habil=v.dia_habil,
         activo=v.activo,
@@ -369,6 +377,13 @@ async def vista_previa_avisos_requerimientos(
             for d in v.dependencias
         ],
     )
+    # Script 68: a_dependencias y columna_68 solo si la función los dio (la 3.0 pasa la respuesta tal cual); asignarlos
+    # los marca como dados y response_model_exclude_unset deja fuera los que no.
+    if v.a_dependencias is not None:
+        respuesta.a_dependencias = v.a_dependencias
+    if v.columna_68 is not None:
+        respuesta.columna_68 = v.columna_68
+    return respuesta
 
 
 @router.post(
