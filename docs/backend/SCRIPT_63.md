@@ -5,7 +5,7 @@ Reversa: `supabase/consultas/deshacer_63.sql`. Prueba: `tests/reabrir-requerimie
 `CE_PROBAR_COMO=antes` comprueba que falla sin el script).
 
 Estado: **ejecutado** en `control-entes-prueba` y en producción el 28-dic-2026, cada vez después de su lectura previa:
-verificación 6/6 `true` en las dos bases. En producción, después: 204 requerimientos, auditoría de 551 filas y 0 eslabones
+verificación 6/6 `true` en las dos bases. Prueba: 5:39-5:44 p. m.; producción: 5:48-6:02 p. m. (Erika en el SQL Editor). Conteos de producción después (por verificar contra la captura): 204 requerimientos, auditoría de 551 filas y 0 eslabones
 rotos. La 3.0 publicada desde `be6c519` trae el botón «Reabrir».
 
 ## Qué decidió Erika (27-dic-2026)
