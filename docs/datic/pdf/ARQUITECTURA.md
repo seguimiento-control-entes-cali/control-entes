@@ -1,6 +1,6 @@
 # Arquitectura · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
+Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Describe la aplicación tal como está en el repositorio.
 
 ## 1. Vista general
 
@@ -10,10 +10,10 @@ Se publica en **GitHub Pages**, ruta `/v3/` de `https://seguimiento-control-ente
 Vercel ni otro hosting.
 
 El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y conectado a la 3.0 por grupos**. La 3.0
-pregunta al servidor qué grupos están encendidos (`GET /api/v1/interruptor`). Hoy está encendido solo el grupo **«lectura»
-en modo solo lectura** (catálogos, auditoría, directorio, histórico, actividad y cruces): esas lecturas pasan por el
-servidor y todo lo que se guarda sigue directo a Supabase. Los demás grupos (requerimientos, planes, sistema y cuentas)
-se encienden uno por día hábil, cada uno tras revisar el anterior. **Si el servidor falla, la 3.0 vuelve sola a
+pregunta al servidor qué grupos están encendidos (`GET /api/v1/interruptor`). Hoy están encendidos, completos (lectura y
+escritura), los grupos **«lectura»** (catálogos, auditoría, directorio, histórico, actividad y cruces) y
+**«requerimientos»**: sus consultas y lo que en ellos se guarda pasan por el servidor. Los grupos **planes** y **sistema y
+cuentas** siguen apagados y van directo a Supabase; se encienden uno por día hábil, cada uno tras revisar el anterior. **Si el servidor falla, la 3.0 vuelve sola a
 Supabase:** sin respuesta del interruptor todo queda apagado; una lectura fallida se repite directo en Supabase; una
 escritura sin respuesta no se repite sola y se avisa al usuario.
 
@@ -64,9 +64,9 @@ flowchart TB
     ACT -- "descarga y cifra la copia" --> ST
     REPO -- "despliega" --> BK
     BK -- "lee y escribe" --> PRB
-    APP -- "lecturas (grupo encendido)" --> BKR
-    BKR -- "lee como ce_app" --> PG
-    APP -. "demás grupos, uno por día hábil" .-> BKR
+    APP -- "lectura y requerimientos (grupos encendidos)" --> BKR
+    BKR -- "lee y escribe como ce_app" --> PG
+    APP -. "planes, sistema y cuentas, uno por día hábil" .-> BKR
 ```
 
 Lectura del diagrama: las líneas continuas son lo que funciona hoy; la punteada, los grupos del backend que faltan por
@@ -204,13 +204,14 @@ Se probó contra una base local con datos ficticios y contra `control-entes-prue
 3. En una transacción corta se conecta con el rol `ce_app` (sin `BYPASSRLS`), fija el usuario con alcance local y se cambia
    al rol `authenticated`: las mismas políticas, guardas y auditoría siguen decidiendo.
 4. La conexión de la 3.0 va por grupos, uno por día hábil (lectura, requerimientos, planes, sistema y cuentas;
-   autenticación al final), con interruptor y vuelta atrás; hoy está encendido el grupo «lectura» en solo lectura. Las
-   escrituras como la del diagrama pasan por el backend cuando se encienda su grupo; mientras tanto van directo a Supabase.
+   autenticación al final), con interruptor y vuelta atrás; hoy están encendidos «lectura» y «requerimientos», así que
+   una escritura de requerimientos como la del diagrama ya pasa por el backend; las de planes y de sistema y cuentas
+   siguen directo a Supabase hasta que se encienda su grupo.
 
 ```mermaid
 sequenceDiagram
     participant P as App 3.0
-    participant F as Backend FastAPI (grupo de requerimientos, por encender)
+    participant F as Backend FastAPI (grupo de requerimientos, encendido)
     participant A as Supabase Auth (JWKS)
     participant B as PostgreSQL
 

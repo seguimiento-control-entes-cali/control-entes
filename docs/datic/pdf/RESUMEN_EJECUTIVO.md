@@ -1,6 +1,6 @@
 # Resumen ejecutivo · Control de Entes
 
-Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 16 de diciembre de 2026**.
+Expediente técnico para DATIC · Alcaldía de Santiago de Cali · **Estado al 28 de diciembre de 2026**.
 
 Versión ejecutiva. La versión detallada y las evidencias están en el repositorio
 `seguimiento-control-entes-cali/control-entes` (GitHub, sin datos reales ni secretos), carpeta `docs/datic/` (incluye `ANEXO_EVIDENCIAS.md`).
@@ -24,9 +24,9 @@ por muestreo: cada requerimiento tiene responsable, plazo, semáforo, cierre con
 
 | Pieza                                  | Estado                                                                                                                                                                                                                                        |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada a Supabase de producción; las lecturas del grupo encendido pasan por el backend propio                                                                                                                                                       |
+| App 3.0 (React + TypeScript)           | En uso, publicada en GitHub Pages (`/v3/`) y conectada a Supabase de producción; lo de los grupos encendidos (lectura y requerimientos) pasa por el backend propio                                                                                                                                   |
 | Base de datos y servicios              | Supabase: PostgreSQL 17.11 con RLS, Auth con contraseña y TOTP, Storage privado, 3 funciones del servidor (Edge Functions); 61 scripts numerados (01 a 64, sin 11, 35 ni 59). Copia diaria cifrada (14) y copia externa semanal cifrada   |
-| Backend propio (Python 3.12 + FastAPI) | **Conectado a la 3.0 por grupos**: 75 rutas y 93 operaciones, en contenedor. La 3.0 usa el servidor propio `control-entes-backend` (**Render**, Virginia, EE. UU.) con la base de producción; hoy está encendido solo el grupo «lectura» en modo solo lectura, y los demás se encienden uno por día hábil. Si el servidor falla, la 3.0 vuelve sola a Supabase. Un segundo servidor, `control-entes-backend-prueba`, queda para ensayos con datos ficticios |
+| Backend propio (Python 3.12 + FastAPI) | **Conectado a la 3.0 por grupos**: 75 rutas y 93 operaciones, en contenedor. La 3.0 usa el servidor propio `control-entes-backend` (**Render**, Virginia, EE. UU.) con la base de producción; hoy están encendidos, con lectura y escritura, los grupos «lectura» y «requerimientos»; planes y sistema y cuentas se encienden uno por día hábil. Si el servidor falla, la 3.0 vuelve sola a Supabase. Un segundo servidor, `control-entes-backend-prueba`, queda para ensayos con datos ficticios |
 
 La app se desarrolló con inteligencia artificial y **no usa IA al funcionar**; la construyeron **270 agentes al 17-dic-2026**
 (implementadores, validadores y de análisis), con cada cambio validado por un agente distinto del que lo hizo.

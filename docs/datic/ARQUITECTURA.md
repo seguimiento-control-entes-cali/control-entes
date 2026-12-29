@@ -23,10 +23,10 @@ la 2.6.2 está retirada y su dirección solo redirige a la 3.0:
 
 El **backend propio** (Python + FastAPI, carpeta `backend/`) está **construido y conectado a la 3.0 por grupos**. La 3.0
 publicada trae la dirección del servidor propio `control-entes-backend` (`configuracion.json:5`) y le pregunta qué grupos
-están encendidos (`GET /api/v1/interruptor`; vuelve a preguntar cada minuto, `frontend/src/datos/api/interruptor.ts:1-5`, `:38`). Hoy está
-encendido solo el grupo **«lectura» en modo solo lectura** (catálogos, auditoría, directorio, histórico, actividad y cruces,
-`interruptor.ts:29-34`): esas lecturas pasan por el servidor y todo lo que se guarda sigue directo a Supabase. Los demás
-grupos (requerimientos, planes, sistema y cuentas) se encienden uno por día hábil, cada uno tras revisar el anterior
+están encendidos (`GET /api/v1/interruptor`; vuelve a preguntar cada minuto, `frontend/src/datos/api/interruptor.ts:1-5`, `:38`). Hoy están
+encendidos, completos (lectura y escritura), los grupos **«lectura»** (catálogos, auditoría, directorio, histórico,
+actividad y cruces, `interruptor.ts:29-34`) y **«requerimientos»**: lo de esos grupos pasa por el servidor. Planes y
+sistema y cuentas siguen directo a Supabase y se encienden uno por día hábil, cada uno tras revisar el anterior
 (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3). **Vuelta sola a Supabase:** si el interruptor no responde, todo queda
 apagado; si el servidor falla en una lectura, la 3.0 la repite directo en Supabase y apaga ese módulo en la pestaña por
 5 minutos; una escritura sin respuesta no se repite sola y se le avisa al usuario (`frontend/src/datos/api/combinar.ts:1-9`,
@@ -357,7 +357,7 @@ Cerrar el requerimiento (responder) sigue otro camino: se sube el PDF al depósi
 escalamiento y enlace del soporte (`backend/openapi.json`; `docs/backend/DISENO_BACKEND.md` §18.2). **El grupo de
 requerimientos todavía no está encendido**: sus operaciones siguen directo a Supabase. Lo de abajo describe el camino de una
 petición cuando se encienda; la escritura se ha probado contra una base PostgreSQL local con datos ficticios y, en una prueba
-real, contra `control-entes-prueba` (B-43). Contra producción hoy solo pasan las lecturas del grupo «lectura» (§1).
+real, contra `control-entes-prueba` (B-43). Contra producción hoy pasan los grupos «lectura» y «requerimientos», con lecturas y escrituras (§1).
 
 1. La 3.0 sigue iniciando sesión con supabase-js y envía su token al backend en `Authorization: Bearer`
    (`docs/backend/DISENO_BACKEND.md`).
@@ -370,9 +370,9 @@ real, contra `control-entes-prueba` (B-43). Contra producción hoy solo pasan la
    (`supabase/37_rol_aplicacion.sql`; `backend/src/control_entes/core/contexto_bd.py`). Así las mismas
    políticas RLS, guardas y la auditoría de los pasos 7 a 12 siguen decidiendo.
 5. La conexión a la 3.0 va por grupos, uno por día hábil (lectura, requerimientos, planes, sistema y cuentas;
-   autenticación al final), con interruptor y vuelta atrás; hoy está encendido el grupo «lectura» en solo lectura
-   (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3). Las escrituras como la del diagrama pasan por el backend cuando se
-   encienda su grupo; mientras tanto van directo a Supabase.
+   autenticación al final), con interruptor y vuelta atrás; hoy están encendidos «lectura» y «requerimientos»
+   (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3 y §9), así que una escritura de requerimientos como la del diagrama ya
+   pasa por el backend; las de planes y de sistema y cuentas van directo a Supabase hasta encender su grupo.
 
 ```mermaid
 sequenceDiagram
@@ -405,7 +405,7 @@ sequenceDiagram
 - **Código de la 2.6.2 todavía en el repositorio** (`src/`) y en el `index.html` publicado en la raíz, aunque la página
   redirige a `/v3/` y la salida `?version=2` venció el 5-dic-2026 (`src/index.html`). Sus pruebas siguen en
   `tests/`. Quitarla del todo (y de la publicación) es una tarea de limpieza pendiente.
-- **Backend conectado solo en parte.** Hoy pasan por él las lecturas del grupo «lectura»; requerimientos, planes, sistema y
+- **Backend conectado solo en parte.** Hoy pasan por él los grupos «lectura» y «requerimientos»; planes y sistema y
   cuentas siguen directo a Supabase hasta encender su grupo. Están hechos los módulos B-24 a B-38: archivos y requerimientos, planes (lectura, escrituras,
   avances y documentos, importación, papelera, prórrogas, informes, formulación y SIA), sistema y cuentas (reenvío a las Edge
   Functions con el token del usuario, apagado por defecto) y el celular oculto según el rol en el servidor (P-09 sigue
@@ -420,8 +420,8 @@ sequenceDiagram
   20 conexiones en 4 de 5 corridas; con ×10 el volumen cumple tras el script 49; con ×100, el histórico completo **no cumple** y por
   vigencia sí. Contra el servidor de Render, 240 usuarios cumplen con el volumen de hoy; con el de 5 años, solo si no se
   vuelve a bajar la lista completa cada vez (§12.1). En
-  **preproducción** en Render con la base de prueba (§1). **En curso:** la conexión de la 3.0 (bloque E): grupo «lectura»
-  encendido en solo lectura y los demás uno por día hábil (§1). **Sin hacer:** el alojamiento definitivo, que se define con
+  **preproducción** en Render con la base de prueba (§1). **En curso:** la conexión de la 3.0 (bloque E): grupos «lectura» y
+  «requerimientos» encendidos y los demás uno por día hábil (§1). **Sin hacer:** el alojamiento definitivo, que se define con
   DATIC (D-19, `docs/migracion/README.md`). El rol `ce_app` existe en prueba y en producción; el riesgo de `pg_net` sigue
   abierto para DATIC (`SEGURIDAD.md` §9.5).
 

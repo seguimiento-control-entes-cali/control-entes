@@ -289,6 +289,56 @@ if (ANTES) {
   await d.close();
 }
 
+/* ---- 4b. (Validador del PR #274) Huecos que ninguna prueba cubría ---- */
+{
+  // La restricción entra VALIDADA cuando ninguna fila la incumple (lo normal en Supabase)
+  const d = await base();
+  eq(Object.values(await ejecutarYVerificar(d, TEXTO_65)).every(x => x === true), true, 'validador: el 65 se instala');
+  eq((await d.query(`select convalidated as v from pg_constraint where conname = 'pm_motivos_motivo_con_texto'`)).rows[0].v, true,
+    'validador: sin filas malas, la restricción queda validada (no «not valid»)');
+  await d.close();
+}
+{
+  // La protección también se detiene si el cuerpo es el de antes pero la seguridad o el search_path cambiaron
+  for (const [cambio, sql] of [
+    ['search_path', `alter function public.corregir_requerimiento(uuid,text,bigint,bigint,text,date,date,text) set search_path = public`],
+    ['security invoker', `alter function public.reabrir_requerimiento(uuid,text) security invoker`]
+  ]) {
+    const d = await base();
+    await d.exec(sql);
+    const antes = (await d.query(`select string_agg(md5(prosrc), ',' order by oid) as v from pg_proc where oid = any($1::regprocedure[])`, [FIRMAS])).rows[0].v;
+    await assert.rejects(d.exec(TEXTO_65), /no tiene la seguridad o el search_path esperados\. No se cambió nada/);
+    n++;
+    await d.exec('rollback');
+    eq((await d.query(`select string_agg(md5(prosrc), ',' order by oid) as v from pg_proc where oid = any($1::regprocedure[])`, [FIRMAS])).rows[0].v, antes,
+      `validador: con ${cambio} distinto, el 65 no cambia ninguna función`);
+    eq((await d.query(`select count(*)::int as v from pg_constraint where conname = 'pm_motivos_motivo_con_texto'`)).rows[0].v, 0,
+      `validador: con ${cambio} distinto, tampoco agrega la restricción`);
+    await d.close();
+  }
+}
+{
+  // Una restricción con el mismo nombre pero otra regla: el 65 se detiene sin cambiar nada
+  const d = await base();
+  await d.exec(`alter table public.pm_motivos add constraint pm_motivos_motivo_con_texto check (length(motivo) > 0)`);
+  await assert.rejects(d.exec(TEXTO_65), /Ya existe una restricción pm_motivos_motivo_con_texto que no es la de este script/);
+  n++;
+  await d.exec('rollback');
+  eq((await ejecutarYVerificar(d, LECTURA)).cierre, 'del 60', 'validador: con una restricción ajena, el 65 no cambia las funciones');
+  await d.close();
+}
+{
+  // La lectura previa cuenta también los motivos sin texto del cierre de planes y de corrección/reapertura de requerimientos
+  const d = await base();
+  await d.exec(`set session_replication_role = replica;
+    update public.pm_planes set estado = 'cerrado', cierre_motivo = E'\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n' where id = '${P1}';
+    update public.requerimientos set correccion_motivo = E'\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t' where id = '${RA}';
+    update public.requerimientos set reapertura_motivo = E'\\n\\nabc\\n\\n\\n\\n\\n\\n' where id = '${RC}';
+    set session_replication_role = origin;`);
+  eq((await ejecutarYVerificar(d, LECTURA)).motivos_sin_texto, 3, 'validador: la lectura previa cuenta cierre, corrección y reapertura sin texto');
+  await d.close();
+}
+
 /* ---- 5. El instalador 00 completo trae el 65 ---- */
 {
   const d = await base({ sin: [] });

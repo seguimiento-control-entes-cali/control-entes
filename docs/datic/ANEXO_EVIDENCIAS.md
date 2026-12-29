@@ -1247,7 +1247,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 **3. Prioridad alta**
 
 - L-07 · 11 funciones security definer ejecutables por anon (sin sesión). La mayoría no es explotable… → `supabase/45_cuentas_nuevas_inactivas.sql:128-138`; `supabase/06_directorio_validaciones.sql:24-29`
-- L-13 · Backend construido y conectado solo en parte (grupo «lectura» en solo lectura): 11 módulos en… → `docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3 y §9; `frontend/src/datos/api/combinar.ts:1-9`; `docs/backend/PLAN_CONSTRUCCION.md:280-286, 292-296, 310-323`
+- L-13 · Backend construido y conectado solo en parte (grupos «lectura» y «requerimientos» encendidos): 11 módulos en… → `docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §3 y §9; `frontend/src/datos/api/combinar.ts:1-9`; `docs/backend/PLAN_CONSTRUCCION.md:280-286, 292-296, 310-323`
 - L-14 · Prueba de carga B-44: el histórico completo es el punto débil cuando crecen los datos… → `docs/backend/PRUEBA_CARGA_B44.md` §8.1 a §8.2d y §12.1 (ejecuciones 50512120647, 50512863968, 50583292322, 50584709637, 50584018190, 50585462697, 50586149947 y 50604892173); `docs/backend/PLAN_CONSTRUCCION.md:23`
 - L-16 · Código de la 2.6.2 todavía publicado, aunque retirada. La 2.6.2 se retiró el 20-nov-2026: la dirección… → `src/index.html:5-23`
 - L-54 · La 3.0 solo acepta direcciones https://<20 letras o números>.supabase.co : con cualquier otra… → `frontend/src/config/entorno.ts:43-44`; `scripts/mantener-activo.mjs:12`; `scripts/copia-externa.mjs:98`; `backend/src/control_entes/core/config.py:43, 110-112`; `.github/workflows/publicar.yml:73-76`; `scripts/build.mjs:54-56`
@@ -1259,7 +1259,7 @@ Detalle de las fuentes (archivo y líneas) de lo afirmado en los documentos ante
 - L-48 · Enmascarado de datos personales solo en el navegador (P13; B-38 en el servidor). B-38 está en curso… → `docs/backend/PREGUNTAS_ABIERTAS.md:16`; `PREGUNTAS_ABIERTAS.md:35`
 - L-53 · «Invitar» activaba sin aviso una cuenta que ya existía por auto-registro (estado).… → `supabase/functions/gestion-cuentas/index.ts:95-121, 12-14, 126-167`; `gestion-cuentas/reglas.js:33`
 - L-55 · Valores de Supabase Auth sin documentar con su valor real: duración del token, mínimo de contraseña… → `frontend/src/dominio/seguridad.ts:8`
-- L-56 · Instalador «como producción» sin ensayar en Supabase (opción `--como-produccion`, sin el 24 ni el 37).… → `scripts/generar-instalador.mjs:9, 32-34`; `tests/instalar-como-produccion.test.mjs`
+- L-56 · Instalador «como producción» sin ensayar en Supabase (opción `--como-produccion`, sin el 24; el 37 ya está en producción y va incluido).… → `scripts/generar-instalador.mjs:9-16, 35-38`; `tests/instalar-como-produccion.test.mjs`
 - L-60 · La copia diaria de producción trae `descargas` (resuelto; comprobado en la copia del 17-dic-2026, 11 p. m.).… → `supabase/functions/respaldo/index.ts:44-45`; `supabase/56_copia_incluye_descargas.sql`
 - L-63 · Render no se actualizaba solo (corregido, por confirmar)… → `/salud` (campo `commit`) en las ejecuciones 50583292322 (`fd2701b`) y 50604892173 (`f4bbd33`); comprobaciones de GitHub de `fd2701b`, `f4bbd33` y `fd05979`; *Events* del panel, por confirmar
 - L-57 · Ningún aviso de cuentas pendientes de activar: tras el 45, una cuenta nueva queda inactiva (con el… → `frontend/src/features/cuentas/PantallaCuentas.tsx:643-678`; `frontend/src/dominio/cuentas.ts:95-98`

@@ -3,7 +3,7 @@
 Archivo: `supabase/65_motivos_sin_espacios_en_blanco.sql`. Lectura previa: `supabase/consultas/lectura_previa_65.sql`.
 Reversa: `supabase/consultas/deshacer_65.sql`. Prueba: `tests/motivos-sin-blancos-65.test.mjs` (PGlite).
 
-Estado: implementado (PR #274), **sin validar** por otro agente y **sin ejecutar** en Supabase (ni prueba ni producción).
+Estado: implementado (PR #274), validado con correcciones por otro agente (`docs/datic/VALIDACION_PR_274.md`) y **sin ejecutar** en Supabase (ni prueba ni producción).
 
 ## Qué problema resuelve (observación O-2 del PR #266)
 
@@ -67,7 +67,7 @@ Calculadas en PGlite con el instalador 00. Que en Supabase den lo mismo: por ver
 
 ## Cómo se ejecuta
 
-Requiere el 60, el 62 y el 63 (al 28-dic-2026 el 63 aún no está en producción: primero el 63).
+Requiere el 60, el 62 y el 63, que ya están ejecutados en `control-entes-prueba` y en producción (60 el 20 y 26-dic, 62 el 27-dic, 63 el 28-dic-2026; archivos de main con md5 984cd041…, 90bdd484… y cb5f4838…, los mismos de los que salen las huellas «antes» de la tabla de arriba).
 
 1. `lectura_previa_65.sql` en `control-entes-prueba`: `estado` «antes del 65»; anotar `seguridad`, `motivos_sin_texto`
    (se espera 0), `auditoria` y `eslabones_rotos`.
@@ -80,7 +80,7 @@ letra, con sus permisos; conserva la restricción nueva de `pm_motivos`. Lectura
 
 ## Pruebas
 
-`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/motivos-sin-blancos-65.test.mjs`: 142 verificaciones,
+`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/motivos-sin-blancos-65.test.mjs`: 153 verificaciones (142 del implementador y 11 del validador: restricción validada sin filas malas, protección por search_path y por security invoker, restricción ajena con el mismo nombre y conteo de la lectura previa en cierre, corrección y reapertura),
 como producción (sin 24 ni 37) y con el 00 completo. Motivos de solo saltos de línea, de solo tabuladores, una mezcla con
 espacios Unicode y «abc» rodeado de saltos: rechazados en las cinco entradas con el mensaje de hoy; un motivo válido con
 espacios alrededor se acepta y se guarda recortado; 995 caracteres con 20 saltos alrededor se aceptan; `pm_motivos` rechaza un

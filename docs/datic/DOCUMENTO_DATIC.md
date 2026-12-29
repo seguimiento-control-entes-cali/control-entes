@@ -9,6 +9,12 @@
 > corrigieron aquí cinco frases falsas, marcadas con «corregido el 7-dic-2026». Se conserva como historia; no se actualiza.
 > El 7-dic-2026 en la noche se corrigieron además tres frases sobre el estado del backend que ya no eran ciertas, marcadas
 > con «corregido el 7-dic-2026, noche»; el estado vigente está en `LIMITACIONES_Y_PENDIENTES.md` L-13 y `ARQUITECTURA.md` §6.
+>
+> **Cifras vigentes (28-dic-2026), que reemplazan las de este documento:** 61 scripts numerados del 01 al 64 (sin 11, 35
+> ni 59); 29 tablas en el repositorio y 28 en producción (falta solo `pm_avisos`, a propósito); el script 37 (rol `ce_app`)
+> está ejecutado en producción; el backend tiene 11 módulos y `backend/openapi.json` 75 rutas con 93 operaciones; la 3.0
+> usa el servidor propio `control-entes-backend` (Render) con los grupos «lectura» y «requerimientos» encendidos, y planes y
+> sistema y cuentas apagados.
 
 **Para:** Departamento Administrativo de Tecnologías de la Información y las Comunicaciones (DATIC), Alcaldía Distrital
 de Santiago de Cali · **Cita:** 11 de diciembre de 2026 · **Fecha del documento:** 5 de diciembre de 2026
@@ -323,10 +329,10 @@ y ninguno llega a la base (`docs/backend/PLAN_CONSTRUCCION.md:216-218`).
 
 **Usuario por transacción.** El backend entra con el rol `ce_app` (sin permisos propios ni BYPASSRLS) y en cada transacción se
 convierte en `authenticated` con los datos del usuario real, así que la RLS y la auditoría siguen funcionando igual
-(`docs/backend/PLAN_CONSTRUCCION.md:101-103`). El script 37 que crea ese rol se ejecutó **solo en el proyecto de prueba**
-el 7-dic-2026 en la noche, con el «sí» de Erika, y el rol quedó sin contraseña; en producción no se ha ejecutado y antes hay
-que decidir con DATIC el riesgo de `pg_net` (`docs/backend/VALIDACION_SCRIPT_37.md` §9; `SEGURIDAD.md` §9.5; corregido el
-7-dic-2026, noche).
+(`docs/backend/PLAN_CONSTRUCCION.md:101-103`). El script 37 que crea ese rol se ejecutó primero en el proyecto de prueba
+y después en producción, donde `ce_app` tiene contraseña solo en el entorno del servidor `control-entes-backend`; el riesgo de
+`pg_net` quedó como riesgo residual aceptado y documentado (`docs/backend/VALIDACION_SCRIPT_37.md` §9; `SEGURIDAD.md` §9.5;
+`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §9).
 
 **Pruebas (cifras escritas, no repetidas en esta tarea).** 873 pasan y 3 fallos esperados con PostgreSQL 17.12 en UTC y
 America/Bogota (`docs/backend/PLAN_CONSTRUCCION.md:230`; registro de Actions citado en `docs/backend/AUDITORIA_DATIC.md` §2).
@@ -395,7 +401,7 @@ control-entes/
 ├── scripts/                build, servidor local, publicar-pages, generar-instalador, copia externa,
 │                           restaurar respaldo y archivos, mantener activo, funcion-para-pegar, extraer-js
 ├── src/                    Versión 2.6.2: js/ (22), css/ (14), assets/ (escudo), index.html
-├── supabase/               00 (instalador generado) + scripts 01 a 37 (sin 11 ni 35), consultas/, functions/ (4),
+├── supabase/               00 (instalador generado) + scripts 01 a 64 (sin 11, 35 ni 59), consultas/, functions/ (4),
 │                           huella_esquema.json
 ├── tests/                  pruebas de la 2.x, de la base (PGlite) y de las funciones; e2e/, fixtures/
 ├── vendor/                 librerías incluidas: web/ (supabase-js, SheetJS, pdf.js, Font Awesome, fuentes), npm/ (xlsx)
@@ -623,13 +629,13 @@ a `main` sin registrar su validación (AD-12): se informa, no se esconde.
 
 | Tema | Hecho | Fuente |
 |---|---|---|
-| Tablas | **27** en los scripts del repositorio (requerimientos, histórico, directorio, notificaciones, planes, auditoría, configuración, cuentas…). Producción tiene **26**: el script 24 (avisos de planes, tabla `pm_avisos`) no se instaló a propósito | `create table` en `supabase/01` a `24`; `CLAUDE.md` (traslado de GitHub: «NO se instaló el 24») |
+| Tablas | **29** en los scripts del repositorio (requerimientos, histórico, directorio, notificaciones, planes, auditoría, configuración, cuentas, descargas, motivos…). Producción tiene **28**: el script 24 (avisos de planes, tabla `pm_avisos`) no se instaló a propósito | `create table` en `supabase/01` a `64`; `supabase/huella_esquema.json`; `CLAUDE.md` (traslado de GitHub: «NO se instaló el 24») |
 | RLS | Activa en todas: 27 `enable row level security` en el instalador | `supabase/00_instalar_todo.sql` (conteo) |
 | Pruebas de permisos | 172 verificaciones rol por rol en PostgreSQL (PGlite) | `docs/backend/AUDITORIA_DATIC.md` §7 (salida real del 5-dic-2026) |
 | Auditoría encadenada | Cada cambio en tablas sensibles queda en `audit_log` con huella SHA-256 encadenada; la app nunca escribe ahí; `verificar_cadena_auditoria()` comprueba la cadena | `supabase/01_schema.sql:153`, `:171-174`; `docs/ARQUITECTURA.md:95`; `docs/SEGURIDAD.md:12-13` |
-| Scripts | 35 scripts numerados (01 a 37; el 11 y el 35 no existen; el cifrado del celular será el **42**, no el 35 —corregido el 7-dic-2026—; hoy hay además 38, 39, 40, 41 y 44), idempotentes y con verificación al final; `00_instalar_todo.sql` lo genera `scripts/generar-instalador.mjs` | listado de `supabase/`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:198-201`; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:42-47` |
+| Scripts | 61 scripts numerados (01 a 64; no existen el 11, el 35 ni el 59), idempotentes y con verificación al final; `00_instalar_todo.sql` lo genera `scripts/generar-instalador.mjs` | listado de `supabase/`; `docs/PLAN_EJECUCION_HOJA_DE_RUTA.md:198-201`; `docs/backend/CONVIVENCIA_SIN_RIESGO.md:42-47` |
 | Huella del esquema | Describe tablas, funciones, políticas y permisos; GitHub la exige al día | `docs/ENTREGA_DATIC.md:108-113` |
-| Copia de seguridad | Automática **diaria** (todos los días 11:00 p. m. de Colombia, desde el 5-dic-2026; antes, cada domingo), 27 tablas, formato 3 con decimales exactos; se conservan las 14 más recientes (dos semanas); manual desde Configuración | `docs/RESPALDOS.md:4-8`, `:10-13`, `:24-27`; `supabase/21_programar_tareas_boveda.sql:57` |
+| Copia de seguridad | Automática **diaria** (todos los días 11:00 p. m. de Colombia, desde el 5-dic-2026; antes, cada domingo), 28 tablas en producción, formato 3 con decimales exactos; se conservan las 14 más recientes (dos semanas); manual desde Configuración | `docs/RESPALDOS.md:4-8`, `:10-13`, `:24-27`; `supabase/21_programar_tareas_boveda.sql:57` |
 | Copia diaria | **Ejecutada el 5-dic-2026** en `control-entes-prueba` y en producción (función `respaldo` con 14 copias, versión 6, y después el 38: verificación 7/7 `true`; primera copia diaria real: la del 5-dic 11:00 p. m., verificada el 6-dic-2026: `respaldo_2026-12-05_2300.json.gz`, 414 KB, formato 3). Antecedente: decisión de Erika del 5-dic-2026, hallazgo AD-6; script nuevo numerado, primero en prueba. Preparado en el PR #92 (`supabase/38_respaldo_diario.sql`, entonces sin ejecutar). Erika decidió conservar 14 copias (la función `respaldo` cambia de 12 a 14) y aceptó que las copias semanales de hoy se reemplacen por las diarias en dos semanas, porque la copia externa de GitHub guarda la historia más vieja. Orden: primero desplegar la función, después ejecutar el 38 (`docs/RESPALDOS.md`, «Copia diaria (script 38)») | `CLAUDE.md` («Decisiones de Erika sobre la auditoría DATIC») |
 | Copia externa | Lunes: datos y todos los archivos, cifrados AES-256, en GitHub por 90 días; aviso si la copia de datos más reciente tiene más de 3 días | `docs/RESPALDOS.md:242-248` |
 | Restauración probada | En el proyecto de prueba (7-nov-2026): las huellas de datos y de auditoría quedaron idénticas antes y después; antes, prueba con 1.869 registros borrados y restaurados con huellas idénticas | `CLAUDE.md` (bloqueo 4); `docs/RESPALDOS.md:210-213` |

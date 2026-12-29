@@ -129,17 +129,14 @@ servidor propio**; sí se instaló el `00` en el proyecto de prueba de Supabase 
    `funciones_ok = true` (`scripts/generar-instalador.mjs`). Supabase puede avisar «Potential issues» por RLS; se
    elige «Run without RLS» (**por verificar** en la versión actual del panel).
 4. **Ojo: el `00` instala más que producción.** Trae el **24** (tabla `pm_avisos` y columnas `avisos_*`), que en
-   producción **no** está (evidencia del 7-dic-2026, `docs/datic/evidencias/produccion_conteos_2026-12-07.md`). El **37**
-   (rol `ce_app`) tampoco estaba entonces; se ejecutó en producción el 27-dic-2026 (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §9, paso 4). Para una copia fiel de
-   producción no estorban (el aviso queda apagado: `supabase/24_avisos_planes.sql`; `ce_app` no puede iniciar sesión
-   sin contraseña: `supabase/37_rol_aplicacion.sql`), pero **[Recomendación]** decidir antes si se quieren.
-   **Instalar sin el 24 y el 37 (hallazgo I-8):** el generador no tiene una opción para eso (`scripts/generar-instalador.mjs`
-   solo excluye 11, 15, 21, 25, 38 y 42). La forma posible hoy es ejecutar los scripts **uno por uno**, en el orden de
-   `supabase/00_instalar_todo.sql`, saltando el 24 y el 37, con la verificación final de cada uno. Así está producción
-   (sin 24 ni 37; evidencia de producción), pero ojo: los encabezados del 39 y del 40 dicen «Requiere: scripts 01 a 37»
-   (`supabase/39_alinear_permisos_planes.sql`; `supabase/40_suscribir_y_autovalidacion.sql`) aunque en producción se
-   ejecutaron sin el 37 con todas sus verificaciones en verdadero. Una
-   instalación limpia así **no se ha probado** en Supabase. El generador tiene la opción `node scripts/generar-instalador.mjs --como-produccion`, que arma el instalador sin el 24 (desde el 28-dic-2026 trae el 37, ya ejecutado en producción; `scripts/generar-instalador.mjs:9-16`, `:35-38`; probada en PostgreSQL con `tests/instalar-como-produccion.test.mjs`); el ensayo en un proyecto vacío sigue pendiente (`LIMITACIONES_Y_PENDIENTES.md` L-56).
+   producción **no** está, a propósito (evidencia: `docs/datic/evidencias/produccion_conteos_2026-12-07.md`). Es la
+   única diferencia decidida: el **37** (rol `ce_app`) ya está en producción (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md`
+   §9, paso 4), y los demás scripts del `00`, hasta el 64, también. Para una copia fiel de producción el 24 no estorba (el
+   aviso queda apagado: `supabase/24_avisos_planes.sql`), pero **[Recomendación]** decidir antes si se quiere.
+   **Instalar sin el 24 (hallazgo I-8):** `node scripts/generar-instalador.mjs --como-produccion` arma el instalador sin el
+   24 y con el 37 (`scripts/generar-instalador.mjs:9-16`, `:35-38`); está probado en PostgreSQL con
+   `tests/instalar-como-produccion.test.mjs`. El ensayo en un proyecto vacío de Supabase sigue pendiente
+   (`LIMITACIONES_Y_PENDIENTES.md` L-56).
 5. **Datos iniciales:** el 02 carga solo los catálogos de entes y dependencias (`supabase/00_instalar_todo.sql`). Los
    datos reales vienen de la migración (sección 5), nunca del repositorio.
 
