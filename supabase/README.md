@@ -115,7 +115,7 @@ recortan el motivo quitando al principio y al final todo espacio en blanco (salt
 Unicode que quitan trim() de JavaScript y strip() de Python), no solo el espacio común: un motivo de solo saltos de línea ya
 no pasa por la API directa. Mismos mensajes, permisos y seguridad; restricción nueva en `pm_motivos` con la misma regla. Si se
 repite el 60, el 62 o el 63, se repite el 65 después. Sin las palabras que el conector rechaza. Va en el 00; detalle en
-[docs/backend/SCRIPT_65.md](../docs/backend/SCRIPT_65.md).
+[docs/backend/SCRIPT_65.md](../docs/backend/SCRIPT_65.md). Ejecutado en prueba y en producción el 29-dic-2026.
 
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 
