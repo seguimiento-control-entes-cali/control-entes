@@ -108,6 +108,8 @@ ficticios se borraron después.
 ### Pendiente
 
 - Repetir la lectura posterior en prueba con la consulta corregida: se espera `req_avisos_filas` 0 (por verificar).
+- Después del envío de prueba: confirmar que en prueba la casilla `avisos_req_activo` quedó apagada y
+  `avisos_req_copia_ci` vacío (por verificar; para enviar, la función exige la casilla activa, `index.ts:86-87`).
 - Encender los avisos (decisión aparte de Erika): ver el final de «Ejecución en producción».
 
 ## Ejecución en producción (29-dic-2026)
@@ -118,7 +120,7 @@ Claude con el «sí» de Erika. Archivos de main `e82db00`: 66 md5 `aef5a6df…`
 | Paso | Resultado |
 |---|---|
 | Lectura previa | «antes del 66», `respaldo_lote` «del 60», `columnas_config` 0, sin tabla `req_avisos`, `requerimientos` 204, `auditoria` 551, `eslabones_rotos` 0 |
-| 66 | Ejecutado sin el encabezado de comentarios (cuerpo idéntico; la huella de `respaldo_lote` `d9db29a9…`, la del 66, lo confirma): 7/7 `true` |
+| 66 | Ejecutado sin el encabezado de comentarios (el resto igual): 7/7 `true`; la huella de `respaldo_lote` es la del 66 (`d9db29a9…`) |
 | Lectura posterior | «con el 66», «del 66», `columnas_config` 4, `avisos_activo` false, `copia_ci` vacío, `req_avisos_filas` 0, `requerimientos` 204, `auditoria` 551, `eslabones_rotos` 0: no cambió datos |
 | Función `respaldo` | v11 → v12, ezbr `353597b3…` (igual a prueba), `verify_jwt` false. Volver atrás: la versión de main `1e9ad1d` (ezbr `7efb2fcf…`) |
 | Función `avisos-requerimientos` | v1 nueva, ezbr `9ffb090d…` (igual a prueba), `verify_jwt` false |
@@ -127,8 +129,8 @@ Claude con el «sí» de Erika. Archivos de main `e82db00`: 66 md5 `aef5a6df…`
 | 67 | NO instalado |
 
 Los avisos siguen **apagados**. Para encenderlos (decisión aparte de Erika): secretos `SMTP_USER` y `SMTP_PASS` en
-producción, correo del enlace de Control Interno en Configuración (`avisos_req_copia_ci`), script 67 y casilla
-`avisos_req_activo` activa.
+producción, correo del enlace de Control Interno en Configuración (`avisos_req_copia_ci`), script 67, activar la tarea
+`avisos-requerimientos` (el 67 la deja desactivada, `67:4-5` y `67:46`) y casilla `avisos_req_activo` activa.
 
 ## Pruebas
 
