@@ -17,7 +17,7 @@
   53 funciones, 43 disparadores en tablas de `public` (el de `auth.users` no entró en ese conteo) y los mismos 4 depósitos.
   Desde el 16-dic-2026, con el script 53, producción tiene 27 tablas (`docs/backend/EJECUCION_SCRIPTS_52_53.md`).
   La diferencia es la tabla `pm_avisos` (script 24, no instalado a propósito): una tabla, su política, su disparador y sus 4
-  índices. El rol `ce_app` (script 37) **no existe** en producción. El script 48 agrega el disparador
+  índices. El rol `ce_app` (script 37) existe en producción y lo usa el servidor `control-entes-backend` (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md` §9, pasos 4 y 5.2). El script 48 agrega el disparador
   `trg_profiles_activar_guard` en `profiles` (`docs/backend/SCRIPT_48.md`): el conteo de producción con ese disparador está
   **por verificar**. Que el **texto** de cada política y función sea idéntico al del repositorio también está **por verificar**
   (hallazgo AD-15).

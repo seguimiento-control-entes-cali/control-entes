@@ -27,7 +27,7 @@ Una interfaz web instalable (PWA): la **3.0** (React 18.3.1, TypeScript 5.8.3, V
 en uso y la que se entrega. La **2.6.2** (JavaScript en un solo `index.html`, supabase-js 2.45.4) está **retirada** desde el
 20-nov-2026: su dirección redirige a `/v3/` (`src/index.html`); su código sigue en `src/`.
 Servicios de **Supabase**: PostgreSQL 17.11 con RLS, Auth, Storage y 4 Edge Functions en Deno. **Backend propio** en
-Python 3.12 + FastAPI 0.168.0 + asyncpg, conectado a la 3.0 por grupos: hoy solo el grupo «lectura», en modo solo lectura (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
+Python 3.12 + FastAPI 0.168.0 + asyncpg, conectado a la 3.0 por grupos: hoy «lectura» y «requerimientos», completos (`ARQUITECTURA.md` §1-§2). Publicación en **GitHub Pages**; no se
 usa Vercel (`ARQUITECTURA.md` §1).
 
 ### 3. ¿Funciona en celular y sin internet? ¿Qué navegadores?
@@ -257,8 +257,8 @@ construir (§2.2). **No hay `docker-compose`** (§3.8).
 Un API en FastAPI que se interpondrá entre la 3.0 y la base, conectándose con un rol `ce_app` sin `BYPASSRLS` que cambia a
 `authenticated` por transacción, para que las mismas políticas y la auditoría sigan decidiendo (`ARQUITECTURA.md` §5). 
 tiene 11 módulos (identidad, auditoría, catálogos, directorio, histórico, actividad, cruces, requerimientos, sistema, cuentas y planes; `backend/openapi.json`: 75 rutas con 93 operaciones; tras la auditoría DATIC del bloque C ya trae tope de tamaño de los cuerpos, cabeceras de seguridad, `/salud/lista` y el contrato de errores publicado) y el adaptador de archivos con el token del usuario, contenedor con usuario sin privilegios
-y validación del token por JWKS. **La 3.0 ya lo usa por grupos**: hoy solo el grupo «lectura», en modo
-solo lectura, por el servidor `control-entes-backend` y el rol `ce_app` de producción (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md`
+y validación del token por JWKS. **La 3.0 ya lo usa por grupos**: hoy «lectura» y «requerimientos»,
+completos, por el servidor `control-entes-backend` y el rol `ce_app` de producción (`docs/backend/GUIA_CONEXION_PASO_A_PASO.md`
 §3 y §9); si el servidor falla, vuelve sola a Supabase (`ARQUITECTURA.md` §1). Ya se hicieron las pruebas reales
 contra `control-entes-prueba` (B-43) y la prueba de carga (B-44, pregunta 20), y corre en
 servidores propios provisionales de **Render** (Virginia, plan Starter): `control-entes-backend`, con la base de

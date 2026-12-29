@@ -76,14 +76,15 @@ prueba, y consultas de verificación, siempre con mi autorización. Las contrase
 
 «Lo pago yo, unos 7 dólares al mes por servidor, mientras DATIC decide dónde se instala. Hay dos: uno de ensayos, con la
 base de prueba y datos ficticios, y el real, `control-entes-backend`, con la base de los usuarios. La aplicación ya está
-conectada al real: hoy pasan por él solo las lecturas de directorio, histórico, auditoría, actividad, cruces y catálogos;
-lo que se guarda sigue directo a la base, y los demás grupos se encienden uno por día hábil. Si el servidor falla, la
+conectada al real: hoy pasan por él directorio, histórico, auditoría, actividad, cruces, catálogos y requerimientos,
+para leer y para guardar; planes y sistema y cuentas siguen directo a la base y se encienden uno por día hábil. Si el servidor falla, la
 aplicación vuelve sola a la base y se sigue trabajando.»
 
 > Fuente: CLAUDE.md:601 (plan Starter, 7 USD/mes, tarjeta de Erika); `docs/backend/GUIA_CONEXION_PASO_A_PASO.md:95`
 > (servicio Starter nuevo para la base real), `:101-103` y `:365` (pasar el de ensayos a gratuito: por hacer), `:344`
-> (grupo 1 `lectura:solo_lectura`); `configuracion.json:5` (`backendUrl`); GET
-> `https://control-entes-backend.onrender.com/api/v1/interruptor` el 28-dic-2026 → `{"grupos":{"lectura":"solo_lectura"}}`;
+> (tabla de grupos); `configuracion.json:5` (`backendUrl`); GET
+> `https://control-entes-backend.onrender.com/api/v1/interruptor` el 28-dic-2026, 8:06 p. m. →
+> `{"grupos":{"lectura":"completo","requerimientos":"completo"}}`;
 > `frontend/src/datos/api/interruptor.ts:4-5, 29-34` y `frontend/src/datos/api/combinar.ts:1-9` (vuelta sola a Supabase).
 
 **8. ¿Qué impide que alguien se salte las reglas de `main`?**
