@@ -249,10 +249,45 @@ if (!ANTES) {
   const r = await d.exec(TEXTO_66);
   ok(Object.values(r[r.length - 1].rows[0]).every(x => x === true), 'como producción: el 66 sale todo en true (7/7)');
   const despues = await leer();
-  eq([despues.estado, despues.respaldo_lote, Number(despues.columnas_config), despues.avisos_activo, despues.copia_ci, Number(despues.req_avisos_filas)],
-    ['con el 66', 'del 66', 4, 'false', '', 0], 'como producción: lectura posterior «con el 66», apagado y sin correo');
+  eq([despues.estado, despues.respaldo_lote, Number(despues.columnas_config), despues.avisos_activo, despues.copia_ci],
+    ['con el 66', 'del 66', 4, 'false', ''], 'como producción: lectura posterior «con el 66», apagado y sin correo');
+  // req_avisos_filas debe ser el número 0, no null: Number(null) también da 0 y escondió el error del xpath ('/row/c'
+  // sobre query_to_xml con tableforest = false, que devuelve <table><row>…; salió null en control-entes-prueba el 29-dic-2026).
+  eq(despues.req_avisos_filas, 0, 'como producción: req_avisos_filas da 0 (número, no null)');
+  // Y cuenta las filas reales: un requerimiento y un aviso ficticios (se borran después; la auditoría ya se comparó arriba)
+  await d.exec(`
+    insert into public.requerimientos (id, radicado, vigencia, ente_id, dependencia_id, asunto, fecha_radicacion, fecha_limite)
+      values ('${R1}', '2026EE006601', 2026, (select min(id) from public.entes), (select min(id) from public.dependencias),
+              'PRUEBA 66 lectura', '2026-10-01', '2026-11-06');
+    insert into public.req_avisos (requerimiento_id, tipo, fecha_limite) values ('${R1}', 'previo', '2026-11-06');`);
+  eq((await leer()).req_avisos_filas, 1, 'lectura: req_avisos_filas cuenta las filas reales (1)');
+  await d.exec(`delete from public.requerimientos where id = '${R1}'`);
+  eq((await leer()).req_avisos_filas, 0, 'lectura: req_avisos_filas vuelve a 0 (el aviso se va con su requerimiento)');
   eq([despues.requerimientos, despues.auditoria, despues.eslabones_rotos], [antes.requerimientos, antes.auditoria, antes.eslabones_rotos],
     'como producción: el 66 no cambia requerimientos ni la auditoría');
+  // Reversa (apagado) deshacer_66.sql: sin pg_cron y con una tarea simulada; no borra nada y se puede repetir
+  const DESHACER = leerConsulta('deshacer_66.sql');
+  eq(/\bdrop\b|\btruncate\b/i.test(DESHACER.replace(/--.*$/gm, '')), false, 'deshacer_66 no trae palabras que el conector rechaza');
+  await d.exec(`update public.config set avisos_req_activo = true, avisos_req_copia_ci = 'enlace.ci@cali.gov.co' where id = 1`);
+  let rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66 sin pg_cron: aviso apagado');
+  await d.exec(`create schema cron;
+    create table cron.job (jobid bigint primary key, jobname text, active boolean);
+    -- La tarea ajena va primero (jobid menor e insertada antes): así una búsqueda que no filtre por nombre la apagaría
+    insert into cron.job values (6, 'respaldo-semanal', true), (7, 'avisos-requerimientos', true);
+    create function cron.alter_job(job_id bigint, schedule text default null, command text default null, database text default null,
+      username text default null, active boolean default null) returns void language sql as
+      $$ update cron.job set active = coalesce(alter_job.active, cron.job.active) where jobid = job_id $$;`);
+  eq((await leer()).estado, 'con el 66', 'antes de deshacer con tarea: sigue «con el 66»');
+  rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66: aviso y tarea apagados');
+  eq((await d.query(`select jobname, active from cron.job order by jobid`)).rows,
+    [{ jobname: 'respaldo-semanal', active: true }, { jobname: 'avisos-requerimientos', active: false }], 'deshacer_66 solo apaga su tarea');
+  const trasDeshacer = await leer();
+  eq([trasDeshacer.estado, trasDeshacer.copia_ci, trasDeshacer.avisos_activo], ['con el 66', 'enlace.ci@cali.gov.co', 'false'],
+    'deshacer_66 conserva tabla, columnas y correo');
+  rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66 se puede repetir');
   // Un respaldo_lote desconocido: la lectura lo dice
   await d.exec(`create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
     returns text language sql stable as $$ select null::text $$`);
