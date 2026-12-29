@@ -4,7 +4,9 @@ Archivo: `supabase/63_reabrir_requerimiento.sql`. Lectura previa: `supabase/cons
 Reversa: `supabase/consultas/deshacer_63.sql`. Prueba: `tests/reabrir-requerimiento-63.test.mjs` (PGlite; con
 `CE_PROBAR_COMO=antes` comprueba que falla sin el script).
 
-Estado: en el repositorio, **sin ejecutar** en `control-entes-prueba` ni en producción.
+Estado: **ejecutado** en `control-entes-prueba` y en producción el 28-dic-2026, cada vez después de su lectura previa:
+verificación 6/6 `true` en las dos bases. En producción, después: 204 requerimientos, auditoría de 551 filas y 0 eslabones
+rotos. La 3.0 publicada desde `be6c519` trae el botón «Reabrir».
 
 ## Qué decidió Erika (27-dic-2026)
 

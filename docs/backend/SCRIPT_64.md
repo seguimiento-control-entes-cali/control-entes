@@ -3,7 +3,9 @@
 Archivo: `supabase/64_sembrar_sin_duplicar.sql`. Lectura previa: `supabase/consultas/lectura_previa_64.sql`.
 Reversa: `supabase/consultas/deshacer_64.sql`. Prueba: `tests/sembrar-sin-duplicar-64.test.mjs` (PGlite).
 
-Estado: implementado, **sin validar** por otro agente y **sin ejecutar** en Supabase (ni prueba ni producción).
+Estado: validado por otro agente y **ejecutado** en `control-entes-prueba` y en producción el 28-dic-2026, cada vez
+después de su lectura previa: verificación 5/5 `true` en las dos bases. En producción, después: 204 requerimientos,
+auditoría de 551 filas y 0 eslabones rotos.
 
 ## Qué problema resuelve (hallazgo del validador del PR #265)
 

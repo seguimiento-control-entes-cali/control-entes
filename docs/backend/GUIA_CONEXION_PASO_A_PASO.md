@@ -1,8 +1,11 @@
 # Guía paso a paso: conectar la 3.0 al servidor propio
 
 Escrita el 20-dic-2026 sobre `main` `06f353f` y validada ese día por otro agente, con correcciones
-([VALIDACION_PR_247.md](VALIDACION_PR_247.md)). Nada de lo que dice se ha ejecutado. Empieza el 26-dic-2026. Lo que no se pudo comprobar
-dice «por verificar».
+([VALIDACION_PR_247.md](VALIDACION_PR_247.md)). Lo que no se pudo comprobar dice «por verificar».
+
+**Estado (28-dic-2026):** pasos 2 a 8 hechos, adelantados frente a las fechas propuestas de la hoja de abajo. El servidor real
+`control-entes-backend` corre `be6c519` con los grupos **lectura** y **requerimientos** encendidos (`completo`); **planes** y
+**sistema y cuentas** siguen apagados (pasos 9 y 10). Lo realmente ejecutado está en la sección 9.
 
 ---
 
@@ -620,8 +623,8 @@ menos que en las tablas; cuánto menos, por medir. Ver en *Billing* lo que ya ga
 
 ## 9. Registro de la ejecución (se llena ese día)
 
-Los pasos 2 a 7.1 se copiaron del registro de la sesión de trabajo de esos días; la lectura del 28-dic es de esta tarea
-(`curl` a `/api/v1/interruptor`, `/salud` y `/salud/lista` de `control-entes-backend.onrender.com`).
+Los pasos 2 a 8 se copiaron del registro de la sesión de trabajo de esos días; las lecturas del 28-dic son `curl` a
+`/api/v1/interruptor`, `/salud` y `/salud/lista` de `control-entes-backend.onrender.com`.
 
 | Paso | Fecha y hora | Quién | Resultado real | ¿Se siguió? |
 |---|---|---|---|---|
@@ -634,7 +637,8 @@ Los pasos 2 a 7.1 se copiaron del registro de la sesión de trabajo de esos día
 | 6 | 27-dic-2026, ~8:30 p. m. | Claude | `backendUrl` en `configuracion.json` y `frontend/backends-autorizados.json` (main 25cb9dd); 3.0 publicada (ejecución #75 de «Publicar en GitHub Pages», run 52203303393): «PUBLICADO Y VERIFICADO», «Grupos encendidos: ninguno» | Sí |
 | 7 | 27-dic-2026, 9:44 p. m. | Erika (`CE_GRUPOS_API=lectura:solo_lectura`, con su «sí») | A las 9:45 p. m.: interruptor {"grupos":{"lectura":"solo_lectura"}}, `/salud` 25cb9dd, base ok, sin sesión 401. Erika recorrió con su cuenta Centro de mando, Directorio, Histórico, Cruces, Actividad, Auditoría y Salud del sistema sin errores de perfil ni de rol; el registro de Render mostró `GET /api/v1/historico/radicados` con rol admin, 304, 81-177 ms. 28-dic, 07:58 UTC (2:58 a. m. de Colombia): interruptor igual, `/salud` 7cb9b6f, `/salud/lista` base ok | Sí |
 | 7.1 | 27-dic-2026, 10:40-11:11 p. m. | Erika en el SQL Editor y en el panel de Render; Claude publica | Fuera de la rutina de grupos, con el grupo «lectura» encendido: script 62 en `control-entes-prueba` (lectura previa como se esperaba, 6/6 true, mismos conteos) y en producción (verificación vista en true; la lectura previa no se hizo porque se pegó el 62 en su lugar; la lectura posterior mostró «con el 62», 204 requerimientos, 0 corregidos y 0 eslabones rotos: no cambió datos). Manual Deploy de `control-entes-backend` desde 7cb9b6f (`/salud` 7cb9b6f, base ok, interruptor {"grupos":{"lectura":"solo_lectura"}}, sin sesión 401) y 3.0 publicada desde 7cb9b6f (ejecución #76, run 52222231158, «PUBLICADO Y VERIFICADO») | Sí |
-| 8 | | | | |
+| 7.2 | 28-dic-2026 | Por verificar en el registro de la sesión (quién pegó cada script) | Fuera de la rutina de grupos: scripts 63 (reabrir requerimiento) y 64 (la siembra no repite lo registrado a mano) en `control-entes-prueba` y en producción, cada uno con su lectura previa: 63 → 6/6 true y 64 → 5/5 true en las dos bases. Producción después: 204 requerimientos, auditoría 551 filas, 0 eslabones rotos. Servidor real y 3.0 publicados desde be6c519 (la 3.0 trae «Reabrir») | Sí |
+| 8 | 28-dic-2026 | `CE_GRUPOS_API=lectura:completo,requerimientos:completo` (quién la escribió y a qué hora: por verificar en el registro de la sesión) | El registro de Render mostró `GET /api/v1/requerimientos` con rol admin, 200, 50-108 ms. Lectura de esta tarea, 29-dic 01:06 UTC (28-dic, 8:06 p. m. de Colombia): interruptor {"grupos":{"lectura":"completo","requerimientos":"completo"}}, `/salud` commit be6c519, `/salud/lista` {"estado":"lista","base":"ok"}. Planes y sistema y cuentas siguen apagados. Por verificar: el primer cierre real con PDF por el servidor | Sí |
 | 9 | | | | |
 | 10 | | | | |
 | 11 | | | | |
