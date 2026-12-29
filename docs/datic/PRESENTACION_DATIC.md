@@ -113,7 +113,7 @@
 - **Servicios en la nube:** Supabase (base, autenticación, archivos y funciones; región Este de EE. UU.); GitHub (código,
   pruebas, publicación en Pages y copia externa cifrada); **Render**, región Virginia (EE. UU., la misma de Supabase), plan
   Starter: `control-entes-backend` (`https://control-entes-backend.onrender.com`), el que usa la 3.0, con la base de
-  producción; hoy solo el grupo «lectura» encendido, en modo solo lectura, y los demás uno por día hábil; y
+  producción; hoy encendidos los grupos «lectura» y «requerimientos», y los demás uno por día hábil; y
   `control-entes-backend-prueba`, de ensayos, con la base de prueba y datos ficticios. Si el servidor falla, la 3.0 vuelve
   sola a Supabase. Es **provisional** hasta que DATIC decida si queda ahí o pasa a servidores de la
   Alcaldía (`ARQUITECTURA.md` §1).

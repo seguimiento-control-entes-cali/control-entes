@@ -1,6 +1,6 @@
 # Gobierno y operación · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Marco de gobierno y operación: activos, continuidad,
+Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Marco de gobierno y operación: activos, continuidad,
 cambios, cuentas, registros y uso de inteligencia artificial.
 
 ## 1. Inventario de activos de información
@@ -16,7 +16,8 @@ Clasificación según la Ley 1712 de 2014.
 | Cuentas y factores MFA                 | Supabase Auth                                                                        | Pública clasificada         | Super administrador                 |
 | Repositorio de código                  | GitHub (organización `seguimiento-control-entes-cali`), sin datos reales ni secretos | Interna                     | Oficina                             |
 | Secretos                               | Vault, funciones y GitHub                                                            | Reservada                   | Oficina                             |
-| Backend en preproducción               | Render (`control-entes-backend-prueba`), base de prueba                              | Pública (datos ficticios)   | Oficina                             |
+| Backend real                           | Render (`control-entes-backend`), base de producción por el rol `ce_app`              | Pública clasificada         | Oficina                             |
+| Backend de ensayos                     | Render (`control-entes-backend-prueba`), base de prueba                              | Pública (datos ficticios)   | Oficina                             |
 
 ## 2. Continuidad y recuperación
 

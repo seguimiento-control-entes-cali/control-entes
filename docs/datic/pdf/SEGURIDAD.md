@@ -4,7 +4,7 @@ Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Cubre auten
 archivos, secretos, auditoría, ataques comunes, dependencias, y Ley 1581 de 2012.
 
 **Cómo se verificó la base:** se instaló `supabase/00_instalar_todo.sql` en un PostgreSQL real (PGlite) y se consultaron
-sus catálogos: 28 tablas en `public` con RLS activo, 75 políticas (62 de tablas y 13 de archivos), 4 depósitos y 54
+sus catálogos: 29 tablas en `public` con RLS activo, 76 políticas (63 de tablas y 13 de archivos), 4 depósitos y 58
 disparadores en `public` más 1 sobre `auth.users`. Producción tiene todas menos `pm_avisos` (a propósito) y, desde que la 3.0
 se conectó al backend, el rol `ce_app` (su contraseña vive solo en el entorno del servidor `control-entes-backend`).
 
@@ -148,7 +148,7 @@ entre al repositorio.
 
 `audit_log` guarda tabla, registro, acción, usuario (lo pone el servidor), hora, fila completa y cambios «de → a». Cada
 eslabón incluye la huella SHA-256 del anterior; un candado serializa las escrituras. Disparadores impiden `UPDATE`, `DELETE`
-y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción: 515 filas y 0
+y `TRUNCATE`; `verificar_cadena_auditoria()` recorre la cadena y señala el primer eslabón roto. En producción, al 27-dic-2026: 551 filas y 0
 eslabones rotos.
 
 ### 6.2 Qué se audita
