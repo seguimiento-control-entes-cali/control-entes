@@ -56,8 +56,8 @@ Huella = md5 del código sin comentarios ni espacios (como el 58 y el 64):
 | `corregir_requerimiento(…8 argumentos)` | `c62663e4f76f44162b0090194318dee4` | `015767e5e14c0c352a622f25b5079042` |
 | `reabrir_requerimiento(uuid,text)` | `2f679fb3e54a98ba66d9e2848281938e` | `cd1761760d00fcd2a7f1dfda5ec8510a` |
 
-Calculadas en PGlite con el instalador 00. Que en Supabase den lo mismo: por verificar con la lectura previa (debe decir
-«antes del 65»).
+Calculadas en PGlite con el instalador 00. En Supabase coincidieron: en `control-entes-prueba` la lectura previa dijo
+«antes del 65» y después «con el 65»; en producción la lectura posterior dijo «con el 65» (la previa no quedó registrada).
 
 - Si una función existe y no es ninguna de las dos versiones, o no tiene la seguridad o el `search_path` esperados, el 65 se
   detiene sin cambiar nada. Una sola transacción; se puede repetir.
@@ -87,7 +87,7 @@ Los pegó Erika en Edge, en el SQL Editor (el conector de Supabase estaba en otr
 | Base | Cuándo | Lectura previa | 65 | Lectura después |
 |---|---|---|---|---|
 | `control-entes-prueba` (znyodmfsuqegjhaknggt) | 29-dic-2026, 12:10-12:14 a. m. | «antes del 65», funciones del 60/62/63, `motivos_sin_texto` 0, `restriccion_motivos` false, auditoría 1776, 0 eslabones rotos | 7/7 `true` | «con el 65», las cinco «del 65», 0, `true`, 1776, 0 |
-| producción `control-entes` (xnerfqmjgunqddpwpoep) | ejecutado antes de las 12:55 a. m. del 29-dic-2026 (hora exacta no registrada) | no quedó captura | no quedó captura de las 7 columnas | 12:55-12:56 a. m.: «con el 65», cierre/anotar/eliminar/corregir/reabrir «del 65», `seguridad` con `search_path=""`, dueño postgres y permisos authenticated/postgres/service_role, `motivos_sin_texto` 0, `restriccion_motivos` `true`, auditoría 551, 0 eslabones rotos |
+| producción `control-entes` (xnerfqmjgunqddpwpoep) | ejecutado antes de las 12:55 a. m. del 29-dic-2026 (hora exacta no registrada) | no quedó captura | no quedó captura de las 7 columnas | 12:55-12:56 a. m.: «con el 65», cierre/anotar/eliminar/corregir/reabrir «del 65», `seguridad`: solo se alcanza a leer el comienzo, el de `anotar` (sd, `search_path=""`, dueño postgres, authenticated/postgres/service_role); las otras cuatro funciones, por verificar; `motivos_sin_texto` 0, `restriccion_motivos` `true`, auditoría 551, 0 eslabones rotos |
 
 En producción la pestaña del SQL Editor se cerró antes de guardar la captura del 65. La lectura posterior confirma que
 quedó instalado y que no cambió datos: la auditoría sigue en 551 filas, igual que tras el 63 y el 64 (28-dic-2026), y la
