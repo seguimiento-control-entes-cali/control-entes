@@ -111,6 +111,7 @@ ERRORES_DE_LA_RUTA: Final[Mapping[str, frozenset[int]]] = {
     "POST /api/v1/sistema/errores": frozenset(),
     "POST /api/v1/sistema/resumen/prueba": _FUNCIONES | {429},
     "GET /api/v1/sistema/avisos/vista-previa": _FUNCIONES,
+    "GET /api/v1/sistema/avisos-requerimientos/vista-previa": _FUNCIONES,  # script 66
     "GET /api/v1/sistema/respaldos": frozenset(),
     "POST /api/v1/sistema/respaldos": _FUNCIONES | {429},
     "GET /api/v1/sistema/respaldos/{nombre}/enlace": frozenset({404}),

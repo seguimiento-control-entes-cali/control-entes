@@ -21,7 +21,7 @@ from typing import Any, Final
 from urllib.parse import urlsplit
 
 _NO_REENVIAR: Final = {"host", "connection", "content-length", "transfer-encoding", "accept-encoding"}
-_FUNCIONES: Final = {"gestion-cuentas", "respaldo", "resumen-semanal", "avisos-planes"}
+_FUNCIONES: Final = {"gestion-cuentas", "respaldo", "resumen-semanal", "avisos-planes", "avisos-requerimientos"}
 
 
 def claims_de(cabecera: str) -> dict[str, Any]:
@@ -51,6 +51,19 @@ def doble_de_funciones(nombre: str, cuerpo: dict[str, Any], es_admin: bool) -> t
             "dia_habil": True,
             "activo": False,
             "copia": "",
+            "dependencias": [],
+            "sin_dependencia": 0,
+        }
+    if nombre == "avisos-requerimientos":
+        return 200, {
+            "ok": True,
+            "vista_previa": True,
+            "hoy": "2026-12-07",
+            "dia_habil": True,
+            "activo": False,
+            "copia_ci": "",
+            "copia_ci_requerimientos": 0,
+            "administradores": [],
             "dependencias": [],
             "sin_dependencia": 0,
         }

@@ -11464,11 +11464,26 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
           "429": {
             "$ref": "#/components/responses/DemasiadasSolicitudes"
           },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
           "503": {
             "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
           }
         },
         "security": [

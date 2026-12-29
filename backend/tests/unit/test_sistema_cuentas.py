@@ -35,6 +35,7 @@ from control_entes.modules.cuentas.dominio.modelos import (
 from control_entes.modules.sistema.api import rutas as rutas_sistema
 from control_entes.modules.sistema.dominio.modelos import (
     MENSAJE_COPIA,
+    MENSAJE_COPIA_CI,
     MENSAJE_DIAS,
     MENSAJE_FIRMANTE_CARGO,
     MENSAJE_FIRMANTE_LARGO,
@@ -49,6 +50,7 @@ from control_entes.modules.sistema.dominio.modelos import (
     respaldo_creado,
     resultado_resumen,
     vista_previa_de,
+    vista_previa_requerimientos_de,
 )
 from tests.ayudas import PerfilesSimulados, RegistroDescargasFalso, VerificadorSimulado, cabecera, token_de
 from tests.ayudas_funciones import RESPUESTAS_SIMULADAS, FuncionesSimuladas
@@ -84,6 +86,31 @@ def test_copia_de_avisos_vacia_o_cali(copia: str, limpia: str | None, error: str
     assert encontrado == error
     if error is None:
         assert cambios.avisos_copia_correo == limpia
+
+
+@pytest.mark.parametrize(
+    ("copia", "limpia", "error"),
+    [
+        ("", "", None),
+        ("  Enlace.CI@Cali.gov.co ", "enlace.ci@cali.gov.co", None),
+        ("persona@gmail.com", None, MENSAJE_COPIA_CI),
+        ("persona@cali.gov.co.evil.com", None, MENSAJE_COPIA_CI),
+        ("a@cali.gov.co,b@cali.gov.co", None, MENSAJE_COPIA_CI),
+    ],
+)
+def test_copia_de_control_interno_vacia_o_cali(copia: str, limpia: str | None, error: str | None) -> None:
+    """Script 66: el correo del enlace de Control Interno es vacío (sin copia) o uno solo @cali.gov.co."""
+    cambios, encontrado = limpiar_cambios(CambiosConfiguracion(avisos_req_copia_ci=copia))
+    assert encontrado == error
+    if error is None:
+        assert cambios.avisos_req_copia_ci == limpia
+
+
+def test_casilla_del_aviso_de_requerimientos_es_un_cambio() -> None:
+    cambios, error = limpiar_cambios(CambiosConfiguracion(avisos_req_activo=True))
+    assert error is None
+    assert cambios == CambiosConfiguracion(avisos_req_activo=True)
+    assert not CambiosConfiguracion(avisos_req_activo=False).vacio()
 
 
 def test_correo_disciplinario_sin_espacios_y_lo_demas_igual() -> None:
@@ -166,6 +193,21 @@ def test_vista_previa_exige_la_forma_de_la_funcion() -> None:
     assert vista_previa_de({**buena, "dependencias": ["texto"]}) is None
 
 
+def test_vista_previa_de_requerimientos_exige_la_forma_de_la_funcion() -> None:
+    buena = dict(RESPUESTAS_SIMULADAS["avisos-requerimientos"])
+    buena["dependencias"] = [{"dependencia": "Ficticia", "previo": 2, "vencido": 1, "correo": "t@cali.gov.co"}]
+    buena["administradores"] = ["admin.ficticio@cali.gov.co"]
+    vista = vista_previa_requerimientos_de(buena)
+    assert vista is not None
+    assert (vista.dependencias[0].previo, vista.dependencias[0].vencido) == (2, 1)
+    assert vista.administradores == ["admin.ficticio@cali.gov.co"]
+    assert vista_previa_requerimientos_de({**buena, "copia_ci": None}) is None
+    assert vista_previa_requerimientos_de({**buena, "administradores": [3]}) is None
+    assert vista_previa_requerimientos_de({**buena, "copia_ci_requerimientos": True}) is None
+    assert vista_previa_requerimientos_de({**buena, "dependencias": [{"dependencia": "X"}]}) is None
+    assert vista_previa_requerimientos_de(dict(RESPUESTAS_SIMULADAS["avisos-planes"])) is None
+
+
 # --- Reglas del dominio de cuentas -------------------------------------------------------------------------------
 
 
@@ -240,12 +282,16 @@ def test_proxys_llevan_el_token_de_la_peticion_y_el_cuerpo_de_la_3_0(entorno: _E
     r = cliente.get(f"{SISTEMA}/avisos/vista-previa", headers=admin)
     assert r.status_code == 200
     assert r.json()["hoy"] == "2026-12-07"
+    r = cliente.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=admin)
+    assert r.status_code == 200
+    assert r.json()["copia_ci"] == ""
     r = cliente.post(f"{SISTEMA}/respaldos", headers=admin)
     assert (r.status_code, r.json()) == (200, {"registros": 10, "kb": 1})
     llamadas = entorno.funciones.llamadas
     assert [(n, c) for n, c, _ in llamadas] == [
         ("resumen-semanal", {"prueba": True}),
         ("avisos-planes", {"vista_previa": True}),
+        ("avisos-requerimientos", {"vista_previa": True}),
         ("respaldo", {}),
     ]
     assert all(t == entorno.tokens[Rol.ADMIN] for _, _, t in llamadas)
@@ -256,6 +302,7 @@ def test_proxys_rechazan_otros_roles_sin_llamar_a_la_funcion(rol: Rol, entorno: 
     for metodo, ruta, cuerpo in [
         ("POST", f"{SISTEMA}/resumen/prueba", None),
         ("GET", f"{SISTEMA}/avisos/vista-previa", None),
+        ("GET", f"{SISTEMA}/avisos-requerimientos/vista-previa", None),
         ("POST", f"{SISTEMA}/respaldos", None),
         ("POST", f"{CUENTAS}/acciones", {"accion": "enlace_clave", "correo": "persona.ficticia@cali.gov.co"}),
         ("POST", f"{CUENTAS}/{ID}/clave-temporal", None),
@@ -322,6 +369,8 @@ def test_vista_previa_con_otra_forma_es_504() -> None:
     e, gen = _con({"ok": True, "vista_previa": True})
     for c in gen:
         r = c.get(f"{SISTEMA}/avisos/vista-previa", headers=e.h(Rol.ADMIN))
+        assert r.status_code == 504
+        r = c.get(f"{SISTEMA}/avisos-requerimientos/vista-previa", headers=e.h(Rol.ADMIN))
         assert r.status_code == 504
 
 
@@ -398,6 +447,7 @@ def test_funciones_apagadas_por_defecto_503() -> None:
         for metodo, ruta in [
             ("POST", f"{SISTEMA}/resumen/prueba"),
             ("GET", f"{SISTEMA}/avisos/vista-previa"),
+            ("GET", f"{SISTEMA}/avisos-requerimientos/vista-previa"),
             ("POST", f"{SISTEMA}/respaldos"),
             ("POST", f"{CUENTAS}/{ID}/clave-temporal"),
         ]:

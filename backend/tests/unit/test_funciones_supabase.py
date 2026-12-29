@@ -93,7 +93,7 @@ def test_la_paridad_se_genero_con_el_adaptador_y_la_version_que_usa_hoy_la_3_0()
     paquete = json.loads((RAIZ_REPOSITORIO / "frontend" / "package.json").read_text(encoding="utf-8"))
     assert paquete["dependencies"]["@supabase/supabase-js"] == PARIDAD["supabase_js"] == "2.118.0"
     assert PARIDAD["functions_js"] == "2.118.0"
-    assert len(PARIDAD["casos"]) == 14
+    assert len(PARIDAD["casos"]) == 15
 
 
 def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
@@ -107,6 +107,7 @@ def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
         "resumen_error_de_correo": sistema.probar_resumen,
         "resumen_faltan_secretos": sistema.probar_resumen,
         "avisos_vista_previa": sistema.vista_previa_avisos,
+        "avisos_requerimientos_vista_previa": sistema.vista_previa_avisos_requerimientos,
         "respaldo_ok": sistema.crear_respaldo,
         "respaldo_sin_aal2": sistema.crear_respaldo,
         "cuentas_invitar": lambda: cuentas.gestionar(
@@ -160,6 +161,20 @@ def _como_3_0(nombre_caso: str, valor: Any) -> Any:
             "sin_dependencia": valor.sin_dependencia,
             "dependencias": [
                 {"dependencia": d.dependencia, "previo": d.previo, "atraso": d.atraso, "correo": d.correo}
+                for d in valor.dependencias
+            ],
+        }
+    if nombre_caso == "avisos_requerimientos_vista_previa":
+        return {
+            "hoy": valor.hoy,
+            "dia_habil": valor.dia_habil,
+            "activo": valor.activo,
+            "copia_ci": valor.copia_ci,
+            "copia_ci_requerimientos": valor.copia_ci_requerimientos,
+            "administradores": valor.administradores,
+            "sin_dependencia": valor.sin_dependencia,
+            "dependencias": [
+                {"dependencia": d.dependencia, "previo": d.previo, "vencido": d.vencido, "correo": d.correo}
                 for d in valor.dependencias
             ],
         }
@@ -217,7 +232,8 @@ def test_el_backend_da_el_mismo_resultado_que_la_3_0(caso: dict[str, Any]) -> No
     if "error" in esperado:
         assert obtenido.get("error") == esperado["error"], obtenido
         return
-    if caso["nombre"] == "avisos_vista_previa":  # la 3.0 pasa el objeto entero; el backend solo el contrato
+    if caso["nombre"] in ("avisos_vista_previa", "avisos_requerimientos_vista_previa"):
+        # la 3.0 pasa el objeto entero; el backend solo el contrato
         contrato = {k: v for k, v in esperado["ok"].items() if k not in ("ok", "vista_previa")}
         contrato["dependencias"] = [{k: v for k, v in d.items() if k != "activa"} for d in contrato["dependencias"]]
         assert _como_3_0(caso["nombre"], obtenido["ok"]) == contrato
@@ -291,7 +307,7 @@ def test_una_respuesta_correcta_se_devuelve_tal_cual() -> None:
 # --- 2b. Falla cerrada y registro sin token ---------------------------------------------------------------------------
 
 
-def test_solo_llama_a_las_cuatro_funciones_del_repositorio() -> None:
+def test_solo_llama_a_las_cinco_funciones_del_repositorio() -> None:
     assert {p.name for p in (RAIZ_REPOSITORIO / "supabase" / "functions").iterdir() if p.is_dir()} == set(
         FUNCIONES_PERMITIDAS
     )
@@ -316,6 +332,7 @@ def test_cada_funcion_tiene_su_tope_de_tiempo() -> None:
         ("gestion-cuentas", 30.0),
         ("resumen-semanal", 60.0),
         ("avisos-planes", 30.0),
+        ("avisos-requerimientos", 30.0),
         ("respaldo", 120.0),
     ):
         funciones, transporte = _funciones(RespuestaHttp(200, b"{}"))

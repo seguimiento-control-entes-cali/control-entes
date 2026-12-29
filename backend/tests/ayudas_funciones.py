@@ -32,7 +32,8 @@ class TransporteFuncionesFalso:
 
 
 # Respuestas con la forma de cada función (resumen-semanal/index.ts:275; avisos-planes/index.ts:105-106;
-# respaldo/index.ts:155; gestion-cuentas/index.ts:259 y :290-294).
+# avisos-requerimientos/index.ts (vista previa, script 66); respaldo/index.ts:155;
+# gestion-cuentas/index.ts:259 y :290-294).
 RESPUESTAS_SIMULADAS: dict[str, dict[str, Any]] = {
     "resumen-semanal": {"ok": True, "prueba": True, "enviados": 1, "sinCorreo": [], "errores": []},
     "avisos-planes": {
@@ -42,6 +43,18 @@ RESPUESTAS_SIMULADAS: dict[str, dict[str, Any]] = {
         "dia_habil": True,
         "activo": False,
         "copia": "",
+        "dependencias": [],
+        "sin_dependencia": 0,
+    },
+    "avisos-requerimientos": {
+        "ok": True,
+        "vista_previa": True,
+        "hoy": "2026-12-07",
+        "dia_habil": True,
+        "activo": False,
+        "copia_ci": "",
+        "copia_ci_requerimientos": 0,
+        "administradores": [],
         "dependencias": [],
         "sin_dependencia": 0,
     },
