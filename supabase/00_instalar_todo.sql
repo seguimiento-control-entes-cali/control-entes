@@ -10570,7 +10570,7 @@ begin
     end if;
   end loop;
   if to_regclass('public.pm_motivos') is not null
-     and exists (select 1 from pg_constraint where conrelid = 'public.pm_motivos'::regclass
+     and exists (select 1 from pg_constraint where conrelid = to_regclass('public.pm_motivos')
                    and conname = 'pm_motivos_motivo_con_texto'
                    and position('u205f' in pg_get_constraintdef(oid)) = 0) then
     raise exception 'Ya existe una restricción pm_motivos_motivo_con_texto que no es la de este script. No se cambió nada.';
@@ -10839,7 +10839,7 @@ declare
   v_malas int;
 begin
   if to_regclass('public.pm_motivos') is not null
-     and not exists (select 1 from pg_constraint where conrelid = 'public.pm_motivos'::regclass
+     and not exists (select 1 from pg_constraint where conrelid = to_regclass('public.pm_motivos')
                        and conname = 'pm_motivos_motivo_con_texto') then
     select count(*) into v_malas from public.pm_motivos
      where length(pg_catalog.regexp_replace(motivo,

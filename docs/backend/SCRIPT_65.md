@@ -80,12 +80,12 @@ letra, con sus permisos; conserva la restricción nueva de `pm_motivos`. Lectura
 
 ## Pruebas
 
-`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/motivos-sin-blancos-65.test.mjs`: 141 verificaciones,
+`CE_PGLITE=<carpeta con node_modules/@electric-sql/pglite> node tests/motivos-sin-blancos-65.test.mjs`: 142 verificaciones,
 como producción (sin 24 ni 37) y con el 00 completo. Motivos de solo saltos de línea, de solo tabuladores, una mezcla con
 espacios Unicode y «abc» rodeado de saltos: rechazados en las cinco entradas con el mensaje de hoy; un motivo válido con
 espacios alrededor se acepta y se guarda recortado; 995 caracteres con 20 saltos alrededor se aceptan; `pm_motivos` rechaza un
 motivo de solo saltos; la regla coincide con `trim()` de JavaScript carácter por carácter; permisos y seguridad iguales;
-repetición, protección, reversa letra por letra (md5 del código), instalación parcial y fila vieja (`not valid`).
+repetición, protección, reversa letra por letra (md5 del código), instalación parcial (sin el 63 y sin el 60) y fila vieja (`not valid`).
 
 `CE_PROBAR_COMO=antes` (sin el 65) **falla** en la primera expectativa. Mutaciones (revertir una sola de las cinco funciones o
 quitar la restricción nueva después del 65): las 6 detectadas.

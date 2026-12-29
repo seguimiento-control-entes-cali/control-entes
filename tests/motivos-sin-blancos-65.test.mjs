@@ -265,6 +265,16 @@ if (ANTES) {
   eq((await ejecutarYVerificar(d, LECTURA)).estado, 'FALTA EL 60, 62 O 63', 'la lectura previa avisa que falta un script');
   await d.close();
 }
+{
+  // Sin el 60 (no existe pm_motivos): el 65 no falla, salta lo del 60 y corrige corregir y reabrir
+  const d = await abrirPglite('script 65');
+  await d.exec(DEFECTO_SUPABASE);
+  await d.exec(instaladorSin(['24', '37', '60', '65']));
+  const v = await ejecutarYVerificar(d, TEXTO_65);
+  eq([v.cierre_plan, v.anotar_motivo, v.eliminar_con_motivo, v.corregir_requerimiento, v.reabrir_requerimiento, v.restriccion_motivos],
+    [false, false, false, true, true, false], 'sin el 60, el 65 salta lo del 60 sin error');
+  await d.close();
+}
 
 /* ---- 4. Una fila vieja sin texto en pm_motivos: la restricción entra «not valid» y no toca la fila ---- */
 {
