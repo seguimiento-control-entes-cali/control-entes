@@ -23,8 +23,9 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 
 - **Qué es:** un programa que se pone entre la aplicación y la base de datos y aplica reglas.
 - **Analogía:** el funcionario de la ventanilla que recibe la solicitud, revisa que esté completa y la lleva al archivo.
-- **Frase para decir:** «Hoy la aplicación habla directo con la base, protegida por los permisos de la base. Estamos
-  construyendo un backend propio en Python; todavía no está conectado y se conectará por partes, con vuelta atrás.»
+- **Frase para decir:** «Hoy la aplicación habla directo con la base, protegida por los permisos de la base. Tenemos
+  un backend propio en Python, en nuestro servidor de Render. Se conecta por partes: hoy ya pasan por él la lectura y los
+  requerimientos; faltan planes y sistema y cuentas. Si el servidor falla, la aplicación vuelve sola a la base.»
 
 ### React
 
@@ -97,7 +98,7 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 
 - **Qué es:** cada tabla guarda un tipo de información (requerimientos, planes, auditoría…).
 - **Analogía:** cada tabla es un libro de registro distinto.
-- **Frase para decir:** «Los scripts crean 27 tablas. Producción tiene 26 porque la tabla de avisos diarios de planes no
+- **Frase para decir:** «Los scripts crean 29 tablas. Producción tiene 28 porque la tabla de avisos diarios de planes no
   se instaló a propósito: esos avisos esperan el correo institucional.»
 
 ### Storage o depósitos de archivos
@@ -138,7 +139,7 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Frase para decir:** «Las claves que usan las tareas programadas están en la bóveda de Supabase, no en el código.»
 
 <sub>Fuentes: `docs/datic/ARQUITECTURA.md` §2.3 (PostgreSQL 17.11, plan gratuito); `docs/datic/evidencias/produccion_conteos_2026-12-07.md`
-(26 tablas en producción, 27 en el repositorio, falta `pm_avisos`); `docs/datic/SEGURIDAD.md` §4.1 (4 depósitos), §4.4
+(entonces 26 tablas en producción y 27 en el repositorio; hoy 28 y 29: `supabase/huella_esquema.json`; falta `pm_avisos`); `docs/datic/SEGURIDAD.md` §4.1 (4 depósitos), §4.4
 (enlaces de 300 y 120 segundos), §4.3 (S-1), §5 (bóveda); `docs/datic/FUNCIONALIDADES.md` §6.1 y §6.2 (funciones y tareas);
 `docs/datic/INSTALACION_Y_MIGRACION.md` §6 (copia diaria 11:00 p. m.).</sub>
 
@@ -191,7 +192,7 @@ Las fuentes van al final de cada grupo, en letra pequeña. Si le piden más deta
 - **Ahora sí puede decir «solo por invitación»:** el 7-dic-2026 se cerró el registro público en prueba y producción; un
   intento de registro lo rechaza el servidor (falla S-2, cerrada de raíz).
 
-<sub>Fuentes: `docs/datic/SEGURIDAD.md` §2.1 (cinco roles), §3 (RLS en las 27 tablas; ninguna política para `anon`), §9.3
+<sub>Fuentes: `docs/datic/SEGURIDAD.md` §2.1 (cinco roles), §3 (RLS en todas las tablas, hoy 29; ninguna política para `anon`), §9.3
 (funciones `security definer`), §1.1 (sin directorio activo), §1.6 (S-2 y cierre del registro público), §4.3 (S-1);
 `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-01, L-02 y L-07 (11 funciones para `anon`, `org_oficial`);
 `docs/datic/INSTALACION_Y_MIGRACION.md` §8, punto 9.</sub>
@@ -344,7 +345,7 @@ si no, aviso «Copia guardada SIN cifrar»).</sub>
 - **Analogía:** el inventario del edificio que se compara con los planos.
 - **Frase para decir:** «Tenemos una huella del esquema que detecta si la base y los scripts dejan de coincidir.»
 
-<sub>Fuentes: `docs/datic/ARQUITECTURA.md` §3 (scripts 01-44 e instalador 00 generado); `docs/datic/DOCUMENTO_DATIC.md` §7
+<sub>Fuentes: `docs/datic/ARQUITECTURA.md` §3 (61 scripts 01-64 e instalador 00 generado); `docs/datic/DOCUMENTO_DATIC.md` §7
 (idempotentes, huella del esquema); CLAUDE.md, «Seguridad», regla de Supabase (primero prueba, luego producción).</sub>
 
 ---
@@ -424,8 +425,9 @@ si no, aviso «Copia guardada SIN cifrar»).</sub>
 - **Qué es:** Python es un lenguaje de programación muy usado; FastAPI es una herramienta de Python para construir
   servicios web.
 - **Analogía:** Python es el idioma; FastAPI es el formato de oficio para escribir en ese idioma.
-- **Frase para decir:** «El backend está en Python 3.12 con FastAPI. Hoy tiene siete módulos: identidad, auditoría,
-  catálogos, directorio, histórico, actividad y cruces. Faltan archivo, requerimientos, planes y sistema y cuentas.»
+- **Frase para decir:** «El backend está en Python 3.12 con FastAPI. Tiene once módulos: identidad, auditoría,
+  catálogos, directorio, histórico, actividad, cruces, requerimientos, planes, sistema y cuentas; 75 rutas con 93
+  operaciones.»
 
 ### Vite, ESLint y Prettier
 
@@ -521,7 +523,8 @@ del backend: `docs/datic/LIMITACIONES_Y_PENDIENTES.md` L-13 y `docs/datic/VALIDA
 
 - **Qué es:** encender el backend en paralelo para comparar sus respuestas, sin que el usuario lo note.
 - **Analogía:** un funcionario nuevo que hace el mismo trámite en paralelo para comparar, sin firmar nada.
-- **Frase para decir:** «Antes de conectar el backend, lo pondremos en sombra: solo lectura, para comparar.»
+- **Frase para decir:** «No lo pusimos en sombra: antes de conectarlo comparamos automáticamente sus respuestas con las
+  de la base, en la base de prueba, y después lo encendimos por partes, el primer día solo en lectura.»
 
 <sub>Fuentes: `docs/datic/DOCUMENTO_DATIC.md` §6 (roles y reglas), §11.1 (modo sombra); `docs/datic/REGISTRO_AGENTES.md`,
 «Cifra» (270 agentes al 17-dic-2026: 95, 117 y 58; cifra mínima).</sub>
