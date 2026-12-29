@@ -11,7 +11,7 @@
                                                        AD-50). Escribe build/instalar_como_produccion.sql (build/ no se
                                                        sube al repositorio) y nunca toca el 00. Trae todos los demás
                                                        scripts del repositorio, también los que aún no se hayan ejecutado
-                                                       en producción (al 28-dic-2026 ninguno: el 63 y el 64 ya se
+                                                       en producción (al 28-dic-2026: el 65; el 63 y el 64 ya se
                                                        ejecutaron); para igualarla en otra fecha, compare antes. El 37
                                                        (rol ce_app) va desde el 27-dic-2026, cuando se ejecutó en producción.
 
@@ -34,15 +34,15 @@ const DIR = path.join(RAIZ, 'supabase');
 const SALIDA = path.join(DIR, '00_instalar_todo.sql');
 export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault', '57': 'completa datos de una base en uso', '67': 'programa tareas' };
 /* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2).
-   Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (al 28-dic-2026, nada) NO va aquí.
+   Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (al 28-dic-2026, el 65) NO va aquí.
    El 37 (rol ce_app) salió de esta lista: se ejecutó en producción el 27-dic-2026 (docs/backend/GUIA_CONEXION_PASO_A_PASO.md §9, paso 4). */
 export const SIN_INSTALAR_EN_PRODUCCION = { '24': 'avisos diarios de planes: tabla pm_avisos' };
 const SALIDA_PRODUCCION = path.join(RAIZ, 'build', 'instalar_como_produccion.sql');
-/* Las 29 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
+/* Las 30 tablas de la app (las mismas de la copia de seguridad) para la verificación final */
 const TABLAS = ['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log', 'notificaciones',
   'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual', 'cruce_revision', 'cuentas_eventos',
   'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados', 'pm_prorrogas', 'archivo_documentos',
-  'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
+  'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos', 'req_avisos', 'eventos_sistema', 'audit_log', 'pm_restauraciones'];
 
 /* tambienSin: números que quien llama instala aparte, después (lo usa el robot E2E con el 37, en el orden en que quedó producción). */
 export function generar({ comoProduccion = false, tambienSin = [] } = {}) {

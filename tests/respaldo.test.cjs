@@ -96,9 +96,7 @@ const V3 = {
   const enGen = [...gen.slice(gen.indexOf('const TABLAS'), gen.indexOf('];', gen.indexOf('const TABLAS'))).matchAll(/'(\w+)'/g)].map(m => m[1]);
   // AD-43: TODA tabla de la base (huella_esquema.json, calculada de los scripts) está en la copia o en esta lista de
   // exclusiones con su razón. Una tabla nueva sin ninguna de las dos hace fallar esta prueba.
-  const EXCLUIDAS = { // tabla: 'razón' (pm_motivos del 60 entra en la copia con el mismo 60)
-    req_avisos: 'bitácora de avisos de vencimiento enviados (script 66): cada fila queda en audit_log; perderla solo repetiría un aviso'
-  };
+  const EXCLUIDAS = {}; // tabla: 'razón' (hoy ninguna: pm_motivos entra en la copia con el 60 y req_avisos con el 66)
   const huella = JSON.parse(fs.readFileSync(path.join(DIR, 'huella_esquema.json'), 'utf8'));
   const deLaBase = huella.tablas.map(t => t.tabla);
   const sinCopia = (tablas, copia, excluidas) => tablas.filter(t => !copia.includes(t) && !(t in excluidas));
@@ -111,8 +109,7 @@ const V3 = {
   // Orden de restauración: cada tabla va después de las que referencia con una llave foránea (salvo a sí misma y
   // los ciclos, como pm_planes ↔ archivo_documentos del 51: ahí no hay orden posible; al restaurar las llaves no se revisan)
   const antesDe = huella.restricciones.filter(r => /^FOREIGN KEY/.test(r.definicion))
-    .map(r => [r.tabla, r.definicion.match(/REFERENCES (?:public\.)?(\w+[.\w]*)\(/)[1]]).filter(([a, b]) => a !== b && !b.includes('.'))
-    .filter(([a]) => !(a in EXCLUIDAS)); // una tabla excluida no se restaura: no tiene orden que cumplir
+    .map(r => [r.tabla, r.definicion.match(/REFERENCES (?:public\.)?(\w+[.\w]*)\(/)[1]]).filter(([a, b]) => a !== b && !b.includes('.'));
   assert.ok(antesDe.length >= 20); ok();
   const ciclo = ([a, b]) => antesDe.some(([c, d]) => c === b && d === a);
   assert.deepStrictEqual(antesDe.filter(([hija, madre]) => !ciclo([hija, madre]) && enFuncion.indexOf(madre) > enFuncion.indexOf(hija)), []); ok();

@@ -45,10 +45,10 @@ const U = {
   enlA: [id(6615), 'enlace', 'A', 'aal1']
 };
 
-async function base({ completa = false } = {}) {
+async function base({ completa = false, sin = [] } = {}) {
   const d = await abrirPglite('script 66');
   await d.exec(DEFECTO_SUPABASE);
-  await d.exec(instaladorSin(completa ? ['66'] : ['24', '66']));
+  await d.exec(instaladorSin([...(completa ? ['66'] : ['24', '66']), ...sin]));
   const [A] = (await d.query('select id from public.dependencias order by id limit 1')).rows.map(x => x.id);
   const [E1] = (await d.query('select id from public.entes order by id limit 1')).rows.map(x => x.id);
   d.DEP = { A };
@@ -112,7 +112,7 @@ for (const completa of [false, true]) {
 
   const r = await d.exec(SCRIPT);
   const ver = r[r.length - 1].rows[0];
-  for (const c of ['configuracion_ok', 'copia_solo_cali', 'tabla_sin_duplicados', 'rls_activo', 'solo_lectura_app', 'en_auditoria'])
+  for (const c of ['configuracion_ok', 'copia_solo_cali', 'tabla_sin_duplicados', 'rls_activo', 'solo_lectura_app', 'en_auditoria', 'copia_con_avisos'])
     ok(ver[c], `${nombre}: verificación ${c}`);
 
   // Configuración por defecto: apagado y sin correo de Control Interno
@@ -154,7 +154,11 @@ for (const completa of [false, true]) {
     ['sql', `delete from public.requerimientos where id = '${R1}' returning true as v`],
     ['sql', `select count(*)::int as v from public.req_avisos`],
     // 24: la cadena de la auditoría sigue íntegra
-    ['admin', `select (select count(*) from public.verificar_cadena_auditoria() where not ok)::int as v`]
+    ['admin', `select (select count(*) from public.verificar_cadena_auditoria() where not ok)::int as v`],
+    // 25-27: la copia de seguridad trae req_avisos (solo la llave de servicio la lee; las cuentas de la app no)
+    RESERVA(R2, 'vencido', '2026-11-03'),
+    ['servicio', `select public.respaldo_lote('req_avisos', 'id', 0, 10) as v`],
+    ['admin', `select public.respaldo_lote('req_avisos', 'id', 0, 10) as v`]
   ]);
   const v = pasos.map(val);
   eq(v[0], true, `${nombre}: el Super administrador guarda el correo y la casilla`);
@@ -171,6 +175,9 @@ for (const completa of [false, true]) {
   eq([v[20], v[21]], [true, 1], `${nombre}: liberar una reserva queda en la auditoría`);
   eq([v[22], v[23]], [true, 0], `${nombre}: los avisos se van con su requerimiento`);
   eq(v[24], 0, `${nombre}: la cadena de la auditoría sigue íntegra`);
+  const copia = JSON.parse(v[26]);
+  eq([copia.length, copia[0]?.requerimiento_id, copia[0]?.tipo, copia[0]?.fecha_limite], [1, R2, 'vencido', '2026-11-03'], `${nombre}: la copia de seguridad trae req_avisos`);
+  contiene(v[27], 'permission denied', `${nombre}: el Super administrador no lee la copia por la API`);
 
   // Se puede repetir sin cambiar nada (huella de la tabla, la configuración y los permisos)
   const huella = async () =>
@@ -205,6 +212,21 @@ for (const completa of [false, true]) {
   contiene(error, 'no es la de este script', 'protección: otra tabla req_avisos');
   eq((await d.query(`select count(*)::int as c from information_schema.columns where table_name = 'config' and column_name like 'avisos_req%'`)).rows[0].c,
     0, 'protección: no se agregó ninguna columna');
+  await d.close();
+}
+
+// Sin el 60 (respaldo_lote del 56): el 66 instala lo demás, no toca la copia y la verificación lo dice; tras el 60, repetir el 66 la completa
+if (!ANTES) {
+  const d = await base({ completa: true, sin: ['60'] });
+  const lote = async () => (await d.query(`select md5(prosrc) as h, proacl::text as a from pg_proc where proname = 'respaldo_lote'`)).rows[0];
+  const antes = await lote();
+  const r = await d.exec(TEXTO_66);
+  const ver = r[r.length - 1].rows[0];
+  eq([ver.configuracion_ok, ver.tabla_sin_duplicados, ver.copia_con_avisos], [true, true, false], 'sin el 60: se instala lo demás y copia_con_avisos sale en false');
+  eq(await lote(), antes, 'sin el 60: respaldo_lote queda letra por letra como estaba');
+  await d.exec(leerScript('60_motivo_cierre_y_eliminacion.sql'));
+  const r2 = await d.exec(TEXTO_66);
+  ok(Object.values(r2[r2.length - 1].rows[0]).every(x => x === true), 'el 66 repetido después del 60: todo en true (la copia ya trae req_avisos)');
   await d.close();
 }
 

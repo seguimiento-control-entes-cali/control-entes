@@ -36,6 +36,7 @@ PRUEBAS.push('formatos-radicado-61.test.mjs'); // script 61: requerimientos_radi
 PRUEBAS.push('corregir-requerimiento-62.test.mjs'); // script 62: solo el Super administrador corrige un requerimiento de la app, con motivo; la auditoría guarda antes, después y porqué (PGlite)
 PRUEBAS.push('reabrir-requerimiento-63.test.mjs'); // script 63: solo el Super administrador reabre un requerimiento cerrado por error, con motivo; la auditoría guarda antes (ORFEO y PDF), después y porqué; se puede cerrar otra vez (PGlite)
 PRUEBAS.push('sembrar-sin-duplicar-64.test.mjs'); // script 64: la siembra desde el histórico no repite un radicado ya registrado a mano en la app (hallazgo del PR #265; PGlite)
+PRUEBAS.push('motivos-sin-blancos-65.test.mjs'); // script 65: un motivo de solo saltos de línea, tabuladores u otros espacios en blanco ya no cuenta como motivo al cerrar un plan, eliminar, corregir o reabrir (O-2 del PR #266; PGlite)
 PRUEBAS.push('avisos-requerimientos.test.cjs'); // aviso diario de vencimiento de requerimientos: 2 días hábiles, destinatarios, copia a Control Interno, sin duplicados, apagado (sin red)
 PRUEBAS.push('avisos-requerimientos-66.test.mjs'); // script 66: configuración apagada, req_avisos sin duplicados, solo lectura para la app y en la auditoría (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)

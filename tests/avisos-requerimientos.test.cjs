@@ -197,7 +197,14 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     assert.ok(/check \(tipo in \('previo', 'vencido', 'copia_ci'\)\)/.test(s66)); ok();
     assert.ok(/revoke all on public\.req_avisos from public, anon, authenticated;/.test(s66) && /grant select on public\.req_avisos to authenticated;/.test(s66)); ok();
     assert.ok(!/\bdrop\b|\btruncate\b/i.test(s66) && !/\bdrop\b/i.test(s67)); ok(); // sin palabras que el conector rechaza
-    assert.ok(!/pm_avisos/.test(codigo66) && !/cron\.|vault\./.test(s66)); ok(); // no depende del 24 ni programa tareas
+    // no depende del 24 ni programa tareas: pm_avisos solo aparece como nombre en la lista de tablas de la copia (respaldo_lote,
+    // que devuelve null si la tabla no existe)
+    const sinListaCopia = codigo66.replace(/p_tabla <> all \(array\[[\s\S]*?\]\)/, '');
+    assert.ok(sinListaCopia !== codigo66 && !/pm_avisos/.test(sinListaCopia) && !/cron\.|vault\./.test(s66)); ok();
+    // la copia de seguridad trae req_avisos (como pm_motivos con el 60) y la función respaldo la nombra con su script
+    assert.ok(/'pm_motivos',\s*'req_avisos'/.test(s66)); ok();
+    const fnRespaldo = leer('supabase/functions/respaldo/index.ts');
+    assert.ok(/\['req_avisos', 'id'\]/.test(fnRespaldo) && /req_avisos: 'supabase\/66_avisos_requerimientos\.sql'/.test(fnRespaldo)); ok();
     const codigo67 = s67.replace(/--.*$/gm, '');
     assert.ok(/'5 12 \* \* 1-5'/.test(codigo67) && /active := false\)/.test(codigo67) && !/active := true/.test(codigo67)); ok(); // siempre apagada
     assert.ok(/vault\.decrypted_secrets/.test(s67) && !/https?:\/\/[a-z]/.test(codigo67)); ok(); // sin dirección escrita

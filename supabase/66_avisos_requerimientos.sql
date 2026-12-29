@@ -19,12 +19,15 @@
 --       correo falla); la leen el Super administrador y Control Interno. Cada fila queda en la auditoría encadenada.
 --       Si el requerimiento se borra (una recarga del Excel retira un caso sembrado que ya no está abierto, 58), sus
 --       avisos se van con él (on delete cascade) y quedan en la auditoría.
--- Qué NO hace: no cambia datos existentes, ni políticas de otras tablas, ni la copia de seguridad (req_avisos queda
--- fuera de la copia a propósito: es una bitácora de envíos y cada fila queda en audit_log; ver tests/respaldo.test.cjs).
+--   C · Copia de seguridad: respaldo_lote (la del 60) admite también req_avisos, como hizo el 60 con pm_motivos. Después
+--       del 66 se vuelve a desplegar la función respaldo (supabase/functions/respaldo/index.ts), que ya la incluye; si la
+--       función se despliega antes, la copia sale con el aviso «Copia SIN req_avisos». Si respaldo_lote no es la del 60
+--       (60 sin ejecutar), la parte C no se hace y la verificación final lo dice (copia_con_avisos en false).
+-- Qué NO hace: no cambia datos existentes ni políticas de otras tablas.
 -- La tarea programada va aparte, en supabase/67_programar_avisos_requerimientos.sql (siempre creada APAGADA).
 --
 -- Una sola transacción. Se puede ejecutar más de una vez. Sin las palabras que el conector de Supabase rechaza.
--- Requiere: 01, 07 (correo del directorio), 17 (eventos_sistema) y 52. Si ya existe una tabla req_avisos distinta o
+-- Requiere: 01, 07 (correo del directorio), 17 (eventos_sistema) y 52; para la parte C, el 60. Si ya existe una tabla req_avisos distinta o
 -- una regla de config con el mismo nombre y otro texto, se detiene sin cambiar nada.
 -- NO ejecutar en producción sin pasar antes por control-entes-prueba.
 -- =====================================================================
@@ -108,6 +111,58 @@ do $$ begin
   end if;
 end $$;
 
+-- 4b. La tabla req_avisos entra en la copia de seguridad (como pm_motivos con el 60 y descargas con el 56, AD-43) --------
+-- Motivo: la restauración (scripts/restaurar-respaldo.mjs) vacía y recarga las tablas de la copia; sin req_avisos, los avisos
+-- ya enviados se perderían y, tras restaurar, la función volvería a avisar lo mismo (rompe la regla «nunca dos veces»), y en
+-- una restauración sobre la misma base quedarían avisos de requerimientos que ya no existen. La misma respaldo_lote del 60
+-- con «req_avisos» en la lista. Mismos permisos (solo service_role); solo lee.
+-- Solo si respaldo_lote es la del 60 (o ya la de este script). Si es otra (el 60 aún no se ejecutó, o alguien la cambió),
+-- no se toca: el resto del 66 se instala, la verificación final marca copia_con_avisos en false y la función respaldo deja
+-- el aviso «Copia SIN req_avisos: falta ejecutar supabase/66_avisos_requerimientos.sql»; basta repetir el 66 después del 60.
+-- Si se repite el 60 después del 66, el 60 se detiene (su guarda no reconoce esta respaldo_lote): no hace falta repetirlo.
+do $do$
+declare
+  v_huella text := (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+                      from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)'));
+begin
+  if v_huella is null or v_huella not in ('e6cc851d341c46fc8a649838f8cf0d06', 'd9db29a96e66d48459f09976265306a2') then
+    raise notice 'respaldo_lote no es la del 60 ni la del 66 (huella %): no se cambia; req_avisos queda fuera de la copia hasta repetir el 66 después del 60.', v_huella;
+    return;
+  end if;
+  execute $fn$
+create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
+returns text language plpgsql stable security definer set search_path = '' as $$
+declare
+  v text;
+begin
+  -- Solo las tablas de la copia (las mismas de supabase/functions/respaldo/index.ts; lo exige tests/respaldo.test.cjs)
+  if p_tabla <> all (array['config', 'entes', 'dependencias', 'profiles', 'directorio', 'requerimientos', 'alertas_log',
+      'notificaciones', 'informes', 'accesos', 'historico_requerimientos', 'historico_cargas', 'tema_manual',
+      'cruce_revision', 'cuentas_eventos', 'pm_planes', 'pm_hallazgos', 'pm_acciones', 'pm_avances', 'pm_traslados',
+      'pm_prorrogas', 'archivo_documentos', 'pm_informes_avance', 'pm_avisos', 'descargas', 'pm_motivos',
+      'req_avisos', 'eventos_sistema', 'audit_log', 'pm_restauraciones']) then
+    raise exception 'La tabla % no hace parte de la copia de seguridad', p_tabla;
+  end if;
+  if to_regclass('public.' || quote_ident(p_tabla)) is null then
+    return null; -- la tabla aún no existe (script pendiente): la copia sigue sin ella
+  end if;
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = p_tabla and column_name = p_orden) then
+    raise exception 'La tabla % no tiene la columna %', p_tabla, p_orden;
+  end if;
+  if p_desde < 0 or p_cantidad not between 1 and 5000 then
+    raise exception 'Lote no válido (desde %, cantidad %)', p_desde, p_cantidad;
+  end if;
+  execute format('select coalesce(json_agg(t order by t.%1$I), ''[]''::json)::text
+                    from (select * from public.%2$I order by %1$I offset $1 limit $2) t', p_orden, p_tabla)
+     into v using p_desde, p_cantidad;
+  return v;
+end $$;
+$fn$;
+revoke all on function public.respaldo_lote(text, text, integer, integer) from public, anon, authenticated;
+grant execute on function public.respaldo_lote(text, text, integer, integer) to service_role;
+end $do$;
+
 -- 5. Comprobación antes de confirmar ------------------------------------------------------------------------------
 do $$
 begin
@@ -116,6 +171,14 @@ begin
      or has_table_privilege('authenticated', 'public.req_avisos', 'delete')
      or has_table_privilege('anon', 'public.req_avisos', 'select') then
     raise exception 'Las cuentas de la app pueden escribir en req_avisos o anon puede leerla. Se deshace todo.';
+  end if;
+  -- Si este script cambió respaldo_lote, quedó exactamente como la suya y solo service_role la ejecuta
+  if (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g'))
+        from pg_proc where oid = to_regprocedure('public.respaldo_lote(text, text, integer, integer)')) = 'd9db29a96e66d48459f09976265306a2'
+     and (has_function_privilege('authenticated', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+       or has_function_privilege('anon', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+       or not has_function_privilege('service_role', 'public.respaldo_lote(text, text, integer, integer)', 'execute')) then
+    raise exception 'respaldo_lote quedó con permisos que no son los de la copia. Se deshace todo.';
   end if;
 end $$;
 
@@ -139,4 +202,9 @@ select
     and not has_table_privilege('authenticated', 'public.req_avisos', 'insert')
     and not has_table_privilege('anon', 'public.req_avisos', 'select')                                           as solo_lectura_app,
   exists (select 1 from pg_trigger where tgname = 'trg_audit_req_avisos' and tgrelid = 'public.req_avisos'::regclass)
-                                                                                                                  as en_auditoria;
+                                                                                                                  as en_auditoria,
+  (select md5(regexp_replace(regexp_replace(prosrc, '--[^' || chr(10) || ']*', '', 'g'), '\s+', '', 'g')) = 'd9db29a96e66d48459f09976265306a2'
+     from pg_proc where oid = 'public.respaldo_lote(text, text, integer, integer)'::regprocedure)
+    and has_function_privilege('service_role', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+    and not has_function_privilege('authenticated', 'public.respaldo_lote(text, text, integer, integer)', 'execute')
+                                                                                                                  as copia_con_avisos;
