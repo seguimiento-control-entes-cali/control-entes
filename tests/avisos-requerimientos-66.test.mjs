@@ -8,7 +8,7 @@
    otra tabla req_avisos. CE_PROBAR_COMO=antes corre las expectativas SIN el 66: debe FALLAR.
    Se omite si no se indica CE_PGLITE (carpeta con node_modules/@electric-sql/pglite). */
 import assert from 'node:assert';
-import { abrirPglite, instaladorSin, leerScript } from './ayuda-pglite.mjs';
+import { abrirPglite, instaladorSin, leerConsulta, leerScript } from './ayuda-pglite.mjs';
 
 const probe = await abrirPglite('script 66 (aviso de vencimiento de requerimientos)');
 if (!probe) process.exit(0);
@@ -227,6 +227,36 @@ if (!ANTES) {
   await d.exec(leerScript('60_motivo_cierre_y_eliminacion.sql'));
   const r2 = await d.exec(TEXTO_66);
   ok(Object.values(r2[r2.length - 1].rows[0]).every(x => x === true), 'el 66 repetido después del 60: todo en true (la copia ya trae req_avisos)');
+  await d.close();
+}
+
+// Validación del PR #275: la base EXACTA «como producción» (scripts/generar-instalador.mjs --como-produccion: con el 37, el
+// 60, el 62 al 65 y sin el 24), sin el 66; la lectura previa nueva (supabase/consultas/lectura_previa_66.sql) dice «antes del
+// 66», el 66 sale todo en true y después la lectura dice «con el 66», sin cambiar requerimientos ni la auditoría.
+if (!ANTES) {
+  const { generar } = await import(new URL('../scripts/generar-instalador.mjs', import.meta.url).href);
+  const d = await abrirPglite('script 66 como producción');
+  await d.exec(DEFECTO_SUPABASE);
+  const sql = generar({ comoProduccion: true, tambienSin: ['66'] });
+  ok(/>{20} 65_[^ ]+\.sql <{20}/.test(sql) && />{20} 37_[^ ]+\.sql <{20}/.test(sql) && !/>{20} 66_/.test(sql), 'como producción: trae el 37 y el 65, sin el 66');
+  await d.exec(sql);
+  const LECTURA = leerConsulta('lectura_previa_66.sql');
+  eq(/\bdrop\b|\btruncate\b/i.test(LECTURA.replace(/--.*$/gm, '')), false, 'la lectura previa no trae palabras que el conector rechaza');
+  const leer = async () => (await d.query(LECTURA)).rows[0];
+  const antes = await leer();
+  eq([antes.estado, antes.respaldo_lote, Number(antes.columnas_config), antes.tabla_req_avisos, Number(antes.tiene_el_24), Number(antes.eslabones_rotos)],
+    ['antes del 66', 'del 60', 0, false, 0, 0], 'como producción: lectura previa «antes del 66»');
+  const r = await d.exec(TEXTO_66);
+  ok(Object.values(r[r.length - 1].rows[0]).every(x => x === true), 'como producción: el 66 sale todo en true (7/7)');
+  const despues = await leer();
+  eq([despues.estado, despues.respaldo_lote, Number(despues.columnas_config), despues.avisos_activo, despues.copia_ci, Number(despues.req_avisos_filas)],
+    ['con el 66', 'del 66', 4, 'false', '', 0], 'como producción: lectura posterior «con el 66», apagado y sin correo');
+  eq([despues.requerimientos, despues.auditoria, despues.eslabones_rotos], [antes.requerimientos, antes.auditoria, antes.eslabones_rotos],
+    'como producción: el 66 no cambia requerimientos ni la auditoría');
+  // Un respaldo_lote desconocido: la lectura lo dice
+  await d.exec(`create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
+    returns text language sql stable as $$ select null::text $$`);
+  eq((await leer()).estado, 'A MEDIAS', 'lectura: respaldo_lote cambiado a mano → A MEDIAS');
   await d.close();
 }
 

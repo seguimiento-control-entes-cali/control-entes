@@ -38,6 +38,7 @@ PRUEBAS.push('reabrir-requerimiento-63.test.mjs'); // script 63: solo el Super a
 PRUEBAS.push('sembrar-sin-duplicar-64.test.mjs'); // script 64: la siembra desde el histórico no repite un radicado ya registrado a mano en la app (hallazgo del PR #265; PGlite)
 PRUEBAS.push('motivos-sin-blancos-65.test.mjs'); // script 65: un motivo de solo saltos de línea, tabuladores u otros espacios en blanco ya no cuenta como motivo al cerrar un plan, eliminar, corregir o reabrir (O-2 del PR #266; PGlite)
 PRUEBAS.push('avisos-requerimientos.test.cjs'); // aviso diario de vencimiento de requerimientos: 2 días hábiles, destinatarios, copia a Control Interno, sin duplicados, apagado (sin red)
+PRUEBAS.push('avisos-requerimientos-funcion.test.mjs'); // validación del PR #275: la función avisos-requerimientos EJECUTADA con Supabase, correo y hora simulados (apagada, no hábil, copia al admin, copia aparte a CI, sin repetir, liberar si falla)
 PRUEBAS.push('avisos-requerimientos-66.test.mjs'); // script 66: configuración apagada, req_avisos sin duplicados, solo lectura para la app y en la auditoría (PGlite)
 PRUEBAS.push('gestion-cuentas.test.mjs'); // función gestion-cuentas: cuentas que no nacieron por invitación se aseguran al activarlas (L-53)
 PRUEBAS.push('trasladar-cuentas.test.mjs'); // traslado de cuentas a otro servidor conservando uuid, contraseñas y segundo factor (§5.2 de INSTALACION_Y_MIGRACION, PGlite)
