@@ -4,7 +4,7 @@ Archivo: `supabase/64_sembrar_sin_duplicar.sql`. Lectura previa: `supabase/consu
 Reversa: `supabase/consultas/deshacer_64.sql`. Prueba: `tests/sembrar-sin-duplicar-64.test.mjs` (PGlite).
 
 Estado: validado por otro agente y **ejecutado** en `control-entes-prueba` y en producción el 28-dic-2026, cada vez
-después de su lectura previa: verificación 5/5 `true` en las dos bases. Prueba: 5:39-5:44 p. m.; producción: 5:48-6:02 p. m. (Erika en el SQL Editor). Conteos de producción después (por verificar contra la captura): 204 requerimientos,
+después de su lectura previa: verificación 5/5 `true` en las dos bases. Prueba: 5:39-5:44 p. m.; producción: 5:48-6:02 p. m. (Erika en el SQL Editor). Conteos de producción antes del 64 y después del 63 (su lectura previa, 6:01 p. m., captura de Erika; el 64 solo reemplaza una función): 204 requerimientos,
 auditoría de 551 filas y 0 eslabones rotos.
 
 ## Qué problema resuelve (hallazgo del validador del PR #265)
