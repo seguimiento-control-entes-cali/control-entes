@@ -590,6 +590,13 @@ MATRIZ: Final[tuple[FilaMatriz, ...]] = (
     FilaMatriz(
         "GET", "/api/v1/sistema/avisos/vista-previa", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)
     ),
+    FilaMatriz(
+        "GET",
+        "/api/v1/sistema/avisos-requerimientos/vista-previa",
+        "roles: admin",
+        usa_base=True,
+        esperado=_con_rol(200, SOLO_ADMIN),
+    ),
     FilaMatriz("GET", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
     FilaMatriz("POST", "/api/v1/sistema/respaldos", "roles: admin", usa_base=True, esperado=_con_rol(200, SOLO_ADMIN)),
     FilaMatriz(

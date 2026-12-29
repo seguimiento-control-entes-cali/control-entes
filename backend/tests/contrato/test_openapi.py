@@ -64,6 +64,7 @@ RUTAS_ESPERADAS: dict[str, set[str]] = {
     "/api/v1/sistema/errores": {"post"},
     "/api/v1/sistema/resumen/prueba": {"post"},
     "/api/v1/sistema/avisos/vista-previa": {"get"},
+    "/api/v1/sistema/avisos-requerimientos/vista-previa": {"get"},  # script 66
     "/api/v1/sistema/respaldos": {"get", "post"},
     "/api/v1/sistema/respaldos/{nombre}/enlace": {"get"},
     "/api/v1/sistema/eventos": {"get"},

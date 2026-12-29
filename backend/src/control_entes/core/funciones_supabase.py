@@ -57,6 +57,7 @@ TIEMPO_POR_FUNCION_S: Final[Mapping[str, float]] = {
     "gestion-cuentas": 30.0,
     "resumen-semanal": 60.0,
     "avisos-planes": 30.0,
+    "avisos-requerimientos": 30.0,
     "respaldo": 120.0,
 }
 MAXIMO_RESPUESTA: Final = 1024 * 1024  # JSON de la función (la vista previa de avisos es la más larga)

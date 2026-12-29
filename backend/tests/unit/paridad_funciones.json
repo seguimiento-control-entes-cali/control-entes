@@ -5,7 +5,7 @@
   "url_proyecto": "https://abcdefghijklmnopqrst.supabase.co",
   "clave": "sb_publishable_ABCDEFGHIJ_1234",
   "token": "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
-  "huella_index_ts": "1cb62b268af48256682d8e20f1eb3faae07a3e6473cedfa5ea58d118d5454461",
+  "huella_index_ts": "cb451f321139021dd0a2c06530835bd17b7b23bed309efa0ef726ed4a7efadb3",
   "casos": [
     {
       "nombre": "resumen_ok",
@@ -104,6 +104,47 @@
               "atraso": 1,
               "correo": "titular@cali.gov.co",
               "activa": true
+            }
+          ],
+          "sin_dependencia": 0
+        }
+      }
+    },
+    {
+      "nombre": "avisos_requerimientos_vista_previa",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/avisos-requerimientos",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"vista_previa\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"vista_previa\":true,\"hoy\":\"2026-12-07\",\"dia_habil\":true,\"activo\":false,\"copia_ci\":\"enlace.ficticio@cali.gov.co\",\"copia_ci_requerimientos\":1,\"administradores\":[\"admin.ficticio@cali.gov.co\"],\"dependencias\":[{\"dependencia\":\"Secretaría Ficticia de Cultura\",\"previo\":2,\"vencido\":1,\"correo\":\"titular@cali.gov.co\"}],\"sin_dependencia\":0}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "ok": true,
+          "vista_previa": true,
+          "hoy": "2026-12-07",
+          "dia_habil": true,
+          "activo": false,
+          "copia_ci": "enlace.ficticio@cali.gov.co",
+          "copia_ci_requerimientos": 1,
+          "administradores": [
+            "admin.ficticio@cali.gov.co"
+          ],
+          "dependencias": [
+            {
+              "dependencia": "Secretaría Ficticia de Cultura",
+              "previo": 2,
+              "vencido": 1,
+              "correo": "titular@cali.gov.co"
             }
           ],
           "sin_dependencia": 0

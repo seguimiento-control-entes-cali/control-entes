@@ -94,6 +94,8 @@ def test_entrada_de_configuracion_es_lo_que_edita_la_3_0() -> None:
         "avisos_copia_correo",
         "firmante_planes_nombre",  # script 43 (FirmantePlanes, PantallaConfiguracion.tsx)
         "firmante_planes_cargo",
+        "avisos_req_activo",  # script 66 (AvisoRequerimientos, PantallaConfiguracion.tsx)
+        "avisos_req_copia_ci",
     }
     assert not modelo.get("required")
     assert modelo.get("additionalProperties") is False
@@ -134,6 +136,7 @@ def test_roles_de_cuenta_iguales_al_check_de_profiles() -> None:
         ("/api/v1/sistema/errores", "post"),
         ("/api/v1/sistema/resumen/prueba", "post"),
         ("/api/v1/sistema/avisos/vista-previa", "get"),
+        ("/api/v1/sistema/avisos-requerimientos/vista-previa", "get"),
         ("/api/v1/sistema/respaldos", "get"),
         ("/api/v1/sistema/respaldos", "post"),
         ("/api/v1/sistema/respaldos/{nombre}/enlace", "get"),

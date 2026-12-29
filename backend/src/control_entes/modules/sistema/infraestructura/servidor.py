@@ -1,6 +1,7 @@
 """Lo que ``sistema`` pide FUERA de la base, siempre en nombre del usuario de la petición (B-37):
 
-* ``FuncionesSistemaServidor``: reenvía a las funciones ``resumen-semanal``, ``avisos-planes`` y ``respaldo`` con el
+* ``FuncionesSistemaServidor``: reenvía a las funciones ``resumen-semanal``, ``avisos-planes``,
+  ``avisos-requerimientos`` (script 66) y ``respaldo`` con el
   token del usuario (``core/funciones.py``) el mismo cuerpo que la 3.0 (``frontend/src/datos/supabase/index.ts:899``,
   ``:907`` y ``:921``) y traduce la respuesta con las reglas del dominio. Nunca se manda ``x-cron-clave``: sin ella,
   cada función solo atiende a una persona con sesión y en su modo para personas (prueba, vista previa, copia manual);
@@ -26,10 +27,12 @@ from control_entes.core.funciones import MENSAJE_SIN_RESPUESTA, FuncionesServido
 from control_entes.core.registro import registrar
 from control_entes.modules.sistema.dominio.modelos import (
     CUERPO_AVISOS,
+    CUERPO_AVISOS_REQ,
     CUERPO_RESPALDO,
     CUERPO_RESUMEN,
     DEPOSITO_RESPALDOS,
     FUNCION_AVISOS,
+    FUNCION_AVISOS_REQ,
     FUNCION_RESPALDO,
     FUNCION_RESUMEN,
     MENSAJE_RESPALDO_NO_EXISTE,
@@ -38,9 +41,11 @@ from control_entes.modules.sistema.dominio.modelos import (
     RespaldoCreado,
     ResultadoResumen,
     VistaPreviaAvisos,
+    VistaPreviaAvisosRequerimientos,
     respaldo_creado,
     resultado_resumen,
     vista_previa_de,
+    vista_previa_requerimientos_de,
 )
 
 _SEGUROS_URL: Final = "-_.!~*'()"  # lo que URLSearchParams y encodeURI dejan sin escapar en el nombre
@@ -59,6 +64,14 @@ class FuncionesSistemaServidor:
         vista = vista_previa_de(datos)
         if vista is None:
             registrar(logging.WARNING, "funcion_respuesta_inesperada", funcion=FUNCION_AVISOS, motivo="forma")
+            raise ErrorApi(504, MENSAJE_SIN_RESPUESTA, Codigo.RED)
+        return vista
+
+    async def vista_previa_avisos_requerimientos(self) -> VistaPreviaAvisosRequerimientos:
+        datos = await self._funciones.invocar(self._usuario, FUNCION_AVISOS_REQ, CUERPO_AVISOS_REQ)
+        vista = vista_previa_requerimientos_de(datos)
+        if vista is None:
+            registrar(logging.WARNING, "funcion_respuesta_inesperada", funcion=FUNCION_AVISOS_REQ, motivo="forma")
             raise ErrorApi(504, MENSAJE_SIN_RESPUESTA, Codigo.RED)
         return vista
 

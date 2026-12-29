@@ -162,6 +162,10 @@ export interface Database {
           avisos_ultimo_detalle: string;
           firmante_planes_nombre: string;
           firmante_planes_cargo: string;
+          avisos_req_activo: boolean;
+          avisos_req_copia_ci: string;
+          avisos_req_ultimo: string | null;
+          avisos_req_ultimo_detalle: string;
         };
         Insert: {
           id?: number;
@@ -178,6 +182,10 @@ export interface Database {
           avisos_ultimo_detalle?: string;
           firmante_planes_nombre?: string;
           firmante_planes_cargo?: string;
+          avisos_req_activo?: boolean;
+          avisos_req_copia_ci?: string;
+          avisos_req_ultimo?: string | null;
+          avisos_req_ultimo_detalle?: string;
         };
         Update: {
           id?: number;
@@ -194,6 +202,10 @@ export interface Database {
           avisos_ultimo_detalle?: string;
           firmante_planes_nombre?: string;
           firmante_planes_cargo?: string;
+          avisos_req_activo?: boolean;
+          avisos_req_copia_ci?: string;
+          avisos_req_ultimo?: string | null;
+          avisos_req_ultimo_detalle?: string;
         };
         Relationships: [];
       };
@@ -1240,6 +1252,39 @@ export interface Database {
           rol?: string;
           dependencia_id?: number | null;
           activo?: boolean;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      req_avisos: {
+        Row: {
+          id: number;
+          requerimiento_id: string;
+          tipo: string;
+          fecha_limite: string;
+          dependencia_id: number | null;
+          correo: string;
+          copia: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          requerimiento_id: string;
+          tipo: string;
+          fecha_limite: string;
+          dependencia_id?: number | null;
+          correo?: string;
+          copia?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          requerimiento_id?: string;
+          tipo?: string;
+          fecha_limite?: string;
+          dependencia_id?: number | null;
+          correo?: string;
+          copia?: string;
           created_at?: string;
         };
         Relationships: [];

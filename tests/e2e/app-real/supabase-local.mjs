@@ -42,7 +42,8 @@ export const NO_SE_INSTALAN = {
   '21': 'tareas de pg_cron: exige una dirección https de Supabase en Vault',
   '24': 'avisos diarios: no está en producción',
   '25': 'tareas de pg_cron',
-  '38': 'cambia una tarea del 21'
+  '38': 'cambia una tarea del 21',
+  '67': 'tarea de pg_cron del aviso de requerimientos (siempre desactivada, como el 25)'
 };
 export function planDeInstalacion(archivos = fs.readdirSync(SCRIPTS)) {
   const numerados = archivos.filter(f => /^\d{2}_.+\.sql$/.test(f) && !f.startsWith('00_')).sort();

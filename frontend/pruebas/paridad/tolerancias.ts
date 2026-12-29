@@ -107,7 +107,7 @@ export const REGLAS: readonly Regla[] = [
     id: 'T-04',
     clase: 'tolerada',
     operacion:
-      /^(sistema\.(vistaPreviaAvisos|probarResumen|crearRespaldo)|cuentas\.(gestionar|claveTemporal))$/,
+      /^(sistema\.(vistaPreviaAvisos|vistaPreviaAvisosRequerimientos|probarResumen|crearRespaldo)|cuentas\.(gestionar|claveTemporal))$/,
     perfil: SIN_PANTALLA,
     resultado: 'grave',
     directo:
@@ -229,7 +229,7 @@ export const REGLAS: readonly Regla[] = [
   {
     id: 'T-10',
     clase: 'tolerada',
-    operacion: /^sistema\.vistaPreviaAvisos$/,
+    operacion: /^sistema\.vistaPreviaAvisos(Requerimientos)?$/,
     resultado: 'valor',
     ruta: /^(ok|vista_previa)$/,
     porque: new RegExp('^' + SOLO_DIRECTO + '$'),

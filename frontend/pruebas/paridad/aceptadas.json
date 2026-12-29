@@ -114,6 +114,7 @@
   },
   "T-04": {
     "sistema.vistaPreviaAvisos: función con doble": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
+    "sistema.vistaPreviaAvisosRequerimientos: función con doble": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "sistema.probarResumen: función con doble: el correo falla": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "sistema.crearRespaldo: función con doble": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
     "cuentas.gestionar: invitar (doble)": "inactivo sinDep admin_aal1 alcalde_aal1 enlB secB enlA secA alcalde ci",
@@ -172,6 +173,7 @@
     "requerimientos.lista: buscar un caso que vino del Excel": "admin",
     "sistema.eventos: buscar un evento": "admin",
     "sistema.vistaPreviaAvisos: función con doble": "admin",
+    "sistema.vistaPreviaAvisosRequerimientos: función con doble": "admin",
     "requerimientos.lista: al terminar, vigencia 2026": "enlB secB enlA secA alcalde ci admin",
     "requerimientos.lista: al terminar, vigencia 2025": "enlA secA alcalde ci admin",
     "sistema.eventos: al terminar": "admin",

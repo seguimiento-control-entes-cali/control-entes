@@ -51,10 +51,10 @@ if (db) {
   };
   const prod = await instalar(db, sql);
   eq([Number(prod.v.tablas_faltantes), prod.v.funciones_ok], [0, true], 'verificación final de la instalación como producción');
-  eq([prod.huella.tablas.length, prod.huella.tablas.some(t => t.tabla === 'pm_avisos'), prod.rol], [28, false, 1], '28 tablas (con pm_motivos del 60), sin pm_avisos y con el rol ce_app (37)');
+  eq([prod.huella.tablas.length, prod.huella.tablas.some(t => t.tabla === 'pm_avisos'), prod.rol], [29, false, 1], '29 tablas (con pm_motivos del 60 y req_avisos del 66), sin pm_avisos y con el rol ce_app (37)');
   db = await abrirPglite('instalación completa');
   const todo = await instalar(db, leerScript('00_instalar_todo.sql'));
-  eq([todo.huella.tablas.length, todo.rol], [29, 1], 'la completa: 29 tablas y el rol ce_app');
+  eq([todo.huella.tablas.length, todo.rol], [30, 1], 'la completa: 30 tablas y el rol ce_app');
   // Lo que sobra en la completa es SOLO lo que crea el 24
   const s24 = leerScript('24_avisos_planes.sql');
   for (const sec of Object.keys(todo.huella)) {

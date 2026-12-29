@@ -534,6 +534,11 @@ export function datosDemo(): Datos {
     avisos_copia_correo: '',
     avisos_ultimo: null,
     avisos_ultimo_detalle: '',
+    // Script 66: aviso de vencimiento de requerimientos, apagado y sin correo de Control Interno
+    avisos_req_activo: false,
+    avisos_req_copia_ci: '',
+    avisos_req_ultimo: null,
+    avisos_req_ultimo_detalle: '',
     // Script 43: firmante por defecto de los planes (nombre ficticio en la demostración)
     firmante_planes_nombre: 'Nombre Ficticio del Alcalde',
     firmante_planes_cargo: 'Alcalde Distrital de Santiago de Cali'
@@ -1458,6 +1463,9 @@ export function datosDemo(): Datos {
         throw soloEnDemo('no se envían correos');
       },
       async vistaPreviaAvisos() {
+        throw soloEnDemo('no hay vista previa del aviso');
+      },
+      async vistaPreviaAvisosRequerimientos() {
         throw soloEnDemo('no hay vista previa del aviso');
       },
       async respaldos() {

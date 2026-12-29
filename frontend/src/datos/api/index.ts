@@ -20,7 +20,8 @@ import type {
   CargaExcel,
   ConfiguracionGeneral,
   EventoSistema,
-  VistaPreviaAvisos
+  VistaPreviaAvisos,
+  VistaPreviaAvisosRequerimientos
 } from '../../dominio/configuracion';
 import { ErrorDemasiadas, type ClienteApi } from './cliente';
 import type { ModuloConectable } from './interruptor';
@@ -322,6 +323,8 @@ export function datosApi(c: ClienteApi): DatosApi {
         return { enviados: Number(r.enviados ?? 0) };
       },
       vistaPreviaAvisos: () => c.pedir<VistaPreviaAvisos>('GET', '/sistema/avisos/vista-previa'),
+      vistaPreviaAvisosRequerimientos: () =>
+        c.pedir<VistaPreviaAvisosRequerimientos>('GET', '/sistema/avisos-requerimientos/vista-previa'),
       respaldos: () => c.pedir<ArchivoRespaldo[]>('GET', '/sistema/respaldos'),
       async crearRespaldo() {
         const r = await c.pedir<{ registros: number; kb: number }>('POST', '/sistema/respaldos');

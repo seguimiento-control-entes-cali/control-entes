@@ -45,7 +45,8 @@ import {
   type CargaExcel,
   type ConfiguracionGeneral,
   type EventoSistema,
-  type VistaPreviaAvisos
+  type VistaPreviaAvisos,
+  type VistaPreviaAvisosRequerimientos
 } from '../../dominio/configuracion';
 import {
   aplicarCierres,
@@ -1288,6 +1289,11 @@ export function datosSupabase(sb: ClienteSupabase): Datos {
       },
       async vistaPreviaAvisos() {
         return (await funcion('avisos-planes', { vista_previa: true })) as unknown as VistaPreviaAvisos;
+      },
+      async vistaPreviaAvisosRequerimientos() {
+        return (await funcion('avisos-requerimientos', {
+          vista_previa: true
+        })) as unknown as VistaPreviaAvisosRequerimientos;
       },
       async respaldos() {
         const { data, error } = await sb.storage

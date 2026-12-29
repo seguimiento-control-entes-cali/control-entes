@@ -1326,6 +1326,29 @@
             ],
             "title": "Avisos Copia Correo"
           },
+          "avisos_req_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Activo"
+          },
+          "avisos_req_copia_ci": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Copia Ci"
+          },
           "correo_disciplinario": {
             "anyOf": [
               {
@@ -1577,6 +1600,50 @@
               }
             ],
             "title": "Avisos Copia Correo"
+          },
+          "avisos_req_activo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Activo"
+          },
+          "avisos_req_copia_ci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Copia Ci"
+          },
+          "avisos_req_ultimo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Ultimo"
+          },
+          "avisos_req_ultimo_detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req Ultimo Detalle"
           },
           "avisos_ultimo": {
             "anyOf": [
@@ -1933,6 +2000,34 @@
           "documentos"
         ],
         "title": "DatosPlanesRespuesta",
+        "type": "object"
+      },
+      "DependenciaAvisoRequerimientosRespuesta": {
+        "properties": {
+          "correo": {
+            "title": "Correo",
+            "type": "string"
+          },
+          "dependencia": {
+            "title": "Dependencia",
+            "type": "string"
+          },
+          "previo": {
+            "title": "Previo",
+            "type": "integer"
+          },
+          "vencido": {
+            "title": "Vencido",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dependencia",
+          "previo",
+          "vencido",
+          "correo"
+        ],
+        "title": "DependenciaAvisoRequerimientosRespuesta",
         "type": "object"
       },
       "DependenciaAvisoRespuesta": {
@@ -6619,6 +6714,61 @@
         "title": "VerificacionRespuesta",
         "type": "object"
       },
+      "VistaPreviaRequerimientosRespuesta": {
+        "description": "``VistaPreviaAvisosRequerimientos`` (``configuracion.ts``; script 66).",
+        "properties": {
+          "activo": {
+            "title": "Activo",
+            "type": "boolean"
+          },
+          "administradores": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Administradores",
+            "type": "array"
+          },
+          "copia_ci": {
+            "title": "Copia Ci",
+            "type": "string"
+          },
+          "copia_ci_requerimientos": {
+            "title": "Copia Ci Requerimientos",
+            "type": "integer"
+          },
+          "dependencias": {
+            "items": {
+              "$ref": "#/components/schemas/DependenciaAvisoRequerimientosRespuesta"
+            },
+            "title": "Dependencias",
+            "type": "array"
+          },
+          "dia_habil": {
+            "title": "Dia Habil",
+            "type": "boolean"
+          },
+          "hoy": {
+            "title": "Hoy",
+            "type": "string"
+          },
+          "sin_dependencia": {
+            "title": "Sin Dependencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hoy",
+          "dia_habil",
+          "activo",
+          "copia_ci",
+          "copia_ci_requerimientos",
+          "administradores",
+          "sin_dependencia",
+          "dependencias"
+        ],
+        "title": "VistaPreviaRequerimientosRespuesta",
+        "type": "object"
+      },
       "VistaPreviaRespuesta": {
         "description": "``VistaPreviaAvisos`` (``configuracion.ts:80-87``).",
         "properties": {
@@ -11291,6 +11441,59 @@
         "summary": "Reabre un requerimiento cerrado por error, con motivo (solo Super administrador; script 63)",
         "tags": [
           "requerimientos"
+        ]
+      }
+    },
+    "/api/v1/sistema/avisos-requerimientos/vista-previa": {
+      "get": {
+        "operationId": "vista_previa_avisos_requerimientos_api_v1_sistema_avisos_requerimientos_vista_previa_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaRequerimientosRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "$ref": "#/components/responses/NoEncontrado"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflicto"
+          },
+          "422": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "429": {
+            "$ref": "#/components/responses/DemasiadasSolicitudes"
+          },
+          "502": {
+            "$ref": "#/components/responses/FuncionFallo"
+          },
+          "503": {
+            "$ref": "#/components/responses/NoDisponible"
+          },
+          "504": {
+            "$ref": "#/components/responses/FuncionSinRespuesta"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Lo que el aviso de vencimiento de requerimientos enviaría hoy, sin enviar nada (solo admin)",
+        "tags": [
+          "sistema"
         ]
       }
     },

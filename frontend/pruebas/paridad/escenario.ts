@@ -1013,6 +1013,9 @@ export function escenario(e: Entrada): Paso[] {
   paso('admin', 'sistema.guardar', 'lo mismo otra vez (sin cambios)', d =>
     d.sistema.guardar({ avisos_activo: true, avisos_copia_correo: 'copia@cali.gov.co' })
   );
+  paso('admin', 'sistema.guardar', 'aviso de vencimiento de requerimientos (script 66)', d =>
+    d.sistema.guardar({ avisos_req_activo: true, avisos_req_copia_ci: 'enlace.ci@cali.gov.co' })
+  );
   paso('admin', 'sistema.guardar', 'valor que la base no acepta', d => d.sistema.guardar({ dias_rojo: 0 }));
   cada('sistema.registrarError', 'error del navegador', (d, _m, x) =>
     d.sistema.registrarError('PRUEBA · error ' + x, { pantalla: 'planes', linea: x, nulo: null })
@@ -1031,6 +1034,9 @@ export function escenario(e: Entrada): Paso[] {
     d.sistema.urlRespaldo('respaldo_2001-01-01_0000.json.gz')
   );
   cada('sistema.vistaPreviaAvisos', 'función con doble', d => d.sistema.vistaPreviaAvisos());
+  cada('sistema.vistaPreviaAvisosRequerimientos', 'función con doble', d =>
+    d.sistema.vistaPreviaAvisosRequerimientos()
+  );
   cada('sistema.probarResumen', 'función con doble: el correo falla', d => d.sistema.probarResumen());
   cada('sistema.crearRespaldo', 'función con doble', d => d.sistema.crearRespaldo());
 

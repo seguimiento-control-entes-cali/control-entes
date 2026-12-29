@@ -105,6 +105,22 @@ const CASOS = [
     })
   },
   {
+    nombre: 'avisos_requerimientos_vista_previa',
+    llamada: d => d.sistema.vistaPreviaAvisosRequerimientos(),
+    respuesta: json(200, {
+      ok: true,
+      vista_previa: true,
+      hoy: '2026-12-07',
+      dia_habil: true,
+      activo: false,
+      copia_ci: 'enlace.ficticio@cali.gov.co',
+      copia_ci_requerimientos: 1,
+      administradores: ['admin.ficticio@cali.gov.co'],
+      dependencias: [{ dependencia: 'Secretaría Ficticia de Cultura', previo: 2, vencido: 1, correo: 'titular@cali.gov.co' }],
+      sin_dependencia: 0
+    })
+  },
+  {
     nombre: 'respaldo_ok',
     llamada: d => d.sistema.crearRespaldo(),
     respuesta: json(200, { ok: true, archivo: 'respaldo_2026-12-07_1030.json.gz', formato: 3, registros: 4252, conteo: {}, kb: 414, borrados: 0 })

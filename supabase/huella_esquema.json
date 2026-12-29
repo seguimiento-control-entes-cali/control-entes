@@ -137,6 +137,11 @@
     },
     {
       "rls": true,
+      "tabla": "req_avisos",
+      "rls_forzado": false
+    },
+    {
+      "rls": true,
       "tabla": "requerimientos",
       "rls_forzado": false
     },
@@ -585,6 +590,31 @@
       "definicion": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
     },
     {
+      "tabla": "req_avisos",
+      "nombre": "idx_req_avisos_dependencia",
+      "definicion": "CREATE INDEX idx_req_avisos_dependencia ON public.req_avisos USING btree (dependencia_id)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "idx_req_avisos_fecha",
+      "definicion": "CREATE INDEX idx_req_avisos_fecha ON public.req_avisos USING btree (created_at DESC)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "idx_req_avisos_limite",
+      "definicion": "CREATE INDEX idx_req_avisos_limite ON public.req_avisos USING btree (fecha_limite)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_pkey",
+      "definicion": "CREATE UNIQUE INDEX req_avisos_pkey ON public.req_avisos USING btree (id)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_unico",
+      "definicion": "CREATE UNIQUE INDEX req_avisos_unico ON public.req_avisos USING btree (requerimiento_id, tipo, fecha_limite)"
+    },
+    {
       "tabla": "requerimientos",
       "nombre": "idx_req_dep",
       "definicion": "CREATE INDEX idx_req_dep ON public.requerimientos USING btree (dependencia_id)"
@@ -888,6 +918,34 @@
       "tipo": "text",
       "tabla": "config",
       "columna": "avisos_copia_correo",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "boolean",
+      "tabla": "config",
+      "columna": "avisos_req_activo",
+      "defecto": "false"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "avisos_req_copia_ci",
+      "defecto": "''::text"
+    },
+    {
+      "nula": true,
+      "tipo": "timestamp with time zone",
+      "tabla": "config",
+      "columna": "avisos_req_ultimo",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "config",
+      "columna": "avisos_req_ultimo_detalle",
       "defecto": "''::text"
     },
     {
@@ -2958,6 +3016,62 @@
     {
       "nula": false,
       "tipo": "text",
+      "tabla": "req_avisos",
+      "columna": "copia",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "req_avisos",
+      "columna": "correo",
+      "defecto": "''::text"
+    },
+    {
+      "nula": false,
+      "tipo": "timestamp with time zone",
+      "tabla": "req_avisos",
+      "columna": "created_at",
+      "defecto": "now()"
+    },
+    {
+      "nula": true,
+      "tipo": "bigint",
+      "tabla": "req_avisos",
+      "columna": "dependencia_id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "date",
+      "tabla": "req_avisos",
+      "columna": "fecha_limite",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "bigint",
+      "tabla": "req_avisos",
+      "columna": "id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "uuid",
+      "tabla": "req_avisos",
+      "columna": "requerimiento_id",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
+      "tabla": "req_avisos",
+      "columna": "tipo",
+      "defecto": null
+    },
+    {
+      "nula": false,
+      "tipo": "text",
       "tabla": "requerimientos",
       "columna": "asunto",
       "defecto": null
@@ -3830,7 +3944,7 @@
       "seguridad_definidor": false
     },
     {
-      "md5": "03738df678da3aa935ff2892e0543b0b",
+      "md5": "5b240ed2358a7970dd7bcb162e7ff183",
       "nombre": "respaldo_lote",
       "devuelve": "text",
       "argumentos": "p_tabla text, p_orden text, p_desde integer, p_cantidad integer",
@@ -4500,6 +4614,17 @@
       "verificando": "(( SELECT current_rol() AS current_rol) = 'admin'::text)"
     },
     {
+      "orden": "SELECT",
+      "roles": [
+        "authenticated"
+      ],
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_leer",
+      "usando": "(( SELECT current_rol() AS current_rol) = ANY (ARRAY['admin'::text, 'control_interno'::text]))",
+      "permisiva": "PERMISSIVE",
+      "verificando": null
+    },
+    {
       "orden": "INSERT",
       "roles": [
         "authenticated"
@@ -4817,6 +4942,11 @@
       "definicion": "CREATE TRIGGER trg_profiles_activar_guard BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profiles_activar_guard()"
     },
     {
+      "tabla": "req_avisos",
+      "nombre": "trg_audit_req_avisos",
+      "definicion": "CREATE TRIGGER trg_audit_req_avisos AFTER INSERT OR DELETE ON public.req_avisos FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
+    },
+    {
       "tabla": "requerimientos",
       "nombre": "trg_audit_req",
       "definicion": "CREATE TRIGGER trg_audit_req AFTER INSERT OR DELETE OR UPDATE ON public.requerimientos FOR EACH ROW EXECUTE FUNCTION audit_trigger()"
@@ -4907,6 +5037,11 @@
       "tabla": "config",
       "nombre": "config_avisos_copia_ok",
       "definicion": "CHECK (((avisos_copia_correo = ''::text) OR (lower(avisos_copia_correo) ~ '^[a-z0-9._%+-]+@cali\\.gov\\.co$'::text)))"
+    },
+    {
+      "tabla": "config",
+      "nombre": "config_avisos_req_copia_ok",
+      "definicion": "CHECK (((avisos_req_copia_ci = ''::text) OR (lower(avisos_req_copia_ci) ~ '^[a-z0-9._%+-]+@cali\\.gov\\.co$'::text)))"
     },
     {
       "tabla": "config",
@@ -5454,6 +5589,31 @@
       "definicion": "CHECK ((rol = ANY (ARRAY['admin'::text, 'alcalde'::text, 'secretario'::text, 'enlace'::text, 'control_interno'::text])))"
     },
     {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_dependencia_id_fkey",
+      "definicion": "FOREIGN KEY (dependencia_id) REFERENCES dependencias(id)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_pkey",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_requerimiento_id_fkey",
+      "definicion": "FOREIGN KEY (requerimiento_id) REFERENCES requerimientos(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_tipo_check",
+      "definicion": "CHECK ((tipo = ANY (ARRAY['previo'::text, 'vencido'::text, 'copia_ci'::text])))"
+    },
+    {
+      "tabla": "req_avisos",
+      "nombre": "req_avisos_unico",
+      "definicion": "UNIQUE (requerimiento_id, tipo, fecha_limite)"
+    },
+    {
       "tabla": "requerimientos",
       "nombre": "requerimientos_asunto_check",
       "definicion": "CHECK ((length(TRIM(BOTH FROM asunto)) > 3))"
@@ -5819,6 +5979,11 @@
       "rol": "authenticated",
       "tabla": "profiles",
       "permiso": "UPDATE"
+    },
+    {
+      "rol": "authenticated",
+      "tabla": "req_avisos",
+      "permiso": "SELECT"
     },
     {
       "rol": "authenticated",
