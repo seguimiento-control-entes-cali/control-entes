@@ -7,7 +7,9 @@
 --   copia hasta repetirlo después del 60) o «A MEDIAS» (NO ejecutar y avisar).
 --   respaldo_lote: «del 60», «del 66» o «DESCONOCIDA (huella)». Producción tiene el 60 (26-dic-2026): se espera «del 60».
 --   columnas_config: 0 antes, 4 después. avisos_activo y copia_ci: después, false y '' (apagado y sin correo).
---   req_avisos_filas: 0 después (el 66 no crea avisos; los crea la función cuando se enciende).
+--   req_avisos_filas: 0 después (el 66 no crea avisos; los crea la función cuando se enciende). Corregido el 29-dic-2026:
+--   query_to_xml con tableforest = false devuelve <table><row><c>…, así que la ruta es '/table/row/c' (con '/row/c'
+--   salía null en control-entes-prueba).
 --   requerimientos, auditoria y eslabones_rotos: iguales antes y después (el 66 no cambia datos; la auditoría tampoco
 --   crece: crear columnas y la tabla no inserta filas).
 -- =====================================================================
@@ -46,7 +48,7 @@ select
   x.tabla                                                                                           as tabla_req_avisos,
   (select count(*) from pg_class t join pg_namespace s on s.oid = t.relnamespace
     where s.nspname = 'public' and t.relname = 'pm_avisos')                                         as tiene_el_24,
-  (select (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.req_avisos', false, false, '')))[1]::text::int
+  (select (xpath('/table/row/c/text()', query_to_xml('select count(*) as c from public.req_avisos', false, false, '')))[1]::text::int
     where x.tabla)                                                                                  as req_avisos_filas,
   (select count(*) from public.requerimientos)                                                      as requerimientos,
   (select count(*) from public.audit_log)                                                           as auditoria,
