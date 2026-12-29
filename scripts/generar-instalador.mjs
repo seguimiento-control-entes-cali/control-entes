@@ -22,6 +22,7 @@
      25  aviso diario de planes (pg_cron, apagado); 38  copia de seguridad diaria (cambia una tarea de pg_cron): igual que el 21.
      42  cifrado del celular: se detiene si no existe el secreto ce_clave_celular en Vault, que se crea aparte y no existe en un proyecto vacío.
      57  completa la dependencia de hallazgos validados con la de sus acciones: corrige datos de una base en uso (en una vacía no haría nada).
+     67  aviso diario de vencimiento de requerimientos (pg_cron, apagado): igual que el 25.
    Los begin; y commit; propios de cada script se quitan: todo el instalador va en una sola transacción.
    ===================================================================== */
 import fs from 'node:fs';
@@ -31,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(RAIZ, 'supabase');
 const SALIDA = path.join(DIR, '00_instalar_todo.sql');
-export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault', '57': 'completa datos de una base en uso' };
+export const EXCLUIDOS = { '11': 'datos reales', '15': 'ya no hace nada', '21': 'programa tareas', '25': 'programa tareas', '38': 'programa tareas', '42': 'necesita el secreto de Vault', '57': 'completa datos de una base en uso', '67': 'programa tareas' };
 /* --como-produccion: scripts del 00 que en producción NO se instalaron, a propósito (docs/datic/INSTALACION_Y_MIGRACION.md §3.2).
    Solo lo que se decidió no instalar; lo que aún no se ha ejecutado pero se ejecutará (al 28-dic-2026, nada) NO va aquí.
    El 37 (rol ce_app) salió de esta lista: se ejecutó en producción el 27-dic-2026 (docs/backend/GUIA_CONEXION_PASO_A_PASO.md §9, paso 4). */
