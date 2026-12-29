@@ -5613,7 +5613,7 @@
     {
       "tabla": "req_avisos",
       "nombre": "req_avisos_tipo_check",
-      "definicion": "CHECK ((tipo = ANY (ARRAY['previo'::text, 'vencido'::text, 'copia_ci'::text])))"
+      "definicion": "CHECK ((tipo = ANY (ARRAY['previo'::text, 'vencido'::text, 'copia_ci'::text, 'copia_ci_vencido'::text])))"
     },
     {
       "tabla": "req_avisos",
