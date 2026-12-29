@@ -127,7 +127,8 @@ la leen solo el Super administrador y Control Interno y no la escribe ninguna cu
 avisos ya enviados. Después del 66 se vuelve a desplegar la función `respaldo`; si el 60 no está, el 66 no toca la copia
 (`copia_con_avisos` en false) y basta repetirlo después del 60. Sin las palabras que el conector rechaza.
 Va en el 00. El 67 programa la tarea `avisos-requerimientos` de lunes a viernes 7:05 a. m. de Colombia, SIEMPRE
-desactivada (igual que el 25); no va en el 00.
+desactivada (igual que el 25); no va en el 00. Detalle en [docs/backend/SCRIPT_66.md](../docs/backend/SCRIPT_66.md).
+Ejecutado en control-entes-prueba el 29-dic-2026; producción pendiente.
 
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 

@@ -265,6 +265,28 @@ if (!ANTES) {
   eq((await leer()).req_avisos_filas, 0, 'lectura: req_avisos_filas vuelve a 0 (el aviso se va con su requerimiento)');
   eq([despues.requerimientos, despues.auditoria, despues.eslabones_rotos], [antes.requerimientos, antes.auditoria, antes.eslabones_rotos],
     'como producción: el 66 no cambia requerimientos ni la auditoría');
+  // Reversa (apagado) deshacer_66.sql: sin pg_cron y con una tarea simulada; no borra nada y se puede repetir
+  const DESHACER = leerConsulta('deshacer_66.sql');
+  eq(/\bdrop\b|\btruncate\b/i.test(DESHACER.replace(/--.*$/gm, '')), false, 'deshacer_66 no trae palabras que el conector rechaza');
+  await d.exec(`update public.config set avisos_req_activo = true, avisos_req_copia_ci = 'enlace.ci@cali.gov.co' where id = 1`);
+  let rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66 sin pg_cron: aviso apagado');
+  await d.exec(`create schema cron;
+    create table cron.job (jobid bigint primary key, jobname text, active boolean);
+    insert into cron.job values (7, 'avisos-requerimientos', true), (8, 'respaldo-semanal', true);
+    create function cron.alter_job(job_id bigint, schedule text default null, command text default null, database text default null,
+      username text default null, active boolean default null) returns void language sql as
+      $$ update cron.job set active = coalesce(alter_job.active, cron.job.active) where jobid = job_id $$;`);
+  eq((await leer()).estado, 'con el 66', 'antes de deshacer con tarea: sigue «con el 66»');
+  rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66: aviso y tarea apagados');
+  eq((await d.query(`select jobname, active from cron.job order by jobid`)).rows,
+    [{ jobname: 'avisos-requerimientos', active: false }, { jobname: 'respaldo-semanal', active: true }], 'deshacer_66 solo apaga su tarea');
+  const trasDeshacer = await leer();
+  eq([trasDeshacer.estado, trasDeshacer.copia_ci, trasDeshacer.avisos_activo], ['con el 66', 'enlace.ci@cali.gov.co', 'false'],
+    'deshacer_66 conserva tabla, columnas y correo');
+  rd = await d.exec(DESHACER);
+  eq(rd[rd.length - 1].rows[0], { aviso_apagado: true, tarea_apagada: true }, 'deshacer_66 se puede repetir');
   // Un respaldo_lote desconocido: la lectura lo dice
   await d.exec(`create or replace function public.respaldo_lote(p_tabla text, p_orden text, p_desde integer, p_cantidad integer)
     returns text language sql stable as $$ select null::text $$`);
