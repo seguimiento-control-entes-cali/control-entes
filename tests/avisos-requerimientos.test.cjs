@@ -236,7 +236,7 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
   {
     // Solo true exacto envía a las dependencias; false, ausente (68 sin ejecutar), null o texto: no
     assert.strictEqual(R.enviarADependencias({ avisos_req_a_dependencias: true }), true); ok();
-    for (const c of [{ avisos_req_a_dependencias: false }, {}, null, undefined, { avisos_req_a_dependencias: 'true' }, { avisos_req_a_dependencias: 1 }])
+    for (const c of [{ avisos_req_a_dependencias: false }, { avisos_req_a_dependencias: null }, {}, null, undefined, { avisos_req_a_dependencias: 'true' }, { avisos_req_a_dependencias: 1 }])
       assert.strictEqual(R.enviarADependencias(c), false, JSON.stringify(c)), ok();
     // El error de PostgREST por la columna que falta se reconoce; otro error no
     assert.ok(R.faltaColumna68({ code: '42703', message: 'column config.avisos_req_a_dependencias does not exist' })); ok();

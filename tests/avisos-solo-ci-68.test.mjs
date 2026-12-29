@@ -27,6 +27,8 @@ const ANTES = process.env.CE_PROBAR_COMO === 'antes';
 const TEXTO_68 = leerScript('68_avisos_solo_control_interno.sql');
 const SCRIPT = ANTES ? 'select true as nada;' : TEXTO_68;
 const LECTURA = leerConsulta('lectura_previa_68.sql');
+// La consulta de verificación del final del 68 (lo que queda después de «commit;»), para probarla sola
+const VERIFICACION_68 = TEXTO_68.slice(TEXTO_68.lastIndexOf('\ncommit;') + '\ncommit;'.length);
 eq(/\bdrop\b|\btruncate\b/i.test(TEXTO_68) || /\bdrop\b|\btruncate\b/i.test(LECTURA), false,
   'el 68 y su lectura previa no traen palabras que el conector de Supabase rechaza');
 
@@ -154,6 +156,24 @@ if (!ANTES) {
     }
     contiene(error, 'con otro tipo, nula o con otro valor por defecto', `columna previa «${otra}»: se detiene`);
     eq((await d.query(LECTURA)).rows[0].estado, 'A MEDIAS', `columna previa «${otra}»: la lectura dice A MEDIAS`);
+    // Validador del PR #280: la verificación final del 68 debe ser fiel (no salir en true con una columna de otra forma)
+    const v = (await d.query(VERIFICACION_68)).rows[0];
+    eq([v.columna_ok, v.comentario_ok], [false, false], `columna previa «${otra}»: la verificación del 68 no sale en true`);
+    await d.close();
+  }
+  // Validador del PR #280: la columna con la forma correcta pero SIN el comentario del 68 (creada a mano) es «A MEDIAS»;
+  // el 68 la completa (no se detiene) y entonces sí sale «con el 68» y todo en true.
+  {
+    const d = await abrirPglite('script 68 con la columna sin comentario');
+    await d.exec(DEFECTO_SUPABASE);
+    await d.exec(instaladorSin(['68']));
+    await d.exec('alter table public.config add column avisos_req_a_dependencias boolean not null default false');
+    eq((await d.query(LECTURA)).rows[0].estado, 'A MEDIAS', 'columna sin comentario: la lectura dice A MEDIAS');
+    const v = (await d.query(VERIFICACION_68)).rows[0];
+    eq([v.columna_ok, v.comentario_ok], [true, false], 'columna sin comentario: la verificación marca el comentario en false');
+    const r = await d.exec(TEXTO_68);
+    ok(Object.values(r[r.length - 1].rows[0]).every(x => x === true), 'columna sin comentario: el 68 la completa y sale todo en true');
+    eq((await d.query(LECTURA)).rows[0].estado, 'con el 68', 'columna sin comentario: después «con el 68»');
     await d.close();
   }
 }
