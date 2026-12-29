@@ -29,7 +29,7 @@ diciembre de 2026.
 | --------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Crítica   | 6     | Plan gratuito, Ley 1581, restauración/traslado no probados, plantillas sin respaldo. S-2 (registro público cerrado y script 45) y S-1 (PDF de soportes, script 46) ya corregidos en producción; el `p_path` ajeno de S-1, también (script 47)                         |
 | Alta      | 20    | Cuota de transferencia del plan gratuito superada (L-64). La 3.0 solo acepta direcciones `*.supabase.co` (L-54), traspaso de cuentas a institucionales (L-58), `pg_net` alcanzable por `ce_app` (L-59), preproducción en Render sin actualizarse (L-63, corregido; por confirmar), CSP, cifrado del celular, SMTP, prueba de carga, backend sin terminar… (funciones de `anon`: corregido con el 45) |
-| Media | 38 | Comprobar con un caso real la corrección de «invitar» y «activar» (L-53, ya desplegada), valores de Auth (L-55), instalador sin 24/37 (L-56), aviso de cuentas pendientes (L-57), cobertura, E2E, comprobar una descarga real registrada (L-26), documentación atrasada, licencia…                                                          |
+| Media | 38 | Comprobar con un caso real la corrección de «invitar» y «activar» (L-53, ya desplegada), valores de Auth (L-55), instalador sin el 24 (L-56), aviso de cuentas pendientes (L-57), cobertura, E2E, comprobar una descarga real registrada (L-26), documentación atrasada, licencia…                                                          |
 
 ---
 

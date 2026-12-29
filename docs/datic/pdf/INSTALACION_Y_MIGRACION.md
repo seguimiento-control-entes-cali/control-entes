@@ -1,6 +1,6 @@
 # Instalación y migración · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
+Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Explica cómo instalar la aplicación desde cero, qué
 variables y secretos necesita (solo nombres), las opciones de alojamiento, cómo trasladar los datos sin perder nada, y los
 respaldos.
 
@@ -14,9 +14,10 @@ respaldos.
 | Archivos               | Depósitos privados `soportes`, `respaldos`, `archivo` y `plantillas`                    | Supabase Storage                             |
 | Funciones del servidor | 3 Edge Functions (Deno) en producción: `respaldo`, `gestion-cuentas`, `resumen-semanal` | Supabase                                     |
 | Tareas programadas     | `pg_cron` + `pg_net` (copia diaria) y GitHub Actions (mantener activo, copia externa)   | Supabase y GitHub                            |
-| Backend                | FastAPI en contenedor                                                                   | Preproducción en Render; imagen en `ghcr.io` |
+| Backend                | FastAPI en contenedor                                                                   | Render (real y de ensayos); imagen en `ghcr.io` |
 
-La 3.0 no depende del backend: hoy habla directamente con Supabase desde el navegador.
+La 3.0 no depende del backend para funcionar: los grupos encendidos (hoy lectura y requerimientos) pasan por el servidor
+propio y, si este falla, la 3.0 vuelve sola a hablar con Supabase desde el navegador.
 
 ## 2. Opciones de alojamiento y requisitos
 
@@ -49,9 +50,11 @@ clonado y Node 22.
 2. Ejecutarlo una vez en el SQL Editor o con
    `psql "<cadena del rol postgres>" -v ON_ERROR_STOP=1 -f supabase/00_instalar_todo.sql`. Debe terminar con
    `tablas_faltantes = 0` y `funciones_ok = true`.
-3. El `00` trae el script 24 (avisos de planes) y el 37 (rol del backend), que producción no tiene; para una copia fiel de
-   producción se ejecutan los scripts uno por uno, en el orden del `00`, saltando esos dos. El `00` deja fuera a propósito el 15, el 21, el 25 y el 38
-   (tareas programadas, §3.6) y el 42 (cifrado del celular: se ejecuta después de crear `ce_clave_celular` en Vault).
+3. El `00` trae el script 24 (avisos de planes), que producción no tiene a propósito; para una copia fiel de producción,
+   `node scripts/generar-instalador.mjs --como-produccion` arma el mismo instalador sin el 24 (el 37, rol del backend, sí
+   va: ya está en producción). El `00` deja fuera a propósito el 11 (datos reales), el 15, el 21, el 25 y el 38 (tareas
+   programadas, §3.6), el 42 (cifrado del celular: se ejecuta después de crear `ce_clave_celular` en Vault) y el 57
+   (completa datos de una base en uso).
 4. Datos iniciales: el `00` carga solo los catálogos de entes y dependencias. Los datos reales vienen de la migración (§5),
    nunca del repositorio.
 
@@ -97,7 +100,10 @@ en `frontend/`, `npm ci`, variables `VITE_VARIANTE=institucional`, `VITE_SUPABAS
 
 Imagen Docker en `ghcr.io` (bases fijadas por huella, usuario sin privilegios, puerto 8000, chequeo `/salud`), con un
 archivo de variables fuera del repositorio. El servidor descarga la imagen con una credencial de solo lectura del paquete. Para
-240 usuarios a la vez se arranca con 2 procesos (`CE_PROCESOS=2`) y `CE_BD_POOL_MAX=20`. Hoy corre en preproducción en Render (`control-entes-backend-prueba`).
+240 usuarios a la vez se arranca con 2 procesos (`CE_PROCESOS=2`) y `CE_BD_POOL_MAX=20`. Hoy corre en Render, región Virginia, en dos
+servicios: `control-entes-backend` atiende la base real, con los grupos **lectura** y **requerimientos** encendidos (planes y
+sistema y cuentas, apagados); `control-entes-backend-prueba` queda para ensayos con la base de prueba. Si el servidor real
+falla, la 3.0 vuelve sola a Supabase.
 
 ### 3.9 Primer ingreso: el primer Super administrador
 

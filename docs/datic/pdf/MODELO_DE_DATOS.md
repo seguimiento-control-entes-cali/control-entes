@@ -1,6 +1,6 @@
 # Modelo de datos · Control de Entes
 
-Expediente técnico para DATIC · Estado al 16 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
+Expediente técnico para DATIC · Estado al 28 de diciembre de 2026. Describe la base de datos tal como la dejan los scripts
 del repositorio (`supabase/`). La versión detallada (tabla por tabla, columna por columna, con el script de origen de cada
 objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
@@ -20,17 +20,17 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 
 | Objeto                                  | Cantidad | Nota                                                                    |
 | --------------------------------------- | -------- | ----------------------------------------------------------------------- |
-| Tablas                                  | **28**   | Todas con RLS activo (producción: 27, sin `pm_avisos`, a propósito)     |
-| Columnas                                | 339      |                                                                         |
-| Restricciones (PK, FK, únicas, `check`) | 127      | 28 llaves primarias y 33 llaves foráneas                                |
-| Índices                                 | 83       | Incluye los de llaves primarias y restricciones únicas                  |
+| Tablas                                  | **29**   | Todas con RLS activo (producción: 28, sin `pm_avisos`, a propósito)     |
+| Columnas                                | 362      |                                                                         |
+| Restricciones (PK, FK, únicas, `check`) | 131      | 29 llaves primarias y 33 llaves foráneas                                |
+| Índices                                 | 84       | Incluye los de llaves primarias y restricciones únicas                  |
 | Vistas                                  | 3        | Las 3 con `security_invoker = true` (respetan el RLS de quien consulta) |
-| Funciones                               | 62       | 36 con `security definer`, todas con `search_path` fijo                 |
-| Disparadores (`triggers`)               | 54       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
-| Políticas RLS                           | 62       | Más 13 políticas sobre `storage.objects` (archivos)                     |
-| Permisos sobre tablas / sobre funciones | 71 / 74  | Detalle en la huella                                                    |
+| Funciones                               | 70       | 41 con `security definer`, todas ellas con `search_path` fijo           |
+| Disparadores (`triggers`)               | 58       | Más 1 sobre `auth.users` (`on_auth_user_created`), fuera de `public`    |
+| Políticas RLS                           | 63       | Más 13 políticas sobre `storage.objects` (archivos)                     |
+| Permisos sobre tablas / sobre funciones | 72 / 87  | Detalle en la huella                                                    |
 
-### 2.1 Qué agregan los scripts 43 y 45 a 57
+### 2.1 Qué agregan los scripts 43 y 45 a 64
 
 | Script                              | Qué agrega                                                                                                                                       |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -48,6 +48,12 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
 | 55 · dependencia y funciones nuevas | Control Interno o el Super administrador completan la dependencia que le falta a un hallazgo validado; una función nueva no queda ejecutable por todos. |
 | 56 · registro de descargas en la copia | La tabla `descargas` entra en la copia de seguridad. |
 | 57 · dependencia de hallazgos validados | Completa la dependencia de los hallazgos validados que no la tienen con la única dependencia de sus acciones; corrige datos de una base en uso y va fuera del instalador. |
+| 58 · candado de la carga del Excel  | `cargar_historico` toma el mismo candado que el backend: dos cargas del Excel de control no se cruzan. |
+| 60 · motivo al cerrar y eliminar    | Cerrar un plan exige motivo (columnas `cierre_motivo`, `cierre_por`, `cierre_por_email`, `cierre_at` en `pm_planes`). Eliminar un plan, hallazgo o acción exige motivo, que queda en la tabla nueva **`pm_motivos`** (solo la escribe la base; la leen el Super administrador, el Alcalde y Control Interno) y en la auditoría. |
+| 61 · formatos del radicado          | La base acepta los tres formatos del radicado de entrada: `2026EE004812`, `E-2026-123456` y 16 dígitos seguidos. |
+| 62 · corregir un requerimiento      | Solo el Super administrador corrige un requerimiento registrado en la app (radicado, ente, dependencia, asunto y fechas de recibo y vencimiento), con motivo obligatorio; columnas `correccion_motivo`, `corregido_por`, `corregido_por_email`, `corregido_at` en `requerimientos`. No toca el cierre. |
+| 63 · reabrir un requerimiento       | Solo el Super administrador reabre un requerimiento cerrado por error, con motivo obligatorio; columnas `reapertura_motivo`, `reabierto_por`, `reabierto_por_email`, `reabierto_at` en `requerimientos`. |
+| 64 · siembra sin repetir            | La siembra desde el histórico no crea otra vez un radicado que ya se registró a mano en la app. |
 
 ## 3. Convenciones del modelo
 
@@ -55,17 +61,21 @@ objeto) está en `docs/datic/MODELO_DE_DATOS.md` del repositorio.
   con `uuid` (`gen_random_uuid()`); `config` es una sola fila.
 - **Quién y cuándo:** las columnas de autor toman `auth.uid()` por defecto: el servidor pone el usuario, no la app.
 - **Fechas de Colombia:** `hoy_colombia()` y `fecha_colombia()` reemplazan `current_date` (que usa la zona UTC del servidor).
-- **Auditoría:** 24 de los 54 disparadores escriben en `audit_log` con una cadena SHA-256.
+- **Auditoría:** 25 de los 58 disparadores escriben en `audit_log` con una cadena SHA-256.
 - **Reglas del negocio dentro de la base:** además de `check` y llaves, «guardas» (disparadores `*_guard`) deciden qué puede
-  cambiar cada rol, y funciones RPC `security definer` hacen las operaciones con varias reglas (cerrar un requerimiento,
-  reportar y revisar avances, resolver prórrogas, cargar el plan firmado).
-- **Borrado:** nadie borra un requerimiento por la API. Planes, hallazgos y acciones sí se borran, pero quedan en la
-  auditoría y se restauran desde la papelera. Los documentos van a una papelera.
+  cambiar cada rol, y funciones RPC `security definer` hacen las operaciones con varias reglas (cerrar, corregir y reabrir
+  un requerimiento, reportar y revisar avances, resolver prórrogas, cargar el plan firmado).
+- **Borrado y corrección:** nadie borra un requerimiento por la API. Uno mal registrado lo corrige el Super administrador
+  (script 62) y uno cerrado por error lo reabre él mismo (script 63), siempre con motivo escrito, que queda en el propio
+  requerimiento y en la auditoría con el antes y el después. Planes, hallazgos y acciones sí se borran, con motivo
+  obligatorio (`pm_motivos`, script 60); quedan en la auditoría y se restauran desde la papelera. Los documentos van a una
+  papelera.
 
 ## 4. Modelo relacional (diagrama de clases UML)
 
 Diagrama de clases UML 2.5 generado desde la huella del esquema (`supabase/huella_esquema.json`): 27 tablas y
-las **33 llaves foráneas**, en una sola página. La tabla 28, `descargas`, no tiene llaves foráneas y no se dibuja. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
+las **33 llaves foráneas**, en una sola página. Las tablas 28 y 29, `descargas` y `pm_motivos`, no tienen llaves foráneas y
+no se dibujan. Cada clase muestra su llave primaria (PK), sus llaves foráneas (FK) y
 cuántas columnas más tiene; la etiqueta de cada asociación es la columna FK.
 
 - **Composición** (rombo lleno): borrado en cascada; si se borra el padre, se borran sus hijos (por ejemplo, plan → hallazgos).
@@ -87,7 +97,7 @@ classDiagram
     +uuid id PK
     +bigint dependencia_id FK
     +bigint ente_id FK
-    ...14 columnas más
+    ...22 columnas más
   }
   class alertas_log {
     +bigint id PK
@@ -129,7 +139,7 @@ classDiagram
     +uuid plan_firmado_doc_id FK
     +uuid plan_origen_id FK
     +uuid requerimiento_id FK
-    ...29 columnas más
+    ...33 columnas más
   }
   class pm_hallazgos {
     +uuid id PK
@@ -272,7 +282,7 @@ classDiagram
     +uuid id PK
     +bigint dependencia_id FK
     +bigint ente_id FK
-    ...14 columnas más
+    ...22 columnas más
   }
   class alertas_log {
     +bigint id PK
@@ -314,7 +324,7 @@ classDiagram
     +uuid plan_firmado_doc_id FK
     +uuid plan_origen_id FK
     +uuid requerimiento_id FK
-    ...29 columnas más
+    ...33 columnas más
   }
   class pm_hallazgos {
     +uuid id PK
@@ -438,7 +448,7 @@ classDiagram
   entes "1" <-- "*" requerimientos : ente_id
 ```
 
-## 5. Las 28 tablas
+## 5. Las 29 tablas
 
 | Tabla                      | Para qué sirve                                                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -470,17 +480,20 @@ classDiagram
 | `pm_avisos`                | Avisos diarios de planes ya enviados (script 24).                                                                          |
 | `archivo_documentos`       | Memoria documental de los planes (informe final, plan firmado, formatos, oficios) con huella SHA-256 y papelera.           |
 | `descargas`                | Registro de descargas de archivos: depósito, ruta, usuario y fecha, que pone la base.                                      |
+| `pm_motivos`               | Motivo de cada eliminación de un plan, hallazgo o acción, con quién y cuándo; solo la escribe la base (script 60).        |
 
 ## 6. Disparadores (triggers), por tipo
 
 | Tipo                          | Cantidad | Qué hacen                                                                                       |
 | ----------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| Auditoría                     | 24       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
+| Auditoría                     | 25       | Después de insertar, cambiar o borrar, agregan un eslabón a `audit_log`.                        |
 | Inmutabilidad de la auditoría | 2        | Impiden `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit_log`.                                      |
-| Guardas de reglas por rol     | 9        | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre). |
+| Guardas de reglas por rol     | 10       | Antes de escribir, rechazan lo que el rol no puede hacer (planes, hallazgos, acciones, cierre, prórrogas, activación de cuentas). |
 | Borrado protegido             | 3        | No se borra un plan, hallazgo o acción con avances reportados.                                  |
 | Llenado automático            | 10       | Ponen ids desde textos, usuario y fecha, o actualizan `updated_at`; validan el directorio.      |
-| Scripts 43, 48 y 51           | 3        | Registro de la suscripción, activación de cuentas y dos firmas.                                 |
+| Integridad de los planes (50) | 3        | Ningún hallazgo ni acción pasa a otro plan; la firma de Control Interno la pone la base.        |
+| Suscripción (43 y 51)         | 2        | Registro de la suscripción y de las dos firmas.                                                 |
+| Motivos y correcciones (60, 62 y 63) | 3 | Cierre de un plan con motivo; corrección y reapertura de un requerimiento solo por sus funciones. |
 
 ## 7. Vistas
 
@@ -492,7 +505,8 @@ classDiagram
 
 ## 8. Funciones
 
-62 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
+70 funciones en `public`. Las que llama la app directamente (RPC) son las operaciones con reglas: `cerrar_requerimiento`,
+`corregir_requerimiento`, `reabrir_requerimiento`,
 `escalar_requerimiento`, `pm_enviar_formulacion`, `pm_revisar_formulacion`, `pm_reportar_avance`, `pm_revisar_avance`,
 `pm_resolver_prorroga`, `pm_cargar_plan_firmado`, `pm_importar`, `pm_papelera`, `pm_restaurar`, `cargar_historico`,
 `verificar_cadena_auditoria` y otras. Base de todas las políticas: `current_rol()` (devuelve nulo si la cuenta está inactiva
