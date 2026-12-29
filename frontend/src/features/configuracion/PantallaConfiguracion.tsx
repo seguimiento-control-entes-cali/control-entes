@@ -15,14 +15,18 @@ import {
   tieneFirmantePlanes,
   validarFirmantePlanes,
   textoAvisosGuardado,
+  textoAvisosRequerimientosGuardado,
   textoResumenGuardado,
   tieneAvisos,
+  tieneAvisosRequerimientos,
   tieneRespaldos,
   tieneResumen,
   validarCopiaAvisos,
+  validarCopiaControlInterno,
   validarDiasRojo,
   type ConfiguracionGeneral,
-  type VistaPreviaAvisos
+  type VistaPreviaAvisos,
+  type VistaPreviaAvisosRequerimientos
 } from '../../dominio/configuracion';
 import { formatoCorto } from '../../dominio/historico';
 import { AUTORIA, textoVersion } from '../../dominio/version';
@@ -339,6 +343,160 @@ function AvisoDiario({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
   );
 }
 
+// Script 66 (decisión de Erika del 20 y 28-dic-2026): aviso de vencimiento de REQUERIMIENTOS a la dependencia y al Super
+// administrador, con copia al enlace de Control Interno SOLO de lo que vence en exactamente 2 días hábiles. Apagado por
+// defecto; el correo del enlace se escribe aquí (no va en el código).
+function AvisoRequerimientos({ c, demo }: { c: ConfiguracionGeneral; demo: boolean }) {
+  const { sistema } = useDatos();
+  const cliente = useQueryClient();
+  const avisar = useAvisos();
+  const [activo, setActivo] = useState(!!c.avisos_req_activo);
+  const [copia, setCopia] = useState(c.avisos_req_copia_ci || '');
+  const [previa, setPrevia] = useState<VistaPreviaAvisosRequerimientos | null>(null);
+  const [consultando, setConsultando] = useState(false);
+  const guardar = async () => {
+    const v = validarCopiaControlInterno(copia);
+    if (v.error) return avisar(v.error, 'error');
+    try {
+      await sistema.guardar({ avisos_req_activo: activo, avisos_req_copia_ci: v.copia });
+      await cliente.invalidateQueries({ queryKey: ['sistema'] });
+      avisar(textoAvisosRequerimientosGuardado(activo), 'ok');
+    } catch (e) {
+      avisar((e as Error).message, 'error');
+    }
+  };
+  const verPrevia = async () => {
+    setConsultando(true);
+    try {
+      setPrevia(await sistema.vistaPreviaAvisosRequerimientos());
+    } catch (e) {
+      avisar(
+        demo ? (e as Error).message : 'No se pudo consultar la vista previa: ' + (e as Error).message,
+        'error'
+      );
+    }
+    setConsultando(false);
+  };
+  return (
+    <div className="card">
+      <h3>Aviso de vencimiento de requerimientos</h3>
+      <div className="sub">
+        De lunes a viernes a las 7:05 a. m. (los festivos no) se avisa a cada secretario o director, con copia
+        al Super administrador, de los requerimientos abiertos que vencen en los próximos 2 días hábiles y de
+        los que se vencieron sin respuesta (solo los de los últimos 7 días). El enlace de Control Interno
+        recibe aparte una copia solo de los que vencen dentro de exactamente 2 días hábiles. Nunca se avisa
+        dos veces lo mismo.
+      </div>
+      {!demo && !tieneAvisosRequerimientos(c) ? (
+        <div className="pm-note y">
+          El aviso de vencimiento de requerimientos está desactivado. Se podrá activar cuando haya una cuenta
+          de correo para enviarlo (servidor SMTP); mientras tanto no hay que hacer nada en esta tarjeta.
+        </div>
+      ) : (
+        <>
+          <label className="pm-checks" style={{ margin: '6px 0 12px' }}>
+            <input
+              type="checkbox"
+              id="cfAvReq"
+              checked={activo}
+              onChange={e => setActivo(e.target.checked)}
+            />{' '}
+            Enviar el aviso de vencimiento automáticamente
+          </label>
+          <div className="field">
+            <label htmlFor="cfAvReqCi">Correo del enlace de Control Interno</label>
+            <input
+              id="cfAvReqCi"
+              type="email"
+              placeholder="enlace.control.interno@cali.gov.co"
+              value={copia}
+              onChange={e => setCopia(e.target.value)}
+            />
+            <div className="hint">
+              Solo correos @cali.gov.co. Recibe la copia de lo que vence en 2 días hábiles. Vacío: no se envía
+              copia.
+            </div>
+          </div>
+          {c.avisos_req_ultimo && (
+            <div className="hint" style={{ marginBottom: 10 }}>
+              Último envío: {formatoFechaHora(c.avisos_req_ultimo)}. {c.avisos_req_ultimo_detalle || ''}
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn primary" onClick={() => void guardar()}>
+              <Icono nombre="fa-floppy-disk" /> Guardar
+            </button>
+            <button type="button" className="btn" disabled={consultando} onClick={() => void verPrevia()}>
+              <Icono nombre={consultando ? 'fa-spinner fa-spin' : 'fa-eye'} />{' '}
+              {consultando ? 'Consultando…' : 'Ver qué se enviaría hoy'}
+            </button>
+          </div>
+        </>
+      )}
+      {previa && (
+        <Modal
+          abierto
+          ancha
+          titulo="Vista previa del aviso de vencimiento de requerimientos"
+          alCerrar={() => setPrevia(null)}
+        >
+          <div className="hint" style={{ marginBottom: 10 }}>
+            Lo que se enviaría hoy ({formatoCorto(previa.hoy)}). No se envió ningún correo.
+            {previa.dia_habil ? '' : ' Hoy no es día hábil: la tarea no enviaría nada.'}
+            {previa.activo ? '' : ' El aviso está desactivado.'}
+          </div>
+          {previa.dependencias.length ? (
+            <div className="tbl-wrap">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>Dependencia</th>
+                    <th>Vencen en 2 días hábiles o menos</th>
+                    <th>Vencidos</th>
+                    <th>Correo del titular</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {previa.dependencias.map(d => (
+                    <tr key={d.dependencia}>
+                      <td>{d.dependencia}</td>
+                      <td className="mono">{d.previo}</td>
+                      <td className="mono">{d.vencido}</td>
+                      <td>
+                        {d.correo ? (
+                          d.correo
+                        ) : (
+                          <span className="muted">
+                            sin correo en el directorio: va solo al Super administrador
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty">Hoy no hay requerimientos para avisar.</div>
+          )}
+          <div className="hint" style={{ marginTop: 10 }}>
+            Copia al Super administrador:{' '}
+            {previa.administradores.length ? previa.administradores.join(', ') : 'sin correo @cali.gov.co'}.{' '}
+            Copia a Control Interno:{' '}
+            {previa.copia_ci
+              ? `${previa.copia_ci} (${previa.copia_ci_requerimientos} requerimiento(s) que vencen en 2 días hábiles)`
+              : 'sin correo del enlace'}
+            .
+            {previa.sin_dependencia
+              ? ` ${previa.sin_dependencia} requerimiento(s) sin dependencia asignada no se avisan a ninguna dependencia.`
+              : ''}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 function ExcelControl({ demo }: { demo: boolean }) {
   const { sistema } = useDatos();
   const cargas = useQuery({
@@ -586,6 +744,7 @@ export function PantallaConfiguracion({ demo = false }: { demo?: boolean }) {
         {tieneFirmantePlanes(c) && <FirmantePlanes c={c} />}
         <Resumen c={c} demo={demo} />
         <AvisoDiario c={c} demo={demo} />
+        <AvisoRequerimientos c={c} demo={demo} />
         <ExcelControl demo={demo} />
         <Respaldos c={c} demo={demo} />
         <Salud c={c} demo={demo} />

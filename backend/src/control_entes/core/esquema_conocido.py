@@ -62,6 +62,10 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
     "config": (
         "avisos_activo",
         "avisos_copia_correo",
+        "avisos_req_activo",
+        "avisos_req_copia_ci",
+        "avisos_req_ultimo",
+        "avisos_req_ultimo_detalle",
         "avisos_ultimo",
         "avisos_ultimo_detalle",
         "correo_disciplinario",
@@ -401,6 +405,16 @@ _COLUMNAS_POR_RELACION_TEXTO: Final = {
         "id",
         "nombre",
         "rol",
+    ),
+    "req_avisos": (
+        "copia",
+        "correo",
+        "created_at",
+        "dependencia_id",
+        "fecha_limite",
+        "id",
+        "requerimiento_id",
+        "tipo",
     ),
     "requerimientos": (
         "asunto",

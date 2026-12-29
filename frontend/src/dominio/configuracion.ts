@@ -15,6 +15,14 @@ export interface ConfiguracionGeneral {
   avisos_copia_correo?: string;
   avisos_ultimo?: string | null;
   avisos_ultimo_detalle?: string;
+  /**
+   * Script 66: aviso diario de vencimiento de REQUERIMIENTOS (apagado por defecto) y correo del enlace de Control
+   * Interno que recibe copia SOLO de lo que vence en exactamente 2 días hábiles (vacío por defecto).
+   */
+  avisos_req_activo?: boolean;
+  avisos_req_copia_ci?: string;
+  avisos_req_ultimo?: string | null;
+  avisos_req_ultimo_detalle?: string;
   /** Script 43: firmante por defecto de los planes de mejoramiento (decisión de Erika del 8-dic-2026: el Alcalde). */
   firmante_planes_nombre?: string;
   firmante_planes_cargo?: string;
@@ -48,6 +56,8 @@ export function validarFirmantePlanes(nombre: string, cargo: string): string | n
   return null;
 }
 export const tieneAvisos = (c: ConfiguracionGeneral) => 'avisos_activo' in c;
+/** ¿Está instalado el script 66 (aviso de vencimiento de requerimientos)? */
+export const tieneAvisosRequerimientos = (c: ConfiguracionGeneral) => 'avisos_req_activo' in c;
 export const tieneRespaldos = (c: ConfiguracionGeneral) => 'respaldo_ultimo' in c;
 
 /** saveCfg: el umbral del semáforo va de 1 a 30 días. */
@@ -70,6 +80,19 @@ export const textoAvisosGuardado = (activo: boolean) =>
   activo
     ? 'Aviso diario activado: se enviará de lunes a viernes a las 7:00 a. m.'
     : 'Aviso diario desactivado';
+
+/** Aviso de vencimiento de requerimientos (script 66): el correo del enlace de Control Interno es vacío o @cali.gov.co. */
+export function validarCopiaControlInterno(copia: string): { copia: string; error: string | null } {
+  const c = copia.trim().toLowerCase();
+  return {
+    copia: c,
+    error: c && !CORREO_CALI.test(c) ? 'El correo del enlace de Control Interno debe ser @cali.gov.co' : null
+  };
+}
+export const textoAvisosRequerimientosGuardado = (activo: boolean) =>
+  activo
+    ? 'Aviso de vencimiento de requerimientos activado: se enviará de lunes a viernes a las 7:05 a. m.'
+    : 'Aviso de vencimiento de requerimientos desactivado';
 
 /** rpFecha de la 2.x: respaldo_2026-10-25_2300.json.gz → 25/10/2026, 11:00 p. m. */
 export function fechaRespaldo(nombre: string): string {
@@ -113,4 +136,18 @@ export interface VistaPreviaAvisos {
   copia: string;
   sin_dependencia: number;
   dependencias: { dependencia: string; previo: number; atraso: number; correo: string }[];
+}
+/** Lo que el aviso de vencimiento de requerimientos enviaría hoy (función avisos-requerimientos, script 66). */
+export interface VistaPreviaAvisosRequerimientos {
+  hoy: string;
+  dia_habil: boolean;
+  activo: boolean;
+  /** Correo del enlace de Control Interno ('' = sin copia). */
+  copia_ci: string;
+  /** Requerimientos que irían en la copia (vencen en exactamente 2 días hábiles). */
+  copia_ci_requerimientos: number;
+  /** Correos de los Super administradores que reciben cada aviso. */
+  administradores: string[];
+  sin_dependencia: number;
+  dependencias: { dependencia: string; previo: number; vencido: number; correo: string }[];
 }

@@ -5,7 +5,8 @@ Consultas (lista blanca de ``core/sql_permitido.py``; valores solo por parámetr
 * configuración: ``select c.*`` de ``public.config`` (``config_read``, ``01_schema.sql:338``), como el
   ``select('*')`` de la 3.0 (``frontend/src/datos/supabase/index.ts:880-890``): así una columna de un script que no
   está instalado simplemente no llega. Se devuelven solo las columnas que la 3.0 conoce (``CAMPOS_CONFIGURACION``);
-* guardar: una sentencia FIJA por tarjeta de la pantalla (parámetros, resumen, avisos y firmante; ``coalesce``
+* guardar: una sentencia FIJA por tarjeta de la pantalla (parámetros, resumen, avisos, avisos de requerimientos
+  del 66 y firmante; ``coalesce``
   deja igual lo que no vino), todas en una transacción: la regla 5 de la lista blanca no deja armar el SQL con texto.
   Así queda UNA fila de auditoría por tarjeta guardada, como con la 3.0 (B-51), y las columnas de un script que
   no está instalado solo se nombran si se piden. ``config_write``
@@ -58,6 +59,10 @@ _SQL_RESUMEN_ACTIVO: Final = "update public.config set resumen_activo = $1 where
 _SQL_AVISOS: Final = (
     "update public.config set avisos_activo = coalesce($1, avisos_activo),"
     " avisos_copia_correo = coalesce($2, avisos_copia_correo) where id = 1 returning id"
+)
+_SQL_AVISOS_REQ: Final = (
+    "update public.config set avisos_req_activo = coalesce($1, avisos_req_activo),"
+    " avisos_req_copia_ci = coalesce($2, avisos_req_copia_ci) where id = 1 returning id"
 )
 _SQL_FIRMANTE: Final = (
     "update public.config set firmante_planes_nombre = coalesce($1, firmante_planes_nombre),"
@@ -123,6 +128,10 @@ class RepositorioSistemaBd:
                     hechos.append(await bd.fetchval(_SQL_RESUMEN_ACTIVO, cambios.resumen_activo))
                 if cambios.avisos_activo is not None or cambios.avisos_copia_correo is not None:
                     hechos.append(await bd.fetchval(_SQL_AVISOS, cambios.avisos_activo, cambios.avisos_copia_correo))
+                if cambios.avisos_req_activo is not None or cambios.avisos_req_copia_ci is not None:
+                    hechos.append(
+                        await bd.fetchval(_SQL_AVISOS_REQ, cambios.avisos_req_activo, cambios.avisos_req_copia_ci)
+                    )
                 if cambios.firmante_planes_nombre is not None or cambios.firmante_planes_cargo is not None:
                     hechos.append(
                         await bd.fetchval(_SQL_FIRMANTE, cambios.firmante_planes_nombre, cambios.firmante_planes_cargo)

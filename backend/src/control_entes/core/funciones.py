@@ -33,9 +33,9 @@ from control_entes.core.errores import Codigo, ErrorApi
 from control_entes.core.permisos import ContextoAcceso, sesion_de
 from control_entes.core.sesion import Rol, Sesion
 
-# Las cuatro funciones de supabase/functions/. Otro nombre no se pide nunca (falla cerrada).
+# Las cinco funciones de supabase/functions/. Otro nombre no se pide nunca (falla cerrada).
 FUNCIONES_PERMITIDAS: Final[frozenset[str]] = frozenset(
-    {"gestion-cuentas", "respaldo", "resumen-semanal", "avisos-planes"}
+    {"gestion-cuentas", "respaldo", "resumen-semanal", "avisos-planes", "avisos-requerimientos"}
 )
 
 MENSAJE_NO_CONECTADAS: Final = (

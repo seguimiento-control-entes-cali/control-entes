@@ -8,6 +8,8 @@ Ruta → contrato de la 3.0 (``frontend/src/datos/contratos/index.ts:280-305``) 
   ``auth.uid()``, ``17:52-53``; tope de 20 por hora en la base, ``17:55-57``);
 * ``POST /resumen/prueba`` → ``probarResumen`` (:289) → admin (``resumen-semanal/index.ts:131-135``);
 * ``GET /avisos/vista-previa`` → ``vistaPreviaAvisos`` (:291) → admin (``avisos-planes/index.ts:63-67``);
+* ``GET /avisos-requerimientos/vista-previa`` → ``vistaPreviaAvisosRequerimientos`` → admin
+  (``avisos-requerimientos/index.ts``, script 66);
 * ``GET /respaldos`` → ``respaldos`` (:293) → admin (``respaldos_leer``, ``17:22-23``);
 * ``POST /respaldos`` → ``crearRespaldo`` (:295) → admin (``respaldo/index.ts:78-82``);
 * ``GET /respaldos/{nombre}/enlace`` → ``urlRespaldo`` (:297) → admin (``17:22-23``);
@@ -77,6 +79,10 @@ class ConfiguracionGeneralRespuesta(BaseModel):
     avisos_copia_correo: str | None = None
     avisos_ultimo: str | None = None
     avisos_ultimo_detalle: str | None = None
+    avisos_req_activo: bool | None = None
+    avisos_req_copia_ci: str | None = None
+    avisos_req_ultimo: str | None = None
+    avisos_req_ultimo_detalle: str | None = None
     firmante_planes_nombre: str | None = None
     firmante_planes_cargo: str | None = None
 
@@ -91,6 +97,9 @@ class CambiosConfiguracionEntrada(BaseModel):
     resumen_activo: bool | None = None
     avisos_activo: bool | None = None
     avisos_copia_correo: Annotated[str, Field(max_length=LARGO_CORREO)] | None = None
+    # Script 66: aviso de vencimiento de requerimientos y correo del enlace de Control Interno
+    avisos_req_activo: bool | None = None
+    avisos_req_copia_ci: Annotated[str, Field(max_length=LARGO_CORREO)] | None = None
     # Script 43: firmante por defecto de los planes (mismos topes que la base: 200 caracteres)
     firmante_planes_nombre: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
     firmante_planes_cargo: Annotated[str, Field(max_length=LARGO_FIRMANTE)] | None = None
@@ -132,6 +141,26 @@ class VistaPreviaRespuesta(BaseModel):
     copia: str
     sin_dependencia: int
     dependencias: list[DependenciaAvisoRespuesta]
+
+
+class DependenciaAvisoRequerimientosRespuesta(BaseModel):
+    dependencia: str
+    previo: int
+    vencido: int
+    correo: str
+
+
+class VistaPreviaRequerimientosRespuesta(BaseModel):
+    """``VistaPreviaAvisosRequerimientos`` (``configuracion.ts``; script 66)."""
+
+    hoy: str
+    dia_habil: bool
+    activo: bool
+    copia_ci: str
+    copia_ci_requerimientos: int
+    administradores: list[str]
+    sin_dependencia: int
+    dependencias: list[DependenciaAvisoRequerimientosRespuesta]
 
 
 class ArchivoRespaldoRespuesta(BaseModel):
@@ -252,6 +281,8 @@ async def guardar_configuracion(
         avisos_copia_correo=cuerpo.avisos_copia_correo,
         firmante_planes_nombre=cuerpo.firmante_planes_nombre,
         firmante_planes_cargo=cuerpo.firmante_planes_cargo,
+        avisos_req_activo=cuerpo.avisos_req_activo,
+        avisos_req_copia_ci=cuerpo.avisos_req_copia_ci,
     )
     limpio = casos.revisar_configuracion(cambios)  # antes de abrir la base: un dato malo es 422 siempre
     await casos.guardar_configuracion(_repositorio(request, contexto), limpio)
@@ -309,6 +340,32 @@ async def vista_previa_avisos(
         sin_dependencia=v.sin_dependencia,
         dependencias=[
             DependenciaAvisoRespuesta(dependencia=d.dependencia, previo=d.previo, atraso=d.atraso, correo=d.correo)
+            for d in v.dependencias
+        ],
+    )
+
+
+@router.get(
+    "/avisos-requerimientos/vista-previa",
+    response_model=VistaPreviaRequerimientosRespuesta,
+    summary="Lo que el aviso de vencimiento de requerimientos enviaría hoy, sin enviar nada (solo admin)",
+)
+async def vista_previa_avisos_requerimientos(
+    request: Request, contexto: Annotated[ContextoAcceso, acceso_roles(Rol.ADMIN)]
+) -> VistaPreviaRequerimientosRespuesta:
+    v = await casos.vista_previa_avisos_requerimientos(_funciones(request, contexto))
+    return VistaPreviaRequerimientosRespuesta(
+        hoy=v.hoy,
+        dia_habil=v.dia_habil,
+        activo=v.activo,
+        copia_ci=v.copia_ci,
+        copia_ci_requerimientos=v.copia_ci_requerimientos,
+        administradores=v.administradores,
+        sin_dependencia=v.sin_dependencia,
+        dependencias=[
+            DependenciaAvisoRequerimientosRespuesta(
+                dependencia=d.dependencia, previo=d.previo, vencido=d.vencido, correo=d.correo
+            )
             for d in v.dependencias
         ],
     )

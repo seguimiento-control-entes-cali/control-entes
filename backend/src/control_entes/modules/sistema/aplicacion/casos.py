@@ -21,6 +21,7 @@ from control_entes.modules.sistema.dominio.modelos import (
     RespaldosGuardados,
     ResultadoResumen,
     VistaPreviaAvisos,
+    VistaPreviaAvisosRequerimientos,
     es_respaldo,
     kb_de,
     limpiar_cambios,
@@ -87,6 +88,10 @@ async def probar_resumen(funciones: FuncionesSistema) -> ResultadoResumen:
 
 async def vista_previa_avisos(funciones: FuncionesSistema) -> VistaPreviaAvisos:
     return await funciones.vista_previa_avisos()
+
+
+async def vista_previa_avisos_requerimientos(funciones: FuncionesSistema) -> VistaPreviaAvisosRequerimientos:
+    return await funciones.vista_previa_avisos_requerimientos()
 
 
 async def crear_respaldo(funciones: FuncionesSistema) -> RespaldoCreado:

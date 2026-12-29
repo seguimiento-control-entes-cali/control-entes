@@ -25,7 +25,8 @@ import type {
   CargaExcel,
   ConfiguracionGeneral,
   EventoSistema,
-  VistaPreviaAvisos
+  VistaPreviaAvisos,
+  VistaPreviaAvisosRequerimientos
 } from '../../dominio/configuracion';
 
 /** Error de la capa de datos con un código estable para la interfaz (el mensaje ya viene en español). */
@@ -311,6 +312,8 @@ export interface RepositorioSistema {
   probarResumen(): Promise<{ enviados: number }>;
   /** Lo que el aviso diario de planes enviaría hoy (no envía nada). */
   vistaPreviaAvisos(): Promise<VistaPreviaAvisos>;
+  /** Lo que el aviso de vencimiento de requerimientos enviaría hoy (no envía nada; script 66). */
+  vistaPreviaAvisosRequerimientos(): Promise<VistaPreviaAvisosRequerimientos>;
   /** Copias guardadas en el depósito respaldos (las 20 más recientes). */
   respaldos(): Promise<ArchivoRespaldo[]>;
   /** Crea una copia ahora (función respaldo). */

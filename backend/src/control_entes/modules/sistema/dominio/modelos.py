@@ -33,6 +33,11 @@ CAMPOS_CONFIGURACION: Final[tuple[str, ...]] = (
     "avisos_copia_correo",
     "avisos_ultimo",
     "avisos_ultimo_detalle",
+    # Script 66: aviso de vencimiento de requerimientos (apagado y sin correo de Control Interno por defecto)
+    "avisos_req_activo",
+    "avisos_req_copia_ci",
+    "avisos_req_ultimo",
+    "avisos_req_ultimo_detalle",
     # Script 43: firmante por defecto de los planes (el Alcalde; decisión de Erika del 8-dic-2026)
     "firmante_planes_nombre",
     "firmante_planes_cargo",
@@ -43,6 +48,8 @@ CONFIGURACION_POR_DEFECTO: Final[dict[str, object]] = {"dias_rojo": 5, "correo_d
 # Textos de la 3.0 (configuracion.ts:26 y :34).
 MENSAJE_DIAS: Final = "Los días deben estar entre 1 y 30"
 MENSAJE_COPIA: Final = "El correo de copia a Control Interno debe ser @cali.gov.co"
+# Texto de la 3.0 (configuracion.ts, validarCopiaControlInterno; script 66)
+MENSAJE_COPIA_CI: Final = "El correo del enlace de Control Interno debe ser @cali.gov.co"
 MENSAJE_SIN_CAMBIOS: Final = "No hay cambios para guardar."
 # Textos de la 3.0 (configuracion.ts, validarFirmantePlanes; script 43)
 MENSAJE_FIRMANTE_NOMBRE: Final = "El nombre del Alcalde debe tener al menos 5 caracteres"
@@ -76,6 +83,8 @@ FUNCION_RESUMEN: Final = "resumen-semanal"
 CUERPO_RESUMEN: Final[dict[str, object]] = {"prueba": True}  # index.ts:899
 FUNCION_AVISOS: Final = "avisos-planes"
 CUERPO_AVISOS: Final[dict[str, object]] = {"vista_previa": True}  # index.ts:907
+FUNCION_AVISOS_REQ: Final = "avisos-requerimientos"  # script 66
+CUERPO_AVISOS_REQ: Final[dict[str, object]] = {"vista_previa": True}
 FUNCION_RESPALDO: Final = "respaldo"
 CUERPO_RESPALDO: Final[dict[str, object]] = {}  # index.ts:921
 
@@ -88,6 +97,12 @@ def validar_copia_avisos(copia: str) -> tuple[str, str | None]:
     """(copia limpia, error). Vacía o un correo @cali.gov.co en minúsculas."""
     c = copia.strip().lower()
     return c, (MENSAJE_COPIA if c and not _CORREO_CALI.fullmatch(c) else None)
+
+
+def validar_copia_control_interno(copia: str) -> tuple[str, str | None]:
+    """``validarCopiaControlInterno`` (script 66): vacía o un correo @cali.gov.co en minúsculas."""
+    c = copia.strip().lower()
+    return c, (MENSAJE_COPIA_CI if c and not _CORREO_CALI.fullmatch(c) else None)
 
 
 def es_respaldo(nombre: str) -> bool:
@@ -117,6 +132,9 @@ class CambiosConfiguracion:
     avisos_copia_correo: str | None = None
     firmante_planes_nombre: str | None = None
     firmante_planes_cargo: str | None = None
+    # Script 66 (al final: los que construyen por posición no cambian)
+    avisos_req_activo: bool | None = None
+    avisos_req_copia_ci: str | None = None
 
     def vacio(self) -> bool:
         return all(
@@ -129,6 +147,8 @@ class CambiosConfiguracion:
                 self.avisos_copia_correo,
                 self.firmante_planes_nombre,
                 self.firmante_planes_cargo,
+                self.avisos_req_activo,
+                self.avisos_req_copia_ci,
             )
         )
 
@@ -144,13 +164,20 @@ def limpiar_cambios(c: CambiosConfiguracion) -> tuple[CambiosConfiguracion, str 
         copia, error = validar_copia_avisos(copia)
         if error:
             return c, error
+    copia_ci = c.avisos_req_copia_ci
+    if copia_ci is not None:
+        copia_ci, error = validar_copia_control_interno(copia_ci)
+        if error:
+            return c, error
     correo = c.correo_disciplinario.strip() if c.correo_disciplinario is not None else None
     nombre = c.firmante_planes_nombre.strip() if c.firmante_planes_nombre is not None else None
     cargo = c.firmante_planes_cargo.strip() if c.firmante_planes_cargo is not None else None
     if error := validar_firmante_planes(nombre, cargo):
         return c, error
     return (
-        CambiosConfiguracion(c.dias_rojo, correo, c.resumen_activo, c.avisos_activo, copia, nombre, cargo),
+        CambiosConfiguracion(
+            c.dias_rojo, correo, c.resumen_activo, c.avisos_activo, copia, nombre, cargo, c.avisos_req_activo, copia_ci
+        ),
         None,
     )
 
@@ -219,6 +246,28 @@ class VistaPreviaAvisos:
 
 
 @dataclass(frozen=True, slots=True)
+class DependenciaAvisoRequerimientos:
+    dependencia: str
+    previo: int
+    vencido: int
+    correo: str
+
+
+@dataclass(frozen=True, slots=True)
+class VistaPreviaAvisosRequerimientos:
+    """``VistaPreviaAvisosRequerimientos`` (frontend/src/dominio/configuracion.ts; script 66)."""
+
+    hoy: str
+    dia_habil: bool
+    activo: bool
+    copia_ci: str
+    copia_ci_requerimientos: int
+    administradores: list[str]
+    sin_dependencia: int
+    dependencias: list[DependenciaAvisoRequerimientos]
+
+
+@dataclass(frozen=True, slots=True)
 class ResultadoResumen:
     """``enviados`` o, si el servidor de correo rechazó el envío, el texto que muestra la 3.0 (index.ts:901-902)."""
 
@@ -283,6 +332,43 @@ def vista_previa_de(datos: dict[str, Any]) -> VistaPreviaAvisos | None:
     return VistaPreviaAvisos(hoy, dia_habil, activo, copia, sin_dependencia, dependencias)
 
 
+def vista_previa_requerimientos_de(datos: dict[str, Any]) -> VistaPreviaAvisosRequerimientos | None:
+    """Los campos de ``VistaPreviaAvisosRequerimientos`` de la respuesta de ``avisos-requerimientos``
+    (``supabase/functions/avisos-requerimientos/index.ts``, vista previa). ``None`` si no tiene esa forma."""
+    hoy, dia_habil, activo, copia_ci = (
+        datos.get("hoy"),
+        datos.get("dia_habil"),
+        datos.get("activo"),
+        datos.get("copia_ci"),
+    )
+    n_copia, sin_dependencia = _entero(datos.get("copia_ci_requerimientos")), _entero(datos.get("sin_dependencia"))
+    admins, lista = datos.get("administradores"), datos.get("dependencias")
+    if not (
+        isinstance(hoy, str)
+        and isinstance(dia_habil, bool)
+        and isinstance(activo, bool)
+        and isinstance(copia_ci, str)
+        and n_copia is not None
+        and sin_dependencia is not None
+        and isinstance(admins, list)
+        and all(isinstance(a, str) for a in admins)
+        and isinstance(lista, list)
+    ):
+        return None
+    dependencias: list[DependenciaAvisoRequerimientos] = []
+    for d in lista:
+        if not isinstance(d, dict):
+            return None
+        nombre, correo = d.get("dependencia"), d.get("correo")
+        previo, vencido = _entero(d.get("previo")), _entero(d.get("vencido"))
+        if not (isinstance(nombre, str) and isinstance(correo, str) and previo is not None and vencido is not None):
+            return None
+        dependencias.append(DependenciaAvisoRequerimientos(nombre, previo, vencido, correo))
+    return VistaPreviaAvisosRequerimientos(
+        hoy, dia_habil, activo, copia_ci, n_copia, list(admins), sin_dependencia, dependencias
+    )
+
+
 # --- Puertos (los implementa la infraestructura) -----------------------------------------------------------------
 
 
@@ -306,6 +392,8 @@ class FuncionesSistema(Protocol):
     async def probar_resumen(self) -> ResultadoResumen: ...
 
     async def vista_previa_avisos(self) -> VistaPreviaAvisos: ...
+
+    async def vista_previa_avisos_requerimientos(self) -> VistaPreviaAvisosRequerimientos: ...
 
     async def crear_respaldo(self) -> RespaldoCreado: ...
 
