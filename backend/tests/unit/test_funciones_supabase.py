@@ -93,7 +93,7 @@ def test_la_paridad_se_genero_con_el_adaptador_y_la_version_que_usa_hoy_la_3_0()
     paquete = json.loads((RAIZ_REPOSITORIO / "frontend" / "package.json").read_text(encoding="utf-8"))
     assert paquete["dependencies"]["@supabase/supabase-js"] == PARIDAD["supabase_js"] == "2.118.0"
     assert PARIDAD["functions_js"] == "2.118.0"
-    assert len(PARIDAD["casos"]) == 15
+    assert len(PARIDAD["casos"]) == 16
 
 
 def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
@@ -108,6 +108,7 @@ def _llamar_backend(nombre_caso: str, funciones: FuncionesSupabase) -> Any:
         "resumen_faltan_secretos": sistema.probar_resumen,
         "avisos_vista_previa": sistema.vista_previa_avisos,
         "avisos_requerimientos_vista_previa": sistema.vista_previa_avisos_requerimientos,
+        "avisos_requerimientos_vista_previa_68": sistema.vista_previa_avisos_requerimientos,
         "respaldo_ok": sistema.crear_respaldo,
         "respaldo_sin_aal2": sistema.crear_respaldo,
         "cuentas_invitar": lambda: cuentas.gestionar(
@@ -164,8 +165,14 @@ def _como_3_0(nombre_caso: str, valor: Any) -> Any:
                 for d in valor.dependencias
             ],
         }
-    if nombre_caso == "avisos_requerimientos_vista_previa":
+    if nombre_caso.startswith("avisos_requerimientos_vista_previa"):
+        del_68 = {
+            k: x
+            for k, x in (("a_dependencias", valor.a_dependencias), ("columna_68", valor.columna_68))
+            if x is not None
+        }
         return {
+            **del_68,
             "hoy": valor.hoy,
             "dia_habil": valor.dia_habil,
             "activo": valor.activo,
@@ -232,7 +239,11 @@ def test_el_backend_da_el_mismo_resultado_que_la_3_0(caso: dict[str, Any]) -> No
     if "error" in esperado:
         assert obtenido.get("error") == esperado["error"], obtenido
         return
-    if caso["nombre"] in ("avisos_vista_previa", "avisos_requerimientos_vista_previa"):
+    if caso["nombre"] in (
+        "avisos_vista_previa",
+        "avisos_requerimientos_vista_previa",
+        "avisos_requerimientos_vista_previa_68",
+    ):
         # la 3.0 pasa el objeto entero; el backend solo el contrato
         contrato = {k: v for k, v in esperado["ok"].items() if k not in ("ok", "vista_previa")}
         contrato["dependencias"] = [{k: v for k, v in d.items() if k != "activa"} for d in contrato["dependencias"]]

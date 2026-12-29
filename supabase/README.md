@@ -130,6 +130,12 @@ Va en el 00. El 67 programa la tarea `avisos-requerimientos` de lunes a viernes 
 desactivada (igual que el 25); no va en el 00. Detalle en [docs/backend/SCRIPT_66.md](../docs/backend/SCRIPT_66.md).
 Ejecutado en control-entes-prueba el 29-dic-2026; producción pendiente.
 
+El 68 (decisión de Erika del 29-dic-2026): por ahora el aviso de vencimiento de requerimientos va SOLO al enlace de Control
+Interno. Agrega `config.avisos_req_a_dependencias` (false por defecto = solo Control Interno; true = también a cada dependencia
+con copia al Super administrador, como el 66). Solo el Super administrador la cambia y queda en la auditoría. Requiere el 66.
+Sin la columna, la función `avisos-requerimientos` también envía solo a Control Interno. Va en el 00; sin reversa (basta
+dejar la columna en true o false). Detalle en [docs/backend/SCRIPT_68.md](../docs/backend/SCRIPT_68.md). Sin ejecutar.
+
 Instalar como está producción, sin el 24 (el 37 va: se ejecutó en producción el 27-dic-2026): `node scripts/generar-instalador.mjs --como-produccion`.
 
 Cómo se ejecutan (regla de las instrucciones del proyecto): primero en `control-entes-prueba`, después en

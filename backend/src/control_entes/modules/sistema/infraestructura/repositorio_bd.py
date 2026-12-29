@@ -64,6 +64,13 @@ _SQL_AVISOS_REQ: Final = (
     "update public.config set avisos_req_activo = coalesce($1, avisos_req_activo),"
     " avisos_req_copia_ci = coalesce($2, avisos_req_copia_ci) where id = 1 returning id"
 )
+# Script 68: la misma tarjeta con la casilla «Enviar también a las dependencias». Solo se usa si se pide ese campo (así,
+# sin el 68 instalado, la tarjeta sin el campo sigue funcionando); una sola sentencia = una sola fila de auditoría.
+_SQL_AVISOS_REQ_68: Final = (
+    "update public.config set avisos_req_activo = coalesce($1, avisos_req_activo),"
+    " avisos_req_copia_ci = coalesce($2, avisos_req_copia_ci),"
+    " avisos_req_a_dependencias = coalesce($3, avisos_req_a_dependencias) where id = 1 returning id"
+)
 _SQL_FIRMANTE: Final = (
     "update public.config set firmante_planes_nombre = coalesce($1, firmante_planes_nombre),"
     " firmante_planes_cargo = coalesce($2, firmante_planes_cargo) where id = 1 returning id"
@@ -128,7 +135,16 @@ class RepositorioSistemaBd:
                     hechos.append(await bd.fetchval(_SQL_RESUMEN_ACTIVO, cambios.resumen_activo))
                 if cambios.avisos_activo is not None or cambios.avisos_copia_correo is not None:
                     hechos.append(await bd.fetchval(_SQL_AVISOS, cambios.avisos_activo, cambios.avisos_copia_correo))
-                if cambios.avisos_req_activo is not None or cambios.avisos_req_copia_ci is not None:
+                if cambios.avisos_req_a_dependencias is not None:
+                    hechos.append(
+                        await bd.fetchval(
+                            _SQL_AVISOS_REQ_68,
+                            cambios.avisos_req_activo,
+                            cambios.avisos_req_copia_ci,
+                            cambios.avisos_req_a_dependencias,
+                        )
+                    )
+                elif cambios.avisos_req_activo is not None or cambios.avisos_req_copia_ci is not None:
                     hechos.append(
                         await bd.fetchval(_SQL_AVISOS_REQ, cambios.avisos_req_activo, cambios.avisos_req_copia_ci)
                     )

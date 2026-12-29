@@ -80,10 +80,14 @@ class SMTPFalso {
 
 function clienteFalso() {
   const consulta = tabla => {
-    const q = { op: 'select', filtros: [], payload: null, opciones: null, devolver: false };
+    const q = { op: 'select', filtros: [], payload: null, opciones: null, devolver: false, columnas: '' };
     const filas = () => S.tablas[tabla].filter(f => q.filtros.every(p => p(f)));
     const ejecutar = () => {
-      if (q.op === 'select') return { data: filas().map(f => ({ ...f })), error: null };
+      if (q.op === 'select') {
+        const e = errorDeColumna();
+        if (e) return { data: null, error: e };
+        return { data: filas().map(f => ({ ...f })), error: null };
+      }
       if (q.op === 'insert') {
         S.tablas[tabla].push({ ...q.payload });
         return { data: null, error: null };
@@ -111,9 +115,17 @@ function clienteFalso() {
       }
       return { data: null, error: { message: 'operación no simulada' } };
     };
+    // Como PostgREST: pedir una columna que la tabla no tiene es un error 42703 (así se simula el 68 sin ejecutar)
+    const errorDeColumna = () => {
+      const fila = S.tablas[tabla][0];
+      if (!fila || !q.columnas) return null;
+      const falta = q.columnas.split(',').map(c => c.trim()).find(c => c && c !== '*' && !(c in fila));
+      return falta ? { code: '42703', message: `column ${tabla}.${falta} does not exist` } : null;
+    };
     Object.assign(q, {
-      select() {
+      select(c = '') {
         if (q.op !== 'select') q.devolver = true;
+        else q.columnas = c;
         return q;
       },
       eq(c, v) {
@@ -153,6 +165,8 @@ function clienteFalso() {
         return q;
       },
       async maybeSingle() {
+        const e = errorDeColumna();
+        if (e) return { data: null, error: e };
         return { data: filas()[0] ? { ...filas()[0] } : null, error: null };
       },
       then(res, rej) {
@@ -189,7 +203,9 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = aal => `${b64({ alg: 'none' })}.${b64({ aal })}.firma`;
 const SECRETOS = { SUPABASE_URL: 'http://falso', SUPABASE_SERVICE_ROLE_KEY: 'falsa', RESUMEN_CLAVE: 'clave-cron', SITIO_URL: 'https://sitio/v3/', SMTP_USER: 'remitente@cali.gov.co', SMTP_PASS: 'x' };
 
-function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SECRETOS } = {}) {
+// aDependencias: config.avisos_req_a_dependencias (script 68). Los casos 1 a 9 son los del 66 (con true, como antes del 68);
+// los del 68 van al final. sinColumna68: la columna no existe (68 sin ejecutar).
+function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SECRETOS, aDependencias = true, sinColumna68 = false } = {}) {
   ENV = { ...env };
   S = {
     siguienteId: 1,
@@ -197,7 +213,8 @@ function reiniciar({ activo = true, copiaCi = 'enlace.ci@cali.gov.co', env = SEC
     fallaCorreo: null,
     sesiones: { [jwt('aal2')]: ADMIN, [jwt('aal1')]: ADMIN, ['ci.' + jwt('aal2')]: CI },
     tablas: {
-      config: [{ id: 1, avisos_req_activo: activo, avisos_req_copia_ci: copiaCi, avisos_req_ultimo: null, avisos_req_ultimo_detalle: '' }],
+      config: [{ id: 1, avisos_req_activo: activo, avisos_req_copia_ci: copiaCi, avisos_req_ultimo: null, avisos_req_ultimo_detalle: '',
+        ...(sinColumna68 ? {} : { avisos_req_a_dependencias: aDependencias }) }],
       dependencias: [{ id: 10, nombre: 'Secretaría Inventada', activo: true }, { id: 20, nombre: 'Departamento Inventado', activo: true }],
       directorio: [
         { organismo: 'Secretaría Inventada', cargo: 'Secretario(a)', nombre: 'Persona Dos', correo: 'dos@cali.gov.co' },
@@ -319,6 +336,73 @@ reiniciar({ activo: false });
   eq((await llamar({ cron: false, token: jwt('aal1') })).estado, 403, 'admin sin código: 403');
   eq((await llamar({ cron: false, token: 'ci.' + jwt('aal2') })).estado, 403, 'Control Interno: 403');
   eq((await llamar({ cron: false, token: 'basura' })).estado, 401, 'sin sesión: 401');
+}
+
+// ---------------------------------------------------------------- Script 68: por ahora SOLO al enlace de Control Interno
+const reservasDependencia = () => S.tablas.req_avisos.filter(a => a.tipo === 'previo' || a.tipo === 'vencido').length;
+const aDependencia = () => S.correos.filter(m => Array.isArray(m.to)).length;
+
+// 10. Con false: solo el correo a Control Interno; ni correos ni reservas de dependencia (previo/vencido)
+reiniciar({ aDependencias: false });
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, aDependencia(), reservasDependencia()], [200, 1, 0, 0], 'false: un solo correo, el de CI, sin reservas de dependencia');
+  eq([S.correos[0].to, S.correos[0].cc], ['enlace.ci@cali.gov.co', undefined], 'false: el correo va al enlace de CI y a nadie más');
+  eq(avisos(), ['1|copia_ci'], 'false: solo la reserva de la copia a CI');
+  eq([r.cuerpo.a_dependencias, r.cuerpo.columna_68, r.cuerpo.copiaCi], [false, true, 1], 'false: la respuesta lo dice');
+  eq(S.correos[0].content.includes('solo a usted') && !S.correos[0].content.includes('A cada dependencia se le envió'), true,
+    'false: el correo a CI no dice que se avisó a las dependencias');
+  eq(/^Solo al enlace de Control Interno: /.test(S.tablas.config[0].avisos_req_ultimo_detalle), true, 'false: el último envío lo dice');
+  eq(S.tablas.notificaciones.map(x => x.organismo), ['Control Interno'], 'false: solo se anota la notificación a CI');
+  // Si después se enciende a las dependencias, sus avisos salen (no quedaron reservados) y la copia no se repite
+  S.tablas.config[0].avisos_req_a_dependencias = true;
+  const antes = S.correos.length;
+  await llamar();
+  eq([S.correos.length - antes, avisos()], [2, ['1|copia_ci', '1|previo', '2|vencido', '3|previo']],
+    'al encender: salen los de las dependencias y la copia no se repite');
+}
+
+// 11. Con true: como el 66 (3 correos, 4 reservas)
+reiniciar({ aDependencias: true });
+{
+  const r = await llamar();
+  eq([S.correos.length, aDependencia(), avisos(), r.cuerpo.a_dependencias], [3, 2, ['1|copia_ci', '1|previo', '2|vencido', '3|previo'], true], 'true: como hoy');
+}
+
+// 12. Columna ausente (68 sin ejecutar): se lee sin ella y va SOLO a CI (lo seguro)
+reiniciar({ sinColumna68: true });
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, aDependencia(), reservasDependencia(), avisos()], [200, 1, 0, 0, ['1|copia_ci']], 'sin la columna: solo CI');
+  eq([r.cuerpo.a_dependencias, r.cuerpo.columna_68], [false, false], 'sin la columna: la respuesta lo dice');
+  const p = await llamar({ cron: false, token: jwt('aal2') });
+  eq([p.estado, p.cuerpo.a_dependencias, p.cuerpo.columna_68], [200, false, false], 'sin la columna: la vista previa también');
+}
+
+// 13. Con false y SIN correo del enlace: no envía, no reserva y no exige SMTP; respuesta ok con nota
+reiniciar({ aDependencias: false, copiaCi: '', env: { ...SECRETOS, SMTP_USER: '', SMTP_PASS: '' } });
+{
+  const r = await llamar();
+  eq([r.estado, r.cuerpo.ok, r.cuerpo.enviados, S.correos.length, S.tablas.req_avisos.length], [200, true, 0, 0, 0], 'false sin copia: nada');
+  eq(/no hay correo del enlace/.test(r.cuerpo.nota), true, 'false sin copia: nota clara');
+}
+
+// 14. Con false y nada que venza en exactamente 2 hábiles hoy (jueves 5-nov): nada, con nota
+AHORA = '2026-11-05T12:05:00Z';
+reiniciar({ aDependencias: false });
+{
+  const r = await llamar();
+  eq([r.estado, S.correos.length, S.tablas.req_avisos.length], [200, 0, 0], 'false sin nada a 2 hábiles: nada');
+  eq(/exactamente 2 días hábiles/.test(r.cuerpo.nota), true, 'false sin nada a 2 hábiles: nota clara');
+}
+AHORA = '2026-11-04T12:05:00Z';
+
+// 15. Vista previa con false: muestra el valor y la lista (lo que recibirían si se encendiera), sin enviar
+reiniciar({ aDependencias: false });
+{
+  const r = await llamar({ cron: false, token: jwt('aal2') });
+  eq([r.estado, r.cuerpo.a_dependencias, r.cuerpo.columna_68, r.cuerpo.copia_ci_requerimientos, r.cuerpo.dependencias.length, S.correos.length],
+    [200, false, true, 1, 2, 0], 'vista previa con false: lo muestra y no envía');
 }
 
 console.log(`OK: ${n} verificaciones de la función avisos-requerimientos ejecutada (simulada)`);

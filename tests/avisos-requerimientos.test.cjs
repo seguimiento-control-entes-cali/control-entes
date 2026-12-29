@@ -232,6 +232,59 @@ const leer = f => fs.readFileSync(path.join(RAIZ, f), 'utf8');
     }
   }
 
+  // --- 9. Script 68 (decisión de Erika del 29-dic-2026): por ahora SOLO al enlace de Control Interno
+  {
+    // Solo true exacto envía a las dependencias; false, ausente (68 sin ejecutar), null o texto: no
+    assert.strictEqual(R.enviarADependencias({ avisos_req_a_dependencias: true }), true); ok();
+    for (const c of [{ avisos_req_a_dependencias: false }, { avisos_req_a_dependencias: null }, {}, null, undefined, { avisos_req_a_dependencias: 'true' }, { avisos_req_a_dependencias: 1 }])
+      assert.strictEqual(R.enviarADependencias(c), false, JSON.stringify(c)), ok();
+    // El error de PostgREST por la columna que falta se reconoce; otro error no
+    assert.ok(R.faltaColumna68({ code: '42703', message: 'column config.avisos_req_a_dependencias does not exist' })); ok();
+    assert.ok(!R.faltaColumna68({ code: '42703', message: 'column config.avisos_req_activo does not exist' })); ok();
+    assert.ok(!R.faltaColumna68(null) && !R.faltaColumna68({ message: 'permission denied for table config' })); ok();
+    // planEnvio: con false, sin grupos de dependencia (ni previo ni vencido) y solo la copia a CI
+    const L = [req('vie6', '2026-11-06'), req('mar3', '2026-11-03'), req('jue5', '2026-11-05', { dependencia_id: 20 })];
+    const el = elegir('2026-11-04', L);
+    const soloCi = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.deepStrictEqual([soloCi.grupos.size, ids(soloCi.copia), soloCi.nota], [0, ['vie6'], '']); ok();
+    const todos = R.planEnvio({ elegidos: el, aDependencias: true, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.deepStrictEqual([[...todos.grupos.keys()].sort(), ids(todos.copia), todos.nota], [[10, 20], ['vie6'], '']); ok(); // como hoy
+    assert.deepStrictEqual(ids(todos.grupos.get(10).vencido), ['mar3']); ok();
+    // false y sin correo del enlace: nada, con nota
+    const nada = R.planEnvio({ elegidos: el, aDependencias: false, copiaCi: '' });
+    assert.ok(nada.grupos.size === 0 && nada.copia.length === 0 && /no hay correo del enlace/.test(nada.nota)); ok();
+    // false y hoy nada a 2 hábiles exactos: nada, con nota
+    const vacia = R.planEnvio({ elegidos: elegir('2026-11-04', [req('mar3', '2026-11-03')]), aDependencias: false, copiaCi: 'enlace.ci@cali.gov.co' });
+    assert.ok(vacia.grupos.size === 0 && vacia.copia.length === 0 && /exactamente 2 días hábiles/.test(vacia.nota)); ok();
+    // true y sin copia: grupos sí, copia no, sin nota
+    const sinCopia = R.planEnvio({ elegidos: el, aDependencias: true, copiaCi: '' });
+    assert.deepStrictEqual([sinCopia.grupos.size, sinCopia.copia.length, sinCopia.nota], [2, 0, '']); ok();
+    // El correo a CI no dice que las dependencias recibieron el aviso cuando no lo recibieron
+    const entes = new Map([[1, 'Contraloría Inventada']]);
+    const deps = new Map([[10, { nombre: 'Secretaría Uno' }]]);
+    const c1 = R.armarCopiaCi({ requerimientos: [req('a', '2026-11-06')], dependencias: deps, entes, sitio: '', hoy: '2026-11-04', aDependencias: false });
+    assert.ok(!c1.texto.includes('A cada dependencia se le envió el aviso') && c1.texto.includes('solo a usted')); ok();
+    const c2 = R.armarCopiaCi({ requerimientos: [req('a', '2026-11-06')], dependencias: deps, entes, sitio: '', hoy: '2026-11-04', aDependencias: true });
+    assert.ok(c2.texto.includes('A cada dependencia se le envió el aviso') && !c2.texto.includes('solo a usted')); ok();
+    // La función usa la regla y no arma grupos de dependencia por fuera de planEnvio para enviar
+    const f = leer('supabase/functions/avisos-requerimientos/index.ts');
+    assert.ok(f.includes('enviarADependencias(cfg)') && f.includes('planEnvio({ elegidos, aDependencias, copiaCi })') && f.includes('const grupos = plan.grupos;')); ok();
+    assert.ok(f.includes('faltaColumna68(eCfg)') && f.includes('a_dependencias: aDependencias')); ok();
+    // El script 68
+    const s68 = leer('supabase/68_avisos_solo_control_interno.sql');
+    const codigo68 = s68.replace(/--.*$/gm, '');
+    assert.ok(/add column if not exists avisos_req_a_dependencias boolean not null default false;/.test(codigo68)); ok();
+    assert.ok(/comment on column public\.config\.avisos_req_a_dependencias/.test(codigo68)); ok();
+    assert.ok(!/\bdrop\b|\btruncate\b/i.test(s68) && !/hervin|@cali\.gov\.co/i.test(codigo68)); ok();
+    assert.ok(/^begin;$/m.test(s68) && /^commit;$/m.test(s68) && (s68.match(/^begin;$/gm) || []).length === 1); ok();
+    const { EXCLUIDOS } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'generar-instalador.mjs')).href);
+    assert.ok(!('68' in EXCLUIDOS)); ok(); // va en el instalador
+    const { unir } = await import(pathToFileURL(path.join(RAIZ, 'scripts', 'funcion-para-pegar.mjs')).href);
+    const unido = unir('avisos-requerimientos');
+    for (const fn of ['enviarADependencias', 'faltaColumna68', 'planEnvio'])
+      assert.ok(new RegExp(`^(const|function) ${fn}\\b`, 'm').test(unido), `falta ${fn}`), ok();
+  }
+
   console.log(`OK: ${n} verificaciones del aviso de vencimiento de requerimientos`);
 })().catch(e => {
   console.error(e);

@@ -166,6 +166,7 @@ export interface Database {
           avisos_req_copia_ci: string;
           avisos_req_ultimo: string | null;
           avisos_req_ultimo_detalle: string;
+          avisos_req_a_dependencias: boolean;
         };
         Insert: {
           id?: number;
@@ -186,6 +187,7 @@ export interface Database {
           avisos_req_copia_ci?: string;
           avisos_req_ultimo?: string | null;
           avisos_req_ultimo_detalle?: string;
+          avisos_req_a_dependencias?: boolean;
         };
         Update: {
           id?: number;
@@ -206,6 +208,7 @@ export interface Database {
           avisos_req_copia_ci?: string;
           avisos_req_ultimo?: string | null;
           avisos_req_ultimo_detalle?: string;
+          avisos_req_a_dependencias?: boolean;
         };
         Relationships: [];
       };

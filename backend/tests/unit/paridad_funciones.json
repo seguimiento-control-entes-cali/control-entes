@@ -152,6 +152,49 @@
       }
     },
     {
+      "nombre": "avisos_requerimientos_vista_previa_68",
+      "peticion": {
+        "metodo": "POST",
+        "url": "https://abcdefghijklmnopqrst.supabase.co/functions/v1/avisos-requerimientos",
+        "cabeceras": {
+          "apikey": "sb_publishable_ABCDEFGHIJ_1234",
+          "authorization": "Bearer eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJmaWN0aWNpbyIsImFhbCI6ImFhbDIifQ.firma-ficticia",
+          "content-type": "application/json",
+          "x-client-info": "supabase-js/2.118.0"
+        },
+        "cuerpo": "{\"vista_previa\":true}"
+      },
+      "respuesta": {
+        "estado": 200,
+        "cuerpo": "{\"ok\":true,\"vista_previa\":true,\"hoy\":\"2026-12-29\",\"dia_habil\":true,\"activo\":true,\"copia_ci\":\"enlace.ficticio@cali.gov.co\",\"copia_ci_requerimientos\":2,\"administradores\":[\"admin.ficticio@cali.gov.co\"],\"dependencias\":[{\"dependencia\":\"Secretaría Ficticia de Cultura\",\"previo\":2,\"vencido\":1,\"correo\":\"titular@cali.gov.co\"}],\"sin_dependencia\":0,\"a_dependencias\":false,\"columna_68\":true}"
+      },
+      "resultado_3_0": {
+        "ok": {
+          "ok": true,
+          "vista_previa": true,
+          "hoy": "2026-12-29",
+          "dia_habil": true,
+          "activo": true,
+          "copia_ci": "enlace.ficticio@cali.gov.co",
+          "copia_ci_requerimientos": 2,
+          "administradores": [
+            "admin.ficticio@cali.gov.co"
+          ],
+          "dependencias": [
+            {
+              "dependencia": "Secretaría Ficticia de Cultura",
+              "previo": 2,
+              "vencido": 1,
+              "correo": "titular@cali.gov.co"
+            }
+          ],
+          "sin_dependencia": 0,
+          "a_dependencias": false,
+          "columna_68": true
+        }
+      }
+    },
+    {
       "nombre": "respaldo_ok",
       "peticion": {
         "metodo": "POST",

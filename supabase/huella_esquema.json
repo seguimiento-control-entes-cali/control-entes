@@ -924,6 +924,13 @@
       "nula": false,
       "tipo": "boolean",
       "tabla": "config",
+      "columna": "avisos_req_a_dependencias",
+      "defecto": "false"
+    },
+    {
+      "nula": false,
+      "tipo": "boolean",
+      "tabla": "config",
       "columna": "avisos_req_activo",
       "defecto": "false"
     },

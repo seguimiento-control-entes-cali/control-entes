@@ -539,6 +539,7 @@ export function datosDemo(): Datos {
     avisos_req_copia_ci: '',
     avisos_req_ultimo: null,
     avisos_req_ultimo_detalle: '',
+    avisos_req_a_dependencias: false,
     // Script 43: firmante por defecto de los planes (nombre ficticio en la demostración)
     firmante_planes_nombre: 'Nombre Ficticio del Alcalde',
     firmante_planes_cargo: 'Alcalde Distrital de Santiago de Cali'

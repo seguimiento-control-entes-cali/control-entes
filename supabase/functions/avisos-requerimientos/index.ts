@@ -8,6 +8,9 @@
 //   * COPIA al enlace de Control Interno (correo de Configuración, vacío por defecto): un correo al día SOLO con los
 //     requerimientos que vencen dentro de exactamente 2 días hábiles. Nada de planes de mejoramiento (eso sigue en
 //     avisos-planes, sin cambios).
+//   * Script 68 (Erika, 29-dic-2026: «por ahora solo al enlace de Control Interno»): mientras
+//     config.avisos_req_a_dependencias no sea true (falso por defecto, o la columna sin crear), SOLO sale la copia al
+//     enlace de Control Interno: no se envía ni se reserva ningún aviso de dependencia. Sin correo del enlace, nada.
 // Las reglas están en ./reglas.js (pruebas en tests/avisos-requerimientos.test.cjs).
 //
 // Quién la llama:
@@ -25,7 +28,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.45.4';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
 import {
   armarCopiaCi, armarCorreo, claveAviso, copiaValida, correosAdministradores, debeCorrer, desdeFecha, destinatarios,
-  elegirAvisos, hastaFecha, hoyColombia, porDependencia, titularDe
+  elegirAvisos, enviarADependencias, faltaColumna68, hastaFecha, hoyColombia, planEnvio, porDependencia, titularDe
 } from './reglas.js';
 
 const CORS = {
@@ -80,8 +83,16 @@ Deno.serve(async req => {
   }
 
   // 2. Activación y día hábil, ANTES de exigir los secretos del correo (apagado no responde error)
-  const { data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci').eq('id', 1).maybeSingle();
+  // Script 68: avisos_req_a_dependencias. Si la columna aún no existe (68 sin ejecutar), se lee sin ella y el aviso va
+  // SOLO a Control Interno (lo seguro y lo que Erika decidió el 29-dic-2026); la respuesta lo dice en columna_68.
+  let columna68 = true;
+  let { data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci, avisos_req_a_dependencias').eq('id', 1).maybeSingle();
+  if (eCfg && faltaColumna68(eCfg)) {
+    columna68 = false;
+    ({ data: cfg, error: eCfg } = await db.from('config').select('avisos_req_activo, avisos_req_copia_ci').eq('id', 1).maybeSingle());
+  }
   if (eCfg) return responder({ error: 'Falta ejecutar supabase/66_avisos_requerimientos.sql: ' + eCfg.message }, 500);
+  const aDependencias = enviarADependencias(cfg);
   const hoy = hoyColombia();
   if (!vistaPrevia && !cfg?.avisos_req_activo)
     return responder({ ok: true, enviados: 0, nota: 'El aviso de vencimiento de requerimientos está desactivado en Configuración.' });
@@ -105,24 +116,27 @@ Deno.serve(async req => {
   const admins = correosAdministradores(perfiles.data ?? []);
   const enviados = new Set((envs.data ?? []).map(e => claveAviso(e.requerimiento_id, e.tipo, e.fecha_limite)));
   const elegidos = elegirAvisos({ hoy, requerimientos: reqs.data ?? [], enviados });
-  const grupos = porDependencia(elegidos);
+  // Solo Control Interno (68 en false o sin ejecutar): grupos vacío, así no se reserva ni envía nada a las dependencias
+  const plan = planEnvio({ elegidos, aDependencias, copiaCi });
+  const grupos = plan.grupos;
 
-  // Vista previa: lo que se enviaría hoy, sin enviar ni reservar nada
+  // Vista previa: lo que se enviaría hoy, sin enviar ni reservar nada. La lista de dependencias se muestra siempre
+  // (lo que recibirían si se marca «Enviar también a las dependencias»); a_dependencias dice si hoy se les envía.
   if (vistaPrevia) {
-    const lista = [...grupos].map(([id, g]) => {
+    const lista = [...porDependencia(elegidos)].map(([id, g]) => {
       const d = depN.get(id);
       const t = d && d.activo !== false ? titularDe(dir.data ?? [], d.nombre) : null;
       return { dependencia: d?.nombre ?? `Dependencia ${id}`, previo: g.previo.length, vencido: g.vencido.length, correo: t?.correo ?? '' };
     });
     return responder({ ok: true, vista_previa: true, hoy, dia_habil: debeCorrer(hoy), activo: !!cfg?.avisos_req_activo,
       copia_ci: copiaCi, copia_ci_requerimientos: copiaCi ? elegidos.copiaCi.length : 0, administradores: admins,
-      dependencias: lista, sin_dependencia: elegidos.sinDependencia.length });
+      dependencias: lista, sin_dependencia: elegidos.sinDependencia.length, a_dependencias: aDependencias, columna_68: columna68 });
   }
 
   const SMTP_USER = (Deno.env.get('SMTP_USER') ?? '').toLowerCase();
   const SMTP_PASS = Deno.env.get('SMTP_PASS') ?? '';
   const resultado = { enviados: 0, avisos: 0, copiaCi: 0, sinCorreo: [] as string[], errores: [] as string[], sinDependencia: elegidos.sinDependencia.length };
-  const hayCopia = !!copiaCi && elegidos.copiaCi.length > 0;
+  const hayCopia = plan.copia.length > 0;
   if ((grupos.size || hayCopia) && (!SMTP_USER || !SMTP_PASS)) return responder({ error: 'Faltan los secretos SMTP_USER y SMTP_PASS de la función.' }, 500);
 
   // Reserva: solo quedan las filas que nadie había registrado (otra ejecución el mismo día no las repite)
@@ -186,7 +200,7 @@ Deno.serve(async req => {
           const ok = new Set((reservadas ?? []).map(x => x.requerimiento_id));
           const lista = elegidos.copiaCi.filter(r => ok.has(r.id));
           if (lista.length) {
-            const correo = armarCopiaCi({ requerimientos: lista, dependencias: depN, entes: enteN, sitio: SITIO, hoy });
+            const correo = armarCopiaCi({ requerimientos: lista, dependencias: depN, entes: enteN, sitio: SITIO, hoy, aDependencias });
             try {
               await smtp.send({ from: `Despacho del Alcalde <${SMTP_USER}>`, to: copiaCi, subject: correo.asunto, content: correo.texto, html: correo.html });
               resultado.enviados++;
@@ -213,11 +227,13 @@ Deno.serve(async req => {
     resultado.errores.length
       ? `Aviso de requerimientos con ${resultado.errores.length} error(es)`
       : `Aviso de requerimientos: ${resultado.enviados} correo(s), ${resultado.avisos} aviso(s), ${resultado.copiaCi} en la copia a Control Interno`,
-    { errores: resultado.errores.slice(0, 10), error: resultado.errores[0] ?? null, sinCorreo: resultado.sinCorreo, sinDependencia: resultado.sinDependencia, hoy },
+    { errores: resultado.errores.slice(0, 10), error: resultado.errores[0] ?? null, sinCorreo: resultado.sinCorreo, sinDependencia: resultado.sinDependencia, hoy,
+      aDependencias, columna68 },
     usuario);
   await db.from('config').update({
     avisos_req_ultimo: new Date().toISOString(),
-    avisos_req_ultimo_detalle: `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
+    avisos_req_ultimo_detalle: (aDependencias ? '' : 'Solo al enlace de Control Interno: ') +
+      `${resultado.enviados} correos, ${resultado.avisos} avisos, ${resultado.copiaCi} en la copia a Control Interno; ${resultado.sinCorreo.length} dependencias sin titular con correo; ${resultado.errores.length} errores`
   }).eq('id', 1);
-  return responder({ ok: true, hoy, ...resultado });
+  return responder({ ok: true, hoy, ...resultado, a_dependencias: aDependencias, columna_68: columna68, ...(plan.nota ? { nota: plan.nota } : {}) });
 });

@@ -1326,6 +1326,17 @@
             ],
             "title": "Avisos Copia Correo"
           },
+          "avisos_req_a_dependencias": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req A Dependencias"
+          },
           "avisos_req_activo": {
             "anyOf": [
               {
@@ -1600,6 +1611,17 @@
               }
             ],
             "title": "Avisos Copia Correo"
+          },
+          "avisos_req_a_dependencias": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avisos Req A Dependencias"
           },
           "avisos_req_activo": {
             "anyOf": [
@@ -6717,6 +6739,17 @@
       "VistaPreviaRequerimientosRespuesta": {
         "description": "``VistaPreviaAvisosRequerimientos`` (``configuracion.ts``; script 66).",
         "properties": {
+          "a_dependencias": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A Dependencias"
+          },
           "activo": {
             "title": "Activo",
             "type": "boolean"
@@ -6727,6 +6760,17 @@
             },
             "title": "Administradores",
             "type": "array"
+          },
+          "columna_68": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columna 68"
           },
           "copia_ci": {
             "title": "Copia Ci",

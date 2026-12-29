@@ -109,6 +109,59 @@ async def test_el_admin_guarda_la_configuracion_y_queda_en_la_auditoria(
     assert cadena["ok"] is True
 
 
+async def test_el_admin_guarda_la_casilla_del_68_y_queda_en_la_auditoria(
+    cliente_api: httpx2.AsyncClient, base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
+) -> None:
+    """Validador del PR #280: «Enviar también a las dependencias» (script 68) se guarda DE VERDAD en la base, con la
+    misma tarjeta (activo y correo del enlace) en UNA fila de auditoría; antes ninguna prueba lo detectaba si el
+    repositorio ignoraba el campo."""
+    sql = "select avisos_req_activo, avisos_req_copia_ci, avisos_req_a_dependencias from public.config where id = 1"
+    antes = await conexion_admin.fetchrow(sql)
+    assert antes is not None
+    assert antes["avisos_req_a_dependencias"] is False  # el 68 nace apagado: solo al enlace de Control Interno
+    try:
+        auditadas = "select count(*) from public.audit_log where tabla = 'config'"
+        habia = await conexion_admin.fetchval(auditadas)
+        r = await cliente_api.patch(
+            f"{SISTEMA}/configuracion",
+            headers=_h(base, "admin"),
+            json={
+                "avisos_req_activo": True,
+                "avisos_req_copia_ci": "enlace.ficticio@cali.gov.co",
+                "avisos_req_a_dependencias": True,
+            },
+        )
+        assert r.status_code == 204, r.text
+        despues = await conexion_admin.fetchrow(sql)
+        assert despues is not None
+        assert tuple(despues) == (True, "enlace.ficticio@cali.gov.co", True)
+        assert await conexion_admin.fetchval(auditadas) == habia + 1
+        # Solo la casilla, de vuelta a false: lo demás no cambia
+        r = await cliente_api.patch(
+            f"{SISTEMA}/configuracion", headers=_h(base, "admin"), json={"avisos_req_a_dependencias": False}
+        )
+        assert r.status_code == 204, r.text
+        final = await conexion_admin.fetchrow(sql)
+        assert final is not None
+        assert tuple(final) == (True, "enlace.ficticio@cali.gov.co", False)
+        for clave in NO_ADMIN:
+            r = await cliente_api.patch(
+                f"{SISTEMA}/configuracion", headers=_h(base, clave), json={"avisos_req_a_dependencias": True}
+            )
+            assert r.status_code == 403, clave
+        assert (
+            await conexion_admin.fetchval("select avisos_req_a_dependencias from public.config where id = 1") is False
+        )
+    finally:
+        await conexion_admin.execute(
+            "update public.config set avisos_req_activo = $1, avisos_req_copia_ci = $2, avisos_req_a_dependencias = $3"
+            " where id = 1",
+            antes["avisos_req_activo"],
+            antes["avisos_req_copia_ci"],
+            antes["avisos_req_a_dependencias"],
+        )
+
+
 async def test_el_repositorio_sin_la_ruta_choca_con_config_write(
     pool: asyncpg.Pool[asyncpg.Record], base: BaseDePrueba, conexion_admin: asyncpg.Connection[asyncpg.Record]
 ) -> None:
